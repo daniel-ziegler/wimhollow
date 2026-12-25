@@ -53,7 +53,7 @@ function freeTiles({ me: from, last }: ReturnType<typeof join>) {
 }
 const field = (things: [ThingKind, number, number][] = []) => {
   const land = new Land({ size: 40, scenery: [], spawn: { x: 5, z: 5 }, tiles: Array(1600).fill('grass') });
-  things.forEach(([kind, x, z], i) => land.putThing({ id: i + 1, kind, x, z, state: kind === 'garden' ? { board: 'thicket' } : {} }));
+  things.forEach(([kind, x, z], i) => land.putThing({ id: i + 1, kind, x, z, state: kind === 'garden' ? { board: 'stump' } : {} }));
   return land;
 };
 

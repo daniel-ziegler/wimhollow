@@ -45,11 +45,36 @@ function edge(board: Garden['board']): number[] {
 }
 const mixed = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5; return v - Math.floor(v); };
 
+/** Stakes all around, so nobody thinks that mice could walk around the outside. The chest fills the gap in it. */
+function palisade(line: THREE.Vector2[], garden: Garden) {
+  const parts: THREE.BufferGeometry[] = [], [endX, endY] = garden.board.at[garden.board.end]!, chest = hereIn(garden)([endX + 62, endY]);
+  let left = 0, count = 0;
+  line.forEach((a, i) => {
+    const b = line[(i + 1) % line.length]!, long = a.distanceTo(b);
+    for (; left < long; left += 0.19) {
+      const p = a.clone().lerp(b, left / long), tall = 0.27 + mixed(count) * 0.07, color = woods[count % 3 ? 0 : 1];
+      count++;
+      if (garden.chest && p.distanceTo(chest) < 0.55) continue;
+      parts.push(part(new THREE.CylinderGeometry(0.052, 0.058, tall, 6), color, p.x, tall / 2, p.y), part(new THREE.ConeGeometry(0.056, 0.09, 6), woods[2], p.x, tall + 0.04, p.y));
+    }
+    left -= long;
+  });
+  return parts;
+}
+/** What is left of a huge old tree, with its rings and some moss. */
+function oldStump(loop: THREE.Vector2[]) {
+  const TALL = 0.3, parts = [part(plate(inset(loop, 0.15), 0.1), woods[0]), part(plate(inset(loop, 0.2), TALL), woods[1])];
+  [woods[3], woods[2], woods[3], woods[2], woods[3]].forEach((color, i) => { const ring = inset(loop, 0.25 + i * 0.13); if (ring.length > 8) parts.push(bare(part(plate(ring, 0.012), color, 0, TALL + i * 0.006))); });
+  const edge = inset(loop, 0.22);
+  for (let k = 0; k < edge.length; k += 4) if (mixed(k + 3) > 0.45) parts.push(part(put(round(0.12, 9, 6), [edge[k]!.x, TALL, edge[k]!.y], [0, 0, 0], [1, 0.35, 1]), leaves[1 + (k % 3)]!));
+  return parts;
+}
 function ground(garden: Garden) {
   const { board } = garden, here = hereIn(garden);
   const around = (corners: readonly number[]) => corners.flatMap((c, i) => furrow(board, c, corners[(i + 1) % corners.length]!).slice(0, -1)).map(here);
-  const rim = around(edge(board)), parts = [part(plate(inset(rim, -0.27), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.2), 0.036), SOIL)];
+  const rim = around(edge(board)), parts = [part(plate(inset(rim, -0.5), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.44), 0.036), SOIL), ...palisade(inset(rim, -0.36), garden)];
   board.beds.forEach(({ loop }, i) => {
+    if (i === board.stump) { parts.push(...oldStump(around(loop))); return; }
     const turf = inset(around(loop), 0.155), heart = here([...board.beds[i]!.middle]), taken = board.seeds.includes(i) || board.mice.includes(i);
     parts.push(part(plate(turf, BED), TURF[(i * 7) % 4]!));
     // Tufts and small flowers near the edge of the bed, clear of whoever sits in it.

@@ -1,21 +1,22 @@
 // The way into the forest: a path between brambles, from the first garden to the second and on to the clearing with the third.
 // Brambles close it off all around. Those across the path draw back once the garden before them is solved.
+import { CLEARING } from '../grove-land';
 import type { Land } from '../land';
 import { GARDENS, toLand, type Garden } from './puzzle-board';
 
 export interface Spot { x: number; z: number }
-/** Each stretch begins at the brambles that open, and ends at the next garden. For the land called forest-1. */
+/** Each stretch begins at the brambles that open, and ends at the next garden. The trees around them are in grove-land.ts. */
 const TRAILS: readonly { from: string; spots: readonly (readonly [x: number, z: number])[] }[] = [
   { from: 'first', spots: [[74.9, 45.2], [76.7, 44.9], [78.3, 43.9], [79.2, 42.3], [80.3, 41]] },
-  { from: 'second', spots: [[84.75, 37.1], [85.7, 36.3], [87.6, 36.2], [89.4, 36.8], [91.1, 38.2]] },
+  { from: 'pen', spots: [[85.8, 37.2], [87.2, 36.1], [88.6, 34.4], [90, 32.6], [91.6, 31.2]] },
 ];
 const WIDE = 1.75; // from the middle of the path to the brambles
 /** How far open ground reaches around the middle of a garden in the forest. */
-const CLEARINGS: { readonly [garden: string]: number } = { second: 4.1, thicket: 7.4 };
+const CLEARINGS: { readonly [garden: string]: number } = { pen: 4.8, stump: CLEARING.reach };
 export const BRAMBLE_RADIUS = 0.5;
 const APART = 0.85; // nobody fits between two of these
 /** Raise this when brambles should stand elsewhere, and saved worlds plant them again. */
-export const PLANTED = 1;
+export const PLANTED = 2;
 /** The flag hops along the path this long after a garden is solved, and the path opens in front of it. */
 export const FLAG = { wait: 1100, hop: 230, far: 1.1 };
 
@@ -49,7 +50,7 @@ export function toGrove(at: Spot): number {
   return parts.reduce((a, b) => { const k = Math.max(0, 1 - Math.abs(a - b)); return Math.min(a, b) - k * k / 4; });
 }
 /** Whether a spot lies beyond the brambles that open last. */
-const beyond = (at: Spot) => { const [a, b] = trailFrom('second') as [Spot, Spot]; return (at.x - a.x) * (b.x - a.x) + (at.z - a.z) * (b.z - a.z); };
+const beyond = (at: Spot) => { const [a, b] = trailFrom('pen') as [Spot, Spot]; return (at.x - a.x) * (b.x - a.x) + (at.z - a.z) * (b.z - a.z); };
 
 /** Where each bramble stands, and which garden opens it, if any. */
 export function bramblesOn(land: Land): (Spot & { gate: string })[] {
@@ -71,19 +72,10 @@ export function bramblesOn(land: Land): (Spot & { gate: string })[] {
     if (steps > 50 && far(at, start) < 0.05) break;
   }
   // Across the path on the far side of the second garden.
-  const [a, b] = trailFrom('second') as [Spot, Spot], long = far(a, b), side = { x: -(b.z - a.z) / long, z: (b.x - a.x) / long };
-  for (let i = -5; i <= 5; i++) { const spot = { x: a.x + side.x * i * 0.75, z: a.z + side.z * i * 0.75 }; if (toGrove(spot) < 0.1) found.push({ ...spot, gate: 'second' }); }
+  const [a, b] = trailFrom('pen') as [Spot, Spot], long = far(a, b), side = { x: -(b.z - a.z) / long, z: (b.x - a.x) / long };
+  for (let i = -5; i <= 5; i++) { const spot = { x: a.x + side.x * i * 0.75, z: a.z + side.z * i * 0.75 }; if (toGrove(spot) < 0.1) found.push({ ...spot, gate: 'pen' }); }
   // A trunk stops people just as well.
   return found.filter(spot => !land.standing(Math.floor(spot.x), Math.floor(spot.z)).some(s => far(s, spot) < s.radius + 0.15));
 }
 /** Whether someone here is shut in by brambles that haven't opened yet. */
-export const isShutIn = (at: Spot, solved: (garden: string) => boolean) => toGrove(at) < 0 && (!solved('first') || (!solved('second') && beyond(at) > 0 && far(at, gardenOf('second')) > 3));
-
-/** Oaks whose tops would hide a garden in the forest from the camera. */
-export function hidingOaks(land: Land): number[] {
-  return land.map.scenery.filter(({ kind, x, z, size }) => kind === 'oak' && GARDENS.some(({ id, wide, x: gx, z: gz }) => {
-    // The middle of a treetop shows this far up the screen from its trunk, and covers a round part of it.
-    const dx = x - gx, dz = z - gz, right = dx * 0.7431 - dz * 0.6691, down = dx * 0.6691 + dz * 0.7431 - 5.24 * size;
-    return id in CLEARINGS && Math.hypot(right / (wide / 2 + 2.35 * size), down / (wide / 2 + 3.66 * size)) < 1;
-  })).map(s => s.id);
-}
+export const isShutIn = (at: Spot, solved: (garden: string) => boolean) => toGrove(at) < 0 && (!solved('first') || (!solved('pen') && beyond(at) > 0 && far(at, gardenOf('pen')) > 3));
