@@ -1,7 +1,15 @@
-#hearts { position: absolute; top: max(.6rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: flex; gap: .15rem; }
+#hearts { position: absolute; top: max(.6rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .1rem; }
+#hearts > div:first-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .15rem; }
 #hearts svg { width: 1.75rem; height: 1.65rem; overflow: visible; }
-#hearts path { fill: #f0634a; stroke: #1d1830; stroke-width: 2.4; transition: fill .15s; }
-#hearts .off path { fill: #4b3560; }
+#hearts .number, #hearts span { color: #fff3c0; font-size: .95rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.3; -webkit-text-stroke: .25rem #1d1830; paint-order: stroke fill; }
+#hearts span { position: absolute; top: 100%; right: 0; font-size: 1.15rem; }
+#hearts .lost { color: #ff9a68; }
+#hearts .won { color: #cfe07c; }
+#hearts.low svg { animation: low .55s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+#hearts.low svg:nth-child(even) { animation-delay: -.3s; }
+@keyframes low { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@media (max-width: 600px) { #hearts > div:first-child { max-width: 9.4rem; } }
+@media (prefers-reduced-motion: reduce) { #hearts.low svg { animation: none; } }
 #stats:not([hidden]) { top: 3rem; }
 #punch { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12rem); width: 5rem; height: 5rem; padding: 0; border-radius: 50%; background: #f0634a; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #punch:active { transform: scale(.94); }

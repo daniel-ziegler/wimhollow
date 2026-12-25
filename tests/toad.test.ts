@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
+import { HERO } from '../src/rules/features/combat';
 import { actName, hitToad, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
 import { LANDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -15,7 +16,7 @@ function start(away: number, luck = 0.5) {
   const skip = () => {};
   const adventure = new Adventure(world, NEW_ADVENTURE, {
     now: () => now, random: () => luck, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
-    tell: (m: ServerMessage, to) => { if (m.t === 'news' && m.feature === 'toad') heard.push([m.news as unknown as ToadNews, to]); if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) hurts.push((m.news as { hearts: number }).hearts); if (m.t === 'say') said.push(m.text); },
+    tell: (m: ServerMessage, to) => { if (m.t === 'news' && m.feature === 'toad') heard.push([m.news as unknown as ToadNews, to]); if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) hurts.push((m.news as { health: number }).health); if (m.t === 'say') said.push(m.text); },
   }, true);
   const at = OPEN.spawn, ada = world.join('Ada', 0, { x: at.x, z: at.z + away, facing: 0 });
   wakeToad(adventure, at, true);
@@ -30,12 +31,12 @@ describe('the Wartlock', () => {
   it('smashes whoever stays in the circle, catches whoever walks out with its shockwave, and misses whoever dashes out', () => {
     const stays = start(2.2);
     stays.until('smash'); stays.step(TOAD.smash.lands * 20 + 1);
-    expect(stays.hurts[0]).toBe(5 - TOAD.smash.hearts);
+    expect(stays.hurts[0]).toBe(HERO.health - TOAD.smash.damage);
     const walks = start(2.2);
     walks.until('smash'); walks.step(TOAD.smash.aims * 20 + 1);
     walks.step(24, { dx: 1, dz: 0 });
     expect(walks.news('land')).toHaveLength(1);
-    expect(walks.hurts).toEqual([5 - TOAD.shock.hearts]);
+    expect(walks.hurts).toEqual([HERO.health - TOAD.shock.damage]);
     const dashes = start(2.2);
     dashes.until('smash'); dashes.step(TOAD.smash.aims * 20 + 4);
     for (const dash of [1, 2, 3, 4]) dashes.step(1, { dx: 1, dz: 0, dash });
@@ -48,13 +49,13 @@ describe('the Wartlock', () => {
     world.join('Ben', 0, { x: at.x, z: at.z - 1.9, facing: 0 });
     until('slash'); step(TOAD.slash.lands * 20 + 1);
     expect(actName(news('land')[0]!.act)).toBe('slash');
-    expect(hurts).toEqual([4]);
+    expect(hurts).toEqual([HERO.health - TOAD.slash.damage]);
   });
   it('throws a fireball that hurts a lot, can be sidestepped, and becomes three when it is weak', () => {
     const stays = start(8, 0.9);
     stays.until('fire'); stays.step(45);
     expect(stays.news('ball')).toHaveLength(1);
-    expect(stays.hurts[0]).toBe(5 - TOAD.fire.hearts);
+    expect(stays.hurts[0]).toBe(HERO.health - TOAD.fire.damage);
     const walks = start(8, 0.9);
     walks.until('fire'); walks.step(Math.round(TOAD.fire.aims * 20) + 3); walks.step(38, { dx: 1, dz: 0 });
     expect(walks.news('ball')).toHaveLength(1);
@@ -73,7 +74,7 @@ describe('the Wartlock', () => {
     adventure.joined(eve);
     expect(news('burn')).toMatchObject([{ x, z }]);
     adventure.moveTo(ada, x, z); step(2);
-    expect(hurts).toEqual([5 - TOAD.burn.hearts]);
+    expect(hurts).toEqual([HERO.health - TOAD.burn.damage]);
     adventure.moveTo(ada, 2, 2); step(TOAD.burn.lasts * 20);
     const before = hurts.length;
     adventure.moveTo(ada, x, z); step(1);
@@ -92,7 +93,7 @@ describe('the Wartlock', () => {
     const { adventure, ada, step, news } = start(6), boss = () => toadOf(adventure)!, bar = () => news('toad').at(-1)!.stagger;
     for (let i = 0; i < 6; i++) hitToad(adventure, ada, 6, 5);
     step(TOAD.calms.waits * 20 - 1); expect(boss().stagger).toBe(30);
-    step(41); expect(boss().stagger).toBeCloseTo(30 - 40 * 60 / 160, 0);
+    step(41); expect(boss().stagger).toBeCloseTo(30 - 40 * TOAD.stagger / (TOAD.calms.lasts * 20), 0);
     step(TOAD.calms.lasts * 20); expect(boss().stagger).toBe(0);
     for (let i = 0; i < TOAD.stagger / 5; i++) hitToad(adventure, ada, 6, 5);
     expect(bar()).toBe(1);

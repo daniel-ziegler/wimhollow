@@ -1,7 +1,7 @@
 // Players that the computer plays, to try a fight for several people alone. Only for a world that runs in this page (alone.ts).
 import type { Adventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
-import { isDown, WEAPONS, weaponOf } from '../rules/features/combat';
+import { HERO, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
 import { TOAD, toadOf, type ToadNews } from '../rules/features/toad';
 import type { ServerMessage } from '../rules/protocol';
 import type { Player, World } from '../rules/world';
@@ -82,6 +82,8 @@ export class Helpers {
       if (away > 0.5) { dx = (goal.x - me.x) / away; dz = (goal.z - me.z) / away; }
       if (alive && !busy && Math.hypot(alive.x - me.x, alive.z - me.z) < weapon.reach + TOAD.radius + 0.2) {
         adventure.receive(me, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(alive.x - me.x, alive.z - me.z), seen: now } });
+        // Too long after the last blow, the combo starts again, as it does in the rules.
+        if (now > h.freeAt + HERO.chain) h.blows = 0;
         h.freeAt = now + weapon.moves[h.blows++ % weapon.moves.length]!.time + 40;
       }
     }

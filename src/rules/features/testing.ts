@@ -1,6 +1,7 @@
 // Tools for trying things out, and a lamp that shows how a feature is made: it is added once, has a state, and changes with time.
 import { isItemId, isRecipeId, ITEM_IDS, RECIPE_IDS } from '../items';
-import { isThingKind, thingInfo } from '../things';
+import { isThingKind } from '../things';
+import { growHealth } from './combat';
 import type { Feature } from './feature';
 
 const LAMP_MS = 60_000, MOST_THINGS = 300;
@@ -22,20 +23,21 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, learn, empty, all, put, remove }) {
+  ask(adventure, player, { give, kit, learn, empty, all, put, remove, grow }) {
     if (isItemId(give)) adventure.give(player, { [give]: 1 });
+    if (kit === true) adventure.give(player, adventure.bag(player).builders_wand ? { branch: 40 } : { builders_wand: 1, branch: 40 });
     if (isRecipeId(learn)) adventure.learn(learn);
     if (all === true) {
       adventure.give(player, Object.fromEntries(ITEM_IDS.map((id, i) => [id, 1 + (i % 3)])));
       for (const id of RECIPE_IDS) adventure.learn(id);
     }
     if (empty === true) adventure.take(player, adventure.bag(player));
+    if (grow === true) growHealth(adventure, player);
     if (isThingKind(put)) {
       const x = player.x + Math.sin(player.facing) * 1.3, z = player.z + Math.cos(player.facing) * 1.3, spot = adventure.spotFor(put, x, z);
       if (spot && adventure.things.size < MOST_THINGS) {
         adventure.clearGround(spot.x, spot.z);
-        // Walls and doors go across the way you face.
-        adventure.add(put, spot.x, spot.z, 'turn' in thingInfo(put).state ? { turn: Math.abs(Math.round(player.facing / (Math.PI / 2))) % 2 } : {});
+        adventure.add(put, spot.x, spot.z, spot.turn === undefined ? {} : { turn: spot.turn });
       } else adventure.say(player, 'There’s no room in front of you.');
     }
     if (remove === true) {

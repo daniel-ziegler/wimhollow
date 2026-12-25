@@ -11,6 +11,6 @@
 #toad-bar.dizzy .stagger { height: .8rem; box-shadow: 0 0 0 2px #fff8e4; }
 #toad-bar.dizzy .stagger i { background: repeating-linear-gradient(115deg, #fff8e4 0 .5rem, #ffc94d .5rem 1rem); background-size: 100vw 100%; animation: stun .35s infinite alternate; }
 @keyframes stun { to { filter: brightness(1.15) saturate(1.3); } }
-/* On a phone it goes under the hearts, beside the buttons. */
-@media (max-width: 640px) { #toad-bar { top: calc(max(.6rem, env(safe-area-inset-top)) + 2.4rem); left: auto; right: .8rem; transform: none; width: 52vw; } }
+/* On a phone it goes under two rows of hearts and their number, beside the buttons. */
+@media (max-width: 640px) { #toad-bar { top: calc(max(.6rem, env(safe-area-inset-top)) + 5.1rem); left: auto; right: .8rem; transform: none; width: 52vw; } }
 #hud:has(#toad-bar:not([hidden])) #hint { display: none; }

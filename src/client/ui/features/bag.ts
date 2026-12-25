@@ -40,7 +40,7 @@ export const bag: StartScreen = app => {
   /** The slot in hand. */
   let hand: number | null = null, told: ItemId | null = null;
   /** Tells everyone what you hold. */
-  const tell = () => { const item = hand === null ? null : bar[hand] ?? null; if (item !== told) app.ask('bag', { hand: told = item }); };
+  const tell = () => { const item = hand === null ? null : bar[hand] ?? null; if (item !== told) app.ask('bag', { hand: told = item }); app.hold(item); };
   let open = false, page: 'items' | 'recipes' = 'items', group: Group = 'plants', shown: RecipeId | null = null, note = '';
   /** Tapped, and waiting for a tap on a slot. from is its slot if it came from the bar. */
   let picked: { item: ItemId; from: number | null } | null = null;
@@ -220,7 +220,7 @@ export const bag: StartScreen = app => {
   addEventListener('keydown', e => { if (open && !/^(KeyI|Escape|Digit[1-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation(); }, true);
 
   return {
-    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; show(false); },
+    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; app.hold(null); show(false); },
     changed() {
       const item = hand === null ? null : bar[hand] ?? null;
       // Used up, or put away with Escape.
@@ -233,6 +233,7 @@ export const bag: StartScreen = app => {
     key(code) {
       if (code === 'KeyI') { show(!open); return true; }
       if (code === 'Escape' && open) { show(false); return true; }
+      if (code === 'Escape' && hand !== null) { take(null); return true; }
       const slot = Number(/^Digit([1-9])$/.exec(code)?.[1] ?? 0) - 1;
       if (slot < 0 || slot >= SLOTS) return false;
       if (!open) take(slot); else if (picked) { move(picked.item, slot, picked.from !== null); picked = null; draw(); }
