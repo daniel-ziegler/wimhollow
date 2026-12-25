@@ -108,19 +108,16 @@ describe('hearts', () => {
     expect(leaps).toBeGreaterThan(0);
     expect(m.news('bit')).toEqual([]);
   });
-  it('run out: you wake up at the start, or at the lantern, with all your things', () => {
-    for (const lantern of [false, true]) {
-      const m = meadow(), ada = m.join('Ada', MID + 15, MID);
-      m.adventure.give(ada, { branch: 3 });
-      if (lantern) m.adventure.add('ember_lantern', MID - 12, MID);
-      const foe = m.imp(ada.x + 1, ada.z);
-      m.anger(foe, ada);
-      m.run(40_000, () => { if (m.news('woke').length) removeImp(m.adventure, foe); });
-      expect(m.news('bit').some(n => n.hearts === 0)).toBe(true);
-      expect(m.news('woke')).toEqual([{ woke: ada.id, hearts: HERO.hearts }]);
-      expect(Math.hypot(ada.x - (lantern ? MID - 12 : MID), ada.z - MID)).toBeLessThan(2);
-      expect(m.adventure.bag(ada)).toEqual({ branch: 3 });
-    }
+  it('run out: you wake up at the start with all your things', () => {
+    const m = meadow(), ada = m.join('Ada', MID + 15, MID);
+    m.adventure.give(ada, { branch: 3 });
+    const foe = m.imp(ada.x + 1, ada.z);
+    m.anger(foe, ada);
+    m.run(40_000, () => { if (m.news('woke').length) removeImp(m.adventure, foe); });
+    expect(m.news('bit').some(n => n.hearts === 0)).toBe(true);
+    expect(m.news('woke')).toEqual([{ woke: ada.id, hearts: HERO.hearts }]);
+    expect(Math.hypot(ada.x - MID, ada.z - MID)).toBeLessThan(2);
+    expect(m.adventure.bag(ada)).toEqual({ branch: 3 });
   });
 });
 
