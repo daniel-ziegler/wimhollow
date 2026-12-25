@@ -12,11 +12,14 @@ import { bare, join } from '../shapes';
 import type { Figure } from './figures';
 
 const { golds, corals, pinks } = COLORS, TAU = Math.PI * 2;
-const PETAL = 0x8fd0ec, DEEP = 0x4f9ccb, PALE = 0xe4f6fb, STEM = 0x9c4a5a, JOINT = 0xd9776a, LEAVES = 0x3f7f7c, IRIS = 0x8a4fb8, GLINT = 0xd9b0f5, BLUSH = 0xe9a0c4, ACID = 0xc9ec6b, POISON = 0xa45fdc;
+export const PETAL = 0x8fd0ec, DEEP = 0x4f9ccb, PALE = 0xe4f6fb;
+const STEM = 0x9c4a5a, JOINT = 0xd9776a, LEAVES = 0x3f7f7c, IRIS = 0x8a4fb8, GLINT = 0xd9b0f5, BLUSH = 0xe9a0c4, ACID = 0xc9ec6b, POISON = 0xa45fdc;
 /** The bell's size, how high it hangs, and where knees and feet may be, all in tiles. */
 const SIZE = 0.72, HIGH = 1.55, KNEE = 0.88, ARCH = 0.1, FOOT = { near: 0.72, rest: 0.8, far: 0.92, aside: 0.3 };
 /** Which way each stilt stands. The camera looks from (1, 1), and none of them ever stands in front of the face that looks at it. */
 const WAYS = [Math.PI / 4 + 1.2, Math.PI / 4 - 1.2, Math.PI / 4 + Math.PI];
+/** How much of its own color the poison covers at the most. */
+const TINT = 0.5;
 /** Seconds that a step takes, how far a foot is behind when it takes one, and how high it is lifted. */
 const STEP = 0.13, LAG = 0.1, LIFT = 0.16;
 
@@ -92,7 +95,7 @@ export const castAt = new Map<number, { from: number; opens: number }>();
 interface Hop { up: number; tall: number; feet: number; hot: number; purple: number; lean: number }
 /** The top of its reach, and the bottom of its slam. */
 const TOP = { up: 1.02, tall: 0.52, feet: 0.3 }, LOW = { up: -0.5, tall: -0.42 };
-/** It crouches deep, then reaches up in two pulls, each higher than the last, and turns purple from pull to pull. At the top it is purple all over and shakes. Then it slams down just as the cloud opens, and bounces until it is calm. */
+/** It crouches deep, then reaches up in two pulls, each higher than the last, and turns purple from pull to pull. At the top it is tinted purple all over and shakes. Then it slams down just as the cloud opens, and bounces until it is calm. */
 function hopAt(now: number, { from, opens }: { from: number; opens: number }): Hop | null {
   const v = (now - opens) / 1000, mix = (a: number, b: number, t: number) => a + (b - a) * t;
   if (v > 1.1) return null;
@@ -191,7 +194,9 @@ export class BellstiltFigure implements Figure {
     const blink = 1.6 - sinceHit * 11;
     this.flash.color.set(blink > hot ? golds[3] : this.hop.purple && this.hop.hot >= at.hot ? POISON : state === 'wind' || state === 'pounce' || state === 'chase' || state === 'tired' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     const purple = this.hop.purple > 0 && blink <= hot && this.hop.hot >= at.hot;
-    this.blush.color.copy(this.flash.color); this.blush.opacity = this.flash.opacity * (purple ? 0.25 : 1);
+    // The poison only tints it, so that its petals, veins and face still show.
+    if (purple) this.flash.opacity *= TINT;
+    this.blush.color.copy(this.flash.color); this.blush.opacity = this.flash.opacity * (purple ? 0.45 : 1);
     this.flash.visible = this.blush.visible = this.flash.opacity > 0.01;
   }
 

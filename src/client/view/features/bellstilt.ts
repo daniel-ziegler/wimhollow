@@ -6,12 +6,11 @@ import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { petal, piece } from '../face';
 import { Batch, SOLID } from '../ink';
-import { COLORS } from '../palette';
 import { bare, join, part } from '../shapes';
-import { castAt, shotAt } from './bellstilt-figure';
+import { castAt, DEEP, PALE, PETAL, shotAt } from './bellstilt-figure';
 import type { FeatureView, Scene } from './scene';
 
-const { golds, pinks, } = COLORS, { speed: SPEED, flies: FLIES } = BELLSTILT.petal, TAU = Math.PI * 2, SIDES = 96;
+const { speed: SPEED, flies: FLIES } = BELLSTILT.petal, TAU = Math.PI * 2, SIDES = 96;
 const PUFFS = 88;
 /** The poison is gone from the rules at its end, so it thins out a little before. */
 const OPENS = 260, FADES = 900, SPLASH = 380;
@@ -22,20 +21,22 @@ interface Puff { way: number; away: number; size: number; /** It thins out soone
 interface Cloud { x: number; z: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
 
 /** A heap of balls with a bright top, like a little thundercloud. They are drawn as one, so only the heap gets an ink line inside and out. */
-const LILAC = [0x9a72c4, 0xb48bd8, 0xcfaeea] as const, ACID = 0xc9ec6b;
+const LILAC = [0x9a72c4, 0xb48bd8, 0xcfaeea] as const, ACID = 0xc9ec6b, VENOM = 0xa45fdc;
 const puff = () => join([[0, 0.1, 0, 1, 1], [0.85, -0.2, 0.25, 0.72, 0], [-0.8, -0.18, 0.3, 0.7, 0], [0.1, -0.25, 0.85, 0.68, 0], [-0.15, -0.2, -0.8, 0.7, 0], [0.38, 0.62, 0.1, 0.62, 2], [-0.42, 0.5, 0.2, 0.5, 2]].map(([x, y, z, r, c]) => part(new THREE.IcosahedronGeometry(r!, 2), LILAC[c as 0], x!, y!, z!)));
-/** A curled petal of the bell, in pink, so that it stands out from the forest. It flies along +z with its tip first. */
+/** A curled petal, as blue as the bell it comes from, with a drop of poison at its end. It flies along +z with its tip first. */
 const dart = () => join([
-  piece(petal(12, 8), pinks[1], [0, 0, -0.35], [Math.PI / 2, 0, 0], [0.23, 0.7, 0.07]),
-  bare(piece(petal(10, 6), golds[3], [0, 0.035, -0.24], [Math.PI / 2, 0, 0], [0.08, 0.46, 0.05])), bare(piece(petal(10, 6), golds[3], [0, -0.035, -0.24], [Math.PI / 2, 0, 0], [0.08, 0.46, 0.05])),
-  piece(new THREE.IcosahedronGeometry(1, 2), ACID, [0, 0, -0.33], [0, 0, 0], [0.1, 0.1, 0.1]),
+  piece(petal(12, 8), PETAL, [0, 0, -0.35], [Math.PI / 2, 0, 0], [0.23, 0.7, 0.07]),
+  ...[1, -1].flatMap(s => [bare(piece(petal(10, 6), DEEP, [0, s * 0.03, -0.28], [Math.PI / 2, 0, 0], [0.13, 0.54, 0.05])), bare(piece(petal(10, 6), PALE, [0, s * 0.045, -0.2], [Math.PI / 2, 0, 0], [0.05, 0.38, 0.05]))]),
+  piece(new THREE.IcosahedronGeometry(1, 2), VENOM, [0, 0, -0.33], [0, 0, 0], [0.11, 0.11, 0.11]),
 ]);
 /** How high petals fly. */
-const HEIGHT = 0.7;
+const HEIGHT = 0.7, DART = 0.86;
+/** A puff comes out every so many tiles, and is gone when the petal is this far ahead. */
+const PUFFED = 0.17, TRAIL = 1.7;
 interface Dart { x: number; z: number; dir: number; at: number }
 const SLAM = 460;
 const ring = () => part(new THREE.TorusGeometry(1, 0.07, 6, 48).rotateX(Math.PI / 2), 0xb48bd8);
-const bubble = () => part(new THREE.IcosahedronGeometry(1, 2), ACID);
+const bubble = () => part(new THREE.IcosahedronGeometry(1, 2), ACID), fume = () => part(new THREE.IcosahedronGeometry(1, 2), VENOM);
 
 /** Thin wisps that drift between the puffs, in flat color with a torn edge. They have no outline of their own. */
 const MIST = {
@@ -51,7 +52,7 @@ void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uT
 };
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), clouds = new Map<number, Cloud>(), puffs = new Batch(puff(), true), bubbles = new Batch(bubble(), true), petals = new Batch(dart(), true), darts = new Map<number, Dart>(), sick = new Map<number, number>();
+  const group = new THREE.Group(), clouds = new Map<number, Cloud>(), puffs = new Batch(puff(), true), bubbles = new Batch(bubble(), true), fumes = new Batch(fume(), true), petals = new Batch(dart(), true), darts = new Map<number, Dart>(), sick = new Map<number, number>();
   // Where one has slammed down: a ring runs out over the ground, and drops of poison and dust fly.
   let slams: { id: number; x: number; z: number; at: number; told: boolean }[] = [];
   const rings = new Batch(ring(), true), dusts = new Batch(part(new THREE.IcosahedronGeometry(1, 1), 0xf3e3c0), true);
@@ -114,15 +115,18 @@ function live(game: Game): Scene {
     frame(now) {
       const busy = clouds.size + darts.size + sick.size + splashes.length + slams.length > 0;
       if (!busy && !shown) return;
-      const lumps: THREE.Matrix4[] = [], balls: THREE.Matrix4[] = [], flying: THREE.Matrix4[] = [];
+      const lumps: THREE.Matrix4[] = [], balls: THREE.Matrix4[] = [], flying: THREE.Matrix4[] = [], smoke: THREE.Matrix4[] = [];
       for (const [id, d] of darts) {
         const age = (now - d.at) / 1000, far = age * SPEED;
         // Its end was lost on the way.
         if (far > FLIES + 1) { darts.delete(id); continue; }
         const x = d.x + Math.sin(d.dir) * far, z = d.z + Math.cos(d.dir) * far, grown = 0.5 + 0.5 * clamp(age / 0.1);
-        flying.push(new THREE.Matrix4().compose(spot.set(x, HEIGHT, z), turn.setFromEuler(new THREE.Euler(0, d.dir, age * 9, 'YXZ')), scale.setScalar(grown)));
-        // Drops of poison that stay behind it.
-        for (let i = 1; i <= 4; i++) { const back = 0.22 + i * 0.19; if (back < far + 0.2) balls.push(matrix(x - Math.sin(d.dir) * back, HEIGHT + Math.sin(now / 90 + i * 2) * 0.05, z - Math.cos(d.dir) * back, 0, 0.075 * (1 - i * 0.17))); }
+        flying.push(new THREE.Matrix4().compose(spot.set(x, HEIGHT, z), turn.setFromEuler(new THREE.Euler(0, d.dir, age * 9, 'YXZ')), scale.setScalar(grown * DART)));
+        // Puffs of poison that it leaves hanging in the air. Each stays where it came out, drifts up and shrinks away.
+        for (let i = Math.floor(far / PUFFED); i >= 0 && i > (far - TRAIL) / PUFFED; i--) {
+          const at = i * PUFFED, t = (far - at) / TRAIL, side = Math.sin(i * 2.4 + d.at) * 0.1 * (0.4 + t), size = (0.075 + 0.04 * ((i * 0.618) % 1)) * smooth(clamp(t * 6)) * (1 - t * t);
+          if (size > 0.006) smoke.push(matrix(d.x + Math.sin(d.dir) * (at - 0.3) + Math.cos(d.dir) * side, HEIGHT + Math.cos(i * 1.9) * 0.05 + t * 0.22, d.z + Math.cos(d.dir) * (at - 0.3) - Math.sin(d.dir) * side, 0, size));
+        }
       }
       const round: THREE.Matrix4[] = [], dust: THREE.Matrix4[] = [];
       slams = slams.filter(s => now - s.at < SLAM);
@@ -139,7 +143,7 @@ function live(game: Game): Scene {
       splashes = splashes.filter(s => now - s.at < SPLASH);
       for (const s of splashes) {
         const t = (now - s.at) / SPLASH, out = out3(t) * 0.55 * s.size;
-        for (let i = 0; i < 8; i++) { const way = (i / 8) * TAU + s.x; balls.push(matrix(s.x + Math.sin(way) * out, HEIGHT * (1 - t * t) + 0.25 * Math.sin(Math.PI * t) * (i % 2), s.z + Math.cos(way) * out, 0, 0.09 * s.size * (1 - t) + 0.001)); }
+        for (let i = 0; i < 8; i++) { const way = (i / 8) * TAU + s.x; smoke.push(matrix(s.x + Math.sin(way) * out, HEIGHT * (1 - t * t) + 0.25 * Math.sin(Math.PI * t) * (i % 2), s.z + Math.cos(way) * out, 0, 0.09 * s.size * (1 - t) + 0.001)); }
       }
       for (const [who, until] of sick) {
         const at = game.people.get(who)?.shown;
@@ -172,7 +176,7 @@ function live(game: Game): Scene {
           if (size > 0.006) balls.push(matrix(c.x + Math.sin(way) * away, 0.1 + t * 1.15, c.z + Math.cos(way) * away, 0, size));
         }
       }
-      for (const [batch, list] of [[puffs, lumps], [bubbles, balls], [petals, flying], [rings, round], [dusts, dust]] as const) { if (!batch.group.parent) group.add(batch.group); batch.place(list); }
+      for (const [batch, list] of [[puffs, lumps], [bubbles, balls], [fumes, smoke], [petals, flying], [rings, round], [dusts, dust]] as const) { if (!batch.group.parent) group.add(batch.group); batch.place(list); }
       shown = busy;
     },
   };
