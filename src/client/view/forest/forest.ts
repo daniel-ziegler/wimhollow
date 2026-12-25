@@ -15,6 +15,7 @@ import { HollowThings } from './hollow-things';
 import { Ripples } from './ripples';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
 import { stanceOf, trunkCovers } from './trunks';
+import { Unseen } from './unseen';
 import { usualSettings, type ForestSettings } from './style';
 
 const DOTS = 4; // points of the ground map along each tile
@@ -24,6 +25,7 @@ const GROW_EACH_FRAME = 1;
 const FALL_SECONDS = 0.9;
 const TREE_HEIGHT = 9.5; // a tall tree, for finding what can be seen
 const UP = new THREE.Vector3(0, 1, 0);
+const PLACE = new THREE.Vector3(), TURN = new THREE.Quaternion(), ABOUT = new THREE.Quaternion(), SIZE = new THREE.Vector3(); // for `put`
 const OPEN_SECONDS = 0.25, CLOSE_SECONDS = 0.5;
 const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop can hide
 
@@ -69,6 +71,7 @@ export class ForestView implements LandView {
   private readonly place: THREE.DataTexture;
   private readonly hollow: HollowThings | null;
   private readonly ripples: Ripples;
+  private readonly unseen: Unseen;
   /** How far the treetops are open around you, from 0 to 1, and whether they are opening. */
   private open = 0;
   private hidden = false;
@@ -112,6 +115,11 @@ export class ForestView implements LandView {
       mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
       this.stands.push({ shape, version, mesh }); this.group.add(mesh);
     });
+    this.unseen = new Unseen(item => {
+      const kind = shapeOf(item), shape = kind === 'oak' ? 'trunk' : kind === 'rock' || kind === 'hollowrock' ? kind : null;
+      return shape && { shape: this.shapes[shape][this.version(item, shape)]!, place: out => this.put(out, shape, item) };
+    });
+    this.group.add(this.unseen.group);
   }
 
   /** Where the sun reaches the ground, for lighting everything else that stands here. */
@@ -277,6 +285,7 @@ export class ForestView implements LandView {
 
     v.uBeds.value.forEach((spot, i) => { const bed = look.beds[i]; if (bed) spot.set(bed.x, bed.z, bed.lie); else spot.z = 0; });
 
+    this.unseen.frame(this.land, me);
     this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
 
     const { x, z } = look.focus;
@@ -343,11 +352,19 @@ export class ForestView implements LandView {
     return Math.max(Math.abs(across) - look.wide / 2 - radius, upward - look.tall / 2 - flat, -upward - look.tall / 2 - flat - height * this.up.y);
   }
 
+  /** Where one of them stands and how big it is. tilt: how far it has fallen, from 0 to 1. */
+  private put(out: THREE.Matrix4, shape: Shape, item: Scenery, tilt = 0) {
+    const shrink = tilt > 0.8 ? Math.max(0.01, (1 - tilt) / 0.2) : 1;
+    TURN.setFromAxisAngle(this.away, tilt * 1.5); SIZE.setScalar(item.size * shrink);
+    if (shape === 'trunk' || shape === 'stump') { const own = stanceOf(item); TURN.multiply(ABOUT.setFromAxisAngle(UP, own.turn)); SIZE.x *= own.thick; SIZE.z *= own.thick; }
+    return out.compose(PLACE.set(item.x, 0, item.z), TURN, SIZE);
+  }
+
   /** Puts every tree, bush and rock that can be seen in its place. */
   private arrange(look: Look) {
     this.stale = false;
     this.drawnAt = { x: look.focus.x, z: look.focus.z, wide: look.wide, tall: look.tall };
-    const spot = new THREE.Matrix4(), place = new THREE.Vector3(), turn = new THREE.Quaternion(), about = new THREE.Quaternion(), size = new THREE.Vector3();
+    const spot = new THREE.Matrix4();
     const lists = new Map<string, { item: Scenery; tilt: number }[]>();
     const add = (shape: Shape, item: Scenery, tilt = 0) => {
       const key = shape + this.version(item, shape), list = lists.get(key);
@@ -368,10 +385,8 @@ export class ForestView implements LandView {
       list.sort((a, b) => b.item.x + b.item.z - a.item.x - a.item.z);
       mesh.count = Math.min(list.length, mesh.instanceMatrix.count);
       for (let i = 0; i < mesh.count; i++) {
-        const { item, tilt } = list[i]!, shrink = tilt > 0.8 ? Math.max(0.01, (1 - tilt) / 0.2) : 1;
-        turn.setFromAxisAngle(this.away, tilt * 1.5); size.setScalar(item.size * shrink);
-        if (shape === 'trunk' || shape === 'stump') { const own = stanceOf(item); turn.multiply(about.setFromAxisAngle(UP, own.turn)); size.x *= own.thick; size.z *= own.thick; }
-        mesh.setMatrixAt(i, spot.compose(place.set(item.x, 0, item.z), turn, size));
+        const { item, tilt } = list[i]!;
+        mesh.setMatrixAt(i, this.put(spot, shape, item, tilt));
       }
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
@@ -410,7 +425,7 @@ export class ForestView implements LandView {
   dispose() {
     this.forget();
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
-    this.hollow?.dispose();
+    this.hollow?.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose();
     this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.groundShape.dispose(); this.card.dispose();
