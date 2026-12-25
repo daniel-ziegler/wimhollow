@@ -1,0 +1,76 @@
+// What people wear: a weapon in the main hand, boots and a pendant. What a worn item does is decided by whoever asks wornBy().
+// A slot only points at an item, like the bar does: it stays in the bag, and the slot is empty once it leaves there.
+import type { Adventure } from '../adventure';
+import { isItemId, itemInfo, listItems, NOTHING_WORN, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
+import type { Player } from '../world';
+import type { Feature } from './feature';
+
+/** What a browser hears about its own slots, or that this item was just given to them. */
+export type GearNews = { worn: Worn } | { found: ItemId };
+
+const noteOf = (adventure: Adventure, player: Player) => `gear:${adventure.key(player)}`;
+/** Who was given their first boots, so that boots put away in a chest don't come back as a second pair. */
+const bootsOf = (adventure: Adventure, player: Player) => `gear:boots:${adventure.key(player)}`;
+const slotOf = (item: ItemId): WearSlot | undefined => itemInfo(item).wear;
+
+/** What each person wore, and what was in their bag then. */
+const known = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn }>();
+
+function read(adventure: Adventure, player: Player): Worn | null {
+  const kept = adventure.recall(noteOf(adventure, player)) as Record<string, unknown> | undefined;
+  if (!kept) return null;
+  // Skips items that this version of the game doesn't know, or that go elsewhere now.
+  const at = (slot: WearSlot) => { const item = kept[slot]; return isItemId(item) && slotOf(item) === slot ? item : null; };
+  return { weapon: at('weapon'), boots: at('boots'), pendant: at('pendant') };
+}
+function wear(adventure: Adventure, player: Player, worn: Worn) {
+  known.set(player, { bag: adventure.bag(player), worn });
+  adventure.remember(noteOf(adventure, player), { ...worn });
+  adventure.news('gear', { worn: { ...worn } }, player);
+  player.boots = worn.boots ? itemInfo(worn.boots).dash ?? null : null;
+}
+
+/** What someone wears right now. Anything new goes into its slot by itself if that is empty. */
+export function wornBy(adventure: Adventure, player: Player): Worn {
+  const bag = adventure.bag(player), last = known.get(player);
+  if (last?.bag === bag) return last.worn;
+  const kept = last?.worn ?? read(adventure, player), worn: Record<WearSlot, ItemId | null> = { ...(kept ?? NOTHING_WORN) };
+  for (const slot of WEAR_SLOTS) if (worn[slot] && !bag[worn[slot]]) worn[slot] = null;
+  // Someone from before there were slots puts on what they have. Later only what is new, so that a slot emptied on purpose stays empty.
+  for (const [item] of listItems(bag)) {
+    const slot = slotOf(item);
+    if (slot && !worn[slot] && (last ? !last.bag[item] : !kept)) worn[slot] = item;
+  }
+  if (WEAR_SLOTS.some(slot => worn[slot] !== (kept ?? NOTHING_WORN)[slot])) wear(adventure, player, worn);
+  else known.set(player, { bag, worn: kept ?? NOTHING_WORN });
+  return known.get(player)!.worn;
+}
+
+/** The chest with the wand's recipe holds leather boots for everyone, also for those who come after it was opened. */
+function firstBoots(adventure: Adventure, player: Player) {
+  if (!adventure.knows('builders_wand') || adventure.recall(bootsOf(adventure, player))) return;
+  adventure.remember(bootsOf(adventure, player), true);
+  adventure.give(player, { leather_boots: 1 });
+  adventure.news('gear', { found: 'leather_boots' }, player);
+}
+
+export const gear: Feature = {
+  joined(adventure, player) {
+    const worn = wornBy(adventure, player);
+    player.boots = worn.boots ? itemInfo(worn.boots).dash ?? null : null;
+    adventure.news('gear', { worn: { ...worn } }, player);
+  },
+  step(adventure) {
+    for (const player of adventure.players.values()) { firstBoots(adventure, player); wornBy(adventure, player); }
+  },
+  /** wear: an item to put on, in place of what was there. off: a slot to empty. */
+  ask(adventure, player, { wear: item, off }) {
+    const worn = wornBy(adventure, player);
+    if (isItemId(item)) {
+      const slot = slotOf(item);
+      if (slot && adventure.bag(player)[item] && worn[slot] !== item) wear(adventure, player, { ...worn, [slot]: item });
+    }
+    const slot = WEAR_SLOTS.find(s => s === off);
+    if (slot && worn[slot]) wear(adventure, player, { ...worn, [slot]: null });
+  },
+};

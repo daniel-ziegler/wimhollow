@@ -4,6 +4,7 @@ import { Dash } from '../src/client/dash';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { DASH, STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { addFoe, HERO, hurtPlayer, WEAPONS } from '../src/rules/features/combat';
+import { ITEMS, NOTHING_WORN } from '../src/rules/items';
 import { Land, type Move } from '../src/rules/land';
 import type { WorldMap } from '../src/rules/map';
 import { parseClientMessage, type ServerMessage } from '../src/rules/protocol';
@@ -11,14 +12,17 @@ import { World, type Player } from '../src/rules/world';
 
 const SIZE = 40, MID = 20.5, FAR = DASH.steps.reduce<number>((a, b) => a + b, 0);
 const meadow = (water: number[] = []): WorldMap => ({ size: SIZE, scenery: [], spawn: { x: MID, z: MID }, tiles: Array.from({ length: SIZE * SIZE }, (_, i) => (water.includes(i % SIZE) ? 'water' : 'grass')) });
+const BOOTS = ITEMS.leather_boots.dash;
 const EAST = DASH.steps.map((_, i): Move => ({ dx: 1, dz: 0, dash: i + 1 }));
 
-function game(map = meadow()) {
+function game(map = meadow(), boots = true) {
   let now = 1e12;
   const world = new World(map), told: ServerMessage[] = [], keep = () => {};
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.99, tell: m => { told.push(m); }, cleared: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, false);
   const ada = world.join('Ada', 0, { x: MID, z: MID, facing: 0 });
   adventure.joined(ada);
+  if (boots) adventure.give(ada, { leather_boots: 1 });
+  adventure.step();
   let seq = 0;
   const send = (p: Player, moves: Move[]) => world.receive(p, seq += moves.length, moves);
   const run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; world.step(STEP_MS); adventure.step(); } };
@@ -40,10 +44,17 @@ describe('a dash', () => {
     let from = g.ada.x;
     g.send(g.ada, EAST); g.run(1000);
     expect(g.ada.x - from).toBeCloseTo(step * DASH.steps.length, 5); // only walked
-    g.run(DASH.recharge - 2000);
+    g.run(BOOTS.recharge - 2000);
     from = g.ada.x;
     g.send(g.ada, EAST); g.run(400);
     expect(g.ada.x - from).toBeCloseTo(FAR, 5);
+  });
+  it('needs boots', () => {
+    const g = game(meadow(), false), dash = new Dash({ worn: NOTHING_WORN });
+    g.send(g.ada, EAST); g.run(400);
+    expect(g.ada.x - MID).toBeCloseTo(DASH.steps.length * WALK_SPEED * STEP_MS / 1000, 5);
+    dash.want(1000);
+    expect(dash.start(1000, null, 0)).toBe(false);
   });
   it('can’t begin in the middle, or make steps longer', () => {
     const g = game();
@@ -94,13 +105,13 @@ describe('a dash', () => {
 
 describe('your own browser', () => {
   it('dashes the way you walk, or face, and waits for the charge', () => {
-    const dash = new Dash();
+    const dash = new Dash({ worn: { ...NOTHING_WORN, boots: 'leather_boots' } });
     expect(dash.start(1000, null, 0)).toBe(false);
     dash.want(1000);
     expect(dash.start(1000, null, Math.PI / 2)).toBe(true);
     const steps = []; while (dash.active) steps.push(dash.step());
     expect(steps).toEqual(EAST);
-    dash.frame(DASH.recharge - 100); dash.want(5000);
+    dash.frame(BOOTS.recharge - 100); dash.want(5000);
     expect(dash.start(5000, null, 0)).toBe(false);
     dash.frame(100);
     // Pressed a moment too early still counts.

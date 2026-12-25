@@ -19,6 +19,7 @@ function start(away: number, luck = 0.5) {
     tell: (m: ServerMessage, to) => { if (m.t === 'news' && m.feature === 'toad') heard.push([m.news as unknown as ToadNews, to]); if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) hurts.push((m.news as { health: number }).health); if (m.t === 'say') said.push(m.text); },
   }, true);
   const at = OPEN.spawn, ada = world.join('Ada', 0, { x: at.x, z: at.z + away, facing: 0 });
+  adventure.give(ada, { leather_boots: 1 });
   wakeToad(adventure, at, true);
   let seq = 0;
   const step = (count = 1, move?: { dx: number; dz: number; dash?: number }) => { for (let i = 0; i < count; i++) { now += STEP_MS; if (move) world.receive(ada, ++seq, [move]); world.step(STEP_MS); adventure.step(); } };

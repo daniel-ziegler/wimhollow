@@ -4,6 +4,7 @@ import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPE
 import { Leaves, star } from '../leaves';
 import { picture, SATCHEL } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
+import { gearSlots, slotFor } from './gear';
 import './bag.css';
 import { DEV, side, type StartScreen } from './screen';
 
@@ -109,9 +110,9 @@ export const bag: StartScreen = app => {
   function items() {
     const mine = listItems(game.bag).filter(([item]) => itemInfo(item).group === group);
     return `<nav aria-label="Kinds of items">${Object.entries(GROUPS).map(([id, name]) => `<button type="button" data-at="group-${id}" data-group="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === group}">${ICONS[id as Group]}</button>`).join('')}</nav>
-      <section><h2>${GROUPS[group]}</h2><div class="pockets">${mine.map(([item, n]) => {
+      <section class="with-gear"><h2>${GROUPS[group]}</h2>${gearSlots(game.worn, picked?.item ?? null)}<div class="pockets">${mine.map(([item, n]) => {
         const at = bar.indexOf(item);
-        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}</button>`;
+        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
       }).join('')}${empty(mine.length, POCKETS)}</div></section>`;
   }
   function recipes() {
@@ -121,7 +122,7 @@ export const bag: StartScreen = app => {
       return `<button type="button" class="pocket ${on ? 'chosen' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-pressed="${on}">${mark ? GLOW : ''}${picture(makes, true)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Selected</em>' : ''}</button>`;
     }).join('')}${empty(known.length, RECIPE_POCKETS)}</div></section>`;
   }
-  const hint = () => note || (picked ? `Choose a slot for ${ITEMS[picked.item].name}.`
+  const hint = () => note || (picked ? slotFor(picked.item) ? `Choose the lit slot to wear the ${ITEMS[picked.item].name}.` : `Choose a slot for ${ITEMS[picked.item].name}.`
     : page === 'recipes' ? (game.recipes.size ? `${chosen.length} of ${MOST_CHOSEN} selected` : 'You don’t know any recipes yet.')
     : listItems(game.bag).length ? touch ? 'Tap an item, then a slot.' : 'Drag an item to one of your nine slots.' : 'Your bag is empty.');
 
@@ -182,6 +183,8 @@ export const bag: StartScreen = app => {
     if (hand !== null && bar[hand] !== held) take(null);
     app.ask('bag', { item, slot, swap });
   }
+  /** Puts an item on, if it belongs in that slot. */
+  function wear(item: ItemId, slot: string) { if (slotFor(item) === slot) app.ask('gear', { wear: item }); }
   /** Takes a slot in hand, or puts it away if it was in hand already. */
   function take(slot: number | null) {
     const item = slot === null ? null : bar[slot] ?? null;
@@ -214,7 +217,10 @@ export const bag: StartScreen = app => {
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (isRecipeId(data.recipe)) { shown = data.recipe; if (!touch) { choose(data.recipe); return; } }
     else if (isItemId(data.item)) picked = picked?.item === data.item ? null : { item: data.item, from: null };
-    else if (data.slot) {
+    else if (data.wear) {
+      if (picked) wear(picked.item, data.wear); else if (Object.values(game.worn).some(item => item && slotFor(item) === data.wear)) app.ask('gear', { off: data.wear });
+      picked = null;
+    } else if (data.slot) {
       const slot = Number(data.slot), item = bar[slot] ?? null;
       if (picked) { move(picked.item, slot, picked.from !== null); picked = null; } else if (item) picked = { item, from: slot };
     } else { picked = null; if (touch) shown = null; }
@@ -237,7 +243,7 @@ export const bag: StartScreen = app => {
     const from = data.slot ? Number(data.slot) : null, item = from === null ? data.item : bar[from];
     if (isItemId(item)) drag = { item, from, id: e.pointerId, x: e.clientX, y: e.clientY, moving: false };
   });
-  const slotAt = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#bag [data-slot]') ?? null;
+  const slotAt = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#bag :is([data-slot], [data-wear])') ?? null;
   const light = (slot: HTMLElement | null) => { for (const s of pack.querySelectorAll('.slot')) s.classList.toggle('over', s === slot); };
   addEventListener('pointermove', e => {
     if (drag?.id !== e.pointerId) return;
@@ -259,7 +265,7 @@ export const bag: StartScreen = app => {
     if (!moving) return;
     swallow = true; // The click that follows a drag means nothing.
     setTimeout(() => { swallow = false; });
-    if (slot) move(item, Number(slot.dataset.slot), from !== null); else if (from !== null) move(null, from);
+    if (slot?.dataset.wear) wear(item, slot.dataset.wear); else if (slot) move(item, Number(slot.dataset.slot), from !== null); else if (from !== null) move(null, from);
     draw();
   });
   addEventListener('pointercancel', e => { if (drag?.id === e.pointerId) { drop(); draw(); } });
