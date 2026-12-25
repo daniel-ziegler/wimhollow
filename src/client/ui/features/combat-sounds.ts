@@ -83,6 +83,9 @@ export class FightSounds {
       // The Grumblehive: a gurgle that rises while it swells, then a wet plop and quick little feet.
       case 'swell': [0, 0.13, 0.25, 0.36, 0.46, 0.55, 0.63, 0.7].forEach((d, i) => tone(t + d, 0.09, (110 + i * 24) * p, 190 + i * 45, 0.24, 'triangle')); break;
       case 'scoot': tone(t, 0.2, 420, 70, 0.7); hiss(t, 0.28, 900, 220, 0.6, 0.02); for (let i = 0; i < 8; i++) tone(t + 0.26 + i * 0.09, 0.05, (i % 2 ? 300 : 250) * p, 170, 0.14, 'triangle'); break;
+      // A low mumble from inside a shell, and the roar that begins the fight.
+      case 'grumble': [0, 0.13, 0.27, 0.42, 0.6].forEach((d, i) => tone(t + d, 0.15, (82 - i * 5) * p, 58 - i * 4, 0.5, 'sawtooth')); hiss(t, 0.7, 240, 130, 0.35, 0.05); break;
+      case 'roar': tone(t, 1.1, 150, 46, 0.7, 'sawtooth'); tone(t, 1.0, 98, 38, 0.8, 'square'); hiss(t, 1.0, 900, 180, 0.8, 0.08); tone(t, 0.5, 90, 30, 1); break;
       case 'sprout': break;
     }
   }
