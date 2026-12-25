@@ -8,15 +8,13 @@ import { fireballsOf } from '../../fireball';
 import type { Game } from '../../game';
 import { Fire } from '../fire';
 import { Batch } from '../ink';
-import { FlatBall, slivers, Sparks } from './fireball-looks';
+import { FlatBall, shed, slivers, Sparks } from './fireball-looks';
 import { FIGURES } from './figures';
 import type { FeatureView, Scene } from './scene';
 
 const HIGH = 0.72;
 /** What it hits is covered in flames for this many seconds, and they die down in the last part of it. */
 const BURNS = 1.05, DIES = 0.55;
-/** How many small sparks come off it in a second. */
-const SHEDS = 9;
 /** The throw: the free hand shoots out, stays there for a moment and comes back. In milliseconds. */
 const OUT = 70, HOLD = 210, OVER = 400;
 
@@ -86,11 +84,7 @@ function live(game: Game): Scene {
         if ((ball.age += seconds) * FIREBALL.speed > FIREBALL.range + 4) { drop(id); continue; }
         if (ball.age * FIREBALL.speed <= FIREBALL.range) { ball.x += Math.sin(ball.way) * long; ball.z += Math.cos(ball.way) * long; }
         ball.flat.show(ball.x, HIGH, ball.z, ball.age); fire.glow({ x: ball.x, y: HIGH, z: ball.z }, 0.7);
-        // Here and there a small spark comes off its tail and falls.
-        if (ball.age > 0.08 && Math.random() < SHEDS * seconds) {
-          const s = Math.sin(ball.way), c = Math.cos(ball.way), v = FIREBALL.speed * (0.25 + Math.random() * 0.25), side = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 1.2);
-          fire.ember({ x: ball.x - s * 0.7, y: HIGH, z: ball.z - c * 0.7 }, s * v + c * side, 1 + Math.random() * 1.8, c * v - s * side);
-        }
+        if (ball.age > 0.08) shed(fire, { x: ball.x, y: HIGH, z: ball.z }, { x: Math.sin(ball.way), y: 0, z: Math.cos(ball.way) }, FIREBALL.speed, seconds);
       }
       for (const [who, { at, dir }] of mine.casts) {
         const person = game.people.get(who), ms = now - at;

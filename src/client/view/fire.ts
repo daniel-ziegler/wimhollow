@@ -1,12 +1,12 @@
 // Living fire. Hundreds of small soft puffs of heat are thrown off, rise and swirl. They are added up into one picture of heat, and a last
 // step turns that heat into flat flame colors, torn by moving noise, so that separate puffs melt into tongues of flame.
 //
-// Every picture: say what burns (`ball`, `hold`, `ground`), then call `update`. `burst` and `wrap` are called once and burn out by themselves.
+// Every picture: say what burns (`hold`, `cling`, `ground`), then call `update`. `burst` and `wrap` are called once and burn out by themselves.
 import * as THREE from 'three';
 
 const MOST = 1500, LIGHTS = 8, WRAP = 1.05;
-/** How the flames behave. rate: puffs a second. keep: how much of a ball's speed a puff keeps. tear: how ragged they are. bands: 0 is smooth, 1 is flat color with a dark edge. */
-const LOOK = { rate: 230, life: [0.24, 0.6], size: [0.18, 0.29], heat: 0.33, keep: 0.36, rise: 7, swirl: 12, core: 0.3, sparks: 14, tear: 1.05, bands: 0.8 } as const;
+/** How the flames behave. rate: puffs a second. tear: how ragged they are. bands: 0 is smooth, 1 is flat color with a dark edge. */
+const LOOK = { rate: 230, life: [0.24, 0.6], size: [0.18, 0.29], heat: 0.33, rise: 7, swirl: 12, core: 0.3, tear: 1.05, bands: 0.8 } as const;
 /** A calmer fire: fewer sparks, less torn, and it swirls less. Shares of LOOK. */
 const CALM = { sparks: 0.25, tear: 0.5, swirl: 0.45 } as const, FULL = { sparks: 1, tear: 1, swirl: 1 } as const;
 interface At { readonly x: number; readonly y: number; readonly z: number }
@@ -87,20 +87,9 @@ export class Fire {
     this.mesh.onBeforeRender = (renderer, _, camera) => this.drawHeat(renderer, camera as THREE.OrthographicCamera);
   }
 
-  /** A ball of fire that flew from one spot to the next since the last picture. */
-  ball(from: At, to: At, seconds: number, size: number) {
-    const vx = (to.x - from.x) / Math.max(seconds, 0.001), vz = (to.z - from.z) / Math.max(seconds, 0.001);
-    for (let n = some(LOOK.rate * 1.3 * seconds); n > 0; n--) {
-      const t = Math.random(), keep = LOOK.keep * (Math.random() < 0.5 ? 1 : between(0.3, 1.5));
-      this.flame(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t, vx * keep, 0, vz * keep, size);
-    }
-    for (let n = some(LOOK.sparks * 3 * this.mood.sparks * seconds); n > 0; n--) this.spark(to.x, to.y, to.z, vx * 0.4 + between(-2, 2), between(0, 3), vz * 0.4 + between(-2, 2));
-    this.cores.push({ x: to.x, y: to.y, z: to.z, size });
-    this.lights.push({ ...to, power: 0.95 * size });
-  }
   /** A small spark that comes off something burning at this speed, and falls. */
-  ember(at: At, vx: number, vy: number, vz: number) {
-    this.add({ x: at.x, y: at.y, z: at.z, vx, vy, vz, life: between(0.45, 0.75), size: between(0.05, 0.08), heat: 2.2, shrink: 0.6, drag: 1.4, rise: -9, swirl: 3, spark: true });
+  ember(at: At, vx: number, vy: number, vz: number, size = 1) {
+    this.add({ x: at.x, y: at.y, z: at.z, vx, vy, vz, life: between(0.45, 0.75), size: between(0.05, 0.08) * size, heat: 2.2, shrink: 0.6, drag: 1.4, rise: -9, swirl: 3, spark: true });
   }
   /** Only the light of something that burns, without flames. */
   glow(at: At, power: number) { this.lights.push({ ...at, power }); }
