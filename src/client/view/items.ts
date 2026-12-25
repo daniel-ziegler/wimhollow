@@ -1,16 +1,13 @@
 // The shape of every item, for when it lies in the world. They follow the official art style: chunky, a few big forms, clear facets on gems.
 import * as THREE from 'three';
 import type { ItemId } from '../../rules/items';
+import { gemSeed, roseGem } from './gem';
 import { COLORS } from './palette';
-import { bare, block, boulder, crystal, join, leaf, part, put } from './shapes';
+import { bare, block, boulder, join, leaf, part, put } from './shapes';
 
 interface Shape { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }
-const { golds, teals, violets, plums, leaves, stones, woods, corals, pinks, iron } = COLORS;
+const { golds, teals, plums, leaves, stones, woods, corals, iron } = COLORS;
 const round = (r: number) => new THREE.SphereGeometry(r, 14, 10);
-
-/** Glow gems, here and on a grown plant: a tall one with smaller ones leaning away from it. */
-export const gems = (size: number, x = 0, y = 0, z = 0) => ([[0, 0, 0.085, 0.42, 0x8fdcec], [1.2, 0.5, 0.065, 0.29, violets[2]], [3.4, 0.5, 0.06, 0.26, 0xb9f0ee], [5.2, 0.6, 0.05, 0.2, COLORS.gem]] as const).map(([turn, lean, r, tall, color]) =>
-  part(put(crystal(r, tall).rotateX(lean).rotateY(turn), [x + (lean ? Math.sin(turn) * 0.06 * size : 0), y, z + (lean ? Math.cos(turn) * 0.06 * size : 0)], [0, 0, 0], size), color));
 
 export function lantern(lit: boolean, size = 1): Shape {
   const flame = lit ? part(put(new THREE.OctahedronGeometry(0.12, 1), [0, 0.3, 0], [0, 0, 0], [0.9, 1.4, 0.9]), golds[2]) : part(put(new THREE.OctahedronGeometry(0.1, 1), [0, 0.24, 0], [0, 0, 0], [0.9, 1.2, 0.9]), stones[1]);
@@ -32,22 +29,8 @@ const mushroom = (x: number, z: number, tall: number, wide: number, lean: number
 
 /** TypeScript complains if a new item has none. */
 export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
-  // A rose gem held by a brown husk, with a teal sprout that curls at its tip. Not green, so that it shows against the grass.
-  gem_seed: () => {
-    const sprout = Array.from({ length: 15 }, (_, i) => {
-      const t = i / 14, a = 2.9 - t * 7.2, r = 0.095 * (1 - t * 0.62);
-      return i < 3 ? new THREE.Vector3(-0.1 - i * 0.012, 0.3 + i * 0.1, -0.05) : new THREE.Vector3(-0.03 + Math.cos(a) * r, 0.6 + Math.sin(a) * r, -0.05);
-    });
-    return {
-      glow: part(put(new THREE.OctahedronGeometry(0.17), [0, 0.39, 0], [0.12, 0.4, 0.1], [1.05, 1.45, 1.05]), pinks[1]),
-      solid: join([
-        part(put(round(0.15), [0, 0.13, 0], [0, 0, 0], [1.05, 0.85, 1.05]), woods[1]),
-        ...[0, 1, 2, 3, 4].map(i => part(put(leaf(0.27, 0.22, 0.1).rotateX(0.42).translate(0, 0, 0.09), [0, 0.06, 0], [0, i * 1.257 + 0.3, 0]), woods[1 + (i % 2)]!)),
-        part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sprout), 30, 0.021, 6), teals[2]),
-      ]),
-    };
-  },
-  glow_gem: () => ({ glow: join(gems(1)) }),
+  gem_seed: () => gemSeed(0.78),
+  glow_gem: () => ({ glow: roseGem(0.42, [0, 0.24, 0], [0.18, 0, -0.12]) }),
   thistle_tuft: () => ({ solid: join([
     part(put(round(0.12), [0, 0.13, 0], [0, 0, 0], [1, 1.05, 1]), leaves[2]), ...[0, 1, 2, 3, 4, 5].map(i => part(put(new THREE.ConeGeometry(0.03, 0.1, 5).translate(0, 0.16, 0), [0, 0.13, 0], [1.35, i * 1.05, 0]), leaves[1])),
     ...[[9, 0.62, plums[2]], [6, 0.3, 0xb079c4], [1, 0, plums[3]]].flatMap(([n, lean, color]) => Array.from({ length: n! }, (_, i) => part(put(new THREE.ConeGeometry(0.045, 0.24, 5).translate(0, 0.12, 0), [0, 0.2, 0], [lean!, i * 6.283 / n! + lean!, 0]), color!))),
