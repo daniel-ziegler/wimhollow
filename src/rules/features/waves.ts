@@ -15,7 +15,7 @@ import type { Feature } from './feature';
 import type { Imp, ImpOrders } from './imps';
 import { chopPlant } from './plants';
 import { contents, drop, putIn, takeOut } from './storage';
-import { hitsLeft, Paths, stuffAround, type Spot } from './waves-paths';
+import { hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
 
 export const DEFENDED = 'waves:defended';
 /** What thieves carry right now, so that a restart loses nothing. */
@@ -66,6 +66,8 @@ interface Attack {
   /** Where thieves run to, and their way there once one needs it. */
   exits: Spot[];
   away: Paths | null;
+  /** The ways to people that imps are after, by the tile where they stand. Only the last few. */
+  chases: Map<string, Paths>;
   /** What the paths were made for. */
   seen: string;
   step: number;
@@ -92,7 +94,7 @@ const sight = (adventure: Adventure) => [...adventure.things.values()].filter(t 
 
 function begin(adventure: Adventure, { x, z }: Thing) {
   const home = { x, z }, stuff = stuffAround(adventure.land, home);
-  const attack: Attack = { home, imps: new Map(), wave: 0, players: crowd(adventure, home), wait: FIRST_WAIT, damage: new Map(), full: 1, stuff, paths: new Paths(adventure.land, home, stuff), exits: [], away: null, seen: sight(adventure), step: 0 };
+  const attack: Attack = { home, imps: new Map(), wave: 0, players: crowd(adventure, home), wait: FIRST_WAIT, damage: new Map(), full: 1, stuff, paths: new Paths(adventure.land, home, stuff), exits: [], away: null, chases: new Map(), seen: sight(adventure), step: 0 };
   attacks.set(adventure, attack);
   tell(adventure, progress(attack));
 }
@@ -113,7 +115,7 @@ function arrive(adventure: Adventure, attack: Attack) {
     const off = (s: Spot) => -((s.x - home.x) * Math.sin(way) + (s.z - home.z) * Math.cos(way)) / far(s);
     spots.sort((a, b) => off(a) - off(b));
     const spot = spots.length > 1 ? spots.splice(Math.floor(adventure.random() * Math.min(8, spots.length)), 1)[0]! : spots[0]!;
-    const raider: Raider = { orders: { goal: spot, reach: 0, bite: imp => bitten(adventure, attack, imp), died: imp => gone(adventure, attack, imp, true) }, breaks: null, loot: null };
+    const raider: Raider = { orders: { goal: spot, reach: 0, bite: imp => bitten(adventure, attack, imp), around: (imp, who) => around(adventure, attack, imp, who), died: imp => gone(adventure, attack, imp, true) }, breaks: null, loot: null };
     const imp = spawnImp(adventure, spot.x, spot.z, raider.orders);
     if (imp) imps.set(imp, raider);
   }
@@ -149,6 +151,22 @@ function lead(adventure: Adventure, attack: Attack) {
     raider.orders.goal = { x, z };
     raider.orders.reach = breaks ? POUNCE : 0;
   }
+}
+
+/** The way to someone behind a wall: around it, or through it if that is much shorter. */
+function around({ land }: Adventure, { home, imps, chases }: Attack, imp: Imp, who: Spot) {
+  if (straight(land, imp, who)) return null;
+  const spot = { x: Math.floor(who.x) + 0.5, z: Math.floor(who.z) + 0.5 }, key = `${spot.x},${spot.z}`;
+  let paths = chases.get(key);
+  if (!paths) {
+    if (chases.size >= 8) chases.delete(chases.keys().next().value!);
+    chases.set(key, paths = new Paths(land, home, [spot]));
+  }
+  // Too far from the base, or as near as the tiles can say.
+  if (!paths.leads(imp) || paths.there(imp)) return null;
+  const { x, z, breaks } = paths.next(imp), raider = imps.get(imp);
+  if (raider) raider.breaks = breaks;
+  return { x, z, reach: breaks ? POUNCE : 0 };
 }
 
 /** An imp's pounce landed on a plant or building. */
@@ -218,6 +236,7 @@ function look(adventure: Adventure, attack: Attack) {
   if (!attack.stuff.length && !running) { finish(adventure, attack, attack.wave || !attack.wait ? 'lost' : 'off'); return; }
   attack.paths = new Paths(adventure.land, attack.home, attack.stuff);
   attack.away = null;
+  attack.chases.clear();
 }
 
 export const waves: Feature = {

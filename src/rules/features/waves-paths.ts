@@ -34,6 +34,13 @@ export const stuffAround = (land: Land, home: Spot) => [...land.things.values()]
 /** Walls and doors stand on the line between two tiles. */
 const onEdge = (thing: Thing) => thingInfo(thing.kind).grid === 'edge';
 
+/** Whether someone can walk straight from one spot to the other. */
+export function straight(land: Land, from: Spot, to: Spot): boolean {
+  const far = Math.hypot(to.x - from.x, to.z - from.z), parts = Math.ceil(far / 0.2);
+  for (let i = 1; i < parts; i++) if (!land.isFree(from.x + ((to.x - from.x) * i) / parts, from.z + ((to.z - from.z) * i) / parts, PLAYER_RADIUS * 0.9)) return false;
+  return true;
+}
+
 export class Paths {
   private readonly size: number;
   /** Whether someone fits in the middle of a tile. */
@@ -110,6 +117,8 @@ export class Paths {
     return found;
   }
 
+  /** Whether there is a way from here. */
+  leads(from: Spot) { return this.left.has(this.key(from.x, from.z)); }
   /** Whether this is the tile of a goal. */
   there(at: Spot) { return this.left.get(this.key(at.x, at.z)) === 0; }
 

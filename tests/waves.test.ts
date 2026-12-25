@@ -20,12 +20,14 @@ type Seen = { id: number; x: number; z: number; state: number };
 function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
   let now = 1e12, roll = seed;
   const world = new World(field), news: { to: Player | undefined; m: WaveNews }[] = [], notes = new Map<string, Note>(), keep = () => {};
-  const seen = new Map<number, Seen[]>();
+  const seen = new Map<number, Seen[]>(), hearts = new Map<number, number>();
   const adventure = new Adventure(world, saved, {
     now: () => now, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: keep,
     tell: (message, to) => {
       if (message.t !== 'news') return;
       if (message.feature === 'waves') news.push({ to, m: message.news as unknown as WaveNews });
+      const { bit, hearts: left } = message.news as { bit?: number; hearts?: number }, whose = bit ?? to?.id;
+      if (message.feature === 'combat' && whose !== undefined && left !== undefined) hearts.set(whose, left);
       const all = (message.news as { imps?: number[][] }).imps;
       if (message.feature === 'combat' && all && to) seen.set(to.id, all.map(([id, x, z, , state]) => ({ id: id!, x: x!, z: z!, state: state! })));
     },
@@ -55,7 +57,7 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
     } else if (beat % 8 === 0) adventure.receive(p, { t: 'ask', feature: 'combat', ask: { punch: way, seen: now } });
   };
   const seenBy = (name: string) => seen.get([...world.players.values()].find(p => p.name === name)!.id) ?? [];
-  return { adventure, news, notes, seenBy, time: () => now, join, run, put, last, until, fight, stateOf: () => ({ things: [...adventure.things.values()], notes: [...notes] as [string, Note][] }) };
+  return { adventure, news, notes, hearts, seenBy, time: () => now, join, run, put, last, until, fight, stateOf: () => ({ things: [...adventure.things.values()], notes: [...notes] as [string, Note][] }) };
 }
 /** A room of 3 by 3 tiles around a plant, with a gap in one side. */
 const smallBase = (m: ReturnType<typeof meadow>) => {
@@ -172,6 +174,36 @@ describe('the attack on the base', () => {
     const m = meadow(); m.join('Ada', MID + 20, MID);
     m.put('storage_chest', MID + 0.5, MID + 0.5); const wall = m.put('wall', MID + 2.5, MID + 0.5); m.run(1);
     expect(stuffAround(m.adventure.land, wall)).toEqual([wall]);
+  });
+
+  /** Ada hits an imp of the wave and then stands somewhere, and walls go up around her. */
+  const chased = (walls: readonly (readonly [number, number])[]) => {
+    const m = meadow(), ada = m.join('Ada', MID + 20, MID);
+    m.put('gem_plant', MID + 6.5, MID + 0.5); m.put('wall', MID + 9.5, MID + 0.5);
+    m.until(() => m.seenBy('Ada').some(i => i.state === 2), 80);
+    const foe = () => m.seenBy('Ada').filter(i => i.state !== 7).sort((a, b) => Math.hypot(a.x - ada.x, a.z - ada.z) - Math.hypot(b.x - ada.x, b.z - ada.z))[0]!;
+    const { id } = foe();
+    m.until(() => m.seenBy('Ada').some(i => i.id === id && i.state === 6), 20, () => {
+      const f = m.seenBy('Ada').find(i => i.id === id)!; ada.x = f.x + 0.6; ada.z = f.z;
+      m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: -Math.PI / 2, seen: m.time() } });
+    });
+    const at = m.seenBy('Ada').find(i => i.id === id)!;
+    ada.x = Math.floor(at.x) + 3.5; ada.z = Math.floor(at.z) + 0.5;
+    const placed = walls.map(([x, z]) => m.put('wall', Math.floor(ada.x) + x, Math.floor(ada.z) + z));
+    const hearts = m.hearts.get(ada.id) ?? 5;
+    return { m, placed, hurt: () => (m.hearts.get(ada.id) ?? 5) < hearts };
+  };
+  it('walks around a wall to someone who hit it', () => {
+    const { m, placed, hurt } = chased([[0, -0.5], [0, 0.5], [0, 1.5]]);
+    m.until(hurt, 12);
+    expect(hurt()).toBe(true);
+    expect(placed.every(w => m.adventure.things.has(w.id))).toBe(true);
+  });
+  it('breaks through when someone who hit it is walled in', () => {
+    const { m, placed, hurt } = chased([[0, 0.5], [1, 0.5], [0.5, 0], [0.5, 1]]);
+    m.until(hurt, 40);
+    expect(hurt()).toBe(true);
+    expect(placed.some(w => !m.adventure.things.has(w.id))).toBe(true);
   });
 
   it('starts the minute again after a restart', () => {
