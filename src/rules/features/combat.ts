@@ -18,9 +18,9 @@ export interface Weapon {
 /** Every number about hitting. The Thorn Sword gets a line here and in weaponOf(). */
 export const WEAPONS = {
   fists: { reach: 0.8, arc: 1.1, most: 1, moves: [
-    { time: 220, contact: 80, damage: 1, push: 1.6 },
-    { time: 220, contact: 80, damage: 1, push: 1.6 },
-    { time: 360, contact: 120, damage: 1, push: 1.6 },
+    { time: 200, contact: 60, damage: 1, push: 0.9 },
+    { time: 200, contact: 60, damage: 1, push: 0.9 },
+    { time: 300, contact: 85, damage: 1, push: 2 },
   ] },
 } as const satisfies Record<string, Weapon>;
 export type WeaponName = keyof typeof WEAPONS;
@@ -37,7 +37,7 @@ export const HERO = {
   chain: 350,
 } as const;
 /** wild: how many wander the forest for one person. Each other person adds one. A beaten one comes back after `back`. */
-const FOREST = { wild: 5, back: 60_000, nearest: 9, farthest: 20, apart: 5, fromPeople: 7, fromLantern: 9, fromTrees: 3.6 };
+const FOREST = { wild: 5, back: 60_000, nearest: 9, farthest: 20, apart: 5, fromPeople: 7, fromTrees: 3.6 };
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
@@ -101,9 +101,9 @@ class Fight {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (hero.downUntil) {
       if (now < hero.downUntil) return;
-      const { spawn } = adventure.land.map, lantern = adventure.thingsOf('ember_lantern').at(-1);
+      const { spawn } = adventure.land.map;
       hero.downUntil = 0; hero.hearts = HERO.hearts; hero.safeUntil = now + HERO.safeAwake; hero.bites = [];
-      adventure.moveTo(player, lantern?.x ?? spawn.x, lantern ? lantern.z + 1 : spawn.z);
+      adventure.moveTo(player, spawn.x, spawn.z);
       adventure.news('combat', { woke: player.id, hearts: hero.hearts });
       return;
     }
@@ -188,7 +188,7 @@ class Fight {
     const { spawn } = land.map, angle = adventure.random() * Math.PI * 2, r = FOREST.nearest + adventure.random() * (FOREST.farthest - FOREST.nearest);
     const x = spawn.x + Math.sin(angle) * r, z = spawn.z + Math.cos(angle) * r;
     const near = (list: Iterable<{ x: number; z: number }>, gap: number) => [...list].some(o => Math.hypot(o.x - x, o.z - z) < gap);
-    if (near(adventure.players.values(), FOREST.fromPeople) || near(this.wild, FOREST.apart) || near(adventure.thingsOf('ember_lantern'), FOREST.fromLantern)) return;
+    if (near(adventure.players.values(), FOREST.fromPeople) || near(this.wild, FOREST.apart)) return;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
     if (land.map.scenery.some(s => s.kind === 'oak' && !land.felled.has(s.id) && Math.hypot(s.x - x, s.z - z - 1.8) < FOREST.fromTrees)) return;
     const imp = this.imps.spawn(x, z, null);

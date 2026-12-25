@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Arm, Person } from '../game';
+import type { Person, Pose } from '../game';
 import { inkFill, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
 import { COLORS, INK } from './palette';
 import { bare, join, part, put } from './shapes';
@@ -94,11 +94,11 @@ export class PeopleView {
       if (!figure) this.figures.set(person.id, figure = this.create(person));
       const { x, z, facing } = person.shown;
       figure.group.position.set(x, 0, z);
-      const { turn = facing, lean = 0, lie = 0 } = person.pose ?? {};
+      const { turn = facing, lie = 0 } = person.pose ?? {};
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
-      this.pose(figure, this.time + person.id * 1.7, lean, person.pose?.arms);
+      this.pose(figure, this.time + person.id * 1.7, person.pose);
       this.at.set(x, 1.5, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
@@ -107,19 +107,21 @@ export class PeopleView {
     }
   }
   /** Steps while walking. Standing still, they breathe and look around. Arms are put up for a fight. */
-  private pose({ up, parts, stride, sway }: Figure, time: number, lean: number, arms: readonly [Arm, Arm] = [REST, REST]) {
+  private pose({ up, parts, stride, sway }: Figure, time: number, held: Pose | null) {
+    const { lean = 0, twist = 0, drop = 0, stride: stance = 0, arms = [REST, REST] } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
-    parts.left.position.set(-3.2, Math.max(0, -lift) * 2.6, swing * 4.4);
-    parts.right.position.set(3.2, Math.max(0, lift) * 2.6, -swing * 4.4);
-    up.position.y = Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
-    up.rotation.set(0.07 * sway + lean, 0, swing * 0.05);
+    parts.left.position.set(-3.2, Math.max(0, -lift) * 2.6, swing * 4.4 + set);
+    parts.right.position.set(3.2, Math.max(0, lift) * 2.6, -swing * 4.4 - set);
+    up.position.y = -drop + Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
+    up.rotation.set(0.07 * sway + lean, twist, swing * 0.05);
     arms.forEach(({ up: raised, out }, i) => {
       const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out);
-      arm.rotation.set(side * swing * 0.4 * (1 - raised) - (1.75 + far * 0.15) * raised, side * -0.35 * raised * (1 - far), 0);
-      arm.position.set(side * (7 - far * 4), 21 - raised * 2, 1.5 + raised * 2 + out * 11);
-      arm.scale.setScalar(1 + far * 0.45);
+      // A thrown fist goes straight ahead, however far the body has turned.
+      arm.rotation.set(side * swing * 0.4 * (1 - raised) - (1.75 + far * 0.15) * raised, side * -0.35 * raised * (1 - far) - twist * Math.min(1, far), 0, 'YXZ');
+      arm.position.set(side * (7 - far * 4) - Math.sin(twist) * out * 6, 21 - raised * 2, 1.5 + raised * 2 + Math.cos(twist) * out * 6);
+      arm.scale.set(1 + far * 0.3, 1 + far * 0.85, 1 + far * 0.3);
     });
     parts.tail.rotation.x = 0.5 + sway * (0.45 + Math.abs(swing) * 0.2);
-    parts.head.rotation.set(-0.12, (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
+    parts.head.rotation.set(-0.12 - lean * 0.5, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
   }
 }

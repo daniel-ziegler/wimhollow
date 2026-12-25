@@ -10,8 +10,9 @@ export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
+ * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { turn?: number; lean?: number; lie?: number; arms?: readonly [Arm, Arm] }
+export interface Pose { turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; stride?: number; arms?: readonly [Arm, Arm] }
 export interface Arm { up: number; out: number }
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
