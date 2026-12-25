@@ -29,12 +29,15 @@ export interface App {
   ground(clientX: number, clientY: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
+  /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
+  pin(element: HTMLElement, at: { x: number; y: number; z: number } | null): void;
   /** Draws these oaks too, in place of the last ones. Nobody bumps into them. */
   shelter(trees: readonly Scenery[]): void;
 }
 
-/** Something that E and the Use button can do and that isn't a thing, such as petting an animal. far: how many tiles away it is. */
-export interface Offer { text: string; far: number; use(): void }
+/** Something that E and the Use button can do and that isn't a thing, such as petting an animal. far: how many tiles away it is.
+ * sign: a button of your own that shows there instead of the Use button. It has the class `now` while E does this. */
+export interface Offer { text: string; far: number; use(): void; sign?: HTMLElement }
 
 /** One feature's buttons and panels. Leave out what you don't need. */
 export interface Screen {
