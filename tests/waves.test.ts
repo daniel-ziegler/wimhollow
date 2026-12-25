@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note, type SavedAdventure } from '../src/rules/adventure';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { IMP } from '../src/rules/features/imps';
+import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import { countAs, DEFENDED, EACH_MORE, WAVES, type WaveNews } from '../src/rules/features/waves';
 import { contents } from '../src/rules/features/storage';
 import { BASE, Paths, stuffAround } from '../src/rules/features/waves-paths';
@@ -238,6 +239,20 @@ describe('the attack on the base', () => {
     expect(m.news.at(-1)!.m.t).toBe('over'); expect(m.adventure.thingsOf('wall')).toHaveLength(1);
   });
 
+  it('goes round a fence puzzle to the base, and still gets what stands right beside it', () => {
+    const m = meadow(), garden = GARDENS.find(g => g.id === 'second')!, middle = { x: MID, z: MID }, edge = reachOf(garden);
+    m.adventure.add('garden', MID, MID, { board: garden.id });
+    m.join('Ada', MID, MID + 14);
+    // One plant on the far side for whoever comes from there, one close by the garden.
+    const plants = [m.put('gem_plant', MID - edge - 5, MID), m.put('gem_plant', MID + edge + 1.2, MID)];
+    m.put('wall', MID + edge + 1, MID + 3.5);
+    let nearest = Infinity;
+    m.until(() => Boolean(m.last('over')), 240, () => { for (const i of m.seenBy('Ada')) nearest = Math.min(nearest, Math.hypot(i.x - middle.x, i.z - middle.z)); });
+    expect(m.last('over')).toMatchObject({ how: 'lost' });
+    expect(plants.map(p => m.adventure.things.get(p.id)!.state.stage)).toEqual([0, 0]);
+    expect(nearest).toBeGreaterThan(edge + 0.2);
+  });
+
   it('starts the minute again after a restart', () => {
     const m = meadow(); m.join('Ada'); smallBase(m); m.run(65);
     const { things, notes } = m.stateOf(), again = meadow({ ...NEW_ADVENTURE, things, notes, nextThing: 100 });
@@ -284,6 +299,17 @@ describe('the way to plants and buildings', () => {
     const land = new Land(map);
     land.putThing(plant); land.putThing({ ...plant, id: 2, x: home.x + BASE + 1 });
     expect(stuffAround(land, home).map(t => t.id)).toEqual([1]);
+  });
+  it('stays away from a fence puzzle that lies on the way', () => {
+    const land = new Land(map), garden = GARDENS.find(g => g.id === 'second')!, edge = reachOf(garden);
+    land.putThing(plant); land.putThing({ id: 2, kind: 'garden', x: 28, z: 20.5, state: { board: garden.id } });
+    const paths = new Paths(land, home, [plant]), at = { x: 35.5, z: 20.5, facing: 0 };
+    for (let i = 0; i < 900 && !paths.next(at).breaks; i++) {
+      const next = paths.next(at), far = Math.hypot(next.x - at.x, next.z - at.z) || 1;
+      land.walk(at, { dx: (next.x - at.x) / far / 2, dz: (next.z - at.z) / far / 2 });
+      expect(Math.hypot(at.x - 28, at.z - 20.5)).toBeGreaterThan(edge + 2);
+    }
+    expect(paths.next(at).breaks).toBe(plant);
   });
   it('walks around water and trees, from everywhere it says it can', () => {
     const land = new Land(LANDS['forest-1']());
