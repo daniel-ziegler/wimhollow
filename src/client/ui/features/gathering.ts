@@ -1,0 +1,47 @@
+// A small line for whatever comes into your bag, such as "+2 Gem fruit", at the lower left above what you wear.
+import { ITEM_IDS, ITEMS, type ItemId, type Items } from '../../../rules/items';
+import { picture } from '../pictures';
+import './gathering.css';
+import type { StartScreen } from './screen';
+
+/** Milliseconds: how long a line stays after the last one of its item, and how long it takes to go. */
+const STAYS = 2800, GOES = 250;
+/** With more than this many, the ones that have waited longest go first. */
+const MOST = 4;
+
+export const gathering: StartScreen = ({ game }) => {
+  const list = document.createElement('div');
+  list.id = 'gathered'; list.setAttribute('role', 'status');
+  document.getElementById('hud')!.append(list);
+  const lines = new Map<ItemId, { element: HTMLElement; count: number; until: number }>();
+  let before: Items = game.bag;
+
+  function got(item: ItemId, count: number) {
+    let line = lines.get(item);
+    if (!line) {
+      const element = document.createElement('p');
+      element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>`;
+      list.append(element);
+      lines.set(item, line = { element, count: 0, until: 0 });
+    } else line.element.querySelector('b')!.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], 220);
+    line.count += count; line.until = performance.now() + STAYS;
+    line.element.querySelector('b')!.textContent = `+${line.count}`;
+  }
+  return {
+    // What you had already is no news.
+    welcome() { before = game.bag; lines.clear(); list.replaceChildren(); },
+    changed() {
+      if (game.bag === before) return;
+      for (const item of ITEM_IDS) { const more = (game.bag[item] ?? 0) - (before[item] ?? 0); if (more > 0) got(item, more); }
+      before = game.bag;
+      const oldest = [...lines].sort(([, a], [, b]) => a.until - b.until);
+      for (const [item, { element }] of oldest.slice(0, Math.max(0, lines.size - MOST))) { element.remove(); lines.delete(item); }
+    },
+    frame(now) {
+      for (const [item, { element, until }] of lines) {
+        element.classList.toggle('going', now > until);
+        if (now > until + GOES) { element.remove(); lines.delete(item); }
+      }
+    },
+  };
+};

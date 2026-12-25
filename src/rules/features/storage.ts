@@ -4,7 +4,7 @@
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, ITEMS, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, type ItemId, type Items } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import type { Feature } from './feature';
@@ -89,7 +89,7 @@ export const storage: Feature = {
       if (Math.hypot(player.x - loot.x, player.z - loot.z) > PICK_UP) continue;
       const { item, count } = loot.state;
       adventure.remove(loot);
-      if (isItemId(item)) { adventure.give(player, { [item]: Number(count) }); adventure.say(player, `You got ${count} × ${ITEMS[item].name}.`); }
+      if (isItemId(item)) adventure.give(player, { [item]: Number(count) });
       break;
     }
   },
