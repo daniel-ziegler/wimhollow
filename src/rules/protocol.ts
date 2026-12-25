@@ -1,0 +1,74 @@
+// Every message between browser and server. A browser can send anything at all, so the server only accepts
+// what parseClientMessage() lets through.
+import { MAX_NAME_LENGTH, MAX_STEPS_PER_MESSAGE } from './config';
+import type { Move } from './land';
+import { isObjectKind, type ObjectKind, type PlacedObject } from './objects';
+import type { Refusal } from './world';
+
+export type ClientMessage =
+  | { t: 'hello'; name: string }
+  /** seq is the number of the last step in moves. */
+  | { t: 'walk'; seq: number; moves: Move[] }
+  | { t: 'place'; kind: ObjectKind; x: number; z: number }
+  | { t: 'remove'; id: number }
+  | { t: 'here' };
+
+export interface PlayerInfo { id: number; name: string; look: number; x: number; z: number; facing: number }
+
+export type ServerMessage =
+  | { t: 'welcome'; you: number; tick: number; players: PlayerInfo[]; objects: PlacedObject[] }
+  | { t: 'joined'; player: PlayerInfo }
+  | { t: 'left'; id: number }
+  /** moved: who moved since the last message. ack: the last of your own steps the server has taken. */
+  | { t: 'tick'; tick: number; moved: [id: number, x: number, z: number, facing: number][]; ack?: number }
+  | { t: 'placed'; object: PlacedObject }
+  | { t: 'removed'; id: number }
+  | { t: 'refused'; why: Refusal };
+
+/** Why the server closed a connection. Anything else means "try again". */
+export const CLOSE = { elsewhere: 4001, idle: 4002, full: 4003, badMessage: 4004 } as const;
+
+export const MAX_MESSAGE_LENGTH = 1024;
+
+/** A tidy name, or null if it can't be one. */
+export function cleanName(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 200) return null;
+  const name = value.normalize('NFKC').replace(/[^\p{L}\p{M}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim();
+  return /[\p{L}\p{N}]/u.test(name) && [...name].length <= MAX_NAME_LENGTH ? name : null;
+}
+/** Two spellings with the same key are the same person. */
+export const nameKey = (name: string) => name.toLowerCase();
+
+const whole = (v: unknown): v is number => Number.isSafeInteger(v);
+const unit = (v: unknown): v is number => typeof v === 'number' && v >= -1 && v <= 1;
+
+export function parseClientMessage(text: unknown): ClientMessage | null {
+  if (typeof text !== 'string' || text.length > MAX_MESSAGE_LENGTH) return null;
+  let m: Record<string, unknown>;
+  try { m = JSON.parse(text); } catch { return null; }
+  if (typeof m !== 'object' || m === null) return null;
+  switch (m.t) {
+    case 'hello': {
+      const name = cleanName(m.name);
+      return name ? { t: 'hello', name } : null;
+    }
+    case 'walk': {
+      if (!whole(m.seq) || m.seq < 0 || !Array.isArray(m.moves)) return null;
+      if (m.moves.length < 1 || m.moves.length > MAX_STEPS_PER_MESSAGE) return null;
+      const moves: Move[] = [];
+      for (const pair of m.moves) {
+        if (typeof pair !== 'object' || pair === null || !unit(pair.dx) || !unit(pair.dz)) return null;
+        moves.push({ dx: pair.dx, dz: pair.dz });
+      }
+      return { t: 'walk', seq: m.seq, moves };
+    }
+    case 'place':
+      return isObjectKind(m.kind) && whole(m.x) && whole(m.z) ? { t: 'place', kind: m.kind, x: m.x, z: m.z } : null;
+    case 'remove':
+      return whole(m.id) ? { t: 'remove', id: m.id } : null;
+    case 'here':
+      return { t: 'here' };
+    default:
+      return null;
+  }
+}

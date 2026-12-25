@@ -1,0 +1,85 @@
+// Runs the real server on Cloudflare's own engine, on this computer, and talks to it like browsers do.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as path } from 'node:path';
+import { build } from 'vite';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
+
+const PORT = 8790, SITE = `http://localhost:${PORT}`, CODE = 'code only for this test';
+const folder = mkdtempSync(path(tmpdir(), 'wimhollow-'));
+let server: ChildProcess | undefined;
+
+async function start() {
+  server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--port', String(PORT), '--persist-to', folder, '--env-file', path(folder, 'vars')],
+    { stdio: 'ignore', detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+  for (let i = 0; i < 120; i++) {
+    try { if ((await fetch(`${SITE}/api/status`)).ok) return; } catch { /* not up yet */ }
+    await new Promise(r => setTimeout(r, 250));
+  }
+  throw new Error('The server did not start');
+}
+/** Ends it without warning, like a crash. */
+async function crash() {
+  if (server?.pid) { const gone = new Promise(r => server!.once('exit', r)); process.kill(-server.pid, 'SIGKILL'); await gone; }
+  server = undefined;
+}
+beforeAll(async () => { writeFileSync(path(folder, 'vars'), `FAMILY_CODE="${CODE}"\n`); await build({ logLevel: 'error' }); await start(); });
+afterAll(async () => { await crash(); rmSync(folder, { recursive: true, force: true }); });
+
+const enter = (code: string, origin = SITE) => fetch(`${SITE}/api/enter`, { method: 'POST', body: JSON.stringify({ code }), headers: { Origin: origin } });
+const connect = (cookie: string, origin = SITE) => new WebSocket(`ws://localhost:${PORT}/api/world`, { headers: { Cookie: cookie, Origin: origin } });
+const refusedWith = (socket: WebSocket) => new Promise(done => { socket.on('unexpected-response', (_, r) => done(r.statusCode)); socket.on('open', () => done('open')); socket.on('error', () => {}); });
+
+async function join(name: string, cookie: string) {
+  const heard: ServerMessage[] = [], socket = connect(cookie);
+  let check = () => {};
+  socket.on('message', data => { heard.push(JSON.parse(String(data))); check(); });
+  const wait = <T extends ServerMessage['t']>(t: T, ok: (m: Extract<ServerMessage, { t: T }>) => boolean = () => true) =>
+    new Promise<Extract<ServerMessage, { t: T }>>((done, fail) => {
+      const timer = setTimeout(() => fail(new Error(`${name} never heard ${t}`)), 5000);
+      check = () => { const m = heard.find(h => h.t === t && ok(h as never)); if (m) { clearTimeout(timer); done(m as never); } };
+      check();
+    });
+  await new Promise((done, fail) => { socket.on('open', done); socket.on('error', fail); });
+  const say = (m: ClientMessage) => socket.send(JSON.stringify(m));
+  say({ t: 'hello', name });
+  return { say, wait, socket, welcome: await wait('welcome') };
+}
+
+it('keeps strangers out, lets the family share a world, and remembers it after a crash', async () => {
+  expect((await fetch(SITE)).headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+  expect((await enter('wrong code entirely')).status).toBe(401);
+  expect((await enter(CODE, 'https://elsewhere.example')).status).toBe(403);
+  expect(await refusedWith(connect(''))).toBe(401);
+
+  const entered = await enter(CODE);
+  expect(entered.status).toBe(200);
+  const cookie = entered.headers.get('Set-Cookie')!.split(';')[0]!;
+  expect(entered.headers.get('Set-Cookie')).toMatch(/HttpOnly; SameSite=Strict/);
+  expect(await refusedWith(connect(cookie, 'https://elsewhere.example'))).toBe(403);
+
+  const [ada, ben] = [await join('Ada', cookie), await join('Ben', cookie)];
+  expect(ben.welcome.players).toHaveLength(2);
+  ada.say({ t: 'walk', seq: 2, moves: [{ dx: 1, dz: 0 }, { dx: 1, dz: 0 }] });
+  await ben.wait('tick', m => m.moved.some(([id, x]) => id === ada.welcome.you && x > 20.4));
+  ada.say({ t: 'place', kind: 'lantern', x: 21, z: 24 });
+  const { object } = await ben.wait('placed');
+
+  const dropped = new Promise(done => ben.socket.on('close', done));
+  await crash();
+  await dropped;
+  await start();
+  const again = await join('Ben', cookie);
+  expect(again.welcome.objects).toEqual([object]);
+  expect(again.welcome.players).toHaveLength(1);
+  again.socket.close();
+});
+
+it('stops someone guessing codes', async () => {
+  let status = 0;
+  for (let i = 0; i < 40 && status !== 429; i++) status = (await enter(`guess number ${i}`)).status;
+  expect(status).toBe(429);
+});

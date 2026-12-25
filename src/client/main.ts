@@ -1,0 +1,110 @@
+import { valley } from '../rules/map';
+import type { ServerMessage } from '../rules/protocol';
+import { whyNotPlace, type Refusal } from '../rules/world';
+import { REACH } from '../rules/config';
+import { Connection, type Ending } from './connection';
+import { Game } from './game';
+import { Input } from './input';
+import { Door } from './ui/door';
+import { Hud } from './ui/hud';
+import { View } from './view/view';
+
+const REFUSALS: Record<Refusal, string> = {
+  far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
+  someone: 'Someone is standing there.', full: 'The world is full of things. Remove some first.', gone: 'Nothing to remove there.',
+};
+const ENDINGS: Record<Ending, string> = {
+  elsewhere: 'You joined with this name somewhere else, so this one stopped.',
+  idle: 'You were away for a while, so the world let you rest.',
+  full: 'The world is full right now. Try again soon.',
+  outside: 'The family code has changed. Enter the new one.',
+};
+
+const map = valley();
+const canvas = document.getElementById('view') as HTMLCanvasElement;
+const view = new View(canvas, document.getElementById('labels')!, map);
+const hud = new Hud();
+let connection: Connection | null = null, online = false;
+let pointed: { x: number; z: number } | null = null;
+
+const game = new Game(map, message => connection?.send(message) ?? false);
+
+const door = new Door(name => {
+  hud.show(true);
+  hud.notice('Walking in…', true);
+  connection = new Connection(name, {
+    message: receive,
+    waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
+    ended: why => { online = false; connection = null; hud.show(false); void door.open(ENDINGS[why]); },
+  });
+});
+void door.open();
+
+function receive(message: ServerMessage) {
+  game.receive(message, performance.now());
+  switch (message.t) {
+    case 'welcome': void reloadIfUpdated(); online = true; hud.notice(''); view.objects.update(game.land.objects.values()); listPeople(); break;
+    case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
+    case 'left': listPeople(); break;
+    case 'placed': case 'removed': view.objects.update(game.land.objects.values()); break;
+    case 'refused': hud.notice(REFUSALS[message.why]); break;
+    case 'tick': break;
+  }
+}
+/** After an update everyone reconnects, still running the old page. Fetch the new one, once. */
+async function reloadIfUpdated() {
+  try {
+    const { build } = (await (await fetch('/version.json', { cache: 'no-store' })).json()) as { build: string };
+    if (build === __BUILD__ || sessionStorage.getItem('reloaded-for') === build) return;
+    sessionStorage.setItem('reloaded-for', build);
+    sessionStorage.setItem('walk-back-in', 'yes');
+    location.reload();
+  } catch { /* offline again: the next connection will check */ }
+}
+function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
+
+const input = new Input({
+  canvas,
+  ground: (x, y) => view.ground(x, y),
+  zoom: factor => view.zoom(factor),
+  hover: (x, z) => { pointed = { x: Math.floor(x), z: Math.floor(z) }; },
+  key: code => { if (online) hud.key(code); },
+  tap(x, z) {
+    if (!hud.tool || !online) return false;
+    const tx = Math.floor(x), tz = Math.floor(z), there = game.land.objectAt(tx, tz);
+    if (hud.tool !== 'remove') connection?.send({ t: 'place', kind: hud.tool, x: tx, z: tz });
+    else if (there) connection?.send({ t: 'remove', id: there.id });
+    else hud.notice(REFUSALS.gone);
+    return true;
+  },
+});
+canvas.addEventListener('pointerleave', () => { pointed = null; });
+canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pointed = null; });
+
+function preview() {
+  if (!online || !hud.tool || !pointed) return null;
+  const from = game.position, { x, z } = pointed;
+  const allowed = hud.tool === 'remove'
+    ? game.land.objectAt(x, z) !== undefined && Math.hypot(from.x - x - 0.5, from.z - z - 0.5) <= REACH
+    : whyNotPlace(game.land, from, hud.tool, x, z, [...game.people.values()].map(p => p.shown)) === null;
+  return { kind: hud.tool === 'remove' ? null : hud.tool, x, z, allowed };
+}
+
+// Add ?stats to the address to see speed on a real device.
+const stats = new URLSearchParams(location.search).has('stats') ? document.getElementById('stats')! : null;
+if (stats) stats.hidden = false;
+let last = performance.now(), frames = 0, counted = last, worst = 0;
+
+view.renderer.setAnimationLoop(() => {
+  const now = performance.now(), elapsed = now - last;
+  last = now;
+  game.advance(now, elapsed, () => (online ? input.direction(game.position) : null));
+  view.objects.preview(preview());
+  view.draw(online || game.me ? game : null, now, elapsed);
+  if (!stats) return;
+  frames++; worst = Math.max(worst, elapsed);
+  if (now - counted < 1000) return;
+  const { render } = view.renderer.info, at = game.position;
+  stats.textContent = `${Math.round(frames * 1000 / (now - counted))} frames/s, slowest ${Math.round(worst)} ms\n${render.calls} draws, ${render.triangles} triangles\nat ${at.x.toFixed(2)}, ${at.z.toFixed(2)}, ${game.corrections} corrections`;
+  frames = worst = 0; counted = now;
+});

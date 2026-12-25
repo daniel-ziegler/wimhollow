@@ -1,0 +1,143 @@
+// What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
+import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
+import { Land, type Body, type Move } from '../rules/land';
+import type { WorldMap } from '../rules/map';
+import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
+
+interface Sample extends Body { tick: number }
+export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean }
+
+/** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
+const BEHIND = 2.5;
+
+const turn = (from: number, to: number, share: number) => {
+  const gap = ((to - from + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  return from + gap * share;
+};
+
+export class Game {
+  land: Land;
+  readonly people = new Map<number, Person>();
+  you = 0;
+
+  /** Where your own steps have taken you, ahead of the server. */
+  private body: Body = { x: 0, z: 0, facing: 0 };
+  private before: Body = { x: 0, z: 0, facing: 0 };
+  /** Leftover from a correction, faded out so you don't jump. */
+  private slip = { x: 0, z: 0 };
+  private pending: { seq: number; move: Move }[] = [];
+  private outbox: Move[] = [];
+  private seq = 0;
+  private spare = 0;
+  private clock: number | null = null; // server tick minus local time in steps
+  corrections = 0;
+
+  constructor(private readonly map: WorldMap, private readonly send: (message: ClientMessage) => boolean) {
+    this.land = new Land(map);
+  }
+
+  get me() { return this.people.get(this.you); }
+  /** Where you are by the rules, as opposed to where you're drawn. */
+  get position(): Body { return this.body; }
+
+  receive(m: ServerMessage, now: number) {
+    switch (m.t) {
+      case 'welcome':
+        this.land = new Land(this.map, m.objects);
+        this.people.clear();
+        this.you = m.you;
+        this.clock = m.tick - now / STEP_MS;
+        this.pending = []; this.outbox = []; this.seq = 0; this.spare = 0; this.slip = { x: 0, z: 0 };
+        for (const p of m.players) this.meet(p, m.tick);
+        this.body = { ...this.me!.shown };
+        this.before = { ...this.body };
+        break;
+      case 'joined': this.meet(m.player, this.tickNow(now)); break;
+      case 'left': this.people.delete(m.id); break;
+      case 'tick': {
+        const guess = m.tick - now / STEP_MS;
+        this.clock ??= guess;
+        // Follow late news slowly and early news quickly.
+        this.clock += (guess - this.clock) * (guess > this.clock ? 0.3 : 0.02);
+        for (const [id, x, z, facing] of m.moved) {
+          if (id === this.you) { this.correct(x, z, m.ack ?? 0); continue; }
+          const person = this.people.get(id);
+          if (!person) continue;
+          const last = person.samples.at(-1)!;
+          // Nothing is sent about people who stand still, so mark when they set off.
+          if (m.tick - last.tick > 2) person.samples.push({ ...last, tick: m.tick - 1 });
+          person.samples.push({ x, z, facing, tick: m.tick });
+          if (person.samples.length > 40) person.samples.shift();
+        }
+        break;
+      }
+      case 'placed': this.land.add(m.object); break;
+      case 'removed': this.land.delete(m.id); break;
+      case 'refused': break;
+    }
+  }
+
+  private meet(p: PlayerInfo, tick: number) {
+    const at = { x: p.x, z: p.z, facing: p.facing };
+    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, samples: [{ ...at, tick }], shown: at, walking: false });
+  }
+
+  private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
+
+  /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
+  private correct(x: number, z: number, ack: number) {
+    this.pending = this.pending.filter(p => p.seq > ack);
+    const old = { ...this.body };
+    this.body.x = x; this.body.z = z;
+    for (const p of this.pending) this.land.walk(this.body, p.move);
+    this.body.facing = old.facing;
+    const dx = old.x - this.body.x, dz = old.z - this.body.z, gap = Math.hypot(dx, dz);
+    if (gap < 1e-4) return;
+    this.corrections++;
+    this.before.x -= dx; this.before.z -= dz;
+    if (gap < 2) { this.slip.x += dx; this.slip.z += dz; } else this.slip = { x: 0, z: 0 };
+  }
+
+  /** Call once per drawn frame. steer is asked for a direction once per step. */
+  advance(now: number, elapsedMs: number, steer: () => Move | null) {
+    const me = this.me;
+    if (!me) return;
+    this.spare = Math.min(this.spare + elapsedMs, STEP_MS * 5);
+    while (this.spare >= STEP_MS) {
+      this.spare -= STEP_MS;
+      this.before = { ...this.body };
+      const move = steer();
+      if (move) {
+        this.land.walk(this.body, move);
+        this.pending.push({ seq: ++this.seq, move });
+        this.outbox.push(move);
+      }
+      if (this.outbox.length >= STEPS_PER_MESSAGE || (!move && this.outbox.length)) this.flush();
+      me.walking = move !== null;
+    }
+    const share = this.spare / STEP_MS, fade = Math.exp(-elapsedMs / 90);
+    this.slip.x *= fade; this.slip.z *= fade;
+    me.shown = {
+      x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
+      z: this.before.z + (this.body.z - this.before.z) * share + this.slip.z,
+      facing: turn(me.shown.facing, this.body.facing, 1 - Math.exp(-elapsedMs / 60)),
+    };
+    const at = this.tickNow(now) - BEHIND;
+    for (const person of this.people.values()) if (person !== me) show(person, at);
+  }
+
+  private flush() {
+    this.send({ t: 'walk', seq: this.seq, moves: this.outbox });
+    this.outbox = [];
+  }
+}
+
+function show(person: Person, tick: number) {
+  const s = person.samples;
+  while (s.length > 1 && s[1]!.tick <= tick) s.shift();
+  const from = s[0]!, to = s[1];
+  person.walking = to !== undefined && from.tick <= tick && Math.hypot(to.x - from.x, to.z - from.z) > 1e-3;
+  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: from.facing }; return; }
+  const share = (tick - from.tick) / (to.tick - from.tick);
+  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turn(from.facing, to.facing, share) };
+}

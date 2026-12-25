@@ -1,0 +1,23 @@
+// Numbers that the server and the browser must agree on. Change them here only.
+
+/** One simulation step. Every movement input covers exactly one step. */
+export const STEP_MS = 50;
+export const WALK_SPEED = 4.4; // tiles per second
+export const PLAYER_RADIUS = 0.28; // tiles
+
+/** How far away (in tiles) you can place or remove things. */
+export const REACH = 5;
+export const MAX_OBJECTS = 1500;
+
+/** A little above the 9 people expected, so a stuck connection never locks someone out. */
+export const MAX_PLAYERS = 14;
+export const MAX_NAME_LENGTH = 16;
+
+/** Steps the browser packs into one message. Incoming messages are what the hosting plan counts. */
+export const STEPS_PER_MESSAGE = 2;
+/** The most steps one message may hold. */
+export const MAX_STEPS_PER_MESSAGE = 6;
+/** The browser says "still here" this often while standing still. */
+export const HEARTBEAT_MS = 20_000;
+/** The server says something at least this often, so the browser can notice a dead connection. */
+export const BEAT_MS = 5_000;

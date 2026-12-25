@@ -1,0 +1,68 @@
+// The land itself: what each tile is, and the fixed scenery on it.
+// Placeholder valley. World generation isn't decided yet: anything that returns a WorldMap can replace valley().
+
+export type Tile = 'grass' | 'path' | 'water' | 'bridge';
+export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well';
+export interface Scenery { kind: SceneryKind; x: number; z: number; radius: number; size: number }
+export interface WorldMap {
+  size: number;
+  tiles: readonly Tile[]; // row by row: tiles[z * size + x]
+  scenery: readonly Scenery[];
+  spawn: { x: number; z: number };
+}
+
+export const tileAt = (map: WorldMap, x: number, z: number): Tile | undefined => {
+  const tx = Math.floor(x), tz = Math.floor(z);
+  return tx < 0 || tz < 0 || tx >= map.size || tz >= map.size ? undefined : map.tiles[tz * map.size + tx];
+};
+
+/** Repeatable random numbers, so the server and every browser build the same land. */
+export function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const squared = (a: number, b: number) => a * a + b * b;
+
+export function valley(): WorldMap {
+  const size = 40, mid = size / 2;
+  const tiles: Tile[] = [];
+  for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+    const cx = x + 0.5, cz = z + 0.5;
+    const pond = squared((cx - 29) / 6.2, (cz - 12) / 4.6) < 1;
+    // A stream runs from the pond to the north edge.
+    const stream = cz <= 9 && Math.abs(cx - 29.5 + (9 - cz) * 0.35) < 1.3;
+    const road = Math.abs(cx - mid - (cz - mid) * (cz - mid) * 0.012) < 1.1 && cz > mid;
+    const eastRoad = Math.abs(cz - 4.5) < 1.1 && cx > 8;
+    const link = Math.abs(cx - 9) < 1.1 && cz > 3.4 && cz < mid + 1;
+    const westRoad = Math.abs(cz - mid) < 1.1 && cx > 7.9 && cx < mid + 1;
+    const green = squared(cx - mid, cz - mid) < 3.2 * 3.2;
+    const path = road || eastRoad || link || westRoad || green;
+    tiles.push(pond ? 'water' : stream ? (path ? 'bridge' : 'water') : path ? 'path' : 'grass');
+  }
+  const map: WorldMap = { size, tiles, scenery: [], spawn: { x: mid, z: mid + 2.2 } };
+
+  const scenery: Scenery[] = [{ kind: 'well', x: mid, z: mid, radius: 0.75, size: 1 }];
+  const random = seeded(20261225);
+  for (let tries = 0; tries < 900 && scenery.length < 110; tries++) {
+    const x = 0.8 + random() * (size - 1.6), z = 0.8 + random() * (size - 1.6);
+    const roll = random(), scale = random();
+    if (squared(x - mid, z - mid) < 6.5 * 6.5) continue;
+    let clear = true;
+    for (const dx of [-0.9, 0, 0.9]) for (const dz of [-0.9, 0, 0.9]) {
+      const tile = tileAt(map, x + dx, z + dz);
+      if (tile !== undefined && tile !== 'grass') clear = false;
+    }
+    if (!clear || scenery.some(s => squared(s.x - x, s.z - z) < 1.9 * 1.9)) continue;
+    const kind: SceneryKind = roll < 0.5 ? 'pine' : roll < 0.83 ? 'oak' : 'rock';
+    const radius = kind === 'rock' ? 0.4 + scale * 0.25 : 0.32;
+    scenery.push({ kind, x, z, radius, size: 0.8 + scale * 0.5 });
+  }
+  return { ...map, scenery };
+}

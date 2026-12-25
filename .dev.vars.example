@@ -1,0 +1,2 @@
+# Only for running the game on your own computer. The live game's code is set in Cloudflare, never here.
+FAMILY_CODE=local-test-code
