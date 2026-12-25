@@ -19,7 +19,7 @@ const LINES = TABLET.map(outlines);
 /** Where the lines on the tablet are on the screen right now. */
 export function onTablet(app: App, ruin: Spot): Place[] {
   const { size, first, apart, out } = WORDS, cos = Math.cos(FRONT.lean), sin = Math.sin(FRONT.lean);
-  const at = (x: number, up: number) => { const { x: wx, z: wz } = fromRuin(ruin, x, FRONT.z + up * sin + out * cos); return app.screen(wx, FRONT.y + up * cos - out * sin, wz); };
+  const at = (x: number, up: number) => { const { x: wx, z: wz } = fromRuin(ruin, x, FRONT.z + up * sin + out * cos); return app.onScreen({ x: wx, y: FRONT.y + up * cos - out * sin, z: wz }); };
   return LINES.map(({ wide }, i) => {
     const left = -wide / 2000 * size, up = first - i * apart, from = at(left, up), right = at(left + size, up), top = at(left, up + size);
     return [(right.x - from.x) / 1000, (right.y - from.y) / 1000, (top.x - from.x) / 1000, (top.y - from.y) / 1000, from.x, from.y];

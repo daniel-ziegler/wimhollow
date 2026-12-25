@@ -111,8 +111,9 @@ Each feature has its own files, already connected. Change only your own feature'
 | The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
 | The cairns, a second puzzle | `cairns.ts`, `cairn-stones.ts` | `cairns.ts` | `cairns.ts` |
 | Chests, the key | `chest.ts` | `chest.ts` | |
-| Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | |
+| Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | `gathering.ts` |
 | Growing gem plants | `plants.ts` | `plants.ts` | |
+| Putting a seed or workbench on the ground, and taking it back | `placing.ts` | `placing.ts` | `placing.ts` |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts` | |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
@@ -127,6 +128,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The ending, once the Wartlock is beaten | `ending.ts` | | `ending.ts` |
 | The stone ruin near the start, with a tablet to read | `ruin.ts` | `ruin.ts`, shapes in `client/view/ruin/` | `ruin.ts` |
 | The goals at the top right, for whoever has read the tablet. The first time, the words fly there from the stone (`client/ui/goal-words.ts`, `SHOW=goals AT=56.3,62.4 npm run try` to see it at every reading) | `goals.ts` | | `goals.ts` |
+| The small map, and arrows to friends who are close | `map.ts` | | `map.ts`, its picture of the land in `map-picture.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Thistlehogs, which are friendly and can be petted | `hogs.ts` | `hogs.ts` | `hogs.ts` |
 | Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
@@ -141,11 +143,11 @@ The project's prototype plan says what each step does, and the task board says w
 | Cairns | | `learn('thorn_sword')` |
 | Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('workbench')` and `learn('builders_wand')`, so the first chest brings everyone their workbench. The one in the Hollow has `thorn_sword`, which the cairns may have taught already |
 | Gathering | | `gem_seed`, `branch`, `stone`, `glowcap` |
-| Plants | `gem_seed` | `glow_gem`, which players see as "Gem fruit" |
+| Plants | `gem_seed` | `glow_gem`, which players see as "Gem fruit". The plant stays and grows more (`HARVEST` in `plants.ts`), and sometimes gives a `gem_seed` |
 | Combat | | `thistle_tuft`, and imps for the attack |
 | Workbench | The recipe `workbench`, then a known recipe and what it `needs` | One `workbench` for each person, once (`firstBench` in `crafting.ts`), then `builders_wand`, `thorn_sword` |
 | Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |
-| Attack | Walls and imps | The moment the base is defended, which brings `chest_key` |
+| Attack | The first `builders_wand` that anyone has, and something to attack, such as the workbench it was made at (`STUFF` in `waves-paths.ts`). Building doesn't set it off | The moment the base is defended, which brings `chest_key` |
 
 The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings.
 
@@ -168,6 +170,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Equipment:** an item with `wear: 'weapon'`, `'boots'` or `'pendant'` in `rules/items.ts` belongs in that slot, and goes there by itself while the slot is empty. It stays in the bag. The Wartlock drops the Fire Pendant, which throws a fireball with the right mouse button (`FIREBALL` in `rules/features/fireball.ts`). Rules ask `wornBy(adventure, player).pendant` from `rules/features/gear.ts`, and the browser `game.worn.pendant`. Screens hear of a change in `changed`. The first boots come with the wand's recipe, and `dash` on the item says how often they dash. Nobody can dash without boots. While the bag is closed the slots stand left of the bar (`#worn`), and the Dash button beside the satchel. On screens up to 660 pixels wide these make a row above the bar (`--above` in `bag.css`). `SHOW=worn npm run try` begins with a sword, boots and the wand.
 
+**The map:** `rules/features/map.ts` keeps which squares of 8 tiles each person has seen, in one note for each. The browser paints the whole land once as a flat picture (`map-picture.ts`), copies what was seen from it, and draws the map from that 10 times a second. A base is a workbench, or 6 built pieces close together (`basesIn` in `ui/features/map.ts`). `CLOSE` there says from how near an arrow points to a friend. To show another kind of thing on it, draw a `sign` in `draw`.
+
 **When enemies give up:** every enemy has a `home` that never moves. It goes after people up to `roam` tiles from there (each kind has its own), `more` tiles further after someone who stays `close`, and never beyond that (`LEASH` in `rules/features/imps.ts`). Then it goes on with a friend who fought it too, or walks home and heals. A kind's `think` that picks someone by itself has to ask `step.keeps(player)`. One with orders, as in a raid, has no leash. The Wartlock has its own rule (`chase` in `TOAD`).
 
 **Where enemies live:** `dens.ts` spreads homes evenly over the whole land, by chance, when a world starts, and saves nothing. They keep off the start, puzzles, the ruin, the boss, chests, the mist and anything people built. Only homes near someone are lived in, so a bigger land costs no more. `densOf(adventure).quiet(...)` finds places far from all of them, as for the thistlehogs.
@@ -176,9 +180,13 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
 
-**Dropping:** an item dragged out of the bar onto the world leaves the bag, all of it, and lies there as a `loot` with `placed: true` until anyone takes it with E (`putDown` in `features/storage.ts`). It isn't a `pickup`, because those come back after they are taken, and are cleared away around puzzles. The key can't be dropped (`canPutDown`), since everyone gets a new one.
+**Items for the ground:** a seed or workbench in hand shows see-through where it would go (`client/placing.ts`, by the rules' own `whyNotPlant` and `benchSpot`), under the mouse or else in front of you. E, a click or a tap puts it there. Until someone has done that once (`hasPlaced` in `rules/features/bag.ts`, saved as `placed` with their bar), a sign over its slot asks them to. Holding Q, or the button below it on a phone, digs up a plant or packs up a workbench (`removeWord` in `rules/features/placing.ts`). Another such item needs a line in `PLACES` and `AHEAD`, in `SHAPES` and `RING` in `view/features/placing.ts`, and in `OVER` in `ui/features/placing.ts`. `SHOW=planting npm run try` begins beside all of it.
+
+**Dropping:** an item dragged out of the bar onto the world leaves the bag, all of it, and lies there as a `loot` with `placed: true` until anyone takes it with E (`putDown` in `features/storage.ts`). In the open bag a right click drops one in front of you, or asks how many of a stack (`#split` in `ui/features/bag.ts`), and on a phone a tap brings up a Drop button. It isn't a `pickup`, because those come back after they are taken, and are cleared away around puzzles. The key can't be dropped (`canPutDown`), since everyone gets a new one.
 
 **An item you were given:** `adventure.news('bag', { got: item }, player)` right after `give` shows it in the middle for a second and flies it to its slot in the bar (`client/ui/gift.ts`), before any new recipe's card. A workbench is such an item: it is placed with `useItem`, and none stands in the world at first.
+
+**Anything that comes into a bag** shows as a line such as "+2 Gem fruit" by itself (`client/ui/features/gathering.ts`), so rules don't need to `say` it.
 
 **A new recipe** brings up its card by itself after `learn(recipe)`, for everyone who plays (`client/ui/recipe-card.ts`). It waits while the bag, the workbench or a garden fills the screen. Then the bag says "New!" until that person has looked, which is saved as `old` with their bar. **Unlock a recipe** (with `?dev`) shows it again. `Leaves` in `client/ui/leaves.ts` throws leaves over any screen.
 
@@ -194,7 +202,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **New land:** a save keeps the land it began with, so a new entry in `LANDS` alone doesn't show up in the one world. Try new land in a test world in `WORLDS` that starts with it. To bring it to a world that people live in, list the step in `MOVES` in `server/move-land.ts` and change that world's land in `WORLDS`. The save then moves the next time the world starts, once, and going back to older code doesn't undo it. Merge the new land first and the change to `WORLDS` by itself later, so that the code you would go back to can still open the save.
 
-**The Mushroom Hollow** is one round part of the forest, replaced. It is close to the start (`NEAR`) on `forest-2` and `forest-3`, and a walk away (`FAR`) since `forest-4`, which has more forest to the south and east (`rules/wider-land.ts`). `forest-5` adds a path to it from the start (`rules/trail.ts`), made of flat stones that `slabs` in `paint.ts` draws, with colors under `stones` in `style.ts`. `forest-6` makes the Hollow about twice as wide and deep, away from the start, on a wider map: `rules/hollow-beyond.ts` has all of the newer part, measured from `wild.hollowBeyond`, and nothing in the first part moved. Outside it every tree keeps its place and number. What stands where is in `rules/hollow.ts`, measured from its middle, `wild.hollowAt`. `placesIn` there names the open ground for the boss, the cairn puzzle and the chest. A move to a land where the Hollow is elsewhere takes the cairns, their progress and the chest along (`moveHollow` in `server/move-land.ts`). Trees are drawn in `client/view/forest/hollow-trees.ts`, the vine, mushrooms and strange plants in `hollow-things.ts`, and colors are under `hollow` in `style.ts`. `AT=140,116 WORLD=hollow npm run try` begins in the middle of it on the land of that world. Add `SHOW=walk` to look around without the Wartlock, which otherwise comes by itself on such a page.
+**The Mushroom Hollow** is one round part of the forest, replaced. It is close to the start (`NEAR`) on `forest-2` and `forest-3`, and a walk away (`FAR`) since `forest-4`, which has more forest to the south and east (`rules/wider-land.ts`). `forest-5` adds a path to it from the start (`rules/trail.ts`), made of flat stones that `slabs` in `paint.ts` draws, with colors under `stones` in `style.ts`. `forest-6` makes the Hollow about twice as wide and deep, away from the start, on a wider map: `rules/hollow-beyond.ts` has all of the newer part, measured from `wild.hollowBeyond`, and nothing in the first part moved. `forest-7` opens up the ground down the screen from the Wartlock (`rules/hollow-arena.ts`): it only takes trees and bushes away, and `arena` on the map keeps homes and buildings off it. Outside it every tree keeps its place and number. What stands where is in `rules/hollow.ts`, measured from its middle, `wild.hollowAt`. `placesIn` there names the open ground for the boss, the cairn puzzle and the chest. A move to a land where the Hollow is elsewhere takes the cairns, their progress and the chest along (`moveHollow` in `server/move-land.ts`). Trees are drawn in `client/view/forest/hollow-trees.ts`, the vine, mushrooms and strange plants in `hollow-things.ts`, and colors are under `hollow` in `style.ts`. `AT=140,116 WORLD=hollow npm run try` begins in the middle of it on the land of that world. Add `SHOW=walk` to look around without the Wartlock, which otherwise comes by itself on such a page.
 
 **The Wartlock's home:** it lives at `boss` in the Hollow, on any land whose map names one: nothing can be built on that ground, and it is back 5 minutes after it was beaten (`home` in `TOAD`). Once it fights, it chases people up to 26 tiles from there and then walks home and heals (`chase`). `wayAround` in `rules/features/way.ts` finds its way around trees and walls. `SHOW=wartlock AT=103,95 npm run try` begins near it.
 
@@ -205,7 +213,9 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - Something that shines at night is a `Lamp`: a line in `lampOf` in `view/things.ts` for a thing, in `LAMPS` in `hollow-things.ts` for the Hollow. The flowers that shine, the moon in the pools and the fireflies, with their colors (`TINTS`), are in `forest/night.ts`. Lights fade out evenly, without the clean steps that solid things have, because Becca asked for that. At most 28 lamps show at once, and none cost anything by day.
 - Tree shadows are worked out twice on the ground map, for the sun on the left and for the evening sun and moon on the right (`LATE`), and one fades into the other.
 
-**Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from people in `hollow-things.ts`.
+**Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from everything that walks in `hollow-things.ts`.
+
+**Plants part around everything that walks**, lie flat under it and spring back (`client/view/forest/tread.ts`). A drawing of something new that walks lists it under `walkers`, with where it is and how wide. For a kind of enemy, `wide` in `figures.ts` is enough.
 
 ## Common changes
 
@@ -218,6 +228,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - **Something else for E to do**, that isn't a thing: return an `offer` from a screen, as `ui/features/hogs.ts` does for petting. The closest offer or thing wins. Give it a `sign` for a button of its own in place of the one on the right, and `app.pin` keeps that over its spot, as `ui/features/ruin.ts` does over the tablet. `SHOW=hog AT=57.6,62.6 npm run try` begins next to a thistlehog.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself under **Chop and decorate**, with `?dev`.
+- **Another plant on the ground:** draw it in `forest/stamps.ts` with its stems starting at `root(x, i)`, never all on one line, and give it a width in `FEET` in `forest/plants.ts`. Then short grass or loose soil in the ground's own color grows around its foot by itself (`foot`, `widefoot` and `mound`).
 - **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
 - **New creature's face:** big glossy eyes, petals for brows, pink cheeks and a tiny mouth, so that they all look related. `eye`, `petal` and `onEgg` in `client/view/face.ts` make them, and `view/features/imp.ts` and `hogs.ts` show how.
 - **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. It draws only the copies that the picture shows, so placing hundreds all over the map is fine. One tile is 1 unit, and the explorer is 1.26 tall.

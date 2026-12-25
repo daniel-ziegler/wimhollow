@@ -4,7 +4,7 @@
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, ITEMS, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, type ItemId, type Items } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import type { Feature } from './feature';
@@ -62,9 +62,9 @@ function landing({ land, things }: Adventure, player: Player, x: number, z: numb
   }
   return best ?? land.nearestFree(player.x, player.z);
 }
-/** Puts all that someone has of an item on the ground, in one pile that anyone can take. False if they have none. */
-export function putDown(adventure: Adventure, player: Player, item: ItemId, x: number, z: number): boolean {
-  const count = adventure.bag(player)[item] ?? 0;
+/** Puts all that someone has of an item on the ground, or up to `most`, in one pile that anyone can take. False if they have none. */
+export function putDown(adventure: Adventure, player: Player, item: ItemId, x: number, z: number, most = Infinity): boolean {
+  const count = Math.min(most, adventure.bag(player)[item] ?? 0);
   if (count < 1 || !adventure.take(player, { [item]: count })) return false;
   const spot = landing(adventure, player, x, z);
   adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
@@ -89,7 +89,7 @@ export const storage: Feature = {
       if (Math.hypot(player.x - loot.x, player.z - loot.z) > PICK_UP) continue;
       const { item, count } = loot.state;
       adventure.remove(loot);
-      if (isItemId(item)) { adventure.give(player, { [item]: Number(count) }); adventure.say(player, `You got ${count} × ${ITEMS[item].name}.`); }
+      if (isItemId(item)) adventure.give(player, { [item]: Number(count) });
       break;
     }
   },

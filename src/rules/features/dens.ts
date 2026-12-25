@@ -16,8 +16,8 @@ interface Spot { x: number; z: number }
 export const DENS = {
   /** From one home to the next in the forest and in the Hollow. */
   apart: 16.5, inHollow: 14,
-  /** No home is closer to the start, to the ruin, to the way to the fence gardens, to the boss or to the chest in the Hollow. */
-  start: 9, ruin: 8, grove: 3, boss: 10, chest: 6,
+  /** No home is closer to the start, to the ruin, to the way to the fence gardens, to the boss or to the chest in the Hollow. `arena` is from the edge of the open ground beside the boss. */
+  start: 9, ruin: 8, grove: 3, boss: 10, arena: 3, chest: 6,
   /** Only where there is less mist than this. */
   mist: -0.5,
   /** Nor this close to anything people built. */
@@ -74,6 +74,7 @@ export class Dens {
       if (mistAt(map, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
       if (wild.hollowAt && far(at, placesIn(wild.hollowAt).boss) < DENS.boss) return false;
     }
+    if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;
     if (keyChest && far(at, keyChest) < DENS.chest) return false;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
     const cx = at.x >> 3, cz = at.z >> 3;

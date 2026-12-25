@@ -34,15 +34,15 @@ export const waves: StartScreen = app => {
         again?.(m.how);
         if (m.how === 'off') return;
         panel.hidden = false; bar.hidden = true;
-        if (m.how === 'won') show('Your base is safe!', 'You beat all three waves.'); else show('The raiders won this time', 'Your plants will grow back. They return when you build a new wall.');
+        if (m.how === 'won') show('Your base is safe!', 'You beat all three waves.'); else show('The raiders won this time', 'They’ll be back in a few minutes. Get ready!');
         hide = window.setTimeout(() => { panel.hidden = true; }, 7000);
       }
     },
     frame(now) {
       if (!attack) return;
-      const wait = Math.max(0, Math.ceil((comes - now) / 1000)), count = countOf(attack.left), when = wait ? `in ${wait}\u00a0s` : 'any moment';
+      const wait = Math.max(0, Math.ceil((comes - now) / 1000)), count = countOf(attack.left), when = wait >= 60 ? `in ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : wait ? `in ${wait}\u00a0s` : 'any moment';
       if (!attack.seconds) show(`Wave ${attack.wave} of ${attack.waves}`, `${count} left`);
-      else if (attack.wave === 1) show('A raid is coming!', `They’re after your plants and chests. ${count} ${when}.`);
+      else if (attack.wave === 1) show('A raid is coming!', `They’re after your workbench and plants. ${count} ${when}.`);
       else show(`Wave ${attack.wave} of ${attack.waves}`, `${count} ${when}`);
     },
   };

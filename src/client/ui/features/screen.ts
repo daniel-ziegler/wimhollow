@@ -13,6 +13,8 @@ export interface App {
   ask(feature: FeatureName, ask: Record<string, unknown>): void;
   /** Shows a short message. */
   say(text: string): void;
+  /** Uses an item from the bag on the ground. */
+  useItem(item: ItemId, at: { x: number; z: number }): void;
   /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
   aim(item: ItemId | null): void;
   readonly aimed: ItemId | null;
@@ -27,12 +29,12 @@ export interface App {
   restMouse(): void;
   /** The point on the ground under a point on the screen. */
   ground(clientX: number, clientY: number): { x: number; z: number };
-  /** Where a point of the world is on the screen right now, in pixels. y is its height above the ground. */
-  screen(x: number, y: number, z: number): { x: number; y: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null): void;
+  /** Where a point of the world is on the screen, in points from the top left. It may be outside it. */
+  onScreen(at: { x: number; y: number; z: number }): { x: number; y: number };
   /** Draws these oaks too, in place of the last ones. Nobody bumps into them. */
   shelter(trees: readonly Scenery[]): void;
 }

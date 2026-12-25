@@ -5,6 +5,7 @@ import { PLAYER_RADIUS, STEP_MS, USE_SLACK, WALK_SPEED } from '../config';
 import type { Player } from '../world';
 import { densOf, isDown } from './combat';
 import type { Feature } from './feature';
+import { easeOut } from './kinds/roomy';
 import { gardenAt, gardensIn, wrap, type GardenSpot } from './imps';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -166,6 +167,7 @@ class Hogs {
   private go(hog: Hog, angle: number, speed: number) {
     const body = { x: hog.x, z: hog.z, facing: 0 }, k = (speed * STEP) / STRIDE;
     this.adventure.land.walk(body, { dx: Math.sin(angle) * k, dz: Math.cos(angle) * k });
+    easeOut(this.adventure.land, body, HOG.radius, speed * STEP);
     // People may wade at the water's edge, but a hog stays dry.
     if (gardenAt(this.gardens, body) || !this.adventure.land.isFree(body.x, body.z)) return;
     hog.x = body.x; hog.z = body.z;
