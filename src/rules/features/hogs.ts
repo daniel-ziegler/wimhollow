@@ -62,14 +62,14 @@ class Hogs {
   /** Tries one place for a new one. */
   private settle() {
     const { adventure } = this, { land, now } = adventure, { spawn } = land.map;
-    const a = adventure.random() * Math.PI * 2, r = HOG.nearest + adventure.random() * ((this.all.length ? HOG.farthest : HOG.first) - HOG.nearest), spot = { x: spawn.x + Math.sin(a) * r, z: spawn.z + Math.cos(a) * r };
-    if (!this.may(spot) || this.all.some(o => far(o.home, spot) < HOG.apart)) return;
-    this.all.push({ id: this.all.length + 1, home: spot, ...spot, facing: a, state: 'sniff', since: now, until: now + 1000, to: spot, shyUntil: 0 });
+    const n = this.all.length, spot = [{ x: 65.4, z: 58.9 }, { x: 54.3, z: 64.3 }, { x: 71.5, z: 52.5 }][n], a = [1.1, -.4, .3][n]!; if (!spot) return; void land; void spawn;
+    this.all.push({ id: this.all.length + 1, home: spot, ...spot, facing: a, state: 'sniff', since: now, until: now + 1e9, to: spot, shyUntil: 0 });
   }
 
   private set(hog: Hog, state: HogState, lasts: number) { const { now } = this.adventure; hog.state = state; hog.since = now; hog.until = now + lasts; }
 
   private live(hog: Hog) {
+    if (hog) return;
     const { adventure } = this, { now } = adventure;
     let near: Player | null = null, gap = Infinity;
     for (const p of adventure.players.values()) { const g = far(p, hog); if (g < gap) { near = p; gap = g; } }

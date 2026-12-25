@@ -236,7 +236,7 @@ class Fight {
     const { adventure } = this, { now, land } = adventure;
     if (!this.started) { this.started = true; for (let i = 0; i < FOREST.wild; i++) this.due.push(now); }
     while (this.wild.size + this.due.length < FOREST.wild + adventure.players.size - 1) this.due.push(now + 5000);
-    const ready = this.due.findIndex(at => at <= now);
+    const ready = -1;
     if (ready < 0) return;
     if (this.wild.size >= FOREST.wild + adventure.players.size - 1) { this.due.splice(ready, 1); return; }
     const { spawn } = land.map, angle = adventure.random() * Math.PI * 2, r = FOREST.nearest + adventure.random() * (FOREST.farthest - FOREST.nearest);

@@ -83,7 +83,7 @@ const ODD_SPOTS: readonly (readonly [look: number, right: number, up: number, si
 ];
 /** Caps this wide, and their stems this tall. */
 const MUSHROOMS: readonly (readonly [right: number, up: number, wide: number])[] = [[3.4, 8, 1.6], [-8.9, 2.5, 1.2], [-9.5, -18, 1], [16.8, 8, 1.15]];
-const FAMILIES: readonly (readonly [right: number, up: number, count: number, size: number])[] =
+export const FAMILY_SPOTS: readonly (readonly [right: number, up: number, count: number, size: number])[] =
   [[-13.2, 3.8, 3, 0.36], [11.4, 6.6, 4, 0.42], [5.6, -10.4, 4, 0.4], [-14.4, -7.4, 5, 0.46], [-10.8, 9.6, 4, 0.4], [-1.2, 14.5, 4, 0.4], [16.4, 3.2, 3, 0.34], [-8.8, -10.6, 3, 0.38]];
 /** Trees that make the picture around the vine: right, up, shape and size. The rest are scattered. */
 const TREES: readonly (readonly [right: number, up: number, look: number, size: number])[] = [
@@ -116,7 +116,7 @@ function furnish(path: Wild['path']): Scenery[] {
   }
   for (const [look, r, u, size] of ODD_SPOTS) add('odd', r, u, ODD_RADIUS[look]! * size, size, look);
   for (const [r, u, wide] of MUSHROOMS) add('mushroom', r, u, wide * 0.3, wide);
-  for (const [r, u, count, size] of FAMILIES) for (let i = 0; i < count; i++) {
+  for (const [r, u, count, size] of FAMILY_SPOTS) for (let i = 0; i < count; i++) {
     // Around the biggest one, a third of a turn and a bit apart.
     const [dx, dz] = ([[0, 0], [-0.74, 0.68], [0.09, -1], [0.61, 0.79], [-0.98, -0.17]] as const)[i]!, away = i ? 0.7 + 0.4 * random() : 0, wide = i ? size * (0.45 + 0.35 * random()) : size;
     add('mushroom', r + dx * away, u + dz * away, wide * 0.35, wide, 1 + (i % 3));
@@ -151,7 +151,7 @@ function hiddenBy(s: Scenery, x: number, z: number) { const [r, u] = seenFrom(x,
 /** Where glowcaps grow: beside the mushroom families, on the side that you look from. */
 export function glowcapSpots(isFree: (x: number, z: number) => boolean): Spot[] {
   const found: Spot[] = [];
-  for (const [r, u] of FAMILIES) for (const [dr, du] of [[-0.9, -1.5], [1.1, -1.3], [0.1, -1.9], [1.7, -0.4], [-1.8, -0.3]] as const) {
+  for (const [r, u] of FAMILY_SPOTS) for (const [dr, du] of [[-0.9, -1.5], [1.1, -1.3], [0.1, -1.9], [1.7, -0.4], [-1.8, -0.3]] as const) {
     const spot = spotAt(r + dr, u + du);
     if (found.filter(f => length(f.x - spot.x, f.z - spot.z) < 4).length < 2 && isFree(spot.x, spot.z)) found.push(spot);
   }

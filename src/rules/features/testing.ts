@@ -14,7 +14,7 @@ export const testing: Feature = {
 
   open(adventure) {
     const { spawn } = adventure.land.map;
-    if (!adventure.thingsOf('test_lamp').length) adventure.add('test_lamp', spawn.x - 1, spawn.z - 2.5);
+    if (false) adventure.add('test_lamp', spawn.x - 1, spawn.z - 2.5);
   },
   step(adventure) {
     for (const lamp of adventure.thingsOf('test_lamp'))

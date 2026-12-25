@@ -54,7 +54,7 @@ export class ForestView implements LandView {
   private readonly crowns: Record<'oak' | 'hollowtree', Blob[][]>;
   /** Where the Mushroom Hollow is, one point for each tile. */
   private readonly place: THREE.DataTexture;
-  private readonly hollow: HollowThings | null;
+  readonly hollow: HollowThings | null;
   private readonly ripples: Ripples;
   /** How far the treetops are open around you, from 0 to 1, and whether they are opening. */
   private open = 0;
@@ -202,7 +202,7 @@ export class ForestView implements LandView {
   /** Works out sunlight, path, cleared ground and water for one chunk of the ground map. */
   private shade(cx: number, cz: number) {
     const near: { x: number; z: number; r: number }[] = [];
-    for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) {
+    for (let b = cz - 2; b <= cz + 2; b++) for (let a = cx - 2; a <= cx + 2; a++) for (const s of this.wild.scenery(a, b)) {
       const shape = shapeOf(s);
       if (!shape || !this.isStanding(a, b, s)) continue;
       const drop = (x: number, y: number, z: number, r: number) => near.push({ x: s.x + x * s.size - (this.sun.x / this.sun.y) * y * s.size, z: s.z + z * s.size - (this.sun.z / this.sun.y) * y * s.size, r: r * s.size });

@@ -2,7 +2,8 @@
 // In the comments, each list goes from shaded to sunlit.
 export const INK = 0x1d1830;
 /** Where the sun is, and what sunlight and shade multiply colors by. */
-export const LIGHT = { from: [-0.6, 0.86, 0.42], sun: [1.16, 1.09, 0.93], shade: [0.42, 0.6, 0.735] } as const;
+import { TIME } from './times';
+export const LIGHT = { from: TIME.from, sun: TIME.sun, shade: TIME.shade };
 
 export const COLORS = {
   // The placeholder valley

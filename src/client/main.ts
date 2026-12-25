@@ -1,3 +1,4 @@
+import { FOREST, LANTERNS, TIME } from './view/times';
 import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -55,6 +56,7 @@ if (alone) {
   const hot = window.claude?.hot, start = (kept: unknown) => {
     const { at, moved } = (kept ?? {}) as Kept;
     connection = new Alone(world, receive, at ?? startAt);
+    if (FOREST && TIME.dark > -1) LANTERNS.forEach(([x, z], i) => receive({ t: 'placed', object: { id: 900 + i, kind: 'lantern', x, z, by: 'You' } } as never));
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
   };
@@ -146,7 +148,7 @@ const stats = query.has('stats') ? document.getElementById('stats')! : null;
 if (stats) stats.hidden = false;
 let last = performance.now(), frames = 0, counted = last, worst = 0;
 
-view.renderer.setAnimationLoop(() => {
+const tickAll = () => {
   const now = performance.now(), elapsed = now - last;
   last = now;
   game.advance(now, elapsed, () => {
@@ -166,4 +168,6 @@ view.renderer.setAnimationLoop(() => {
   const { render } = view.renderer.info, at = game.position;
   stats.textContent = `${Math.round(frames * 1000 / (now - counted))} frames/s, slowest ${Math.round(worst)} ms\n${render.calls} draws, ${render.triangles} triangles\nat ${at.x.toFixed(2)}, ${at.z.toFixed(2)}, ${game.corrections} corrections`;
   frames = worst = 0; counted = now;
-});
+};
+(window as any).__tick = tickAll; (window as any).__game = game;
+

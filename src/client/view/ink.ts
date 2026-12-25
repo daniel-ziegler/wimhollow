@@ -48,10 +48,10 @@ void main() { mat4 place = PLACE; vColor = color; vNormal = mat3(place)*normal; 
 /** Two clean steps of light: turned to the sun, and facing it. */
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun;
 void main() { vec3 n = normalize(vNormal); float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
-  o = vec4(screen(vColor*mix(vec3(.46, .5, .68)*(.85 + .35*n.y), vec3(1.2, 1.1, .92), b)), 1.); }`, extra);
+  o = vec4(screen(vColor*mix(uShade*vec3(1.09, .83, .92)*(.85 + .35*n.y), uSun*vec3(1.03, 1.01, .99), b)), 1.); }`, extra);
 /** For gems and flames: as bright in the shade as in the sun. */
 const glow = make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun;
-void main() { float d = dot(normalize(vNormal), uToSun); o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, marks(SOLID));
+void main() { float d = dot(normalize(vNormal), uToSun); o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), .5); }`, marks(SOLID));
 /** The back of each part, a little bigger, in its own color darkened toward ink. */
 export const inkLine = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`in vec3 color, aOut; out vec3 vColor;
 void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*step(.1, dot(aOut, aOut)); gl_Position = projectionMatrix*viewMatrix*w; }`,
