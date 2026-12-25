@@ -109,9 +109,9 @@ class Streak {
     this.mesh.visible = false; this.mesh.renderOrder = 2;
   }
   show(x: number, z: number, dir: number, move: number, now: number) {
-    const side = move % 2 ? -1 : 1;
+    const side = move % 2 ? 1 : -1;
     this.at = now; this.far = move === 2 ? 1.2 : 1;
-    this.mesh.position.set(x + Math.cos(dir) * side * 0.09, 0.56, z - Math.sin(dir) * side * 0.09); this.mesh.rotation.y = dir;
+    this.mesh.position.set(x + Math.cos(dir) * side * 0.13, 0.56, z - Math.sin(dir) * side * 0.13); this.mesh.rotation.y = dir;
   }
   frame(now: number) {
     const q = (now - this.at) / 150;
