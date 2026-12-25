@@ -14,6 +14,9 @@ export interface App {
   /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
   aim(item: ItemId | null): void;
   readonly aimed: ItemId | null;
+  /** The item from the bar that you have in hand. The bar sets it with hold. */
+  readonly held: ItemId | null;
+  hold(item: ItemId | null): void;
   /** Puts away any tool from the bar at the bottom, so that taps reach your screen. */
   dropTool(): void;
   /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */

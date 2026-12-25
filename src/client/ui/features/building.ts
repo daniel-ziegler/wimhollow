@@ -1,4 +1,4 @@
-// The builder's wand: take it out, choose a wall, floor or door, and press the ground. There is no text.
+// The builder's wand: hold it from the bar, choose a wall, floor or door, and press the ground. There is no text.
 // A mouse draws a row of walls or floors while you hold it, and its right button takes one back. On a touch screen each tap is one piece, and holding still walks.
 import { COST, inReach, PIECES, planFor } from '../../../rules/features/building-plan';
 import { holds } from '../../../rules/items';
@@ -25,11 +25,12 @@ export const building: StartScreen = app => {
     b.addEventListener('click', () => { act(); b.blur(); });
     return b;
   };
-  const open = button('Builder’s wand', PICTURES.wand, () => hold(!wand.out)), bar = document.createElement('div'), row = document.createElement('div');
-  open.id = 'wand'; open.dataset.key = 'Q'; bar.id = 'build'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'What to build');
-  const buttons = TOOLS.map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); b.dataset.key = `${TOOLS.indexOf(tool) + 1}`; if (tool !== 'take') b.dataset.piece = tool; row.append(b); return b; });
+  const bar = document.createElement('div'), row = document.createElement('div');
+  bar.id = 'build'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'What to build');
+  const buttons = TOOLS.map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); if (tool !== 'take') b.dataset.piece = tool; row.append(b); return b; });
   bar.innerHTML = TWIGS; bar.append(row);
-  hud.append(open, bar);
+  hud.append(bar);
+  const next = () => TOOLS[(TOOLS.indexOf(wand.tool) + 1) % TOOLS.length]!;
 
   /** Where the mouse is on the screen. */
   let mouse: { x: number; y: number } | null = null;
@@ -39,10 +40,9 @@ export const building: StartScreen = app => {
 
   const people = () => [...app.game.people.values()].map(p => (p.id === app.game.you ? app.game.position : p.shown));
   const show = () => {
-    open.hidden = !app.game.bag.builders_wand; bar.hidden = !wand.out;
-    open.setAttribute('aria-pressed', String(wand.out));
+    bar.hidden = !wand.out;
     document.body.classList.toggle('building', wand.out);
-    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(TOOLS[i] === wand.tool)));
+    buttons.forEach((b, i) => { b.setAttribute('aria-pressed', String(TOOLS[i] === wand.tool)); b.classList.toggle('next', TOOLS[i] === next()); });
     const { branch = 0 } = app.game.bag;
     bar.classList.toggle('bare', !holds(app.game.bag, COST));
     bar.querySelectorAll('#twigs g').forEach((twig, i) => twig.classList.toggle('none', i >= branch));
@@ -50,8 +50,8 @@ export const building: StartScreen = app => {
   /** At a fence puzzle the hand draws the fence, so the wand stays away. */
   const busy = () => document.body.classList.contains('at-garden');
   const hold = (out: boolean) => {
-    wand.out = out && Boolean(app.game.bag.builders_wand) && !busy();
-    if (wand.out) { app.dropTool(); app.aim(null); } else { wand.aim = null; drag = null; }
+    wand.out = out;
+    if (out) app.dropTool(); else { wand.aim = null; drag = null; }
     show();
   };
   const choose = (tool: WandTool) => { wand.tool = tool; show(); };
@@ -141,14 +141,10 @@ export const building: StartScreen = app => {
 
   return {
     welcome() { asked.clear(); hold(false); },
-    changed() { if (wand.out && !app.game.bag.builders_wand) hold(false); else show(); },
+    changed() { show(); },
     key(code) {
-      if (code === 'KeyQ' && app.game.bag.builders_wand) { hold(!wand.out); return true; }
-      if (!wand.out) return false;
-      const tool = TOOLS[Number(/^Digit([1-9])$/.exec(code)?.[1] ?? 0) - 1];
-      if (code === 'Escape') hold(false);
-      else if (tool) choose(tool);
-      else return false;
+      if (code !== 'KeyQ' || !wand.out) return false;
+      choose(next());
       return true;
     },
     tap(x, z) {
@@ -158,7 +154,8 @@ export const building: StartScreen = app => {
       return true;
     },
     frame() {
-      if (wand.out && busy()) hold(false);
+      const out = app.held === 'builders_wand' && !busy();
+      if (out !== wand.out) hold(out);
       wand.aim = wand.out && mouse ? aimAt(app.ground(mouse.x, mouse.y)) : null;
     },
   };

@@ -5,7 +5,6 @@ import type { ThingState } from '../../../rules/things';
 import { wand } from '../../building';
 import type { Game } from '../../game';
 import { Batch, inkGhost } from '../ink';
-import { lantern } from '../items';
 import { COLORS } from '../palette';
 import { bare, block, join, part, put } from '../shapes';
 import type { Beside, FeatureView, Scene } from './scene';
@@ -57,7 +56,6 @@ const floorShape = () => join([-0.375, -0.125, 0.125, 0.375].flatMap((x, i) => [
   ...[-0.45, 0.45].map(z => bare(part(new THREE.CylinderGeometry(0.016, 0.016, 0.056, 6), woods[0], x, 0.026, z)))]));
 
 const shapes = {
-  ember_lantern: { look: s => (s.lit ? 'lit' : 'out'), draw: look => lantern(look === 'lit', 1.7) },
   wall: { look: postsOf, draw: look => ({ solid: wallShape(look) }) },
   floor: { draw: () => ({ solid: floorShape() }) },
   door: { look: s => (s.open ? 'open' : 'shut'), draw: look => ({ solid: doorShape(look) }) },

@@ -86,11 +86,11 @@ The project's prototype plan says what each step does, and the task board says w
 | Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |
 | Attack | Walls and imps | The moment the base is defended, which brings `chest_key` |
 
-The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings. It took the place of the Ember Lantern. The placed `ember_lantern` in `rules/things.ts` is left over from that: don't build anything new on it.
+The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings.
 
 **Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. For the bag, add a picture as `client/ui/items/<id>.webp` (256 pixels, clear background), and `<id>-line.webp` with its white outline if there is a recipe for it. Until then the bag shows its name. Any feature can add its own CSS file and import it.
 
-**The wand** (`client/building.ts`) takes the ground's taps while it is out: `wand.out`. A mouse press never reaches `input.ts` then, except out of reach. What may stand where is `planFor` in `rules/features/building-plan.ts`, on both sides. Walls get their corner posts by themselves: a shape's `look` in `view/features/` gets `beside(dx, dz)`, which says what stands next to it, so nothing about corners is saved.
+**The wand** (`client/building.ts`) is out while someone holds it from the item bar (`app.held`), and then it takes the ground's taps: `wand.out`. A mouse press never reaches `input.ts` then, except out of reach. What may stand where is `planFor` in `rules/features/building-plan.ts`, on both sides. Walls get their corner posts by themselves: a shape's `look` in `view/features/` gets `beside(dx, dz)`, which says what stands next to it, so nothing about corners is saved.
 
 **Rules** are a `Feature` (`rules/features/feature.ts`): `open`, `step`, `joined`, `left`, `use`, `useItem` and `ask`, all optional. They run on the server and change the world only through the `Adventure` they are given (`rules/adventure.ts`), which saves and tells everyone by itself:
 
