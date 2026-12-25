@@ -63,24 +63,32 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
 
   const [ada, ben] = [await join('Ada', cookie), await join('Ben', cookie)];
   expect(ben.welcome.players).toHaveLength(2);
+  const first = ada.welcome.players.find(p => p.id === ada.welcome.you)!;
   ada.say({ t: 'walk', seq: 2, moves: [{ dx: 1, dz: 0 }, { dx: 1, dz: 0 }] });
-  await ben.wait('tick', m => m.moved.some(([id, x]) => id === ada.welcome.you && x > 20.4));
-  ada.say({ t: 'place', kind: 'lantern', x: 21, z: 24 });
+  await ben.wait('tick', m => m.moved.some(([id, x]) => id === ada.welcome.you && x > first.x + 0.2));
+  ada.say({ t: 'place', kind: 'lantern', x: Math.floor(first.x) + 1, z: Math.floor(first.z) });
   const { object } = await ben.wait('placed');
 
-  // The test world is another world: nobody from this one is in it, and it has land to fell.
+  // The plain address is the prototype's world, with its land and its bags, so older links lead to the same place.
+  expect(ada.welcome).toMatchObject({ wild: { land: 'forest-1' }, adventure: {} });
+  const dee = await join('Dee', cookie, '?name=prototype');
+  expect(dee.welcome.players.map(p => p.name)).toEqual(['Ada', 'Ben', 'Dee']);
+  dee.say({ t: 'ask', feature: 'testing', ask: { give: 'branch' } });
+  await dee.wait('bag', m => m.bag.branch === 1);
+  dee.socket.close();
+
+  // The forest is another world: nobody from this one is in it, and it has no bags.
   const cy = await join('Cy', cookie, '?name=forest');
   expect(cy.welcome).toMatchObject({ players: [{ name: 'Cy' }], objects: [], wild: { land: 'forest-1' } });
-  expect(ada.welcome).not.toHaveProperty('wild');
+  expect(cy.welcome).not.toHaveProperty('adventure');
   expect(await refusedWith(connect(cookie, SITE, '?name=nowhere'))).toBe(404);
   cy.socket.close();
 
-  // The prototype is a third one, with bags.
-  const dee = await join('Dee', cookie, '?name=prototype');
-  dee.say({ t: 'ask', feature: 'testing', ask: { give: 'branch' } });
-  await dee.wait('bag', m => m.bag.branch === 1);
-  expect(cy.welcome).not.toHaveProperty('adventure');
-  dee.socket.close();
+  // The first valley still opens with a save of its own.
+  const eve = await join('Eve', cookie, '?name=main');
+  expect(eve.welcome).toMatchObject({ players: [{ name: 'Eve' }], objects: [] });
+  expect(eve.welcome).not.toHaveProperty('wild');
+  eve.socket.close();
 
   const dropped = new Promise(done => ben.socket.on('close', done));
   await crash();
