@@ -28,7 +28,7 @@ If someone else's change is in your way, tell their Claude on the task board. Do
 
 Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when it looks good.
 
-- **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
+- **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. `SHOW=cub`, or any other kind of enemy, puts a button there that calls one. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
 - **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?alone` doesn't.
 - **Something to tune by eye:** make it a slider in `client/view/forest/style.ts`. The person finds the value themselves and sends it with "Copy these settings".
 
@@ -68,7 +68,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | |
 | Growing gem plants | `plants.ts` | `plants.ts` | |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
-| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts` | |
+| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts` | |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
 | Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |

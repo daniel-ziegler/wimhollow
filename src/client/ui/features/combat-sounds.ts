@@ -5,7 +5,7 @@ import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1 };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5 };
 
 export class FightSounds {
   on = true;
