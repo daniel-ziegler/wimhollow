@@ -11,6 +11,7 @@ import { useWord } from '../src/rules/things';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
+import type { World } from '../src/rules/world';
 import { WildSave } from '../src/server/wild-save';
 
 const fences = [...allFences(THICKET)], good = fences.filter(f => !raids(THICKET, f).length), bad = fences.find(f => raids(THICKET, f).length)!;
@@ -172,6 +173,23 @@ describe('playing them together', () => {
     expect(ben.last('news')!.news).toEqual({ garden: 'thicket', drawing: [THICKET.start], by: 0 });
     ben.draw(good[0]!.slice(0, 2));
     expect(ben.last('thing')!.thing.state.fence).toBe(fenceText(good[0]!.slice(0, 2)));
+  });
+  it('starts over for everyone from the test tools, and can be solved again', () => {
+    const ada = join('Ada');
+    ada.draw(good[0]!);
+    const [stands] = (room as unknown as { world: World }).world.players.values();
+    Object.assign(stands!, { x: GARDEN.x - 4.4, z: GARDEN.z });
+    ada.say({ t: 'ask', feature: 'testing', ask: { gardens: true } });
+    const { things, recipes } = join('Ben', false).last('welcome')!.adventure!;
+    expect(things.filter(t => t.kind === 'garden').map(t => [t.state.solved, String(t.state.fence).split(' ').length])).toEqual([[false, 1], [false, 1], [false, 1]]);
+    expect(things.find(t => t.kind === 'chest' && t.state.recipe === 'builders_wand')!.state).toMatchObject({ open: false, lock: 'garden' });
+    expect(things.some(t => t.kind === 'bramble' && t.state.open)).toBe(false);
+    expect(recipes).toContain('builders_wand');
+    // Ada stood in the clearing, which is closed now.
+    expect(Math.hypot(stands!.x - first.x, stands!.z - first.z)).toBeLessThan(5);
+    const cy = join('Cy', true, first);
+    cy.draw([...allFences(first.board)].find(f => !raids(first.board, f).length)!, true, 'first');
+    expect(cy.last('thing')!.thing.state).toMatchObject({ board: 'first', solved: true });
   });
   it('takes the gardens in order, and only the last one opens the chest', () => {
     rewrite((_, state) => (small(state) ? { ...state, solved: false } : state));
