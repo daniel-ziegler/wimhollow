@@ -9,7 +9,7 @@ import { ValleyView, type LandView } from './land';
 import { ObjectsView } from './objects';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
-import { LAMPLIGHT, lightLamps, shine, showMoons, type Lamp } from './sky';
+import { FADE, LAMPLIGHT, lightLamps, shine, showMoons, type Lamp } from './sky';
 import { ThingsView } from './things';
 
 const DISTANCE = 60, SHADOW_REACH = 17;
@@ -126,7 +126,7 @@ export class View {
     this.inHollow = this.inHollow === null ? hollow : hollow + (this.inHollow - hollow) * Math.exp(-elapsedMs / 1500);
     shine(forest ? Date.now() : null, this.inHollow);
     if (!forest) return;
-    const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide;
+    const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
     const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
     lightLamps([...people.map(p => ({ x: p.x, y: 0.5, z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
