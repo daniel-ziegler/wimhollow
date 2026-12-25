@@ -7,7 +7,7 @@ import { Fire } from '../fire';
 import { Batch, SOLID } from '../ink';
 import { COLORS } from '../palette';
 import type { FeatureView, Scene } from './scene';
-import { shard } from './toad-fall';
+import { PLOPS, shard } from './toad-fall';
 import { ember, ToadFigure } from './toad-figure';
 
 const { corals, golds, stones, woods } = COLORS;
@@ -22,7 +22,9 @@ interface Shock { x: number; z: number; radius: number; marks: THREE.Mesh[] }
 interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: THREE.Mesh[] }
 /** How high it flies. */
 const FLIES = 0.8;
-/** Which way it looks as it falls over: at you, and a little to the side. */
+/** The legs, in the order they come down. */
+const ORDER = PLOPS.map((_, i) => i).sort((a, b) => PLOPS[a]! - PLOPS[b]!);
+/** Which way it looks as it goes down: at you. */
 const FALLS = 0.75;
 
 function live(game: Game): Scene {
@@ -33,7 +35,10 @@ function live(game: Game): Scene {
   group.add(fire.mesh);
   let embers: Batch | null = null, dust: Batch | null = null, shards: Batch | null = null;
   /** Whether it has hit the ground yet, once it is beaten. */
-  let landed = false;
+  let landed = false, plopped = 0;
+  /** Seconds since the thump, and how far it moves the picture. */
+  let thump = 9;
+  const nudge = { x: 0, z: 0 };
 
   // Drawn over the plants, but not over people, the toad or anything else solid.
   const ground = { depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: SOLID, stencilFuncMask: SOLID, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc } as const;
@@ -90,25 +95,12 @@ function live(game: Game): Scene {
     toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 0.8 : 0.25); shove = { x: -Math.sin(way), z: -Math.cos(way), size: heavy ? 0.34 : 0.2 };
     burst('ember', x, 1.1, z, heavy ? 20 : 12, 3, 1.3); spark(x, z, golds[1], heavy ? 1.45 : 1.05); spark(x, z, golds[3], heavy ? 0.85 : 0.6);
   };
-  /** The side where it falls on open ground, and not on people. */
-  const roomier = (from: { x: number; z: number }): 1 | -1 => {
-    const [right, left] = [1, -1].map(side => {
-      let worse = 0;
-      for (const far of [1.2, 2, 2.8, 3.4]) {
-        const x = from.x + Math.cos(FALLS) * side * far, z = from.z - Math.sin(FALLS) * side * far;
-        if (!game.land.isFree(x, z, 0.3)) worse++;
-        for (const p of game.people.values()) if (Math.hypot(p.shown.x - x, p.shown.z - z) < 1.1) worse += 2;
-      }
-      return worse;
-    }) as [number, number];
-    return left < right ? -1 : 1;
-  };
-  const leave = () => { if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; blows.length = 0; };
+  const leave = () => { nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
   return {
-    group,
+    group, nudge,
     welcome() { leave(); for (const id of [...balls.keys()]) dropBall(id); dropRain(); for (const s of shocks) lift(s.marks); shocks.length = 0; for (const b of burns.values()) lift(b.marks); burns.clear(); },
     news(message) {
       const m = message as ToadNews;
@@ -136,7 +128,7 @@ function live(game: Game): Scene {
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
         // Bits of its shell fly off as it cracks.
-        case 'beaten': landed = false; if (toad) toad.side = roomier(m); burst('shard', m.x, 1.9, m.z, 16, 2.6, 1.3); burst('dust', m.x, 2, m.z, 12, 2, 1.1); break;
+        case 'beaten': landed = false; plopped = 0; burst('shard', m.x, 1.9, m.z, 7, 1.7); break;
       }
     },
     frame(now, elapsed) {
@@ -145,15 +137,24 @@ function live(game: Game): Scene {
       if (toad && news) {
         const act = actName(news.act), age = news.age + Math.min(0.3, (now - heard) / 1000), share = 1 - Math.exp(-seconds * (act === 'dash' ? 22 : 12)), was = { ...at };
         at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
-        // Beaten, it staggers round until it falls across the screen, where you see its shell.
+        // Beaten, it staggers round to you, so that you see its face and the cracks above it.
         const facing = act === 'beaten' ? FALLS : news.facing;
         at.facing += Math.atan2(Math.sin(facing - at.facing), Math.cos(facing - at.facing)) * (act === 'beaten' ? 1 - Math.exp(-seconds * 3) : share);
-        if (act === 'beaten' && !landed && age >= TOAD.falls) {
-          landed = true;
-          const side = { x: Math.cos(at.facing) * toad.side, z: -Math.sin(at.facing) * toad.side };
-          for (const far of [0.6, 1.6, 2.6]) burst('dust', at.x + side.x * far, 0.2, at.z + side.z * far, 14, 2.6, 1.7);
-          burst('shard', at.x + side.x * 1.6, 0.6, at.z + side.z * 1.6, 7, 2);
+        if (act === 'beaten') {
+          // The thump: dust all around it, and the picture shakes a little. Then each leg comes down with a puff of its own.
+          if (!landed && age >= TOAD.falls) {
+            landed = true; thump = 0; fight.dropped(at.x, at.z, 1);
+            for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; burst('dust', at.x + Math.sin(a) * 1.25, 0.15, at.z + Math.cos(a) * 1.25, 3, 2.2, 1.9); }
+            wave(ringShape, stones[4], at.x, 0.1, at.z, 2.7);
+          }
+          for (; plopped < ORDER.length && age >= TOAD.falls + PLOPS[ORDER[plopped]!]!; plopped++) {
+            const leg = ORDER[plopped]!, a = at.facing + (leg < 3 ? -1 : 1) * [1.1, 1.57, 2.05][leg % 3]!, x = at.x + Math.sin(a) * 1.6, z = at.z + Math.cos(a) * 1.75;
+            burst('dust', x, 0.12, z, 6, 1.2, 1.4); fight.dropped(x, z, 0.3);
+          }
         }
+        thump += seconds;
+        const push = calm.matches || thump > 0.5 || Math.hypot(game.position.x - at.x, game.position.z - at.z) > 14 ? 0 : 0.16 * Math.exp(-thump * 9) * Math.cos(thump * 38);
+        nudge.x = nudge.z = push * 0.7;
         fight.boss = act === 'beaten' ? null : { x: at.x, z: at.z, radius: TOAD.radius };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
         // The picture holds still for a moment when a blow lands, and it only trembles.

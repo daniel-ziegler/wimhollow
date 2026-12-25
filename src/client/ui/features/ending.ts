@@ -8,7 +8,7 @@ import './ending.css';
 import { side, type StartScreen } from './screen';
 
 /** Seconds: how long the Wartlock lies there before it comes, how long it can't be closed, so that a last blow doesn't, and how long it takes to go. */
-const BEAT = 0.7, STAYS = 1.5, GOES = 0.45;
+const BEAT = 1.1, STAYS = 1.5, GOES = 0.45;
 
 /** A ring of leaves around 250, 250, drawn from the outside in. */
 function wreath(): string {
