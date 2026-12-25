@@ -1,0 +1,63 @@
+/* The card for a new recipe, and what marks it as new on the bag and in it. --c is one pixel of the card in Becca's concept art. */
+.leaves-layer { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#hud > .leaves-layer { z-index: 7; }
+#unlocked { --ink: #1d1830; --c: min(1.12px, 100vw / 500, 100dvh / 900); position: fixed; inset: 0; z-index: 6; pointer-events: auto; cursor: pointer; user-select: none; -webkit-user-select: none; font: 800 calc(22 * var(--c))/1.2 Nunito, ui-rounded, system-ui, sans-serif; }
+#unlocked[hidden] { display: none; }
+#unlocked .dim { position: absolute; inset: 0; background: #12303a; opacity: 0; }
+#unlocked .more { position: absolute; left: 0; right: 0; top: calc(50% + 302 * var(--c)); margin: 0; font-size: max(15px, 20 * var(--c)); text-align: center; color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 8px var(--ink); }
+/* The bar makes room for the words under the card. The bag stays, because the card flies there. */
+#hud:has(#unlocked:not([hidden])) #hotbar { opacity: 0; }
+#hud #unlocked .card { position: absolute; left: 50%; top: 50%; width: calc(410 * var(--c)); height: calc(560 * var(--c)); margin: calc(-292 * var(--c)) 0 0 calc(-205 * var(--c)); padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; }
+#unlocked .card:focus-visible { outline: none; }
+#unlocked .card:focus-visible .sheet { outline: 4px solid #fff3c0; }
+#unlocked .tucked { position: absolute; z-index: -1; inset: calc(-90 * var(--c)); width: calc(590 * var(--c)); height: calc(740 * var(--c)); overflow: visible; }
+#unlocked .sheet { position: absolute; inset: calc(14 * var(--c)) calc(12 * var(--c)); background: #f8ecc6; border: calc(4 * var(--c)) solid var(--ink); border-width: 0 calc(4 * var(--c)); box-shadow: inset calc(12 * var(--c)) 0 #efdcab, inset calc(-12 * var(--c)) 0 #efdcab; }
+#unlocked .roll { position: absolute; left: calc(-4 * var(--c)); right: calc(-4 * var(--c)); top: 0; height: calc(38 * var(--c)); border: calc(4 * var(--c)) solid var(--ink); border-radius: calc(19 * var(--c)); background: linear-gradient(#f3dfae 45%, #dcc088 45%); }
+#unlocked .roll.low { top: auto; bottom: 0; }
+#unlocked .roll::before, #unlocked .roll::after { content: ""; position: absolute; top: calc(-1 * var(--c)); width: calc(22 * var(--c)); height: calc(24 * var(--c)); box-sizing: content-box; border: calc(4 * var(--c)) solid var(--ink); border-radius: 50%; background: linear-gradient(#c98252 50%, #a8643c 50%); }
+#unlocked .roll::before { left: calc(-28 * var(--c)); }
+#unlocked .roll::after { right: calc(-28 * var(--c)); }
+#unlocked .ribbon { position: absolute; z-index: 2; left: calc(22 * var(--c)); top: calc(-30 * var(--c)); width: calc(366 * var(--c)); height: calc(92 * var(--c)); }
+#unlocked .ribbon svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#unlocked .ribbon b { position: absolute; inset: 0 0 calc(17 * var(--c)); display: grid; place-items: center; font: 600 calc(39 * var(--c))/1 Fredoka, sans-serif; }
+#unlocked .in { position: absolute; inset: calc(52 * var(--c)) calc(30 * var(--c)) calc(46 * var(--c)); display: flex; flex-direction: column; align-items: center; }
+#unlocked .hero { position: relative; flex: none; width: calc(228 * var(--c)); height: calc(228 * var(--c)); margin-top: calc(24 * var(--c)); }
+#unlocked .hero .star { position: absolute; inset: -9%; width: 118%; height: 118%; }
+#unlocked .in :is(img, .no-picture) { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; }
+#unlocked strong { margin: calc(8 * var(--c)) 0 calc(12 * var(--c)); font: 600 calc(42 * var(--c))/1 Fredoka, sans-serif; white-space: nowrap; }
+#unlocked .needs { display: flex; align-items: flex-start; justify-content: center; gap: calc(6 * var(--c)); width: 100%; padding-top: calc(14 * var(--c)); border-top: calc(3 * var(--c)) dashed #d3b77d; }
+#unlocked .needs > span { flex: 0 1 calc(104 * var(--c)); min-width: 0; display: grid; justify-items: center; font-size: calc(17 * var(--c)); line-height: 1.1; text-align: center; }
+#unlocked .needs :is(img, .no-picture) { width: calc(62 * var(--c)); height: calc(62 * var(--c)); }
+#unlocked .needs b { margin-bottom: calc(3 * var(--c)); font: 600 calc(25 * var(--c))/1 Fredoka, sans-serif; }
+
+/* ---- the sign on the bag ---- */
+.sign { position: absolute; z-index: 3; pointer-events: none; }
+.sign svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sign text { font: 600 46px Fredoka, sans-serif; fill: #fff; stroke: #1d1830; stroke-width: 8; stroke-linejoin: round; paint-order: stroke; }
+#hotbar { z-index: 1; }
+#satchel .sign { right: -20%; top: -20%; width: 58%; height: 58%; transform-origin: 50% 80%; animation: sign-pop .4s .1s backwards, sign-nod 3.4s 1.6s infinite; }
+#satchel .halo { position: absolute; inset: -24%; z-index: -1; width: 148%; height: 148%; animation: halo-turn 45s linear infinite; }
+#satchel.has-new { isolation: isolate; }
+#satchel.has-new.landed > img { animation: bag-hop .5s; }
+#bag .tabs .sign { right: calc(-26 * var(--p)); top: calc(10 * var(--p)); width: max(66 * var(--p), 30px); height: max(66 * var(--p), 30px); }
+@keyframes sign-pop { from { scale: 0; } 70% { scale: 1.25; } }
+@keyframes sign-nod { 0%, 22%, 100% { rotate: 0deg; } 4%, 13% { rotate: 9deg; } 8%, 18% { rotate: -8deg; } }
+@keyframes halo-turn { to { rotate: 360deg; } }
+@keyframes bag-hop { 40% { scale: 1.16 .9; } 70% { scale: .95 1.06; } }
+
+/* ---- new in the bag ---- */
+#bag .recipes .pocket.new { background: var(--t1); box-shadow: inset 0 calc(17 * var(--p)) 0 #a5a4f2, inset 0 calc(20 * var(--p)) 0 var(--ink), 0 0 0 max(6 * var(--p), 3px) #a5a4f2; }
+#bag .recipes .pocket.new::after { border-color: #dcdcff; opacity: 1; }
+#bag .recipes .pocket.arrives { animation: new-pop .5s .1s; }
+#bag .pocket .glow { position: absolute; left: 50%; top: calc(22 * var(--p)); translate: -50% 0; width: calc(206 * var(--p)); height: calc(206 * var(--p)); }
+#bag .pocket .spray { position: absolute; z-index: 1; width: calc(130 * var(--p)); height: calc(130 * var(--p)); overflow: visible; pointer-events: none; }
+#bag .pocket .spray.up { right: calc(-50 * var(--p)); top: calc(-44 * var(--p)); rotate: 90deg; animation: spray 3.5s ease-in-out infinite alternate; }
+#bag .pocket .spray.down { left: calc(-50 * var(--p)); bottom: calc(-40 * var(--p)); rotate: 270deg; animation: spray 4.1s ease-in-out infinite alternate-reverse; }
+#bag em.fresh { right: auto; left: 50%; translate: -50% 0; top: calc(-24 * var(--p)); padding: calc(6 * var(--p)) calc(24 * var(--p)); background: #a5a4f2; font-size: max(29 * var(--p), .86rem); }
+#bag .pocket.new em:not(.fresh) { top: auto; bottom: calc(-18 * var(--p)); right: 50%; translate: 50% 0; }
+@keyframes new-pop { 50% { scale: 1.07; } }
+@keyframes spray { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+/* The leaves on the first pocket's corner stick out of the list. */
+#bag .recipes .pockets:has(.new) { padding-left: calc(52 * var(--p)); margin-left: calc(-52 * var(--p)); padding-top: calc(46 * var(--p)); margin-top: calc(-22 * var(--p)); }
+@media (max-width: 540px) { #hud #satchel.has-new { right: 20px; } }
+@media (prefers-reduced-motion: reduce) { #satchel :is(.sign, .halo, img), #bag .pocket, #bag .spray { animation: none !important; } }
