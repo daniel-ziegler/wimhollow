@@ -66,6 +66,59 @@ describe('thistlehogs', () => {
     w.run(HOG.curl + 200);
     expect(hog.state).toBe('sniff');
   });
+  it('come to the hand of someone who pets them, and enjoy it for a while', () => {
+    const w = woods();
+    w.run(5000);
+    const hog = allHogs(w.adventure)[0]!, pet = () => w.adventure.receive(w.ada, { t: 'ask', feature: 'hogs', ask: { pet: hog.id } });
+    w.ada.x = hog.x + 1.3; w.ada.z = hog.z;
+    pet();
+    w.run(800);
+    expect(hog.state).toBe('pet');
+    expect(gap(hog, w.ada)).toBeCloseTo(HOG.hand, 1);
+    expect(w.news().at(-1)!.hogs.find(h => h[0] === hog.id)![6]).toEqual([w.ada.id]);
+    // Each new pet makes it last longer.
+    w.run(HOG.pet - 1000); pet(); w.run(HOG.pet - 200);
+    expect(hog.state).toBe('pet');
+    w.run(400);
+    expect(hog.state).toBe('sniff');
+    expect(w.news().at(-1)!.hogs.find(h => h[0] === hog.id)![6]).toEqual([]);
+  });
+  it('are petted by several people at once, and no longer by someone who walks off', () => {
+    const w = woods();
+    w.run(5000);
+    const hog = allHogs(w.adventure)[0]!, bob = w.world.join('Bob', 1, { x: hog.x - 1.2, z: hog.z, facing: 0 });
+    w.adventure.joined(bob);
+    w.ada.x = hog.x + 1.2; w.ada.z = hog.z;
+    for (const p of [w.ada, bob]) w.adventure.receive(p, { t: 'ask', feature: 'hogs', ask: { pet: hog.id } });
+    w.run(500);
+    expect([...hog.pets.keys()]).toEqual([w.ada.id, bob.id]);
+    w.ada.x += 3;
+    w.run(100);
+    expect([...hog.pets.keys()]).toEqual([bob.id]);
+    expect(hog.state).toBe('pet');
+  });
+  it('open up when petted, and then trust that person', () => {
+    const w = woods();
+    w.run(5000);
+    const hog = allHogs(w.adventure)[0]!;
+    w.ada.x = hog.x + 0.1; w.ada.z = hog.z;
+    w.run(STEP_MS);
+    expect(hog.state).toBe('curl');
+    w.adventure.receive(w.ada, { t: 'ask', feature: 'hogs', ask: { pet: hog.id } });
+    expect(hog.state).toBe('pet');
+    w.run(HOG.pet + 200);
+    w.ada.x = hog.x + 0.1; w.ada.z = hog.z;
+    w.run(300);
+    expect(hog.state).not.toBe('curl');
+  });
+  it('cannot be petted from far away, or with nonsense', () => {
+    const w = woods();
+    w.run(5000);
+    const hog = allHogs(w.adventure)[0]!;
+    w.ada.x = hog.x + 4; w.ada.z = hog.z;
+    for (const pet of [hog.id, 99, '1', null, NaN]) w.adventure.receive(w.ada, { t: 'ask', feature: 'hogs', ask: { pet } });
+    expect(hog.pets.size).toBe(0);
+  });
   it('are told only to people who could see them, and once to someone who is far away', () => {
     const w = woods();
     w.run(5000);
