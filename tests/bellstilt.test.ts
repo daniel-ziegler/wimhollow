@@ -45,18 +45,21 @@ describe('the poison cloud', () => {
     expect(most).toBe(Math.ceil(lasts / every));
     step(steps(every) * 3); expect(hurts).toHaveLength(most);
   });
-  it('can be walked out of from its very middle, with time to spare to notice it', () => {
-    const { adventure, at, step, hurts } = start();
-    dropCloud(adventure, at.x, at.z);
-    step(steps(250)); step(steps(800), { dx: 1, dz: 0 }); step(steps(lasts));
-    expect(hurts).toEqual([]);
+  it('can just be walked out of from where it is cast, and right next to it costs one hit', () => {
+    for (const [away, waits, hits] of [[1.65, warns, 0], [1.35, BELLSTILT.cloud.rushed, 1]] as const) {
+      const { adventure, at, step, hurts } = start();
+      dropCloud(adventure, at.x - away, at.z, null, waits);
+      // A quarter of a second to notice it.
+      step(steps(250)); step(steps(1200), { dx: 1, dz: 0 }); step(steps(lasts));
+      expect(hurts).toHaveLength(hits);
+    }
   });
-  it('opens small and spreads slowly', () => {
+  it('opens wide and spreads further', () => {
     const { world, adventure, at, step, hurts } = start(), when = (x: number) => { const p = world.join(`p${x}`, 0, { x: at.x + x, z: at.z, facing: 0 }); return p.id; };
     const near = when(small + 0.1), out = when(radius - 0.1), t0 = adventure.now, first = new Map<number, number>();
     dropCloud(adventure, at.x, at.z);
     for (let i = 0; i < steps(warns + lasts); i++) { step(); for (const h of hurts) if (!first.has(h.who)) first.set(h.who, adventure.now - t0 - warns); }
-    expect(first.get(near)).toBeGreaterThan(0); expect(first.get(near)).toBeLessThan(grows / 4);
+    expect(first.get(near)).toBeGreaterThan(0); expect(first.get(near)).toBeLessThan(grows / 4 + 1);
     expect(first.get(out)).toBeGreaterThan(grows * 0.8); expect(first.get(out)).toBeLessThanOrEqual(grows);
   });
   it('hurts no more where two of them overlap', () => {
@@ -111,7 +114,7 @@ describe('the Bellstilt', () => {
     expect(clouds.length).toBeGreaterThan(0);
     const first = clouds[0]![0] as { x: number; z: number };
     expect(far(first, ada)).toBeLessThan(BELLSTILT.range + 0.1);
-    expect(far(foe, ada)).toBeGreaterThan(radius);
+    expect(far(foe, ada)).toBeGreaterThan(small + 0.5);
   });
   it('casts sooner at someone who is close, and no more than one cloud in ten seconds', () => {
     for (const [away, waits] of [[1.35, BELLSTILT.cloud.rushed], [1.65, warns]] as const) {

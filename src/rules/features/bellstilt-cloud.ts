@@ -24,19 +24,19 @@ export const BELLSTILT = {
   tired: 800, away: 3.6,
   cloud: {
     /** The circle on the ground shows this long before the poison is there, and only `rushed` for someone closer than `near`. */
-    warns: 500, rushed: 300, near: 1.5,
-    /** It opens `small` and takes `grows` to reach its full radius. Walking away is much faster. `lasts` is both together. */
-    small: 0.8, radius: 2, grows: 3000, lasts: 7000,
+    warns: 350, rushed: 200, near: 1.5,
+    /** It opens `small`, which is already wide, and takes `grows` to reach its full radius. Walking away is faster than that. `lasts` is both together. */
+    small: 2, radius: 3.2, grows: 1000, lasts: 7000,
     /** Whoever is in it loses half a heart, again and again. Two clouds at once hurt no more than one. */
     damage: 10, every: 800,
   },
   petal: {
     /** One every so often at whoever it goes for, from up to `range` away. The first comes `first` after it notices them. */
-    every: 1500, first: 900, range: 7,
+    every: 1500, first: 900, range: 8.4,
     /** This long before each one it stands still and swells up, and picks the spot it shoots at. */
     aims: 400,
     /** It flies straight to that spot, slower than people walk, and hits whoever's middle comes this close to it. */
-    speed: 3.4, flies: 8.5, hits: 0.45,
+    speed: 4.1, flies: 10.2, hits: 0.45,
     /** Where it starts: outside the stilts. */
     from: 1.25,
   },
@@ -75,8 +75,6 @@ export function dropCloud(adventure: Adventure, x: number, z: number, by: Imp | 
   const { lasts } = BELLSTILT.cloud, here = cloudsIn(adventure), opens = adventure.now + warns;
   const cloud = { id: here.next++, by, x, z, opens, ends: opens + lasts };
   here.all.push(cloud);
-  // Tall grass would hide the circle.
-  for (const [dx, dz] of [[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]] as const) adventure.clearGround(x + dx, z + dz);
   share(adventure, cloud);
   return cloud;
 }
