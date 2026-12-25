@@ -1,0 +1,23 @@
+/* The wand's buttons. There is nothing to read: only pictures. */
+#wand, #build button { display: grid; place-items: center; padding: 0; border: 2.5px solid #1d1830; background: #dba468; box-shadow: inset 0 -.22rem 0 #b0714a, 0 .2rem .6rem rgb(12 34 58 / .35); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+#wand { position: absolute; left: max(.8rem, env(safe-area-inset-left)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 7.5rem); width: 4rem; height: 4rem; border-radius: 50%; pointer-events: auto; }
+#build { position: absolute; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; justify-items: center; gap: .45rem; }
+#build > div { display: flex; gap: .5rem; pointer-events: auto; }
+#build button { width: 3.7rem; height: 3.7rem; border-radius: 1rem; }
+#build button[aria-pressed="true"], #wand[aria-pressed="true"] { background: #fff3c0; box-shadow: inset 0 -.22rem 0 #f2b63d, 0 .2rem .6rem rgb(12 34 58 / .35); }
+#build button[aria-pressed="true"] { transform: translateY(-.35rem); }
+#build.bare button[data-piece] svg { opacity: .38; }
+#wand svg, #build button svg { width: 86%; height: 86%; overflow: visible; }
+/* The key for each, where there is a keyboard. */
+@media (hover: hover) and (pointer: fine) {
+  :is(#wand, #build button)::after { content: attr(data-key); position: absolute; right: -.5rem; top: -.5rem; box-sizing: border-box; min-width: 1.3rem; padding: 0 .2rem; border: 2px solid #1d1830; border-radius: .45rem; background: #fff3c0; color: #1d1830; font-size: .74rem; line-height: 1.05rem; }
+  #build button { position: relative; }
+}
+/* One twig for each branch you carry, up to ten. */
+#twigs { width: 11rem; height: 1.7rem; overflow: visible; }
+#twigs g { transition: opacity .2s; }
+#twigs .none { opacity: .22; }
+#build.no #twigs, #build.no button[aria-pressed="true"] { animation: no .3s; }
+@keyframes no { 25% { translate: -.3rem; } 60% { translate: .3rem; } }
+body.building :is(#tools, #hint) { visibility: hidden; }
+body.at-garden :is(#wand, #build) { visibility: hidden; }

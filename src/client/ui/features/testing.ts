@@ -15,6 +15,7 @@ export const testing: StartScreen = app => {
   open.setAttribute('aria-expanded', 'false');
   panel.className = 'panel'; panel.hidden = true;
   panel.append(
+    button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
     ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
     ...RECIPE_IDS.map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
     ...[1, 2, 3, 4].map(players => button(`Imps for ${players}`, () => { app.ask('testing', { players }); app.say(`The next wave comes as if ${players} ${players === 1 ? 'person plays' : 'people play'}.`); })),

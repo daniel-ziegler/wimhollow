@@ -43,6 +43,7 @@ export class Adventuring implements App {
   get pointer() { return this.links.pointer(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
+  dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
     this.aimed = item;

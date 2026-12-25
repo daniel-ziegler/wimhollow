@@ -21,7 +21,7 @@ export const DEFENDED = 'waves:defended';
 /** What thieves carry right now, so that a restart loses nothing. */
 const STOLEN = 'waves:stolen';
 /** Imps in each wave for one player, and how many more in each for everyone else who is near. Imps never get tougher. */
-export const WAVES = [3, 4, 5] as const, EACH_MORE = 2;
+export const WAVES = [3, 4, 5] as const, EACH_MORE = 1;
 /** Who is this close to the first wall counts, in tiles. */
 const NEAR = 30;
 const seconds = (n: number) => Math.round((n * 1000) / STEP_MS);

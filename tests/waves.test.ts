@@ -10,6 +10,7 @@ import { Land } from '../src/rules/land';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import type { Thing, ThingKind, ThingState } from '../src/rules/things';
+import { placeOf } from '../src/rules/spots';
 import { World, type Player } from '../src/rules/world';
 
 const SIZE = 70, MID = SIZE / 2;
@@ -33,7 +34,10 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
   const join = (name: string, x = MID + 3, z = MID + 3) => { const p = world.join(name, 0, { x, z, facing: 0 }); adventure.joined(p); return p; };
   const run = (seconds: number, each?: () => void) => { for (let t = 0; t < seconds * 1000; t += STEP_MS) { now += STEP_MS; world.step(STEP_MS); adventure.step(); each?.(); } };
   /** Plants are fully grown, unless `state` says something else. */
-  const put = (kind: ThingKind, x: number, z: number, state: ThingState = kind === 'gem_plant' ? { stage: 3 } : {}) => adventure.add(kind, x, z, state);
+  const put = (kind: ThingKind, x: number, z: number, state: ThingState = kind === 'gem_plant' ? { stage: 3 } : {}) => {
+    const { turn, ...at } = placeOf(kind, x, z);
+    return adventure.add(kind, at.x, at.z, turn === undefined ? state : { turn, ...state });
+  };
   const last = <T extends WaveNews['t']>(t: T) => news.findLast(n => n.m.t === t)?.m as Extract<WaveNews, { t: T }> | undefined;
   const until = (done: () => boolean, most: number, each?: () => void) => { let t = 0; while (!done() && t < most) { run(STEP_MS / 1000, each); t += STEP_MS / 1000; } return t; };
   const aside = new Map<number, number>();
@@ -53,10 +57,10 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
   const seenBy = (name: string) => seen.get([...world.players.values()].find(p => p.name === name)!.id) ?? [];
   return { adventure, news, notes, seenBy, time: () => now, join, run, put, last, until, fight, stateOf: () => ({ things: [...adventure.things.values()], notes: [...notes] as [string, Note][] }) };
 }
-/** A plant with walls around it, except on one side. */
+/** A room of 3 by 3 tiles around a plant, with a gap in one side. */
 const smallBase = (m: ReturnType<typeof meadow>) => {
   m.put('gem_plant', MID + 0.5, MID + 0.5);
-  for (const [x, z] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] as const) m.put('wall', MID + x + 0.5, MID + z + 0.5);
+  for (const i of [-0.5, 0.5, 1.5]) { m.put('wall', MID + i, MID - 1); m.put('wall', MID - 1, MID + i); m.put('wall', MID + 2, MID + i); if (i !== 0.5) m.put('wall', MID + i, MID + 2); }
 };
 
 describe('the attack on the base', () => {
@@ -91,7 +95,7 @@ describe('the attack on the base', () => {
     expect(took).toBeGreaterThan(15);
     expect([...m.adventure.things.values()]).toMatchObject([{ kind: 'gem_plant', state: { stage: 0 } }]);
     const thuds = m.news.flatMap(({ m: n }) => (n.t === 'thud' ? [n] : []));
-    expect(thuds.filter(t => t.broke)).toHaveLength(7);
+    expect(thuds.filter(t => t.broke)).toHaveLength(11);
     expect(thuds[0]).toMatchObject({ x: MID + 0.5, z: MID + 0.5, leaf: true });
     m.run(90);
     expect(m.news.at(-1)!.m.t).toBe('over');
@@ -102,7 +106,7 @@ describe('the attack on the base', () => {
   });
 
   it('leaves people alone until they hit an imp', () => {
-    const m = meadow(), ada = m.join('Ada', MID + 0.5, MID + 1.6); m.put('wall', MID + 0.5, MID + 0.5);
+    const m = meadow(), ada = m.join('Ada', MID + 0.5, MID + 4); m.put('wall', MID + 0.5, MID + 0.5);
     const at = { x: ada.x, z: ada.z };
     m.until(() => Boolean(m.last('over')), 200);
     expect(m.last('over')).toMatchObject({ how: 'lost' });
@@ -181,12 +185,13 @@ describe('the attack on the base', () => {
 describe('the way to plants and buildings', () => {
   const plant: Thing = { id: 1, kind: 'gem_plant', x: 20.3, z: 20.6, state: { stage: 3 } }, home = { x: 20.5, z: 20.5 };
   const map: WorldMap = { size: 40, scenery: [], spawn: { x: 20, z: 20 }, tiles: Array(1600).fill('grass') };
+  /** A room of 7 by 7 tiles around the plant, shut or with a door on the right. */
   const ring = (door: boolean | null) => {
     const land = new Land(map);
     let id = 2;
     land.putThing(plant);
-    for (let z = 17; z <= 23; z++) for (let x = 17; x <= 23; x++) if (Math.max(Math.abs(x - 20), Math.abs(z - 20)) === 3)
-      land.putThing(x === 23 && z === 20 && door !== null ? { id: 99, kind: 'door', x: 23.5, z: 20.5, state: { open: door } } : { id: id++, kind: 'wall', x: x + 0.5, z: z + 0.5, state: {} });
+    for (let i = 17.5; i < 24; i++) for (const [x, z, turn] of [[i, 17, 0], [i, 24, 0], [17, i, 1], [24, i, 1]] as const)
+      land.putThing(x === 24 && z === 20.5 && door !== null ? { id: 99, kind: 'door', x, z, state: { turn, open: door } } : { id: id++, kind: 'wall', x, z, state: { turn } });
     return land;
   };
   /** Follows the way from a spot, and returns what it leads to first. */
@@ -205,7 +210,7 @@ describe('the way to plants and buildings', () => {
     expect(follow(ring(null), 10.5, 20.5)).toMatchObject({ kind: 'wall' });
   });
   it('passes a wall for a plant behind it, but not one far away', () => {
-    const land = new Land(map), wall: Thing = { id: 5, kind: 'wall', x: 25.5, z: 20.5, state: {} };
+    const land = new Land(map), wall: Thing = { id: 5, kind: 'wall', x: 26, z: 20.5, state: { turn: 1 } };
     land.putThing(plant); land.putThing(wall);
     expect(follow(land, 29.5, 21.5)).toBe(plant);
     land.deleteThing(1); land.putThing({ ...plant, x: 14.5 });

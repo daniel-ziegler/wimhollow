@@ -37,7 +37,7 @@ export const waves: StartScreen = () => {
     },
     frame(now) {
       if (!attack) return;
-      const wait = Math.max(0, Math.ceil((comes - now) / 1000)), count = `${attack.left} ${attack.left === 1 ? 'imp' : 'imps'}`, when = wait ? `in ${wait} s` : 'any moment';
+      const wait = Math.max(0, Math.ceil((comes - now) / 1000)), count = `${attack.left} ${attack.left === 1 ? 'imp' : 'imps'}`, when = wait ? `in ${wait}\u00a0s` : 'any moment';
       if (!attack.seconds) show(`Wave ${attack.wave} of ${attack.waves}`, `${count} left`);
       else if (attack.wave === 1) show('Imps are coming!', `They’re after your plants and chests. ${count} ${when}.`);
       else show(`Wave ${attack.wave} of ${attack.waves}`, `${count} ${when}`);

@@ -16,6 +16,8 @@ export interface App {
   readonly aimed: ItemId | null;
   /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */
   readonly pointer: { x: number; z: number } | null;
+  /** Puts away any tool from the bar at the bottom, so that taps reach your screen. */
+  dropTool(): void;
   /** The point on the ground under a point on the screen. */
   ground(clientX: number, clientY: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
