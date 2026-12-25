@@ -128,29 +128,37 @@ interface Cut {
   body: readonly [Stance, Stance, Stance];
   /** The blade at the same moments. It turns much further than the body, and the body goes first, which makes it heavy. */
   blade: readonly [Blade, Blade, Blade];
+  /** Where the blade is halfway, if it doesn't go straight from the first to the second. */
+  over?: Blade;
   /** When the blade starts to move, how long it is on its way, and when it comes to rest, in milliseconds. */
   from: number; for: number; rest: number;
 }
-/** Two wide cuts from side to side. Then the sword gathers light, held high beside the head, and comes down past it to the front. */
+/** Two wide cuts from side to side. Then the sword gathers light, drawn far back behind the shoulder, and comes over beside the head and down in front. */
 const CUTS: readonly Cut[] = [
   { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
     blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 95, for: 118, rest: 262 },
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
     blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 70, for: 112, rest: 232 },
-  { body: [[-0.35, -0.42, -2.6, -0.4, 0, 0, 1, 0.1], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
-    blade: [{ yaw: -1.85, elev: 0.9, wrist: 0.4, roll: 1, far: 1.4 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 1, far: 1.35 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 1, far: 1.3 }], from: 395, for: 95, rest: 660 },
+  { body: [[-0.7, -0.4, -1.4, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
+    blade: [{ yaw: -2.4, elev: 0.32, wrist: -0.32, roll: 1, far: 1.6 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 1, far: 1.35 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 1, far: 1.3 }], over: { yaw: -1.5, elev: 0.88, wrist: 0.1, roll: 1, far: 1.4 }, from: 395, for: 95, rest: 660 },
 ];
 /** How far a cut is along its way, from 0 to 1. */
 const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); return q * 0.55 + smooth(q) * 0.45; };
+/** The blade on its way, at `t` from 0 to 1. */
+function sweep({ blade: [a, b], over }: Cut, t: number): Blade {
+  if (!over) return blend(a, b, t);
+  const bend = blend(blend(a, b, 0.5), over, 2);
+  return blend(blend(a, bend, t), blend(bend, b, t), t);
+}
 /** Where the body and the blade are `ms` into a cut that began from a stance. */
 function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
   const cut = CUTS[move]!, end = cut.from + cut.for, { time } = WEAPONS.thorn_sword.moves[move]!, each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
   if (move === 2 && ms < cut.from) {
-    // Up in 240 ms, and then it leans further back and trembles until it falls.
-    const t = out3(clamp(ms / 240)), more = clamp((ms - 200) / 195), shake = Math.sin(ms / 9) * 0.03 * more;
+    // Far back in 300 ms, and then it strains a little further and trembles until it falls.
+    const t = out3(clamp(ms / 300)), more = clamp((ms - 200) / 195), shake = Math.sin(ms / 9) * 0.03 * more;
     const stance = each(from, cut.body[0], t), blade = blend(fromBlade, cut.blade[0], t);
     stance[1] -= more * 0.1; stance[2] -= more * 0.8;
-    return { stance, blade: { ...blade, elev: blade.elev + more * 0.14, yaw: blade.yaw + shake, glow: more ** 1.5 } };
+    return { stance, blade: { ...blade, wrist: blade.wrist - more * 0.2, yaw: blade.yaw + shake, glow: more ** 1.5 } };
   }
   if (ms < cut.from) {
     // The hips are already on their way when the blade is still going back.
@@ -158,7 +166,7 @@ function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { st
     return { stance: each(each(from, cut.body[0], t), cut.body[1], lead), blade: blend(fromBlade, cut.blade[0], t) };
   }
   const glow = move === 2 ? 1 - clamp((ms - end) / 160) : 0;
-  if (ms < end) return { stance: each(cut.body[0], cut.body[1], 0.12 + 0.88 * out3((ms - cut.from) / cut.for)), blade: { ...blend(cut.blade[0], cut.blade[1], along(cut, ms)), glow } };
+  if (ms < end) return { stance: each(cut.body[0], cut.body[1], 0.12 + 0.88 * out3((ms - cut.from) / cut.for)), blade: { ...sweep(cut, along(cut, ms)), glow } };
   if (ms < cut.rest) { const t = out3((ms - end) / (cut.rest - end)); return { stance: each(cut.body[1], cut.body[2], t), blade: { ...blend(cut.blade[1], cut.blade[2], t), glow } }; }
   // After a cut to the side the blade waits there, because the next one starts from that side.
   const t = smooth(clamp((ms - cut.rest) / Math.max(1, time - cut.rest))) * (move === 2 ? 0.8 : 0);
