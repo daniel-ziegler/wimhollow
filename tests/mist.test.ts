@@ -1,4 +1,4 @@
-// The mist along the edge of the world: thin at first, thicker farther out, and too deep in it you are back at the start.
+// The mist along the edge of the world: thin at first, thicker farther out, and too deep in it you wake up outside, where you went in.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
@@ -35,18 +35,37 @@ describe('the mist', () => {
     }
     expect(mistAt(map, map.spawn.x, map.spawn.z)).toBeLessThan(0);
   });
-  it('leaves people alone while it is thin, and leads them back from deep inside with all they carry', () => {
-    const w = woods(), ada = w.join('Ada', 61.5, 116.5), ben = w.join('Ben', map.spawn.x, map.spawn.z);
+  it('leaves people alone while it is thin, and lays them down outside where they went in, with all they carry', () => {
+    const w = woods(), ada = w.join('Ada', 61, 110), ben = w.join('Ben', map.spawn.x, map.spawn.z);
     w.adventure.give(ada, { branch: 3 });
-    expect(mistAt(map, ada.x, ada.z)).toBeGreaterThan(0);
-    w.step();
-    expect(fromStart(ada)).toBeGreaterThan(40);
-    for (let i = 1; i <= 200 && fromStart(ada) > 5; i++) { w.world.receive(ada, i, [{ dx: 0.4, dz: 0.9 }]); w.step(); }
-    expect(fromStart(ada)).toBeLessThan(2);
+    let before = { x: ada.x, z: ada.z }, last = before, thin = 0;
+    for (let i = 1; i <= 300 && !w.led().length; i++) {
+      if (mistAt(map, ada.x, ada.z) < MIST.outside) last = { x: ada.x, z: ada.z };
+      else thin++;
+      before = { x: ada.x, z: ada.z };
+      w.world.receive(ada, i, [{ dx: 0.4, dz: 0.9 }]); w.step();
+    }
+    expect(thin).toBeGreaterThan(20); // plenty of time to turn around
+    expect(mistAt(map, before.x, before.z)).toBeGreaterThan(0.9);
+    expect(ada).toMatchObject(last);
     expect(w.adventure.bag(ada)).toEqual({ branch: 3 });
-    expect(w.led()).toEqual([ada]);
+    expect(w.led()).toEqual([undefined]); // everyone sees them lie there
     expect(fromStart(ben)).toBeLessThan(2);
     expect(w.step()).toContain(ada); // everyone hears where they are now
+  });
+  it('keeps them safe while they sleep and just after, and no longer', () => {
+    const w = woods(), ada = w.join('Ada', 61, 126);
+    w.step();
+    const hurts = () => hurtPlayer(w.adventure, ada, 10, 0, 0), wait = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) w.step(); };
+    expect(hurts()).toBe(false);
+    wait(MIST.sleep); expect(hurts()).toBe(false);
+    wait(MIST.calm); expect(hurts()).toBe(true);
+  });
+  it('brings someone who arrives deep inside straight out of it', () => {
+    const w = woods(), ada = w.join('Ada', 126, 126);
+    w.step();
+    expect(mistAt(map, ada.x, ada.z)).toBeLessThan(0);
+    expect(fromStart(ada)).toBeGreaterThan(30);
   });
   it('leaves someone who is knocked out to wake up at the start by themselves', () => {
     const w = woods(), ada = w.join('Ada', 72.5, 126);
