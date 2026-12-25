@@ -2,7 +2,9 @@
 import type { Adventure } from '../adventure';
 import { holds, isItemId, isRecipeId, itemInfo, listItems, RECIPE_IDS, type ItemId, type Items, type RecipeId } from '../items';
 import type { Player } from '../world';
+import { isDown } from './combat';
 import type { Feature } from './feature';
+import { canPutDown, putDown } from './storage';
 
 export const SLOTS = 9, MOST_CHOSEN = 3;
 /** The bar only points at items: they stay in the bag, and one that ran out keeps its place. */
@@ -85,12 +87,18 @@ export const bag: Feature = {
       if (bar !== kept.bar) write(adventure, player, { ...kept, bar });
     }
   },
-  ask(adventure, player, { item, slot, swap, recipe, on, hand, old }) {
+  ask(adventure, player, { item, slot, swap, recipe, on, hand, old, drop, x, z }) {
     if (hand === null || (isItemId(hand) && holds(adventure.bag(player), { [hand]: 1 }))) hold(adventure, player, hand);
     const kept = read(adventure, player) ?? NOTHING_YET();
     if (typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < SLOTS && (item === null || isItemId(item))) {
       if (item !== null && !kept.bar.includes(item) && !holds(adventure.bag(player), { [item]: 1 })) return;
       write(adventure, player, { ...kept, bar: arrange(kept.bar, item, slot, swap === true) });
+    }
+    // Dragged out of the bar: all of it goes on the ground, and its slot is free again.
+    if (isItemId(drop) && canPutDown(drop) && typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z)) {
+      if (!isDown(adventure, player)) putDown(adventure, player, drop, x, z);
+      const gone = !adventure.bag(player)[drop];
+      write(adventure, player, { ...kept, bar: kept.bar.map(item => (gone && item === drop ? null : item)) });
     }
     if (isRecipeId(recipe) && adventure.knows(recipe)) {
       const others = kept.chosen.filter(id => id !== recipe);

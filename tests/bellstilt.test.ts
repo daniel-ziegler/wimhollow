@@ -210,7 +210,8 @@ describe('its petals', () => {
     const { step, drains, hurts, ada, at, heard } = shoot();
     step(steps(9000));
     expect(hurts).toEqual([]);
-    expect(drains.map(d => d.health)).toEqual([95, 90, 85, 80, 75, 70]);
+    // Each takes 5, and in between they get a little back.
+    expect(drains.map(d => d.health)).toEqual([95, 90, 86, 81, 77, 72]);
     expect(drains.at(-1)!.at - drains[0]!.at).toBe(POISON.every * (POISON.times - 1));
     expect({ x: ada.x, z: ada.z }).toEqual(at);
     expect(heard.filter(([n]) => n.t === 'sick').map(([n]) => (n as { left: number }).left)).toEqual([POISON.every * POISON.times, 0]);
@@ -230,6 +231,14 @@ describe('its petals', () => {
     // It never moves nearer while it aims, and shoots at where they were.
     step(steps(500)); step(steps(200), { dx: 0, dz: 1 }); step(steps(900));
     expect(shots(heard)).toBe(1); expect(drains).toEqual([]);
+  });
+  it('are shot across a pond at someone it has seen', () => {
+    const { adventure, ada, at, step, heard } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + 4, at.z)!, { land } = adventure;
+    const { map } = land, wet = Math.floor(at.x) + 2;
+    (land as { map: typeof map }).map = { ...map, tiles: map.tiles.map((t, i) => (i % map.size === wet ? 'water' as const : t)) };
+    expect(land.isFree(wet + 0.5, at.z)).toBe(false); expect(land.canShoot(foe, ada, 0.05)).toBe(true);
+    shootPetal(adventure, foe, at); step(steps(3000));
+    expect(heard.some(([n]) => n.t === 'gone' && n.hit)).toBe(true);
   });
   it('stop at a wall', () => {
     const { adventure, at, step, drains, heard } = start();

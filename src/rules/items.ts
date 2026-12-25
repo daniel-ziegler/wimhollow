@@ -36,6 +36,8 @@ export const ITEMS = {
   glowcap: { name: 'Glowcap', group: 'plants' },
   chest_key: { name: 'Chest key', group: 'tools' },
   spark: { name: 'Spark', group: 'materials' },
+  /** Whoever has it can throw a fireball, see features/fireball.ts. */
+  fire_pendant: { name: 'Fire Pendant', group: 'weapons', wear: 'pendant' },
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
   thorn_sword: { name: 'Thorn Sword', group: 'weapons', wear: 'weapon' },

@@ -22,6 +22,6 @@ export class UseButton {
 }
 /** What the button says for a thing. */
 export function useText(thing: Thing): string {
-  const { item } = thing.state;
-  return `${useWord(thing)}: ${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}`;
+  const { item, count } = thing.state, many = thing.kind === 'loot' && Number(count) > 1 ? `${count} × ` : '';
+  return `${useWord(thing)}: ${many}${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}`;
 }

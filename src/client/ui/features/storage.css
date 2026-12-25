@@ -8,3 +8,7 @@
 #storage p span { flex: 1; }
 #storage button { min-height: 2.5rem; padding: .3rem .7rem; font-size: .85rem; }
 @media (max-width: 640px) { #storage { grid-template-columns: 1fr; } }
+
+/* How many lie in a pile, in the look of the numbers in the bar. */
+.pile { position: absolute; left: 0; top: 0; font: 600 1.05rem/1 Fredoka, sans-serif; color: #fff; -webkit-text-stroke: 4px #1d1830; paint-order: stroke fill; pointer-events: none; }
+.pile[hidden], body.at-garden .pile { display: none; }

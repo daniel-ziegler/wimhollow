@@ -5,6 +5,7 @@ import type { Adventure, Note } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Body } from '../land';
 import type { Player } from '../world';
+import { ITEMS } from '../items';
 import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, weaponOf, type Foe } from './combat';
@@ -16,7 +17,7 @@ const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
   /** For each player who is near when the fight starts. The same goes for `stagger`. */
-  health: 480,
+  health: 384,
   /** Taken off every blow. While it is stunned, less than 0 makes every blow hurt more. */
   armor: 1, stunnedArmor: -1,
   /** Blows fill a bar with their stagger. When it is full, the staff slips and the toad lies there stunned. */
@@ -31,26 +32,26 @@ export const TOAD = {
    * walks home and gets its strength back bit by bit, all of it in `heals` seconds. Whoever hits it or comes within `minds` on its way is chased again. */
   chase: { reach: 26, loses: 14, looks: 2, heals: 8, minds: 5 },
   /** The claw comes down on one spot. You have until `lands` to leave the circle, and it stops following you at `aims`. */
-  smash: { aims: 0.25, lands: 0.85, lasts: 1.45, ahead: 2.1, radius: 2.65, damage: 48 },
+  smash: { aims: 0.25, lands: 0.85, lasts: 1.45, ahead: 2.1, radius: 2.65, damage: 22 },
   /** What a smash sends out along the ground, all around, from the edge of its circle until it is `reach` from the middle. It hurts as it passes. */
-  shock: { speed: 5.5, reach: 4.9, damage: 24 },
+  shock: { speed: 5.5, reach: 4.9, damage: 11 },
   /** A wide sweep in front of it, for whoever stays close. `arc` is to each side. */
-  slash: { aims: 0.3, lands: 0.5, lasts: 1, radius: 3.5, arc: 1.3, damage: 24 },
+  slash: { aims: 0.3, lands: 0.5, lasts: 1, radius: 3.5, arc: 1.3, damage: 11 },
   /** It crouches until `aims`, rushes at you until it is `near` or `lasts` is over, and goes straight on to `double`.
    * It waits `again` before the next one. */
   dash: { aims: 0.35, lasts: 1, speed: 10.5, near: 2.2, again: 14 },
   /** Two sweeps, one after the other, with a step toward you before each. They reach as far as `slash`. Only the last one knocks you back. */
-  double: { lands: [0.35, 0.75], locks: 0.15, lasts: 1.25, step: 0.5, damage: 24 },
+  double: { lands: [0.35, 0.75], locks: 0.15, lasts: 1.25, step: 0.5, damage: 11 },
   /** One ball at first, and three when it is down to half its health. It explodes where you stood, or on whoever it hits first.
    * `damage` is for a direct hit, and `near` for whoever else is within `blast` of the explosion. */
-  fire: { aims: 0.4, lands: 0.7, lasts: 1.35, speed: 11.5, radius: 0.75, range: 12, spread: 0.7, damage: 48, near: 24, blast: 2.24 },
-  /** The ground a fireball leaves burning. Standing in it costs a heart, again and again, once you haven't been hurt for `every`. */
-  burn: { lasts: 4, radius: 1.89, damage: 24, every: 1 },
+  fire: { aims: 0.4, lands: 0.7, lasts: 1.35, speed: 11.5, radius: 0.75, range: 12, spread: 0.7, damage: 22, near: 11, blast: 2.24 },
+  /** The ground a fireball leaves burning. Standing in it hurts, again and again, once you haven't been hurt for `every`. */
+  burn: { lasts: 4, radius: 1.89, damage: 11, every: 1 },
   /** Small fireballs out of the staff, `balls` at once `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
    * Now and then one is meant for someone near, right where they stand
    * or a little ahead of them if they walk. It gets likelier each time they pour out without that, and after `strays` times it is certain.
    * Each leaves a small fire that `burns` for a second. It waits `again` before the next rain. */
-  rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, strays: 7, radius: 1.47, burns: 1, damage: 24, again: 14 },
+  rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, strays: 7, radius: 1.47, burns: 1, damage: 11, again: 14 },
   /** Up close it fights with its claw. It throws fire only at whoever is further away than this. */
   shoots: 4.5,
   /** Where the land has a place for it, it lives there. `returns` minutes after it was beaten there it is back. */
@@ -59,6 +60,8 @@ export const TOAD = {
   grumble: { near: 3.2, lasts: 1.1, again: 4.5 },
   /** When someone with a sword comes this `near`, it bursts out of the shell at `bursts`, pushes people `push` tiles back, and roars until `lasts`. Nothing hurts it until then. */
   rise: { near: 5.5, bursts: 1, lasts: 2.3, push: 1.6 },
+  /** What it drops for someone who already has its pendant. */
+  gems: 3,
   /** When it was only called to a place, it goes away after this long without anyone near. */
   leaves: 20,
   /** How long it is stunned, with `stunnedArmor`. */
@@ -81,8 +84,8 @@ export type ToadNews =
   | { t: 'drop'; x: number; z: number }
   | { t: 'out' }
   | { t: 'land'; act: number; x: number; z: number }
-  /** `blocked` is when its armor stopped at least half of the blow. */
-  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean }
+  /** `blocked` is when its armor stopped at least half of the blow, and `far` when it was something thrown. */
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean }
   /** `by` is everyone who hit it. */
   | { t: 'beaten'; x: number; z: number; by: number[] };
 /** Whoever has a foot in a circle on the ground is hit, and not only whoever has their middle in it. */
@@ -159,7 +162,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   const crowd = Math.max(1, crowdAt(adventure, near));
   fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), crowd, health: TOAD.health * crowd, act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
-  fight.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger) => { hitToad(adventure, player, damage, stagger); } };
+  fight.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
   addFoe(adventure, fight.foe);
   share(adventure, boss);
   return true;
@@ -385,9 +388,9 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
       const three = b.health * 2 <= fullHealth(b), away = Math.min(TOAD.fire.range, Math.max(3, target ? far(b, target) + 0.2 : 7));
       for (const side of three ? [-1, 0, 1] : [0]) {
         const way = b.facing + side * TOAD.fire.spread, on = (d: number) => ({ x: b.x + Math.sin(way) * d, z: b.z + Math.cos(way) * d });
-        // Trees, rocks, walls and water stop it.
+        // Tree trunks, large rocks and walls stop it.
         let end: number = START;
-        while (end < away && adventure.land.isFree(on(end + 0.2).x, on(end + 0.2).z, 0.12)) end += 0.2;
+        while (end < away && !adventure.land.stopsShot(on(end + 0.2).x, on(end + 0.2).z, 0.12)) end += 0.2;
         const ball = { id: fight.nextBall++, ...on(START), way, left: end - START }, to = on(end);
         fight.balls.push(ball);
         tell(adventure, { t: 'ball', id: ball.id, x: round(ball.x), z: round(ball.z), way: round(way), to: [round(to.x), round(to.z)] });
@@ -448,13 +451,13 @@ function burn(adventure: Adventure, fight: Fight) {
 }
 
 /** A blow lands on it. Returns false if it can't be hurt now. */
-export function hitToad(adventure: Adventure, player: Player, damage: number, stagger: number): boolean {
+export function hitToad(adventure: Adventure, player: Player, damage: number, stagger: number, far = false): boolean {
   const fight = fightOf(adventure), b = fight.boss;
   if (!b || b.act === 'beaten') return false;
   if (isTucked(b.act) || b.act === 'rise') {
-    if (b.act === 'shell' && !isArmed(adventure, player)) { grumble(b); adventure.say(player, 'Your fists do nothing to this shell. A sword might wake what’s inside.'); }
+    if (b.act === 'shell' && !isArmed(adventure, player)) { grumble(b); adventure.say(player, 'That does nothing to this shell. A sword might wake what’s inside.'); }
     else if (b.act !== 'rise' && isArmed(adventure, player)) rise(adventure, b);
-    tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: false, blocked: true });
+    tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: false, blocked: true, ...(far && { far }) });
     share(adventure, b);
     return true;
   }
@@ -462,15 +465,21 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   b.health = Math.max(0, round(b.health - damage + stopped));
   if (!stunned) b.stagger = Math.min(fullStagger(b), b.stagger + stagger);
   b.hitBy.add(player.id); b.quiet = 0; b.angry = true;
-  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage });
+  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, ...(far && { far }) });
   if (b.health === 0) {
     begin(b, 'beaten');
     fight.balls = []; fight.burns = []; fight.drops = []; fight.shocks = [];
     tell(adventure, { t: 'out' });
     if (b.home) adventure.remember(BACK, adventure.now + TOAD.home.returns * 60_000);
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z), by: [...b.hitBy] });
-    // Everyone who hit it gets a spark of their own.
-    for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) { adventure.give(p, { spark: 1 }); adventure.say(p, 'You beat the Wartlock! It dropped a spark.'); finish(adventure, p); }
+    // Everyone who hit it gets a pendant of their own, and once they have one, gems.
+    for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
+      const has = (adventure.bag(p).fire_pendant ?? 0) > 0;
+      adventure.give(p, has ? { glow_gem: TOAD.gems } : { fire_pendant: 1 });
+      if (!has) adventure.news('gear', { found: 'fire_pendant' }, p);
+      adventure.say(p, has ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+      finish(adventure, p);
+    }
   } else if (!stunned && b.stagger >= fullStagger(b)) begin(b, 'dizzy');
   share(adventure, b);
   return true;

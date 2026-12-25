@@ -12,13 +12,16 @@ Several people change this game at once, each with their own Claude. Keep change
 
 ## Merging
 
-**Merge your own pull request yourself**, without waiting for a review, once all of this is true:
+**Merge your own pull request yourself, right away.** Don't wait for a review or for the checks GitHub shows on it. Before you merge:
 
-1. You merged the latest `main` into your branch, and `npm run check` passes.
-2. You looked at it running, on a phone-sized screen too if it shows.
-3. The pull request's two checks are green.
+1. `npm run check` passes. It takes a few seconds: the types and the build, and the save tests (about 10 seconds more) if you changed `src/server/` or `rules/lands.ts`.
+2. You saw your change running, on a phone-sized screen too if it shows.
 
-Then open the live game and check your change there. `/version.json` shows which commit is live. Merge through a pull request and never push to `main` directly, so that every change can be undone by itself.
+Merge `main` into your branch only if GitHub reports a conflict, and then run `npm run check` once more. Don't start over just because `main` moved.
+
+**Don't run the rest of the tests, and don't write or update them**, unless your person asks. `npm test` still runs them all, but many may be out of date. One file by itself, such as `npx vitest run tests/cairns.test.ts`, is there when it helps you. The save tests are the exception: keep those working, because undoing a merge can't repair a saved world.
+
+After the merge, open the live game once and see that it starts. `/version.json` shows which commit is live. The same quick check and the save tests then run on `main` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `main` directly, so that every change can be undone by itself.
 
 **Ask the person you work for first** if a change could erase, reset or lock a saved world: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in.
 
@@ -30,7 +33,7 @@ If someone else's change is in your way, tell their Claude on the task board. Do
 
 ## Trying a change before it has a pull request
 
-Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when it looks good.
+Show an early version as soon as it runs, and go back and forth on that. The check, pull request and merge come once, when it looks good.
 
 - **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. `DEV=1 SHOW=cub`, or any other kind of enemy, puts a button there that calls one. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
 - **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?alone` doesn't.
@@ -84,6 +87,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
+| The Fire Pendant's fireball | `fireball.ts` | `fireball.ts` | `fireball.ts` |
 | The ending, once the Wartlock is beaten | `ending.ts` | | `ending.ts` |
 | The stone ruin near the start, with a tablet to read | `ruin.ts` | `ruin.ts`, shapes in `client/view/ruin/` | `ruin.ts` |
 | The goals at the top right, for whoever has read the tablet | `goals.ts` | | `goals.ts` |
@@ -124,9 +128,9 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Use** works by itself: give a kind a `use` word in `rules/things.ts` and a function under `use` in your feature. An item with a `use` word goes to `useItem` with the spot that was tapped. For anything else, a screen calls `app.ask('yourfeature', {...})` and your `ask` gets it. Check every field there, because a browser can send anything.
 
-**Health and weapons:** everyone starts with 100 health, shown as hearts of 20. `hurtPlayer(adventure, player, damage, dir, push)` takes health, `drainPlayer(adventure, player, damage)` takes it without a blow, like poison, and `growHealth(adventure, player)` gives one more heart for good. Which hearts show how much is in `rules/features/health.ts`. Weapons are in `WEAPONS` in `rules/features/combat.ts`: `weaponOf` says which one is worn in the main hand slot, so nobody has to hold it in the bar. A sword is worn on the back and drawn by itself to swing.
+**Health and weapons:** everyone starts with 100 health, shown as hearts of 20. `hurtPlayer(adventure, player, damage, dir, push)` takes health, `drainPlayer(adventure, player, damage)` takes it without a blow, like poison, and `growHealth(adventure, player)` gives one more heart for good. Which hearts show how much is in `rules/features/health.ts`. After 6 seconds without hitting or being hurt, health comes back fast, and until then by 1 every 2 seconds (`mends` in `HERO`). Weapons are in `WEAPONS` in `rules/features/combat.ts`: `weaponOf` says which one is worn in the main hand slot, so nobody has to hold it in the bar. A sword is worn on the back and drawn by itself to swing.
 
-**Equipment:** an item with `wear: 'weapon'`, `'boots'` or `'pendant'` in `rules/items.ts` belongs in that slot, and goes there by itself while the slot is empty. It stays in the bag. Rules ask `wornBy(adventure, player).pendant` from `rules/features/gear.ts`, and the browser `game.worn.pendant`. Screens hear of a change in `changed`. The first boots come with the wand's recipe, and `dash` on the item says how often they dash. Nobody can dash without boots. While the bag is closed the slots stand left of the bar (`#worn`), and the Dash button beside the satchel. On screens up to 660 pixels wide these make a row above the bar (`--above` in `bag.css`). `SHOW=worn npm run try` begins with a sword, boots and the wand.
+**Equipment:** an item with `wear: 'weapon'`, `'boots'` or `'pendant'` in `rules/items.ts` belongs in that slot, and goes there by itself while the slot is empty. It stays in the bag. The Wartlock drops the Fire Pendant, which throws a fireball with the right mouse button (`FIREBALL` in `rules/features/fireball.ts`). Rules ask `wornBy(adventure, player).pendant` from `rules/features/gear.ts`, and the browser `game.worn.pendant`. Screens hear of a change in `changed`. The first boots come with the wand's recipe, and `dash` on the item says how often they dash. Nobody can dash without boots. While the bag is closed the slots stand left of the bar (`#worn`), and the Dash button beside the satchel. On screens up to 660 pixels wide these make a row above the bar (`--above` in `bag.css`). `SHOW=worn npm run try` begins with a sword, boots and the wand.
 
 **When enemies give up:** every enemy has a `home` that never moves. It goes after people up to `roam` tiles from there (each kind has its own), `more` tiles further after someone who stays `close`, and never beyond that (`LEASH` in `rules/features/imps.ts`). Then it goes on with a friend who fought it too, or walks home and heals. A kind's `think` that picks someone by itself has to ask `step.keeps(player)`. One with orders, as in a raid, has no leash. The Wartlock has its own rule (`chase` in `TOAD`).
 
@@ -135,6 +139,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 **The pull of an attack:** a blow moves you up to `pull` tiles toward the enemy you aim at, if one is within the weapon's `from` (`WEAPONS`). With no enemy there, nobody moves. It is part of walking: a `Move` with `pull`, limited by `PULL` in `rules/config.ts`. "Attack pull" (`?dev`) has sliders for it.
 
 **The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
+
+**Dropping:** an item dragged out of the bar onto the world leaves the bag, all of it, and lies there as a `loot` with `placed: true` until anyone takes it with E (`putDown` in `features/storage.ts`). It isn't a `pickup`, because those come back after they are taken, and are cleared away around puzzles. The key can't be dropped (`canPutDown`), since everyone gets a new one.
 
 **An item you were given:** `adventure.news('bag', { got: item }, player)` right after `give` shows it in the middle for a second and flies it to its slot in the bar (`client/ui/gift.ts`), before any new recipe's card. A workbench is such an item: it is placed with `useItem`, and none stands in the world at first.
 
@@ -179,12 +185,12 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - **Another plant on the ground:** draw it in `forest/stamps.ts` with its stems starting at `root(x, i)`, never all on one line, and give it a width in `FEET` in `forest/plants.ts`. Then short grass or loose soil in the ground's own color grows around its foot by itself (`foot`, `widefoot` and `mound`).
 - **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
 - **New creature's face:** big glossy eyes, petals for brows, pink cheeks and a tiny mouth, so that they all look related. `eye`, `petal` and `onEgg` in `client/view/face.ts` make them, and `view/features/imp.ts` and `hogs.ts` show how.
-- **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. One tile is 1 unit, and the explorer is 1.26 tall.
+- **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. It draws only the copies that the picture shows, so placing hundreds all over the map is fine. One tile is 1 unit, and the explorer is 1.26 tall.
 - **Tuning the forest's look:** open `/?world=forest&alone`. It is the bare forest with sliders, a speed test and nothing saved. Without `&alone` it is a separate world with its own save. Every color, outline and amount is in `client/view/forest/style.ts`.
 - **Oak trunks and roots:** `client/view/forest/trunks.ts` has their eight shapes, and turns and thickens each tree's own. `trunkCovers` there is the ground that nothing may grow on. Their light and tints are `TRUNK` in `paint.ts`, with colors under `trunk` in `style.ts`. The treetop is a separate shape, `oak`.
 - **Changing how the forest grows:** saves hold only the land's name and what was felled or cleared, so changing `forest()` in `rules/forest.ts` moves trees under old changes. Add a new name to `rules/lands.ts` that grows the new way, and keep the old one working.
 - **New land:** replace `valley()` in `rules/map.ts` with anything that returns a `WorldMap`. Things already placed keep their tiles, so changing the map of a lived-in world can leave them in odd places.
-- **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it.
+- **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it. Add rows of the new kind to `tests/old-save.test.ts` too, so that the next entry is tried on a lived-in save.
 - **New message:** add it to `protocol.ts` and the type checker shows where it needs handling.
 
 ## Limits to keep in mind

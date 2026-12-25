@@ -49,6 +49,8 @@ export const HERO = {
   safe: 300, knock: 0.6,
   /** Out of a fight for `rest`, you get `heals` of your greatest health back every `heal`. */
   rest: 6000, heal: 1000, heals: 0.02,
+  /** Until then you still get `mends` health back every `mend`. Items could add to it. */
+  mend: 2000, mends: 1,
   down: 2200, safeAwake: 2500,
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,
@@ -64,7 +66,7 @@ const STRIDE = WALK_SPEED * STEP_MS / 1000;
 const SEE = 30, SHARE_EVERY = 2;
 
 interface Hero {
-  health: number; most: number; safeUntil: number; downUntil: number; healAt: number;
+  health: number; most: number; safeUntil: number; downUntil: number; healAt: number; mendAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
   /** Which way they last punched, and where. They look there until they walk on, or with a mouse until the blow is over. */
@@ -81,7 +83,12 @@ interface Hero {
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
-export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number): void }
+export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void }
+
+interface Blow { damage: number; stagger: number; push: number }
+/** An explosion. `damage` is for what it hit first, and `near` for whatever else is within `blast` tiles. */
+export interface Blast extends Blow { near: number; blast: number }
+interface Target { who: Imp | Foe; x: number; z: number; radius: number; hit(dir: number, blow: Blow): void }
 
 class Fight {
   readonly imps: Imps;
@@ -103,7 +110,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, dashes: player.dashes, bites: [], alone: false, weapon: 'fists', blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, free: 0, dashes: player.dashes, bites: [], alone: false, weapon: 'fists', blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -167,8 +174,12 @@ class Fight {
     if (blow && now >= blow.at) { hero.blow = null; this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
-    if (now >= hero.healAt && hero.health < hero.most) {
-      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals)); hero.healAt = now + HERO.heal;
+    if (hero.health >= hero.most) hero.mendAt = now + HERO.mend;
+    else if (now >= hero.healAt) {
+      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals)); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
+      this.tell(player);
+    } else if (now >= hero.mendAt) {
+      hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
       this.tell(player);
     }
   }
@@ -243,12 +254,34 @@ class Fight {
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
   }
 
-  private hit(player: Player, imp: Imp, dir: number, move: { damage: number; push: number }) {
+  /** Everything that can be hit, where it is now. */
+  private targets(player: Player): Target[] {
+    return [
+      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').map(imp => ({ who: imp, x: imp.x, z: imp.z, radius: kindOf(imp).target, hit: (dir: number, blow: Blow) => this.hit(player, imp, dir, blow, true) })),
+      ...[...this.foes].map(foe => ({ who: foe, x: foe.x, z: foe.z, radius: foe.radius, hit: (dir: number, blow: Blow) => foe.hit(player, blow.damage, dir, blow.stagger, true) })),
+    ];
+  }
+  /** The closest enemy that something this wide touches here. */
+  touched(at: { x: number; z: number }, radius: number): Imp | Foe | null {
+    const all = [...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').map(imp => ({ who: imp as Imp | Foe, gap: Math.hypot(imp.x - at.x, imp.z - at.z) - kindOf(imp).target }));
+    for (const foe of this.foes) all.push({ who: foe, gap: Math.hypot(foe.x - at.x, foe.z - at.z) - foe.radius });
+    return all.filter(o => o.gap < radius).sort((a, b) => a.gap - b.gap)[0]?.who ?? null;
+  }
+  blast(player: Player, at: { x: number; z: number }, way: number, first: Imp | Foe | null, { damage, near, blast, stagger, push }: Blast) {
+    for (const o of this.targets(player)) {
+      if (o.who === first) o.hit(way, { damage, stagger, push });
+      else if (Math.hypot(o.x - at.x, o.z - at.z) - o.radius < blast) o.hit(Math.atan2(o.x - at.x, o.z - at.z), { damage: near, stagger: stagger / 2, push });
+    }
+    this.hero(player).healAt = Math.max(this.hero(player).healAt, this.adventure.now + HERO.rest);
+  }
+
+  /** far: with something thrown and not with what they hold. */
+  private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push'>, far = false) {
     const { adventure } = this;
     imp.hitBy.add(adventure.key(player));
     imp.target = player.id;
     this.imps.strike(imp, dir, move);
-    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: tidy(dir) });
+    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: tidy(dir), ...(far && { far }) });
     if (imp.hp > 0) return;
     // One in parts is beaten with its last part.
     const den = this.dens.all.find(d => d === imp.troupe.band);
@@ -316,6 +349,11 @@ export const layDown = (adventure: Adventure, player: Player, sleep: number, cal
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };
+
+/** The closest enemy that something this wide touches here, for whatever flies. */
+export const touched = (adventure: Adventure, at: { x: number; z: number }, radius: number) => fightIn(adventure).touched(at, radius);
+/** An explosion that someone made. It never hurts people. first: what it hit, from touched(). */
+export const blast = (adventure: Adventure, player: Player, at: { x: number; z: number }, way: number, first: ReturnType<typeof touched>, power: Blast) => { fightIn(adventure).blast(player, at, way, first, power); };
 
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },

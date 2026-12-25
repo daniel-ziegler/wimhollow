@@ -66,7 +66,7 @@
 :is(#bag, #bench) .strap::before { inset: calc(9 * var(--p)) 0; border-width: max(2 * var(--p), 1px) 0; border-radius: 0; }
 :is(#bag, #bench) .slot { cursor: pointer; }
 :is(#bag, #bench) .slot.open-to { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--t2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(4 * var(--p), 2px) var(--gold2); }
-:is(#bag, #bench) .dragging .slot.over, :is(#bag, #bench).dragging .slot.over { background: #3b9294; box-shadow: inset 0 calc(13 * var(--p)) 0 var(--gold2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--gold2); }
+.dragging #hud .slot.over { background: #3b9294; box-shadow: inset 0 calc(13 * var(--p)) 0 var(--gold2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--gold2); }
 :is(#bag, #bench) :is(.slot, .pocket).picked { background: #3b9294; outline: max(7 * var(--p), 3px) solid var(--gold2); }
 :is(#bag, #bench) .page { position: relative; flex: 1; min-height: 0; display: flex; gap: calc(70 * var(--p)); padding-top: calc(28 * var(--p)); }
 :is(#bag, #bench) nav { flex: none; display: grid; align-content: start; gap: calc(16 * var(--p)); width: calc(150 * var(--p)); padding-top: calc(20 * var(--p)); }
@@ -109,8 +109,11 @@
 #bag aside li.enough :is(b, i) { color: #2f6b3c; }
 #bag aside p { margin-top: calc(12 * var(--p)); font-size: max(21 * var(--p), .78rem); color: #7a5130; }
 #bag aside button { width: 100%; margin-top: .6rem; min-height: 2.75rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--gold); font: 600 1rem/1 Fredoka, sans-serif; pointer-events: auto; }
-#dragged { position: fixed; z-index: 3; left: 0; top: 0; width: calc(120 * var(--p)); height: calc(120 * var(--p)); margin: calc(-60 * var(--p)) 0 0 calc(-60 * var(--p)); pointer-events: none; filter: drop-shadow(0 calc(8 * var(--p)) 0 rgb(29 24 48 / .4)); }
-:is(#bag, #bench).dragging, :is(#bag, #bench).dragging * { cursor: grabbing !important; }
+#dragged { position: fixed; z-index: 3; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; filter: drop-shadow(0 calc(8 * var(--p)) 0 rgb(29 24 48 / .4)); }
+.dragging, .dragging * { cursor: grabbing !important; }
+/* Over the world it says what letting go does. */
+#dragged em { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; padding: .1rem .6rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--paper); color: var(--ink); font: 600 .85rem/1.2 Fredoka, sans-serif; opacity: 0; transition: opacity .12s; }
+#dragged.falls em { opacity: 1; }
 
 /* ---- what the bar moves out of the way ---- */
 .has-bar #tools { position: static; transform: none; flex-wrap: wrap; max-width: 14rem; }

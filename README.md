@@ -15,7 +15,7 @@ npm run dev
 
 Open http://localhost:8787. The family code is `local-test-code`. Open a second window to be two people. A phone on the same Wi-Fi can join at `http://<your computer's address>:8787`. Your local world is separate from the real one. To start it over, delete the `.wrangler` folder.
 
-`npm run check` runs every check, including one that starts the real server, crashes it and makes sure the world survived.
+`npm run check` takes a few seconds: the types, the build, and the save tests if you changed how worlds are saved. `npm test` runs every test, including one that starts the real server, crashes it and makes sure the world survived.
 
 ## More
 
