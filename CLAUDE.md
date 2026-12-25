@@ -113,6 +113,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
 
+**A new recipe** brings up its card by itself after `learn(recipe)`, for everyone who plays (`client/ui/recipe-card.ts`). It waits while the bag, the workbench or a garden fills the screen. Then the bag says "New!" until that person has looked, which is saved as `old` with their bar. **Unlock a recipe** (with `?dev`) shows it again. `Leaves` in `client/ui/leaves.ts` throws leaves over any screen.
+
 **Things that take time:** store when it ends (`until: adventure.now + 60_000`) and look at it in `step`. Time goes on while nobody plays.
 
 **Things that move all the time**, like enemies, are not things: every `change` is a row written, and the free plan has 100,000 a day. Keep them in your feature, send them with `news` and draw them in `live`. The same goes for fast actions: `ask` can carry a step number.
