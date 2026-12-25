@@ -187,6 +187,38 @@ export class Ruin {
   /** Takes away the floor stones that `test` names, so that grass comes back there. */
   gone(test) { this.floors = this.floors.filter(g => { g.computeBoundingBox(); const c = g.boundingBox.getCenter(V(0, 0, 0)); return !test(c.x, c.z); }); this.bare = this.bare.filter(([x, z]) => !test(x, z)); }
 
+  /** Makes every stone ancient. In the walls some are half broken off, some have lost their face and some are split in two. All have worn corners, and many have cracks, pits and lichen. `wall` says which way a stone's wall runs: 'x', 'z', or nothing for loose ones. */
+  ancient(wall, { half = .2, shorn = .14, split = .22 } = {}) {
+    const old = this.solids, boxes = old.map(g => { g.computeBoundingBox(); return g.boundingBox; }), marks = []; this.solids = [];
+    const cut = (g, n, d) => finish(clip(soup(g), n, d, null)), any = (a, b) => this.between(a, b) * (this.r() < .5 ? -1 : 1);
+    old.forEach((g, i) => {
+      const b = boxes[i], s = b.getSize(V(0, 0, 0)), c = b.getCenter(V(0, 0, 0)), big = Math.max(s.x, s.y, s.z), col = g.getAttribute('color'), leafy = col.getY(0) > col.getX(0) * 1.2 && col.getY(0) > col.getZ(0) * 1.1;
+      if (leafy || big < .24 || big > 1.35 || Math.min(s.x, s.y, s.z) < .13 || !g.getAttribute('aOut').array.some(v => v)) { this.solids.push(g); return; }
+      const way = wall(c.x, c.y, c.z, s), open = way && !boxes.some((o, j) => j !== i && o.containsPoint(V(c.x, b.max.y + .12, c.z))), roll = this.r(), parts = []; let done = null;
+      if (way && roll < (open ? half * 2.4 : half)) { // half broken off, along a ragged edge
+        const ax = way === 'x' ? 0 : 2, a = b.min.getComponent(ax), w = s.getComponent(ax), line = []; let y = 1.02; for (let k = 0; k <= 6; k++) { line.push([a + w * (.12 + k / 6 * .76 + this.between(-.04, .04)), b.min.y + s.y * y]); y -= k === 2 || k === 3 ? this.between(.16, .3) : this.between(0, .14); } line.push([a + w, b.min.y + s.y * Math.max(.08, y)]);
+        done = jag(g, this.r() < .5 ? line : line.map(([u, v]) => [2 * a + w - u, v]).reverse(), ax, 1, null);
+      } else if (way === 'x' && roll < (open ? half * 2.4 : half) + shorn) { const n = V(any(.1, .4), this.between(.1, .5), 1).normalize(); done = cut(g, n, c.clone().add(V(0, 0, s.z * this.between(-.02, .2))).dot(n)); }
+      else if (this.r() < split) { const ax = s.x > s.z ? V(1, any(.2, .7), any(0, .25)) : V(any(0, .25), any(.2, .7), 1), n = ax.normalize(), d = c.dot(n) + this.between(-.12, .12) * big, one = cut(g, n, d - .014), two = cut(g, n.clone().negate(), -d - .014); if (one && two) { done = one; put(two.translate(-c.x, -c.y, -c.z), [c.x + n.x * .02, c.y - .01, c.z + n.z * .02 + this.between(0, .05)], [this.between(-.05, .05), this.between(-.06, .06), this.between(-.07, .07)]); parts.push(two); } }
+      parts.unshift(done ?? g);
+      for (const p of parts) { let q = p; const n = 1 + Math.floor(this.r() * 3); for (let k = 0; k < n; k++) { const v = V(any(.3, 1), this.r() < .75 ? this.between(.3, 1) : -this.between(.3, 1), this.r() < .8 ? this.between(.2, .9) : -.6).normalize(), at = q.getAttribute('position'), t = V(0, 0, 0); let far = -1e9, near = 1e9; for (let j = 0; j < at.count; j++) { const e = t.fromBufferAttribute(at, j).dot(v); far = Math.max(far, e); near = Math.min(near, e); } q = cut(q, v, far - (far - near) * this.between(.07, .19)) ?? q; }
+        const face = way === 'x' && !done && !parts[1] && s.x > .3; if (way) put(q.translate(-c.x, -c.y, -c.z), [c.x, c.y, c.z + (this.r() < .16 ? this.between(.06, .13) : this.between(-.035, .035))], face ? [0, 0, 0] : [this.between(-.025, .025), this.between(-.035, .035), this.between(-.03, .03)]); if (face) { q.computeBoundingBox(); marks.push([c, s, q.boundingBox.clone()]); }
+        const tone = this.r(), k = this.between(.1, .28), to = new THREE.Color(tone < .3 ? 0x6b6084 : tone < .5 ? 0x7d8a5e : tone < .62 ? 0xc9b98f : 0xffffff), cc = q.getAttribute('color'); if (tone < .62) for (let j = 0; j < cc.count; j++) cc.setXYZ(j, cc.getX(j) + (to.r - cc.getX(j)) * k, cc.getY(j) + (to.g - cc.getY(j)) * k, cc.getZ(j) + (to.b - cc.getZ(j)) * k);
+        this.solids.push(q); }
+    });
+    // cracks, pits and lichen on the front of stones that are still whole
+    for (const [c, s, b] of marks) { const z = b.max.z - .008, w = s.x * .5, h = s.y * .5, roll = this.r();
+      if (roll < .62) { const x = this.between(-.5, .5) * w, pts = [[x, h * .82]]; let u = x, v = h * .82; while (v > -h * .75 && pts.length < 6) { u += any(.03, .1); v -= this.between(.07, .13); pts.push([Math.max(-w * .85, Math.min(w * .85, u)), Math.max(-h * .9, v)]); } this.crack(pts, .085, [c.x, c.y, z], [0, 0, 0], 0x5d5268); if (pts.length > 3) { const [bu, bv] = pts[2], d = any(.06, .13); this.crack([[bu, bv], [bu + d, bv - .05], [bu + d * 1.7, bv - .03]], .055, [c.x, c.y, z], [0, 0, 0], 0x5d5268); } }
+      const spot = (r, color, n = 7) => { const x = this.between(-.7, .7) * w, y = this.between(-.65, .65) * h; this.mark(slab(Array.from({ length: n }, (_, k) => { const a = k / n * 6.283, q = r * this.between(.65, 1.2); return [Math.cos(a) * q * 1.25, Math.sin(a) * q]; }), .012), color, [c.x + x, c.y + y, z]); };
+      if (roll > .3) for (let k = 0; k < 3; k++) spot(this.between(.012, .03), 0x7d7288, 5); if (this.r() < .3) { spot(this.between(.05, .085), 0xc9cfa0); spot(this.between(.025, .045), 0xc9cfa0); } }
+  }
+  /** Splits floor stones and breaks their corners off. */
+  brokenFloor(split = .4, corner = .4) {
+    this.floors = this.floors.flatMap(g => { g.computeBoundingBox(); const b = g.boundingBox, c = b.getCenter(V(0, 0, 0)), s = b.getSize(V(0, 0, 0)), all = soup(g), a = this.between(0, 6.283), n = V(Math.cos(a), 0, Math.sin(a)), d = c.dot(n), roll = this.r(); if (s.x > 1.3) return [g];
+      if (roll < split) { const e = d + this.between(-.12, .12), one = finish(clip(all, n, e - .02, null)), two = finish(clip(all, n.clone().negate(), -e - .02, null)); if (!one || !two) return [g]; two.translate(n.x * .02, this.between(-.04, 0), n.z * .02); if (this.r() < .3) { const m = V(-n.z, 0, n.x), f = c.dot(m), three = finish(clip(soup(two), m, f - .02, null)), four = finish(clip(soup(two), m.clone().negate(), -f - .02, null)); if (three && four) return this.r() < .4 ? [one, three] : [one, three, four.translate(0, -.03, 0)]; } return [one, two]; }
+      if (roll < split + corner) { const m = V(this.r() < .5 ? -1 : 1, 0, (this.r() < .5 ? -1 : 1) * this.between(.6, 1.6)).normalize(); return [finish(clip(all, m, c.dot(m) + s.x * this.between(.3, .46), null)) ?? g]; } return [g]; });
+  }
+
   /** A heap of broken stone, highest in its middle. */
   pile(x, z, r, h, n, colors, base = 0) {
     for (let i = 0; i < n; i++) { const q = Math.sqrt((i + this.r()) / n), a = this.between(0, 6.283), s = this.between(.16, .3) + (i % 4 ? 0 : .16), y = base + h * (1 - q) * this.between(.75, 1) + s * .2;

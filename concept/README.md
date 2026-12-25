@@ -5,3 +5,4 @@ Setup: npm ci; npm i --no-save @fontsource/limelight @fontsource/almendra @fonts
 Build: npx vite build -c concept/vite.config.mjs  (writes concept/dist/index.html)
 Pictures: node concept/shot.cjs OUT 1280 720 2 stone,deco:o all   (":o" opens the tablet, "all" hides the buttons)
 Click test: node concept/click.cjs mouse (or touch), then ids if only some
+Closer picture: node concept/zoom.cjs OUT.png stone .62 2
