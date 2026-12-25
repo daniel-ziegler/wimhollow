@@ -1,5 +1,6 @@
 // Which small plants grow where. They're only for looks, so unlike trees they can be changed at any time.
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
+import type { Scenery } from '../../../rules/map';
 import { MOST_PLANTS, type PlantKind } from './style';
 
 export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
@@ -62,24 +63,56 @@ export function clearing(cx: number, cz: number, tiles: Uint8Array): (x: number,
   };
 }
 
-/** Grows one chunk. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
-export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number): Bed {
+/** A round spot that something solid stands on. */
+export interface Solid { x: number; z: number; r: number }
+/** The spots under each kind of scenery at size 1, as shapes.ts draws them. A felled tree leaves a stump, so its spot stays. */
+const UNDER: Record<Scenery['kind'], readonly (readonly [x: number, z: number, r: number])[]> = {
+  well: [[0, 0, 0.75]], oak: [[0, 0, 0.62]], pine: [[0, 0, 0.5]], rock: [[0, 0, 0.66], [0.5, 0.22, 0.35], [-0.32, 0.45, 0.27]],
+  bush: [[0, 0, 0.74], [0.66, 0, 0.5], [-0.6, 0, 0.5], [0, 0.62, 0.5]],
+};
+export const solidsUnder = ({ kind, x, z, size }: Scenery): Solid[] => UNDER[kind].map(([dx, dz, r]) => ({ x: x + dx * size, z: z + dz * size, r: r * size }));
+
+const spotOf = (x: number, z: number, layer: number) => { const salt = 100 + layer * 4; return { dx: chance(x, z, salt), dz: chance(x, z, salt + 1), roll: chance(x, z, salt + 2), size: chance(x, z, salt + 3) }; };
+const rockyAt = (x: number, z: number) => noise(x * 0.35, z * 0.35, 63);
+const isBoulder = (shore: number, rocky: number, roll: number, layer: number) => layer < LEADING && shore < 0.2 && shore > -0.45 && rocky > 0.4 && roll < 0.4;
+/** The small stones at the water's edge, in and just around a chunk. */
+function shoreStones(wild: Wild, cx: number, cz: number): Solid[] {
+  const found: Solid[] = [];
+  for (let z = cz * CHUNK - 1; z <= (cz + 1) * CHUNK; z++) for (let x = cx * CHUNK - 1; x <= (cx + 1) * CHUNK; x++) {
+    const rocky = rockyAt(x, z);
+    if (rocky <= 0.4 || Math.abs(wild.shore(x + 0.5, z + 0.5)) > 2) continue;
+    for (let layer = 0; layer < LEADING; layer++) {
+      const { dx, dz, roll, size } = spotOf(x, z, layer);
+      if (isBoulder(wild.shore(x + dx, z + dz), rocky, roll, layer)) found.push({ x: x + dx, z: z + dz, r: SIZES.boulder[0] * 0.45 * (0.78 + 0.44 * size) });
+    }
+  }
+  return found;
+}
+
+/** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
+export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, solids: readonly Solid[]): Bed {
   const data = new Uint16Array(CHUNK * CHUNK * MOST_PLANTS * NUMBERS), upTo = [0];
   const tiles = Array.from({ length: CHUNK * CHUNK }, (_, i) => {
     const x = cx * CHUNK + (i % CHUNK), z = cz * CHUNK + Math.floor(i / CHUNK);
     return { x, z, woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
-      rocky: noise(x * 0.35, z * 0.35, 63), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55) };
+      rocky: rockyAt(x, z), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55) };
   });
+  const stones = shoreStones(wild, cx, cz);
+  /** Wide plants keep further off, so that their leaves don't cut into a stone beside them. */
+  const fits = (kind: PlantKind, x: number, z: number) => {
+    const wide = SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
+    return solids.every(free) && (kind === 'boulder' || stones.every(free));
+  };
   let n = 0;
   for (let layer = 0; layer < MOST_PLANTS; layer++) {
     for (const t of tiles) {
-      const salt = 100 + layer * 4, dx = chance(t.x, t.z, salt), dz = chance(t.x, t.z, salt + 1), roll = chance(t.x, t.z, salt + 2);
+      const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
       if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && wild.path(t.x + dx, t.z + dz) < 1.1)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
       let kind: PlantKind = 'grass', color = 0;
       if (wet) {
         if (layer >= LEADING) continue;
-        if (shore > -0.45 && t.rocky > 0.4 && roll < 0.4) kind = 'boulder';
+        if (isBoulder(shore, t.rocky, roll, layer)) kind = 'boulder';
         else if (shore < -0.7 && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
       } else if (layer < LEADING) {
@@ -89,7 +122,11 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
       }
-      data.set([(t.x - cx * CHUNK + dx) / CHUNK * 65535, (t.z - cz * CHUNK + dz) / CHUNK * 65535, INDEX[kind] * 4 + color, chance(t.x, t.z, salt + 3) * 65535], n * NUMBERS);
+      if (!fits(kind, t.x + dx, t.z + dz)) {
+        if (wet || kind === 'grass' || !fits('grass', t.x + dx, t.z + dz)) continue;
+        kind = 'grass'; color = 0;
+      }
+      data.set([(t.x - cx * CHUNK + dx) / CHUNK * 65535, (t.z - cz * CHUNK + dz) / CHUNK * 65535, INDEX[kind] * 4 + color, size * 65535], n * NUMBERS);
       n++;
     }
     upTo.push(n);
