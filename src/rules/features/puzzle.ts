@@ -102,7 +102,7 @@ export function startOver(adventure: Adventure) {
 export const puzzle: Feature = {
   open(adventure) {
     // The spots were picked for this land. Another land needs spots of its own.
-    if (adventure.land.map.size !== 128) return;
+    if (!adventure.land.map.wild || adventure.land.map.size < 128) return;
     // One by one, because a world saved earlier has only some of them, or has them in other places.
     for (const thing of adventure.thingsOf('garden')) if (Object.hasOwn(REPLACED, String(thing.state.board))) adventure.remove(thing);
     for (const garden of GARDENS) {
