@@ -1,12 +1,13 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
 import { Edges } from './edges';
+import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import type { Game } from '../game';
 import { ForestView } from './forest/forest';
 import { cullBatches, lightFrom, setLine, showLines } from './ink';
-import { ValleyView, type LandView } from './land';
+import { ValleyView, type LandView, type Walker } from './land';
 import { ObjectsView } from './objects';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
@@ -115,6 +116,9 @@ export class View {
     this.aim();
   }
 
+  /** Animals and enemies, for the plants to give way to. */
+  walkers: readonly Walker[] = [];
+
   /** Moves the picture a little for a moment, in tiles, such as when a hit lands. */
   readonly nudge = { x: 0, z: 0 };
 
@@ -201,7 +205,7 @@ export class View {
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     this.scene.updateMatrixWorld();
     cullBatches(this.scene, this.camera);
     this.renderer.render(this.scene, this.camera);

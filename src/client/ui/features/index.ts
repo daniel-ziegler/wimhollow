@@ -8,12 +8,14 @@ import { combat } from './combat';
 import { crafting } from './crafting';
 import { dash } from './dash';
 import { ending } from './ending';
+import { gathering } from './gathering';
 import { gear } from './gear';
 import { goals } from './goals';
 import { hogs } from './hogs';
 import { honey } from './honey';
 import { fireball } from './fireball';
 import { mist } from './mist';
+import { placing } from './placing';
 import { puzzle } from './puzzle';
 import { ruin } from './ruin';
 import type { StartScreen } from './screen';
@@ -23,4 +25,4 @@ import { toad } from './toad';
 import { waves } from './waves';
 
 /** In this order they hear of a press. The mist comes first, because someone asleep does nothing. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The ruin and the hogs come before combat, so that a click can read the tablet or pet one. */
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, cairns, bag, crafting, puzzle, ruin, building, hogs, combat, fireball, dash, storage, waves, honey, toad, ending, bellstilt, gear, goals, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, cairns, bag, crafting, puzzle, ruin, building, placing, hogs, combat, fireball, dash, storage, waves, honey, toad, ending, bellstilt, gathering, gear, goals, testing };

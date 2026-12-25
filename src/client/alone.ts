@@ -42,6 +42,13 @@ export class Alone {
     arrived = true;
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
+    if (this.adventure && __TRY__.includes('show=planting')) {
+      // A seed to pick up, a plant to pick and one that still grows, and a workbench.
+      const { x, z } = this.you;
+      this.adventure.add('pickup', x - 1.6, z + 0.6, { item: 'gem_seed' });
+      this.adventure.add('gem_plant', x + 2.2, z - 1.8, { stage: 3 }); this.adventure.add('gem_plant', x + 3.6, z - 0.6, { stage: 1 });
+      this.adventure.add('workbench', x - 1.5, z - 3);
+    }
     if (__TRY__.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
   }
 

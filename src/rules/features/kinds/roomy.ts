@@ -1,5 +1,6 @@
 // Walking for enemies that are wider than people, such as one on stilts. They keep all of themselves away from what is
 // drawn, which is often wider than what stops people: a bush, or the leaf of an open door.
+import { STEP_MS, WALK_SPEED } from '../../config';
 import type { Land } from '../../land';
 import { tileAt, type SceneryKind } from '../../map';
 import { OBJECTS } from '../../objects';
@@ -64,4 +65,24 @@ export function wayRound(land: Land, from: { x: number; z: number }, angle: numb
   if (clear(angle, Math.min(gap, 1.4))) return { angle, side: 0 };
   for (let bend = 0.3; bend < 3; bend += 0.3) for (const s of side ? [side] : [1, -1]) if (clear(angle + bend * s, 0.7)) return { angle: angle + bend * s, side: s };
   return { angle, side: -side };
+}
+
+/** How wide scenery is drawn at size 1 down where low animals walk. They fit under the caps of big mushrooms and under the vine. */
+const LOW: Readonly<Partial<Record<SceneryKind, number>>> = { well: 0.8, oak: 0.62, pine: 0.5, rock: 0.85, bush: 1, hollowtree: 0.85, odd: 0.85 };
+const HIGH_CAP = 0.9, STRIDE = WALK_SPEED * STEP_MS / 1000;
+/**
+ * Eases a body out of the bushes, rocks and trees around it, which are drawn wider than what stops people. Call it after each step.
+ * `wide` is how far the body reaches from its middle, and `step` how far it just went. It is moved a little less than that, so a narrow gap slows it down but never holds it.
+ */
+export function easeOut(land: Land, body: { x: number; z: number; facing: number }, wide: number, step: number) {
+  const cx = Math.floor(body.x), cz = Math.floor(body.z), far = Math.ceil(wide + 1.5), { facing } = body;
+  let dx = 0, dz = 0;
+  for (let tz = cz - far; tz <= cz + far; tz++) for (let tx = cx - far; tx <= cx + far; tx++) for (const s of land.standing(tx, tz)) {
+    const drawn = Math.max(s.radius, s.kind === 'mushroom' ? (s.size > HIGH_CAP ? 0.42 : 1.05) * s.size : (LOW[s.kind] ?? 0) * s.size), ax = body.x - s.x, az = body.z - s.z, gap = Math.hypot(ax, az), short = drawn + wide - gap;
+    if (short > 0 && gap > 1e-6) { dx += ax / gap * short; dz += az / gap * short; }
+  }
+  const out = Math.hypot(dx, dz), most = Math.min(out, step * 0.85);
+  if (most < 1e-4) return;
+  land.walk(body, { dx: dx / out * most / STRIDE, dz: dz / out * most / STRIDE });
+  body.facing = facing;
 }

@@ -1,0 +1,42 @@
+// Where a seed or workbench in hand would go. The screen (ui/features/placing.ts) works it out for each picture,
+// the drawing (view/features/placing.ts) shows it there, and adventuring.ts puts it there on a click or tap.
+import { USE_REACH } from '../rules/config';
+import { benchSpot } from '../rules/features/crafting';
+import { whyNotPlant } from '../rules/features/plants';
+import type { ItemId } from '../rules/items';
+import type { Spot } from '../rules/spots';
+import type { Game } from './game';
+
+export interface Ghost extends Spot { item: ItemId; allowed: boolean }
+/** One item is in hand, so there is one of these. */
+export const placing: { ghost: Ghost | null } = { ghost: null };
+
+/** Where each item may go near a spot, by the same rules as on the server, or null. */
+const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number) => Spot | null } = {
+  gem_seed: ({ land }, x, z) => (whyNotPlant(land, x, z) ? null : { x, z }),
+  workbench: (game, x, z) => benchSpot(game.land, [...game.people.values()].map(p => (p.id === game.you ? game.position : p.shown)), x, z),
+};
+/** How far in front of you it goes when no mouse points anywhere, in tiles. */
+const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5 };
+/** Which ways to try then, from where you look, in radians. */
+const ASIDE = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
+/** A little less than the reach, so that you can still take a step before the server hears of it. */
+const REACH = USE_REACH - 0.05;
+
+/** Toward a point on the ground, but never further than you reach. */
+export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
+  const me = game.position, far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, at = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
+  const spot = PLACES[item]?.(game, at.x, at.z);
+  return { item, ...(spot ?? at), allowed: Boolean(spot) };
+}
+/** In front of you, or beside you when there is no room. */
+export function ghostAhead(game: Game, item: ItemId): Ghost {
+  const { x, z, facing } = game.position, far = AHEAD[item] ?? 1.2;
+  let first: Ghost | null = null;
+  for (const aside of ASIDE) {
+    const ghost = ghostAt(game, item, { x: x + Math.sin(facing + aside) * far, z: z + Math.cos(facing + aside) * far });
+    if (ghost.allowed) return ghost;
+    first ??= ghost;
+  }
+  return first!;
+}

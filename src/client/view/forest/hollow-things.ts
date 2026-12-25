@@ -1,6 +1,7 @@
 // What stands in the Mushroom Hollow besides its trees: spotted mushrooms, strange plants, the giant vine and fireflies.
 // They are solid shapes with ink lines, so the world's light and shadows fall on them as on everything else.
 import * as THREE from 'three';
+import { PLAYER_RADIUS } from '../../../rules/config';
 import { FAMILIES, HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along, type Spot } from '../../../rules/hollow';
 import { BEYOND_FIRST, SWARMS_BEYOND, VINE_BEYOND } from '../../../rules/hollow-beyond';
 import { chance } from '../../../rules/forest';
@@ -280,17 +281,17 @@ function lights(at: Spot, beyond: Spot | undefined, scenery: readonly Scenery[],
 // ---- brushing past ----
 const TOUCH = 0.7; // tiles from its solid middle where a plant feels someone
 const SPRING = 70, SLOWS = 13; // how fast it swings, and how soon that dies down
-/** One plant or mushroom that leans away from people and settles back, without swinging to and fro. */
+/** One plant or mushroom that leans away from whoever walks by and settles back, without swinging to and fro. */
 interface Swaying { x: number; z: number; reach: number; most: number; base: THREE.Matrix4; leanX: number; leanZ: number; speedX: number; speedZ: number; still: boolean }
 const swaying = (s: Scenery, base: THREE.Matrix4): Swaying => {
   const big = s.kind === 'mushroom' && s.size > 0.9;
   return { x: s.x, z: s.z, reach: Math.max(s.radius + TOUCH, big ? s.size * 0.75 : 0), most: big ? 0.08 : s.kind === 'mushroom' ? 0.2 : 0.15, base, leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
 };
 /** Moves one on by a moment. Returns whether it has to be drawn in a new place. */
-function sway(s: Swaying, people: Look['people'], elapsed: number): boolean {
+function sway(s: Swaying, walkers: Look['walkers'], elapsed: number): boolean {
   let toX = 0, toZ = 0;
-  for (const p of people) {
-    const dx = s.x - p.x, dz = s.z - p.z, far = Math.hypot(dx, dz);
+  for (const p of walkers) {
+    const dx = s.x - p.x, dz = s.z - p.z, far = Math.max(0, Math.hypot(dx, dz) - Math.max(0, p.r - PLAYER_RADIUS));
     if (far > s.reach || far < 0.01) continue;
     const push = s.most * Math.min(1, (s.reach - far) / 0.45) / far;
     toX += dx * push; toZ += dz * push;
@@ -355,7 +356,7 @@ export class HollowThings {
     return kind.batches;
   }
 
-  frame({ focus, wide, tall, seconds, people, elapsed }: Look) {
+  frame({ focus, wide, tall, seconds, walkers, elapsed }: Look) {
     this.glow.time.value = seconds % 1000;
     let made = false;
     for (const kind of this.kinds) {
@@ -367,7 +368,7 @@ export class HollowThings {
       for (const b of kind.batches ?? []) b.group.visible = far < reach;
       if (!kind.batches || far >= reach) continue;
       let moved = false;
-      kind.swaying.forEach((s, i) => { if (sway(s, people, elapsed)) { leaning(s, kind.places[i]!); moved = true; } });
+      kind.swaying.forEach((s, i) => { if (sway(s, walkers, elapsed)) { leaning(s, kind.places[i]!); moved = true; } });
       if (moved) for (const b of kind.batches) b.place(kind.places);
     }
   }
