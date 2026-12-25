@@ -1,5 +1,6 @@
 // Test tools: any item, recipe or thing. The rules only answer them in test worlds.
 import { ITEM_IDS, ITEMS, RECIPE_IDS, RECIPES } from '../../../rules/items';
+import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
 import { side, type StartScreen } from './screen';
 
@@ -25,6 +26,7 @@ export const testing: StartScreen = app => {
     button('+10 hearts', () => app.ask('testing', { grow: 10 })),
     button('-10 hearts', () => app.ask('testing', { grow: -10 })),
     button('Call the Wartlock', () => app.ask('testing', { boss: true })),
+    ...IMP_KIND_IDS.map(foe => button(`Call ${IMP_KINDS[foe].some.toLowerCase()}`, () => app.ask('testing', { foe }))),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));

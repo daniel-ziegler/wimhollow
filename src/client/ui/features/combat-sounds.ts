@@ -1,8 +1,11 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
 import type { Happening } from '../../fight';
 import type { Game } from '../../game';
+import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 
 const FAR = 14;
+/** How high each kind's voice is, next to an imp's. */
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1 };
 
 export class FightSounds {
   on = true;
@@ -59,8 +62,8 @@ export class FightSounds {
       // Knuckles on a shell: short and dull, with nothing after it.
       case 'clink': tone(t, 0.07, 640 * p, 560, 0.35, 'triangle'); tone(t, 0.05, 1370 * p, 1250, 0.12); hiss(t, 0.03, 1500, 900, 0.25, 0.002); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
-      case 'wind': tone(t, 0.6, 170, 520, 0.12, 'sawtooth'); break;
-      case 'pounce': tone(t, 0.2, 700, 260, 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
+      case 'wind': tone(t, kindOf(h).wind / 1200, 170 * VOICE[h.kind], 520 * VOICE[h.kind], 0.12, 'sawtooth'); break;
+      case 'pounce': tone(t, 0.2, 700 * VOICE[h.kind], 260 * VOICE[h.kind], 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
       case 'tired': tone(t, 0.12, 120, 50, 0.45); hiss(t, 0.1, 700, 250, 0.25); break;
       case 'bit': case 'fell': tone(t, 0.26, 150, 42, h.who === game.you ? 1 : 0.4); tone(t, 0.2, 320, 90, 0.6, 'triangle'); hiss(t, 0.12, 1800, 400, 0.7, 0.002); if (h.t === 'fell') [440, 370, 294].forEach((f, i) => tone(t + 0.1 + i * 0.13, 0.2, f, f * 0.96, 0.2, 'triangle')); break;
       case 'woke': [392, 523, 659].forEach((f, i) => tone(t + i * 0.07, 0.2, f, f, 0.2, 'triangle')); break;

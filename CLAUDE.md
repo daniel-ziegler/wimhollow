@@ -68,6 +68,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | |
 | Growing gem plants | `plants.ts` | `plants.ts` | |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
+| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts` | |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
 | Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |
@@ -125,6 +126,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 ## Common changes
 
 - **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens of `/?world=prototype`, just out of sight of the start, in the order they are solved: two small ones, then the one with the chest. Moving one there moves it in saved worlds too, and imps keep away from all of them. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
+- **Another kind of enemy:** copy `rules/features/kinds/imp.ts`, change the numbers, and add it at the end of the list in `kinds/index.ts`. Then the type checker asks for a line in `FIGURES` in `client/view/features/figures.ts`, with a drawing in a file of its own, and for its `VOICE` in `client/ui/features/combat-sounds.ts`. With only that it walks, pounces and gets hurt like an imp. For an attack of its own, give it a `think`: see `Kind` and `KindStep` in `kinds/kind.ts`. `forest` says how many wander about, and `WAVES` in `waves.ts` how many come in a raid. Test tools can call one. `spawnFoe(adventure, kind, x, z)` puts one anywhere.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.

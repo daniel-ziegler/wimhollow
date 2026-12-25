@@ -10,9 +10,10 @@ import type { Adventure, Note } from '../adventure';
 import { STEP_MS } from '../config';
 import { isItemId, ITEMS, listItems, type ItemId } from '../items';
 import { solidRadius, type Thing } from '../things';
-import { removeImp, spawnImp } from './combat';
+import { removeImp, spawnFoe } from './combat';
 import type { Feature } from './feature';
 import type { Imp, ImpOrders } from './imps';
+import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from './kinds';
 import { chopPlant } from './plants';
 import { contents, drop, putIn, takeOut } from './storage';
 import { hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
@@ -22,28 +23,13 @@ export const DEFENDED = 'waves:defended';
 const OLD = 'waves:old';
 /** What thieves carry right now, so that a restart loses nothing. */
 const STOLEN = 'waves:stolen';
-/** Someone in a raid, of any kind. */
-interface Body { readonly id: number; readonly x: number; readonly z: number }
-/**
- * The kinds of enemies that take part. For another one, add a line here and say in WAVES how many come. It has to follow
- * ImpOrders: walk to `goal`, call `bite` when it hits that, and `died` when people beat it. Give each a different id.
- */
-const RAIDERS = {
-  imp: {
-    one: 'imp', many: 'imps', spawn: spawnImp,
-    remove: (adventure: Adventure, body: Body) => removeImp(adventure, body as Imp),
-    /** It has made up its mind, so it gets no new goal. */
-    busy: (body: Body) => ['wind', 'pounce'].includes((body as Imp).state),
-  },
-} as const satisfies Record<string, {
-  one: string; many: string; spawn(adventure: Adventure, x: number, z: number, orders: ImpOrders): Body | null;
-  remove(adventure: Adventure, body: Body): void; busy(body: Body): boolean;
-}>;
-export type RaiderKind = keyof typeof RAIDERS;
+/** Every kind in kinds/ can take part: say in WAVES how many come. A kind with its own think() has to walk to `goal` by itself. */
+export type RaiderKind = ImpKind;
 export type Count = { readonly [K in RaiderKind]?: number };
-const KINDS = Object.keys(RAIDERS) as RaiderKind[];
 /** Like "3 imps". */
-export const countOf = (count: Count) => KINDS.flatMap(k => (count[k] ? [`${count[k]} ${RAIDERS[k][count[k] === 1 ? 'one' : 'many']}`] : [])).join(' and ');
+export const countOf = (count: Count) => IMP_KIND_IDS.flatMap(k => (count[k] ? [`${count[k]} ${IMP_KINDS[k][count[k] === 1 ? 'one' : 'many']}`] : [])).join(' and ');
+/** It has made up its mind, so it gets no new goal. */
+const busy = (imp: Imp) => imp.state === 'wind' || imp.state === 'pounce';
 /** Who comes in each wave for one player, and how many more imps in each for everyone else who is near. They never get tougher. */
 export const WAVES: readonly Count[] = [{ imp: 3 }, { imp: 4 }, { imp: 5 }];
 export const EACH_MORE = 1;
@@ -77,7 +63,7 @@ interface Loot { item: ItemId; count: number; chest: number; x: number; z: numbe
 interface Attack {
   /** Where the first wall was built. */
   home: Spot;
-  raiders: Map<Body, Raider>;
+  raiders: Map<Imp, Raider>;
   wave: number;
   /** How many players the next wave is made for. */
   players: number;
@@ -127,7 +113,7 @@ function begin(adventure: Adventure, { x, z }: Thing, wait = FIRST_WAIT) {
 
 /** Starts the raid again around this wall, also when it was beaten before. Only for trying it out: see raid-try.ts. */
 export function restart(adventure: Adventure, wall: Thing, inSeconds: number) {
-  for (const [body, { kind }] of attacks.get(adventure)?.raiders ?? []) RAIDERS[kind].remove(adventure, body);
+  for (const imp of attacks.get(adventure)?.raiders.keys() ?? []) removeImp(adventure, imp);
   adventure.remember(DEFENDED, null); adventure.remember(STOLEN, []);
   begin(adventure, wall, seconds(inSeconds));
 }
@@ -143,13 +129,13 @@ function arrive(adventure: Adventure, attack: Attack) {
   const outside = paths.spots(...ESCAPE);
   attack.exits = outside.length ? outside : [...spots]; attack.away = null;
   const start = adventure.random() * Math.PI * 2, sides = wave + 1, count = comes(attack);
-  for (const [i, kind] of KINDS.flatMap(k => Array<RaiderKind>(count[k] ?? 0).fill(k)).entries()) {
+  for (const [i, kind] of IMP_KIND_IDS.flatMap(k => Array<RaiderKind>(count[k] ?? 0).fill(k)).entries()) {
     const way = start + ((i % sides) / sides) * Math.PI * 2;
     const off = (s: Spot) => -((s.x - home.x) * Math.sin(way) + (s.z - home.z) * Math.cos(way)) / far(s);
     spots.sort((a, b) => off(a) - off(b));
     const spot = spots.length > 1 ? spots.splice(Math.floor(adventure.random() * Math.min(8, spots.length)), 1)[0]! : spots[0]!;
     const raider: Raider = { kind, orders: { goal: spot, reach: 0, bite: imp => bitten(adventure, attack, imp), around: (imp, who) => around(adventure, attack, imp, who), died: imp => gone(adventure, attack, imp, true) }, breaks: null, loot: null };
-    const body = RAIDERS[kind].spawn(adventure, spot.x, spot.z, raider.orders);
+    const body = spawnFoe(adventure, kind, spot.x, spot.z, raider.orders);
     if (body) raiders.set(body, raider);
   }
   if (!raiders.size) { attack.wait = WAIT; return; }
@@ -165,18 +151,18 @@ function finish(adventure: Adventure, attack: Attack, how: 'won' | 'lost' | 'off
   for (const [imp, { loot }] of attack.raiders) if (loot) drop(adventure, imp.x, imp.z, loot.item, loot.count);
   if ([...attack.raiders.values()].some(r => r.loot)) adventure.remember(STOLEN, []);
   const left = [...attack.raiders.keys()].map((i): [number, number] => [round(i.x), round(i.z)]);
-  for (const [body, { kind }] of attack.raiders) RAIDERS[kind].remove(adventure, body);
+  for (const imp of attack.raiders.keys()) removeImp(adventure, imp);
   tell(adventure, { t: 'over', how, left });
 }
 
 /** Shows each imp the next bit of its way. */
 function lead(adventure: Adventure, attack: Attack) {
   for (const [imp, raider] of [...attack.raiders]) {
-    if (RAIDERS[raider.kind].busy(imp)) continue;
+    if (busy(imp)) continue;
     const paths = raider.loot ? attack.away ??= new Paths(adventure.land, attack.home, attack.exits) : attack.paths;
     if (raider.loot && paths.there(imp)) {
-      for (const player of adventure.players.values()) adventure.say(player, `An ${RAIDERS[raider.kind].one} got away with ${name(raider.loot)}.`);
-      RAIDERS[raider.kind].remove(adventure, imp);
+      for (const player of adventure.players.values()) adventure.say(player, `${IMP_KINDS[raider.kind].some} got away with ${name(raider.loot)}.`);
+      removeImp(adventure, imp);
       gone(adventure, attack, imp, false);
       if (attacks.get(adventure) !== attack || attack.wait) return;
       continue;
@@ -189,7 +175,7 @@ function lead(adventure: Adventure, attack: Attack) {
 }
 
 /** The way to someone behind a wall: around it, or through it if that is much shorter. */
-function around({ land }: Adventure, { home, raiders, chases }: Attack, imp: Body, who: Spot) {
+function around({ land }: Adventure, { home, raiders, chases }: Attack, imp: Imp, who: Spot) {
   if (straight(land, imp, who)) return null;
   const spot = { x: Math.floor(who.x) + 0.5, z: Math.floor(who.z) + 0.5 }, key = `${spot.x},${spot.z}`;
   let paths = chases.get(key);
@@ -205,7 +191,7 @@ function around({ land }: Adventure, { home, raiders, chases }: Attack, imp: Bod
 }
 
 /** An imp's pounce landed on a plant or building. */
-function bitten(adventure: Adventure, attack: Attack, imp: Body) {
+function bitten(adventure: Adventure, attack: Attack, imp: Imp) {
   const raider = attack.raiders.get(imp), breaks = raider?.breaks;
   // Someone may have removed it a moment ago.
   if (attacks.get(adventure) !== attack || !raider || !breaks || !adventure.things.has(breaks.id)) return;
@@ -228,19 +214,19 @@ function bitten(adventure: Adventure, attack: Attack, imp: Body) {
 
 const name = ({ item, count }: Loot) => `${count} × ${ITEMS[item].name}`;
 /** It takes all there is of one kind and runs. */
-function steal(adventure: Adventure, attack: Attack, imp: Body, raider: Raider, chest: Thing) {
+function steal(adventure: Adventure, attack: Attack, imp: Imp, raider: Raider, chest: Thing) {
   const inside = listItems(contents(chest)), [item] = inside[Math.floor(adventure.random() * inside.length)]!;
   raider.loot = { item, count: takeOut(adventure, chest, item), chest: chest.id, x: chest.x, z: chest.z };
   raider.breaks = null;
   note(adventure, attack);
   tell(adventure, { t: 'loot', imp: imp.id, item });
-  for (const player of adventure.players.values()) adventure.say(player, `An ${RAIDERS[raider.kind].one} stole ${name(raider.loot)}! Catch it!`);
+  for (const player of adventure.players.values()) adventure.say(player, `${IMP_KINDS[raider.kind].some} stole ${name(raider.loot)}! Catch it!`);
 }
 const note = (adventure: Adventure, { raiders }: Attack) =>
   adventure.remember(STOLEN, [...raiders.values()].flatMap(({ loot }) => (loot ? [{ ...loot }] : [])));
 
 /** People beat an imp, or it got away with something. */
-function gone(adventure: Adventure, attack: Attack, imp: Body, beaten: boolean) {
+function gone(adventure: Adventure, attack: Attack, imp: Imp, beaten: boolean) {
   const loot = attack.raiders.get(imp)?.loot;
   if (!attack.raiders.delete(imp) || attacks.get(adventure) !== attack) return;
   if (loot) {
