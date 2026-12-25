@@ -2,17 +2,15 @@
 import * as THREE from 'three';
 import { CUB } from '../../../rules/features/kinds/cub';
 import type { SeenImp } from '../../fight';
+import { ball, eye, onEgg, petal, spot, type Egg } from '../face';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
 
-const { plums, violets, pinks, golds } = COLORS, FUR = plums[2], ROSE = 0xf58fbd, PALE = 0xffc4dc, BLUSH = 0xec86aa, WHITE = 0xffffff;
+const { plums, violets, pinks, golds } = COLORS, FUR = plums[2], ROSE = 0xf58fbd, PALE = 0xffc4dc, BLUSH = 0xec86aa;
 const TAU = Math.PI * 2;
 type Three = readonly [number, number, number];
 const NONE: Three = [0, 0, 0];
-const ball = (wide = 18, high = 12) => new THREE.SphereGeometry(1, wide, high);
-/** A flat, pointed petal along +y from 0. */
-const petal = () => new THREE.SphereGeometry(1, 6, 6).translate(0, 1, 0).scale(1, 0.5, 1);
 /** A bent, tapering tube. */
 function tube(points: readonly Three[], thick: (t: number) => number, rows = 14, sides = 8) {
   const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
@@ -28,6 +26,8 @@ class Sculpture {
   private readonly parts: THREE.BufferGeometry[] = [];
   private frame = new THREE.Matrix4();
   add(shape: THREE.BufferGeometry, color: number, at: Three = NONE, turn: Three = NONE, size: Three = [1, 1, 1]) { this.parts.push(part(put(shape, at, turn, size).applyMatrix4(this.frame), color)); }
+  /** Finished parts. */
+  take(parts: THREE.BufferGeometry[]) { this.parts.push(...parts.map(p => put(p).applyMatrix4(this.frame))); }
   /** Without an ink line of its own. */
   mark(shape: THREE.BufferGeometry, color: number, at: Three = NONE, turn: Three = NONE, size: Three = [1, 1, 1]) { this.add(shape, color, at, turn, size); bare(this.parts.at(-1)!); }
   in(at: Three, turn: Three, build: () => void) {
@@ -42,33 +42,23 @@ const sculpt = (build: (s: Sculpture) => void) => { const s = new Sculpture(); b
 const both = (build: (side: number) => void) => { build(-1); build(1); };
 
 /** The head is an egg of this size around its middle. */
-const HEAD: Three = [0.29, 0.25, 0.24];
-/** Builds on the front of the head, looking straight out of it. x and y are shares of its size. */
-function on(s: Sculpture, x: number, y: number, out: number, build: () => void) {
-  const z = Math.sqrt(1 - x * x - y * y), n = new THREE.Vector3(x / HEAD[0], y / HEAD[1], z / HEAD[2]).normalize();
-  s.in([x * HEAD[0] + n.x * out, y * HEAD[1] + n.y * out, z * HEAD[2] + n.z * out], [-Math.asin(n.y), Math.atan2(n.x, n.z), 0], build);
-}
-const EYE = { x: 0.46, y: 0.02, wide: 0.083, high: 0.095 };
+const HEAD: Three = [0.29, 0.25, 0.24], EGG: Egg = { at: NONE, size: HEAD };
+const EYE = { x: 0.133, y: 0.005, wide: 0.083, high: 0.095 }, MOUTH = 0.075, DARK = 0x5a1f48;
+const tooth = (y = -0.02) => part(put(new THREE.ConeGeometry(0.018, 0.042, 6), [0, y, 0], [Math.PI, 0, 0]), 0xfffaf0);
 /** Big golden eyes under petal brows. When it is fierce, the brows come down and the mouth opens. */
 function face(s: Sculpture, fierce: boolean) {
-  const { wide: w, high: h } = EYE;
-  both(side => on(s, side * EYE.x, EYE.y, -w * 0.05, () => {
-    s.add(ball(), INK, NONE, NONE, [w, h, w * 0.4]);
-    s.mark(ball(14, 10), golds[1], [0, -h * 0.1, w * 0.14], NONE, [w * 0.84, h * 0.8, w * 0.33]);
-    s.mark(ball(14, 10), golds[2], [0, -h * 0.42, w * 0.21], NONE, [w * 0.52, h * 0.34, w * 0.27]);
-    s.mark(ball(14, 10), INK, [0, h * 0.1, w * 0.25], NONE, [w * 0.62, h * 0.62, w * 0.27]);
-    s.mark(ball(10, 8), WHITE, [-w * 0.3, h * 0.34, w * 0.45], NONE, [w * 0.29, h * 0.27, w * 0.12]);
-    s.mark(ball(8, 6), WHITE, [w * 0.34, -h * 0.3, w * 0.44], NONE, [w * 0.12, h * 0.11, w * 0.08]);
-    s.add(petal(), ROSE, [side * w * 0.86, h * (fierce ? 0.98 : 1.18), w * 0.42], [-0.12, 0, side * (fierce ? 2.12 : 1.86)], [w * 0.36, w * 1.75, w * 0.34]);
-  }));
-  const k = 0.075, my = fierce ? -0.5 : -0.52, tooth = (x: number, y: number) => on(s, x * k / HEAD[0], my + y * k / HEAD[1], 0.004, () => s.add(new THREE.ConeGeometry(0.018, 0.042, 6), 0xfffaf0, [0, -0.02, 0], [Math.PI, 0, 0]));
+  const { wide: w, high: h } = EYE, k = MOUTH, my = fierce ? -0.125 : -0.13;
+  both(side => {
+    const brow = part(put(petal(), [side * w * 0.86, h * (fierce ? 0.98 : 1.18), w * 0.42], [-0.12, 0, side * (fierce ? 2.12 : 1.86)], [w * 0.36, w * 1.75, w * 0.34]), ROSE);
+    s.take(onEgg(EGG, side * EYE.x, EYE.y, -w * 0.05, [...eye(w, h, golds[1], golds[2]), brow]));
+  });
   if (fierce) {
-    on(s, 0, my, 0, () => { s.mark(ball(14, 10), 0x5a1f48, NONE, NONE, [k * 0.85, k * 0.62, 0.014]); s.mark(ball(12, 8), pinks[2], [0, -k * 0.28, 0.006], NONE, [k * 0.5, k * 0.27, 0.012]); });
-    both(side => tooth(side * 0.45, 0.5));
+    s.take(onEgg(EGG, 0, my, 0, [spot(DARK, NONE, [k * 0.85, k * 0.62, 0.014]), spot(pinks[2], [0, -k * 0.28, 0.006], [k * 0.5, k * 0.27, 0.012])]));
+    both(side => s.take(onEgg(EGG, side * 0.45 * k, my + 0.5 * k, 0.004, [tooth()])));
   } else both(side => {
-    const line = [[0.9, 0.2], [0.65, -0.2], [0.25, -0.2], [0, 0.18]].map(([a, b]): Three => { const x = side * a! * k / HEAD[0], y = my + b! * k / HEAD[1]; return [x * HEAD[0], y * HEAD[1], Math.sqrt(1 - x * x - y * y) * HEAD[2] + 0.002]; });
+    const line = [[0.9, 0.2], [0.65, -0.2], [0.25, -0.2], [0, 0.18]].map(([a, b]): Three => { const x = side * a! * k, y = my + b! * k; return [x, y, Math.sqrt(1 - (x / HEAD[0]) ** 2 - (y / HEAD[1]) ** 2) * HEAD[2] + 0.002]; });
     s.mark(tube(line, t => 0.011 * (0.6 + 0.4 * Math.sin(Math.PI * t)), 12, 5), INK);
-    tooth(side * 0.45, -0.22);
+    s.take(onEgg(EGG, side * 0.45 * k, my - 0.22 * k, 0.004, [tooth()]));
   });
 }
 
@@ -89,24 +79,24 @@ function shapes() {
     tail: sculpt(s => {
       s.add(tube([NONE, [0.08, 0.04, -0.2], [0.2, 0.23, -0.26]], t => 0.035 - 0.008 * t), FUR);
       s.in([0.2, 0.22, -0.26], [0, 0, -0.35], () => ([[8, 0.35, 0.18, violets[2]], [7, 0.75, 0.21, pinks[0]], [5, 1.1, 0.23, ROSE], [2, 1.4, 0.24, PALE]] as const).forEach(([count, up, long, color], k) => {
-        for (let i = 0; i < count; i++) { const a = (i + k * 0.5) / count * TAU; s.add(petal(), color, [Math.sin(a) * 0.04, 0, Math.cos(a) * 0.04], [Math.PI / 2 - up, a, 0], [0.034, long, 0.02]); }
+        for (let i = 0; i < count; i++) { const a = (i + k * 0.5) / count * TAU; s.add(petal(6), color, [Math.sin(a) * 0.04, 0, Math.cos(a) * 0.04], [Math.PI / 2 - up, a, 0], [0.034, long, 0.02]); }
       }));
     }),
     mane: sculpt(s => rings.forEach(([count, long, tilt, off, color], k) => {
-      for (let i = 0; i < count; i++) s.in(NONE, [0, 0, (i + off) / count * TAU], () => s.add(petal(), color, [0, 0.17, -0.15 + k * 0.035], [tilt, 0, 0], [0.058, long * (0.94 + i % 3 * 0.06), 0.028]));
+      for (let i = 0; i < count; i++) s.in(NONE, [0, 0, (i + off) / count * TAU], () => s.add(petal(6), color, [0, 0.17, -0.15 + k * 0.035], [tilt, 0, 0], [0.058, long * (0.94 + i % 3 * 0.06), 0.028]));
     })),
     head: sculpt(s => {
       s.add(ball(24, 18), FUR, NONE, NONE, HEAD);
       both(side => {
         s.in([side * 0.19, 0.2, 0.04], [0, 0, -side * 0.5], () => { s.add(ball(12, 10), FUR, NONE, NONE, [0.085, 0.09, 0.05]); s.mark(ball(12, 8), pinks[2], [0, 0.005, 0.035], NONE, [0.05, 0.055, 0.03]); });
-        on(s, side * 0.7, -0.36, 0, () => s.mark(ball(12, 8), BLUSH, NONE, NONE, [EYE.wide * 0.55, EYE.wide * 0.32, 0.008]));
+        s.take(onEgg(EGG, side * 0.203, -0.09, 0, [spot(BLUSH, NONE, [EYE.wide * 0.55, EYE.wide * 0.32, 0.008])]));
       });
       s.mark(ball(12, 8), 0x5a2a4d, [0, -0.08, 0.232], NONE, [0.03, 0.02, 0.02]);
     }),
     calm: sculpt(s => face(s, false)), fierce: sculpt(s => face(s, true)),
     ouch: sculpt(s => {
-      both(side => on(s, side * EYE.x, EYE.y, 0.012, () => { for (const q of [-1, 1]) s.mark(new THREE.CapsuleGeometry(0.017, 0.085, 3, 6), INK, [0, q * 0.026, 0], [0, 0, Math.PI / 2 + side * q * 0.55]); }));
-      on(s, 0, -0.5, 0, () => s.mark(ball(12, 8), 0x5a1f48, NONE, NONE, [0.035, 0.04, 0.014]));
+      both(side => s.take(onEgg(EGG, side * EYE.x, EYE.y, 0.012, [-1, 1].map(q => bare(part(put(new THREE.CapsuleGeometry(0.017, 0.085, 3, 6), [0, q * 0.026, 0], [0, 0, Math.PI / 2 + side * q * 0.55]), INK))))));
+      s.take(onEgg(EGG, 0, -0.125, 0, [spot(DARK, NONE, [0.035, 0.04, 0.014])]));
     }),
   };
 }
