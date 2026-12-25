@@ -10,7 +10,7 @@ const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 800;
 /** How long a hit of yours holds the picture of your punch and of the imp. */
-const STOP = [35, 35, 75, 100];
+const STOP = [50, 50, 90, 125];
 /** How fast you walk during a punch. */
 const SLOW = 0.6;
 /** How far from you an imp has to be for a tap or key to aim at it. */
@@ -159,7 +159,7 @@ export class Fight {
   /** The imp that a punch this way would touch, as you see it. */
   private reachable({ dir, weapon }: Swing): SeenImp | null {
     const me = this.game.position, { reach, arc } = WEAPONS[weapon];
-    let best: SeenImp | null = null, least = reach + IMP.radius + 0.1;
+    let best: SeenImp | null = null, least = reach + IMP.target + 0.1;
     for (const imp of this.imps.values()) {
       const dx = imp.x - me.x, dz = imp.z - me.z, gap = Math.hypot(dx, dz);
       if (this.standing(imp) && gap < least && Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc) { best = imp; least = gap; }
@@ -203,7 +203,7 @@ export class Fight {
     let dir = at && Math.hypot(at.x - position.x, at.z - position.z) > 0.2 ? Math.atan2(at.x - position.x, at.z - position.z) : this.looks.get(you) ?? position.facing;
     // A little help with aiming. With keys it looks further to the sides, and all around for an imp in reach.
     const imp = this.nearest(position.x, position.z, HELP);
-    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + IMP.radius; if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close ? 4 : 1.9)) dir = to; }
+    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + IMP.target; if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close ? 4 : 1.9)) dir = to; }
     const move = now <= over + HERO.chain ? (last!.move + 1) % WEAPONS[this.weapon].moves.length : 0;
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false });

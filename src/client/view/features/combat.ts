@@ -51,7 +51,7 @@ class Marks {
   readonly group = new THREE.Group();
   private readonly pips: THREE.Mesh[] = [];
   private readonly bang = new THREE.Group();
-  private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6);
+  private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6); private readonly lost = mark(CREAM, 6);
   constructor() {
     const wide = PIPS * 0.095, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
     back.renderOrder = 5; this.group.add(back);
@@ -59,11 +59,14 @@ class Marks {
     for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.full); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
     this.bang.position.y = 0.22; this.group.add(this.bang);
   }
-  show(imp: SeenImp) {
+  show(imp: SeenImp, now: number) {
     const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', awake = imp.hp < IMP.hp || imp.state !== 'idle';
     this.group.visible = alive && awake;
     this.group.position.set(imp.x, 1.3, imp.z); this.group.quaternion.copy(FACING);
-    this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : this.empty; });
+    // A lost mark lights up before it goes dark, and the whole bar jumps.
+    const since = now - imp.hitAt, lit = since < 170;
+    this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
+    this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
     this.bang.visible = imp.state === 'wind';
   }
 }
@@ -73,7 +76,7 @@ class Foe {
   private readonly figure = new ImpFigure(); private readonly lane = new Lane(); private readonly marks = new Marks();
   constructor() { this.group.add(this.lane.mesh, this.figure.group, this.marks.group); }
   frame(imp: SeenImp, now: number, seconds: number) {
-    this.figure.pose(imp, now, seconds); this.lane.show(imp); this.marks.show(imp);
+    this.figure.pose(imp, now, seconds); this.lane.show(imp); this.marks.show(imp, now);
   }
   dispose() { this.figure.dispose(); this.lane.mesh.material.dispose(); }
 }
@@ -213,7 +216,7 @@ class CombatScene implements Scene {
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
     this.bits.frame(seconds);
     for (const s of this.stars) {
-      const q = (now - s.at) / 140;
+      const q = (now - s.at) / 180;
       s.mesh.visible = q < 1;
       s.mesh.scale.setScalar(s.size * (q < 0.35 ? 0.55 + q * 1.6 : 1.1 - (q - 0.35) * 0.55));
     }
@@ -273,10 +276,10 @@ class CombatScene implements Scene {
     const { bits } = this;
     switch (h.t) {
       case 'hit': {
-        if (h.by === this.game.you) this.jolt(h.dir, 0.07, now);
+        if (h.by === this.game.you) this.jolt(h.dir, 0.11, now);
         const s = this.stars[this.nextStar++ % this.stars.length]!;
-        s.at = now; s.size = 0.42; s.mesh.position.set(h.x - Math.sin(h.dir) * 0.25, 0.62, h.z - Math.cos(h.dir) * 0.25); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
-        bits.throw(8, h.x, h.z, h.dir, 0.75, 4.2, FLUFF); bits.throw(3, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
+        s.at = now; s.size = 0.54; s.mesh.position.set(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
+        bits.throw(13, h.x, h.z, h.dir, 0.85, 4.8, FLUFF); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
         break;
       }
       case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FLUFF, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;

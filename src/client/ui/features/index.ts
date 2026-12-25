@@ -10,4 +10,5 @@ import type { StartScreen } from './screen';
 import { testing } from './testing';
 import { waves } from './waves';
 
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { bag, crafting, building, combat, dash, puzzle, waves, testing };
+/** In this order they hear of a press. The puzzle comes before building, so that the wand is quiet at a garden. */
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { bag, crafting, puzzle, building, combat, dash, waves, testing };
