@@ -18,8 +18,17 @@ export const combat: StartScreen = app => {
   punch.type = sound.type = 'button'; punch.textContent = 'Punch';
   punch.hidden = !matchMedia('(pointer: coarse)').matches;
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
-  punch.addEventListener('pointerdown', e => { e.preventDefault(); sounds.wake(); fight.want(null); });
-  punch.addEventListener('click', e => { if (e.detail === 0) fight.want(null); punch.blur(); });
+  punch.addEventListener('pointerdown', e => { e.preventDefault(); press('button', null); });
+  punch.addEventListener('click', e => { if (e.detail === 0) { press('button', null); held.clear(); } punch.blur(); });
+  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, () => { held.delete('button'); held.delete('mouse'); });
+  window.addEventListener('keyup', e => held.delete(e.code));
+  window.addEventListener('blur', () => held.clear());
+  /** What is held down to punch: keys by their code, the button or the mouse. Holding goes on punching. */
+  const held = new Set<string>();
+  /** Punches at once if you are free to, and otherwise as soon as you are. */
+  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at); if (ask) app.ask('combat', ask); };
+  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); byMouse = by === 'mouse'; fight.want(now); go(now, at); };
+  let byMouse = false;
   const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
   sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
   label();
@@ -28,20 +37,23 @@ export const combat: StartScreen = app => {
   let shown = -1;
   return {
     still: () => fight.isDown,
+    pace: () => fight.pace,
     key(code) {
       if (code !== 'Space' && code !== 'KeyJ') return false;
-      sounds.wake(); fight.want(null);
+      press(code, null);
       return true;
     },
+    press(x, z) { press('mouse', { x, z }); return true; },
     tap(x, z) {
       const me = app.game.position, dx = x - me.x, dz = z - me.z;
       if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT))) return false;
-      sounds.wake(); fight.want(Math.atan2(dx, dz));
+      byMouse = false; sounds.wake(); fight.want(performance.now()); go(performance.now(), { x, z });
       return true;
     },
     frame(now) {
-      const ask = fight.punch(now);
-      if (ask) app.ask('combat', ask);
+      // Only once you are free, so that letting go doesn't leave one more punch waiting.
+      if (held.size && !fight.busy(app.game.you, now)) fight.want(now);
+      go(now, byMouse ? app.pointer : null);
       for (const h of fight.happened) {
         sounds.play(h, app.game);
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 0.8 }, { opacity: 0 }], 420);

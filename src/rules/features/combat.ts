@@ -18,9 +18,9 @@ export interface Weapon {
 /** Every number about hitting. The Thorn Sword gets a line here and in weaponOf(). */
 export const WEAPONS = {
   fists: { reach: 0.8, arc: 1.1, most: 1, moves: [
-    { time: 220, contact: 80, damage: 1, push: 1.6 },
-    { time: 220, contact: 80, damage: 1, push: 1.6 },
-    { time: 360, contact: 120, damage: 1, push: 1.6 },
+    { time: 200, contact: 60, damage: 1, push: 0.9 },
+    { time: 200, contact: 60, damage: 1, push: 0.9 },
+    { time: 300, contact: 85, damage: 1, push: 2 },
   ] },
 } as const satisfies Record<string, Weapon>;
 export type WeaponName = keyof typeof WEAPONS;

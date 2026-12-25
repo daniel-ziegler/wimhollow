@@ -1,5 +1,7 @@
 // Fighting thistle imps: who decides a hit, hearts, drops and being knocked out.
 import { describe, expect, it } from 'vitest';
+import { fightOf } from '../src/client/fight';
+import { Game } from '../src/client/game';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { addFoe, HERO, hurtPlayer, removeFoe, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
@@ -208,5 +210,32 @@ describe('other enemies', () => {
     expect(ada.x).toBeCloseTo(MID + 1, 1);
     expect(hurtPlayer(m.adventure, ada, 2, 0)).toBe(false);
     expect(m.news('bit')).toMatchObject([{ bit: ada.id, hearts: HERO.hearts - 2 }]);
+  });
+});
+
+describe('your own punches in the browser', () => {
+  const start = () => {
+    const game = new Game('valley-1', () => true), fight = fightOf(game);
+    return { fight, press: (now: number) => { fight.want(now); return fight.punch(now, null) !== null; } };
+  };
+  it('begin the moment you press', () => {
+    expect(start().press(1000)).toBe(true);
+  });
+  it('are never lost: a press during a punch throws the next one as soon as that one is over', () => {
+    for (const early of [10, 100, 190]) {
+      const { fight, press } = start(), over = 1000 + WEAPONS.fists.moves[0].time;
+      press(1000);
+      expect(press(1000 + early)).toBe(false);
+      expect(fight.punch(over - 1, null)).toBeNull();
+      expect(fight.punch(over, null)).not.toBeNull();
+      expect(fight.punch(over + 1000, null)).toBeNull();
+    }
+  });
+  it('slow your walking only while they last', () => {
+    const { fight, press } = start();
+    press(1000); fight.frame(1000, 16);
+    expect(fight.pace).toBeLessThan(1);
+    fight.frame(1400, 16);
+    expect(fight.pace).toBe(1);
   });
 });

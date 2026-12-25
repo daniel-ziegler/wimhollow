@@ -75,13 +75,17 @@ export class View {
     this.aim();
   }
 
+  /** Moves the picture a little for a moment, in tiles, such as when a hit lands. */
+  readonly nudge = { x: 0, z: 0 };
+
   zoom(factor: number) { this.tall = Math.min(22, Math.max(7, this.tall * factor)); this.aim(); }
 
   private aim() {
     const half = this.tall / 2, side = half * (this.width / this.height);
     Object.assign(this.camera, { left: -side, right: side, top: half, bottom: -half });
-    this.camera.position.copy(this.focus).addScaledVector(this.land.lookFrom, DISTANCE);
-    this.camera.lookAt(this.focus);
+    const { x, y, z } = this.focus;
+    this.camera.position.set(x + this.nudge.x, y, z + this.nudge.z).addScaledVector(this.land.lookFrom, DISTANCE);
+    this.camera.lookAt(x + this.nudge.x, y, z + this.nudge.z);
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
   }

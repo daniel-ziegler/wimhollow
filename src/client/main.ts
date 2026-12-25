@@ -30,6 +30,8 @@ const world = isWorldName(asked) ? asked : 'main', alone = world !== 'main' && q
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
+/** Where the mouse is on the screen. */
+let mouse: { x: number; y: number } | null = null;
 let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: number } | null = null;
 
 const game = new Game(WORLDS[world], message => connection?.send(message) ?? false);
@@ -38,6 +40,7 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
   say: text => hud.notice(text),
   dropTool: () => hud.choose(null),
+  pointer: () => (mouse ? view.ground(mouse.x, mouse.y) : null),
 }) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring);
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
@@ -101,6 +104,10 @@ const input = new Input({
   zoom: factor => view.zoom(factor),
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
   key: code => { if (online && !adventuring?.key(code)) hud.key(code); },
+  press(x, z) {
+    if (!adventuring) return 'walk';
+    return online && !hud.tool ? adventuring.press(x, z) : 'tap';
+  },
   tap(x, z) {
     if (!online) return false;
     if (!hud.tool) return adventuring?.tap(x, z) ?? false;
@@ -118,6 +125,7 @@ const input = new Input({
     return true;
   },
 });
+for (const type of ['pointermove', 'pointerdown'] as const) canvas.addEventListener(type, e => { mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
 canvas.addEventListener('pointerleave', () => { pointed = pointedAt = null; });
 canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pointed = pointedAt = null; });
 
@@ -138,7 +146,10 @@ let last = performance.now(), frames = 0, counted = last, worst = 0;
 view.renderer.setAnimationLoop(() => {
   const now = performance.now(), elapsed = now - last;
   last = now;
-  game.advance(now, elapsed, () => (online && !adventuring?.still ? input.direction(game.position) : null));
+  game.advance(now, elapsed, () => {
+    const move = online && !adventuring?.still ? input.direction(game.position) : null;
+    return adventuring ? adventuring.pace(move) : move;
+  });
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
   if (view.forest) {

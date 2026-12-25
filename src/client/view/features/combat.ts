@@ -1,9 +1,9 @@
 // Draws the fight: imps, fists, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
-import { IMP } from '../../../rules/features/imps';
+import { IMP, wrap } from '../../../rules/features/imps';
 import { WEAPONS } from '../../../rules/features/combat';
 import { fightOf, type SeenImp } from '../../fight';
-import type { Arm, Game } from '../../game';
+import type { Game } from '../../game';
 import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, PERSON } from '../ink';
@@ -76,18 +76,49 @@ class Foe {
   dispose() { this.figure.dispose(); this.lane.mesh.material.dispose(); }
 }
 
-/** Fists held up, and thrown one after the other. ready: how far they are up. ms: how long ago the punch began. */
-function fists(ready: number, swing: { move: number; ms: number } | null, now: number): [Arm, Arm] {
-  const arm = (i: number): Arm => {
-    const rest = { up: ready, out: Math.sin(now / 160 + i * 1.6) * 0.03 * ready };
-    if (!swing) return rest;
-    const { contact, time } = WEAPONS.fists.moves[swing.move]!, last = swing.move === 2;
-    // Drawn back, thrown out, held for a moment where it lands, and back up. The third is the biggest.
-    const back = clamp(swing.ms / (contact * 0.55)), out = out3(clamp((swing.ms - contact * 0.5) / (contact * 0.5))), home = clamp((swing.ms - contact - 50) / (time - contact - 50));
-    const reach = out * (1 - home * home * (3 - 2 * home));
-    return i === swing.move % 2 ? { up: 1, out: reach * (last ? 1.35 : 1) - 0.4 * back * (1 - out) } : { up: 1, out: -0.25 * reach };
-  };
-  return [arm(0), arm(1)];
+const mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => t * t * (3 - 2 * t);
+/** A body in a fight, in the terms of Pose: how it stands, and each arm's up and out. */
+type Stance = [twist: number, lean: number, drop: number, stride: number, upL: number, outL: number, upR: number, outR: number];
+const RELAXED: Stance = [0, 0, 0, 0, 0, 0, 0, 0];
+/** Fists up, one foot forward, ready to go. */
+const GUARD: Stance = [-0.18, 0.05, 0.8, 0.35, 1, 0.12, 1, -0.05];
+/** For each punch: drawn back, landing, and the end of the follow-through. The third puts the whole body into it. */
+const PUNCHES: readonly (readonly [Stance, Stance, Stance])[] = [
+  [[-0.5, -0.04, 1.2, 0.2, 1, -0.45, 1, 0.1], [0.62, 0.2, 1.8, 1, 1, 1.15, 1, -0.4], [0.75, 0.22, 1.8, 1, 1, 1.05, 1, -0.45]],
+  [[0.8, -0.02, 1.2, 0.5, 1, 0.1, 1, -0.5], [-0.66, 0.22, 1.8, -1, 1, -0.4, 1, 1.2], [-0.8, 0.24, 1.8, -1, 1, -0.45, 1, 1.1]],
+  [[-1, -0.16, 2.6, -0.3, 1, -0.75, 1, 0.3], [0.85, 0.36, 2.8, 1.3, 1, 1.5, 1, -0.5], [1.05, 0.4, 2.6, 1.3, 1, 1.35, 1, -0.55]],
+];
+/** Where the body is `ms` into a punch that began from the stance `from`. It flows from one punch into the next without going back to rest. */
+function punching(move: number, ms: number, from: Stance): Stance {
+  const { contact, time } = WEAPONS.fists.moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.45, follow = contact + 60;
+  const [a, b, t] = ms < wind ? [from, back, out3(ms / wind)] as const
+    : ms < contact ? [back, land, smooth((ms - wind) / (contact - wind))] as const
+    : ms < follow ? [land, end, out3((ms - contact) / 60)] as const
+    : [end, GUARD, smooth(clamp((ms - follow) / (time - follow)))] as const;
+  return a.map((v, i) => mix(v, b[i]!, t)) as Stance;
+}
+
+/** The streak a fist leaves in the air, thin at the shoulder and wide at the knuckles. */
+class Streak {
+  readonly mesh: THREE.Mesh;
+  private at = -1e9; private far = 1;
+  constructor() {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0); s.quadraticCurveTo(-0.13, 0.55, -0.2, 0.86); s.quadraticCurveTo(0, 1.2, 0.2, 0.86); s.quadraticCurveTo(0.13, 0.55, 0, 0);
+    this.mesh = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: CREAM, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    this.mesh.visible = false; this.mesh.renderOrder = 2;
+  }
+  show(x: number, z: number, dir: number, move: number, now: number) {
+    const side = move % 2 ? -1 : 1;
+    this.at = now; this.far = move === 2 ? 1.05 : 0.85;
+    this.mesh.position.set(x + Math.cos(dir) * side * 0.09, 0.56, z - Math.sin(dir) * side * 0.09); this.mesh.rotation.y = dir;
+  }
+  frame(now: number) {
+    const q = (now - this.at) / 110;
+    this.mesh.visible = q >= 0 && q < 1;
+    this.mesh.scale.set(this.far * (1 - q * q), 1, this.far);
+    (this.mesh.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - q * q);
+  }
 }
 
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; puff: boolean }
@@ -139,6 +170,9 @@ function star(): THREE.Group {
 
 const FLUFF = [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
+/** What the drawing remembers of one person. from: the stance their punch began in. */
+interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; streak: Streak; thrown: boolean }
+
 class CombatScene implements Scene {
   readonly group = new THREE.Group();
   private readonly fight;
@@ -148,7 +182,11 @@ class CombatScene implements Scene {
   private nextStar = 0;
   private readonly tufts: { spot: THREE.Object3D; who: number; x: number; z: number; at: number }[] = [];
   private readonly tuft = new Batch(ITEM_SHAPES.thistle_tuft().solid!);
-  private readonly held = new Map<number, { lie: number; ready: number }>();
+  private readonly held = new Map<number, Held>();
+  /** Moves the picture for a moment when you hit or are hit. */
+  readonly nudge = { x: 0, z: 0 };
+  private kick = { x: 0, z: 0, at: -1e9 };
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly game: Game) {
     this.fight = fightOf(game);
@@ -169,6 +207,8 @@ class CombatScene implements Scene {
     }
     this.people(now, seconds);
     for (const h of fight.happened) this.happen(h, now);
+    const since = now - this.kick.at, push = since < 260 ? Math.exp(-since / 60) * Math.cos(since / 24) : 0;
+    this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
     this.bits.frame(seconds);
     for (const s of this.stars) {
       const q = (now - s.at) / 140;
@@ -188,36 +228,61 @@ class CombatScene implements Scene {
 
   private people(now: number, seconds: number) {
     const { fight, game } = this;
-    for (const id of this.held.keys()) if (!game.people.has(id)) this.held.delete(id);
+    for (const [id, held] of this.held) if (!game.people.has(id)) { this.group.remove(held.streak.mesh); this.held.delete(id); }
     for (const person of game.people.values()) {
-      const swing = fight.swings.get(person.id), down = fight.down.has(person.id), ms = swing ? now - swing.at : 0;
-      const busy = swing && ms < WEAPONS.fists.moves[swing.move]!.time;
-      const held = this.held.get(person.id) ?? { lie: 0, ready: 0 }, fighting = busy || (!down && fight.nearest(person.shown.x, person.shown.z, 5, true) !== null);
-      this.held.set(person.id, held);
-      held.lie += ((down ? 1 : 0) - held.lie) * Math.min(1, seconds * 14); held.ready += ((fighting ? 1 : 0) - held.ready) * Math.min(1, seconds * 10);
-      // You go on facing the way you punched for a moment, unless you walk.
-      const turn = swing && (busy || !person.walking) ? swing.dir : undefined;
-      person.pose = turn === undefined && held.lie < 0.01 && held.ready < 0.01 ? null : {
-        ...(turn !== undefined && { turn }), lie: held.lie, lean: busy ? 0.22 * Math.sin(clamp(ms / 200) * Math.PI) : 0,
-        arms: fists(held.ready, busy ? { move: swing.move, ms } : null, now),
+      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now);
+      let held = this.held.get(person.id);
+      if (!held) {
+        this.held.set(person.id, held = { lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, streak: new Streak(), thrown: true });
+        this.group.add(held.streak.mesh);
+      }
+      const ease = (rate: number) => 1 - Math.exp(-seconds * rate);
+      const fighting = busy || (!down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null));
+      held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
+      if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.thrown = false; }
+      if (busy) {
+        const ms = now - swing.at, { contact } = WEAPONS.fists.moves[swing.move]!;
+        held.stance = punching(swing.move, ms, held.from);
+        if (!held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
+      } else {
+        const bob = Math.sin(now / 170) * held.ready, rest = GUARD.map((v, i) => v * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
+        held.stance = held.stance.map((v, i) => mix(v, rest[i]!, ease(18))) as Stance;
+      }
+      held.streak.frame(now);
+      // Turns quickly into a punch, and gently back to the way you walk.
+      const look = down ? undefined : fight.looks.get(person.id), to = look ?? shown.facing;
+      held.turn ??= look === undefined ? null : shown.facing;
+      if (held.turn !== null) {
+        held.turn += wrap(to - held.turn) * ease(look === undefined ? 16 : 55);
+        if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
+      }
+      const [twist, lean, drop, stride, upL, outL, upR, outR] = held.stance;
+      person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 ? null : {
+        ...(held.turn !== null && { turn: held.turn }), lie: held.lie, twist, lean, drop, stride, arms: [{ up: upL, out: outL }, { up: upR, out: outR }],
       };
     }
+  }
+
+  private jolt(dir: number, tiles: number, now: number) {
+    if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: now };
   }
 
   private happen(h: (typeof this.fight.happened)[number], now: number) {
     const { bits } = this;
     switch (h.t) {
       case 'hit': {
+        if (h.by === this.game.you) this.jolt(h.dir, 0.07, now);
         const s = this.stars[this.nextStar++ % this.stars.length]!;
         s.at = now; s.size = 0.42; s.mesh.position.set(h.x - Math.sin(h.dir) * 0.25, 0.62, h.z - Math.cos(h.dir) * 0.25); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
         bits.throw(8, h.x, h.z, h.dir, 0.75, 4.2, FLUFF); bits.throw(3, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
         break;
       }
-      case 'beaten': bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FLUFF, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
+      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FLUFF, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
       case 'pounce': bits.throw(4, h.x, h.z, 0, Math.PI, 1.6, DUST, true); break;
       case 'tired': case 'sprout': bits.throw(6, h.x, h.z, 0, Math.PI, 1.9, DUST, true); break;
       case 'bit': case 'fell': case 'woke': {
         const at = this.game.people.get(h.who)?.shown;
+        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, 0.18, now);
         if (at) bits.throw(h.t === 'woke' ? 12 : 7, at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
         break;
       }
