@@ -77,6 +77,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
+| Thistlehogs, which are friendly | `hogs.ts` | `hogs.ts` | |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:
@@ -123,7 +124,11 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Saves:** ids of items, recipes and kinds are saved, so don't rename them. New fields in a kind's `state` reach things saved earlier. Don't edit `save.ts` or `adventure-save.ts`.
 
-**New land:** the world's save keeps the land it began with, `forest-1`, so a new entry in `LANDS` alone doesn't show up there. Try new land, like the Hollow, in a new test world in `WORLDS` that starts with it. How it then reaches the one world isn't built or decided yet, so ask the person you work for.
+**New land:** a save keeps the land it began with, so a new entry in `LANDS` alone doesn't show up in the one world. Try new land in a test world in `WORLDS` that starts with it. To bring it to a world that people live in, list the step in `MOVES` in `server/move-land.ts` and change that world's land in `WORLDS`. The save then moves the next time the world starts, once, and going back to older code doesn't undo it. Merge the new land first and the change to `WORLDS` by itself later, so that the code you would go back to can still open the save.
+
+**The Mushroom Hollow** is in `forest-2`, which `/?world=hollow` starts with: the same forest with one round part replaced. Outside it every tree keeps its place and number. What stands where is in `rules/hollow.ts`. `PLACES` there names the open ground for the boss, the cairn puzzle and the chest. Trees are drawn in `client/view/forest/hollow-trees.ts`, the vine, mushrooms and strange plants in `hollow-things.ts`, and colors are under `hollow` in `style.ts`. `AT=96,90 WORLD=hollow npm run try` begins in the middle of it.
+
+**Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from people in `hollow-things.ts`.
 
 ## Common changes
 
@@ -133,6 +138,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself under **Chop and decorate**, with `?dev`.
 - **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
+- **New creature's face:** big glossy eyes, petals for brows, pink cheeks and a tiny mouth, so that they all look related. `eye`, `petal` and `onEgg` in `client/view/face.ts` make them, and `view/features/imp.ts` and `hogs.ts` show how.
 - **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. One tile is 1 unit, and the explorer is 1.26 tall.
 - **Tuning the forest's look:** open `/?world=forest&alone`. It is the bare forest with sliders, a speed test and nothing saved. Without `&alone` it is a separate world with its own save. Every color, outline and amount is in `client/view/forest/style.ts`.
 - **Changing how the forest grows:** saves hold only the land's name and what was felled or cleared, so changing `forest()` in `rules/forest.ts` moves trees under old changes. Add a new name to `rules/lands.ts` that grows the new way, and keep the old one working.

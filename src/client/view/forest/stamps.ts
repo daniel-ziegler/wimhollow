@@ -2,20 +2,20 @@
 // In each drawing red is light and dark, green is where the petal color goes, blue is outline, and alpha is the shape.
 import { seeded } from '../../../rules/map';
 
-export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'boulder'] as const;
+export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'boulder', 'platter'] as const;
 export type Stamp = (typeof STAMPS)[number];
-export const ACROSS = 4; // stamps along each side of the sheet
+export const ACROSS = 4, DOWN = 5; // stamps along the sheet's sides
 const CELL = 512, S = 512; // each is drawn on a 512 grid
 type Point = readonly [x: number, y: number];
 
-const canvas = (size: number) => {
+const canvas = (size: number, tall = size) => {
   const c = document.createElement('canvas');
-  c.width = c.height = size;
+  c.width = size; c.height = tall;
   return [c, c.getContext('2d')!] as const;
 };
 
 export function drawStamps(): HTMLCanvasElement {
-  const [sheet, page] = canvas(CELL * ACROSS), [layer, onLayer] = canvas(S), [shadow, onShadow] = canvas(S);
+  const [sheet, page] = canvas(CELL * ACROSS, CELL * DOWN), [layer, onLayer] = canvas(S), [shadow, onShadow] = canvas(S);
   const random = seeded(77), between = (a: number, b: number) => a + (b - a) * random();
   let g = page, lineWidth = 0, lineDark = 0;
 
@@ -170,6 +170,21 @@ export function drawStamps(): HTMLCanvasElement {
         shape([[330, 290], [460, 260], [475, 400], [390, 480], [300, 484]], 0.62, 1); shape([[130, 485], [180, 390], [330, 290], [300, 484]], 0.82, 1);
         shape([[60, 310], [85, 210], [220, 110], [370, 135], [460, 260], [330, 290], [265, 250], [215, 335], [150, 280], [110, 345]], 1.05, 0); shape([[370, 135], [460, 260], [330, 290], [265, 250]], 0.78, 0);
       });
+    },
+    /** One broad, pointed leaf with veins, growing down from the middle of the top. The Hollow's trees are made of these. */
+    platter() {
+      const long = 484, wide = 330, shape = () => {
+        g.beginPath(); g.moveTo(0, 0);
+        for (const [a, b, c, d, e, f] of [[0.08, -0.4, 0.3, -0.56, 0.5, -0.48], [0.72, -0.4, 0.82, -0.14, 1, 0], [0.82, 0.14, 0.72, 0.4, 0.5, 0.48], [0.3, 0.56, 0.08, 0.4, 0, 0]] as const) g.bezierCurveTo(a * long, b * wide, c * long, d * wide, e * long, f * wide);
+      };
+      g.translate(256, 14); g.rotate(Math.PI / 2); pen(5.5, 0.95);
+      fill(1); shape(); outline(0); g.fill();
+      g.save(); shape(); g.clip(); fill(0.8); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(long * 0.5, wide * 0.07, long, 0); g.lineTo(long, wide); g.lineTo(0, wide); g.fill();
+      g.strokeStyle = `rgb(120,0,${0.95 * 255})`; g.lineCap = 'round'; g.lineWidth = 4;
+      const vein = (a: number, b: number, c: number, d: number) => { g.beginPath(); g.moveTo(a * long, b * wide); g.lineTo(c * long, d * wide); g.stroke(); };
+      vein(0.06, 0, 0.86, 0);
+      for (let i = 1; i <= 6; i++) { const t = (i / 7) * 0.72 + 0.04; for (const side of [-1, 1]) vein(t, 0, t + 0.17, side * 0.33 * Math.sin(Math.PI * (t * 0.9 + 0.12))); }
+      g.restore();
     },
     solid() { g.fillStyle = 'rgb(128,0,0)'; g.fillRect(-9, -9, S + 18, S + 18); },
   };
