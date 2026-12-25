@@ -35,6 +35,14 @@ function meadow(luck = 0.99) {
 }
 
 describe('punches', () => {
+  it('with the Thorn Sword reach farther, hurt more and touch every imp in the way', () => {
+    const m = meadow(), ada = m.join('Ada'), foes = [m.imp(MID + 1.9, MID), m.imp(MID + 1, MID + 1)];
+    for (const foe of foes) { foe.state = 'tired'; foe.since = m.now; }
+    m.adventure.give(ada, { thorn_sword: 1 });
+    m.punch(ada, { x: MID + 2, z: MID });
+    expect(foes.map(foe => foe.hp)).toEqual([IMP.hp - 2, IMP.hp - 2]);
+    expect(m.news('swing')).toMatchObject([{ weapon: 'thorn_sword' }]);
+  });
   it('hit only what is in front and in reach, and everyone hears the same health', () => {
     const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID, MID + 8), foe = m.imp(MID + 1, MID);
     m.punch(ada, { x: MID - 1, z: MID });
@@ -195,14 +203,17 @@ describe('imps', () => {
 
 describe('other enemies', () => {
   it('can be punched, and can hurt people', () => {
-    const m = meadow(), ada = m.join('Ada'), hits: number[] = [], boss = { x: MID + 2, z: MID, radius: 1.2, hit: (_p: Player, damage: number) => { hits.push(damage); } };
+    const m = meadow(), ada = m.join('Ada'), hits: number[] = [], armor: number[] = [], boss = { x: MID + 2, z: MID, radius: 1.2, hit: (_p: Player, damage: number, _dir: number, pierce: number) => { hits.push(damage); armor.push(1 - pierce); } };
     addFoe(m.adventure, boss);
     m.punch(ada, { x: MID - 2, z: MID }); m.run(1000);
     expect(hits).toEqual([]);
     m.punch(ada, boss); m.run(1000);
     expect(hits).toEqual([1]);
+    m.adventure.give(ada, { thorn_sword: 1 }); m.punch(ada, boss); m.run(1000);
+    expect(hits).toEqual([1, 2]);
+    expect(armor).toEqual([1, 0]);
     removeFoe(m.adventure, boss); m.punch(ada, boss);
-    expect(hits).toEqual([1]);
+    expect(hits).toEqual([1, 2]);
     expect(hurtPlayer(m.adventure, ada, 2, Math.PI / 2, 1)).toBe(true);
     expect(ada.x).toBeCloseTo(MID + 1, 1);
     expect(hurtPlayer(m.adventure, ada, 2, 0)).toBe(false);

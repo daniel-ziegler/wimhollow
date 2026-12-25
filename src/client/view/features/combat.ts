@@ -1,7 +1,7 @@
 // Draws the fight: imps, fists, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
 import { IMP, wrap } from '../../../rules/features/imps';
-import { WEAPONS } from '../../../rules/features/combat';
+import { WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { fightOf, type SeenImp } from '../../fight';
 import type { Game } from '../../game';
 import { ITEM_SHAPES } from '../items';
@@ -89,11 +89,11 @@ const PUNCHES: readonly (readonly [Stance, Stance, Stance])[] = [
   [[-1, -0.16, 2.6, -0.3, 1, -0.75, 1, 0.3], [0.85, 0.36, 2.8, 1.3, 1, 1.5, 1, -0.5], [1.05, 0.4, 2.6, 1.3, 1, 1.35, 1, -0.55]],
 ];
 /** Where the body is `ms` into a punch that began from the stance `from`. It flows from one punch into the next without going back to rest. */
-function punching(move: number, ms: number, from: Stance): Stance {
-  const { contact, time } = WEAPONS.fists.moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.45, follow = contact + 60;
+function punching(weapon: WeaponName, move: number, ms: number, from: Stance): Stance {
+  const { contact, time } = WEAPONS[weapon].moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.45, follow = contact * 1.9;
   const [a, b, t] = ms < wind ? [from, back, out3(ms / wind)] as const
     : ms < contact ? [back, land, smooth((ms - wind) / (contact - wind))] as const
-    : ms < follow ? [land, end, out3((ms - contact) / 60)] as const
+    : ms < follow ? [land, end, out3((ms - contact) / (follow - contact))] as const
     : [end, GUARD, smooth(clamp((ms - follow) / (time - follow)))] as const;
   return a.map((v, i) => mix(v, b[i]!, t)) as Stance;
 }
@@ -109,12 +109,12 @@ class Streak {
     this.mesh.visible = false; this.mesh.renderOrder = 2;
   }
   show(x: number, z: number, dir: number, move: number, now: number) {
-    const side = move % 2 ? -1 : 1;
-    this.at = now; this.far = move === 2 ? 1.05 : 0.85;
-    this.mesh.position.set(x + Math.cos(dir) * side * 0.09, 0.56, z - Math.sin(dir) * side * 0.09); this.mesh.rotation.y = dir;
+    const side = move % 2 ? 1 : -1;
+    this.at = now; this.far = move === 2 ? 1.2 : 1;
+    this.mesh.position.set(x + Math.cos(dir) * side * 0.13, 0.56, z - Math.sin(dir) * side * 0.13); this.mesh.rotation.y = dir;
   }
   frame(now: number) {
-    const q = (now - this.at) / 110;
+    const q = (now - this.at) / 150;
     this.mesh.visible = q >= 0 && q < 1;
     this.mesh.scale.set(this.far * (1 - q * q), 1, this.far);
     (this.mesh.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - q * q);
@@ -241,8 +241,8 @@ class CombatScene implements Scene {
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
       if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.thrown = false; }
       if (busy) {
-        const ms = now - swing.at, { contact } = WEAPONS.fists.moves[swing.move]!;
-        held.stance = punching(swing.move, ms, held.from);
+        const ms = now - swing.at, { contact } = WEAPONS[swing.weapon].moves[swing.move]!;
+        held.stance = punching(swing.weapon, swing.move, ms, held.from);
         if (!held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
       } else {
         const bob = Math.sin(now / 170) * held.ready, rest = GUARD.map((v, i) => v * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
