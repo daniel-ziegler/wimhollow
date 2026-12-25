@@ -1,0 +1,80 @@
+// Reading the tablet in the ruin. A click on it, or E next to it, moves the view in until you can read the stone itself. Another click, any key or the Back button moves it out again.
+import { AT_TABLET, fromRuin, ruinOf, TABLET, toRuin } from '../../../rules/features/ruin';
+import { fightOf } from '../../fight';
+import { tablet } from '../../view/features/ruin';
+import { FRONT } from '../../view/ruin/ruin';
+import './ruin.css';
+import type { StartScreen } from './screen';
+
+const BESIDE = 2.4, SEEN = 14; // tiles: how close E works, and how far away a click on it does
+const ANGRY = 5; // with an angry enemy this close, a click fights
+/** Something this much higher looks like one tile farther up the ground. */
+const UP = 0.8391;
+/** Down the screen, along the ground. */
+const DOWN = { x: 0.6691, z: 0.7431 };
+const WALK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
+/** The middle of the words. */
+const MIDDLE = FRONT.y + 0.98;
+
+export const ruin: StartScreen = app => {
+  const fight = fightOf(app.game), back = document.createElement('button'), canvas = document.getElementById('view') as HTMLCanvasElement;
+  let reading: { x: number; z: number } | null = null;
+  const thing = () => ruinOf(app.game.land.things.values());
+  const spot = () => { const there = thing(); return there ? fromRuin(there, AT_TABLET.x, AT_TABLET.z) : null; };
+  const away = () => { const at = spot(), me = app.game.position; return at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity; };
+
+  function close() {
+    if (!reading) return;
+    reading = null; tablet.read = false; back.hidden = true;
+    document.body.classList.remove('reading');
+    app.look(null);
+  }
+  function open() {
+    const at = spot();
+    if (!at) return;
+    const { x, z } = app.game.position;
+    reading = { x, z }; tablet.read = true; back.hidden = false;
+    document.body.classList.add('reading');
+    app.look({ x: at.x - DOWN.x * MIDDLE / UP, z: at.z - DOWN.z * MIDDLE / UP, wide: 2.05, deep: 2.5, alone: true });
+  }
+  /** Whether a point on the screen, given the ground under it, shows the tablet. */
+  function isOnTablet(x: number, z: number) {
+    const there = thing();
+    if (!there) return false;
+    const from = toRuin(there, { x, z }), way = toRuin({ x: 0, z: 0 }, DOWN), far = (AT_TABLET.z - from.z) / way.z;
+    return far * UP > 0.15 && far * UP < FRONT.y + 2.05 && Math.abs(from.x + way.x * far - AT_TABLET.x) < 1;
+  }
+  const click = (x: number, z: number) => {
+    const me = app.game.position;
+    if (!isOnTablet(x, z) || away() > SEEN || fight.isDown || fight.nearest(me.x, me.z, ANGRY, true) !== null) return false;
+    open();
+    return true;
+  };
+
+  back.id = 'tablet-back'; back.type = 'button'; back.hidden = true;
+  back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg>Back';
+  back.setAttribute('aria-label', `The tablet says: ${TABLET.join(' ')} Back`);
+  back.addEventListener('click', () => { back.blur(); close(); });
+  document.getElementById('hud')!.append(back);
+  // Before the game's own input hears of it. A key that walks closes it and walks.
+  window.addEventListener('pointerdown', e => { if (reading && e.target === canvas) { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
+  window.addEventListener('keydown', e => {
+    if (!reading || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Shift' || e.key === 'Tab' || (e.target === back && (e.key === 'Enter' || e.key === ' '))) return;
+    if (!WALK.has(e.code)) { e.stopImmediatePropagation(); e.preventDefault(); }
+    close();
+  }, true);
+
+  return {
+    welcome: close,
+    frame() {
+      if (!reading) return;
+      const { x, z } = app.game.position;
+      // Something pushed or beat you.
+      if (Math.hypot(x - reading.x, z - reading.z) > 0.3 || fight.isDown) close();
+    },
+    offer() { const far = away(); return far < BESIDE && !reading ? { text: 'Read: Tablet', far, use: open } : null; },
+    still: () => reading !== null,
+    press: click,
+    tap: click,
+  };
+};
