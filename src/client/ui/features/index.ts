@@ -6,6 +6,7 @@ import { cairns } from './cairns';
 import { combat } from './combat';
 import { crafting } from './crafting';
 import { dash } from './dash';
+import { gear } from './gear';
 import { hogs } from './hogs';
 import { honey } from './honey';
 import { puzzle } from './puzzle';
@@ -16,4 +17,4 @@ import { toad } from './toad';
 import { waves } from './waves';
 
 /** In this order they hear of a press. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The hogs come before combat, so that a click can pet one. */
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { cairns, bag, crafting, puzzle, building, hogs, combat, dash, storage, waves, honey, toad, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { cairns, bag, crafting, puzzle, building, hogs, combat, dash, storage, waves, honey, toad, gear, testing };
