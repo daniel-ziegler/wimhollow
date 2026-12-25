@@ -5,7 +5,7 @@ import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55 };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7 };
 
 export class FightSounds {
   on = true;
@@ -71,8 +71,21 @@ export class FightSounds {
       // The cub's game: a small growl as it crouches, a curious "mip?", and a giggle as it runs.
       case 'lurk': [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(t + d, 0.05, (330 + i * 25) * p, 260, 0.13, 'triangle')); break;
       case 'peek': tone(t, 0.1, 760 * p, 1240, 0.16); break;
-      case 'rush': [980, 1240, 1040, 1320, 1120].forEach((f, i) => tone(t + i * 0.075, 0.065, f * p, f * 1.18, 0.2, 'triangle')); break;
-      case 'slash': hiss(t + 0.13, 0.13, 1400 * p, 4200, 0.5, 0.04); tone(t, 0.14, 620 * p, 1080, 0.18, 'triangle'); break;
+      // The Whirligill hums as it spins, up and then slowly down.
+      case 'rush': if (h.kind === 'whirl') { tone(t, 0.35, 260 * p, 620 * p, 0.12, 'triangle'); tone(t + 0.3, 1.8, 600 * p, 300 * p, 0.1, 'triangle'); hiss(t, 1.6, 900, 1500, 0.14, 0.2); break; }
+        [980, 1240, 1040, 1320, 1120].forEach((f, i) => tone(t + i * 0.075, 0.065, f * p, f * 1.18, 0.2, 'triangle')); break;
+      case 'slash': if (h.kind === 'whirl') { tone(t, 0.4, 1500 * p, 500 * p, 0.2, 'triangle'); hiss(t, 0.35, 3200, 900, 0.3, 0.02); break; }
+        hiss(t + 0.13, 0.13, 1400 * p, 4200, 0.5, 0.04); tone(t, 0.14, 620 * p, 1080, 0.18, 'triangle'); break;
+      // The Totterstack: three little hops up, a spring for the bounce, and a squeak from the one that flies off.
+      case 'gather': [520, 660, 830].forEach((f, i) => tone(t + 0.05 + i * 0.2, 0.09, f * p, f * 1.4, 0.18, 'triangle')); break;
+      case 'bounce': tone(t, 0.24, 210 * p, 640, 0.22, 'triangle'); break;
+      case 'tumble': tone(t, 0.3, 1150 * p, 480, 0.18, 'triangle'); break;
+      // The Grumblehive: a gurgle that rises while it swells, then a wet plop and quick little feet.
+      case 'swell': [0, 0.13, 0.25, 0.36, 0.46, 0.55, 0.63, 0.7].forEach((d, i) => tone(t + d, 0.09, (110 + i * 24) * p, 190 + i * 45, 0.24, 'triangle')); break;
+      case 'scoot': tone(t, 0.2, 420, 70, 0.7); hiss(t, 0.28, 900, 220, 0.6, 0.02); for (let i = 0; i < 8; i++) tone(t + 0.26 + i * 0.09, 0.05, (i % 2 ? 300 : 250) * p, 170, 0.14, 'triangle'); break;
+      // A low mumble from inside a shell, and the roar that begins the fight.
+      case 'grumble': [0, 0.13, 0.27, 0.42, 0.6].forEach((d, i) => tone(t + d, 0.15, (82 - i * 5) * p, 58 - i * 4, 0.5, 'sawtooth')); hiss(t, 0.7, 240, 130, 0.35, 0.05); break;
+      case 'roar': tone(t, 1.1, 150, 46, 0.7, 'sawtooth'); tone(t, 1.0, 98, 38, 0.8, 'square'); hiss(t, 1.0, 900, 180, 0.8, 0.08); tone(t, 0.5, 90, 30, 1); break;
       case 'sprout': break;
     }
   }

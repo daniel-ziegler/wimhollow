@@ -185,5 +185,6 @@ export function withHollow(forest: WorldMap, at: Spot): WorldMap {
     return hollowness(at, x, z) <= 0 ? tile : pools(at, x, z) < -0.1 ? 'water' : old.path(x, z) < 1 ? 'path' : 'grass';
   }), scenery: Scenery[] = [];
   for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
-  return { size, tiles, scenery, spawn, wild, keyChest: placesIn(at).chest };
+  const { chest, boss } = placesIn(at);
+  return { size, tiles, scenery, spawn, wild, keyChest: chest, boss };
 }

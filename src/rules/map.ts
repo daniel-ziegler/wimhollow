@@ -13,6 +13,8 @@ export interface WorldMap {
   spawn: { x: number; z: number };
   /** Where the chest stands that the raid's key opens, on land that has a place for it. See features/chest.ts. */
   keyChest?: { x: number; z: number };
+  /** The open ground where the Wartlock lives, on land that has a place for it. Nothing can be built there. See features/toad.ts. */
+  boss?: { x: number; z: number; radius: number };
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

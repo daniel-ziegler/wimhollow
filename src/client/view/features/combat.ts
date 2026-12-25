@@ -38,8 +38,16 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, 
     this.mesh.renderOrder = 3; this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   show(imp: SeenImp) {
-    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms;
-    this.mesh.visible = FIGURES[this.kind].lane && (wind || jump);
+    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms, { lane } = FIGURES[this.kind];
+    if (typeof lane === 'function') {
+      const strip = lane(imp);
+      this.mesh.visible = strip !== null;
+      if (!strip) return;
+      if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
+      u.uLong!.value = strip.long; u.uFill!.value = strip.fill; u.uShow!.value = strip.show;
+      return;
+    }
+    this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
     u.uFill!.value = jump ? 1 : imp.t / kindOf(imp).wind;
     u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
@@ -59,24 +67,36 @@ class Marks {
   private readonly alarm = { ready: mark(YELLOW, 6), now: mark(HEART, 6) };
   private readonly bar = new THREE.Group();
   private was: SeenImp['state'] = 'idle'; private since = 0;
+  private readonly back; private readonly each; private most = 0;
   constructor(private readonly kind: SeenImp['kind']) {
-    const count = Math.ceil(kindOf({ kind }).hp / EACH), each = Math.min(0.095, 1.05 / count), wide = count * each, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
+    const count = Math.ceil(kindOf({ kind }).hp / EACH), each = this.each = Math.min(0.095, 1.05 / count), back = this.back = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.17), mark(INK, 5));
     back.renderOrder = 5; this.bar.add(back); this.group.add(this.bar);
-    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * each - wide / 2; pip.scale.x = each / 0.095; pip.renderOrder = 6; this.pips.push(pip); this.bar.add(pip); }
+    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.scale.x = each / 0.095; pip.renderOrder = 6; this.pips.push(pip); this.bar.add(pip); }
     for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.alarm.now); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
     this.group.add(this.bang);
+    this.lay(kindOf({ kind }).hp);
+  }
+  /** Makes the bar as long as this much health. */
+  private lay(most: number) {
+    if (most === this.most) return;
+    this.most = most;
+    const count = Math.ceil(most / EACH), wide = count * this.each;
+    this.back.scale.x = wide + 0.07;
+    this.pips.forEach((pip, i) => { pip.visible = i < count; pip.position.x = (i + 0.5) * this.each - wide / 2; });
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', coming = imp.state === 'wind' || imp.state === 'peek' || imp.state === 'rush';
-    this.bar.visible = imp.hp < kindOf(imp).hp || (imp.state !== 'idle' && !ready && imp.state !== 'peek');
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', coming = imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell';
+    const { tall, hp } = FIGURES[this.kind].size?.(imp) ?? { tall: FIGURES[this.kind].tall, hp: this.most };
+    this.lay(hp);
+    this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && imp.state !== 'peek');
     this.group.visible = alive;
-    this.group.position.set(imp.x, FIGURES[this.kind].tall, imp.z); this.group.quaternion.copy(FACING);
+    this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
     // A lost mark lights up before it goes dark, and the whole bar jumps.
     const since = now - imp.hitAt, lit = since < 170;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
     this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
     // The "!" pops up each time it changes color, and trembles when it is red.
-    if ((this.was === 'lurk') !== ready || (this.was === 'peek' || this.was === 'rush' || this.was === 'wind') !== coming) this.since = now;
+    if ((this.was === 'lurk') !== ready || (this.was === 'peek' || this.was === 'rush' || this.was === 'wind' || this.was === 'bounce' || this.was === 'swell') !== coming) this.since = now;
     this.was = imp.state;
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = ready || coming;
@@ -128,37 +148,41 @@ interface Cut {
   body: readonly [Stance, Stance, Stance];
   /** The blade at the same moments. It turns much further than the body, and the body goes first, which makes it heavy. */
   blade: readonly [Blade, Blade, Blade];
-  /** Where the blade is halfway, if it doesn't go straight from the first to the second. */
-  over?: Blade;
+  /** The blade's way from the first to the second, at 0 to 1, if it isn't straight. */
+  arc?: (t: number) => Blade;
   /** When the blade starts to move, how long it is on its way, and when it comes to rest, in milliseconds. */
   from: number; for: number; rest: number;
 }
-/** Two wide cuts from side to side. Then the sword gathers light, drawn far back behind the shoulder, and comes over beside the head and down in front. */
+/** The smash turns arm and blade around the shoulder in one flat circle, tipped sideways by `tip` so that it passes the head. The edge leads all the way. Angles go from ahead over the top to behind, in radians. */
+const SMASH = { back: 2.7, down: -0.36, tip: 0.55, far: [1.5, 1.35] } as const;
+const AHEAD = new THREE.Vector3(0, 0, 1), OVER = new THREE.Vector3(-Math.sin(SMASH.tip), Math.cos(SMASH.tip), 0);
+const point = new THREE.Vector3(), going = new THREE.Vector3(), side = new THREE.Vector3(), above = new THREE.Vector3();
+function smashing(t: number): Blade {
+  const angle = mix(SMASH.back, SMASH.down, t), c = Math.cos(angle), s = Math.sin(angle);
+  point.set(0, 0, 0).addScaledVector(AHEAD, c).addScaledVector(OVER, s); going.set(0, 0, 0).addScaledVector(AHEAD, s).addScaledVector(OVER, -c);
+  const yaw = Math.atan2(point.x, point.z);
+  side.set(Math.cos(yaw), 0, -Math.sin(yaw)); above.crossVectors(point, side);
+  return { yaw, elev: Math.asin(point.y), wrist: 0, roll: Math.atan2(going.dot(above), going.dot(side)), far: mix(...SMASH.far, t) };
+}
+/** Two wide cuts from side to side. Then the sword gathers light, drawn far back over the shoulder, and comes over beside the head and down in front. */
 const CUTS: readonly Cut[] = [
   { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
     blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 95, for: 118, rest: 262 },
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
     blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 70, for: 112, rest: 232 },
-  { body: [[-0.7, -0.4, -1.4, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
-    blade: [{ yaw: -2.4, elev: 0.32, wrist: -0.32, roll: 1, far: 1.6 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 1, far: 1.35 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 1, far: 1.3 }], over: { yaw: -1.5, elev: 0.88, wrist: 0.1, roll: 1, far: 1.4 }, from: 395, for: 95, rest: 660 },
+  { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
+    blade: [smashing(0), smashing(1), { ...smashing(1), far: 1.3 }], arc: smashing, from: 350, for: 65, rest: 560 },
 ];
 /** How far a cut is along its way, from 0 to 1. */
 const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); return q * 0.55 + smooth(q) * 0.45; };
-/** The blade on its way, at `t` from 0 to 1. */
-function sweep({ blade: [a, b], over }: Cut, t: number): Blade {
-  if (!over) return blend(a, b, t);
-  const bend = blend(blend(a, b, 0.5), over, 2);
-  return blend(blend(a, bend, t), blend(bend, b, t), t);
-}
 /** Where the body and the blade are `ms` into a cut that began from a stance. */
 function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
   const cut = CUTS[move]!, end = cut.from + cut.for, { time } = WEAPONS.thorn_sword.moves[move]!, each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
   if (move === 2 && ms < cut.from) {
-    // Far back in 300 ms, and then it strains a little further and trembles until it falls.
-    const t = out3(clamp(ms / 300)), more = clamp((ms - 200) / 195), shake = Math.sin(ms / 9) * 0.03 * more;
-    const stance = each(from, cut.body[0], t), blade = blend(fromBlade, cut.blade[0], t);
-    stance[1] -= more * 0.1; stance[2] -= more * 0.8;
-    return { stance, blade: { ...blade, wrist: blade.wrist - more * 0.2, yaw: blade.yaw + shake, glow: more ** 1.5 } };
+    // Most of the way back in 260 ms, and then it strains a little further and trembles until it falls.
+    const more = clamp((ms - 180) / (cut.from - 180)), t = out3(clamp(ms / 260)) * 0.88 + smooth(more) * 0.12, shake = Math.sin(ms / 9) * 0.03 * Math.sin(Math.PI * more);
+    const blade = blend(fromBlade, cut.blade[0], t);
+    return { stance: each(from, cut.body[0], t), blade: { ...blade, yaw: blade.yaw + shake, glow: more ** 1.5 } };
   }
   if (ms < cut.from) {
     // The hips are already on their way when the blade is still going back.
@@ -166,7 +190,12 @@ function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { st
     return { stance: each(each(from, cut.body[0], t), cut.body[1], lead), blade: blend(fromBlade, cut.blade[0], t) };
   }
   const glow = move === 2 ? 1 - clamp((ms - end) / 160) : 0;
-  if (ms < end) return { stance: each(cut.body[0], cut.body[1], 0.12 + 0.88 * out3((ms - cut.from) / cut.for)), blade: { ...sweep(cut, along(cut, ms)), glow } };
+  if (cut.arc && ms < end) {
+    // It gathers speed until it hits the ground, and the body comes down with it.
+    const q = clamp((ms - cut.from) / cut.for), t = q * (0.45 + 0.55 * q);
+    return { stance: each(cut.body[0], cut.body[1], smooth(q)), blade: { ...cut.arc(t), glow } };
+  }
+  if (ms < end) return { stance: each(cut.body[0], cut.body[1], 0.12 + 0.88 * out3((ms - cut.from) / cut.for)), blade: { ...blend(cut.blade[0], cut.blade[1], along(cut, ms)), glow } };
   if (ms < cut.rest) { const t = out3((ms - end) / (cut.rest - end)); return { stance: each(cut.body[1], cut.body[2], t), blade: { ...blend(cut.blade[1], cut.blade[2], t), glow } }; }
   // After a cut to the side the blade waits there, because the next one starts from that side.
   const t = smooth(clamp((ms - cut.rest) / Math.max(1, time - cut.rest))) * (move === 2 ? 0.8 : 0);
@@ -452,8 +481,8 @@ class CombatScene implements Scene {
         if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
         break;
       }
-      case 'rush': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t === 'rush'); break;
-      case 'swing': case 'wind': case 'peek': case 'slash': break;
+      case 'rush': case 'scoot': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t !== 'lurk'); break;
+      case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': break;
     }
   }
 }

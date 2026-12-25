@@ -449,7 +449,7 @@ describe('your own punches in the browser', () => {
 describe('whom an enemy is after, which keeps the sword in hand', () => {
   const seen = (after: number, state: number) => {
     const fight = fightOf(new Game('valley-1', () => true));
-    fight.receive({ at: 0, imps: [[1, 8, 0, 0, state, 0, 10, 0, 0, after]] }, 0); fight.frame(200, 16);
+    fight.receive({ at: 0, imps: [[1, 8, 0, 0, state, 0, 10, 0, 0, 0, after]] }, 0); fight.frame(200, 16);
     return [1, 2].map(who => fight.hunted(who, 0, 0));
   };
   it('is known for each person, also from far away', () => {
@@ -458,7 +458,7 @@ describe('whom an enemy is after, which keeps the sword in hand', () => {
     expect(seen(2, IMP_STATES.indexOf('dead'))).toEqual([false, false]);
   });
   it('comes from the server once someone hits an imp', () => {
-    const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 1, MID), after = () => (m.news('imps', ada).at(-1)!.imps as number[][])[0]![9];
+    const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 1, MID), after = () => (m.news('imps', ada).at(-1)!.imps as number[][])[0]![10];
     m.run(200);
     expect(after()).toBe(0);
     foe.x = ada.x + 1; foe.z = ada.z; foe.trail.length = 0;
