@@ -25,7 +25,9 @@ export const DENS = {
   /** Treetops hide what is this close to a spot a little south of them. */
   trees: 3.6,
   /** How near the water is for a kind that lives by it, and how far a kind stays from one that it shuns. */
-  shore: 6, shuns: 14,
+  shore: 8, shuns: 14,
+  /** The first home in the Hollow is more than this share of the way from its middle to its edge. */
+  rim: 0.5,
   /** They come when someone is this near, before anyone can see it, and go when nobody is. */
   wakes: 36, sleeps: 46,
   /** Once some were beaten, the home is full again after `back`, up to `strays` from the old spot, and never closer to anyone than `people`. */
@@ -34,7 +36,8 @@ export const DENS = {
   beside: 1.4,
 } as const;
 const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant'];
-const TRIES = 12_000, MEADOW = 0.35;
+/** THICK: darts for each tile of the Hollow. */
+const TRIES = 9000, THICK = 1.2, MEADOW = 0.35;
 
 export interface Den extends Spot {
   readonly kind: ImpKind; readonly inHollow: boolean;
@@ -84,22 +87,33 @@ export class Dens {
     return gardenAt(gardensIn(things), at) === null && !things.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (BUILT.includes(t.kind) && far(t, at) < DENS.built));
   }
 
+  /** How far the Hollow reaches from its middle, however large it is. */
+  private reach(middle: Spot): number {
+    const { size, wild } = this.adventure.land.map;
+    let most = 0;
+    for (let i = 0; i < 16; i++) for (let r = 0; r < size; r++) if ((wild?.hollow?.(middle.x + Math.sin(i / 8 * Math.PI) * r, middle.z + Math.cos(i / 8 * Math.PI) * r) ?? 0) > 0) most = Math.max(most, r + 1);
+    return most;
+  }
   /** Throws darts at the land, and keeps those that are far enough from all others. After enough of them no gap is left. */
   private plan() {
     const { adventure } = this, { map } = adventure.land, random = () => adventure.random(), spots: (Spot & { inHollow: boolean })[] = [];
-    const middle = map.wild?.hollowAt;
-    for (let i = 0; i < TRIES; i++) {
-      // The Hollow gets its own share of the darts, because its homes are closer together.
-      const inHollow = middle !== undefined && i % 4 === 0;
-      const at = inHollow ? { x: middle.x + (random() - 0.5) * 50, z: middle.z + (random() - 0.5) * 50 } : { x: random() * map.size, z: random() * map.size };
-      if (spots.some(s => far(s, at) < (inHollow && s.inHollow ? DENS.inHollow : DENS.apart)) || !this.isGood(at, inHollow) || !this.isLonely(at)) continue;
-      spots.push({ ...at, inHollow });
+    const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
+    const fits = (at: Spot, inHollow: boolean) => !spots.some(s => far(s, at) < (inHollow && s.inHollow ? DENS.inHollow : DENS.apart)) && this.isGood(at, inHollow) && this.isLonely(at);
+    if (middle) {
+      const reach = this.reach(middle), dart = () => ({ x: middle.x + (random() * 2 - 1) * reach, z: middle.z + (random() * 2 - 1) * reach });
+      // The first one there has room for the widest kind, and is near the rim, so that one that shuns others leaves them the rest.
+      for (let i = 0; i < 2 * TRIES && !spots.length; i++) { const at = dart(); if (far(at, middle) > reach * DENS.rim && fits(at, true) && roomAt(adventure.land, at.x, at.z) >= widest) spots.push({ ...at, inHollow: true }); }
+      for (let i = reach * reach * 4 * THICK; i > 0; i--) { const at = dart(); if (fits(at, true)) spots.push({ ...at, inHollow: true }); }
     }
+    for (let i = 0; i < TRIES; i++) { const at = { x: random() * map.size, z: random() * map.size }; if (fits(at, false)) spots.push({ ...at, inHollow: false }); }
     const settle = (at: Spot & { inHollow: boolean }, kind: ImpKind) => { this.all.push({ ...at, kind, left: 0, due: 0, used: false }); };
-    // The Hollow is small, so each of its kinds gets a home before the rest is up to chance. The pickiest is last in the list.
-    const inside = spots.filter(s => s.inHollow), rest = new Set(spots.sort((a, b) => far(a, map.spawn) - far(b, map.spawn)));
-    for (const kind of [...IMP_KIND_IDS].reverse()) {
-      const fit = inside.filter(at => rest.has(at) && this.suits(kind, at, true)), at = fit[Math.floor(random() * fit.length)];
+    const rest = new Set(spots.sort((a, b) => far(a, map.spawn) - far(b, map.spawn)));
+    // Each kind gets a home before the rest is up to chance, so that none is ever missing. The pickiest is last in the list.
+    for (const inHollow of [true, false]) for (const kind of [...IMP_KIND_IDS].reverse()) {
+      const around = spots.filter(s => s.inHollow === inHollow), could = around.filter(at => rest.has(at) && this.suits(kind, at, inHollow));
+      // One that shuns others lives where it leaves them the most room.
+      const lost = (at: Spot) => (this.habit({ kind, inHollow }).shuns ? around.filter(s => far(s, at) < DENS.shuns).length : 0);
+      const least = Math.min(...could.map(lost)), best = could.filter(at => lost(at) === least), at = best[Math.floor(random() * best.length)];
       if (at) { settle(at, kind); rest.delete(at); }
     }
     for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); }

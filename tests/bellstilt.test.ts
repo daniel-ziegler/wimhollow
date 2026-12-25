@@ -258,7 +258,7 @@ describe.each((Object.keys(LANDS) as LandName[]).filter(name => LANDS[name]().wi
     }, true);
     const ada = world.join('Ada', 0, { ...map.spawn, facing: 0 }), homes = densOf(adventure).all, home = homes.find(h => h.kind === 'bellstilt' && h.inHollow)!;
     expect(hollow!(home.x, home.z)).toBe(1);
-    for (const h of homes) if (h.kind === 'whirl') expect(Math.hypot(h.x - home.x, h.z - home.z)).toBeGreaterThan(13);
+    for (const h of homes) if (h.kind === 'whirl' || h.kind === 'totter') expect(Math.hypot(h.x - home.x, h.z - home.z)).toBeGreaterThan(13);
     adventure.moveTo(ada, home.x + 15, home.z);
     for (let i = 0; i < steps(1000); i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
     const there = [...seen.values()].filter(at => hollow!(at.x, at.z) > 0.5);

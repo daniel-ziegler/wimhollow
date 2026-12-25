@@ -21,8 +21,8 @@ export const BELLSTILT_KIND: Kind = {
   range, wind: cloud.warns, lock: 0, pounce: 300, leap: 0, tired, bite: 0, damage: 0,
   hurt: 420, dead: 700, temper: 3, madPush: 3, killPush: 3, together: 2, tufts: false,
   // It lives in the forest and in the Mushroom Hollow, and takes no part in raids.
-  // Alone by the water, like a heron. One in the Hollow, and never beside Whirligills.
-  forest: { share: 6, group: [1], nearest: 20, alone: 20, shore: true }, hollow: { share: 2, group: [1], nearest: 0, alone: 50, shuns: ['whirl'] },
+  // Alone by the water, like a heron. One in the Hollow, and never beside Whirligills or a Totterstack, which are too much together with it.
+  forest: { share: 6, group: [1], nearest: 20, alone: 20, shore: true }, hollow: { share: 2, group: [1], nearest: 0, alone: 50, shuns: ['whirl', 'totter'] },
   think(imp, step) {
     const { adventure, t, who, goal, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp;
     switch (imp.state) {
