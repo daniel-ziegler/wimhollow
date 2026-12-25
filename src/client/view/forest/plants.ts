@@ -131,7 +131,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         else if (shore < -0.7 && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
       } else if (layer < LEADING) {
-        const drift = shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
+        const drift = shore > 0.6 && !wild.calm?.(t.x, t.z) ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
         if (t.hollow) { if (drift && shore > 1.2) { if (roll < drift[2]) [kind, color] = drift; } else if (roll > 0.994) kind = 'dusktuft'; }
         else if (t.shore < 1.3 && t.rocky < 0.6 && roll < 0.2) kind = 'reed';
         else if (drift) { if (roll < drift[2]) [kind, color] = drift; }

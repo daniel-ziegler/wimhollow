@@ -344,7 +344,9 @@ export class ForestView implements LandView {
     if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
   }
 
-  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'stump') return stanceOf(item).look; return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
+  /** For the concept page, after a tree changed. */
+  again() { this.forget(); }
+  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'stump') return stanceOf(item).look; if (shape === 'oak') return item.look ? 3 + item.look : Math.floor(chance(item.id, 3, 8) * 4); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
 
   /** How many points of a person standing here are behind a treetop. Bushes don't count. */
   private covered(me: { x: number; z: number }) {

@@ -23,7 +23,7 @@ export class Alone {
   }
 
   /** A new world, also in place of the one before. */
-  private begin(at?: { x: number; z: number }) {
+  begin(at?: { x: number; z: number }) {
     const { name, tell } = this;
     this.world = new World(LANDS[WORLDS[name]]());
     const extra = ADVENTURES[name], skip = () => {};

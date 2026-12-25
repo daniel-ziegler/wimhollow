@@ -4,6 +4,7 @@ import { chance } from '../../../rules/forest';
 import { branchesUnder } from '../../../rules/features/gathering-spots';
 import { seeded, type Scenery } from '../../../rules/map';
 import type { Solid } from './plants';
+import { coversOf, OAKS } from '../../concept/oaks';
 
 /** How many trunks there are. Trees also turn them and make them thicker or thinner, so hardly any two look the same. */
 export const TRUNK_LOOKS = 8;
@@ -58,6 +59,7 @@ export interface Stance { look: number; turn: number; thick: number }
 const stances = new Map<string, Stance>();
 /** Always the same for one tree. It turns so that its roots stay off the spots where branches lie. */
 export function stanceOf(tree: Scenery): Stance {
+  if (tree.look) return { look: TRUNK_LOOKS - 1 + tree.look, turn: tree.id === 7 ? 0 : (chance(tree.id, 3, 63) - 0.5) * 0.5, thick: tree.id === 7 ? 1 : 0.92 + 0.18 * chance(tree.id, 3, 62) };
   const key = `${tree.id},${tree.x},${tree.z}`, known = stances.get(key);
   if (known) return known;
   const look = Math.floor(chance(tree.id, 3, 61) * TRUNK_LOOKS), thick = 0.86 + 0.3 * chance(tree.id, 3, 62), first = chance(tree.id, 3, 63) * Math.PI * 2, lying = branchesUnder(tree);
@@ -71,6 +73,7 @@ export function stanceOf(tree: Scenery): Stance {
 }
 /** What the trunk and its roots cover on the ground, so that nothing grows through them. */
 export function trunkCovers(tree: Scenery, { look, turn, thick }: Stance): Solid[] {
+  if (look >= TRUNK_LOOKS) { const s = tree.size * thick, c = Math.cos(turn), d = Math.sin(turn); return coversOf(OAKS[look - TRUNK_LOOKS]!).map(o => ({ x: tree.x + (o.x * c + o.z * d) * s, z: tree.z + (o.z * c - o.x * d) * s, r: o.r * s })); }
   const trunk = trunks[look]!, size = tree.size * thick, covers: Solid[] = [{ x: tree.x, z: tree.z, r: (WIDE * (1 + trunk.flare) + 0.12) * size }];
   for (const root of trunk.roots) {
     // Turning a shape by an angle takes it the other way around than angles go here.
