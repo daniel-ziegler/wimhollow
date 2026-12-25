@@ -38,9 +38,9 @@ void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), fo
   // Open water is smooth: broad, soft changes of tone that drift along, and now and then a small glint.
   float swell = ns(vec2((t + bend)*3.6, run*.9))*.65 + ns(vec2((t + bend)*8., run*1.9 + 50.))*.35; calm = mix(calm, mix(uMiddle, uShallow, .55), over(swell, .6)); calm = mix(calm, uShallow, over(swell, .72)*.8);
   calm = mix(calm, uMiddle*.86, vRock.w*over(vRock.w + (a - .5)*.5, .5));
-  // Falling water is a clear sheet that only opens up in a few places.
-  vec3 fall = mix(uMiddle*.9, mix(uMiddle, uShallow, .6), over(strand, .46)); fall = mix(fall, uShallow*1.05, over(strand, .61 - uPale)); fall = mix(fall, uGlint, over(strand, .73 - uPale));
-  float falls = over(steep + (b - .5)*.3, .38); vec3 color = mix(calm, fall, falls);
+  // The same water bends over an edge. As it gets steeper, its strands show one by one, each from a place of its own, so no line runs across.
+  float falls = smoothstep(.12, .62, steep + (b - .5)*.3), late = (1. - falls)*.55; vec3 color = calm;
+  color = mix(color, mix(uMiddle, uShallow, .6), over(strand, .46 + late)); color = mix(color, uShallow*1.05, over(strand, .61 - uPale + late)); color = mix(color, uGlint, over(strand, .73 - uPale + late));
   // The shadow of the bank, and beside it a thin line of light that breaks up as the water passes.
   float lap = abs(edge - .15 - .012*sin(m*5. - uTime*2.)); color = mix(color, uGlint, (1. - over(lap, .016))*over(ns(vec2(run*1.7, side)), .36)); color = mix(color, uDeep*.8, (1. - over(edge, .085))*(1. - falls)); color = mix(color, uGlint, (1. - over(edge + (b - .5)*.08, .085))*falls);
   // White only where the water hits something: a ledge, the pond, or the side of a rock that it runs into.
@@ -84,8 +84,10 @@ export function stream({ points, at, un, ground, rocks, wide = 40, pull = 13 , s
     for (let i = start_; i <= rows; i++) { const cell = 2 * line[i].z / wide, half = (s.right - s.left) / 2 * cell, reach = half * 3.1, gone = (i - s.to) * step / reach; if (gone > 2) break;
       for (let j = 0; j < n; j++) { const o = (i * n + j) * 4, across = Math.abs(j - mid) * cell, rim = half * Math.sqrt(Math.max(0, 1 - Math.max(0, gone))) + .03, band = .05 + .05 * Math.max(0, Math.min(1, gone)), fade = Math.max(0, gone < 0 ? .55 : .85 - gone * .43);
         stones[o + 2] = Math.max(stones[o + 2], fade * Math.exp(-(((across - rim) / band) ** 2))); if (gone > 0 && gone < 1) stones[o + 3] = Math.max(stones[o + 3], Math.min(1, Math.max(0, (rim - across) / .1)) * (1 - gone * .5)); } } }
+  // How steep it is changes slowly, so that water starts to stretch before an edge.
+  { const old = flow.slice(); for (let i = 0; i <= rows; i++) for (let j = 0; j < n; j++) { let sum = 0, all = 0; for (let k = -7; k <= 9; k++) { const r = i + k; if (r < 0 || r > rows) continue; const w = 10 - Math.abs(k - 1); sum += old[(r * n + j) * 4 + 2] * w; all += w; } flow[(i * n + j) * 4 + 2] = sum / all; } }
   // Only where it lands on something level does it turn white. Down a slope it just slides on.
-  const level = hold.map((_, o) => { let sum = 0; for (let k = 1; k <= 7; k++) sum += flow[Math.min(o + k * n, (rows + 1) * n - n + o % n) * 4 + 2]; return Math.max(0, 1 - sum / 7 * 2.4); });
+  const level = hold.map((_, o) => { let sum = 0; for (let k = 1; k <= 7; k++) sum += flow[Math.min(o + k * n, (rows + 1) * n - n + o % n) * 4 + 2]; const from = pos[Math.max(o % n, o - 14 * n) * 3 + 1] - pos[o * 3 + 1]; return Math.max(0, 1 - sum / 7 * 2.4) * Math.max(0, Math.min(1, (from - .1) / .15)); });
   level.forEach((l, o) => { flow[o * 4 + 3] *= l; }); const lands = hits.filter(h => level[h.o] > .55);
   // It turns white a little before it lands, and it swells up in front of a rock.
   for (let j = 0; j < n; j++) { let near = 0; for (let i = rows; i >= 0; i--) { const o = i * n + j, was = flow[o * 4 + 3]; near = Math.max(was, near - (i < rows ? Math.hypot(step, pos[o * 3 + 1] - pos[(o + n) * 3 + 1]) : 0) * 3.6); flow[o * 4 + 3] = Math.max(was, near * .95); flow[o * 4 + 1] = share[o] * mean;
