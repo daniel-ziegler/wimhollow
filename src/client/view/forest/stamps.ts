@@ -3,7 +3,7 @@
 // The last three are what grows around a plant's foot. There, green is where bare soil goes instead of grass.
 import { seeded } from '../../../rules/map';
 
-export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'boulder', 'platter', 'foot', 'widefoot', 'mound'] as const;
+export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'platter', 'foot', 'widefoot', 'mound'] as const;
 export type Stamp = (typeof STAMPS)[number];
 export const ACROSS = 4, DOWN = 5; // stamps along the sheet's sides
 const CELL = 512, S = 512; // each is drawn on a 512 grid
@@ -181,15 +181,6 @@ export function drawStamps(): HTMLCanvasElement {
         for (const [count, long, wide, light, y] of [[7, 190, 110, 0.86, 330], [6, 160, 100, 1.1, 320], [4, 110, 76, 1.2, 310]] as const) for (let i = 0; i < count; i++) leaf(256, y + 60, -0.15 - (i / (count - 1)) * 2.84, long, wide, light, 1);
       });
       fill(1.15, 0.5); dot(256, 345, 34, 26); g.fill();
-    },
-    // Three clear facets of stone, with moss on top.
-    boulder() {
-      const shape = (points: readonly Point[], light: number, petal: number) => { g.fillStyle = `rgb(${light * 128},${petal * 255},0)`; g.beginPath(); for (const [x, y] of points) g.lineTo(x, y); g.closePath(); g.fill(); };
-      grouped(7, 0.75, () => {
-        shape([[40, 380], [85, 210], [220, 110], [370, 135], [460, 260], [475, 400], [390, 480], [130, 485]], 1, 1);
-        shape([[330, 290], [460, 260], [475, 400], [390, 480], [300, 484]], 0.62, 1); shape([[130, 485], [180, 390], [330, 290], [300, 484]], 0.82, 1);
-        shape([[60, 310], [85, 210], [220, 110], [370, 135], [460, 260], [330, 290], [265, 250], [215, 335], [150, 280], [110, 345]], 1.05, 0); shape([[370, 135], [460, 260], [330, 290], [265, 250]], 0.78, 0);
-      });
     },
     /** One broad, pointed leaf with veins, growing down from the middle of the top. The Hollow's trees are made of these. */
     platter() {
