@@ -190,10 +190,10 @@ describe('imps', () => {
   it('stay out of water and behind walls', () => {
     const m = meadow();
     const ada = m.join('Ada', MID + 3, MID);
-    for (let dz = -4; dz <= 4; dz++) m.adventure.add('wall', MID + 0.5, MID + 0.5 + dz, {});
+    for (let dz = -4; dz <= 4; dz++) m.adventure.add('wall', MID + 1, MID + 0.5 + dz, { turn: 1 });
     const foe = m.imp(MID - 1.5, MID);
     m.anger(foe, ada);
-    m.run(6000, () => { if (Math.abs(foe.z - MID) < 4) expect(foe.x).toBeLessThan(MID + 0.5); });
+    m.run(6000, () => { if (Math.abs(foe.z - MID) < 4) expect(foe.x).toBeLessThan(MID + 1); });
   });
   it('wander the forest, about five for one person', () => {
     let seed = 1;

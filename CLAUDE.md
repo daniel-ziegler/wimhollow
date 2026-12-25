@@ -91,11 +91,13 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. For the bag, add a picture as `client/ui/items/<id>.webp` (256 pixels, clear background), and `<id>-line.webp` with its white outline if there is a recipe for it. Until then the bag shows its name. Any feature can add its own CSS file and import it.
 
+**The wand** (`client/building.ts`) is out while someone holds it from the item bar (`app.held`), and then it takes the ground's taps: `wand.out`. A mouse press never reaches `input.ts` then, except out of reach. What may stand where is `planFor` in `rules/features/building-plan.ts`, on both sides. Walls get their corner posts by themselves: a shape's `look` in `view/features/` gets `beside(dx, dz)`, which says what stands next to it, so nothing about corners is saved.
+
 **Rules** are a `Feature` (`rules/features/feature.ts`): `open`, `step`, `joined`, `left`, `use`, `useItem` and `ask`, all optional. They run on the server and change the world only through the `Adventure` they are given (`rules/adventure.ts`), which saves and tells everyone by itself:
 
 - `give(player, { branch: 2 })` and `take(player, { branch: 2 })`, which takes all or nothing and says which. Nothing else changes a bag. `take(player, RECIPES.thorn_sword.needs)` works.
 - `learn(recipe)` teaches the whole group. `knows(recipe)` asks.
-- `add(kind, x, z, state)`, `change(thing, state)`, `remove(thing)`, `thingsOf(kind)`. Get the spot first from `spotFor(kind, x, z)`, which is null when there is no room, and snaps kinds with a `grid` (floors, walls, doors) to their tile. `clearGround(x, z)` clears tall grass that would hide something low.
+- `add(kind, x, z, state)`, `change(thing, state)`, `remove(thing)`, `thingsOf(kind)`. Get the spot first from `spotFor(kind, x, z)`, which is null when there is no room, and snaps floors to their tile and walls and doors to the nearest edge of one. Save the `turn` it gives with walls and doors. `clearGround(x, z)` clears tall grass that would hide something low.
 - `remember(key, value)` and `recall(key)` for anything else that must be saved.
 - `say(player, text)`, `moveTo(player, x, z)`, `now` and `random()`.
 - `news(feature, data, player?)` reaches `news` in your drawing and screens. It isn't saved, so send it again in `joined`.
@@ -108,7 +110,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Things that move all the time**, like enemies, are not things: every `change` is a row written, and the free plan has 100,000 a day. Keep them in your feature, send them with `news` and draw them in `live`. The same goes for fast actions: `ask` can carry a step number.
 
-**Solid things are round** (`radius` in `rules/things.ts`), which both sides use for walking. A row of walls at 0.5 leaves no gap.
+**Solid things are round** (`radius` in `rules/things.ts`), which both sides use for walking. Walls and doors are lines instead, one tile long, on the edges between tiles: `x` is a whole number and `turn` is 1 when they run along z, or `z` is and `turn` is 0. `land.edge(tx, tz, dx, dz)` finds the one between two tiles, and `nearestOn` the nearest point of one.
 
 **Saves:** ids of items, recipes and kinds are saved, so don't rename them. New fields in a kind's `state` reach things saved earlier. Don't edit `save.ts` or `adventure-save.ts`.
 
