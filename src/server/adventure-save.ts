@@ -1,5 +1,5 @@
 // What the prototype's features remember. Like wild-save.ts, these tables are only made in worlds that need them, so the
-// family's world and its save version stay as they are. Items, recipes and kinds that this version of the game doesn't
+// first valley and its save version stay as they are. Items, recipes and kinds that this version of the game doesn't
 // know are skipped and left in the save, so going back to older code is safe.
 import type { Host, Note, SavedAdventure } from '../rules/adventure';
 import { isItemId, isRecipeId, type ItemId, type RecipeId } from '../rules/items';

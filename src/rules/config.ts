@@ -3,7 +3,20 @@
 /** One simulation step. Every movement input covers exactly one step. */
 export const STEP_MS = 50;
 export const WALK_SPEED = 4.4; // tiles per second
+/** Everyone's dash. steps: how far each step of it goes, in tiles, so it starts fast and eases out. */
+export const DASH = {
+  charges: 1,
+  /** Milliseconds until a charge is back. */
+  recharge: 4000,
+  steps: [0.8, 0.7, 0.6, 0.4],
+  /** For this many steps nothing can hurt you. None for now: it may become an upgrade. */
+  dodge: 0,
+} as const;
 export const PLAYER_RADIUS = 0.28; // tiles
+
+/** How far from the edge people can wade into water, in tiles, and how much slower they walk that far in. */
+export const WADE = 0.7;
+export const WADE_SLOW = 0.5;
 
 /** How far away (in tiles) you can place or remove things. */
 export const REACH = 5;

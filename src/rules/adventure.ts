@@ -1,11 +1,11 @@
 // The shared base of the prototype: bags, recipes, things with a state, and the Use button.
 // Each feature adds its own part in features/. This file only connects them, and knows nothing about any of them.
-import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from './config';
+import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
 import { holds, listItems, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
-import { tileAt } from './map';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
+import { spotFor, type Place } from './spots';
 import { thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import type { Player, World } from './world';
 
@@ -27,6 +27,8 @@ export interface Host {
   tell(message: ServerMessage, to?: Player): void;
   /** Saves and shows ground that lost its brush. */
   cleared(chunks: Cleared[]): void;
+  /** Saves and shows a tree that was felled. */
+  felled?(id: number): void;
   /** Each of these is written down at once. */
   keep: {
     thing(thing: Thing): void;
@@ -101,22 +103,9 @@ export class Adventure {
 
   /**
    * Where a new thing would stand if someone asks for it at a point, or null if there is no room.
-   * Kinds with a `grid` in things.ts go to the middle of the tile.
+   * Floors go to the middle of the tile, and walls and doors to its nearest edge, with the `turn` for their state.
    */
-  spotFor(kind: ThingKind, x: number, z: number): { x: number; z: number } | null {
-    const { grid, radius, state } = thingInfo(kind), tx = Math.floor(x), tz = Math.floor(z);
-    const spot = grid ? { x: tx + 0.5, z: tz + 0.5 } : { x, z };
-    const tile = tileAt(this.land.map, spot.x, spot.z);
-    if (tile === undefined || tile === 'water') return null;
-    if (grid) for (const t of this.things.values())
-      if (thingInfo(t.kind).grid === grid && Math.floor(t.x) === tx && Math.floor(t.z) === tz) return null;
-    // A floor may go under people and walls, but not under trees.
-    if (grid === 'floor') return this.land.standing(tx, tz).length ? null : spot;
-    if (!this.land.isFree(spot.x, spot.z, 0.3)) return null;
-    const solid = typeof radius === 'number' ? radius : radius(state);
-    if (solid > 0) for (const p of this.players.values()) if (Math.hypot(p.x - spot.x, p.z - spot.z) < solid + PLAYER_RADIUS) return null;
-    return spot;
-  }
+  spotFor(kind: ThingKind, x: number, z: number): Place | null { return spotFor(this.land, this.players.values(), kind, x, z); }
   /** Puts a new thing in the world, saved and shown to everyone. Get the spot from spotFor() first. */
   add(kind: ThingKind, x: number, z: number, state: ThingState = {}): Thing {
     const thing: Thing = { id: this.nextThing++, kind, x, z, state: { ...thingInfo(kind).state, ...state } };
@@ -140,6 +129,12 @@ export class Adventure {
   clearGround(x: number, z: number) {
     const chunks = this.land.map.wild ? this.land.clear(Math.floor(x), Math.floor(z)) : [];
     if (chunks.length) this.host.cleared(chunks);
+  }
+  /** Leaves only the stump of a tree. */
+  fell(id: number) {
+    if (!this.land.map.wild || this.land.felled.has(id)) return;
+    this.land.felled.add(id);
+    this.host.felled?.(id);
   }
   private shareThing(thing: Thing) {
     this.host.keep.thing(thing);

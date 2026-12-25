@@ -50,8 +50,8 @@ export const cairns: StartScreen = app => {
     if (finger) { e.stopImmediatePropagation(); return; }
     if (e.target !== canvas || e.button !== 0 || !stacking.ready) return;
     const at = on(e);
-    // A near miss between the piles does nothing. It must not walk you in front of the stones.
-    if (within(at) || stacking.held) { e.stopImmediatePropagation(); e.preventDefault(); }
+    // A near miss between the piles does nothing. It must not walk you in front of the stones. A mouse has no other use here.
+    if (within(at) || stacking.held || e.pointerType === 'mouse') { e.stopImmediatePropagation(); e.preventDefault(); }
     if (stacking.demo) { if (within(at)) stacking.endDemo(); return; }
     const got = under(at), was = stacking.held;
     if (!got && !was) return;
@@ -111,7 +111,7 @@ export const cairns: StartScreen = app => {
       const was = stacking.near;
       stacking.near = thing() !== undefined && app.game.me !== undefined && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);
       stacking.frame(now);
-      if (stacking.near !== was) document.body.classList.toggle('at-cairns', stacking.near);
+      if (stacking.near !== was) for (const name of ['at-garden', 'at-cairns']) document.body.classList.toggle(name, stacking.near);
       if (stacking.near) {
         const n = slabs(), middle = beside((slabAcross(0) + slabAcross(n - 1)) / 2, -1.05);
         app.look({ ...middle, wide: n * CAIRNS.apart + 0.5, deep: STEPS.length === stacking.step + 1 ? 7.4 : 6.6 });

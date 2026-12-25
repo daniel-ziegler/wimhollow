@@ -1,4 +1,4 @@
-import { ADVENTURES, isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
@@ -24,12 +24,16 @@ const ENDINGS: Record<Ending, string> = {
   outside: 'The family code has changed. Enter the new one.',
 };
 
-// The family's world, unless the address asks for a test world: ?world=forest. With &alone it needs no server or code.
+// The one world, unless the address asks for another: ?world=forest. With ?alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
-const world = isWorldName(asked) ? asked : 'main', alone = world !== 'main' && query.has('alone');
+const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
+/** Where to begin in a world that runs alone: &at=96,90. */
+const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
+/** Where the mouse is on the screen. */
+let mouse: { x: number; y: number } | null = null;
 let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: number } | null = null;
 
 const game = new Game(WORLDS[world], message => connection?.send(message) ?? false);
@@ -38,8 +42,9 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
   say: text => hud.notice(text),
   dropTool: () => hud.choose(null),
+  pointer: () => (mouse ? view.ground(mouse.x, mouse.y) : null),
 }) : null;
-const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring);
+const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 
 if (alone) {
@@ -49,7 +54,7 @@ if (alone) {
   type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings> };
   const hot = window.claude?.hot, start = (kept: unknown) => {
     const { at, moved } = (kept ?? {}) as Kept;
-    connection = new Alone(world, receive, at);
+    connection = new Alone(world, receive, at ?? startAt);
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
   };
@@ -74,12 +79,13 @@ function receive(message: ServerMessage) {
     case 'welcome': if (!alone) void reloadIfUpdated(); online = true; hud.notice(''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
     case 'left': listPeople(); break;
-    case 'placed': case 'removed': view.objects.update(game.land.objects.values()); break;
+    case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;
     case 'felled': view.forest?.felled(message.id); break;
     case 'cleared': view.forest?.cleared(message.chunks); break;
     case 'refused': hud.notice(REFUSALS[message.why]); break;
     case 'say': hud.notice(message.text); break;
-    case 'tick': case 'thing': case 'thingGone': case 'bag': case 'learned': case 'news': break;
+    case 'thing': case 'thingGone': view.forest?.furnished(); break;
+    case 'tick': case 'bag': case 'learned': case 'news': break;
   }
 }
 /** After an update everyone reconnects, still running the old page. Fetch the new one, once. */
@@ -101,6 +107,10 @@ const input = new Input({
   zoom: factor => view.zoom(factor),
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
   key: code => { if (online && !adventuring?.key(code)) hud.key(code); },
+  press(x, z) {
+    if (!adventuring) return 'walk';
+    return online && !hud.tool ? adventuring.press(x, z) : 'tap';
+  },
   tap(x, z) {
     if (!online) return false;
     if (!hud.tool) return adventuring?.tap(x, z) ?? false;
@@ -118,6 +128,7 @@ const input = new Input({
     return true;
   },
 });
+for (const type of ['pointermove', 'pointerdown'] as const) canvas.addEventListener(type, e => { mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
 canvas.addEventListener('pointerleave', () => { pointed = pointedAt = null; });
 canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pointed = pointedAt = null; });
 
@@ -138,7 +149,10 @@ let last = performance.now(), frames = 0, counted = last, worst = 0;
 view.renderer.setAnimationLoop(() => {
   const now = performance.now(), elapsed = now - last;
   last = now;
-  game.advance(now, elapsed, () => (online ? input.direction(game.position) : null));
+  game.advance(now, elapsed, () => {
+    const move = online && !adventuring?.still ? input.direction(game.position) : null;
+    return adventuring ? adventuring.pace(move) : move;
+  });
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
   if (view.forest) {

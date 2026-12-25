@@ -4,13 +4,15 @@
 import type { Wild } from './forest';
 
 export type Tile = 'grass' | 'path' | 'water' | 'bridge';
-export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush';
-export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number }
+export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtree' | 'mushroom' | 'odd' | 'vine';
+export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number; /** Which version, for kinds whose look is chosen here and not by chance. */ look?: number }
 export interface WorldMap {
   size: number;
   tiles: readonly Tile[]; // row by row: tiles[z * size + x]
   scenery: readonly Scenery[];
   spawn: { x: number; z: number };
+  /** Where the chest stands that the raid's key opens, on land that has a place for it. See features/chest.ts. */
+  keyChest?: { x: number; z: number };
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

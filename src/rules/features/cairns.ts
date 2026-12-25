@@ -1,14 +1,17 @@
-// The cairn puzzle, further up the road than the garden. Everyone sees the same stones, and anyone can move them.
+// The cairn puzzle, in the Mushroom Hollow. Everyone sees the same stones, and anyone can move them.
 // See cairn-stones.ts for its rules. What it opens is not decided yet.
+import { PLACES } from '../hollow';
 import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
 import { after, allowed, isWon, MOST_MOVES, movesText, readMoves, STEPS, type Move } from './cairn-stones';
 import type { Feature } from './feature';
 
-/** Where the piles stand. The spot fits the land called forest-1. */
-export const CAIRNS = { x: 59.3, z: 25.4, apart: 1.42, back: 2.3 } as const;
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
 const RIGHT = [0.7431, -0.6691] as const, DOWN = [0.6691, 0.7431] as const;
+/** Where the piles stand: near the front of their open ground, with the finished cairns this far behind. */
+export const CAIRNS = { x: PLACES.cairns.x + 1.1 * DOWN[0], z: PLACES.cairns.z + 1.1 * DOWN[1], apart: 1.42, back: 2.3 } as const;
+/** Enemies and buildings stay this far from the middle, so that people can think in peace. */
+export const CAIRNS_REACH = 4;
 /** A point beside the middle of the piles, in tiles across and down the screen. */
 export const beside = (across: number, down: number) => ({ x: CAIRNS.x + across * RIGHT[0] + down * DOWN[0], z: CAIRNS.z + across * RIGHT[1] + down * DOWN[1] });
 export function fromMiddle(x: number, z: number) {
@@ -31,8 +34,8 @@ const isMove = (value: unknown): value is Move => Array.isArray(value) && value.
 
 export const cairns: Feature = {
   open(adventure) {
-    // The spot was picked for this land. Another land needs a spot of its own.
-    if (cairnsIn(adventure) || adventure.land.map.size !== 128) return;
+    // Only land with the Hollow has room for them.
+    if (cairnsIn(adventure) || !adventure.land.map.wild?.hollow) return;
     adventure.add('cairns', CAIRNS.x, CAIRNS.z);
     laySlabs(adventure, 0);
     for (let across = -4; across <= 4; across++) for (let down = -4; down <= 2; down++) {

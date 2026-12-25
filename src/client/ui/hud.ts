@@ -11,8 +11,8 @@ export class Hud {
   private hintTimer = 0;
   private readonly buttons = new Map<Tool, HTMLButtonElement>();
 
-  /** chopping: start with the Chop tool in hand. */
-  constructor(wild: boolean, private readonly chopping = wild) {
+  /** chopping: start with the Chop tool in hand. fights: a click punches, and only touch walks by pointing. */
+  constructor(wild: boolean, private readonly chopping = wild, private readonly fights = false) {
     for (const tool of [...(wild ? ['chop'] as const : []), ...OBJECT_KINDS, 'remove'] as const) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -33,10 +33,12 @@ export class Hud {
     if (!tool) this.hintTimer = window.setTimeout(() => { get('hint').hidden = true; }, 12_000);
     for (const [t, button] of this.buttons) button.setAttribute('aria-pressed', String(t === tool));
     get('hint').textContent =
-      tool === 'chop' ? `${touch ? 'Tap' : 'Click'} a nearby tree to fell it, or the ground to clear brush. Hold to walk.`
+      tool === 'chop' ? `${touch ? 'Tap' : 'Click'} a nearby tree to fell it, or the ground to clear brush.${this.fights && !touch ? '' : ' Hold to walk.'}`
       : tool === 'remove' ? `${touch ? 'Tap' : 'Click'} something nearby to remove it`
       : tool ? `${touch ? 'Tap' : 'Click'} the ground nearby to place it`
-      : touch ? 'Tap or hold to walk. Pinch to zoom.' : 'Walk with WASD, the arrow keys, or hold the mouse. Scroll to zoom.';
+      : touch ? 'Tap or hold to walk. Pinch to zoom.'
+      : this.fights ? 'Walk with WASD or the arrow keys. Click to punch, Space to dash. Scroll to zoom.'
+      : 'Walk with WASD, the arrow keys, or hold the mouse. Scroll to zoom.';
   }
 
   key(code: string) {

@@ -1,4 +1,83 @@
 // Items lying in the world that come back after a while: gem seeds, branches, stones, glowcaps.
+import type { Adventure } from '../adventure';
+import { glowcapSpots } from '../hollow';
+import { isItemId, type ItemId } from '../items';
+import { tileAt, type Scenery } from '../map';
+import { keyTaken } from './chest';
 import type { Feature } from './feature';
+import { branchSpots, stoneSpots, type Spot } from './gathering-spots';
+import { bramblesOn, toGrove, trailFrom } from './grove';
+import { GARDENS, reachOf } from './puzzle-board';
 
-export const gathering: Feature = {};
+/** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
+export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000 };
+
+/** Low items that tall grass would hide. Seeds are taller, and look better standing in it. */
+const LOW: readonly string[] = ['branch', 'stone', 'glowcap'] satisfies ItemId[];
+
+/** Where each item lies in a new world. An older world gets the items that it never had. */
+const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
+  gem_seed: seedSpots, branch: a => branchSpots(a.land, keepOut(a)), stone: a => stoneSpots(a.land, keepOut(a)),
+  glowcap: ({ land }) => (land.map.wild?.hollow ? glowcapSpots((x, z) => land.isFree(x, z, 0.35)) : []),
+};
+
+/** Whether a treetop or bush stands between a spot and the camera, which looks at the land turned by 42 degrees. */
+function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: number) {
+  const dx = x - spotX, dz = z - spotZ, nearer = dx * 0.669 + dz * 0.743, aside = Math.abs(dx * 0.743 - dz * 0.669);
+  return kind === 'oak' ? nearer > -1 && nearer < 6.5 * size && aside < 2.6 * size : nearer > 0 && nearer < 2 * size && aside < 1.3 * size;
+}
+
+const SEEDS = 10, SEED_GAP = 1.6;
+/** The gardens, with some room around them. */
+export const KEEP_OUT = GARDENS.map(g => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 }));
+/** Also out of the brambles, and off the path between them. */
+const keepOut = ({ land }: Adventure) => [...KEEP_OUT, ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'second'].flatMap(trailFrom).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
+const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
+/** In a world saved before the first chest moved, the seeds still lie round its old place. */
+function seedsLeftBehind(adventure: Adventure) {
+  const chest = firstChest(adventure), seeds = adventure.thingsOf('pickup').filter(t => t.state.item === 'gem_seed');
+  return chest && seeds.every(s => Math.hypot(s.x - chest.x, s.z - chest.z) > 10) ? seeds : [];
+}
+/** On open grass around the first chest and along the path to it, nearest first, and never in a garden. */
+function seedSpots(adventure: Adventure): Spot[] {
+  const { land } = adventure, found: Spot[] = [], chest = firstChest(adventure);
+  if (!chest) return found;
+  // A spiral out from the chest, so seeds lie on every side of it that has room.
+  for (let i = 0; i < 1300 && found.length < SEEDS; i++) {
+    const far = 1.7 + i * 0.02, turn = i * 2.4, x = chest.x + Math.sin(turn) * far, z = chest.z + Math.cos(turn) * far;
+    if (tileAt(land.map, x, z) !== 'grass' || !land.isFree(x, z, 0.6) || toGrove({ x, z }) > -0.9) continue;
+    if (KEEP_OUT.some(g => Math.hypot(g.x - x, g.z - z) < g.radius)) continue;
+    if (land.map.scenery.some(s => hides(s, x, z))) continue;
+    if (found.every(s => Math.hypot(s.x - x, s.z - z) >= SEED_GAP)) found.push({ x, z });
+  }
+  return found;
+}
+
+export const gathering: Feature = {
+  open(adventure) {
+    const left = seedsLeftBehind(adventure);
+    if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
+    for (const [item, spots] of Object.entries(LYING)) {
+      const key = `gathering:${item}`;
+      if (adventure.recall(key)) continue;
+      const found = spots(adventure);
+      if (!found.length) continue;
+      for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
+      adventure.remember(key, true);
+    }
+  },
+  step(adventure) {
+    for (const thing of adventure.things.values())
+      if (thing.kind === 'pickup' && thing.state.gone && adventure.now >= Number(thing.state.until)) adventure.change(thing, { gone: false, until: 0 });
+  },
+  use: {
+    pickup(adventure, player, thing) {
+      const { item } = thing.state;
+      if (!isItemId(item)) return;
+      adventure.give(player, { [item]: 1 });
+      if (item === 'chest_key') keyTaken(adventure, player);
+      const wait = BACK_AFTER_MS[item];
+      if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else adventure.remove(thing);
+    },
+  },
+};

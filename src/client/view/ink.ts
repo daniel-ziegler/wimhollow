@@ -57,10 +57,27 @@ export const inkLine = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl 
 void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*step(.1, dot(aOut, aOut)); gl_Position = projectionMatrix*viewMatrix*w; }`,
 /* glsl */`in vec3 vColor; void main() { o = vec4(screen(mix(uInk, vColor*.22, .45)), 1.); }`, { side: THREE.BackSide, ...extra });
 /** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
-export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters) => {
+export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3) => {
   const paint = make(/* glsl */`out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    /* glsl */`in float vUp; uniform vec3 uColor; void main() { if (vUp < .3) discard; o = vec4(screen(uColor), .35); }`, { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, ...extra });
-  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) } };
+    /* glsl */`in float vUp; uniform vec3 uColor; uniform float uFrom; void main() { if (vUp < uFrom) discard; o = vec4(screen(uColor), .35); }`, { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, ...extra });
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFrom: { value: from } };
+  return paint;
+};
+/** Around the whole figure, in one color, and also where something hides it. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. */
+export const HIDDEN = 8;
+export const inkHalo = (color: number, wide: number) => {
+  const paint = make(/* glsl */`in vec3 aOut; uniform float uWide; out float vUp;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    /* glsl */`in float vUp; uniform vec3 uColor; void main() { if (vUp < .1) discard; o = vec4(screen(uColor), 1.); }`, { side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
+      stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc });
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide } };
+  return paint;
+};
+/** One clear color over a whole figure for a moment, when it is hit. Each figure has its own, and sets `opacity` in uFlash. It is drawn just in front of the figure itself. */
+export const inkFlash = (color: number) => {
+  const paint = make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*PLACE*vec4(position, 1.); gl_Position.z -= .0004*gl_Position.w; }`,
+    /* glsl */`uniform vec3 uColor; uniform float uFlash; void main() { o = vec4(screen(uColor), uFlash); }`, { transparent: true, depthWrite: false });
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 } };
   return paint;
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
@@ -68,6 +85,11 @@ export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters) =
 export const shadow = make(/* glsl */`out vec2 vAt;
 void main() { vec4 w = PLACE*vec4(position, 1.); w.xz -= uToSun.xz/uToSun.y*max(w.y, 0.); w.y = .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`in vec2 vAt; void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
+/** For a flat shape on the ground right below something high up: dark in the sun and in the shade, so you can tell that it is off the ground. */
+export const underneath = make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*(PLACE*vec4(position, 1.) + vec4(0., .012, 0., 0.)); gl_Position.z += projectionMatrix[2][2]*.45; }`,
+/* glsl */`void main() { o = vec4(.5, .46, .66, 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
 const solid = marks(SOLID), fill = inkFill(solid), line = inkLine(solid);

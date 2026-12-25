@@ -1,20 +1,25 @@
 // The drawing of every feature. A feature without any here can add a file and a line.
 import type { ThingKind } from '../../../rules/things';
+import { bag } from './bag';
 import { building } from './building';
 import { cairns } from './cairns';
 import { chest } from './chest';
 import { combat } from './combat';
 import { crafting } from './crafting';
+import { dash } from './dash';
 import { gathering } from './gathering';
+import { hogs } from './hogs';
 import { hollow } from './hollow';
 import { plants } from './plants';
 import { puzzle } from './puzzle';
 import type { FeatureViews, ThingShape } from './scene';
+import { storage } from './storage';
 import { testing } from './testing';
+import { toad } from './toad';
 import { waves } from './waves';
 
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, chest, gathering, plants, combat, crafting, building, waves, hollow, testing };
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, chest, gathering, plants, combat, dash, crafting, building, storage, waves, hogs, hollow, bag, toad, testing };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
-  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...crafting.shapes, ...building.shapes, ...testing.shapes,
+  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...testing.shapes,
 };

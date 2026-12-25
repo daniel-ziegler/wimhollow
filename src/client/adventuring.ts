@@ -1,6 +1,7 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and holds the Use button.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { USE_REACH } from '../rules/config';
+import type { Move } from '../rules/land';
 import type { FeatureName } from '../rules/features';
 import { ITEMS, itemInfo, type ItemId } from '../rules/items';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
@@ -13,15 +14,16 @@ import { FEATURE_VIEWS } from './view/features';
 import type { Scene } from './view/features/scene';
 import type { Look, View } from './view/view';
 
-interface Links { send(message: ClientMessage): void; say(text: string): void; dropTool(): void }
+interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
-  private readonly screens: [FeatureName | 'bag', Screen][] = [];
+  private readonly screens: [FeatureName, Screen][] = [];
   private readonly scenes: [FeatureName, Scene][] = [];
   private readonly button = new UseButton(() => this.use());
   private target: Thing | null = null;
   /** An item from the bag that the next tap on the ground uses. */
   aimed: ItemId | null = null;
+  held: ItemId | null = null;
 
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
@@ -32,15 +34,18 @@ export class Adventuring implements App {
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
-      if (screen) this.screens.push([name as FeatureName | 'bag', screen]);
+      if (screen) this.screens.push([name as FeatureName, screen]);
     }
   }
 
   // ---- what screens may do ----
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
+  get pointer() { return this.links.pointer(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
+  hold(item: ItemId | null) { this.held = item; }
+  dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
     this.aimed = item;
@@ -73,6 +78,8 @@ export class Adventuring implements App {
     this.button.show(this.target);
     this.view.things.point(this.target);
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
+    this.view.nudge.x = this.view.nudge.z = 0;
+    for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
   }
   /** The closest thing that can be used right now. */
   private nearest(from: { x: number; z: number }, reach: number): Thing | null {
@@ -85,18 +92,38 @@ export class Adventuring implements App {
   }
   private use() { if (this.target) this.links.send({ t: 'use', id: this.target.id }); }
 
+  /** The step you asked for, slower while a screen slows you down. */
+  pace(move: Move | null): Move | null {
+    const pace = Math.min(1, ...this.screens.map(([, screen]) => screen.pace?.() ?? 1));
+    const paced = move && pace < 1 ? { dx: Math.round(move.dx * pace * 1000) / 1000, dz: Math.round(move.dz * pace * 1000) / 1000 } : move;
+    return this.still ? paced : this.screens.reduce((step, [, screen]) => (screen.steer ? screen.steer(step) : step), paced);
+  }
+  /** Whether something keeps you from walking right now. */
+  get still(): boolean { return this.screens.some(([, screen]) => screen.still?.() ?? false); }
+
   /** Returns true if a key did something here. */
   key(code: string): boolean {
     if (code === 'KeyE') { this.use(); return true; }
     if (code === 'Escape' && this.aimed) { this.aim(null); return true; }
     return this.screens.some(([, screen]) => screen.key?.(code) ?? false);
   }
+  /** The mouse went down with no tool in hand. Here a click never walks, so that it can always mean a punch. */
+  press(x: number, z: number): 'done' | 'tap' {
+    if (this.aimed || this.usable(x, z)) return 'tap';
+    return this.screens.some(([, screen]) => screen.press?.(x, z) ?? false) ? 'done' : 'tap';
+  }
+  /** What a tap here would use. */
+  private usable(x: number, z: number): Thing | null {
+    // The top of something points at the ground behind it, so look a little nearer to the camera too.
+    const { down } = this.view.axes, thing = this.nearest({ x, z }, 0.7) ?? this.nearest({ x: x + down.x * 0.8, z: z + down.z * 0.8 }, 0.7), from = this.game.position;
+    return thing && Math.hypot(thing.x - from.x, thing.z - from.z) <= USE_REACH ? thing : null;
+  }
   /** A tap on the ground with no tool in hand. Returns true if it did something here, and false to walk there. */
   tap(x: number, z: number): boolean {
     if (this.aimed) { this.links.send({ t: 'useItem', item: this.aimed, x, z }); return true; }
     if (this.screens.some(([, screen]) => screen.tap?.(x, z) ?? false)) return true;
-    const thing = this.nearest({ x, z }, 0.7), from = this.game.position;
-    if (!thing || Math.hypot(thing.x - from.x, thing.z - from.z) > USE_REACH) return false;
+    const thing = this.usable(x, z);
+    if (!thing) return false;
     this.links.send({ t: 'use', id: thing.id });
     return true;
   }

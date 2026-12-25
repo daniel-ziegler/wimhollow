@@ -1,9 +1,11 @@
-// The cairn puzzle up the road.
+// The cairn puzzle in the Hollow.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { allowed, fresh, isWon, liftable, move, movesText, readMoves, showing, solve, STEPS, type Move } from '../src/rules/features/cairn-stones';
+import { planFor } from '../src/rules/features/building-plan';
 import { beside, CAIRNS, fromMiddle, slabAcross } from '../src/rules/features/cairns';
+import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -42,7 +44,7 @@ describe('the stones', () => {
     expect(readMoves(STEPS[0]!, '')).toEqual([]);
   });
   it('lies on dry open ground', () => {
-    const { scenery, tiles, size } = LANDS['forest-1']();
+    const { scenery, tiles, size } = LANDS[WORLDS.prototype]();
     for (let slab = 0; slab < 4; slab++) for (const down of [0, -CAIRNS.back]) {
       const { x, z } = beside(slabAcross(slab), down);
       expect(fromMiddle(x, z).across).toBeCloseTo(slabAcross(slab), 3);
@@ -100,6 +102,13 @@ describe('playing it together', () => {
     ada.hangUp(); ben.hangUp(); start();
     expect(join('Cy').seen().solved).toBe(true);
     expect(join('Di').slabs()).toBe(4);
+  });
+  it('keeps enemies and walls away from the stones and whoever stands in front of them', () => {
+    join('Ada');
+    const { land } = room['world'], front = beside(0, 3), away = beside(0, 12);
+    expect(gardenAt(gardensIn(land.things.values()), front)).toBe('in');
+    expect(gardenAt(gardensIn(land.things.values()), away)).toBeNull();
+    expect(planFor(land, [], 'floor', front.x, front.z)).toBeNull();
   });
   it('ignores moves that break the rules, and anything that isn’t a move', () => {
     const ada = join('Ada');

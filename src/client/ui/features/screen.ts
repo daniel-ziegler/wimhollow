@@ -1,5 +1,6 @@
 import type { FeatureName } from '../../../rules/features';
 import type { ItemId } from '../../../rules/items';
+import type { Move } from '../../../rules/land';
 import type { Game } from '../../game';
 import type { Look } from '../../view/view';
 
@@ -14,6 +15,13 @@ export interface App {
   /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
   aim(item: ItemId | null): void;
   readonly aimed: ItemId | null;
+  /** The item from the bar that you have in hand. The bar sets it with hold. */
+  readonly held: ItemId | null;
+  hold(item: ItemId | null): void;
+  /** Puts away any tool from the bar at the bottom, so that taps reach your screen. */
+  dropTool(): void;
+  /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */
+  readonly pointer: { x: number; z: number } | null;
   /** The point on the ground under a point on the screen. */
   ground(clientX: number, clientY: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
@@ -32,11 +40,22 @@ export interface Screen {
   frame?(now: number, elapsedMs: number): void;
   /** A key was pressed. Return true if you used it. The letters W, A, S, D and E are taken. */
   key?(code: string): boolean;
+  /** Return true to keep the person from walking, such as while they are knocked out. */
+  still?(): boolean;
+  /** How fast you may walk right now, from 0 to 1. Leave it out for full speed. */
+  pace?(): number;
+  /** Runs for every step you take or could take, unless something keeps you still. Return the step to take instead, or the same one. */
+  steer?(move: Move | null): Move | null;
+  /** The left mouse button went down on the ground, with no tool or item in hand and nothing usable there. Return true if you used it. A mouse click never walks here. */
+  press?(x: number, z: number): boolean;
   /** A tap on the ground, with no tool or item in hand. Return true if you used it, and it won't also mean "walk here". */
   tap?(x: number, z: number): boolean;
 }
 /** Builds your elements once and adds them to #hud or #side. Your styles go in a .css file next to yours, imported there. */
 export type StartScreen = (app: App) => Screen;
+
+/** Dev mode, for the people who make the game: add ?dev to the address. It only decides what is shown here, not what the rules allow. */
+export const DEV = new URLSearchParams(__TRY__ || location.search).has('dev');
 
 /** The column on the left where buttons and small panels go. */
 export function side(): HTMLElement {

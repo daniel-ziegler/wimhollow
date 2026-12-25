@@ -1,9 +1,10 @@
-// Test tools: any item, recipe or thing. The rules only answer them in test worlds.
+// Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
 import { ITEM_IDS, ITEMS, RECIPE_IDS, RECIPES } from '../../../rules/items';
 import { isThingKind, THINGS } from '../../../rules/things';
-import { side, type StartScreen } from './screen';
+import { DEV, side, type StartScreen } from './screen';
 
 export const testing: StartScreen = app => {
+  if (!DEV) return {};
   const panel = document.createElement('div');
   const button = (text: string, act: () => void) => {
     const b = document.createElement('button');
@@ -15,8 +16,16 @@ export const testing: StartScreen = app => {
   open.setAttribute('aria-expanded', 'false');
   panel.className = 'panel'; panel.hidden = true;
   panel.append(
+    button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
+    button('Some of everything', () => app.ask('testing', { all: true })),
     ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
     ...RECIPE_IDS.map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
+    ...[1, 2, 3, 4].map(players => button(`Imps for ${players}`, () => { app.ask('testing', { players }); app.say(`The next wave comes as if ${players} ${players === 1 ? 'person plays' : 'people play'}.`); })),
+    button('+1 heart', () => app.ask('testing', { grow: 1 })),
+    button('-1 heart', () => app.ask('testing', { grow: -1 })),
+    button('+10 hearts', () => app.ask('testing', { grow: 10 })),
+    button('-10 hearts', () => app.ask('testing', { grow: -10 })),
+    button('Call the Wartlock', () => app.ask('testing', { boss: true })),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));

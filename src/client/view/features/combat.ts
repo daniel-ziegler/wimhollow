@@ -1,4 +1,435 @@
-// Enemies, swings and hits.
-import type { FeatureView } from './scene';
+// Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
+import * as THREE from 'three';
+import { IMP, wrap } from '../../../rules/features/imps';
+import { HERO, WEAPONS, type WeaponName } from '../../../rules/features/combat';
+import { fightOf, type SeenImp } from '../../fight';
+import type { Blade, Game, Person, Pose } from '../../game';
+import { ITEM_SHAPES } from '../items';
+import { COLORS, INK } from '../palette';
+import { Batch, PERSON } from '../ink';
+import { BLADE, CARRY, onBlade } from '../people';
+import { ImpFigure } from './imp';
+import type { FeatureView, Scene } from './scene';
 
-export const combat = {} satisfies FeatureView;
+const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
+/** Towards the camera, for marks that float above things. Copied from the camera at each picture. */
+const FACING = new THREE.Quaternion();
+const clamp = (v: number) => Math.max(0, Math.min(1, v)), out3 = (t: number) => 1 - (1 - t) ** 3;
+/** Marks on top of everything, such as an imp's health. */
+const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, name: `mark ${order}` });
+
+/** The strip where a pounce will land. It fills up, and is drawn on the ground but never over people. */
+class Lane {
+  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  constructor() {
+    const long = IMP.leap + 1;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06, long).rotateX(-Math.PI / 2).translate(0, 0.03, IMP.leap / 2), new THREE.ShaderMaterial({
+      transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc, side: THREE.DoubleSide,
+      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: IMP.leap } },
+      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+      fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uLong;
+void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, w = fwidth(d);
+  float inside = 1. - smoothstep(-w, w, d), edge = inside*smoothstep(-.05 - w, -.05 + w, d), full = step(vP.y, uFill*(uLong + 1.) - .5);
+  gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
+  #include <colorspace_fragment>
+}`,
+    }));
+    this.mesh.renderOrder = 3; this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  show(imp: SeenImp) {
+    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms;
+    this.mesh.visible = wind || jump;
+    if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
+    u.uFill!.value = jump ? 1 : imp.t / IMP.wind;
+    u.uShow!.value = jump ? 1 - clamp(imp.t / IMP.pounce) : clamp(imp.t / 110);
+  }
+}
+
+const PIP = new THREE.PlaneGeometry(0.075, 0.1), BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
+/** One mark on an imp's health bar is what a fist takes away. */
+const EACH = WEAPONS.fists.moves[0].damage, PIPS = Math.ceil(IMP.hp / EACH);
+class Marks {
+  readonly group = new THREE.Group();
+  private readonly pips: THREE.Mesh[] = [];
+  private readonly bang = new THREE.Group();
+  private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6); private readonly lost = mark(CREAM, 6);
+  constructor() {
+    const wide = PIPS * 0.095, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
+    back.renderOrder = 5; this.group.add(back);
+    for (let i = 0; i < PIPS; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * 0.095 - wide / 2; pip.renderOrder = 6; this.pips.push(pip); this.group.add(pip); }
+    for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.full); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
+    this.bang.position.y = 0.22; this.group.add(this.bang);
+  }
+  show(imp: SeenImp, now: number) {
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', awake = imp.hp < IMP.hp || imp.state !== 'idle';
+    this.group.visible = alive && awake;
+    this.group.position.set(imp.x, 1.3, imp.z); this.group.quaternion.copy(FACING);
+    // A lost mark lights up before it goes dark, and the whole bar jumps.
+    const since = now - imp.hitAt, lit = since < 170;
+    this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
+    this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
+    this.bang.visible = imp.state === 'wind';
+  }
+}
+
+class Foe {
+  readonly group = new THREE.Group();
+  private readonly figure = new ImpFigure(); private readonly lane = new Lane(); private readonly marks = new Marks();
+  constructor() { this.group.add(this.lane.mesh, this.figure.group, this.marks.group); }
+  frame(imp: SeenImp, now: number, seconds: number) {
+    this.figure.pose(imp, now, seconds); this.lane.show(imp); this.marks.show(imp, now);
+  }
+  dispose() { this.figure.dispose(); this.lane.mesh.material.dispose(); }
+}
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => t * t * (3 - 2 * t);
+/** A body in a fight, in the terms of Pose: how it stands, and each arm's up and out. */
+type Stance = [twist: number, lean: number, drop: number, stride: number, upL: number, outL: number, upR: number, outR: number];
+const RELAXED: Stance = [0, 0, 0, 0, 0, 0, 0, 0];
+/** Fists up, one foot forward, ready to go. */
+const GUARD: Stance = [-0.18, 0.05, 0.8, 0.35, 1, 0.12, 1, -0.05];
+/** For each punch: drawn back, landing, and the end of the follow-through. The third puts the whole body into it. */
+const PUNCHES: readonly (readonly [Stance, Stance, Stance])[] = [
+  [[-0.5, -0.04, 1.2, 0.2, 1, -0.45, 1, 0.1], [0.62, 0.2, 1.8, 1, 1, 1.15, 1, -0.4], [0.75, 0.22, 1.8, 1, 1, 1.05, 1, -0.45]],
+  [[0.8, -0.02, 1.2, 0.5, 1, 0.1, 1, -0.5], [-0.66, 0.22, 1.8, -1, 1, -0.4, 1, 1.2], [-0.8, 0.24, 1.8, -1, 1, -0.45, 1, 1.1]],
+  [[-1, -0.16, 2.6, -0.3, 1, -0.75, 1, 0.3], [0.85, 0.36, 2.8, 1.3, 1, 1.5, 1, -0.5], [1.05, 0.4, 2.6, 1.3, 1, 1.35, 1, -0.55]],
+];
+/** Where the body is `ms` into a punch that began from the stance `from`. It flows from one punch into the next without going back to rest. */
+function punching(weapon: WeaponName, move: number, ms: number, from: Stance): Stance {
+  const { contact, time } = WEAPONS[weapon].moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.45, follow = contact * 1.9;
+  const [a, b, t] = ms < wind ? [from, back, out3(ms / wind)] as const
+    : ms < contact ? [back, land, smooth((ms - wind) / (contact - wind))] as const
+    : ms < follow ? [land, end, out3((ms - contact) / (follow - contact))] as const
+    : [end, GUARD, smooth(clamp((ms - follow) / (time - follow)))] as const;
+  return a.map((v, i) => mix(v, b[i]!, t)) as Stance;
+}
+
+const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t) });
+/** The sword in hand between two cuts, with the free hand in front. */
+const READY: Stance = [-0.4, 0.06, 1, 0.45, 0, 0, 0.7, -0.1], READY_BLADE: Blade = { ...CARRY, yaw: -0.75 };
+interface Cut {
+  /** The body drawn back, as the blade lands, and at the end. The sword arm's own numbers are 0. */
+  body: readonly [Stance, Stance, Stance];
+  /** The blade at the same moments. It turns much further than the body, and the body goes first, which makes it heavy. */
+  blade: readonly [Blade, Blade, Blade];
+  /** When the blade starts to move, how long it is on its way, and when it comes to rest, in milliseconds. */
+  from: number; for: number; rest: number;
+}
+/** Two wide cuts from side to side. Then the sword gathers light over the head, and comes down. */
+const CUTS: readonly Cut[] = [
+  { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
+    blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 95, for: 118, rest: 262 },
+  { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
+    blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 70, for: 112, rest: 232 },
+  { body: [[-0.35, -0.42, -2.6, -0.4, 0, 0, 1, 0.1], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
+    blade: [{ yaw: -0.65, elev: 2.2, wrist: 0, roll: 0.5, far: 1.2 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 0.5, far: 1.35 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 0.5, far: 1.3 }], from: 395, for: 95, rest: 660 },
+];
+/** How far a cut is along its way, from 0 to 1. */
+const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); return q * 0.55 + smooth(q) * 0.45; };
+/** Where the body and the blade are `ms` into a cut that began from a stance. */
+function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
+  const cut = CUTS[move]!, end = cut.from + cut.for, { time } = WEAPONS.thorn_sword.moves[move]!, each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
+  if (move === 2 && ms < cut.from) {
+    // Up in 240 ms, and then it leans further back and trembles until it falls.
+    const t = out3(clamp(ms / 240)), more = clamp((ms - 200) / 195), shake = Math.sin(ms / 9) * 0.03 * more;
+    const stance = each(from, cut.body[0], t), blade = blend(fromBlade, cut.blade[0], t);
+    stance[1] -= more * 0.1; stance[2] -= more * 0.8;
+    return { stance, blade: { ...blade, elev: blade.elev + more * 0.14, yaw: blade.yaw + shake, glow: more ** 1.5 } };
+  }
+  if (ms < cut.from) {
+    // The hips are already on their way when the blade is still going back.
+    const t = out3(ms / cut.from), lead = clamp((ms - cut.from + 25) / 25) * 0.12;
+    return { stance: each(each(from, cut.body[0], t), cut.body[1], lead), blade: blend(fromBlade, cut.blade[0], t) };
+  }
+  const glow = move === 2 ? 1 - clamp((ms - end) / 160) : 0;
+  if (ms < end) return { stance: each(cut.body[0], cut.body[1], 0.12 + 0.88 * out3((ms - cut.from) / cut.for)), blade: { ...blend(cut.blade[0], cut.blade[1], along(cut, ms)), glow } };
+  if (ms < cut.rest) { const t = out3((ms - end) / (cut.rest - end)); return { stance: each(cut.body[1], cut.body[2], t), blade: { ...blend(cut.blade[1], cut.blade[2], t), glow } }; }
+  // After a cut to the side the blade waits there, because the next one starts from that side.
+  const t = smooth(clamp((ms - cut.rest) / Math.max(1, time - cut.rest))) * (move === 2 ? 0.8 : 0);
+  return { stance: each(cut.body[2], READY, t), blade: blend(cut.blade[2], READY_BLADE, t) };
+}
+
+const STEPS = 22, TAIL = 100, FADE = 110;
+/** The crescent a sword leaves in the air, laid over the way the blade really went: a wide pale band with a bright edge. */
+class Slash {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 12), 3);
+  private readonly spot = new THREE.Vector3();
+  constructor() {
+    const shape = new THREE.BufferGeometry(), colors: number[] = [], index: number[] = [], pale = new THREE.Color(COLORS.teals[3]), bright = new THREE.Color(0xfdfbe8);
+    for (let i = 0; i <= STEPS; i++) {
+      for (const c of [pale, pale, bright, bright]) colors.push(c.r, c.g, c.b);
+      if (i < STEPS) for (const k of [0, 2]) { const a = i * 4 + k; index.push(a, a + 1, a + 5, a, a + 5, a + 4); }
+    }
+    shape.setAttribute('position', this.at); shape.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); shape.setIndex(index);
+    this.mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false }));
+    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2;
+  }
+  /** ms: how far into the cut. from: how the body and the blade began it. */
+  frame(at: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade) {
+    const cut = CUTS[move]!, end = cut.from + cut.for;
+    this.mesh.visible = ms > cut.from + 8 && ms < end + FADE;
+    if (!this.mesh.visible) return;
+    const last = Math.min(ms, end), first = Math.max(cut.from, Math.min(ms, end + 30) - TAIL), left = 1 - clamp((ms - end) / FADE), wide = (move === 2 ? 0.98 : 0.72) * left;
+    for (let i = 0; i <= STEPS; i++) {
+      const t = i / STEPS, held = cutting(move, mix(first, last - 0.01, t), from, fromBlade), w = wide * t ** 0.8, pose = poseOf(held.stance, held.blade, turn);
+      [w, w * 0.42, w * 0.42, 0].forEach((back, k) => { onBlade(at, pose, BLADE + 0.03 - back, this.spot); this.at.setXYZ(i * 4 + k, this.spot.x, Math.max(0.03, this.spot.y), this.spot.z); });
+    }
+    this.at.needsUpdate = true;
+  }
+}
+const poseOf = ([twist, lean, drop, stride, upL, outL, upR, outR]: Stance, blade: Blade | null, turn: number | null, lie = 0): Pose =>
+  ({ ...(turn !== null && { turn }), lie, twist, lean, drop, stride, arms: [{ up: upL, out: outL }, { up: upR, out: outR }], ...(blade && { blade }) });
+
+/** The streak a fist leaves in the air, thin at the shoulder and wide at the knuckles. */
+class Streak {
+  readonly mesh: THREE.Mesh;
+  private at = -1e9; private far = 1;
+  constructor() {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0); s.quadraticCurveTo(-0.13, 0.55, -0.2, 0.86); s.quadraticCurveTo(0, 1.2, 0.2, 0.86); s.quadraticCurveTo(0.13, 0.55, 0, 0);
+    this.mesh = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: CREAM, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    this.mesh.visible = false; this.mesh.renderOrder = 2;
+  }
+  show(x: number, z: number, dir: number, move: number, now: number) {
+    const side = move % 2 ? 1 : -1;
+    this.at = now; this.far = move === 2 ? 1.2 : 1;
+    this.mesh.position.set(x + Math.cos(dir) * side * 0.13, 0.56, z - Math.sin(dir) * side * 0.13); this.mesh.rotation.y = dir;
+  }
+  frame(now: number) {
+    const q = (now - this.at) / 150;
+    this.mesh.visible = q >= 0 && q < 1;
+    this.mesh.scale.set(this.far * (1 - q * q), 1, this.far);
+    (this.mesh.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - q * q);
+  }
+}
+
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; puff: boolean }
+const MOST_BITS = 120;
+/** Petals and puffs of dust. */
+class Bits {
+  readonly mesh: THREE.InstancedMesh;
+  private list: Bit[] = [];
+  private readonly colors: THREE.Color[] = [];
+  private readonly spot = new THREE.Object3D();
+  constructor() {
+    this.mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 1), new THREE.MeshBasicMaterial(), MOST_BITS);
+    this.mesh.setColorAt(0, new THREE.Color()); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 1;
+  }
+  throw(count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], puff = false) {
+    for (let i = 0; i < count; i++) {
+      const a = dir + (Math.random() * 2 - 1) * spread, v = speed * (0.45 + Math.random() * 0.7);
+      if (this.list.length >= MOST_BITS) { this.list.shift(); this.colors.shift(); }
+      this.list.push({ x, y: puff ? 0.08 : 0.6, z, vx: Math.sin(a) * v, vy: puff ? 0.5 : 1.2 + Math.random() * 2.4, vz: Math.cos(a) * v, age: 0, life: puff ? 0.25 + Math.random() * 0.2 : 0.45 + Math.random() * 0.35, size: puff ? 0.09 + Math.random() * 0.06 : 0.055 + Math.random() * 0.05, spin: 7 + Math.random() * 9, puff });
+      this.colors.push(new THREE.Color(colors[Math.floor(Math.random() * colors.length)]));
+    }
+  }
+  frame(seconds: number) {
+    for (let i = this.list.length - 1; i >= 0; i--) if ((this.list[i]!.age += seconds) > this.list[i]!.life) { this.list.splice(i, 1); this.colors.splice(i, 1); }
+    this.list.forEach((b, i) => {
+      if (!b.puff) b.vy -= 9 * seconds;
+      const drag = Math.exp(-seconds * (b.puff ? 5 : 2.6)); b.vx *= drag; b.vz *= drag;
+      b.x += b.vx * seconds; b.z += b.vz * seconds; b.y = Math.max(0.04, b.y + b.vy * seconds);
+      const left = 1 - b.age / b.life, size = b.size * (b.puff ? Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * (1 - left))) : Math.min(1, left * 2.2));
+      this.spot.position.set(b.x, b.y, b.z); this.spot.rotation.set(b.age * b.spin, b.age * b.spin * 0.6, 0); this.spot.scale.set(size, b.puff ? size : size * 0.3, b.puff ? size : size * 1.7);
+      this.spot.updateMatrix(); this.mesh.setMatrixAt(i, this.spot.matrix); this.mesh.setColorAt(i, this.colors[i]!);
+    });
+    this.mesh.count = this.list.length;
+    this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true;
+  }
+}
+
+/** The comic star where a hit lands. */
+function star(): THREE.Group {
+  const group = new THREE.Group();
+  [[1, GOLD], [0.62, CREAM]].forEach(([size, color], i) => {
+    const s = new THREE.Shape();
+    for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2, r = size! * (k % 2 ? 0.42 : 0.8 + (k * 7 % 5) * 0.08); s[k ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(s), mark(color!, 7 + i)); m.renderOrder = 7 + i; group.add(m);
+  });
+  group.visible = false;
+  return group;
+}
+
+const FLUFF = [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
+
+/** How long after the last swing began the sword goes back into its sheath, in milliseconds. */
+const AWAY = 1700;
+/** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
+const FLASH = 130, REEL = 420, BLINK = 170;
+/** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
+interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; slash: Slash }
+
+class CombatScene implements Scene {
+  readonly group = new THREE.Group();
+  private readonly fight;
+  private readonly foes = new Map<number, Foe>();
+  private readonly bits = new Bits();
+  private readonly stars = [star(), star(), star()].map(mesh => ({ mesh, at: -1e9, size: 1 }));
+  private nextStar = 0;
+  /** The ring that runs out from where the last cut goes into the ground. */
+  private readonly wave = { at: -1e9, mesh: new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc })) };
+  private readonly tufts: { spot: THREE.Object3D; who: number; x: number; z: number; at: number }[] = [];
+  private readonly tuft = new Batch(ITEM_SHAPES.thistle_tuft().solid!);
+  private readonly held = new Map<number, Held>();
+  /** Moves the picture for a moment when you hit or are hit. */
+  readonly nudge = { x: 0, z: 0 };
+  private kick = { x: 0, z: 0, at: -1e9 };
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  constructor(private readonly game: Game) {
+    this.fight = fightOf(game);
+    this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
+    this.wave.mesh.renderOrder = 3;
+    this.group.add(this.wave.mesh, this.tuft.group, this.bits.mesh, ...this.stars.map(s => s.mesh));
+  }
+  welcome() { this.fight.welcome(); }
+  news(news: unknown) { this.fight.receive(news, performance.now()); }
+
+  frame(now: number, elapsedMs: number) {
+    const { fight, game } = this, seconds = Math.min(elapsedMs, 100) / 1000;
+    fight.frame(now, elapsedMs);
+    for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
+    for (const imp of fight.imps.values()) {
+      let foe = this.foes.get(imp.id);
+      if (!foe) { this.foes.set(imp.id, foe = new Foe()); this.group.add(foe.group); }
+      foe.frame(imp, now, seconds);
+    }
+    this.people(now, seconds);
+    for (const h of fight.happened) this.happen(h, now);
+    const since = now - this.kick.at, push = since < 260 ? Math.exp(-since / 60) * Math.cos(since / 24) : 0;
+    this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
+    this.bits.frame(seconds);
+    const wave = (now - this.wave.at) / 260;
+    this.wave.mesh.visible = wave < 1;
+    this.wave.mesh.scale.setScalar(0.35 + 0.85 * out3(clamp(wave))); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
+    for (const s of this.stars) {
+      const q = (now - s.at) / 180;
+      s.mesh.visible = q < 1;
+      s.mesh.scale.setScalar(s.size * (q < 0.35 ? 0.55 + q * 1.6 : 1.1 - (q - 0.35) * 0.55));
+    }
+    // A won tuft hops from the imp to whoever won it.
+    for (const tuft of [...this.tufts]) {
+      const q = (now - tuft.at) / 900, to = game.people.get(tuft.who)?.shown;
+      if (q >= 1 || !to) { this.tufts.splice(this.tufts.indexOf(tuft), 1); continue; }
+      const e = clamp((q - 0.35) / 0.65) ** 2;
+      tuft.spot.position.set(tuft.x + (to.x - tuft.x) * e, 0.3 + Math.sin(Math.min(1, q * 1.4) * Math.PI) * 0.9 + e * 0.4, tuft.z + (to.z - tuft.z) * e);
+      tuft.spot.rotation.y = q * 9; tuft.spot.scale.setScalar(1.7 * (1 - e * 0.6)); tuft.spot.updateMatrix();
+    }
+    this.tuft.place(this.tufts.map(t => t.spot.matrix));
+  }
+
+  private people(now: number, seconds: number) {
+    const { fight, game } = this;
+    for (const [id, held] of this.held) if (!game.people.has(id)) { this.group.remove(held.streak.mesh, held.slash.mesh); held.slash.mesh.geometry.dispose(); this.held.delete(id); }
+    for (const person of game.people.values()) {
+      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), sword = fight.weaponOf(person.id) === 'thorn_sword';
+      person.holds = sword ? 'thorn_sword' : null;
+      let held = this.held.get(person.id);
+      if (!held) {
+        this.held.set(person.id, held = { lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, slash: new Slash() });
+        this.group.add(held.streak.mesh, held.slash.mesh);
+      }
+      const ease = (rate: number) => 1 - Math.exp(-seconds * rate);
+      // Drawn to swing, and put away again when nobody around is angry.
+      if (!sword || down) person.drawn = 0;
+      else if (!busy && person.drawn > 0 && !(swing && now - swing.at < AWAY) && !fight.nearest(shown.x, shown.z, 5, true)) person.drawn = Math.max(0, person.drawn - seconds / 0.42);
+      const fighting = busy || (!down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
+      held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
+      if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.fromBlade = held.blade; held.thrown = false; }
+      held.slash.mesh.visible = false;
+      if (busy) {
+        const ms = now - swing.at, { contact } = WEAPONS[swing.weapon].moves[swing.move]!;
+        if (swing.weapon === 'thorn_sword') {
+          person.drawn = Math.min(1, person.drawn + seconds / 0.075);
+          Object.assign(held, cutting(swing.move, ms, held.from, held.fromBlade));
+          if (!held.thrown && ms >= contact) { held.thrown = true; this.land(person.id, shown, swing.dir, swing.move, now); }
+        } else held.stance = punching(swing.weapon, swing.move, ms, held.from);
+        if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
+      } else {
+        const bob = Math.sin(now / 170) * held.ready, rest = (sword ? READY : GUARD).map((v, i) => v * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
+        held.stance = held.stance.map((v, i) => mix(v, rest[i]!, ease(sword ? 11 : 18))) as Stance;
+        held.blade = blend(held.blade, blend(CARRY, READY_BLADE, held.ready), ease(11));
+      }
+      held.streak.frame(now);
+      // Turns quickly into a punch, and gently back to the way you walk.
+      const look = down ? undefined : fight.looks.get(person.id), to = look ?? shown.facing;
+      held.turn ??= look === undefined ? null : shown.facing;
+      if (held.turn !== null) {
+        held.turn += wrap(to - held.turn) * ease(look === undefined ? 16 : 55);
+        if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
+      }
+      if (swing?.weapon === 'thorn_sword' && !down) held.slash.frame(shown, held.turn ?? shown.facing, swing.move, now - swing.at, held.from, held.fromBlade);
+      const calm = (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) < 0.03);
+      person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, held.turn, held.lie);
+      this.reel(person, now);
+    }
+  }
+
+  /** Someone hurt turns white, bends the way they were pushed, and blinks for as long as nothing can hurt them again. */
+  private reel(person: Person, now: number) {
+    const hurt = this.fight.hurts.get(person.id), since = hurt ? now - hurt.at : 1e9;
+    person.flash = 0;
+    if (!hurt || since > Math.max(HERO.safe, REEL)) return;
+    const down = this.fight.down.has(person.id), k = Math.sin(Math.PI * Math.min(1, since / REEL) ** 0.45);
+    person.flash = since < FLASH ? 0.9 * (1 - (since / FLASH) ** 3) : down || this.calm.matches || since > HERO.safe ? 0 : 0.42 * Number((since - FLASH) % BLINK > BLINK / 2);
+    if (down || since > REEL) return;
+    const pose = person.pose ?? {}, way = hurt.dir - (pose.turn ?? person.shown.facing);
+    person.pose = { ...pose, lean: (pose.lean ?? 0) + 0.6 * k * Math.cos(way), twist: (pose.twist ?? 0) + 0.5 * k * Math.sin(way), drop: (pose.drop ?? 0) + 2.5 * k };
+  }
+
+  /** The blade gets there, whether or not it hits anything. The last cut goes into the ground. */
+  private land(who: number, at: { x: number; z: number }, dir: number, move: number, now: number) {
+    if (move !== 2) return;
+    const x = at.x + Math.sin(dir) * 1.25, z = at.z + Math.cos(dir) * 1.25;
+    this.wave.at = now; this.wave.mesh.position.set(x, 0.05, z);
+    this.bits.throw(9, x, z, 0, Math.PI, 2.6, DUST, true); this.bits.throw(5, x, z, dir, 0.9, 2.2, FRESH);
+    if (who === this.game.you) this.jolt(dir, 0.14, now);
+  }
+
+  private jolt(dir: number, tiles: number, now: number) {
+    if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: now };
+  }
+
+  private star(x: number, y: number, z: number, size: number, now: number) {
+    const s = this.stars[this.nextStar++ % this.stars.length]!;
+    s.at = now; s.size = size; s.mesh.position.set(x, y, z); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
+  }
+
+  private happen(h: (typeof this.fight.happened)[number], now: number) {
+    const { bits } = this;
+    switch (h.t) {
+      case 'hit': {
+        const sword = h.weapon === 'thorn_sword';
+        if (h.by === this.game.you) this.jolt(h.dir, 0.11, now);
+        this.star(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4, sword ? 0.6 : 0.54, now);
+        bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FLUFF); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
+        break;
+      }
+      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FLUFF, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
+      case 'pounce': bits.throw(4, h.x, h.z, 0, Math.PI, 1.6, DUST, true); break;
+      case 'tired': case 'sprout': bits.throw(6, h.x, h.z, 0, Math.PI, 1.9, DUST, true); break;
+      case 'bit': case 'fell': case 'woke': {
+        const at = this.game.people.get(h.who)?.shown;
+        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, 0.32, now);
+        if (at && h.t !== 'woke') this.star(at.x - Math.sin(h.dir) * 0.25, 0.75, at.z - Math.cos(h.dir) * 0.25, 0.7, now);
+        if (at) bits.throw(h.t === 'woke' ? 12 : 13, at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
+        break;
+      }
+      case 'tuft': {
+        this.tufts.push({ spot: new THREE.Object3D(), who: h.who, x: h.x, z: h.z, at: now });
+        break;
+      }
+      // Its own drawing does the rest.
+      case 'thud': case 'clink': if (h.by === this.game.you) this.jolt(h.dir, h.t === 'clink' ? 0.03 : h.heavy ? 0.24 : 0.14, now); break;
+      case 'dash': {
+        const at = this.game.people.get(h.who)?.shown;
+        if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
+        break;
+      }
+      case 'swing': case 'wind': break;
+    }
+  }
+}
+
+export const combat = { live: game => new CombatScene(game) } satisfies FeatureView;

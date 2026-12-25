@@ -22,9 +22,9 @@ From then on, merging to `main` updates the live game. Everyone reconnects by th
 
 **Test copies.** Every other branch gets its own address and its own world, so testing can't harm the real one. They stay closed until you set a code for them: same place as step 4, but choose **Previews Base** first. Use a different code from the real one, because test copies run code nobody has reviewed yet. Copies that already exist don't pick it up.
 
-**Forest test world.** Add `/?world=forest` to the address of the live game or a test copy. It uses the same code but a separate world and save, and the family's world doesn't change. `/?world=forest&alone` needs no code: it runs only in that browser and saves nothing. Its running time and requests come out of the same daily allowance.
+**One world.** The plain address opens the one world that everyone shares. In the code and in Cloudflare it is called `prototype`, because it began as the prototype's test world, and `/?world=prototype` leads to it too. `/?alone` needs no code: it runs only in that browser and saves nothing.
 
-**Prototype test world.** `/?world=prototype` works the same way, with a third save. It has the features of the first playable loop, and test tools that hand out any item.
+**Other saves.** `/?world=main` opens the first valley, which was the family's world until 25 December 2026. Its save is kept and nobody lands there by default. `/?world=forest` is for tuning how the forest looks. Both use the same code, and their running time and requests come out of the same daily allowance. To make another world the one at the plain address, change `HOME` in `src/rules/lands.ts`. No save is changed by that.
 
 ## What keeps strangers out
 

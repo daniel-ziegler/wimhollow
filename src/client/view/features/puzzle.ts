@@ -1,22 +1,22 @@
-// The garden of the fence puzzle: raised beds of turf, mice, seeds, and a woven fence that grows behind a red flag.
+// The gardens of the fence puzzles: raised beds of turf, mice, seeds, and a woven fence that grows behind a red flag.
 import * as THREE from 'three';
-import { GARDEN, THICKET as BOARD, toLand } from '../../../rules/features/puzzle-board';
-import { RECIPES } from '../../../rules/items';
-import { along, fencing, furrow, type Spot } from '../../fencing';
+import { FLAG, flagWay, lengthOf as tilesOf, spotAlong } from '../../../rules/features/grove';
+import { toLand, type Garden } from '../../../rules/features/puzzle-board';
+import { along, FENCINGS, furrow, MICE_MS, type Fencing, type Spot } from '../../fencing';
 import { Batch, inkFill, inkLine } from '../ink';
-import { ITEM_SHAPES } from '../items';
 import { COLORS } from '../palette';
 import { bare, join, leaf, part, put } from '../shapes';
+import { brambleShape, gates } from './brambles';
+import { recipePaper } from './chest';
 import type { FeatureView, Scene } from './scene';
 
-const { woods, golds, corals, pinks, leaves } = COLORS;
+const { woods, golds, corals, pinks, leaves } = COLORS, CREAM = 0xfbf3e2;
 const TURF = [0x62aa56, 0x74b557, 0x59a254, 0x82bc5c], SOIL = 0xdebc8a, SOIL_EDGE = 0xc49c70, WILLOW = 0xdba468, BARK = 0xb0714a;
 const TALL = 0.44, BED = 0.07; // how high the fence and the beds stand
 const FACING_YOU = 0.733; // the way from the garden to the camera
 const round = (r: number, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
 /** From the board to tiles, measured from the garden's middle. */
-const here = (p: Spot) => { const { x, z } = toLand(p); return new THREE.Vector2(x - GARDEN.x, z - GARDEN.z); };
-const middle = (bed: number) => here([...BOARD.beds[bed]!.middle]);
+const hereIn = (garden: Garden) => (p: Spot) => { const { x, z } = toLand(garden, p); return new THREE.Vector2(x - garden.x, z - garden.z); };
 
 // ---- ground ----
 /** Moves a closed line inward, or outward if `by` is below 0. */
@@ -34,9 +34,9 @@ function inset(loop: THREE.Vector2[], by: number) {
 /** A flat plate with this outline. */
 const plate = (loop: THREE.Vector2[], tall: number) =>
   new THREE.ExtrudeGeometry(new THREE.Shape(loop.map(p => new THREE.Vector2(p.x, -p.y))), { depth: tall, bevelEnabled: false }).rotateX(-Math.PI / 2);
-const around = (corners: readonly number[]) => corners.flatMap((c, i) => furrow(c, corners[(i + 1) % corners.length]!).slice(0, -1)).map(here);
-function edge(): number[] {
-  const rim = BOARD.lines.filter(l => l.sides.includes(-1)), walk = [rim[0]!.a, rim[0]!.b];
+/** The corners around the whole garden. */
+function edge(board: Garden['board']): number[] {
+  const rim = board.lines.filter(l => l.sides.includes(-1)), walk = [rim[0]!.a, rim[0]!.b];
   for (;;) {
     const at = walk.at(-1)!, next = rim.map(l => (l.a === at ? l.b : l.b === at ? l.a : -1)).find(c => c >= 0 && c !== walk.at(-2))!;
     if (next === walk[0]) return walk;
@@ -45,10 +45,12 @@ function edge(): number[] {
 }
 const mixed = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5; return v - Math.floor(v); };
 
-function ground() {
-  const rim = around(edge()), parts = [part(plate(inset(rim, -0.27), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.2), 0.036), SOIL)];
-  BOARD.beds.forEach(({ loop }, i) => {
-    const turf = inset(around(loop), 0.155), heart = middle(i), taken = BOARD.seeds.includes(i) || BOARD.mice.includes(i);
+function ground(garden: Garden) {
+  const { board } = garden, here = hereIn(garden);
+  const around = (corners: readonly number[]) => corners.flatMap((c, i) => furrow(board, c, corners[(i + 1) % corners.length]!).slice(0, -1)).map(here);
+  const rim = around(edge(board)), parts = [part(plate(inset(rim, -0.27), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.2), 0.036), SOIL)];
+  board.beds.forEach(({ loop }, i) => {
+    const turf = inset(around(loop), 0.155), heart = here([...board.beds[i]!.middle]), taken = board.seeds.includes(i) || board.mice.includes(i);
     parts.push(part(plate(turf, BED), TURF[(i * 7) % 4]!));
     // Tufts and small flowers near the edge of the bed, clear of whoever sits in it.
     for (let k = 0; k < turf.length; k += 5) {
@@ -60,9 +62,15 @@ function ground() {
     }
   });
   // A short stump at every corner, so you see where a fence can turn.
-  BOARD.at.forEach((c, i) => {
-    if (i === BOARD.end) return;
-    const p = here([...c]), first = i === BOARD.start;
+  board.at.forEach((c, i) => {
+    const p = here([...c]);
+    if (i === board.end) {
+      // The post to reach is striped like the flag, with a ring on top to aim for.
+      if (!garden.chest) parts.push(...[corals[2]!, CREAM, corals[2]!].map((color, n) => part(new THREE.CylinderGeometry(0.15, 0.15, 0.13, 16), color, p.x, 0.09 + n * 0.13, p.y)),
+        ...[[0.19, CREAM], [0.125, corals[2]!], [0.06, golds[2]!]].map(([r, color], n) => bare(part(new THREE.CylinderGeometry(r!, r!, 0.03, 18), color!, p.x, 0.43 + n * 0.012, p.y))));
+      return;
+    }
+    const first = i === board.start;
     parts.push(part(new THREE.CylinderGeometry(first ? 0.13 : 0.085, first ? 0.15 : 0.1, first ? 0.3 : 0.15, 12), woods[1], p.x, first ? 0.17 : 0.1, p.y), part(new THREE.CylinderGeometry(first ? 0.105 : 0.065, first ? 0.105 : 0.065, 0.02, 12), woods[3], p.x, first ? 0.325 : 0.18, p.y));
   });
   return join(parts);
@@ -72,8 +80,8 @@ function ground() {
 const STAKE = 0.21; // tiles between stakes
 const lengthOf = (line: THREE.Vector2[]) => line.reduce((s, p, i) => s + (i ? p.distanceTo(line[i - 1]!) : 0), 0);
 /** The first `stakes` spaces of the fence along a furrow. Willow goes in front of one stake and behind the next. */
-function weave(from: number, to: number, stakes: number, all: number) {
-  const curve = furrow(from, to), at = (s: number) => here(along(curve, Math.min(1, s / all))), parts: THREE.BufferGeometry[] = [];
+function weave(garden: Garden, from: number, to: number, stakes: number, all: number) {
+  const here = hereIn(garden), curve = furrow(garden.board, from, to), at = (s: number) => here(along(curve, Math.min(1, s / all))), parts: THREE.BufferGeometry[] = [];
   const off = (s: number, by: number) => { const a = at(Math.max(0, s - 0.2)), b = at(Math.min(all, s + 0.2)), d = b.sub(a).normalize(), p = at(s); return new THREE.Vector2(p.x - d.y * by, p.y + d.x * by); };
   for (let s = 0; s <= stakes; s++) { const p = at(s), end = s === 0 || s === all; parts.push(part(new THREE.CylinderGeometry(end ? 0.05 : 0.032, end ? 0.055 : 0.036, TALL + (end ? 0.1 : 0.04 + mixed(s + from) * 0.05), 7), end ? woods[1] : BARK, p.x, (TALL + 0.04) / 2 + 0.02, p.y)); }
   for (let row = 0; row < 5; row++) {
@@ -116,43 +124,52 @@ const flag = () => join([
 ]);
 
 // ---- all of it, for every picture ----
-const HOP_MS = 260, WAIT_MS = 350, EAT_MS = 1100;
-const place = (x: number, y: number, z: number, turn = 0, size: number | readonly [number, number, number] = 1) =>
-  new THREE.Matrix4().compose(new THREE.Vector3(GARDEN.x + x, y, GARDEN.z + z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), typeof size === 'number' ? new THREE.Vector3().setScalar(size) : new THREE.Vector3(...size));
+const { hop: HOP_MS, wait: WAIT_MS, eat: EAT_MS } = MICE_MS;
+const placeIn = (garden: Garden) => (x: number, y: number, z: number, turn = 0, size: number | readonly [number, number, number] = 1) =>
+  new THREE.Matrix4().compose(new THREE.Vector3(garden.x + x, y, garden.z + z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), typeof size === 'number' ? new THREE.Vector3().setScalar(size) : new THREE.Vector3(...size));
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 
-function live(game: { land: { things: ReadonlyMap<number, { kind: string }> } }): Scene {
-  const group = new THREE.Group(), base = ground(), still = new THREE.Group();
+type Things = Parameters<typeof gates>[0];
+/** Shapes that every garden shares. */
+const shared = () => ({ mouse: mouse(), seed: seed(), sunflower: sunflower(), flag: flag(), prize: recipePaper('builders_wand') });
+
+/** One garden. `before` is the one that the flag comes from. */
+function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>): Scene {
+  const { garden } = fencing, { board } = garden, here = hereIn(garden), place = placeIn(garden), middle = (bed: number) => here([...board.beds[bed]!.middle]);
+  const group = new THREE.Group(), base = ground(garden), still = new THREE.Group();
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
-  for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(base, paint); mesh.position.set(GARDEN.x, 0, GARDEN.z); still.add(mesh); }
-  const mice = new Batch(mouse()), seeds = new Batch(seed()), flowers = new Batch(sunflower()), ends = new Batch(flag(), true), prize = ITEM_SHAPES[RECIPES.builders_wand.makes]();
-  const prizes = [prize.solid && new Batch(prize.solid), prize.glow && new Batch(prize.glow, true)].filter(b => b !== undefined);
+  for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(base, paint); mesh.position.set(garden.x, 0, garden.z); still.add(mesh); }
+  const mice = new Batch(shapes.mouse), seeds = new Batch(shapes.seed), flowers = new Batch(shapes.sunflower), ends = new Batch(shapes.flag, true), { prize } = shapes;
+  const prizes = !garden.chest ? [] : [new Batch(prize, true)];
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[3], transparent: true, depthWrite: false }));
   group.add(still, mice.group, seeds.group, flowers.group, ends.group, ring, ...prizes.map(b => b.group));
-  const woven = new Map<string, Batch>(), homes = BOARD.mice.map(middle), beds = BOARD.seeds.map(middle), end = here([...BOARD.at[BOARD.end]!]);
+  const woven = new Map<string, Batch>(), homes = board.mice.map(middle), beds = board.seeds.map(middle), end = here([...board.at[board.end]!]);
   const facing = homes.map((_, i) => FACING_YOU + [-0.45, 0.35, 0.6][i % 3]!);
-  let solvedAt = 0, wasSolved: boolean | null = null, tip = here([...BOARD.at[BOARD.start]!]);
+  // The flag comes from the last post of the garden before, along the path.
+  const way = before ? flagWay(before.garden, garden) : [], hops = Math.ceil(tilesOf(way) / FLAG.far);
+  let solvedAt = 0, wasSolved: boolean | null = null, comesAt = -1e9, wasOpen: boolean | null = null, tip = here([...board.at[board.start]!]);
 
   /** Shows a stretch of fence, made once and kept. */
   const fenceTo = (from: number, to: number, share: number, used: Set<string>) => {
-    const all = Math.max(2, Math.round(lengthOf(furrow(from, to).map(here)) / STAKE)), stakes = Math.floor(share * all + 0.001);
+    const all = Math.max(2, Math.round(lengthOf(furrow(board, from, to).map(here)) / STAKE)), stakes = Math.floor(share * all + 0.001);
     if (stakes < 1) return;
     const key = `${from} ${to} ${stakes}`;
     used.add(key);
     if (woven.has(key)) return;
-    const batch = new Batch(weave(from, to, stakes, all));
+    const batch = new Batch(weave(garden, from, to, stakes, all));
     batch.place([place(0, 0, 0)]);
     woven.set(key, batch); group.add(batch.group);
   };
 
   return {
     group,
-    welcome() { wasSolved = null; },
+    welcome() { wasSolved = wasOpen = null; },
     frame(now, elapsed) {
-      const { fence, part: piece, solved, raid, near } = fencing;
-      group.visible = [...game.land.things.values()].some(t => t.kind === 'garden');
-      if (!group.visible) return;
+      const { fence, part: piece, solved, raid, open } = fencing;
+      // The gardens in the forest stay a surprise until the way there opens.
+      group.visible = open && [...game.land.things.values()].some(t => t.kind === 'garden' && t.state.board === garden.id);
+      if (!group.visible) { wasOpen = open; return; }
       if (solved && wasSolved === false) solvedAt = now;
       else if (solved && wasSolved === null) solvedAt = -1e9;
       wasSolved = solved;
@@ -168,13 +185,18 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string }> } })
       for (const [key, batch] of woven) batch.group.visible = used.has(key);
 
       // The flag follows the hand, and hops when it waits for one.
-      const goal = here(piece ? along(furrow(fence.at(-1)!, piece.to), piece.share) : [...BOARD.at[fence.at(-1)!]!]);
-      tip = tip.lerp(goal, 1 - Math.exp(-elapsed / 35));
-      const waiting = near && !fencing.drawing && fence.length === 1, beat = (now % 1500) / 1500, hop = waiting ? Math.max(0, Math.sin(beat * Math.PI * 3)) * (beat < 0.34 ? 0.16 : 0) : 0;
-      const lift = fence.length === 1 && !piece ? 0.3 : 0, stuck = piece?.stuck ? Math.sin(now / 28) * 0.12 : 0;
-      ends.place(solved || fence.at(-1) === BOARD.end ? [] : [place(tip.x, lift + hop, tip.y, FACING_YOU + stuck + Math.sin(now / 700) * 0.12)]);
+      const goal = here(piece ? along(furrow(board, fence.at(-1)!, piece.to), piece.share) : [...board.at[fence.at(-1)!]!]);
+      // It comes hopping from the garden before, once that one is solved.
+      if (open && wasOpen === false) comesAt = now + FLAG.wait;
+      wasOpen = open;
+      const trip = Math.max(0, (now - comesAt) / FLAG.hop), coming = trip < hops;
+      if (coming) { const { x, z } = spotAlong(way, trip * FLAG.far); tip.set(x - garden.x, z - garden.z); }
+      else tip = tip.lerp(goal, 1 - Math.exp(-elapsed / 35));
+      const waiting = !coming && fencing.waits(now), beat = (now % 1500) / 1500, hop = waiting ? Math.max(0, Math.sin(beat * Math.PI * 3)) * (beat < 0.34 ? 0.16 : 0) : 0;
+      const lift = coming ? 0.3 * (trip === 0 ? 1.3 : 1) + Math.sin((trip % 1) * Math.PI) * 0.5 : fence.length === 1 && !piece ? 0.3 : 0, stuck = piece?.stuck ? Math.sin(now / 28) * 0.12 : 0;
+      ends.place(!open || solved || (fence.at(-1) === board.end && !piece) ? [] : [place(tip.x, lift + hop, tip.y, FACING_YOU + stuck + Math.sin(now / 700) * 0.12)]);
       ring.visible = waiting;
-      ring.position.set(GARDEN.x + tip.x, 0.09, GARDEN.z + tip.y);
+      ring.position.set(garden.x + tip.x, 0.09, garden.z + tip.y);
       ring.scale.setScalar(0.7 + beat * 1.3);
       ring.material.opacity = 1 - beat;
 
@@ -186,7 +208,7 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string }> } })
       let over = raid !== null;
       for (const { mouse: who, seed: which, way } of raid?.raids ?? []) {
         const stops = [homes[who]!], me = at[who]!;
-        for (const { bed, line } of way) { const l = BOARD.lines[line]!; stops.push(here(along(furrow(l.a, l.b), 0.5)), middle(bed)); }
+        for (const { bed, line } of way) { const l = board.lines[line]!; stops.push(here(along(furrow(board, l.a, l.b), 0.5)), middle(bed)); }
         // It stops beside the seed, not on it.
         const before = stops.at(-2)!, last = stops.at(-1)!;
         stops[stops.length - 1] = last.clone().add(before.clone().sub(last).setLength(0.34));
@@ -201,19 +223,26 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string }> } })
         else if (!home) me.y += Math.sin(f * Math.PI) * 0.16;
         if (t > trip) eaten.set(which, Math.max(eaten.get(which) ?? 0, back > trip ? pop((back - trip) / 450) : Math.max(0, 1 - (t - trip) / 550)));
       }
-      if (raid && over) fencing.raid = null;
+      // Pictures can be far apart, such as after looking at another page, so the fence may not have gone back yet.
+      if (raid?.pulled && over) fencing.raid = null;
       mice.place(at.map(m => place(m.x, m.y, m.z, m.turn, [m.wide, m.tall, m.wide])));
       seeds.place(solved && since > 900 ? [] : beds.map((b, i) => place(b.x, BED - 0.02, b.y, FACING_YOU + 0.2 * (i - 1), Math.max(0.001, (eaten.get(i) ?? 1) * (solved ? 1 - pop((since - 500) / 400) : 1)))));
       flowers.place(solved ? beds.map((b, i) => place(b.x, BED, b.y, FACING_YOU + Math.sin(now / 900 + i) * 0.06, Math.max(0.001, 1.15 * pop((since - 700 - i * 220) / 700)))) : []);
-      // What the chest taught floats up out of it, for a moment.
+      // The recipe that the chest taught floats up out of it, for a moment.
       const rise = (since - 700) / 900, gone = (since - 4200) / 400;
-      for (const b of prizes) b.place(solved && rise > 0 && gone < 1 ? [place(end.x + 0.32, 0.75 + Math.min(1, rise) * 0.6 + Math.sin(now / 400) * 0.03, end.y - 0.29, now / 900, 1.25 * pop(rise) * (1 - Math.max(0, gone)))] : []);
+      for (const b of prizes) b.place(solved && rise > 0 && gone < 1 ? [place(end.x + 0.32, 0.95 + Math.min(1, rise) * 0.55 + Math.sin(now / 500) * 0.03, end.y - 0.29, FACING_YOU + Math.sin(now / 700) * 0.12, 1.2 * pop(rise) * (1 - Math.max(0, gone)))] : []);
     },
   };
 }
 
+function live(game: Things): Scene {
+  const shapes = shared(), group = new THREE.Group(), plots = FENCINGS.map((fencing, i) => plot(game, fencing, FENCINGS[i - 1], shapes)).concat(gates(game));
+  group.add(...plots.map(p => p.group));
+  return { group, welcome() { for (const p of plots) p.welcome?.(); }, frame(now, elapsed) { for (const p of plots) p.frame?.(now, elapsed); } };
+}
+
 export const puzzle = {
   // Drawn below instead, because the fence changes while you draw it.
-  shapes: { garden: { look: () => null, draw: () => ({}) } },
+  shapes: { garden: { look: () => null, draw: () => ({}) }, bramble: brambleShape },
   live,
 } satisfies FeatureView;

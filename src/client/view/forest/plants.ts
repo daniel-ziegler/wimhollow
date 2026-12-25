@@ -1,12 +1,13 @@
 // Which small plants grow where. They're only for looks, so unlike trees they can be changed at any time.
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
+import type { Scenery } from '../../../rules/map';
 import { MOST_PLANTS, type PlantKind } from './style';
 
-export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
+export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'duskfern', 'dusktuft', 'spire', 'snowbell', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
 /** Usual width and height of the whole drawing, in tiles. */
 export const SIZES: Record<PlantKind, [number, number]> = {
   grass: [0.75, 0.58], fern: [1.55, 1.2], broad: [1.25, 1.05], lupin: [1.05, 1.15], foxglove: [1, 1.3], daisy: [0.8, 0.74], wild: [0.9, 0.8], reed: [0.95, 1.4],
-  poppy: [0.8, 0.8], iris: [0.85, 0.95], lily: [0.42, 0.42], boulder: [0.6, 0.55], pad: [0.55, 0.55],
+  poppy: [0.8, 0.8], iris: [0.85, 0.95], duskfern: [1.5, 1.1], dusktuft: [1.1, 0.85], spire: [0.95, 1.05], snowbell: [0.8, 0.75], lily: [0.42, 0.42], boulder: [0.6, 0.55], pad: [0.55, 0.55],
 };
 export const MOST_PEOPLE = 6;
 export const NUMBERS = 4; // stored for each plant: x, z, kind and petal color, and one random number
@@ -21,10 +22,11 @@ export interface Bed { data: Uint16Array<ArrayBuffer>; /** How many to draw for 
 type Flowers = readonly [kind: PlantKind, color: number, thick: number];
 const MEADOW: readonly Flowers[] = [['lupin', 0, 0.6], ['lupin', 1, 0.6], ['foxglove', 0, 0.5], ['daisy', 0, 0.75], ['daisy', 1, 0.6], ['wild', 0, 0.65], ['wild', 1, 0.65], ['poppy', 0, 0.6], ['iris', 0, 0.4], ['iris', 1, 0.4]];
 const SHADY: readonly Flowers[] = [['iris', 1, 0.35], ['foxglove', 1, 0.3], ['daisy', 0, 0.3], ['wild', 0, 0.3]];
+const HOLLOW: readonly Flowers[] = [['duskfern', 0, 0.45], ['duskfern', 0, 0.45], ['dusktuft', 0, 0.3], ['spire', 0, 0.45], ['spire', 1, 0.45], ['snowbell', 0, 0.4], ['snowbell', 1, 0.4]];
 const DRIFT = 3.6; // tiles between the middles of neighboring drifts
 
 /** Flowers grow in drifts, each of one kind and color. This is the drift at a spot, if there is one. */
-function driftAt(x: number, z: number, woods: number, path: number): Flowers | null {
+function driftAt(x: number, z: number, woods: number, path: number, hollow: boolean): Flowers | null {
   const wx = x + (noise(x * 0.6, z * 0.6, 21) - 0.5) * 2.4, wz = z + (noise(x * 0.6, z * 0.6, 22) - 0.5) * 2.4, i = Math.floor(wx / DRIFT), j = Math.floor(wz / DRIFT);
   let near = 9, a = 0, b = 0;
   for (let v = j - 1; v <= j + 1; v++) for (let u = i - 1; u <= i + 1; u++) {
@@ -32,9 +34,9 @@ function driftAt(x: number, z: number, woods: number, path: number): Flowers | n
     if (far < near) { near = far; a = u; b = v; }
   }
   // Meadows come and go. Paths are lined with flowers nearly all the way.
-  const often = woods > 0.6 ? 0.25 : path < 3 ? 0.85 : 0.35 + 0.8 * noise(x * 0.09, z * 0.09, 55);
+  const often = hollow ? 0.3 : woods > 0.6 ? 0.25 : path < 3 ? 0.85 : 0.35 + 0.8 * noise(x * 0.09, z * 0.09, 55);
   if (near > 1 || chance(a, b, 26) > often) return null;
-  const list = woods > 0.6 ? SHADY : MEADOW;
+  const list = hollow ? HOLLOW : woods > 0.6 ? SHADY : MEADOW;
   return list[Math.floor(chance(a, b, 27) * list.length)]!;
 }
 
@@ -62,34 +64,78 @@ export function clearing(cx: number, cz: number, tiles: Uint8Array): (x: number,
   };
 }
 
-/** Grows one chunk. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
-export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number): Bed {
+/** A round spot that something solid stands on. */
+export interface Solid { x: number; z: number; r: number }
+/** The spots under each kind of scenery at size 1, as shapes.ts draws them. A felled tree leaves a stump, so its spot stays. */
+const UNDER: Record<Scenery['kind'], readonly (readonly [x: number, z: number, r: number])[]> = {
+  hollowtree: [[0, 0, 0.8]], mushroom: [[0, 0, 1.05]], odd: [[0, 0, 0.85]], vine: [[0, 0, 0.62]],
+  well: [[0, 0, 0.75]], oak: [[0, 0, 0.62]], pine: [[0, 0, 0.5]], rock: [[0, 0, 0.66], [0.5, 0.22, 0.35], [-0.32, 0.45, 0.27]],
+  bush: [[0, 0, 0.74], [0.66, 0, 0.5], [-0.6, 0, 0.5], [0, 0.62, 0.5]],
+};
+const HIGH_CAP = 0.9; // mushrooms this wide hold their caps up high, so plants fit under them
+export const solidsUnder = ({ kind, x, z, size }: Scenery): Solid[] => kind === 'mushroom' && size > HIGH_CAP ? [{ x, z, r: size * 0.42 }] : UNDER[kind].map(([dx, dz, r]) => ({ x: x + dx * size, z: z + dz * size, r: r * size }));
+
+const inHollow = (wild: Wild, x: number, z: number) => (wild.hollow?.(x, z) ?? 0) > 0.5;
+const FRONT = { x: 0.67 * 0.65, z: 0.74 * 0.65 }; // this far down the screen, grass can cover what is behind it
+const spotOf = (x: number, z: number, layer: number) => { const salt = 100 + layer * 4; return { dx: chance(x, z, salt), dz: chance(x, z, salt + 1), roll: chance(x, z, salt + 2), size: chance(x, z, salt + 3) }; };
+const rockyAt = (x: number, z: number) => noise(x * 0.35, z * 0.35, 63);
+const isBoulder = (shore: number, rocky: number, roll: number, layer: number) => layer < LEADING && shore < 0.2 && shore > -0.45 && rocky > 0.4 && roll < 0.4;
+/** The small stones at the water's edge, in and just around a chunk. */
+function shoreStones(wild: Wild, cx: number, cz: number): Solid[] {
+  const found: Solid[] = [];
+  for (let z = cz * CHUNK - 1; z <= (cz + 1) * CHUNK; z++) for (let x = cx * CHUNK - 1; x <= (cx + 1) * CHUNK; x++) {
+    const rocky = rockyAt(x, z);
+    if (rocky <= 0.4 || inHollow(wild, x + 0.5, z + 0.5) || Math.abs(wild.shore(x + 0.5, z + 0.5)) > 2) continue;
+    for (let layer = 0; layer < LEADING; layer++) {
+      const { dx, dz, roll, size } = spotOf(x, z, layer);
+      if (isBoulder(wild.shore(x + dx, z + dz), rocky, roll, layer)) found.push({ x: x + dx, z: z + dz, r: SIZES.boulder[0] * 0.45 * (0.78 + 0.44 * size) });
+    }
+  }
+  return found;
+}
+
+/** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
+export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, solids: readonly Solid[]): Bed {
   const data = new Uint16Array(CHUNK * CHUNK * MOST_PLANTS * NUMBERS), upTo = [0];
   const tiles = Array.from({ length: CHUNK * CHUNK }, (_, i) => {
     const x = cx * CHUNK + (i % CHUNK), z = cz * CHUNK + Math.floor(i / CHUNK);
-    return { x, z, woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
-      rocky: noise(x * 0.35, z * 0.35, 63), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55) };
+    return { x, z, hollow: inHollow(wild, x + 0.5, z + 0.5), woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
+      rocky: rockyAt(x, z), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55) };
   });
+  const stones = shoreStones(wild, cx, cz);
+  /** Wide plants keep further off, so that their leaves don't cut into a stone beside them. */
+  const fits = (kind: PlantKind, x: number, z: number) => {
+    const wide = SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
+    return solids.every(free) && (kind === 'boulder' || stones.every(free));
+  };
   let n = 0;
   for (let layer = 0; layer < MOST_PLANTS; layer++) {
     for (const t of tiles) {
-      const salt = 100 + layer * 4, dx = chance(t.x, t.z, salt), dz = chance(t.x, t.z, salt + 1), roll = chance(t.x, t.z, salt + 2);
+      const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
       if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && wild.path(t.x + dx, t.z + dz) < 1.1)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
+      // The Hollow's pools show their whole shore: nothing stands on it or in front of it.
+      if (t.hollow && !wet && (shore < 0.35 || (shore < 1.6 && wild.shore(t.x + dx - FRONT.x, t.z + dz - FRONT.z) < 0.35))) continue;
       let kind: PlantKind = 'grass', color = 0;
       if (wet) {
         if (layer >= LEADING) continue;
-        if (shore > -0.45 && t.rocky > 0.4 && roll < 0.4) kind = 'boulder';
+        if (t.hollow) { if (layer > 3 || shore > -0.75 || roll > 0.22) continue; kind = roll < 0.07 ? 'lily' : 'pad'; }
+        else if (isBoulder(shore, t.rocky, roll, layer)) kind = 'boulder';
         else if (shore < -0.7 && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
       } else if (layer < LEADING) {
-        const drift = shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path) : null;
-        if (t.shore < 1.3 && t.rocky < 0.6 && roll < 0.2) kind = 'reed';
+        const drift = shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
+        if (t.hollow) { if (drift && shore > 1.2) { if (roll < drift[2]) [kind, color] = drift; } else if (roll > 0.994) kind = 'dusktuft'; }
+        else if (t.shore < 1.3 && t.rocky < 0.6 && roll < 0.2) kind = 'reed';
         else if (drift) { if (roll < drift[2]) [kind, color] = drift; }
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
       }
-      data.set([(t.x - cx * CHUNK + dx) / CHUNK * 65535, (t.z - cz * CHUNK + dz) / CHUNK * 65535, INDEX[kind] * 4 + color, chance(t.x, t.z, salt + 3) * 65535], n * NUMBERS);
+      if (!fits(kind, t.x + dx, t.z + dz)) {
+        if (wet || kind === 'grass' || !fits('grass', t.x + dx, t.z + dz)) continue;
+        kind = 'grass'; color = 0;
+      }
+      data.set([(t.x - cx * CHUNK + dx) / CHUNK * 65535, (t.z - cz * CHUNK + dz) / CHUNK * 65535, INDEX[kind] * 4 + color, size * 65535], n * NUMBERS);
       n++;
     }
     upTo.push(n);

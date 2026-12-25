@@ -60,6 +60,11 @@ function rough(which: number, size: number): THREE.BufferGeometry {
   }
   return faces(to);
 }
+/** The flat sides of a rough stone, as corners in the shape above: which ones belong together, and how worn they are. */
+function sides(): { from: number[]; count: number; tone: 0 | 1 | 2 }[] {
+  const round = Array.from({ length: SIDES }, (_, i) => i * 24); // 3 bands of 2 triangles, one of the top and one of the foot
+  return [...round.flatMap(i => ([0, 1, 1] as const).map((tone, k) => ({ from: [i + k * 6], count: 6, tone }))), { from: round.map(i => i + 18), count: 3, tone: 2 }, { from: round.map(i => i + 21), count: 3, tone: 0 }];
+}
 const flat = (shape: THREE.Shape) => new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false, curveSegments: 10 });
 const disc = (r: number, x = 0, y = 0) => new THREE.CylinderGeometry(r, r, 0.05, 18).rotateX(Math.PI / 2).translate(x, y, 0.025);
 /** A mark standing up and facing +z, about 1 unit wide. */
@@ -79,13 +84,14 @@ const carved = (which: number, size: number, color: number, out = 0) => mark(whi
   return bare(part(shape.scale(wide, wide, 1).translate(0, MARK_Y, RADIUS[size]! * FRONT - 0.035 + out), color));
 });
 const stone = (which: number, size: number) => {
-  const { rock } = MARKS[which]!, whole = part(rough(which, size), rock[1]), at = whole.getAttribute('position'), paint = whole.getAttribute('color'), c = new THREE.Color();
-  // Some sides broke off fresh and some are weathered, and the top is worn pale.
-  for (let i = 0; i < at.count; i += 3) {
-    const [x, y, z] = [0, 1, 2].map(axis => (at.getComponent(i, axis) + at.getComponent(i + 1, axis) + at.getComponent(i + 2, axis)) / 3) as [number, number, number];
-    const roll = chance(which, size, Math.round(x * 40), Math.round(z * 40)), front = z > 0 && Math.abs(x) < 0.12;
-    c.set(rock[y < 0.07 ? 0 : y > 0.44 ? 2 : front ? 1 : roll < 0.3 ? 0 : roll > 0.72 ? 2 : 1]!);
-    for (let k = 0; k < 3; k++) c.toArray(paint.array, (i + k) * 3);
+  const { rock } = MARKS[which]!, whole = part(rough(which, size), rock[1]), paint = whole.getAttribute('color'), c = new THREE.Color();
+  // Each side is lit as one flat piece, although it is made of two triangles that bend a little. Its foot is dark, and the top is worn pale.
+  const at = whole.getAttribute('position'), facing = whole.getAttribute('normal'), n = new THREE.Vector3(), point = (i: number) => new THREE.Vector3().fromBufferAttribute(at, i);
+  for (const { from, count, tone } of sides()) {
+    n.set(0, 0, 0);
+    for (const start of from) for (let i = start; i < start + count; i += 3) n.add(point(i + 1).sub(point(i)).cross(point(i + 2).sub(point(i))));
+    n.normalize(); c.set(rock[tone]);
+    for (const start of from) for (let i = start; i < start + count; i++) { facing.setXYZ(i, n.x, n.y, n.z); c.toArray(paint.array, i * 3); }
   }
   return [whole, ...grain(which, size)];
 };

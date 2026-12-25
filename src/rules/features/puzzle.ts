@@ -1,58 +1,141 @@
-// The first puzzle: draw a fence through the garden beside the road, so that no mouse can reach a seed.
-// Everyone sees the same fence. Finishing it well opens the chest. See puzzle-board.ts for its rules.
+// The fence puzzles: draw a fence through a garden beside the road, so that no mouse can reach a seed.
+// Two small gardens teach it, one after the other. Finishing the third opens the chest.
+// Everyone sees the same fences. See puzzle-board.ts for the rules of a fence.
 import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { openChest } from './chest';
 import type { Feature } from './feature';
-import { fenceText, GARDEN, isFence, isFinished, raids, readFence, THICKET, toLand } from './puzzle-board';
+import { bramblesOn, FLAG, flagWay, hidingOaks, isShutIn, lengthOf, PLANTED, spotAlong, trailFrom } from './grove';
+import { fenceText, GARDENS, isFence, isFinished, pulledBack, raids, reachOf, readFence, toLand, type Garden } from './puzzle-board';
 
-/** What everyone hears: someone is drawing, or a finished fence let mice through. */
-export type PuzzleNews = { drawing: number[]; by: number } | { raid: number[] };
+/** What everyone hears: someone is drawing, or a finished fence let mice through and is about to be pulled back. */
+export type PuzzleNews = { garden: string } & ({ drawing: number[]; by: number } | { raid: number[] });
 
-const REACH = 9; // tiles from the middle of the garden
+const REACH = 5; // tiles from the edge of a garden
 const HOLD_MS = 2500; // how long one person's hand keeps others from drawing, after its last move
-const hands = new WeakMap<Adventure, { by: number; until: number }>();
-const gardenIn = (adventure: Adventure): Thing | undefined => adventure.thingsOf('garden')[0];
-/** The chest that this garden locks. */
+type Hand = { by: number; until: number };
+const allHands = new WeakMap<Adventure, Map<string, Hand>>();
+function handsOf(adventure: Adventure) {
+  let hands = allHands.get(adventure);
+  if (!hands) allHands.set(adventure, hands = new Map());
+  return hands;
+}
+const thingOf = (adventure: Adventure, { id }: Garden): Thing | undefined => adventure.thingsOf('garden').find(t => t.state.board === id);
+/** The chest that the last garden locks. */
 const chestOf = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.lock === 'garden');
+/** Whether every garden before this one is solved. */
+const isOpen = (adventure: Adventure, garden: Garden) => GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved);
 
-function show(adventure: Adventure, garden: Thing, to?: Player) {
-  adventure.news('puzzle', { drawing: readFence(THICKET, garden.state.fence), by: 0 }, to);
+function show(adventure: Adventure, { id, board }: Garden, thing: Thing, to?: Player) {
+  adventure.news('puzzle', { garden: id, drawing: readFence(board, thing.state.fence), by: 0 }, to);
+}
+/** Puts a garden where GARDENS says. `old` is the same one from a save in which it lay elsewhere: it keeps its fence, and its chest comes along. */
+function lay(adventure: Adventure, garden: Garden, old?: Thing) {
+  const { id, board, wide, deep } = garden, [endX, endY] = board.at[board.end]!;
+  const chestBy = (at: { x: number; z: number }) => toLand({ ...garden, x: at.x, z: at.z }, [endX + 62, endY]);
+  // In a world that people have played in, something to pick up may lie here already.
+  for (const lying of adventure.thingsOf('pickup')) if (Math.hypot(lying.x - garden.x, lying.z - garden.z) < reachOf(garden) + 0.5) adventure.remove(lying);
+  if (old) adventure.remove(old);
+  adventure.add('garden', garden.x, garden.z, old?.state ?? { board: id, fence: fenceText([board.start]) });
+  if (garden.chest) {
+    const was = old && chestBy(old), before = was && adventure.thingsOf('chest').find(c => Math.hypot(c.x - was.x, c.z - was.z) < 0.5), { x, z } = chestBy(garden);
+    if (before) adventure.remove(before);
+    adventure.add('chest', x, z, before?.state ?? { lock: 'garden', recipe: 'builders_wand' });
+  }
+  // Each call clears three tiles by three.
+  for (let across = -0.3; across <= wide + 0.3; across += 0.9) for (let down = -0.3; down <= deep + 0.3; down += 0.9) {
+    const spot = [across / wide * 1000, down / deep * 1000] as const;
+    if (Math.hypot(spot[0] - 500, spot[1] - 500) > 510) continue;
+    const at = toLand(garden, spot);
+    adventure.clearGround(at.x, at.z);
+  }
+}
+
+// ---- the way into the forest ----
+/** Plants the brambles and makes room for the gardens between them. */
+function plant(adventure: Adventure) {
+  for (const old of adventure.thingsOf('bramble')) adventure.remove(old);
+  for (const id of hidingOaks(adventure.land)) adventure.fell(id);
+  bramblesOn(adventure.land).forEach(({ x, z, gate }, i) => {
+    for (const lying of adventure.thingsOf('pickup')) if (Math.hypot(lying.x - x, lying.z - z) < 0.8) adventure.remove(lying);
+    // In the way of something that people built, or right beside it: their building stays, and closes the gap just as well.
+    if (adventure.land.isFree(x, z, 0.1)) adventure.add('bramble', x, z, { gate, shape: i % 3, turn: (i * 7) % 4 });
+  });
+  adventure.remember('puzzle:brambles', PLANTED);
+}
+/** When each garden that was solved since the start began to open the path behind it, and how far along that is. */
+const allOpening = new WeakMap<Adventure, Map<string, { began: number; tiles: number }>>();
+/** Opens the path behind a garden as far as this many tiles from its last post. Returns whether that was all of it. */
+function openPath(adventure: Adventure, garden: Garden, from: number, to: number): boolean {
+  const next = GARDENS[GARDENS.indexOf(garden) + 1]!, way = flagWay(garden, next), long = lengthOf(way), [mouth] = trailFrom(garden.id);
+  for (let at = from; at <= Math.min(to, long); at += 0.5) {
+    const spot = spotAlong(way, at);
+    adventure.clearGround(spot.x, spot.z);
+    if (Math.hypot(spot.x - mouth!.x, spot.z - mouth!.z) > 2.2) continue;
+    for (const thing of adventure.thingsOf('bramble')) if (thing.state.gate === garden.id && !thing.state.open) adventure.change(thing, { open: true });
+  }
+  return to >= long;
 }
 
 export const puzzle: Feature = {
   open(adventure) {
-    // The spot was picked for this land. Another land needs a spot of its own.
-    if (gardenIn(adventure) || adventure.land.map.size !== 128) return;
-    adventure.add('garden', GARDEN.x, GARDEN.z, { fence: fenceText([THICKET.start]) });
-    const [x, y] = THICKET.at[THICKET.end]!, chest = toLand([x + 62, y]);
-    adventure.add('chest', chest.x, chest.z, { lock: 'garden', recipe: 'builders_wand' });
-    for (let across = -40; across <= 1040; across += 135) for (let down = -40; down <= 1040; down += 135) {
-      if (Math.hypot(across - 500, down - 500) > 510) continue;
-      const at = toLand([across, down]);
-      adventure.clearGround(at.x, at.z);
+    // The spots were picked for this land. Another land needs spots of its own.
+    if (adventure.land.map.size !== 128) return;
+    // One by one, because a world saved earlier has only some of them, or has them in other places.
+    for (const garden of GARDENS) {
+      const thing = thingOf(adventure, garden);
+      if (thing?.x !== garden.x || thing.z !== garden.z) lay(adventure, garden, thing);
     }
+    if (adventure.recall('puzzle:brambles') !== PLANTED) plant(adventure);
+    const opening = new Map<string, { began: number; tiles: number }>();
+    allOpening.set(adventure, opening);
+    for (const garden of GARDENS.slice(0, -1)) if (thingOf(adventure, garden)?.state.solved) { openPath(adventure, garden, 0, Infinity); opening.set(garden.id, { began: 0, tiles: Infinity }); }
+  },
+  step(adventure) {
+    const opening = allOpening.get(adventure);
+    if (!opening || opening.size === 0) return;
+    for (const [id, one] of opening) {
+      if (one.tiles === Infinity) continue;
+      // Just ahead of the flag.
+      const tiles = (adventure.now - one.began - FLAG.wait) / FLAG.hop * FLAG.far + 2;
+      if (tiles < one.tiles + 0.5) continue;
+      one.tiles = openPath(adventure, GARDENS.find(g => g.id === id)!, one.tiles, tiles) ? Infinity : tiles;
+    }
+  },
+  /** Someone who last stood where brambles grow now comes in front of them. */
+  joined(adventure, player) {
+    if (!allOpening.has(adventure) || !isShutIn(player, id => thingOf(adventure, GARDENS.find(g => g.id === id)!)?.state.solved === true)) return;
+    const first = GARDENS[0]!, { x, z } = adventure.land.nearestFree(first.x - 2, first.z + 1.8);
+    adventure.moveTo(player, x, z);
   },
   left(adventure, player) {
-    const garden = gardenIn(adventure);
-    if (garden && hands.get(adventure)?.by === player.id) { hands.delete(adventure); show(adventure, garden); }
+    const hands = handsOf(adventure);
+    for (const garden of GARDENS) {
+      const thing = thingOf(adventure, garden);
+      if (thing && hands.get(garden.id)?.by === player.id) { hands.delete(garden.id); show(adventure, garden, thing); }
+    }
   },
-  /** { fence, done }: where the fence goes now, and whether the hand let go of it. */
-  ask(adventure, player, { fence, done }) {
-    const garden = gardenIn(adventure), hand = hands.get(adventure);
-    if (!garden || garden.state.solved || !isFence(THICKET, fence) || Math.hypot(player.x - garden.x, player.z - garden.z) > REACH) return;
-    if (hand && hand.by !== player.id && adventure.now < hand.until) { if (done === true) show(adventure, garden, player); return; }
+  /** { garden, fence, done }: where the fence goes now, and whether the hand let go of it. */
+  ask(adventure, player, { garden: id, fence, done }) {
+    const garden = GARDENS.find(g => g.id === id), thing = garden && thingOf(adventure, garden);
+    if (!garden || !thing || thing.state.solved || !isFence(garden.board, fence) || !isOpen(adventure, garden)) return;
+    if (Math.hypot(player.x - garden.x, player.z - garden.z) > reachOf(garden) + REACH) return;
+    const hands = handsOf(adventure), hand = hands.get(garden.id);
+    if (hand && hand.by !== player.id && adventure.now < hand.until) { if (done === true) show(adventure, garden, thing, player); return; }
     if (done !== true) {
-      hands.set(adventure, { by: player.id, until: adventure.now + HOLD_MS });
-      adventure.news('puzzle', { drawing: fence, by: player.id });
+      hands.set(garden.id, { by: player.id, until: adventure.now + HOLD_MS });
+      adventure.news('puzzle', { garden: garden.id, drawing: fence, by: player.id });
       return;
     }
-    hands.delete(adventure);
-    const text = fenceText(fence), finished = isFinished(THICKET, fence), solved = finished && raids(THICKET, fence).length === 0;
-    if (text !== garden.state.fence) adventure.change(garden, { fence: text, solved });
-    else show(adventure, garden);
-    if (solved) { const chest = chestOf(adventure); if (chest) openChest(adventure, chest); }
-    else if (finished) adventure.news('puzzle', { raid: fence });
+    hands.delete(garden.id);
+    const finished = isFinished(garden.board, fence), solved = finished && raids(garden.board, fence).length === 0, wrong = finished && !solved;
+    // What is saved is the fence pulled back already. Everyone hears of the raid first, and sees it pulled back once the mice have eaten.
+    if (wrong) adventure.news('puzzle', { garden: garden.id, raid: fence });
+    const text = fenceText(wrong ? pulledBack(fence) : fence);
+    if (text !== thing.state.fence) adventure.change(thing, { fence: text, solved });
+    else if (!wrong) show(adventure, garden, thing);
+    if (solved && !garden.chest) allOpening.get(adventure)?.set(garden.id, { began: adventure.now, tiles: 0 });
+    if (solved && garden.chest) { const chest = chestOf(adventure); if (chest) openChest(adventure, chest); }
   },
 };
