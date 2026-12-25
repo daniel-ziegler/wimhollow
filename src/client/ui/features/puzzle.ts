@@ -60,7 +60,7 @@ export const puzzle: StartScreen = app => {
     changed() {
       sync();
       for (const one of all) {
-        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + lingerMs(one.garden); if (one.fencing === here) finger = null; if (one === before) grove.opens(performance.now()); }
+        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + lingerMs(one.garden); if (one.fencing === here) { finger = null; app.restMouse(); } if (one === before) grove.opens(performance.now()); }
         one.wasSolved = one.fencing.solved;
       }
     },
