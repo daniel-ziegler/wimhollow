@@ -9,9 +9,10 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build",
     "try": "vite build --mode try --logLevel warn",
-    "check": "npm run types && npm test",
-    "types": "tsc -p src/rules && tsc -p src/server && tsc -p src/client && tsc -p tests",
-    "test": "vitest run"
+    "check": "node scripts/check.mjs",
+    "types": "tsc -p src/rules && tsc -p src/server && tsc -p src/client",
+    "test": "tsc -p tests && vitest run",
+    "test:saves": "vitest run tests/old-save.test.ts tests/room.test.ts tests/adventure.test.ts tests/move-land.test.ts tests/start-over.test.ts"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",
