@@ -34,7 +34,7 @@ export class View {
   private land!: LandView;
   private map: WorldMap | null = null;
   private sharpness = 1;
-  private tall = 13; // tiles of height in view
+  private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
   private height = 1;
 

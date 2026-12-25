@@ -7,7 +7,7 @@ import { INK_VALUES } from '../ink';
 import type { LandView, Look } from '../land';
 import { makePaint, type Paint } from './paint';
 import { growBed, NUMBERS, type Bed } from './plants';
-import { growShapes, type Blob, type Shape } from './shapes';
+import { CROWN, growShapes, type Blob, type Shape } from './shapes';
 import { STYLE, usualSettings, type ForestSettings } from './style';
 
 const DOTS = 4; // points of the ground map along each tile
@@ -15,7 +15,7 @@ const MARGIN = 4; // chunks grown past the edge of the world, so you never see i
 const SPARE = 1; // chunks kept ready just off the screen
 const GROW_EACH_FRAME = 1;
 const FALL_SECONDS = 0.9;
-const TREE_HEIGHT = 6.8; // a tall tree, for finding what can be seen
+const TREE_HEIGHT = 7.5; // a tall tree, for finding what can be seen
 const OPEN_SECONDS = 0.25, CLOSE_SECONDS = 0.5;
 const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop can hide
 
@@ -150,7 +150,7 @@ export class ForestView implements LandView {
     const near: { x: number; z: number; r: number }[] = [];
     for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) {
       if (!this.isStanding(a, b, s)) continue;
-      const tall = (s.kind === 'oak' ? 3.9 : 0.45) * s.size, r = (s.kind === 'oak' ? 2.35 : s.kind === 'bush' ? 0.95 : 0.6) * s.size;
+      const tall = (s.kind === 'oak' ? CROWN : 0.45) * s.size, r = (s.kind === 'oak' ? 2.35 : s.kind === 'bush' ? 0.95 : 0.6) * s.size;
       near.push({ x: s.x - (this.sun.x / this.sun.y) * tall, z: s.z - (this.sun.z / this.sun.y) * tall, r });
     }
     const wide = this.around * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS;
@@ -278,12 +278,12 @@ export class ForestView implements LandView {
   pick(ground: { x: number; z: number }): Scenery | null {
     const across = (x: number, z: number) => x * this.right.x + z * this.right.z, upward = (x: number, z: number) => x * this.up.x + z * this.up.z;
     const px = across(ground.x, ground.z), py = upward(ground.x, ground.z), me = this.open > 0.5 ? this.last?.me : null;
-    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < this.settings.open * 0.8 : false;
+    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < this.settings.open * 0.9 : false;
     let best: Scenery | null = null;
     for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
       if (s.kind === 'rock' || !this.isStanding(chunk.cx, chunk.cz, s)) continue;
       const dx = px - across(s.x, s.z), dy = (py - upward(s.x, s.z)) / this.up.y, big = s.kind === 'oak';
-      const top = !(open && big && me && s.x + s.z > me.x + me.z) && Math.hypot(dx, dy * this.up.y - (big ? 3.9 : 0.45) * s.size * this.up.y) < (big ? 2.2 : 0.85) * s.size;
+      const top = !(open && big && me && s.x + s.z > me.x + me.z) && Math.hypot(dx, dy * this.up.y - (big ? CROWN : 0.45) * s.size * this.up.y) < (big ? 2.2 : 0.85) * s.size;
       const trunk = big && Math.abs(dx) < 0.5 && dy > -0.4 && dy < 3 * s.size;
       if ((top || trunk) && (!best || s.x + s.z > best.x + best.z)) best = s;
     }
