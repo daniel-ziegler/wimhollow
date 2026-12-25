@@ -337,7 +337,7 @@ describe('the base for trying it alone', () => {
   it('is built at once, brings the imps in seconds, and can be played again after a win', () => {
     const m = meadow(), ada = m.join('Ada');
     tryRaid(m.adventure, ada); m.run(0.2);
-    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8, left: { imp: 3 } });
+    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8, left: WAVES[0] });
     expect(m.adventure.thingsOf('wall')).toHaveLength(11);
     m.run(7);
     const wild = new Set(m.seenBy('Ada').map(i => i.id));
