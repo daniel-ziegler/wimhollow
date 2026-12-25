@@ -130,11 +130,11 @@ export interface Garden {
   /** Whether its fence ends at a chest. */
   chest: boolean;
 }
-/** Out of sight of the start, so that you come upon them, in the order they are solved. The flag that you draw with stands in the first unsolved one, and hops on to the next. */
+/** In the order they are solved. The first lies by the road, and the way from each to the next is in grove.ts. The flag that you draw with stands in the first unsolved one, and hops on to the next. */
 export const GARDENS: readonly Garden[] = [
   { id: 'first', board: FIRST, x: 71.8, z: 48, wide: 3.6, deep: 3.8, chest: false },
-  { id: 'second', board: SECOND, x: 76, z: 51.5, wide: 4.2, deep: 4, chest: false },
-  { id: 'thicket', board: THICKET, x: 76, z: 42.4, wide: 7, deep: 7.6, chest: true },
+  { id: 'second', board: SECOND, x: 82.9, z: 39.4, wide: 4.2, deep: 4, chest: false },
+  { id: 'thicket', board: THICKET, x: 95, z: 36.4, wide: 7, deep: 7.6, chest: true },
 ];
 /** How far the garden reaches from its middle. */
 export const reachOf = ({ wide, deep }: Garden) => Math.max(wide, deep) / 2;

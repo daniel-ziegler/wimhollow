@@ -114,6 +114,7 @@ export class Fencing {
     const on = closest(this.fence), next = closest(nextCorners(this.board, this.fence)), was = this.fence.join();
     if (!on && !next) return false;
     if (!this.raid?.pulled) this.raid = null;
+    this.part = null;
     this.drag = { was, at: p, moved: false };
     if (next && (!on || next.off < on.off)) this.fence = [...this.fence, next.c];
     else if (on!.c !== this.fence.at(-1)) this.fence = this.fence.slice(0, this.fence.indexOf(on!.c) + 1);
