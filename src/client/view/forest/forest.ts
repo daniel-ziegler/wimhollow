@@ -143,7 +143,8 @@ export class ForestView implements LandView {
     };
     for (const { kind, x, z } of this.land.objects.values()) add(x + 0.5, z + 0.5, OBJECTS[kind].radius + 0.1);
     for (const thing of this.land.things.values()) {
-      const radius = thingInfo(thing.kind).grid ? 0.6 : solidRadius(thing); // a whole tile, also under an open door
+      // A whole tile, also under an open door. Items keep their spot while they are gone, so that plants don't come and go with them.
+      const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : solidRadius(thing);
       if (radius > 0) add(thing.x, thing.z, radius + 0.1);
     }
     return found;

@@ -96,7 +96,8 @@ export class Adventuring implements App {
   tap(x: number, z: number): boolean {
     if (this.aimed) { this.links.send({ t: 'useItem', item: this.aimed, x, z }); return true; }
     if (this.screens.some(([, screen]) => screen.tap?.(x, z) ?? false)) return true;
-    const thing = this.nearest({ x, z }, 0.7), from = this.game.position;
+    // A tap on the top of something points at the ground behind it, so look a little nearer to the camera too.
+    const { down } = this.view.axes, thing = this.nearest({ x, z }, 0.7) ?? this.nearest({ x: x + down.x * 0.8, z: z + down.z * 0.8 }, 0.7), from = this.game.position;
     if (!thing || Math.hypot(thing.x - from.x, thing.z - from.z) > USE_REACH) return false;
     this.links.send({ t: 'use', id: thing.id });
     return true;
