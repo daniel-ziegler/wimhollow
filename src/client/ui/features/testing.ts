@@ -4,7 +4,32 @@ import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/k
 import { isThingKind, THINGS } from '../../../rules/things';
 import { middleOf, PHASES } from '../../../rules/daytime';
 import { keepTime } from '../../view/sky';
-import { DEV, side, type StartScreen } from './screen';
+import { RESET_WORD } from '../../../rules/features/testing';
+import { DEV, side, type App, type StartScreen } from './screen';
+import './testing.css';
+
+const ALONE = new URLSearchParams(__TRY__ || location.search).has('alone');
+/** Asks before the whole world goes. Everyone loses everything, so it takes a typed word and not only a second press. */
+function resetQuestion(app: App) {
+  const box = document.createElement('dialog');
+  box.id = 'start-over';
+  box.innerHTML = `<form method="dialog">
+    <h2>Reset the whole world?</h2>
+    <p>${ALONE ? 'This is your practice world, so only yours starts over.'
+      : 'This erases <strong>everything, for everyone who plays</strong>, not only for you: every bag, recipe, solved puzzle, plant and building. You can’t undo it in the game, so ask the others first.'}</p>
+    <label>Type ${RESET_WORD} to go ahead<input autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <div class="answers"><button type="button">Keep the world</button><button class="erase" disabled>${ALONE ? 'Start over' : 'Erase it for everyone'}</button></div>
+  </form>`;
+  const input = box.querySelector('input')!, [keep, erase] = box.querySelectorAll('button') as unknown as [HTMLButtonElement, HTMLButtonElement];
+  const typed = () => input.value.trim().toUpperCase() === RESET_WORD;
+  input.addEventListener('input', () => { erase.disabled = !typed(); });
+  keep.addEventListener('click', () => box.close());
+  box.querySelector('form')!.addEventListener('submit', () => { if (typed()) app.ask('testing', { world: RESET_WORD }); });
+  // Keys here are not for the game behind it.
+  box.addEventListener('keydown', e => e.stopPropagation());
+  document.getElementById('hud')!.append(box);
+  return () => { input.value = ''; erase.disabled = true; box.showModal(); };
+}
 
 export const testing: StartScreen = app => {
   if (!DEV) return {};
@@ -42,6 +67,7 @@ export const testing: StartScreen = app => {
   panel.append(
     reset('Reset the fence puzzle', 'gardens', 'The gardens, the path and the chest are closed again.'),
     reset('Reset the cairn puzzle', 'cairns', 'The cairns have toppled again.'),
+    button('Reset the whole world', resetQuestion(app)),
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
     button('Some of everything', () => app.ask('testing', { all: true })),
     ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),

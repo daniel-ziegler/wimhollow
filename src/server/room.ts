@@ -3,6 +3,7 @@
 import { BEAT_MS, MAX_PLAYERS } from '../rules/config';
 import { Adventure } from '../rules/adventure';
 import type { Cleared } from '../rules/land';
+import { asksReset } from '../rules/features/testing';
 import type { WorldMap } from '../rules/map';
 import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
 import { World, type Player } from '../rules/world';
@@ -48,7 +49,8 @@ export class Room {
   private lastSave: number;
 
   constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave,
-    extra?: { save: AdventureSave; testing: boolean; random: () => number }) {
+    /** startOver: makes the whole world new, and calls end() here. */
+    private readonly extra?: { save: AdventureSave; testing: boolean; random: () => number; startOver?: () => void }) {
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
       now, random: extra.random, keep: extra.save,
@@ -162,6 +164,7 @@ export class Room {
         break;
       }
       case 'use': case 'useItem': case 'ask':
+        if (message.t === 'ask' && asksReset(message.feature, message.ask)) { if (this.extra?.testing) this.extra.startOver?.(); break; }
         this.adventure?.receive(player, message);
         break;
       case 'here':
@@ -195,6 +198,13 @@ export class Room {
     });
     this.sendAll({ t: 'joined', player: info(player) }, guest);
     this.adventure?.joined(player);
+  }
+
+  /** For a world that was reset. Everyone comes back in, to the new one. Saves nothing, because that would land in the new world. */
+  end() {
+    const guests = [...this.guests];
+    this.guests.clear();
+    for (const { connection } of guests) try { connection.close(CLOSE.fresh, 'The world was reset'); } catch { /* already closed */ }
   }
 
   private savePlace(guest: Guest) {

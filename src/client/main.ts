@@ -2,6 +2,7 @@ import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
+import { WAS_RESET } from '../rules/features/testing';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone } from './alone';
 import { Connection, type Ending } from './connection';
@@ -21,7 +22,7 @@ const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
   someone: 'Someone is standing there.', full: 'The world is full of things. Remove some first.', gone: 'Nothing to remove there.',
 };
-const ENDINGS: Record<Ending, string> = {
+const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
   elsewhere: 'You joined with this name somewhere else, so this one stopped.',
   idle: 'You were away for a while, so the world let you rest.',
   full: 'The world is full right now. Try again soon.',
@@ -74,7 +75,12 @@ if (alone) {
     connection = new Connection(world, name, {
       message: receive,
       waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
-      ended: why => { online = false; connection = null; hud.show(false); void door.open(ENDINGS[why]); },
+      ended: why => {
+        online = false; connection = null;
+        // A new page, so that nothing of the old world is left on it.
+        if (why === 'fresh') { sessionStorage.setItem('was-reset', 'yes'); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
+        hud.show(false); void door.open(ENDINGS[why]);
+      },
     });
   });
   void door.open();
@@ -84,7 +90,7 @@ function receive(message: ServerMessage) {
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
-    case 'welcome': if (!alone) void reloadIfUpdated(); online = true; hud.notice(''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
+    case 'welcome': if (!alone) void reloadIfUpdated(); online = true; hud.notice(resetNotice()); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
     case 'left': listPeople(); break;
     case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;
@@ -95,6 +101,12 @@ function receive(message: ServerMessage) {
     case 'thing': case 'thingGone': view.forest?.furnished(); break;
     case 'tick': case 'bag': case 'learned': case 'news': break;
   }
+}
+/** What to say to someone whose world was just reset, once. */
+function resetNotice() {
+  if (alone || sessionStorage.getItem('was-reset') === null) return '';
+  sessionStorage.removeItem('was-reset');
+  return WAS_RESET;
 }
 /** After an update everyone reconnects, still running the old page. Fetch the new one, once. */
 async function reloadIfUpdated() {

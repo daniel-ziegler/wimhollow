@@ -9,6 +9,12 @@ import { startOver } from './puzzle';
 import { hurryToad, wakeToad } from './toad';
 import { countAs } from './waves';
 
+/** What someone types to reset the whole world, and what the browser then sends as `world`. The rules can't do that from inside: room.ts and alone.ts do. */
+export const RESET_WORD = 'RESET';
+export const WAS_RESET = 'The world was reset. Everything is new again.';
+/** Whether an `ask` for this feature is that one. */
+export const asksReset = (feature: string, ask: Record<string, unknown>) => feature === 'testing' && ask.world === RESET_WORD;
+
 const LAMP_MS = 60_000, MOST_THINGS = 300;
 
 export const testing: Feature = {
