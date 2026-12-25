@@ -47,10 +47,14 @@ describe('the pull of an attack', () => {
     away.run(100, { dx: 0, dz: -1 });
     expect(away.punch(0)).not.toHaveProperty('pull');
   });
-  it('ends in the same place on the server, and goes further with the sword', () => {
-    for (const { fists, thorn_sword } of [WEAPONS]) fists.moves.forEach((m, i) => expect(thorn_sword.moves[i]!.pull).toBeGreaterThan(m.pull * 2));
+  it('ends in the same place on the server, and goes a little further with the sword', () => {
+    for (const { fists, thorn_sword } of [WEAPONS]) fists.moves.forEach((m, i) => {
+      expect(thorn_sword.moves[i]!.pull).toBeGreaterThan(m.pull);
+      // Even the smash is a small step, and nothing like a dash.
+      expect(thorn_sword.moves[i]!.pull).toBeLessThanOrEqual(0.25);
+    });
     const b = browser(), world = new World(b.game.land.map), ada = world.join('Ada', 0, { ...b.start, facing: 0 });
-    b.fight.boss = { x: b.start.x + 1.5, z: b.start.z + 1.5, radius: 0.5 };
+    b.fight.boss = { x: b.start.x + 1.4, z: b.start.z + 1.4, radius: 0.5 };
     b.punch(Math.PI / 4); b.run(500);
     for (const m of b.sent) if (m.t === 'walk') { const read = parseClientMessage(JSON.stringify(m)); if (read?.t === 'walk') world.receive(ada, read.seq, read.moves); }
     for (let i = 0; i < 12; i++) world.step(STEP_MS);
