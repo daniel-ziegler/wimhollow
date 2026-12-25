@@ -1,0 +1,7 @@
+#raid-try { position: absolute; pointer-events: auto; z-index: 5; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: .7rem; width: min(22rem, calc(100vw - 2rem)); padding: 1.3rem 1.4rem 1rem; border-radius: 1.2rem; background: rgb(24 28 52 / .94); text-align: center; }
+#raid-try[hidden] { display: none; }
+#raid-try strong { font-size: 1.4rem; }
+#raid-try p { margin: 0; }
+#raid-try small { font-size: .88rem; }
+#raid-try .go { font-size: 1.2rem; padding: .8rem 1.8rem; }
+#raid-try button:not(.go) { background: none; color: inherit; text-decoration: underline; box-shadow: none; }

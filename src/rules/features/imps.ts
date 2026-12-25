@@ -2,6 +2,7 @@
 // They live only in memory, because they move all the time. After a restart there are new ones.
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
+import type { Thing } from '../things';
 import type { Player } from '../world';
 import { GARDENS, reachOf } from './puzzle-board';
 
@@ -33,7 +34,12 @@ export interface ImpOrders {
   goal: { x: number; z: number };
   /** How far from the goal it stops to attack it. Usually 1.6. With 0 it only walks there. */
   reach?: number;
-  /** A pounce landed on the goal. */
+  /**
+   * How to get to someone it can't walk straight to. With a `reach` over 0, something has to be broken there first: it
+   * pounces at that, and `bite` is called. null: straight at them.
+   */
+  around?(imp: Imp, who: { x: number; z: number }): { x: number; z: number; reach: number } | null;
+  /** A pounce landed on the goal, or on what `around` said to break. */
   bite?(imp: Imp): void;
   /** People beat it. Not called for removeImp(). */
   died?(imp: Imp): void;
@@ -55,6 +61,8 @@ export interface Imp {
   row: number;
   mad: boolean;
   bitten: boolean;
+  /** What stands in its way to someone, while it pounces at that. */
+  barrier: { x: number; z: number } | null;
   /** Which way round a garden it is going: 1, -1, or 0 when nothing is in the way. */
   side: number;
   home: { x: number; z: number };
@@ -70,6 +78,14 @@ export interface Imp {
 const GARDEN_PEACE = 2.5;
 /** One sent to something that stands closer than that may go there, but still not into the garden. */
 const GARDEN_EDGE = 0.4;
+export interface GardenSpot { x: number; z: number; reach: number }
+/** How near a place is to a fence puzzle: 'in' where no imp ever goes, 'by' where it only goes for something that stands there. */
+export function gardenAt(gardens: readonly GardenSpot[], at: { x: number; z: number }): 'in' | 'by' | null {
+  const gap = Math.min(...gardens.map(g => far(g, at) - g.reach));
+  return gap < GARDEN_EDGE ? 'in' : gap < GARDEN_PEACE ? 'by' : null;
+}
+export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
+  [...things].flatMap(t => { const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : []; });
 
 const KEEP_TRAIL = 700;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
@@ -80,20 +96,20 @@ const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.h
 export class Imps {
   readonly all = new Map<number, Imp>();
   private next = 1;
-  private gardens: { x: number; z: number; reach: number }[] = [];
+  private gardens: GardenSpot[] = [];
 
   /** mayFight: whether an imp may go after someone. bite: a pounce reached someone. */
   constructor(private readonly adventure: Adventure, private readonly mayFight: (p: Player) => boolean, private readonly bite: (p: Player, imp: Imp) => void) {}
 
   private canFight(p: Player) { return this.mayFight(p) && !this.atGarden(p); }
   /** Whether a place is so close to a fence puzzle that imps stay away from it. */
-  atGarden(at: { x: number; z: number }) { return this.gardens.some(g => far(g, at) < g.reach + GARDEN_PEACE); }
+  atGarden(at: { x: number; z: number }) { return gardenAt(this.gardens, at) !== null; }
 
   spawn(x: number, z: number, orders: ImpOrders | null): Imp | null {
     const { land, now } = this.adventure;
     if (!land.isFree(x, z)) return null;
     const imp: Imp = {
-      id: this.next++, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: IMP.hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, side: 0,
+      id: this.next++, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: IMP.hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
       home: { x, z }, stroll: { x, z, until: 0 }, orders, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
@@ -120,12 +136,13 @@ export class Imps {
     if (tough) return;
     imp.facing = angle + Math.PI;
     imp.mad = maddened;
+    imp.barrier = null;
     this.set(imp, dead ? 'dead' : 'hurt');
   }
 
   /** Finds the gardens again. Call it before step(). */
   look() {
-    this.gardens = this.adventure.thingsOf('garden').flatMap(t => { const garden = GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : []; });
+    this.gardens = gardensIn(this.adventure.thingsOf('garden'));
   }
 
   step() {
@@ -165,19 +182,20 @@ export class Imps {
         if (who && far(imp, who) > IMP.lose) who = null;
         imp.target = who?.id ?? null;
         if (!who && !goal) { imp.home = { x: imp.x, z: imp.z }; this.set(imp, 'idle'); break; }
-        const at = who ?? goal!, gap = far(imp, at), reach = who ? IMP.range : imp.orders!.reach ?? 1.6;
+        const via = who && (imp.orders?.around?.(imp, who) ?? null);
+        const at = via ?? who ?? goal!, gap = far(imp, at), reach = via ? via.reach : who ? IMP.range : imp.orders!.reach ?? 1.6;
         if (gap < 0.15) { slow(12); break; }
         turn(this.around(imp, to(at), gap), 9);
-        const crowd = who ? [...this.all.values()].filter(o => o !== imp && o.target === who.id && (o.state === 'wind' || o.state === 'pounce')).length : 0;
+        const crowd = who && !via ? [...this.all.values()].filter(o => o !== imp && o.target === who.id && (o.state === 'wind' || o.state === 'pounce')).length : 0;
         if (gap < reach && t > 300) {
-          if (crowd < IMP.together) { imp.dir = to(at); this.set(imp, 'wind'); break; }
+          if (crowd < IMP.together) { imp.dir = to(at); imp.barrier = via; this.set(imp, 'wind'); break; }
           go(gap < reach * 0.8 ? -1 : 0, imp.facing); // waits for its turn
         } else go(IMP.speed, imp.facing);
         break;
       }
       case 'wind': {
         slow(12);
-        const at = this.target(imp) ?? goal;
+        const at = imp.barrier ?? this.target(imp) ?? goal;
         if (at && t < IMP.wind - IMP.lock) imp.dir += wrap(to(at) - imp.dir) * Math.min(1, STEP * 10);
         imp.facing = imp.dir;
         if (t >= IMP.wind) { imp.bitten = false; this.set(imp, 'pounce'); }
@@ -188,8 +206,9 @@ export class Imps {
         const speed = IMP.leap / (IMP.pounce / 1000);
         imp.vx = Math.sin(imp.dir) * speed; imp.vz = Math.cos(imp.dir) * speed;
         if (imp.bitten) break;
-        for (const p of this.adventure.players.values()) if (this.canFight(p) && this.passes(imp, p, IMP.bite)) { imp.bitten = true; this.bite(p, imp); }
-        if (!imp.bitten && imp.target === null && goal && this.passes(imp, goal, 1)) { imp.bitten = true; imp.orders!.bite?.(imp); }
+        if (imp.barrier && this.passes(imp, imp.barrier, 1)) { imp.bitten = true; imp.orders?.bite?.(imp); break; }
+        for (const p of this.adventure.players.values()) if (this.canFight(p) && this.passes(imp, p, IMP.bite) && this.sees(imp, p)) { imp.bitten = true; this.bite(p, imp); }
+        if (!imp.bitten && !imp.barrier && imp.target === null && goal && this.passes(imp, goal, 1)) { imp.bitten = true; imp.orders!.bite?.(imp); }
         break;
       }
       case 'tired': slow(9); imp.row = 0; imp.mad = false; if (t >= IMP.tired) this.set(imp, 'chase'); break;
@@ -208,6 +227,13 @@ export class Imps {
   private passes(imp: Imp, at: { x: number; z: number }, reach: number) {
     const dx = imp.vx * STEP, dz = imp.vz * STEP, along = Math.max(0, Math.min(1, ((at.x - imp.x) * dx + (at.z - imp.z) * dz) / (dx * dx + dz * dz || 1)));
     return Math.hypot(imp.x + dx * along - at.x, imp.z + dz * along - at.z) < reach;
+  }
+
+  /** Whether no wall stands between them. Walls are thin, so a bite could reach through. */
+  private sees(from: { x: number; z: number }, to: { x: number; z: number }) {
+    const parts = Math.ceil(far(from, to) / 0.1);
+    for (let i = 1; i < parts; i++) if (!this.adventure.land.isFree(from.x + ((to.x - from.x) * i) / parts, from.z + ((to.z - from.z) * i) / parts, 0.01)) return false;
+    return true;
   }
 
   private target(imp: Imp): Player | null {

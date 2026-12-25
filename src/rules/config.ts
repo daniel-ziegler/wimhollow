@@ -9,8 +9,8 @@ export const DASH = {
   /** Milliseconds until a charge is back. */
   recharge: 4000,
   steps: [0.8, 0.7, 0.6, 0.4],
-  /** For this many steps nothing can hurt you. */
-  dodge: 5,
+  /** For this many steps nothing can hurt you. None for now: it may become an upgrade. */
+  dodge: 0,
 } as const;
 export const PLAYER_RADIUS = 0.28; // tiles
 
