@@ -153,9 +153,9 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
         k += shoreGlow(glow, shore);
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
         vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
-        vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; c = mix(c, uGround[dusk ? 7 : 2], bare*.75); c *= 1. + stroke*uBladeStrength;
+        vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; if (dusk) c = mix(c, uGround[7], bare*.75); c *= 1. + stroke*uBladeStrength;
         if (stony(p) > .02) c = slabs(c, p, dusk);
-        vec4 dirt = earth(p, c, stroke); c = mix(c, dirt.rgb, dirt.a);
+        vec4 dirt = earth(p, c, stroke, min(fromPath(p), dusk ? 9. : fromPatch(g.b))); c = mix(c, dirt.rgb, dirt.a);
         c = mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, shore + stroke*.05));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
         o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false, UNMARKED),
@@ -200,7 +200,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
           // The ground's color is only worked out where it shows.
           float rise = c.a < .15 ? 0. : (1. - petal)*(.38*step(vFoot.z, .1 + .1*hash(floor(vUv*230.).xx)) + .3*step(vFoot.z, .06 + .05*hash(floor(vUv*230.).xx + 5.)));
           if (foot.a > .15 || rise > 0.) {
-            g = ground(vGround); bool dusk = hollow(vGround) > .5; vec3 turfy = turf(vGround, 0.); soil = mix(turfy, uGround[dusk ? 7 : 2], smoothstep(.5, .56, g.b)*.75); if (g.g > .01) { vec4 dirt = earth(vGround, soil, 0.); soil = mix(soil, dirt.rgb, dirt.a); } soil = mix(soil, uGround[dusk ? 8 : 3], smoothstep(.2, .17, g.a*8. - 4.));
+            g = ground(vGround); bool dusk = hollow(vGround) > .5; vec3 turfy = turf(vGround, 0.); soil = dusk ? mix(turfy, uGround[7], smoothstep(.5, .56, g.b)*.75) : turfy; if (g.g > .01 || (!dusk && g.b > .01)) { vec4 dirt = earth(vGround, soil, 0., min(fromPath(vGround), dusk ? 9. : fromPatch(g.b))); soil = mix(soil, dirt.rgb, dirt.a); } soil = mix(soil, uGround[dusk ? 8 : 3], smoothstep(.2, .17, g.a*8. - 4.));
             // Its own color rises into the stems, up to an uneven edge.
             c.rgb = mix(c.rgb, soil*.72, rise); foot.rgb = turfy*foot.r + soil*foot.g;
             // Nothing grows on the stones of a path.

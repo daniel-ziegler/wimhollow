@@ -12,7 +12,7 @@ import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
 import { fromPath } from './earth';
 import { makePaint, type Paint } from './paint';
-import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, type Bed, type Solid } from './plants';
+import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
 import { HollowThings } from './hollow-things';
 import { Ripples } from './ripples';
 import { Tread } from './tread';
@@ -295,7 +295,8 @@ export class ForestView implements LandView {
         const at = ((z0 + j) * wide + x0 + i) * 4;
         this.dots[at] = light(near); this.late[at / 4] = light(later);
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
-        this.dots[at + 2] = bareness(x, z) * 255;
+        const bare = bareness(x, z);
+        this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornAt(x, z, bare)) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
         this.dots[at + 3] = Math.min(1, Math.max(0, (this.wild.shore(x, z) + 4) / 8)) * 255;
       }
       // Three.js counts four numbers for each point, also where there is only one.
