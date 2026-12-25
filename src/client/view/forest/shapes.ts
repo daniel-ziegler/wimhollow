@@ -5,12 +5,13 @@ import { boulder } from '../shapes';
 import { ACROSS, DOWN, STAMPS, type Stamp } from './stamps';
 import { STYLE } from './style';
 import { growHollowTrees } from './hollow-trees';
+import { growStump, growTrunk, TRUNK_LOOKS } from './trunks';
 
 /** How high the middle of a treetop is, for a tree of size 1. */
 export const CROWN = 4.4;
 export type Blob = readonly [x: number, y: number, z: number, radius: number];
 /** What a corner belongs to. A treetop's leaves, and the heart behind them, open up when they hide you. The rest never does. */
-const BLOSSOM = -2, LOW_LEAF = -1, HEART = 1, CORE = 1.9, LINE = 3;
+const BLOSSOM = -2, LOW_LEAF = -1, HEART = 1, CORE = 1.9, BARK = 2.2, LINE = 3;
 export const LEAF = 0, WOOD = 2;
 const cell = (name: Stamp) => { const i = STAMPS.indexOf(name); return [i % ACROSS, Math.floor(i / ACROSS)] as const; };
 
@@ -47,6 +48,12 @@ export class Builder {
       const at = new THREE.Vector3().fromBufferAttribute(p, i), way = out.get(key(i))!;
       this.index.push(this.corner(at, LINE, paint(new THREE.Vector3().fromBufferAttribute(n, i), at), way.x, way.y, 0.5, 0.5, way.z));
     }
+  }
+  /** A round trunk, whose light the shader works out. Each corner carries which way it faces. */
+  bark(shape: THREE.BufferGeometry) {
+    const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), first = this.offset.length / 3, index = shape.index!, white = new THREE.Color(1, 1, 1), line = new THREE.Color(STYLE.bark[1]);
+    for (const part of [BARK, LINE]) for (let i = 0; i < p.count; i++) this.corner(new THREE.Vector3().fromBufferAttribute(p, i), part, part === BARK ? white : line, n.getX(i), n.getY(i), 0.5, 0.5, n.getZ(i));
+    for (const from of [first, first + p.count]) for (let i = 0; i < index.count; i++) this.index.push(from + index.getX(i));
   }
   build() {
     const g = new THREE.BufferGeometry();
@@ -92,8 +99,6 @@ function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perArea: numb
   for (const { at, color, part } of cards) b.card(at, part, size * (0.85 + random() * 0.3), random() * 6.283, color);
 }
 
-const trunk = (tall: number, wide: number) => new THREE.CylinderGeometry(wide * 0.6, wide, tall, 8, 1).translate(0, tall / 2, 0);
-
 /** One straight, narrowing piece of a branch. */
 function limb(from: THREE.Vector3, to: THREE.Vector3, wide: number, narrow: number, sides: number) {
   const along = to.clone().sub(from), tall = along.length();
@@ -116,7 +121,8 @@ function branches(b: Builder, blobs: readonly Blob[], random: () => number, wood
   }
 }
 
-export type Shape = 'oak' | 'bush' | 'rock' | 'stump' | 'hollowtree' | 'hollowbush' | 'hollowrock' | 'hollowstump';
+/** An oak is its treetop. The trunk is a shape of its own, so that any trunk can stand under any treetop. */
+export type Shape = 'oak' | 'trunk' | 'bush' | 'rock' | 'stump' | 'hollowtree' | 'hollowbush' | 'hollowrock' | 'hollowstump';
 /** A few versions of each shape, so neighbors differ. */
 export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each version's treetop. */ crowns: { oak: Blob[][]; hollowtree: Blob[][] } } {
   const random = seeded(12), wobble = (n: number) => (random() - 0.5) * n;
@@ -135,8 +141,7 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: R
   const bushBlobs = (): Blob[] => [[0, 0.62, 0, 0.82], [0.66 + wobble(0.2), 0.42, wobble(0.6), 0.56], [-0.6, 0.44, wobble(0.6), 0.58], [wobble(0.4), 0.44, 0.62, 0.56]];
   const shapes = {
     oak: make(4, b => {
-      b.solid(trunk(3.4, 0.42), WOOD, wood);
-      for (let i = 0; i < 4; i++) b.solid(new THREE.ConeGeometry(0.24, 0.8, 5).rotateZ(0.95).translate(-0.36, 0.14, 0).rotateY(i * 1.57 + wobble(0.6)), WOOD, wood);
+      for (let i = 0; i < 4; i++) wobble(1); // keeps the treetops as they were
       const ring = Array.from({ length: 7 }, (_, i): Blob => { const a = i * 0.898 + wobble(0.5), d = 1.4 + wobble(0.4); return [Math.cos(a) * d, CROWN - 0.4 + wobble(1), Math.sin(a) * d, 0.85 + random() * 0.4]; });
       const blobs: Blob[] = [[0, CROWN + 0.2, 0, 1.6], [wobble(1), CROWN + 1.2 + wobble(0.4), wobble(1), 1.15], ...ring];
       crowns.push(blobs);
@@ -144,7 +149,8 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: R
       crown(b, blobs, true, 22, 0.7, random, sun, away);
     }),
     bush: make(5, (b, i) => crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, i > 1 ? new THREE.Color(STYLE.blossoms[i - 2]) : undefined)),
-    rock: make(3, rocks(moss)), stump: make(1, cutTrunk(wood, STYLE.cut)),
+    rock: make(3, rocks(moss)), trunk: make(TRUNK_LOOKS, (b, i) => b.bark(growTrunk(i))),
+    stump: make(TRUNK_LOOKS, (b, i) => { const { bark, cut, inner } = growStump(i), rim = new THREE.Color(STYLE.cutRim), middle = new THREE.Color(STYLE.cut); b.bark(bark); b.solid(cut, CORE, () => rim); b.solid(inner, CORE, () => middle); }),
     hollowtree: hollow.shapes, hollowrock: make(2, rocks(duskMoss)), hollowstump: make(1, cutTrunk(duskWood, STYLE.hollow.cut)),
     hollowbush: make(STYLE.hollow.bushes.length, (b, i) => { const shades = STYLE.hollow.bushes[i]!; crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, undefined, shades, shades[5]); }),
   };
