@@ -5,6 +5,7 @@ import type { Adventure, Note } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Body } from '../land';
 import type { Player } from '../world';
+import { wornBy } from './gear';
 import { addFoe, hurtPlayer, isDown, removeFoe, weaponOf, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wayAround } from './way';
@@ -246,7 +247,7 @@ function sweep(adventure: Adventure, b: Boss, people: Player[], damage: number, 
 /** How far someone walks in a step. */
 const STRIDE = (WALK_SPEED * STEP_MS) / 1000;
 /** Whether someone has more than their fists. */
-const isArmed = (adventure: Adventure, player: Player) => weaponOf(adventure.bag(player)) !== 'fists';
+const isArmed = (adventure: Adventure, player: Player) => weaponOf(wornBy(adventure, player)) !== 'fists';
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
 function rise(adventure: Adventure, b: Boss) {

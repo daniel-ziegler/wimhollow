@@ -5,8 +5,8 @@ import { OBJECTS, type PlacedObject } from './objects';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
 
 export interface Body { x: number; z: number; facing: number }
-/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. */
-export interface Move { dx: number; dz: number; dash?: number }
+/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
+export interface Move { dx: number; dz: number; dash?: number; pull?: readonly [number, number] }
 const GUIDE = 0.2; // tiles in one step, a little less than a step itself
 /** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
 export type Cleared = [chunk: number, low: number, high: number];
@@ -15,7 +15,12 @@ export interface Changes { felled: number[]; cleared: Cleared[] }
 /** tip: it is the end of a wall. */
 interface Circle { x: number; z: number; radius: number; tip?: boolean }
 
-const chunkAt = (map: WorldMap, tx: number, tz: number) => Math.floor(tz / CHUNK) * (map.size / CHUNK) + Math.floor(tx / CHUNK);
+const ACROSS = 16, OUTSIDE = 1000; // chunks along the first forest, whose numbers are in saves
+/** The number of a chunk in `Cleared`. It stays the same when a land gets wider. */
+export const chunkNumber = (cx: number, cz: number) => (cx < ACROSS && cz < ACROSS ? cz * ACROSS + cx : OUTSIDE * (cz + 1) + cx);
+export const chunkOf = (number: number): readonly [cx: number, cz: number] =>
+  number < OUTSIDE ? [number % ACROSS, Math.floor(number / ACROSS)] : [number % OUTSIDE, Math.floor(number / OUTSIDE) - 1];
+const chunkAt = (tx: number, tz: number) => chunkNumber(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK));
 const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 
 /**
@@ -96,7 +101,7 @@ export class Land {
   }
 
   isCleared(tx: number, tz: number) {
-    const [, low, high] = this.cleared.get(chunkAt(this.map, tx, tz)) ?? [0, 0, 0], bit = bitAt(tx, tz);
+    const [, low, high] = this.cleared.get(chunkAt(tx, tz)) ?? [0, 0, 0], bit = bitAt(tx, tz);
     return ((bit < 32 ? low : high) >>> (bit % 32) & 1) === 1;
   }
 
@@ -105,7 +110,7 @@ export class Land {
     const changed = new Set<Cleared>(), { size } = this.map;
     for (let z = Math.max(0, tz - 1); z <= Math.min(size - 1, tz + 1); z++) for (let x = Math.max(0, tx - 1); x <= Math.min(size - 1, tx + 1); x++) {
       if (this.isCleared(x, z) || this.map.tiles[this.key(x, z)] !== 'grass') continue;
-      const chunk = chunkAt(this.map, x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
+      const chunk = chunkAt(x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
       const half = bit < 32 ? 1 : 2;
       bits[half] = (bits[half] | (1 << (bit % 32))) >>> 0;
       this.cleared.set(chunk, bits);
@@ -189,7 +194,7 @@ export class Land {
   /** One step of a person, who honey slows down and who big creatures stop. Enemies use walk() and mind neither. */
   stride(body: Body, move: Move) {
     const pace = !move.dash && this.isSticky(body) ? STICKY / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
-    this.walk(body, pace === 1 ? move : { dx: move.dx * pace, dz: move.dz * pace });
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace });
     this.keepOut(body);
   }
 
@@ -211,6 +216,12 @@ export class Land {
 
   /** One step of walking. Changes the body. */
   walk(body: Body, move: Move) {
+    if (move.pull) {
+      // Also in pieces. It never turns anyone.
+      const [x, z] = move.pull, { facing } = body, far = Math.hypot(x, z) / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far);
+      for (let i = 0; i < pieces; i++) this.walk(body, { dx: x / Math.hypot(x, z) * far / pieces, dz: z / Math.hypot(x, z) * far / pieces });
+      body.facing = facing;
+    }
     const length = Math.hypot(move.dx, move.dz);
     if (length < 0.01) return;
     if (move.dash) {

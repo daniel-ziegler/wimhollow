@@ -1,9 +1,11 @@
 // The bar of nine items, the full-screen bag with its recipes, and the list of what you still gather for the recipes you chose.
 import { arrange, EMPTY_BAR, MOST_CHOSEN, SLOTS, type Bar, type Packed } from '../../../rules/features/bag';
 import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
 import { picture, SATCHEL } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
+import { gearSlots, slotFor } from './gear';
 import './bag.css';
 import { DEV, side, type StartScreen } from './screen';
 
@@ -60,7 +62,13 @@ export const bag: StartScreen = app => {
   /** Every recipe that was known when this was last drawn, and the ones whose card still has to come up. */
   let known = new Set<RecipeId>(), cards: RecipeId[] = [], cardAt = 0;
   const leaves = new Leaves(), card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); cardAt = performance.now() + CARD_NEXT_MS; draw(); });
-  hud.append(card.element, leaves.front);
+  /** Things you were just given, which are shown before any card. */
+  let gifts: ItemId[] = [], landed: ItemId | null = null;
+  const slotOf = (item: ItemId) => (bar.includes(item) ? hotbar.querySelector(`[data-slot="${bar.indexOf(item)}"]`) : null);
+  const gift = new Gift(leaves, item => slotOf(item) ?? satchel, item => { landed = item; cardAt = performance.now() + CARD_NEXT_MS; draw(); });
+  /** Whether an item's slot still looks empty, because the item is on its way there. */
+  const comes = (item: ItemId) => !open && (gift.item === item || gifts.includes(item)) && count(item) === 1;
+  hud.append(gift.element, card.element, leaves.front);
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
   /** Whether something else fills the screen. */
@@ -96,8 +104,8 @@ export const bag: StartScreen = app => {
     if (pockets) pockets.scrollTop = scroll;
   };
   const count = (item: ItemId) => game.bag[item] ?? 0;
-  const slots = () => `<div class="strap">${bar.map((item, i) => {
-    const is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked'].filter(Boolean).join(' ');
+  const slots = () => `<div class="strap">${bar.map((kept, i) => {
+    const item = kept && comes(kept) ? null : kept, is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed'].filter(Boolean).join(' ');
     return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : ''}</button>`;
   }).join('')}</div>`;
   const needs = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
@@ -109,9 +117,9 @@ export const bag: StartScreen = app => {
   function items() {
     const mine = listItems(game.bag).filter(([item]) => itemInfo(item).group === group);
     return `<nav aria-label="Kinds of items">${Object.entries(GROUPS).map(([id, name]) => `<button type="button" data-at="group-${id}" data-group="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === group}">${ICONS[id as Group]}</button>`).join('')}</nav>
-      <section><h2>${GROUPS[group]}</h2><div class="pockets">${mine.map(([item, n]) => {
+      <section class="with-gear"><h2>${GROUPS[group]}</h2>${gearSlots(game.worn, picked?.item ?? null)}<div class="pockets">${mine.map(([item, n]) => {
         const at = bar.indexOf(item);
-        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}</button>`;
+        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
       }).join('')}${empty(mine.length, POCKETS)}</div></section>`;
   }
   function recipes() {
@@ -121,7 +129,7 @@ export const bag: StartScreen = app => {
       return `<button type="button" class="pocket ${on ? 'chosen' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-pressed="${on}">${mark ? GLOW : ''}${picture(makes, true)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Selected</em>' : ''}</button>`;
     }).join('')}${empty(known.length, RECIPE_POCKETS)}</div></section>`;
   }
-  const hint = () => note || (picked ? `Choose a slot for ${ITEMS[picked.item].name}.`
+  const hint = () => note || (picked ? slotFor(picked.item) ? `Choose the lit slot to wear the ${ITEMS[picked.item].name}.` : `Choose a slot for ${ITEMS[picked.item].name}.`
     : page === 'recipes' ? (game.recipes.size ? `${chosen.length} of ${MOST_CHOSEN} selected` : 'You don’t know any recipes yet.')
     : listItems(game.bag).length ? touch ? 'Tap an item, then a slot.' : 'Drag an item to one of your nine slots.' : 'Your bag is empty.');
 
@@ -166,7 +174,8 @@ export const bag: StartScreen = app => {
     looked = false; arriving = value && isNew.length > 0;
     if (arriving) page = 'recipes';
     satchel.classList.remove('landed');
-    open = value; picked = null; shown = null; note = ''; drop();
+    if (value) gift.hide();
+    open = value; landed = null; picked = null; shown = null; note = ''; drop();
     pack.hidden = !open;
     // Nothing behind the bag can be reached with the Tab key.
     for (const other of hud.children) if (other !== pack && other !== ghost && other !== leaves.front) (other as HTMLElement).inert = open;
@@ -182,6 +191,8 @@ export const bag: StartScreen = app => {
     if (hand !== null && bar[hand] !== held) take(null);
     app.ask('bag', { item, slot, swap });
   }
+  /** Puts an item on, if it belongs in that slot. */
+  function wear(item: ItemId, slot: string) { if (slotFor(item) === slot) app.ask('gear', { wear: item }); }
   /** Takes a slot in hand, or puts it away if it was in hand already. */
   function take(slot: number | null) {
     const item = slot === null ? null : bar[slot] ?? null;
@@ -214,7 +225,10 @@ export const bag: StartScreen = app => {
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (isRecipeId(data.recipe)) { shown = data.recipe; if (!touch) { choose(data.recipe); return; } }
     else if (isItemId(data.item)) picked = picked?.item === data.item ? null : { item: data.item, from: null };
-    else if (data.slot) {
+    else if (data.wear) {
+      if (picked) wear(picked.item, data.wear); else if (Object.values(game.worn).some(item => item && slotFor(item) === data.wear)) app.ask('gear', { off: data.wear });
+      picked = null;
+    } else if (data.slot) {
       const slot = Number(data.slot), item = bar[slot] ?? null;
       if (picked) { move(picked.item, slot, picked.from !== null); picked = null; } else if (item) picked = { item, from: slot };
     } else { picked = null; if (touch) shown = null; }
@@ -237,7 +251,7 @@ export const bag: StartScreen = app => {
     const from = data.slot ? Number(data.slot) : null, item = from === null ? data.item : bar[from];
     if (isItemId(item)) drag = { item, from, id: e.pointerId, x: e.clientX, y: e.clientY, moving: false };
   });
-  const slotAt = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#bag [data-slot]') ?? null;
+  const slotAt = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#bag :is([data-slot], [data-wear])') ?? null;
   const light = (slot: HTMLElement | null) => { for (const s of pack.querySelectorAll('.slot')) s.classList.toggle('over', s === slot); };
   addEventListener('pointermove', e => {
     if (drag?.id !== e.pointerId) return;
@@ -259,7 +273,7 @@ export const bag: StartScreen = app => {
     if (!moving) return;
     swallow = true; // The click that follows a drag means nothing.
     setTimeout(() => { swallow = false; });
-    if (slot) move(item, Number(slot.dataset.slot), from !== null); else if (from !== null) move(null, from);
+    if (slot?.dataset.wear) wear(item, slot.dataset.wear); else if (slot) move(item, Number(slot.dataset.slot), from !== null); else if (from !== null) move(null, from);
     draw();
   });
   addEventListener('pointercancel', e => { if (drag?.id === e.pointerId) { drop(); draw(); } });
@@ -267,7 +281,7 @@ export const bag: StartScreen = app => {
   addEventListener('keydown', e => { if (open && !/^(KeyI|Escape|Digit[1-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation(); }, true);
 
   return {
-    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; old = null; known = new Set(game.recipes); cards = []; card.hide(); app.hold(null); show(false); },
+    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; old = null; known = new Set(game.recipes); cards = []; card.hide(); gifts = []; gift.hide(); landed = null; app.hold(null); show(false); },
     changed() {
       for (const id of game.recipes) if (!known.has(id)) { known.add(id); bringUp(id, CARD_AFTER_MS); }
       const item = hand === null ? null : bar[hand] ?? null;
@@ -278,6 +292,8 @@ export const bag: StartScreen = app => {
       draw();
     },
     news(news) {
+      const { got } = news as { got?: unknown };
+      if (isItemId(got)) { gifts.push(got); cardAt = performance.now() + CARD_AFTER_MS; draw(); return; }
       if (!('bar' in (news as object))) return;
       const packed = news as Packed;
       ({ bar, chosen } = packed);
@@ -286,11 +302,11 @@ export const bag: StartScreen = app => {
     },
     frame(now, elapsed) {
       const seconds = Math.min(0.05, elapsed / 1000);
-      if (cards.length && !card.open) {
+      if ((gifts.length || cards.length) && !card.open && gift.item === null) {
         if (busy()) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
-        else if (now >= cardAt) card.show(cards.shift()!);
+        else if (now >= cardAt) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.shift()!); }
       }
-      card.frame(seconds); leaves.frame(seconds);
+      gift.frame(seconds); card.frame(seconds); leaves.frame(seconds);
     },
     key(code) {
       if (code === 'KeyI') { show(!open); return true; }

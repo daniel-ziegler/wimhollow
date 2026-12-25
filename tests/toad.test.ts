@@ -20,6 +20,7 @@ function start(away: number, luck = 0.5) {
     tell: (m: ServerMessage, to) => { if (m.t === 'news' && m.feature === 'toad') heard.push([m.news as unknown as ToadNews, to]); if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) hurts.push((m.news as { health: number }).health); if (m.t === 'say') said.push(m.text); },
   }, true);
   const at = OPEN.spawn, ada = world.join('Ada', 0, { x: at.x, z: at.z + away, facing: 0 });
+  adventure.give(ada, { leather_boots: 1 });
   wakeToad(adventure, at, true);
   let seq = 0;
   const step = (count = 1, move?: { dx: number; dz: number; dash?: number }) => { for (let i = 0; i < count; i++) { now += STEP_MS; if (move) world.receive(ada, ++seq, [move]); world.step(STEP_MS); adventure.step(); } };
@@ -240,7 +241,7 @@ describe.each(LIVES)('the Wartlock at home on %s', name => {
     const world = new World(land), heard: ToadNews[] = [], hurts: number[] = [], notes = new Map<string, unknown>(), skip = () => {};
     let now = start, seq = 0;
     const adventure = new Adventure(world, saved, {
-      now: () => now, random: () => 0.5, cleared: skip, felled: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (k, v) => { notes.set(k, v); } },
+      now: () => now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (k, v) => { notes.set(k, v); } },
       tell: m => { if (m.t === 'news' && m.feature === 'toad') heard.push(m.news as unknown as ToadNews); if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) hurts.push((m.news as { health: number }).health); },
     }, true);
     const ada = world.join('Ada', 0, { x: HOME.x, z: HOME.z - away, facing: 0 });

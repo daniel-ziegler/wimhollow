@@ -1,6 +1,7 @@
 // The cairn puzzle, in the Mushroom Hollow. Everyone sees the same stones, and anyone can move them.
-// See cairn-stones.ts for its rules. What it opens is not decided yet.
-import { PLACES } from '../hollow';
+// See cairn-stones.ts for its rules. Finishing it teaches everyone the sword.
+import { placesIn, type Spot } from '../hollow';
+import type { WorldMap } from '../map';
 import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
 import { after, allowed, isWon, MOST_MOVES, movesText, readMoves, STEPS, type Move } from './cairn-stones';
@@ -8,14 +9,18 @@ import type { Feature } from './feature';
 
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
 const RIGHT = [0.7431, -0.6691] as const, DOWN = [0.6691, 0.7431] as const;
-/** Where the piles stand: near the front of their open ground, with the finished cairns this far behind. */
-export const CAIRNS = { x: PLACES.cairns.x + 1.1 * DOWN[0], z: PLACES.cairns.z + 1.1 * DOWN[1], apart: 1.42, back: 2.3 } as const;
+/** How far apart the piles stand, and how far behind them the finished cairns. */
+export const CAIRNS = { apart: 1.42, back: 2.3 } as const;
+/** The middle of the piles, near the front of their open ground. Only land with the Hollow has room for them. The thing called `cairns` stands there. */
+export function cairnsSpot({ wild }: WorldMap): Spot | null {
+  return wild?.hollowAt ? beside(placesIn(wild.hollowAt).cairns, 0, 1.1) : null;
+}
 /** Enemies and buildings stay this far from the middle, so that people can think in peace. */
 export const CAIRNS_REACH = 4;
 /** A point beside the middle of the piles, in tiles across and down the screen. */
-export const beside = (across: number, down: number) => ({ x: CAIRNS.x + across * RIGHT[0] + down * DOWN[0], z: CAIRNS.z + across * RIGHT[1] + down * DOWN[1] });
-export function fromMiddle(x: number, z: number) {
-  const dx = x - CAIRNS.x, dz = z - CAIRNS.z;
+export const beside = (middle: Spot, across: number, down: number): Spot => ({ x: middle.x + across * RIGHT[0] + down * DOWN[0], z: middle.z + across * RIGHT[1] + down * DOWN[1] });
+export function fromMiddle(middle: Spot, x: number, z: number) {
+  const dx = x - middle.x, dz = z - middle.z;
   return { across: dx * RIGHT[0] + dz * RIGHT[1], down: dx * DOWN[0] + dz * DOWN[1] };
 }
 /** How far across the middle each slab lies. The fourth only rises for the last step. */
@@ -24,9 +29,9 @@ export const slabAcross = (slab: number) => (slab - 1.5) * CAIRNS.apart;
 const REACH = 9; // tiles from the middle
 const cairnsIn = (adventure: Adventure): Thing | undefined => adventure.thingsOf('cairns')[0];
 /** Lays the slabs that this step needs. */
-function laySlabs(adventure: Adventure, step: number) {
+function laySlabs(adventure: Adventure, middle: Spot, step: number) {
   for (let slab = adventure.thingsOf('cairn_slab').length; slab < STEPS[step]!.spots.length; slab++) {
-    const { x, z } = beside(slabAcross(slab), 0);
+    const { x, z } = beside(middle, slabAcross(slab), 0);
     adventure.add('cairn_slab', x, z);
   }
 }
@@ -41,12 +46,14 @@ const isMove = (value: unknown): value is Move => Array.isArray(value) && value.
 
 export const cairns: Feature = {
   open(adventure) {
-    // Only land with the Hollow has room for them.
-    if (cairnsIn(adventure) || !adventure.land.map.wild?.hollow) return;
-    adventure.add('cairns', CAIRNS.x, CAIRNS.z);
-    laySlabs(adventure, 0);
+    const middle = cairnsSpot(adventure.land.map), built = cairnsIn(adventure);
+    // Finished before it taught anything.
+    if (built?.state.solved) adventure.learn('thorn_sword');
+    if (built || !middle) return;
+    adventure.add('cairns', middle.x, middle.z);
+    laySlabs(adventure, middle, 0);
     for (let across = -4; across <= 4; across++) for (let down = -4; down <= 2; down++) {
-      const { x, z } = beside(across, down);
+      const { x, z } = beside(middle, across, down);
       adventure.clearGround(x, z);
     }
   },
@@ -64,11 +71,13 @@ export const cairns: Feature = {
     if (!isMove(move) || moves.length >= MOST_MOVES || !allowed(after(now, moves), move)) return;
     moves.push(move);
     if (!isWon(after(now, moves))) adventure.change(thing, { moves: movesText(moves) });
-    else if (thing.state.step === STEPS.length - 1) adventure.change(thing, { moves: movesText(moves), solved: true });
-    else {
+    else if (thing.state.step === STEPS.length - 1) {
+      adventure.change(thing, { moves: movesText(moves), solved: true });
+      adventure.learn('thorn_sword');
+    } else {
       const next = Number(step) + 1;
       adventure.change(thing, { step: next, moves: '' });
-      laySlabs(adventure, next);
+      laySlabs(adventure, thing, next);
     }
   },
 };

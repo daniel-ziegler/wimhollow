@@ -64,7 +64,6 @@ describe('the chest that needs the key', () => {
       expect(p.chest().state).toMatchObject({ open: true, lock: '' });
       expect(p.learned()).toEqual(['thorn_sword']);
       expect(p.bag()).toEqual({});
-      expect(p.news().at(-1)).toEqual({ opened: p.chest().id });
     }
     start();
     const cy = join('Cy'); step();

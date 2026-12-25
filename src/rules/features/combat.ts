@@ -1,9 +1,10 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
-import { STEP_MS, WALK_SPEED } from '../config';
-import type { Items } from '../items';
+import { PULL, STEP_MS, WALK_SPEED } from '../config';
+import type { Worn } from '../items';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { wornBy } from './gear';
 import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 import { IMP_KIND_IDS, IMP_KINDS, kindOf, type ImpKind } from './kinds';
@@ -17,26 +18,29 @@ export interface Weapon {
   most: number;
   /** How many more hearts it gives while you have it. */
   hearts: number;
+  /** An attack pulls you toward an enemy whose edge is at most this far away, in tiles. */
+  from: number;
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
-   * reach: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before. */
-  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; reach?: number; charges?: boolean }[];
+   * reach: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
+   * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. */
+  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; charges?: boolean }[];
 }
 /** Every number about hitting. A foe with armor takes that much off each hit. */
 export const WEAPONS = {
-  fists: { reach: 1, arc: 1.35, most: 1, hearts: 0, moves: [
-    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9 },
-    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9 },
-    { time: 460, contact: 135, damage: 2, stagger: 1, push: 2 },
+  fists: { reach: 1, arc: 1.35, most: 1, hearts: 0, from: 1.8, moves: [
+    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.2 },
+    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.2 },
+    { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.3 },
   ] },
-  thorn_sword: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, moves: [
-    { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.6 },
-    { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.7 },
-    { time: 870, contact: 480, damage: 12, stagger: 20, push: 5.25, reach: 1.75, charges: true },
+  thorn_sword: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 3, moves: [
+    { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.6, pull: 0.6 },
+    { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.7, pull: 0.6 },
+    { time: 870, contact: 480, damage: 12, stagger: 20, push: 5.25, pull: 1.1, reach: 1.75, charges: true },
   ] },
 } as const satisfies Record<string, Weapon>;
 export type WeaponName = keyof typeof WEAPONS;
-/** The best weapon in a bag. */
-export const weaponOf = (bag: Readonly<Items>): WeaponName => (bag.thorn_sword ? 'thorn_sword' : 'fists');
+/** What someone fights with. */
+export const weaponOf = ({ weapon }: Worn): WeaponName => (weapon === 'thorn_sword' ? weapon : 'fists');
 
 export const HERO = {
   health: FIRST_HEALTH,
@@ -53,6 +57,8 @@ const BACK = 60_000, APART = 5, FROM_TREES = 3.6;
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
+/** The sliders in dev mode can make attacks pull this many times as far. */
+export const MOST_PULL = 2;
 /** A bite is decided this many steps after it touches you, so that a dodge you made in time on your screen counts. */
 const MERCY = 3;
 const STRIDE = WALK_SPEED * STEP_MS / 1000;
@@ -62,7 +68,7 @@ interface Hero {
   health: number; most: number; safeUntil: number; downUntil: number; healAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
-  /** Which way they last punched, and where. They look there until they walk on. */
+  /** Which way they last punched, and where. They look there until they walk on, or with a mouse until the blow is over. */
   look: { dir: number; x: number; z: number } | null;
   /** How many dashes were seen. A new one cuts a punch short. */
   dashes: number;
@@ -92,7 +98,7 @@ class Fight {
   constructor(private readonly adventure: Adventure) {
     this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind }); },
       (p, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push),
-      p => { const { look } = this.hero(p); return look && Math.hypot(p.x - look.x, p.z - look.z) < 0.1 ? look.dir : p.facing; });
+      p => { const { look, free } = this.hero(p); return look && (p.face === null ? Math.hypot(p.x - look.x, p.z - look.z) < 0.1 : adventure.now < free) ? look.dir : p.facing; });
   }
 
   /** By name, so that leaving and coming back doesn't heal you. */
@@ -106,7 +112,7 @@ class Fight {
   private own(player: Player): number { return Number(this.adventure.recall(`combat:health:${this.adventure.key(player)}`) ?? HERO.health); }
   /** With what their weapon adds. */
   private most(player: Player): number {
-    return nextHealth(this.own(player), WEAPONS[weaponOf(this.adventure.bag(player))].hearts);
+    return nextHealth(this.own(player), WEAPONS[weaponOf(wornBy(this.adventure, player))].hearts);
   }
   /** Sees whether their greatest health has changed. A new heart is full, and one that goes takes only what no longer fits. */
   private measure(player: Player) {
@@ -145,9 +151,10 @@ class Fight {
   }
 
   private look(player: Player) {
-    const { adventure } = this, { now } = adventure, hero = this.hero(player), weapon = weaponOf(adventure.bag(player));
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), weapon = weaponOf(wornBy(adventure, player));
     if (weapon !== hero.weapon) { hero.weapon = weapon; adventure.news('combat', { armed: player.id, weapon }); }
     this.measure(player);
+    if (hero.look && now < hero.free) { hero.look.x = player.x; hero.look.z = player.z; }
     if (hero.downUntil) {
       hero.blow = null;
       if (now < hero.downUntil) return;
@@ -189,8 +196,15 @@ class Fight {
     return true;
   }
 
-  punch(player: Player, dir: number, seen: number) {
-    const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(adventure.bag(player)), weapon: Weapon = WEAPONS[name];
+  /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
+  layDown(player: Player, sleep: number, calm: number) {
+    const { now } = this.adventure, hero = this.hero(player);
+    hero.free = now + sleep; hero.safeUntil = now + sleep + calm; hero.move = -1; hero.blow = null; hero.bites = [];
+  }
+
+  /** pull: how far their browser pulls them with it, along x and z. Those steps are still on their way. */
+  punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0]) {
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
     // Presses can arrive unevenly, so one may come a little early.
     if (hero.downUntil || now < hero.free - 120) return;
     hero.move = now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
@@ -200,15 +214,19 @@ class Fight {
     hero.healAt = Math.max(hero.healAt, now + HERO.rest);
     adventure.news('combat', { swing: player.id, dir: tidy(dir), move: hero.move, weapon: name });
     if (move.charges) hero.blow = { at: now + move.contact, dir, seen: seen + move.contact, weapon, move };
-    else this.strike(player, dir, seen, weapon, move);
+    else {
+      const from = { x: player.x, z: player.z, facing: 0 };
+      if (Math.hypot(...pull) <= Math.min(PULL.step * 3, move.pull * MOST_PULL)) adventure.land.walk(from, { dx: 0, dz: 0, pull });
+      this.strike(player, dir, seen, weapon, move, from);
+    }
   }
 
   /** Hits whatever is in reach. seen: the moment that the player saw as they did it. */
-  private strike(player: Player, dir: number, seen: number, weapon: Weapon, move: Weapon['moves'][number]) {
+  private strike(player: Player, dir: number, seen: number, weapon: Weapon, move: Weapon['moves'][number], from: { x: number; z: number } = player) {
     const { adventure } = this, { now } = adventure, long = move.reach ?? weapon.reach;
     const when = Math.min(now, Math.max(now - LATE, seen));
     const reached = (at: { x: number; z: number }, radius: number, hit: () => void, wide = 0) => {
-      const dx = at.x - player.x, dz = at.z - player.z, gap = Math.hypot(dx, dz) - radius;
+      const dx = at.x - from.x, dz = at.z - from.z, gap = Math.hypot(dx, dz) - radius;
       return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= weapon.arc + wide || gap < 0.14) ? [{ gap, hit }] : [];
     };
     [
@@ -295,6 +313,8 @@ export const hurtPlayer = (adventure: Adventure, player: Player, damage: number,
 export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
 /** Whether someone is knocked out, so that enemies leave them alone. */
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
+/** Someone falls asleep on the ground, and enemies leave them alone. */
+export const layDown = (adventure: Adventure, player: Player, sleep: number, calm: number) => { fightIn(adventure).layDown(player, sleep, calm); };
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };
@@ -302,8 +322,9 @@ export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },
   joined(adventure, player) { fightIn(adventure).joined(player); },
-  ask(adventure, player, { punch, seen }) {
+  ask(adventure, player, { punch, seen, pull }) {
     if (typeof punch !== 'number' || !Number.isFinite(punch) || typeof seen !== 'number' || !Number.isFinite(seen)) return;
-    fightIn(adventure).punch(player, wrap(punch), seen);
+    const far = Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) ? [pull[0] as number, pull[1] as number] as const : undefined;
+    fightIn(adventure).punch(player, wrap(punch), seen, far);
   },
 };

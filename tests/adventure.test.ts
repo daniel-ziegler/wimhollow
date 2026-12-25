@@ -50,7 +50,7 @@ describe('bags and recipes', () => {
     expect(ben.last('bag')!.bag).toEqual({ stone: 1 });
     expect(ben.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'builders_wand' }]);
     start();
-    expect(join('ADA').last('welcome')!.adventure).toMatchObject({ bag: { branch: 2 }, recipes: ['builders_wand'] });
+    expect(join('ADA').last('welcome')!.adventure).toMatchObject({ bag: { branch: 2 }, recipes: ['builders_wand', 'workbench'] });
     const again = join('Ben');
     expect(again.last('welcome')!.adventure!.bag).toEqual({ stone: 1 });
     again.ask({ empty: true });

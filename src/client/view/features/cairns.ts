@@ -152,22 +152,26 @@ const spark = () => bare(part(new THREE.OctahedronGeometry(0.07), golds[3]));
 interface Going { from: THREE.Vector3; to: THREE.Vector3; small: [from: number, to: number]; began: number; ms: number; arc: number }
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
-const at = (across: number, y: number, down: number) => { const { x, z } = beside(across, down); return new THREE.Vector3(x, y, z); };
 const UPRIGHT = new THREE.Vector3(0, 1, 0), LEAN = new THREE.Vector3(0.6691, 0, 0.7431);
 function place(p: THREE.Vector3, size: number, tall = 1, wide = 1, lean = 0) {
   const turn = new THREE.Quaternion().setFromAxisAngle(LEAN, lean).multiply(new THREE.Quaternion().setFromAxisAngle(UPRIGHT, FACING_YOU));
   return new THREE.Matrix4().compose(p, turn, new THREE.Vector3(size * wide, size * tall, size * wide));
 }
 
-function live(game: { land: { things: ReadonlyMap<number, { kind: string }> } }): Scene {
+function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: number; z: number }> } }): Scene {
   const group = new THREE.Group(), add = (b: Batch) => { group.add(b.group); return b; };
   const shapes = new Map<string, Batch>(), batch = (key: string, make: () => Batch) => { let b = shapes.get(key); if (!b) shapes.set(key, b = add(make())); return b; };
-  // Where the lifted stones may land: pale, or gold where they would lock.
+  // Where the lifted stones may land: pale, or gold where they would lock or finish a cairn.
   const chalk = [0xfff3c0, golds[1]].map((color, gold) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: gold ? 0.75 : 0.42, depthWrite: false }));
   const ghosts = RADIUS.slice(1).map((_, i) => chalk.map(paint => { const mesh = new THREE.InstancedMesh(rough(0, i + 1), paint, 4); mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2; group.add(mesh); return mesh; }));
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.7, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[3], transparent: true, depthWrite: false }));
   group.add(ring);
+  // An empty slab glows while a whole cairn stands on other stones and needs one of its own.
+  const calls = new THREE.InstancedMesh(new THREE.RingGeometry(0.4, 0.55, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[2], transparent: true, depthWrite: false }), 4);
+  calls.count = 0; calls.frustumCulled = false; group.add(calls);
   const going = new Map<number, Going>(), alight = new Set<number>();
+  let middle = { x: 0, z: 0 };
+  const at = (across: number, y: number, down: number) => { const { x, z } = beside(middle, across, down); return new THREE.Vector3(x, y, z); };
   let step = -1, stepAt = 0, solvedAt = 0, wasSolved: boolean | null = null;
 
   /** Where a finished cairn stands, in front of its slate. */
@@ -177,8 +181,10 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string }> } })
     group,
     welcome() { step = -1; wasSolved = null; },
     frame(now) {
-      group.visible = [...game.land.things.values()].some(t => t.kind === 'cairns');
-      if (!group.visible) return;
+      const thing = [...game.land.things.values()].find(t => t.kind === 'cairns');
+      group.visible = thing !== undefined;
+      if (!thing) return;
+      middle = thing;
       const { shown, held, hover, drag, acts, board, solved } = stacking;
       if (step !== stacking.step) { stepAt = step < 0 ? -1e9 : now; step = stacking.step; going.clear(); alight.clear(); }
       if (solved && wasSolved === false) solvedAt = now;
@@ -243,6 +249,10 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string }> } })
         for (let n = 0; n < 9; n++) { const a = n * 0.698, far = 0.4 + s * 0.75; show('spark', place(new THREE.Vector3(g.to.x + Math.cos(a) * far, g.to.y + 0.15 + Math.sin(s * Math.PI) * 0.4 + (n % 3) * 0.1, g.to.z + Math.sin(a) * far), 1.2 * (1 - s) + 0.001)); }
       }
 
+      calls.count = 0;
+      if (stacking.perched.length) shown.spots.forEach((pile, i) => { if (!pile.length) calls.setMatrixAt(calls.count++, new THREE.Matrix4().setPosition(at(slabAcross(i), SLAB + 0.02, 0))); });
+      calls.instanceMatrix.needsUpdate = true; calls.material.opacity = 0.65 + Math.sin(now / 260) * 0.3;
+
       for (const key of new Set([...shapes.keys(), ...lists.keys()])) {
         const [kind, a, b] = key.split(' '), which = Number(a), size = Number(b);
         batch(key, () => kind === 'spark' ? new Batch(spark(), true) : kind === 'slate' ? new Batch(slate(which, size)) : kind === 'dull' ? new Batch(join([...stone(which, size), ...carved(which, size, MARKS[which]!.dull)]))
@@ -253,7 +263,7 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string }> } })
       ghosts.forEach((pair, i) => pair.forEach((mesh, gold) => {
         let n = 0;
         if (held && lifted !== undefined && sizeOf(lifted) === i + 1) shown.spots.forEach((pile, slabNumber) => {
-          const lock = locks(lifted, pile.at(-1));
+          const lock = locks(lifted, pile.at(-1)) || (!pile.length && held.count === board.sizes);
           if (lock !== (gold === 1) || !allowed(shown, [held.from, held.count, slabNumber])) return;
           mesh.setMatrixAt(n++, place(at(slabAcross(slabNumber), SLAB + heights([...pile, lifted]).at(-1)! + 0.01, 0), 1.01 + Math.sin(now / 220) * 0.015));
         });
