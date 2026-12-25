@@ -10,4 +10,4 @@ import { storage } from './storage';
 import { testing } from './testing';
 import { waves } from './waves';
 
-export const FEATURE_SCREENS: { readonly [F in FeatureName | 'bag']?: StartScreen } = { bag, crafting, building, combat, puzzle, storage, waves, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { bag, crafting, building, combat, puzzle, storage, waves, testing };

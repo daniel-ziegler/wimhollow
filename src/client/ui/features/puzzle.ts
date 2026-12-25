@@ -1,27 +1,33 @@
 // The hand that draws the fence. Come close and the view moves in. Then drag the red flag. There is no text.
-import { GARDEN, toBoard, toLand } from '../../../rules/features/puzzle-board';
-import { fencing, type Spot } from '../../fencing';
+import { reachOf, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
+import { FENCINGS, type Fencing, type Spot } from '../../fencing';
 import './puzzle.css';
 import type { StartScreen } from './screen';
 
-const COME = 5.4, GO = 6; // tiles from the middle of the garden
-const LINGER_MS = 4500; // how long the view stays once it's solved
+const COME = 1.6, GO = 2.2; // tiles from the edge of a garden
 const SEND_MS = 120;
-/** The garden with its chest, which stands on the right. */
-const VIEW = { ...toLand([555, 500]), wide: GARDEN.wide + 1.9, deep: GARDEN.deep + 0.9 };
+/** How long the view stays once it's solved. The small ones let go soon enough to see the flag hop on to the next garden. */
+const lingerMs = (garden: Garden) => (garden.chest ? 4500 : 1900);
+/** The garden, with the chest that stands on its right. */
+const viewOf = (g: Garden) => (g.chest ? { ...toLand(g, [555, 500]), wide: g.wide + 1.9, deep: g.deep + 0.9 } : { ...toLand(g, [500, 480]), wide: g.wide + 1.2, deep: g.deep + 1.8 });
 
 export const puzzle: StartScreen = app => {
-  const garden = () => [...app.game.land.things.values()].find(t => t.kind === 'garden');
+  const thingOf = ({ id }: Garden) => [...app.game.land.things.values()].find(t => t.kind === 'garden' && t.state.board === id);
   const canvas = document.getElementById('view') as HTMLCanvasElement;
-  let finger: number | null = null, sent = '', sentAt = 0, leaveAt = 0, wasSolved = true;
-  const on = (e: PointerEvent): Spot => { const { x, z } = app.ground(e.clientX, e.clientY); return toBoard(x, z); };
-  const send = (done: boolean) => { sent = fencing.fence.join(); sentAt = performance.now(); app.ask('puzzle', { fence: fencing.fence, done }); };
-  const release = () => { finger = null; if (fencing.drop() || sent) send(true); sent = ''; };
+  const all = FENCINGS.map(fencing => ({ fencing, garden: fencing.garden, view: viewOf(fencing.garden), wasSolved: true, leaveAt: 0 }));
+  let here: Fencing | null = null, finger: number | null = null, sent = '', sentAt = 0;
+  const on = ({ garden }: Fencing, e: PointerEvent): Spot => { const { x, z } = app.ground(e.clientX, e.clientY); return toBoard(garden, x, z); };
+  const send = (fencing: Fencing, done: boolean) => { sent = fencing.fence.join(); sentAt = performance.now(); app.ask('puzzle', { garden: fencing.garden.id, fence: fencing.fence, done }); };
+  const release = () => { finger = null; if (here && (here.drop() || sent)) send(here, true); sent = ''; };
+  const sync = () => {
+    let open = true;
+    for (const { fencing, garden } of all) { fencing.sync(thingOf(garden)?.state); fencing.open = open; open &&= fencing.solved; }
+  };
 
   // Before the game's own input hears of it, because pressing the garden must not also mean "walk here".
   window.addEventListener('pointerdown', e => {
     if (finger !== null) { e.stopImmediatePropagation(); return; }
-    if (e.target !== canvas || e.button !== 0 || !fencing.near || !fencing.grab(on(e))) return;
+    if (e.target !== canvas || e.button !== 0 || !here?.grab(on(here, e))) return;
     e.stopImmediatePropagation(); e.preventDefault();
     finger = e.pointerId; canvas.setPointerCapture(finger);
   }, true);
@@ -29,30 +35,39 @@ export const puzzle: StartScreen = app => {
     canvas.style.cursor = finger !== null ? 'grabbing' : '';
     if (e.pointerId !== finger) return;
     e.stopImmediatePropagation();
-    fencing.move(on(e));
+    here?.move(on(here, e));
   }, true);
   for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, e => { if (e.pointerId === finger) { e.stopImmediatePropagation(); release(); } }, true);
   window.addEventListener('blur', () => { if (finger !== null) release(); });
 
   return {
-    welcome() { finger = null; sent = ''; fencing.forget(); fencing.sync(garden()?.state); wasSolved = fencing.solved; leaveAt = 0; },
+    welcome() {
+      finger = null; sent = ''; here = null;
+      for (const one of all) one.fencing.forget();
+      sync();
+      for (const one of all) { one.wasSolved = one.fencing.solved; one.leaveAt = 0; }
+    },
     changed() {
-      fencing.sync(garden()?.state);
-      if (fencing.solved && !wasSolved) leaveAt = performance.now() + LINGER_MS;
-      if (fencing.solved) finger = null;
-      wasSolved = fencing.solved;
+      sync();
+      for (const one of all) {
+        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + lingerMs(one.garden); if (one.fencing === here) finger = null; }
+        one.wasSolved = one.fencing.solved;
+      }
     },
     news(news) {
-      const { drawing, by, raid } = news as { drawing?: number[]; by?: number; raid?: number[] };
-      if (raid) fencing.startRaid(raid);
-      else if (drawing && by !== app.game.you) fencing.watch(drawing);
+      const { garden, drawing, by, raid } = news as { garden: string; drawing?: number[]; by?: number; raid?: number[] }, fencing = FENCINGS.find(f => f.garden.id === garden);
+      if (raid) fencing?.startRaid(raid);
+      else if (drawing && by !== app.game.you) fencing?.watch(drawing, by ?? 0);
     },
     frame(now) {
-      const { x, z } = app.game.position, far = Math.hypot(x - GARDEN.x, z - GARDEN.z);
-      fencing.near = garden() !== undefined && app.game.me !== undefined && far < (fencing.near ? GO : COME) && (!fencing.solved || now < leaveAt);
-      document.body.classList.toggle('at-garden', fencing.near);
-      app.look(fencing.near ? VIEW : null);
-      if (finger !== null && fencing.fence.join() !== sent && now - sentAt > SEND_MS) send(false);
+      const { x, z } = app.game.position;
+      const found = app.game.me && all.find(({ fencing, garden, leaveAt }) => thingOf(garden) && fencing.open && (!fencing.solved || now < leaveAt)
+        && Math.hypot(x - garden.x, z - garden.z) < reachOf(garden) + (fencing === here ? GO : COME));
+      if (found?.fencing !== here) { if (finger !== null) release(); here = found?.fencing ?? null; }
+      document.body.classList.toggle('at-garden', here !== null);
+      app.look(found?.view ?? null);
+      for (const { fencing } of all) fencing.tick(now);
+      if (here && finger !== null && here.fence.join() !== sent && now - sentAt > SEND_MS) send(here, false);
     },
   };
 };
