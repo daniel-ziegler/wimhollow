@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { HERO, spawnFoe } from '../src/rules/features/combat';
+import { densOf, HERO, spawnFoe } from '../src/rules/features/combat';
 import { WHIRL, WHIRLIGILL } from '../src/rules/features/kinds/whirl';
 import { placesIn } from '../src/rules/hollow';
 import { LANDS } from '../src/rules/lands';
@@ -92,7 +92,7 @@ it('lives only in the Mushroom Hollow, away from the boss and the chest', () => 
   for (const name of ['forest-3', 'forest-4', 'forest-5', 'forest-6'] as const) {
     const map = LANDS[name](), at = map.wild!.hollowAt!, f = field([], map), { boss, chest } = placesIn(at), tops: { x: number; z: number }[] = [];
     // From the side, because nothing comes to life right beside someone.
-    f.join(at.x - 18, at.z); f.run(20);
+    const home = densOf(f.adventure).all.find(d => d.kind === 'whirl')!; f.join(home.x - 18, home.z); f.run(20);
     for (const n of f.news) if (Array.isArray(n.imps)) for (const i of n.imps as number[][]) if (i[8] === 4 && i[4] === 0) tops.push({ x: i[1]!, z: i[2]! });
     expect(tops.length).toBeGreaterThan(0);
     for (const t of tops) { expect(map.wild!.hollow!(t.x, t.z)).toBeGreaterThan(0.4); expect(Math.hypot(t.x - boss.x, t.z - boss.z)).toBeGreaterThan(boss.radius + 2.9); expect(Math.hypot(t.x - chest.x, t.z - chest.z)).toBeGreaterThan(3.9); }
