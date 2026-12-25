@@ -47,8 +47,8 @@ function live(game: Game): Scene {
     group,
     welcome() { seen = new Map(); piles = null; taken = []; },
     frame(now) {
-      const lying = new Map<ItemId, THREE.Matrix4[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>(), lie = new Map<number, Pile>();
-      const placesOf = (item: ItemId) => { batchesOf(item); let places = lying.get(item); if (!places) lying.set(item, places = []); return places; };
+      const lying = new Map<ItemId, THREE.Matrix4[]>(), ids = new Map<ItemId, number[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>(), lie = new Map<number, Pile>();
+      const placesOf = (item: ItemId) => { batchesOf(item); let places = lying.get(item); if (!places) { lying.set(item, places = []); ids.set(item, []); } return places; };
       for (const { id, kind, x, z, state } of game.land.things.values()) {
         if ((kind !== 'pickup' && kind !== 'loot') || !isItemId(state.item)) continue;
         const gone = state.gone === true, before = seen.get(id), pile = kind === 'loot';
@@ -56,6 +56,7 @@ function live(game: Game): Scene {
         const mine = !before ? { gone, since: pile && piles ? now : -1e9 } : before.gone === gone ? before : { gone, since: now };
         still.set(id, mine);
         const { bright } = batchesOf(state.item), size = SIZE[state.item] ?? 1, places = placesOf(state.item);
+        ids.get(state.item)![places.length] = id; // each one here puts down one copy, or none
         const t = now - mine.since, turn = state.item === 'chest_key' ? FACING_YOU : id * 2.4;
         if (gone) {
           if (t < HOP_MS) places.push(hop(game, x, z, t / HOP_MS, turn, size));
@@ -76,7 +77,7 @@ function live(game: Game): Scene {
       piles = lie;
       taken = taken.filter(({ since }) => now - since < HOP_MS);
       for (const { id, item, x, z, since } of taken) placesOf(item).push(hop(game, x, z, (now - since) / HOP_MS, id * 2.4, SIZE[item] ?? 1));
-      for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? []);
+      for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? [], ids.get(item));
       stars.place(shining);
     },
   };

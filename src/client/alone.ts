@@ -3,6 +3,7 @@ import { Adventure, NEW_ADVENTURE } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
+import { layOut } from '../rules/features/uses-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
@@ -42,6 +43,7 @@ export class Alone {
     arrived = true;
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
+    if (this.adventure && __TRY__.includes('show=uses')) layOut(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=planting')) {
       // A seed to pick up, a plant to pick and one that still grows, and a workbench.
       const { x, z } = this.you;

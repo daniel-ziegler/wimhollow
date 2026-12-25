@@ -1,4 +1,4 @@
-// The browser's side of the prototype's features: passes news to each feature's own files, and holds the Use button.
+// The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
@@ -7,23 +7,28 @@ import type { FeatureName } from '../rules/features';
 import { itemInfo, type ItemId } from '../rules/items';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { useWord, type Thing } from '../rules/things';
+import { fightOf } from './fight';
 import type { Game } from './game';
 import { ghostAt } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
-import { UseButton, useText } from './ui/use';
+import { label, overButton, useOf } from './ui/use';
 import { ahead } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
 import type { Scene } from './view/features/scene';
 import type { Look, View } from './view/view';
 
+/** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
+const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
+
 interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
   private readonly scenes: [FeatureName, Scene][] = [];
-  private readonly button = new UseButton(() => this.use());
+  /** Over whatever E would use. */
+  private readonly button = overButton(() => this.use());
   private target: Thing | null = null;
   /** What E does instead, because it is closer than any thing. */
   private offer: Offer | null = null;
@@ -32,6 +37,7 @@ export class Adventuring implements App {
   held: ItemId | null = null;
 
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
+    this.button.classList.add('now');
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
       const scene = live?.(game);
       if (!scene) continue;
@@ -43,6 +49,7 @@ export class Adventuring implements App {
       const screen = start?.(this);
       if (screen) this.screens.push([name as FeatureName, screen]);
     }
+    ahead(() => view.prepare(view.outline.group));
     for (const make of CREATURES) ahead(() => view.prepare(make().group));
   }
 
@@ -54,6 +61,7 @@ export class Adventuring implements App {
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
+  get using() { return this.offer ?? this.target; }
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
   onScreen(at: { x: number; y: number; z: number }) { return this.view.onScreen(at); }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
@@ -96,12 +104,21 @@ export class Adventuring implements App {
     if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
     if (this.offer) this.target = null;
     this.offer?.sign?.classList.add('now');
-    this.button.show(this.offer?.sign ? null : this.offer?.text ?? (this.target && useText(this.target)));
-    this.view.things.point(this.target);
+    this.mark();
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
     this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
+  }
+  /** Puts the button over what E would use, and the faint white line around it. */
+  private mark() {
+    const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
+    outline.point(offer?.figure ? { figure: offer.figure } : target && { thing: target.id });
+    const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
+    if (use) label(button, use);
+    const fight = fightOf(this.game);
+    button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
+    this.pin(button, offer?.sign ? null : at);
   }
   /** The closest thing that can be used right now. */
   private nearest(from: { x: number; z: number }, reach: number): Thing | null {
