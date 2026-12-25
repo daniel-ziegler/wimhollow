@@ -1,0 +1,26 @@
+// Taking back what was planted or placed: a plant gives its seed, and a workbench goes back in the bag.
+// Where a seed or workbench may go is in plants.ts and crafting.ts.
+import type { Adventure } from '../adventure';
+import { USE_REACH, USE_SLACK } from '../config';
+import type { Items } from '../items';
+import type { Thing } from '../things';
+import { isDown } from './combat';
+import type { Feature } from './feature';
+import { HARVEST, READY } from './plants';
+
+/** The word for taking it back, or null for anything that stays. */
+export const removeWord = ({ kind }: Thing): string | null => (kind === 'gem_plant' ? 'Dig up' : kind === 'workbench' ? 'Pack up' : null);
+
+/** What someone gets for it. Fruit that hangs on a plant isn't lost. */
+const givesBack = ({ kind, state }: Thing): Items =>
+  kind === 'workbench' ? { workbench: 1 } : { gem_seed: 1, ...(Number(state.stage) >= READY && { glow_gem: HARVEST.gems }) };
+
+export const placing: Feature = {
+  /** { remove } takes back the plant or workbench with that number. */
+  ask(adventure: Adventure, player, { remove }) {
+    const thing = typeof remove === 'number' ? adventure.things.get(remove) : undefined;
+    if (!thing || removeWord(thing) === null || isDown(adventure, player) || Math.hypot(thing.x - player.x, thing.z - player.z) > USE_REACH + USE_SLACK) return;
+    adventure.remove(thing);
+    adventure.give(player, givesBack(thing));
+  },
+};

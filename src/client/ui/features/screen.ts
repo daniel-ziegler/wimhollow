@@ -16,6 +16,8 @@ export interface App {
   ask(feature: FeatureName, ask: Record<string, unknown>): void;
   /** Shows a short message. */
   say(text: string): void;
+  /** Uses an item from the bag on the ground. */
+  useItem(item: ItemId, at: { x: number; z: number }): void;
   /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
   aim(item: ItemId | null): void;
   readonly aimed: ItemId | null;

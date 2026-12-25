@@ -73,6 +73,8 @@ const ready = (): Shape => ({
 });
 
 const STAGES = [planted, sprout, budding, ready];
+/** For showing where a seed would go. */
+export const grownPlant = ready;
 /** The front of a plant turns to the camera, give or take a little. */
 const FRONT = 0.733;
 const POP_MS = 650, LEAVE_MS = 260, SPARKLE_MS = 2300;

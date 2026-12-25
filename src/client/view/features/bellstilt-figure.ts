@@ -147,6 +147,8 @@ export class BellstiltFigure implements Figure {
     this.legs = WAYS.map(() => ({ thigh: add(s.thigh, this.frame), shin: add(s.shin, this.group), foot: add(s.foot, this.group) }));
     this.legs.forEach(l => { l.shin.rotation.order = 'YXZ'; });
   }
+  /** Each foot on the ground, and the bell, which hangs low enough to brush through flowers. */
+  get steps() { return [{ ...this.last, r: 0.38 }, ...(this.feet ?? []).filter(f => f.y < 0.08).map(({ x, z }) => ({ x, z, r: 0.12 }))]; }
   dispose() { this.flash.dispose(); this.blush.dispose(); if (this.id !== null) { shotAt.delete(this.id); castAt.delete(this.id); } }
   /** For the test that measures the gaps between them. */
   get parts() { return { bell: [...this.bell.children], legs: this.legs }; }

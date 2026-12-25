@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { FeatureName } from '../../../rules/features';
 import type { ThingKind, ThingState } from '../../../rules/things';
 import type { Game } from '../../game';
+import type { Walker } from '../land';
 
 /** The kind of wall or door whose middle is this far from the middle of this one, if there is one. */
 export type Beside = (dx: number, dz: number) => ThingKind | undefined;
@@ -22,6 +23,8 @@ export interface Scene {
   readonly earth?: THREE.Mesh;
   /** How far to move the whole picture right now, in tiles. For a small kick when a hit lands. */
   readonly nudge?: { x: number; z: number };
+  /** The bodies that walk here and bend the plants, where they are in this picture. */
+  readonly walkers?: Iterable<Walker>;
   /** You arrived, or came back after losing the connection. Forget what you knew. */
   welcome?(): void;
   /** Your rules file sent this with adventure.news(). */

@@ -29,9 +29,9 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: num
   if (there?.kind === 'wall') return { ...place, instead: there };
   const spot = spotFor(land, people, piece, x, z);
   if (!spot) return null;
-  const { spawn, boss } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
+  const { spawn, boss, arena } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
   if (piece !== 'floor' && Math.hypot(spawn.x - spot.x, spawn.z - spot.z) < START_ROOM) return null;
-  if (boss && Math.hypot(boss.x - spot.x, boss.z - spot.z) < boss.radius + 0.5) return null;
+  for (const open of [boss, arena]) if (open && Math.hypot(open.x - spot.x, open.z - spot.z) < open.radius + 0.5) return null;
   for (const t of land.things.values()) {
     const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board);
     if (garden && Math.hypot(t.x - spot.x, t.z - spot.z) < reachOf(garden) + GARDEN_ROOM) return null;

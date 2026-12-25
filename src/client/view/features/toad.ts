@@ -32,6 +32,9 @@ const FALLS = 0.75;
 /** Further away than this it can't be on the screen, in tiles. */
 const SEEN = 40;
 
+/** How far its body reaches from its middle, down where the plants are. */
+const WIDE = 1.45;
+
 function live(game: Game): Scene {
   const group = new THREE.Group();
   let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
@@ -134,6 +137,7 @@ function live(game: Game): Scene {
 
   return {
     group, nudge,
+    get walkers() { return toad?.group.visible ? [{ x: at.x, z: at.z, r: WIDE }] : []; },
     welcome() { leave(); for (const id of [...balls.keys()]) dropBall(id); dropRain(); for (const s of shocks) lift(s.marks); shocks.length = 0; for (const b of burns.values()) lift(b.marks); burns.clear(); },
     news(message) {
       const m = message as ToadNews;
