@@ -23,13 +23,12 @@ export class Alone {
       now: () => Date.now(), random: Math.random, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
-      felled: id => { if (arrived) tell({ t: 'felled', id }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
     }, extra.testing) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     const { id, look, x, z, facing } = this.you;
-    tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
+    tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
     this.adventure?.joined(this.you);
