@@ -3,15 +3,16 @@ import type { Adventure } from '../adventure';
 import { isItemId, type ItemId } from '../items';
 import { tileAt } from '../map';
 import type { Feature } from './feature';
+import { branchSpots, stoneSpots, type Spot } from './gathering-spots';
 import { GARDEN } from './puzzle-board';
-
-export interface Spot { x: number; z: number }
 
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
 export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000 };
 
 /** Where each item lies in a new world. An older world gets the items that it never had. */
-const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = { gem_seed: seedSpots };
+const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
+  gem_seed: seedSpots, branch: ({ land }) => branchSpots(land), stone: ({ land }) => stoneSpots(land),
+};
 
 const SEEDS = 10, SEED_GAP = 1.9;
 /** On open grass around the chest of the first garden, nearest first, and never in a garden. */
