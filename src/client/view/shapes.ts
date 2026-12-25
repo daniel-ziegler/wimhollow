@@ -10,7 +10,7 @@ export function part(shape: THREE.BufferGeometry, color: number, x = 0, y = 0, z
   if (turn) plain.rotateY(turn);
   plain.translate(x, y, z);
   const c = new THREE.Color(color), count = plain.getAttribute('position').count, colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) c.toArray(colors, i * 3);
+  for (let i = 0; i < colors.length; i += 3) { colors[i] = c.r; colors[i + 1] = c.g; colors[i + 2] = c.b; }
   plain.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   plain.computeVertexNormals();
   plain.setAttribute('aOut', outward(plain));
@@ -18,28 +18,69 @@ export function part(shape: THREE.BufferGeometry, color: number, x = 0, y = 0, z
 }
 /** Which way each corner moves to make room for the ink line. Corners that touch move together, so the line has no gaps. */
 function outward(shape: THREE.BufferGeometry) {
-  const at = shape.getAttribute('position'), facing = shape.getAttribute('normal'), sums = new Map<string, THREE.Vector3>();
-  const key = (i: number) => `${Math.round(at.getX(i) * 2000)},${Math.round(at.getY(i) * 2000)},${Math.round(at.getZ(i) * 2000)}`;
-  // Each direction counts once, so a flat side made of two triangles doesn't pull the corner its way.
-  const seen = new Set<string>();
-  for (let i = 0; i < at.count; i++) {
-    const n = new THREE.Vector3().fromBufferAttribute(facing, i), k = key(i), way = `${k}/${n.toArray().map(v => v.toFixed(1)).join()}`;
-    if (seen.has(way)) continue;
-    seen.add(way);
-    const sum = sums.get(k);
-    if (sum) sum.add(n); else sums.set(k, n);
+  const at = shape.getAttribute('position').array, facing = shape.getAttribute('normal').array, count = at.length / 3;
+  // Corners at the same spot share a number. Whole shapes are made while people play, so this looks them up in plain lists, which is much faster than by name.
+  let room = 1;
+  while (room < count * 2) room *= 2;
+  const table = new Int32Array(room), spots = new Int32Array(count * 3), spotOf = new Int32Array(count), sums = new Float64Array(count * 3);
+  // Each direction counts once, so a flat side made of two triangles doesn't pull the corner its way. `ways` are those a spot has had, each with the one before it.
+  const ways = new Int32Array(count), before = new Int32Array(count), last = new Int32Array(count).fill(-1);
+  const rounded = (v: number) => { const r = Math.floor(Math.abs(v) * 10 + 0.5) * 2; return v < 0 ? r + 1 : r; };
+  let found = 0;
+  for (let i = 0; i < count; i++) {
+    const x = Math.round(at[i * 3]! * 2000), y = Math.round(at[i * 3 + 1]! * 2000), z = Math.round(at[i * 3 + 2]! * 2000);
+    let slot = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (room - 1), spot = table[slot]! - 1;
+    while (spot >= 0 && (spots[spot * 3] !== x || spots[spot * 3 + 1] !== y || spots[spot * 3 + 2] !== z)) { slot = (slot + 1) & (room - 1); spot = table[slot]! - 1; }
+    if (spot < 0) { spot = found++; table[slot] = spot + 1; spots[spot * 3] = x; spots[spot * 3 + 1] = y; spots[spot * 3 + 2] = z; }
+    spotOf[i] = spot;
+    const nx = facing[i * 3]!, ny = facing[i * 3 + 1]!, nz = facing[i * 3 + 2]!, way = rounded(nx) + rounded(ny) * 32 + rounded(nz) * 1024;
+    let known = last[spot]!;
+    while (known >= 0 && ways[known] !== way) known = before[known]!;
+    if (known >= 0) continue;
+    ways[i] = way; before[i] = last[spot]!; last[spot] = i;
+    sums[spot * 3]! += nx; sums[spot * 3 + 1]! += ny; sums[spot * 3 + 2]! += nz;
   }
-  const out = new Float32Array(at.count * 3);
-  for (let i = 0; i < at.count; i++) sums.get(key(i))!.clone().normalize().toArray(out, i * 3);
+  const out = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const s = spotOf[i]! * 3, x = sums[s]!, y = sums[s + 1]!, z = sums[s + 2]!, share = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    out[i * 3] = x * share; out[i * 3 + 1] = y * share; out[i * 3 + 2] = z * share;
+  }
   return new THREE.BufferAttribute(out, 3);
 }
 /** Leaves out the ink line, for eyes, spots and other marks on a surface. */
 export function bare(shape: THREE.BufferGeometry): THREE.BufferGeometry { (shape.getAttribute('aOut').array as Float32Array).fill(0); return shape; }
 
-export function join(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const whole = mergeGeometries(parts);
+/** Makes one shape of many, which can be joined again. Turn `share` off for a shape that has to keep three corners for every triangle, such as one that changes into another. */
+export function join(parts: THREE.BufferGeometry[], share = true): THREE.BufferGeometry {
+  const whole = mergeGeometries(parts.map(p => (p.index ? p.toNonIndexed() : p)));
   if (!whole) throw new Error('These shapes cannot be merged');
-  return whole;
+  return share ? shareCorners(whole) : whole;
+}
+/** Triangles that meet at a corner and agree on everything about it share it, so the graphics chip works it out once. The shape looks exactly the same. */
+export function shareCorners(shape: THREE.BufferGeometry): THREE.BufferGeometry {
+  const lists = Object.values(shape.attributes).map(a => ({ size: a.itemSize, bits: new Int32Array((a.array as Float32Array).buffer, (a.array as Float32Array).byteOffset, a.array.length) }));
+  const count = shape.getAttribute('position').count, now = new Uint32Array(count), firsts = new Int32Array(count);
+  let room = 1, found = 0;
+  while (room < count * 2) room *= 2;
+  const table = new Int32Array(room);
+  const same = (i: number, j: number) => lists.every(({ size, bits }) => { for (let k = 0; k < size; k++) if (bits[i * size + k] !== bits[j * size + k]) return false; return true; });
+  for (let i = 0; i < count; i++) {
+    let hash = 0;
+    for (const { size, bits } of lists) for (let k = 0; k < size; k++) { hash = Math.imul(hash ^ bits[i * size + k]!, 0x9e3779b1); hash ^= hash >>> 15; }
+    let slot = hash & (room - 1);
+    while (table[slot] && !same(i, firsts[table[slot]! - 1]!)) slot = (slot + 1) & (room - 1);
+    if (!table[slot]) { firsts[found++] = i; table[slot] = found; }
+    now[i] = table[slot]! - 1;
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(shape.attributes)) {
+    const from = a.array as Float32Array, to = new Float32Array(found * a.itemSize);
+    for (let i = 0; i < found; i++) for (let k = 0; k < a.itemSize; k++) to[i * a.itemSize + k] = from[firsts[i]! * a.itemSize + k]!;
+    out.setAttribute(name, new THREE.BufferAttribute(to, a.itemSize));
+  }
+  const index = shape.index ? Uint32Array.from(shape.index.array, i => now[i]!) : now;
+  out.setIndex(new THREE.BufferAttribute(found < 65536 ? new Uint16Array(index) : index, 1));
+  return out;
 }
 
 type Three = readonly [number, number, number];

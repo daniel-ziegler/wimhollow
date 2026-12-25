@@ -45,12 +45,16 @@ const vec2 WIND = vec2(.86, -.51);
 float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTime*.55, dot(p, vec2(-WIND.y, WIND.x))*.1))); }`;
 /** Reads a stamp and colors it. a is the shape, c the finished color before light. */
 const STAMP = /* glsl */`uniform sampler2D uStamps; uniform float uOutline; uniform vec3 uLeafLine, uPetalLine;
-/** How much of the last stamp is petal here. */
+/** How much of the last stamp is petal here. With DRAWN_BEFORE its holes are known already, and leaving them out here would only take time. */
 float petals = 0.;
 vec4 inked(vec2 uv, vec3 leaf, vec3 petal) {
   vec4 t = texture(uStamps, uv); float a = clamp((t.a - .5)/max(fwidth(t.a), .08) + .5, 0., 1.);
   t.rgb /= max(t.a, .01); petals = t.g; vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(uLeafLine, uPetalLine, t.g), t.b*uOutline), a); }
-vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) { vec4 c = inked(uv, leaf, petal); if (c.a < .15) discard; return c; }`;
+vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) { vec4 c = inked(uv, leaf, petal); 
+#ifndef DRAWN_BEFORE
+  if (c.a < .15) discard;
+#endif
+  return c; }`;
 
 /** A trunk in flat steps of light. way is where it faces, and tree a number of its own for each tree, which moves the edges between the steps and tints it. */
 const TRUNK = /* glsl */`uniform vec3 uToSun, uTrunk[4], uBark[4];
@@ -59,6 +63,22 @@ vec3 trunk(vec3 way, float high, float tree) {
   float a = fract(tree*7.31), b = fract(tree*17.7), c = fract(tree*41.3), light = dot(way, uToSun);
   float wave = sin(high*(2.2 + 2.6*b) + tree*40.)*(.03 + .07*c), sun = light - mix(.34, .6, a) + wave, day = light - mix(-.1, .2, b) + wave*.8, deep = light + mix(.24, .5, c) - wave*.7;
   return mix(uTrunk[0], mix(uTrunk[1], mix(uTrunk[2], uTrunk[3], edge(sun)), edge(day)), edge(deep))*mix(vec3(1.), uBark[int(tree*3.999)], .55 + .45*a); }`;
+
+/** Trees and bushes are drawn twice: `treesFirst` only finds out what is nearest at each point, and `trees` then paints just that.
+ * Their many leaves lie over each other, so painting each one took about half of the time of a picture on a laptop's built-in graphics chip.
+ * Both have to put every corner at exactly the same place, which `invariant` promises. */
+const TREES = /* glsl */`invariant gl_Position;
+in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh; flat out float vInk; out vec4 vLight;
+void main() {
+  vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); vOpen = 0.;
+  if (abs(aAt.w - .5) < 1.) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
+    // Each clump lets go at its own distance, so the opening has a leafy edge and not a round one. The heart opens widest.
+    float edge = uOpen*mix(1.12, .84 + .36*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
+    vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
+  float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g));
+  vInk = step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine; else if (aAt.w > 1.5) w = at;
+  vWay = vec3(0.); vHigh = aAt.y; if (abs(aAt.w - 2.2) < .1) { vWay = normalize(mat3(instanceMatrix)*position); vInk = -1. - hash(floor(instanceMatrix[3].xz*8.)); }
+  vUv = uv; vColor = aColor*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); vec3 seen = leaf > .5 ? at : w; vLight = vec4(lightOn(seen), mistOn(seen)); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`;
 
 /** Roots go on under the ground. Where it covers them, it takes their mark away again. */
 const UNMARKED = { ...marks(TREE), stencilRef: 0 };
@@ -221,24 +241,16 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
         if (foot.a > .15) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
         o = shown(inMist(plant, vMist), a); }`, true),
 
-    trees: make(/* glsl */`
-      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh; flat out float vInk; out vec4 vLight;
-      void main() {
-        vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); vOpen = 0.;
-        if (abs(aAt.w - .5) < 1.) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
-          // Each clump lets go at its own distance, so the opening has a leafy edge and not a round one. The heart opens widest.
-          float edge = uOpen*mix(1.12, .84 + .36*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
-          vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
-        float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g));
-        vInk = step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine; else if (aAt.w > 1.5) w = at;
-        vWay = vec3(0.); vHigh = aAt.y; if (abs(aAt.w - 2.2) < .1) { vWay = normalize(mat3(instanceMatrix)*position); vInk = -1. - hash(floor(instanceMatrix[3].xz*8.)); }
-        vUv = uv; vColor = aColor*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); vec3 seen = leaf > .5 ? at : w; vLight = vec4(lightOn(seen), mistOn(seen)); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`, /* glsl */`
+    treesFirst: make(TREES, /* glsl */`
+      in vec2 vUv; in vec3 vColor; in float vOpen; flat in float vInk;
+      void main() { if (vOpen > .6 || vInk > .5 && gl_FrontFacing) discard; o = vec4(abs(vInk) > .5 ? 1. : stamp(vUv, vColor, vColor).a); }`, true, { colorWrite: false }),
+    trees: make(TREES, /* glsl */`
       in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen; in vec3 vWay; in float vHigh; flat in float vInk; uniform vec3 uInk;
       ${TRUNK}
       void main() { if (vOpen > .6) discard;
         if (vInk > .5) { if (gl_FrontFacing) discard; o = shown(mix(uInk, vColor*.22, .45)*uTint, 1.); return; }
         if (vInk < -.5) { o = shown(inMist(inLight(trunk(normalize(vWay), vHigh, -1. - vInk)*vColor, vLight.rgb), vLight.a), 1.); return; }
-        vec4 c = stamp(vUv, vColor, vColor); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
+        vec4 c = stamp(vUv, vColor, vColor); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, { ...marks(TREE), defines: { DRAWN_BEFORE: '' }, alphaToCoverage: false, depthFunc: THREE.EqualDepth, depthWrite: false }),
   };
 }
 export type Paint = ReturnType<typeof makePaint>;

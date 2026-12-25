@@ -4,7 +4,7 @@ import { actName, TOAD, type ToadNews } from '../../../rules/features/toad';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { Fire } from '../fire';
-import { Batch, SOLID } from '../ink';
+import { Batch, ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
 import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import type { FeatureView, Scene } from './scene';
@@ -51,9 +51,7 @@ function live(game: Game): Scene {
   let thump = 9;
   const nudge = { x: 0, z: 0 };
 
-  // Drawn over the plants, but not over people, the toad or anything else solid.
-  const ground = { depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: SOLID, stencilFuncMask: SOLID, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc } as const;
-  const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, ...ground });
+  const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, ...ON_GROUND });
   const under = (shape: THREE.BufferGeometry, paint: THREE.Material, order: number) => { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.visible = false; group.add(m); return m; };
   const wedge = (from: number, to: number) => new THREE.RingGeometry(from, to, 40, 1, Math.PI / 2 - TOAD.slash.arc, TOAD.slash.arc * 2).rotateX(Math.PI / 2);
   const both = (paint: THREE.MeshBasicMaterial) => { paint.side = THREE.DoubleSide; return paint; };

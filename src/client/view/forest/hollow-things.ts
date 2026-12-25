@@ -6,6 +6,7 @@ import { FAMILIES, HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along, type Sp
 import { BEYOND_FIRST, SWARMS_BEYOND, VINE_BEYOND } from '../../../rules/hollow-beyond';
 import { chance } from '../../../rules/forest';
 import { seeded, type Scenery } from '../../../rules/map';
+import { ahead } from '../ahead';
 import { Batch, underneath } from '../ink';
 import type { Look } from '../land';
 import { tintOf } from './night';
@@ -318,10 +319,12 @@ function leaning(s: Swaying, out: THREE.Matrix4) {
 
 const NEAR = 24; // tiles around the picture where these are made ready
 
-/** Everything here, each made when you first come near it, one for each picture drawn so that walking stays smooth. */
+interface Kind { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; swaying: Swaying[]; make: () => Batch[]; batches: Batch[] | null }
+
+/** Everything here. It is made soon after the page opens, or when you come near it before that, one for each picture drawn so that walking stays smooth. */
 export class HollowThings {
   readonly group = new THREE.Group();
-  private readonly kinds: { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; swaying: Swaying[]; make: () => Batch[]; batches: Batch[] | null }[] = [];
+  private readonly kinds: Kind[] = [];
   readonly lamps: readonly Lamp[];
   private readonly glow;
   private readonly under;
@@ -343,6 +346,14 @@ export class HollowThings {
     this.glow = lights(at, beyond, scenery, right, up);
     this.under = [shadeUnder(at, VINE), ...(beyond ? [shadeUnder(beyond, VINE_BEYOND)] : [])];
     this.group.add(this.glow.mesh, ...this.under);
+    for (const kind of this.kinds) ahead(() => this.ready(kind));
+  }
+
+  private ready(kind: Kind): readonly Batch[] {
+    if (kind.batches) return kind.batches;
+    kind.batches = kind.make();
+    for (const b of kind.batches) { b.place(kind.places); b.group.visible = false; this.group.add(b.group); }
+    return kind.batches;
   }
 
   frame({ focus, wide, tall, seconds, walkers, elapsed }: Look) {
@@ -352,8 +363,7 @@ export class HollowThings {
       const far = Math.min(...kind.at.map(a => Math.hypot(a.x - focus.x, a.z - focus.z) - a.r)), reach = Math.hypot(wide, tall * 1.6) / 2;
       if (!kind.batches && !made && far < Math.max(reach, NEAR)) {
         made = true;
-        kind.batches = kind.make();
-        for (const b of kind.batches) { b.place(kind.places); this.group.add(b.group); }
+        this.ready(kind);
       }
       for (const b of kind.batches ?? []) b.group.visible = far < reach;
       if (!kind.batches || far >= reach) continue;

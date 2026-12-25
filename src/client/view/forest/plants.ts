@@ -1,7 +1,7 @@
 // Which small plants grow where. They're only for looks, so unlike trees they can be changed at any time.
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
 import type { Scenery } from '../../../rules/map';
-import { MOST_PLANTS, type PlantKind } from './style';
+import type { PlantKind } from './style';
 
 export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'duskfern', 'dusktuft', 'spire', 'snowbell', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
 /** Usual width and height of the whole drawing, in tiles. */
@@ -100,8 +100,10 @@ function shoreStones(wild: Wild, cx: number, cz: number): Solid[] {
 }
 
 /** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
-export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, solids: readonly Solid[]): Bed {
-  const data = new Uint16Array(CHUNK * CHUNK * MOST_PLANTS * NUMBERS), upTo = [0];
+export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, around: readonly Solid[], layers: number): Bed {
+  // Only what reaches into this chunk matters, and looking through the rest for every plant takes long. No plant keeps further off than a tile.
+  const solids = around.filter(({ x, z, r }) => x + r > cx * CHUNK - 1 && z + r > cz * CHUNK - 1 && x - r < (cx + 1) * CHUNK + 1 && z - r < (cz + 1) * CHUNK + 1);
+  const data = new Uint16Array(CHUNK * CHUNK * layers * NUMBERS), upTo = [0];
   const tiles = Array.from({ length: CHUNK * CHUNK }, (_, i) => {
     const x = cx * CHUNK + (i % CHUNK), z = cz * CHUNK + Math.floor(i / CHUNK);
     return { x, z, hollow: inHollow(wild, x + 0.5, z + 0.5), woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
@@ -114,7 +116,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
     return solids.every(free) && (kind === 'boulder' || stones.every(free));
   };
   let n = 0;
-  for (let layer = 0; layer < MOST_PLANTS; layer++) {
+  for (let layer = 0; layer < layers; layer++) {
     for (const t of tiles) {
       const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
       if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && wild.path(t.x + dx, t.z + dz) < 1.1)) continue;

@@ -5,9 +5,11 @@ import type { SeenImp } from '../../fight';
 import type { Walker } from '../land';
 import { BellstiltFigure } from './bellstilt-figure';
 import { CubFigure } from './cub';
+import { HogFigure } from './hogs';
 import { HiveFigure } from './hive-figure';
 import { ImpFigure } from './imp';
 import { sizeOfTotter, slamStrip, TotterFigure } from './totter';
+import { ToadFigure } from './toad-figure';
 import { WhirlFigure } from './whirl-figure';
 
 export interface Figure {
@@ -29,3 +31,6 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: [0xe8a868, 0xf7d9a4, 0xc9834e, 0xfff3c0] },
   bellstilt: { make: () => new BellstiltFigure(), wide: 0.1, tall: 3.3, lane: false, fluff: [0x8fd0ec, 0x4f9ccb, 0xe4f6fb, 0xa45fdc] },
 };
+
+/** One of each creature, to make its shapes before anyone meets it. */
+export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [...Object.values(FIGURES).map(f => f.make), () => new HogFigure(0), () => new ToadFigure()];

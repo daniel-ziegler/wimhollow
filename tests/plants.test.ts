@@ -3,6 +3,7 @@ import { growBed, NUMBERS, PLANTS, SIZES, solidsUnder } from '../src/client/view
 import { stanceOf, trunkCovers, TRUNK_LOOKS } from '../src/client/view/forest/trunks';
 import { branchesUnder } from '../src/rules/features/gathering-spots';
 import { CHUNK } from '../src/rules/forest';
+import { MOST_PLANTS } from '../src/client/view/forest/style';
 import { LANDS } from '../src/rules/lands';
 
 // Only how the forest looks, but easy to break without noticing.
@@ -11,7 +12,7 @@ test.each(['forest-1', 'forest-2'] as const)('no plant grows out of a rock, a tr
   const solids = map.scenery.flatMap(s => (s.kind === 'oak' ? trunkCovers(s, stanceOf(s)) : solidsUnder(s))), all: { kind: string; x: number; z: number; size: number }[] = [];
   for (let cz = 0; cz < across; cz++) for (let cx = 0; cx < across; cx++) {
     const near = solids.filter(s => Math.abs(s.x - (cx + 0.5) * CHUNK) < CHUNK && Math.abs(s.z - (cz + 0.5) * CHUNK) < CHUNK);
-    const { data, upTo } = growBed(wild, cx, cz, () => 0, near);
+    const { data, upTo } = growBed(wild, cx, cz, () => 0, near, MOST_PLANTS);
     for (let i = 0; i < upTo.at(-1)!; i++) {
       const [x, z, look, size] = data.subarray(i * NUMBERS) as unknown as [number, number, number, number], kind = PLANTS[look >> 2]!;
       const plant = { kind, x: (cx + x / 65535) * CHUNK, z: (cz + z / 65535) * CHUNK, size: size / 65535 };
