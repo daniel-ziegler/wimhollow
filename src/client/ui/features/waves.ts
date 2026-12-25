@@ -3,6 +3,7 @@ import './waves.css';
 import { contents } from '../../../rules/features/storage';
 import { listItems } from '../../../rules/items';
 import { countOf, type WaveNews } from '../../../rules/features/waves';
+import { raid } from '../../raid';
 import { raidButton } from './raid-try';
 import type { StartScreen } from './screen';
 
@@ -22,10 +23,12 @@ export const waves: StartScreen = app => {
   const treasure = () => [...app.game.land.things.values()].some(t => t.kind === 'storage_chest' && listItems(contents(t)).length > 0);
   const stop = () => { clearTimeout(hide); attack = null; panel.hidden = true; };
   return {
-    welcome: () => { stop(); again?.('first'); },
+    welcome: () => { stop(); raid.watching = false; again?.('first'); },
     news(news) {
       const m = news as WaveNews;
+      if (m.t === 'quiet') raid.watching = m.watching;
       if (m.t === 'attack') {
+        raid.watching = false;
         clearTimeout(hide);
         attack = m; comes = performance.now() + m.seconds * 1000;
         panel.hidden = false; bar.hidden = m.seconds > 0;
@@ -34,10 +37,11 @@ export const waves: StartScreen = app => {
         bar.setAttribute('aria-label', `Your base: ${Math.round(m.whole * 100)}%`);
       } else if (m.t === 'over') {
         stop();
+        raid.watching = m.how !== 'won';
         again?.(m.how);
         if (m.how === 'off') return;
         panel.hidden = false; bar.hidden = true;
-        if (m.how === 'won') show('Your base is safe!', 'You beat all three waves.'); else show('The raiders won this time', 'They’ll be back in a few minutes. Get ready!');
+        if (m.how === 'won') show('Your base is safe!', 'You beat all three waves.'); else show('The raiders won this time', 'They’ll come back when a chest is full again.');
         hide = window.setTimeout(() => { panel.hidden = true; }, 7000);
       }
     },
