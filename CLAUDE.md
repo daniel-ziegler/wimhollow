@@ -2,7 +2,7 @@
 
 Several people change this game at once, each with their own Claude. Keep changes small, and open a pull request for each. Merging to `main` updates the live game about a minute later, and everyone playing reconnects by themselves.
 
-`npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). Add `?stats` to the address for frame rate, position and corrections.
+`npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). **F2** shows the frame rate and copies a report with position and corrections. On a phone, add `?stats` to the address.
 
 **Dev mode:** add `?dev` to the address to see **Test tools** and **Chop and decorate** (`/?alone&dev` to try things without saving, `DEV=1 npm run try` for a page made for trying). Without it nobody sees them. Put any new button that is only for making or testing the game behind `DEV` from `client/ui/features/screen.ts`. It only hides buttons: the server's rules don't check it.
 
@@ -190,3 +190,4 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - Incoming messages are the scarce thing on the free plan. Send only when something happens, and pack steps together. Outgoing messages are free.
 - The repository is public. No secrets, real names or addresses in it.
 - Test on a phone-sized screen too. Lights and shadows cost the most on phones.
+- **Speed on a real device:** ask the person to press "Speed test" (`/?alone&dev`, or `/?alone&dev&speed-test` starts it by itself) and paste the result. It visits the same places on every device, and tries the slowest again with one thing left out at a time (`client/ui/speed-test.ts`). Add a place there when you make a heavy one. A cloud session has no graphics chip, so its own numbers say nothing.
