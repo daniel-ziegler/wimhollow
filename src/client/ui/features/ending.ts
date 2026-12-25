@@ -1,4 +1,4 @@
-// The ending: a screen that says the playthrough is complete, once the Wartlock lies there. Going on puts you back where you were.
+// The ending: a screen that says the playthrough is complete, once the Wartlock has fallen. Going on puts you back where you were.
 import type { EndingNews } from '../../../rules/features/ending';
 import { TOAD } from '../../../rules/features/toad';
 import { fightOf } from '../../fight';
@@ -7,8 +7,8 @@ import beaten from './ending.webp';
 import './ending.css';
 import { side, type StartScreen } from './screen';
 
-/** Seconds: how long the fallen Wartlock is gone before it comes, how long it can't be closed, so that a last blow doesn't, and how long it takes to go. */
-const BEAT = 0.9, STAYS = 1.5, GOES = 0.45;
+/** Seconds: how long the Wartlock lies there before it comes, how long it can't be closed, so that a last blow doesn't, and how long it takes to go. */
+const BEAT = 0.7, STAYS = 1.5, GOES = 0.45;
 
 /** A ring of leaves around 250, 250, drawn from the outside in. */
 function wreath(): string {
@@ -79,7 +79,7 @@ export const ending: StartScreen = app => {
       due = null; hide();
       if (trying) setTimeout(() => { app.ask('testing', { give: 'thorn_sword' }); fight(); app.say(`The Wartlock is almost beaten. ${matchMedia('(pointer: coarse)').matches ? 'Tap to walk, and hold Punch to hit it.' : 'Walk with WASD, and hold the mouse to hit it.'}`); }, 600);
     },
-    news(news) { due = performance.now() + ((news as EndingNews).late ? 300 : (TOAD.beaten + BEAT) * 1000); },
+    news(news) { due = performance.now() + ((news as EndingNews).late ? 300 : (TOAD.falls + BEAT) * 1000); },
     still: () => !all.hidden && left === null,
     frame(now, elapsed) {
       if (due !== null && all.hidden && now >= due && !busy()) show();

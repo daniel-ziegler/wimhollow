@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TOAD, type ToadAct } from '../../../rules/features/toad';
 import { Batch, HIDDEN, inkFlash, inkGhost, inkHalo, PERSON, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
+import { cracks, fallen, lids } from './toad-fall';
 import { bare, boulder, join, leaf, part, put } from '../shapes';
 
 const { plums, corals, teals, golds, woods, leaves, stones } = COLORS;
@@ -37,7 +38,7 @@ function shift(shape: THREE.BufferGeometry, to: THREE.Vector3, turn: THREE.Quate
 const SPINE = new THREE.CatmullRomCurve3([[0, 0.92, 0.1], [0, 1.4, -0.32], [0.03, 1.98, -0.62], [0.09, 2.5, -0.86], [0.2, 2.86, -1.2], [0.34, 2.84, -1.56], [0.4, 2.58, -1.66]].map(p => v(p as unknown as P)));
 const TURNS = 4.1;
 /** A point on the shell: t goes from the brim to the tip, a around it, starting on top. */
-function onShell(t: number, a: number, out = 0): { at: THREE.Vector3; facing: THREE.Vector3 } {
+export function onShell(t: number, a: number, out = 0): { at: THREE.Vector3; facing: THREE.Vector3 } {
   const mid = SPINE.getPoint(t), along = SPINE.getTangent(t), side = new THREE.Vector3(1, 0, 0).addScaledVector(along, -along.x).normalize(), up = new THREE.Vector3().crossVectors(side, along).negate();
   const facing = side.multiplyScalar(Math.sin(a)).addScaledVector(up, -Math.cos(a));
   const coil = (((t * TURNS * (1.25 - t * 0.25) - a / 6.2832) % 1) + 1) % 1; // where it is between two grooves
@@ -172,8 +173,14 @@ const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFun
 /** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
 const fit = (age: number, { lands, lasts }: { lands: number; lasts: number }, blow: number, end: number) => age < lands ? (age / lands) * blow : blow + ((age - lands) / (lasts - lands)) * (end - blow);
 
+/** Where it stands on the side that it falls to. */
+const EDGE = 0.95;
+
 export class ToadFigure {
   readonly group = new THREE.Group();
+  /** All of it, which tips over when it is beaten. */
+  private readonly whole = new THREE.Group();
+  private readonly halos: THREE.Mesh[] = []; private readonly cracks = cracks(); private readonly lids = lids();
   private readonly tilt = new THREE.Group(); // everything that leans with the body
   private readonly shell = new THREE.Group(); private readonly jaw = new THREE.Group(); private readonly staff = new THREE.Group();
   private readonly claw = new THREE.Group(); private readonly finger = new THREE.Group(); private readonly flame = new THREE.Group();
@@ -188,17 +195,20 @@ export class ToadFigure {
     const add = (to: THREE.Group, shape: THREE.BufferGeometry) => {
       const b = new Batch(shape); b.place([new THREE.Matrix4()]); to.add(b.group);
       // After everything that can hide it: first its shape behind trees, then the outline around all of it.
-      for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); }
+      for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); this.halos.push(m); }
       const over = new THREE.Mesh(shape, this.flash); over.renderOrder = 3; over.frustumCulled = false; over.visible = false; to.add(over); this.flashes.push(over);
     };
     add(this.shell, s.shell); add(this.tilt, s.head); add(this.tilt, s.inside); add(this.jaw, s.jaw); add(this.staff, s.staff); add(this.claw, s.claw); add(this.finger, s.finger);
     this.jaw.position.set(...JAW); this.staff.position.set(...STAFF_ARM); this.claw.position.set(...CLAW_ARM); this.finger.position.set(...PINCH); this.flame.position.set(...FLAME);
     this.staff.add(this.flame); this.claw.add(this.finger);
     this.tilt.add(this.shell, this.jaw, this.staff, this.claw);
-    s.legs.forEach((shape, i) => { const l = new THREE.Group(), { hip } = LEGS[i % 3]!; l.position.set(hip[0] * (i < 3 ? -1 : 1), hip[1], hip[2]); add(l, shape); this.legs.push(l); this.group.add(l); });
-    this.group.add(this.tilt);
+    s.legs.forEach((shape, i) => { const l = new THREE.Group(), { hip } = LEGS[i % 3]!; l.position.set(hip[0] * (i < 3 ? -1 : 1), hip[1], hip[2]); add(l, shape); this.legs.push(l); this.whole.add(l); });
+    this.shell.add(this.cracks.group); this.tilt.add(this.lids);
+    this.whole.add(this.tilt); this.group.add(this.whole);
   }
 
+  /** Which side it falls to when it is beaten: 1 is the side of its claw, and -1 that of its staff. */
+  side: 1 | -1 = 1;
   /** How big the staff's flame burns. 1 is at rest, and it grows while a fireball is coming. */
   fire = 1;
 
@@ -254,9 +264,13 @@ export class ToadFigure {
       const up = over(age, 0, 0.5), throwIt = over(age, 0.95, 1.08), back = over(age, 1.35, 1.85), high = up * (1 - back);
       y -= high * 0.2; roll -= high * 0.16; pitch += -high * 0.12 + throwIt * (1 - back) * 0.22; staffY = high * 0.42; staffX += -high * 0.3 + throwIt * (1 - back) * 0.85; staffZ = high * 0.06;
       jawX += high * (1 - throwIt) * 0.16 + throwIt * (1 - back) * 0.34; fire = (1 + over(age, 0, 0.95) * 1.6) * (1 - throwIt) + back; clawX -= high * 0.35;
-    } else if (act === 'dizzy' || act === 'beaten') {
+    } else if (act === 'beaten') {
+      // It rears up as the shell cracks, sways, and lets go of everything as it tips over.
+      const { rears, sways, limp } = fallen(age);
+      y += rears * 0.22; pitch += -rears * 0.2; roll = lerp(roll, sways * 0.16 * this.side, over(age, 0, 0.3)); staffZ = limp * 0.9 + rears * 0.2; staffY = limp * 0.1; clawX = lerp(clawX - rears * 0.7, 0.1, limp); clawY = limp * 0.45; jawX += rears * 0.3 + limp * 0.14; fire = Math.max(0.01, 1 - over(age, 0.1, 0.9)); scatter = limp * 0.7; open = lerp(0.5, 0.25, limp);
+    } else if (act === 'dizzy') {
       // The staff slips, and it drops flat on its face.
-      const down = over(age, 0, 0.32), back = act === 'dizzy' ? over(age, 2.5, 3) : 0, flat = down * (1 - back);
+      const down = over(age, 0, 0.32), back = over(age, 2.5, 3), flat = down * (1 - back);
       y -= flat * 0.42; pitch += flat * 0.2; roll = lerp(roll, -0.12 + Math.sin(time * 5) * 0.03, flat); staffZ = flat * 1.15; staffY = flat * 0.2; clawX = lerp(clawX, 0.05, flat); clawY = flat * 0.75; jawX += flat * 0.22; fire = 1 - flat * 0.6; scatter = flat; open = lerp(open, 0.45, flat);
     }
     y -= jolt * 0.07; pitch -= jolt * 0.17;
@@ -269,6 +283,11 @@ export class ToadFigure {
     this.claw.rotation.set(clawX, clawY, clawZ, 'YXZ'); this.finger.rotation.y = open; this.jaw.rotation.x = jawX;
     this.shell.rotation.set(jolt * 0.14 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
     this.fire = fire;
+    const beaten = act === 'beaten', { tip, sunk, shut, open: split } = fallen(beaten ? age : 0);
+    for (const m of this.halos) m.visible = !beaten;
+    this.cracks.open(beaten ? split : 0); this.lids.visible = beaten && shut;
+    // It tips over the feet on one side, and not around its middle.
+    this.whole.rotation.z = -tip * this.side; this.whole.position.set(this.side * EDGE * (1 - Math.cos(tip)), EDGE * Math.sin(tip) - sunk, 0);
     this.legs.forEach((l, i) => {
       const s = i < 3 ? -1 : 1, phase = this.stride * 1.6 + i * 2.1, out = act === 'smash' || act === 'dizzy' || act === 'dash' ? 0.04 : 0;
       l.rotation.set(Math.sin(phase) * 0.28 * going, 0, s * (Math.max(0, Math.cos(phase)) * 0.26 * going + out + scatter * (0.34 + Math.sin(time * 14 + i * 2) * 0.1)));

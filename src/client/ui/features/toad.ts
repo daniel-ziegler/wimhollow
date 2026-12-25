@@ -38,7 +38,7 @@ export const toad: StartScreen = app => {
     news(news) {
       const m = news as ToadNews;
       if (m.t === 'toad') {
-        show(true);
+        show(actName(m.act) !== 'beaten');
         fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
         const stunned = actName(m.act) === 'dizzy';
         stagger.style.width = `${m.stagger * 100}%`;

@@ -45,7 +45,9 @@ export const TOAD = {
   /** When it was only called to a place, it goes away after this long without anyone near. */
   leaves: 20,
   /** How long it is stunned, with `stunnedArmor`. */
-  dizzy: 3, rest: [0.4, 0.85], beaten: 2.6,
+  dizzy: 3, rest: [0.4, 0.85],
+  /** Beaten, its shell cracks at once. It lies on the ground after `falls`, and is gone after `beaten`. */
+  falls: 2.9, beaten: 6.2,
 } as const;
 export type ToadAct = 'wait' | 'walk' | 'smash' | 'slash' | 'fire' | 'dizzy' | 'beaten' | 'dash' | 'double' | 'rain';
 const ACTS: readonly ToadAct[] = ['wait', 'walk', 'smash', 'slash', 'fire', 'dizzy', 'beaten', 'dash', 'double', 'rain'];
