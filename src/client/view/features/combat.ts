@@ -370,9 +370,9 @@ class CombatScene implements Scene {
   private reel(person: Person, now: number) {
     const hurt = this.fight.hurts.get(person.id), since = hurt ? now - hurt.at : 1e9;
     person.flash = 0;
-    if (!hurt || since > HERO.safe) return;
+    if (!hurt || since > Math.max(HERO.safe, REEL)) return;
     const down = this.fight.down.has(person.id), k = Math.sin(Math.PI * Math.min(1, since / REEL) ** 0.45);
-    person.flash = since < FLASH ? 0.9 * (1 - (since / FLASH) ** 3) : down || this.calm.matches ? 0 : 0.42 * Number((since - FLASH) % BLINK > BLINK / 2);
+    person.flash = since < FLASH ? 0.9 * (1 - (since / FLASH) ** 3) : down || this.calm.matches || since > HERO.safe ? 0 : 0.42 * Number((since - FLASH) % BLINK > BLINK / 2);
     if (down || since > REEL) return;
     const pose = person.pose ?? {}, way = hurt.dir - (pose.turn ?? person.shown.facing);
     person.pose = { ...pose, lean: (pose.lean ?? 0) + 0.6 * k * Math.cos(way), twist: (pose.twist ?? 0) + 0.5 * k * Math.sin(way), drop: (pose.drop ?? 0) + 2.5 * k };

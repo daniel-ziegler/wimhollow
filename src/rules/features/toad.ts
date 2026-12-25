@@ -36,8 +36,8 @@ export const TOAD = {
   /** One ball at first, and three when it is down to half its health. It explodes where you stood, or on whoever it hits first.
    * `damage` is for a direct hit, and `near` for whoever else is within `blast` of the explosion. */
   fire: { aims: 0.4, lands: 0.7, lasts: 1.35, speed: 11.5, radius: 0.75, range: 12, spread: 0.7, damage: 40, near: 20, blast: 2.24 },
-  /** The ground a fireball leaves burning. Standing in it costs a heart, again and again. */
-  burn: { lasts: 4, radius: 1.89, damage: 20 },
+  /** The ground a fireball leaves burning. Standing in it costs a heart, again and again, once you haven't been hurt for `every`. */
+  burn: { lasts: 4, radius: 1.89, damage: 20, every: 1 },
   /** Small fireballs out of the staff, `balls` at once `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
    * Each leaves a small fire that `burns` for a second. It waits `again` before the next rain. */
   rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, radius: 1.47, burns: 1, damage: 20, again: 14 },
@@ -147,7 +147,11 @@ const begin = (b: Boss, act: ToadAct) => { b.act = act; b.age = 0; };
 const face = (b: Boss, way: number, most: number) => { const off = Math.atan2(Math.sin(way - b.facing), Math.cos(way - b.facing)); b.facing += Math.min(most, Math.max(-most, off)); };
 
 /** Hurts someone and pushes them away from a point. */
-const hurt = (adventure: Adventure, player: Player, damage: number, from: { x: number; z: number }, push: number) => hurtPlayer(adventure, player, damage, wayTo(from, player), push);
+/** When the toad last hurt someone. */
+const hurtAt = new WeakMap<Player, number>();
+const hurt = (adventure: Adventure, player: Player, damage: number, from: { x: number; z: number }, push: number) => {
+  if (hurtPlayer(adventure, player, damage, wayTo(from, player), push)) hurtAt.set(player, adventure.now);
+};
 
 /** How far in front of it a fireball begins. */
 const START = 1.3;
@@ -320,7 +324,7 @@ function burn(adventure: Adventure, fight: Fight) {
   fight.burns = fight.burns.filter(b => --b.left > 0);
   for (const p of adventure.players.values()) {
     const fire = fight.burns.find(b => far(p, b) < b.radius);
-    if (fire) hurt(adventure, p, TOAD.burn.damage, fire, 0);
+    if (fire && adventure.now >= (hurtAt.get(p) ?? 0) + TOAD.burn.every * 1000) hurt(adventure, p, TOAD.burn.damage, fire, 0);
   }
 }
 
