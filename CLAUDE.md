@@ -83,6 +83,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The stone ruin near the start, with a tablet to read | `ruin.ts` | `ruin.ts`, shapes in `client/view/ruin/` | `ruin.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Thistlehogs, which are friendly and can be petted | `hogs.ts` | `hogs.ts` | `hogs.ts` |
+| Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 

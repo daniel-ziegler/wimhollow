@@ -160,9 +160,13 @@ export class View {
     if (game) this.people.update(game.people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
     const others = [...(game?.people.values() ?? [])].map(p => p.shown);
+    const beds = [...(game?.people.values() ?? [])].flatMap(({ shown: { x, z, facing }, pose }) => {
+      const { lie = 0, turn = facing } = pose ?? {};
+      return lie > 0.01 ? [{ x: x - Math.sin(turn) * 0.5, z: z - Math.cos(turn) * 0.5, lie }] : [];
+    });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, seconds: now / 1000, elapsed: elapsedMs / 1000 });
     this.renderer.render(this.scene, this.camera);
     this.tall = tall;
   }

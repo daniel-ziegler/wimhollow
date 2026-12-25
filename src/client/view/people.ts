@@ -17,7 +17,7 @@ const SHOULDER = [-6.2, 21, 2] as const;
 const SIZE = 0.03; // makes the explorer 1.26 tall
 const DEEP = 0.24; // how far the water comes up at its deepest
 
-interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[] }
+interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[]; lids: THREE.Mesh }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
 interface Held { item: ItemId; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] }
 
@@ -109,6 +109,12 @@ function explorer(cloakColor: number): Record<Part, THREE.BufferGeometry> {
   };
 }
 
+/** Closed eyes, for over the open ones. */
+const closed = () => join([-1, 1].flatMap(s => [
+  bare(part(put(ball(1), [s * 2.6, -1.3, 8.1], [0, 0, 0], [1.6, 2.35, 1.35]), COLORS.skin)),
+  bare(part(put(new THREE.TorusGeometry(1.35, 0.3, 6, 12, Math.PI), [s * 2.6, -1.1, 9.3], [Math.PI, 0, 0]), INK)),
+]));
+
 /** Hooded explorers with a name above. */
 export class PeopleView {
   readonly group = new THREE.Group();
@@ -122,6 +128,7 @@ export class PeopleView {
   private readonly glow = inkGlow(marks(PERSON | SOLID));
   private readonly carried = new Map<ItemId, { shape: THREE.BufferGeometry; bright: boolean }[]>();
   private cover: THREE.BufferGeometry | null = null;
+  private lids: THREE.BufferGeometry | null = null;
   private readonly at = new THREE.Vector3();
   private time = 0;
 
@@ -182,7 +189,7 @@ export class PeopleView {
     const look = person.look % COLORS.cloaks.length, shapes = this.looks.get(look) ?? explorer(COLORS.cloaks[look]!);
     this.looks.set(look, shapes);
     const group = new THREE.Group(), up = new THREE.Group(), parts = {} as Record<Part, THREE.Group>;
-    const flash = inkFlash(0xfff8e4), flashes: THREE.Mesh[] = [];
+    const flash = inkFlash(0xfff8e4), flashes: THREE.Mesh[] = [], lids = new THREE.Mesh(this.lids ??= closed(), this.fill);
     group.scale.setScalar(SIZE); group.add(up);
     for (const name of PARTS) {
       const joint = parts[name] = new THREE.Group();
@@ -192,10 +199,11 @@ export class PeopleView {
       over.renderOrder = 3; over.visible = false; joint.add(over); flashes.push(over);
       (name === 'left' || name === 'right' ? group : up).add(joint);
     }
+    lids.renderOrder = 1; lids.visible = false; parts.head.add(lids);
     const label = document.createElement('span');
     label.textContent = person.name;
     this.labels.append(label); this.group.add(group);
-    return { group, up, parts, label, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, flash, flashes };
+    return { group, up, parts, label, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, flash, flashes, lids };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
@@ -219,6 +227,7 @@ export class PeopleView {
       figure.duck += ((this.hollowAt ? ducking(this.hollowAt, x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       figure.flash.uniforms.uFlash!.value = person.flash;
       for (const over of figure.flashes) over.visible = person.flash > 0.01;
+      figure.lids.visible = person.pose?.asleep ?? false;
       this.hold(figure, person.holds);
       this.carry(figure, person.hand === person.holds ? null : person.hand);
       this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn, Math.cos(go), Math.sin(go));
