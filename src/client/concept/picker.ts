@@ -13,7 +13,7 @@ const STYLE = `body > *:not(canvas, #picker, script, style) { display: none !imp
 export function picker(choose: (look: number) => void, together: () => void, start: number) {
   const style = document.createElement('style'), bar = document.createElement('div'), row = document.createElement('div'), says = document.createElement('p');
   style.textContent = STYLE; bar.id = 'picker'; row.className = 'row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Trees');
-  const all = ['Now', ...OAKS.map((o, i) => `${i + 1}. ${o.name}`), 'All together'], texts = ['The oak that is in the game today', ...OAKS.map(o => o.about), 'All six mixed in a grove'];
+  const all = ['Now', ...OAKS.map((o, i) => `${i + 1}. ${o.name}`), 'All together'], texts = ['The oak that is in the game today', ...OAKS.map(o => o.about), 'The first six mixed in a grove'];
   const buttons = all.map((name, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = name;
     b.onclick = () => { if (i > OAKS.length) together(); else choose(i); show(i); b.blur(); b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); };

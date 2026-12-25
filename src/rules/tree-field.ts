@@ -2,7 +2,7 @@
 import { chance, CHUNK, noise, type Wild } from './forest';
 import type { Scenery, WorldMap } from './map';
 
-export const LONE: Scenery = { id: 7, kind: 'oak', x: 44, z: 68, radius: 0.36, size: 1.08, look: 1 };
+export const LONE: Scenery = { id: 7, kind: 'oak', x: 44, z: 68, radius: 0.36, size: 1.08, look: 7 };
 export const GROVE = { x: 88, z: 64 };
 /** Across and down the screen from the middle of the grove, the design, and the size. */
 const STAND: readonly (readonly [number, number, number, number])[] = [

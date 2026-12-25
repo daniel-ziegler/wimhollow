@@ -27,7 +27,7 @@ export interface Oak {
 const r = (turn: number, long: number, wide: number): Root => ({ turn, long, wide });
 const plain = { high: 0.95, flare: 0.25, wide: 0.42, narrow: 0.6, tall: 3.4, ridge: 0.015, ridges: 7, lean: 0, bend: 1.5, up: 0, spread: 1, stretch: 1, limbs: [], vines: [], grain: 0, patch: 0, plate: 0, twist: 0, moss: 0, mossHigh: 0.5, gold: 0, lichen: 0, shade: 9 };
 
-export const OAKS: readonly Oak[] = [
+const SIX: readonly Oak[] = [
   { ...plain, name: 'Patchwork', about: 'Broad grey and brown patches with a little moss',
     roots: [r(-1.25, 1.3, 0.3), r(-0.25, 0.8, 0.33), r(0.75, 1.15, 0.28), r(2.1, 1, 0.3), r(3.7, 1.1, 0.32)], wide: 0.47, narrow: 0.68, tall: 4, up: 0.7, lean: 0.22, seed: 3,
     colors: [0x3a2c3c, 0x57434a, 0x7c6560, 0x9c8578, 0xbfa88f, 0x33253a], patch: 1, moss: 0.5, mossHigh: 1.1, shade: 2.3, vines: [{ turn: -0.75, to: 1.5, sway: 0.25, leaves: 0.5 }] },
@@ -49,6 +49,9 @@ export const OAKS: readonly Oak[] = [
     roots: [r(-1.4, 1.45, 0.32), r(-0.35, 1, 0.3), r(0.65, 0.9, 0.3), r(1.7, 1.1, 0.33), r(3.2, 1, 0.34), r(4.4, 1.1, 0.3)], wide: 0.56, narrow: 0.6, tall: 4.1, high: 1, flare: 0.3, ridge: 0.045, ridges: 6, up: 0.7, spread: 1.06, lean: 0.75, bend: 1.25, seed: 17,
     colors: [0x352a40, 0x554650, 0x7a6764, 0x9b887a, 0xbdab93, 0x2d2238], grain: 1, twist: 0.13, lichen: 1, moss: 0.4, mossHigh: 0.7, shade: 2.4 },
 ];
+/** Golden grain's shape and shading in Mossy foot's browns, with no moss. */
+const brown: Oak = { ...SIX[1]!, name: 'Brown grain', about: 'The shading of Golden grain in the brown of Mossy foot, no moss', colors: [0x33243a, 0x4f3638, 0x76503f, 0x9c6e4b, 0xbf9062, 0x2e1c30], moss: 0 };
+export const OAKS: readonly Oak[] = [...SIX, brown];
 
 /** Which way is right on the screen and toward you, along the ground. */
 const RIGHT = { x: 0.743, z: -0.669 }, NEAR = { x: 0.669, z: 0.743 };
@@ -160,4 +163,5 @@ vec3 rich(vec3 way, vec2 around, float high, float tree, int kind) {
   // Moss: thick at the foot and on what faces up, thinner higher, and more of it away from the sun.
   float m = (pn(vec2(u*9. + 4., y*2.2), 9.) - .5)*.9 + (pn(vec2(u*34., y*11.), 34.) - .5)*.5 + (1. - smoothstep(0., B.y*1.7, high))*.95 - .5*smoothstep(.16, .0, high) - light*.16 + way.y*.35 - (1.22 - B.x*.62);
   float ml = light + crumb*.5 + way.y*.3; vec3 moss = mix(uMoss[0], mix(uMoss[1], mix(uMoss[2], uMoss[3], edge(ml - .95)), edge(ml - .25)), edge(ml + .3));
+  if (B.x <= 0.) return c;
   c = mix(c, uRich[at]*.8, edge(m + .05)*.75); return mix(c, moss, edge(m)); }`;

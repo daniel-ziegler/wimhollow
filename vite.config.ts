@@ -16,7 +16,7 @@ const onePage: Plugin = {
       else if (name.endsWith('.css')) html = html.replace(tag, () => `<style>${file.source}</style>`);
       if (file !== page) delete bundle[name];
     }
-    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="Concept page with six oak trees for an isometric 3D fairy-tale forest, each with richer bark, moss or climbing leaves, beside the oak used today. Walk around a tree, switch between them with the buttons at the bottom, or see all of them mixed in a grove. Fine ink outlines and flat storybook colors.">');
+    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="Concept page with seven oak trees for an isometric 3D fairy-tale forest, each with richer bark, moss or climbing leaves, beside the oak used today. Walk around a tree, switch between them with the buttons at the bottom, or see six of them mixed in a grove. Fine ink outlines and flat storybook colors.">');
   },
 };
 /** Puts the styles inside the page. As a file of their own they could fail to load, and without them the picture grows forever and hides the buttons. */
