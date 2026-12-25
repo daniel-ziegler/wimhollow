@@ -39,6 +39,56 @@ vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) {
   vec4 t = texture(uStamps, uv); float a = clamp((t.a - .5)/max(fwidth(t.a), .08) + .5, 0., 1.); if (a < .15) discard;
   t.rgb /= max(t.a, .01); vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(uLeafLine, uPetalLine, t.g), t.b*uOutline), a); }`;
 
+/** Paints a trunk in flat tones: light from the sun's side, then what the bark adds. p is across the bark (0 to 1 around it) and up it in tiles, look is the bark and its knot. */
+const BARK = /* glsl */`uniform vec3 uToSun, uBark[5], uMoss[3];
+float edge(float d) { float e = fwidth(d)*.75 + 1e-5; return smoothstep(-e, e, d); }
+/** Thin lines that taper at both ends, in columns around the trunk. */
+float cracks(vec2 p, float across, float tall, float wide, float often, float salt) {
+  vec2 q = vec2(p.x*across, p.y/tall); float wave = sin(p.y*4.3 + floor(q.x)*2.1)*.09, col = floor(q.x); q.y += hash(vec2(col, salt))*5.; float row = floor(q.y), t = fract(q.y);
+  float from = .06 + .3*hash(vec2(col, row + salt)), to = .95 - .3*hash(vec2(col + 7., row + salt)), k = clamp((t - from)/(to - from), 0., 1.);
+  float w = wide*sin(3.1416*k), x = abs(fract(q.x) - .5 - (hash(vec2(col + 3., row + salt)) - .5)*.34 - wave), e = fwidth(p.x*across)*.7;
+  return hash(vec2(col + 11., row + salt)) < often ? smoothstep(w + e, w - e, x)*smoothstep(0., .12, k*(1. - k)*4.) : 0.; }
+vec3 bark(vec3 n, vec2 p, float high, vec3 look, float tree) {
+  int style = int(look.r + .5); float light = dot(n, uToSun), tone = 1., line = 0., moss = 0.;
+  // 0 is deepest shade, 1 shade, 2 usual, 3 sunny.
+  float sun = edge(light - .47 - .05*sin(p.y*3.1 + tree*6.)), day = edge(light - .06 - .05*sin(p.y*2.3 + 2.)), deep = 1. - edge(light + .36 - .04*sin(p.y*2.7));
+  if (style == 0) return light > .62 ? uBark[3] : light > .05 ? uBark[2] : uBark[1];
+  // The treetop throws its own shade on the top of the trunk, with a leafy edge.
+  float under = edge(high - 2.15 - .1*abs(sin(p.x*31.)) - .07*sin(p.x*19. + tree*9.));
+  day *= 1. - under; sun *= 1. - under;
+  tone = 1. + day + sun - deep*.999;
+  if (style == 2 || style == 5) { line = cracks(p, 15., .85, .085, .62, 3.); }
+  if (style == 3) {
+    // Long ridges that part and meet again. The side of each toward the sun catches light, the other is in shade.
+    float x = p.x*18., k = p.y*3.6, i = floor(x + .5), d = 9.; float at = 0.;
+    for (float j = i - 1.; j <= i + 1.; j++) { float c = mod(j, 18.), b = j + .36*sin(k + 3.1416*c + .9*sin(c*2.4)) , f = x - b; if (abs(f) < abs(d)) { d = f; at = c; } }
+    float w = .05 + .09*ns(vec2(at*3.7, p.y*2.6)), e = fwidth(p.x*18.)*.7;
+    line = smoothstep(w + e, w - e, abs(d));
+    float lit = smoothstep(w + .2 + e, w + .2 - e, d)*step(0., d), dim = smoothstep(w + .2 + e, w + .2 - e, -d)*step(d, 0.);
+    tone += lit*day*(1. - sun)*.99 - dim*sun;
+  }
+  if (style == 4) {
+    // Lines that part around a knot, as in a storybook.
+    vec2 near = vec2(p.x - look.g, p.y - look.b); near.x -= floor(near.x + .5); vec2 s = near/vec2(.052, .16); float d = length(s);
+    vec2 q = vec2(p.x - sign(near.x)*.05*exp(-d*d*.16)*step(.0001, abs(near.x)), p.y); float free = smoothstep(1.55, 1.7, d);
+    line = cracks(q, 13., 1.25, .07, .72, 8.)*free;
+    float e = fwidth(d)*.7; line = max(line, smoothstep(.12 + e, .12 - e, abs(d - 1.35 - .08*sin(atan(s.y, s.x)*3.)))); line = max(line, smoothstep(.62 + e, .62 - e, d));
+    if (d < 1.25 && d > .6) tone = min(3., tone + .99);
+  }
+  if (style == 5) {
+    // Round clumps that run together, thickest low down.
+    vec2 q = vec2(p.x*24., p.y*6.); float d = 9.;
+    for (float y = -1.; y <= 1.; y++) for (float x = -1.; x <= 1.; x++) { vec2 at = floor(q) + vec2(x, y), id = vec2(mod(at.x, 24.), at.y) + floor(tree*50.);
+      float grows = smoothstep(.56, .74, ns(vec2(id.x*.42, id.y*.36) + 7.) + .2*smoothstep(8., 1., at.y) - .06); if (grows <= 0. || hash(id + 5.) > .9) continue;
+      d = min(d, length((q - at - .25 - .5*vec2(hash(id), hash(id + 2.)))*vec2(1., .9)) - .72*grows); }
+    moss = edge(-d); float rim = moss*edge(d + .13); line *= 1. - moss;
+    vec3 c = mix(uMoss[0], mix(uMoss[1], uMoss[2], sun), day); c = mix(c, c*.55, rim);
+    if (moss > .5) return c;
+  }
+  vec3 c = tone < .5 ? uBark[0] : tone < 1.5 ? uBark[1] : tone < 2.5 ? uBark[2] : uBark[3];
+  vec3 dark = tone < 1.5 ? uBark[0]*.62 : mix(uBark[0], uBark[1], .35);
+  return mix(c, dark, line); }`;
+
 /** place says where the Mushroom Hollow is, from 0 to 1. It covers the same ground as the map. */
 export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THREE.Vector4, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
   const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
@@ -54,6 +104,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
     uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
+    uToSun: INK_VALUES.uToSun, uBark: { value: STYLE.barkTones.map(vec) }, uMoss: { value: STYLE.trunkMoss.map(vec) },
     uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.path, STYLE.pathEdge, STYLE.cleared, STYLE.bank, STYLE.pathDark, STYLE.pebble, STYLE.pebbleDark, h.cleared, h.bank].map(vec) },
     uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },
     uLeaf: { value: kinds.map(k => vec(k.leaf)) },
@@ -127,7 +178,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         o = shown(lit(c.rgb, vSun), c.a); }`, true),
 
     trees: make(/* glsl */`
-      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; flat out float vInk;
+      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh; flat out float vInk;
       void main() {
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); vOpen = 0.;
         if (abs(aAt.w - .5) < 1.) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
@@ -136,10 +187,13 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
           vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
         float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g));
         vInk = step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine; else if (aAt.w > 1.5) w = at;
+        bool bark = aAt.w > 2.1 && aAt.w < 2.3; vWay = bark ? normalize(mat3(instanceMatrix)*position) : vec3(0.); vHigh = aAt.y; if (bark) vInk = -1. - hash(floor(instanceMatrix[3].xz*8.));
         vUv = uv; vColor = aColor*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`, /* glsl */`
-      in vec2 vUv; in vec3 vColor; in float vOpen; flat in float vInk; uniform vec3 uInk;
+      in vec2 vUv; in vec3 vColor; in float vOpen; in vec3 vWay; in float vHigh; flat in float vInk; uniform vec3 uInk;
+      ${BARK}
       void main() { if (vOpen > .6) discard;
         if (vInk > .5) { if (gl_FrontFacing) discard; o = shown(mix(uInk, vColor*.22, .45), 1.); return; }
+        if (vInk < -.5) { o = shown(bark(normalize(vWay), vUv, vHigh, vColor, -1. - vInk), 1.); return; }
         vec4 c = stamp(vUv, vColor, vColor); o = shown(c.rgb, c.a); }`, true),
   };
 }

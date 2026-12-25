@@ -10,6 +10,7 @@ import { Adventuring } from './adventuring';
 import { Door } from './ui/door';
 import { Hud } from './ui/hud';
 import { Lab } from './ui/lab';
+import { TreePicker } from './ui/tree-picker';
 import type { ForestSettings } from './view/forest/style';
 import { View } from './view/view';
 
@@ -44,8 +45,10 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   dropTool: () => hud.choose(null),
   pointer: () => (mouse ? view.ground(mouse.x, mouse.y) : null),
 }) : null;
-const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
-const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
+const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring && world !== 'trees', adventuring !== null);
+const lab = view.forest && !adventuring && world !== 'trees' ? new Lab(view, game.land.map.spawn) : null;
+
+if (world === 'trees') new TreePicker(view);
 
 if (alone) {
   document.getElementById('door')!.hidden = true;

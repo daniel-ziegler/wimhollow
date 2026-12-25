@@ -1,0 +1,17 @@
+body:has(#tree-picker) :is(#who, #tools, #hint) { display: none; }
+#tree-pick { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 0; right: 0; width: fit-content; margin: 0 auto; padding: 6px 14px; border-radius: 999px; background: #f6ecd0; color: #1d1830; font: 700 15px Nunito, sans-serif; }
+#tree-picker { position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); width: fit-content; margin: 0 auto; display: grid; gap: 6px; padding: 8px 10px; box-sizing: border-box; border-radius: 16px; background: #f6ecd0f2; color: #1d1830; pointer-events: auto; }
+#tree-picker > div { display: grid; grid-template-columns: 58px repeat(6, 104px); gap: 6px; align-items: center; }
+#tree-picker b { font: 700 14px Nunito, sans-serif; }
+#tree-picker button { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 3px; border: 2px solid transparent; border-radius: 10px; background: #e6d3a8; color: inherit; font: 700 12px/1.15 Nunito, sans-serif; cursor: pointer; }
+#tree-picker button[aria-pressed='true'] { border-color: #8a5240; background: #fffaea; }
+#tree-picker button:focus-visible { outline: 3px solid #2f7f83; }
+#tree-picker img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; display: block; }
+@media (max-width: 760px) {
+  #tree-pick { font-size: 13px; }
+  #tree-picker { padding: 6px; width: auto; }
+  #tree-picker > div { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; align-items: stretch; }
+  #tree-picker b { grid-column: 1 / -1; font-size: 12px; line-height: 1; }
+  #tree-picker button { font-size: 11px; padding: 2px; }
+}
+@media (max-height: 480px) { #tree-picker img { display: none; } }

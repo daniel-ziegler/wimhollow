@@ -12,6 +12,7 @@ import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, type Bed, type 
 import { HollowThings } from './hollow-things';
 import { Ripples } from './ripples';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
+import type { Bark, Foot } from './trunks';
 import { STYLE, usualSettings, type ForestSettings } from './style';
 
 const DOTS = 4; // points of the ground map along each tile
@@ -48,7 +49,8 @@ export class ForestView implements LandView {
   private readonly away: THREE.Vector3;
   private readonly sun = INK_VALUES.uToSun.value;
   private readonly chunks = new Map<number, Chunk>();
-  private readonly shapes: Record<Shape, THREE.BufferGeometry[]>;
+  private shapes: Record<Shape, THREE.BufferGeometry[]>;
+  private covers: Solid[][] | null = null;
   private readonly stands: { shape: Shape; version: number; mesh: THREE.InstancedMesh }[] = [];
   private readonly falling = new Map<number, { item: Scenery; seconds: number }>();
   private readonly crowns: Record<'oak' | 'hollowtree', Blob[][]>;
@@ -85,7 +87,7 @@ export class ForestView implements LandView {
     if (this.hollow) this.group.add(this.hollow.group);
     this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
-    ({ shapes: this.shapes, crowns: this.crowns } = growShapes(this.sun, this.away));
+    ({ shapes: this.shapes, crowns: this.crowns, covers: this.covers } = growShapes(this.sun, this.away));
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
       const mesh = new THREE.InstancedMesh(g, this.paint.trees, 256);
       mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
@@ -179,11 +181,24 @@ export class ForestView implements LandView {
     return bare ? (x: number, z: number) => Math.max(made(x, z), bare(x, z)) : made;
   }
 
+  /** What a tree or stone covers on the ground. */
+  private under(s: Scenery): Solid[] {
+    const covers = s.kind === 'oak' ? this.covers?.[this.version(s, 'oak')] : null;
+    return covers ? covers.map(({ x, z, r }) => ({ x: s.x + x * s.size, z: s.z + z * s.size, r: r * s.size })) : solidsUnder(s);
+  }
+  /** Shows the oaks with another foot and bark, for choosing between them. */
+  dress(foot: Foot, bark: Bark) {
+    const { shapes, covers } = growShapes(this.sun, this.away, foot, bark);
+    for (const { shape, version, mesh } of this.stands) if (shape === 'oak') { mesh.geometry.dispose(); mesh.geometry = shapes.oak[version]!; }
+    this.shapes = { ...this.shapes, oak: shapes.oak }; this.covers = covers;
+    for (const chunk of this.chunks.values()) this.plant(chunk);
+  }
+
   private plant(chunk: Chunk) {
     const placed = this.placedIn(chunk.cx, chunk.cz), solids = [...placed];
     chunk.placed = JSON.stringify(placed);
     for (let b = chunk.cz - 1; b <= chunk.cz + 1; b++) for (let a = chunk.cx - 1; a <= chunk.cx + 1; a++)
-      for (const s of this.wild.scenery(a, b)) if (isTree(s) || this.isStanding(a, b, s)) solids.push(...solidsUnder(s));
+      for (const s of this.wild.scenery(a, b)) if (isTree(s) || this.isStanding(a, b, s)) solids.push(...this.under(s));
     chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids);
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
