@@ -61,6 +61,8 @@ interface Hero {
   health: number; most: number; safeUntil: number; downUntil: number; healAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
+  /** How many dashes were seen. A new one cuts a punch short. */
+  dashes: number;
   bites: { steps: number; x: number; z: number; dir: number }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
@@ -92,7 +94,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, bites: [], alone: false, weapon: 'fists', blow: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, dashes: player.dashes, bites: [], alone: false, weapon: 'fists', blow: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -149,6 +151,8 @@ class Fight {
       adventure.news('combat', { woke: player.id, health: hero.health });
       return;
     }
+    if (player.dodge) hero.bites = [];
+    if (player.dashes !== hero.dashes) { hero.dashes = player.dashes; hero.move = -1; hero.free = Math.min(hero.free, now); hero.blow = null; }
     const { blow } = hero;
     if (blow && now >= blow.at) { hero.blow = null; this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
@@ -163,10 +167,10 @@ class Fight {
     if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= IMP.bite) this.hurt(player, IMP.damage, bite.dir, HERO.knock);
   }
 
-  /** Returns whether it hurt: not while knocked out, or just after being hurt. */
+  /** Returns whether it hurt: not while knocked out, in a dash, or just after being hurt. */
   hurt(player: Player, damage: number, dir: number, push: number): boolean {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
-    if (hero.downUntil || now < hero.safeUntil) return false;
+    if (hero.downUntil || player.dodge || now < hero.safeUntil) return false;
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health) hero.downUntil = now + HERO.down;
     else {
@@ -195,13 +199,13 @@ class Fight {
   private strike(player: Player, dir: number, seen: number, weapon: Weapon, move: Weapon['moves'][number]) {
     const { adventure } = this, { now } = adventure, long = move.reach ?? weapon.reach;
     const when = Math.min(now, Math.max(now - LATE, seen));
-    const reached = (at: { x: number; z: number }, radius: number, hit: () => void) => {
+    const reached = (at: { x: number; z: number }, radius: number, hit: () => void, wide = 0) => {
       const dx = at.x - player.x, dz = at.z - player.z, gap = Math.hypot(dx, dz) - radius;
-      return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= weapon.arc || gap < 0.14) ? [{ gap, hit }] : [];
+      return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= weapon.arc + wide || gap < 0.14) ? [{ gap, hit }] : [];
     };
     [
-      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), IMP.radius, () => this.hit(player, imp, dir, move))),
-      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => foe.hit(player, move.damage, dir, move.stagger))),
+      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), IMP.target, () => this.hit(player, imp, dir, move))),
+      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => foe.hit(player, move.damage, dir, move.stagger), breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
   }
 
@@ -256,6 +260,8 @@ class Fight {
     }
   }
 }
+/** A big foe is hit at its edge too, and not only when the aim is near its middle: how far to each side it reaches, in radians. */
+const breadth = (from: { x: number; z: number }, foe: Foe) => Math.asin(Math.min(1, foe.radius / Math.max(0.01, Math.hypot(foe.x - from.x, foe.z - from.z))));
 const tidy = (n: number) => Math.round(n * 100) / 100;
 
 // One server can run several worlds, so each has a fight of its own.
@@ -274,6 +280,8 @@ export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure
 export const hurtPlayer = (adventure: Adventure, player: Player, damage: number, dir: number, push: number = HERO.knock) => fightIn(adventure).hurt(player, damage, dir, push);
 /** Gives someone more hearts, or better ones once they have ten. Fewer than 0 takes them away, down to the first five. */
 export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
+/** Whether someone is knocked out, so that enemies leave them alone. */
+export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };

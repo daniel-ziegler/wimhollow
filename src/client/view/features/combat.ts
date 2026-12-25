@@ -1,9 +1,9 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
 import { IMP, wrap } from '../../../rules/features/imps';
-import { WEAPONS, type WeaponName } from '../../../rules/features/combat';
+import { HERO, WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { fightOf, type SeenImp } from '../../fight';
-import type { Blade, Game, Pose } from '../../game';
+import type { Blade, Game, Person, Pose } from '../../game';
 import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, PERSON } from '../ink';
@@ -52,7 +52,7 @@ class Marks {
   readonly group = new THREE.Group();
   private readonly pips: THREE.Mesh[] = [];
   private readonly bang = new THREE.Group();
-  private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6);
+  private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6); private readonly lost = mark(CREAM, 6);
   constructor() {
     const wide = PIPS * 0.095, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
     back.renderOrder = 5; this.group.add(back);
@@ -60,11 +60,14 @@ class Marks {
     for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.full); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
     this.bang.position.y = 0.22; this.group.add(this.bang);
   }
-  show(imp: SeenImp) {
+  show(imp: SeenImp, now: number) {
     const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', awake = imp.hp < IMP.hp || imp.state !== 'idle';
     this.group.visible = alive && awake;
     this.group.position.set(imp.x, 1.3, imp.z); this.group.quaternion.copy(FACING);
-    this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : this.empty; });
+    // A lost mark lights up before it goes dark, and the whole bar jumps.
+    const since = now - imp.hitAt, lit = since < 170;
+    this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
+    this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
     this.bang.visible = imp.state === 'wind';
   }
 }
@@ -74,7 +77,7 @@ class Foe {
   private readonly figure = new ImpFigure(); private readonly lane = new Lane(); private readonly marks = new Marks();
   constructor() { this.group.add(this.lane.mesh, this.figure.group, this.marks.group); }
   frame(imp: SeenImp, now: number, seconds: number) {
-    this.figure.pose(imp, now, seconds); this.lane.show(imp); this.marks.show(imp);
+    this.figure.pose(imp, now, seconds); this.lane.show(imp); this.marks.show(imp, now);
   }
   dispose() { this.figure.dispose(); this.lane.mesh.material.dispose(); }
 }
@@ -252,6 +255,8 @@ const FLUFF = [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], DUST = [0xe6d9ba], WARM 
 
 /** How long after the last swing began the sword goes back into its sheath, in milliseconds. */
 const AWAY = 1700;
+/** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
+const FLASH = 130, REEL = 420, BLINK = 170;
 /** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
 interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; slash: Slash }
 
@@ -299,7 +304,7 @@ class CombatScene implements Scene {
     this.wave.mesh.visible = wave < 1;
     this.wave.mesh.scale.setScalar(0.35 + 0.85 * out3(clamp(wave))); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
     for (const s of this.stars) {
-      const q = (now - s.at) / 140;
+      const q = (now - s.at) / 180;
       s.mesh.visible = q < 1;
       s.mesh.scale.setScalar(s.size * (q < 0.35 ? 0.55 + q * 1.6 : 1.1 - (q - 0.35) * 0.55));
     }
@@ -357,7 +362,20 @@ class CombatScene implements Scene {
       if (swing?.weapon === 'thorn_sword' && !down) held.slash.frame(shown, held.turn ?? shown.facing, swing.move, now - swing.at, held.from, held.fromBlade);
       const calm = (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) < 0.03);
       person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, held.turn, held.lie);
+      this.reel(person, now);
     }
+  }
+
+  /** Someone hurt turns white, bends the way they were pushed, and blinks for as long as nothing can hurt them again. */
+  private reel(person: Person, now: number) {
+    const hurt = this.fight.hurts.get(person.id), since = hurt ? now - hurt.at : 1e9;
+    person.flash = 0;
+    if (!hurt || since > HERO.safe) return;
+    const down = this.fight.down.has(person.id), k = Math.sin(Math.PI * Math.min(1, since / REEL) ** 0.45);
+    person.flash = since < FLASH ? 0.9 * (1 - (since / FLASH) ** 3) : down || this.calm.matches ? 0 : 0.42 * Number((since - FLASH) % BLINK > BLINK / 2);
+    if (down || since > REEL) return;
+    const pose = person.pose ?? {}, way = hurt.dir - (pose.turn ?? person.shown.facing);
+    person.pose = { ...pose, lean: (pose.lean ?? 0) + 0.6 * k * Math.cos(way), twist: (pose.twist ?? 0) + 0.5 * k * Math.sin(way), drop: (pose.drop ?? 0) + 2.5 * k };
   }
 
   /** The blade gets there, whether or not it hits anything. The last cut goes into the ground. */
@@ -373,15 +391,19 @@ class CombatScene implements Scene {
     if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: now };
   }
 
+  private star(x: number, y: number, z: number, size: number, now: number) {
+    const s = this.stars[this.nextStar++ % this.stars.length]!;
+    s.at = now; s.size = size; s.mesh.position.set(x, y, z); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
+  }
+
   private happen(h: (typeof this.fight.happened)[number], now: number) {
     const { bits } = this;
     switch (h.t) {
       case 'hit': {
         const sword = h.weapon === 'thorn_sword';
-        if (h.by === this.game.you) this.jolt(h.dir, sword ? 0.11 : 0.07, now);
-        const s = this.stars[this.nextStar++ % this.stars.length]!;
-        s.at = now; s.size = sword ? 0.6 : 0.42; s.mesh.position.set(h.x - Math.sin(h.dir) * 0.25, 0.62, h.z - Math.cos(h.dir) * 0.25); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
-        bits.throw(sword ? 13 : 8, h.x, h.z, h.dir, 0.75, sword ? 5.2 : 4.2, FLUFF); bits.throw(3, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
+        if (h.by === this.game.you) this.jolt(h.dir, 0.11, now);
+        this.star(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4, sword ? 0.6 : 0.54, now);
+        bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FLUFF); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
         break;
       }
       case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FLUFF, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
@@ -389,12 +411,20 @@ class CombatScene implements Scene {
       case 'tired': case 'sprout': bits.throw(6, h.x, h.z, 0, Math.PI, 1.9, DUST, true); break;
       case 'bit': case 'fell': case 'woke': {
         const at = this.game.people.get(h.who)?.shown;
-        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, 0.18, now);
-        if (at) bits.throw(h.t === 'woke' ? 12 : 7, at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
+        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, 0.32, now);
+        if (at && h.t !== 'woke') this.star(at.x - Math.sin(h.dir) * 0.25, 0.75, at.z - Math.cos(h.dir) * 0.25, 0.7, now);
+        if (at) bits.throw(h.t === 'woke' ? 12 : 13, at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
         break;
       }
       case 'tuft': {
         this.tufts.push({ spot: new THREE.Object3D(), who: h.who, x: h.x, z: h.z, at: now });
+        break;
+      }
+      // Its own drawing does the rest.
+      case 'thud': case 'clink': if (h.by === this.game.you) this.jolt(h.dir, h.t === 'clink' ? 0.03 : h.heavy ? 0.24 : 0.14, now); break;
+      case 'dash': {
+        const at = this.game.people.get(h.who)?.shown;
+        if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
         break;
       }
       case 'swing': case 'wind': break;

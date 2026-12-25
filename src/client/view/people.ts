@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ducking } from '../../rules/hollow';
 import type { ItemId } from '../../rules/items';
 import type { Blade, Person, Pose } from '../game';
-import { inkFill, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
+import { inkFill, inkFlash, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
 import { ITEM_SHAPES, sheath } from './items';
 import { COLORS, INK } from './palette';
 import { bare, join, part, put } from './shapes';
@@ -17,7 +17,7 @@ const SHOULDER = [-6.2, 21, 2] as const;
 const SIZE = 0.03; // makes the explorer 1.26 tall
 const DEEP = 0.24; // how far the water comes up at its deepest
 
-interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null }
+interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[] }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
 interface Held { item: ItemId; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] }
 
@@ -151,23 +151,26 @@ export class PeopleView {
     const look = person.look % COLORS.cloaks.length, shapes = this.looks.get(look) ?? explorer(COLORS.cloaks[look]!);
     this.looks.set(look, shapes);
     const group = new THREE.Group(), up = new THREE.Group(), parts = {} as Record<Part, THREE.Group>;
+    const flash = inkFlash(0xfff8e4), flashes: THREE.Mesh[] = [];
     group.scale.setScalar(SIZE); group.add(up);
     for (const name of PARTS) {
       const joint = parts[name] = new THREE.Group();
       joint.position.set(...JOINTS[name]);
       this.paint(joint, shapes[name]);
+      const over = new THREE.Mesh(shapes[name], flash);
+      over.renderOrder = 3; over.visible = false; joint.add(over); flashes.push(over);
       (name === 'left' || name === 'right' ? group : up).add(joint);
     }
     const label = document.createElement('span');
     label.textContent = person.name;
     this.labels.append(label); this.group.add(group);
-    return { group, up, parts, label, stride: 0, sway: 0, duck: 0, held: null };
+    return { group, up, parts, label, stride: 0, sway: 0, duck: 0, held: null, flash, flashes };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
     this.time += seconds;
     for (const [id, figure] of this.figures) if (!people.has(id)) {
-      figure.label.remove(); this.group.remove(figure.group); this.figures.delete(id);
+      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); this.figures.delete(id);
     }
     for (const person of people.values()) {
       let figure = this.figures.get(person.id);
@@ -179,6 +182,8 @@ export class PeopleView {
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
       figure.duck += ((this.hollow ? ducking(x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
+      figure.flash.uniforms.uFlash!.value = person.flash;
+      for (const over of figure.flashes) over.visible = person.flash > 0.01;
       this.hold(figure, person.holds);
       this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn);
       this.at.set(x, 1.5, z).project(camera);
