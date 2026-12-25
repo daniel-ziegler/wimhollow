@@ -3,10 +3,13 @@ import type { FeatureName } from '../../../rules/features';
 import type { ThingKind, ThingState } from '../../../rules/things';
 import type { Game } from '../../game';
 
+/** The kind of wall or door whose middle is this far from the middle of this one, if there is one. */
+export type Beside = (dx: number, dz: number) => ThingKind | undefined;
+
 /** How one kind of thing is drawn. All things that look the same are drawn in one go, so hundreds are fine. */
 export interface ThingShape {
   /** A word for how it looks in this state, like 'open'. null hides it. Leave it out if it always looks the same. */
-  look?(state: ThingState): string | null;
+  look?(state: ThingState, beside: Beside): string | null;
   /** Its shape for each look, standing at 0,0 and facing +z. Runs once for each look. `glow` is drawn bright, also in the dark. */
   draw(look: string): { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry };
 }

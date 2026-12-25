@@ -1,5 +1,5 @@
 // The fence puzzle: a garden of raised beds, with furrows between them where a fence can stand.
-// You draw one fence from the start post to the chest. It never touches itself, and it must keep every mouse from every seed.
+// You draw one fence from the start post to the chest, or to the striped post in the two small gardens that come first. It never touches itself, and it must keep every mouse from every seed.
 // A drawn fence is a list of corners, beginning at the start post.
 
 type Point = readonly [x: number, y: number];
@@ -13,6 +13,61 @@ export interface Board {
   /** The beds they are in. */
   seeds: readonly number[]; mice: readonly number[];
 }
+
+/** The first garden: one mouse, one seed, and most fences work. It only shows how to draw one. */
+export const FIRST: Board = {
+  at: [[480,930],[520,85],[420,640],[585,390],[95,590],[905,455]],
+  lines: [
+    { a: 0, b: 4, via: [[270,885],[130,760]], sides: [0,-1] },
+    { a: 1, b: 4, via: [[270,130],[120,330]], sides: [1,-1] },
+    { a: 0, b: 5, via: [[720,890],[875,710]], sides: [2,-1] },
+    { a: 1, b: 5, via: [[740,110],[880,260]], sides: [3,-1] },
+    { a: 0, b: 2, via: [[425,790]], sides: [0,2] },
+    { a: 2, b: 3, via: [[520,525]], sides: [1,2] },
+    { a: 1, b: 3, via: [[585,235]], sides: [1,3] },
+    { a: 2, b: 4, via: [[260,585]], sides: [0,1] },
+    { a: 3, b: 5, via: [[745,455]], sides: [2,3] },
+  ],
+  beds: [
+    { loop: [0,4,2], middle: [300, 735] },
+    { loop: [4,1,3,2], middle: [330, 375] },
+    { loop: [0,2,3,5], middle: [660, 650] },
+    { loop: [1,5,3], middle: [725, 270] },
+  ],
+  start: 0, end: 1, seeds: [1], mice: [2],
+};
+
+/** The second: small, but only one fence works. It shows what the fence is for. */
+export const SECOND: Board = {
+  at: [[63,637],[104,222],[270,303],[307,562],[651,62],[698,542],[976,520],[706,937],[362,939]],
+  lines: [
+    { a: 0, b: 1, via: [[64,585],[61,466],[45,385],[48,318],[76,258]], sides: [0,-1] },
+    { a: 1, b: 2, via: [[175,270]], sides: [0,6] },
+    { a: 2, b: 3, via: [[311,432]], sides: [0,1] },
+    { a: 0, b: 3, via: [[185,613]], sides: [0,5] },
+    { a: 2, b: 4, via: [[470,205]], sides: [1,6] },
+    { a: 4, b: 5, via: [[621,297]], sides: [1,2] },
+    { a: 3, b: 5, via: [[502,551]], sides: [1,4] },
+    { a: 4, b: 6, via: [[709,85],[767,125],[815,160],[850,197],[877,241],[902,296],[935,362],[969,444]], sides: [2,-1] },
+    { a: 5, b: 6, via: [[836,545]], sides: [2,3] },
+    { a: 5, b: 7, via: [[690,736]], sides: [3,4] },
+    { a: 6, b: 7, via: [[972,563],[954,646],[936,718],[908,783],[867,841],[813,891],[753,926]], sides: [3,-1] },
+    { a: 7, b: 8, via: [[615,936],[532,933],[413,943]], sides: [4,-1] },
+    { a: 3, b: 8, via: [[350,749]], sides: [4,5] },
+    { a: 0, b: 8, via: [[81,740],[107,799],[136,846],[169,879],[211,901],[265,918]], sides: [5,-1] },
+    { a: 1, b: 4, via: [[170,148],[226,100],[287,64],[356,45],[439,35],[558,26]], sides: [6,-1] },
+  ],
+  beds: [
+    { loop: [0,1,2,3], middle: [181, 430] },
+    { loop: [3,2,4,5], middle: [470, 390] },
+    { loop: [5,4,6], middle: [797, 398] },
+    { loop: [7,5,6], middle: [818, 672] },
+    { loop: [7,8,3,5], middle: [523, 758] },
+    { loop: [8,0,3], middle: [215, 738] },
+    { loop: [2,1,4], middle: [344, 154] },
+  ],
+  start: 8, end: 4, seeds: [5,6], mice: [4,0],
+};
 
 /** Found by a search and checked in tests/puzzle.test.ts: it has exactly one answer. */
 export const THICKET: Board = {
@@ -65,18 +120,33 @@ export const THICKET: Board = {
   start: 6, end: 4, seeds: [3,10,8], mice: [0,2,12],
 };
 
-// ---- where it lies ----
-/** Beside the road, a little way from where people arrive. The spot fits the land called forest-1. */
-export const GARDEN = { x: 73, z: 49.5, wide: 7, deep: 7.6 } as const;
+// ---- where they lie ----
+export interface Garden {
+  /** Saved in the `board` of its thing, so never rename one. */
+  id: string;
+  board: Board;
+  /** Its middle on the land called forest-1, and its size across and down the screen, in tiles. */
+  x: number; z: number; wide: number; deep: number;
+  /** Whether its fence ends at a chest. */
+  chest: boolean;
+}
+/** In the order they are solved. The flag that you draw with stands in the first unsolved one, and hops on to the next. */
+export const GARDENS: readonly Garden[] = [
+  { id: 'first', board: FIRST, x: 58.5, z: 60.9, wide: 3.6, deep: 3.8, chest: false },
+  { id: 'second', board: SECOND, x: 63.8, z: 57.7, wide: 4.2, deep: 4, chest: false },
+  { id: 'thicket', board: THICKET, x: 73, z: 49.5, wide: 7, deep: 7.6, chest: true },
+];
+/** How far the garden reaches from its middle. */
+export const reachOf = ({ wide, deep }: Garden) => Math.max(wide, deep) / 2;
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
 const RIGHT = [0.7431, -0.6691] as const, DOWN = [0.6691, 0.7431] as const;
-export function toLand([x, y]: Point) {
-  const across = (x / 1000 - 0.5) * GARDEN.wide, down = (y / 1000 - 0.5) * GARDEN.deep;
-  return { x: GARDEN.x + across * RIGHT[0] + down * DOWN[0], z: GARDEN.z + across * RIGHT[1] + down * DOWN[1] };
+export function toLand(garden: Garden, [x, y]: Point) {
+  const across = (x / 1000 - 0.5) * garden.wide, down = (y / 1000 - 0.5) * garden.deep;
+  return { x: garden.x + across * RIGHT[0] + down * DOWN[0], z: garden.z + across * RIGHT[1] + down * DOWN[1] };
 }
-export function toBoard(x: number, z: number): [number, number] {
-  const dx = x - GARDEN.x, dz = z - GARDEN.z;
-  return [((dx * RIGHT[0] + dz * RIGHT[1]) / GARDEN.wide + 0.5) * 1000, ((dx * DOWN[0] + dz * DOWN[1]) / GARDEN.deep + 0.5) * 1000];
+export function toBoard(garden: Garden, x: number, z: number): [number, number] {
+  const dx = x - garden.x, dz = z - garden.z;
+  return [((dx * RIGHT[0] + dz * RIGHT[1]) / garden.wide + 0.5) * 1000, ((dx * DOWN[0] + dz * DOWN[1]) / garden.deep + 0.5) * 1000];
 }
 
 // ---- rules ----
@@ -122,9 +192,13 @@ export function* allFences(board: Board, fence: number[] = [board.start]): Gener
   for (const corner of nextCorners(board, fence)) yield* allFences(board, [...fence, corner]);
 }
 
+/** A finished fence that lets a mouse through loses its last stretch, so that you see it can be undone. */
+export const pulledBack = (fence: readonly number[]) => fence.slice(0, -1);
+
 /** Saved as text, because a thing's state is flat. */
 export const fenceText = (fence: readonly number[]) => fence.join(' ');
 export function readFence(board: Board, text: unknown): number[] {
   const fence = String(text).split(' ').map(Number);
-  return isFence(board, fence) ? fence : [board.start];
+  if (!isFence(board, fence)) return [board.start];
+  return isFinished(board, fence) && raids(board, fence).length ? pulledBack(fence) : fence;
 }

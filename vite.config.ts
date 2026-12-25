@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
     define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?world=${process.env.WORLD ?? 'forest'}&alone${process.env.AT ? `&at=${process.env.AT}` : ''}` : '') },
-    build: { target: 'es2022', chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying },
+    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : 4096, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };
 });

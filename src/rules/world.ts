@@ -2,7 +2,7 @@ import { MAX_OBJECTS, PLAYER_RADIUS, REACH, STEP_MS, STEPS_PER_MESSAGE } from '.
 import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
-import { solidRadius } from './things';
+import { nearestOn, solidRadius } from './things';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
 
@@ -33,7 +33,9 @@ export function whyNotPlace(land: Land, from: Body, kind: ObjectKind, tx: number
     if (land.standing(x0, z0).some(s => Math.hypot(s.x - x, s.z - z) < s.radius + radius)) return 'taken';
   for (const thing of land.things.values()) {
     const solid = solidRadius(thing);
-    if (solid > 0 && Math.hypot(thing.x - x, thing.z - z) < solid + radius) return 'taken';
+    if (solid <= 0) continue;
+    const at = nearestOn(thing, { x, z });
+    if (Math.hypot(at.x - x, at.z - z) < solid + radius) return 'taken';
   }
   for (const body of people) if (Math.hypot(body.x - x, body.z - z) < radius + PLAYER_RADIUS) return 'someone';
   if (land.objects.size >= MAX_OBJECTS) return 'full';
