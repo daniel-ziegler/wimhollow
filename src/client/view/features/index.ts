@@ -15,5 +15,5 @@ import { waves } from './waves';
 export const FEATURE_VIEWS: FeatureViews = { puzzle, chest, gathering, plants, combat, crafting, building, waves, hollow, testing };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
-  ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...crafting.shapes, ...building.shapes, ...testing.shapes,
+  ...puzzle.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...crafting.shapes, ...building.shapes, ...testing.shapes,
 };
