@@ -21,7 +21,7 @@ export const goals: StartScreen = ({ game }) => {
     const puzzles = [...game.land.things.values()].filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
     return [
       { text: 'Solve the puzzles', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}` },
-      { text: 'Find or forge a worthy weapon', done: listItems(game.bag).some(([item]) => itemInfo(item).wear === 'weapon') },
+      { text: 'Forge the weapon', done: listItems(game.bag).some(([item]) => itemInfo(item).wear === 'weapon') },
       { text: 'Defeat the crusty one', done: told.won },
     ];
   }
