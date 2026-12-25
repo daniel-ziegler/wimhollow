@@ -2,7 +2,9 @@
 // They live only in memory, because they move all the time. After a restart there are new ones.
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
+import type { Thing } from '../things';
 import type { Player } from '../world';
+import { GARDENS, reachOf } from './puzzle-board';
 
 /** From the combat prototype. Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const IMP = {
@@ -58,6 +60,8 @@ export interface Imp {
   bitten: boolean;
   /** What stands in its way to someone, while it pounces at that. */
   barrier: { x: number; z: number } | null;
+  /** Which way round a garden it is going: 1, -1, or 0 when nothing is in the way. */
+  side: number;
   home: { x: number; z: number };
   stroll: { x: number; z: number; until: number };
   readonly orders: ImpOrders | null;
@@ -66,6 +70,19 @@ export interface Imp {
   /** Where it was lately, to judge a punch by what that player saw. */
   readonly trail: { at: number; x: number; z: number }[];
 }
+
+/** Imps stay this far from the edge of a fence puzzle, and leave anyone there alone, so that nobody is bitten while they think. */
+const GARDEN_PEACE = 2.5;
+/** One sent to something that stands closer than that may go there, but still not into the garden. */
+const GARDEN_EDGE = 0.4;
+export interface GardenSpot { x: number; z: number; reach: number }
+/** How near a place is to a fence puzzle: 'in' where no imp ever goes, 'by' where it only goes for something that stands there. */
+export function gardenAt(gardens: readonly GardenSpot[], at: { x: number; z: number }): 'in' | 'by' | null {
+  const gap = Math.min(...gardens.map(g => far(g, at) - g.reach));
+  return gap < GARDEN_EDGE ? 'in' : gap < GARDEN_PEACE ? 'by' : null;
+}
+export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
+  [...things].flatMap(t => { const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : []; });
 
 const KEEP_TRAIL = 700;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
@@ -76,15 +93,20 @@ const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.h
 export class Imps {
   readonly all = new Map<number, Imp>();
   private next = 1;
+  private gardens: GardenSpot[] = [];
 
-  /** canFight: whether an imp may go after someone. bite: a pounce reached someone. */
-  constructor(private readonly adventure: Adventure, private readonly canFight: (p: Player) => boolean, private readonly bite: (p: Player, imp: Imp) => void) {}
+  /** mayFight: whether an imp may go after someone. bite: a pounce reached someone. */
+  constructor(private readonly adventure: Adventure, private readonly mayFight: (p: Player) => boolean, private readonly bite: (p: Player, imp: Imp) => void) {}
+
+  private canFight(p: Player) { return this.mayFight(p) && !this.atGarden(p); }
+  /** Whether a place is so close to a fence puzzle that imps stay away from it. */
+  atGarden(at: { x: number; z: number }) { return gardenAt(this.gardens, at) !== null; }
 
   spawn(x: number, z: number, orders: ImpOrders | null): Imp | null {
     const { land, now } = this.adventure;
     if (!land.isFree(x, z)) return null;
     const imp: Imp = {
-      id: this.next++, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: IMP.hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null,
+      id: this.next++, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: IMP.hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
       home: { x, z }, stroll: { x, z, until: 0 }, orders, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
@@ -115,6 +137,11 @@ export class Imps {
     this.set(imp, dead ? 'dead' : 'hurt');
   }
 
+  /** Finds the gardens again. Call it before step(). */
+  look() {
+    this.gardens = gardensIn(this.adventure.thingsOf('garden'));
+  }
+
   step() {
     for (const imp of this.all.values()) {
       this.think(imp);
@@ -141,7 +168,8 @@ export class Imps {
         // It strolls a little, stops, and strolls on, never far from where it grew.
         if (now >= imp.stroll.until) {
           const a = this.adventure.random() * TAU, r = this.adventure.random() * 3;
-          imp.stroll = { x: imp.home.x + Math.sin(a) * r, z: imp.home.z + Math.cos(a) * r, until: now + 3000 + this.adventure.random() * 4000 };
+          const to = { x: imp.home.x + Math.sin(a) * r, z: imp.home.z + Math.cos(a) * r };
+          imp.stroll = { ...(this.atGarden(to) ? { x: imp.x, z: imp.z } : to), until: now + 3000 + this.adventure.random() * 4000 };
         }
         if (far(imp, imp.stroll) > 0.3 && imp.stroll.until - now > 1500) { turn(to(imp.stroll), 6); go(IMP.stroll, imp.facing); } else slow(8);
         break;
@@ -154,7 +182,7 @@ export class Imps {
         const via = who && (imp.orders?.around?.(imp, who) ?? null);
         const at = via ?? who ?? goal!, gap = far(imp, at), reach = via ? via.reach : who ? IMP.range : imp.orders!.reach ?? 1.6;
         if (gap < 0.15) { slow(12); break; }
-        turn(to(at), 9);
+        turn(this.around(imp, to(at), gap), 9);
         const crowd = who && !via ? [...this.all.values()].filter(o => o !== imp && o.target === who.id && (o.state === 'wind' || o.state === 'pounce')).length : 0;
         if (gap < reach && t > 300) {
           if (crowd < IMP.together) { imp.dir = to(at); imp.barrier = via; this.set(imp, 'wind'); break; }
@@ -213,8 +241,24 @@ export class Imps {
   /** Moves by the same rules as people, so trees, water and walls stop it. */
   private move(imp: Imp, dx: number, dz: number) {
     const parts = Math.ceil(Math.hypot(dx, dz) / STRIDE - 1e-9), body = { x: imp.x, z: imp.z, facing: 0 };
-    for (let i = 0; i < parts; i++) this.adventure.land.walk(body, { dx: dx / parts / STRIDE, dz: dz / parts / STRIDE });
+    for (let i = 0; i < parts; i++) {
+      this.adventure.land.walk(body, { dx: dx / parts / STRIDE, dz: dz / parts / STRIDE });
+      for (const g of this.gardens) {
+        const gap = far(body, g), out = Math.min(STRIDE, g.reach + this.room(imp) - gap);
+        if (out > 0 && gap > 1e-6) this.adventure.land.walk(body, { dx: (body.x - g.x) / gap * out / STRIDE, dz: (body.z - g.z) / gap * out / STRIDE });
+      }
+    }
     imp.x = body.x; imp.z = body.z;
+  }
+  /** How far it stays from the edge of a garden. */
+  private room(imp: Imp) { return imp.orders && this.atGarden(imp.orders.goal) ? GARDEN_EDGE : GARDEN_PEACE; }
+  /** The way to go when a garden may lie between: straight on, or else along its edge, always round the same side until the way is clear. */
+  private around(imp: Imp, angle: number, gap: number): number {
+    const room = this.room(imp), ahead = Math.min(gap, 1.2);
+    const clear = (a: number) => this.gardens.every(g => far({ x: imp.x + Math.sin(a) * ahead, z: imp.z + Math.cos(a) * ahead }, g) >= Math.min(g.reach + room, far(imp, g)));
+    if (clear(angle)) { imp.side = 0; return angle; }
+    for (let bend = 0.25; bend < Math.PI; bend += 0.25) for (const side of imp.side ? [imp.side] : [1, -1]) if (clear(angle + bend * side)) { imp.side = side; return angle + bend * side; }
+    return angle;
   }
   /** Steps out of people and other imps. Only imps are moved, because a browser moves its own player. */
   private giveWay(imp: Imp) {

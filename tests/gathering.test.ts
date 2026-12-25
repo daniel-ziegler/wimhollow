@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { BACK_AFTER_MS } from '../src/rules/features/gathering';
+import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -45,7 +46,7 @@ describe('gem seeds', () => {
       expect(Math.hypot(s.x - chest.x, s.z - chest.z)).toBeLessThan(9);
       expect(map.tiles[Math.floor(s.z) * map.size + Math.floor(s.x)]).toBe('grass');
       for (const t of map.scenery) expect(Math.hypot(t.x - s.x, t.z - s.z)).toBeGreaterThan(t.radius + 0.5);
-      for (const g of ada.things.filter(t => t.kind === 'garden')) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(3);
+      for (const g of ada.things.filter(t => t.kind === 'garden')) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(reachOf(GARDENS.find(({ id }) => id === g.state.board)!) + 0.5);
     }
   });
   it('go into the bag of whoever is first, are gone for everyone, and come back after 30 seconds, also after a restart', () => {
@@ -92,11 +93,9 @@ describe('branches and stones', () => {
     expect(stones.filter(s => near(s, 12)).length).toBeGreaterThanOrEqual(2);
     for (const s of branches) expect(map.scenery.some(t => t.kind === 'oak' && Math.hypot(t.x - s.x, t.z - s.z) < 2)).toBe(true);
     for (const s of stones) expect(map.wild!.shore(s.x, s.z)).toBeLessThan(1.5);
-    // The two small gardens may come to a saved world after these do.
-    const gardens = [{ x: 73, z: 49.5, radius: 3.8 }, { x: 58.5, z: 60.9, radius: 1.9 }, { x: 63.8, z: 57.7, radius: 2.1 }];
     for (const s of [...branches, ...stones]) {
       expect(land.isFree(s.x, s.z)).toBe(true);
-      for (const g of gardens) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(g.radius + 0.7);
+      for (const g of GARDENS) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(reachOf(g) + 0.7);
       // Never two items on one spot, or Use would pick the wrong one.
       for (const other of ada.things) if (other.kind === 'pickup' && other.id !== s.id) expect(Math.hypot(other.x - s.x, other.z - s.z)).toBeGreaterThan(0.8);
     }

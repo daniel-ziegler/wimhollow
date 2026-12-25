@@ -6,11 +6,14 @@ import { OBJECTS } from '../objects';
 import { listItems } from '../items';
 import { edgeAt, type Spot } from '../spots';
 import { nearestOn, solidRadius, thingInfo, type Thing, type ThingKind } from '../things';
+import { gardenAt, gardensIn, type GardenSpot } from './imps';
 import { contents } from './storage';
 
 const STRAIGHT = 10, DIAGONAL = 14;
 /** Breaking through a wall is worth a detour of this much. Longer ways around aren't taken. */
 const BREAK = 60;
+/** Every tile beside a fence puzzle costs this much more, so imps go round people who think there. */
+const PEACE = 40;
 const hits = (n: number) => () => n;
 /**
  * What imps come for. `hits` is how many it takes until there is nothing left to do: a plant loses a stage with each, and
@@ -49,11 +52,13 @@ export class Paths {
   /** The thing to go for from a tile, and what it cost to start from there. */
   private readonly aims = new Map<number, { thing: Thing | null; after: number }>();
   private readonly solid: readonly Thing[];
+  private readonly gardens: readonly GardenSpot[];
 
   /** goals: things to attack, or plain spots to get to. */
   constructor(private readonly land: Land, private readonly home: Spot, private readonly goals: readonly (Thing | Spot)[]) {
     this.size = land.map.size;
     this.solid = [...land.things.values()].filter(t => solidRadius(t) > 0 && !onEdge(t) && Math.hypot(t.x - home.x, t.z - home.z) < REACHES * 1.5);
+    this.gardens = gardensIn(land.things.values());
     // Costs are small whole numbers, so tiles wait in a list for each cost.
     const waiting: number[][] = [];
     const reach = (key: number, cost: number) => { if (cost < (this.left.get(key) ?? Infinity)) { this.left.set(key, cost); (waiting[cost] ??= []).push(key); } };
@@ -76,7 +81,7 @@ export class Paths {
       for (const [dx, dz] of AROUND) {
         const nx = x + dx, nz = z + dz;
         if (Math.max(Math.abs(nx + 0.5 - home.x), Math.abs(nz + 0.5 - home.z)) > REACHES || !this.fits(nx, nz) || (dx && dz && !this.slant(x, z, dx, dz))) continue;
-        reach(nz * this.size + nx, cost + (dx && dz ? DIAGONAL : STRAIGHT) + (!(dx && dz) && this.blocks(x, z, dx, dz) ? BREAK : 0));
+        reach(nz * this.size + nx, cost + (dx && dz ? DIAGONAL : STRAIGHT) + (!(dx && dz) && this.blocks(x, z, dx, dz) ? BREAK : 0) + (this.garden(nx, nz) ? PEACE : 0));
       }
     }
   }
@@ -90,12 +95,13 @@ export class Paths {
     if (known !== undefined) return known;
     const x = tx + 0.5, z = tz + 0.5, close = (s: Spot, radius: number) => Math.hypot(s.x - x, s.z - z) < radius + PLAYER_RADIUS;
     const ground = tileAt(land.map, x, z), object = land.objectAt(tx, tz);
-    let fits = ground !== undefined && ground !== 'water' && !(object && OBJECTS[object.kind].radius > 0) && !this.solid.some(t => close(t, solidRadius(t)));
+    let fits = ground !== undefined && ground !== 'water' && this.garden(tx, tz) !== 'in' && !(object && OBJECTS[object.kind].radius > 0) && !this.solid.some(t => close(t, solidRadius(t)));
     for (let nz = tz - 1; fits && nz <= tz + 1; nz++) for (let nx = tx - 1; nx <= tx + 1; nx++)
       if (land.standing(nx, nz).some(s => close(s, s.radius))) fits = false;
     this.open.set(key, fits);
     return fits;
   }
+  private garden(tx: number, tz: number) { return gardenAt(this.gardens, { x: tx + 0.5, z: tz + 0.5 }); }
   /** The wall or shut door between a tile and the next. */
   private blocks(tx: number, tz: number, dx: number, dz: number): Thing | null {
     const edge = this.land.edge(tx, tz, dx, dz);
@@ -107,12 +113,12 @@ export class Paths {
       && !this.blocks(tx, tz, dx, 0) && !this.blocks(tx, tz, 0, dz) && !this.blocks(tx + dx, tz, 0, dz) && !this.blocks(tx, tz + dz, dx, 0);
   }
 
-  /** Every open tile with a way to something, `from` to `to` tiles away from the nearest thing. */
+  /** Every open tile with a way to something, `from` to `to` tiles away from the nearest thing, and never beside a fence puzzle. */
   spots(from: number, to: number): Spot[] {
     const found: Spot[] = [];
     for (const key of this.left.keys()) {
       const x = key % this.size + 0.5, z = Math.floor(key / this.size) + 0.5, far = Math.min(...this.goals.map(t => Math.hypot(x - t.x, z - t.z)));
-      if (far >= from && far <= to) found.push({ x, z });
+      if (far >= from && far <= to && !gardenAt(this.gardens, { x, z })) found.push({ x, z });
     }
     return found;
   }

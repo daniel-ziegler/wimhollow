@@ -29,14 +29,18 @@ const isOpen = (adventure: Adventure, garden: Garden) => GARDENS.slice(0, GARDEN
 function show(adventure: Adventure, { id, board }: Garden, thing: Thing, to?: Player) {
   adventure.news('puzzle', { garden: id, drawing: readFence(board, thing.state.fence), by: 0 }, to);
 }
-function lay(adventure: Adventure, garden: Garden) {
-  const { id, board, wide, deep } = garden;
+/** Puts a garden where GARDENS says. `old` is the same one from a save in which it lay elsewhere: it keeps its fence, and its chest comes along. */
+function lay(adventure: Adventure, garden: Garden, old?: Thing) {
+  const { id, board, wide, deep } = garden, [endX, endY] = board.at[board.end]!;
+  const chestBy = (at: { x: number; z: number }) => toLand({ ...garden, x: at.x, z: at.z }, [endX + 62, endY]);
   // In a world that people have played in, something to pick up may lie here already.
   for (const lying of adventure.thingsOf('pickup')) if (Math.hypot(lying.x - garden.x, lying.z - garden.z) < reachOf(garden) + 0.5) adventure.remove(lying);
-  adventure.add('garden', garden.x, garden.z, { board: id, fence: fenceText([board.start]) });
+  if (old) adventure.remove(old);
+  adventure.add('garden', garden.x, garden.z, old?.state ?? { board: id, fence: fenceText([board.start]) });
   if (garden.chest) {
-    const [x, y] = board.at[board.end]!, chest = toLand(garden, [x + 62, y]);
-    adventure.add('chest', chest.x, chest.z, { lock: 'garden', recipe: 'builders_wand' });
+    const was = old && chestBy(old), before = was && adventure.thingsOf('chest').find(c => Math.hypot(c.x - was.x, c.z - was.z) < 0.5), { x, z } = chestBy(garden);
+    if (before) adventure.remove(before);
+    adventure.add('chest', x, z, before?.state ?? { lock: 'garden', recipe: 'builders_wand' });
   }
   // Each call clears three tiles by three.
   for (let across = -0.3; across <= wide + 0.3; across += 0.9) for (let down = -0.3; down <= deep + 0.3; down += 0.9) {
@@ -51,8 +55,11 @@ export const puzzle: Feature = {
   open(adventure) {
     // The spots were picked for this land. Another land needs spots of its own.
     if (adventure.land.map.size !== 128) return;
-    // One by one, because a world saved earlier has only some of them.
-    for (const garden of GARDENS) if (!thingOf(adventure, garden)) lay(adventure, garden);
+    // One by one, because a world saved earlier has only some of them, or has them in other places.
+    for (const garden of GARDENS) {
+      const thing = thingOf(adventure, garden);
+      if (thing?.x !== garden.x || thing.z !== garden.z) lay(adventure, garden, thing);
+    }
   },
   left(adventure, player) {
     const hands = handsOf(adventure);
