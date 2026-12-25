@@ -181,4 +181,28 @@ describe('moving a saved world to the land with the Hollow', () => {
     for (const table of ['players', 'objects', 'adventure_things', 'adventure_bags', 'adventure_recipes', 'adventure_notes', 'wild_felled', 'wild_cleared']) expect(is[table]).toEqual(was[table]);
     expect(welcome(after.room, 'Ada').adventure!.things.map(t => t.id)).toEqual(expect.arrayContaining([7001, 7002, 7003]));
   });
+  it('moves to the redrawn land with everything people made, and nothing loose ends up in a new pond', () => {
+    const { save, adventure, wild } = start('forest-7'), before = LANDS['forest-7'](), map = LANDS['forest-8'](), old = new Map(before.scenery.map(s => [s.id, s])), land = new Land(map);
+    for (const s of map.scenery) { const was = old.get(s.id); if (was) expect(s).toEqual(was); else expect(s.id).toBeGreaterThanOrEqual(120_000); }
+    const added = map.scenery.find(s => s.id >= 120_000)!, was = new Land(before), pond = { x: 53, z: 75 };
+    expect(was.isFree(pond.x, pond.z)).toBe(true); expect(tileAt(map, pond.x, pond.z)).toBe('water');
+    save.putPlayer('ada', { name: 'Ada', look: 2, ...pond, facing: 0 }, now);
+    save.addObject({ id: 1, kind: 'crate', x: 66, z: 70, by: 'Ada' }, now);
+    adventure.thing({ id: 7001, kind: 'workbench', ...pond, state: {} });
+    adventure.thing({ id: 7002, kind: 'floor', x: added.x, z: added.z, state: {} });
+    adventure.thing({ id: 7003, kind: 'storage_chest', x: 66.5, z: 72.5, state: {} });
+    adventure.bag('ada', 'branch', 7);
+    const removed = before.scenery.find(s => s.kind === 'oak' && !map.scenery.some(t => t.id === s.id))!, kept = map.scenery.find(s => s.kind === 'oak' && old.has(s.id))!;
+    wild.fell(removed.id); wild.fell(kept.id);
+    const then = everything(), after = start('forest-8'), is = everything();
+    expect(after.wild.land).toBe('forest-8');
+    for (const table of ['players', 'objects', 'adventure_bags', 'adventure_recipes', 'adventure_notes']) expect(is[table]).toEqual(then[table]);
+    const things = after.adventure.load().things, bench = things.find(t => t.id === 7001)!;
+    expect(things.length).toBe(then.adventure_things!.length);
+    expect(land.isFree(bench.x, bench.z)).toBe(true);
+    expect(things.find(t => t.id === 7003)).toMatchObject({ x: 66.5, z: 72.5 });
+    expect(after.wild.changes().felled).toEqual(expect.arrayContaining([kept.id, added.id]));
+    const { you, players } = welcome(after.room, 'Ada') as unknown as { you: number; players: { id: number; x: number; z: number }[] }, ada = players.find(p => p.id === you)!;
+    expect(tileAt(map, ada.x, ada.z)).not.toBe('water');
+  });
 });
