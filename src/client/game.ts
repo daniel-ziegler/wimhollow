@@ -19,7 +19,7 @@ export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: n
 export interface Arm { up: number; out: number }
 /** The arm with a sword, seen from the way the person faces, however far the body has turned. yaw: to the side, and less than 0 is the sword's own side.
  * elev: up from level. wrist: how far the blade is folded up from the arm. roll: turned about its own length. far: how much the arm stretches, 1 is not at all. glow: how much it shines white, up to 1. */
-export interface Blade { yaw: number; elev: number; wrist: number; roll: number; far: number; glow?: number }
+export interface Blade { yaw: number; elev: number; wrist: number; roll: number; far: number; glow?: number; /** How much the arm swings along with the steps, from 0 to 1. */ loose?: number }
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
 const BEHIND = 2.5;
