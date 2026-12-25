@@ -7,6 +7,7 @@ import { OBJECTS } from '../../../rules/objects';
 import { solidRadius, thingInfo } from '../../../rules/things';
 import { LATE, lateShadows, SKY, type Lamp } from '../sky';
 import { LIGHT } from '../palette';
+import { Flapkins } from './flapkins';
 import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
 import { fromPath } from './earth';
@@ -66,6 +67,7 @@ export class ForestView implements LandView {
   private readonly lateMap: THREE.DataTexture;
   private readonly moons;
   private readonly fireflies: Fireflies;
+  private readonly flapkins = new Flapkins((cx, cz) => this.inTheWay(cx, cz));
   private readonly paint: Paint;
   private readonly right: THREE.Vector3;
   private readonly up: THREE.Vector3;
@@ -116,7 +118,7 @@ export class ForestView implements LandView {
     lateShadows(this.lateMap);
     this.moons = moonsIn(land.map);
     this.fireflies = new Fireflies(this.right, this.up, land.map);
-    this.group.add(this.fireflies.mesh);
+    this.group.add(this.fireflies.mesh, this.flapkins.group);
     const place = new Uint8Array(tiles * tiles * 4), { earthen = this.wild.path, shore, hollow, hollowAt, hollowBeyond, stony } = this.wild;
     for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = fromPath(earthen(x, z), shore(x, z)) * 255; }
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
@@ -225,6 +227,12 @@ export class ForestView implements LandView {
     }
     return found;
   }
+  /** What something that flies low in a chunk has to go around. */
+  private inTheWay(cx: number, cz: number): Solid[] {
+    const found = this.placedIn(cx, cz);
+    for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) if (this.isStanding(a, b, s)) found.push({ x: s.x, z: s.z, r: s.radius });
+    return found;
+  }
   /** Call this when something was put down or taken away. Only the plants around it grow again. */
   furnished() {
     for (const chunk of this.chunks.values()) if (chunk.planted && JSON.stringify(this.placedIn(chunk.cx, chunk.cz)) !== chunk.placed) this.plant(chunk);
@@ -317,6 +325,7 @@ export class ForestView implements LandView {
     const { x, z } = look.focus;
     this.hollow?.frame(look);
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
+    this.flapkins.frame(look, this.chunks.values());
     const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();
     const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
     for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
@@ -464,7 +473,7 @@ export class ForestView implements LandView {
     this.forget();
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
     this.hollow?.dispose(); this.unseen.dispose();
-    this.fireflies.dispose(); lateShadows(null); this.lateMap.dispose();
+    this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose();
   }
