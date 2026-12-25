@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FAR, glowcapSpots, HOLLOW_FIRST, hollowness as anyHollowness, NEAR, placesIn, spotAt as anySpot } from '../src/rules/hollow';
 import { Land } from '../src/rules/land';
 import { LANDS } from '../src/rules/lands';
+import { TO_HOLLOW } from '../src/rules/trail';
 
 const map = LANDS['forest-2'](), old = LANDS['forest-1'](), land = new Land(map);
 const PLACES = placesIn(NEAR), spotAt = (right: number, up: number) => anySpot(NEAR, right, up), hollowness = (x: number, z: number) => anyHollowness(NEAR, x, z);
@@ -91,5 +92,32 @@ describe('the Hollow a walk away', () => {
     for (const s of wide.scenery) sum = (Math.imul(sum, 31) + s.id * 7 + Math.round(s.x * 1000) + Math.round(s.z * 1000) * 3 + s.kind.length + Math.round(s.radius * 1000)) | 0;
     for (const t of wide.tiles) sum = (Math.imul(sum, 31) + t.charCodeAt(0)) | 0;
     expect(sum).toBe(1943659495);
+  });
+});
+
+describe('the path to the Hollow', () => {
+  const before = LANDS['forest-4'](), after = LANDS['forest-5'](), there = new Land(after);
+  it('only takes away what is in its way, and moves nothing', () => {
+    const known = new Map(before.scenery.map(s => [s.id, s]));
+    for (const s of after.scenery) expect(s).toEqual(known.get(s.id));
+    expect(before.scenery.length - after.scenery.length).toBeLessThan(15);
+    after.tiles.forEach((tile, i) => { if (tile !== before.tiles[i]) expect([before.tiles[i], tile]).toEqual(['grass', 'path']); });
+    expect(after).toMatchObject({ size: before.size, spawn: before.spawn, keyChest: before.keyChest, boss: before.boss });
+  });
+  it('can be walked along from the start into the Hollow without a detour', () => {
+    const at = { ...after.spawn, facing: 0 };
+    for (const [x, z] of TO_HOLLOW) for (let steps = 0; Math.hypot(x - at.x, z - at.z) > 0.6; steps++) {
+      if (steps > 100) throw new Error(`stuck at ${at.x}, ${at.z}`);
+      const far = Math.hypot(x - at.x, z - at.z);
+      there.walk(at, { dx: (x - at.x) / far, dz: (z - at.z) / far });
+      expect(after.wild!.path(at.x, at.z)).toBeLessThan(2);
+    }
+    expect(anyHollowness(FAR, at.x, at.z)).toBe(1);
+  });
+  it('never changes, because saved worlds will stand on it', () => {
+    let sum = 0;
+    for (const s of after.scenery) sum = (Math.imul(sum, 31) + s.id) | 0;
+    for (const t of after.tiles) sum = (Math.imul(sum, 31) + t.charCodeAt(0)) | 0;
+    expect(sum).toBe(-1149125052);
   });
 });

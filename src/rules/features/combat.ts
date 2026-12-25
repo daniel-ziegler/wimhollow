@@ -36,7 +36,7 @@ export const WEAPONS = {
   thorn_sword: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 3, moves: [
     { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.6, pull: 0.6 },
     { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.7, pull: 0.6 },
-    { time: 870, contact: 480, damage: 12, stagger: 20, push: 5.25, pull: 1.1, reach: 1.75, charges: true },
+    { time: 760, contact: 410, damage: 12, stagger: 20, push: 5.25, pull: 1.1, reach: 1.75, charges: true },
   ] },
 } as const satisfies Record<string, Weapon>;
 export type WeaponName = keyof typeof WEAPONS;
@@ -276,7 +276,7 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, tidy(i.x), tidy(i.z), tidy(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || (i.kind === 'cub' && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, tidy(i.x), tidy(i.z), tidy(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || (i.kind === 'cub' && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0]) }, player);
     }
   }
 }

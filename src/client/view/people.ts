@@ -28,8 +28,8 @@ const ball = (r: number, a = 18, b = 14) => new THREE.SphereGeometry(r, a, b);
 const lathe = (points: [number, number][]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 40);
 const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
 
-/** A sword in hand between two cuts: low beside the hip, with the point up and ahead. */
-export const CARRY: Blade = { yaw: -0.9, elev: 0.5, wrist: 1.0, roll: 1.2, far: 1 };
+/** A sword in hand between two cuts: the arm hangs beside the hip, and the point is up and leans a little outward. `roll` turns its flat side to the body, so that neither edge points there. */
+export const CARRY: Blade = { yaw: -0.95, elev: -1.05, wrist: 2.25, roll: -0.2, far: 1, loose: 1 };
 /** Where a sword is worn: across the back, with its grip over the shoulder of the sword arm. */
 const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion() };
 {
@@ -45,7 +45,7 @@ function shining(push: number, side: THREE.Side): THREE.MeshBasicMaterial {
 }
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 const GRIP = 0.16; export const BLADE = 1.1;
-const AHEAD = new THREE.Vector3(0, 0, 1), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+const AHEAD = new THREE.Vector3(0, 0, 1), SIDEWAYS = new THREE.Vector3(1, 0, 0), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
 const angles = new THREE.Euler(), aim = new THREE.Quaternion(), fold = new THREE.Quaternion(), rest = new THREE.Quaternion(), away = new THREE.Vector3();
 /** The arm that holds something, inside a body turned by `body`. The arm always starts at the shoulder. The held thing stands along its own y. */
 function reach({ yaw, elev, wrist, roll, far }: Blade, body: THREE.Quaternion, arm: THREE.Object3D, thing: THREE.Object3D) {
@@ -264,9 +264,16 @@ export class PeopleView {
     }
     if (thing && drawn <= 0) { thing.joint.position.copy(WORN.at); thing.joint.quaternion.copy(WORN.turn); thing.shine.visible = false; }
     if (thing && drawn > 0) {
-      const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far } = held?.blade ?? CARRY, calm = held?.blade ? 0 : 1;
+      const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, loose: calm = 0 } = held?.blade ?? CARRY;
       parts.armL.position.set(...SHOULDER);
-      reach({ yaw: yaw + swing * 0.14 * calm, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far }, up.quaternion, parts.armL, thing.joint);
+      reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far }, up.quaternion, parts.armL, thing.joint);
+      if (calm > 0) {
+        // The arm swings as in any walk, and the wrist takes up part of it.
+        fold.setFromAxisAngle(SIDEWAYS, -swing * ahead * 0.4 * calm);
+        parts.armL.quaternion.premultiply(fold);
+        thing.joint.position.sub(parts.armL.position).applyQuaternion(fold).add(parts.armL.position);
+        thing.joint.quaternion.premultiply(aim.identity().slerp(fold, WRIST));
+      }
       if (drawn < 1) {
         // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip.
         const { position: at, quaternion: way } = thing.joint;

@@ -6,7 +6,7 @@ import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { heartsFor, nextHealth } from '../src/rules/features/health';
 import { addFoe, growHealth, HERO, hurtPlayer, removeFoe, removeImp, spawnFoe, spawnImp, WEAPONS } from '../src/rules/features/combat';
-import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
+import { IMP, IMP_STATES, type Imp, type ImpOrders } from '../src/rules/features/imps';
 import { AMBUSH, CUB } from '../src/rules/features/kinds/cub';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
@@ -479,6 +479,32 @@ describe('your own punches in the browser', () => {
     expect(fight.pace).toBeLessThan(1);
     fight.frame(1400, 16);
     expect(fight.pace).toBe(1);
+  });
+});
+
+describe('whom an enemy is after, which keeps the sword in hand', () => {
+  const seen = (after: number, state: number) => {
+    const fight = fightOf(new Game('valley-1', () => true));
+    fight.receive({ at: 0, imps: [[1, 8, 0, 0, state, 0, 10, 0, 0, 0, after]] }, 0); fight.frame(200, 16);
+    return [1, 2].map(who => fight.hunted(who, 0, 0));
+  };
+  it('is known for each person, also from far away', () => {
+    expect(seen(2, IMP_STATES.indexOf('chase'))).toEqual([false, true]);
+    expect(seen(0, IMP_STATES.indexOf('idle'))).toEqual([false, false]);
+    expect(seen(2, IMP_STATES.indexOf('dead'))).toEqual([false, false]);
+  });
+  it('comes from the server once someone hits an imp', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 1, MID), after = () => (m.news('imps', ada).at(-1)!.imps as number[][])[0]![10];
+    m.run(200);
+    expect(after()).toBe(0);
+    foe.x = ada.x + 1; foe.z = ada.z; foe.trail.length = 0;
+    m.punch(ada, foe); m.run(200);
+    expect(after()).toBe(ada.id);
+  });
+  it('counts a boss fight for everyone near it', () => {
+    const fight = fightOf(new Game('valley-1', () => true));
+    fight.boss = { x: 0, z: 0, radius: 1 };
+    expect([fight.hunted(1, 5, 5), fight.hunted(1, 40, 0)]).toEqual([true, false]);
   });
 });
 

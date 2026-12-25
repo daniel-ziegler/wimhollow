@@ -15,7 +15,7 @@ import { World } from '../src/rules/world';
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 function world(seed = 1) {
   let now = 1e12, n = seed, imps: number[][] = [];
-  const keep = () => {}, made = new World(LANDS['forest-4']());
+  const keep = () => {}, made = new World(LANDS['forest-5']());
   const adventure = new Adventure(made, NEW_ADVENTURE, {
     now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep,
     tell: m => { const news = m.t === 'news' && m.feature === 'combat' && (m.news as { imps?: number[][] }).imps; if (news) imps = news; },
