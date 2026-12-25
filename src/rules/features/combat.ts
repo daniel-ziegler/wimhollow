@@ -1,6 +1,7 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
+import { placesIn } from '../hollow';
 import type { Items } from '../items';
 import type { WorldMap } from '../map';
 import type { Player } from '../world';
@@ -89,7 +90,7 @@ export function hollowTiles(map: WorldMap): readonly { x: number; z: number }[] 
   let tiles = inHollow.get(map);
   if (!tiles) {
     inHollow.set(map, tiles = []);
-    const { hollow } = map.wild ?? {}, { boss, keyChest } = map;
+    const { hollow, hollowAt } = map.wild ?? {}, { keyChest } = map, boss = hollowAt && placesIn(hollowAt).boss;
     const near = (at: { x: number; z: number } | undefined, x: number, z: number, gap: number) => at && Math.hypot(at.x - x, at.z - z) < gap;
     if (hollow) for (let z = 0.5; z < map.size; z++) for (let x = 0.5; x < map.size; x++) if (hollow(x, z) >= 1 && !near(boss, x, z, FROM_BOSS) && !near(keyChest, x, z, FROM_CHEST)) tiles.push({ x, z });
   }

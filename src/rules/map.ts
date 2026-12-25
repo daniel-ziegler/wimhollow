@@ -13,8 +13,6 @@ export interface WorldMap {
   spawn: { x: number; z: number };
   /** Where the chest stands that the raid's key opens, on land that has a place for it. See features/chest.ts. */
   keyChest?: { x: number; z: number };
-  /** The middle of the boss's ground, on land that has one. */
-  boss?: { x: number; z: number };
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

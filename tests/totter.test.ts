@@ -5,6 +5,7 @@ import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { hollowTiles, spawnFoe } from '../src/rules/features/combat';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { mushroomsIn, SLAM, slamOf, TOTTER, TOTTER_EACH, TROUPE } from '../src/rules/features/kinds/totter';
+import { placesIn } from '../src/rules/hollow';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { World, type Player } from '../src/rules/world';
@@ -95,8 +96,9 @@ describe('a Totterstack', () => {
 });
 
 describe('in the Mushroom Hollow', () => {
-  it('two of them grow, away from the boss, the chest and the cairns, and not in the green forest', () => {
-    const map = LANDS['forest-2'](), m = place(map), wild = map.wild!;
+  // The Hollow lies elsewhere in each of these.
+  it.each(['forest-3', 'forest-4'] as const)('two of them grow in %s, away from the boss and the chest, and not in the green forest', name => {
+    const map = LANDS[name](), m = place(map), wild = map.wild!, { boss } = placesIn(wild.hollowAt!);
     m.join(map.spawn.x, map.spawn.z);
     const { x, z } = hollowTiles(map)[0]!, watcher = m.join(x, z, 'Bo');
     const spots: number[][] = [];
@@ -104,7 +106,7 @@ describe('in the Mushroom Hollow', () => {
     expect(spots.length).toBe(2);
     for (const [, sx, sz] of spots) {
       expect(wild.hollow!(sx!, sz!)).toBeGreaterThan(0.8);
-      expect(Math.hypot(sx! - map.boss!.x, sz! - map.boss!.z)).toBeGreaterThan(8);
+      expect(Math.hypot(sx! - boss.x, sz! - boss.z)).toBeGreaterThan(8);
       expect(Math.hypot(sx! - map.keyChest!.x, sz! - map.keyChest!.z)).toBeGreaterThan(5);
     }
     expect(hollowTiles(LANDS['forest-1']())).toEqual([]);
