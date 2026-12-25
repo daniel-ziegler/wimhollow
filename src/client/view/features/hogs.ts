@@ -205,6 +205,9 @@ class Hearts {
 }
 const RIGHT = new THREE.Vector3();
 
+/** How far its body reaches from its middle. */
+const WIDE = 0.4;
+
 class HogScene implements Scene {
   readonly group = new THREE.Group();
   private readonly figures = new Map<number, HogFigure>();
@@ -228,6 +231,7 @@ class HogScene implements Scene {
     this.group.remove(figure.group); figure.dispose(); this.figures.delete(id); this.petting.hogs.delete(id); this.rose.delete(id);
   }
 
+  get walkers() { return [...this.figures.values()].map(({ x, z }) => ({ x, z, r: WIDE })); }
   news(news: unknown) {
     const { at, hogs } = news as HogNews, guess = at - performance.now(), here = new Set<number>();
     this.offset ??= guess;

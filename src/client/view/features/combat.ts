@@ -115,6 +115,7 @@ class Foe {
   frame(imp: SeenImp, now: number, seconds: number) {
     this.figure.pose(imp, now, seconds); this.lane.show(imp); this.marks.show(imp, now);
   }
+  get steps() { return this.figure.steps; }
   dispose() { this.figure.dispose(); this.lane.mesh.material.dispose(); }
 }
 
@@ -337,6 +338,9 @@ class CombatScene implements Scene {
     this.group.add(this.wave.mesh, this.tuft.group, this.bits.mesh, ...this.stars.map(s => s.mesh));
   }
   welcome() { this.fight.welcome(); }
+  get walkers() {
+    return [...this.fight.imps.values()].filter(imp => imp.state !== 'dead').flatMap(imp => this.foes.get(imp.id)?.steps ?? [{ x: imp.x, z: imp.z, r: FIGURES[imp.kind].wide }]);
+  }
   news(news: unknown) { this.fight.receive(news, performance.now()); }
 
   frame(now: number, elapsedMs: number) {
