@@ -1,4 +1,4 @@
-import { DASH, PLAYER_RADIUS, STEP_MS, WALK_SPEED } from './config';
+import { DASH, PLAYER_RADIUS, STEP_MS, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK } from './forest';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
@@ -144,9 +144,21 @@ export class Land {
     return true;
   }
 
+  /** From 0 on dry ground to 1 as far into the water as anyone can walk. */
+  wading(x: number, z: number) {
+    const { wild } = this.map;
+    return wild ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE)) : 0;
+  }
+
   /** walls: false looks past walls and doors. */
   isFree(x: number, z: number, radius = PLAYER_RADIUS, walls = true) {
-    if (!this.dry(x, z)) return false;
+    return this.dry(x, z) && this.clearOf(x, z, radius, walls);
+  }
+  /** Whether someone can walk here: also in the shallow edge of the water, where nothing can be put. */
+  private canWalk(x: number, z: number) {
+    return (this.dry(x, z) || (this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
+  }
+  private clearOf(x: number, z: number, radius: number, walls: boolean) {
     for (const s of this.solidsNear(x, z, walls)) if (Math.hypot(s.x - x, s.z - z) < s.radius + radius - 1e-6) return false;
     return true;
   }
@@ -173,7 +185,7 @@ export class Land {
       for (let i = 0; i < pieces; i++) this.walk(body, { dx: move.dx * share, dz: move.dz * share });
       return;
     }
-    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length);
+    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * (1 - WADE_SLOW * this.wading(body.x, body.z));
     body.facing = Math.atan2(move.dx, move.dz);
     let x = body.x + move.dx * scale, z = body.z + move.dz * scale;
     // An open door leads you through its middle, because the keys walk at a slant to the walls.
@@ -190,8 +202,8 @@ export class Land {
       if (gap < need && gap > 1e-6) { x = s.x + (dx / gap) * need; z = s.z + (dz / gap) * need; }
     }
     // Slide along water and the world's edge.
-    if (this.isFree(x, z)) { body.x = x; body.z = z; }
-    else if (this.isFree(x, body.z)) body.x = x;
-    else if (this.isFree(body.x, z)) body.z = z;
+    if (this.canWalk(x, z)) { body.x = x; body.z = z; }
+    else if (this.canWalk(x, body.z)) body.x = x;
+    else if (this.canWalk(body.x, z)) body.z = z;
   }
 }

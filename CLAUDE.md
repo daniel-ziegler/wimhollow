@@ -123,7 +123,11 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Saves:** ids of items, recipes and kinds are saved, so don't rename them. New fields in a kind's `state` reach things saved earlier. Don't edit `save.ts` or `adventure-save.ts`.
 
-**New land:** the world's save keeps the land it began with, `forest-1`, so a new entry in `LANDS` alone doesn't show up there. Try new land, like the Hollow, in a new test world in `WORLDS` that starts with it. How it then reaches the one world isn't built or decided yet, so ask the person you work for.
+**New land:** a save keeps the land it began with, so a new entry in `LANDS` alone doesn't show up in the one world. Try new land in a test world in `WORLDS` that starts with it. To bring it to a world that people live in, list the step in `MOVES` in `server/move-land.ts` and change that world's land in `WORLDS`. The save then moves the next time the world starts, once, and going back to older code doesn't undo it. Merge the new land first and the change to `WORLDS` by itself later, so that the code you would go back to can still open the save.
+
+**The Mushroom Hollow** is in `forest-2`, which `/?world=hollow` starts with: the same forest with one round part replaced. Outside it every tree keeps its place and number. What stands where is in `rules/hollow.ts`. `PLACES` there names the open ground for the boss, the cairn puzzle and the chest. Trees are drawn in `client/view/forest/hollow-trees.ts`, the vine, mushrooms and strange plants in `hollow-things.ts`, and colors are under `hollow` in `style.ts`. `AT=96,90 WORLD=hollow npm run try` begins in the middle of it.
+
+**Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from people in `hollow-things.ts`.
 
 ## Common changes
 
