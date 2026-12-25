@@ -249,7 +249,7 @@ describe('the attack on the base', () => {
   });
 
   it('goes round a fence puzzle to the base, and still gets what stands right beside it', () => {
-    const m = meadow(), garden = GARDENS.find(g => g.id === 'second')!, middle = { x: MID, z: MID }, edge = reachOf(garden);
+    const m = meadow(), garden = GARDENS.find(g => g.id === 'pen')!, middle = { x: MID, z: MID }, edge = reachOf(garden);
     m.adventure.add('garden', MID, MID, { board: garden.id });
     m.join('Ada', MID, MID + 14);
     // One plant on the far side for whoever comes from there, one close by the garden.
@@ -310,7 +310,7 @@ describe('the way to plants and buildings', () => {
     expect(stuffAround(land, home).map(t => t.id)).toEqual([1]);
   });
   it('stays away from a fence puzzle that lies on the way', () => {
-    const land = new Land(map), garden = GARDENS.find(g => g.id === 'second')!, edge = reachOf(garden);
+    const land = new Land(map), garden = GARDENS.find(g => g.id === 'pen')!, edge = reachOf(garden);
     land.putThing(plant); land.putThing({ id: 2, kind: 'garden', x: 28, z: 20.5, state: { board: garden.id } });
     const paths = new Paths(land, home, [plant]), at = { x: 35.5, z: 20.5, facing: 0 };
     for (let i = 0; i < 900 && !paths.next(at).breaks; i++) {

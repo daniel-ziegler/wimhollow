@@ -61,6 +61,7 @@ export class ForestView implements LandView {
   private readonly shapes: Record<Shape, THREE.BufferGeometry[]>;
   private readonly stands: { shape: Shape; version: number; mesh: THREE.InstancedMesh }[] = [];
   private readonly falling = new Map<number, { item: Scenery; seconds: number }>();
+  private canopy: readonly Scenery[] = [];
   private readonly crowns: Record<'oak' | 'hollowtree', Blob[][]>;
   /** Where the Mushroom Hollow is, one point for each tile. */
   private readonly place: THREE.DataTexture;
@@ -136,6 +137,9 @@ export class ForestView implements LandView {
       this.plant(chunk);
     }
   }
+
+  /** Oaks that are only drawn, on top of those that grow here. */
+  shelter(trees: readonly Scenery[]) { this.canopy = trees; this.stale = true; }
 
   // ---- growing ----
   private key(cx: number, cz: number) { return (cz + MARGIN) * this.around + cx + MARGIN; }
@@ -349,6 +353,7 @@ export class ForestView implements LandView {
       if (fall) for (const part of kind === 'oak' ? [kind, 'trunk'] as const : [kind]) add(part, item, (fall.seconds / FALL_SECONDS) ** 2.2);
       if (isTree(item)) add(kind === 'oak' ? 'stump' : 'hollowstump', item);
     }
+    for (const tree of this.canopy) if (this.onScreen(tree.x, tree.z, 3.5, look) <= 1) add('oak', tree);
     for (const { shape, version, mesh } of this.stands) {
       const list = lists.get(shape + version) ?? [];
       // Nearest first, for the same reason as the leaves.

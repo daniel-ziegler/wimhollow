@@ -16,7 +16,7 @@ const DISTANCE = 60, SHADOW_REACH = 17;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
-export interface Look { x: number; z: number; wide: number; deep: number }
+export interface Look { x: number; z: number; wide: number; deep: number; /** Milliseconds it takes to get most of the way there. */ pace?: number }
 
 export class View {
   look: Look | null = null;
@@ -130,8 +130,8 @@ export class View {
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
     if (me) {
-      const to = this.look ?? me.shown, slow = this.look || this.easing !== null ? 260 : 110;
-      const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > 8;
+      const to = this.look ?? me.shown, away = this.look !== null || this.easing !== null, slow = away ? this.look?.pace ?? 260 : 110;
+      const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 8);
       const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
       this.focus.x += (to.x - this.focus.x) * share;
       this.focus.z += (to.z - this.focus.z) * share;
@@ -139,7 +139,7 @@ export class View {
     const { tall } = this, { look } = this;
     if (look || this.easing !== null) {
       const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : tall;
-      this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / 260);
+      this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / (look?.pace ?? 260));
       this.tall = this.easing;
       if (!look && Math.abs(this.easing - tall) < 0.02) this.easing = null;
     }

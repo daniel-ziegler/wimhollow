@@ -54,8 +54,8 @@ vec3 stepped(vec3 n) { float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02,
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
 /** For gems and flames: as bright in the shade as in the sun. */
-const glow = make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun;
-void main() { float d = dot(normalize(vNormal), uToSun); o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, marks(SOLID));
+export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun;
+void main() { float d = dot(normalize(vNormal), uToSun); o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, extra);
 /** Solid by day, and shining by itself at night. */
 const nightGlow = make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(mix(stepped(normalize(vNormal)), vColor*1.1, uDark*uDark), mistOn(vAt))), 1.); }`, marks(SOLID));
@@ -99,7 +99,7 @@ export const underneath = make(/* glsl */`void main() { gl_Position = projection
 /* glsl */`void main() { o = vec4(.5, .46, .66, 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
-const solid = marks(SOLID), fill = inkFill(solid), line = inkLine(solid);
+const solid = marks(SOLID), fill = inkFill(solid), line = inkLine(solid), glow = inkGlow(solid);
 
 /** Many copies of one shape, each with its line and shadow. */
 export class Batch {
