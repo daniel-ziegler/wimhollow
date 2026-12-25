@@ -35,7 +35,9 @@
 #satchel img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42)); transition: transform .12s; }
 #satchel:hover img { transform: rotate(-4deg) scale(1.05); }
 #tracks { position: absolute; top: max(.8rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .5rem; --p: clamp(.82px, min(100vw / 1920, 100dvh / 1080), 1.15px); }
-#hud:has(#hearts) #tracks { top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); }
+#tracks > div { display: grid; justify-items: end; gap: .5rem; }
+#tracks > div:empty { display: none; }
+#hud:has(#hearts) #tracks { top: max(3.6rem, calc(env(safe-area-inset-top) + 3.2rem)); }
 #tracks section { width: calc(236 * var(--p)); padding: calc(8 * var(--p)) calc(14 * var(--p)) calc(9 * var(--p)); border-radius: calc(14 * var(--p)); background: rgb(20 38 52 / .56); text-shadow: 0 1px 2px rgb(20 28 44 / .9), 0 0 5px rgb(20 28 44 / .6); }
 #tracks h2 { display: flex; align-items: center; gap: calc(8 * var(--p)); margin-bottom: calc(4 * var(--p)); padding-bottom: calc(4 * var(--p)); border-bottom: 2px solid rgb(251 243 220 / .3); font: 600 calc(22 * var(--p))/1.1 Fredoka, sans-serif; color: var(--gold2); }
 #tracks h2 img { width: calc(38 * var(--p)); height: calc(38 * var(--p)); }

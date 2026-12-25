@@ -27,7 +27,6 @@ button:disabled { opacity: .55; cursor: default; }
 #tools button { background: transparent; color: inherit; font-size: .88rem; min-width: 4.3rem; padding: .3rem .6rem; }
 #tools button[aria-pressed="true"] { background: #ffdf86; color: #1d1830; }
 #hint { position: absolute; margin: 0; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.3rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; text-align: center; font-size: .85rem; text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / .6); }
-#stats { position: fixed; margin: 0; right: .5rem; top: .5rem; padding: .4rem .6rem; background: rgb(0 0 0 / .65); font-size: .72rem; pointer-events: none; }
 
 #lab { position: absolute; top: max(.7rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .5rem; pointer-events: auto; }
 #lab button { min-height: 2.75rem; height: auto; font-size: .88rem; }

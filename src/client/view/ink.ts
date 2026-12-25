@@ -66,10 +66,13 @@ uniform float uShow; void main() { o = vec4(screen(inMist(stepped(normalize(vNor
   paint.uniforms = { ...INK_VALUES, uShow: { value: 0 } };
   return paint;
 };
+const lines: THREE.Material[] = [];
+/** Leaves out every ink line, for the speed test. */
+export const showLines = (shown: boolean) => { for (const paint of lines) paint.visible = shown; };
 /** The back of each part, a little bigger, in its own color darkened toward ink. */
-export const inkLine = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`in vec3 color, aOut; out vec3 vColor;
+export const inkLine = (extra?: THREE.ShaderMaterialParameters) => { const paint = make(/* glsl */`in vec3 color, aOut; out vec3 vColor;
 void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*step(.1, dot(aOut, aOut)); gl_Position = projectionMatrix*viewMatrix*w; }`,
-/* glsl */`in vec3 vColor; void main() { o = vec4(screen(mix(uInk, vColor*.22, .45)*uTint), 1.); }`, { side: THREE.BackSide, ...extra });
+/* glsl */`in vec3 vColor; void main() { o = vec4(screen(mix(uInk, vColor*.22, .45)*uTint), 1.); }`, { side: THREE.BackSide, ...extra }); lines.push(paint); return paint; };
 /** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
 export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3) => {
   const paint = make(/* glsl */`out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,

@@ -41,6 +41,8 @@ export class ForestView implements LandView {
   readonly settings: ForestSettings = usualSettings();
   /** Milliseconds spent growing the last chunk, for the test panel. */
   growTime = 0;
+  /** Chunks in and around the picture that haven't grown yet. */
+  missing = 0;
 
   private readonly wild;
   private readonly around: number; // chunks along the ground map
@@ -93,14 +95,14 @@ export class ForestView implements LandView {
     this.lateMap.needsUpdate = true;
     lateShadows(this.lateMap);
     this.moons = moonsIn(land.map);
-    this.fireflies = new Fireflies(this.right, this.up);
+    this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh);
-    const place = new Uint8Array(tiles * tiles * 2), { hollow, hollowAt, stony } = this.wild;
+    const place = new Uint8Array(tiles * tiles * 2), { hollow, hollowAt, hollowBeyond, stony } = this.wild;
     for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 2] = (hollow?.(x, z) ?? 0) * 255; place[i * 2 + 1] = (stony?.(x, z) ?? 0) * 255; }
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
     this.place.needsUpdate = true;
-    this.hollow = hollowAt ? new HollowThings(hollowAt, land.map.scenery, { right: this.right, up: this.up }) : null;
+    this.hollow = hollowAt ? new HollowThings(hollowAt, hollowBeyond, land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
     this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
@@ -252,7 +254,7 @@ export class ForestView implements LandView {
         };
         const at = ((z0 + j) * wide + x0 + i) * 4;
         this.dots[at] = light(near); this.late[at / 4] = light(later);
-        this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - this.wild.path(x, z))) * 255; // a half is one tile out
+        this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         this.dots[at + 2] = bareness(x, z) * 255;
         this.dots[at + 3] = Math.min(1, Math.max(0, (this.wild.shore(x, z) + 4) / 8)) * 255;
       }
@@ -291,6 +293,7 @@ export class ForestView implements LandView {
       if (!this.chunks.has(key)) missing.push({ cx, cz, far: seen });
     }
     missing.sort((a, b) => a.far - b.far);
+    this.missing = missing.length;
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     missing.forEach(({ cx, cz, far }, i) => { if (far <= 0 || i < GROW_EACH_FRAME) this.grow(cx, cz); });
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
@@ -375,6 +378,9 @@ export class ForestView implements LandView {
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
+
+  /** Leaves out one of the big parts of the picture, for the speed test. */
+  show(part: 'ground' | 'plants' | 'trees', shown: boolean) { this.paint[part].visible = shown; }
 
   apply(change: Partial<ForestSettings>) { Object.assign(this.settings, change); for (const chunk of this.chunks.values()) this.thin(chunk); }
 
