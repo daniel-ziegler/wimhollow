@@ -1,4 +1,49 @@
-// How the defense is going.
+// How the defense is going: the warning, the wave and how much of the base stands.
+import './waves.css';
+import { countOf, type WaveNews } from '../../../rules/features/waves';
+import { raidButton } from './raid-try';
 import type { StartScreen } from './screen';
 
-export const waves: StartScreen = () => ({});
+export const waves: StartScreen = app => {
+  const make = (tag: string, name: string, ...inside: HTMLElement[]) => { const e = document.createElement(tag); e.className = name; e.append(...inside); return e; };
+  const title = make('strong', ''), text = make('span', ''), fill = make('i', ''), bar = make('div', 'waves-base', fill), panel = make('div', '', title, text, bar);
+  panel.id = 'waves'; panel.hidden = true; panel.setAttribute('role', 'status');
+  bar.setAttribute('role', 'img');
+  document.getElementById('hud')!.append(panel);
+
+  const again = __TRY__.includes('show=raid') ? raidButton(app) : null;
+  let attack: Extract<WaveNews, { t: 'attack' }> | null = null, comes = 0, hide = 0, shown = '';
+  const show = (head: string, line: string) => {
+    if (shown === head + line) return;
+    shown = head + line; title.textContent = head; text.textContent = line;
+  };
+  const stop = () => { clearTimeout(hide); attack = null; panel.hidden = true; };
+  return {
+    welcome: () => { stop(); again?.('first'); },
+    news(news) {
+      const m = news as WaveNews;
+      if (m.t === 'attack') {
+        clearTimeout(hide);
+        attack = m; comes = performance.now() + m.seconds * 1000;
+        panel.hidden = false; bar.hidden = m.seconds > 0;
+        fill.style.width = `${m.whole * 100}%`;
+        bar.classList.toggle('low', m.whole <= 0.35);
+        bar.setAttribute('aria-label', `Your base: ${Math.round(m.whole * 100)}%`);
+      } else if (m.t === 'over') {
+        stop();
+        again?.(m.how);
+        if (m.how === 'off') return;
+        panel.hidden = false; bar.hidden = true;
+        if (m.how === 'won') show('Your base is safe!', 'You beat all three waves.'); else show('The imps won this time', 'Your plants will grow back. The imps return when you build a new wall.');
+        hide = window.setTimeout(() => { panel.hidden = true; }, 7000);
+      }
+    },
+    frame(now) {
+      if (!attack) return;
+      const wait = Math.max(0, Math.ceil((comes - now) / 1000)), count = countOf(attack.left), when = wait ? `in ${wait}\u00a0s` : 'any moment';
+      if (!attack.seconds) show(`Wave ${attack.wave} of ${attack.waves}`, `${count} left`);
+      else if (attack.wave === 1) show('Imps are coming!', `They’re after your plants and chests. ${count} ${when}.`);
+      else show(`Wave ${attack.wave} of ${attack.waves}`, `${count} ${when}`);
+    },
+  };
+};

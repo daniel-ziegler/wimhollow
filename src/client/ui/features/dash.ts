@@ -1,0 +1,39 @@
+// The Dash button, which fills up again after each dash. Space does the same.
+import { DASH } from '../../../rules/config';
+import { dashOf } from '../../dash';
+import { fightOf } from '../../fight';
+import './dash.css';
+import type { StartScreen } from './screen';
+
+export const dash: StartScreen = app => {
+  const mine = dashOf(app.game), fight = fightOf(app.game), button = document.createElement('button');
+  button.id = 'dash'; button.type = 'button'; button.innerHTML = '<span>Dash</span><kbd>Space</kbd>';
+  const want = () => mine.want(performance.now());
+  button.addEventListener('pointerdown', e => { e.preventDefault(); want(); });
+  button.addEventListener('click', e => { if (e.detail === 0) want(); button.blur(); });
+  document.getElementById('hud')!.append(button);
+
+  let ready = true;
+  return {
+    welcome() { mine.welcome(); },
+    key(code) { if (code !== 'Space') return false; want(); return true; },
+    steer(move) {
+      const now = performance.now(), { you, position } = app.game;
+      if (mine.start(now, move, fight.looks.get(you) ?? position.facing)) fight.dashed(you, now);
+      return mine.active ? mine.step() : move;
+    },
+    news(news) {
+      const who = (news as { dash?: unknown }).dash;
+      if (typeof who === 'number' && who !== app.game.you) fight.dashed(who, performance.now());
+    },
+    frame(_now, elapsedMs) {
+      mine.frame(elapsedMs);
+      const is = mine.charge >= 1;
+      if (!is || !ready) button.style.setProperty('--full', String(Math.min(1, mine.charge / DASH.charges)));
+      if (is === ready) return;
+      ready = is;
+      button.classList.toggle('waiting', !is);
+      if (is) button.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], 260);
+    },
+  };
+};

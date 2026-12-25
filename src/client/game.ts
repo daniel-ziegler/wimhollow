@@ -1,19 +1,24 @@
 // What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
-import type { Items, RecipeId } from '../rules/items';
+import type { ItemId, Items, RecipeId } from '../rules/items';
 import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
 
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
-export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null }
+/** holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
+export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; holds: ItemId | null; drawn: number; flash: number }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
+ * blade: where a held thing points, see Blade. It takes over the first arm.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; stride?: number; arms?: readonly [Arm, Arm] }
+export interface Pose { turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade }
 export interface Arm { up: number; out: number }
+/** The arm with a sword, seen from the way the person faces, however far the body has turned. yaw: to the side, and less than 0 is the sword's own side.
+ * elev: up from level. wrist: how far the blade is folded up from the arm. roll: turned about its own length. far: how much the arm stretches, 1 is not at all. glow: how much it shines white, up to 1. */
+export interface Blade { yaw: number; elev: number; wrist: number; roll: number; far: number; glow?: number }
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
 const BEHIND = 2.5;
@@ -105,7 +110,7 @@ export class Game {
 
   private meet(p: PlayerInfo, tick: number) {
     const at = { x: p.x, z: p.z, facing: p.facing };
-    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, samples: [{ ...at, tick }], shown: at, walking: false, pose: null });
+    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, holds: null, drawn: 0, flash: 0 });
   }
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }

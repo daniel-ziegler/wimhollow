@@ -40,11 +40,12 @@ const versionFile: Plugin = {
 };
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
-// It opens the one world, or the one that WORLD names.
+// It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock.
+// DEV=1 also shows what ?dev shows in the game.
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
-    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}` : '') },
+    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : 4096, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };

@@ -31,7 +31,8 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
 
 export const crafting: Feature = {
   open(adventure) {
-    if (adventure.thingsOf('workbench').length) return;
+    // Only the forest gets one. Empty land, as in the tests, stays empty.
+    if (!adventure.land.map.wild || adventure.thingsOf('workbench').length) return;
     const { spawn } = adventure.land.map;
     for (const [x, z] of PLACES) {
       const spot = adventure.spotFor('workbench', spawn.x + x, spawn.z + z);

@@ -1,16 +1,13 @@
 // The shape of every item, for when it lies in the world. They follow the official art style: chunky, a few big forms, clear facets on gems.
 import * as THREE from 'three';
 import type { ItemId } from '../../rules/items';
+import { gemSeed, roseGem } from './gem';
 import { COLORS } from './palette';
-import { bare, block, boulder, crystal, join, leaf, part, put } from './shapes';
+import { bare, block, boulder, join, leaf, part, put } from './shapes';
 
 interface Shape { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }
-const { golds, teals, violets, plums, leaves, stones, woods, corals, pinks, iron } = COLORS;
+const { golds, teals, plums, leaves, stones, woods, corals, iron } = COLORS;
 const round = (r: number) => new THREE.SphereGeometry(r, 14, 10);
-
-/** Glow gems, here and on a grown plant: a tall one with smaller ones leaning away from it. */
-export const gems = (size: number, x = 0, y = 0, z = 0) => ([[0, 0, 0.085, 0.42, 0x8fdcec], [1.2, 0.5, 0.065, 0.29, violets[2]], [3.4, 0.5, 0.06, 0.26, 0xb9f0ee], [5.2, 0.6, 0.05, 0.2, COLORS.gem]] as const).map(([turn, lean, r, tall, color]) =>
-  part(put(crystal(r, tall).rotateX(lean).rotateY(turn), [x + (lean ? Math.sin(turn) * 0.06 * size : 0), y, z + (lean ? Math.cos(turn) * 0.06 * size : 0)], [0, 0, 0], size), color));
 
 export function lantern(lit: boolean, size = 1): Shape {
   const flame = lit ? part(put(new THREE.OctahedronGeometry(0.12, 1), [0, 0.3, 0], [0, 0, 0], [0.9, 1.4, 0.9]), golds[2]) : part(put(new THREE.OctahedronGeometry(0.1, 1), [0, 0.24, 0], [0, 0, 0], [0.9, 1.2, 0.9]), stones[1]);
@@ -30,24 +27,43 @@ const mushroom = (x: number, z: number, tall: number, wide: number, lean: number
   spots: [[0.3, 0.5], [2.3, 0.65], [4.4, 0.55]].map(([a, d]) => bare(part(put(round(1), [x - lean * tall * 0.5 + Math.sin(a!) * wide * d!, tall * 0.88 + wide * 0.8 * Math.sqrt(1 - d! * d!), z + Math.cos(a!) * wide * d!], [0, 0, 0], [wide * 0.17, wide * 0.1, wide * 0.17]), golds[3]))),
 });
 
+/** Half of a leaf-shaped blade, on one side of its middle, with a sharp edge. */
+function halfBlade(side: number): THREE.BufferGeometry {
+  const edge = [[0.07, 0.33], [0.1, 0.42], [0.088, 0.56], [0.12, 0.78], [0.142, 0.94], [0.11, 1.1], [0, 1.27]] as const, thick = 0.026, at: number[] = [];
+  for (let i = 0; i + 1 < edge.length; i++) for (const face of [1, -1]) {
+    const [w0, y0] = edge[i]!, [w1, y1] = edge[i + 1]!, z0 = face * thick, z1 = i === edge.length - 2 ? 0 : z0;
+    const corners = [[0, y0, z0], [side * w0, y0, 0], [side * w1, y1, 0], [0, y1, z1]] as const;
+    for (const k of side * face > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) at.push(...corners[k]!);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+}
+/** A silver leaf with fern curls for a guard and an acorn at the end, like the one in the style guide, and thorns along the blade. Held at 0.16. */
+function thornSword(): THREE.BufferGeometry {
+  const curl = (side: number) => new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => {
+    const t = i / 15, a = -1.9 + t * 6.6, r = 0.085 * (1 - t * 0.68);
+    return i < 2 ? new THREE.Vector3(side * i * 0.06, 0.3 - i * 0.02, 0) : new THREE.Vector3(side * (0.19 + Math.cos(a) * r), 0.345 + Math.sin(a) * r, 0);
+  }));
+  return join([
+    part(halfBlade(-1), 0xf2f8ee), part(halfBlade(1), 0xa3d0cb), bare(part(new THREE.BoxGeometry(0.016, 0.8, 0.058), teals[1], 0, 0.74)),
+    ...[0.56, 0.7, 0.84, 0.98].flatMap(y => [-1, 1].map(s => bare(part(put(new THREE.BoxGeometry(0.075, 0.011, 0.034), [s * 0.036, y + 0.03, 0], [0, 0, s * 0.75]), teals[1])))),
+    ...[[0.5, 0.09], [0.65, 0.1], [0.8, 0.12]].flatMap(([y, x]) => [-1, 1].map(s => part(put(new THREE.ConeGeometry(0.032, 0.13, 6).translate(0, 0.045, 0), [s * x!, y!, 0], [0, 0, -s * 1.05]), plums[1]))),
+    ...[-1, 1].map(s => part(new THREE.TubeGeometry(curl(s), 40, 0.023, 7), golds[1])), part(new THREE.OctahedronGeometry(0.065, 1), corals[2], 0, 0.32),
+    ...[-1, 1].map(s => part(put(leaf(0.17, 0.1, 0.2), [s * 0.03, 0.34, 0.025], [0, 0, -s * 0.6]), leaves[2])),
+    part(new THREE.CylinderGeometry(0.034, 0.034, 0.25, 10), teals[0], 0, 0.17), ...[0.09, 0.145, 0.2, 0.255].map(y => part(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 10), teals[2], 0, y)),
+    part(new THREE.CylinderGeometry(0.055, 0.05, 0.04, 10), woods[0], 0, 0.05), part(put(round(0.052), [0, 0.02, 0], [0, 0, 0], [1, 1.25, 1]), golds[1]),
+  ]);
+}
+
+/** The leather sheath that a sword is worn in, with gold at its ends. It fits a sword standing in the same place. */
+export function sheath(): THREE.BufferGeometry {
+  const flat = (top: number, bottom: number, from: number, to: number, color: number) => part(put(new THREE.CylinderGeometry(top, bottom, to - from, 14), [0, (from + to) / 2, 0], [0, 0, 0], [1, 1, 0.42]), color);
+  return join([flat(0.095, 0.165, 0.46, 1.22, woods[1]), flat(0.18, 0.18, 0.42, 0.49, golds[1]), flat(0.152, 0.158, 0.68, 0.73, woods[2]), flat(0.04, 0.104, 1.17, 1.3, golds[1])]);
+}
+
 /** TypeScript complains if a new item has none. */
 export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
-  // A rose gem held by a brown husk, with a teal sprout that curls at its tip. Not green, so that it shows against the grass.
-  gem_seed: () => {
-    const sprout = Array.from({ length: 15 }, (_, i) => {
-      const t = i / 14, a = 2.9 - t * 7.2, r = 0.095 * (1 - t * 0.62);
-      return i < 3 ? new THREE.Vector3(-0.1 - i * 0.012, 0.3 + i * 0.1, -0.05) : new THREE.Vector3(-0.03 + Math.cos(a) * r, 0.6 + Math.sin(a) * r, -0.05);
-    });
-    return {
-      glow: part(put(new THREE.OctahedronGeometry(0.17), [0, 0.39, 0], [0.12, 0.4, 0.1], [1.05, 1.45, 1.05]), pinks[1]),
-      solid: join([
-        part(put(round(0.15), [0, 0.13, 0], [0, 0, 0], [1.05, 0.85, 1.05]), woods[1]),
-        ...[0, 1, 2, 3, 4].map(i => part(put(leaf(0.27, 0.22, 0.1).rotateX(0.42).translate(0, 0, 0.09), [0, 0.06, 0], [0, i * 1.257 + 0.3, 0]), woods[1 + (i % 2)]!)),
-        part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sprout), 30, 0.021, 6), teals[2]),
-      ]),
-    };
-  },
-  glow_gem: () => ({ glow: join(gems(1)) }),
+  gem_seed: () => gemSeed(0.78),
+  glow_gem: () => ({ glow: roseGem(0.42, [0, 0.24, 0], [0.18, 0, -0.12]) }),
   thistle_tuft: () => ({ solid: join([
     part(put(round(0.12), [0, 0.13, 0], [0, 0, 0], [1, 1.05, 1]), leaves[2]), ...[0, 1, 2, 3, 4, 5].map(i => part(put(new THREE.ConeGeometry(0.03, 0.1, 5).translate(0, 0.16, 0), [0, 0.13, 0], [1.35, i * 1.05, 0]), leaves[1])),
     ...[[9, 0.62, plums[2]], [6, 0.3, 0xb079c4], [1, 0, plums[3]]].flatMap(([n, lean, color]) => Array.from({ length: n! }, (_, i) => part(put(new THREE.ConeGeometry(0.045, 0.24, 5).translate(0, 0.12, 0), [0, 0.2, 0], [lean!, i * 6.283 / n! + lean!, 0]), color!))),
@@ -76,10 +92,5 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
     ]),
     glow: part(put(new THREE.OctahedronGeometry(0.1), [0.055, 0.81, 0], [0, 0.4, 0], [0.8, 1.35, 0.8]), COLORS.gem),
   }),
-  thorn_sword: () => ({ solid: join([
-    part(put(leaf(0.85, 0.2, 0), [0, 0.3, 0.015]), 0xcfe6dc), part(put(leaf(0.85, 0.2, 0).rotateY(Math.PI), [0, 0.3, -0.015]), 0xa9cfc8), bare(part(new THREE.BoxGeometry(0.014, 0.68, 0.045), teals[1], 0, 0.64)),
-    ...[0.48, 0.66, 0.84].flatMap(y => [-1, 1].map(s => part(put(new THREE.ConeGeometry(0.03, 0.12, 5), [s * 0.1, y, 0], [0, 0, -s * 0.9]), plums[2]))),
-    ...[-1, 1].map(s => part(put(new THREE.TorusGeometry(0.075, 0.022, 8, 14, 4.4), [s * 0.12, 0.27, 0], [0, 0, s > 0 ? 2.4 : -0.5]), golds[1])), part(new THREE.OctahedronGeometry(0.055), corals[2], 0, 0.29, 0.02),
-    part(new THREE.CylinderGeometry(0.035, 0.035, 0.24, 10), teals[1], 0, 0.13), part(round(0.055), golds[0], 0, 0.0),
-  ]).translate(0, 0.06, 0) }),
+  thorn_sword: () => ({ solid: thornSword() }),
 };

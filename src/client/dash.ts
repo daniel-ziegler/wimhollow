@@ -1,0 +1,43 @@
+// Your dash, at once in this browser. The server counts the charges again, see World.
+import { DASH } from '../rules/config';
+import type { Move } from '../rules/land';
+import type { Game } from './game';
+
+/** A press this long before you can dash still counts. */
+const EARLY = 180;
+
+export class Dash {
+  /** 1 is one dash ready. */
+  charge: number = DASH.charges;
+  private wish = -1e9;
+  private next = 0;
+  private way: Move = { dx: 0, dz: 1 };
+
+  get active() { return this.next > 0; }
+  welcome() { this.charge = DASH.charges; this.next = 0; this.wish = -1e9; }
+  want(now: number) { this.wish = now; }
+  frame(elapsedMs: number) { this.charge = Math.min(DASH.charges, this.charge + elapsedMs / DASH.recharge); }
+
+  /** Starts the dash you asked for, if you can. Without a move it goes where you face. */
+  start(now: number, move: Move | null, facing: number): boolean {
+    if (this.next || now - this.wish > EARLY || this.charge < 1 - 1e-6) return false;
+    this.wish = -1e9; this.charge--; this.next = 1;
+    const dir = move && Math.hypot(move.dx, move.dz) > 0.01 ? Math.atan2(move.dx, move.dz) : facing;
+    this.way = { dx: Math.round(Math.sin(dir) * 1000) / 1000, dz: Math.round(Math.cos(dir) * 1000) / 1000 };
+    return true;
+  }
+  /** The next step of the dash. */
+  step(): Move {
+    const move = { ...this.way, dash: this.next };
+    this.next = this.next < DASH.steps.length ? this.next + 1 : 0;
+    return move;
+  }
+}
+
+const dashes = new WeakMap<Game, Dash>();
+/** The screens and the fight share one. */
+export function dashOf(game: Game): Dash {
+  let dash = dashes.get(game);
+  if (!dash) dashes.set(game, dash = new Dash());
+  return dash;
+}

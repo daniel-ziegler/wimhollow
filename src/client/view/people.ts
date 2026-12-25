@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import type { Person, Pose } from '../game';
-import { inkFill, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
+import type { ItemId } from '../../rules/items';
+import type { Blade, Person, Pose } from '../game';
+import { inkFill, inkFlash, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
+import { ITEM_SHAPES, sheath } from './items';
 import { COLORS, INK } from './palette';
 import { bare, join, part, put } from './shapes';
 
@@ -9,13 +11,61 @@ type Part = (typeof PARTS)[number];
 /** Where each part is joined on, before the figure is shrunk to size. Things turn around this point. */
 const JOINTS: Record<Part, [number, number, number]> = { left: [-3.2, 0, 0], right: [3.2, 0, 0], body: [0, 0, 0], tail: [2.4, 25.5, -4.6], armL: [-7, 21, 1.5], armR: [7, 21, 1.5], head: [0, 34, 0] };
 const REST = { up: 0, out: 0 };
+/** Where an arm that holds something is joined on: a little further forward, so that it can reach across the chest. */
+const SHOULDER = [-6.2, 21, 2] as const;
 const SIZE = 0.03; // makes the explorer 1.26 tall
 
-interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number }
+interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; held: Held | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[] }
+/** A weapon with its sheath. The two shining copies show only while it charges. */
+interface Held { item: ItemId; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] }
 
 const ball = (r: number, a = 18, b = 14) => new THREE.SphereGeometry(r, a, b);
 const lathe = (points: [number, number][]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 40);
 const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
+
+/** A sword in hand between two cuts: low beside the hip, with the point up and ahead. */
+export const CARRY: Blade = { yaw: -0.9, elev: 0.5, wrist: 1.0, roll: 1.2, far: 1 };
+/** Where a sword is worn: across the back, with its grip over the shoulder of the sword arm. */
+const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion() };
+{
+  const down = new THREE.Vector3(0.56, -0.79, -0.24).normalize(), behind = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3().crossVectors(down, behind).normalize();
+  WORN.turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, down, new THREE.Vector3().crossVectors(side, down)));
+}
+/** White light over a blade. push: how far it stands out from it, in the figure's own units. */
+function shining(push: number, side: THREE.Side): THREE.MeshBasicMaterial {
+  const paint = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side });
+  paint.onBeforeCompile = shader => { shader.vertexShader = `attribute vec3 aOut;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += aOut*${push.toFixed(2)};`); };
+  paint.customProgramCacheKey = () => `shine ${push}`;
+  return paint;
+}
+/** How far up an item it is held, in tiles, and how long a sword is from there. */
+const GRIP = 0.16; export const BLADE = 1.1;
+const AHEAD = new THREE.Vector3(0, 0, 1), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+const angles = new THREE.Euler(), aim = new THREE.Quaternion(), fold = new THREE.Quaternion(), rest = new THREE.Quaternion(), away = new THREE.Vector3();
+/** The arm that holds something, inside a body turned by `body`. The arm always starts at the shoulder. The held thing stands along its own y. */
+function reach({ yaw, elev, wrist, roll, far }: Blade, body: THREE.Quaternion, arm: THREE.Object3D, thing: THREE.Object3D) {
+  aim.setFromEuler(angles.set(-elev, yaw, 0, 'YXZ')).premultiply(fold.copy(body).invert());
+  arm.scale.set(1.08, far, 1.08);
+  away.set(-0.4 * 1.08, -8.4 * far, 3.4 * 1.08);
+  arm.quaternion.copy(aim).multiply(rest.setFromUnitVectors(fold3.copy(away).normalize(), AHEAD));
+  thing.position.copy(away).applyQuaternion(arm.quaternion).add(arm.position);
+  thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
+}
+/** An item as big as the figure is before it is shrunk, held at the middle. */
+const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
+const fittedItem = (item: ItemId) => { const { solid } = ITEM_SHAPES[item](); return solid ? fitted(solid) : null; };
+const calmArm = new THREE.Quaternion(), fold3 = new THREE.Vector3(), body = new THREE.Object3D(), arm = new THREE.Object3D(), sword = new THREE.Object3D();
+body.add(sword);
+/** Where a point on someone's blade is, `along` tiles from the hand, for a pose. For the streak behind it. */
+export function onBlade(at: { x: number; z: number }, pose: Pose, along: number, out: THREE.Vector3): THREE.Vector3 {
+  const { turn = 0, twist = 0, lean = 0, drop = 0, blade = CARRY } = pose;
+  body.position.set(0, -drop, 0); body.rotation.set(lean, twist, 0); arm.position.set(...SHOULDER);
+  reach(blade, body.quaternion, arm, sword);
+  body.updateMatrixWorld(true);
+  out.set(0, along / SIZE, 0).applyMatrix4(sword.matrixWorld).multiplyScalar(SIZE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
+  out.x += at.x; out.z += at.z;
+  return out;
+}
 
 /** The hooded explorer from the style guide, in the colors of one person. */
 function explorer(cloakColor: number): Record<Part, THREE.BufferGeometry> {
@@ -57,37 +107,63 @@ export class PeopleView {
   /** Drawn only where something else stands in front, so you can see people behind trees. */
   private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc });
   private readonly looks = new Map<number, Record<Part, THREE.BufferGeometry>>();
+  private readonly items = new Map<ItemId, THREE.BufferGeometry>();
+  private cover: THREE.BufferGeometry | null = null;
   private readonly at = new THREE.Vector3();
   private time = 0;
 
   constructor(private readonly labels: HTMLElement) {}
 
+  /** People are drawn after everything that can hide them, and the see-through version last. */
+  private paint(joint: THREE.Group, shape: THREE.BufferGeometry) {
+    for (const [paint, order] of [[this.fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
+      const mesh = new THREE.Mesh(shape, paint);
+      mesh.renderOrder = order; mesh.castShadow = paint === this.fill;
+      joint.add(mesh);
+    }
+  }
+  /** Puts an item in someone's hand, or takes it away. */
+  private hold(figure: Figure, item: ItemId | null) {
+    if ((figure.held?.item ?? null) === item) return;
+    if (figure.held) { figure.up.remove(figure.held.joint, figure.held.back); for (const paint of figure.held.paints) paint.dispose(); }
+    figure.held = null;
+    const shape = item && (this.items.get(item) ?? fittedItem(item));
+    if (!item || !shape) return;
+    this.items.set(item, shape);
+    const joint = new THREE.Group(), back = new THREE.Group(), shine = new THREE.Group(), paints: Held['paints'] = [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)];
+    this.cover ??= fitted(sheath());
+    this.paint(joint, shape); this.paint(back, this.cover);
+    for (const paint of paints) { const mesh = new THREE.Mesh(shape, paint); mesh.renderOrder = 3; shine.add(mesh); }
+    shine.visible = false; joint.add(shine);
+    back.position.copy(WORN.at); back.quaternion.copy(WORN.turn);
+    figure.up.add(joint, back);
+    figure.held = { item, joint, back, shine, paints };
+  }
+
   private create(person: Person): Figure {
     const look = person.look % COLORS.cloaks.length, shapes = this.looks.get(look) ?? explorer(COLORS.cloaks[look]!);
     this.looks.set(look, shapes);
     const group = new THREE.Group(), up = new THREE.Group(), parts = {} as Record<Part, THREE.Group>;
+    const flash = inkFlash(0xfff8e4), flashes: THREE.Mesh[] = [];
     group.scale.setScalar(SIZE); group.add(up);
     for (const name of PARTS) {
       const joint = parts[name] = new THREE.Group();
       joint.position.set(...JOINTS[name]);
-      // People are drawn after everything that can hide them, and the see-through version last.
-      for (const [paint, order] of [[this.fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
-        const mesh = new THREE.Mesh(shapes[name], paint);
-        mesh.renderOrder = order; mesh.castShadow = paint === this.fill;
-        joint.add(mesh);
-      }
+      this.paint(joint, shapes[name]);
+      const over = new THREE.Mesh(shapes[name], flash);
+      over.renderOrder = 3; over.visible = false; joint.add(over); flashes.push(over);
       (name === 'left' || name === 'right' ? group : up).add(joint);
     }
     const label = document.createElement('span');
     label.textContent = person.name;
     this.labels.append(label); this.group.add(group);
-    return { group, up, parts, label, stride: 0, sway: 0 };
+    return { group, up, parts, label, stride: 0, sway: 0, held: null, flash, flashes };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
     this.time += seconds;
     for (const [id, figure] of this.figures) if (!people.has(id)) {
-      figure.label.remove(); this.group.remove(figure.group); this.figures.delete(id);
+      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); this.figures.delete(id);
     }
     for (const person of people.values()) {
       let figure = this.figures.get(person.id);
@@ -98,7 +174,10 @@ export class PeopleView {
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
-      this.pose(figure, this.time + person.id * 1.7, person.pose);
+      figure.flash.uniforms.uFlash!.value = person.flash;
+      for (const over of figure.flashes) over.visible = person.flash > 0.01;
+      this.hold(figure, person.holds);
+      this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn);
       this.at.set(x, 1.5, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
@@ -107,7 +186,7 @@ export class PeopleView {
     }
   }
   /** Steps while walking. Standing still, they breathe and look around. Arms are put up for a fight. */
-  private pose({ up, parts, stride, sway }: Figure, time: number, held: Pose | null) {
+  private pose({ up, parts, stride, sway, held: thing }: Figure, time: number, held: Pose | null, drawn: number) {
     const { lean = 0, twist = 0, drop = 0, stride: stance = 0, arms = [REST, REST] } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
     parts.left.position.set(-3.2, Math.max(0, -lift) * 2.6, swing * 4.4 + set);
@@ -121,6 +200,25 @@ export class PeopleView {
       arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7);
       arm.scale.set(1 + far * 0.2, 1 + far * 0.95, 1 + far * 0.2);
     });
+    if (thing && drawn <= 0) { thing.joint.position.copy(WORN.at); thing.joint.quaternion.copy(WORN.turn); thing.shine.visible = false; }
+    if (thing && drawn > 0) {
+      const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far } = held?.blade ?? CARRY, calm = held?.blade ? 0 : 1;
+      parts.armL.position.set(...SHOULDER);
+      reach({ yaw: yaw + swing * 0.14 * calm, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far }, up.quaternion, parts.armL, thing.joint);
+      if (drawn < 1) {
+        // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip.
+        const { position: at, quaternion: way } = thing.joint;
+        at.lerpVectors(WORN.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * 4;
+        way.slerpQuaternions(WORN.turn, fold.copy(way), drawn);
+        const to = away.copy(at).sub(parts.armL.position), long = Math.min(1.7, Math.max(0.8, to.length() / 9.1));
+        parts.armL.scale.set(1.08, long, 1.08);
+        aim.setFromUnitVectors(fold3.set(-0.43, -8.4 * long, 3.67).normalize(), to.normalize());
+        parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 4));
+      }
+      const glow = held?.blade?.glow ?? 0;
+      thing.shine.visible = glow > 0.01;
+      thing.paints[0].opacity = glow * 0.85; thing.paints[1].opacity = glow * 0.4;
+    }
     parts.tail.rotation.x = 0.5 + sway * (0.45 + Math.abs(swing) * 0.2);
     parts.head.rotation.set(-0.12 - lean * 0.5, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
   }
