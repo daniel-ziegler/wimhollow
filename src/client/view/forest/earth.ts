@@ -45,9 +45,11 @@ float greenAt(vec2 w, float far) {
   return max(smoothstep(.27, 1.9, edge), patches*.6); }
 /** Small hollows where the earth has crumbled, in loose groups. 1 is the bottom of one. */
 float crumbled(vec2 q, float group) { return smoothstep(.55, .72, cloud(q*vec2(5.2, 9.) + 3.) + (group - 1.)*.34); }
-/** The earth of a path in rgb, and in a how much it covers what grows there. */
-vec4 earth(vec2 p, vec3 grass, float stroke) {
-  float far = fromPath(p); if (far > 3.) return vec4(0.);
+/** As if a path were near, for patches of earth away from one: worn is 0 on grass and 1 in the middle of a patch. */
+float fromPatch(float worn) { return worn < .02 ? 9. : 2.6 - 2.3*worn; }
+/** The earth of a path or patch in rgb, and in a how much it covers what grows there. far says how close its middle is. */
+vec4 earth(vec2 p, vec3 grass, float stroke, float far) {
+  if (far > 3.) return vec4(0.);
   vec2 q = onScreen(p), w = swept(q); float dabs = cloud(w*vec2(1., 2.4) + 13.), fine = cloud(q*vec2(3.5, 9.) + 8.), worn = smoothstep(1.2, .2, far + (dabs - .5)*.8);
   // Broad washes: paler where feet go, warmer and greener ones elsewhere, and soft smudges.
   vec3 c = mix(uEarth[0], uEarth[1], smoothstep(.42, .62, cloud(w*vec2(.36, .62) + 3.)*.55 + dabs*.25 + worn*.2)); vec2 washes = clouds(w*vec2(.45, .85) + 19.);

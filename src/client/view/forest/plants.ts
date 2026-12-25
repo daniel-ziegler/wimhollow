@@ -69,6 +69,9 @@ export function clearing(cx: number, cz: number, tiles: Uint8Array): (x: number,
   };
 }
 
+/** How much of the ground without tall plants is worn down to earth, from 0 to 1. The rest is short grass, so that only some patches show their dirt. */
+export const wornAt = (x: number, z: number, bareness: number) => bareness * Math.min(1, Math.max(0, (noise(x * 0.3, z * 0.3, 43) - 0.56) * 5));
+
 /** A round spot that something solid stands on. */
 export interface Solid { x: number; z: number; r: number }
 /** The spots under each kind of scenery at size 1, as shapes.ts draws them. trunks.ts knows them for oaks. A felled tree leaves a stump, so its spot stays. */

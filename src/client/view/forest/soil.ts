@@ -67,7 +67,8 @@ export const SOIL_FRAGMENT = /* glsl */`
 in vec2 vSoil, vGround; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength;
 float tone(float d) { return smoothstep(-.075, .075, d); }
 /** The ground behind this point on the screen, as it is painted there, more or less. */
-vec3 floorAt(vec2 p, vec4 g, float stroke, bool dusk) { vec3 c = mix(turf(p, stroke), uGround[dusk ? 7 : 2], smoothstep(.5, .56, g.b + stroke*.14)*.75)*(1. + stroke*uBladeStrength);
+vec3 floorAt(vec2 p, vec4 g, float stroke, bool dusk) { vec3 c = turf(p, stroke); if (dusk) c = mix(c, uGround[7], smoothstep(.5, .56, g.b + stroke*.14)*.75); c *= 1. + stroke*uBladeStrength;
+  if (!dusk && g.b > .02) { vec4 dirt = earth(p, c, stroke, fromPatch(g.b)); c = mix(c, dirt.rgb, dirt.a); }
   c = mix(c, uGround[0], smoothstep(.44, .455, g.g + stroke*.1)); return mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, g.a*8. - 4. + stroke*.05)); }
 void main() {
   vec2 p = vGround; vec4 g = ground(p); bool dusk = hollow(p) > .5; float a = fract(vTree*23.9), b = fract(vTree*57.1); vec3 c;
