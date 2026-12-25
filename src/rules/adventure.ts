@@ -3,7 +3,7 @@
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
 import { holds, listItems, type ItemId, type Items, type RecipeId } from './items';
-import type { Land } from './land';
+import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import type { Player, World } from './world';
@@ -24,6 +24,8 @@ export interface Host {
   random(): number; // 0 to 1
   /** Sends to one player, or to everyone. */
   tell(message: ServerMessage, to?: Player): void;
+  /** Saves and shows ground that lost its brush. */
+  cleared(chunks: Cleared[]): void;
   /** Each of these is written down at once. */
   keep: {
     thing(thing: Thing): void;
@@ -115,6 +117,11 @@ export class Adventure {
     this.host.keep.thingGone(thing.id);
     this.host.tell({ t: 'thingGone', id: thing.id });
   }
+  /** Clears the tall grass on a tile and the 8 around it, which would hide anything low. */
+  clearGround(x: number, z: number) {
+    const chunks = this.land.map.wild ? this.land.clear(Math.floor(x), Math.floor(z)) : [];
+    if (chunks.length) this.host.cleared(chunks);
+  }
   private shareThing(thing: Thing) {
     this.host.keep.thing(thing);
     this.host.tell({ t: 'thing', thing });
@@ -145,14 +152,18 @@ export class Adventure {
         const thing = this.things.get(message.id);
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
         if (!thing || useWord(thing) === null || Math.hypot(thing.x - player.x, thing.z - player.z) > USE_REACH + USE_SLACK) return;
-        for (const feature of this.features) feature.use?.[thing.kind]?.(this, player, thing);
+        const users = this.features.filter(f => f.use?.[thing.kind]);
+        for (const feature of users) feature.use![thing.kind]!(this, player, thing);
+        if (!users.length) this.say(player, 'This does nothing yet.');
         break;
       }
       case 'useItem': {
         const { item, x, z } = message;
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
-        for (const feature of this.features) feature.useItem?.[item]?.(this, player, { x, z });
+        const users = this.features.filter(f => f.useItem?.[item]);
+        for (const feature of users) feature.useItem![item]!(this, player, { x, z });
+        if (!users.length) this.say(player, 'This does nothing yet.');
         break;
       }
       case 'ask': {

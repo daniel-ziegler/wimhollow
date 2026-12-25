@@ -11,18 +11,19 @@ export class Alone {
   private readonly adventure: Adventure | null;
   private last = performance.now();
 
-  constructor(name: WorldName, private readonly tell: (message: ServerMessage) => void) {
+  constructor(name: WorldName, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
     this.world = new World(LANDS[WORLDS[name]]());
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, NEW_ADVENTURE, {
       now: () => Date.now(), random: Math.random, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
       // Copied, as a connection would, so that the page can't share memory with the rules.
+      cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
       tell: message => { if (arrived) tell(structuredClone(message)); },
     }, extra.testing) : null;
-    this.you = this.world.join('You', 0);
+    this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     const { id, look, x, z, facing } = this.you;
-    tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [], cleared: [] },
+    tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
     this.adventure?.joined(this.you);

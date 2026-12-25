@@ -2,6 +2,7 @@
 // host-cloudflare.ts supplies the sockets, the timer and the database.
 import { BEAT_MS, MAX_PLAYERS } from '../rules/config';
 import { Adventure } from '../rules/adventure';
+import type { Cleared } from '../rules/land';
 import type { WorldMap } from '../rules/map';
 import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
 import { World, type Player } from '../rules/world';
@@ -51,6 +52,7 @@ export class Room {
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
       now, random: extra.random, keep: extra.save,
+      cleared: chunks => this.shareCleared(chunks),
       tell: (message, to) => {
         if (!to) { this.sendAll(message); return; }
         for (const guest of this.guests) if (guest.player === to) this.send(guest, message);
@@ -152,8 +154,7 @@ export class Room {
       case 'clear': {
         const result = this.world.clear(player, message.x, message.z);
         if (typeof result === 'string') { this.send(guest, { t: 'refused', why: result }); break; }
-        this.wild?.clear(result);
-        this.sendAll({ t: 'cleared', chunks: result });
+        this.shareCleared(result);
         break;
       }
       case 'use': case 'useItem': case 'ask':
@@ -162,6 +163,11 @@ export class Room {
       case 'here':
         break;
     }
+  }
+
+  private shareCleared(chunks: Cleared[]) {
+    this.wild?.clear(chunks);
+    this.sendAll({ t: 'cleared', chunks });
   }
 
   private welcome(guest: Guest, name: string) {

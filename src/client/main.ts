@@ -10,6 +10,7 @@ import { Adventuring } from './adventuring';
 import { Door } from './ui/door';
 import { Hud } from './ui/hud';
 import { Lab } from './ui/lab';
+import type { ForestSettings } from './view/forest/style';
 import { View } from './view/view';
 
 const REFUSALS: Record<Refusal, string> = {
@@ -24,7 +25,7 @@ const ENDINGS: Record<Ending, string> = {
 };
 
 // The family's world, unless the address asks for a test world: ?world=forest. With &alone it needs no server or code.
-const query = new URLSearchParams(location.search), asked = query.get('world');
+const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
 const world = isWorldName(asked) ? asked : 'main', alone = world !== 'main' && query.has('alone');
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -44,7 +45,15 @@ const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : n
 if (alone) {
   document.getElementById('door')!.hidden = true;
   hud.show(true);
-  connection = new Alone(world, receive);
+  // When a new version of a tried-out page replaces this one, you stay where you were and keep the sliders you moved.
+  type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings> };
+  const hot = window.claude?.hot, start = (kept: unknown) => {
+    const { at, moved } = (kept ?? {}) as Kept;
+    connection = new Alone(world, receive, at);
+    if (moved) lab?.move(moved);
+    hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
+  };
+  if (hot?.ready) hot.ready(start); else start(null);
 } else {
   const door = new Door(name => {
     hud.show(true);

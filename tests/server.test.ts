@@ -75,6 +75,13 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   expect(await refusedWith(connect(cookie, SITE, '?name=nowhere'))).toBe(404);
   cy.socket.close();
 
+  // The prototype is a third one, with bags.
+  const dee = await join('Dee', cookie, '?name=prototype');
+  dee.say({ t: 'ask', feature: 'testing', ask: { give: 'branch' } });
+  await dee.wait('bag', m => m.bag.branch === 1);
+  expect(cy.welcome).not.toHaveProperty('adventure');
+  dee.socket.close();
+
   const dropped = new Promise(done => ben.socket.on('close', done));
   await crash();
   await dropped;
@@ -82,6 +89,9 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   const again = await join('Ben', cookie);
   expect(again.welcome.objects).toEqual([object]);
   expect(again.welcome.players).toHaveLength(1);
+  const later = await join('Dee', cookie, '?name=prototype');
+  expect(later.welcome.adventure!.bag).toEqual({ branch: 1 });
+  later.socket.close();
   again.socket.close();
 });
 

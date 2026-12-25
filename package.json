@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "vite build",
+    "try": "vite build --mode try --logLevel warn",
     "check": "npm run types && npm test",
     "types": "tsc -p src/rules && tsc -p src/server && tsc -p src/client && tsc -p tests",
     "test": "vitest run"

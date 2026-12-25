@@ -1,15 +1,16 @@
 // Tools for trying things out, and a lamp that shows how a feature is made: it is added once, has a state, and changes with time.
 import { isItemId, isRecipeId } from '../items';
+import { isThingKind } from '../things';
 import type { Feature } from './feature';
 
-const LAMP_MS = 60_000;
+const LAMP_MS = 60_000, MOST_THINGS = 300;
 
 export const testing: Feature = {
   testing: true,
 
   open(adventure) {
     const { spawn } = adventure.land.map;
-    if (!adventure.thingsOf('test_lamp').length) adventure.add('test_lamp', spawn.x + 2.5, spawn.z - 1.5);
+    if (!adventure.thingsOf('test_lamp').length) adventure.add('test_lamp', spawn.x - 1, spawn.z - 2.5);
   },
   step(adventure) {
     for (const lamp of adventure.thingsOf('test_lamp'))
@@ -21,9 +22,18 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, learn, empty }) {
+  ask(adventure, player, { give, learn, empty, put, remove }) {
     if (isItemId(give)) adventure.give(player, { [give]: 1 });
     if (isRecipeId(learn)) adventure.learn(learn);
     if (empty === true) adventure.take(player, adventure.bag(player));
+    if (isThingKind(put)) {
+      const x = player.x + Math.sin(player.facing) * 1.3, z = player.z + Math.cos(player.facing) * 1.3;
+      if (adventure.things.size < MOST_THINGS && adventure.land.isFree(x, z, 0.3)) { adventure.clearGround(x, z); adventure.add(put, x, z); } else adventure.say(player, 'There’s no room in front of you.');
+    }
+    if (remove === true) {
+      const far = (t: { x: number; z: number }) => Math.hypot(t.x - player.x, t.z - player.z);
+      const nearest = [...adventure.things.values()].filter(t => far(t) < 2.5).sort((a, b) => far(a) - far(b))[0];
+      if (nearest) adventure.remove(nearest); else adventure.say(player, 'There’s nothing next to you.');
+    }
   },
 };
