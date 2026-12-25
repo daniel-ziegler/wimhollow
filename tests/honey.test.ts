@@ -63,11 +63,15 @@ describe('honey', () => {
     expect([ada.x, ada.z]).toEqual([here.x, here.z]);
   });
 
-  it('goes for the closest person in reach, but not someone too near, knocked out or at a fence puzzle', () => {
+  it('goes for the closest person in reach, but not someone too near, knocked out or at a puzzle', () => {
     const m = meadow(), from = { x: MID, z: MID }, ada = m.join('Ada', MID + 4), ben = m.join('Ben', MID - 6);
     m.join('Cas', MID + 1); m.join('Dot', MID, MID + HONEY.farthest + 1);
     expect(honeyTarget(m.adventure, from)).toBe(ada);
     hurtPlayer(m.adventure, ada, 1000, 0, 0);
+    expect(honeyTarget(m.adventure, from)).toBe(ben);
+    const cairns = m.adventure.add('cairns', ben.x, ben.z, {});
+    expect(honeyTarget(m.adventure, from)).toBeNull();
+    m.adventure.remove(cairns);
     expect(honeyTarget(m.adventure, from)).toBe(ben);
     m.adventure.add('garden', ben.x, ben.z, { board: GARDENS[0]!.id });
     expect(honeyTarget(m.adventure, from)).toBeNull();

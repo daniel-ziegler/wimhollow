@@ -35,9 +35,9 @@ const tell = (adventure: Adventure, news: HoneyNews, to?: Player) => adventure.n
 const round = (n: number) => Math.round(n * 100) / 100;
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
-/** The closest person that honey can reach from here, also behind walls. Nobody who thinks at a fence puzzle, or is knocked out. */
+/** The closest person that honey can reach from here, also behind walls. Nobody who thinks at a puzzle, or is knocked out. */
 export function honeyTarget(adventure: Adventure, from: Spot): Player | null {
-  const gardens = gardensIn(adventure.thingsOf('garden'));
+  const gardens = gardensIn(adventure.things.values());
   return [...adventure.players.values()]
     .filter(p => far(p, from) >= HONEY.nearest && far(p, from) <= HONEY.farthest && !isDown(adventure, p) && !gardenAt(gardens, p))
     .sort((a, b) => far(a, from) - far(b, from))[0] ?? null;

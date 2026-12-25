@@ -93,4 +93,11 @@ describe('moving a saved world to the land with the Hollow', () => {
     expect(wild.land).toBe('forest-1');
     expect(everything()).toEqual(before);
   });
+  it.each(['forest-1', 'forest-2'] as const)('moves on from %s to the land with the clearing, and fells its oaks where people built', from => {
+    const { save } = start(from), before = new Set(LANDS[from]().scenery.map(t => t.id)), oak = LANDS['forest-3']().scenery.find(t => t.kind === 'oak' && !before.has(t.id))!;
+    save.addObject({ id: 1, kind: 'crate', x: Math.floor(oak.x), z: Math.floor(oak.z), by: 'Ada' }, now);
+    const { wild } = start('forest-3');
+    expect(wild.land).toBe('forest-3');
+    expect(wild.changes().felled).toContain(oak.id);
+  });
 });
