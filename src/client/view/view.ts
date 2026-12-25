@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { Edges } from './edges';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import type { Game } from '../game';
@@ -46,13 +47,14 @@ export class View {
   private map: WorldMap | null = null;
   /** How far you are in the Mushroom Hollow, from 0 to 1. It follows slowly, so that the light doesn't jump at its edge. */
   private inHollow: number | null = null;
+  private readonly edges = new Edges();
   private sharpness = 1;
   private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
   private height = 1;
 
   constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, land: Land) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
@@ -203,6 +205,7 @@ export class View {
     this.scene.updateMatrixWorld();
     cullBatches(this.scene, this.camera);
     this.renderer.render(this.scene, this.camera);
+    this.edges.smooth(this.renderer);
     this.tall = tall;
   }
 }
