@@ -1,4 +1,4 @@
-// The Wartlock's health, and a button to call it. Hearts and blows are in combat.ts.
+// The Wartlock's health. Hearts and blows are in combat.ts.
 import './toad.css';
 import { actName, type ToadNews } from '../../../rules/features/toad';
 import { side, type StartScreen } from './screen';
@@ -13,7 +13,7 @@ export const toad: StartScreen = app => {
   const lost = bar.querySelector('b')!;
   let before = 0, calming = false;
   const button = (text: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => { act(); b.blur(); }); side().append(b); return b; };
-  const call = button('Call the Wartlock', () => app.ask('toad', { wake: true }));
+  const wake = () => app.ask('testing', { boss: true }), call = __TRY__ ? button('Call the Wartlock', wake) : null;
 
   // Only on a page made for trying things: it comes by itself, you can change weapons, and it says how long you took.
   let started = false, since = 0;
@@ -24,10 +24,10 @@ export const toad: StartScreen = app => {
   const begin = () => {
     if (!__TRY__ || started) return;
     started = true;
-    app.ask('testing', { give: 'thorn_sword' }); app.ask('toad', { wake: true });
+    app.ask('testing', { give: 'thorn_sword' }); wake();
     app.say(matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash through attacks!' : 'Walk with WASD. Hold the mouse to hit. Space dashes through attacks!');
   };
-  const show = (on: boolean) => { bar.hidden = !on; call.hidden = on; };
+  const show = (on: boolean) => { bar.hidden = !on; if (call) call.hidden = on; };
   return {
     welcome() { show(false); since = 0; setTimeout(begin, 600); },
     changed() { if (arm) arm.textContent = sword() ? 'Weapon: Thorn Sword' : 'Weapon: fists'; },

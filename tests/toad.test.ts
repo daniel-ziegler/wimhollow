@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { HERO } from '../src/rules/features/combat';
-import { actName, hitToad, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
+import { actName, endToad, hitToad, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
 import { LANDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
@@ -164,6 +164,13 @@ describe('the Wartlock', () => {
     expect(boss()).toMatchObject({ crowd: 2, health: TOAD.health * 1.5, stagger: 60 });
     world.leave(ben.id); step(20);
     expect(boss()).toMatchObject({ crowd: 2, health: TOAD.health * 1.5 });
+  });
+  it('goes away when it was only called for a test and everyone left', () => {
+    const { world, adventure, ada, step } = start(1.4), testing = (who: Player) => adventure.receive(who, { t: 'ask', feature: 'testing', ask: { boss: true } });
+    endToad(adventure); testing(ada);
+    expect(toadOf(adventure)).not.toBeNull();
+    world.leave(ada.id); step(Math.round((TOAD.leaves * 1000) / STEP_MS) + 60);
+    expect(toadOf(adventure)).toBeNull();
   });
   it('can be hit with fists and with the sword, through the shared fighting', () => {
     const { adventure, ada, step, news } = start(1.4), now = () => adventure.now;

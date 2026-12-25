@@ -10,7 +10,7 @@ const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [35, 35, 75, 100], thorn_sword: [55, 60, 115, 130] } as const satisfies Record<WeaponName, readonly number[]>;
+const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130] } as const satisfies Record<WeaponName, readonly number[]>;
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
 const OUCH = 90, HEAVY = 1.4;
 /** How fast you walk during a punch. */
@@ -198,7 +198,7 @@ export class Fight {
     const { dir, weapon } = swing, me = this.game.position, { arc, most } = WEAPONS[weapon], reach = this.moveOf(swing).reach ?? WEAPONS[weapon].reach, found: { imp: SeenImp; gap: number }[] = [];
     for (const imp of this.imps.values()) {
       const dx = imp.x - me.x, dz = imp.z - me.z, gap = Math.hypot(dx, dz);
-      if (this.standing(imp) && gap < reach + IMP.radius + 0.1 && Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc) found.push({ imp, gap });
+      if (this.standing(imp) && gap < reach + IMP.target + 0.1 && Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc) found.push({ imp, gap });
     }
     return found.sort((a, b) => a.gap - b.gap).slice(0, most).map(f => f.imp);
   }
@@ -240,7 +240,7 @@ export class Fight {
     let dir = at && Math.hypot(at.x - position.x, at.z - position.z) > 0.2 ? Math.atan2(at.x - position.x, at.z - position.z) : this.looks.get(you) ?? position.facing;
     // A little help with aiming. With keys it looks further to the sides, and all around for the boss or an imp in reach.
     const imp = this.nearest(position.x, position.z, HELP);
-    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + IMP.radius; if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close || imp === this.boss ? 4 : 1.9)) dir = to; }
+    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + IMP.target; if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close || imp === this.boss ? 4 : 1.9)) dir = to; }
     const move = now <= over + HERO.chain ? (last!.move + 1) % WEAPONS[this.weapon].moves.length : 0;
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false });

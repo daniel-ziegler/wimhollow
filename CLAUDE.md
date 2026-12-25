@@ -71,6 +71,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
 | Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
+| The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 

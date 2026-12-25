@@ -113,20 +113,23 @@ export class ImpFigure {
       case 'sprout': { const q = clamp(imp.t / IMP.sprout), u = (q - 0.45) / 0.55 - 1, e = q < 0.45 ? 0.32 * out3(q / 0.45) : 0.32 + 0.68 * (1 + 2.4 * u ** 3 + 1.4 * u ** 2); y = -30 * (1 - e); roll = q < 0.55 ? Math.sin(time * 40) * 0.05 : 0; flare = q < 0.5 ? -0.35 : 0.3 * (1 - q); arms = 1 - q; break; }
     }
     // A hit squashes it for a moment, and nudges it before the server's push arrives.
-    const squash = sinceHit < 0.35 ? -0.28 * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 26) : 0, nudge = 0.16 * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
+    const squash = sinceHit < 0.4 ? -0.42 * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 26) : 0, nudge = 0.24 * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
+    // It trembles while the hit holds the picture.
+    const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.05 : 0;
     tall *= 1 + squash;
     const wide = 1 / Math.sqrt(Math.max(0.4, tall));
     this.group.visible = !(imp.state === 'dead' && imp.t > 220);
-    this.group.position.set(imp.x + Math.sin(imp.hitDir) * nudge, 0, imp.z + Math.cos(imp.hitDir) * nudge);
+    this.group.position.set(imp.x + Math.sin(imp.hitDir) * nudge + Math.cos(imp.hitDir) * shiver, 0, imp.z + Math.cos(imp.hitDir) * nudge - Math.sin(imp.hitDir) * shiver);
     this.group.rotation.y = imp.facing + spin;
     this.body.position.y = y; this.body.scale.set(wide, tall, wide); this.body.rotation.set(pitch - 0.2, turn, roll);
     this.hair.scale.set(1 + flare * 0.34, 1 + Math.abs(flare) * 0.14, 1 + flare * 0.34); this.hair.rotation.x = -pitch * 0.6 - 0.1;
     this.arms[0]!.rotation.set(0, armX, arms * 0.9 - 0.35); this.arms[1]!.rotation.set(0, armX, -arms * 0.9 + 0.35);
     const w = Math.sin(this.stride) * walk, air = y > 1 ? y * 0.8 : 0, under = state === 'sprout' ? y : 0;
     this.feet[0]!.position.set(4.4, Math.max(0, w) * 3 + air + under, w * 5); this.feet[1]!.position.set(-4.4, Math.max(0, -w) * 3 + air + under, -w * 5);
-    const sore = state === 'hurt' || state === 'dead';
+    // Also when it is too mad to stop, or those hits would seem to do nothing.
+    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25;
     this.ouch.visible = sore; this.eyes.visible = !sore;
-    const blink = 1.2 - sinceHit * 13;
+    const blink = 1.6 - sinceHit * 11;
     this.flash.color.set(blink > hot ? COLORS.golds[3] : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }

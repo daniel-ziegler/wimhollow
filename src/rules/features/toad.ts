@@ -42,6 +42,8 @@ export const TOAD = {
    * Each leaves a small fire that `burns` for a second. It waits `again` before the next rain. */
   rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, radius: 1.47, burns: 1, damage: 20, again: 14 },
   /** How long it is stunned, with nothing to protect it. */
+  /** When it was only called to a place, it goes away after this long without anyone near. */
+  leaves: 20,
   dizzy: 3, rest: [0.4, 0.85], beaten: 2.6,
 } as const;
 export type ToadAct = 'wait' | 'walk' | 'smash' | 'slash' | 'fire' | 'dizzy' | 'beaten' | 'dash' | 'double' | 'rain';
@@ -74,7 +76,7 @@ interface Shock { x: number; z: number; radius: number }
 interface Boss extends Body {
   health: number; act: ToadAct; age: number; rest: number; aim: { x: number; z: number }; target: number;
   /** Steps until it may do these again. */
-  rainAt: number; dashAt: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for. */ crowd: number; last: ToadAct; bored: number; hitBy: Set<number>; step: number;
+  rainAt: number; dashAt: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for. */ crowd: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether this is where it lives. Otherwise it leaves once nobody is near. */ home: boolean; hitBy: Set<number>; step: number;
 }
 interface Fight { boss: Boss | null; balls: Ball[]; burns: Burn[]; drops: Drop[]; shocks: Shock[]; nextBall: number; foe: Foe | null }
 const fights = new WeakMap<Adventure, Fight>();
@@ -121,7 +123,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
   const crowd = Math.max(1, crowdAt(adventure, near));
-  fight.boss = { ...at, facing: wayTo(at, near), crowd, health: TOAD.health * crowd, act: 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), stagger: 0, quiet: 0, last: 'wait', bored: 0, hitBy: new Set(), step: 0 };
+  fight.boss = { ...at, facing: wayTo(at, near), crowd, health: TOAD.health * crowd, act: 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), stagger: 0, quiet: 0, last: 'wait', bored: 0, home: exactly, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   fight.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger) => { hitToad(adventure, player, damage, stagger); } };
   addFoe(adventure, fight.foe);
@@ -186,7 +188,9 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     if (!target) {
       b.act = 'wait';
       // Everyone left, so it gets its strength back.
-      if ((b.health < fullHealth(b) || b.crowd > 1) && ++b.bored > steps(5)) { b.crowd = 1; b.health = TOAD.health; b.stagger = 0; b.hitBy.clear(); }
+      b.bored++;
+      if (!b.home && b.bored > steps(TOAD.leaves)) { endToad(adventure); return; }
+      if ((b.health < fullHealth(b) || b.crowd > 1) && b.bored > steps(5)) { b.crowd = 1; b.health = TOAD.health; b.stagger = 0; b.hitBy.clear(); }
       return;
     }
     b.bored = 0;
@@ -365,6 +369,4 @@ export const toad: Feature = {
     if (b.act !== 'beaten') for (const p of adventure.players.values()) if (!p.dodge && far(p, b) < 0.75) { const way = far(p, b) > 0.05 ? wayTo(b, p) : b.facing; adventure.moveTo(p, b.x + Math.sin(way) * 1.1, b.z + Math.cos(way) * 1.1); }
     if (b.act !== before || b.step % 2 === 0) share(adventure, b);
   },
-  /** `{ wake: true }`, to try the fight where you are. The Hollow will wake it by itself. */
-  ask(adventure, player, { wake }) { if (wake === true) wakeToad(adventure, player); },
 };
