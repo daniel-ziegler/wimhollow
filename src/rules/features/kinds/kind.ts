@@ -20,6 +20,10 @@ export interface Habit {
   alone?: number;
   /** Only in open meadows, away from deep woods. */
   glade?: boolean;
+  /** Only by the water. */
+  shore?: boolean;
+  /** Kinds that never live within DENS.shuns of it, because together they would be too much. */
+  shuns?: readonly string[];
 }
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -48,6 +52,8 @@ export interface Kind {
   tufts: boolean;
   /** It walks over walls, doors and fences, but not through trees or water. */
   overWalls?: boolean;
+  /** For one that is wider than people: how far its middle stays from walls, trees and everything else, as they are drawn. */
+  room?: number;
   /** How it lives in the forest, see dens.ts. null: only where something calls it. */
   forest: Habit | null;
   /** The same for the Mushroom Hollow, wherever the land has one. */

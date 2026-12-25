@@ -42,11 +42,13 @@ describe.each([1, 7, 99])('homes, by chance %i', seed => {
     }
   });
   it('suit each kind', () => {
-    for (const h of homes) { const inside = map.wild!.hollow!(h.x, h.z); if (h.kind === 'totter' || h.kind === 'whirl') expect(inside).toBe(1); else expect(inside).toBeLessThan(1); }
+    for (const h of homes) { const inside = map.wild!.hollow!(h.x, h.z); if (h.inHollow) expect(inside).toBe(1); else expect(inside).toBeLessThan(1); }
     const cubs = homes.filter(h => h.kind === 'cub');
     expect(cubs.length).toBeGreaterThan(4);
     for (const a of cubs) { expect(far(a, map.spawn)).toBeGreaterThan(17); for (const b of cubs) if (a !== b) expect(far(a, b)).toBeGreaterThan(23); }
-    for (const kind of ['imp', 'hive', 'totter', 'whirl']) expect(homes.some(h => h.kind === kind)).toBe(true);
+    for (const kind of ['imp', 'hive', 'bellstilt']) expect(homes.some(h => h.kind === kind && !h.inHollow)).toBe(true);
+    for (const kind of ['totter', 'whirl', 'bellstilt']) expect(homes.some(h => h.kind === kind && h.inHollow)).toBe(true);
+    for (const h of homes) if (h.kind === 'bellstilt' && !h.inHollow) expect(map.wild!.shore(h.x, h.z)).toBeLessThanOrEqual(DENS.shore);
   });
   it('leave quiet places for thistlehogs', () => {
     for (let i = 0; i < 100; i++) FEATURES.hogs.step!(adventure);

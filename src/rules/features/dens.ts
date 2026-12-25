@@ -8,6 +8,7 @@ import { toGrove } from './grove';
 import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import type { Habit } from './kinds/kind';
+import { roomAt } from './kinds/roomy';
 import { mistAt } from './mist';
 
 interface Spot { x: number; z: number }
@@ -23,6 +24,8 @@ export const DENS = {
   built: 9,
   /** Treetops hide what is this close to a spot a little south of them. */
   trees: 3.6,
+  /** How near the water is for a kind that lives by it, and how far a kind stays from one that it shuns. */
+  shore: 6, shuns: 14,
   /** They come when someone is this near, before anyone can see it, and go when nobody is. */
   wakes: 36, sleeps: 46,
   /** Once some were beaten, the home is full again after `back`, up to `strays` from the old spot, and never closer to anyone than `people`. */
@@ -92,22 +95,28 @@ export class Dens {
       if (spots.some(s => far(s, at) < (inHollow && s.inHollow ? DENS.inHollow : DENS.apart)) || !this.isGood(at, inHollow) || !this.isLonely(at)) continue;
       spots.push({ ...at, inHollow });
     }
-    for (const at of spots.sort((a, b) => far(a, map.spawn) - far(b, map.spawn))) {
-      const kind = this.pick(at, at.inHollow);
-      if (kind) this.all.push({ ...at, kind, left: 0, due: 0, used: false });
+    const settle = (at: Spot & { inHollow: boolean }, kind: ImpKind) => { this.all.push({ ...at, kind, left: 0, due: 0, used: false }); };
+    // The Hollow is small, so each of its kinds gets a home before the rest is up to chance. The pickiest is last in the list.
+    const inside = spots.filter(s => s.inHollow), rest = new Set(spots.sort((a, b) => far(a, map.spawn) - far(b, map.spawn)));
+    for (const kind of [...IMP_KIND_IDS].reverse()) {
+      const fit = inside.filter(at => rest.has(at) && this.suits(kind, at, true)), at = fit[Math.floor(random() * fit.length)];
+      if (at) { settle(at, kind); rest.delete(at); }
     }
+    for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); }
   }
   private habit(den: Pick<Den, 'kind' | 'inHollow'>): Habit { const own = kindOf(den); return (den.inHollow ? own.hollow : own.forest)!; }
 
+  /** Whether a kind could have a home here, next to those that are there already. */
+  private suits(kind: ImpKind, at: Spot, inHollow: boolean): boolean {
+    const { land } = this.adventure, { map } = land, own = kindOf({ kind }), habit = inHollow ? own.hollow : own.forest;
+    if (!habit || far(at, map.spawn) < habit.nearest || (own.room && roomAt(land, at.x, at.z) < own.room)) return false;
+    if (habit.glade && (map.wild?.woods(at.x, at.z) ?? 0) > MEADOW) return false;
+    if (habit.shore && (map.wild?.shore(at.x, at.z) ?? Infinity) > DENS.shore) return false;
+    return !this.all.some(d => (d.kind === kind && far(d, at) < (habit.alone ?? 0)) || (far(d, at) < DENS.shuns && (habit.shuns?.includes(d.kind) || this.habit(d).shuns?.includes(kind))));
+  }
   /** Which kind lives here: by its share, and less often the more of its kind live around there. */
   private pick(at: Spot, inHollow: boolean): ImpKind | null {
-    const { adventure } = this, { map } = adventure.land;
-    const choices = IMP_KIND_IDS.flatMap(kind => {
-      const own = kindOf({ kind }), habit = inHollow ? own.hollow : own.forest;
-      if (!habit || far(at, map.spawn) < habit.nearest || (habit.glade && (map.wild?.woods(at.x, at.z) ?? 0) > MEADOW)) return [];
-      const same = this.all.filter(d => d.kind === kind && far(d, at) < 30);
-      return same.some(d => far(d, at) < (habit.alone ?? 0)) ? [] : [{ kind, share: habit.share / (1 + same.length) }];
-    });
+    const { adventure } = this, choices = IMP_KIND_IDS.filter(kind => this.suits(kind, at, inHollow)).map(kind => ({ kind, share: this.habit({ kind, inHollow }).share / (1 + this.all.filter(d => d.kind === kind && far(d, at) < 30).length) }));
     let roll = adventure.random() * choices.reduce((sum, c) => sum + c.share, 0);
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }

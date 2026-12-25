@@ -58,7 +58,7 @@ export const toad: StartScreen = app => {
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, (TOAD.rise.bursts - m.age) * 1000);
         } else if (rising && act !== 'rise') { rising = false; app.look(null); }
         // In its shell it isn't an enemy yet.
-        show(near && !isTucked(act) && (act !== 'rise' || m.age >= TOAD.rise.bursts));
+        show(near && act !== 'beaten' && !isTucked(act) && (act !== 'rise' || m.age >= TOAD.rise.bursts));
         if (again) again.hidden = true;
         fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
         const stunned = actName(m.act) === 'dizzy';

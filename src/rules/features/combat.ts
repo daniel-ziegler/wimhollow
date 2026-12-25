@@ -128,7 +128,7 @@ class Fight {
   }
   /** Shows someone their own health. */
   private tell(player: Player) { const hero = this.hero(player); this.adventure.news('combat', { health: hero.health, most: hero.most, down: hero.downUntil > 0 }, player); }
-  private canFight(p: Player) { const h = this.hero(p); return !h.downUntil && h.safeUntil <= this.adventure.now + HERO.safe; }
+  canFight(p: Player) { const h = this.hero(p); return !h.downUntil && h.safeUntil <= this.adventure.now + HERO.safe; }
 
   joined(player: Player) {
     const hero = this.hero(player);
@@ -193,6 +193,17 @@ class Fight {
     return true;
   }
 
+  /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. */
+  drain(player: Player, damage: number) {
+    const { adventure } = this, { now } = adventure, hero = this.hero(player);
+    if (hero.downUntil) return;
+    hero.health = Math.max(0, hero.health - damage); hero.healAt = now + HERO.rest;
+    if (!hero.health) hero.downUntil = now + HERO.down;
+    adventure.news('combat', { drained: player.id, health: hero.health });
+  }
+
+  /** Nothing hurts them for so many milliseconds, and enemies leave them alone. */
+  keepSafe(player: Player, ms: number) { const hero = this.hero(player); hero.safeUntil = Math.max(hero.safeUntil, this.adventure.now + ms); }
   /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
   layDown(player: Player, sleep: number, calm: number) {
     const { now } = this.adventure, hero = this.hero(player);
@@ -265,7 +276,7 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, tidy(i.x), tidy(i.z), tidy(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, tidy(i.x), tidy(i.z), tidy(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || (i.kind === 'cub' && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form]) }, player);
     }
   }
 }
@@ -290,6 +301,12 @@ export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens;
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
 /** Takes health from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. */
 export const hurtPlayer = (adventure: Adventure, player: Player, damage: number, dir: number, push: number = HERO.knock) => fightIn(adventure).hurt(player, damage, dir, push);
+/** Takes health bit by bit, like poison. */
+export const drainPlayer = (adventure: Adventure, player: Player, damage: number) => { fightIn(adventure).drain(player, damage); };
+/** Not while someone is knocked out, or has only just woken up. */
+export const canBeHurt = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player) && !player.dodge;
+/** Keeps someone from harm for so many milliseconds from now, such as while a screen covers the world. */
+export const keepSafe = (adventure: Adventure, player: Player, ms: number) => { fightIn(adventure).keepSafe(player, ms); };
 /** Gives someone more hearts, or better ones once they have ten. Fewer than 0 takes them away, down to the first five. */
 export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
 /** Whether someone is knocked out, so that enemies leave them alone. */

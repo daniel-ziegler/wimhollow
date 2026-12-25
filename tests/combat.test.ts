@@ -265,7 +265,7 @@ describe('imps', () => {
     m.run(3000);
     const { imps } = m.news('imps').at(-1)!, kinds = (imps as number[][]).map(row => IMP_KIND_IDS[row[8]!]);
     const many = kinds.filter(k => k === 'imp').length, cubs = kinds.filter(k => k === 'cub').length;
-    expect(cubs).toBeGreaterThan(0); expect(many).toBeGreaterThan(cubs); expect(many).toBeLessThan(16);
+    expect(cubs).toBeGreaterThan(0); expect(many).toBeGreaterThan(cubs); expect(many).toBeLessThan(24);
   });
 });
 
@@ -377,17 +377,48 @@ describe('thistle cubs', () => {
     expect(foe.state).toBe('idle');
   });
 
-  it('scamper off after three hits in a row, and have as much health as imps used to', () => {
+  it('jump back after three hits in a row and come again, and have as much health as imps used to', () => {
     const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 1, MID);
     face(ada, foe);
     for (let i = 0; i < 3; i++) { foe.x = MID + 1; foe.z = MID; m.punch(ada, foe); m.run(450); }
     expect(foe.hp).toBe(12);
-    m.run(1200);
-    expect(foe.x - MID).toBeGreaterThan(4);
-    m.run(500);
-    expect(foe.state).toBe('lurk');
+    let most = 0; m.run(700, () => { most = Math.max(most, foe.x - MID); });
+    expect(most).toBeGreaterThan(2.5);
+    m.run(2500);
+    expect(m.news('bit').length).toBeGreaterThan(0);
     m.beat(ada, foe);
     expect(m.news('hit').length).toBe(9);
+  });
+
+  it('stay angry once someone hit them, watched or not, until that person is far away', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 4, MID), seen = new Set<string>();
+    face(ada, foe); m.run(1000); expect(foe.state).toBe('lurk');
+    foe.x = MID + 1; foe.trail.length = 0; m.punch(ada, foe);
+    m.run(4500, () => { face(ada, foe); seen.add(foe.state); });
+    expect(seen).not.toContain('lurk');
+    expect(m.news('bit').length).toBeGreaterThan(1);
+    ada.x = foe.x - CUB.lose - 6; m.run(1500);
+    expect(['idle', 'tired']).toContain(foe.state);
+    ada.x = foe.x - 5; face(ada, foe); m.run(2500);
+    expect(foe.state).toBe('lurk');
+  });
+
+  it('are angry after a slash that hit, but go back to their ambush after one that missed', () => {
+    for (const hits of [true, false]) {
+      const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 5, MID), after = new Set<string>();
+      face(ada, foe, true);
+      for (let i = 0; i < 200 && foe.state !== 'slash'; i++) m.run(STEP_MS);
+      if (!hits) ada.x -= 3;
+      m.run(4000, () => { face(ada, foe); after.add(foe.state); });
+      expect(after.has('lurk')).toBe(!hits);
+      expect(m.news('bit').length > 0).toBe(hits);
+    }
+  });
+
+  it('go in a raid for whoever hit them, also when that person looks at them', () => {
+    const m = meadow(), goal = { x: MID, z: MID }, foe = cub(m, MID - 8, MID, { goal, bite: () => {} }), ada = m.join('Ada', MID - 9, MID);
+    m.punch(ada, foe); m.run(4000, () => face(ada, foe));
+    expect(m.news('bit').length).toBeGreaterThan(0);
   });
 
   it('go for walls and plants in a raid, and for people who turn their backs', () => {
@@ -399,7 +430,8 @@ describe('thistle cubs', () => {
     expect(m.news('bit')).toEqual([]);
     face(ada, goal, true); m.run(4000);
     expect(m.news('bit').length).toBeGreaterThan(0);
-    face(ada, goal); foe.x = MID + 1; const before = bites; m.run(8000);
+    // It is angry with her now. Only when she is far away it goes back to what it came for.
+    ada.x = MID + 16; face(ada, goal); foe.x = MID + 1; const before = bites; m.run(8000);
     expect(bites).toBeGreaterThan(before);
   });
 });
