@@ -27,7 +27,7 @@ function join(name: string) {
   const news = () => heard.flatMap(m => (m.t === 'news' && m.feature === 'bag' ? [m.news as unknown] : []));
   return {
     give: (...items: ItemId[]) => { for (const give of items) ask('testing', { give }); }, tool: (what: Record<string, unknown>) => ask('testing', what), ask: (what: Record<string, unknown>) => ask('bag', what),
-    packed: () => news().findLast((n): n is Packed => 'bar' in (n as object)), hands: () => news().filter(n => 'who' in (n as object)), hangUp: () => line.closed(),
+    packed: () => news().findLast((n): n is Packed => 'bar' in (n as object)), hands: () => news().filter(n => 'who' in (n as object)), hangUp: () => line.closed(), use: (id: number) => { line.message(JSON.stringify({ t: 'use', id })); step(); },
     bag: () => (heard.findLast(m => m.t === 'bag') as { bag: object } | undefined)?.bag,
   };
 }
@@ -151,5 +151,20 @@ describe('new recipes', () => {
     expect(back.packed()).toEqual({ bar: bar('branch'), chosen: [], old: ['thorn_sword'] });
     back.tool({ learn: 'builders_wand' });
     expect(back.packed()!.old).toEqual(['thorn_sword']);
+  });
+});
+
+describe('things dropped out of the bar', () => {
+  it('still lie there after everyone left and the world started again, for someone else to take', () => {
+    const ada = join('Ada');
+    ada.give('branch', 'branch', 'branch');
+    ada.ask({ drop: 'branch', x: 0, z: 0 });
+    expect(ada.bag()).toEqual({}); expect(ada.packed()!.bar).toEqual(EMPTY_BAR);
+    ada.hangUp(); start();
+    const piles = () => new AdventureSave(db).load().things.filter(t => t.kind === 'loot');
+    expect(piles().map(p => p.state)).toEqual([{ item: 'branch', count: 3, placed: true }]);
+    const ben = join('Ben');
+    ben.use(piles()[0]!.id); ben.use(piles()[0]?.id ?? 0);
+    expect(ben.bag()).toEqual({ branch: 3 }); expect(piles()).toEqual([]);
   });
 });

@@ -1,10 +1,14 @@
 // What is in a storage chest, next to what is in your bag. A plain panel, made to be restyled with the bag.
+// And the number over a pile that lies on the ground.
 import './storage.css';
 import type { StorageNews } from '../../../rules/features/storage';
 import { contents } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
 import { ITEMS, listItems, type Items } from '../../../rules/items';
 import type { StartScreen } from './screen';
+
+/** From how close you see how many lie in a pile, in tiles. */
+const SEEN_FROM = 16;
 
 export const storage: StartScreen = app => {
   const panel = document.createElement('section');
@@ -38,11 +42,27 @@ export const storage: StartScreen = app => {
     panel.replaceChildren(top, list('In the chest', 'Nothing yet.', contents(at), 'take', 'Take'), list('In your bag', 'Your bag is empty.', app.game.bag, 'put', 'Put'));
     panel.hidden = false;
   };
+  const numbers = new Map<number, HTMLElement>();
+  function countPiles() {
+    const { things } = app.game.land, { x, z } = app.game.position;
+    for (const { id, kind, state, x: px, z: pz } of things.values()) {
+      if (kind !== 'loot' || Number(state.count) < 2 || numbers.has(id) || Math.hypot(px - x, pz - z) > SEEN_FROM) continue;
+      const number = document.createElement('b');
+      number.className = 'pile'; number.textContent = String(state.count);
+      document.getElementById('hud')!.prepend(number);
+      numbers.set(id, number); app.pin(number, { x: px, y: 0.55, z: pz });
+    }
+    for (const [id, number] of numbers) {
+      const pile = things.get(id);
+      if (!pile || Math.hypot(pile.x - x, pile.z - z) > SEEN_FROM + 2) { app.pin(number, null); number.remove(); numbers.delete(id); }
+    }
+  }
   return {
-    welcome: close,
+    welcome() { close(); for (const number of numbers.values()) { app.pin(number, null); number.remove(); } numbers.clear(); },
     news(news) { const { open: id } = news as StorageNews; if (open === id) close(); else { open = id; show(); } },
     changed() { if (open !== null) show(); },
     frame() {
+      countPiles();
       const at = chest(), { x, z } = app.game.position;
       if (at && Math.hypot(at.x - x, at.z - z) > USE_REACH + 0.4) close();
     },
