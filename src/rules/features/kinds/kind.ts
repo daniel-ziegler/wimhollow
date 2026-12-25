@@ -64,6 +64,8 @@ export interface Kind {
   forest: Habit | null;
   /** The same for the Mushroom Hollow, wherever the land has one. */
   hollow?: Habit;
+  /** One whose home is in the Hollow never leaves it, and gives up on people who do. */
+  staysInHollow?: boolean;
   /** For one that is made of parts: what it begins with. Its drawing gets this number, and it may change. */
   form?: number;
   /** Its health when nothing has hurt it, for one whose parts can be gone. Otherwise `hp`. */
