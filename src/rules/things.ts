@@ -29,8 +29,7 @@ export const THINGS = {
   /** Stages 0, 1 and 2 are growing. 3 is ready to pick. */
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
   workbench: { name: 'Workbench', radius: 0.55, state: {}, use: () => 'Craft' },
-  /** safe: its attack was won, so it burns for good. See features/waves.ts. */
-  ember_lantern: { name: 'Ember Lantern', radius: 0.3, state: { lit: false, safe: false }, use: s => (s.lit ? null : 'Light') },
+  ember_lantern: { name: 'Ember Lantern', radius: 0.3, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
   wall: { name: 'Wall', radius: 0.5, grid: 'wall', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.5), grid: 'wall', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },

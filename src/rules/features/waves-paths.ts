@@ -1,46 +1,62 @@
-// The way to the lantern from everywhere around it, like water running downhill.
+// The way to the nearest plant or building from everywhere around the base, like water running downhill.
 import { PLAYER_RADIUS } from '../config';
 import type { Land } from '../land';
 import { tileAt } from '../map';
 import { OBJECTS } from '../objects';
-import { solidRadius, type Thing } from '../things';
+import { solidRadius, type Thing, type ThingKind } from '../things';
 
-/** How far around the lantern it looks, in tiles. */
-export const REACHES = 14;
 const STRAIGHT = 10, DIAGONAL = 14;
 /** Breaking through a wall is worth a detour of this much. Longer ways around aren't taken. */
 const BREAK = 60;
+/**
+ * What imps come for. `hits` is how many it takes. `after` is how much farther they walk for something better: 10 is a
+ * tile, so they pass a wall for a plant up to 8 tiles behind it.
+ */
+export const STUFF: { readonly [K in ThingKind]?: { hits: number; after: number } } = {
+  gem_plant: { hits: 4, after: 0 },
+  wall: { hits: 5, after: 80 },
+  door: { hits: 5, after: 80 },
+  floor: { hits: 3, after: 80 },
+};
+/** Things this close to the first wall belong to the base, and ways are found this far around it, in tiles. */
+export const BASE = 12, REACHES = 24;
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
-interface Spot { x: number; z: number }
+export interface Spot { x: number; z: number }
 type Tile = 'open' | 'shut' | Thing;
 
-/** Walls and shut doors are what attackers can break. */
+/** Walls and shut doors stand in the way. */
 export const breakable = (thing: Thing) => (thing.kind === 'wall' || thing.kind === 'door') && solidRadius(thing) > 0;
+export const stuffAround = (land: Land, home: Spot) => [...land.things.values()].filter(t => STUFF[t.kind] && Math.hypot(t.x - home.x, t.z - home.z) <= BASE);
 
 export class Paths {
   private readonly size: number;
   private readonly tiles = new Map<number, Tile>();
   private readonly left = new Map<number, number>();
+  /** The thing to go for on a tile, and what it cost to start from there. */
+  private readonly aims = new Map<number, { thing: Thing; after: number }>();
 
-  constructor(private readonly land: Land, private readonly lantern: Thing) {
+  constructor(private readonly land: Land, private readonly home: Spot, private readonly stuff: readonly Thing[]) {
     this.size = land.map.size;
-    const things = [...land.things.values()].filter(t => t !== lantern && solidRadius(t) > 0 && Math.hypot(t.x - lantern.x, t.z - lantern.z) < REACHES * 1.5);
-    const start = this.key(lantern.x, lantern.z), open = new Set([start]);
-    this.tiles.set(start, 'open');
-    this.left.set(start, 0);
-    while (open.size) {
-      let key = -1, best = Infinity;
-      for (const k of open) if (this.left.get(k)! < best) { best = this.left.get(k)!; key = k; }
-      open.delete(key);
-      const x = key % this.size, z = Math.floor(key / this.size);
+    const solid = [...land.things.values()].filter(t => solidRadius(t) > 0 && Math.hypot(t.x - home.x, t.z - home.z) < REACHES * 1.5);
+    // Costs are small whole numbers, so tiles wait in a list for each cost.
+    const waiting: number[][] = [];
+    const reach = (key: number, cost: number) => { if (cost < (this.left.get(key) ?? Infinity)) { this.left.set(key, cost); (waiting[cost] ??= []).push(key); } };
+    for (const thing of stuff) {
+      const key = this.key(thing.x, thing.z), { after } = STUFF[thing.kind]!, known = this.aims.get(key);
+      if (breakable(thing)) this.tiles.set(key, thing); else if (!known) this.tiles.set(key, 'open');
+      if (!known || after < known.after) this.aims.set(key, { thing, after });
+      reach(key, after);
+    }
+    for (let cost = 0; cost < waiting.length; cost++) for (const key of waiting[cost] ?? []) {
+      if (this.left.get(key) !== cost) continue;
+      const x = key % this.size, z = Math.floor(key / this.size), here = this.tiles.get(key);
       for (const [dx, dz] of AROUND) {
         const nx = x + dx, nz = z + dz;
-        if (Math.max(Math.abs(nx + 0.5 - lantern.x), Math.abs(nz + 0.5 - lantern.z)) > REACHES) continue;
-        const next = this.look(nx, nz, things);
-        if (next === 'shut' || (dx && dz && (this.look(x + dx, z, things) !== 'open' || this.look(x, z + dz, things) !== 'open' || next !== 'open'))) continue;
-        const cost = best + (dx && dz ? DIAGONAL : STRAIGHT) + (next === 'open' ? 0 : BREAK), to = nz * this.size + nx;
-        if (cost < (this.left.get(to) ?? Infinity)) { this.left.set(to, cost); open.add(to); }
+        if (Math.max(Math.abs(nx + 0.5 - home.x), Math.abs(nz + 0.5 - home.z)) > REACHES) continue;
+        const next = this.look(nx, nz, solid);
+        if (next === 'shut' || (dx && dz && (here !== 'open' || next !== 'open' || this.look(nx, z, solid) !== 'open' || this.look(x, nz, solid) !== 'open'))) continue;
+        reach(nz * this.size + nx, cost + (dx && dz ? DIAGONAL : STRAIGHT) + (next === 'open' ? 0 : BREAK));
       }
     }
   }
@@ -49,7 +65,9 @@ export class Paths {
 
   /** What someone meets in the middle of a tile. */
   private look(tx: number, tz: number, things: readonly Thing[]): Tile {
-    const { land, size } = this, key = tz * size + tx, known = this.tiles.get(key);
+    const { land, size } = this;
+    if (tx < 0 || tz < 0 || tx >= size || tz >= size) return 'shut';
+    const key = tz * size + tx, known = this.tiles.get(key);
     if (known) return known;
     const x = tx + 0.5, z = tz + 0.5, close = (s: Spot, radius: number) => Math.hypot(s.x - x, s.z - z) < radius + PLAYER_RADIUS;
     let tile: Tile = 'open';
@@ -62,27 +80,34 @@ export class Paths {
     return tile;
   }
 
-  /** Every open tile with a way to the lantern, `from` to `to` tiles away from it. */
+  /** Every open tile with a way to something, `from` to `to` tiles away from the nearest thing. */
   spots(from: number, to: number): Spot[] {
     const found: Spot[] = [];
     for (const key of this.left.keys()) {
-      const x = key % this.size + 0.5, z = Math.floor(key / this.size) + 0.5, far = Math.hypot(x - this.lantern.x, z - this.lantern.z);
-      if (far >= from && far <= to && this.tiles.get(key) === 'open') found.push({ x, z });
+      if (this.tiles.get(key) !== 'open') continue;
+      const x = key % this.size + 0.5, z = Math.floor(key / this.size) + 0.5, far = Math.min(...this.stuff.map(t => Math.hypot(x - t.x, z - t.z)));
+      if (far >= from && far <= to) found.push({ x, z });
     }
     return found;
   }
 
-  /** Where to walk next, and what has to be broken first, if anything. */
-  next(from: Spot): { x: number; z: number; breaks: Thing | null } {
-    const tx = Math.floor(from.x), tz = Math.floor(from.z);
-    let best = this.left.get(tz * this.size + tx) ?? Infinity, x = this.lantern.x, z = this.lantern.z, breaks: Thing | null = null;
-    if (best <= DIAGONAL) return { x, z, breaks };
+  /** What to break on a tile: the wall that stands there, or the thing this way leads to. */
+  private aimAt(key: number): Thing | null {
+    const tile = this.tiles.get(key), aim = this.aims.get(key);
+    return typeof tile === 'object' ? tile : aim && this.left.get(key) === aim.after ? aim.thing : null;
+  }
+
+  /** Where to walk next, and what has to be broken there, if anything. */
+  next(from: Spot): Spot & { breaks: Thing | null } {
+    const tx = Math.floor(from.x), tz = Math.floor(from.z), here = this.key(from.x, from.z), under = this.aimAt(here);
+    if (under) return { x: under.x, z: under.z, breaks: under };
+    let best = this.left.get(here) ?? Infinity, { x, z } = this.home, breaks: Thing | null = null;
     for (const [dx, dz] of AROUND) {
       const nx = tx + dx, nz = tz + dz, key = nz * this.size + nx, left = this.left.get(key) ?? Infinity, tile = this.tiles.get(key);
       if (left >= best) continue;
       if (dx && dz && (tile !== 'open' || this.tiles.get(tz * this.size + nx) !== 'open' || this.tiles.get(nz * this.size + tx) !== 'open')) continue;
-      best = left; x = nx + 0.5; z = nz + 0.5;
-      breaks = typeof tile === 'object' ? tile : null;
+      best = left; breaks = this.aimAt(key);
+      ({ x, z } = breaks ?? { x: nx + 0.5, z: nz + 0.5 });
     }
     return { x, z, breaks };
   }

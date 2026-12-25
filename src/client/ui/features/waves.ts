@@ -7,7 +7,7 @@ const NEAR = 2.4;
 
 export const waves: StartScreen = app => {
   const make = (tag: string, name: string, ...inside: HTMLElement[]) => { const e = document.createElement(tag); e.className = name; e.append(...inside); return e; };
-  const title = make('strong', ''), text = make('span', ''), fill = make('i', ''), bar = make('div', 'waves-light', fill), panel = make('div', '', title, text, bar);
+  const title = make('strong', ''), text = make('span', ''), fill = make('i', ''), bar = make('div', 'waves-base', fill), panel = make('div', '', title, text, bar);
   panel.id = 'waves'; panel.hidden = true; panel.setAttribute('role', 'status');
   bar.setAttribute('role', 'img');
   const swingButton = document.createElement('button');
@@ -38,21 +38,25 @@ export const waves: StartScreen = app => {
         clearTimeout(hide);
         attack = m; comes = performance.now() + m.seconds * 1000;
         if (m.seconds) imps = [];
-        panel.hidden = swingButton.hidden = bar.hidden = false;
-        fill.style.width = `${(m.light / m.full) * 100}%`;
-        bar.classList.toggle('low', m.light / m.full <= 0.35);
-        bar.setAttribute('aria-label', `Lantern light: ${Math.round((m.light / m.full) * 100)}%`);
+        panel.hidden = swingButton.hidden = false; bar.hidden = m.seconds > 0;
+        fill.style.width = `${m.whole * 100}%`;
+        bar.classList.toggle('low', m.whole <= 0.35);
+        bar.setAttribute('aria-label', `Your base: ${Math.round(m.whole * 100)}%`);
       } else if (m.t === 'over') {
         stop();
+        if (m.how === 'off') return;
         panel.hidden = false; bar.hidden = true;
-        if (m.won) show('The lantern is safe!', 'You beat all three waves.'); else show('The lantern went out', 'Light it again when you’re ready.');
+        if (m.how === 'won') show('Your base is safe!', 'You beat all three waves.'); else show('The imps broke everything', 'They’ll be back when you build a new wall.');
         hide = window.setTimeout(() => { panel.hidden = true; }, 7000);
       }
     },
     frame(now) {
       if (!attack) return;
       const wait = attack.seconds ? Math.max(0, Math.ceil((comes - now) / 1000)) : 0;
-      show(`Wave ${attack.wave} of ${attack.waves}`, attack.seconds ? (wait ? `${attack.left} imps in ${wait} s` : `${attack.left} imps are coming`) : `${attack.left} ${attack.left === 1 ? 'imp' : 'imps'} left`);
+      const count = `${attack.left} ${attack.left === 1 ? 'imp' : 'imps'}`, when = wait ? `in ${wait} s` : 'any moment';
+      if (!attack.seconds) show(`Wave ${attack.wave} of ${attack.waves}`, `${count} left`);
+      else if (attack.wave === 1) show('Imps are coming!', `They want your plants and walls. ${count} ${when}`);
+      else show(`Wave ${attack.wave} of ${attack.waves}`, `${count} ${when}`);
     },
     key(code) { if (code !== 'Space' || !attack) return false; swing(); return true; },
     tap(x, z) {
