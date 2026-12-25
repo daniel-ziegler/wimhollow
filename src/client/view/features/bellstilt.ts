@@ -53,7 +53,7 @@ void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uT
 function live(game: Game): Scene {
   const group = new THREE.Group(), clouds = new Map<number, Cloud>(), puffs = new Batch(puff(), true), bubbles = new Batch(bubble(), true), petals = new Batch(dart(), true), darts = new Map<number, Dart>(), sick = new Map<number, number>();
   // Where one has slammed down: a ring runs out over the ground, and drops of poison and dust fly.
-  let slams: { x: number; z: number; at: number; told: boolean }[] = [];
+  let slams: { id: number; x: number; z: number; at: number; told: boolean }[] = [];
   const rings = new Batch(ring(), true), dusts = new Batch(part(new THREE.IcosahedronGeometry(1, 1), 0xf3e3c0), true);
   let splashes: { x: number; z: number; at: number; size: number }[] = [];
   let shown = false;
@@ -104,8 +104,8 @@ function live(game: Game): Scene {
     welcome() { for (const id of [...clouds.keys()]) drop(id); darts.clear(); sick.clear(); splashes = []; slams = []; },
     news(message) {
       const m = message as BellstiltNews, now = performance.now();
-      if (m.t === 'cloud') { add(m); if (m.by && m.opens > 0) { castAt.set(m.by, { from: now, opens: now + m.opens }); slams.push({ x: m.x, z: m.z, at: now + m.opens, told: false }); } }
-      else if (m.t === 'stop') { const c = clouds.get(m.id); if (c) slams = slams.filter(s => s.at <= now || s.x !== c.x || s.z !== c.z); drop(m.id); castAt.delete(m.by); }
+      if (m.t === 'cloud') { add(m); if (m.by && m.opens > 0) { castAt.set(m.by, { from: now, opens: now + m.opens }); slams.push({ id: m.id, x: m.x, z: m.z, at: now + m.opens, told: false }); } else for (const s of slams) if (s.id === m.id) { s.x = m.x; s.z = m.z; } }
+      else if (m.t === 'stop') { slams = slams.filter(s => s.id !== m.id); drop(m.id); castAt.delete(m.by); }
       else if (m.t === 'aims') shotAt.set(m.by, now + BELLSTILT.petal.aims);
       else if (m.t === 'petal') { darts.set(m.id, { x: m.x, z: m.z, dir: m.dir, at: now }); shotAt.set(m.by, now); }
       else if (m.t === 'gone') { darts.delete(m.id); splashes.push({ x: m.x, z: m.z, at: now, size: m.hit ? 1.5 : 1 }); }

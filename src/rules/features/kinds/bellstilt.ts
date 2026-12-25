@@ -1,6 +1,6 @@
 // The Bellstilt: a bellflower on three stilts. It walks round walls, trees and people, and shoots petals that
 // poison. To whoever comes close it drops a cloud of poison where it stands. It never jumps at anyone.
-import { BELLSTILT, dropCloud, shootPetal, tell } from '../bellstilt-cloud';
+import { BELLSTILT, cloudsIn, dropCloud, followCaster, shootPetal, tell } from '../bellstilt-cloud';
 import type { Imp } from '../imps';
 import type { Kind, KindStep } from './kind';
 import { wayRound } from './roomy';
@@ -60,9 +60,9 @@ export const BELLSTILT_KIND: Kind = {
           const at = who ?? goal, close = at !== null && far(at) < cloud.near;
           memory.dropped = imp.since; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, close ? cloud.rushed : cloud.warns).opens; memory.next = now + again;
         }
-        // Once it is half full of poison, no blow stops it any more.
-        if (now >= (memory.opens! + memory.began!) / 2) imp.mad = true;
-        if (now >= memory.opens!) set('pounce');
+        // Only a blow right at the start stops it.
+        if (now >= memory.began! + (memory.opens! - memory.began!) * cloud.stops) imp.mad = true;
+        if (now >= memory.opens!) { const mine = cloudsIn(adventure).all.find(c => c.by === imp && c.opens === memory.opens); if (mine) followCaster(adventure, mine); set('pounce'); }
         return true;
       }
       case 'pounce': slow(12); if (t >= 300) { imp.mad = false; imp.row = 0; set('tired'); } return true;

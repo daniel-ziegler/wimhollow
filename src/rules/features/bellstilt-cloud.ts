@@ -25,6 +25,8 @@ export const BELLSTILT = {
   cloud: {
     /** The Bellstilt swells up this long before the poison is there, and only `rushed` for someone closer than `near`. */
     warns: 1150, rushed: 700, near: 1.5,
+    /** A blow stops it only in this share of the warning, at its start. */
+    stops: 0.2,
     /** It opens `small`, and rolls out fast. After one second it has spread `spreads` further, and it goes on, slower and slower (`eases`), until it is gone. */
     small: 1.5, spreads: 1.9, eases: 0.45, lasts: 7000,
     /** Whoever is in it loses half a heart, again and again. Two clouds at once hurt no more than one. */
@@ -45,6 +47,7 @@ export const BELLSTILT = {
 } as const;
 
 /** What the browser hears about clouds. `opens` and `ends` are milliseconds from now, and `opens` is below 0 once it is open. */
+/** A cloud comes a second time as it opens, if its caster was shoved away from where it began. */
 export type BellstiltNews =
   | { t: 'cloud'; id: number; /** The enemy that casts it, or 0. */ by: number; x: number; z: number; opens: number; ends: number }
   /** It never opened, because the Bellstilt was beaten first. */
@@ -57,7 +60,7 @@ export type BellstiltNews =
   /** Someone is poisoned for this many milliseconds more. 0: no longer. */
   | { t: 'sick'; who: number; left: number };
 
-export interface Cloud { readonly id: number; /** Who dropped it. */ readonly by: Imp | null; readonly x: number; readonly z: number; readonly opens: number; readonly ends: number }
+export interface Cloud { readonly id: number; /** Who dropped it. */ readonly by: Imp | null; x: number; z: number; readonly opens: number; readonly ends: number }
 export interface Petal { readonly id: number; readonly by: number; x: number; z: number; readonly dir: number; left: number }
 interface Clouds { all: Cloud[]; petals: Petal[]; /** Who is poisoned: how many parts are still to come, and when the next one does. */ readonly sick: Map<Player, { parts: number; at: number }>; next: number; /** When poison may hurt each person again. */ readonly again: WeakMap<Player, number> }
 const clouds = new WeakMap<Adventure, Clouds>();
@@ -77,6 +80,13 @@ export function dropCloud(adventure: Adventure, x: number, z: number, by: Imp | 
   here.all.push(cloud);
   share(adventure, cloud);
   return cloud;
+}
+/** Blows can shove a Bellstilt about while it casts, so the cloud opens under wherever it has got to. */
+export function followCaster(adventure: Adventure, cloud: Cloud) {
+  const { by } = cloud;
+  if (!by || Math.hypot(by.x - cloud.x, by.z - cloud.z) < 0.05) return;
+  cloud.x = by.x; cloud.z = by.z;
+  share(adventure, cloud);
 }
 /** For a Bellstilt that is hit or beaten. A cloud that is open already stays. */
 export function stopCloud(adventure: Adventure, cloud: Cloud) {

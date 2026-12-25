@@ -122,7 +122,7 @@ describe('the Bellstilt', () => {
     for (const [away, waits] of [[1.35, BELLSTILT.cloud.rushed], [1.65, warns]] as const) {
       const { adventure, at, step, heard } = start(); spawnFoe(adventure, 'bellstilt', at.x + away, at.z);
       const times: number[] = [];
-      for (let i = 0, n = 0; i < steps(25_000); i++) { step(); const now = heard.filter(([m]) => m.t === 'cloud'); if (now.length > n) { n = now.length; times.push(adventure.now); if (n === 1) expect((now[0]![0] as { opens: number }).opens).toBe(waits); } }
+      for (let i = 0, n = 0; i < steps(25_000); i++) { step(); const now = heard.filter(([m]) => m.t === 'cloud' && m.opens > 0); if (now.length > n) { n = now.length; times.push(adventure.now); if (n === 1) expect((now[0]![0] as { opens: number }).opens).toBe(waits); } }
       expect(times.length).toBeGreaterThan(1);
       expect(Math.min(...times.slice(1).map((t, i) => t - times[i]!))).toBeGreaterThanOrEqual(BELLSTILT.again);
     }
@@ -138,14 +138,17 @@ describe('the Bellstilt', () => {
     const before = heard.length;
     step(steps(BELLSTILT.retry + 1500)); expect(heard.length).toBeGreaterThan(before);
   });
-  it('is stopped by nothing in the second half of the warning', () => {
+  it('is stopped only right at the start of the warning, and its cloud opens where it was shoved to', () => {
     const { adventure, ada, at, step, heard } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + 1.6, at.z)!;
     while (foe.state !== 'wind') step();
-    step(steps(warns / 2) + 2);
-    const { hp } = foe;
+    step(steps(warns * BELLSTILT.cloud.stops) + 2);
+    const { hp, x, z } = foe;
     combat.ask!(adventure, ada, { punch: Math.PI / 2, seen: adventure.now });
     expect(foe.hp).toBeLessThan(hp); expect(foe.state).toBe('wind');
-    step(steps(warns / 2) + 2); expect(foe.state).toBe('pounce'); expect(heard.some(([m]) => m.t === 'stop')).toBe(false);
+    while (foe.state === 'wind') step();
+    expect(foe.state).toBe('pounce'); expect(far(foe, { x, z })).toBeGreaterThan(0.05);
+    const told = heard.map(([m]) => m).filter(m => m.t === 'cloud').at(-1) as { x: number; z: number };
+    expect(far(foe, told)).toBeLessThan(0.02); expect(heard.some(([m]) => m.t === 'stop')).toBe(false);
     step(steps(600)); expect(foe.mad).toBe(false);
   });
   it('keeps clear of walls, trees and people, wherever it goes', () => {
