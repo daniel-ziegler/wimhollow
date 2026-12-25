@@ -187,7 +187,60 @@ export class Ruin {
   /** Takes away the floor stones that `test` names, so that grass comes back there. */
   gone(test) { this.floors = this.floors.filter(g => { g.computeBoundingBox(); const c = g.boundingBox.getCenter(V(0, 0, 0)); return !test(c.x, c.z); }); this.bare = this.bare.filter(([x, z]) => !test(x, z)); }
 
-  build() {
+  /** A heap of broken stone, highest in its middle. */
+  pile(x, z, r, h, n, colors, base = 0) {
+    for (let i = 0; i < n; i++) { const q = Math.sqrt((i + this.r()) / n), a = this.between(0, 6.283), s = this.between(.16, .3) + (i % 4 ? 0 : .16), y = base + h * (1 - q) * this.between(.75, 1) + s * .2;
+      this.add(block(s * this.between(1, 1.6), s * this.between(.6, 1), s, .04), this.pick(colors), [x + Math.cos(a) * q * r, y, z + Math.sin(a) * q * r * .85], [this.between(-.6, .6), this.between(0, 6.2), this.between(-.6, .6)]); }
+    this.foot(x, z, r * .72);
+    for (let i = 0; i < n * .35; i++) { const a = this.between(0, 6.283), q = r * this.between(1, 1.45), s = this.between(.08, .17); this.add(block(s * 1.4, s, s, .02), this.pick(colors), [x + Math.cos(a) * q, base + s * .3, z + Math.sin(a) * q * .85], [this.between(-.4, .4), a * 3, this.between(-.4, .4)]); }
+  }
+  /** A fern: long leaves that rise and bend out from one spot. */
+  fern(x, z, size, y = 0, colors = [0x3a8152, 0x4f9450, 0x67a457]) {
+    const n = 7, off = this.between(0, 6); for (let i = 0; i < n; i++) { const g = ball(1, 8, 6).rotateX(Math.PI / 2), p = g.getAttribute('position'), long = size * this.between(.8, 1.15), lean = this.between(.45, .75); for (let j = 0; j < p.count; j++) { const t = (p.getZ(j) + 1) / 2, k = Math.sqrt(Math.max(0, Math.sin(Math.PI * t ** .8))), q = p.getX(j); p.setXYZ(j, q * size * .17 * k, p.getY(j) * .02 + q * q * size * .06 + Math.sin(t * 2.4) * long * lean, t * long); } this.add(g, this.pick(colors), [x, y, z], [0, off + i / n * 6.283, 0]); }
+  }
+
+  /** Lets plants take over what stands here now: cushions on top of stones, ivy in patches over every surface, ferns and low bushes along the foot of it. `t` is the tablet, which stays clear. */
+  overgrow(much, t) {
+    const boxes = this.solids.map(g => { g.computeBoundingBox(); return g.boundingBox; }), clear = new THREE.Box3().setFromCenterAndSize(V(...t.at).add(V(0, 0, .15)), V(...t.size).add(V(.1, .3, .7)));
+    const wave = (x, y, z) => Math.sin(x * 1.7 + z * .8 + this.turn) + Math.sin(z * 1.9 - y * 1.1 + 2) + Math.sin(y * 1.6 + x * .9 + 4), tris = []; let area = 0; const caps = [];
+    this.solids.forEach((g, i) => {
+      const b = boxes[i], s = b.getSize(V(0, 0, 0)), c = b.getCenter(V(0, 0, 0)), big = Math.max(s.x, s.y, s.z); if (!g.getAttribute('aOut').array.some(v => v) || clear.containsPoint(c)) return;
+      const col = g.getAttribute('color'), leafy = col.getY(0) > col.getX(0) * 1.25 && col.getY(0) > col.getZ(0) * 1.25; if (leafy) return; const all = soup(g).map(([p, k]) => { const n = p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])), l = n.length(); return { p, n: n.divideScalar(l || 1), a: l / 2 }; });
+      if (big > .3) for (const f of all) if (f.n.y > -.2 && f.n.z > -.5 && f.a > 1e-4) { area += f.a; tris.push([area, f]); }
+      if (big < .26 || big > 1.7 || s.y < .1 || all.length > 130 || this.r() > much * (wave(c.x, c.y, c.z) > .1 ? .95 : .3)) return;
+      const up = V(c.x, b.max.y + .1, c.z); if (boxes.some((o, j) => j !== i && o.containsPoint(up))) return;
+      const top = all.filter(f => f.n.y > .72); if (top.reduce((q, f) => q + f.a, 0) < .035) return;
+      const m = V(0, 0, 0); for (const f of top) for (const p of f.p) m.add(p); m.divideScalar(top.length * 3); const key = p => `${Math.round(p.x * 500)},${Math.round(p.y * 500)},${Math.round(p.z * 500)}`, edges = new Map(), out = [], lift = p => p.clone().sub(m).multiplyScalar(1.07).add(m).add(V(0, .06, 0)), low = p => p.clone().sub(m).multiplyScalar(1.09).add(m).add(V(0, -.05 - .06 * Math.abs(Math.sin(p.x * 13 + p.z * 11)), 0));
+      for (const f of top) { out.push(f.p.map(lift)); for (let k = 0; k < 3; k++) { const a = key(f.p[k]), d = key(f.p[(k + 1) % 3]); if (edges.has(d + a)) edges.delete(d + a); else edges.set(a + d, [f.p[k], f.p[(k + 1) % 3]]); } }
+      for (const [a, d] of edges.values()) out.push([lift(a), low(a), low(d)], [lift(a), low(d), lift(d)]);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(out.flat().flatMap(p => [p.x, p.y, p.z]), 3)); caps.push(part(geo, this.pick([0x82bc5c, 0x67a457, 0x74ad58, 0x5b9a50])));
+    });
+    const find = q => { let a = 0, b = tris.length - 1; while (a < b) { const m = a + b >> 1; if (tris[m][0] < q) a = m + 1; else b = m; } return tris[b][1]; };
+    for (let i = 0, n = Math.min(1500, area * 26 * much); i < n; i++) { const f = find(this.r() * area); let u = this.r(), v = this.r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const p = f.p[0].clone().addScaledVector(f.p[1].clone().sub(f.p[0]), u).addScaledVector(f.p[2].clone().sub(f.p[0]), v);
+      if (clear.containsPoint(p) || wave(p.x, p.y, p.z) + (p.y < .7 ? .35 : 0) + (f.n.y > .5 ? .2 : 0) < 1.05 - much * .55) continue; this.ivy(1, () => ({ p: [p.x, p.y, p.z], n: [f.n.x, f.n.y + .1, f.n.z] }), { size: .19, colors: [0x3a8152, 0x4f9450, 0x67a457, 0x35714b] }); }
+    this.solids.push(...caps);
+    // along the foot of the walls, only where there is earth
+    const floors = this.floors.map(g => { g.computeBoundingBox(); return g.boundingBox; }), on = (b, x, z, r) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r;
+    let left = Math.round(26 * much); const spots = []; for (let i = 0; i < 900 && left; i++) { const x = this.between(-4.6, 4.6), z = this.between(-3.4, 3.4); if (Math.abs(x) < 1.5 && z > .8 || this.pool && Math.abs(x) < this.pool.x + .5 && z > this.pool.z0 - .5 && z < this.pool.z1 + .5 || floors.some(b => on(b, x, z, .1)) || boxes.some(b => b.min.y < .7 && on(b, x, z, .2)) || !boxes.some(b => b.max.y > .3 && on(b, x, z, .75)) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < .55)) continue;
+      left--; spots.push([x, z]); if (left % 2) this.fern(x, z, this.between(.4, .68)); else { const r = this.between(.26, .42); this.ivy(34, (u, v) => { const a = u * 6.283, q = v * 1.35; const n = [Math.sin(q) * Math.cos(a), Math.cos(q), Math.sin(q) * Math.sin(a)]; return { p: [x + n[0] * r, n[1] * r * .85, z + n[2] * r], n }; }, { size: .2 }); } this.bare.push([x, z, .3]); }
+  }
+  /** Takes the strength out of every color but the green of plants. */
+  fade(k, earth = 0xb3a894) {
+    const seen = new Map(), dull = new THREE.Color(earth), hsl = {}, soft = c => { const key = c.getHex(); if (!seen.has(key)) { c.getHSL(hsl); const green = hsl.h > .2 && hsl.h < .43 && hsl.s > .2; seen.set(key, green ? c.clone() : new THREE.Color().setHSL(hsl.h, hsl.s * (1 - k), hsl.l).lerp(dull, k * .3)); } return seen.get(key); }, c = new THREE.Color();
+    for (const g of [...this.solids, ...this.floors, ...this.brights]) { const a = g.getAttribute('color'); for (let i = 0; i < a.count; i++) { const s = soft(c.setRGB(a.getX(i), a.getY(i), a.getZ(i))); a.setXYZ(i, s.r, s.g, s.b); } }
+    for (const m of this.group.children) if (m.isMesh) m.material.color.copy(soft(m.material.color.clone()));
+  }
+  /** Turns the whole ruin into its mirror image. */
+  mirror() {
+    for (const g of [...this.solids, ...this.floors, ...this.brights]) for (const [name, a] of Object.entries(g.attributes)) { const d = a.array; for (let i = 0; i < d.length; i += 9) { for (let k = 3; k < 6; k++) { const t = d[i + k]; d[i + k] = d[i + k + 3]; d[i + k + 3] = t; } if (name !== 'color') for (let k = 0; k < 9; k += 3) d[i + k] *= -1; } }
+    const S = new THREE.Matrix4().makeScale(-1, 1, 1); for (const list of this.leaves.values()) for (const m of list) m.premultiply(S).multiply(S);
+    for (const m of this.group.children) if (m.isMesh) { m.updateMatrix(); m.geometry.applyMatrix4(m.matrix).applyMatrix4(S); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); }
+    for (const list of [this.feet, this.bare]) for (const p of list) p[0] *= -1; for (const s of this.steps) { const test = s[0]; s[0] = (x, z) => test(-x, z); }
+    const t = this.tablet; for (const k of ['at', 'stand', 'via']) if (t[k]) t[k] = [-t[k][0], ...t[k].slice(1)]; this.flipped = true;
+  }
+
+  build({ grow = 0, fade = 0, flip = false } = {}) {
+    if (grow) this.overgrow(grow, this.tablet); if (fade) this.fade(fade); if (flip) this.mirror();
     const shape = list => mergeGeometries(list);
     if (this.floors.length) { const g = shape(this.floors); for (const p of [floorFill, floorLine]) { const m = new THREE.Mesh(g, p); m.frustumCulled = false; this.group.add(m); } }
     const one = [new THREE.Matrix4()];

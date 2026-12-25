@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 (async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   for (const touch of [process.argv[2] === 'touch']) { const c = await b.newContext({ viewport: touch ? { width: 390, height: 844 } : { width: 900, height: 560 }, hasTouch: touch }), p = await c.newPage(); p.on('pageerror', e => console.log('ERR', e.message));
     await p.goto('file://' + __dirname + '/dist/index.html#bath'); await p.waitForTimeout(2500);
-    for (const id of (process.argv[3] ?? 'fairy,roman,gothic,shrine,pyramid,witch,stone,deco,moon,bath,guardian,glass').split(',')) { await p.evaluate(i => __ruins.go(i), id); await p.waitForTimeout(500);
+    for (const id of (process.argv[3] ?? 'woodland,roman,gothic,shrine,stone,deco,moon,bath,guardian,glass').split(',')) { await p.evaluate(i => __ruins.go(i), id); await p.waitForTimeout(500);
       const at = await p.evaluate(() => { const R = __ruins, s = R.SITES.find(s => document.getElementById('go-' + s.id).ariaCurrent === 'true'), v = s.box.getWorldPosition(s.box.position.clone()).project(R.view.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
       if (touch) await p.touchscreen.tap(...at); else await p.mouse.click(...at);
       await p.waitForTimeout(id === 'bath' ? 5000 : 1500);

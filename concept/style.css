@@ -5,7 +5,6 @@
 @font-face { font-family: Elsie; font-weight: 900; src: url("@fontsource/elsie/files/elsie-latin-900-normal.woff2") format("woff2"); }
 @font-face { font-family: "Berkshire Swash"; src: url("@fontsource/berkshire-swash/files/berkshire-swash-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Grenze Gotisch"; font-weight: 700; src: url("@fontsource/grenze-gotisch/files/grenze-gotisch-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: Griffy; src: url("@fontsource/griffy/files/griffy-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Shippori Mincho"; font-weight: 700; src: url("@fontsource/shippori-mincho/files/shippori-mincho-latin-700-normal.woff2") format("woff2"); }
 :root { color-scheme: light; --ink: #1d1830; --gold: #f2b63d; --gold2: #ffdf86; --paper: #fbf3dc; }
 * { box-sizing: border-box; }
@@ -20,12 +19,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #read { position: fixed; left: 0; top: 0; min-height: 44px; padding: 0 20px; border: 3px solid var(--ink); border-radius: 22px; background: var(--gold2); box-shadow: 0 4px 0 rgb(29 24 48 / .42); }
 #read::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 12px; height: 12px; margin-left: -6px; rotate: 45deg; background: var(--gold2); border: solid var(--ink); border-width: 0 3px 3px 0; }
 #read:hover, #read.near { background: var(--gold); } #read:hover::after, #read.near::after { background: var(--gold); }
-#styles { position: fixed; left: 50%; translate: -50% 0; bottom: max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(6, auto); gap: 9px 8px; width: max-content; max-width: 100vw; }
+#styles { position: fixed; left: 50%; translate: -50% 0; bottom: max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, auto); gap: 9px 8px; width: max-content; max-width: 100vw; }
 #styles button { min-height: 44px; padding: 4px 16px; border: 3px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 4px 0 rgb(29 24 48 / .42); white-space: nowrap; }
 #styles button:hover { background: var(--gold2); }
 #styles button[aria-current="true"] { background: var(--gold); }
 #slab { position: fixed; right: max(3vw, calc(50vw - 620px)); top: calc(50% - 62px); translate: 0 -50%; width: min(42vw, 500px, calc((100dvh - 216px) * .83)); }
-#face { filter: drop-shadow(0 12px 0 rgb(29 24 48 / .3)); }
+#face { filter: saturate(.72) drop-shadow(0 12px 0 rgb(29 24 48 / .3)); }
 #slab text { font-variant-ligatures: none; }
 #slab svg { display: block; width: 100%; height: auto; overflow: visible; }
 #close { position: absolute; right: -6px; top: -6px; width: 46px; height: 46px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); font-size: 28px; line-height: 1; }
@@ -34,7 +33,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #texts button { width: 44px; height: 44px; padding: 0 0 4px; border: 3px solid var(--ink); border-radius: 50%; background: var(--gold2); font-size: 28px; line-height: 1; }
 #texts button:hover { background: var(--gold); }
 #which { display: grid; width: 132px; text-align: center; } #which b { font-weight: 600; } #which small { font-size: 13px; opacity: .8; }
-/* Where twelve buttons do not fit, they are one row that scrolls sideways. */
+/* Where ten buttons do not fit, they are one row that scrolls sideways. */
 @media (max-width: 1080px), (max-height: 520px) { #styles { display: flex; width: 100vw; justify-content: start; overflow-x: auto; scrollbar-width: none; padding: 4px 12px 6px; bottom: max(6px, env(safe-area-inset-bottom)); } #styles::-webkit-scrollbar { display: none; } #styles button { flex: none; } #slab { top: calc(50% - 32px); width: min(42vw, 500px, calc((100dvh - 164px) * .83)); } }
 @media (max-aspect-ratio: 1/1) { #slab { right: auto; left: 50%; top: auto; bottom: calc(max(6px, env(safe-area-inset-bottom)) + 66px); translate: -50% 0; width: min(80vw, 480px, calc((60dvh - 142px) * .83)); } }
 @media (prefers-reduced-motion: no-preference) { #slab { animation: rise .35s cubic-bezier(.2, 1.3, .5, 1); } @keyframes rise { from { transform: translateY(40px) scale(.9); opacity: 0; } } #face text { animation: carve .5s both; } @keyframes carve { from { opacity: 0; } } }

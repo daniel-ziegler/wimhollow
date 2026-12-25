@@ -5,7 +5,7 @@ import { Ruin, THREE, COLORS, V, block, boulder, cyl, ball, ring, lathe, slab, t
 
 const { stones, woods, corals, teals, golds, violets, pinks } = COLORS, PI = Math.PI;
 const GREY = [stones[2], stones[3], stones[3], mix(stones[2], stones[3], .5), stones[4]];
-const BLOOM = [0xe27fa6, 0xd9618f, 0xeda0bd, 0xc94f86];
+const BLOOM = [0xd9a3b4, 0xc98a9e, 0xe6c3c8];
 const MEGALITH = [[-.5, 0], [.5, 0], [.53, .34], [.47, .7], [.5, .84], [.32, .9], [.24, .98], [-.1, 1], [-.36, .96], [-.46, .84], [-.44, .5], [-.52, .3]];
 const round = (w, h, n = 12) => { const r = w / 2, pts = [[-r, 0], [r, 0]]; for (let i = 0; i <= n; i++) pts.push([Math.cos(PI * i / n) * r, h - r + Math.sin(PI * i / n) * r]); return pts; };
 
@@ -41,6 +41,9 @@ function stone(turn) {
   R.vine([[-.52, 3.4, -1.62], [-.55, 2.95, -1.6], [-.48, 2.5, -1.6], [-.55, 2.1, -1.6]], [0, 0, 1], { count: 24, spread: .14 });
   R.ivy(46, (u, v) => ({ p: [2.2 + u * 1, .1 + v * 1.5, -1.68], n: [0, 0, 1] }), { keep: (u, v) => v < .5 - u * .45 });
   R.fallen.push(...R.solids.slice(0, 12)); R.drop(9, 1.8, -1.35, 4.2, 1.3); R.drop(4, -3.2, -1.2, -2, .3); R.worn(.65); R.gone((x, z) => Math.hypot(x - 2.1, z - 1.7) < .7 || Math.hypot(x + 2.2, z - 1.6) < .75 || Math.hypot(x + 1.2, z + .75) < .5); R.floors.forEach(g => put(g, [0, R.between(-.03, .02), 0], [R.between(-.012, .012), 0, R.between(-.012, .012)]));
+  R.pile(2.7, -1, 1.15, .85, 34, GREY); R.pile(-2.6, -.95, .8, .55, 18, GREY); R.pile(3.4, 1.5, .7, .35, 14, GREY); R.pile(-3.3, 2.3, .55, .3, 10, GREY);
+  // a few steps that lead nowhere now
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) if (i < 3 || k) R.add(block(.62, .3 * (i + 1), .42, .05), R.pick(GREY), [-3.55 - k * .64, .15 * (i + 1), .75 - i * .43], [0, R.between(-.04, .04), 0]); R.footing(-4.1, .7, -4.1, -.5, .4); R.footing(-3.5, .7, -3.5, -.5, .4);
   // the tablet, on two steps
   R.floor(block(2.3, .16, 1.7, .04), stones[2], [0, .1, .05]); R.add(block(1.55, .24, .85, .05), stones[3], [0, .28, -.1]);
   const tilt = -.16;
@@ -53,7 +56,7 @@ function stone(turn) {
   for (const [x, z, s] of [[3.3, .6, .5], [2.7, 1.6, .36], [4.1, -.9, .42], [-3.1, 2.7, .4]]) R.rubble(x, z, s, GREY);
   R.moss(3.3, .36, .6, .3, .24); R.moss(-3.1, .27, 2.7, .24, .2);
   R.tablet = { at: [0, 1.2, -.1], size: [1.3, 1.8, .6], stand: [0, 1.5] };
-  return R.build();
+  return R.build({ grow: 1, fade: .15, flip: true });
 }
 
 // ---------------------------------------------------------------- 2. art deco
@@ -109,6 +112,9 @@ function deco(turn) {
   for (const [x, zz, s] of [[2.5, .1, .42], [4.05, .1, .5], [1.35, -.95, .28], [2.2, .45, .24], [4.4, -1.6, .4], [3.4, -1.5, .5], [-1.7, -.95, .3], [-3.5, -.6, .34], [2.95, .55, .22], [.9, -1.0, .2]]) R.rubble(x, zz, s, C); R.worn(.55, { where: (x, y, zz, s) => s.x < 1.2 });
   R.crack([[0, 0], [.12, .5], [-.04, .85], [.14, 1.3], [.04, 1.7]], .09, [-1.72, .1, z + .555]); R.crack([[0, 0], [-.14, -.4], [.02, -.75], [-.1, -1.2]], .08, [-1.2, 3.3, z + .555]); R.crack([[0, 0], [.2, -.6], [.02, -1], [.25, -1.7]], .06, [.2, 2.9, z - .14], [0, 0, 0], mid); R.crack([[0, 0], [.7, .25], [1.1, .1], [1.9, .55], [2.6, .4]], .12, [-3.3, .125, 1.2], [-PI / 2, 0, 0]); R.crack([[0, 0], [-.5, .4], [-.7, .9], [-1.3, 1.2]], .1, [2.9, .165, 1.6], [-PI / 2, 0, 0]);
   R.broke([[-3.8, 1.2], [-3.3, 1.75], [-2.9, 2.0], [-2.3, 1.95], [-1.9, 2.5], [1.2, 2.6], [1.7, 1.9], [2.2, 1.75], [2.6, 1.0], [3.1, .85], [3.4, .1], [3.8, -.3]], { up: 2, floors: true });
+  R.pile(2.3, -.75, 1.0, .9, 30, C); R.pile(-1.75, -.95, .5, .4, 12, C); R.pile(3.9, 1.3, .7, .45, 14, C); R.pile(-3.9, -.9, .6, .4, 12, C);
+  // half of a fluted column across the floor
+  { const k = R.solids.length; for (let i = 0; i < 2; i++) { const len = [1.2, .7][i], u = [0, 1.2][i]; R.add(cyl(.27, .27, len, 12), cream, [u, .4, 0], [0, 0, PI / 2]); for (let j = 0; j < 12; j++) { const a = j / 12 * 2 * PI; R.add(block(len - .04, .055, .055, .01), mid, [u, .4 + Math.cos(a) * .275, Math.sin(a) * .275], [a, 0, 0]); } } R.lean(k, null, [0, 0, 0], [0, .5, 0], [-2.5, 0, .3]); R.footing(-2.9, .5, -1.5, -.25, .32); }
   // the tablet: a stepped panel of black glass and gold
   R.add(block(1.75, .2, .95, .03), cream, [0, .16, .1]); R.add(block(1.4, .2, .7, .03), gold, [0, .34, .1]); R.foot(-.5, .1, .42); R.foot(.5, .1, .42); R.foot(0, .1, .45);
   const step = (w, h, k) => [[-w / 2, 0], [w / 2, 0], [w / 2, h - 2 * k], [w / 2 - k, h - 2 * k], [w / 2 - k, h - k], [w / 2 - 2 * k, h - k], [w / 2 - 2 * k, h], [-w / 2 + 2 * k, h], [-w / 2 + 2 * k, h - k], [-w / 2 + k, h - k], [-w / 2 + k, h - 2 * k], [-w / 2, h - 2 * k]], T = -.16;
@@ -116,7 +122,7 @@ function deco(turn) {
   R.words(0, 1.05, .15, .72, .23, golds[2], [T, 0, 0]);
   for (let i = 0; i < 5; i++) { const a = PI * (i + .5) / 5; R.gleam(new THREE.BoxGeometry(.17, .03, .02), golds[1], [Math.cos(a) * .17, 1.5 + Math.sin(a) * .17, .085], [T, 0, a]); }
   R.tablet = { at: [0, 1.25, .1], size: [1.4, 1.8, .6], stand: [0, 1.75] };
-  return R.build();
+  return R.build({ grow: .85, fade: .5 });
 }
 
 // ---------------------------------------------------------------- 3. the moon observatory
@@ -168,6 +174,7 @@ function moon(turn) {
   R.fallen.push(...R.solids.slice(0, 20)); R.drop(6, 3.5, -2.7, 4.5, -1.7); R.drop(5, 2.4, 1.2, 3.8, 2.4); R.drop(3, -3.9, 1.0, -3.1, 2.1); R.worn(.6, { where: (x, y, z, s) => s.x < 1 });
   R.crack([[0, 0], [.4, .5], [.35, 1], [.9, 1.5], [1.0, 2.1]], .13, [-1.9, .15, 2.4], [-PI / 2, 0, 0]); R.crack([[0, 0], [-.5, .2], [-.8, .7], [-1.5, .8]], .11, [2.6, .15, 1.8], [-PI / 2, 0, 0]);
   R.broke([[-3.6, .8], [-3.0, 1.2], [-2.6, 1.95], [-2.0, 2.05], [-1.6, 2.7], [-1.0, 2.75], [-.6, 3.6], [1.0, 3.6], [1.5, 2.8], [2.0, 2.75], [2.5, 1.7], [3.1, 1.5], [3.6, .7]], { up: 2, floors: true });
+  R.pile(.95, -2.15, .7, .7, 18, pale); R.pile(3.9, .5, .8, .55, 20, pale); R.pile(-3.7, 1.1, .7, .5, 16, pale); R.pile(2.5, 1.9, .55, .35, 12, pale);
   // the tablet: a disc with the phases of the moon around it
   R.add(block(1.3, .34, .8, .05), pale[1], [0, .24, 1.2]); R.foot(-.35, 1.2, .42); R.foot(.35, 1.2, .42);
   const T = -.3, D = [0, 1.06, 1.12], put = (x, y, z) => { const p = V(x, y, z).applyEuler(new THREE.Euler(T, 0, 0)); return [D[0] + p.x, D[1] + p.y, D[2] + p.z]; };
@@ -180,7 +187,7 @@ function moon(turn) {
   R.ivy(80, (u, v) => { const lon = -1.42 + u * .55, p = shell(S - .24, lon, v * .5); return { p, n: [-p[0], 0, -p[2]] }; }, { keep: (u, v) => v < .4 + u * .5 });
   for (const [x, z, s] of [[2.95, 1.75, .42], [3.75, .9, .34], [-3.5, 1.7, .38]]) R.rubble(x, z, s, pale);
   R.tablet = { at: [0, 1.1, 1.2], size: [1.8, 1.8, .7], stand: [0, 2.6] };
-  return R.build();
+  return R.build({ grow: .9, fade: .5, flip: true });
 }
 
 // ---------------------------------------------------------------- 4. the tiled bathhouse
@@ -227,6 +234,7 @@ function bath(turn) {
   for (const [x, zz, s] of [[2.2, -2.2, .4], [-2.4, 2.0, .3], [1.5, -1.1, .22], [4.2, .6, .3], [-2.6, .6, .26]]) R.rubble(x, zz, s, C); R.worn(.6, { where: (x, y, zz, s) => s.x < .9 });
   R.gone((x, zz) => (x > 2.5 && zz > 1.8 && Math.sin(x * 5 + zz * 3) > -.3) || (x < -2.45 && zz > 2.6) || (zz > 4.1 && Math.sin(x * 4) > -.2) || Math.hypot(x - 2.9, zz + .4) < .3 || Math.hypot(x + 1.4, zz - 3.9) < .35 || (zz < -1.4 && x > 2.1) || Math.hypot(x - .6, zz - 4.4) < .5);
   R.crack([[0, 0], [.4, .3], [.5, .8], [1.0, 1.1]], .09, [-2.9, .11, .9], [-PI / 2, 0, 0]); R.crack([[0, 0], [-.1, -.3], [.06, -.5], [-.04, -.8]], .07, [-1.0, 3.2, z + .21]);
+  R.pile(2.75, -1.25, .95, .8, 28, C); R.pile(-2.55, -.95, .5, .4, 10, C); R.pile(3.7, 2.2, .75, .45, 16, C); R.pile(-3.5, 2.6, .55, .35, 10, C);
   // the tablet: a tall tile picture with a pointed top, under the middle arch
   const pointed = (w, h) => { const p = [[-w / 2, 0], [w / 2, 0], [w / 2, h * .6]]; for (let i = 1; i <= 8; i++) { const t = i / 8; p.push([w / 2 * (1 - t ** 1.7), h * (.6 + .4 * Math.sin(t * PI / 2))]); } for (let i = 7; i >= 0; i--) { const t = i / 8; p.push([-w / 2 * (1 - t ** 1.7), h * (.6 + .4 * Math.sin(t * PI / 2))]); } return p; }, T = -.12, Z = -.95;
   R.add(block(1.25, .22, .6, .03), blue[0], [0, .2, Z]); R.foot(-.35, Z, .34); R.foot(.35, Z, .34);
@@ -236,11 +244,11 @@ function bath(turn) {
   // bougainvillea: green leaves with a cloud of pink
   const green = [0x3a8152, 0x67a457, 0x22624c];
   const over1 = (n, colors, size) => { R.ivy(n, (u, v) => ({ p: [-2.95 + u * 1.7, 2.55 + v * 1.05, z + .3], n: [0, .3, 1] }), { colors, size, keep: (u, v) => v > u * .75 - .05 && v > .3 * Math.abs(Math.sin(u * 7)) }); R.ivy(n * .8, (u, v) => ({ p: [-2.9 + u * 2.1, 3.62, z - .28 + v * .56], n: [0, 1, .5] }), { colors, size }); R.ivy(n * .7, (u, v) => ({ p: [-3.28 + v * .45, .2 + u * 1.6, z + .28 + v * .1], n: [-.2, 0, 1] }), { colors, size }); R.ivy(n * .55, (u, v) => ({ p: [-2.83, .5 + v * 1.2, -1.2 + u * 1.7], n: [1, .2, 0] }), { colors, size, keep: (u, v) => v < 1 - u * .5 }); };
-  over1(90, green, .2); over1(120, BLOOM, .17);
-  R.vine([[-1.2, 3.3, z + .3], [-1.05, 2.9, z + .32], [-.9, 2.75, z + .32]], [0, 0, 1], { colors: BLOOM, count: 26, size: .16 });
+  over1(190, green, .2); over1(34, BLOOM, .15);
+  R.vine([[-1.2, 3.3, z + .3], [-1.05, 2.9, z + .32], [-.9, 2.75, z + .32]], [0, 0, 1], { count: 26, size: .18 });
   R.tablet = { at: [0, 1.15, Z], size: [1.3, 1.8, .6], stand: [0, .55] }; R.pool.stand = [-.0, -.32];
   R.tablet.stand = [1.1, -.55]; R.tablet.via = [2.65, -.5];
-  return R.build();
+  return R.build({ grow: .9, fade: .5, flip: true });
 }
 
 // ---------------------------------------------------------------- 5. the sleeping guardian
@@ -292,12 +300,13 @@ function guardian(turn) {
   R.ivy(26, (u, v) => { const a = u * 2 * PI, q = v * .7, p = [Math.sin(q) * Math.cos(a) * 1.52, 3.16 + Math.cos(q) * 1.23, -1 + Math.sin(q) * Math.sin(a) * 1.27]; return { p, n: [p[0], p[1] - 3, p[2] + 1] }; }, { droop: false, colors: [0xfdf6ea, 0xeda0bd, 0xfdf6ea], size: .19 });
   R.ivy(110, (u, v) => { const a = -PI * .95 + u * 1.1, y = .2 + v * 1.9, k = Math.sqrt(Math.max(.1, 1 - ((y - 1.35) / 1.75) ** 2)); return { p: [Math.cos(a) * 1.78 * k * 1, y, -1.3 - Math.sin(a) * 1.42 * k * .4], n: [Math.cos(a), 0, .6] }; }, { keep: (u, v) => Math.sin(u * 7 + v * 4) > -.3 });
   R.vine([[1.2, 2.0, -.3], [1.4, 1.75, -.28], [1.62, 1.5, -.05], [1.68, 1.1, .1]], [.5, 0, 1], { count: 40, spread: .16 });
+  R.pile(2.6, -.35, .95, .7, 26, [body, dark, light]); R.pile(-2.7, -.3, .75, .55, 18, GREY); R.pile(3.3, 1.2, .55, .35, 12, GREY); R.pile(2.6, -2.2, .6, .5, 12, GREY); R.pile(-3.6, -1.6, .7, .6, 14, GREY);
   // the tablet in its lap
   const T = -.24;
   R.add(slab([[-.56, 0], [.56, 0], [.62, .1], [.6, 1.1], [.48, 1.28], [-.4, 1.3], [-.6, 1.14], [-.62, .1]], .2), stones[1], [0, .34, .34], [T, 0, 0]); R.add(slab([[-.48, .1], [.48, .1], [.5, 1.06], [.4, 1.18], [-.36, 1.2], [-.5, 1.06]], .04), stones[4], [0, .34, .55], [T, 0, 0]);
   R.words(0, .98, .43, .68, .23, teals[1], [T, 0, 0]);
   R.tablet = { at: [0, 1, .45], size: [1.4, 1.4, .6], stand: [0, 1.75] };
-  return R.build();
+  return R.build({ grow: .8, fade: .15 });
 }
 
 // ---------------------------------------------------------------- 6. the glasshouse
@@ -341,10 +350,11 @@ function glass(turn) {
   for (let i = 0; i < 6; i++) { const a = i * 1.05; R.add(ball(1, 10, 8), 0xf0634a, [Math.sin(a) * .16, 1.74, -2.35 + Math.cos(a) * .16], [.8, a, 0], [.09, .26, .05]); }
   // vines on the outside
   R.ivy(150, (u, v) => { const t = v * .75, [x, y] = rib(t); return { p: [-x - .05, y, back + .3 + u * 1.9], n: [-1, .5, 0] }; }, { keep: (u, v) => v < 1 - u * .7 });
-  R.ivy(80, (u, v) => { const [x, y] = rib(.15 + v * .85); return { p: [-x + R.between(-.1, .1), y + .06, front + .07], n: [0, .2, 1] }; }); R.ivy(34, (u, v) => { const [x, y] = rib(.2 + v * .8); return { p: [-x + R.between(-.12, .12), y + .08, front + .1], n: [0, .2, 1] }; }, { colors: [0xc3b0ee, 0x8b78d8, 0xf6f2ff], size: .19 });
-  R.vine([[-.2, 3.72, front + .08], [-.35, 3.3, front + .1], [-.28, 2.95, front + .1]], [0, 0, 1], { count: 26, colors: [0xc3b0ee, 0x8b78d8, 0x6d63c6] });
+  R.ivy(80, (u, v) => { const [x, y] = rib(.15 + v * .85); return { p: [-x + R.between(-.1, .1), y + .06, front + .07], n: [0, .2, 1] }; }); R.ivy(34, (u, v) => { const [x, y] = rib(.2 + v * .8); return { p: [-x + R.between(-.12, .12), y + .08, front + .1], n: [0, .2, 1] }; }, { colors: [0xc9c0da, 0xaaa0c4, 0xefeaf2], size: .18 });
+  R.vine([[-.2, 3.72, front + .08], [-.35, 3.3, front + .1], [-.28, 2.95, front + .1]], [0, 0, 1], { count: 26, colors: [0xc9c0da, 0xaaa0c4] });
   R.ivy(50, (u, v) => ({ p: [W + .16, .05 + v * .62, back + .3 + u * 2], n: [1, 0, 0] })); R.ivy(50, (u, v) => ({ p: [-W - .05 + u * .9, .05 + v * .7, front + .16], n: [0, 0, 1] }), { keep: (u, v) => v < .9 - u });
   R.gone((x, zz) => Math.hypot(x - 1.6, zz - .6) < .5 || Math.hypot(x + .9, zz - .9) < .4 || (x > 1.3 && zz > 1) || (x < -1.5 && zz > .9) || Math.hypot(x - .5, zz + 1.3) < .3); for (const [x, zz, s] of [[2.7, -1.0, .22], [2.45, -.55, .26], [3.0, -.5, .2], [2.4, -1.4, .2], [3.3, .2, .22], [2.6, -2.6, .24], [1.0, .3, .16], [-2.6, 1.2, .2]]) R.rubble(x, zz, s, brick); R.worn(.35, { where: (x, y, zz, s) => s.y < .4 });
+  R.pile(2.6, -.9, .85, .6, 30, brick); R.pile(-2.65, .4, .55, .35, 16, brick); R.pile(2.5, -2.7, .6, .45, 16, brick); R.pile(.9, -.5, .4, .25, 10, brick);
   // the tablet: enamel in an iron frame that grows like a plant
   const z = 1.75, T = -.16, frame = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w * .42, 0); s.quadraticCurveTo(0, -h * .05, w * .42, 0); s.bezierCurveTo(w * .62, h * .3, w * .4, h * .55, w * .52, h * .78); s.bezierCurveTo(w * .5, h, w * .2, h * .96, 0, h * 1.07); s.bezierCurveTo(-w * .2, h * .96, -w * .5, h, -w * .52, h * .78); s.bezierCurveTo(-w * .4, h * .55, -w * .62, h * .3, -w * .42, 0); return s; };
   R.floor(cyl(1.05, 1.1, .12, 24), 0xf0e4c4, [0, .04, z]); R.add(cyl(.5, .62, .16, 16), brick[0], [0, .18, z]); R.foot(0, z, .55); for (let i = 0; i < 6; i++) R.bare.push([Math.cos(i) * .7, z + Math.sin(i) * .7, .4]);
@@ -354,7 +364,7 @@ function glass(turn) {
   R.words(0, 1.14, z + .02, .62, .22, 0x2f6e68, [T, 0, 0]);
   R.add(tube([[2.5, .08, 1.1], [2.9, .16, 1.4], [3.2, .3, 1.35], [3.35, .22, 1.05]], .06, 16, 6), iron); for (const [x, zz, s] of [[2.55, .35, .26], [2.95, .75, .2], [2.4, 1.6, .2]]) R.rubble(x, zz, s, brick);
   R.tablet = { at: [0, 1.25, z], size: [1.5, 1.8, .6], stand: [0, 3.1] };
-  return R.build();
+  return R.build({ grow: 1, fade: .5, flip: true });
 }
 
 // The newest come first.
