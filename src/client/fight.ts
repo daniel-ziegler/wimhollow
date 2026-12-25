@@ -129,7 +129,7 @@ export class Fight {
       if (!swing.checked && now - swing.at >= move.contact) {
         swing.checked = true;
         const answers = who === this.game.you ? this.answers : [], imp = this.imps.get(num(answers[0]?.hit)) ?? this.reachable(swing);
-        if (imp && now - imp.hitAt > 120) { this.mark(imp, swing.dir, who, now); this.stop = { left: STOP[imp.hp <= 1 ? 3 : swing.move]!, imp }; }
+        if (imp && now - imp.hitAt > 120) { this.mark(imp, swing.dir, who, now); this.stop = { left: STOP[imp.hp <= move.damage ? 3 : swing.move]!, imp }; }
         this.answers = [];
         for (const answer of answers) this.receive(answer, now);
       }
@@ -191,9 +191,9 @@ export class Fight {
     if (now < over) return null;
     this.wish = null;
     let dir = at && Math.hypot(at.x - position.x, at.z - position.z) > 0.2 ? Math.atan2(at.x - position.x, at.z - position.z) : this.looks.get(you) ?? position.facing;
-    // A little help with aiming. With keys it looks further to the sides.
+    // A little help with aiming. With keys it looks further to the sides, and all around for an imp in reach.
     const imp = this.nearest(position.x, position.z, HELP);
-    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : 1.9)) dir = to; }
+    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + IMP.radius; if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close ? 4 : 1.9)) dir = to; }
     const move = now <= over + HERO.chain ? (last!.move + 1) % WEAPONS[this.weapon].moves.length : 0;
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false });

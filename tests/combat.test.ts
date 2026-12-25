@@ -11,6 +11,7 @@ import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
 
 const SIZE = 60, MID = SIZE / 2;
+const FIST = WEAPONS.fists.moves[0].damage, SWORD = WEAPONS.thorn_sword.moves[0].damage;
 type News = Record<string, Note>;
 
 /** An empty meadow. luck is what random() gives. */
@@ -40,8 +41,12 @@ describe('punches', () => {
     for (const foe of foes) { foe.state = 'tired'; foe.since = m.now; }
     m.adventure.give(ada, { thorn_sword: 1 });
     m.punch(ada, { x: MID + 2, z: MID });
-    expect(foes.map(foe => foe.hp)).toEqual([IMP.hp - 2, IMP.hp - 2]);
+    expect(foes.map(foe => foe.hp)).toEqual([IMP.hp - SWORD, IMP.hp - SWORD]);
     expect(m.news('swing')).toMatchObject([{ weapon: 'thorn_sword' }]);
+  });
+  it('beat an imp with nine punches or three swings of the sword', () => {
+    expect([IMP.hp / FIST, IMP.hp / SWORD]).toEqual([9, 3]);
+    for (const { moves } of Object.values(WEAPONS)) expect(new Set(moves.map(move => move.damage)).size).toBe(1);
   });
   it('hit only what is in front and in reach, and everyone hears the same health', () => {
     const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID, MID + 8), foe = m.imp(MID + 1, MID);
@@ -51,14 +56,14 @@ describe('punches', () => {
     m.run(1000);
     foe.x = ada.x + 1; foe.z = ada.z; foe.trail.length = 0;
     m.punch(ada, foe);
-    expect(foe.hp).toBe(IMP.hp - 1);
+    expect(foe.hp).toBe(IMP.hp - FIST);
     expect(m.news('hit', ada)).toEqual(m.news('hit', ben));
-    expect(m.news('hit')).toMatchObject([{ hit: foe.id, by: ada.id, hp: IMP.hp - 1 }]);
+    expect(m.news('hit')).toMatchObject([{ hit: foe.id, by: ada.id, hp: IMP.hp - FIST }]);
   });
   it('come no faster than the combo allows', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 0.9, MID);
     for (let i = 0; i < 20; i++) m.punch(ada, foe);
-    expect(foe.hp).toBeGreaterThanOrEqual(IMP.hp - 2);
+    expect(foe.hp).toBeGreaterThanOrEqual(IMP.hp - 2 * FIST);
     m.run(3000);
     const before = m.news('swing').length;
     for (let i = 0; i < 40; i++) { m.punch(ada, foe); m.run(50); }
@@ -72,10 +77,10 @@ describe('punches', () => {
     // It leaps away, and the news of that hasn't reached Ada.
     foe.x += 2.5; m.run(100);
     m.punch(ada, { x: MID + 1, z: MID }, seen);
-    expect(foe.hp).toBe(IMP.hp - 1);
+    expect(foe.hp).toBe(IMP.hp - FIST);
     foe.x = MID + 6; m.run(1000); foe.x = MID + 6;
     m.punch(ada, { x: MID + 1, z: MID }, seen);
-    expect(foe.hp).toBe(IMP.hp - 1);
+    expect(foe.hp).toBe(IMP.hp - FIST);
   });
   it.each([{}, { punch: '1', seen: 1 }, { punch: null, seen: 1 }, { punch: 1 }])('ignore %j', ask => {
     const m = meadow(), ada = m.join('Ada');
@@ -85,12 +90,12 @@ describe('punches', () => {
   it('make an imp mad after three in a row, and then it pounces whatever you do', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 0.9, MID);
     for (const wait of [250, 250, 0]) { foe.x = ada.x + 0.9; foe.z = ada.z; m.punch(ada, foe); m.run(wait); }
-    expect(foe).toMatchObject({ hp: IMP.hp - 3, state: 'hurt', mad: true });
+    expect(foe).toMatchObject({ hp: IMP.hp - 3 * FIST, state: 'hurt', mad: true });
     m.run(IMP.hurt + 50);
     expect(foe.state).toBe('wind');
     foe.x = ada.x + 0.9; foe.z = ada.z; foe.trail.length = 0;
     m.punch(ada, foe);
-    expect(foe).toMatchObject({ hp: IMP.hp - 4, state: 'wind' });
+    expect(foe).toMatchObject({ hp: IMP.hp - 4 * FIST, state: 'wind' });
   });
 });
 
@@ -203,17 +208,16 @@ describe('imps', () => {
 
 describe('other enemies', () => {
   it('can be punched, and can hurt people', () => {
-    const m = meadow(), ada = m.join('Ada'), hits: number[] = [], armor: number[] = [], boss = { x: MID + 2, z: MID, radius: 1.2, hit: (_p: Player, damage: number, _dir: number, pierce: number) => { hits.push(damage); armor.push(1 - pierce); } };
+    const m = meadow(), ada = m.join('Ada'), hits: number[][] = [], boss = { x: MID + 2, z: MID, radius: 1.2, hit: (_p: Player, damage: number, _dir: number, stagger: number) => { hits.push([damage, stagger]); } };
     addFoe(m.adventure, boss);
     m.punch(ada, { x: MID - 2, z: MID }); m.run(1000);
     expect(hits).toEqual([]);
     m.punch(ada, boss); m.run(1000);
-    expect(hits).toEqual([1]);
+    expect(hits).toEqual([[FIST, 1]]);
     m.adventure.give(ada, { thorn_sword: 1 }); m.punch(ada, boss); m.run(1000);
-    expect(hits).toEqual([1, 2]);
-    expect(armor).toEqual([1, 0]);
+    expect(hits).toEqual([[FIST, 1], [SWORD, 5]]);
     removeFoe(m.adventure, boss); m.punch(ada, boss);
-    expect(hits).toEqual([1, 2]);
+    expect(hits).toEqual([[FIST, 1], [SWORD, 5]]);
     expect(hurtPlayer(m.adventure, ada, 2, Math.PI / 2, 1)).toBe(true);
     expect(ada.x).toBeCloseTo(MID + 1, 1);
     expect(hurtPlayer(m.adventure, ada, 2, 0)).toBe(false);
