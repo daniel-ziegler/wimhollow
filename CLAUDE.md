@@ -49,8 +49,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | Growing gem plants | `plants.ts` | `plants.ts` | |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
-| Lantern, walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
-| Attack on the lantern | `waves.ts` | `waves.ts` | `waves.ts` |
+| Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
+| Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Bag and recipe card | (in the base) | | `bag.ts` |
 

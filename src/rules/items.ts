@@ -15,7 +15,8 @@ export const ITEMS = {
   glowcap: { name: 'Glowcap' },
   chest_key: { name: 'Chest key' },
   spark: { name: 'Spark' },
-  ember_lantern: { name: 'Ember Lantern', use: 'Place' },
+  /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
+  builders_wand: { name: 'Builder’s Wand' },
   thorn_sword: { name: 'Thorn Sword' },
 } as const satisfies Record<string, ItemInfo>;
 
@@ -33,7 +34,7 @@ export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id
 export interface Recipe { makes: ItemId; needs: Items }
 /** The whole group learns recipes together. Never rename an id, because saves hold it. */
 export const RECIPES = {
-  ember_lantern: { makes: 'ember_lantern', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
+  builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
   thorn_sword: { makes: 'thorn_sword', needs: { branch: 2, thistle_tuft: 1, glowcap: 1 } },
 } as const satisfies Record<string, Recipe>;
 
