@@ -20,6 +20,8 @@ export interface Wild {
   hollow?(x: number, z: number): number;
   /** Its middle. */
   hollowAt?: { readonly x: number; readonly z: number };
+  /** Where the path is made of flat stones, from 0 to 1. Its edge is at a half. Only for looks. */
+  stony?(x: number, z: number): number;
   /** Ground that is bare by itself, from 0 to 1. Its edge is at a half. */
   bare?(x: number, z: number): number;
   /** What stands in one chunk. */
