@@ -1,0 +1,43 @@
+// Things in the prototype world that remember something: a chest that is open, a plant that has grown.
+// (objects.ts is older and simpler: decorations that people place, with nothing to remember.)
+
+/** Small and flat, because all of it is sent and saved each time it changes. */
+export type ThingState = Record<string, string | number | boolean>;
+/** x and z are anywhere on the land, not only whole tiles. The middle of a tile is at .5. */
+export interface Thing { id: number; kind: ThingKind; x: number; z: number; state: ThingState }
+
+export interface ThingInfo {
+  name: string;
+  /** How far from its middle it stops people, in tiles, at most 1. 0 lets them walk through. */
+  radius: number | ((state: ThingState) => number);
+  /** What a new one starts with. Older saved things also get any field added here later. */
+  state: ThingState;
+  /** The word on the Use button, or null when it can't be used right now. Leave it out if it never can. */
+  use?(state: ThingState): string | null;
+}
+
+/**
+ * To add one: add it here, then give it a shape in its feature's file in src/client/view/features/.
+ * A `turn` in the state turns it by that many quarter turns. Never rename a kind, because saves hold it.
+ */
+export const THINGS = {
+  chest: { name: 'Chest', radius: 0.45, state: { open: false }, use: s => (s.open ? null : 'Open') },
+  /** Any item lying in the world. */
+  pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false }, use: s => (s.gone ? null : 'Take') },
+  /** Stages 0, 1 and 2 are growing. 3 is ready to pick. */
+  gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
+  workbench: { name: 'Workbench', radius: 0.55, state: {}, use: () => 'Craft' },
+  ember_lantern: { name: 'Ember Lantern', radius: 0.3, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
+  wall: { name: 'Wall', radius: 0.5, state: { turn: 0 } },
+  floor: { name: 'Floor', radius: 0, state: {} },
+  door: { name: 'Door', radius: s => (s.open ? 0 : 0.5), state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  /** The example. See features/testing.ts. */
+  test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
+} as const satisfies Record<string, ThingInfo>;
+
+export type ThingKind = keyof typeof THINGS;
+export const isThingKind = (value: unknown): value is ThingKind => typeof value === 'string' && Object.hasOwn(THINGS, value);
+export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
+export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
+/** The word for using it now, or null. */
+export const useWord = ({ kind, state }: Thing) => thingInfo(kind).use?.(state) ?? null;

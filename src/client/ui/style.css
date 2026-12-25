@@ -36,3 +36,11 @@ button:disabled { opacity: .55; cursor: default; }
 #lab .row { display: flex; align-items: center; gap: .6rem; }
 #lab .row input { width: 1.4rem; min-height: 1.4rem; accent-color: #f2b63d; }
 @media (max-width: 480px) { #tools:has(button:nth-child(5)) { gap: .1rem; } #tools:has(button:nth-child(5)) button { min-width: 0; padding: .3rem .55rem; font-size: .84rem; } }
+
+#use { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 7.5rem); min-height: 3.6rem; padding: .5rem 1.3rem; border-radius: 1.8rem; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; }
+#side { position: absolute; top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); left: max(.8rem, env(safe-area-inset-left)); display: grid; justify-items: start; gap: .5rem; pointer-events: none; }
+#side > * { pointer-events: auto; }
+#side button { min-height: 2.75rem; font-size: .88rem; }
+.panel { width: min(17rem, calc(100vw - 1.6rem)); max-height: calc(50dvh - 6rem); overflow: auto; display: flex; flex-wrap: wrap; gap: .4rem; padding: .7rem; border-radius: 1rem; background: rgb(24 28 52 / .92); }
+.panel p { margin: 0; width: 100%; font-size: .88rem; }
+.panel button[aria-pressed="true"] { outline: 3px solid #8ff5df; }

@@ -1,6 +1,7 @@
 // What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
+import type { Items, RecipeId } from '../rules/items';
 import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
@@ -21,6 +22,9 @@ export class Game {
   land: Land;
   readonly people = new Map<number, Person>();
   you = 0;
+  /** Yours. Only in worlds with the prototype's features, like the recipes that the group knows. */
+  bag: Readonly<Items> = {};
+  readonly recipes = new Set<RecipeId>();
 
   /** Where your own steps have taken you, ahead of the server. */
   private body: Body = { x: 0, z: 0, facing: 0 };
@@ -51,6 +55,10 @@ export class Game {
         // An older world may stand on older land than new ones do.
         if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); }
         this.land = new Land(this.map, m.objects, m.wild);
+        for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
+        this.bag = m.adventure?.bag ?? {};
+        this.recipes.clear();
+        for (const recipe of m.adventure?.recipes ?? []) this.recipes.add(recipe);
         this.people.clear();
         this.you = m.you;
         this.clock = m.tick - now / STEP_MS;
@@ -82,7 +90,11 @@ export class Game {
       case 'removed': this.land.delete(m.id); break;
       case 'felled': this.land.felled.add(m.id); break;
       case 'cleared': for (const bits of m.chunks) this.land.cleared.set(bits[0], bits); break;
-      case 'refused': break;
+      case 'thing': this.land.putThing(m.thing); break;
+      case 'thingGone': this.land.deleteThing(m.id); break;
+      case 'bag': this.bag = m.bag; break;
+      case 'learned': this.recipes.add(m.recipe); break;
+      case 'refused': case 'say': case 'news': break;
     }
   }
 

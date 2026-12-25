@@ -1,0 +1,26 @@
+import type { Adventure } from '../adventure';
+import type { ItemId } from '../items';
+import type { Thing, ThingKind } from '../things';
+import type { Player } from '../world';
+
+/**
+ * One feature's rules. They run on the server, or in the page with &alone. Leave out what you don't need.
+ * Change the world only through the Adventure: it saves and tells everyone by itself.
+ */
+export interface Feature {
+  /** Runs each time the world starts, before anyone is in it. Things are saved, so add yours only if they aren't there yet. */
+  open?(adventure: Adventure): void;
+  /** Runs 20 times a second while anyone plays. Keep it quick. */
+  step?(adventure: Adventure): void;
+  /** Someone arrived. Send them your news here, such as where the enemies are. */
+  joined?(adventure: Adventure, player: Player): void;
+  left?(adventure: Adventure, player: Player): void;
+  /** Someone pressed Use on one of your things. They are close enough, and its use() in things.ts gave a word. */
+  use?: { readonly [K in ThingKind]?: (adventure: Adventure, player: Player, thing: Thing) => void };
+  /** Someone used an item from their bag on the ground. They have one and are close enough. Taking it is up to you. */
+  useItem?: { readonly [I in ItemId]?: (adventure: Adventure, player: Player, spot: { x: number; z: number }) => void };
+  /** Your own message from the browser, for anything that Use can't say. It can hold anything at all, so check every field. */
+  ask?(adventure: Adventure, player: Player, ask: Readonly<Record<string, unknown>>): void;
+  /** Only in test worlds. */
+  testing?: true;
+}

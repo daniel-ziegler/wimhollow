@@ -1,4 +1,4 @@
-import { isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
@@ -6,6 +6,7 @@ import { Alone } from './alone';
 import { Connection, type Ending } from './connection';
 import { Game } from './game';
 import { Input } from './input';
+import { Adventuring } from './adventuring';
 import { Door } from './ui/door';
 import { Hud } from './ui/hud';
 import { Lab } from './ui/lab';
@@ -32,8 +33,13 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 
 const game = new Game(WORLDS[world], message => connection?.send(message) ?? false);
 const view = new View(canvas, document.getElementById('labels')!, game.land);
-const hud = new Hud(view.forest !== null);
-const lab = view.forest && new Lab(view, game.land.map.spawn);
+const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
+  send: message => { if (online) connection?.send(message); },
+  say: text => hud.notice(text),
+  dropTool: () => hud.choose(null),
+}) : null;
+const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring);
+const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 
 if (alone) {
   document.getElementById('door')!.hidden = true;
@@ -54,6 +60,7 @@ if (alone) {
 
 function receive(message: ServerMessage) {
   game.receive(message, performance.now());
+  adventuring?.receive(message);
   switch (message.t) {
     case 'welcome': if (!alone) void reloadIfUpdated(); online = true; hud.notice(''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
@@ -62,7 +69,8 @@ function receive(message: ServerMessage) {
     case 'felled': view.forest?.felled(message.id); break;
     case 'cleared': view.forest?.cleared(message.chunks); break;
     case 'refused': hud.notice(REFUSALS[message.why]); break;
-    case 'tick': break;
+    case 'say': hud.notice(message.text); break;
+    case 'tick': case 'thing': case 'thingGone': case 'bag': case 'learned': case 'news': break;
   }
 }
 /** After an update everyone reconnects, still running the old page. Fetch the new one, once. */
@@ -82,9 +90,10 @@ const input = new Input({
   ground: (x, y) => view.ground(x, y),
   zoom: factor => view.zoom(factor),
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
-  key: code => { if (online) hud.key(code); },
+  key: code => { if (online && !adventuring?.key(code)) hud.key(code); },
   tap(x, z) {
-    if (!hud.tool || !online) return false;
+    if (!online) return false;
+    if (!hud.tool) return adventuring?.tap(x, z) ?? false;
     const tx = Math.floor(x), tz = Math.floor(z), there = game.land.objectAt(tx, tz);
     if (hud.tool === 'chop') {
       const from = game.position, tree = view.forest?.pick({ x, z });
@@ -121,6 +130,7 @@ view.renderer.setAnimationLoop(() => {
   last = now;
   game.advance(now, elapsed, () => (online ? input.direction(game.position) : null));
   view.objects.preview(preview());
+  adventuring?.frame(now, elapsed, online);
   if (view.forest) {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);

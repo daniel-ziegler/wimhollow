@@ -1,0 +1,165 @@
+// The shared base of the prototype: bags, recipes, things with a state, and the Use button.
+// Each feature adds its own part in features/. This file only connects them, and knows nothing about any of them.
+import { USE_REACH, USE_SLACK } from './config';
+import { FEATURES, type Feature, type FeatureName } from './features';
+import { holds, listItems, type ItemId, type Items, type RecipeId } from './items';
+import type { Land } from './land';
+import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
+import { thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
+import type { Player, World } from './world';
+
+export type Note = string | number | boolean | null | Note[] | { [key: string]: Note };
+/** Everything about the adventure that outlasts a restart. */
+export interface SavedAdventure {
+  things: Thing[]; nextThing: number;
+  bags: [player: string, item: ItemId, count: number][];
+  recipes: RecipeId[];
+  notes: [key: string, value: Note][];
+}
+export const NEW_ADVENTURE: SavedAdventure = { things: [], nextThing: 1, bags: [], recipes: [], notes: [] };
+
+/** What the adventure needs from whoever runs it. */
+export interface Host {
+  now(): number; // milliseconds since 1970
+  random(): number; // 0 to 1
+  /** Sends to one player, or to everyone. */
+  tell(message: ServerMessage, to?: Player): void;
+  /** Each of these is written down at once. */
+  keep: {
+    thing(thing: Thing): void;
+    thingGone(id: number): void;
+    bag(player: string, item: ItemId, count: number): void;
+    recipe(recipe: RecipeId): void;
+    note(key: string, value: Note): void;
+  };
+}
+
+export class Adventure {
+  private readonly bags = new Map<string, Items>();
+  private readonly recipes: Set<RecipeId>;
+  private readonly notes: Map<string, Note>;
+  private readonly features: readonly Feature[];
+  private nextThing: number;
+
+  /** testing: whether to add the tools that hand out anything. */
+  constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, testing: boolean) {
+    for (const thing of saved.things) this.land.putThing(thing);
+    for (const [player, item, count] of saved.bags) this.bags.set(player, { ...this.bags.get(player), [item]: count });
+    this.recipes = new Set(saved.recipes);
+    this.notes = new Map(saved.notes);
+    this.nextThing = saved.nextThing;
+    this.features = Object.values<Feature>(FEATURES).filter(f => testing || !f.testing);
+    for (const feature of this.features) feature.open?.(this);
+  }
+
+  // ---- for features ----
+  /** The time in milliseconds. It goes on while nobody plays, so plants can grow overnight. */
+  get now() { return this.host.now(); }
+  /** 0 to 1, like Math.random, which rules may not use. */
+  random() { return this.host.random(); }
+  get land(): Land { return this.world.land; }
+  get players(): ReadonlyMap<number, Player> { return this.world.players; }
+  get things(): ReadonlyMap<number, Thing> { return this.land.things; }
+  thingsOf(kind: ThingKind): Thing[] { return [...this.things.values()].filter(t => t.kind === kind); }
+  /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */
+  key(player: Player) { return nameKey(player.name); }
+
+  bag(player: Player): Readonly<Items> { return this.bags.get(this.key(player)) ?? {}; }
+  /** With take(), the only way that a bag changes. */
+  give(player: Player, items: Items) { this.changeBag(player, items, 1); }
+  /** Takes all of it and returns true, or takes nothing and returns false. */
+  take(player: Player, items: Items): boolean {
+    if (!holds(this.bag(player), items)) return false;
+    this.changeBag(player, items, -1);
+    return true;
+  }
+  private changeBag(player: Player, items: Items, sign: 1 | -1) {
+    const key = this.key(player), bag = { ...this.bag(player) }, changes = listItems(items);
+    for (const [item, count] of changes) {
+      if (!Number.isSafeInteger(count)) throw new Error(`Can't move ${count} of ${item}`);
+      const left = (bag[item] ?? 0) + sign * count;
+      if (left > 0) bag[item] = left; else delete bag[item];
+      this.host.keep.bag(key, item, left);
+    }
+    if (!changes.length) return;
+    this.bags.set(key, bag);
+    this.host.tell({ t: 'bag', bag }, player);
+  }
+
+  knows(recipe: RecipeId) { return this.recipes.has(recipe); }
+  /** Teaches everyone. Returns false if they knew it already. */
+  learn(recipe: RecipeId): boolean {
+    if (this.recipes.has(recipe)) return false;
+    this.recipes.add(recipe);
+    this.host.keep.recipe(recipe);
+    this.host.tell({ t: 'learned', recipe });
+    return true;
+  }
+
+  /** Puts a new thing in the world, saved and shown to everyone. Check the spot first, for example with land.isFree. */
+  add(kind: ThingKind, x: number, z: number, state: ThingState = {}): Thing {
+    const thing: Thing = { id: this.nextThing++, kind, x, z, state: { ...thingInfo(kind).state, ...state } };
+    this.land.putThing(thing);
+    this.shareThing(thing);
+    return thing;
+  }
+  /** Changes some of a thing's state. Each call is saved and sent, so call it when something happens and not on every step. */
+  change(thing: Thing, state: ThingState) {
+    if (!this.things.has(thing.id)) return;
+    Object.assign(thing.state, state);
+    this.shareThing(thing);
+  }
+  remove(thing: Thing) {
+    if (!this.things.has(thing.id)) return;
+    this.land.deleteThing(thing.id);
+    this.host.keep.thingGone(thing.id);
+    this.host.tell({ t: 'thingGone', id: thing.id });
+  }
+  private shareThing(thing: Thing) {
+    this.host.keep.thing(thing);
+    this.host.tell({ t: 'thing', thing });
+  }
+
+  /** Anything else a feature has to remember. Start the key with the feature's name, like `combat:kills:${key(player)}`. */
+  remember(key: string, value: Note) { this.notes.set(key, value); this.host.keep.note(key, value); }
+  recall(key: string): Note | undefined { return this.notes.get(key); }
+
+  /** Shows one person a short message. */
+  say(player: Player, text: string) { this.host.tell({ t: 'say', text }, player); }
+  /** Sends your feature's own message to its files in the browser: to one player, or to everyone. Not saved. */
+  news(feature: FeatureName, news: Note, to?: Player) { this.host.tell({ t: 'news', feature, news }, to); }
+  /** Puts someone somewhere else at once, or as near as there is room. */
+  moveTo(player: Player, x: number, z: number) { this.world.moveTo(player, x, z); }
+
+  // ---- for whoever runs the world ----
+  /** What someone needs to know when they arrive. */
+  welcome(player: Player) { return { things: [...this.things.values()], bag: this.bag(player), recipes: [...this.recipes] }; }
+  /** Call after the welcome is sent. */
+  joined(player: Player) { for (const feature of this.features) feature.joined?.(this, player); }
+  left(player: Player) { for (const feature of this.features) feature.left?.(this, player); }
+  step() { for (const feature of this.features) feature.step?.(this); }
+
+  receive(player: Player, message: Extract<ClientMessage, { t: 'use' | 'useItem' | 'ask' }>) {
+    switch (message.t) {
+      case 'use': {
+        const thing = this.things.get(message.id);
+        // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
+        if (!thing || useWord(thing) === null || Math.hypot(thing.x - player.x, thing.z - player.z) > USE_REACH + USE_SLACK) return;
+        for (const feature of this.features) feature.use?.[thing.kind]?.(this, player, thing);
+        break;
+      }
+      case 'useItem': {
+        const { item, x, z } = message;
+        if (!holds(this.bag(player), { [item]: 1 })) return;
+        if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
+        for (const feature of this.features) feature.useItem?.[item]?.(this, player, { x, z });
+        break;
+      }
+      case 'ask': {
+        const feature: Feature = FEATURES[message.feature];
+        if (this.features.includes(feature)) feature.ask?.(this, player, message.ask);
+        break;
+      }
+    }
+  }
+}

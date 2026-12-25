@@ -2,6 +2,7 @@ import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from './config';
 import { CHUNK } from './forest';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
+import { solidRadius, type Thing } from './things';
 
 export interface Body { x: number; z: number; facing: number }
 /** Which way to walk for one step. Length 0 to 1. */
@@ -23,6 +24,9 @@ const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 export class Land {
   readonly objects = new Map<number, PlacedObject>();
   private readonly byTile = new Map<number, PlacedObject>();
+  /** Only in worlds with the prototype's features. */
+  readonly things = new Map<number, Thing>();
+  private readonly thingsByTile = new Map<number, Thing[]>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
 
   readonly felled = new Set<number>();
@@ -52,6 +56,22 @@ export class Land {
     if (!object) return;
     this.objects.delete(id);
     this.byTile.delete(this.key(object.x, object.z));
+  }
+
+  /** Adds a thing, or replaces the one with the same number. */
+  putThing(thing: Thing) {
+    this.deleteThing(thing.id);
+    this.things.set(thing.id, thing);
+    const key = this.key(Math.floor(thing.x), Math.floor(thing.z));
+    this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]);
+  }
+
+  deleteThing(id: number) {
+    const thing = this.things.get(id);
+    if (!thing) return;
+    this.things.delete(id);
+    const key = this.key(Math.floor(thing.x), Math.floor(thing.z)), rest = this.thingsByTile.get(key)!.filter(t => t !== thing);
+    if (rest.length) this.thingsByTile.set(key, rest); else this.thingsByTile.delete(key);
   }
 
   /** Trees, rocks and so on that still stand on a tile. */
@@ -87,6 +107,10 @@ export class Land {
       for (const item of this.sceneryByTile.get(this.key(tx, tz)) ?? []) if (!this.felled.has(item.id)) yield item;
       const object = this.objectAt(tx, tz);
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
+      for (const thing of this.thingsByTile.get(this.key(tx, tz)) ?? []) {
+        const radius = solidRadius(thing);
+        if (radius > 0) yield { x: thing.x, z: thing.z, radius };
+      }
     }
   }
 

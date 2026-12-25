@@ -8,6 +8,7 @@ import { ValleyView, type LandView } from './land';
 import { ObjectsView } from './objects';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
+import { ThingsView } from './things';
 
 const DISTANCE = 60, SHADOW_REACH = 17;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
@@ -15,6 +16,7 @@ const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 export class View {
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
+  readonly things = new ThingsView();
   private readonly people: PeopleView;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
@@ -39,7 +41,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.normalBias = 0.04;
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
-    this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.people.group);
+    this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group);
     this.showLand(land);
     this.focus.set(land.map.spawn.x, 0, land.map.spawn.z);
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -103,6 +105,7 @@ export class View {
     this.sun.target.position.set(Math.round(this.focus.x), 0, Math.round(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
+    if (game) this.things.frame(game.land.things.values(), now / 1000);
     if (game) this.people.update(game.people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     const others = [...(game?.people.values() ?? [])].map(p => p.shown);
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));

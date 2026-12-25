@@ -2,6 +2,7 @@ import { MAX_OBJECTS, PLAYER_RADIUS, REACH, STEP_MS, STEPS_PER_MESSAGE } from '.
 import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
+import { solidRadius } from './things';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
 
@@ -30,6 +31,10 @@ export function whyNotPlace(land: Land, from: Body, kind: ObjectKind, tx: number
   if (land.objectAt(tx, tz)) return 'taken';
   for (let z0 = tz - 1; z0 <= tz + 1; z0++) for (let x0 = tx - 1; x0 <= tx + 1; x0++)
     if (land.standing(x0, z0).some(s => Math.hypot(s.x - x, s.z - z) < s.radius + radius)) return 'taken';
+  for (const thing of land.things.values()) {
+    const solid = solidRadius(thing);
+    if (solid > 0 && Math.hypot(thing.x - x, thing.z - z) < solid + radius) return 'taken';
+  }
   for (const body of people) if (Math.hypot(body.x - x, body.z - z) < radius + PLAYER_RADIUS) return 'someone';
   if (land.objects.size >= MAX_OBJECTS) return 'full';
   return null;
@@ -41,6 +46,7 @@ export class World {
   readonly players = new Map<number, Player>();
   /** Empty where the land isn't wild. */
   private readonly choppable = new Map<number, Scenery>();
+  private readonly jumped = new Set<Player>();
   tick = 0;
   private nextPlayer = 1;
 
@@ -57,6 +63,15 @@ export class World {
   }
 
   leave(id: number) { this.players.delete(id); }
+
+  /** Puts someone somewhere else at once, or as near as there is room. */
+  moveTo(player: Player, x: number, z: number) {
+    Object.assign(player, this.land.nearestFree(x, z));
+    // Forget steps meant for the old place.
+    player.queue.length = 0;
+    player.ack = player.received;
+    this.jumped.add(player);
+  }
 
   /** Queues steps from a player's browser. Steps already seen are skipped. */
   receive(player: Player, seq: number, moves: Move[]) {
@@ -80,8 +95,10 @@ export class World {
         player.credit--;
         took++;
       }
-      if (took) { player.ack = player.received - player.queue.length; moved.push(player); }
+      if (took) player.ack = player.received - player.queue.length;
+      if (took || this.jumped.has(player)) moved.push(player);
     }
+    this.jumped.clear();
     return moved;
   }
 
