@@ -8,7 +8,7 @@ import type { Database, Save } from './save';
 import type { WildSave } from './wild-save';
 
 /** Which land may follow which. The new one has to keep the numbers of every tree, bush and rock that it shares with the old one. */
-const MOVES: { readonly [From in LandName]?: LandName } = { 'forest-1': 'forest-2' };
+const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3'], 'forest-2': ['forest-3'] };
 const AROUND = 1.2; // tiles kept free of trees and bushes around what people built
 
 /**
@@ -17,14 +17,14 @@ const AROUND = 1.2; // tiles kept free of trees and bushes around what people bu
  */
 export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave) {
   const from = wild.land;
-  if (from === to || MOVES[from] !== to) return;
+  if (from === to || !MOVES[from]?.includes(to)) return;
   try {
     db.together(() => {
       const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), things = adventure?.load().things ?? [], shared = new Set(before.scenery.map(s => s.id));
       const old = new Land(before, objects, wild.changes());
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup')];
       for (const s of map.scenery)
-        if (!shared.has(s.id) && (s.kind === 'hollowtree' || s.kind === 'bush') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < s.radius + AROUND)) wild.fell(s.id);
+        if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < s.radius + AROUND)) wild.fell(s.id);
       const land = new Land(map, objects, wild.changes());
       for (const thing of things)
         // What stood close to a tree already stays there. Only what the new land gets in the way of has to go.

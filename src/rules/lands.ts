@@ -1,5 +1,6 @@
 // Which worlds exist, and the land each one is made of.
 import { forest } from './forest';
+import { withClearing } from './grove-land';
 import { withHollow } from './hollow';
 import { valley, type WorldMap } from './map';
 
@@ -9,6 +10,8 @@ export const LANDS = {
   'forest-1': () => forest(20261225),
   /** The same forest with the Mushroom Hollow south-east of the start. */
   'forest-2': () => withHollow(forest(20261225)),
+  /** That forest with a clearing among dense trees, where the last fence garden lies. */
+  'forest-3': () => withClearing(withHollow(forest(20261225))),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
