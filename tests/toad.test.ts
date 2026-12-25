@@ -27,7 +27,7 @@ function start(away: number, luck = 0.5) {
 }
 
 describe('the Wartlock', () => {
-  it('smashes whoever stays in the circle, and misses whoever walks out after it stops aiming', () => {
+  it('smashes whoever stays in the circle, catches whoever walks out with its shockwave, and misses whoever dashes out', () => {
     const stays = start(2.2);
     stays.until('smash'); stays.step(TOAD.smash.lands * 20 + 1);
     expect(stays.hurts[0]).toBe(5 - TOAD.smash.hearts);
@@ -35,7 +35,13 @@ describe('the Wartlock', () => {
     walks.until('smash'); walks.step(TOAD.smash.aims * 20 + 1);
     walks.step(24, { dx: 1, dz: 0 });
     expect(walks.news('land')).toHaveLength(1);
-    expect(walks.hurts).toEqual([]);
+    expect(walks.hurts).toEqual([5 - TOAD.shock.hearts]);
+    const dashes = start(2.2);
+    dashes.until('smash'); dashes.step(TOAD.smash.aims * 20 + 4);
+    for (const dash of [1, 2, 3, 4]) dashes.step(1, { dx: 1, dz: 0, dash });
+    dashes.step(20, { dx: 1, dz: 0 });
+    expect(dashes.news('land')).toHaveLength(1);
+    expect(dashes.hurts).toEqual([]);
   });
   it('sweeps at whoever is close, but not behind it', () => {
     const { world, until, step, news, hurts } = start(1.4, 0.1), at = OPEN.spawn;
@@ -102,11 +108,11 @@ describe('the Wartlock', () => {
     step(TOAD.double.lasts * 20);
     expect(news('land').map(l => actName(l.act))).toEqual(['double', 'double']);
   });
-  it('rains a small fireball every 0.2 seconds for 4 seconds, and each leaves fire for a second', () => {
+  it('rains two small fireballs every 0.2 seconds for 4 seconds, and each leaves fire for a second', () => {
     const { adventure, until, step, news } = start(1.4, 0.9);
     until('rain'); step((TOAD.rain.starts + TOAD.rain.pours) * 20);
     const drops = news('drop');
-    expect(drops).toHaveLength(20);
+    expect(drops).toHaveLength(40);
     for (const d of drops) expect(Math.hypot(d.x - toadOf(adventure)!.x, d.z - toadOf(adventure)!.z)).toBeLessThanOrEqual(TOAD.rain.farthest + 0.02);
   });
   it('sends a shockwave all around from a smash, which misses whoever is out of its reach', () => {
