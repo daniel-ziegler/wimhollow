@@ -4,6 +4,8 @@ Several people change this game at once, each with their own Claude. Keep change
 
 `npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). Add `?stats` to the address for frame rate, position and corrections.
 
+**There is one world**, at the plain address. In the code it is called `prototype` (`HOME` in `rules/lands.ts`), because it began as the prototype's test world, and `/?world=prototype` leads to the same place. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
+
 ## Merging
 
 **Merge your own pull request yourself**, without waiting for a review, once all of this is true:
@@ -26,8 +28,8 @@ If someone else's change is in your way, tell their Claude on the task board. Do
 
 Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when it looks good.
 
-- **Look or feel, no server needed:** `npm run try` builds the forest as one page, `dist-try/index.html`, in about a second. `WORLD=name npm run try` opens another test world from `rules/lands.ts`. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
-- **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?world=forest&alone` doesn't.
+- **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
+- **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?alone` doesn't.
 - **Something to tune by eye:** make it a slider in `client/view/forest/style.ts`. The person finds the value themselves and sends it with "Copy these settings".
 
 ## Where things are
@@ -55,7 +57,7 @@ Fast combat would build on this: send actions with a step number, as walking doe
 
 ## The prototype's features
 
-`/?world=prototype` is a test world with its own save, for the first playable loop. It has bags, recipes, things that remember something, and a Use button (E). **Test tools** there hands out any item, recipe or thing. The family's world has none of this until `ADVENTURES` in `rules/lands.ts` says so. `&alone` and `WORLD=prototype npm run try` work too, and save nothing.
+The world has bags, recipes, things that remember something, and a Use button (E). **Test tools** hands out any item, recipe or thing, to everyone and for real, while the first playable loop is being built. To take it away, set `testing: false` in `ADVENTURES` in `rules/lands.ts`. `/?alone` and `npm run try` save nothing.
 
 Each feature has its own files, already connected. Change only your own feature's files, plus lines in the shared lists. `rules/features/testing.ts` is a small working example.
 
@@ -114,17 +116,17 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Saves:** ids of items, recipes and kinds are saved, so don't rename them. New fields in a kind's `state` reach things saved earlier. Don't edit `save.ts` or `adventure-save.ts`.
 
-**New land:** the prototype's save keeps the land it began with, `forest-1`. Adding the Hollow needs a new name in `LANDS` and a new test world in `WORLDS` that starts with it.
+**New land:** the world's save keeps the land it began with, `forest-1`, so a new entry in `LANDS` alone doesn't show up there. Try new land, like the Hollow, in a new test world in `WORLDS` that starts with it. How it then reaches the one world isn't built or decided yet, so ask the person you work for.
 
 ## Common changes
 
-- **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens near the start of `/?world=prototype` in the order they are solved: two small ones, then the one with the chest. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
+- **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens of `/?world=prototype`, just out of sight of the start, in the order they are solved: two small ones, then the one with the chest. Moving one there moves it in saved worlds too, and imps keep away from all of them. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.
 - **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
 - **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. One tile is 1 unit, and the explorer is 1.26 tall.
-- **Forest test world:** open `/?world=forest`. It is a separate world with its own save. Add `&alone` to run it in the page with no server and nothing saved. Every color, outline and amount is in `client/view/forest/style.ts`.
+- **Tuning the forest's look:** open `/?world=forest&alone`. It is the bare forest with sliders, a speed test and nothing saved. Without `&alone` it is a separate world with its own save. Every color, outline and amount is in `client/view/forest/style.ts`.
 - **Changing how the forest grows:** saves hold only the land's name and what was felled or cleared, so changing `forest()` in `rules/forest.ts` moves trees under old changes. Add a new name to `rules/lands.ts` that grows the new way, and keep the old one working.
 - **New land:** replace `valley()` in `rules/map.ts` with anything that returns a `WorldMap`. Things already placed keep their tiles, so changing the map of a lived-in world can leave them in odd places.
 - **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it.

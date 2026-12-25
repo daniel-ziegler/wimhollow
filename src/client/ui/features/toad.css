@@ -2,6 +2,9 @@
 #toad-bar strong { display: block; font-size: 1rem; }
 #toad-bar div { height: .7rem; border-radius: .4rem; background: rgb(255 248 228 / .22); overflow: hidden; }
 #toad-bar i { display: block; height: 100%; border-radius: .4rem; background: #c94f86; transition: width .15s; }
+#toad-bar .health { position: relative; }
+#toad-bar .health i { position: absolute; inset: 0 auto 0 0; }
+#toad-bar .health b { position: absolute; inset: 0 auto 0 0; border-radius: .4rem; background: #fff3c0; transition: width .35s .3s; }
 #toad-bar .stagger { height: .35rem; margin-top: .25rem; }
 #toad-bar .stagger i { background: #ffdf86; }
 /* Nobody hits it, so the bar drains: pale, with nothing going on. */

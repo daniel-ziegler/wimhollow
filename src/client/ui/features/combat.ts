@@ -57,7 +57,7 @@ export const combat: StartScreen = app => {
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         sounds.play(h, app.game);
-        if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 0.8 }, { opacity: 0 }], 420);
+        if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       hearts.frame(fight.health, fight.most, now, Math.min(100, now - last));
       last = now;

@@ -5,10 +5,12 @@ import { side, type StartScreen } from './screen';
 
 export const toad: StartScreen = app => {
   const bar = document.createElement('div');
-  bar.id = 'toad-bar'; bar.hidden = true; bar.innerHTML = '<strong>The Wartlock</strong><div><i></i></div><div class="stagger"><i></i></div>';
+  bar.id = 'toad-bar'; bar.hidden = true; bar.innerHTML = '<strong>The Wartlock</strong><div class="health"><b></b><i></i></div><div class="stagger"><i></i></div>';
   document.getElementById('hud')!.append(bar);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement];
   const name = bar.querySelector('strong')!;
+  /** What the last blows took stays pale for a moment. */
+  const lost = bar.querySelector('b')!;
   let before = 0, calming = false;
   const button = (text: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => { act(); b.blur(); }); side().append(b); return b; };
   const call = button('Call the Wartlock', () => app.ask('toad', { wake: true }));
@@ -33,7 +35,7 @@ export const toad: StartScreen = app => {
       const m = news as ToadNews;
       if (m.t === 'toad') {
         show(true);
-        fill.style.width = `${(m.health / m.full) * 100}%`;
+        fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
         const stunned = actName(m.act) === 'dizzy';
         stagger.style.width = `${m.stagger * 100}%`;
         name.textContent = stunned ? 'Stunned!' : 'The Wartlock';
@@ -42,7 +44,10 @@ export const toad: StartScreen = app => {
         calming = bar.classList.contains('calming'); before = m.stagger;
         bar.classList.toggle('dizzy', stunned);
         if (m.health === m.full) since = 0;
-      } else if (m.t === 'hit') since ||= performance.now();
+      } else if (m.t === 'hit') {
+        since ||= performance.now();
+        if (!m.blocked) bar.firstElementChild!.nextElementSibling!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
+      }
       else if (m.t === 'beaten' && __TRY__) app.say(`You beat the Wartlock in ${Math.round((performance.now() - since) / 1000)} seconds!`);
       else if (m.t === 'gone') { show(false); since = 0; }
     },

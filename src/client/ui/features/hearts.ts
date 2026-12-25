@@ -52,7 +52,7 @@ export class Hearts {
     if (first) this.shown = this.was = health;
     else if (by < 0) {
       this.hitAt = now;
-      this.row.animate([{ transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
+      this.row.animate([{ transform: 'scale(1.3) translateX(-7px)' }, { transform: 'scale(1.22) translateX(6px)' }, { transform: 'scale(1.1) translateX(-3px)' }, { transform: 'none' }], 380);
     }
     if (!first && by) this.pop(by);
     this.health = health; this.most = most;

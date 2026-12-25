@@ -11,6 +11,8 @@ const BEHIND = 130;
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 75, 100], thorn_sword: [55, 60, 115, 130] } as const satisfies Record<WeaponName, readonly number[]>;
+/** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
+const OUCH = 90, HEAVY = 1.4;
 /** How fast you walk during a punch. */
 const SLOW = 0.6;
 /** How far from you an imp has to be for a tap or key to aim at it. */
@@ -33,7 +35,7 @@ export type Happening =
   | { t: 'dash'; who: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; x: number; z: number; dir: number; weapon: WeaponName }
   /** A blow on the boss: one that went in, and one that its armor stopped. */
-  | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number; weapon: WeaponName }
+  | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   | { t: 'tuft'; who: number; x: number; z: number }
@@ -52,6 +54,8 @@ export class Fight {
   health: number = HERO.health;
   /** The most health you can have. */
   most: number = HERO.health;
+  /** When each person was last hurt, and which way it pushed them. */
+  readonly hurts = new Map<number, { at: number; dir: number }>();
   /** Until when nothing can hurt you, by this browser's clock. */
   safeUntil = 0;
   happened: Happening[] = [];
@@ -75,10 +79,12 @@ export class Fight {
   /** What someone holds. Yours changes with your bag at once. */
   weaponOf(who: number): WeaponName { return who === this.game.you ? this.weapon : this.armed.get(who) ?? 'fists'; }
   private moveOf(swing: Swing) { return (WEAPONS[swing.weapon] as Weapon).moves[swing.move]!; }
+  /** Whether the picture of the fight holds still just now, because of a blow. */
+  get frozen() { return this.stop !== null; }
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.offset = null; this.wish = null; this.stop = null; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
@@ -100,7 +106,8 @@ export class Fight {
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
     } else if ('bit' in m) {
       const who = num(m.bit), health = num(m.health);
-      if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; this.wish = null; }
+      this.hurts.set(who, { at: now, dir: num(m.dir) });
+      if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; this.wish = null; this.stop = { left: OUCH, imps: [] }; }
       if (!health) this.down.add(who);
       this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir) });
     } else if ('woke' in m) {
@@ -176,11 +183,13 @@ export class Fight {
 
   /** For the boss's drawing: how long until a blow of this person lands, in milliseconds. */
   untilContact(who: number, now: number) { const swing = this.swings.get(who); return swing ? Math.max(0, swing.at + this.moveOf(swing).contact - now) : 0; }
+  /** Whether this person's blow is the last of the combo. */
+  isHeavy(who: number) { return this.swings.get(who)?.move === 2; }
   /** A blow landed on the boss. */
-  struck(by: number, x: number, z: number, dir: number, blocked: boolean) {
-    this.news_.push({ t: blocked ? 'clink' : 'thud', by, x, z, dir, weapon: this.weaponOf(by) });
+  struck(by: number, x: number, z: number, dir: number, blocked: boolean, heavy: boolean) {
+    this.news_.push({ t: blocked ? 'clink' : 'thud', by, x, z, dir, weapon: this.weaponOf(by), heavy });
     const mine = by === this.game.you ? this.swings.get(by) : undefined;
-    if (mine && !blocked) this.stop = { left: STOP[mine.weapon][mine.move]!, imps: [] };
+    if (mine && !blocked) this.stop = { left: STOP[mine.weapon][mine.move]! * HEAVY, imps: [] };
   }
 
   private standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }

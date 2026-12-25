@@ -133,6 +133,7 @@ class Fight {
   step() {
     const { adventure } = this;
     this.steps++;
+    this.imps.look();
     this.fillForest();
     this.imps.step();
     for (const player of adventure.players.values()) this.look(player);
@@ -200,13 +201,13 @@ class Fight {
   private strike(player: Player, dir: number, seen: number, weapon: Weapon, move: Weapon['moves'][number]) {
     const { adventure } = this, { now } = adventure, long = move.reach ?? weapon.reach;
     const when = Math.min(now, Math.max(now - LATE, seen));
-    const reached = (at: { x: number; z: number }, radius: number, hit: () => void) => {
+    const reached = (at: { x: number; z: number }, radius: number, hit: () => void, wide = 0) => {
       const dx = at.x - player.x, dz = at.z - player.z, gap = Math.hypot(dx, dz) - radius;
-      return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= weapon.arc || gap < 0.14) ? [{ gap, hit }] : [];
+      return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= weapon.arc + wide || gap < 0.14) ? [{ gap, hit }] : [];
     };
     [
       ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), IMP.radius, () => this.hit(player, imp, dir, move))),
-      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => foe.hit(player, move.damage, dir, move.stagger))),
+      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => foe.hit(player, move.damage, dir, move.stagger), breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
   }
 
@@ -243,7 +244,7 @@ class Fight {
     const { spawn } = land.map, angle = adventure.random() * Math.PI * 2, r = FOREST.nearest + adventure.random() * (FOREST.farthest - FOREST.nearest);
     const x = spawn.x + Math.sin(angle) * r, z = spawn.z + Math.cos(angle) * r;
     const near = (list: Iterable<{ x: number; z: number }>, gap: number) => [...list].some(o => Math.hypot(o.x - x, o.z - z) < gap);
-    if (near(adventure.players.values(), FOREST.fromPeople) || near(this.wild, FOREST.apart)) return;
+    if (near(adventure.players.values(), FOREST.fromPeople) || near(this.wild, FOREST.apart) || this.imps.atGarden({ x, z })) return;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
     if (land.map.scenery.some(s => s.kind === 'oak' && !land.felled.has(s.id) && Math.hypot(s.x - x, s.z - z - 1.8) < FOREST.fromTrees)) return;
     const imp = this.imps.spawn(x, z, null);
@@ -261,6 +262,8 @@ class Fight {
     }
   }
 }
+/** A big foe is hit at its edge too, and not only when the aim is near its middle: how far to each side it reaches, in radians. */
+const breadth = (from: { x: number; z: number }, foe: Foe) => Math.asin(Math.min(1, foe.radius / Math.max(0.01, Math.hypot(foe.x - from.x, foe.z - from.z))));
 const tidy = (n: number) => Math.round(n * 100) / 100;
 
 // One server can run several worlds, so each has a fight of its own.

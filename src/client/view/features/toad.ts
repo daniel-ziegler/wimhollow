@@ -72,13 +72,18 @@ function live(game: Game): Scene {
   { const p = star.getAttribute('position'); for (let i = 1; i < p.count; i++) { const a = ((i - 1) / 10) * 6.283, r = i % 2 ? 1 : 0.38; p.setXYZ(i, Math.sin(a) * r, Math.cos(a) * r, 0); } }
   /** The spark of a blow. It faces the camera, which never turns. */
   const spark = (x: number, z: number, color: number, size: number) => { wave(star, color, x, 1.05, z, size); const { mesh } = waves[waves.length - 1]!; mesh.rotation.set(-0.7, 0.733, 0, 'YXZ'); (mesh.material as THREE.MeshBasicMaterial).depthTest = false; };
+  /** Which way the last blow pushed it, and how far. It only looks so: by the rules it stands its ground. */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let shove = { x: 0, z: 0, size: 0 };
   const fight = fightOf(game), blows: { m: Extract<ToadNews, { t: 'hit' }>; at: number }[] = [];
   const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
-    const who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 0.85, z = m.z + Math.cos(way) * 0.85;
-    fight.struck(m.by, x, z, way + Math.PI, m.blocked);
+    const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.15, z = m.z + Math.cos(way) * 1.15;
+    fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
     if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); spark(x, z, stones[4], 0.42); return; }
-    toad?.hurt(); burst('ember', x, 1.1, z, m.big ? 14 : 8, 2.4, 1.2); spark(x, z, golds[1], m.big ? 1 : 0.75);
+    // Only your own blows light it up fully, or it would be white all the time with several people around it.
+    toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 0.8 : 0.25); shove = { x: -Math.sin(way), z: -Math.cos(way), size: heavy ? 0.34 : 0.2 };
+    burst('ember', x, 1.1, z, heavy ? 20 : 12, 3, 1.3); spark(x, z, golds[1], heavy ? 1.45 : 1.05); spark(x, z, golds[3], heavy ? 0.85 : 0.6);
   };
   const leave = () => { if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
@@ -124,8 +129,12 @@ function live(game: Game): Scene {
         at.facing += Math.atan2(Math.sin(news.facing - at.facing), Math.cos(news.facing - at.facing)) * share;
         fight.boss = act === 'beaten' ? null : { x: at.x, z: at.z, radius: TOAD.radius };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
-        toad.group.position.set(at.x, 0, at.z); toad.group.rotation.y = at.facing;
-        toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
+        // The picture holds still for a moment when a blow lands, and it only trembles.
+        if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
+        const shake = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
+        toad.group.position.set(at.x + shove.x * shove.size + shake, 0, at.z + shove.z * shove.size); toad.group.rotation.y = at.facing;
+        toad.shine(elapsed);
+        if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
         if (act === 'smash' && age < TOAD.smash.lands) {
           const { radius } = TOAD.smash, [x, z] = news.aim, grown = Math.min(1, age / 0.15) * radius;
           for (const [mesh, size] of [[spot, grown], [full, radius * Math.min(1, age / TOAD.smash.lands)], [edge, grown], [outer, grown * TOAD.shock.reach / radius], [outerEdge, grown * TOAD.shock.reach / radius]] as const) { mesh.visible = age > 0.05; mesh.position.set(x, 0.06, z); mesh.scale.setScalar(size); }

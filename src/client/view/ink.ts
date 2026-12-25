@@ -73,6 +73,13 @@ void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4
   paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide } };
   return paint;
 };
+/** One clear color over a whole figure for a moment, when it is hit. Each figure has its own, and sets `opacity` in uFlash. It is drawn just in front of the figure itself. */
+export const inkFlash = (color: number) => {
+  const paint = make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*PLACE*vec4(position, 1.); gl_Position.z -= .0004*gl_Position.w; }`,
+    /* glsl */`uniform vec3 uColor; uniform float uFlash; void main() { o = vec4(screen(uColor), uFlash); }`, { transparent: true, depthWrite: false });
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 } };
+  return paint;
+};
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things. */
 export const shadow = make(/* glsl */`out vec2 vAt;

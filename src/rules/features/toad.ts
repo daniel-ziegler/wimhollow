@@ -20,7 +20,7 @@ export const TOAD = {
   /** After `waits` seconds without a blow the bar goes down again. A full one would take `lasts` seconds. */
   calms: { waits: 5, lasts: 8 },
   /** How wide its body is for blows. */
-  radius: 1.1,
+  radius: 1.8,
   speed: 2, sees: 9, forgets: 15,
   /** The claw comes down on one spot. You have until `lands` to leave the circle, and it stops following you at `aims`. */
   smash: { aims: 0.25, lands: 0.85, lasts: 1.45, ahead: 1.9, radius: 2.17, damage: 40 },

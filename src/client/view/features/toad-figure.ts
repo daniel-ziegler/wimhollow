@@ -1,7 +1,7 @@
 // The Wartlock: a toad living like a hermit crab in a shell that is also its wizard hat. It leans on its staff to stand.
 import * as THREE from 'three';
 import { TOAD, type ToadAct } from '../../../rules/features/toad';
-import { Batch, HIDDEN, inkGhost, inkHalo, PERSON, SOLID } from '../ink';
+import { Batch, HIDDEN, inkFlash, inkGhost, inkHalo, PERSON, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, boulder, join, leaf, part, put } from '../shapes';
 
@@ -166,6 +166,7 @@ let shapes: Record<'shell' | 'head' | 'inside' | 'jaw' | 'staff' | 'claw' | 'fin
 const make = () => shapes ??= { shell: shell(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) };
 
 /** Red, so you always see where it is, also behind trees. */
+const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
 const OUTLINE = inkHalo(0xe0322e, 3.4);
 const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
 /** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
@@ -178,6 +179,9 @@ export class ToadFigure {
   private readonly claw = new THREE.Group(); private readonly finger = new THREE.Group(); private readonly flame = new THREE.Group();
   private readonly legs: THREE.Group[] = [];
   private stride = 0; private going = 0; private jolt = 0; private time = 0;
+  /** Milliseconds since the last blow, and how strong it was. */
+  private since = 1e9; private hit = 0; private bright = 0;
+  private readonly flash = inkFlash(0xfff8e4); private readonly flashes: THREE.Mesh[] = [];
 
   constructor() {
     const s = make();
@@ -185,6 +189,7 @@ export class ToadFigure {
       const b = new Batch(shape); b.place([new THREE.Matrix4()]); to.add(b.group);
       // After everything that can hide it: first its shape behind trees, then the outline around all of it.
       for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); }
+      const over = new THREE.Mesh(shape, this.flash); over.renderOrder = 3; over.frustumCulled = false; over.visible = false; to.add(over); this.flashes.push(over);
     };
     add(this.shell, s.shell); add(this.tilt, s.head); add(this.tilt, s.inside); add(this.jaw, s.jaw); add(this.staff, s.staff); add(this.claw, s.claw); add(this.finger, s.finger);
     this.jaw.position.set(...JAW); this.staff.position.set(...STAFF_ARM); this.claw.position.set(...CLAW_ARM); this.finger.position.set(...PINCH); this.flame.position.set(...FLAME);
@@ -197,7 +202,16 @@ export class ToadFigure {
   /** How big the staff's flame burns. 1 is at rest, and it grows while a fireball is coming. */
   fire = 1;
 
-  hurt() { this.jolt = 1; }
+  /** A blow landed. strong: 1 for most, and more for a heavy one. bright: how white it gets. */
+  hurt(strong: number, bright: number) { this.jolt = strong; this.hit = strong; this.bright = bright; this.since = 0; }
+  /** Goes on while the picture holds still: it is white for a moment, and so is its outline, which shows behind trees. */
+  shine(ms: number) {
+    this.since += ms;
+    const white = Math.max(0, 1 - (this.since / (110 + 50 * this.hit)) ** 3) * this.bright;
+    this.flash.uniforms.uFlash!.value = white;
+    for (const m of this.flashes) m.visible = white > 0.01;
+    OUTLINE.uniforms.uColor!.value.copy(RED).lerp(WHITE, white);
+  }
   /** Where the staff's flame is in the world. */
   flameAt(to: THREE.Vector3) { return this.flame.getWorldPosition(to); }
 
@@ -245,14 +259,15 @@ export class ToadFigure {
       const down = over(age, 0, 0.32), back = act === 'dizzy' ? over(age, 2.5, 3) : 0, flat = down * (1 - back);
       y -= flat * 0.42; pitch += flat * 0.2; roll = lerp(roll, -0.12 + Math.sin(time * 5) * 0.03, flat); staffZ = flat * 1.15; staffY = flat * 0.2; clawX = lerp(clawX, 0.05, flat); clawY = flat * 0.75; jawX += flat * 0.22; fire = 1 - flat * 0.6; scatter = flat; open = lerp(open, 0.45, flat);
     }
-    y += jolt * 0.05; pitch -= jolt * 0.12;
+    y -= jolt * 0.07; pitch -= jolt * 0.17;
+    this.tilt.scale.set(1 + jolt * 0.05, 1 - jolt * 0.09, 1 + jolt * 0.05);
     this.tilt.position.y = y; this.tilt.rotation.set(pitch, turn, roll, 'YXZ');
     this.staff.position.set(STAFF_ARM[0], STAFF_ARM[1] + staffY, STAFF_ARM[2]);
     // The staff stays upright while the body leans, because it is what holds the body up.
     this.staff.rotation.set(staffX - pitch, 0, staffZ - roll);
     if (act === 'walk' || act === 'wait') this.staff.position.y -= y + STAFF_ARM[0] * Math.sin(roll) - step * 0.14;
     this.claw.rotation.set(clawX, clawY, clawZ, 'YXZ'); this.finger.rotation.y = open; this.jaw.rotation.x = jawX;
-    this.shell.rotation.set(jolt * 0.1 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
+    this.shell.rotation.set(jolt * 0.14 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
     this.fire = fire;
     this.legs.forEach((l, i) => {
       const s = i < 3 ? -1 : 1, phase = this.stride * 1.6 + i * 2.1, out = act === 'smash' || act === 'dizzy' || act === 'dash' ? 0.04 : 0;
