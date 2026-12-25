@@ -7,7 +7,7 @@ import { fightOf, type SeenImp } from '../../fight';
 import type { Blade, Game, Person, Pose } from '../../game';
 import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
-import { Batch, PERSON } from '../ink';
+import { Batch, ON_GROUND } from '../ink';
 import { BLADE, CARRY, onBlade } from '../people';
 import { FIGURES, type Figure } from './figures';
 import type { FeatureView, Scene } from './scene';
@@ -19,13 +19,13 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v)), out3 = (t: number) => 
 /** Marks on top of everything, such as an imp's health. */
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, name: `mark ${order}` });
 
-/** The strip where a pounce will land. It fills up, and is drawn on the ground but never over people. */
+/** The strip where a pounce will land. It fills up, and is drawn on the ground, never over people or trees. */
 class Lane {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   constructor(private readonly kind: SeenImp['kind']) {
     const { leap } = kindOf({ kind }), long = leap + 1;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06, long).rotateX(-Math.PI / 2).translate(0, 0.03, leap / 2), new THREE.ShaderMaterial({
-      transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc, side: THREE.DoubleSide,
+      transparent: true, ...ON_GROUND, side: THREE.DoubleSide,
       uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: leap } },
       vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
       fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uLong;
@@ -321,7 +321,7 @@ class CombatScene implements Scene {
   private readonly stars = [star(), star(), star()].map(mesh => ({ mesh, at: -1e9, size: 1 }));
   private nextStar = 0;
   /** The ring that runs out from where the last cut goes into the ground. */
-  private readonly wave = { at: -1e9, mesh: new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc })) };
+  private readonly wave = { at: -1e9, mesh: new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, ...ON_GROUND })) };
   private readonly tufts: { spot: THREE.Object3D; who: number; x: number; z: number; at: number }[] = [];
   private readonly tuft = new Batch(ITEM_SHAPES.thistle_tuft().solid!);
   private readonly held = new Map<number, Held>();
