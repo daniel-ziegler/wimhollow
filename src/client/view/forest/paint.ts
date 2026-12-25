@@ -39,6 +39,14 @@ vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) {
   vec4 t = texture(uStamps, uv); float a = clamp((t.a - .5)/max(fwidth(t.a), .08) + .5, 0., 1.); if (a < .15) discard;
   t.rgb /= max(t.a, .01); vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(uLeafLine, uPetalLine, t.g), t.b*uOutline), a); }`;
 
+/** A trunk in flat steps of light. way is where it faces, and tree a number of its own for each tree, which moves the edges between the steps and tints it. */
+const TRUNK = /* glsl */`uniform vec3 uToSun, uTrunk[4], uTint[4];
+float edge(float d) { float e = fwidth(d)*.75 + 1e-5; return smoothstep(-e, e, d); }
+vec3 trunk(vec3 way, float high, float tree) {
+  float a = fract(tree*7.31), b = fract(tree*17.7), c = fract(tree*41.3), light = dot(way, uToSun);
+  float wave = sin(high*(2.2 + 2.6*b) + tree*40.)*(.03 + .07*c), sun = light - mix(.34, .6, a) + wave, day = light - mix(-.1, .2, b) + wave*.8, deep = light + mix(.24, .5, c) - wave*.7;
+  return mix(uTrunk[0], mix(uTrunk[1], mix(uTrunk[2], uTrunk[3], edge(sun)), edge(day)), edge(deep))*mix(vec3(1.), uTint[int(tree*3.999)], .55 + .45*a); }`;
+
 /** place says where the Mushroom Hollow is, from 0 to 1. It covers the same ground as the map. */
 export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THREE.Vector4, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
   const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
@@ -54,6 +62,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
     uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
+    uToSun: INK_VALUES.uToSun, uTrunk: { value: STYLE.trunk.map(vec) }, uTint: { value: STYLE.barkTints.map(triple) },
     uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.path, STYLE.pathEdge, STYLE.cleared, STYLE.bank, STYLE.pathDark, STYLE.pebble, STYLE.pebbleDark, h.cleared, h.bank].map(vec) },
     uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },
     uLeaf: { value: kinds.map(k => vec(k.leaf)) },
@@ -127,7 +136,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         o = shown(lit(c.rgb, vSun), c.a); }`, true),
 
     trees: make(/* glsl */`
-      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; flat out float vInk;
+      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh; flat out float vInk;
       void main() {
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); vOpen = 0.;
         if (abs(aAt.w - .5) < 1.) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
@@ -136,10 +145,13 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
           vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
         float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g));
         vInk = step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine; else if (aAt.w > 1.5) w = at;
+        vWay = vec3(0.); vHigh = aAt.y; if (abs(aAt.w - 2.2) < .1) { vWay = normalize(mat3(instanceMatrix)*position); vInk = -1. - hash(floor(instanceMatrix[3].xz*8.)); }
         vUv = uv; vColor = aColor*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`, /* glsl */`
-      in vec2 vUv; in vec3 vColor; in float vOpen; flat in float vInk; uniform vec3 uInk;
+      in vec2 vUv; in vec3 vColor; in float vOpen; in vec3 vWay; in float vHigh; flat in float vInk; uniform vec3 uInk;
+      ${TRUNK}
       void main() { if (vOpen > .6) discard;
         if (vInk > .5) { if (gl_FrontFacing) discard; o = shown(mix(uInk, vColor*.22, .45), 1.); return; }
+        if (vInk < -.5) { o = shown(trunk(normalize(vWay), vHigh, -1. - vInk)*vColor, 1.); return; }
         vec4 c = stamp(vUv, vColor, vColor); o = shown(c.rgb, c.a); }`, true),
   };
 }
