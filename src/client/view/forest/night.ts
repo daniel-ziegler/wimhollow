@@ -73,7 +73,7 @@ export class Fireflies {
         void main() { vAt = position.xy; float k = aSpot.w*40.; vec3 p = aSpot.xyz + vec3(sin(uTime*.5 + k)*.5, sin(uTime*.9 + k*2.)*.22, cos(uTime*.43 + k*1.3)*.5) + (uRight*position.x + uUp*position.y)*.3;
           vLit = uDark*uDark*(.35 + .65*smoothstep(-.5, .4, sin(uTime*1.1 + k*4.))); gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
       fragmentShader: /* glsl */`in vec2 vAt; flat in float vLit; out vec4 o;
-        void main() { float d = length(vAt); if (d > 1.) discard; float a = max(.5*(1. - d)*(1. - d), max(.6*step(d, .4), step(d, .2)))*vLit; o = vec4(mix(vec3(1., .82, .44), vec3(1., .97, .74), step(d, .2))*a, a); }`,
+        void main() { float d = length(vAt); if (d > 1.) discard; float heart = smoothstep(.42, .06, d), a = max(.6*(1. - d)*(1. - d), heart)*vLit; o = vec4(mix(vec3(1., .82, .44), vec3(1., .97, .74), heart)*a, a); }`,
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; shape.instanceCount = 0;
   }
