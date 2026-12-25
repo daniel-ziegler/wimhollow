@@ -83,7 +83,8 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
     part(new THREE.CylinderGeometry(0.05, 0.065, 0.85, 9).rotateZ(1.5), woods[1], 0, 0.07), part(new THREE.CylinderGeometry(0.047, 0.047, 0.02, 9).rotateZ(1.5), woods[3], -0.43, 0.1), part(new THREE.CylinderGeometry(0.052, 0.052, 0.02, 9).rotateZ(1.5), woods[3], 0.43, 0.04),
     part(put(new THREE.CylinderGeometry(0.025, 0.035, 0.32, 8), [0.1, 0.13, 0.14], [1.1, 0.3, 0]), woods[1]), part(put(leaf(0.2, 0.12, 0.3), [0.14, 0.18, 0.26], [0.8, 0.4, 0]), leaves[3]), part(put(leaf(0.16, 0.1, 0.3), [0.12, 0.18, 0.25], [0.7, -1, 0]), leaves[2]),
   ]) }),
-  stone: () => ({ solid: join([part(boulder(0.2, 3).scale(1.05, 0.75, 0.95), stones[2], 0, 0.12), part(boulder(0.12, 8).scale(1, 0.8, 1), stones[1], 0.23, 0.07, 0.08), part(put(boulder(0.13, 5), [-0.04, 0.235, 0], [0, 0, 0], [1, 0.4, 0.85]), leaves[2])]) }),
+  // A small pile, pale and without moss, so that it doesn't look like one of the shore's own rocks.
+  stone: () => ({ solid: join([part(boulder(0.18, 3).scale(1.1, 0.72, 0.95), stones[3], -0.08, 0.11), part(boulder(0.14, 8).scale(1.05, 0.8, 1), stones[2], 0.19, 0.09, 0.05), part(boulder(0.1, 5).scale(1.1, 0.75, 1), stones[1], 0.02, 0.06, 0.2), part(boulder(0.115, 12).scale(1.1, 0.75, 1), stones[4], 0.02, 0.27)]) }),
   glowcap: () => {
     const all = [mushroom(0, 0, 0.3, 0.19, 0.08), mushroom(0.19, 0.1, 0.18, 0.12, -0.2), mushroom(-0.14, 0.15, 0.13, 0.09, 0.2)];
     return { solid: join(all.map(m => m.stem)), glow: join(all.flatMap(m => [m.cap, ...m.spots])) };

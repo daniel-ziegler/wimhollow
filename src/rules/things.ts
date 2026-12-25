@@ -25,8 +25,8 @@ export interface ThingInfo {
 export const THINGS = {
   /** lock says what keeps it shut, such as 'garden'. recipe is what it teaches, if anything. */
   chest: { name: 'Chest', radius: 0.45, state: { open: false, lock: '', recipe: '' }, use: s => (s.open || s.lock ? null : 'Open') },
-  /** The fence puzzle, see features/puzzle.ts. fence lists the corners it has reached. */
-  garden: { name: 'Garden', radius: 0, state: { fence: '', solved: false } },
+  /** A fence puzzle, see features/puzzle.ts. board says which, and fence lists the corners it has reached. */
+  garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
   /** Stages 0, 1 and 2 are growing. 3 is ready to pick. */
