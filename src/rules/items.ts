@@ -28,7 +28,8 @@ export interface ItemInfo {
  */
 export const ITEMS = {
   gem_seed: { name: 'Gem seed', group: 'plants', use: 'Plant' },
-  glow_gem: { name: 'Glow gem', group: 'gems' },
+  /** What a gem plant gives. */
+  glow_gem: { name: 'Gem fruit', group: 'gems' },
   thistle_tuft: { name: 'Thistle tuft', group: 'plants' },
   branch: { name: 'Branch', group: 'materials' },
   stone: { name: 'Stone', group: 'materials' },
@@ -58,7 +59,7 @@ export interface Recipe { makes: ItemId; needs: Items }
 /** The whole group learns recipes together. Never rename an id, because saves hold it. */
 export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
-  thorn_sword: { makes: 'thorn_sword', needs: { branch: 2, thistle_tuft: 1, glowcap: 1 } },
+  thorn_sword: { makes: 'thorn_sword', needs: { glow_gem: 3, branch: 2, thistle_tuft: 1, glowcap: 1 } },
   workbench: { makes: 'workbench', needs: { branch: 6, stone: 3 } },
 } as const satisfies Record<string, Recipe>;
 
