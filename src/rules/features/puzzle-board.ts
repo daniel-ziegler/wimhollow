@@ -14,8 +14,6 @@ export interface Board {
   start: number; end: number;
   /** The beds they are in. */
   seeds: readonly number[]; mice: readonly number[];
-  /** The bed that an old stump fills. Mice can't get through it. */
-  stump?: number;
 }
 
 /** The first garden: one mouse, one seed, and most fences work. It only shows how to draw one. */
@@ -84,70 +82,79 @@ export const SECOND: Board = {
   start: 10, end: 12, seeds: [4,6], mice: [1,3,0],
 };
 
-/** The last starts at an old stump in the middle, which mice can't cross. A search found it, and tests/puzzle.test.ts checks that it has exactly one answer. */
-export const STUMP: Board = {
-  at: [[526,701],[338,640],[420,363],[516,338],[624,523],[655,68],[850,133],[774,238],[499,242],[213,105],[385,59],[287,312],[727,906],[469,966],[882,773],[788,652],[808,465],[961,477],[33,522],[78,328],[195,352],[167,539],[302,937],[106,759],[228,620]],
+/** The last one, with the chest. A search found it: only one fence works, and it can be reasoned out by ruling out one stretch at a time. tests/puzzle.test.ts checks that it has exactly one answer. */
+export const GROVE: Board = {
+  at: [[949,608],[872,803],[738,768],[785,587],[670,496],[470,418],[445,272],[535,219],[676,308],[65,521],[75,295],[233,299],[294,392],[212,508],[527,694],[407,568],[310,60],[520,22],[318,190],[312,808],[232,714],[276,600],[757,123],[677,948],[539,933],[932,358],[304,932],[88,784]],
   lines: [
-    { a: 0, b: 1, via: [[432,663]], sides: [0,10] },
-    { a: 1, b: 2, via: [[401,504]], sides: [0,14] },
-    { a: 2, b: 3, via: [[468,349]], sides: [0,2] },
-    { a: 3, b: 4, via: [[601,424]], sides: [0,6] },
-    { a: 0, b: 4, via: [[571,618]], sides: [0,15] },
-    { a: 5, b: 6, via: [[712,65],[775,77]], sides: [1,-1] },
-    { a: 6, b: 7, via: [[805,179]], sides: [1,11] },
-    { a: 3, b: 7, via: [[647,314]], sides: [1,6] },
-    { a: 3, b: 8, via: [[507,290]], sides: [1,2] },
-    { a: 5, b: 8, via: [[588,172]], sides: [1,3] },
-    { a: 9, b: 10, via: [[290,79]], sides: [2,-1] },
-    { a: 8, b: 10, via: [[443,150]], sides: [2,3] },
-    { a: 2, b: 11, via: [[356,330]], sides: [2,14] },
-    { a: 9, b: 11, via: [[264,207]], sides: [2,12] },
-    { a: 5, b: 10, via: [[555,69],[436,55]], sides: [3,-1] },
-    { a: 12, b: 13, via: [[644,958],[562,977]], sides: [4,-1] },
-    { a: 0, b: 13, via: [[515,840]], sides: [4,10] },
-    { a: 0, b: 12, via: [[610,836]], sides: [4,7] },
-    { a: 14, b: 15, via: [[829,716]], sides: [5,7] },
-    { a: 15, b: 16, via: [[793,558]], sides: [5,15] },
-    { a: 16, b: 17, via: [[885,466]], sides: [5,11] },
-    { a: 14, b: 17, via: [[912,701],[921,635],[937,553]], sides: [5,-1] },
-    { a: 7, b: 16, via: [[814,349]], sides: [6,11] },
-    { a: 4, b: 16, via: [[718,480]], sides: [6,15] },
-    { a: 12, b: 14, via: [[768,878],[818,840]], sides: [7,-1] },
-    { a: 0, b: 15, via: [[655,663]], sides: [7,15] },
-    { a: 18, b: 19, via: [[64,417]], sides: [8,-1] },
-    { a: 19, b: 20, via: [[137,322]], sides: [8,12] },
-    { a: 20, b: 21, via: [[181,444]], sides: [8,14] },
-    { a: 18, b: 21, via: [[96,534]], sides: [8,13] },
-    { a: 22, b: 23, via: [[226,897],[174,849],[130,796]], sides: [9,-1] },
-    { a: 23, b: 24, via: [[153,675]], sides: [9,13] },
-    { a: 1, b: 24, via: [[283,638]], sides: [9,14] },
-    { a: 1, b: 22, via: [[326,789]], sides: [9,10] },
-    { a: 13, b: 22, via: [[360,952]], sides: [10,-1] },
-    { a: 6, b: 17, via: [[907,215],[940,279],[967,351],[972,434]], sides: [11,-1] },
-    { a: 9, b: 19, via: [[141,152],[106,201],[86,262]], sides: [12,-1] },
-    { a: 11, b: 20, via: [[235,323]], sides: [12,14] },
-    { a: 18, b: 23, via: [[31,617],[58,684]], sides: [13,-1] },
-    { a: 21, b: 24, via: [[192,583]], sides: [13,14] },
+    { a: 0, b: 1, via: [[924,717]], sides: [0,-1] },
+    { a: 1, b: 2, via: [[813,772]], sides: [0,18] },
+    { a: 2, b: 3, via: [[747,675]], sides: [0,12] },
+    { a: 0, b: 3, via: [[863,604]], sides: [0,15] },
+    { a: 4, b: 5, via: [[575,432]], sides: [1,3] },
+    { a: 5, b: 6, via: [[477,343]], sides: [1,17] },
+    { a: 6, b: 7, via: [[494,248]], sides: [1,4] },
+    { a: 7, b: 8, via: [[605,257]], sides: [1,6] },
+    { a: 4, b: 8, via: [[699,406]], sides: [1,8] },
+    { a: 9, b: 10, via: [[73,469],[75,386]], sides: [2,-1] },
+    { a: 10, b: 11, via: [[155,307]], sides: [2,10] },
+    { a: 11, b: 12, via: [[259,349]], sides: [2,17] },
+    { a: 12, b: 13, via: [[254,447]], sides: [2,13] },
+    { a: 9, b: 13, via: [[142,504]], sides: [2,11] },
+    { a: 4, b: 14, via: [[573,577]], sides: [3,12] },
+    { a: 14, b: 15, via: [[473,620]], sides: [3,5] },
+    { a: 5, b: 15, via: [[431,492]], sides: [3,13] },
+    { a: 16, b: 17, via: [[430,29]], sides: [4,-1] },
+    { a: 7, b: 17, via: [[501,121]], sides: [4,6] },
+    { a: 6, b: 18, via: [[380,230]], sides: [4,17] },
+    { a: 16, b: 18, via: [[323,123]], sides: [4,10] },
+    { a: 14, b: 19, via: [[427,767]], sides: [5,16] },
+    { a: 19, b: 20, via: [[279,756]], sides: [5,9] },
+    { a: 20, b: 21, via: [[250,655]], sides: [5,11] },
+    { a: 15, b: 21, via: [[341,587]], sides: [5,13] },
+    { a: 17, b: 22, via: [[632,57],[700,93]], sides: [6,-1] },
+    { a: 8, b: 22, via: [[683,207]], sides: [6,14] },
+    { a: 23, b: 24, via: [[622,947]], sides: [7,-1] },
+    { a: 14, b: 24, via: [[520,813]], sides: [7,16] },
+    { a: 2, b: 14, via: [[635,717]], sides: [7,12] },
+    { a: 2, b: 23, via: [[697,858]], sides: [7,18] },
+    { a: 3, b: 4, via: [[716,562]], sides: [8,12] },
+    { a: 8, b: 25, via: [[804,334]], sides: [8,14] },
+    { a: 3, b: 25, via: [[890,481]], sides: [8,15] },
+    { a: 26, b: 27, via: [[204,898],[154,870],[117,836]], sides: [9,-1] },
+    { a: 20, b: 27, via: [[158,738]], sides: [9,11] },
+    { a: 19, b: 26, via: [[291,870]], sides: [9,16] },
+    { a: 10, b: 16, via: [[84,251],[115,192],[161,139],[216,96]], sides: [10,-1] },
+    { a: 11, b: 18, via: [[274,245]], sides: [10,17] },
+    { a: 9, b: 27, via: [[51,588],[53,670],[70,737]], sides: [11,-1] },
+    { a: 13, b: 21, via: [[252,545]], sides: [11,13] },
+    { a: 5, b: 12, via: [[386,391]], sides: [13,17] },
+    { a: 22, b: 25, via: [[805,152],[846,189],[885,237],[926,295]], sides: [14,-1] },
+    { a: 0, b: 25, via: [[959,565],[981,446]], sides: [15,-1] },
+    { a: 24, b: 26, via: [[422,937]], sides: [16,-1] },
+    { a: 1, b: 23, via: [[798,883],[745,924]], sides: [18,-1] },
   ],
   beds: [
-    { loop: [0,1,2,3,4], middle: [506, 514] },
-    { loop: [5,6,7,3,8], middle: [707, 161] },
-    { loop: [9,10,8,3,2,11], middle: [373, 227] },
-    { loop: [10,5,8], middle: [521, 135] },
-    { loop: [12,13,0], middle: [573, 901] },
-    { loop: [14,15,16,17], middle: [868, 537] },
-    { loop: [4,3,7,16], middle: [716, 382] },
-    { loop: [14,12,0,15], middle: [718, 772] },
-    { loop: [18,19,20,21], middle: [113, 474] },
-    { loop: [22,23,24,1], middle: [226, 756] },
-    { loop: [13,22,1,0], middle: [422, 792] },
-    { loop: [7,6,17,16], middle: [894, 389] },
-    { loop: [19,9,11,20], middle: [182, 249] },
-    { loop: [23,18,21,24], middle: [111, 610] },
-    { loop: [11,2,1,24,21,20], middle: [295, 448] },
-    { loop: [0,4,16,15], middle: [702, 577] },
+    { loop: [0,1,2,3], middle: [834, 691] },
+    { loop: [4,5,6,7,8], middle: [565, 339] },
+    { loop: [9,10,11,12,13], middle: [169, 399] },
+    { loop: [5,4,14,15], middle: [519, 514] },
+    { loop: [16,17,7,6,18], middle: [414, 142] },
+    { loop: [15,14,19,20,21], middle: [352, 688] },
+    { loop: [17,22,8,7], middle: [613, 150] },
+    { loop: [23,24,14,2], middle: [616, 814] },
+    { loop: [3,4,8,25], middle: [790, 444] },
+    { loop: [26,27,20,19], middle: [216, 810] },
+    { loop: [10,16,18,11], middle: [195, 220] },
+    { loop: [27,9,13,21,20], middle: [155, 608] },
+    { loop: [14,4,3,2], middle: [663, 632] },
+    { loop: [13,12,5,15,21], middle: [332, 495] },
+    { loop: [22,25,8], middle: [780, 243] },
+    { loop: [0,3,25], middle: [905, 550] },
+    { loop: [24,26,19,14], middle: [435, 854] },
+    { loop: [18,6,5,12,11], middle: [337, 302] },
+    { loop: [1,23,2], middle: [773, 824] },
   ],
-  start: 1, end: 17, seeds: [7,9,2], mice: [11,10,6,3], stump: 0,
+  start: 26, end: 0, seeds: [3,8,9,10,13], mice: [0,12,14,16],
 };
 
 // ---- where they lie ----
@@ -164,10 +171,10 @@ export interface Garden {
 export const GARDENS: readonly Garden[] = [
   { id: 'first', board: FIRST, x: 71.8, z: 48, wide: 3.6, deep: 3.8, chest: false },
   { id: 'pen', board: SECOND, x: 82.9, z: 39.4, wide: 5, deep: 5, chest: false },
-  { id: 'stump', board: STUMP, x: CLEARING.x, z: CLEARING.z, wide: 7.8, deep: 7.8, chest: true },
+  { id: 'grove', board: GROVE, x: CLEARING.x, z: CLEARING.z, wide: 7.8, deep: 7.8, chest: true },
 ];
 /** Gardens of earlier versions that some saved worlds still have, and what lies there now. */
-export const REPLACED: { readonly [id: string]: string } = { second: 'pen', thicket: 'stump' };
+export const REPLACED: { readonly [id: string]: string } = { second: 'pen', thicket: 'grove' };
 /** How far the garden reaches from its middle. */
 export const reachOf = ({ wide, deep }: Garden) => Math.max(wide, deep) / 2;
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
@@ -212,7 +219,7 @@ export function raids(board: Board, fence: readonly number[]): Raid[] {
       }
       board.lines.forEach(({ sides: [p, q] }, line) => {
         const to = p === bed ? q : q === bed ? p : -1;
-        if (to >= 0 && to !== board.stump && !fenced.has(line) && !from.has(to)) { from.set(to, { bed, line }); queue.push(to); }
+        if (to >= 0 && !fenced.has(line) && !from.has(to)) { from.set(to, { bed, line }); queue.push(to); }
       });
     }
   });

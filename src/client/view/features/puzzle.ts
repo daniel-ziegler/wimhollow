@@ -61,20 +61,11 @@ function palisade(line: THREE.Vector2[], garden: Garden) {
   });
   return parts;
 }
-/** What is left of a huge old tree, with its rings and some moss. */
-function oldStump(loop: THREE.Vector2[]) {
-  const TALL = 0.3, parts = [part(plate(inset(loop, 0.15), 0.1), woods[0]), part(plate(inset(loop, 0.2), TALL), woods[1])];
-  [woods[3], woods[2], woods[3], woods[2], woods[3]].forEach((color, i) => { const ring = inset(loop, 0.25 + i * 0.13); if (ring.length > 8) parts.push(bare(part(plate(ring, 0.012), color, 0, TALL + i * 0.006))); });
-  const edge = inset(loop, 0.22);
-  for (let k = 0; k < edge.length; k += 4) if (mixed(k + 3) > 0.45) parts.push(part(put(round(0.12, 9, 6), [edge[k]!.x, TALL, edge[k]!.y], [0, 0, 0], [1, 0.35, 1]), leaves[1 + (k % 3)]!));
-  return parts;
-}
 function ground(garden: Garden) {
   const { board } = garden, here = hereIn(garden);
   const around = (corners: readonly number[]) => corners.flatMap((c, i) => furrow(board, c, corners[(i + 1) % corners.length]!).slice(0, -1)).map(here);
   const rim = around(edge(board)), parts = [part(plate(inset(rim, -0.5), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.44), 0.036), SOIL), ...palisade(inset(rim, -0.36), garden)];
   board.beds.forEach(({ loop }, i) => {
-    if (i === board.stump) { parts.push(...oldStump(around(loop))); return; }
     const turf = inset(around(loop), 0.155), heart = here([...board.beds[i]!.middle]), taken = board.seeds.includes(i) || board.mice.includes(i);
     parts.push(part(plate(turf, BED), TURF[(i * 7) % 4]!));
     // Tufts and small flowers near the edge of the bed, clear of whoever sits in it.

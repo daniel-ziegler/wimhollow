@@ -12,7 +12,7 @@ const TRAILS: readonly { from: string; spots: readonly (readonly [x: number, z: 
 ];
 const WIDE = 1.75; // from the middle of the path to the brambles
 /** How far open ground reaches around the middle of a garden in the forest. */
-const CLEARINGS: { readonly [garden: string]: number } = { pen: 4.8, stump: CLEARING.reach };
+const CLEARINGS: { readonly [garden: string]: number } = { pen: 4.8, grove: CLEARING.reach };
 export const BRAMBLE_RADIUS = 0.5;
 const APART = 0.85; // nobody fits between two of these
 /** Raise this when brambles should stand elsewhere, and saved worlds plant them again. */
