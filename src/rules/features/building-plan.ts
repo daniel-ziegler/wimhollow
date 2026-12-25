@@ -2,6 +2,7 @@
 import { REACH } from '../config';
 import type { Items } from '../items';
 import type { Land } from '../land';
+import { CAIRNS_REACH } from './cairns';
 import { GARDENS, reachOf } from './puzzle-board';
 import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../spots';
 import { nearestOn, solidRadius, type Thing } from '../things';
@@ -33,6 +34,7 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: num
   for (const t of land.things.values()) {
     const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board);
     if (garden && Math.hypot(t.x - spot.x, t.z - spot.z) < reachOf(garden) + GARDEN_ROOM) return null;
+    if (t.kind === 'cairns' && Math.hypot(t.x - spot.x, t.z - spot.z) < CAIRNS_REACH) return null;
     if (t.kind !== 'pickup' && t.kind !== 'gem_plant') continue;
     if (piece === 'floor' ? Math.floor(t.x) === Math.floor(x) && Math.floor(t.z) === Math.floor(z) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM) return null;
   }

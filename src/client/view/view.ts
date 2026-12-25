@@ -61,12 +61,14 @@ export class View {
   get forest(): ForestView | null { return this.land instanceof ForestView ? this.land : null; }
 
   showLand(land: Land) {
+    this.people.wading = (x, z) => land.wading(x, z);
     if (this.map === land.map) { this.land.reset(land); return; }
     if (this.map) { this.scene.remove(this.land.group); this.land.dispose(); }
     this.map = land.map;
     this.land = land.map.wild ? new ForestView(land) : new ValleyView(land.map);
     this.sun.castShadow = this.renderer.shadowMap.enabled = this.land.shadows;
     lightFrom(this.forest?.sunMap ?? null);
+    this.people.hollow = land.map.wild?.hollow !== undefined;
     this.scene.add(this.land.group);
   }
 

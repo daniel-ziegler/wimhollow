@@ -4,8 +4,8 @@ import { CHUNK } from '../src/rules/forest';
 import { LANDS } from '../src/rules/lands';
 
 // Only how the forest looks, but easy to break without noticing.
-test('no plant grows out of a rock, a trunk, a bush or a stone at the shore', () => {
-  const map = LANDS['forest-1'](), wild = map.wild!, across = map.size / CHUNK, inside: string[] = [];
+test.each(['forest-1', 'forest-2'] as const)('no plant grows out of a rock, a trunk, a bush or a stone at the shore in %s', name => {
+  const map = LANDS[name](), wild = map.wild!, across = map.size / CHUNK, inside: string[] = [];
   const solids = map.scenery.flatMap(solidsUnder), all: { kind: string; x: number; z: number; size: number }[] = [];
   for (let cz = 0; cz < across; cz++) for (let cx = 0; cx < across; cx++) {
     const near = solids.filter(s => Math.abs(s.x - (cx + 0.5) * CHUNK) < CHUNK && Math.abs(s.z - (cz + 0.5) * CHUNK) < CHUNK);
