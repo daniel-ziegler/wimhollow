@@ -10,14 +10,27 @@ const NOTES: Partial<Record<DoorState, string>> = {
   unreachable: 'The world can’t be reached right now. Check your connection and try again.',
 };
 
+/** Reads the code from a join link (?code=...), and takes it out of the address so it isn't left on show. */
+function takeCodeFromAddress(): string {
+  const url = new URL(location.href), code = url.searchParams.get('code') ?? '';
+  if (url.searchParams.has('code')) {
+    url.searchParams.delete('code');
+    history.replaceState(null, '', url);
+  }
+  return code;
+}
+
 /** The first screen: your name, and the family code the first time on each device. */
 export class Door {
   private readonly name = get<HTMLInputElement>('name');
   private readonly code = get<HTMLInputElement>('code');
   private readonly button = get('enter').querySelector('button')!;
   private needsCode = false;
+  /** The code from a join link, until it has been tried. */
+  private linkCode: string;
 
   constructor(private readonly go: (name: string) => void) {
+    this.code.value = this.linkCode = takeCodeFromAddress();
     this.name.value = localStorage.getItem('wimhollow-name') ?? '';
     get('enter').addEventListener('submit', event => { event.preventDefault(); void this.submit(); });
   }
@@ -25,10 +38,16 @@ export class Door {
   async open(note = '') {
     get('door').hidden = false;
     this.say(note);
+    this.button.disabled = this.linkCode !== '';
+    let state = await status();
+    if (this.linkCode && state === 'outside') {
+      state = await enter(this.linkCode);
+      if (state === 'wrong-code') { this.code.value = ''; note = 'The code in that link doesn’t work. Ask for a new link, or type the family code.'; }
+    }
+    this.linkCode = '';
     this.button.disabled = false;
-    const state = await status();
-    this.askCode(state === 'outside');
-    if (NOTES[state]) this.say(NOTES[state]);
+    this.askCode(state === 'outside' || state === 'wrong-code' || state === 'wait');
+    this.say(note || (NOTES[state] ?? ''));
     // The page reloaded itself for an update, so there's no need to ask again.
     const returning = sessionStorage.getItem('walk-back-in') !== null;
     sessionStorage.removeItem('walk-back-in');
