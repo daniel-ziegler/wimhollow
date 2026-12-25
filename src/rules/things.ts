@@ -27,8 +27,8 @@ export const THINGS = {
   chest: { name: 'Chest', radius: 0.45, state: { open: false, lock: '', recipe: '' }, use: s => (s.open || s.lock ? null : 'Open') },
   /** The fence puzzle, see features/puzzle.ts. fence lists the corners it has reached. */
   garden: { name: 'Garden', radius: 0, state: { fence: '', solved: false } },
-  /** Any item lying in the world. */
-  pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false }, use: s => (s.gone ? null : 'Take') },
+  /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
+  pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
   /** Stages 0, 1 and 2 are growing. 3 is ready to pick. */
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
   workbench: { name: 'Workbench', radius: 0.55, state: {}, use: () => 'Craft' },

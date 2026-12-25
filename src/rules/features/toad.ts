@@ -17,6 +17,8 @@ export const TOAD = {
   armor: 1,
   /** Blows fill a bar with their stagger. When it is full, the staff slips and the toad lies there stunned. */
   stagger: 60,
+  /** After `waits` seconds without a blow the bar goes down again. A full one would take `lasts` seconds. */
+  calms: { waits: 5, lasts: 8 },
   /** How wide its body is for blows. */
   radius: 1.1,
   speed: 2, sees: 9, forgets: 15,
@@ -46,7 +48,7 @@ export type ToadAct = 'wait' | 'walk' | 'smash' | 'slash' | 'fire' | 'dizzy' | '
 const ACTS: readonly ToadAct[] = ['wait', 'walk', 'smash', 'slash', 'fire', 'dizzy', 'beaten', 'dash', 'double', 'rain'];
 /** What the browser hears. `toad` comes ten times a second. aim is where the claw will land. */
 export type ToadNews =
-  | { t: 'toad'; x: number; z: number; facing: number; act: number; age: number; health: number; full: number; /** How full its stagger bar is, from 0 to 1. */ stagger: number; aim: [x: number, z: number] }
+  | { t: 'toad'; x: number; z: number; facing: number; act: number; age: number; health: number; full: number; /** How full its stagger bar is, from 0 to 1. While it is stunned, how much of that is left. */ stagger: number; aim: [x: number, z: number] }
   | { t: 'gone' }
   /** `to` is where it will explode if it hits nobody on the way. */
   | { t: 'ball'; id: number; x: number; z: number; way: number; to: [x: number, z: number] }
@@ -72,7 +74,7 @@ interface Shock { x: number; z: number; radius: number }
 interface Boss extends Body {
   health: number; act: ToadAct; age: number; rest: number; aim: { x: number; z: number }; target: number;
   /** Steps until it may do these again. */
-  rainAt: number; dashAt: number; stagger: number; /** How many players its health and stagger bar are made for. */ crowd: number; last: ToadAct; bored: number; hitBy: Set<number>; step: number;
+  rainAt: number; dashAt: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for. */ crowd: number; last: ToadAct; bored: number; hitBy: Set<number>; step: number;
 }
 interface Fight { boss: Boss | null; balls: Ball[]; burns: Burn[]; drops: Drop[]; shocks: Shock[]; nextBall: number; foe: Foe | null }
 const fights = new WeakMap<Adventure, Fight>();
@@ -119,7 +121,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
   const crowd = Math.max(1, crowdAt(adventure, near));
-  fight.boss = { ...at, facing: wayTo(at, near), crowd, health: TOAD.health * crowd, act: 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), stagger: 0, last: 'wait', bored: 0, hitBy: new Set(), step: 0 };
+  fight.boss = { ...at, facing: wayTo(at, near), crowd, health: TOAD.health * crowd, act: 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), stagger: 0, quiet: 0, last: 'wait', bored: 0, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   fight.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger) => { hitToad(adventure, player, damage, stagger); } };
   addFoe(adventure, fight.foe);
@@ -138,7 +140,7 @@ export function endToad(adventure: Adventure): boolean {
 }
 export const toadOf = (adventure: Adventure): Readonly<Boss> | null => fightOf(adventure).boss;
 
-const share = (adventure: Adventure, b: Boss, to?: Player) => tell(adventure, { t: 'toad', x: round(b.x), z: round(b.z), facing: round(b.facing), act: ACTS.indexOf(b.act), age: round((b.age * STEP_MS) / 1000), health: b.health, full: fullHealth(b), stagger: round(b.stagger / fullStagger(b)), aim: [round(b.aim.x), round(b.aim.z)] }, to);
+const share = (adventure: Adventure, b: Boss, to?: Player) => tell(adventure, { t: 'toad', x: round(b.x), z: round(b.z), facing: round(b.facing), act: ACTS.indexOf(b.act), age: round((b.age * STEP_MS) / 1000), health: b.health, full: fullHealth(b), stagger: round(b.act === 'dizzy' ? Math.max(0, 1 - (b.age * STEP_MS) / 1000 / TOAD.dizzy) : b.stagger / fullStagger(b)), aim: [round(b.aim.x), round(b.aim.z)] }, to);
 const begin = (b: Boss, act: ToadAct) => { b.act = act; b.age = 0; };
 const face = (b: Boss, way: number, most: number) => { const off = Math.atan2(Math.sin(way - b.facing), Math.cos(way - b.facing)); b.facing += Math.min(most, Math.max(-most, off)); };
 
@@ -323,7 +325,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   const stunned = b.act === 'dizzy', stopped = stunned ? 0 : Math.min(damage, TOAD.armor);
   b.health = Math.max(0, round(b.health - damage + stopped));
   if (!stunned) b.stagger = Math.min(fullStagger(b), b.stagger + stagger);
-  b.hitBy.add(player.id);
+  b.hitBy.add(player.id); b.quiet = 0;
   tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage });
   if (b.health === 0) {
     begin(b, 'beaten');
@@ -351,7 +353,8 @@ export const toad: Feature = {
     if (fight.drops.length) fall(adventure, fight);
     if (fight.shocks.length) roll(adventure, fight);
     if (!b) return;
-    b.age++; b.step++; b.rainAt--; b.dashAt--;
+    b.age++; b.step++; b.rainAt--; b.dashAt--; b.quiet++;
+    if (b.act !== 'dizzy' && b.quiet > steps(TOAD.calms.waits)) b.stagger = Math.max(0, b.stagger - fullStagger(b) / steps(TOAD.calms.lasts));
     const before = b.act;
     if (b.act !== 'beaten') grow(b, crowdAt(adventure, b));
     act(adventure, fight, b);

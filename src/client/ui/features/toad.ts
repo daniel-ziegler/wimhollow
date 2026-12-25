@@ -8,6 +8,8 @@ export const toad: StartScreen = app => {
   bar.id = 'toad-bar'; bar.hidden = true; bar.innerHTML = '<strong>The Wartlock</strong><div><i></i></div><div class="stagger"><i></i></div>';
   document.getElementById('hud')!.append(bar);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement];
+  const name = bar.querySelector('strong')!;
+  let before = 0, calming = false;
   const button = (text: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => { act(); b.blur(); }); side().append(b); return b; };
   const call = button('Call the Wartlock', () => app.ask('toad', { wake: true }));
 
@@ -32,8 +34,13 @@ export const toad: StartScreen = app => {
       if (m.t === 'toad') {
         show(true);
         fill.style.width = `${(m.health / m.full) * 100}%`;
+        const stunned = actName(m.act) === 'dizzy';
         stagger.style.width = `${m.stagger * 100}%`;
-        bar.classList.toggle('dizzy', actName(m.act) === 'dizzy');
+        name.textContent = stunned ? 'Stunned!' : 'The Wartlock';
+        // It only goes down by itself when nobody has hit it for a while.
+        bar.classList.toggle('calming', !stunned && m.stagger > 0 && (m.stagger < before || (calming && m.stagger === before)));
+        calming = bar.classList.contains('calming'); before = m.stagger;
+        bar.classList.toggle('dizzy', stunned);
         if (m.health === m.full) since = 0;
       } else if (m.t === 'hit') since ||= performance.now();
       else if (m.t === 'beaten' && __TRY__) app.say(`You beat the Wartlock in ${Math.round((performance.now() - since) / 1000)} seconds!`);

@@ -82,6 +82,16 @@ describe('the Wartlock', () => {
     step(TOAD.dizzy * 20 + 1); expect(boss().act).not.toBe('dizzy'); expect(boss().stagger).toBe(0);
     hitToad(adventure, ada, 2, 1); expect(boss()).toMatchObject({ health: TOAD.health - lost - 7, stagger: 1 });
   });
+  it('loses its stagger slowly when nobody hits it for 5 seconds, and counts down while it is stunned', () => {
+    const { adventure, ada, step, news } = start(6), boss = () => toadOf(adventure)!, bar = () => news('toad').at(-1)!.stagger;
+    for (let i = 0; i < 6; i++) hitToad(adventure, ada, 6, 5);
+    step(TOAD.calms.waits * 20 - 1); expect(boss().stagger).toBe(30);
+    step(41); expect(boss().stagger).toBeCloseTo(30 - 40 * 60 / 160, 0);
+    step(TOAD.calms.lasts * 20); expect(boss().stagger).toBe(0);
+    for (let i = 0; i < TOAD.stagger / 5; i++) hitToad(adventure, ada, 6, 5);
+    expect(bar()).toBe(1);
+    step(TOAD.dizzy * 10); expect(boss().act).toBe('dizzy'); expect(bar()).toBeCloseTo(0.5, 1);
+  });
   it('dashes at you from afar and sweeps twice', () => {
     const { adventure, ada, until, step, news } = start(8, 0.1);
     until('dash');

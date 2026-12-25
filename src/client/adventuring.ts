@@ -89,12 +89,12 @@ export class Adventuring implements App {
   }
   private use() { if (this.target) this.links.send({ t: 'use', id: this.target.id }); }
 
-  /** Whether something keeps you from walking right now. */
   /** The step you asked for, slower while a screen slows you down. */
   pace(move: Move | null): Move | null {
     const pace = Math.min(1, ...this.screens.map(([, screen]) => screen.pace?.() ?? 1));
     return move && pace < 1 ? { dx: Math.round(move.dx * pace * 1000) / 1000, dz: Math.round(move.dz * pace * 1000) / 1000 } : move;
   }
+  /** Whether something keeps you from walking right now. */
   get still(): boolean { return this.screens.some(([, screen]) => screen.still?.() ?? false); }
 
   /** Returns true if a key did something here. */
@@ -110,7 +110,8 @@ export class Adventuring implements App {
   }
   /** What a tap here would use. */
   private usable(x: number, z: number): Thing | null {
-    const thing = this.nearest({ x, z }, 0.7), from = this.game.position;
+    // The top of something points at the ground behind it, so look a little nearer to the camera too.
+    const { down } = this.view.axes, thing = this.nearest({ x, z }, 0.7) ?? this.nearest({ x: x + down.x * 0.8, z: z + down.z * 0.8 }, 0.7), from = this.game.position;
     return thing && Math.hypot(thing.x - from.x, thing.z - from.z) <= USE_REACH ? thing : null;
   }
   /** A tap on the ground with no tool in hand. Returns true if it did something here, and false to walk there. */
