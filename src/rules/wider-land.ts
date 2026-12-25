@@ -24,3 +24,11 @@ export function wider(land: WorldMap, size: number): WorldMap {
   for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) if (isNew(cx, cz)) scenery.push(...wild.scenery(cx, cz));
   return { ...land, size, tiles, scenery, wild };
 }
+
+const DRY = 20; // a whole lake fits, and no other one comes this close
+/** The same land without the lake around a spot, so that nothing built there ends up in water. */
+export function withoutLake(land: WorldMap, { x: midX, z: midZ }: { readonly x: number; readonly z: number }): WorldMap {
+  const old = land.wild!, { size } = land, near = (x: number, z: number) => (x - midX) * (x - midX) + (z - midZ) * (z - midZ) < DRY * DRY;
+  const wild: Wild = { ...old, shore: (x, z) => (near(x, z) ? Math.max(6, old.shore(x, z)) : old.shore(x, z)) };
+  return { ...land, wild, tiles: land.tiles.map((tile, i): Tile => (tile === 'water' && near((i % size) + 0.5, Math.floor(i / size) + 0.5) ? 'grass' : tile)) };
+}
