@@ -120,7 +120,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Where wild enemies live | `dens.ts` | | |
 | Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
-| Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
+| Building with the wand: walls, floors, doors, storage chests | `building.ts` | `building.ts` | `building.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
@@ -146,7 +146,7 @@ The project's prototype plan says what each step does, and the task board says w
 | Plants | `gem_seed` | `glow_gem`, which players see as "Gem fruit". The plant stays and grows more (`HARVEST` in `plants.ts`), and sometimes gives a `gem_seed` |
 | Combat | | `thistle_tuft`, and imps for the attack |
 | Workbench | The recipe `workbench`, then a known recipe and what it `needs` | One `workbench` for each person, once (`firstBench` in `crafting.ts`), then `builders_wand`, `thorn_sword` |
-| Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |
+| Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor`, `door` and `storage_chest`, which the raiders steal from |
 | Attack | The first `builders_wand` that anyone has, and something to attack, such as the workbench it was made at (`STUFF` in `waves-paths.ts`). Building doesn't set it off | The moment the base is defended, which brings `chest_key` |
 
 The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings.

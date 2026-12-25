@@ -8,6 +8,7 @@ import { Batch, inkGhost } from '../ink';
 import { COLORS } from '../palette';
 import { bare, block, join, part, put } from '../shapes';
 import type { Beside, FeatureView, Scene } from './scene';
+import { chestShape } from './storage';
 
 const { woods, stones, teals, golds, iron } = COLORS;
 const QUARTER = Math.PI / 2, TALL = 1.34;
@@ -90,7 +91,7 @@ function live(game: Game): Scene {
       if (aim) {
         const taking = 'take' in aim, kind = taking ? aim.take.kind : aim.build, { x, z } = taking ? aim.take : aim.plan;
         const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0 }, look = kind === 'wall' ? postsOf(state, besides(x, z)) : state.open ? 'open' : 'shut';
-        behind.geometry = ghost.geometry = shapeOf(`${kind}/${look}`, () => (kind === 'wall' ? wallShape(look) : kind === 'door' ? doorShape(look) : floorShape()));
+        behind.geometry = ghost.geometry = shapeOf(`${kind}/${look}`, () => (kind === 'wall' ? wallShape(look) : kind === 'door' ? doorShape(look) : kind === 'storage_chest' ? chestShape() : floorShape()));
         ghost.position.set(x, 0.01, z); ghost.rotation.y = Number(state.turn ?? 0) * QUARTER;
         ghost.scale.setScalar(taking || aim.plan.instead ? 1.03 : 1);
         tile.position.set(x, 0, z);
