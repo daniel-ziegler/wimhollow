@@ -32,6 +32,8 @@ const TURF = /* glsl */`uniform vec3 uGrass[8]; uniform sampler2D uPlace;
 float hollow(vec2 p) { return step(.5, texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r + (ns(p*.9) - .5)*.22 + (ns(p*3.7) - .5)*.1); }
 vec3 turf(vec2 p, float stroke) { float t = ns(p*.17 + 9.)*.6 + ns(p*.47)*.3 + ns(p*1.3)*.1 + stroke*.03;
   int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; return uGrass[hollow(p) > .5 ? k + 4 : k]; }
+/** Above 0 on the stones of a path, and near them. */
+float stony(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).g; }
 /** Here and there the shore glows at night. */
 float lively(vec2 p) { float night = uDark*uDark; return night > 0. ? night*smoothstep(.42, .62, ns(p*.33 + 2.)) : 0.; }
 vec3 shoreGlow(float lively, float shore) { return vec3(.08, .4, .4)*lively*smoothstep(1.3, 0., shore)*.8; }
@@ -99,7 +101,6 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
     ground: make(/* glsl */`out vec3 vAt; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
       in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uStones[5], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMirror, uMoons[${MOST_MOONS}]; uniform float uMirrored, uMoon;
       float rim = 0.;
-      float stony(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).g; }
       const float SLAB = .74;
       vec2 slabAt(vec2 cell) { return (cell + .16 + .68*vec2(hash(cell + 3.), hash(cell + 57.)))*SLAB; }
       /** A path of flat stones, each cut to fit its neighbors. Every stone lies there whole or not at all, so the edges are uneven. The ground around them shows between them, and its grass reaches over their rims. */
@@ -187,20 +188,28 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
       void main() {
         // Tufts end in a ragged curve, so no flat edge shows where they meet the painted grass.
         if (vCard.y < vTuft*(.03 + 3.2*vCard.x*vCard.x + .16*abs(fract(vCard.x*13.) - .5))) discard;
-        // Beside a dirt path they stay behind its edge, at uneven heights, instead of hanging over it.
-        if (vTuft > .5 && vCard.y < .14 + .2*hash(floor(vUv*170.).xx + 2.) && ground(vGround).g > .46 && texture(uPlace, (vGround - uMapBox.xy)*uMapBox.zw).g < .1) discard;
-        vec4 c = inked(vUv, vLeaf, vPetal), foot = vec4(0.); if (vTuft > .5) c.rgb = vLeaf*(vCard.y > .2 + .25*hash(floor(vUv*300.).xx) ? vTip : 1.); float petal = petals; vec3 turfy = vec3(0.), soil = turfy; vec4 g = turfy.xxxx;
-        if (vFootCell.x >= 0. && vFoot.y < 1.) {
-          // The ground's own color rises into the stems, up to an uneven edge.
-          g = ground(vGround); bool dusk = hollow(vGround) > .5; turfy = turf(vGround, 0.); soil = mix(turfy, uGround[dusk ? 7 : 2], smoothstep(.5, .56, g.b)*.75); soil = mix(soil, uGround[0], smoothstep(.44, .46, g.g)); soil = mix(soil, uGround[dusk ? 8 : 3], smoothstep(.2, .17, g.a*8. - 4.));
-          c.rgb = mix(c.rgb, soil*.72, (1. - petal)*(.38*step(vFoot.z, .1 + .1*hash(floor(vUv*230.).xx)) + .3*step(vFoot.z, .06 + .05*hash(floor(vUv*230.).xx + 5.))));
-          // Nothing grows on the stones of a path.
-          if (abs(vFoot.x - .5) < .5 && (g.g < .4 || texture(uPlace, (vGround - uMapBox.xy)*uMapBox.zw).g < .1)) foot = inked((vFootCell + vec2(vFoot.x, 1. - vFoot.y)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.), turfy, soil);
+        vec4 c = inked(vUv, vLeaf, vPetal), foot = vec4(0.), g = foot; float petal = petals; vec3 soil = vec3(0.);
+        if (vTuft > .5) {
+          if (c.a < .15) discard;
+          // Beside a dirt path they stay behind its edge, at uneven heights, instead of hanging over it.
+          if (vCard.y < .34 && vCard.y < .14 + .2*hash(floor(vUv*170.).xx + 2.) && ground(vGround).g > .46 && stony(vGround) < .1) discard;
+          c.rgb = vLeaf*(vTip == 1. || vCard.y > .2 + .25*hash(floor(vUv*300.).xx) ? vTip : 1.);
+        } else if (vFootCell.x >= 0. && vFoot.y < 1.) {
+          if (abs(vFoot.x - .5) < .5) foot = inked((vFootCell + vec2(vFoot.x, 1. - vFoot.y)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.), vec3(1., 0., 0.), vec3(0., 1., 0.));
+          // The ground's color is only worked out where it shows.
+          float rise = c.a < .15 ? 0. : (1. - petal)*(.38*step(vFoot.z, .1 + .1*hash(floor(vUv*230.).xx)) + .3*step(vFoot.z, .06 + .05*hash(floor(vUv*230.).xx + 5.)));
+          if (foot.a > .15 || rise > 0.) {
+            g = ground(vGround); bool dusk = hollow(vGround) > .5; vec3 turfy = turf(vGround, 0.); soil = mix(turfy, uGround[dusk ? 7 : 2], smoothstep(.5, .56, g.b)*.75); soil = mix(soil, uGround[0], smoothstep(.44, .46, g.g)); soil = mix(soil, uGround[dusk ? 8 : 3], smoothstep(.2, .17, g.a*8. - 4.));
+            // Its own color rises into the stems, up to an uneven edge.
+            c.rgb = mix(c.rgb, soil*.72, rise); foot.rgb = turfy*foot.r + soil*foot.g;
+            // Nothing grows on the stones of a path.
+            if (g.g > .4 && stony(vGround) > .1) foot.a = 0.;
+          }
         }
         float a = max(c.a, foot.a); if (a < .15) discard;
         vec3 plant = mix(inLight(lit(c.rgb, vSun), vLight), c.rgb*1.15, petal*vShine);
         // What grows around it is lit as the ground there is, so that nothing shows where one ends and the other begins.
-        if (foot.a > 0.) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
+        if (foot.a > .15) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
         o = shown(inMist(plant, vMist), a); }`, true),
 
     trees: make(/* glsl */`
