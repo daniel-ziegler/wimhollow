@@ -41,6 +41,8 @@ export class ForestView implements LandView {
   readonly settings: ForestSettings = usualSettings();
   /** Milliseconds spent growing the last chunk, for the test panel. */
   growTime = 0;
+  /** Chunks in and around the picture that haven't grown yet. */
+  missing = 0;
 
   private readonly wild;
   private readonly around: number; // chunks along the ground map
@@ -291,6 +293,7 @@ export class ForestView implements LandView {
       if (!this.chunks.has(key)) missing.push({ cx, cz, far: seen });
     }
     missing.sort((a, b) => a.far - b.far);
+    this.missing = missing.length;
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     missing.forEach(({ cx, cz, far }, i) => { if (far <= 0 || i < GROW_EACH_FRAME) this.grow(cx, cz); });
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
@@ -375,6 +378,9 @@ export class ForestView implements LandView {
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
+
+  /** Leaves out one of the big parts of the picture, for the speed test. */
+  show(part: 'ground' | 'plants' | 'trees', shown: boolean) { this.paint[part].visible = shown; }
 
   apply(change: Partial<ForestSettings>) { Object.assign(this.settings, change); for (const chunk of this.chunks.values()) this.thin(chunk); }
 
