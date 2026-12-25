@@ -1,6 +1,6 @@
 // The Whirligill: a small chanterelle that spins like a top. It lives in the Mushroom Hollow. When it sees you it takes a
 // run-up and whirs after you in slow, swaying curves, bounces off trees, stones and walls, and gets dizzy in the end.
-// Hit it while it spins and it flies off the way you hit it, and bowls over whatever enemy it meets.
+// Hits hurt it but don't stop its spin, except one at the very last moment: then it flies off and bowls over whatever enemy it meets.
 import { PLAYER_RADIUS, STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import type { Imp } from '../imps';
@@ -11,17 +11,19 @@ export const WHIRL = {
   /** It starts a run from this near, and hops back to at least `room` first. */
   from: 5.5, room: 2.2, every: 350,
   /** How fast it spins along and for how long at most. A walk is 4.4. */
-  speed: 5.2, spin: 4200,
+  speed: 6, spin: 4200,
   /** It always turns towards you by this many radians in a second, so a step to the side gets you out of its way. */
-  turn: 1.7,
+  turn: 1.95,
   /** It sways to both sides of its way in an even beat: by `least` to `most` radians, different each time, and once around in `beat`. */
   sway: { least: 0.25, most: 0.55, beat: 1300 },
   /** After this many bounces it is dizzy. A bounce brings it at most `aim` radians nearer to you. */
   bounces: 5, aim: 0.6,
   /** How near its middle has to come, where you saw it `late` ago, and how long until it can hurt again. */
-  touch: 0.95, late: 130, again: 900,
+  touch: 1, late: 130, again: 900,
   /** It is light: a hit throws it back this fast, and it comes at you again at once. While it is dizzy it takes `sore` hits before that. */
   light: 13, sore: 3,
+  /** A hit while it spins knocks it away only when it is this near to touching someone, and not within `calm` after another hit, so hitting wildly never does it. */
+  parry: 0.5, calm: 700,
   /** Knocked away while it spins. */
   fly: { speed: 11, time: 750, damage: 10, push: 5, near: 0.45 },
 } as const;
@@ -35,6 +37,11 @@ export const WHIRLIGILL: Kind = {
   forest: { hollow: true, wild: 4, more: 0.5, nearest: 4, farthest: 19, fromPeople: 9 },
   struck: (imp, angle, was) => {
     const { memory } = imp;
+    if (was === 'rush') {
+      const wild = memory.clock! < (memory.struck ?? 0) + WHIRL.calm;
+      memory.struck = memory.clock!;
+      if (wild || memory.gap! > WHIRL.touch + WHIRL.parry) return true;
+    }
     if (was === 'rush' || was === 'slash') { imp.dir = angle; memory.met = 0; memory.sore = 0; return 'slash'; }
     memory.sore = (memory.sore ?? 0) + 1;
     if (was === 'tired' && memory.sore < WHIRL.sore) return true;
@@ -84,7 +91,7 @@ function think(imp: Imp, step: KindStep): boolean {
       step.slow(12);
       if (who && t < WHIRLIGILL.wind - WHIRLIGILL.lock) imp.dir += clamp(wrap(step.to(who) - imp.dir), 0.35);
       imp.facing = imp.dir;
-      if (t >= WHIRLIGILL.wind) { memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (WHIRL.sway.least + adventure.random() * (WHIRL.sway.most - WHIRL.sway.least)); step.set('rush'); }
+      if (t >= WHIRLIGILL.wind) { memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (WHIRL.sway.least + adventure.random() * (WHIRL.sway.most - WHIRL.sway.least)); step.set('rush'); }
       return true;
     case 'rush': {
       /** Goes on this way, and begins to sway anew from there. */
@@ -95,6 +102,7 @@ function think(imp: Imp, step: KindStep): boolean {
         imp.dir = memory.way! + memory.sway! * Math.sin((t - memory.even!) / WHIRL.sway.beat * TAU);
       }
       const seen = trail(imp, now - WHIRL.late);
+      memory.clock = now; memory.gap = Math.min(...[...adventure.players.values()].filter(p => step.may(p)).map(p => Math.hypot(p.x - seen.x, p.z - seen.z)));
       if (now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch && step.may(p) && step.sees(p) && step.hurt(p, WHIRLIGILL.damage)) { memory.hit = now + WHIRL.again; off(away(p, seen)); }
       if (memory.bounces! > WHIRL.bounces || t > WHIRL.spin) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
       fly(WHIRL.speed * Math.min(1, 0.4 + t / 250));

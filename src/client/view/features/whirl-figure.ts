@@ -15,9 +15,9 @@ const O: P = [0, 0, 0];
 function rim(under: boolean, open: number) {
   const g = new THREE.CylinderGeometry(1, 1, 1, 84, 6, true), at = g.getAttribute('position'), uv = g.getAttribute('uv'), order = g.getIndex()!;
   for (let i = 0; i < at.count; i++) {
-    const t = uv.getY(i), a = uv.getX(i) * TAU, wave = Math.sin(a * 6) * 0.034 * t * t, blade = open * 0.13 * t ** 1.5 * (0.5 + 0.5 * Math.sin(a * 6)) ** 1.4, r = 0.2 + 0.17 * t ** 1.3 + wave * 0.35 + blade - (under ? 0 : 0.018);
+    const t = uv.getY(i), a = uv.getX(i) * TAU, wave = Math.sin(a * 6) * 0.034 * t * t, blade = open * 0.18 * t ** 1.5 * (0.5 + 0.5 * Math.sin(a * 6)) ** 1.4, r = 0.2 + 0.17 * t ** 1.3 + wave * 0.35 + blade - (under ? 0 : 0.018);
     // The blades trail behind the way it turns.
-    const b = a - blade * 1.9;
+    const b = a - blade * 1.5;
     at.setXYZ(i, Math.sin(b) * r, 0.5 + 0.13 * t - 0.05 * t ** 4 + wave + (under ? 0 : 0.024), Math.cos(b) * r);
   }
   if (!under) for (let i = 0; i < order.count; i += 3) { const a = order.getX(i); order.setX(i, order.getX(i + 2)); order.setX(i + 2, a); }
@@ -68,7 +68,7 @@ const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID
 /** It is drawn a little larger than the concept, and looks up at the camera. */
 const SIZE = 1.2, UP = -0.26;
 /** How fast it goes round, in radians a second. Slower than a real top, so that the eye can follow the face. */
-const TURNS = 17;
+const TURNS = 12;
 
 export class WhirlFigure {
   readonly group = new THREE.Group();

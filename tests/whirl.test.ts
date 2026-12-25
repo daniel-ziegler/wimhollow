@@ -52,10 +52,23 @@ it('bounces off a tree and never goes through it', () => {
   expect(bounced).toBeGreaterThan(0); expect(nearest).toBeGreaterThan(0.4);
 });
 
-it('flies off when it is hit while it spins, and hurts the enemy it meets', () => {
+it('goes on spinning when it is hit too early or wildly', () => {
+  const f = field(), ada = f.join(MID, MID), top = f.top(MID, MID + 5), states = new Set<string>();
+  let beat = 0;
+  f.run(6, () => { states.add(top.state); if (top.state === 'rush' && beat++ % 7 === 0) f.punch(ada, Math.atan2(top.x - ada.x, top.z - ada.z)); });
+  expect(states).toContain('rush'); expect(states).not.toContain('slash');
+  expect(top.hp).toBeLessThan(WHIRLIGILL.hp); expect(bites(f.news)).toBeGreaterThan(0);
+});
+
+it('flies off when it is hit at the last moment, and hurts the enemy it meets', () => {
   const f = field(), ada = f.join(MID, MID), top = f.top(MID, MID + 5), imp = spawnFoe(f.adventure, 'imp', MID, MID + 5.5)!;
   let hit = false;
-  f.run(5, () => { imp.x = MID; imp.z = Math.max(imp.z, MID + 4.5); if (!hit && top.state === 'rush' && top.z - ada.z < 1.6) { hit = true; f.punch(ada, 0); expect(top.state).toBe('slash'); } });
+  f.run(5, () => {
+    imp.x = MID; imp.z = Math.max(imp.z, MID + 4.5);
+    if (hit || top.state !== 'rush' || top.memory.gap! > WHIRL.touch + 0.4) return;
+    hit = true; f.punch(ada, Math.atan2(top.x - ada.x, top.z - ada.z)); expect(top.state).toBe('slash');
+    top.dir = Math.atan2(imp.x - top.x, imp.z - top.z);
+  });
   expect(hit).toBe(true);
   expect(imp.hp).toBeLessThanOrEqual(27 - WHIRL.fly.damage);
 });
