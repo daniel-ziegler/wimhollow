@@ -77,7 +77,7 @@ describe('the Bellstilt moves smoothly', () => {
     const stopped = roughest((ms, imp, now) => { if (ms === 500) castAt.set(1, { from: now, opens: now + warns }); if (ms === 760) castAt.delete(1); imp.state = ms < 630 ? 'chase' : ms < 890 ? 'wind' : 'chase'; });
     const petal = roughest((ms, _imp, now) => { if (ms === 500) shotAt.set(1, now + BELLSTILT.petal.aims); if (ms === 930) shotAt.set(1, now); });
     // In a hundredth of a second. It comes down fastest.
-    for (const { most, low } of [whole, stopped, petal]) { expect(most).toBeLessThan(0.12); expect(low).toBeGreaterThan(0.1); }
+    for (const { most, low } of [whole, stopped, petal]) { expect(most).toBeLessThan(0.13); expect(low).toBeGreaterThan(0.1); }
     expect(petal.most).toBeLessThan(0.03);
   });
 });

@@ -46,8 +46,8 @@ describe('the poison cloud', () => {
     expect(most).toBe(Math.ceil(lasts / every));
     step(steps(every) * 3); expect(hurts).toHaveLength(most);
   });
-  it('can just be walked out of from where it is cast, and right next to it costs one hit', () => {
-    for (const [away, waits, hits] of [[1.65, warns, 0], [1.35, BELLSTILT.cloud.rushed, 1]] as const) {
+  it('can be walked out of from where it is cast, also right next to it, by whoever reacts in a quarter of a second', () => {
+    for (const [away, waits, hits] of [[1.65, warns, 0], [1.35, BELLSTILT.cloud.rushed, 0]] as const) {
       const { adventure, at, step, hurts } = start();
       dropCloud(adventure, at.x - away, at.z, null, waits);
       // A quarter of a second to notice it.
@@ -137,6 +137,16 @@ describe('the Bellstilt', () => {
     step(steps(warns)); expect(hurts).toEqual([]);
     const before = heard.length;
     step(steps(BELLSTILT.retry + 1500)); expect(heard.length).toBeGreaterThan(before);
+  });
+  it('is stopped by nothing in the second half of the warning', () => {
+    const { adventure, ada, at, step, heard } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + 1.6, at.z)!;
+    while (foe.state !== 'wind') step();
+    step(steps(warns / 2) + 2);
+    const { hp } = foe;
+    combat.ask!(adventure, ada, { punch: Math.PI / 2, seen: adventure.now });
+    expect(foe.hp).toBeLessThan(hp); expect(foe.state).toBe('wind');
+    step(steps(warns / 2) + 2); expect(foe.state).toBe('pounce'); expect(heard.some(([m]) => m.t === 'stop')).toBe(false);
+    step(steps(600)); expect(foe.mad).toBe(false);
   });
   it('keeps clear of walls, trees and people, wherever it goes', () => {
     const forest = LANDS['forest-1']();

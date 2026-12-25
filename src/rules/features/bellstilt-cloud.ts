@@ -24,7 +24,7 @@ export const BELLSTILT = {
   tired: 800, away: 3.6,
   cloud: {
     /** The Bellstilt swells up this long before the poison is there, and only `rushed` for someone closer than `near`. */
-    warns: 450, rushed: 250, near: 1.5,
+    warns: 800, rushed: 480, near: 1.5,
     /** It opens `small`, and rolls out fast. After one second it has spread `spreads` further, and it goes on, slower and slower (`eases`), until it is gone. */
     small: 1.5, spreads: 1.9, eases: 0.45, lasts: 7000,
     /** Whoever is in it loses half a heart, again and again. Two clouds at once hurt no more than one. */

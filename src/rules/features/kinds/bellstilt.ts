@@ -58,12 +58,14 @@ export const BELLSTILT_KIND: Kind = {
           // Too many hits in a row bring it here by itself. Without a cloud ready it only gets away.
           if (now < (memory.next ?? 0)) { imp.row = 0; imp.mad = false; set('chase'); return true; }
           const at = who ?? goal, close = at !== null && far(at) < cloud.near;
-          memory.dropped = imp.since; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, close ? cloud.rushed : cloud.warns).opens; memory.next = now + again;
+          memory.dropped = imp.since; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, close ? cloud.rushed : cloud.warns).opens; memory.next = now + again;
         }
+        // Once it is half full of poison, no blow stops it any more.
+        if (now >= (memory.opens! + memory.began!) / 2) imp.mad = true;
         if (now >= memory.opens!) set('pounce');
         return true;
       }
-      case 'pounce': slow(12); if (t >= 300) set('tired'); return true;
+      case 'pounce': slow(12); if (t >= 300) { imp.mad = false; imp.row = 0; set('tired'); } return true;
       default: return false;
     }
   },

@@ -14,5 +14,5 @@ export interface Figure {
 /** tall: where its health floats, in tiles. lane: whether the ground shows the way of its jump while it winds up. */
 export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; tall: number; lane: boolean }>> = {
   imp: { make: () => new ImpFigure(), tall: 1.3, lane: true },
-  bellstilt: { make: () => new BellstiltFigure(), tall: 2.3, lane: false },
+  bellstilt: { make: () => new BellstiltFigure(), tall: 2.75, lane: false },
 };

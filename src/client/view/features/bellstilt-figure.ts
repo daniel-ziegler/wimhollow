@@ -12,7 +12,7 @@ import { bare, join } from '../shapes';
 import type { Figure } from './figures';
 
 const { golds, corals, pinks } = COLORS, TAU = Math.PI * 2;
-const PETAL = 0x8fd0ec, DEEP = 0x4f9ccb, PALE = 0xe4f6fb, STEM = 0x9c4a5a, JOINT = 0xd9776a, LEAVES = 0x3f7f7c, IRIS = 0x8a4fb8, GLINT = 0xd9b0f5, BLUSH = 0xe9a0c4, ACID = 0xc9ec6b;
+const PETAL = 0x8fd0ec, DEEP = 0x4f9ccb, PALE = 0xe4f6fb, STEM = 0x9c4a5a, JOINT = 0xd9776a, LEAVES = 0x3f7f7c, IRIS = 0x8a4fb8, GLINT = 0xd9b0f5, BLUSH = 0xe9a0c4, ACID = 0xc9ec6b, POISON = 0xa45fdc;
 /** The bell's size, how high it hangs, and where knees and feet may be, all in tiles. */
 const SIZE = 0.72, HIGH = 1.55, KNEE = 0.88, ARCH = 0.1, FOOT = { near: 0.72, rest: 0.8, far: 0.92, aside: 0.3 };
 /** Which way each stilt stands. The camera looks from (1, 1), and none of them ever stands in front of the face that looks at it. */
@@ -88,19 +88,22 @@ const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID
 export const shotAt = new Map<number, number>();
 /** Each Bellstilt that casts a cloud: when it began and when the cloud opens. The drawing of the clouds fills this in. */
 export const castAt = new Map<number, { from: number; opens: number }>();
-/** How much higher than usual the bell is, how much longer, how high its feet are, and how brightly it glows. */
-interface Hop { up: number; tall: number; feet: number; hot: number }
-/** Down a little, up into the air, and down with a plop just as the cloud opens. Then it bounces until it is calm. */
+/** How much higher than usual the bell is, how much longer, how high its feet are, how brightly it glows, and how purple that glow is. */
+interface Hop { up: number; tall: number; feet: number; hot: number; purple: number }
+/** It crouches, then fills with poison: it turns purple and stretches up on its toes, trembling. Then it slams down just as the cloud opens, and bounces until it is calm. */
 function hopAt(now: number, { from, opens }: { from: number; opens: number }): Hop | null {
   const v = (now - opens) / 1000;
   if (v > 1.1) return null;
-  if (v >= 0) { const b = Math.exp(-v * 5.5) * Math.cos(v * 13); return { up: -0.3 * b, tall: -0.2 * b, feet: 0, hot: 0.4 * Math.exp(-v * 7) }; }
+  if (v >= 0) { const b = Math.exp(-v * 5.5) * Math.cos(v * 13); return { up: -0.34 * b, tall: -0.26 * b, feet: 0, hot: 0.62 * Math.exp(-v * 4.5), purple: 1 }; }
   const u = clamp((now - from) / (opens - from)), mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  if (u < 0.16) { const e = smooth(u / 0.16); return { up: -0.14 * e, tall: -0.12 * e, feet: 0, hot: 0.1 * e, purple: 1 }; }
+  if (u < 0.76) {
+    const t = (u - 0.16) / 0.6, e = smooth(t), full = clamp((t - 0.45) / 0.55);
+    return { up: mix(-0.14, 0.72, e) + Math.sin(now * 0.075) * 0.014 * full, tall: mix(-0.12, 0.34, e), feet: 0.2 * smooth(clamp(t * 2 - 1)), hot: mix(0.1, 0.72, e), purple: 1 };
+  }
   // Slow at the top, and fastest just before it lands.
-  if (u < 0.28) { const e = smooth(u / 0.28); return { up: -0.12 * e, tall: -0.1 * e, feet: 0, hot: 0.12 * e }; }
-  if (u < 0.68) { const t = (u - 0.28) / 0.4, e = smooth(t); return { up: mix(-0.12, 0.46, e), tall: mix(-0.1, 0.13, Math.sin(t * Math.PI / 2)), feet: 0.28 * smooth(clamp(t * 1.4 - 0.4)), hot: mix(0.12, 0.45, t) }; }
-  const t = (u - 0.68) / 0.32, e = t * t;
-  return { up: mix(0.46, -0.3, e), tall: mix(0.13, -0.2, t * e), feet: 0.28 * (1 - e), hot: mix(0.45, 0.4, t) };
+  const t = (u - 0.76) / 0.24, e = t * t;
+  return { up: mix(0.72, -0.34, e), tall: mix(0.34, -0.26, t * e), feet: 0.2 * (1 - e), hot: mix(0.72, 0.62, t), purple: 1 };
 }
 interface Foot { x: number; z: number; y: number; /** 0 to 1 while it takes a step. */ step: number | null; fromX: number; fromZ: number }
 
@@ -114,7 +117,7 @@ export class BellstiltFigure implements Figure {
   private feet: Foot[] | null = null; private id: number | null = null;
   private last = { x: 0, z: 0 }; private speed = { x: 0, z: 0 }; 
   /** How it stands, which follows every change of mind smoothly. The hop of a cast comes on top. */
-  private now_ = { high: HIGH, pitch: -0.1, roll: 0, tall: 1, wide: 1, hot: 0 }; private hop: Hop = { up: 0, tall: 0, feet: 0, hot: 0 }; private high = HIGH;
+  private now_ = { high: HIGH, pitch: -0.1, roll: 0, tall: 1, wide: 1, hot: 0 }; private hop: Hop = { up: 0, tall: 0, feet: 0, hot: 0, purple: 0 }; private high = HIGH;
 
   constructor() {
     const s = made ??= shapes();
@@ -164,7 +167,7 @@ export class BellstiltFigure implements Figure {
     for (const key of Object.keys(to) as (keyof typeof to)[]) at[key] += (to[key] - at[key]) * quick;
     // A cast that is stopped sinks back from wherever it was.
     const cast = castAt.get(imp.id), hop = cast && state !== 'dead' ? hopAt(now, cast) : null;
-    if (hop) this.hop = hop; else { const k = Math.exp(-seconds * 14), h = this.hop; this.hop = { up: h.up * k, tall: h.tall * k, feet: h.feet * k, hot: h.hot * k }; if (cast) castAt.delete(imp.id); }
+    if (hop) this.hop = hop; else { const k = Math.exp(-seconds * 14), h = this.hop; this.hop = { up: h.up * k, tall: h.tall * k, feet: h.feet * k, hot: h.hot * k, purple: h.purple }; if (cast) castAt.delete(imp.id); }
     ({ pitch, roll, tall, wide } = at); this.high = at.high + this.hop.up;
     // What it loses in height it gains in width.
     tall += this.hop.tall; wide -= this.hop.tall * 0.55; hot = Math.max(at.hot, this.hop.hot);
@@ -177,7 +180,7 @@ export class BellstiltFigure implements Figure {
     this.clapper.visible = mood !== 'angry'; this.clapper.rotation.set(Math.sin(time * 3.1) * 0.05, 0, Math.sin(time * 2.7) * 0.05);
     this.walk(imp, seconds);
     const blink = 1.6 - sinceHit * 11;
-    this.flash.color.set(blink > hot ? golds[3] : state === 'wind' || state === 'pounce' || state === 'chase' || state === 'tired' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
+    this.flash.color.set(blink > hot ? golds[3] : this.hop.purple && this.hop.hot >= at.hot ? POISON : state === 'wind' || state === 'pounce' || state === 'chase' || state === 'tired' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }
 
