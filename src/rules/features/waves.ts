@@ -31,7 +31,7 @@ export const countOf = (count: Count) => IMP_KIND_IDS.flatMap(k => (count[k] ? [
 /** It has made up its mind, so it gets no new goal. */
 const busy = (imp: Imp) => imp.state === 'wind' || imp.state === 'pounce';
 /** Who comes in each wave for one player, and how many more imps in each for everyone else who is near. They never get tougher. */
-export const WAVES: readonly Count[] = [{ imp: 3 }, { imp: 4 }, { imp: 5 }];
+export const WAVES: readonly Count[] = [{ imp: 3 }, { imp: 3, hive: 1 }, { imp: 4, hive: 2 }];
 export const EACH_MORE = 1;
 /** Who is this close to the first wall counts, in tiles. */
 const NEAR = 30;
@@ -42,6 +42,8 @@ const FIRST_WAIT = seconds(60), WAIT = seconds(8);
 const NEAREST = 7.5, FARTHEST = 11;
 /** A thief that gets this far from everything is gone. */
 const ESCAPE = [12, 16] as const;
+/** Kinds that attack from afar stop this far from the base's things, and break nothing themselves. */
+const KEEPS_OFF: Partial<Record<RaiderKind, number>> = { hive: 4.5 };
 /** How far from it an imp starts to pounce at something. */
 const POUNCE = 1.6;
 
@@ -159,6 +161,8 @@ function finish(adventure: Adventure, attack: Attack, how: 'won' | 'lost' | 'off
 function lead(adventure: Adventure, attack: Attack) {
   for (const [imp, raider] of [...attack.raiders]) {
     if (busy(imp)) continue;
+    const off = KEEPS_OFF[raider.kind];
+    if (off && attack.stuff.some(t => Math.hypot(t.x - imp.x, t.z - imp.z) < off)) { raider.breaks = null; raider.orders.goal = { x: imp.x, z: imp.z }; raider.orders.reach = 0; continue; }
     const paths = raider.loot ? attack.away ??= new Paths(adventure.land, attack.home, attack.exits) : attack.paths;
     if (raider.loot && paths.there(imp)) {
       for (const player of adventure.players.values()) adventure.say(player, `${IMP_KINDS[raider.kind].some} got away with ${name(raider.loot)}.`);

@@ -7,7 +7,7 @@ import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import { countAs, DEFENDED, EACH_MORE, WAVES, type WaveNews } from '../src/rules/features/waves';
 import { tryRaid } from '../src/rules/features/raid-try';
 import { contents } from '../src/rules/features/storage';
-import { BASE, Paths, stuffAround } from '../src/rules/features/waves-paths';
+import { BASE, Paths, straight, stuffAround } from '../src/rules/features/waves-paths';
 import { Land } from '../src/rules/land';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
@@ -49,10 +49,12 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
   const fight = (p: Player, beat: number) => {
     const far = (i: Seen) => Math.hypot(i.x - p.x, i.z - p.z), foe = (seen.get(p.id) ?? []).filter(i => i.state !== 7 && i.state !== 0 && Math.hypot(i.x - MID, i.z - MID) < 14).sort((a, b) => far(a) - far(b))[0];
     if (!foe) return;
-    const way = Math.atan2(foe.x - p.x, foe.z - p.z);
-    if (far(foe) > 0.95) {
+    // Out through the doorway, because not every enemy comes in.
+    const straightOn = straight(adventure.land, p, foe), next = straightOn ? foe : new Paths(adventure.land, { x: MID, z: MID }, [{ x: Math.floor(foe.x) + 0.5, z: Math.floor(foe.z) + 0.5 }]).next(p);
+    const way = Math.atan2(foe.x - p.x, foe.z - p.z), walk = Math.atan2(next.x - p.x, next.z - p.z);
+    if (far(foe) > 0.95 || !straightOn) {
       // Steps sideways for a while when something is in the way.
-      const around = aside.get(p.id) ?? 0, go = way + (around > 0 ? 1.7 : 0), body = { x: p.x, z: p.z, facing: 0 };
+      const around = aside.get(p.id) ?? 0, go = walk + (around > 0 ? 1.7 : 0), body = { x: p.x, z: p.z, facing: 0 };
       adventure.land.walk(body, { dx: Math.sin(go), dz: Math.cos(go) });
       aside.set(p.id, around > 0 ? around - 1 : Math.hypot(body.x - p.x, body.z - p.z) < 0.06 ? 12 : 0);
       p.x = body.x; p.z = body.z;
