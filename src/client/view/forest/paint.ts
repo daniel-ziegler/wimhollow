@@ -5,7 +5,9 @@ import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stam
 import { INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
 import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
 import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
+import { BARK } from './bark';
 import { rockPictures, SHORE } from './rocks';
+import { SOIL_FRAGMENT, SOIL_VERTEX } from './soil';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { STYLE } from './style';
 import { LEAN_UNIT, type Tread } from './tread';
@@ -48,18 +50,12 @@ float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTim
 const STAMP = /* glsl */`uniform sampler2D uStamps; uniform float uOutline; uniform vec3 uLeafLine, uPetalLine;
 /** How much of the last stamp is petal here. */
 float petals = 0.;
+/** What the line around a leaf multiplies its color by. */
+vec3 leafLine = vec3(-1.);
 vec4 inked(vec2 uv, vec3 leaf, vec3 petal) {
   vec4 t = texture(uStamps, uv); float a = step(.5, t.a);
-  t.rgb /= max(t.a, .01); petals = t.g; vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(uLeafLine, uPetalLine, t.g), t.b*uOutline), a); }
+  t.rgb /= max(t.a, .01); petals = t.g; vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(leafLine.x < 0. ? uLeafLine : leafLine, uPetalLine, t.g), t.b*uOutline), a); }
 vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) { vec4 c = inked(uv, leaf, petal); if (c.a < .5) discard; return c; }`;
-
-/** A trunk in flat steps of light. way is where it faces, and tree a number of its own for each tree, which moves the edges between the steps and tints it. */
-const TRUNK = /* glsl */`uniform vec3 uToSun, uTrunk[4], uBark[4];
-float edge(float d) { float e = fwidth(d)*.75 + 1e-5; return smoothstep(-e, e, d); }
-vec3 trunk(vec3 way, float high, float tree) {
-  float a = fract(tree*7.31), b = fract(tree*17.7), c = fract(tree*41.3), light = dot(way, uToSun);
-  float wave = sin(high*(2.2 + 2.6*b) + tree*40.)*(.03 + .07*c), sun = light - mix(.34, .6, a) + wave, day = light - mix(-.1, .2, b) + wave*.8, deep = light + mix(.24, .5, c) - wave*.7;
-  return mix(uTrunk[0], mix(uTrunk[1], mix(uTrunk[2], uTrunk[3], edge(sun)), edge(day)), edge(deep))*mix(vec3(1.), uBark[int(tree*3.999)], .55 + .45*a); }`;
 
 /** Roots go on under the ground. Where it covers them, it takes their mark away again. */
 const UNMARKED = { ...marks(TREE), stencilRef: 0 };
@@ -83,7 +79,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector3(0, 0, -1)) },
     ...rockPictures(),
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
-    uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
+    uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
     uTrunk: { value: STYLE.trunk.map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },
     uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.path, STYLE.pathEdge, STYLE.cleared, STYLE.bank, STYLE.pathDark, STYLE.pebble, STYLE.pebbleDark, h.cleared, h.bank].map(vec) }, uStones: { value: [...STYLE.stones, STYLE.stoneLight].map(vec) },
@@ -223,7 +219,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
         o = shown(inMist(plant, vMist), a); }`, true),
 
     trees: make(/* glsl */`
-      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh; flat out float vInk; out vec4 vLight;
+      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh, vCalm; flat out float vInk, vTree; out vec4 vLight;
       void main() {
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); vOpen = 0.;
         if (abs(aAt.w - .5) < 1.) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
@@ -232,17 +228,26 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
           vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
         float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g));
         vInk = aAt.w > 3.2 ? 2. : step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine*(vInk > 1.5 ? .55 : 1.); else if (aAt.w > 1.5) w = at;
-        vWay = vec3(0.); vHigh = aAt.y; if (abs(aAt.w - 2.2) < .1) { vWay = normalize(mat3(instanceMatrix)*position); vInk = -1. - hash(floor(instanceMatrix[3].xz*8.)); }
+        vTree = hash(floor(instanceMatrix[3].xz*8.)); vWay = vec3(0.); vHigh = aAt.y; vCalm = 0.;
+        // Bark, and the line around it, which has the color of the bark beside it and ends where the soil begins.
+        if (abs(aAt.w - 2.2) < .1) { vWay = normalize(mat3(instanceMatrix)*position); vInk = -1.; vCalm = aColor.r; }
+        if (abs(aAt.w - 3.1) < .05) { vWay = normalize(mat3(instanceMatrix)*position); vInk = 1.3; vCalm = aColor.r; w = at + vWay*uLine*.85*smoothstep(.08, .3, aAt.y); }
         if (abs(aAt.w - 1.7) < .1) vInk = -3.;
-        vUv = uv; vColor = aColor*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); vec3 seen = leaf > .5 ? at : w; vLight = vec4(lightOn(seen), mistOn(seen)); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`, /* glsl */`
-      in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen; in vec3 vWay; in float vHigh; flat in float vInk; uniform vec3 uInk; uniform sampler2D uRocks;
-      ${TRUNK}
+        vUv = uv; vColor = (vCalm > 0. || abs(vWay.x) + abs(vWay.y) + abs(vWay.z) > 0. ? vec3(1.) : aColor)*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); vec3 seen = leaf > .5 ? at : w; vLight = vec4(lightOn(seen), mistOn(seen)); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`, /* glsl */`
+      in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen; in vec3 vWay; in float vHigh, vCalm; flat in float vInk, vTree; uniform vec3 uTreeLine, uGround[9]; uniform vec3 uInk; uniform sampler2D uRocks;
+      ${BARK}
       ${LINE_GLSL}
       void main() { if (vOpen > .6) discard;
-        if (vInk > .5) { if (gl_FrontFacing) discard; o = shown(vInk > 1.5 ? inMist(inLight(vColor, vLight.rgb), vLight.a) : lineOf(uInk, vColor)*uTint, 1.); return; }
+        if (vInk > .5) { if (gl_FrontFacing) discard; if (vInk > 1.2 && vInk < 1.4) { o = shown(inMist(inLight(bark(normalize(vWay), vUv, vHigh, vTree, 1.)*vColor*mix(.7, 1., smoothstep(.15, .6, vCalm)), vLight.rgb), vLight.a), 1.); return; }
+          o = shown(vInk > 1.5 ? inMist(inLight(vColor, vLight.rgb), vLight.a) : lineOf(uInk, vColor)*uTint, 1.); return; }
         if (vInk < -2.5) { o = shown(inMist(inLight(texture(uRocks, vUv).rgb*vColor, vLight.rgb), vLight.a), 1.); return; }
-        if (vInk < -.5) { o = shown(inMist(inLight(trunk(normalize(vWay), vHigh, -1. - vInk)*vColor, vLight.rgb), vLight.a), 1.); return; }
-        vec4 c = stamp(vUv, vColor, vColor); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
+        if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*vColor;
+          // Earth clings to the lowest part.
+          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(inLight(c, vLight.rgb), vLight.a), 1.); return; }
+        leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
+
+    /** Marks on the ground show on it as they do on the ground itself. */
+    soil: make(SOIL_VERTEX, SOIL_FRAGMENT, true, UNMARKED),
   };
 }
 export type Paint = ReturnType<typeof makePaint>;
