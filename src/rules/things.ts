@@ -10,6 +10,8 @@ export interface ThingInfo {
   name: string;
   /** How far from its middle it stops people, in tiles, at most 1. 0 lets them walk through. */
   radius: number | ((state: ThingState) => number);
+  /** Set this to keep it on the grid, in the middle of a tile. Each tile holds one floor, and one wall or door on top. */
+  grid?: 'floor' | 'wall';
   /** What a new one starts with. Older saved things also get any field added here later. */
   state: ThingState;
   /** The word on the Use button, or null when it can't be used right now. Leave it out if it never can. */
@@ -28,9 +30,9 @@ export const THINGS = {
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
   workbench: { name: 'Workbench', radius: 0.55, state: {}, use: () => 'Craft' },
   ember_lantern: { name: 'Ember Lantern', radius: 0.3, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
-  wall: { name: 'Wall', radius: 0.5, state: { turn: 0 } },
-  floor: { name: 'Floor', radius: 0, state: {} },
-  door: { name: 'Door', radius: s => (s.open ? 0 : 0.5), state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  wall: { name: 'Wall', radius: 0.5, grid: 'wall', state: { turn: 0 } },
+  floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
+  door: { name: 'Door', radius: s => (s.open ? 0 : 0.5), grid: 'wall', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;

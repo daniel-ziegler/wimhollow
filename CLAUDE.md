@@ -60,7 +60,7 @@ Each feature has its own files, already connected. Change only your own feature'
 
 - `give(player, { branch: 2 })` and `take(player, { branch: 2 })`, which takes all or nothing and says which. Nothing else changes a bag. `take(player, RECIPES.thorn_sword.needs)` works.
 - `learn(recipe)` teaches the whole group. `knows(recipe)` asks.
-- `add(kind, x, z, state)`, `change(thing, state)`, `remove(thing)`, `thingsOf(kind)`. Check the spot first with `land.isFree(x, z, radius)`. `clearGround(x, z)` clears tall grass that would hide something low.
+- `add(kind, x, z, state)`, `change(thing, state)`, `remove(thing)`, `thingsOf(kind)`. Get the spot first from `spotFor(kind, x, z)`, which is null when there is no room, and snaps kinds with a `grid` (floors, walls, doors) to their tile. `clearGround(x, z)` clears tall grass that would hide something low.
 - `remember(key, value)` and `recall(key)` for anything else that must be saved.
 - `say(player, text)`, `moveTo(player, x, z)`, `now` and `random()`.
 - `news(feature, data, player?)` reaches `news` in your drawing and screens. It isn't saved, so send it again in `joined`.

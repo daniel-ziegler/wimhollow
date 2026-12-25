@@ -126,6 +126,20 @@ describe('things and Use', () => {
     land.putThing(door); land.deleteThing(1);
     expect(walk()).toBeGreaterThan(14);
   });
+  it('keeps floors, walls and doors on the grid, one of each to a tile', () => {
+    const ada = join('Ada'), put = (kind: string) => { ada.ask({ put: kind }); };
+    for (let i = 0; i < 3; i++) for (const kind of ['floor', 'wall', 'door']) put(kind);
+    const built = ada.heard.filter(m => m.t === 'thing').map(m => m.thing);
+    expect(built.map(t => t.kind)).toEqual(['floor', 'wall']);
+    for (const { x, z } of built) expect([x % 1, z % 1]).toEqual([0.5, 0.5]);
+    expect(built[0]).toMatchObject({ x: built[1]!.x, z: built[1]!.z });
+    // A step to the side is still the same tile or the next one, never a bit of both.
+    ada.say({ t: 'walk', seq: 1, moves: [{ dx: 1, dz: 0 }] }); steps(1);
+    put('floor'); put('floor');
+    const floors = ada.heard.filter(m => m.t === 'thing').map(m => m.thing).filter(t => t.kind === 'floor').map(t => `${t.x},${t.z}`);
+    expect(floors.length).toBe(2);
+    expect(new Set(floors).size).toBe(2);
+  });
   it('starts every kind with a small flat state that its own functions accept', () => {
     for (const kind of Object.keys(THINGS) as ThingKind[]) {
       const { state, use, radius } = thingInfo(kind);
