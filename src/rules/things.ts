@@ -36,6 +36,10 @@ export const THINGS = {
   wall: { name: 'Wall', radius: 0.5, grid: 'wall', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.5), grid: 'wall', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
+  storage_chest: { name: 'Storage chest', radius: 0.45, grid: 'wall', state: {}, use: () => 'Open' },
+  /** What a thief dropped. Walking there picks it up. */
+  loot: { name: 'Dropped things', radius: 0, state: { item: 'stone', count: 1 } },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;

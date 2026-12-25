@@ -31,7 +31,7 @@ export const waves: StartScreen = () => {
         stop();
         if (m.how === 'off') return;
         panel.hidden = false; bar.hidden = true;
-        if (m.how === 'won') show('Your base is safe!', 'You beat all three waves.'); else show('The imps broke everything', 'They’ll be back when you build a new wall.');
+        if (m.how === 'won') show('Your base is safe!', 'You beat all three waves.'); else show('The imps won this time', 'Your plants will grow back. The imps return when you build a new wall.');
         hide = window.setTimeout(() => { panel.hidden = true; }, 7000);
       }
     },
@@ -39,7 +39,7 @@ export const waves: StartScreen = () => {
       if (!attack) return;
       const wait = Math.max(0, Math.ceil((comes - now) / 1000)), count = `${attack.left} ${attack.left === 1 ? 'imp' : 'imps'}`, when = wait ? `in ${wait} s` : 'any moment';
       if (!attack.seconds) show(`Wave ${attack.wave} of ${attack.waves}`, `${count} left`);
-      else if (attack.wave === 1) show('Imps are coming!', `They want your plants and walls. ${count} ${when}.`);
+      else if (attack.wave === 1) show('Imps are coming!', `They’re after your plants and chests. ${count} ${when}.`);
       else show(`Wave ${attack.wave} of ${attack.waves}`, `${count} ${when}`);
     },
   };

@@ -2,6 +2,7 @@
 import { isItemId, isRecipeId } from '../items';
 import { isThingKind, thingInfo } from '../things';
 import type { Feature } from './feature';
+import { countAs } from './waves';
 
 const LAMP_MS = 60_000, MOST_THINGS = 300;
 
@@ -22,7 +23,8 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, learn, empty, put, remove }) {
+  ask(adventure, player, { give, learn, empty, put, remove, players }) {
+    if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
     if (isItemId(give)) adventure.give(player, { [give]: 1 });
     if (isRecipeId(learn)) adventure.learn(learn);
     if (empty === true) adventure.take(player, adventure.bag(player));

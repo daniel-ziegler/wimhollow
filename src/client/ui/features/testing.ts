@@ -17,6 +17,7 @@ export const testing: StartScreen = app => {
   panel.append(
     ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
     ...RECIPE_IDS.map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
+    ...[1, 2, 3, 4].map(players => button(`Imps for ${players}`, () => { app.ask('testing', { players }); app.say(`The next wave comes as if ${players} ${players === 1 ? 'person plays' : 'people play'}.`); })),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));

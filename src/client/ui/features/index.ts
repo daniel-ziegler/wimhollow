@@ -6,7 +6,8 @@ import { combat } from './combat';
 import { crafting } from './crafting';
 import { puzzle } from './puzzle';
 import type { StartScreen } from './screen';
+import { storage } from './storage';
 import { testing } from './testing';
 import { waves } from './waves';
 
-export const FEATURE_SCREENS: { readonly [F in FeatureName | 'bag']?: StartScreen } = { bag, crafting, building, combat, puzzle, waves, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName | 'bag']?: StartScreen } = { bag, crafting, building, combat, puzzle, storage, waves, testing };

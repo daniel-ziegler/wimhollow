@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note, type SavedAdventure } from '../src/rules/adventure';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { IMP } from '../src/rules/features/imps';
-import { DEFENDED, WAVES, type WaveNews } from '../src/rules/features/waves';
+import { countAs, DEFENDED, EACH_MORE, WAVES, type WaveNews } from '../src/rules/features/waves';
+import { contents } from '../src/rules/features/storage';
 import { BASE, Paths, stuffAround } from '../src/rules/features/waves-paths';
 import { Land } from '../src/rules/land';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
-import type { Thing, ThingKind } from '../src/rules/things';
+import type { Thing, ThingKind, ThingState } from '../src/rules/things';
 import { World, type Player } from '../src/rules/world';
 
 const SIZE = 70, MID = SIZE / 2;
@@ -31,18 +32,26 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
   }, false);
   const join = (name: string, x = MID + 3, z = MID + 3) => { const p = world.join(name, 0, { x, z, facing: 0 }); adventure.joined(p); return p; };
   const run = (seconds: number, each?: () => void) => { for (let t = 0; t < seconds * 1000; t += STEP_MS) { now += STEP_MS; world.step(STEP_MS); adventure.step(); each?.(); } };
-  const put = (kind: ThingKind, x: number, z: number) => adventure.add(kind, x, z);
+  /** Plants are fully grown, unless `state` says something else. */
+  const put = (kind: ThingKind, x: number, z: number, state: ThingState = kind === 'gem_plant' ? { stage: 3 } : {}) => adventure.add(kind, x, z, state);
   const last = <T extends WaveNews['t']>(t: T) => news.findLast(n => n.m.t === t)?.m as Extract<WaveNews, { t: T }> | undefined;
   const until = (done: () => boolean, most: number, each?: () => void) => { let t = 0; while (!done() && t < most) { run(STEP_MS / 1000, each); t += STEP_MS / 1000; } return t; };
+  const aside = new Map<number, number>();
   /** Someone who isn't very quick: walks up to the nearest imp of the wave and punches. */
   const fight = (p: Player, beat: number) => {
     const far = (i: Seen) => Math.hypot(i.x - p.x, i.z - p.z), foe = (seen.get(p.id) ?? []).filter(i => i.state !== 7 && i.state !== 0 && Math.hypot(i.x - MID, i.z - MID) < 14).sort((a, b) => far(a) - far(b))[0];
     if (!foe) return;
     const way = Math.atan2(foe.x - p.x, foe.z - p.z);
-    if (far(foe) > 0.95) { const body = { x: p.x, z: p.z, facing: 0 }; adventure.land.walk(body, { dx: Math.sin(way), dz: Math.cos(way) }); p.x = body.x; p.z = body.z; }
-    else if (beat % 8 === 0) adventure.receive(p, { t: 'ask', feature: 'combat', ask: { punch: way, seen: now } });
+    if (far(foe) > 0.95) {
+      // Steps sideways for a while when something is in the way.
+      const around = aside.get(p.id) ?? 0, go = way + (around > 0 ? 1.7 : 0), body = { x: p.x, z: p.z, facing: 0 };
+      adventure.land.walk(body, { dx: Math.sin(go), dz: Math.cos(go) });
+      aside.set(p.id, around > 0 ? around - 1 : Math.hypot(body.x - p.x, body.z - p.z) < 0.06 ? 12 : 0);
+      p.x = body.x; p.z = body.z;
+    } else if (beat % 8 === 0) adventure.receive(p, { t: 'ask', feature: 'combat', ask: { punch: way, seen: now } });
   };
-  return { adventure, news, notes, join, run, put, last, until, fight, stateOf: () => ({ things: [...adventure.things.values()], notes: [...notes] as [string, Note][] }) };
+  const seenBy = (name: string) => seen.get([...world.players.values()].find(p => p.name === name)!.id) ?? [];
+  return { adventure, news, notes, seenBy, time: () => now, join, run, put, last, until, fight, stateOf: () => ({ things: [...adventure.things.values()], notes: [...notes] as [string, Note][] }) };
 }
 /** A plant with walls around it, except on one side. */
 const smallBase = (m: ReturnType<typeof meadow>) => {
@@ -62,7 +71,7 @@ describe('the attack on the base', () => {
     m.run(59.5);
     expect(m.last('attack')!.seconds).toBeGreaterThan(0);
     m.run(1);
-    expect(m.last('attack')).toMatchObject({ seconds: 0, left: WAVES[0], whole: 1 });
+    expect(m.last('attack')).toMatchObject({ seconds: 0, left: WAVES[0] + EACH_MORE, whole: 1 });
   });
 
   it('is called off if everything is taken down before they come', () => {
@@ -74,18 +83,19 @@ describe('the attack on the base', () => {
     expect(m.last('attack')!.wave).toBe(1); expect(m.last('attack')!.seconds).toBeGreaterThan(0);
   });
 
-  it('goes for plants first, breaks everything if nobody helps, and comes back after a new wall', () => {
+  it('chops plants, breaks every wall if nobody helps, and comes back after a new wall', () => {
     const m = meadow(), ada = m.join('Ada', MID + 20, MID); smallBase(m);
     m.run(60.5);
     const took = m.until(() => Boolean(m.last('over')), 300);
     expect(m.last('over')).toMatchObject({ how: 'lost' });
     expect(took).toBeGreaterThan(15);
-    expect(m.adventure.things.size).toBe(0);
-    const broken = m.news.flatMap(({ m: n }) => (n.t === 'thud' && n.broke ? [n] : []));
-    expect(broken).toHaveLength(8);
-    expect(broken.slice(0, 4)).toContainEqual(expect.objectContaining({ x: MID + 0.5, z: MID + 0.5 }));
+    expect([...m.adventure.things.values()]).toMatchObject([{ kind: 'gem_plant', state: { stage: 0 } }]);
+    const thuds = m.news.flatMap(({ m: n }) => (n.t === 'thud' ? [n] : []));
+    expect(thuds.filter(t => t.broke)).toHaveLength(7);
+    expect(thuds[0]).toMatchObject({ x: MID + 0.5, z: MID + 0.5, leaf: true });
     m.run(90);
     expect(m.news.at(-1)!.m.t).toBe('over');
+    expect(m.adventure.thingsOf('gem_plant')[0]!.state.stage).toBe(3);
     m.put('wall', MID + 0.5, MID + 0.5); m.run(0.1);
     expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 60 });
     expect(ada.x).toBe(MID + 20);
@@ -101,7 +111,7 @@ describe('the attack on the base', () => {
   });
 
   it('can be won by three people, is remembered, and never comes again', () => {
-    const m = meadow(), group = ['Ada', 'Ben', 'Cas'].map((name, i) => m.join(name, MID + 3, MID + i)); smallBase(m);
+    const m = meadow(), group = ['Ada', 'Ben', 'Cas'].map((name, i) => m.join(name, MID + 3, MID + i)); smallBase(m); countAs(m.adventure, 1);
     let beat = 0;
     m.until(() => Boolean(m.last('over')), 600, () => { beat++; group.forEach((p, i) => m.fight(p, beat + i * 3)); });
     expect(m.last('over')).toMatchObject({ how: 'won', left: [] });
@@ -110,6 +120,54 @@ describe('the attack on the base', () => {
     const count = m.news.length;
     m.put('wall', MID + 5.5, MID + 0.5); m.run(70);
     expect(m.news).toHaveLength(count);
+  });
+
+  it('sends more imps for more people nearby, and not for those far away', () => {
+    const m = meadow(); m.join('Ada'); m.join('Ben'); m.join('Cas', 2, 2); m.put('wall', MID + 0.5, MID + 0.5); m.run(1);
+    expect(m.last('attack')).toMatchObject({ left: WAVES[0] + EACH_MORE });
+    countAs(m.adventure, 4); m.run(61);
+    expect(m.last('attack')).toMatchObject({ seconds: 0, left: WAVES[0] + EACH_MORE * 3 });
+  });
+
+  /** A chest with walls next to it, and a thief on the run. */
+  const robbed = () => {
+    const m = meadow(), ada = m.join('Ada', MID + 20, MID), chest = m.put('storage_chest', MID + 0.5, MID + 0.5, { branch: 5 });
+    for (const x of [2.5, 3.5, 4.5, 5.5]) m.put('wall', MID + x, MID + 0.5);
+    m.until(() => Boolean(m.last('loot')), 120);
+    expect(m.last('loot')).toMatchObject({ item: 'branch' }); expect(contents(chest)).toEqual({});
+    return { m, ada, chest };
+  };
+
+  it('has a thief take one kind of item and get away with it', () => {
+    const { m } = robbed();
+    const before = m.last('attack')!.left;
+    m.until(() => m.last('attack')!.left < before, 40);
+    expect(m.last('attack')!.left).toBe(before - 1);
+    expect(m.adventure.thingsOf('loot')).toEqual([]); expect(m.notes.get('waves:stolen')).toEqual([]);
+  });
+
+  it('drops the things when the thief is beaten, and whoever walks there gets them', () => {
+    const { m, ada } = robbed(), thief = m.last('loot')!.imp;
+    let beat = 0;
+    m.until(() => m.adventure.bag(ada).branch === 5, 60, () => {
+      const imp = m.seenBy('Ada').find(i => i.id === thief && i.state !== 7), at = imp ?? m.adventure.thingsOf('loot')[0];
+      if (at) { ada.x = at.x + 0.6; ada.z = at.z; }
+      if (imp && ++beat % 14 === 0) m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: -Math.PI / 2, seen: m.time() } });
+    });
+    expect(m.adventure.bag(ada).branch).toBe(5);
+    expect(m.adventure.thingsOf('loot')).toEqual([]); expect(m.notes.get('waves:stolen')).toEqual([]);
+  });
+
+  it('puts stolen things back in the chest after a restart', () => {
+    const { m } = robbed(), { things, notes } = m.stateOf(), again = meadow({ ...NEW_ADVENTURE, things, notes, nextThing: 100 });
+    expect(contents(again.adventure.thingsOf('storage_chest')[0]!)).toEqual({ branch: 5 });
+    expect(again.notes.get('waves:stolen')).toEqual([]);
+  });
+
+  it('leaves empty chests and seedlings alone', () => {
+    const m = meadow(); m.join('Ada', MID + 20, MID);
+    m.put('storage_chest', MID + 0.5, MID + 0.5); const wall = m.put('wall', MID + 2.5, MID + 0.5); m.run(1);
+    expect(stuffAround(m.adventure.land, wall)).toEqual([wall]);
   });
 
   it('starts the minute again after a restart', () => {
@@ -121,7 +179,7 @@ describe('the attack on the base', () => {
 });
 
 describe('the way to plants and buildings', () => {
-  const plant: Thing = { id: 1, kind: 'gem_plant', x: 20.3, z: 20.6, state: {} }, home = { x: 20.5, z: 20.5 };
+  const plant: Thing = { id: 1, kind: 'gem_plant', x: 20.3, z: 20.6, state: { stage: 3 } }, home = { x: 20.5, z: 20.5 };
   const map: WorldMap = { size: 40, scenery: [], spawn: { x: 20, z: 20 }, tiles: Array(1600).fill('grass') };
   const ring = (door: boolean | null) => {
     const land = new Land(map);
@@ -161,7 +219,7 @@ describe('the way to plants and buildings', () => {
   it('walks around water and trees, from everywhere it says it can', () => {
     const land = new Land(LANDS['forest-1']());
     for (const [x, z] of [[64.5, 61.5], [57.5, 60.5], [75.5, 70.5], [84.5, 50.5]] as const) {
-      const at = land.nearestFree(x, z), goal: Thing = { id: 1, kind: 'gem_plant', ...at, state: {} };
+      const at = land.nearestFree(x, z), goal: Thing = { id: 1, kind: 'gem_plant', ...at, state: { stage: 3 } };
       land.putThing(goal);
       const spots = new Paths(land, at, [goal]).spots(7.5, 11);
       expect(spots.length).toBeGreaterThan(5);
