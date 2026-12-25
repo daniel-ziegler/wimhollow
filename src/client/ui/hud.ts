@@ -1,6 +1,6 @@
 import { OBJECT_KINDS, OBJECTS, type ObjectKind } from '../../rules/objects';
 
-export type Tool = ObjectKind | 'remove' | null;
+export type Tool = ObjectKind | 'remove' | 'chop' | null;
 const get = (id: string) => document.getElementById(id)!;
 const touch = matchMedia('(pointer: coarse)').matches;
 
@@ -11,11 +11,11 @@ export class Hud {
   private hintTimer = 0;
   private readonly buttons = new Map<Tool, HTMLButtonElement>();
 
-  constructor() {
-    for (const tool of [...OBJECT_KINDS, 'remove'] as const) {
+  constructor(private readonly wild: boolean) {
+    for (const tool of [...(wild ? ['chop'] as const : []), ...OBJECT_KINDS, 'remove'] as const) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = tool === 'remove' ? 'Remove' : OBJECTS[tool].name;
+      button.textContent = tool === 'remove' ? 'Remove' : tool === 'chop' ? 'Chop' : OBJECTS[tool].name;
       button.addEventListener('click', () => { this.choose(this.tool === tool ? null : tool); button.blur(); });
       this.buttons.set(tool, button);
       get('tools').append(button);
@@ -23,7 +23,7 @@ export class Hud {
     this.choose(null);
   }
 
-  show(visible: boolean) { get('hud').hidden = !visible; if (visible) this.choose(null); }
+  show(visible: boolean) { get('hud').hidden = !visible; if (visible) this.choose(this.wild ? 'chop' : null); }
 
   choose(tool: Tool) {
     this.tool = tool;
@@ -32,7 +32,8 @@ export class Hud {
     if (!tool) this.hintTimer = window.setTimeout(() => { get('hint').hidden = true; }, 12_000);
     for (const [t, button] of this.buttons) button.setAttribute('aria-pressed', String(t === tool));
     get('hint').textContent =
-      tool === 'remove' ? `${touch ? 'Tap' : 'Click'} something nearby to remove it`
+      tool === 'chop' ? `${touch ? 'Tap' : 'Click'} a nearby tree to fell it, or the ground to clear brush. Hold to walk.`
+      : tool === 'remove' ? `${touch ? 'Tap' : 'Click'} something nearby to remove it`
       : tool ? `${touch ? 'Tap' : 'Click'} the ground nearby to place it`
       : touch ? 'Tap or hold to walk. Pinch to zoom.' : 'Walk with WASD, the arrow keys, or hold the mouse. Scroll to zoom.';
   }

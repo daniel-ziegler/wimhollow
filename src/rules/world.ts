@@ -1,6 +1,6 @@
 import { MAX_OBJECTS, PLAYER_RADIUS, REACH, STEP_MS, STEPS_PER_MESSAGE } from './config';
-import { Land, type Body, type Move } from './land';
-import { tileAt, type WorldMap } from './map';
+import { Land, type Body, type Changes, type Cleared, type Move } from './land';
+import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
@@ -28,7 +28,8 @@ export function whyNotPlace(land: Land, from: Body, kind: ObjectKind, tx: number
   if (tile === undefined || tile === 'water') return 'water';
   if (Math.hypot(from.x - x, from.z - z) > REACH) return 'far';
   if (land.objectAt(tx, tz)) return 'taken';
-  if (land.map.scenery.some(s => Math.hypot(s.x - x, s.z - z) < s.radius + radius)) return 'taken';
+  for (let z0 = tz - 1; z0 <= tz + 1; z0++) for (let x0 = tx - 1; x0 <= tx + 1; x0++)
+    if (land.standing(x0, z0).some(s => Math.hypot(s.x - x, s.z - z) < s.radius + radius)) return 'taken';
   for (const body of people) if (Math.hypot(body.x - x, body.z - z) < radius + PLAYER_RADIUS) return 'someone';
   if (land.objects.size >= MAX_OBJECTS) return 'full';
   return null;
@@ -38,11 +39,14 @@ export function whyNotPlace(land: Land, from: Body, kind: ObjectKind, tx: number
 export class World {
   readonly land: Land;
   readonly players = new Map<number, Player>();
+  /** Empty where the land isn't wild. */
+  private readonly choppable = new Map<number, Scenery>();
   tick = 0;
   private nextPlayer = 1;
 
-  constructor(map: WorldMap, objects: Iterable<PlacedObject> = [], private nextObject = 1) {
-    this.land = new Land(map, objects);
+  constructor(map: WorldMap, objects: Iterable<PlacedObject> = [], private nextObject = 1, changes?: Changes) {
+    this.land = new Land(map, objects, changes);
+    if (map.wild) for (const item of map.scenery) if (item.kind === 'oak' || item.kind === 'bush') this.choppable.set(item.id, item);
   }
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
@@ -95,5 +99,22 @@ export class World {
     if (Math.hypot(player.x - object.x - 0.5, player.z - object.z - 0.5) > REACH) return 'far';
     this.land.delete(id);
     return object;
+  }
+
+  /** Fells a tree or bush. An experiment: one tap does it, and it leaves nothing behind to pick up. */
+  fell(player: Player, id: number): Refusal | null {
+    const tree = this.choppable.get(id);
+    if (!tree || this.land.felled.has(id)) return 'gone';
+    if (Math.hypot(player.x - tree.x, player.z - tree.z) > REACH) return 'far';
+    this.land.felled.add(id);
+    return null;
+  }
+
+  /** Clears brush around a tile. */
+  clear(player: Player, x: number, z: number): Cleared[] | Refusal {
+    if (!this.land.map.wild) return 'gone';
+    if (Math.hypot(player.x - x - 0.5, player.z - z - 0.5) > REACH) return 'far';
+    const changed = this.land.clear(x, z);
+    return changed.length ? changed : 'gone';
   }
 }

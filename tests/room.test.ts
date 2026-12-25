@@ -2,10 +2,12 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
+import { LANDS } from '../src/rules/lands';
 import { valley } from '../src/rules/map';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../src/rules/protocol';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
+import { WildSave } from '../src/server/wild-save';
 
 let sqlite: DatabaseSync, now: number, room: Room;
 const database = (): Database => ({
@@ -54,10 +56,41 @@ describe('a room', () => {
     expect(again.players[0]).toMatchObject({ x, z });
   });
 
+  it('keeps felled trees and cleared brush after a restart, for everyone', () => {
+    const startWild = () => { const wild = new WildSave(database(), 'forest-1'); room = new Room(LANDS[wild.land](), new Save(database()), () => now, wild); };
+    startWild();
+    const ada = join('Ada'), ben = join('Ben'), map = LANDS['forest-1'](), { x, z } = last(ada, 'welcome')!.players[0]!;
+    const tree = map.scenery.filter(s => s.kind !== 'rock').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]!;
+    expect(last(ada, 'welcome')!.wild).toEqual({ land: 'forest-1', felled: [], cleared: [] });
+    for (let i = 1; Math.hypot(tree.x - x, tree.z - z) > 4.5 && i <= 20; i++) {
+      const far = Math.hypot(tree.x - x, tree.z - z);
+      ada.say({ t: 'walk', seq: i, moves: [{ dx: (tree.x - x) / far, dz: (tree.z - z) / far }] }); steps(1);
+    }
+    ada.say({ t: 'fell', id: tree.id }); ada.say({ t: 'fell', id: tree.id });
+    expect(last(ben, 'felled')).toEqual({ t: 'felled', id: tree.id });
+    expect(last(ada, 'refused')!.why).toBe('gone');
+    const grass = [-2, -1, 0, 1, 2].flatMap(dz => [-2, -1, 0, 1, 2].map(dx => ({ x: Math.floor(x) + dx, z: Math.floor(z) + dz }))).find(t => map.tiles[t.z * map.size + t.x] === 'grass')!;
+    ben.say({ t: 'clear', ...grass });
+    const { chunks } = last(ada, 'cleared')!;
+    ada.hangUp(); ben.hangUp();
+    startWild();
+    const { wild } = last(join('Cy'), 'welcome')!;
+    expect(wild!.felled).toEqual([tree.id]);
+    expect(wild!.cleared).toEqual([...chunks].sort((a, b) => a[0] - b[0]));
+  });
+
   it('gives a name to its newest connection', () => {
     const phone = join('Ada'), computer = join('ADA');
     expect(phone.closed).toBe(CLOSE.elsewhere);
     expect(last(computer, 'welcome')!.players).toHaveLength(1);
+  });
+
+  it('has no felling, and no extra tables, in the family world', () => {
+    const ada = join('Ada');
+    ada.say({ t: 'fell', id: 1 }); ada.say({ t: 'clear', x: 20, z: 24 });
+    expect(ada.heard.filter(m => m.t === 'refused')).toHaveLength(2);
+    expect(last(ada, 'welcome')).not.toHaveProperty('wild');
+    expect(database().run("SELECT name FROM sqlite_master WHERE name LIKE 'wild%'")).toEqual([]);
   });
 
   it('turns away strange behavior', () => {

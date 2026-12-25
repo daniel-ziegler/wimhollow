@@ -1,7 +1,8 @@
 // Every message between browser and server. A browser can send anything at all, so the server only accepts
 // what parseClientMessage() lets through.
 import { MAX_NAME_LENGTH, MAX_STEPS_PER_MESSAGE } from './config';
-import type { Move } from './land';
+import type { Changes, Cleared, Move } from './land';
+import type { LandName } from './lands';
 import { isObjectKind, type ObjectKind, type PlacedObject } from './objects';
 import type { Refusal } from './world';
 
@@ -11,18 +12,22 @@ export type ClientMessage =
   | { t: 'walk'; seq: number; moves: Move[] }
   | { t: 'place'; kind: ObjectKind; x: number; z: number }
   | { t: 'remove'; id: number }
+  | { t: 'fell'; id: number }
+  | { t: 'clear'; x: number; z: number }
   | { t: 'here' };
 
 export interface PlayerInfo { id: number; name: string; look: number; x: number; z: number; facing: number }
 
 export type ServerMessage =
-  | { t: 'welcome'; you: number; tick: number; players: PlayerInfo[]; objects: PlacedObject[] }
+  | { t: 'welcome'; you: number; tick: number; players: PlayerInfo[]; objects: PlacedObject[]; wild?: Changes & { land: LandName } }
   | { t: 'joined'; player: PlayerInfo }
   | { t: 'left'; id: number }
   /** moved: who moved since the last message. ack: the last of your own steps the server has taken. */
   | { t: 'tick'; tick: number; moved: [id: number, x: number, z: number, facing: number][]; ack?: number }
   | { t: 'placed'; object: PlacedObject }
   | { t: 'removed'; id: number }
+  | { t: 'felled'; id: number }
+  | { t: 'cleared'; chunks: Cleared[] }
   | { t: 'refused'; why: Refusal };
 
 /** Why the server closed a connection. Anything else means "try again". */
@@ -66,6 +71,10 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
       return isObjectKind(m.kind) && whole(m.x) && whole(m.z) ? { t: 'place', kind: m.kind, x: m.x, z: m.z } : null;
     case 'remove':
       return whole(m.id) ? { t: 'remove', id: m.id } : null;
+    case 'fell':
+      return whole(m.id) ? { t: 'fell', id: m.id } : null;
+    case 'clear':
+      return whole(m.x) && whole(m.z) ? { t: 'clear', x: m.x, z: m.z } : null;
     case 'here':
       return { t: 'here' };
     default:

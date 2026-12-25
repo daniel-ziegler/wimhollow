@@ -30,6 +30,8 @@ Fast combat would build on this: send actions with a step number, as walking doe
 
 - **New thing to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.
 - **New look:** colors are in `client/view/palette.ts`, shapes in the other `view/` files.
+- **Forest test world:** open `/?world=forest`. It is a separate world with its own save. Add `&alone` to run it in the page with no server and nothing saved. Every color, outline and amount is in `client/view/forest/style.ts`.
+- **Changing how the forest grows:** saves hold only the land's name and what was felled or cleared, so changing `forest()` in `rules/forest.ts` moves trees under old changes. Add a new name to `rules/lands.ts` that grows the new way, and keep the old one working.
 - **New land:** replace `valley()` in `rules/map.ts` with anything that returns a `WorldMap`. Things already placed keep their tiles, so changing the map of a lived-in world can leave them in odd places.
 - **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it.
 - **New message:** add it to `protocol.ts` and the type checker shows where it needs handling.

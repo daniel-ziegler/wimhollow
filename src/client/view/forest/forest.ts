@@ -1,0 +1,269 @@
+// Draws wild land a chunk at a time, as you come near it.
+import * as THREE from 'three';
+import { CHUNK, chance, noise } from '../../../rules/forest';
+import type { Cleared, Land } from '../../../rules/land';
+import type { Scenery } from '../../../rules/map';
+import type { LandView, Look } from '../land';
+import { makePaint, type Paint } from './paint';
+import { growBed, NUMBERS, type Bed } from './plants';
+import { growShapes, type Shape } from './shapes';
+import { usualSettings, type ForestSettings } from './style';
+
+const DOTS = 4; // points of the ground map along each tile
+const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
+const SPARE = 1; // chunks kept ready just off the screen
+const GROW_EACH_FRAME = 1;
+const FALL_SECONDS = 0.9;
+const TREE_HEIGHT = 6.2; // a tall tree, for finding what can be seen
+const OPEN = 1.7; // how far treetops open around you, in tiles
+
+interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[] }
+
+export class ForestView implements LandView {
+  readonly group = new THREE.Group();
+  readonly lookFrom = new THREE.Vector3(1, 1.19, 1).normalize(); // 40 degrees down, as in the cottage world
+  readonly shadows = false; // the ground map has them
+  readonly settings: ForestSettings = usualSettings();
+  /** Milliseconds spent growing the last chunk, for the test panel. */
+  growTime = 0;
+
+  private readonly wild;
+  private readonly around: number; // chunks along the ground map
+  private readonly dots: Uint8Array<ArrayBuffer>;
+  private readonly map: THREE.DataTexture;
+  private readonly paint: Paint;
+  private readonly right: THREE.Vector3;
+  private readonly up: THREE.Vector3;
+  private readonly away: THREE.Vector3;
+  private readonly sun = new THREE.Vector3(-0.6, 0.86, 0.42).normalize();
+  private readonly chunks = new Map<number, Chunk>();
+  private readonly shapes: Record<Shape, THREE.BufferGeometry[]>;
+  private readonly stands: { shape: Shape; version: number; mesh: THREE.InstancedMesh }[] = [];
+  private readonly falling = new Map<number, { item: Scenery; seconds: number }>();
+  private stale = true;
+  private last: Look | null = null;
+  private drawnAt = { x: 1e9, z: 1e9, wide: 0, tall: 0 };
+  private readonly groundShape = new THREE.PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
+  private readonly card = new THREE.PlaneGeometry(1, 1);
+
+  constructor(private land: Land) {
+    this.wild = land.map.wild!;
+    this.away = this.lookFrom.clone().negate();
+    this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
+    this.up = new THREE.Vector3().crossVectors(this.right, this.away);
+    this.around = land.map.size / CHUNK + MARGIN * 2;
+    const side = this.around * CHUNK * DOTS, tiles = this.around * CHUNK, start = -MARGIN * CHUNK;
+    this.dots = new Uint8Array(side * side * 4);
+    this.map = new THREE.DataTexture(this.dots, side, side);
+    this.map.minFilter = this.map.magFilter = THREE.LinearFilter;
+    this.map.needsUpdate = true;
+    this.paint = makePaint(this.map, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
+    this.shapes = growShapes(this.sun, this.away);
+    for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
+      const mesh = new THREE.InstancedMesh(g, this.paint.trees, 256);
+      mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
+      this.stands.push({ shape, version, mesh }); this.group.add(mesh);
+    });
+  }
+
+  // ---- changes ----
+  reset(land: Land) { this.land = land; this.falling.clear(); this.forget(); }
+  private forget() { for (const chunk of this.chunks.values()) this.drop(chunk); this.stale = true; }
+
+  felled(id: number) {
+    const item = [...this.chunks.values()].flatMap(c => c.scenery).find(s => s.id === id);
+    if (item) this.falling.set(id, { item, seconds: 0 });
+    this.stale = true;
+  }
+  cleared(changed: readonly Cleared[]) {
+    const across = this.land.map.size / CHUNK;
+    for (const [id] of changed) {
+      const cx = id % across, cz = Math.floor(id / across), chunk = this.chunks.get(this.key(cx, cz));
+      if (!chunk) continue;
+      this.shade(cx, cz);
+      this.plant(chunk);
+    }
+  }
+
+  // ---- growing ----
+  private key(cx: number, cz: number) { return (cz + MARGIN) * this.around + cx + MARGIN; }
+  private inside(cx: number, cz: number) { const n = this.around - MARGIN; return cx >= -MARGIN && cz >= -MARGIN && cx < n && cz < n; }
+  private isCleared = (tx: number, tz: number) => { const { size } = this.land.map; return tx >= 0 && tz >= 0 && tx < size && tz < size && this.land.isCleared(tx, tz); };
+  /** Scenery past the edge is only for looks, and its numbers could match real ones, so it never counts as felled. */
+  private isStanding(cx: number, cz: number, item: Scenery) {
+    const across = this.land.map.size / CHUNK;
+    return cx < 0 || cz < 0 || cx >= across || cz >= across || !this.land.felled.has(item.id);
+  }
+
+  private grow(cx: number, cz: number) {
+    const began = performance.now();
+    this.shade(cx, cz);
+    const ground = new THREE.Mesh(this.groundShape, this.paint.ground), shape = new THREE.InstancedBufferGeometry();
+    shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
+    shape.boundingSphere = new THREE.Sphere(new THREE.Vector3(CHUNK / 2, 0.5, CHUNK / 2), CHUNK * 0.71 + 1.2);
+    const plants = new THREE.Mesh(shape, this.paint.plants);
+    for (const mesh of [ground, plants]) { mesh.position.set(cx * CHUNK, 0, cz * CHUNK); mesh.updateMatrixWorld(); mesh.matrixAutoUpdate = false; }
+    plants.renderOrder = -1;
+    const chunk: Chunk = { cx, cz, ground, plants, bed: { data: new Uint16Array(0), upTo: [0] }, scenery: this.wild.scenery(cx, cz) };
+    this.plant(chunk);
+    this.group.add(ground, plants);
+    this.chunks.set(this.key(cx, cz), chunk);
+    this.stale = true;
+    this.growTime = performance.now() - began;
+  }
+  private drop(chunk: Chunk) {
+    this.group.remove(chunk.ground, chunk.plants);
+    this.release(chunk.plants.geometry);
+    this.chunks.delete(this.key(chunk.cx, chunk.cz));
+    this.stale = true;
+  }
+  /** Frees one chunk's own memory, but not the card that all chunks share. */
+  private release(shape: THREE.InstancedBufferGeometry) { shape.deleteAttribute('position'); shape.index = null; shape.dispose(); }
+
+  private plant(chunk: Chunk) {
+    chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.isCleared);
+    const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
+    shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
+    shape.setAttribute('aPlant', new THREE.InstancedBufferAttribute(chunk.bed.data, NUMBERS));
+    shape.boundingSphere = old.boundingSphere;
+    chunk.plants.geometry = shape;
+    this.release(old);
+    this.thin(chunk);
+  }
+  private thin(chunk: Chunk) {
+    const { upTo } = chunk.bed;
+    chunk.plants.geometry.instanceCount = upTo[Math.min(upTo.length - 1, Math.round(this.settings.plants))]!;
+    chunk.plants.visible = chunk.plants.geometry.instanceCount > 0;
+  }
+
+  /** Works out sunlight, path, cleared ground and water for one chunk of the ground map. */
+  private shade(cx: number, cz: number) {
+    const near: { x: number; z: number; r: number }[] = [];
+    for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) {
+      if (!this.isStanding(a, b, s)) continue;
+      const tall = (s.kind === 'oak' ? 3.4 : 0.45) * s.size, r = (s.kind === 'oak' ? 2.35 : s.kind === 'bush' ? 0.95 : 0.6) * s.size;
+      near.push({ x: s.x - (this.sun.x / this.sun.y) * tall, z: s.z - (this.sun.z / this.sun.y) * tall, r });
+    }
+    const wide = this.around * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const x = cx * CHUNK + (i + 0.5) / DOTS, z = cz * CHUNK + (j + 0.5) / DOTS, ragged = (noise(x * 1.5, z * 1.5, 5) - 0.5) * 1.1;
+        let light = 1;
+        for (const s of near) { const dx = x - s.x, dz = z - s.z; light = Math.min(light, (Math.sqrt(dx * dx + dz * dz) + ragged - s.r) / 0.5 + 0.5); }
+        const at = ((z0 + j) * wide + x0 + i) * 4;
+        this.dots[at] = Math.max(0, light) * 255;
+        this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - this.wild.path(x, z))) * 255; // a half is one tile out
+        this.dots[at + 2] = this.isCleared(Math.floor(x), Math.floor(z)) ? 255 : 0;
+        this.dots[at + 3] = Math.min(1, Math.max(0, (this.wild.shore(x, z) + 4) / 8)) * 255;
+      }
+      this.map.addUpdateRange(((z0 + j) * wide + x0) * 4, n * 4);
+    }
+    this.map.needsUpdate = true;
+  }
+
+  // ---- drawing ----
+  frame(look: Look) {
+    this.last = look;
+    const v = this.paint.values, { me } = look;
+    v.uTime.value = look.seconds % 1000;
+    v.uOutline.value = this.settings.outline;
+    v.uOpen.value = this.settings.fade && me ? OPEN : 0;
+    if (me) v.uMe.value.set(me.x, 0, me.z);
+    v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p) spot.set(p.x, p.z); else spot.set(1e6, 1e6); });
+
+    const { x, z } = look.focus;
+    const missing: { cx: number; cz: number; far: number }[] = [], needed = new Set<number>();
+    const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
+    for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
+      if (!this.inside(cx, cz)) continue;
+      const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
+      if (seen > SPARE * CHUNK) continue;
+      const key = this.key(cx, cz);
+      needed.add(key);
+      if (!this.chunks.has(key)) missing.push({ cx, cz, far: seen });
+    }
+    missing.sort((a, b) => a.far - b.far);
+    // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
+    missing.forEach(({ cx, cz, far }, i) => { if (far <= 0 || i < GROW_EACH_FRAME) this.grow(cx, cz); });
+    if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
+
+    for (const [id, fall] of this.falling) {
+      fall.seconds += look.elapsed;
+      this.stale = true;
+      if (fall.seconds < FALL_SECONDS) continue;
+      this.falling.delete(id);
+      const cx = Math.floor(fall.item.x / CHUNK), cz = Math.floor(fall.item.z / CHUNK);
+      for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) if (this.chunks.has(this.key(a, b))) this.shade(a, b);
+    }
+    const d = this.drawnAt;
+    if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
+  }
+
+  /** How far outside the screen a round spot is, in tiles. 0 or less can be seen. */
+  private onScreen(x: number, z: number, radius: number, look: Look, height = TREE_HEIGHT) {
+    const dx = x - look.focus.x, dz = z - look.focus.z, across = dx * this.right.x + dz * this.right.z, upward = dx * this.up.x + dz * this.up.z;
+    const flat = radius * this.lookFrom.y; // a circle on the ground looks squashed
+    return Math.max(Math.abs(across) - look.wide / 2 - radius, upward - look.tall / 2 - flat, -upward - look.tall / 2 - flat - height * this.up.y);
+  }
+
+  /** Puts every tree, bush and rock that can be seen in its place. */
+  private arrange(look: Look) {
+    this.stale = false;
+    this.drawnAt = { x: look.focus.x, z: look.focus.z, wide: look.wide, tall: look.tall };
+    const spot = new THREE.Matrix4(), place = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3();
+    const lists = new Map<string, { item: Scenery; tilt: number }[]>();
+    const add = (shape: Shape, item: Scenery, tilt = 0) => {
+      const key = shape + Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length), list = lists.get(key);
+      if (list) list.push({ item, tilt }); else lists.set(key, [{ item, tilt }]);
+    };
+    for (const chunk of this.chunks.values()) for (const item of chunk.scenery) {
+      if (this.onScreen(item.x, item.z, 3.5, look) > 1) continue;
+      const kind: Shape = item.kind === 'oak' || item.kind === 'bush' ? item.kind : 'rock', fall = this.falling.get(item.id);
+      if (this.isStanding(chunk.cx, chunk.cz, item)) { add(kind, item); continue; }
+      if (fall) add(kind, item, (fall.seconds / FALL_SECONDS) ** 2.2);
+      if (kind === 'oak') add('stump', item);
+    }
+    for (const { shape, version, mesh } of this.stands) {
+      const list = lists.get(shape + version) ?? [];
+      // Nearest first, for the same reason as the leaves.
+      list.sort((a, b) => b.item.x + b.item.z - a.item.x - a.item.z);
+      mesh.count = Math.min(list.length, mesh.instanceMatrix.count);
+      for (let i = 0; i < mesh.count; i++) {
+        const { item, tilt } = list[i]!, shrink = tilt > 0.8 ? Math.max(0.01, (1 - tilt) / 0.2) : 1;
+        turn.setFromAxisAngle(this.away, tilt * 1.5);
+        mesh.setMatrixAt(i, spot.compose(place.set(item.x, 0, item.z), turn, size.setScalar(item.size * shrink)));
+      }
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  apply(change: Partial<ForestSettings>) { Object.assign(this.settings, change); for (const chunk of this.chunks.values()) this.thin(chunk); }
+
+  /** The tree or bush under a point of the screen, given the ground under that point. */
+  pick(ground: { x: number; z: number }): Scenery | null {
+    const across = (x: number, z: number) => x * this.right.x + z * this.right.z, upward = (x: number, z: number) => x * this.up.x + z * this.up.z;
+    const px = across(ground.x, ground.z), py = upward(ground.x, ground.z), me = this.settings.fade ? this.last?.me : null;
+    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < OPEN * 0.8 : false;
+    let best: Scenery | null = null;
+    for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
+      if (s.kind === 'rock' || !this.isStanding(chunk.cx, chunk.cz, s)) continue;
+      const dx = px - across(s.x, s.z), dy = (py - upward(s.x, s.z)) / this.up.y, big = s.kind === 'oak';
+      const top = !(open && me && s.x + s.z > me.x + me.z) && Math.hypot(dx, dy * this.up.y - (big ? 3.4 : 0.45) * s.size * this.up.y) < (big ? 2.2 : 0.85) * s.size;
+      const trunk = big && Math.abs(dx) < 0.5 && dy > -0.4 && dy < 3 * s.size;
+      if ((top || trunk) && (!best || s.x + s.z > best.x + best.z)) best = s;
+    }
+    return best;
+  }
+  /** Lights up what a tap would fell. */
+  point(item: Scenery | null) { this.paint.values.uPick.value.set(item?.x ?? 1e6, item?.z ?? 1e6); }
+
+  dispose() {
+    this.forget();
+    for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
+    this.map.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose();
+    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.groundShape.dispose(); this.card.dispose();
+  }
+}
+

@@ -1,12 +1,14 @@
-import { valley } from '../rules/map';
-import type { ServerMessage } from '../rules/protocol';
+import { isWorldName, WORLDS } from '../rules/lands';
+import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
+import { Alone } from './alone';
 import { Connection, type Ending } from './connection';
 import { Game } from './game';
 import { Input } from './input';
 import { Door } from './ui/door';
 import { Hud } from './ui/hud';
+import { Lab } from './ui/lab';
 import { View } from './view/view';
 
 const REFUSALS: Record<Refusal, string> = {
@@ -20,33 +22,45 @@ const ENDINGS: Record<Ending, string> = {
   outside: 'The family code has changed. Enter the new one.',
 };
 
-const map = valley();
+// The family's world, unless the address asks for a test world: ?world=forest. With &alone it needs no server or code.
+const query = new URLSearchParams(location.search), asked = query.get('world');
+const world = isWorldName(asked) ? asked : 'main', alone = world !== 'main' && query.has('alone');
+
 const canvas = document.getElementById('view') as HTMLCanvasElement;
-const view = new View(canvas, document.getElementById('labels')!, map);
-const hud = new Hud();
-let connection: Connection | null = null, online = false;
-let pointed: { x: number; z: number } | null = null;
+let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
+let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: number } | null = null;
 
-const game = new Game(map, message => connection?.send(message) ?? false);
+const game = new Game(WORLDS[world], message => connection?.send(message) ?? false);
+const view = new View(canvas, document.getElementById('labels')!, game.land);
+const hud = new Hud(view.forest !== null);
+const lab = view.forest && new Lab(view, game.land.map.spawn);
 
-const door = new Door(name => {
+if (alone) {
+  document.getElementById('door')!.hidden = true;
   hud.show(true);
-  hud.notice('Walking in…', true);
-  connection = new Connection(name, {
-    message: receive,
-    waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
-    ended: why => { online = false; connection = null; hud.show(false); void door.open(ENDINGS[why]); },
+  connection = new Alone(world, receive);
+} else {
+  const door = new Door(name => {
+    hud.show(true);
+    hud.notice('Walking in…', true);
+    connection = new Connection(world, name, {
+      message: receive,
+      waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
+      ended: why => { online = false; connection = null; hud.show(false); void door.open(ENDINGS[why]); },
+    });
   });
-});
-void door.open();
+  void door.open();
+}
 
 function receive(message: ServerMessage) {
   game.receive(message, performance.now());
   switch (message.t) {
-    case 'welcome': void reloadIfUpdated(); online = true; hud.notice(''); view.objects.update(game.land.objects.values()); listPeople(); break;
+    case 'welcome': if (!alone) void reloadIfUpdated(); online = true; hud.notice(''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
     case 'left': listPeople(); break;
     case 'placed': case 'removed': view.objects.update(game.land.objects.values()); break;
+    case 'felled': view.forest?.felled(message.id); break;
+    case 'cleared': view.forest?.cleared(message.chunks); break;
     case 'refused': hud.notice(REFUSALS[message.why]); break;
     case 'tick': break;
   }
@@ -67,22 +81,29 @@ const input = new Input({
   canvas,
   ground: (x, y) => view.ground(x, y),
   zoom: factor => view.zoom(factor),
-  hover: (x, z) => { pointed = { x: Math.floor(x), z: Math.floor(z) }; },
+  hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
   key: code => { if (online) hud.key(code); },
   tap(x, z) {
     if (!hud.tool || !online) return false;
     const tx = Math.floor(x), tz = Math.floor(z), there = game.land.objectAt(tx, tz);
+    if (hud.tool === 'chop') {
+      const from = game.position, tree = view.forest?.pick({ x, z });
+      if (tree) { if (Math.hypot(tree.x - from.x, tree.z - from.z) > REACH) return false; connection?.send({ t: 'fell', id: tree.id }); return true; }
+      if (game.land.isCleared(tx, tz) || Math.hypot(tx + 0.5 - from.x, tz + 0.5 - from.z) > REACH) return false;
+      connection?.send({ t: 'clear', x: tx, z: tz });
+      return true;
+    }
     if (hud.tool !== 'remove') connection?.send({ t: 'place', kind: hud.tool, x: tx, z: tz });
     else if (there) connection?.send({ t: 'remove', id: there.id });
     else hud.notice(REFUSALS.gone);
     return true;
   },
 });
-canvas.addEventListener('pointerleave', () => { pointed = null; });
-canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pointed = null; });
+canvas.addEventListener('pointerleave', () => { pointed = pointedAt = null; });
+canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pointed = pointedAt = null; });
 
 function preview() {
-  if (!online || !hud.tool || !pointed) return null;
+  if (!online || !hud.tool || hud.tool === 'chop' || !pointed) return null;
   const from = game.position, { x, z } = pointed;
   const allowed = hud.tool === 'remove'
     ? game.land.objectAt(x, z) !== undefined && Math.hypot(from.x - x - 0.5, from.z - z - 0.5) <= REACH
@@ -91,7 +112,7 @@ function preview() {
 }
 
 // Add ?stats to the address to see speed on a real device.
-const stats = new URLSearchParams(location.search).has('stats') ? document.getElementById('stats')! : null;
+const stats = query.has('stats') ? document.getElementById('stats')! : null;
 if (stats) stats.hidden = false;
 let last = performance.now(), frames = 0, counted = last, worst = 0;
 
@@ -100,7 +121,11 @@ view.renderer.setAnimationLoop(() => {
   last = now;
   game.advance(now, elapsed, () => (online ? input.direction(game.position) : null));
   view.objects.preview(preview());
-  view.draw(online || game.me ? game : null, now, elapsed);
+  if (view.forest) {
+    const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
+    view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
+  }
+  view.draw(online || game.me ? game : null, now, elapsed, lab?.frame(now, elapsed));
   if (!stats) return;
   frames++; worst = Math.max(worst, elapsed);
   if (now - counted < 1000) return;

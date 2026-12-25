@@ -1,12 +1,29 @@
 import * as THREE from 'three';
 import { seeded, tileAt, type Scenery, type SceneryKind, type WorldMap } from '../../rules/map';
+import type { Land } from '../../rules/land';
+import type { Spot } from '../game';
 import { COLORS } from './palette';
 import { join, painted, part } from './shapes';
+
+/** What a land may use to draw one frame. Sizes are in tiles across the screen. */
+export interface Look { focus: Spot; wide: number; tall: number; me: Spot | null; people: readonly Spot[]; seconds: number; elapsed: number }
+/** A way to draw one kind of land. */
+export interface LandView {
+  readonly group: THREE.Group;
+  /** Which way to the camera. */
+  readonly lookFrom: THREE.Vector3;
+  /** Whether it uses the shadows that Three.js works out for each frame. */
+  readonly shadows: boolean;
+  /** The same land, but its changes may differ. */
+  reset(land: Land): void;
+  frame(look: Look): void;
+  dispose(): void;
+}
 
 const EDGE = 14; // tiles of scenery past the edge of the world, so you never see it end
 const WATER_LEVEL = -0.16;
 
-const SHAPES: Record<SceneryKind, () => THREE.BufferGeometry> = {
+const SHAPES: Partial<Record<SceneryKind, () => THREE.BufferGeometry>> = {
   pine: () => join([
     part(new THREE.CylinderGeometry(0.13, 0.18, 0.7, 6), COLORS.bark, 0, 0.35),
     part(new THREE.ConeGeometry(0.95, 1.3, 8), COLORS.pine[2], 0, 1.2),
@@ -46,7 +63,18 @@ function copies(shape: THREE.BufferGeometry, places: { x: number; z: number; siz
   return mesh;
 }
 
-export function drawLand(map: WorldMap): THREE.Group {
+/** The placeholder valley: drawn once, and nothing in it changes. */
+export class ValleyView implements LandView {
+  readonly group: THREE.Group;
+  readonly lookFrom = new THREE.Vector3(1, 0.95, 1).normalize(); // the corner-on view from above
+  readonly shadows = true;
+  constructor(map: WorldMap) { this.group = drawLand(map); }
+  reset() {}
+  frame() {}
+  dispose() { this.group.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+}
+
+function drawLand(map: WorldMap): THREE.Group {
   const group = new THREE.Group(), random = seeded(7);
   const color = new THREE.Color(), wide = map.size + EDGE * 2, per = 2;
 
@@ -95,11 +123,11 @@ export function drawLand(map: WorldMap): THREE.Group {
   for (let i = 0; i < 420; i++) {
     const x = random() * wide - EDGE, z = random() * wide - EDGE, kind = random() < 0.6 ? 'pine' : 'oak';
     if (x > -0.8 && z > -0.8 && x < map.size + 0.8 && z < map.size + 0.8) continue;
-    all.push({ kind, x, z, radius: 0, size: 0.9 + random() * 0.5 });
+    all.push({ id: -1, kind, x, z, radius: 0, size: 0.9 + random() * 0.5 });
   }
-  for (const kind of Object.keys(SHAPES) as SceneryKind[]) {
+  for (const [kind, shape] of Object.entries(SHAPES)) {
     const places = all.filter(s => s.kind === kind).map(s => ({ x: s.x, z: s.z, size: s.size, turn: kind === 'well' ? 0 : random() * 6.3 }));
-    if (places.length) group.add(copies(SHAPES[kind](), places, true));
+    if (places.length) group.add(copies(shape(), places, true));
   }
 
   const tuft = join([-0.07, 0, 0.07].map((x, i) => part(new THREE.ConeGeometry(0.035, 0.2 + i * 0.03, 3), COLORS.oak[i % 2]!, x, 0.1, (i % 2) * 0.06)));

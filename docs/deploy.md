@@ -22,6 +22,8 @@ From then on, merging to `main` updates the live game. Everyone reconnects by th
 
 **Test copies.** Every other branch gets its own address and its own world, so testing can't harm the real one. They stay closed until you set a code for them: same place as step 4, but choose **Previews Base** first. Use a different code from the real one, because test copies run code nobody has reviewed yet. Copies that already exist don't pick it up.
 
+**Forest test world.** Add `/?world=forest` to the address of the live game or a test copy. It uses the same code but a separate world and save, and the family's world doesn't change. `/?world=forest&alone` needs no code: it runs only in that browser and saves nothing. Its running time and requests come out of the same daily allowance.
+
 ## What keeps strangers out
 
 - Anyone can open the page, but joining needs the family code. The server checks it, and without a code set, nobody gets in.

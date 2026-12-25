@@ -1,9 +1,11 @@
 // What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
+import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
 
+export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean }
 
@@ -32,8 +34,11 @@ export class Game {
   private clock: number | null = null; // server tick minus local time in steps
   corrections = 0;
 
-  constructor(private readonly map: WorldMap, private readonly send: (message: ClientMessage) => boolean) {
-    this.land = new Land(map);
+  private map: WorldMap;
+
+  constructor(private landName: LandName, private readonly send: (message: ClientMessage) => boolean) {
+    this.map = LANDS[landName]();
+    this.land = new Land(this.map);
   }
 
   get me() { return this.people.get(this.you); }
@@ -43,7 +48,9 @@ export class Game {
   receive(m: ServerMessage, now: number) {
     switch (m.t) {
       case 'welcome':
-        this.land = new Land(this.map, m.objects);
+        // An older world may stand on older land than new ones do.
+        if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); }
+        this.land = new Land(this.map, m.objects, m.wild);
         this.people.clear();
         this.you = m.you;
         this.clock = m.tick - now / STEP_MS;
@@ -73,6 +80,8 @@ export class Game {
       }
       case 'placed': this.land.add(m.object); break;
       case 'removed': this.land.delete(m.id); break;
+      case 'felled': this.land.felled.add(m.id); break;
+      case 'cleared': for (const bits of m.chunks) this.land.cleared.set(bits[0], bits); break;
       case 'refused': break;
     }
   }
