@@ -1,4 +1,4 @@
-import { MAX_OBJECTS, PLAYER_RADIUS, REACH, STEP_MS, STEPS_PER_MESSAGE } from './config';
+import { DASH, MAX_OBJECTS, PLAYER_RADIUS, REACH, STEP_MS, STEPS_PER_MESSAGE } from './config';
 import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
@@ -17,10 +17,19 @@ export interface Player extends Body {
   ack: number;
   /** How many steps this player may still take. Fills with real time, so a changed browser can't walk faster. */
   credit: number;
+  /** Dashes this player may still start. Fills with real time too. */
+  charge: number;
+  /** Which step of a dash was taken last, or 0. */
+  dash: number;
+  /** How many more steps nothing can hurt them, and how many dashes they have made. */
+  dodge: number;
+  dashes: number;
 }
 
 const MAX_CREDIT = 10; // half a second of catching up after a network hiccup
 const MAX_QUEUE = 20;
+/** A dash may come this much of a charge early, because messages arrive unevenly. It is taken off the next one. */
+const EARLY = 0.1;
 
 /** Whether something may be placed on a tile. The browser uses it for the preview, the server to decide. */
 export function whyNotPlace(land: Land, from: Body, kind: ObjectKind, tx: number, tz: number, people: Iterable<Body>): Refusal | null {
@@ -59,7 +68,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
     const spot = this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, charge: DASH.charges, dash: 0, dodge: 0, dashes: 0 };
     this.players.set(player.id, player);
     return player;
   }
@@ -71,6 +80,7 @@ export class World {
     Object.assign(player, this.land.nearestFree(x, z));
     // Forget steps meant for the old place.
     player.queue.length = 0;
+    player.dash = 0;
     player.ack = player.received;
     this.jumped.add(player);
   }
@@ -83,17 +93,28 @@ export class World {
     if (player.queue.length > MAX_QUEUE) player.queue.splice(0, player.queue.length - MAX_QUEUE);
   }
 
+  /** The step itself, or a plain one where it asks for a dash that isn't ready. */
+  private allowed(player: Player, move: Move): Move {
+    const { dash = 0, dx, dz } = move, starts = dash === 1 && player.charge >= 1 - EARLY;
+    if (starts) { player.charge--; player.dodge = DASH.dodge; player.dashes++; }
+    if (starts || (dash > 1 && dash === player.dash + 1)) { player.dash = dash; return move; }
+    player.dash = 0;
+    return { dx, dz };
+  }
+
   /** Moves time on by one step. elapsedMs is the real time since the last one. Returns who moved. */
   step(elapsedMs: number): Player[] {
     this.tick++;
     const moved: Player[] = [];
     for (const player of this.players.values()) {
       player.credit = Math.min(MAX_CREDIT, player.credit + elapsedMs / STEP_MS);
+      player.charge = Math.min(DASH.charges, player.charge + elapsedMs / DASH.recharge);
+      player.dodge = Math.max(0, player.dodge - 1);
       // One step per tick looks smooth to everyone else. Take more only to catch up.
       const wanted = player.queue.length > 6 ? 3 : player.queue.length > STEPS_PER_MESSAGE ? 2 : 1;
       let took = 0;
       while (took < wanted && player.queue.length && player.credit >= 1) {
-        this.land.walk(player, player.queue.shift()!);
+        this.land.walk(player, this.allowed(player, player.queue.shift()!));
         player.credit--;
         took++;
       }

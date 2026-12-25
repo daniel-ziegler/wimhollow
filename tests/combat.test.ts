@@ -50,6 +50,14 @@ describe('punches', () => {
     expect([IMP.hp / FIST, 2 * SWORD < IMP.hp, WEAPONS.thorn_sword.moves.reduce((sum, move) => sum + move.damage, 0) >= IMP.hp]).toEqual([9, true, true]);
     expect(WEAPONS.fists.moves.map(move => move.damage)).toEqual([FIST, FIST, FIST]);
   });
+  it('hit an imp that they only just miss, but not one farther off', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 1, MID), full = WEAPONS.fists.reach + IMP.target;
+    for (const [gap, hurt] of [[full + 0.3, FIST], [full + 0.45, 0]] as const) {
+      foe.hp = IMP.hp; foe.x = ada.x + gap; foe.z = ada.z; foe.state = 'tired'; foe.since = m.now; foe.trail.length = 0;
+      m.punch(ada, foe); m.run(800);
+      expect(IMP.hp - foe.hp).toBe(hurt);
+    }
+  });
   it('hit only what is in front and in reach, and everyone hears the same health', () => {
     const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID, MID + 8), foe = m.imp(MID + 1, MID);
     m.punch(ada, { x: MID - 1, z: MID });
