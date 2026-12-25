@@ -59,6 +59,13 @@ void main() { float d = dot(normalize(vNormal), uToSun); o = vec4(screen(vColor*
 /** Solid by day, and shining by itself at night. */
 const nightGlow = make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(mix(stepped(normalize(vNormal)), vColor*1.1, uDark*uDark), mistOn(vAt))), 1.); }`, marks(SOLID));
+/** Like `inkFill`, and `uShow` fades it in and out. For flat marks that lie on something solid. */
+export const inkFade = () => {
+  const paint = make(FILL, /* glsl */`${STEPS}
+uniform float uShow; void main() { o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), uShow); }`, { transparent: true, depthWrite: false });
+  paint.uniforms = { ...INK_VALUES, uShow: { value: 0 } };
+  return paint;
+};
 /** The back of each part, a little bigger, in its own color darkened toward ink. */
 export const inkLine = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`in vec3 color, aOut; out vec3 vColor;
 void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*step(.1, dot(aOut, aOut)); gl_Position = projectionMatrix*viewMatrix*w; }`,

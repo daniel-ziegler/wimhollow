@@ -153,7 +153,8 @@ class Hogs {
   private go(hog: Hog, angle: number, speed: number) {
     const body = { x: hog.x, z: hog.z, facing: 0 }, k = (speed * STEP) / STRIDE;
     this.adventure.land.walk(body, { dx: Math.sin(angle) * k, dz: Math.cos(angle) * k });
-    if (gardenAt(this.gardens, body)) return;
+    // People may wade at the water's edge, but a hog stays dry.
+    if (gardenAt(this.gardens, body) || !this.adventure.land.isFree(body.x, body.z)) return;
     hog.x = body.x; hog.z = body.z;
   }
 
