@@ -28,6 +28,9 @@ export interface App {
   look(at: Look | null): void;
 }
 
+/** Something that E and the Use button can do and that isn't a thing, such as petting an animal. far: how many tiles away it is. */
+export interface Offer { text: string; far: number; use(): void }
+
 /** One feature's buttons and panels. Leave out what you don't need. */
 export interface Screen {
   /** You arrived, or came back after losing the connection. Forget what you knew. */
@@ -40,6 +43,8 @@ export interface Screen {
   frame?(now: number, elapsedMs: number): void;
   /** A key was pressed. Return true if you used it. The letters W, A, S, D and E are taken. */
   key?(code: string): boolean;
+  /** What E would do here right now. The closest offer or thing wins. */
+  offer?(): Offer | null;
   /** Return true to keep the person from walking, such as while they are knocked out. */
   still?(): boolean;
   /** How fast you may walk right now, from 0 to 1. Leave it out for full speed. */

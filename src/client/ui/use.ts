@@ -14,9 +14,14 @@ export class UseButton {
     this.button.addEventListener('click', () => { use(); this.button.blur(); });
     document.getElementById('hud')!.append(this.button);
   }
-  show(thing: Thing | null) {
-    const item = thing?.state.item, text = thing ? `${useWord(thing)}: ${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}` : '';
-    this.button.hidden = !thing;
-    if (thing && this.label.textContent !== text) this.label.textContent = text;
+  /** text: what it does now, or null to hide it. */
+  show(text: string | null) {
+    this.button.hidden = text === null;
+    if (text !== null && this.label.textContent !== text) this.label.textContent = text;
   }
+}
+/** What the button says for a thing. */
+export function useText(thing: Thing): string {
+  const { item } = thing.state;
+  return `${useWord(thing)}: ${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}`;
 }

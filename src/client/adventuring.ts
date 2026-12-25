@@ -8,8 +8,8 @@ import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { useWord, type Thing } from '../rules/things';
 import type { Game } from './game';
 import { FEATURE_SCREENS } from './ui/features';
-import type { App, Screen } from './ui/features/screen';
-import { UseButton } from './ui/use';
+import type { App, Offer, Screen } from './ui/features/screen';
+import { UseButton, useText } from './ui/use';
 import { FEATURE_VIEWS } from './view/features';
 import type { Scene } from './view/features/scene';
 import type { Look, View } from './view/view';
@@ -21,6 +21,8 @@ export class Adventuring implements App {
   private readonly scenes: [FeatureName, Scene][] = [];
   private readonly button = new UseButton(() => this.use());
   private target: Thing | null = null;
+  /** What E does instead, because it is closer than any thing. */
+  private offer: Offer | null = null;
   /** An item from the bag that the next tap on the ground uses. */
   aimed: ItemId | null = null;
   held: ItemId | null = null;
@@ -75,7 +77,12 @@ export class Adventuring implements App {
 
   frame(now: number, elapsed: number, online: boolean) {
     this.target = online ? this.nearest(this.game.position, USE_REACH) : null;
-    this.button.show(this.target);
+    this.offer = null;
+    const { x, z } = this.game.position;
+    let far = this.target ? Math.hypot(this.target.x - x, this.target.z - z) : Infinity;
+    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
+    if (this.offer) this.target = null;
+    this.button.show(this.offer?.text ?? (this.target && useText(this.target)));
     this.view.things.point(this.target);
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
     this.view.nudge.x = this.view.nudge.z = 0;
@@ -90,7 +97,7 @@ export class Adventuring implements App {
     }
     return best;
   }
-  private use() { if (this.target) this.links.send({ t: 'use', id: this.target.id }); }
+  private use() { if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id }); }
 
   /** The step you asked for, slower while a screen slows you down. */
   pace(move: Move | null): Move | null {
