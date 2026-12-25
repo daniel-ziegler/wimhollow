@@ -9,11 +9,12 @@ import { STYLE } from '../src/client/view/forest/style';
 import { LOOKS } from './looks.js';
 import { HIGH, HIGH_GLSL, makeRock } from './rocks.js';
 import { SCENES } from './scenes.js';
-import { splash, stream, surface, TIME } from './water.js';
+import { recolor, splash, stream, surface, TIME } from './water.js';
+import { bridge, log } from './props.js';
 import { play } from './play.js';
 
 // Without ?scene this is the world to walk in, where the water flows.
-const asked = new URLSearchParams(location.search).get('scene'), playing = asked === null, pick = +(asked ?? SCENES.length - 1), SIZE = 96, C = SCENES[pick].middle ?? 41 + pick * 4.7, A = 42 * Math.PI / 180, R = { x: Math.cos(A), z: -Math.sin(A) }, D = { x: Math.sin(A), z: Math.cos(A) };
+const asked = new URLSearchParams(location.search).get('scene'), playing = asked === null, pick = +(asked ?? SCENES.findIndex(s => s.id === 'tumble')), SIZE = 96, C = SCENES[pick].middle ?? 41 + pick * 4.7, A = 42 * Math.PI / 180, R = { x: Math.cos(A), z: -Math.sin(A) }, D = { x: Math.sin(A), z: Math.cos(A) };
 /** From tiles across and down the screen to a place in the world, and back. */
 const at = (u, v) => ({ x: C + R.x * u + D.x * v, z: C + R.z * u + D.z * v }), un = (x, z) => ({ u: (x - C) * R.x + (z - C) * R.z, v: (x - C) * D.x + (z - C) * D.z });
 const noon = middleOf('day'); Date.now = () => noon;
@@ -42,10 +43,12 @@ const SLOPE = `${HIGH_GLSL}
 float leaning(vec2 p) { float e = .16; vec3 n = normalize(vec3(high(p - vec2(e, 0.)) - high(p + vec2(e, 0.)), 2.*e, high(p - vec2(0., e)) - high(p + vec2(0., e)))); return dot(n, vec3(-.52, .86, .5)) + (ns(p*2.3) - .5)*.14; }
 float steepness(vec2 p) { float e = .1; return length(vec2(high(p - vec2(e, 0.)) - high(p + vec2(e, 0.)), high(p - vec2(0., e)) - high(p + vec2(0., e))))/(2.*e); }
 vec3 sloping(vec2 p) { float d = leaning(p); return d < .62 ? vec3(.66, .8, .9) : d < .76 ? vec3(.82, .91, .95) : d > .985 ? vec3(1.08, 1.05, .98) : vec3(1.); }`;
+// Bare earth on a steep bank, or bare rock.
+const EARTH = scene.earth ? scene.earth.map(c => { const { r, g, b } = new THREE.Color(c); return `vec3(${[r, g, b].map(n => n.toFixed(4))})`; }) : ['vec3(.235, .135, .105)', 'vec3(.29, .175, .125)'];
 const { ground: turf, plants } = forest.paint, swap = (m, which, a, b) => { if (!m[which].includes(a)) throw new Error('missing ' + a); m[which] = m[which].replace(a, b); };
 swap(turf, 'vertexShader', 'out vec3 vAt;', `out vec3 vAt; ${HIGH_GLSL}`); swap(turf, 'vertexShader', 'vAt = w.xyz;', 'w.y += high(w.xz); vAt = w.xyz;');
 swap(turf, 'fragmentShader', 'in vec3 vAt;', `in vec3 vAt; ${SLOPE}`); swap(turf, 'fragmentShader', 'o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }', `float bank = steepness(p) + (ns(p*2.) - .5)*.45 + stroke*.12; vec3 slope = sloping(p);
-        if (bank > 1.6) { float layer = vAt.y*4.2 + (ns(q*vec2(1.1, .5)) - .5)*1.6, row = fract(layer) + 2.*step(ns(q*vec2(1.7, 4.)), .82), own = hash(vec2(floor(layer), 3.)); vec3 earth = mix(vec3(.235, .135, .105), vec3(.29, .175, .125), step(.5, ns(q*vec2(1.4, 2.6) + 7.))); earth = mix(earth, earth*.72, step(row, .16)); earth = mix(earth, earth*.6, step(bank, 1.78)); c = earth; slope = max(slope, vec3(.8)); }
+        if (bank > 1.6) { float layer = vAt.y*4.2 + (ns(q*vec2(1.1, .5)) - .5)*1.6, row = fract(layer) + 2.*step(ns(q*vec2(1.7, 4.)), .82), own = hash(vec2(floor(layer), 3.)); vec3 earth = mix(${EARTH[0]}, ${EARTH[1]}, step(.5, ns(q*vec2(1.4, 2.6) + 7.))); earth = mix(earth, earth*.72, step(row, .16)); earth = mix(earth, earth*.6, step(bank, 1.78)); c = earth; slope = max(slope, vec3(.8)); }
         o = shown(inMist(inLight(lit(c*slope, s), k), mist), 1.); }`);
 swap(plants, 'vertexShader', 'in vec4 aPlant;', `in vec4 aPlant; ${SLOPE}`); swap(plants, 'vertexShader', 'int k = int(aPlant.z)/4', 'float base = high(at.xz); at.y = base; int k = int(aPlant.z)/4'); swap(plants, 'vertexShader', 'vPetal = uPetal[k*3 + petal];', 'vPetal = uPetal[k*3 + petal]; if (k == 0) vLeaf *= sloping(at.xz);'); swap(plants, 'vertexShader', 'at.y = .01;', 'at.y = base + .012; w.y = at.y;');
 swap(plants, 'vertexShader', 'if (lying) gl_Position.z =', 'if (aPlant.w < .5) gl_Position = vec4(3., 3., 3., 1.); else if (lying) gl_Position.z =');
@@ -54,10 +57,13 @@ const put = forest.put.bind(forest); forest.put = (out, shape, item, tilt) => { 
 
 // ---- rocks ----
 const LOOK = LOOKS.find(l => l.id === 'calmriver');
+// The same stone in other colors: sunlit and pale, and blue-grey.
+const TONES = { pale: { tones: [0x645a62, 0x94877f, 0xc4b49c, 0xe0cfae, 0xf0e2c2], moss: .17, damp: .5 }, grey: { tones: [0x434a5c, 0x647080, 0x8f9ba0, 0xb6bdb4, 0xd0d2c4], lip: 0xe8ecdc, moss: .235 } };
+if (scene.water) { const w = scene.water, to = forest.paint.values.uWater.value; [w.shallow, w.middle, w.deep, w.glint, w.shoreLine].forEach((c, i) => { const k = new THREE.Color(c); if (to[i].isColor) to[i].copy(k); else to[i].set(k.r, k.g, k.b); }); recolor(w, scene.white); }
 const extras = new THREE.Group(); view.scene.add(extras);
 const lowest = (x, z, w, d) => { let y = 9; for (let i = 0; i < 12; i++) { const a = i * .5236; y = Math.min(y, ground(x + Math.cos(a) * w * .75, z + Math.sin(a) * d * .75)); } return Math.min(y, ground(x, z)); };
 const rock = (u, v, w, h, d, more, n) => { const p = at(u, v), base = more.on ?? lowest(p.x, p.z, w, d), wet = base < .05 && shore(p.x, p.z) < .3, small = w < .6;
-  return makeRock({ ...p, y: base, size: [w, h, d], seed: 211 + SCENES.indexOf(scene) * 71 + n * 13, look: small ? { ...LOOK, ledges: 0, chips: 5 } : { ...LOOK, ledges: more.moss === 0 || more.whole ? 0 : LOOK.ledges, sides: 8 }, turn: more.flat >= 1 ? A + (n % 3 - 1) * .1 : .6 + n * 1.7, sunk: more.sink !== undefined ? more.sink * h : more.on !== undefined || more.flat >= 1 ? .02 : h * .1, ...more, wet }); };
+  return makeRock({ ...p, y: base, size: [w, h, d], seed: more.seed ?? 211 + SCENES.indexOf(scene) * 71 + n * 13, look: small ? { ...LOOK, ...TONES[more.tone], ledges: 0, chips: 5 } : { ...LOOK, ...TONES[more.tone], ledges: more.moss === 0 || more.whole ? 0 : LOOK.ledges, sides: 8 }, turn: more.flat >= 1 ? A + (n % 3 - 1) * .1 : .6 + n * 1.7, sunk: more.sink !== undefined ? more.sink * h : more.on !== undefined || more.flat >= 1 ? .02 : h * .1, ...more, wet }); };
 const rocks = scene.rocks.map(([u, v, w, h, d, more], n) => { if (!more.sill) return rock(u, v, w, h, d, more, n);
   // A stone that water runs over is as high as the water above it. Its foot stays in the ground.
   const p = at(...more.sill), mid = at(u, v), goal = ground(p.x, p.z) + .015, on = Math.min(lowest(mid.x, mid.z, w, d), goal - .5) - .12; let r, tall = goal - on;
@@ -68,6 +74,10 @@ for (const r of rocks) { extras.add(r.group); r.near(rocks.filter(b => b !== r &
 // ---- water ----
 const landed = [], hits = [], runs = scene.streams.map(s => { const run = stream({ at, un: (x, z) => { const { u, v } = un(x, z); return [u, v]; }, ground, rocks, pull: scene.pull, start: 0, ...s }); landed.push(...run.landed); hits.push(...run.hits); extras.add(run.mesh); return run; });
 extras.add(surface({ middle: at(0, 0), rocks: rocks.filter(r => !r.o.sill), landed }), splash({ landed, hits, away: D }));
+
+// ---- wood ----
+if (scene.bridge) { const { from, to, ...more } = scene.bridge; extras.add(bridge({ ...more, from: at(...from), to: at(...to) })); }
+for (const [a, b, r, more] of scene.logs ?? []) { const p = at(a[0], a[1]), q = at(b[0], b[1]); extras.add(log([p.x, a[2], p.z], [q.x, b[2], q.z], r, more)); }
 
 // ---- plants ----
 const spots = rocks.flatMap(r => r.spots), me = at(...scene.me), kinds = Object.fromEntries(PLANTS.map((k, i) => [k, i]));
@@ -86,5 +96,6 @@ forest.furnished();
 const walking = playing && play({ view, forest, land, scene, at, un, ground, running, steep, rocks, SIZE, me: at(...scene.begin) });
 if (!walking) {
 const body = { ...me, facing: Math.atan2(D.x * Math.cos(scene.turn) + R.x * Math.sin(scene.turn), D.z * Math.cos(scene.turn) + R.z * Math.sin(scene.turn)) }, player = { id: 1, name: '', look: 0, samples: [], shown: body, walking: false, pose: null, holds: null, drawn: 0, flash: 0 }, game = { me: player, you: 1, people: new Map([[1, player]]), land };
+if (scene.up) view.people.wading = () => -scene.up / .24;
 window.__pond = { scene, view, shoot(u, v, tall, t) { if (t) TIME.value = t; const [a, b, c] = scene.view, p = at(u ?? a, v ?? b); tall ??= c; for (let k = 0; k < 3; k++) { view.focus.set(p.x, 0, p.z); view.look = { ...p, wide: 1, deep: (tall - .6) / view.land.lookFrom.y }; view.easing = null; view.tall = tall; view.draw(game, 1000 + k * 16, 16); } } };
 }

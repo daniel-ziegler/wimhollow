@@ -9,8 +9,10 @@ import { HIGH, HIGH_GLSL } from './rocks.js';
 const chance = (i, k) => roll(i, k, 41);
 const col = hex => ({ value: new THREE.Color(hex) }), w = STYLE.water;
 export const TIME = { value: 3.2 };
-const COLORS = { uShallow: col(w.shallow), uMiddle: col(w.middle), uDeep: col(w.deep), uGlint: col(w.glint), uWhite: col(0xf2fbf2) };
-const HEAD = `precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uShallow, uMiddle, uDeep, uGlint, uWhite; uniform float uTime;${SKY_GLSL}
+const COLORS = { uPale: { value: 0 }, uShallow: col(w.shallow), uMiddle: col(w.middle), uDeep: col(w.deep), uGlint: col(w.glint), uWhite: col(0xf2fbf2) };
+/** Other colors for all flowing water and foam. */
+export const recolor = (c, white = 0) => { COLORS.uPale.value = white; COLORS.uShallow.value.set(c.shallow); COLORS.uMiddle.value.set(c.middle); COLORS.uDeep.value.set(c.deep); COLORS.uGlint.value.set(c.glint); };
+const HEAD = `precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uShallow, uMiddle, uDeep, uGlint, uWhite; uniform float uTime, uPale;${SKY_GLSL}
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
@@ -33,7 +35,7 @@ void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), fo
   float shallow = .27 + (ns(vec2(m*1.1, side + 9.)) - .5)*.16;
   vec3 calm = mix(uShallow, uMiddle, over(edge, shallow)); calm = mix(calm, uMiddle*.86, over(edge, shallow + .34));
   float glint = ns(vec2((t + bend)*8., run*.42))*.7 + ns(vec2((t + bend)*17., run*.9 + 50.))*.3; calm = mix(calm, uShallow, over(glint, .62)*.8); calm = mix(calm, uGlint, over(glint, .71));
-  vec3 fall = mix(uMiddle*1.1, uShallow*1.06, over(strand, .36)); fall = mix(fall, uGlint, over(strand, .5)); fall = mix(fall, uWhite, over(strand, .62));
+  vec3 fall = mix(uMiddle*1.1, uShallow*1.06, over(strand, .36)); fall = mix(fall, uGlint, over(strand, .5 - uPale)); fall = mix(fall, uWhite, over(strand, .62 - uPale*1.3));
   float falls = over(steep + (b - .5)*.3, .38); vec3 color = mix(calm, fall, falls);
   // The shadow of the bank, and beside it a thin line of light that breaks up as the water passes.
   float lap = abs(edge - .15 - .012*sin(m*5. - uTime*2.)); color = mix(color, uGlint, (1. - over(lap, .016))*over(ns(vec2(run*1.7, side)), .36)); color = mix(color, uDeep*.8, (1. - over(edge, .085))*(1. - falls)); color = mix(color, uGlint, (1. - over(edge, .1))*falls);
