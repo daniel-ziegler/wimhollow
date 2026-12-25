@@ -43,6 +43,8 @@ export type Happening =
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName }
   /** A blow on the boss: one that went in, and one that its armor stopped. */
   | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
+  /** Something heavy comes down on the ground. weight: 1 for the whole boss. */
+  | { t: 'drop'; x: number; z: number; weight: number }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   /** Something heavy comes down. */
@@ -237,6 +239,9 @@ export class Fight {
     const mine = by === this.game.you ? this.swings.get(by) : undefined;
     if (mine && !blocked) this.stop = { left: STOP[mine.weapon][mine.move]! * HEAVY, imps: [] };
   }
+
+  /** Part of the boss came down on the ground. */
+  dropped(x: number, z: number, weight: number) { this.news_.push({ t: 'drop', x, z, weight }); }
 
   private standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }
   /** The imps that a punch this way would touch, as you see them. */

@@ -226,6 +226,8 @@ class Fight {
     adventure.news('combat', { drained: player.id, health: hero.health });
   }
 
+  /** Nothing hurts them for so many milliseconds, and enemies leave them alone. */
+  keepSafe(player: Player, ms: number) { const hero = this.hero(player); hero.safeUntil = Math.max(hero.safeUntil, this.adventure.now + ms); }
   /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
   layDown(player: Player, sleep: number, calm: number) {
     const { now } = this.adventure, hero = this.hero(player);
@@ -351,6 +353,8 @@ export const hurtPlayer = (adventure: Adventure, player: Player, damage: number,
 export const drainPlayer = (adventure: Adventure, player: Player, damage: number) => { fightIn(adventure).drain(player, damage); };
 /** Not while someone is knocked out, or has only just woken up. */
 export const canBeHurt = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player) && !player.dodge;
+/** Keeps someone from harm for so many milliseconds from now, such as while a screen covers the world. */
+export const keepSafe = (adventure: Adventure, player: Player, ms: number) => { fightIn(adventure).keepSafe(player, ms); };
 /** Gives someone more hearts, or better ones once they have ten. Fewer than 0 takes them away, down to the first five. */
 export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
 /** Whether someone is knocked out, so that enemies leave them alone. */
