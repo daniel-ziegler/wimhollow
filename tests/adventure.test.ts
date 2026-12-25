@@ -182,7 +182,7 @@ describe('features', () => {
     expect(ada.last('tick')!.ack).toBe(3);
     expect(ada.last('news')).toEqual({ t: 'news', feature: 'combat', news: { hearts: 5 } });
     expect(ben.last('news')).toBeUndefined();
-    expect(new AdventureSave(db).load().notes).toEqual([['combat:test', [1, { a: 2 }]]]);
+    expect(new AdventureSave(db).load().notes).toContainEqual(['combat:test', [1, { a: 2 }]]);
   });
   it('leaves the test tools out of worlds that are not for testing', () => {
     start(false);

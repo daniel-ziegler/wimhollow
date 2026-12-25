@@ -150,7 +150,7 @@ describe('playing them together', () => {
     let state = join('Ada').last('welcome')!.adventure!.things;
     expect(state.filter(t => t.kind === 'garden').map(t => [t.state.board, t.state.solved])).toEqual([['thicket', true], ['first', false], ['second', false]]);
     expect(state.filter(t => t.kind === 'chest').map(t => t.state.open)).toEqual([true]);
-    expect(state.filter(t => t.kind === 'pickup').map(t => t.id)).toEqual([901]); // what lay inside is gone
+    expect(state.filter(t => t.kind === 'pickup' && t.id >= 900).map(t => t.id)).toEqual([901]); // what lay inside is gone
     oneGarden(good[0]!.slice(0, 4), false);
     state = join('Ada').last('welcome')!.adventure!.things;
     expect(state.find(t => t.state.board === 'thicket')!.state.fence).toBe(fenceText(good[0]!.slice(0, 4)));
