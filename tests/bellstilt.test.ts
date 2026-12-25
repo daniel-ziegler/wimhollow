@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { PLAYER_RADIUS, STEP_MS } from '../src/rules/config';
-import { BELLSTILT, dropCloud, stopCloud, type BellstiltNews } from '../src/rules/features/bellstilt-cloud';
+import { BELLSTILT, dropCloud, shootPetal, stopCloud, type BellstiltNews } from '../src/rules/features/bellstilt-cloud';
 import { combat, HERO, spawnFoe } from '../src/rules/features/combat';
 import { roomAt } from '../src/rules/features/kinds/roomy';
 import { LANDS } from '../src/rules/lands';
@@ -11,24 +11,25 @@ import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
-const { warns, lasts, damage, every, radius } = BELLSTILT.cloud, steps = (ms: number) => Math.round(ms / STEP_MS);
+const { warns, lasts, damage, every, radius, small, grows } = BELLSTILT.cloud, { petal: PETAL, poison: POISON } = BELLSTILT, steps = (ms: number) => Math.round(ms / STEP_MS);
 /** Ada stands in the middle of a tile. */
 function start(map: WorldMap = OPEN) {
-  const world = new World(map), heard: [BellstiltNews, Player | undefined][] = [], hurts: { who: number; health: number }[] = [], skip = () => {};
+  const world = new World(map), heard: [BellstiltNews, Player | undefined][] = [], hurts: { who: number; health: number }[] = [], drains: { who: number; health: number; at: number }[] = [], skip = () => {};
   let now = 1e12;
   const adventure = new Adventure(world, NEW_ADVENTURE, {
     now: () => now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
     tell: (m: ServerMessage, to) => {
       if (m.t !== 'news') return;
       if (m.feature === 'bellstilt') heard.push([m.news as unknown as BellstiltNews, to]);
-      const news = m.news as { bit?: number; health: number };
+      const news = m.news as { bit?: number; drained?: number; health: number };
       if (m.feature === 'combat' && news.bit !== undefined) hurts.push({ who: news.bit, health: news.health });
+      if (m.feature === 'combat' && news.drained !== undefined) drains.push({ who: news.drained, health: news.health, at: now });
     },
   }, true);
   const at = { x: Math.floor(map.spawn.x) + 0.5, z: Math.floor(map.spawn.z) + 0.5 }, ada = world.join('Ada', 0, { ...at, facing: 0 });
   let seq = 0;
   const step = (count = 1, move?: { dx: number; dz: number }) => { for (let i = 0; i < count; i++) { now += STEP_MS; if (move) world.receive(ada, ++seq, [move]); world.step(STEP_MS); adventure.step(); } };
-  return { world, adventure, ada, at, step, heard, hurts };
+  return { world, adventure, ada, at, step, heard, hurts, drains };
 }
 
 describe('the poison cloud', () => {
@@ -47,8 +48,16 @@ describe('the poison cloud', () => {
   it('can be walked out of from its very middle, with time to spare to notice it', () => {
     const { adventure, at, step, hurts } = start();
     dropCloud(adventure, at.x, at.z);
-    step(steps(450)); step(steps(warns - 450), { dx: 1, dz: 0 }); step(steps(lasts));
+    step(steps(250)); step(steps(800), { dx: 1, dz: 0 }); step(steps(lasts));
     expect(hurts).toEqual([]);
+  });
+  it('opens small and spreads slowly', () => {
+    const { world, adventure, at, step, hurts } = start(), when = (x: number) => { const p = world.join(`p${x}`, 0, { x: at.x + x, z: at.z, facing: 0 }); return p.id; };
+    const near = when(small + 0.1), out = when(radius - 0.1), t0 = adventure.now, first = new Map<number, number>();
+    dropCloud(adventure, at.x, at.z);
+    for (let i = 0; i < steps(warns + lasts); i++) { step(); for (const h of hurts) if (!first.has(h.who)) first.set(h.who, adventure.now - t0 - warns); }
+    expect(first.get(near)).toBeGreaterThan(0); expect(first.get(near)).toBeLessThan(grows / 4);
+    expect(first.get(out)).toBeGreaterThan(grows * 0.8); expect(first.get(out)).toBeLessThanOrEqual(grows);
   });
   it('hurts no more where two of them overlap', () => {
     const { adventure, at, step, hurts } = start();
@@ -59,8 +68,8 @@ describe('the poison cloud', () => {
   it('poisons everyone in it, each in their own time, and nobody outside', () => {
     const { world, adventure, at, step, hurts, ada } = start();
     const ben = world.join('Ben', 0, { x: at.x + radius - 0.1, z: at.z, facing: 0 }), cy = world.join('Cy', 0, { x: at.x - radius - 0.1, z: at.z, facing: 0 });
-    dropCloud(adventure, at.x, at.z); step(steps(warns));
-    expect(hurts.map(h => h.who).sort()).toEqual([ada.id, ben.id].sort());
+    dropCloud(adventure, at.x, at.z); step(steps(warns + grows));
+    expect([...new Set(hurts.map(h => h.who))].sort()).toEqual([ada.id, ben.id].sort());
     adventure.moveTo(cy, at.x + 0.5, at.z + 0.5); step(2);
     expect(hurts.map(h => h.who)).toContain(cy.id);
   });
@@ -68,7 +77,7 @@ describe('the poison cloud', () => {
     for (const [kind, state, hurt] of [['wall', {}, 0], ['door', { open: false }, 0], ['door', { open: true }, 1]] as const) for (const turn of [0, 1]) {
       const { adventure, at, step, hurts } = start(), dx = turn ? 1 : 0, dz = turn ? 0 : 1;
       adventure.add(kind, at.x + dx * 0.5, at.z + dz * 0.5, { ...state, turn });
-      dropCloud(adventure, at.x + dx, at.z + dz); step(steps(warns));
+      dropCloud(adventure, at.x + dx, at.z + dz); step(steps(warns + 600));
       expect(hurts, `${kind} ${JSON.stringify(state)} ${turn}`).toHaveLength(hurt);
       // It still fills its own side, and goes round the end of a single wall.
       expect(adventure.land.isFree(at.x + dx, at.z + dz)).toBe(true);
@@ -96,26 +105,27 @@ describe('the poison cloud', () => {
 describe('the Bellstilt', () => {
   const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
   it('comes to someone, drops a cloud where it stands, and backs off', () => {
-    const { adventure, ada, at, step, heard, hurts } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + 4, at.z)!;
+    const { adventure, ada, at, step, heard } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + 4, at.z)!;
     step(steps(6000));
     const clouds = heard.filter(([n]) => n.t === 'cloud');
     expect(clouds.length).toBeGreaterThan(0);
     const first = clouds[0]![0] as { x: number; z: number };
     expect(far(first, ada)).toBeLessThan(BELLSTILT.range + 0.1);
-    expect(hurts.length).toBeGreaterThan(0);
     expect(far(foe, ada)).toBeGreaterThan(radius);
   });
-  it('hurts nobody except with its cloud', () => {
-    const { adventure, at, step, hurts, heard } = start();
-    spawnFoe(adventure, 'bellstilt', at.x + 3, at.z);
-    for (let i = 0; i < steps(8000); i++) { step(); if (hurts.length) break; }
-    expect(heard.some(([n]) => n.t === 'cloud')).toBe(true);
-    expect(hurts[0]!.health).toBe(HERO.health - damage);
+  it('casts sooner at someone who is close, and no more than one cloud in ten seconds', () => {
+    for (const [away, waits] of [[1.35, BELLSTILT.cloud.rushed], [1.65, warns]] as const) {
+      const { adventure, at, step, heard } = start(); spawnFoe(adventure, 'bellstilt', at.x + away, at.z);
+      const times: number[] = [];
+      for (let i = 0, n = 0; i < steps(25_000); i++) { step(); const now = heard.filter(([m]) => m.t === 'cloud'); if (now.length > n) { n = now.length; times.push(adventure.now); if (n === 1) expect((now[0]![0] as { opens: number }).opens).toBe(waits); } }
+      expect(times.length).toBeGreaterThan(1);
+      expect(Math.min(...times.slice(1).map((t, i) => t - times[i]!))).toBeGreaterThanOrEqual(BELLSTILT.again);
+    }
   });
   it('loses its cloud when someone hits it during the warning, and tries again later', () => {
     const { adventure, ada, at, step, heard, hurts } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + 1.6, at.z)!;
     while (foe.state !== 'wind') step();
-    step(5);
+    step(3);
     combat.ask!(adventure, ada, { punch: Math.PI / 2, seen: adventure.now });
     expect(foe.state).toBe('hurt');
     step(1); expect(heard.at(-1)![0].t).toBe('stop');
@@ -155,5 +165,64 @@ describe('the Bellstilt', () => {
     const { adventure, ada, at, step } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + 2.5, at.z)!;
     step(steps(1000));
     for (let i = 0; i < 40; i++) { step(1, { dx: 1, dz: 0 }); if (foe.state !== 'pounce') expect(far(foe, ada)).toBeGreaterThan(BELLSTILT.radius + PLAYER_RADIUS - 0.01); }
+  });
+});
+
+describe('its petals', () => {
+  const shots = (heard: [BellstiltNews, Player | undefined][]) => heard.filter(([n]) => n.t === 'petal').length;
+  it('come one every second and a half at someone in sight, and not through a wall', () => {
+    const { adventure, ada, at, step, heard } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + 4, at.z)!;
+    // The cloud is not ready, so it only shoots.
+    Object.assign(foe.memory, { next: Infinity }); Object.assign(foe, { target: ada.id, state: 'chase' });
+    const times: number[] = [];
+    for (let i = 0; i < steps(9000); i++) { const n = shots(heard); step(); if (shots(heard) > n) times.push(adventure.now); }
+    expect(times.length).toBeGreaterThanOrEqual(5);
+    for (const [i, t] of times.slice(1).entries()) expect(t - times[i]!).toBe(PETAL.every);
+    for (const d of [-1, 0, 1]) for (const [dx, dz, turn] of [[1.5, d + 0.5, 1], [-1.5, d + 0.5, 1], [d + 0.5, 1.5, 0], [d + 0.5, -1.5, 0]] as const) adventure.add('wall', Math.floor(at.x) + dx + (turn ? 0.5 : 0), Math.floor(at.z) + dz + (turn ? 0 : 0.5), { turn });
+    step(steps(PETAL.every)); const before = shots(heard); step(steps(6000)); expect(shots(heard)).toBe(before);
+  });
+  const shoot = () => {
+    const all = start(), foe = spawnFoe(all.adventure, 'bellstilt', all.at.x + 4, all.at.z)!;
+    foe.home = { x: foe.x, z: foe.z }; shootPetal(all.adventure, foe, all.at);
+    // Out of the way, so that only this petal counts.
+    Object.assign(foe.memory, { next: Infinity, shot: Infinity });
+    return all;
+  };
+  it('poison for 30 health over 6 seconds, without a push', () => {
+    const { step, drains, hurts, ada, at, heard } = shoot();
+    step(steps(9000));
+    expect(hurts).toEqual([]);
+    expect(drains.map(d => d.health)).toEqual([95, 90, 85, 80, 75, 70]);
+    expect(drains.at(-1)!.at - drains[0]!.at).toBe(POISON.every * (POISON.times - 1));
+    expect({ x: ada.x, z: ada.z }).toEqual(at);
+    expect(heard.filter(([n]) => n.t === 'sick').map(([n]) => (n as { left: number }).left)).toEqual([POISON.every * POISON.times, 0]);
+  });
+  it('start the poison again when another one hits, and add nothing on top', () => {
+    const all = shoot(), { adventure, step, drains, at } = all;
+    while (drains.length < 2) step();
+    shootPetal(adventure, { id: 99, x: at.x + 2, z: at.z } as never, at);
+    step(steps(10_000));
+    expect(drains).toHaveLength(2 + POISON.times);
+    for (const [i, d] of drains.slice(1).entries()) expect(d.at - drains[i]!.at).toBe(POISON.every);
+  });
+  it('can be dodged by walking aside half a second after they are shot', () => {
+    const { step, drains, heard } = shoot();
+    step(steps(300)); step(steps(200), { dx: 0, dz: 1 }); step(steps(5000));
+    expect(drains).toEqual([]);
+    expect(heard.some(([n]) => n.t === 'gone' && !n.hit)).toBe(true);
+  });
+  it('stop at a wall', () => {
+    const { adventure, at, step, drains, heard } = start();
+    adventure.add('wall', Math.floor(at.x) + 2, at.z, { turn: 1 });
+    shootPetal(adventure, { id: 1, x: at.x + 4, z: at.z } as never, at); step(steps(3000));
+    expect(drains).toEqual([]);
+    const gone = heard.map(([n]) => n).find(n => n.t === 'gone') as { x: number }; expect(gone.x).toBeGreaterThan(at.x + 1.4);
+  });
+  it('can knock someone out, and then the poison is over', () => {
+    const { adventure, ada, at, step, drains, heard } = start();
+    for (let i = 0; i < 6; i++) { shootPetal(adventure, { id: 1, x: at.x + 2, z: at.z } as never, at); step(steps(6200)); }
+    expect(drains.some(d => d.health === 0)).toBe(true);
+    const last = drains.findIndex(d => d.health === 0); expect(drains[last]!.who).toBe(ada.id);
+    expect(heard.some(([n]) => n.t === 'sick' && n.left === 0)).toBe(true);
   });
 });

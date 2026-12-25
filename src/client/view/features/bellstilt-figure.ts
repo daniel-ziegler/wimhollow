@@ -84,6 +84,8 @@ const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v))
 // Marked like people, so that nobody's see-through version shows on top of it.
 const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID));
 
+/** When each Bellstilt last shot a petal. The drawing of the petals fills this in. */
+export const shotAt = new Map<number, number>();
 interface Foot { x: number; z: number; y: number; /** 0 to 1 while it takes a step. */ step: number | null; fromX: number; fromZ: number }
 
 export class BellstiltFigure implements Figure {
@@ -93,7 +95,7 @@ export class BellstiltFigure implements Figure {
   private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   private readonly moods: Record<Mood, THREE.Group>; private readonly clapper;
   private readonly legs: { thigh: THREE.Group; shin: THREE.Group; foot: THREE.Group }[];
-  private feet: Foot[] | null = null;
+  private feet: Foot[] | null = null; private id: number | null = null;
   private last = { x: 0, z: 0 }; private speed = { x: 0, z: 0 }; private high = HIGH;
 
   constructor() {
@@ -112,11 +114,12 @@ export class BellstiltFigure implements Figure {
     this.legs = WAYS.map(() => ({ thigh: add(s.thigh, this.frame), shin: add(s.shin, this.group), foot: add(s.foot, this.group) }));
     this.legs.forEach(l => { l.shin.rotation.order = 'YXZ'; });
   }
-  dispose() { this.flash.dispose(); }
+  dispose() { this.flash.dispose(); if (this.id !== null) shotAt.delete(this.id); }
   /** For the test that measures the gaps between them. */
   get parts() { return { bell: [...this.bell.children], legs: this.legs }; }
 
   pose(imp: SeenImp, now: number, seconds: number) {
+    this.id = imp.id;
     const time = now / 1000 + imp.id * 1.7, t = imp.t, sinceHit = (now - imp.hitAt) / 1000;
     // Your own blow shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
@@ -136,6 +139,9 @@ export class BellstiltFigure implements Figure {
       case 'dead': size = 1 - smooth(clamp(t / 320)); high -= 0.3 * clamp(t / 320); mood = 'sore'; break;
       case 'sprout': size = out3(t / 900); high -= 0.35 * (1 - smooth(clamp(t / 900))); break;
     }
+    // It spits a petal: the bell squashes and springs back.
+    const shot = (now - (shotAt.get(imp.id) ?? -Infinity)) / 260;
+    if (shot >= 0 && shot < 1 && state === 'chase') { const kick = Math.sin(shot * Math.PI * 2) * (1 - shot); tall -= 0.13 * kick; wide += 0.05 * kick; high += 0.05 * kick; hot = Math.max(hot, 0.35 * (1 - shot)); mood = 'angry'; }
     this.high += (high - this.high) * (1 - Math.exp(-seconds * 22));
     const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.03 : 0, x = imp.x + Math.cos(imp.hitDir) * shiver, z = imp.z - Math.sin(imp.hitDir) * shiver;
     this.group.visible = size > 0.02;
@@ -146,7 +152,7 @@ export class BellstiltFigure implements Figure {
     this.clapper.visible = mood !== 'angry'; this.clapper.rotation.set(Math.sin(time * 3.1) * 0.05, 0, Math.sin(time * 2.7) * 0.05);
     this.walk(imp, seconds);
     const blink = 1.6 - sinceHit * 11;
-    this.flash.color.set(blink > hot ? golds[3] : state === 'wind' || state === 'pounce' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
+    this.flash.color.set(blink > hot ? golds[3] : state === 'wind' || state === 'pounce' || state === 'chase' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }
 

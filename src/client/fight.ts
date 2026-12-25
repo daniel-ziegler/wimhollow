@@ -113,6 +113,10 @@ export class Fight {
       if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; this.wish = null; this.stop = { left: OUCH, imps: [] }; }
       if (!health) this.down.add(who);
       this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir) });
+    } else if ('drained' in m) {
+      const who = num(m.drained), health = num(m.health);
+      if (who === you) this.health = health;
+      if (!health) { this.down.add(who); this.news_.push({ t: 'fell', who, dir: 0 }); }
     } else if ('woke' in m) {
       const who = num(m.woke);
       this.down.delete(who);

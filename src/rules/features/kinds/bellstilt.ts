@@ -1,11 +1,11 @@
-// The Bellstilt: a bellflower on three stilts. It walks round walls, trees and people, and drops a cloud of poison where it
-// stands. That is its only attack: it never jumps at anyone.
-import { BELLSTILT, dropCloud } from '../bellstilt-cloud';
+// The Bellstilt: a bellflower on three stilts. It walks round walls, trees and people, and shoots petals that
+// poison. To whoever comes close it drops a cloud of poison where it stands. It never jumps at anyone.
+import { BELLSTILT, dropCloud, shootPetal } from '../bellstilt-cloud';
 import type { Imp } from '../imps';
 import type { Kind, KindStep } from './kind';
 import { wayRound } from './roomy';
 
-const { hp, radius, target, speed, stroll, room, sight, lose, range, again, tired, away, cloud } = BELLSTILT;
+const { hp, radius, target, speed, stroll, room, sight, lose, range, again, tired, away, cloud, petal } = BELLSTILT;
 
 function walk(imp: Imp, { adventure, go, turn }: KindStep, angle: number, gap: number, fast: number, face: number | null) {
   const way = wayRound(adventure.land, imp, angle, gap, room, imp.memory.side ?? 0);
@@ -30,16 +30,25 @@ export const BELLSTILT_KIND: Kind = {
         if (!at) return false;
         const gap = far(at), ready = now >= (memory.next ?? 0);
         if (ready && gap < range && sees(at)) { slow(12); set('wind'); return true; }
+        // Only at people: whatever else it is sent to can't be poisoned.
+        if (who) {
+          memory.shot ??= now + petal.first;
+          if (now >= memory.shot && gap < petal.range && sees(who)) { memory.shot = now + petal.every; shootPetal(adventure, imp, who); }
+        } else delete memory.shot;
         // Between two clouds it keeps its distance, and always looks at whoever it goes for.
         if (!ready && gap < away) walk(imp, step, to(at) + Math.PI, 1, speed, to(at));
         else if (!ready && gap < away + 0.4) { slow(8); turn(to(at), 5); }
-        else walk(imp, step, to(at), gap, speed, null);
+        else walk(imp, step, to(at), gap, speed, who && gap < petal.range ? to(at) : null);
         return true;
       }
       case 'wind': {
         slow(12);
-        // Also when it starts by itself, after too many hits in a row.
-        if (memory.dropped !== imp.since) { memory.dropped = imp.since; memory.opens = dropCloud(adventure, imp.x, imp.z, imp).opens; memory.next = now + again; }
+        if (memory.dropped !== imp.since) {
+          // Too many hits in a row bring it here by itself. Without a cloud ready it only gets away.
+          if (now < (memory.next ?? 0)) { imp.row = 0; imp.mad = false; set('chase'); return true; }
+          const at = who ?? goal, close = at !== null && far(at) < cloud.near;
+          memory.dropped = imp.since; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, close ? cloud.rushed : cloud.warns).opens; memory.next = now + again;
+        }
         if (now >= memory.opens!) set('pounce');
         return true;
       }
