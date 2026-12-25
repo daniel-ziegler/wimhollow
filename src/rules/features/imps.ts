@@ -13,6 +13,8 @@ export const IMP = {
   sprout: 750,
   /** It crouches for `wind`, stops turning for the last `lock` of it, then jumps `leap` tiles. */
   range: 2.15, wind: 720, lock: 200, pounce: 270, leap: 2.7, tired: 850, bite: 0.6,
+  /** What a pounce takes from someone's health. */
+  damage: 20,
   hurt: 520, dead: 700,
   /** This many hits in a row make it mad: it is thrown back, then pounces and nothing stops it. */
   temper: 3, madPush: 7, killPush: 7,

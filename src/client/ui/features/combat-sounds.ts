@@ -44,9 +44,15 @@ export class FightSounds {
       o.connect(g).connect(this.out); o.start(when); o.stop(when + length + 0.02);
     };
     switch (h.t) {
-      case 'swing': hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04); break;
+      case 'swing':
+        if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
+        else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.34, 0.2, 400 * p, 1900 * p, 0.65, 0.12); tone(t + 0.48, 0.24, 130, 38, 0.8); hiss(t + 0.48, 0.16, 900, 200, 0.4, 0.004); }
+        else hiss(t + 0.06, 0.18, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.06);
+        break;
       // A fist thumps where a blade would ring.
-      case 'hit': tone(t, 0.14, 190 * p, 55, 1); tone(t, 0.05, 520 * p, 180, 0.3, 'triangle'); hiss(t, 0.06, 2200, 700, 0.6, 0.002); break;
+      case 'hit':
+        if (h.weapon === 'thorn_sword') { tone(t, 0.16, 210 * p, 60, 0.9); tone(t, 0.05, 900 * p, 300, 0.25, 'triangle'); hiss(t, 0.07, 4200, 1200, 0.8, 0.002); tone(t + 0.03, 0.14, 640 * p, 380 * p, 0.12, 'square'); break; }
+        tone(t, 0.14, 190 * p, 55, 1); tone(t, 0.05, 520 * p, 180, 0.3, 'triangle'); hiss(t, 0.06, 2200, 700, 0.6, 0.002); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
       case 'wind': tone(t, 0.6, 170, 520, 0.12, 'sawtooth'); break;
       case 'pounce': tone(t, 0.2, 700, 260, 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
