@@ -16,7 +16,7 @@ const onePage: Plugin = {
       else if (name.endsWith('.css')) html = html.replace(tag, () => `<style>${file.source}</style>`);
       if (file !== page) delete bundle[name];
     }
-    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="Concept page with seven oak trees for an isometric 3D fairy-tale forest, each with richer bark, moss or climbing leaves, beside the oak used today. Walk around a tree, switch between them with the buttons at the bottom, or see six of them mixed in a grove. Fine ink outlines and flat storybook colors.">');
+    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.">');
   },
 };
 /** Puts the styles inside the page. As a file of their own they could fail to load, and without them the picture grows forever and hides the buttons. */
@@ -46,6 +46,7 @@ const versionFile: Plugin = {
 // SHOW=worn begins with a sword, boots and the wand.
 // SHOW=uses begins with one of everything that E can use.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
+// SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=goals sends the tablet's words to the list of goals every time you read it. With AT=56.3,62.4 you begin next to it.
 // SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=151,133 the Wartlock.
 // AT says where you begin, such as AT=140,116.

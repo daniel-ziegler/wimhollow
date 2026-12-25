@@ -5,7 +5,6 @@ import { FAR, NEAR, withHollow } from './hollow';
 import { withArena } from './hollow-arena';
 import { withHollowBeyond } from './hollow-beyond';
 import { valley, type WorldMap } from './map';
-import { treeField } from './tree-field';
 import { withTrail } from './trail';
 import { wider, withoutLake } from './wider-land';
 
@@ -28,14 +27,13 @@ export const LANDS = {
   /** A wider map, and a Hollow that reaches about twice as far, away from the start. Everything that was in it stays where it is. */
   'forest-6': biggerHollow,
   /** The same with more open ground for the Wartlock's fight, down the screen from its home. */
-  'tree-field': () => treeField(),
   'forest-7': () => withArena(biggerHollow()),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-7', hollow: 'forest-7', trees: 'tree-field' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-7', hollow: 'forest-7' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'prototype' satisfies WorldName;

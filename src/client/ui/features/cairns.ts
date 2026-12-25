@@ -1,12 +1,12 @@
 // The hand that moves the cairn puzzle's stones. Come close and the view moves in. Then drag, or tap a stone and tap a slab. There is no text.
-import { beside, CAIRNS, fromMiddle, slabAcross } from '../../../rules/features/cairns';
+import { beside, CAIRNS, COME, fromMiddle, GO, slabAcross } from '../../../rules/features/cairns';
 import { liftable, STEPS } from '../../../rules/features/cairn-stones';
 import { stacking, type Lifted } from '../../stacking';
 import { heights, touched } from '../../view/features/cairns';
 import './cairns.css';
 import type { StartScreen } from './screen';
 
-const COME = 5.6, GO = 6.4; // tiles from the middle
+const DRAG = 7; // points of the screen before a press becomes a drag
 const LINGER_MS = 3400; // how long the view stays once it's solved: until the stones have hopped. Then the recipe's card comes
 const UP = 0.8391; // a point this much higher looks like one tile farther up the ground
 const ICONS = { undo: 'M12 7 5 14l7 7M5 14h13a7 7 0 0 1 0 13h-4', again: 'M26 16a10 10 0 1 1-3.5-7.6M24 3v6h-6' };
@@ -19,7 +19,7 @@ export const cairns: StartScreen = app => {
   const slabs = () => stacking.board.spots.length;
 
   /** Where on the piles a finger is: tiles across, and tiles up from the slabs. */
-  const on = (e: PointerEvent) => { const { x, z } = app.ground(e.clientX, e.clientY), { across, down } = fromMiddle(thing() ?? { x: 0, z: 0 }, x, z); return { across, up: -down * UP }; };
+  const on = (e: { clientX: number; clientY: number }) => { const { x, z } = app.ground(e.clientX, e.clientY), { across, down } = fromMiddle(thing() ?? { x: 0, z: 0 }, x, z); return { across, up: -down * UP }; };
   const slabAt = (across: number) => Math.max(0, Math.min(slabs() - 1, Math.round(across / CAIRNS.apart + 1.5)));
   const within = ({ across, up }: { across: number; up: number }) => across > slabAcross(0) - 0.8 && across < slabAcross(slabs() - 1) + 0.8 && up > -0.7 && up < 3.4;
   /** What a touch lifts: from that stone up, or as much of that as holds together. */
@@ -29,17 +29,20 @@ export const cairns: StartScreen = app => {
     const low = touched(pile, at.up);
     return { from, count: Math.min(pile.length - low, liftable(pile)) };
   }
-  const ask = (what: Record<string, unknown>) => app.ask('cairns', { step: stacking.step, at: stacking.count, ...what });
   function go(from: Lifted, to: number) {
     const move = [from.from, from.count, to] as const, said = { step: stacking.step, at: stacking.count, move };
-    if (stacking.go(move)) app.ask('cairns', said);
+    app.ask('cairns', stacking.go(move) ? said : { ...said, no: true });
   }
 
   const buttons = Object.entries(ICONS).map(([name, path]) => {
     const button = document.createElement('button');
     button.type = 'button'; button.setAttribute('aria-label', name === 'undo' ? 'Undo' : 'Start again');
     button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="${path}"/></svg>`;
-    button.addEventListener('click', () => { button.blur(); if (!stacking.ready || !stacking.count) return; ask({ [name]: true }); stacking.back(name === 'again'); });
+    button.addEventListener('click', () => { button.blur(); if (!stacking.ready || !stacking.count) return;
+      // Here first, because a world in this page answers at once.
+      const said = { step: stacking.step, at: stacking.count, [name]: true };
+      stacking.back(name === 'again'); app.ask('cairns', said);
+    });
     return button;
   });
   bar.id = 'cairn-buttons'; bar.append(...buttons);
@@ -69,7 +72,10 @@ export const cairns: StartScreen = app => {
     if (e.pointerId !== finger.id) return;
     e.stopImmediatePropagation();
     if (!finger.moved) {
-      if (!finger.got || Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < 7) return;
+      const far = Math.hypot(e.clientX - finger.x, e.clientY - finger.y);
+      if (!finger.got || far < DRAG) return;
+      // Dragging begins from here, not from where the finger went down, so that the stones don't jump.
+      finger.from = on({ clientX: finger.x + (e.clientX - finger.x) * DRAG / far, clientY: finger.y + (e.clientY - finger.y) * DRAG / far });
       finger.moved = true; stacking.lift(finger.got);
     }
     // Someone else's move can take the stones out of your hand.

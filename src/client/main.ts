@@ -21,9 +21,6 @@ import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still
 import type { ForestSettings } from './view/forest/style';
 import { keepTime } from './view/sky';
 import { View } from './view/view';
-import { GROVE, LONE } from '../rules/tree-field';
-import { oakValues } from './concept/oaks';
-import { picker } from './concept/picker';
 
 const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
@@ -190,8 +187,8 @@ const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
 let last = performance.now();
 
-const picture = (when?: number, passed?: number) => {
-  const now = when ?? performance.now(), elapsed = passed ?? now - last;
+view.renderer.setAnimationLoop(() => {
+  const now = performance.now(), elapsed = now - last;
   last = now;
   meter.begin(elapsed);
   // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.
@@ -215,10 +212,4 @@ const picture = (when?: number, passed?: number) => {
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();
   speed.frame(now);
-};
-const w = window as unknown as { __still?: boolean; __wim?: unknown }, place = () => view.showLand(game.land);
-const soft = (look: number) => { oakValues.uLeafSoft.value = look === 7 ? 0.24 : 0; };
-soft(LONE.look ?? 0);
-const choose = (look: number) => { LONE.look = look; soft(look); view.forest?.again(); if (Math.hypot(game.position.x - LONE.x, game.position.z - LONE.z) > 20 && connection instanceof Alone) { connection.begin(); place(); } };
-picker(choose, () => { soft(0); if (connection instanceof Alone) { connection.begin({ x: GROVE.x + 0.5, z: GROVE.z + 1 }); place(); } }, LONE.look ?? 0);
-if (w.__still) w.__wim = { game, view, picture, choose, go: (x: number, z: number) => { if (connection instanceof Alone) { connection.begin({ x, z }); place(); } } }; else view.renderer.setAnimationLoop(() => picture());
+});

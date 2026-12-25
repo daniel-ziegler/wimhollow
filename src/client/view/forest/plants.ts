@@ -74,7 +74,7 @@ export interface Solid { x: number; z: number; r: number }
 /** The spots under each kind of scenery at size 1, as shapes.ts draws them. trunks.ts knows them for oaks. A felled tree leaves a stump, so its spot stays. */
 const UNDER: Record<Scenery['kind'], readonly (readonly [x: number, z: number, r: number])[]> = {
   hollowtree: [[0, 0, 0.8]], mushroom: [[0, 0, 1.05]], odd: [[0, 0, 0.85]], vine: [[0, 0, 0.62]],
-  well: [[0, 0, 0.75]], oak: [], pine: [[0, 0, 0.5]], rock: [[0, 0, 0.66], [0.5, 0.22, 0.35], [-0.32, 0.45, 0.27]],
+  well: [[0, 0, 0.75]], oak: [], pine: [[0, 0, 0.5]], rock: [[0, 0, 0.7], [0.5, 0.22, 0.35], [-0.32, 0.45, 0.27]],
   bush: [[0, 0, 0.74], [0.66, 0, 0.5], [-0.6, 0, 0.5], [0, 0.62, 0.5]],
 };
 const HIGH_CAP = 0.9; // mushrooms this wide hold their caps up high, so plants fit under them
@@ -131,7 +131,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         else if (shore < -0.7 && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
       } else if (layer < LEADING) {
-        const drift = shore > 0.6 && !wild.calm?.(t.x, t.z) ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
+        const drift = shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
         if (t.hollow) { if (drift && shore > 1.2) { if (roll < drift[2]) [kind, color] = drift; } else if (roll > 0.994) kind = 'dusktuft'; }
         else if (t.shore < 1.3 && t.rocky < 0.6 && roll < 0.2) kind = 'reed';
         else if (drift) { if (roll < drift[2]) [kind, color] = drift; }

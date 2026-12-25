@@ -40,7 +40,7 @@ export const gear: StartScreen = () => {
       if (document.body.classList.contains('at-garden')) at = now + WAITS;
       else if (document.querySelector(':is(#gift, #unlocked):not([hidden])')) at = now + AFTER_CARD;
       if (now < at) return;
-      sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : found === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : 'Right click'} throws a fireball!` : ''}</p>`;
+      sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : found === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : 'Right click or the comma key'} throws a fireball!` : ''}</p>`;
       sign.hidden = false; found = null; until = now + STAYS;
     },
   };

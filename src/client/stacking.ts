@@ -27,6 +27,8 @@ class Stacking {
   acts: Act[] = [];
   /** The next step can't be won from here, so undoing is worth a look. */
   stuck = false;
+  /** The move that the crow showed for the stones as they lie, see ui/features/crow.ts. */
+  tip: Move | null = null;
   private moves: Move[] = [];
   private saved = '';
   /** Moves already shown here that the server hasn't confirmed yet. */
@@ -100,7 +102,7 @@ class Stacking {
     return true;
   }
   back(all: boolean) {
-    this.calm();
+    this.calm(); this.acts = [];
     this.moves = all ? [] : this.moves.slice(0, -1);
     this.shown = this.stones;
     this.wait(`${this.step}/${movesText(this.moves)}/false`);
