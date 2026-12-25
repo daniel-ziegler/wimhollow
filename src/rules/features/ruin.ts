@@ -1,4 +1,4 @@
-// The old stone ruin near the start. Its tablet names the three steps of the game. What stands where is here, and
+// The old stone ruin near the start. Its tablet says what the game is about. What stands where is here, and
 // client/view/ruin/ draws it. Reading the tablet changes nothing, so only the browser knows about it: ui/features/ruin.ts.
 import type { Adventure } from '../adventure';
 import type { Land } from '../land';
@@ -7,7 +7,7 @@ import type { Feature } from './feature';
 
 export interface Spot { x: number; z: number }
 /** What the tablet says, line by line. client/view/ruin/letters.ts holds the shapes of these letters and of no others. */
-export const TABLET = ['Solve', 'the puzzles,', 'build', 'the weapon,', 'defeat', 'the monster.'] as const;
+export const TABLET = ['Solve the puzzles.', 'Forge the weapon.', 'Defeat the crusty one.'] as const;
 
 // Around the ruin's middle, x runs right along the back wall and z toward whoever reads the tablet.
 /** The ruin is turned this much, in radians, so that the camera sees its front and a little of one side. */

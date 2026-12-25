@@ -6,7 +6,7 @@ import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { heartsFor, nextHealth } from '../src/rules/features/health';
 import { addFoe, growHealth, HERO, hurtPlayer, removeFoe, removeImp, spawnFoe, spawnImp, WEAPONS } from '../src/rules/features/combat';
-import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
+import { IMP, IMP_STATES, SHAKES, type Imp, type ImpOrders } from '../src/rules/features/imps';
 import { AMBUSH, CUB } from '../src/rules/features/kinds/cub';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
@@ -100,15 +100,29 @@ describe('punches', () => {
     m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask });
     expect(m.news('swing')).toEqual([]);
   });
-  it('make an imp mad after three in a row, and then it pounces whatever you do', () => {
+  it('make an imp mad after two in a row, and then it pounces whatever you do', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 0.9, MID);
-    for (const wait of [250, 250, 0]) { foe.x = ada.x + 0.9; foe.z = ada.z; m.punch(ada, foe); m.run(wait); }
-    expect(foe).toMatchObject({ hp: IMP.hp - 3 * FIST, state: 'hurt', mad: true });
-    m.run(IMP.hurt + 50);
-    expect(foe.state).toBe('wind');
-    foe.x = ada.x + 0.9; foe.z = ada.z; foe.trail.length = 0;
-    m.punch(ada, foe);
-    expect(foe).toMatchObject({ hp: IMP.hp - 4 * FIST, state: 'wind' });
+    const again = () => { foe.x = ada.x + 0.9; foe.z = ada.z; foe.trail.length = 0; m.punch(ada, foe); };
+    again(); m.run(300); expect(foe).toMatchObject({ state: 'hurt', mad: false });
+    again(); expect(foe).toMatchObject({ hp: IMP.hp - 2 * FIST, state: 'hurt', mad: true });
+    m.run(SHAKES + 50); expect(foe.state).toBe('wind');
+    again(); expect(foe).toMatchObject({ hp: IMP.hp - 3 * FIST, state: 'wind' });
+  });
+  it('never keep an enemy from attacking, however many people hit it', () => {
+    for (const kind of ['imp', 'cub'] as const) for (const count of [1, 2, 4]) {
+      const m = meadow(), foe = spawnFoe(m.adventure, kind, MID, MID)!, people = Array.from({ length: count }, (_, i) => m.join(`P${i}`, MID + Math.sin(i * 1.57), MID + Math.cos(i * 1.57))), attacks: number[] = [];
+      m.anger(foe, people[0]!);
+      let was = '';
+      // It never runs out of health, and they all hit it as fast as fists go.
+      m.run(12_000, () => {
+        foe.hp = 1000; foe.trail.length = 0;
+        people.forEach((p, i) => { p.x = foe.x + Math.sin(i * 1.57); p.z = foe.z + Math.cos(i * 1.57); m.punch(p, foe); });
+        if (foe.state !== was && (foe.state === 'pounce' || foe.state === 'slash')) attacks.push(m.now);
+        was = foe.state;
+      });
+      expect(attacks.length, `${kind}, ${count} people`).toBeGreaterThanOrEqual(4);
+      expect(Math.max(...attacks.slice(1).map((at, i) => at - attacks[i]!))).toBeLessThan(3000);
+    }
   });
 });
 
@@ -223,7 +237,10 @@ describe('imps', () => {
     foe.x = ben.x + 0.9; foe.z = ben.z; foe.trail.length = 0; foe.state = 'tired';
     m.punch(ben, foe); m.run(1000);
     expect(foe).toMatchObject({ target: ben.id });
-    m.world.moveTo(ben, 3, 3); m.run(4000);
+    // Ben gets away, so it is Ada's turn, who hit it too. Then she leaves as well.
+    m.world.moveTo(ben, 3, 3); m.run(2500);
+    expect(foe).toMatchObject({ target: ada.id });
+    m.world.moveTo(ada, 3, 3); m.run(4000);
     expect(foe).toMatchObject({ target: null, state: 'idle' });
   });
   it('sent for a thing turn on whoever hits them, and go back to it when that person is gone', () => {
@@ -254,14 +271,15 @@ describe('imps', () => {
     m.anger(foe, ada);
     m.run(6000, () => { if (Math.abs(foe.z - MID) < 4) expect(foe.x).toBeLessThan(MID + 1); });
   });
-  it('wander the forest, about five for one person', () => {
+  it('live all around, with a few cubs among them', () => {
     let seed = 1;
     const m = meadow();
     Object.defineProperty(m.adventure, 'random', { value: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
     m.join('Ada');
     m.run(3000);
     const { imps } = m.news('imps').at(-1)!, kinds = (imps as number[][]).map(row => IMP_KIND_IDS[row[8]!]);
-    expect([kinds.filter(k => k === 'imp').length, kinds.filter(k => k === 'cub').length]).toEqual([5, 2]);
+    const many = kinds.filter(k => k === 'imp').length, cubs = kinds.filter(k => k === 'cub').length;
+    expect(cubs).toBeGreaterThan(0); expect(many).toBeGreaterThan(cubs); expect(many).toBeLessThan(24);
   });
 });
 
@@ -327,7 +345,7 @@ describe('thistle cubs', () => {
 
   it('peek and run at you when you turn away, faster than a walk, and slash', () => {
     const m = meadow(), ada = m.join('Ada'); ada.facing = Math.PI / 2;
-    const foe = cub(m, MID + 5, MID), seen = new Set<string>();
+    const foe = cub(m, MID + 3, MID), seen = new Set<string>();
     face(ada, foe, true);
     // She walks on, away from it.
     m.run(6000, () => { seen.add(foe.state); m.adventure.land.walk(ada, { dx: -1, dz: 0 }); });
@@ -373,15 +391,14 @@ describe('thistle cubs', () => {
     expect(foe.state).toBe('idle');
   });
 
-  it('jump back after three hits in a row and come again, and have as much health as imps used to', () => {
-    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 1, MID);
+  it('slash back after two hits in a row, and have as much health as imps used to', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 1, MID), seen = new Set<string>();
     face(ada, foe);
-    for (let i = 0; i < 3; i++) { foe.x = MID + 1; foe.z = MID; m.punch(ada, foe); m.run(450); }
-    expect(foe.hp).toBe(12);
-    let most = 0; m.run(700, () => { most = Math.max(most, foe.x - MID); });
-    expect(most).toBeGreaterThan(2.5);
-    m.run(2500);
-    expect(m.news('bit').length).toBeGreaterThan(0);
+    for (let i = 0; i < 2; i++) { foe.x = MID + 1; foe.z = MID; m.punch(ada, foe); m.run(350); }
+    expect(foe.hp).toBe(14);
+    m.run(1000, () => { seen.add(foe.state); m.punch(ada, foe); });
+    expect(seen).toContain('slash');
+    expect(m.news('bit').length).toBe(1);
     m.beat(ada, foe);
     expect(m.news('hit').length).toBe(9);
   });
@@ -475,6 +492,32 @@ describe('your own punches in the browser', () => {
     expect(fight.pace).toBeLessThan(1);
     fight.frame(1400, 16);
     expect(fight.pace).toBe(1);
+  });
+});
+
+describe('whom an enemy is after, which keeps the sword in hand', () => {
+  const seen = (after: number, state: number) => {
+    const fight = fightOf(new Game('valley-1', () => true));
+    fight.receive({ at: 0, imps: [[1, 8, 0, 0, state, 0, 10, 0, 0, 0, after]] }, 0); fight.frame(200, 16);
+    return [1, 2].map(who => fight.hunted(who, 0, 0));
+  };
+  it('is known for each person, also from far away', () => {
+    expect(seen(2, IMP_STATES.indexOf('chase'))).toEqual([false, true]);
+    expect(seen(0, IMP_STATES.indexOf('idle'))).toEqual([false, false]);
+    expect(seen(2, IMP_STATES.indexOf('dead'))).toEqual([false, false]);
+  });
+  it('comes from the server once someone hits an imp', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 1, MID), after = () => (m.news('imps', ada).at(-1)!.imps as number[][])[0]![10];
+    m.run(200);
+    expect(after()).toBe(0);
+    foe.x = ada.x + 1; foe.z = ada.z; foe.trail.length = 0;
+    m.punch(ada, foe); m.run(200);
+    expect(after()).toBe(ada.id);
+  });
+  it('counts a boss fight for everyone near it', () => {
+    const fight = fightOf(new Game('valley-1', () => true));
+    fight.boss = { x: 0, z: 0, radius: 1 };
+    expect([fight.hunted(1, 5, 5), fight.hunted(1, 40, 0)]).toEqual([true, false]);
   });
 });
 

@@ -93,11 +93,11 @@ export class ForestView implements LandView {
     this.lateMap.needsUpdate = true;
     lateShadows(this.lateMap);
     this.moons = moonsIn(land.map);
-    this.fireflies = new Fireflies(this.right, this.up);
+    this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh);
-    const place = new Uint8Array(tiles * tiles), { hollow, hollowAt } = this.wild;
-    if (hollow) for (let i = 0; i < place.length; i++) place[i] = hollow((i % tiles) + start + 0.5, Math.floor(i / tiles) + start + 0.5) * 255;
-    this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RedFormat);
+    const place = new Uint8Array(tiles * tiles * 2), { hollow, hollowAt, stony } = this.wild;
+    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 2] = (hollow?.(x, z) ?? 0) * 255; place[i * 2 + 1] = (stony?.(x, z) ?? 0) * 255; }
+    this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
     this.place.needsUpdate = true;
     this.hollow = hollowAt ? new HollowThings(hollowAt, land.map.scenery, { right: this.right, up: this.up }) : null;

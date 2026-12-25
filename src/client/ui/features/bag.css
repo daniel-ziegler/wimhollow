@@ -1,17 +1,17 @@
 /* The bar, the bag and the recipes, after Becca's concept art. --p is one pixel of that art, which is 1920 wide. */
 @font-face { font-family: "Fredoka"; font-weight: 600; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Nunito"; font-weight: 800; font-display: swap; src: url("@fontsource/nunito/files/nunito-latin-800-normal.woff2") format("woff2"); }
-/* The bar is smaller than in the art, so that it leaves room for the world. On the narrowest phones it is as wide as the screen. */
-#hud { --bar: min(clamp(.34px, min(100vw / 1920, 100dvh / 1080) * .62, .8px), (100vw - 14px) / 1300); --floor: max(12px, env(safe-area-inset-bottom)); }
-:is(#hotbar, #satchel, #tracks, #bag, #bench, #dragged) {
+/* The bar is smaller than in the art, so that it leaves room for the world. What you wear, the satchel and the Dash button stand beside it, and the row of them all is 2110 wide. */
+#hud { --bar: min(clamp(.34px, min(100vw / 1920, 100dvh / 1080) * .62, .8px), (100vw - 14px) / 2110); --floor: max(12px, env(safe-area-inset-bottom)); }
+:is(#hotbar, #worn, #satchel, #tracks, #bag, #bench, #dragged) {
   --ink: #1d1830; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --t3: #8fd8c4; --cream: #fff3c0; --paper: #fbf3dc; --gold: #f2b63d; --gold2: #ffdf86;
   --strap: #8f6a45; --stitch: #dcb27a; --tan: #d9ae78; --tan1: #b98a58; --tan0: #8a5f38;
   --p: var(--bar);
   font: 800 1rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: var(--paper); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 :is(#hotbar, #satchel, #tracks, #bag, #bench) :is(h2, ul, p) { margin: 0; padding: 0; list-style: none; }
-:is(#hotbar, #tracks, #bag, #bench, #dragged) img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-:is(#hotbar, #bag, #bench) button, #satchel { min-height: 0; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
+:is(#hotbar, #worn, #tracks, #bag, #bench, #dragged) img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+:is(#hotbar, #worn, #bag, #bench) button, #satchel { min-height: 0; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 :is(#hotbar, #satchel, #bag, #bench) kbd { position: absolute; z-index: 2; left: calc(-9 * var(--p)); top: calc(-12 * var(--p)); min-width: max(35 * var(--p), .95rem); height: max(35 * var(--p), .95rem); padding: 0 calc(6 * var(--p)); display: grid; place-items: center; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--paper); color: var(--ink); font: 600 max(21 * var(--p), .62rem)/1 Fredoka, sans-serif; }
 .no-picture { display: grid; place-items: center; width: 100%; height: 100%; font-size: max(17 * var(--p), .55rem); line-height: 1.05; text-align: center; overflow-wrap: anywhere; }
 
@@ -29,13 +29,15 @@
 .strap::before { content: ""; position: absolute; inset: calc(9 * var(--p)); border: max(2 * var(--p), 1px) dashed var(--stitch); border-radius: inherit; opacity: .75; pointer-events: none; }
 
 /* ---- on top of the world ---- */
-#hotbar { position: absolute; left: 50%; bottom: var(--floor); translate: calc(-50% - calc(89 * var(--p))) 0; pointer-events: auto; }
+#hotbar { position: absolute; left: 50%; bottom: var(--floor); translate: -50% 0; pointer-events: auto; }
 #hotbar .strap { padding: calc(22 * var(--p)) calc(28 * var(--p)) calc(20 * var(--p)); border-radius: calc(44 * var(--p)); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); }
-#hud #satchel { position: absolute; left: calc(50% + calc(572 * var(--p))); bottom: calc(var(--floor) + calc(8 * var(--p))); width: calc(158 * var(--p)); height: calc(158 * var(--p)); pointer-events: auto; }
+#hud #satchel { position: absolute; left: calc(50% + calc(661 * var(--p))); bottom: calc(var(--floor) + calc(8 * var(--p))); width: calc(158 * var(--p)); height: calc(158 * var(--p)); pointer-events: auto; }
 #satchel img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42)); transition: transform .12s; }
 #satchel:hover img { transform: rotate(-4deg) scale(1.05); }
 #tracks { position: absolute; top: max(.8rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .5rem; --p: clamp(.82px, min(100vw / 1920, 100dvh / 1080), 1.15px); }
-#hud:has(#hearts) #tracks { top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); }
+#tracks > div { display: grid; justify-items: end; gap: .5rem; }
+#tracks > div:empty { display: none; }
+#hud:has(#hearts) #tracks { top: max(3.6rem, calc(env(safe-area-inset-top) + 3.2rem)); }
 #tracks section { width: calc(236 * var(--p)); padding: calc(8 * var(--p)) calc(14 * var(--p)) calc(9 * var(--p)); border-radius: calc(14 * var(--p)); background: rgb(20 38 52 / .56); text-shadow: 0 1px 2px rgb(20 28 44 / .9), 0 0 5px rgb(20 28 44 / .6); }
 #tracks h2 { display: flex; align-items: center; gap: calc(8 * var(--p)); margin-bottom: calc(4 * var(--p)); padding-bottom: calc(4 * var(--p)); border-bottom: 2px solid rgb(251 243 220 / .3); font: 600 calc(22 * var(--p))/1.1 Fredoka, sans-serif; color: var(--gold2); }
 #tracks h2 img { width: calc(38 * var(--p)); height: calc(38 * var(--p)); }
@@ -113,16 +115,16 @@
 /* ---- what the bar moves out of the way ---- */
 .has-bar #tools { position: static; transform: none; flex-wrap: wrap; max-width: 14rem; }
 .has-bar #hint { bottom: calc(var(--floor) + 200 * var(--bar)); }
-body.at-garden :is(#hotbar, #satchel, #tracks) { opacity: 0; pointer-events: none; visibility: hidden; }
-#hotbar, #satchel, #tracks { transition: opacity .3s; }
+body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-events: none; visibility: hidden; }
+#hotbar, #worn, #satchel, #tracks { transition: opacity .3s; }
 
 @media (pointer: coarse) { :is(#hotbar, #satchel) kbd { display: none; } }
-/* No room for the satchel beside the bar. */
-@media (max-width: 540px) {
-  #hotbar { translate: -50% 0; }
-  #hud #satchel { left: auto; right: 10px; bottom: calc(var(--floor) + 180 * var(--bar) + 6px); width: 60px; height: 60px; }
-  #use { bottom: calc(var(--floor) + 180 * var(--bar) + 76px); }
-  .has-bar #hint { max-width: calc(100vw - 170px); }
+/* No room beside the bar, which is as wide as the screen on the narrowest phones. The others stand in a row above it. */
+@media (max-width: 660px) {
+  #hud { --bar: min(.34px, (100vw - 14px) / 1300); --above: calc(var(--floor) + 180 * var(--bar) + 6px); }
+  #hud #satchel { left: auto; right: 10px; bottom: var(--above); width: 60px; height: 60px; }
+  #use { bottom: calc(var(--above) + 70px); }
+  .has-bar #hint { bottom: calc(var(--above) + 70px); max-width: calc(100vw - 170px); }
 }
 /* Windows that are taller than wide: bigger pockets, and the strap across the whole width. */
 @media (max-aspect-ratio: 6/5) {

@@ -164,13 +164,13 @@ function tablet(b: Builder, glow: THREE.BufferGeometry[]) {
   for (const part of [back, front]) { const done = finish(part); if (done) b.solids.push(place(done)); }
   // Cracks run in from the edges and stop short of the words.
   const marks = new Marks(), side = sidesOf(front).filter(s => s.normal.z > 0.9).sort((a, c) => c.area - a.area)[0]!;
-  for (const [x, up, out, long, thick] of [[-0.5, 1.45, 2.7, 0.42, 0.042], [-0.66, 0.75, 3.3, 0.24, 0.03], [0.62, 0.3, -0.3, 0.3, 0.04], [0.5, 1.4, 0.9, 0.5, 0.044], [-0.35, 0.12, -1.7, 0.2, 0.034], [0.2, 0.1, -1.4, 0.16, 0.03]] as const)
+  for (const [x, up, out, long, thick] of [[-0.5, 1.45, 2.7, 0.42, 0.042], [-0.66, 0.75, 3.3, 0.24, 0.03], [0.62, 0.3, -0.3, 0.3, 0.04], [0.5, 1.4, 0.9, 0.34, 0.044], [-0.35, 0.12, -1.7, 0.2, 0.034], [0.2, 0.1, -1.4, 0.16, 0.03]] as const)
     marks.crack(side, dice, edgeFrom(side, [x, up], out), out + Math.PI, long, thick, CRACK, 3);
   for (let i = 0; i < 26; i++) marks.blot(side, dice, dice.between(0.008, 0.02), new THREE.Color(0xcbbd9f));
   for (const size of [0.07, 0.04, 0.05]) marks.blot(side, dice, size, new THREE.Color(0xd3d3a8));
   const scars = marks.finish();
   if (scars) b.marks.push(place(scars));
-  const lift = side.flat + 0.007, size = 0.222, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: 1.285 - i * 0.222 }));
+  const lift = side.flat + 0.007, size = 0.142, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: 1.06 - i * 0.29 }));
   const words = place(carved(lines, size * 0.075), 0, lift), scribbles = place(scribbled(new Dice(seeded(77)), lines.map(({ shapes, up }) => {
     const across = new THREE.Box2().setFromPoints(shapes.flatMap(s => s.getPoints(2)));
     return { from: across.min.x, to: across.max.x, up };

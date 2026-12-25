@@ -7,8 +7,9 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { kindOf, type ImpKind } from './kinds';
-import { roam, roomAt } from './kinds/roomy';
+import { roam, roomAt, wayRound } from './kinds/roomy';
 import { GARDENS, reachOf } from './puzzle-board';
+import { wayAround } from './way';
 
 export { IMP } from './kinds/imp';
 
@@ -48,13 +49,21 @@ export interface Imp {
   target: number | null;
   /** Hits taken since it last got its breath back. */
   row: number;
+  /** Nothing stops it until it has attacked. See `temper` in kinds/kind.ts. */
   mad: boolean;
   bitten: boolean;
   /** What stands in its way to someone, while it pounces at that. */
   barrier: { x: number; z: number } | null;
   /** Which way round a garden it is going: 1, -1, or 0 when nothing is in the way. */
   side: number;
+  /** Where it lives, which never moves. It goes after people only around here, see LEASH. */
   home: { x: number; z: number };
+  /** It gave up on someone and walks home. Only a hit stops it. */
+  returning: boolean;
+  /** When someone last hit it. */
+  provoked: number;
+  /** Where it walks to get around something on the way home, and until when. */
+  via: { x: number; z: number; until: number } | null;
   stroll: { x: number; z: number; until: number };
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */
@@ -69,6 +78,22 @@ export interface Imp {
   readonly trail: { at: number; x: number; z: number }[];
 }
 
+/**
+ * When an enemy gives up. Each kind's `roam` says how far from its home people can be. Someone who stays within `close` of
+ * it is followed `more` tiles further, and there it ends for good: it never sets a foot beyond that. Then it walks home and
+ * gets `part` of its health back every `heals`. Whoever hits it can be hit back for `minds`, wherever they stand.
+ * One that was sent somewhere, as in a raid, has no leash.
+ */
+export const LEASH = { more: 5, close: 3, minds: 2500, heals: 200, part: 0.05, there: 2.5 } as const;
+/** It can give up in these. It ends an attack first. */
+const FREE: ReadonlySet<ImpState> = new Set(['idle', 'chase', 'lurk', 'peek', 'rush', 'gather']);
+
+/** A mad one winds up in this part of its usual time. */
+const QUICK = 0.7;
+/** How long it winds up, in milliseconds. */
+export const windOf = (imp: { readonly kind: ImpKind; readonly mad: boolean }) => kindOf(imp).wind * (imp.mad ? QUICK : 1);
+/** How long a mad one shakes off the hit that made it mad, in milliseconds. See `temper` in kinds/kind.ts. */
+export const SHAKES = 400;
 /** Imps stay this far from the edge of a fence puzzle, and leave anyone there alone, so that nobody is bitten while they think. */
 const GARDEN_PEACE = 2.5;
 /** One sent to something that stands closer than that may go there, but still not into the garden. */
@@ -115,7 +140,7 @@ export class Imps {
     if (!land.isFree(x, z) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
       id: this.next++, kind, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: kindOf({ kind }).hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, stroll: { x, z, until: 0 }, orders, form: kindOf({ kind }).form ?? 0, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
+      home: { x, z }, returning: false, provoked: -Infinity, via: null, stroll: { x, z, until: 0 }, orders, form: kindOf({ kind }).form ?? 0, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
@@ -132,7 +157,11 @@ export class Imps {
     return part;
   }
 
-  set(imp: Imp, state: ImpState) { imp.state = state; imp.since = this.adventure.now; }
+  set(imp: Imp, state: ImpState) {
+    imp.state = state; imp.since = this.adventure.now;
+    // It has attacked, so hits can stop it again.
+    if (state === 'tired') { imp.row = 0; imp.mad = false; }
+  }
 
   /** Where it was at a moment, for someone who saw it late. */
   static at(imp: Imp, when: number): { x: number; z: number } {
@@ -146,8 +175,9 @@ export class Imps {
     const own = kindOf(imp);
     imp.hp = Math.max(0, imp.hp - hit.damage);
     imp.row++;
+    imp.returning = false; imp.provoked = this.adventure.now;
     const dead = imp.hp === 0, maddened = imp.row >= own.temper;
-    const tough = !dead && (own.steady?.(imp) || imp.mad && (imp.state === 'hurt' || imp.state === 'wind' || imp.state === 'pounce' || imp.state === 'swell' || imp.state === 'scoot'));
+    const tough = !dead && (own.steady?.(imp) || imp.mad && imp.state !== 'tired');
     const push = dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
     if (tough) return;
@@ -166,7 +196,7 @@ export class Imps {
 
   step() {
     for (const imp of this.all.values()) {
-      this.think(imp);
+      if (!this.leash(imp)) this.think(imp);
       this.move(imp, imp.vx * STEP, imp.vz * STEP);
       if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash') this.giveWay(imp);
       const { now } = this.adventure;
@@ -174,6 +204,54 @@ export class Imps {
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();
       if (imp.state === 'dead' && now - imp.since > kindOf(imp).dead) this.all.delete(imp.id);
     }
+  }
+
+  /** Whether it still goes after someone where they are now. */
+  private keeps(imp: Imp, p: Player): boolean {
+    if (imp.orders) return true;
+    const { roam, lose } = kindOf(imp), out = far(p, imp.home), gap = far(p, imp);
+    if (gap > lose) return false;
+    return out <= roam || (out <= roam + LEASH.more && gap <= LEASH.close) || (p.id === imp.target && this.adventure.now - imp.provoked < LEASH.minds);
+  }
+  /** Lets it give up on someone, and brings it home. Returns true when that was its step. */
+  private leash(imp: Imp): boolean {
+    if (imp.orders || imp.state === 'dead' || imp.state === 'sprout') return false;
+    if (imp.returning) { this.goHome(imp); return true; }
+    if (imp.target === null) {
+      if (imp.state !== 'idle') return false;
+      this.heal(imp);
+      if (far(imp, imp.home) > LEASH.there + 2) imp.returning = true;
+      return false;
+    }
+    if (!FREE.has(imp.state)) return false;
+    const who = this.target(imp);
+    if (who && this.keeps(imp, who)) return false;
+    // A friend who fought it too, or whom it sees, is next.
+    const { sight } = kindOf(imp), next = [...this.adventure.players.values()].filter(p => p.id !== imp.target && this.canFight(p) && this.keeps(imp, p) && (imp.hitBy.has(this.adventure.key(p)) || (far(p, imp) < sight && this.sees(imp, p))));
+    if (next.length) { imp.target = next.sort((a, b) => far(a, imp) - far(b, imp))[0]!.id; return false; }
+    // Out of breath first.
+    if (imp.state === 'rush') { this.set(imp, 'tired'); return false; }
+    imp.target = null; imp.returning = true; imp.row = 0; imp.mad = false; imp.barrier = null; imp.side = 0; imp.via = null;
+    for (const key of Object.keys(imp.memory)) delete imp.memory[key];
+    this.set(imp, 'idle');
+    return true;
+  }
+  private goHome(imp: Imp) {
+    const { now, land } = this.adventure, own = kindOf(imp), gap = far(imp, imp.home);
+    this.heal(imp);
+    if (gap < LEASH.there) { imp.returning = false; imp.via = null; imp.stroll = { x: imp.x, z: imp.z, until: now + 1500 }; return; }
+    if (!imp.via || now >= imp.via.until || far(imp, imp.via) < 0.2) imp.via = { ...wayAround(land, imp, imp.home, Math.ceil(own.roam + LEASH.more) + 3), until: now + 500 };
+    const straight = Math.atan2(imp.via.x - imp.x, imp.via.z - imp.z), way = own.room ? wayRound(land, imp, straight, far(imp, imp.via), own.room, imp.side) : null;
+    if (way) imp.side = way.side;
+    const angle = way?.angle ?? this.around(imp, straight, far(imp, imp.via)), k = Math.min(1, STEP * 9);
+    imp.facing += wrap(angle - imp.facing) * k;
+    imp.vx += (Math.sin(angle) * own.speed - imp.vx) * k; imp.vz += (Math.cos(angle) * own.speed - imp.vz) * k;
+  }
+  private heal(imp: Imp) {
+    const own = kindOf(imp), full = own.full?.(imp) ?? own.hp;
+    if (imp.hp < full && this.adventure.now % LEASH.heals < STEP_MS) imp.hp = Math.min(full, imp.hp + Math.ceil(full * LEASH.part));
+    // Nobody has a share in it any more.
+    if (imp.hp >= full) imp.hitBy.clear();
   }
 
   private think(imp: Imp) {
@@ -191,7 +269,7 @@ export class Imps {
       const { adventure } = this, seen = this.target(imp), who = seen && far(imp, seen) <= own.lose ? seen : null;
       if (own.think(imp, {
         adventure, t, who, goal, go, slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
-        may: p => this.canFight(p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, hurt: (p, damage, push) => this.hurt(p, damage, to(p), push),
+        may: p => this.canFight(p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, hurt: (p, damage, push) => this.hurt(p, damage, to(p), push),
         kin: this.kin(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
         others: [...this.all.values()].filter(o => o !== imp), wide: other => kindOf(other).target,
         bowl: (other, damage, push, angle) => { const by = imp.target === null ? undefined : adventure.players.get(imp.target); if (by) this.bowl(by, other, angle, { damage, push }); },
@@ -214,8 +292,7 @@ export class Imps {
         let who = this.target(imp);
         if (who && far(imp, who) > own.lose) who = null;
         imp.target = who?.id ?? null;
-        // One that hunts goes back to where it grew, or it would end up living where people do.
-        if (!who && !goal) { if (!own.sight) imp.home = { x: imp.x, z: imp.z }; this.set(imp, 'idle'); break; }
+        if (!who && !goal) { this.set(imp, 'idle'); break; }
         const via = who && (imp.orders?.around?.(imp, who) ?? null);
         const at = via ?? who ?? goal!, gap = far(imp, at), reach = via ? via.reach : who ? own.range : imp.orders!.reach ?? 1.6;
         if (gap < 0.15) { slow(12); break; }
@@ -230,9 +307,9 @@ export class Imps {
       case 'wind': {
         slow(12);
         const at = imp.barrier ?? this.target(imp) ?? goal;
-        if (at && t < own.wind - own.lock) imp.dir += wrap(to(at) - imp.dir) * Math.min(1, STEP * 10);
+        if (at && t < windOf(imp) - own.lock) imp.dir += wrap(to(at) - imp.dir) * Math.min(1, STEP * 10);
         imp.facing = imp.dir;
-        if (t >= own.wind) { imp.bitten = false; this.set(imp, 'pounce'); }
+        if (t >= windOf(imp)) { imp.bitten = false; this.set(imp, 'pounce'); }
         break;
       }
       case 'pounce': {
@@ -245,12 +322,12 @@ export class Imps {
         if (!imp.bitten && !imp.barrier && imp.target === null && goal && this.passes(imp, goal, 1)) { imp.bitten = true; imp.orders!.bite?.(imp); }
         break;
       }
-      case 'tired': slow(9); imp.row = 0; imp.mad = false; if (t >= own.tired) this.set(imp, 'chase'); break;
+      case 'tired': slow(9); if (t >= own.tired) this.set(imp, 'chase'); break;
       case 'hurt': {
         slow(6.5);
-        if (t < own.hurt) break;
+        if (t < (imp.mad ? SHAKES : own.hurt)) break;
         const at = this.target(imp);
-        if (imp.mad && at) { imp.dir = to(at); this.set(imp, 'wind'); } else this.set(imp, 'chase');
+        if (imp.mad && at) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
         break;
       }
       case 'dead': slow(5.5); break;
@@ -273,7 +350,7 @@ export class Imps {
   /** The nearest person it can see and may go for. */
   private prey(imp: Imp, sight: number): Player | null {
     let best: Player | null = null;
-    for (const p of this.adventure.players.values()) { const gap = far(imp, p); if (gap < sight && this.canFight(p) && this.sees(imp, p)) { best = p; sight = gap; } }
+    for (const p of this.adventure.players.values()) { const gap = far(imp, p); if (gap < sight && this.canFight(p) && this.keeps(imp, p) && this.sees(imp, p)) { best = p; sight = gap; } }
     return best;
   }
 
@@ -299,6 +376,9 @@ export class Imps {
         if (out > 0 && gap > 1e-6) step((body.x - g.x) / gap * out, (body.z - g.z) / gap * out);
       }
     }
+    // The end of its leash, also when it is pushed or jumps.
+    const out = far(body, imp.home);
+    if (!imp.orders && out > kindOf(imp).roam + LEASH.more && out > far(imp, imp.home)) return;
     imp.x = body.x; imp.z = body.z;
   }
   /** How far it stays from the edge of a garden. */

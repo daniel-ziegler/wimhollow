@@ -30,11 +30,13 @@ export const WHIRL = {
 
 export const WHIRLIGILL: Kind = {
   one: 'Whirligill', many: 'Whirligills', some: 'A Whirligill',
-  hp: 18, radius: 0.3, target: 0.55, speed: 3, stroll: 1.2, sight: 6.5, lose: 11, sprout: 600,
+  hp: 18, radius: 0.3, target: 0.55, speed: 3, stroll: 1.2, sight: 6.5, lose: 9, roam: 11, sprout: 600,
   // It spins in `rush`, and flies in `slash`. It doesn't jump, so `leap` and `bite` are 0.
   range: WHIRL.from, wind: 540, lock: 150, pounce: 0, leap: 0, tired: 1250, bite: 0, damage: 15,
   hurt: 380, dead: 600, temper: Infinity, madPush: 0, killPush: 9, together: 2, tufts: false,
-  forest: null, hollow: { wild: 4, more: 0.5, fromPeople: 9 },
+  forest: null, 
+  // Mostly in pairs, so that there is something to bowl over.
+  hollow: { share: 3, group: [1, 4, 1], nearest: 0 },
   struck: (imp, angle, was) => {
     const { memory } = imp;
     if (was === 'rush') {
@@ -45,8 +47,9 @@ export const WHIRLIGILL: Kind = {
     if (was === 'rush' || was === 'slash') { imp.dir = angle; memory.met = 0; memory.sore = 0; return 'slash'; }
     memory.sore = (memory.sore ?? 0) + 1;
     if (was === 'tired' && memory.sore < WHIRL.sore) return true;
-    // Once it winds up nothing stops it, so step aside or wait and hit it as it comes.
-    if (was === 'wind') return true;
+    // Once it winds up nothing stops it, so step aside or wait and hit it as it comes. More hits don't keep it from
+    // winding up either, however many people hit it.
+    if (was === 'wind' || (was === 'hurt' && memory.angry)) return true;
     memory.sore = 0; memory.angry = 1;
     imp.vx = Math.sin(angle) * WHIRL.light; imp.vz = Math.cos(angle) * WHIRL.light;
     return 'hurt';

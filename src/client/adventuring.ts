@@ -49,6 +49,7 @@ export class Adventuring implements App {
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
+  pin(element: HTMLElement, at: { x: number; y: number; z: number } | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
   dropTool() { this.links.dropTool(); }
@@ -82,12 +83,14 @@ export class Adventuring implements App {
 
   frame(now: number, elapsed: number, online: boolean) {
     this.target = online ? this.nearest(this.game.position, USE_REACH) : null;
+    this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
     let far = this.target ? Math.hypot(this.target.x - x, this.target.z - z) : Infinity;
     if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
     if (this.offer) this.target = null;
-    this.button.show(this.offer?.text ?? (this.target && useText(this.target)));
+    this.offer?.sign?.classList.add('now');
+    this.button.show(this.offer?.sign ? null : this.offer?.text ?? (this.target && useText(this.target)));
     this.view.things.point(this.target);
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
     this.view.nudge.x = this.view.nudge.z = 0;

@@ -31,7 +31,9 @@ describe('thistlehogs', () => {
     w.world.leave(w.ada.id);
     w.run(5000);
     const hogs = allHogs(w.adventure), walked = new Map(hogs.map(h => [h.id, 0]));
-    expect(hogs).toHaveLength(HOG.count);
+    // Some near the start, and pairs all over the forest.
+    expect(hogs.length).toBeGreaterThan(HOG.count + HOG.pairs);
+    expect(hogs.length).toBeLessThanOrEqual(HOG.count + 2 * HOG.pairs);
     let last = hogs.map(h => ({ x: h.x, z: h.z }));
     w.run(120_000, () => {
       hogs.forEach((h, i) => {
@@ -123,7 +125,8 @@ describe('thistlehogs', () => {
     const w = woods();
     w.run(5000);
     expect(w.news().at(-1)!.hogs).toHaveLength(HOG.count);
-    w.ada.x = 1; w.ada.z = 1;
+    // Far out in the mist, where none live.
+    w.ada.x = -30; w.ada.z = -30;
     const before = w.news().length;
     w.run(2000);
     expect(w.news().slice(before).map(n => n.hogs.length)).toEqual([0]);

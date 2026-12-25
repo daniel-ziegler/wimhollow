@@ -6,6 +6,26 @@ import type { Imp, ImpState } from '../imps';
 
 type Spot = { x: number; z: number };
 
+/** Where a kind makes its homes, and how many live together in one. */
+export interface Habit {
+  /** How common its homes are, next to those of the other kinds there. */
+  share: number;
+  /** How often one, two, three and so on live together, next to each other. [1] is always alone. */
+  group: readonly number[];
+  /** At least this far from where people start. */
+  nearest: number;
+  /** Closer to the start than this, no more than two live together. */
+  few?: number;
+  /** At least this far from the next home of its own kind. */
+  alone?: number;
+  /** Only in open meadows, away from deep woods. */
+  glade?: boolean;
+  /** Only by the water. */
+  shore?: boolean;
+  /** Kinds that never live within DENS.shuns of it, because together they would be too much. */
+  shuns?: readonly string[];
+}
+
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export interface Kind {
   /** For messages: "imp", "imps" and "An imp". */
@@ -16,14 +36,22 @@ export interface Kind {
   sight: number;
   /** It goes for them until they are this far away or knocked out. */
   lose: number;
+  /** How far from its home people can be before it gives up, see LEASH in imps.ts. */
+  roam: number;
   sprout: number;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;
   /** How near a jump has to pass to hurt someone, and what it takes from their health. */
   bite: number; damage: number;
   hurt: number; dead: number;
-  /** This many hits in a row make it mad: it is thrown back, then attacks and nothing stops it. Infinity: never. */
+  /**
+   * This many hits in a row make it mad, from one person or several: it is thrown back, shakes that off, and attacks. Hits
+   * still hurt it then, but nothing stops it until it has attacked. So nobody can keep it from doing anything by hitting it
+   * again and again. 2 for everyone, or Infinity for a kind that has its own answer to that.
+   */
   temper: number; madPush: number; killPush: number;
+  /** The state that begins its attack once it is mad. Usually `wind`. */
+  strikesBack?: ImpState;
   /** How many of its kind may attack the same person at once. */
   together: number;
   /** Whether people who beat it can get a thistle tuft. */
@@ -32,15 +60,14 @@ export interface Kind {
   overWalls?: boolean;
   /** For one that is wider than people: how far its middle stays from walls, trees and everything else, as they are drawn. */
   room?: number;
-  /**
-   * How many wander the forest for one person. Each other person adds `more`. nearest and farthest are from where people
-   * start, and fromPeople is how far from anyone it grows. null: only where something calls it.
-   */
-  forest: { wild: number; more: number; nearest: number; farthest: number; fromPeople: number } | null;
+  /** How it lives in the forest, see dens.ts. null: only where something calls it. */
+  forest: Habit | null;
   /** The same for the Mushroom Hollow, wherever the land has one. */
-  hollow?: { wild: number; more: number; fromPeople: number };
+  hollow?: Habit;
   /** For one that is made of parts: what it begins with. Its drawing gets this number, and it may change. */
   form?: number;
+  /** Its health when nothing has hurt it, for one whose parts can be gone. Otherwise `hp`. */
+  full?(imp: Imp): number;
   /** Whether hits don't stop it just now. */
   steady?(imp: Imp): boolean;
   /**
@@ -75,6 +102,8 @@ export interface KindStep {
   far(at: Spot): number;
   /** Whether it may hurt someone: not while they are knocked out, just hurt, or at a fence puzzle. */
   may(player: Player): boolean;
+  /** Whether someone is still where it goes after people, and not too far from its home. */
+  keeps(player: Player): boolean;
   /** Whether no wall or tree stands between them. */
   sees(at: Spot): boolean;
   /** Takes health from someone and pushes them away from it. Returns false if they are safe just now. */

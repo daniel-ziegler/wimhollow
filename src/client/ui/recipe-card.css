@@ -6,7 +6,7 @@
 #unlocked .dim { position: absolute; inset: 0; background: #12303a; opacity: 0; }
 #unlocked .more { position: absolute; left: 0; right: 0; top: calc(50% + 302 * var(--c)); margin: 0; font-size: max(15px, 20 * var(--c)); text-align: center; color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 8px var(--ink); }
 /* The bar makes room for the words under the card. The bag stays, because the card flies there. */
-#hud:has(#unlocked:not([hidden])) #hotbar { opacity: 0; }
+#hud:has(#unlocked:not([hidden])) :is(#hotbar, #worn) { opacity: 0; }
 #hud #unlocked .card { position: absolute; left: 50%; top: 50%; width: calc(410 * var(--c)); height: calc(560 * var(--c)); margin: calc(-292 * var(--c)) 0 0 calc(-205 * var(--c)); padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; }
 #unlocked .card:focus-visible { outline: none; }
 #unlocked .card:focus-visible .sheet { outline: 4px solid #fff3c0; }
@@ -59,5 +59,5 @@
 @keyframes spray { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
 /* The leaves on the first pocket's corner stick out of the list. */
 #bag .recipes .pockets:has(.new) { padding-left: calc(52 * var(--p)); margin-left: calc(-52 * var(--p)); padding-top: calc(46 * var(--p)); margin-top: calc(-22 * var(--p)); }
-@media (max-width: 540px) { #hud #satchel.has-new { right: 20px; } }
+@media (max-width: 660px) { #hud #satchel.has-new { right: 20px; } #hud:has(#satchel.has-new) #dash { right: 98px; } }
 @media (prefers-reduced-motion: reduce) { #satchel :is(.sign, .halo, img), #bag .pocket, #bag .spray { animation: none !important; } }

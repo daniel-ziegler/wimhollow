@@ -2,16 +2,17 @@
 // To move to another host, replace this file and index.ts.
 import { DurableObject } from 'cloudflare:workers';
 import { STEP_MS } from '../rules/config';
-import { ADVENTURES, isWorldName, LANDS, WORLDS } from '../rules/lands';
+import { ADVENTURES, isWorldName, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import { AdventureSave } from './adventure-save';
 import type { Env } from './index';
 import { moveLand } from './move-land';
 import { Room } from './room';
 import { Save, type Database, type Row } from './save';
+import { startOver } from './start-over';
 import { WildSave } from './wild-save';
 
 export class WorldHost extends DurableObject<Env> {
-  private readonly room: Room;
+  private room: Room;
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -24,11 +25,23 @@ export class WorldHost extends DurableObject<Env> {
     // Cloudflare can start a world without telling it its name. Find it by its id then, so that no world opens another one's save.
     const name = ctx.id.name ?? Object.keys(WORLDS).find(known => env.WORLD.idFromName(known).equals(ctx.id));
     if (!isWorldName(name)) throw new Error('No such world');
+    this.room = this.open(name, db);
+  }
+
+  private open(name: WorldName, db: Database): Room {
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), testing: ADVENTURES[name].testing, random: Math.random };
+    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), testing: ADVENTURES[name].testing, random: Math.random, startOver: () => this.startOver(name, db) };
     const save = new Save(db);
     if (wild) moveLand(db, WORLDS[name], wild, save, adventure?.save);
-    this.room = new Room(LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
+    return new Room(LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
+  }
+
+  /** The test tools' reset. The old room is over before anyone can come in again, so nothing from it reaches the new save. */
+  private startOver(name: WorldName, db: Database) {
+    startOver(db, Date.now());
+    const old = this.room;
+    this.room = this.open(name, db);
+    old.end();
   }
 
   /** index.ts has already checked the pass. Nothing else can reach this. */

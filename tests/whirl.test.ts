@@ -89,13 +89,24 @@ it('takes a few hits while it is dizzy', () => {
 });
 
 it('lives only in the Mushroom Hollow, away from the boss and the chest', () => {
-  for (const name of ['forest-3', 'forest-4'] as const) {
+  for (const name of ['forest-3', 'forest-4', 'forest-5'] as const) {
     const map = LANDS[name](), at = map.wild!.hollowAt!, f = field([], map), { boss, chest } = placesIn(at), tops: { x: number; z: number }[] = [];
-    f.join(at.x, at.z); f.run(20);
+    // From the side, because nothing comes to life right beside someone.
+    f.join(at.x - 18, at.z); f.run(20);
     for (const n of f.news) if (Array.isArray(n.imps)) for (const i of n.imps as number[][]) if (i[8] === 4 && i[4] === 0) tops.push({ x: i[1]!, z: i[2]! });
     expect(tops.length).toBeGreaterThan(0);
     for (const t of tops) { expect(hollowness(at, t.x, t.z)).toBeGreaterThan(0.4); expect(Math.hypot(t.x - boss.x, t.z - boss.z)).toBeGreaterThan(boss.radius + 2.9); expect(Math.hypot(t.x - chest.x, t.z - chest.z)).toBeGreaterThan(3.9); }
   }
   const f = field(); f.join(MID, MID); f.run(10);
   expect(f.news.some(n => Array.isArray(n.imps) && (n.imps as number[][]).some(i => i[8] === 4))).toBe(false);
+});
+
+it('winds up even while two people keep hitting it', () => {
+  const f = field(), hitters = [f.join(MID - 1, MID), f.join(MID + 1, MID)], top = f.top(MID, MID);
+  let beat = 0;
+  top.state = 'chase'; top.target = hitters[0]!.id;
+  // Hits every 0.2 seconds, sooner than it recovers from one.
+  f.run(1.5, () => { if (beat++ % 4 === 0 && top.state !== 'rush') { top.hp = WHIRLIGILL.hp; const p = hitters[beat % 8 < 4 ? 0 : 1]!; f.punch(p, Math.atan2(top.x - p.x, top.z - p.z)); } });
+  expect(top.hp).toBeLessThan(WHIRLIGILL.hp);
+  expect(['rush', 'tired']).toContain(top.state);
 });

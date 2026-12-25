@@ -132,4 +132,16 @@ describe('moving a saved world to the land with the Hollow', () => {
     expect(wild.changes().felled.filter(id => id >= HOLLOW_FIRST)).toEqual([]);
     expect(db.run('SELECT count FROM adventure_bags')).toMatchObject([{ count: 3 }]);
   });
+  it('adds the path to the Hollow without moving anything', () => {
+    const { save, adventure, wild } = start('forest-4'), felled = LANDS['forest-4']().scenery.find(s => s.kind === 'hollowtree')!;
+    save.addObject({ id: 1, kind: 'crate', x: 73, z: 80, by: 'Ada' }, now);
+    adventure.thing({ id: 7001, kind: 'workbench', x: 91.6, z: 83.6, state: {} });
+    wild.fell(felled.id);
+    const before = new AdventureSave(db).load().things, changes = wild.changes(), after = start('forest-5');
+    expect(after.wild.land).toBe('forest-5');
+    expect(after.wild.changes()).toEqual(changes);
+    expect(after.save.objects()).toMatchObject([{ x: 73, z: 80 }]);
+    const things = new Map(after.adventure.load().things.map(t => [t.id, t]));
+    for (const thing of before) expect(things.get(thing.id)).toMatchObject({ kind: thing.kind, x: thing.x, z: thing.z });
+  });
 });
