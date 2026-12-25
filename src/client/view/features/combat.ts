@@ -140,25 +140,38 @@ function punching(weapon: WeaponName, move: number, ms: number, from: Stance): S
   return a.map((v, i) => mix(v, b[i]!, t)) as Stance;
 }
 
-const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t) });
+const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t) });
 /** The sword in hand between two cuts, with the free hand in front. */
-const READY: Stance = [-0.4, 0.06, 1, 0.45, 0, 0, 0.7, -0.1], READY_BLADE: Blade = { ...CARRY, yaw: -0.75 };
+const READY: Stance = [-0.4, 0.06, 1, 0.45, 0, 0, 0.7, -0.1], READY_BLADE: Blade = { ...CARRY, yaw: -0.9, roll: -0.4 };
 interface Cut {
   /** The body drawn back, as the blade lands, and at the end. The sword arm's own numbers are 0. */
   body: readonly [Stance, Stance, Stance];
   /** The blade at the same moments. It turns much further than the body, and the body goes first, which makes it heavy. */
   blade: readonly [Blade, Blade, Blade];
+  /** The blade's way from the first to the second, at 0 to 1, if it isn't straight. */
+  arc?: (t: number) => Blade;
   /** When the blade starts to move, how long it is on its way, and when it comes to rest, in milliseconds. */
   from: number; for: number; rest: number;
 }
-/** Two wide cuts from side to side. Then the sword gathers light over the head, and comes down. */
+/** The smash turns arm and blade around the shoulder in one flat circle, tipped sideways by `tip` so that it passes the head. The edge leads all the way. Angles go from ahead over the top to behind, in radians. */
+const SMASH = { back: 2.7, down: -0.36, tip: 0.55, far: [1.5, 1.35] } as const;
+const AHEAD = new THREE.Vector3(0, 0, 1), OVER = new THREE.Vector3(-Math.sin(SMASH.tip), Math.cos(SMASH.tip), 0);
+const point = new THREE.Vector3(), going = new THREE.Vector3(), side = new THREE.Vector3(), above = new THREE.Vector3();
+function smashing(t: number): Blade {
+  const angle = mix(SMASH.back, SMASH.down, t), c = Math.cos(angle), s = Math.sin(angle);
+  point.set(0, 0, 0).addScaledVector(AHEAD, c).addScaledVector(OVER, s); going.set(0, 0, 0).addScaledVector(AHEAD, s).addScaledVector(OVER, -c);
+  const yaw = Math.atan2(point.x, point.z);
+  side.set(Math.cos(yaw), 0, -Math.sin(yaw)); above.crossVectors(point, side);
+  return { yaw, elev: Math.asin(point.y), wrist: 0, roll: Math.atan2(going.dot(above), going.dot(side)), far: mix(...SMASH.far, t) };
+}
+/** Two wide cuts from side to side. Then the sword gathers light, drawn far back over the shoulder, and comes over beside the head and down in front. */
 const CUTS: readonly Cut[] = [
   { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
     blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 95, for: 118, rest: 262 },
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
     blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 70, for: 112, rest: 232 },
-  { body: [[-0.35, -0.42, -2.6, -0.4, 0, 0, 1, 0.1], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
-    blade: [{ yaw: -0.65, elev: 2.2, wrist: 0, roll: 0.5, far: 1.2 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 0.5, far: 1.35 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 0.5, far: 1.3 }], from: 395, for: 95, rest: 660 },
+  { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
+    blade: [smashing(0), smashing(1), { ...smashing(1), far: 1.3 }], arc: smashing, from: 350, for: 65, rest: 560 },
 ];
 /** How far a cut is along its way, from 0 to 1. */
 const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); return q * 0.55 + smooth(q) * 0.45; };
@@ -166,11 +179,10 @@ const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.
 function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
   const cut = CUTS[move]!, end = cut.from + cut.for, { time } = WEAPONS.thorn_sword.moves[move]!, each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
   if (move === 2 && ms < cut.from) {
-    // Up in 240 ms, and then it leans further back and trembles until it falls.
-    const t = out3(clamp(ms / 240)), more = clamp((ms - 200) / 195), shake = Math.sin(ms / 9) * 0.03 * more;
-    const stance = each(from, cut.body[0], t), blade = blend(fromBlade, cut.blade[0], t);
-    stance[1] -= more * 0.1; stance[2] -= more * 0.8;
-    return { stance, blade: { ...blade, elev: blade.elev + more * 0.14, yaw: blade.yaw + shake, glow: more ** 1.5 } };
+    // Most of the way back in 260 ms, and then it strains a little further and trembles until it falls.
+    const more = clamp((ms - 180) / (cut.from - 180)), t = out3(clamp(ms / 260)) * 0.88 + smooth(more) * 0.12, shake = Math.sin(ms / 9) * 0.03 * Math.sin(Math.PI * more);
+    const blade = blend(fromBlade, cut.blade[0], t);
+    return { stance: each(from, cut.body[0], t), blade: { ...blade, yaw: blade.yaw + shake, glow: more ** 1.5 } };
   }
   if (ms < cut.from) {
     // The hips are already on their way when the blade is still going back.
@@ -178,6 +190,11 @@ function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { st
     return { stance: each(each(from, cut.body[0], t), cut.body[1], lead), blade: blend(fromBlade, cut.blade[0], t) };
   }
   const glow = move === 2 ? 1 - clamp((ms - end) / 160) : 0;
+  if (cut.arc && ms < end) {
+    // It gathers speed until it hits the ground, and the body comes down with it.
+    const q = clamp((ms - cut.from) / cut.for), t = q * (0.45 + 0.55 * q);
+    return { stance: each(cut.body[0], cut.body[1], smooth(q)), blade: { ...cut.arc(t), glow } };
+  }
   if (ms < end) return { stance: each(cut.body[0], cut.body[1], 0.12 + 0.88 * out3((ms - cut.from) / cut.for)), blade: { ...blend(cut.blade[0], cut.blade[1], along(cut, ms)), glow } };
   if (ms < cut.rest) { const t = out3((ms - end) / (cut.rest - end)); return { stance: each(cut.body[1], cut.body[2], t), blade: { ...blend(cut.blade[1], cut.blade[2], t), glow } }; }
   // After a cut to the side the blade waits there, because the next one starts from that side.
@@ -192,7 +209,7 @@ class Slash {
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 12), 3);
   private readonly spot = new THREE.Vector3();
   constructor() {
-    const shape = new THREE.BufferGeometry(), colors: number[] = [], index: number[] = [], pale = new THREE.Color(COLORS.teals[3]), bright = new THREE.Color(0xfdfbe8);
+    const shape = new THREE.BufferGeometry(), colors: number[] = [], index: number[] = [], pale = new THREE.Color(COLORS.plums[3]), bright = new THREE.Color(0xfdf3e4);
     for (let i = 0; i <= STEPS; i++) {
       for (const c of [pale, pale, bright, bright]) colors.push(c.r, c.g, c.b);
       if (i < STEPS) for (const k of [0, 2]) { const a = i * 4 + k; index.push(a, a + 1, a + 5, a, a + 5, a + 4); }
@@ -289,12 +306,12 @@ function star(): THREE.Group {
 
 const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
-/** How long after the last swing began the sword goes back into its sheath, in milliseconds. */
-const AWAY = 1700;
+/** How long after the end of a fight the sword goes back into its sheath, in milliseconds. */
+const AWAY = 3000;
 /** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
 const FLASH = 130, REEL = 420, BLINK = 170;
 /** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
-interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; slash: Slash }
+interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; slash: Slash; /** When they last swung, or something was after them. */ fought: number }
 
 class CombatScene implements Scene {
   readonly group = new THREE.Group();
@@ -363,13 +380,14 @@ class CombatScene implements Scene {
       person.holds = sword ? 'thorn_sword' : null;
       let held = this.held.get(person.id);
       if (!held) {
-        this.held.set(person.id, held = { lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, slash: new Slash() });
+        this.held.set(person.id, held = { lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, slash: new Slash(), fought: -1e9 });
         this.group.add(held.streak.mesh, held.slash.mesh);
       }
       const ease = (rate: number) => 1 - Math.exp(-seconds * rate);
-      // Drawn to swing, and put away again when nobody around is angry.
+      // Drawn to swing, and put away again a while after the fight. It stays out as long as anything is after them.
+      if (busy || fight.hunted(person.id, shown.x, shown.z) || fight.nearest(shown.x, shown.z, 5, true)) held.fought = now;
       if (!sword || down) person.drawn = 0;
-      else if (!busy && person.drawn > 0 && !(swing && now - swing.at < AWAY) && !fight.nearest(shown.x, shown.z, 5, true)) person.drawn = Math.max(0, person.drawn - seconds / 0.42);
+      else if (person.drawn > 0 && now - held.fought > AWAY) person.drawn = Math.max(0, person.drawn - seconds / 0.42);
       const fighting = busy || (!down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
       if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.fromBlade = held.blade; held.thrown = false; }
@@ -396,7 +414,7 @@ class CombatScene implements Scene {
         if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
       }
       if (swing?.weapon === 'thorn_sword' && !down) held.slash.frame(shown, held.turn ?? shown.facing, swing.move, now - swing.at, held.from, held.fromBlade);
-      const calm = (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) < 0.03);
+      const calm = (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, held.turn, held.lie);
       this.reel(person, now);
     }
