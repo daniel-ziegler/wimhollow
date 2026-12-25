@@ -16,7 +16,7 @@ export const STYLE = {
   leaves: [0xb4ca62, 0x8cb35a, 0x5f9c55, 0x3f8350, 0x2a694c, 0x1c4f43, 0x133a39], heart: 0x1c564a, blossoms: [0xfdf6ea, 0xeda0bd, 0xb9c4f0],
   /** An oak's trunk from its deepest shade to its sunniest side. barkTints are what single trees multiply it by, so that they differ a little. */
   trunk: [0x35243a, 0x4a333c, 0x6b463e, 0x8f604a], barkTints: [[1, 1, 1], [1.5, 1.28, 1], [0.6, 0.6, 0.72], [1, 1.25, 1.3]],
-  bark: [0x8a5a48, 0x68433d, 0x453038], cut: 0xdba468, cutRim: 0xb0714a, rock: [0xc4b9a6, 0x978c98, 0x6a6282], moss: [0xa0c45a, 0x6aa352],
+  bark: [0x8a5a48, 0x68433d, 0x453038], cut: 0xdba468, cutRim: 0xb0714a, rock: [0xc4b9a6, 0x978c98, 0x6a6282], /** The line around a rock, in the shade and in the sun. */ rockLine: [0x453f50, 0x7d7472],
   plants: {
     grass: { leaf: 0x62aa56, petals: [] }, fern: { leaf: 0x3a8450, petals: [] }, broad: { leaf: 0x2f7a50, petals: [] },
     lupin: { leaf: 0x3f8a50, petals: [0x6a5ccb, 0xffec9e, 0xe8568c] }, foxglove: { leaf: 0x3f8a50, petals: [0xe0508a, 0xee86ac, 0xe0508a] },
@@ -33,7 +33,7 @@ export const STYLE = {
     /** Two shades that its trees mix, each from the sunniest leaves to the darkest. */
     pink: [0xd291c6, 0xb566ae, 0x924996, 0x70307c, 0x521f62, 0x371547], violet: [0xb193da, 0x8f69bf, 0x7049a4, 0x533583, 0x3b2566, 0x271749],
     bushes: [[0xa57bc8, 0x7f56aa, 0x5f3d8b, 0x452b6e, 0x311e54, 0x23153f, 0x190f30], [0xc46fae, 0x9f4a90, 0x7c3376, 0x5c235d, 0x421847, 0x2e1034, 0x200b26], [0x8093cc, 0x5f70ae, 0x475590, 0x343f73, 0x262e5a, 0x1a2044, 0x121632]],
-    bark: [0x855379, 0x60406f, 0x432b58], cut: 0xd9a9a0, moss: [0x4f8f9c, 0x3a6d88],
+    bark: [0x855379, 0x60406f, 0x432b58], cut: 0xd9a9a0,
   },
 } as const;
 export type PlantKind = keyof typeof STYLE.plants;

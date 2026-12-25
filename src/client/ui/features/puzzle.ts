@@ -1,7 +1,7 @@
 // The hand that draws the fence. Come close and the view moves in. Then drag the red flag. There is no text.
-import { toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
+import { nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { FENCINGS, type Fencing, type Spot } from '../../fencing';
-import { clearing, nearEnough } from './clearing';
+import { clearing } from './clearing';
 import './puzzle.css';
 import type { StartScreen } from './screen';
 
@@ -19,8 +19,20 @@ export const puzzle: StartScreen = app => {
   let looking = false; // whether the view is at one of the gardens now
   let here: Fencing | null = null, finger: number | null = null, sent = '', sentAt = 0;
   const on = ({ garden }: Fencing, e: PointerEvent): Spot => { const { x, z } = app.ground(e.clientX, e.clientY); return toBoard(garden, x, z); };
-  const send = (fencing: Fencing, done: boolean) => { sent = fencing.fence.join(); sentAt = performance.now(); app.ask('puzzle', { garden: fencing.garden.id, fence: fencing.fence, done }); };
-  const release = () => { finger = null; if (here && (here.drop() || sent)) send(here, true); sent = ''; };
+  /** Every corner the hand adds or takes back, also those between two messages: when, and which corner, or below 0 how many are left. For the attempts, see `track` in the rules. */
+  let trail: { at: number; to: number }[] = [], from: number[] = [], known: number[] = [];
+  const begin = (fence: readonly number[]) => { trail = []; from = [...fence]; known = from; };
+  const note = (fence: readonly number[]) => {
+    const at = performance.now();
+    let same = 0;
+    while (same < known.length && known[same] === fence[same]) same++;
+    if (same < known.length) trail.push({ at, to: -same });
+    for (const to of fence.slice(same)) trail.push({ at, to });
+    known = [...fence];
+  };
+  const path = (fence: readonly number[]) => { note(fence); const now = performance.now(), said = { from, trail: trail.flatMap(({ at, to }) => [Math.round(now - at), to]) }; begin(fence); return said.trail.length <= 80 ? said : {}; };
+  const send = (fencing: Fencing, done: boolean) => { sent = fencing.fence.join(); sentAt = performance.now(); app.ask('puzzle', { garden: fencing.garden.id, fence: fencing.fence, done, ...path(fencing.fence) }); };
+  const release = () => { finger = null; if (here && (here.drop() || sent || trail.length)) send(here, true); sent = ''; };
   const sync = () => {
     let open = true;
     for (const { fencing, garden } of all) { fencing.sync(thingOf(garden)?.state); fencing.open = open; open &&= fencing.solved; }
@@ -34,17 +46,18 @@ export const puzzle: StartScreen = app => {
   window.addEventListener('pointerdown', e => {
     if (finger !== null) { e.stopImmediatePropagation(); return; }
     if (e.target !== canvas || !here) return;
-    const at = on(here, e), grabbed = e.button === 0 && here.grab(at);
+    const at = on(here, e), before = [...here.fence], grabbed = e.button === 0 && here.grab(at);
     if (!grabbed && e.pointerType !== 'mouse' && !inside(here, at)) return;
     e.stopImmediatePropagation(); e.preventDefault();
     if (!grabbed) return;
+    begin(before); note(here.fence);
     finger = e.pointerId; canvas.setPointerCapture(finger);
   }, true);
   window.addEventListener('pointermove', e => {
     canvas.style.cursor = finger !== null ? 'grabbing' : '';
     if (e.pointerId !== finger) return;
     e.stopImmediatePropagation();
-    here?.move(on(here, e));
+    if (here) { here.move(on(here, e)); note(here.fence); }
   }, true);
   for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, e => { if (e.pointerId === finger) { e.stopImmediatePropagation(); release(); } }, true);
   window.addEventListener('blur', () => { if (finger !== null) release(); });

@@ -50,6 +50,9 @@ function outward(shape: THREE.BufferGeometry) {
 /** Leaves out the ink line, for eyes, spots and other marks on a surface. */
 export function bare(shape: THREE.BufferGeometry): THREE.BufferGeometry { (shape.getAttribute('aOut').array as Float32Array).fill(0); return shape; }
 
+/** A finer ink line that keeps close to the part's own color. `share` is how wide it is, from 0 to 1. */
+export function fine(shape: THREE.BufferGeometry, share = 0.55): THREE.BufferGeometry { const out = shape.getAttribute('aOut').array as Float32Array; for (let i = 0; i < out.length; i++) out[i]! *= share; return shape; }
+
 /** Makes one shape of many, which can be joined again. Turn `share` off for a shape that has to keep three corners for every triangle, such as one that changes into another. */
 export function join(parts: THREE.BufferGeometry[], share = true): THREE.BufferGeometry {
   const whole = mergeGeometries(parts.map(p => (p.index ? p.toNonIndexed() : p)));
