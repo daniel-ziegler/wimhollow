@@ -6,7 +6,7 @@ import type { Player } from '../world';
 
 /** From the combat prototype. Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const IMP = {
-  hp: 9, radius: 0.36, speed: 2.5, stroll: 1,
+  hp: 18, radius: 0.36, speed: 2.5, stroll: 1,
   /** It leaves people alone until one hits it. Then it goes for them until they are this far away or knocked out. */
   lose: 9,
   sprout: 750,

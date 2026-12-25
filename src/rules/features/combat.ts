@@ -13,22 +13,20 @@ export interface Weapon {
   arc: number;
   /** The most enemies one hit can touch. */
   most: number;
-  /** The share of a foe's armor it ignores, from 0 to 1. */
-  pierce: number;
-  /** The combo, one after another. time: until the next can begin. contact: when it lands. push: about 6.5 for each tile. */
-  moves: readonly { time: number; contact: number; damage: number; push: number }[];
+  /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile. */
+  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number }[];
 }
-/** Every number about hitting. How long the toad takes with each weapon rests on these. */
+/** Every number about hitting. A foe with armor takes that much off each hit. */
 export const WEAPONS = {
-  fists: { reach: 1, arc: 1.35, most: 1, pierce: 0, moves: [
-    { time: 310, contact: 95, damage: 1, push: 0.9 },
-    { time: 310, contact: 95, damage: 1, push: 0.9 },
-    { time: 460, contact: 135, damage: 1, push: 2 },
+  fists: { reach: 1, arc: 1.35, most: 1, moves: [
+    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9 },
+    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9 },
+    { time: 460, contact: 135, damage: 2, stagger: 1, push: 2 },
   ] },
-  thorn_sword: { reach: 1.4, arc: 1.75, most: 8, pierce: 1, moves: [
-    { time: 270, contact: 160, damage: 2, push: 3.2 },
-    { time: 240, contact: 130, damage: 2, push: 3.4 },
-    { time: 570, contact: 275, damage: 4, push: 10.5 },
+  thorn_sword: { reach: 1.4, arc: 1.75, most: 8, moves: [
+    { time: 270, contact: 160, damage: 6, stagger: 5, push: 3.2 },
+    { time: 240, contact: 130, damage: 6, stagger: 5, push: 3.4 },
+    { time: 570, contact: 275, damage: 6, stagger: 5, push: 10.5 },
   ] },
 } as const satisfies Record<string, Weapon>;
 export type WeaponName = keyof typeof WEAPONS;
@@ -65,7 +63,7 @@ interface Hero {
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
-export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, pierce: number): void }
+export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number): void }
 
 class Fight {
   readonly imps: Imps;
@@ -160,7 +158,7 @@ class Fight {
     };
     [
       ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), IMP.radius, () => this.hit(player, imp, dir, move))),
-      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => foe.hit(player, move.damage, dir, weapon.pierce))),
+      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => foe.hit(player, move.damage, dir, move.stagger))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
   }
 

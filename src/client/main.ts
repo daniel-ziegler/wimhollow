@@ -42,7 +42,7 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   dropTool: () => hud.choose(null),
   pointer: () => (mouse ? view.ground(mouse.x, mouse.y) : null),
 }) : null;
-const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring);
+const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 
 if (alone) {
