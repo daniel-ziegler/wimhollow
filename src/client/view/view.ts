@@ -102,6 +102,9 @@ export class View {
     document.body.classList.toggle('bare-page', part === 'page');
   }
 
+  /** Makes everything ready that drawing this takes, before it is first seen. */
+  prepare(group: THREE.Object3D) { void this.renderer.compileAsync(group, this.camera, this.scene); }
+
   private resize() {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
