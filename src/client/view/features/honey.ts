@@ -9,7 +9,7 @@ import type { FeatureView, Scene } from './scene';
 
 const { corals, golds } = COLORS, AMBER = 0xe08f24;
 /** How high it leaves the dipper and how high it climbs, how long a puddle takes to spread, and to dry, in seconds. */
-const FROM = 1.1, CLIMBS = 2.6, SPREADS = 0.22, DRIES = 0.7;
+const FROM = 1.1, CLIMBS = 2, SPREADS = 0.22, DRIES = 0.7;
 interface Fling { from: { x: number; z: number }; to: [x: number, z: number]; age: number; marks: THREE.Mesh[] }
 interface Puddle { group: THREE.Group; age: number; left: number }
 interface Drip { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; size: number }

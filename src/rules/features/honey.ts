@@ -9,13 +9,13 @@ import { gardenAt, gardensIn } from './imps';
 /** Distances are in tiles, times in milliseconds. A plain heart is 20. */
 export const HONEY = {
   /** It throws at people between these two. Closer than that it can't. */
-  nearest: 2.2, farthest: 7,
+  nearest: 2.2, farthest: 8,
   /** In the air. The spot is marked all that time, and it doesn't follow you. */
-  flies: 900,
+  flies: 400,
   /** What it does to anyone on the spot, and how far around that. */
-  damage: 10, splash: 0.75,
+  damage: 10, splash: 0.9,
   /** The puddle. STICKY in config.ts is how much it slows. */
-  radius: 1.25, lasts: 6000,
+  radius: 1.5, lasts: 6000,
   /** The oldest puddle goes when there would be more. */
   most: 12,
 } as const;

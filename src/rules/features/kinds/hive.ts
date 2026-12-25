@@ -6,13 +6,13 @@ import { flingHoney, HONEY, honeyTarget } from '../honey';
 import type { Kind, KindStep } from './kind';
 
 /** From one throw to the next, how slowly it backs away from someone close, and how long its arm swings before the honey leaves. */
-const EVERY = 3400, BACKS = 0.8, LEAVES = 40;
+const EVERY = 2800, BACKS = 0.8, LEAVES = 40;
 
 export const HIVE: Kind = {
   one: 'Grumblehive', many: 'Grumblehives', some: 'A Grumblehive',
-  hp: 12, radius: 0.5, target: 0.7, speed: 1.3, stroll: 0.6, sight: 0, lose: 9, sprout: 750,
+  hp: 17, radius: 0.5, target: 0.7, speed: 1.3, stroll: 0.6, sight: 0, lose: 10, sprout: 750,
   // `pounce` is the throw, and `tired` is while it dips for more honey. It never jumps or bites.
-  range: 6, wind: 650, lock: 0, pounce: 350, leap: 0, tired: 1700, bite: 0, damage: 0,
+  range: 6, wind: 650, lock: 0, pounce: 350, leap: 0, tired: 1500, bite: 0, damage: 0,
   hurt: 450, dead: 700, temper: Infinity, madPush: 0, killPush: 5, together: 2, tufts: false,
   forest: { wild: 1, more: 0, nearest: 13, farthest: 22, fromPeople: 8 },
   think,

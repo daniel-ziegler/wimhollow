@@ -23,10 +23,10 @@ function meadow() {
   return { adventure, flings, join, run, hive, punch: (p: ReturnType<typeof join>, dir: number) => adventure.receive(p, { t: 'ask', feature: 'combat', ask: { punch: dir, seen: now } }) };
 }
 
-it('throws over a wall in a raid, about every three and a half seconds', () => {
+it('throws over a wall in a raid, about every three seconds', () => {
   const m = meadow(); m.join(MID, MID + 5); m.adventure.add('wall', MID + 0.5, MID + 3, { turn: 0 }); m.hive(true);
   m.run(12);
-  expect(m.flings.length).toBeGreaterThanOrEqual(3); expect(m.flings.length).toBeLessThanOrEqual(4);
+  expect(m.flings.length).toBeGreaterThanOrEqual(4); expect(m.flings.length).toBeLessThanOrEqual(5);
   expect(m.flings[0]).toEqual([MID, MID + 5]);
 });
 
@@ -39,7 +39,7 @@ it('leaves people alone in the forest until one hits it, and then throws once th
   expect(m.flings.length).toBeGreaterThan(0);
 });
 
-it('cannot throw at someone close, only backs away slowly, and falls to six punches', () => {
+it('cannot throw at someone close, only backs away slowly, and falls to nine punches', () => {
   const m = meadow(), ada = m.join(MID, MID + 1.2), hive = m.hive(true);
   m.run(5, () => { ada.x = hive.x; ada.z = hive.z + HONEY.nearest - 0.6; });
   expect(m.flings).toEqual([]);
