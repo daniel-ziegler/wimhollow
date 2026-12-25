@@ -116,9 +116,9 @@ export class ForestView implements LandView {
     this.moons = moonsIn(land.map);
     this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh);
-    const place = new Uint8Array(tiles * tiles * 2), { hollow, hollowAt, hollowBeyond, stony } = this.wild;
-    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 2] = (hollow?.(x, z) ?? 0) * 255; place[i * 2 + 1] = (stony?.(x, z) ?? 0) * 255; }
-    this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGFormat);
+    const place = new Uint8Array(tiles * tiles * 4), { hollow, hollowAt, hollowBeyond, stony } = this.wild;
+    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4 + 2] = Math.min(1, this.wild.path(x, z) / 4) * 255; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; }
+    this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
     this.place.needsUpdate = true;
     this.hollow = hollowAt ? new HollowThings(hollowAt, hollowBeyond, land.map.scenery, { right: this.right, up: this.up }) : null;
@@ -147,6 +147,7 @@ export class ForestView implements LandView {
   /** Where the sun reaches the ground, for lighting everything else that stands here. */
   get sunMap() { return { texture: this.map, box: this.paint.values.uMapBox.value }; }
 
+  get paintValues() { return this.paint.values; }
   /** For ground that isn't flat. */
   get groundPaint(): THREE.Material { return this.paint.ground; }
 

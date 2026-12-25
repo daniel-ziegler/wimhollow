@@ -7,6 +7,7 @@ import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
 import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
 import { rockPictures, SHORE } from './rocks';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
+import { DIRTS } from './dirts';
 import { STYLE } from './style';
 import { LEAN_UNIT, type Tread } from './tread';
 
@@ -41,6 +42,48 @@ float lively(vec2 p) { float night = uDark*uDark; return night > 0. ? night*smoo
 vec3 shoreGlow(float lively, float shore) { return vec3(.08, .4, .4)*lively*smoothstep(1.3, 0., shore)*.8; }
 /** The sun on the ground, with the uneven edge that the ground's own shade has. */
 float sunny(vec2 p, float early) { return sunOn((p - uMapBox.xy)*uMapBox.zw, early, (ns(p*5.) - .5)*.18, .4, .46); }`;
+
+/** The dirt path concepts. */
+const DIRT = /* glsl */`uniform int uDirt; uniform sampler2D uBlades; uniform vec3 uEarth[6]; uniform float uWay[8];
+const mat2 SPIN = mat2(.8, .6, -.6, .8);
+float cloud(vec2 p) { float s = ns(p)*.5; p = SPIN*p*2.03 + 7.1; s += ns(p)*.25; p = SPIN*p*2.01 + 3.7; s += ns(p)*.15; p = SPIN*p*2.02 + 5.3; return s + ns(p)*.1; }
+/** Tiles to the middle of the path. */
+float middle(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).b*4.; }
+/** Small hollows where the earth has crumbled, in loose groups. 1 is the bottom of one. */
+float scuffs(vec2 q, float some) { float group = smoothstep(.5, .72, cloud(q*vec2(.8, 1.3) + 21.) + (some - .5)*.22);
+  float pit = ns(q*vec2(5.2, 9.) + 3.)*.5 + ns(SPIN*q*vec2(10., 15.) + 11.)*.32 + ns(q*vec2(24., 34.))*.18; return smoothstep(.55, .72, pit + (group - 1.)*.34); }
+/** How far grass has come back, from 0 to 1. */
+float greenAt(vec2 p) {
+  vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)), w = q + (vec2(cloud(q*.9), cloud(q*.9 + 31.)) - .5)*.9; float d = middle(p), dabs = cloud(w*vec2(1., 2.4) + 13.);
+  float edge = d + (cloud(w*.75 + 90.) - .5)*uWay[6] + (dabs - .5)*.35, isle = smoothstep(.5, .74, cloud(w*vec2(.62, .95) + 120.) + (d - 1.)*.12)*uWay[2];
+  float strip = uWay[4] > 0. ? uWay[4]*smoothstep(.62, .05, d + (cloud(w*vec2(.9, 1.4) + 60.) - .5)*.9) : 0.;
+  return max(smoothstep(1.32 - uWay[0], 1.32 + uWay[0]*.55, edge), max(isle*.8, strip*.8)); }
+/** The path itself in rgb, and in a how much of the grass it takes away. */
+vec4 earth(vec2 p, vec3 grass, float stroke) {
+  vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float d = middle(p);
+  if (d > 3.4) return vec4(0.);
+  vec2 w = q + (vec2(cloud(q*.9), cloud(q*.9 + 31.)) - .5)*.9;
+  float wide = cloud(w*vec2(.36, .62) + 3.), dabs = cloud(w*vec2(1., 2.4) + 13.), fine = cloud(q*vec2(3.5, 9.) + 8.);
+  float worn = smoothstep(1.2, .2, d + (dabs - .5)*.8), tone = uWay[5];
+  // Broad washes: paler where feet go, warmer and greener drifts elsewhere, each with a soft but painted edge.
+  vec3 c = uEarth[0]; c = mix(c, uEarth[1], smoothstep(.42, .62, wide*.55 + dabs*.25 + worn*.2)*tone); c = mix(c, uEarth[4], smoothstep(.55, .72, cloud(w*vec2(.5, .8) + 50.))*.55*tone);
+  c = mix(c, uEarth[3], smoothstep(.5, .72, cloud(w*vec2(.42, .95) + 70.) + (1. - worn)*.16)*.5*tone);
+  c *= 1. + ((dabs - .5)*.22 + (fine - .5)*.13)*tone;
+  c = mix(c, uEarth[2], smoothstep(.55, .75, cloud(q*vec2(1.7, 2.8) + 160.))*.42*min(1., uWay[1]*1.5));
+  // Flat stones, mostly under the earth.
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 cell = floor(q/1.25) + vec2(i, j); if (hash(cell + 19.) > uWay[3]) continue;
+    vec2 at = (cell + .2 + .6*vec2(hash(cell), hash(cell + 41.)))*1.25, e = (q - at)*vec2(1., 1.75); float own = hash(cell + 7.), t = own*6.3; e = mat2(cos(t*.1 - .3), sin(t*.1 - .3), -sin(t*.1 - .3), cos(t*.1 - .3))*e;
+    float a = atan(e.y, e.x), big = (.13 + .17*own*own)*(1. + .13*sin(a*2. + t) + .09*sin(a*3. + t*2.)), l = length(e) - big, buried = cloud(q*2.6 + own*30.) - .5 + e.y*1.1;
+    float seen = smoothstep(.02, -.025, l + max(0., buried)*.45); if (middle(at.x*uRight.xz/dot(uRight.xz, uRight.xz) + at.y*uUp.xz/dot(uUp.xz, uUp.xz)) > 1.) continue;
+    c *= 1. - .2*smoothstep(.07, 0., abs(l + .01))*step(e.y, .06); vec3 rock = uEarth[5]*(.93 + .22*smoothstep(-.03, .06, e.y + (dabs - .5)*.12)); c = mix(c, mix(rock, c, .22 + .25*own), seen); }
+  // Crumbled spots: dark toward the light, with a pale lip on the far side.
+  float s = scuffs(q, uWay[1]), lip = scuffs(q + vec2(-.035, .04), uWay[1]), show = smoothstep(1.5, .7, d);
+  c = mix(c, uEarth[2], s*.62*show*min(1., uWay[1]*1.6)); c = mix(c, uEarth[1]*1.1, clamp(lip - s, 0., 1.)*.6*show*min(1., uWay[1]*1.6));
+  // Grass comes back little by little: a green breath over the earth, then thin strokes of it, then all of it.
+  float green = greenAt(p), column = ns(vec2(q.x*24., q.y*2.4))*.6 + ns(vec2(q.x*47. + 5., q.y*4.))*.4 - .5;
+  c = mix(c, mix(uEarth[3], grass, .45 + .4*green), smoothstep(0., .8, green + (dabs - .5)*.25)*.78);
+  float blade = smoothstep(.5, .57, green + stroke*.32 + column*.55 - .06);
+  return vec4(c, 1. - max(blade*smoothstep(.1, .8, green + .15), smoothstep(.86, 1., green))); }`;
 const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime;
 const vec2 WIND = vec2(.86, -.51);
 float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTime*.55, dot(p, vec2(-WIND.y, WIND.x))*.1))); }`;
@@ -82,6 +125,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     /** Rings on the water: where, and how old in seconds. */
     uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector3(0, 0, -1)) },
     ...rockPictures(),
+    uDirt: { value: 0 }, uEarth: { value: DIRTS[1]!.colors.map(vec) }, uWay: { value: [...DIRTS[1]!.way] },
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
     uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
@@ -98,7 +142,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
   u.uStamps.value.premultiplyAlpha = true;
   u.uBlades.value.wrapS = u.uBlades.value.wrapT = THREE.RepeatWrapping;
   const make = (vertexShader: string, fragmentShader: string, leafy: boolean, extra?: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, uniforms: u, vertexShader: COMMON + TURF + VIEW + vertexShader, fragmentShader: `${GRAIN_GLSL}${COMMON}${TURF}${VIEW}${leafy ? STAMP : ''}out vec4 o;${fragmentShader}`,
+    glslVersion: THREE.GLSL3, uniforms: u, vertexShader: COMMON + TURF + VIEW + DIRT + vertexShader, fragmentShader: `${GRAIN_GLSL}${COMMON}${TURF}${VIEW}${DIRT}${leafy ? STAMP : ''}out vec4 o;${fragmentShader}`,
     side: leafy ? THREE.DoubleSide : THREE.FrontSide,
     ...extra,
   });
@@ -106,7 +150,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
   return {
     values: u,
     ground: make(/* glsl */`out vec3 vAt; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uStones[5], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMirror, uMoons[${MOST_MOONS}]; uniform float uMirrored, uMoon;
+      in vec3 vAt; uniform vec3 uGround[9], uStones[5], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMirror, uMoons[${MOST_MOONS}]; uniform float uMirrored, uMoon;
       float rim = 0.;
       const float SLAB = .74;
       vec2 slabAt(vec2 cell) { return (cell + .16 + .68*vec2(hash(cell + 3.), hash(cell + 57.)))*SLAB; }
@@ -164,7 +208,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
         if (hash(cell + 19.) < .5 && ground(at).g > .62) { vec2 d = p - at; d = vec2(dot(d, uRight.xz), dot(d, uUp.xz)); float l = length(d*vec2(.8, 1.05)), rim = length((d - vec2(.025, -.04))*vec2(.8, 1.05));
           dirt = mix(dirt, uGround[6]*.8, smoothstep(big + .012, big, rim)); dirt = mix(dirt, uGround[5], smoothstep(big, big - .012, l)); }
         if (stony(p) > .02) c = slabs(c, p, dusk);
-        c = mix(c, mix(uGround[1], dirt, smoothstep(.475, .495, way)), smoothstep(.44, .455, way));
+        if (uDirt > 0) { vec4 e = earth(p, c, stroke); c = mix(c, e.rgb, e.a); }
+        else c = mix(c, mix(uGround[1], dirt, smoothstep(.475, .495, way)), smoothstep(.44, .455, way));
         c = mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, shore + stroke*.05));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
         o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false, UNMARKED),
@@ -177,6 +222,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
       void main() {
         vec3 at = (modelMatrix*vec4(aPlant.x/65535.*${CHUNK}., 0., aPlant.y/65535.*${CHUNK}., 1.)).xyz; int k = int(aPlant.z)/4, petal = int(aPlant.z) - k*4; float r = aPlant.w/65535., r2 = fract(r*37.);
         bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(.78 + .44*r); vTip = k > 0 ? 1. : r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.; vLeaf = k == 0 ? turf(at.xz, 0.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
+        { float d = middle(at.xz), own = hash(at.xz*7.); if (uDirt == 0 ? d < 1.1 : k > 0 ? d < 1.55 : d < 2.1 && own > pow(greenAt(at.xz), 1.8)*mix(uWay[7], 1., smoothstep(1.4, 2., d))) size *= 0.; else if (uDirt > 0 && k == 0 && d < 1.6) size *= .55 + .35*r2; }
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         // Bodies push plants aside and down. What leans further reaches less high, because stems don't get longer.
@@ -202,14 +248,14 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
         if (vTuft > .5) {
           if (c.a < .15) discard;
           // Beside a dirt path they stay behind its edge, at uneven heights, instead of hanging over it.
-          if (vCard.y < .34 && vCard.y < .14 + .2*hash(floor(vUv*170.).xx + 2.) && ground(vGround).g > .46 && stony(vGround) < .1) discard;
+          if (uDirt == 0 && vCard.y < .34 && vCard.y < .14 + .2*hash(floor(vUv*170.).xx + 2.) && ground(vGround).g > .46 && stony(vGround) < .1) discard;
           c.rgb = vLeaf*(vTip == 1. || vCard.y > .2 + .25*hash(floor(vUv*300.).xx) ? vTip : 1.);
         } else if (vFootCell.x >= 0. && vFoot.y < 1.) {
           if (abs(vFoot.x - .5) < .5) foot = inked((vFootCell + vec2(vFoot.x, 1. - vFoot.y)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.), vec3(1., 0., 0.), vec3(0., 1., 0.));
           // The ground's color is only worked out where it shows.
           float rise = c.a < .15 ? 0. : (1. - petal)*(.38*step(vFoot.z, .1 + .1*hash(floor(vUv*230.).xx)) + .3*step(vFoot.z, .06 + .05*hash(floor(vUv*230.).xx + 5.)));
           if (foot.a > .15 || rise > 0.) {
-            g = ground(vGround); bool dusk = hollow(vGround) > .5; vec3 turfy = turf(vGround, 0.); soil = mix(turfy, uGround[dusk ? 7 : 2], smoothstep(.5, .56, g.b)*.75); soil = mix(soil, uGround[0], smoothstep(.44, .46, g.g)); soil = mix(soil, uGround[dusk ? 8 : 3], smoothstep(.2, .17, g.a*8. - 4.));
+            g = ground(vGround); bool dusk = hollow(vGround) > .5; vec3 turfy = turf(vGround, 0.); soil = mix(turfy, uGround[dusk ? 7 : 2], smoothstep(.5, .56, g.b)*.75); if (uDirt > 0) { vec4 e = earth(vGround, soil, 0.); soil = mix(soil, e.rgb, e.a); } else soil = mix(soil, uGround[0], smoothstep(.44, .46, g.g)); soil = mix(soil, uGround[dusk ? 8 : 3], smoothstep(.2, .17, g.a*8. - 4.));
             // Its own color rises into the stems, up to an uneven edge.
             c.rgb = mix(c.rgb, soil*.72, rise); foot.rgb = turfy*foot.r + soil*foot.g;
             // Nothing grows on the stones of a path.
