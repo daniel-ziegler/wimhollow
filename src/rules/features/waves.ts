@@ -31,7 +31,7 @@ export const countOf = (count: Count) => IMP_KIND_IDS.flatMap(k => (count[k] ? [
 /** It has made up its mind, so it gets no new goal. */
 const busy = (imp: Imp) => imp.state === 'wind' || imp.state === 'pounce';
 /** Who comes in each wave for one player, and how many more imps in each for everyone else who is near. They never get tougher. */
-export const WAVES: readonly Count[] = [{ imp: 3 }, { imp: 2, cub: 1, hive: 1 }, { imp: 2, cub: 2, hive: 2 }];
+export const WAVES: readonly Count[] = [{ imp: 2 }, { imp: 2, cub: 1, hive: 1 }, { imp: 2, cub: 1, hive: 2 }];
 export const EACH_MORE = 1;
 /** Who is this close to the first wall counts, in tiles. */
 const NEAR = 30;

@@ -80,7 +80,7 @@ describe('the attack on the base', () => {
     m.put('gem_plant', MID, MID); m.put('floor', MID + 2.5, MID + 0.5); m.run(5);
     expect(m.news).toEqual([]);
     m.put('wall', MID + 1.5, MID + 0.5); m.run(0.1);
-    expect(m.last('attack')).toMatchObject({ wave: 1, waves: 3, left: { imp: 3 }, seconds: 60 });
+    expect(m.last('attack')).toMatchObject({ wave: 1, waves: 3, left: WAVES[0], seconds: 60 });
     const ben = m.join('Ben');
     expect(m.news.at(-1)).toMatchObject({ to: ben, m: { t: 'attack', wave: 1 } });
     m.run(59.5);
