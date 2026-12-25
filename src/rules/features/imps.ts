@@ -1,32 +1,18 @@
-// Thistle imps: how they wander, chase, pounce and get hurt. combat.ts runs them, and other features can call spawnImp().
+// Imps and other small enemies: how they wander, chase, pounce and get hurt. combat.ts runs them, and other features
+// can call spawnFoe(). Each kind has its numbers, and behavior of its own, in kinds/. Imps were first, so "imp" here means any kind.
 // They live only in memory, because they move all the time. After a restart there are new ones.
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
+import { kindOf, type ImpKind } from './kinds';
 import { GARDENS, reachOf } from './puzzle-board';
 
-/** From the combat prototype. Distances are in tiles, times in milliseconds, speeds in tiles per second. */
-export const IMP = {
-  /** radius: how much room it takes. target: how wide it is for weapons, which is more, so that a near miss still hits. */
-  hp: 18, radius: 0.36, target: 0.6, speed: 2.5, stroll: 1,
-  /** It leaves people alone until one hits it. Then it goes for them until they are this far away or knocked out. */
-  lose: 9,
-  sprout: 750,
-  /** It crouches for `wind`, stops turning for the last `lock` of it, then jumps `leap` tiles. */
-  range: 2.15, wind: 720, lock: 200, pounce: 270, leap: 2.7, tired: 850, bite: 0.6,
-  /** What a pounce takes from someone's health. */
-  damage: 20,
-  hurt: 520, dead: 700,
-  /** This many hits in a row make it mad: it is thrown back, then pounces and nothing stops it. */
-  temper: 3, madPush: 7, killPush: 7,
-  /** How many may pounce at the same person at once. */
-  together: 2,
-} as const;
+export { IMP } from './kinds/imp';
 
 /** The browser gets the place in this list, so add new ones at the end. */
-export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead'] as const;
+export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
 
 /** What a feature can tell an imp to do. */
@@ -48,6 +34,7 @@ export interface ImpOrders {
 
 export interface Imp {
   readonly id: number;
+  readonly kind: ImpKind;
   x: number; z: number; facing: number;
   vx: number; vz: number;
   hp: number;
@@ -56,7 +43,7 @@ export interface Imp {
   since: number;
   /** Which way it pounces. */
   dir: number;
-  /** Who hit it last, by player id. null: nobody, so it goes for its goal or wanders. */
+  /** Who it goes for, by player id: whoever hit it last, or someone it saw. null: nobody, so it goes for its goal or wanders. */
   target: number | null;
   /** Hits taken since it last got its breath back. */
   row: number;
@@ -69,6 +56,8 @@ export interface Imp {
   home: { x: number; z: number };
   stroll: { x: number; z: number; until: number };
   readonly orders: ImpOrders | null;
+  /** For its kind's own think() to keep numbers in. */
+  readonly memory: Record<string, number>;
   /** Everyone who hit it, by adventure.key(). Each of them can get a tuft. */
   readonly hitBy: Set<string>;
   /** Where it was lately, to judge a punch by what that player saw. */
@@ -90,6 +79,8 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
   [...things].flatMap(t => { const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
 const KEEP_TRAIL = 700;
+/** How far to each side of straight ahead someone sees, in radians. */
+const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
 export const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -100,19 +91,23 @@ export class Imps {
   private next = 1;
   private gardens: GardenSpot[] = [];
 
-  /** mayFight: whether an imp may go after someone. bite: a pounce reached someone. */
-  constructor(private readonly adventure: Adventure, private readonly mayFight: (p: Player) => boolean, private readonly bite: (p: Player, imp: Imp) => void) {}
+  /** mayFight: whether an imp may go after someone. bite: a pounce reached someone. hurt: an attack of a kind's own did. facing: which way someone looks. */
+  constructor(
+    private readonly adventure: Adventure, private readonly mayFight: (p: Player) => boolean, private readonly bite: (p: Player, imp: Imp) => void,
+    private readonly hurt: (p: Player, damage: number, dir: number, push?: number) => boolean,
+    private readonly facing: (p: Player) => number,
+  ) {}
 
   private canFight(p: Player) { return this.mayFight(p) && !this.atGarden(p); }
   /** Whether a place is so close to a fence puzzle that imps stay away from it. */
   atGarden(at: { x: number; z: number }) { return gardenAt(this.gardens, at) !== null; }
 
-  spawn(x: number, z: number, orders: ImpOrders | null): Imp | null {
+  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp'): Imp | null {
     const { land, now } = this.adventure;
     if (!land.isFree(x, z)) return null;
     const imp: Imp = {
-      id: this.next++, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: IMP.hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, stroll: { x, z, until: 0 }, orders, hitBy: new Set(), trail: [],
+      id: this.next++, kind, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: kindOf({ kind }).hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
+      home: { x, z }, stroll: { x, z, until: 0 }, orders, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
@@ -129,11 +124,12 @@ export class Imps {
 
   /** Someone hit it. `angle` is the way it is pushed. */
   strike(imp: Imp, angle: number, hit: { damage: number; push: number }) {
+    const own = kindOf(imp);
     imp.hp = Math.max(0, imp.hp - hit.damage);
     imp.row++;
-    const dead = imp.hp === 0, maddened = imp.row >= IMP.temper;
+    const dead = imp.hp === 0, maddened = imp.row >= own.temper;
     const tough = !dead && imp.mad && (imp.state === 'hurt' || imp.state === 'wind' || imp.state === 'pounce');
-    const push = dead ? IMP.killPush : tough ? 1 : maddened ? Math.max(hit.push, IMP.madPush) : hit.push;
+    const push = dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
     if (tough) return;
     imp.facing = angle + Math.PI;
@@ -155,20 +151,31 @@ export class Imps {
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();
-      if (imp.state === 'dead' && now - imp.since > IMP.dead) this.all.delete(imp.id);
+      if (imp.state === 'dead' && now - imp.since > kindOf(imp).dead) this.all.delete(imp.id);
     }
   }
 
   private think(imp: Imp) {
-    const { now } = this.adventure, t = now - imp.since;
+    const { now } = this.adventure, t = now - imp.since, own = kindOf(imp);
     const slow = (rate: number) => { const k = Math.exp(-rate * STEP); imp.vx *= k; imp.vz *= k; };
     const go = (speed: number, angle: number) => { const k = Math.min(1, STEP * 9); imp.vx += (Math.sin(angle) * speed - imp.vx) * k; imp.vz += (Math.cos(angle) * speed - imp.vz) * k; };
     const turn = (angle: number, rate: number) => { imp.facing += wrap(angle - imp.facing) * Math.min(1, STEP * rate); };
     const to = (at: { x: number; z: number }) => Math.atan2(at.x - imp.x, at.z - imp.z);
     const goal = imp.orders?.goal ?? null;
+    if (own.sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
+      imp.target = this.prey(imp, own.sight)?.id ?? null;
+      if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
+    }
+    if (own.think && imp.state !== 'sprout' && imp.state !== 'hurt' && imp.state !== 'dead') {
+      const { adventure } = this, seen = this.target(imp), who = seen && far(imp, seen) <= own.lose ? seen : null;
+      if (own.think(imp, {
+        adventure, t, who, goal, go, slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
+        may: p => this.canFight(p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, hurt: (p, damage, push) => this.hurt(p, damage, to(p), push),
+      })) return;
+    }
 
     switch (imp.state) {
-      case 'sprout': slow(9); if (t >= IMP.sprout) this.set(imp, goal ? 'chase' : 'idle'); break;
+      case 'sprout': slow(9); if (t >= own.sprout) this.set(imp, goal ? 'chase' : 'idle'); break;
       case 'idle': {
         // It strolls a little, stops, and strolls on, never far from where it grew.
         if (now >= imp.stroll.until) {
@@ -176,47 +183,48 @@ export class Imps {
           const to = { x: imp.home.x + Math.sin(a) * r, z: imp.home.z + Math.cos(a) * r };
           imp.stroll = { ...(this.atGarden(to) ? { x: imp.x, z: imp.z } : to), until: now + 3000 + this.adventure.random() * 4000 };
         }
-        if (far(imp, imp.stroll) > 0.3 && imp.stroll.until - now > 1500) { turn(to(imp.stroll), 6); go(IMP.stroll, imp.facing); } else slow(8);
+        if (far(imp, imp.stroll) > 0.3 && imp.stroll.until - now > 1500) { turn(to(imp.stroll), 6); go(own.stroll, imp.facing); } else slow(8);
         break;
       }
       case 'chase': {
         let who = this.target(imp);
-        if (who && far(imp, who) > IMP.lose) who = null;
+        if (who && far(imp, who) > own.lose) who = null;
         imp.target = who?.id ?? null;
-        if (!who && !goal) { imp.home = { x: imp.x, z: imp.z }; this.set(imp, 'idle'); break; }
+        // One that hunts goes back to where it grew, or it would end up living where people do.
+        if (!who && !goal) { if (!own.sight) imp.home = { x: imp.x, z: imp.z }; this.set(imp, 'idle'); break; }
         const via = who && (imp.orders?.around?.(imp, who) ?? null);
-        const at = via ?? who ?? goal!, gap = far(imp, at), reach = via ? via.reach : who ? IMP.range : imp.orders!.reach ?? 1.6;
+        const at = via ?? who ?? goal!, gap = far(imp, at), reach = via ? via.reach : who ? own.range : imp.orders!.reach ?? 1.6;
         if (gap < 0.15) { slow(12); break; }
         turn(this.around(imp, to(at), gap), 9);
-        const crowd = who && !via ? [...this.all.values()].filter(o => o !== imp && o.target === who.id && (o.state === 'wind' || o.state === 'pounce')).length : 0;
+        const crowd = who && !via ? [...this.all.values()].filter(o => o !== imp && o.kind === imp.kind && o.target === who.id && (o.state === 'wind' || o.state === 'pounce')).length : 0;
         if (gap < reach && t > 300) {
-          if (crowd < IMP.together) { imp.dir = to(at); imp.barrier = via; this.set(imp, 'wind'); break; }
+          if (crowd < own.together) { imp.dir = to(at); imp.barrier = via; this.set(imp, 'wind'); break; }
           go(gap < reach * 0.8 ? -1 : 0, imp.facing); // waits for its turn
-        } else go(IMP.speed, imp.facing);
+        } else go(own.speed, imp.facing);
         break;
       }
       case 'wind': {
         slow(12);
         const at = imp.barrier ?? this.target(imp) ?? goal;
-        if (at && t < IMP.wind - IMP.lock) imp.dir += wrap(to(at) - imp.dir) * Math.min(1, STEP * 10);
+        if (at && t < own.wind - own.lock) imp.dir += wrap(to(at) - imp.dir) * Math.min(1, STEP * 10);
         imp.facing = imp.dir;
-        if (t >= IMP.wind) { imp.bitten = false; this.set(imp, 'pounce'); }
+        if (t >= own.wind) { imp.bitten = false; this.set(imp, 'pounce'); }
         break;
       }
       case 'pounce': {
-        if (t >= IMP.pounce) { imp.vx *= 0.3; imp.vz *= 0.3; this.set(imp, 'tired'); break; }
-        const speed = IMP.leap / (IMP.pounce / 1000);
+        if (t >= own.pounce) { imp.vx *= 0.3; imp.vz *= 0.3; this.set(imp, 'tired'); break; }
+        const speed = own.leap / (own.pounce / 1000);
         imp.vx = Math.sin(imp.dir) * speed; imp.vz = Math.cos(imp.dir) * speed;
         if (imp.bitten) break;
         if (imp.barrier && this.passes(imp, imp.barrier, 1)) { imp.bitten = true; imp.orders?.bite?.(imp); break; }
-        for (const p of this.adventure.players.values()) if (this.canFight(p) && this.passes(imp, p, IMP.bite) && this.sees(imp, p)) { imp.bitten = true; this.bite(p, imp); }
+        for (const p of this.adventure.players.values()) if (this.canFight(p) && this.passes(imp, p, own.bite) && this.sees(imp, p)) { imp.bitten = true; this.bite(p, imp); }
         if (!imp.bitten && !imp.barrier && imp.target === null && goal && this.passes(imp, goal, 1)) { imp.bitten = true; imp.orders!.bite?.(imp); }
         break;
       }
-      case 'tired': slow(9); imp.row = 0; imp.mad = false; if (t >= IMP.tired) this.set(imp, 'chase'); break;
+      case 'tired': slow(9); imp.row = 0; imp.mad = false; if (t >= own.tired) this.set(imp, 'chase'); break;
       case 'hurt': {
         slow(6.5);
-        if (t < IMP.hurt) break;
+        if (t < own.hurt) break;
         const at = this.target(imp);
         if (imp.mad && at) { imp.dir = to(at); this.set(imp, 'wind'); } else this.set(imp, 'chase');
         break;
@@ -238,6 +246,13 @@ export class Imps {
     return true;
   }
 
+  /** The nearest person it can see and may go for. */
+  private prey(imp: Imp, sight: number): Player | null {
+    let best: Player | null = null;
+    for (const p of this.adventure.players.values()) { const gap = far(imp, p); if (gap < sight && this.canFight(p) && this.sees(imp, p)) { best = p; sight = gap; } }
+    return best;
+  }
+
   private target(imp: Imp): Player | null {
     const who = imp.target === null ? undefined : this.adventure.players.get(imp.target);
     return who && this.canFight(who) ? who : null;
@@ -246,11 +261,17 @@ export class Imps {
   /** Moves by the same rules as people, so trees, water and walls stop it. */
   private move(imp: Imp, dx: number, dz: number) {
     const parts = Math.ceil(Math.hypot(dx, dz) / STRIDE - 1e-9), body = { x: imp.x, z: imp.z, facing: 0 };
+    const { land } = this.adventure, over = kindOf(imp).overWalls;
+    const step = (sx: number, sz: number) => {
+      if (!over) { land.walk(body, { dx: sx / STRIDE, dz: sz / STRIDE }); return; }
+      const free = (x: number, z: number) => land.isFree(x, z, PLAYER_RADIUS, false), { x, z } = body;
+      if (free(x + sx, z + sz)) { body.x += sx; body.z += sz; } else if (free(x + sx, z)) body.x += sx; else if (free(x, z + sz)) body.z += sz;
+    };
     for (let i = 0; i < parts; i++) {
-      this.adventure.land.walk(body, { dx: dx / parts / STRIDE, dz: dz / parts / STRIDE });
+      step(dx / parts, dz / parts);
       for (const g of this.gardens) {
         const gap = far(body, g), out = Math.min(STRIDE, g.reach + this.room(imp) - gap);
-        if (out > 0 && gap > 1e-6) this.adventure.land.walk(body, { dx: (body.x - g.x) / gap * out / STRIDE, dz: (body.z - g.z) / gap * out / STRIDE });
+        if (out > 0 && gap > 1e-6) step((body.x - g.x) / gap * out, (body.z - g.z) / gap * out);
       }
     }
     imp.x = body.x; imp.z = body.z;
@@ -267,11 +288,12 @@ export class Imps {
   }
   /** Steps out of people and other imps. Only imps are moved, because a browser moves its own player. */
   private giveWay(imp: Imp) {
+    const { radius } = kindOf(imp);
     const clear = (at: { x: number; z: number }, need: number, share: number) => {
       const dx = imp.x - at.x, dz = imp.z - at.z, gap = Math.hypot(dx, dz);
       if (gap < need && gap > 1e-6) this.move(imp, dx / gap * (need - gap) * share, dz / gap * (need - gap) * share);
     };
-    for (const p of this.adventure.players.values()) clear(p, PLAYER_RADIUS + IMP.radius, 1);
-    for (const other of this.all.values()) if (other !== imp && other.state !== 'dead') clear(other, IMP.radius * 2, 0.5);
+    for (const p of this.adventure.players.values()) clear(p, PLAYER_RADIUS + radius, 1);
+    for (const other of this.all.values()) if (other !== imp && other.state !== 'dead') clear(other, radius + kindOf(other).radius, 0.5);
   }
 }

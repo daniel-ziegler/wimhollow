@@ -114,7 +114,7 @@ export class World {
       const wanted = player.queue.length > 6 ? 3 : player.queue.length > STEPS_PER_MESSAGE ? 2 : 1;
       let took = 0;
       while (took < wanted && player.queue.length && player.credit >= 1) {
-        this.land.walk(player, this.allowed(player, player.queue.shift()!));
+        this.land.stride(player, this.allowed(player, player.queue.shift()!));
         player.credit--;
         took++;
       }

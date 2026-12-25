@@ -31,6 +31,9 @@ export class WildSave {
 
   fell(id: number) { this.db.run('INSERT OR IGNORE INTO wild_felled (id) VALUES (?)', id); }
 
+  /** Only for move-land.ts: what stood in a place that is somewhere else now. */
+  regrow(id: number) { this.db.run('DELETE FROM wild_felled WHERE id = ?', id); }
+
   clear(chunks: readonly Cleared[]) {
     for (const [chunk, low, high] of chunks)
       this.db.run('INSERT INTO wild_cleared (chunk, low, high) VALUES (?, ?, ?) ON CONFLICT (chunk) DO UPDATE SET low = excluded.low, high = excluded.high', chunk, low, high);

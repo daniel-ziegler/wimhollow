@@ -1,7 +1,9 @@
 // The bar of nine items, the full-screen bag with its recipes, and the list of what you still gather for the recipes you chose.
 import { arrange, EMPTY_BAR, MOST_CHOSEN, SLOTS, type Bar, type Packed } from '../../../rules/features/bag';
-import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { Leaves, star } from '../leaves';
 import { picture, SATCHEL } from '../pictures';
+import { RecipeCard, sign, spray } from '../recipe-card';
 import './bag.css';
 import { DEV, side, type StartScreen } from './screen';
 
@@ -19,13 +21,16 @@ const isGroup = (value: unknown): value is Group => typeof value === 'string' &&
 const POCKETS = 24, RECIPE_POCKETS = 10;
 /** How far a press moves before it is a drag, in pixels. */
 const DRAG = 7;
+/** How long a chest gets to open before the card of its recipe comes up, and how long after closing something else, in milliseconds. */
+const CARD_AFTER_MS = 1100, CARD_NEXT_MS = 350;
+const HALO = `<svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(16, 98, 80)}" fill="#ffdf86" stroke="#1d1830" stroke-width="2.5" stroke-linejoin="round"/><polygon points="${star(16, 84, 69)}" fill="#fff3c0"/></svg>`;
+const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#59b3a4"/></svg>`;
 
 export const bag: StartScreen = app => {
   const { game } = app, hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; hud.append(e); return e; };
   const hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), pack = make('bag'), ghost = make('dragged');
   satchel.type = 'button'; satchel.setAttribute('aria-label', 'Open the bag');
-  satchel.innerHTML = `<img src="${SATCHEL}" alt="" draggable="false"><kbd>I</kbd>`;
   pack.hidden = ghost.hidden = true;
   pack.setAttribute('role', 'dialog'); pack.setAttribute('aria-label', 'Your bag');
 
@@ -45,7 +50,37 @@ export const bag: StartScreen = app => {
   /** Tapped, and waiting for a tap on a slot. from is its slot if it came from the bar. */
   let picked: { item: ItemId; from: number | null } | null = null;
   let drag: { item: ItemId; from: number | null; id: number; x: number; y: number; moving: boolean } | null = null;
+  /** Whether the new recipes were on screen since the bag opened, and whether it is opening on them right now. */
+  let looked = false, arriving = false;
   let touch = matchMedia('(pointer: coarse)').matches, swallow = false;
+
+  // ---- new recipes ----
+  /** The recipes you have looked at in the bag. null until the rules said which. */
+  let old: ReadonlySet<RecipeId> | null = null;
+  /** Every recipe that was known when this was last drawn, and the ones whose card still has to come up. */
+  let known = new Set<RecipeId>(), cards: RecipeId[] = [], cardAt = 0;
+  const leaves = new Leaves(), card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); cardAt = performance.now() + CARD_NEXT_MS; draw(); });
+  hud.append(card.element, leaves.front);
+  /** Not the ones whose card is still to come. */
+  const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
+  /** Whether something else fills the screen. */
+  const busy = () => open || document.body.classList.contains('at-garden') || document.querySelector('#bench:not([hidden])') !== null;
+  const bringUp = (id: RecipeId, after: number) => { cards.push(id); cardAt = performance.now() + after; };
+  if (DEV) {
+    const again = document.createElement('button');
+    let turn = 0;
+    again.type = 'button'; again.textContent = 'Unlock a recipe';
+    // One you know already is only shown as new again, in this browser.
+    again.addEventListener('click', () => {
+      const id = RECIPE_IDS[turn++ % RECIPE_IDS.length]!;
+      again.blur();
+      if (card.open || cards.length) return;
+      if (!game.recipes.has(id)) { app.ask('testing', { learn: id }); return; }
+      old = new Set([...(old ?? [])].filter(other => other !== id));
+      bringUp(id, 0); draw();
+    });
+    side().append(again);
+  }
 
   // ---- drawing ----
   const drawn = new Map<HTMLElement, string>();
@@ -80,10 +115,10 @@ export const bag: StartScreen = app => {
       }).join('')}${empty(mine.length, POCKETS)}</div></section>`;
   }
   function recipes() {
-    const known = [...game.recipes];
+    const isNew = fresh(), known = [...isNew, ...[...game.recipes].filter(id => !isNew.includes(id))];
     return `<section class="recipes"><h2>Recipes</h2><div class="pockets">${known.map(id => {
-      const { makes } = RECIPES[id], on = chosen.includes(id);
-      return `<button type="button" class="pocket ${on ? 'chosen' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-pressed="${on}">${picture(makes, true)}<span>${ITEMS[makes].name}</span>${on ? '<em>Selected</em>' : ''}</button>`;
+      const { makes } = RECIPES[id], on = chosen.includes(id), mark = isNew.includes(id);
+      return `<button type="button" class="pocket ${on ? 'chosen' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-pressed="${on}">${mark ? GLOW : ''}${picture(makes, true)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Selected</em>' : ''}</button>`;
     }).join('')}${empty(known.length, RECIPE_POCKETS)}</div></section>`;
   }
   const hint = () => note || (picked ? `Choose a slot for ${ITEMS[picked.item].name}.`
@@ -93,15 +128,20 @@ export const bag: StartScreen = app => {
   function draw() {
     if (drag?.moving) return; // The finger is on something that this would replace.
     put(hotbar, open ? '' : slots());
+    const isNew = fresh().length;
+    satchel.classList.toggle('has-new', isNew > 0);
+    satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');
+    put(satchel, `${isNew ? HALO : ''}<img src="${SATCHEL}" alt="" draggable="false"><kbd>I</kbd>${isNew ? sign(isNew) : ''}`);
     put(tracks, chosen.filter(id => game.recipes.has(id)).map(id => `<section class="${holds(game.bag, RECIPES[id].needs) ? 'ready' : ''}"><h2>${picture(RECIPES[id].makes, true)}${ITEMS[RECIPES[id].makes].name}</h2><ul>${needs(id)}</ul></section>`).join(''));
     if (!open) return;
-    put(pack, `<div class="tabs" role="tablist">${(['items', 'recipes'] as const).map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${id === 'items' ? 'Items' : 'Recipes'}</button>`).join('')}</div>
+    if (page === 'recipes') looked = true;
+    put(pack, `<div class="tabs" role="tablist">${(['items', 'recipes'] as const).map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${id === 'items' ? 'Items' : `Recipes${isNew ? sign(isNew) : ''}`}</button>`).join('')}</div>
       <button type="button" class="shut" data-at="shut" data-shut aria-label="Close the bag">${CROSS}</button>
       <div class="lining">${slots()}<div class="page">${page === 'items' ? items() : recipes()}<p class="hint" role="status">${hint()}</p></div></div><aside hidden></aside>`);
-    card();
+    point();
   }
   /** What the recipe under the pointer needs. */
-  function card() {
+  function point() {
     // Not part of the page's HTML, so that pointing at a recipe doesn't replace what you are about to click.
     for (const p of pack.querySelectorAll<HTMLElement>('[data-recipe]')) p.classList.toggle('shown', p.dataset.recipe === shown);
     const aside = pack.querySelector('aside'), pocket = shown && page === 'recipes' ? pack.querySelector(`[data-recipe="${shown}"]`) : null;
@@ -111,7 +151,7 @@ export const bag: StartScreen = app => {
     const on = chosen.includes(shown);
     aside.innerHTML = `<h2>${ITEMS[RECIPES[shown].makes].name}</h2><ul>${needs(shown)}</ul>${touch ? `<button type="button" data-at="choose" data-choose="${shown}">${on ? 'Stop gathering' : 'Select'}</button>` : `<p>${on ? 'Selected. Click again to clear it.' : 'Click to select this recipe.'}</p>`}`;
     aside.classList.toggle('touch', touch);
-    const at = pocket.getBoundingClientRect(), wide = aside.offsetWidth, tall = aside.offsetHeight, gap = 16;
+    const at = pocket.getBoundingClientRect(), wide = aside.offsetWidth, tall = aside.offsetHeight, gap = pocket.classList.contains('new') ? 40 : 16;
     const right = at.right + gap + wide < innerWidth, left = at.left - gap - wide > 0;
     aside.classList.toggle('left', !right && left); aside.classList.toggle('below', !right && !left);
     aside.style.left = `${right ? at.right + gap : left ? at.left - gap - wide : (innerWidth - wide) / 2}px`;
@@ -121,11 +161,18 @@ export const bag: StartScreen = app => {
   // ---- doing ----
   function show(value: boolean) {
     if (open === value) return;
+    const isNew = fresh();
+    if (!value && looked && isNew.length) { old = new Set([...old!, ...isNew]); app.ask('bag', { old: isNew }); }
+    looked = false; arriving = value && isNew.length > 0;
+    if (arriving) page = 'recipes';
+    satchel.classList.remove('landed');
     open = value; picked = null; shown = null; note = ''; drop();
     pack.hidden = !open;
     // Nothing behind the bag can be reached with the Tab key.
-    for (const other of hud.children) if (other !== pack && other !== ghost) (other as HTMLElement).inert = open;
+    for (const other of hud.children) if (other !== pack && other !== ghost && other !== leaves.front) (other as HTMLElement).inert = open;
     draw();
+    arriving = false;
+    if (open) for (const pocket of pack.querySelectorAll('.pocket.new')) { const { left, top, width, height } = pocket.getBoundingClientRect(); leaves.burst(left + width / 2, top + height / 2, { count: 26, speed: 900, unit: width / 300, from: 110, seconds: 1.7 }); }
     if (open) pack.querySelector<HTMLElement>('.shut')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur();
   }
   function move(item: ItemId | null, slot: number, swap = false) {
@@ -173,14 +220,14 @@ export const bag: StartScreen = app => {
     } else { picked = null; if (touch) shown = null; }
     draw();
   });
-  const point = (e: Event) => {
+  const over = (e: Event) => {
     if (page !== 'recipes' || (touch && e.type === 'pointerover')) return;
     const id = (e.target as Element).closest<HTMLElement>('[data-recipe]')?.dataset.recipe, now = isRecipeId(id) ? id : null;
-    if (now !== shown) { shown = now; card(); }
+    if (now !== shown) { shown = now; point(); }
   };
-  pack.addEventListener('pointerover', point);
-  pack.addEventListener('focusin', e => { if (!touch && (e.target as Element).matches(':focus-visible')) point(e); });
-  addEventListener('resize', () => { if (open) card(); });
+  pack.addEventListener('pointerover', over);
+  pack.addEventListener('focusin', e => { if (!touch && (e.target as Element).matches(':focus-visible')) over(e); });
+  addEventListener('resize', () => { if (open) point(); });
 
   // Dragging, for a mouse and a finger alike.
   pack.addEventListener('pointerdown', e => {
@@ -220,8 +267,9 @@ export const bag: StartScreen = app => {
   addEventListener('keydown', e => { if (open && !/^(KeyI|Escape|Digit[1-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation(); }, true);
 
   return {
-    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; app.hold(null); show(false); },
+    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; old = null; known = new Set(game.recipes); cards = []; card.hide(); app.hold(null); show(false); },
     changed() {
+      for (const id of game.recipes) if (!known.has(id)) { known.add(id); bringUp(id, CARD_AFTER_MS); }
       const item = hand === null ? null : bar[hand] ?? null;
       // Used up, or put away with Escape.
       if (!item || !count(item) || (itemInfo(item).use && app.aimed !== item)) hand = null;
@@ -229,7 +277,21 @@ export const bag: StartScreen = app => {
       if (picked && !count(picked.item) && picked.from === null) picked = null;
       draw();
     },
-    news(news) { if ('bar' in (news as object)) { ({ bar, chosen } = news as Packed); draw(); } },
+    news(news) {
+      if (!('bar' in (news as object))) return;
+      const packed = news as Packed;
+      ({ bar, chosen } = packed);
+      old = new Set(packed.old);
+      draw();
+    },
+    frame(now, elapsed) {
+      const seconds = Math.min(0.05, elapsed / 1000);
+      if (cards.length && !card.open) {
+        if (busy()) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
+        else if (now >= cardAt) card.show(cards.shift()!);
+      }
+      card.frame(seconds); leaves.frame(seconds);
+    },
     key(code) {
       if (code === 'KeyI') { show(!open); return true; }
       if (code === 'Escape' && open) { show(false); return true; }

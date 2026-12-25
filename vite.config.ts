@@ -44,6 +44,7 @@ const versionFile: Plugin = {
 // SHOW=hog begins next to a thistlehog.
 // AT says where you begin, such as AT=96,90.
 // DEV=1 also shows what ?dev shows in the game.
+// With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
