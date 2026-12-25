@@ -3,7 +3,8 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; overscroll-behavior: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
-#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+/* Under the names lies a soft tone over the whole picture: warm light from the upper left, and slightly darker edges. */
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; background: radial-gradient(circle at 18% 8%, rgb(255 236 170 / .10), transparent 55%), radial-gradient(ellipse at center, transparent 62%, rgb(12 34 58 / .16) 115%); }
 #labels span { position: absolute; left: 0; top: 0; padding: .05rem .5rem; border-radius: 1rem; background: rgb(29 24 48 / .62); font-size: .82rem; font-weight: 600; white-space: nowrap; }
 #labels .you { background: rgb(255 243 192 / .92); color: #1d1830; }
 
