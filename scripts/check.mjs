@@ -6,10 +6,10 @@ const SAVES = /^src\/(server\/|rules\/lands\.ts)/;
 
 function touchesSaves() {
   try {
-    const base = execSync('git merge-base HEAD origin/main', { encoding: 'utf8' }).trim();
+    const base = execSync('git merge-base HEAD origin/prototype', { encoding: 'utf8' }).trim();
     return execSync(`git diff --name-only ${base}`, { encoding: 'utf8' }).split('\n').some(file => SAVES.test(file));
   } catch {
-    return true; // Without a main to compare with, better to test them.
+    return true; // Without a prototype branch to compare with, better to test them.
   }
 }
 
