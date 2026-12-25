@@ -14,6 +14,8 @@ Checked against Cloudflare's documentation in December 2026. Their screens may h
 4. In the Worker, open **Settings**, then **Variables and Secrets**, and choose **Add**. Type: **Secret**. Name: `FAMILY_CODE`. Value: at least 12 characters. Four random words are easy to say aloud and hard to guess. Choose **Deploy**.
 5. Open the `workers.dev` address that Cloudflare shows, and enter the code.
 
+**Join link.** Add `/?code=` and the family code to the address, like `https://wimhollow.example.workers.dev/?code=four-random-words-here`. Whoever opens it only needs to enter a name. The page takes the code out of the address bar at once, but the link itself lets anyone in, so share it as carefully as the code.
+
 From then on, merging to `main` updates the live game. Everyone reconnects by themselves within a few seconds.
 
 **Who opens it first matters a little.** Cloudflare keeps the world near the first person who joins, and doesn't move it later.
