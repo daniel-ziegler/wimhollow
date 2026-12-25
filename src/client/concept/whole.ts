@@ -83,30 +83,35 @@ export function growWhole(o: Oak, blobs: readonly Blob[]) {
   return shape;
 }
 
-/** The ground around the foot, which swells up against the bark so that the roots come out of it. */
+/** The soil that the roots push up around the foot, and the grass that grows on its slope. */
 export function growMound(o: Oak) {
-  const SIDES = 112, RINGS = 12, IN = 0.22, OUT = 0.5, at: number[] = [], calm: number[] = [], index: number[] = [];
+  const SIDES = 144, RINGS = 26, IN = 0.2, OUT = 0.6, at: number[] = [], calm: number[] = [], uv: number[] = [], index: number[] = [];
+  const foot = (a: number) => wideAt(o, 0.17, a), around = Array.from({ length: 72 }, (_, i) => foot((i / 72) * Math.PI * 2));
+  /** How far out the heap goes: a rounder shape than the roots, so that it doesn't look like a star. */
+  const reach = (a: number) => { let sum = 0, all = 0; around.forEach((w, i) => { const b = (i / 72) * Math.PI * 2, n = Math.exp(4 * (Math.cos(a - b) - 1)); sum += w * n; all += n; }); return Math.max(foot(a) + 0.3, sum / all + OUT + 0.05 * Math.sin(a * 5 + 1) + 0.04 * Math.sin(a * 8)); };
+  /** Highest just outside the bark, and lumpy, with the lumps gone where it runs out into the ground. */
+  const highAt = (a: number, off: number) => {
+    const wide = reach(a) - foot(a), r = foot(a) + off, x = Math.cos(a) * r, z = Math.sin(a) * r, down = Math.min(1, Math.max(0, (off - 0.05) / (wide - 0.05))), slope = (1 - down) ** 2 * (1 + 0.9 * down);
+    const lumps = 0.042 * Math.sin(x * 9.1 + 1.3) * Math.sin(z * 8.3 + 0.4) + 0.02 * Math.sin(x * 17 + z * 6) * Math.sin(z * 15 - x * 5 + 2), uneven = 0.035 * Math.cos(a * 3 + 2) + 0.025 * Math.cos(a * 7 + 1);
+    return -0.012 + (0.25 + uneven + lumps * (1.5 + down)) * slope - 0.5 * Math.max(0, 0.05 - off) * 0.4;
+  };
   for (let i = 0; i <= RINGS; i++) for (let j = 0; j < SIDES; j++) {
-    // It is higher between the roots than at their tips, and uneven all around.
-    const a = (j / SIDES) * Math.PI * 2, t = i / RINGS, foot = wideAt(o, 0.1, a), r = foot - IN + (IN + OUT) * t, close = 1 - Math.max(0, r - foot) / OUT;
-    const high = 0.125 + 0.03 * Math.cos(a * 5 + 1) + 0.022 * Math.cos(a * 9 + 4) + 0.03 * Math.max(0, 1 - (foot - o.wide) / 0.5);
-    at.push(Math.cos(a) * r, -0.015 + (high + 0.015) * close * close * (3 - 2 * close), Math.sin(a) * r); calm.push(close);
+    const a = (j / SIDES) * Math.PI * 2, wide = reach(a) - foot(a), off = -IN + ((IN + wide) * i) / RINGS, r = foot(a) + off;
+    at.push(Math.cos(a) * r, highAt(a, off), Math.sin(a) * r); calm.push(1 - Math.max(0, off) / wide); uv.push(0, 0);
   }
   for (let i = 0; i < RINGS; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, b = i * SIDES + ((j + 1) % SIDES), c = a + SIDES, d = b + SIDES; index.push(a, b, c, c, b, d); }
-  const uv = new Array<number>(calm.length * 2).fill(0);
-  // Rows of grass that stand up in front of the bark. The shader cuts the blades out of them. calm is 2 at their foot and 3 at the top, and uv says how far around a point is.
-  for (const [off, tall, shift] of [[0.08, 0.34, 0], [0.2, 0.3, 40]] as const) {
-    const first = at.length / 3; let long = shift, before: [number, number] | null = null;
+  // Rows of grass on the slope, thicker further out. The shader cuts the blades out of them. calm is 2 at their foot and 3 at the top, plus 2 for every row that lets more blades grow, and uv says how far around a point is.
+  [[0.36, 0.2], [0.52, 0.24], [0.66, 0.28], [0.8, 0.28]].forEach(([share, tall], row) => {
+    const first = at.length / 3; let long = row * 23.7, before: [number, number] | null = null;
     for (let j = 0; j <= SIDES * 2; j++) {
-      const a = (j / SIDES) * Math.PI, r = wideAt(o, 0.1, a) + off, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const a = (j / SIDES) * Math.PI, away = (reach(a) - foot(a)) * (share! + 0.07 * Math.sin(a * 11 + row * 2)), r = foot(a) + away, x = Math.cos(a) * r, z = Math.sin(a) * r, y = highAt(a, away) - 0.02;
       if (before) long += Math.hypot(x - before[0], z - before[1]);
-      before = [x, z];
-      const y = 0.1 - off * 0.3;
-      at.push(x, y, z, x * 1.03, y + tall, z * 1.03); calm.push(2, 3); uv.push(long, 0, long, 1);
+      before = [x, z]; at.push(x, y, z, x * 1.02, y + tall!, z * 1.02); calm.push(2 + row * 2, 3 + row * 2); uv.push(long, 0, long, 1);
       if (j) { const b = first + j * 2; index.push(b - 2, b - 1, b, b, b - 1, b + 1); }
     }
-  }
+  });
   const shape = new THREE.BufferGeometry();
-  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('calm', new THREE.Float32BufferAttribute(calm, 1)); shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(index);
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('calm', new THREE.Float32BufferAttribute(calm, 1)); shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(index); shape.computeVertexNormals();
+  const n = shape.getAttribute('normal'); for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
   return shape;
 }

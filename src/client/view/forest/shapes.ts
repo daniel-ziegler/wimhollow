@@ -63,8 +63,8 @@ export class Builder {
   }
   /** Ground that rises around a foot. calm says how close to the bark a point is. */
   earth(shape: THREE.BufferGeometry) {
-    const p = shape.getAttribute('position'), calm = shape.getAttribute('calm'), first = this.offset.length / 3;
-    for (let i = 0; i < p.count; i++) this.corner(new THREE.Vector3().fromBufferAttribute(p, i), BARK, new THREE.Color(99, calm.getX(i), 1), 0, 1);
+    const p = shape.getAttribute('position'), way = shape.getAttribute('normal'), calm = shape.getAttribute('calm'), first = this.offset.length / 3;
+    for (let i = 0; i < p.count; i++) this.corner(new THREE.Vector3().fromBufferAttribute(p, i), BARK, new THREE.Color(99, calm.getX(i), 1), way.getX(i), way.getY(i), 0.5, 0.5, way.getZ(i));
     const around = shape.getAttribute('uv'); for (let i = 0; i < p.count; i++) { this.uv[(first + i) * 2] = around.getX(i); this.uv[(first + i) * 2 + 1] = around.getY(i); }
     for (let i = 0; i < shape.index!.count; i++) this.index.push(first + shape.index!.getX(i));
   }

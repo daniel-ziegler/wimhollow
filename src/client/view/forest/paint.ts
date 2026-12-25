@@ -239,20 +239,26 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
       in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen; in vec3 vWay; in float vHigh, vCalm; flat in float vInk, vKind; in vec2 vGround; uniform vec3 uInk, uGround[9]; uniform sampler2D uBlades; uniform float uBladeStrength;
       ${TRUNK}${RICH}
       ${LINE_GLSL}
-      /** The ground that is behind this point on the screen, painted and lit just as it is there. */
-      vec3 earth(vec2 p) { vec4 g = ground(p); vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
-        vec3 c = mix(turf(p, stroke), uGround[2], smoothstep(.5, .56, g.b + stroke*.14)*.75)*(1. + stroke*uBladeStrength); return inLight(lit(c, sunny(p, g.r)), lightOn(vec3(p.x, 0., p.y))); }
+      /** Soil that roots have pushed up: light where it faces the sun, crumbly, and torn at its edge, where grass takes over. near is 1 at the bark and 0 where the ground is flat again. */
+      vec3 heap(vec2 p, vec3 way, float near) { vec4 g = ground(p); vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1., clod = ns(p*7.) - .5, crumb = ns(p*19.) - .5;
+        float light = dot(way, uToSun) + clod*.4 + crumb*.2;
+        vec3 soil = mix(uGround[2], vec3(.2, .095, .045), .5), c = soil*mix(.62, mix(.8, mix(1., 1.2, tone(light - .78, 1.)), tone(light - .56, 1.)), tone(light - .3, 1.));
+        c *= 1. - .24*smoothstep(.86, 1., near + clod*.12);
+        float torn = near + stroke*.3 + clod*.36 + crumb*.12; vec3 grass = turf(p, stroke)*(1. + stroke*uBladeStrength);
+        // Grass comes in little by little: first a green tint, then thin strokes of it, then all of it.
+        c = mix(c, mix(grass, c, .45), smoothstep(.9, .5, near + clod*.2)*.75); c = mix(mix(grass, c, .5), c, smoothstep(.52, .6, torn)); c = mix(grass, c, smoothstep(.36, .43, torn));
+        return inLight(lit(c, sunny(p, g.r)), lightOn(vec3(p.x, 0., p.y))); }
       void main() { if (vOpen > .6) discard;
-        if (vKind > 50. && vCalm > 1.5) { float up = vCalm - 2.; bool cut = true; float tint = 1.;
-          for (int i = 0; i < 2; i++) { float x = vUv.x*(i == 0 ? 21. : 15.) + float(i)*7.3, n = floor(x), own = hash(vec2(n, 3. + float(i))), some = ns(vec2(vUv.x*2.3 + float(i)*9., 1.)), tall = (.35 + .65*own)*smoothstep(.22, .5, some);
-            if (up < tall && abs(fract(x) - .5 - (own - .5)*.5*up) < .4*(1. - up/tall)) { cut = false; tint = own > .6 ? 1.07 : own < .25 ? .9 : 1.; } }
-          if (cut) discard; vec4 g = ground(vGround); o = shown(inMist(inLight(lit(turf(vGround, 0.)*tint, sunny(vGround, g.r)), lightOn(vec3(vGround.x, 0., vGround.y))), vLight.a), 1.); return; }
-        if (vKind > 50.) { float near = vCalm + (ns(vGround*5.) - .5)*.3 + (ns(vGround*13.) - .5)*.14; o = shown(inMist(earth(vGround)*(1. - .1*smoothstep(.5, .62, near) - .12*smoothstep(.8, .92, near)), vLight.a), 1.); return; }
+        if (vKind > 50. && vCalm > 1.5) { float row = floor((vCalm - 2.)*.5 + .001), up = clamp(vCalm - 2. - row*2., 0., 1.), tint = 1.; bool cut = true;
+          for (int i = 0; i < 2; i++) { float x = vUv.x*(i == 0 ? 31. : 23.) + float(i)*7.3, own = hash(vec2(floor(x), 3. + float(i))), some = ns(vec2(vUv.x*2.3 + float(i)*9., 1.)) + row*.13, tall = (.35 + .65*own)*smoothstep(.4, .72, some);
+            if (up < tall && abs(fract(x) - .5 - (own - .5)*.9*up*up) < .42*pow(1. - up/tall, .7)) { cut = false; tint = own > .6 ? 1.06 : own < .25 ? .92 : 1.; } }
+          if (cut) discard; o = shown(inMist(inLight(lit(turf(vGround, 0.)*tint, sunny(vGround, ground(vGround).r)), lightOn(vec3(vGround.x, 0., vGround.y))), vLight.a), 1.); return; }
+        if (vKind > 50.) { o = shown(inMist(heap(vGround, normalize(vWay), vCalm), vLight.a), 1.); return; }
         if (vInk > .5 && vKind > .5) { if (gl_FrontFacing) discard; o = shown(inMist(inLight(rich(normalize(vWay), vUv, vHigh, .5, int(vKind + .5) - 1, 1.)*mix(.7, 1., smoothstep(.15, .6, vCalm)), vLight.rgb), vLight.a), 1.); return; }
         if (vInk > .5) { if (gl_FrontFacing) discard; o = shown(lineOf(uInk, vColor)*uTint, 1.); return; }
         if (vInk < -.5) { vec3 c = inLight((vKind > .5 ? rich(normalize(vWay), vUv, vHigh, -1. - vInk, int(vKind + .5) - 1, vCalm) : trunk(normalize(vWay), vHigh, -1. - vInk))*vColor, vLight.rgb);
           // Earth clings to the lowest part of the smooth kinds.
-          if (vKind > .5 && uBarkC[int(vKind + .5) - 1].y > .5) { float dusty = vHigh + (ns(vGround*6.) - .5)*.16; c = mix(c, earth(vGround)*.62, .4*smoothstep(.26, .1, dusty)); }
+          if (vKind > .5 && uBarkC[int(vKind + .5) - 1].y > .5) { float dusty = vHigh + (ns(vGround*6.) - .5)*.16; c = mix(c, heap(vGround, vec3(0., 1., 0.), 1.)*.8, .55*smoothstep(.34, .18, dusty)); }
           o = shown(inMist(c, vLight.a), 1.); return; }
         softer = uLeafSoft; vec4 c = stamp(vUv, vColor, vColor); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
   };

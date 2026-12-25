@@ -52,7 +52,7 @@ const SIX: readonly Oak[] = [
     colors: [0x352a40, 0x554650, 0x7a6764, 0x9b887a, 0xbdab93, 0x2d2238], grain: 1, twist: 0.13, lichen: 1, moss: 0.4, mossHigh: 0.7, shade: 2.4 },
 ];
 /** Golden grain's shape and shading in Mossy foot's browns, brought closer together, with no moss. */
-const brown: Oak = { ...SIX[1]!, name: 'Brown grain', about: 'Golden grain in brown, no moss. Soft lines, and roots that grow out of the ground', colors: [0x4f373d, 0x60423c, 0x785240, 0x906548, 0xa67a56, 0x4c3237], moss: 0, whole: true };
+const brown: Oak = { ...SIX[1]!, name: 'Brown grain', about: 'Golden grain in brown, no moss. Soft lines, and roots that push up the soil', colors: [0x4f373d, 0x60423c, 0x785240, 0x906548, 0xa67a56, 0x4c3237], moss: 0, whole: true };
 export const OAKS: readonly Oak[] = [...SIX, brown];
 
 /** Which way is right on the screen and toward you, along the ground. */
@@ -117,8 +117,8 @@ export function crownOf(o: Oak, middle: number): Blob[] {
 }
 /** What the foot covers, at size 1, so that nothing grows through it. */
 export function coversOf(o: Oak) {
-  const spots = [{ x: 0, z: 0, r: o.wide * (1 + o.flare) + 0.12 }];
-  for (const root of o.roots) { const a = facing(root.turn), tip = wideAt(o, 0, a); for (const back of o.whole ? [0.42] : [0.12, 0.36]) if (tip - back > o.wide) spots.push({ x: Math.cos(a) * (tip - back), z: Math.sin(a) * (tip - back), r: 0.2 }); }
+  const spots = [{ x: 0, z: 0, r: o.wide * (1 + o.flare) + (o.whole ? 0.42 : 0.12) }];
+  for (const root of o.roots) { const a = facing(root.turn), tip = wideAt(o, 0, a); for (const back of o.whole ? [0.2] : [0.12, 0.36]) if (tip - back > o.wide) spots.push({ x: Math.cos(a) * (tip - back), z: Math.sin(a) * (tip - back), r: o.whole ? 0.36 : 0.2 }); }
   return spots;
 }
 
