@@ -26,8 +26,8 @@ const STOLEN = 'waves:stolen';
 /** Every kind in kinds/ can take part: say in WAVES how many come. A kind with its own think() has to walk to `goal` by itself. */
 export type RaiderKind = ImpKind;
 export type Count = { readonly [K in RaiderKind]?: number };
-/** Like "3 imps". */
-export const countOf = (count: Count) => IMP_KIND_IDS.flatMap(k => (count[k] ? [`${count[k]} ${IMP_KINDS[k][count[k] === 1 ? 'one' : 'many']}`] : [])).join(' and ');
+/** Like "2 imps, 1 thistle cub and 1 Grumblehive". */
+export const countOf = (count: Count) => IMP_KIND_IDS.flatMap(k => (count[k] ? [`${count[k]} ${IMP_KINDS[k][count[k] === 1 ? 'one' : 'many']}`] : [])).join(', ').replace(/, ([^,]*)$/, ' and $1');
 /** It has made up its mind, so it gets no new goal. */
 const busy = (imp: Imp) => imp.state === 'wind' || imp.state === 'pounce';
 /** Who comes in each wave for one player, and how many more imps in each for everyone else who is near. They never get tougher. */

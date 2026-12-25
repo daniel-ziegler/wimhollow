@@ -10,11 +10,11 @@ import { bare, join, part, put } from '../shapes';
 type P = readonly [number, number, number];
 const O: P = [0, 0, 0];
 const v = (p: P) => new THREE.Vector3(...p);
-const ball = (wide = 18, high = 12) => new THREE.SphereGeometry(1, wide, high);
+const ball = (wide = 12, high = 9) => new THREE.SphereGeometry(1, wide, high);
 const lathe = (points: readonly P2[]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 28);
 type P2 = readonly [number, number];
 /** A limb or a run of honey along a curve, as thick as `thick` says from 0 at its start to 1 at its end. */
-function tube(points: readonly P[], thick: (t: number) => number, rows = 14, sides = 8) {
+function tube(points: readonly P[], thick: (t: number) => number, rows = 10, sides = 7) {
   const curve = new THREE.CatmullRomCurve3(points.map(v)), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
   for (let row = 0; row <= rows; row++) {
     const mid = curve.getPointAt(row / rows), r = thick(row / rows);
@@ -29,7 +29,7 @@ class Model {
   add(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.parts.push(part(put(shape, at, turn, size).applyMatrix4(this.place), color)); return this; }
   mark(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.add(shape, color, at, turn, size); bare(this.parts.at(-1)!); return this; }
   blob(color: number, at: P, size: P | number) { return this.add(ball(), color, at, O, size); }
-  spot(color: number, at: P, size: P | number, turn: P = O) { return this.mark(ball(12, 8), color, at, turn, size); }
+  spot(color: number, at: P, size: P | number, turn: P = O) { return this.mark(ball(8, 6), color, at, turn, size); }
   in(at: P, turn: P, fn: () => void) { const old = this.place; this.place = old.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn, 'YXZ')).setPosition(...at)); fn(); this.place = old; return this; }
 }
 
@@ -43,21 +43,21 @@ const SHOULDER: P = [-0.4, 0.62, 0.08], HIP = 0.32, DOOR: P = [0, 0.61, 0.375], 
 function shapes() {
   const body = new Model();
   body.add(lathe([[0, 0.22], [0.34, 0.26], [0.44, 0.45], [0.46, 0.62], [0.41, 0.8], [0.3, 0.93], [0, 1.06]]), STRAW[1]);
-  RINGS.forEach(([r, y], i) => body.add(new THREE.TorusGeometry(r, 0.068, 8, 28).rotateX(Math.PI / 2), STRAW[i % 2 ? 2 : 0], [0, y, 0]));
+  RINGS.forEach(([r, y], i) => body.add(new THREE.TorusGeometry(r, 0.068, 6, 24).rotateX(Math.PI / 2), STRAW[i % 2 ? 2 : 0], [0, y, 0]));
   for (let i = 0; i < 9; i++) {
     const a = i / 9 * TAU, [r, y] = RINGS[1 + i % 5]!;
-    if (Math.cos(a) <= 0.55) body.add(new THREE.CapsuleGeometry(0.022, 0.1, 4, 6), woods[1], [Math.sin(a) * (r + 0.065), y, Math.cos(a) * (r + 0.065)], [0, a, 0.25]);
+    if (Math.cos(a) <= 0.55) body.add(new THREE.CapsuleGeometry(0.022, 0.1, 2, 5), woods[1], [Math.sin(a) * (r + 0.065), y, Math.cos(a) * (r + 0.065)], [0, a, 0.25]);
   }
-  body.add(new THREE.TorusGeometry(0.25, 0.048, 8, 28), woods[2], [0, 0.61, 0.43], [TILT, 0, 0], [1.24, 1.08, 1]);
+  body.add(new THREE.TorusGeometry(0.25, 0.048, 7, 26), woods[2], [0, 0.61, 0.43], [TILT, 0, 0], [1.24, 1.08, 1]);
   // Honey runs over the top and out of the door.
   body.add(lathe([[0.27, 0.985], [0.3, 1.02], [0.24, 1.08], [0.12, 1.125], [0, 1.14]]), AMBER);
   for (const [a, long, w] of [[-0.95, 0.36, 0.055], [0.98, 0.42, 0.06], [2.2, 0.3, 0.05], [3.3, 0.4, 0.06], [4.4, 0.25, 0.05]] as const) {
     const at = (t: number): P => { const y = 1.03 - t * long, r = y > 0.97 ? 0.26 : 0.26 + Math.min(0.29, Math.sqrt(0.97 - y) * 0.52); return [Math.sin(a) * r, y, Math.cos(a) * r]; };
     const end = at(1), lit = at(0.97);
-    body.add(tube([at(0), at(0.33), at(0.66), end], t => w * (0.8 + 0.5 * t ** 3), 12), AMBER).blob(AMBER, end, w * 1.35).spot(golds[3], [lit[0] * 1.13 - 0.015, lit[1] + 0.02, lit[2] * 1.13], w * 0.32);
+    body.add(tube([at(0), at(0.33), at(0.66), end], t => w * (0.8 + 0.5 * t ** 3)), AMBER).blob(AMBER, end, w * 1.35).spot(golds[3], [lit[0] * 1.13 - 0.015, lit[1] + 0.02, lit[2] * 1.13], w * 0.32);
   }
   body.spot(golds[3], [-0.12, 1.1, 0.12], [0.05, 0.016, 0.03], [0.5, 0, 0]);
-  body.add(tube([[0, 0.395, 0.5], [0.02, 0.3, 0.52], [0.02, 0.24, 0.51]], t => 0.035 + 0.02 * t, 8), AMBER);
+  body.add(tube([[0, 0.395, 0.5], [0.02, 0.3, 0.52], [0.02, 0.24, 0.51]], t => 0.035 + 0.02 * t, 6), AMBER);
   // The arm that only balances.
   const hand: P = [0.55, 0.34, 0.4];
   body.add(tube([[0.4, 0.62, 0.08], [0.62, 0.52, 0.2], hand], t => 0.05 - 0.01 * t), woods[1]).blob(woods[2], hand, 0.065);
@@ -72,7 +72,7 @@ function shapes() {
     const mouth = angry || sore ? [...on(0, -0.145, 0, [spot(0x5a1f48, O, [0.053, sore ? 0.03 : 0.04, 0.014]), spot(pinks[2], [0, -0.018, 0.006], [0.031, 0.017, 0.012])])]
       : both(s => on(s * 0.016, -0.14, 0.003, [bare(piece(new THREE.CapsuleGeometry(0.009, 0.032, 4, 8), INK, O, [0, 0, s * 0.95]))]));
     const parts = [
-      bare(piece(ball(28, 18), 0xf3cf94, O, O, size)), ...mouth,
+      bare(piece(ball(22, 14), 0xf3cf94, O, O, size)), ...mouth,
       ...both(s => [...on(s * 0.141, 0.023, sore ? 0.012 : -0.004, sore ? shut(s) : eye(w, h, 0xc8661a, 0xffc75a)), ...on(s * 0.141, 0.023, 0, [brow(s)]), ...on(s * 0.243, -0.093, 0, [spot(0xec8f6a, O, [0.046, 0.027, 0.008])])]),
     ];
     return join(parts.map(p => put(p, DOOR, [TILT, 0, 0])));
@@ -83,12 +83,12 @@ function shapes() {
   arm.add(tube([O, [-0.24, -0.02, 0.08], palm], t => 0.05 - 0.01 * t), woods[1]).blob(woods[2], palm, 0.065);
   arm.in(palm, tip, () => { arm.add(new THREE.CylinderGeometry(0.032, 0.03, 0.76, 10), woods[3], [0, 0.12, 0]); for (let i = 0; i < 5; i++) { const r = 0.115 - Math.abs(i - 2) * 0.018; arm.add(new THREE.CylinderGeometry(r, r, 0.035, 14), woods[3], [0, 0.46 + i * 0.056, 0]); } });
   // Its honey, around its own middle, so that it can grow back.
-  dip.blob(AMBER, O, [0.15, 0.17, 0.15]).spot(golds[3], [-0.05, 0.07, 0.115], [0.035, 0.045, 0.02]).add(tube([[0.04, -0.12, 0.08], [0.05, -0.24, 0.11], [0.05, -0.32, 0.11]], t => 0.03 + 0.012 * t, 8), AMBER);
+  dip.add(ball(18, 13), AMBER, O, O, [0.15, 0.17, 0.15]).spot(golds[3], [-0.05, 0.07, 0.115], [0.035, 0.045, 0.02]).add(tube([[0.04, -0.12, 0.08], [0.05, -0.24, 0.11], [0.05, -0.32, 0.11]], t => 0.03 + 0.012 * t, 6), AMBER);
 
   const legs = FEET.map(([x, , z]) => new Model().add(tube([[0, 0, 0], [x * 0.65, -0.12, z * 0.6], [x * 0.45, -0.3, z * 0.7]], t => 0.058 - 0.012 * t), woods[1]).blob(woods[0], [x * 0.45, -0.29, z * 0.7 + 0.05], [0.075, 0.04, 0.1]));
 
   const bee = new Model().blob(golds[1], O, [0.062, 0.058, 0.085]);
-  bee.add(new THREE.TorusGeometry(0.056, 0.014, 6, 14), INK, [0, 0, -0.012]).mark(new THREE.TorusGeometry(0.044, 0.014, 6, 14), INK, [0, 0, -0.05]);
+  bee.add(new THREE.TorusGeometry(0.056, 0.014, 5, 10), INK, [0, 0, -0.012]).mark(new THREE.TorusGeometry(0.044, 0.014, 5, 10), INK, [0, 0, -0.05]);
   for (const q of [-1, 1]) bee.add(petal(6, 6), 0xeaf7ff, [q * 0.02, 0.045, 0], [0.1, 0, -q * 0.9], [0.045, 0.14, 0.012]).spot(INK, [q * 0.028, 0.015, 0.075], 0.014);
 
   const whole = (m: Model) => join(m.parts);

@@ -4,7 +4,7 @@ import { Adventure, NEW_ADVENTURE, type Note, type SavedAdventure } from '../src
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { IMP } from '../src/rules/features/imps';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
-import { countAs, DEFENDED, EACH_MORE, WAVES, type WaveNews } from '../src/rules/features/waves';
+import { countAs, countOf, DEFENDED, EACH_MORE, WAVES, type WaveNews } from '../src/rules/features/waves';
 import { tryRaid } from '../src/rules/features/raid-try';
 import { contents } from '../src/rules/features/storage';
 import { BASE, Paths, straight, stuffAround } from '../src/rules/features/waves-paths';
@@ -17,7 +17,7 @@ import { World, type Player } from '../src/rules/world';
 
 const SIZE = 70, MID = SIZE / 2;
 const field: WorldMap = { size: SIZE, scenery: [], spawn: { x: MID, z: MID }, tiles: Array(SIZE * SIZE).fill('grass') };
-type Seen = { id: number; x: number; z: number; state: number };
+type Seen = { id: number; x: number; z: number; state: number; kind: number };
 
 function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
   let now = 1e12, roll = seed;
@@ -31,7 +31,7 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
       const { bit, health: left } = message.news as { bit?: number; health?: number }, whose = bit ?? to?.id;
       if (message.feature === 'combat' && whose !== undefined && left !== undefined) health.set(whose, left);
       const all = (message.news as { imps?: number[][] }).imps;
-      if (message.feature === 'combat' && all && to) seen.set(to.id, all.map(([id, x, z, , state]) => ({ id: id!, x: x!, z: z!, state: state! })));
+      if (message.feature === 'combat' && all && to) seen.set(to.id, all.map(([id, x, z, , state, , , , kind]) => ({ id: id!, x: x!, z: z!, state: state!, kind: kind! })));
     },
     keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: (key, value) => notes.set(key, value) },
   }, false);
@@ -70,6 +70,10 @@ const smallBase = (m: ReturnType<typeof meadow>) => {
 };
 
 describe('the attack on the base', () => {
+  it('counts who is left in words', () => {
+    expect([{ imp: 3 }, { imp: 2, hive: 1 }, { imp: 2, cub: 1, hive: 2 }].map(countOf)).toEqual(['3 imps', '2 imps and 1 Grumblehive', '2 imps, 1 thistle cub and 2 Grumblehives']);
+  });
+
   it('starts a minute after the first wall, and nothing else starts it', () => {
     const m = meadow(); m.join('Ada');
     m.put('gem_plant', MID, MID); m.put('floor', MID + 2.5, MID + 0.5); m.run(5);
@@ -195,8 +199,9 @@ describe('the attack on the base', () => {
   const chased = (walls: readonly (readonly [number, number])[]) => {
     const m = meadow(), ada = m.join('Ada', MID + 20, MID);
     m.put('gem_plant', MID + 6.5, MID + 0.5); m.put('wall', MID + 9.5, MID + 0.5);
-    m.until(() => m.seenBy('Ada').some(i => i.state === 2), 80);
-    const foe = () => m.seenBy('Ada').filter(i => i.state !== 7).sort((a, b) => Math.hypot(a.x - ada.x, a.z - ada.z) - Math.hypot(b.x - ada.x, b.z - ada.z))[0]!;
+    m.until(() => m.seenBy('Ada').some(i => i.state === 2 && i.kind === 0), 80);
+    // One of the wave: those in the forest are not on their way anywhere.
+    const foe = () => m.seenBy('Ada').filter(i => i.state === 2 && i.kind === 0).sort((a, b) => Math.hypot(a.x - ada.x, a.z - ada.z) - Math.hypot(b.x - ada.x, b.z - ada.z))[0]!;
     const { id } = foe();
     m.until(() => m.seenBy('Ada').some(i => i.id === id && i.state === 6), 20, () => {
       const f = m.seenBy('Ada').find(i => i.id === id)!; ada.x = f.x + 0.6; ada.z = f.z;
