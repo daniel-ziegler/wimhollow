@@ -68,8 +68,8 @@ export class FightSounds {
       case 'bit': case 'fell': tone(t, 0.26, 150, 42, h.who === game.you ? 1 : 0.4); tone(t, 0.2, 320, 90, 0.6, 'triangle'); hiss(t, 0.12, 1800, 400, 0.7, 0.002); if (h.t === 'fell') [440, 370, 294].forEach((f, i) => tone(t + 0.1 + i * 0.13, 0.2, f, f * 0.96, 0.2, 'triangle')); break;
       case 'woke': [392, 523, 659].forEach((f, i) => tone(t + i * 0.07, 0.2, f, f, 0.2, 'triangle')); break;
       case 'tuft': [784, 988, 1319].forEach((f, i) => tone(t + 0.6 + i * 0.08, 0.25, f, f, 0.16, 'triangle')); break;
-      // The cub's game: a small "mip!", a curious one, and a giggle as it runs.
-      case 'hide': tone(t, 0.07, 1150 * p, 760, 0.16); tone(t + 0.07, 0.09, 700 * p, 520, 0.1); break;
+      // The cub's game: a small growl as it crouches, a curious "mip?", and a giggle as it runs.
+      case 'lurk': [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(t + d, 0.05, (330 + i * 25) * p, 260, 0.13, 'triangle')); break;
       case 'peek': tone(t, 0.1, 760 * p, 1240, 0.16); break;
       case 'rush': [980, 1240, 1040, 1320, 1120].forEach((f, i) => tone(t + i * 0.075, 0.065, f * p, f * 1.18, 0.2, 'triangle')); break;
       case 'slash': hiss(t + 0.13, 0.13, 1400 * p, 4200, 0.5, 0.04); tone(t, 0.14, 620 * p, 1080, 0.18, 'triangle'); break;

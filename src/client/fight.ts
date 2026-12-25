@@ -40,7 +40,7 @@ export type Happening =
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   | { t: 'tuft'; who: number; x: number; z: number }
-  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'hide' | 'peek' | 'rush' | 'slash'); kind: ImpKind; x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash'); kind: ImpKind; x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const weaponIn = (m: Record<string, unknown>): WeaponName => (m.weapon === 'thorn_sword' ? 'thorn_sword' : 'fists');
@@ -203,10 +203,10 @@ export class Fight {
     }
     return found.sort((a, b) => a.gap - b.gap).slice(0, most).map(f => f.imp);
   }
-  /** The closest standing enemy to a point. angry: only one that isn't wandering peacefully or hiding. */
+  /** The closest standing enemy to a point. angry: only one that isn't wandering peacefully or lying in wait. */
   nearest(x: number, z: number, within: number, angry = false): SeenImp | Fight['boss'] {
     let best: SeenImp | Fight['boss'] = null;
-    for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within && !(angry && (imp.state === 'idle' || imp.state === 'hide'))) { best = imp; within = gap; } }
+    for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within && !(angry && (imp.state === 'idle' || imp.state === 'lurk'))) { best = imp; within = gap; } }
     if (this.boss && Math.hypot(this.boss.x - x, this.boss.z - z) - this.boss.radius < within) best = this.boss;
     return best;
   }

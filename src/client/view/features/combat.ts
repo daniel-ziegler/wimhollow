@@ -46,6 +46,7 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, 
   }
 }
 
+const YELLOW = 0xffd23f;
 const PIP = new THREE.PlaneGeometry(0.075, 0.1), BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
 /** One mark on an imp's health bar is what a fist takes away. */
 const EACH = WEAPONS.fists.moves[0].damage;
@@ -54,22 +55,33 @@ class Marks {
   private readonly pips: THREE.Mesh[] = [];
   private readonly bang = new THREE.Group();
   private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6); private readonly lost = mark(CREAM, 6);
+  /** The "!": yellow while a cub waits for you to turn your back, red when something comes at you. */
+  private readonly alarm = { ready: mark(YELLOW, 6), now: mark(HEART, 6) };
+  private readonly bar = new THREE.Group();
+  private was: SeenImp['state'] = 'idle'; private since = 0;
   constructor(private readonly kind: SeenImp['kind']) {
     const count = Math.ceil(kindOf({ kind }).hp / EACH), each = Math.min(0.095, 1.05 / count), wide = count * each, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
-    back.renderOrder = 5; this.group.add(back);
-    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * each - wide / 2; pip.scale.x = each / 0.095; pip.renderOrder = 6; this.pips.push(pip); this.group.add(pip); }
-    for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.full); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
-    this.bang.position.y = 0.22; this.group.add(this.bang);
+    back.renderOrder = 5; this.bar.add(back); this.group.add(this.bar);
+    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * each - wide / 2; pip.scale.x = each / 0.095; pip.renderOrder = 6; this.pips.push(pip); this.bar.add(pip); }
+    for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.alarm.now); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
+    this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', awake = imp.hp < kindOf(imp).hp || (imp.state !== 'idle' && imp.state !== 'hide' && imp.state !== 'peek');
-    this.group.visible = alive && awake;
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', coming = imp.state === 'wind' || imp.state === 'peek' || imp.state === 'rush';
+    this.bar.visible = imp.hp < kindOf(imp).hp || (imp.state !== 'idle' && !ready && imp.state !== 'peek');
+    this.group.visible = alive;
     this.group.position.set(imp.x, FIGURES[this.kind].tall, imp.z); this.group.quaternion.copy(FACING);
     // A lost mark lights up before it goes dark, and the whole bar jumps.
     const since = now - imp.hitAt, lit = since < 170;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
     this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
-    this.bang.visible = imp.state === 'wind' || imp.state === 'rush';
+    // The "!" pops up each time it changes color, and trembles when it is red.
+    if ((this.was === 'lurk') !== ready || (this.was === 'peek' || this.was === 'rush' || this.was === 'wind') !== coming) this.since = now;
+    this.was = imp.state;
+    const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
+    this.bang.visible = ready || coming;
+    for (const m of this.bang.children as THREE.Mesh[]) if (m.renderOrder === 6) m.material = ready ? this.alarm.ready : this.alarm.now;
+    this.bang.position.y = this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
 }
 
@@ -431,7 +443,7 @@ class CombatScene implements Scene {
         if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
         break;
       }
-      case 'rush': case 'hide': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'hide' ? FIGURES[h.kind].fluff : DUST, h.t === 'rush'); break;
+      case 'rush': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t === 'rush'); break;
       case 'swing': case 'wind': case 'peek': case 'slash': break;
     }
   }
