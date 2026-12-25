@@ -11,7 +11,9 @@ import type { Game } from './game';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
 import { UseButton, useText } from './ui/use';
+import { ahead } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
+import { CREATURES } from './view/features/figures';
 import type { Scene } from './view/features/scene';
 import type { Look, View } from './view/view';
 
@@ -40,6 +42,7 @@ export class Adventuring implements App {
       const screen = start?.(this);
       if (screen) this.screens.push([name as FeatureName, screen]);
     }
+    for (const make of CREATURES) ahead(() => view.prepare(make().group));
   }
 
   // ---- what screens may do ----

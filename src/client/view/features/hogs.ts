@@ -91,7 +91,7 @@ class Coat {
 const CURLS = 1, OPENS = 1.25;
 
 interface Sample { at: number; x: number; z: number; facing: number; state: HogState; since: number; by: readonly number[] }
-class HogFigure {
+export class HogFigure {
   readonly group = new THREE.Group();
   readonly samples: Sample[] = [];
   x = 0; z = 0; by: readonly number[] = [];

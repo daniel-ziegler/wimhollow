@@ -32,7 +32,7 @@ const shapeOf = ({ kind, look }: Scenery): Shape | null =>
   kind === 'oak' || kind === 'hollowtree' ? kind : kind === 'bush' ? (look === undefined ? 'bush' : 'hollowbush') : kind === 'rock' ? (look === undefined ? 'rock' : 'hollowrock') : null;
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
-interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[]; cleared: Uint8Array; /** What people put there, when its plants last grew. */ placed: string; /** Its flowers that shine at night, if it has some. */ lamp: Lamp | null }
+interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[]; cleared: Uint8Array; /** What people put there, when its plants last grew. */ placed: string; /** Whether its plants have grown. Chunks off the picture get them one picture later than their ground. */ planted: boolean; /** Its flowers that shine at night, if it has some. */ lamp: Lamp | null }
 
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
@@ -156,7 +156,7 @@ export class ForestView implements LandView {
     return cx < 0 || cz < 0 || cx >= across || cz >= across || !this.land.felled.has(item.id);
   }
 
-  private grow(cx: number, cz: number) {
+  private grow(cx: number, cz: number, now: boolean) {
     const began = performance.now();
     this.shade(cx, cz);
     const ground = new THREE.Mesh(this.groundShape, this.paint.ground), shape = new THREE.InstancedBufferGeometry();
@@ -164,12 +164,12 @@ export class ForestView implements LandView {
     shape.boundingSphere = new THREE.Sphere(new THREE.Vector3(CHUNK / 2, 0.5, CHUNK / 2), CHUNK * 0.71 + 1.2);
     const plants = new THREE.Mesh(shape, this.paint.plants);
     for (const mesh of [ground, plants]) { mesh.position.set(cx * CHUNK, 0, cz * CHUNK); mesh.updateMatrixWorld(); mesh.matrixAutoUpdate = false; }
-    plants.renderOrder = -1;
-    const chunk: Chunk = { cx, cz, ground, plants, bed: { data: new Uint16Array(0), upTo: [0] }, scenery: this.wild.scenery(cx, cz), cleared: clearedAround(cx, cz, this.isCleared), placed: '', lamp: null };
-    this.plant(chunk);
+    plants.renderOrder = -1; plants.visible = false;
+    const chunk: Chunk = { cx, cz, ground, plants, bed: { data: new Uint16Array(0), upTo: [0] }, scenery: this.wild.scenery(cx, cz), cleared: clearedAround(cx, cz, this.isCleared), placed: '', planted: false, lamp: null };
     this.group.add(ground, plants);
     this.chunks.set(this.key(cx, cz), chunk);
     this.stale = true;
+    if (now) this.plant(chunk);
     this.growTime = performance.now() - began;
   }
   private drop(chunk: Chunk) {
@@ -196,7 +196,7 @@ export class ForestView implements LandView {
   }
   /** Call this when something was put down or taken away. Only the plants around it grow again. */
   furnished() {
-    for (const chunk of this.chunks.values()) if (JSON.stringify(this.placedIn(chunk.cx, chunk.cz)) !== chunk.placed) this.plant(chunk);
+    for (const chunk of this.chunks.values()) if (chunk.planted && JSON.stringify(this.placedIn(chunk.cx, chunk.cz)) !== chunk.placed) this.plant(chunk);
   }
 
   /** Where the ground is bare: what people cleared, and what the land wears bare by itself. */
@@ -206,11 +206,12 @@ export class ForestView implements LandView {
   }
 
   private plant(chunk: Chunk) {
+    chunk.planted = true;
     const placed = this.placedIn(chunk.cx, chunk.cz), solids = [...placed];
     chunk.placed = JSON.stringify(placed);
     for (let b = chunk.cz - 1; b <= chunk.cz + 1; b++) for (let a = chunk.cx - 1; a <= chunk.cx + 1; a++)
       for (const s of this.wild.scenery(a, b)) if (isTree(s) || this.isStanding(a, b, s)) solids.push(...(s.kind === 'oak' ? trunkCovers(s, stanceOf(s)) : solidsUnder(s)));
-    chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids);
+    chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids, Math.round(this.settings.plants));
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
     shape.setAttribute('aPlant', new THREE.InstancedBufferAttribute(chunk.bed.data, NUMBERS));
@@ -282,7 +283,7 @@ export class ForestView implements LandView {
     const { x, z } = look.focus;
     this.hollow?.frame(look);
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
-    const missing: { cx: number; cz: number; far: number }[] = [], needed = new Set<number>();
+    const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();
     const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
     for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
       if (!this.inside(cx, cz)) continue;
@@ -290,12 +291,13 @@ export class ForestView implements LandView {
       if (seen > SPARE * CHUNK) continue;
       const key = this.key(cx, cz);
       needed.add(key);
-      if (!this.chunks.has(key)) missing.push({ cx, cz, far: seen });
+      const chunk = this.chunks.get(key);
+      if (!chunk?.planted) missing.push({ cx, cz, far: seen, chunk });
     }
     missing.sort((a, b) => a.far - b.far);
     this.missing = missing.length;
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
-    missing.forEach(({ cx, cz, far }, i) => { if (far <= 0 || i < GROW_EACH_FRAME) this.grow(cx, cz); });
+    missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= GROW_EACH_FRAME) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
 
     for (const [id, fall] of this.falling) {
@@ -382,7 +384,7 @@ export class ForestView implements LandView {
   /** Leaves out one of the big parts of the picture, for the speed test. */
   show(part: 'ground' | 'plants' | 'trees', shown: boolean) { this.paint[part].visible = shown; }
 
-  apply(change: Partial<ForestSettings>) { Object.assign(this.settings, change); for (const chunk of this.chunks.values()) this.thin(chunk); }
+  apply(change: Partial<ForestSettings>) { Object.assign(this.settings, change); for (const chunk of this.chunks.values()) { if (chunk.bed.upTo.length <= Math.round(this.settings.plants)) this.plant(chunk); else this.thin(chunk); } }
 
   /** The tree or bush under a point of the screen, given the ground under that point. */
   pick(ground: { x: number; z: number }): Scenery | null {
