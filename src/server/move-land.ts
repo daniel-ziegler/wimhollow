@@ -11,7 +11,7 @@ import type { Database, Save } from './save';
 import type { WildSave } from './wild-save';
 
 /** Which land may follow which. The new one has to keep the numbers of every tree, bush and rock that it shares with the old one. */
-const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4', 'forest-5'], 'forest-2': ['forest-3', 'forest-4', 'forest-5'], 'forest-3': ['forest-4', 'forest-5'], 'forest-4': ['forest-5'] };
+const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4', 'forest-5', 'forest-6'], 'forest-2': ['forest-3', 'forest-4', 'forest-5', 'forest-6'], 'forest-3': ['forest-4', 'forest-5', 'forest-6'], 'forest-4': ['forest-5', 'forest-6'], 'forest-5': ['forest-6'] };
 const AROUND = 1.2; // tiles kept free of trees and bushes around what people built
 
 /** What belongs to the Hollow itself: the cairn puzzle, the chest that needs the key, and glowcaps that grow there. */
@@ -45,6 +45,11 @@ export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save,
   try {
     db.together(() => {
       const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), hollowMoved = moveHollow(before, map, wild, adventure);
+      // Glowcaps grow again in all of it, also in a part that is new.
+      if (adventure && !hollowMoved && before.wild?.hollow && map.wild?.hollowBeyond && !before.wild.hollowBeyond) {
+        for (const { id, kind, state, x, z } of adventure.load().things) if (kind === 'pickup' && state.item === 'glowcap' && before.wild.hollow(x, z) > 0) adventure.thingGone(id);
+        adventure.note('gathering:glowcap', false);
+      }
       const things = adventure?.load().things ?? [], shared = new Set(before.scenery.filter(s => !hollowMoved || s.id < HOLLOW_FIRST).map(s => s.id));
       const old = new Land(before, objects, wild.changes());
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && !ofHollow(t))];
