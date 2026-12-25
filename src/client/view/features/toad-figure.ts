@@ -1,7 +1,7 @@
 // The Wartlock: a toad living like a hermit crab in a shell that is also its wizard hat. It leans on its staff to stand.
 import * as THREE from 'three';
-import type { ToadAct } from '../../../rules/features/toad';
-import { Batch } from '../ink';
+import { TOAD, type ToadAct } from '../../../rules/features/toad';
+import { Batch, HIDDEN, inkGhost, inkHalo, PERSON, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, boulder, join, leaf, part, put } from '../shapes';
 
@@ -165,6 +165,12 @@ const over = (t: number, from: number, to: number) => ease((t - from) / (to - fr
 let shapes: Record<'shell' | 'head' | 'inside' | 'jaw' | 'staff' | 'claw' | 'finger', THREE.BufferGeometry> & { legs: THREE.BufferGeometry[] } | null = null;
 const make = () => shapes ??= { shell: shell(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) };
 
+/** Red, so you always see where it is, also behind trees. */
+const OUTLINE = inkHalo(0xe0322e, 3.4);
+const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
+/** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
+const fit = (age: number, { lands, lasts }: { lands: number; lasts: number }, blow: number, end: number) => age < lands ? (age / lands) * blow : blow + ((age - lands) / (lasts - lands)) * (end - blow);
+
 export class ToadFigure {
   readonly group = new THREE.Group();
   private readonly tilt = new THREE.Group(); // everything that leans with the body
@@ -175,7 +181,11 @@ export class ToadFigure {
 
   constructor() {
     const s = make();
-    const add = (to: THREE.Group, shape: THREE.BufferGeometry, bright = false) => { const b = new Batch(shape, bright); b.place([new THREE.Matrix4()]); to.add(b.group); };
+    const add = (to: THREE.Group, shape: THREE.BufferGeometry) => {
+      const b = new Batch(shape); b.place([new THREE.Matrix4()]); to.add(b.group);
+      // After everything that can hide it: first its shape behind trees, then the outline around all of it.
+      for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); }
+    };
     add(this.shell, s.shell); add(this.tilt, s.head); add(this.tilt, s.inside); add(this.jaw, s.jaw); add(this.staff, s.staff); add(this.claw, s.claw); add(this.finger, s.finger);
     this.jaw.position.set(...JAW); this.staff.position.set(...STAFF_ARM); this.claw.position.set(...CLAW_ARM); this.finger.position.set(...PINCH); this.flame.position.set(...FLAME);
     this.staff.add(this.flame); this.claw.add(this.finger);
@@ -202,14 +212,30 @@ export class ToadFigure {
     let staffX = -step * 0.35, staffZ = 0, staffY = 0, clawX = 0.12 + breath * 0.04 + haul * 0.12 * going, clawY = 0, clawZ = 0, open = 0.12 + Math.max(0, Math.sin(time * 1.1)) * 0.16, jawX = Math.max(0, breath) * 0.02, fire = 1, scatter = 0;
 
     if (act === 'smash') {
+      age = fit(age, TOAD.smash, 1, 1.95);
       const up = over(age, 0, 0.55), down = over(age, 0.95, 1.05), back = over(age, 1.45, 1.95), high = up * (1 - down);
       y += high * 0.3 - down * (1 - back) * 0.12; pitch += -high * 0.24 + down * (1 - back) * 0.2; roll += high * 0.12;
       clawX += -high * 2.05 + down * (1 - back) * 0.16; clawY = -0.32 * (up - back); open = lerp(open, 0.6, high); if (down > 0) open *= back; jawX += high * 0.12 + down * (1 - back) * 0.18;
       y += high * Math.sin(age * 60) * 0.012;
     } else if (act === 'slash') {
+      age = fit(age, TOAD.slash, 0.7, 1.45);
       const back = over(age, 0, 0.45), cut = over(age, 0.6, 0.82), rest = over(age, 1.05, 1.45);
       turn = back * 0.75 * (1 - cut) - cut * 0.85 * (1 - rest); clawY = back * 1.0 * (1 - cut) - cut * 0.75 * (1 - rest); clawX += -0.5 * back * (1 - rest); open = lerp(open, 0.62, back * (1 - cut)); roll -= back * (1 - rest) * 0.05; y += back * (1 - rest) * 0.08;
+    } else if (act === 'dash') {
+      // It crouches and shakes, then throws itself forward.
+      const down = over(age, 0, 0.3), rush = over(age, TOAD.dash.aims - 0.04, TOAD.dash.aims + 0.08), low = down * (1 - rush);
+      y += -low * 0.26 + rush * 0.12 + low * Math.sin(time * 55) * 0.015; pitch += -low * 0.16 + rush * 0.3; staffX = low * 0.25 - rush * 0.7; clawX += -down * 0.5; clawY = down * 0.95; open = lerp(open, 0.62, down); jawX += rush * 0.3; fire = 1 + down * 0.5; scatter = low * 0.4;
+    } else if (act === 'double') {
+      // A sweep one way, and back again before it has come to rest.
+      const [one, two] = TOAD.double.lands, back = over(age, 0, one - 0.14), cut = over(age, one - 0.1, one + 0.08), again = over(age, two - 0.12, two + 0.08), rest = over(age, two + 0.25, TOAD.double.lasts), wind = over(age, one + 0.1, two - 0.12);
+      const from = lerp(back, -1, cut), side = lerp(lerp(from, -1.2, wind), 1, again) * (1 - rest);
+      turn = side * 0.85; clawY = side * 0.95; clawX += -0.5 * back * (1 - rest); open = lerp(open, 0.62, back * (1 - rest)); pitch += (Math.max(0, cut - wind) + again * (1 - rest)) * 0.12; jawX += back * (1 - rest) * 0.2; y += back * (1 - rest) * 0.08;
+    } else if (act === 'rain') {
+      // The staff goes straight up and shakes while the fire pours out of it.
+      const { starts, pours, ends } = TOAD.rain, up = over(age, 0, starts) * (1 - over(age, starts + pours, starts + pours + ends)), kick = Math.max(0, 1 - (((age - starts) % TOAD.rain.every) / TOAD.rain.every) * 2) * (age > starts && age < starts + pours ? 1 : 0);
+      y -= up * 0.2; roll -= up * 0.14; pitch -= up * 0.14; staffY = up * (0.5 + kick * 0.12); staffX = -up * 0.12 + up * Math.sin(time * 9) * 0.12; staffZ = up * Math.cos(time * 9) * 0.12; jawX += up * (0.14 + kick * 0.14); clawX -= up * (0.7 + Math.sin(time * 9) * 0.12); open = lerp(open, 0.6, up); fire = 1 + up * (0.8 + kick * 0.7);
     } else if (act === 'fire') {
+      age = fit(age, TOAD.fire, 1, 1.85);
       // With the staff in the air nothing holds it up, so it sinks onto its belly.
       const up = over(age, 0, 0.5), throwIt = over(age, 0.95, 1.08), back = over(age, 1.35, 1.85), high = up * (1 - back);
       y -= high * 0.2; roll -= high * 0.16; pitch += -high * 0.12 + throwIt * (1 - back) * 0.22; staffY = high * 0.42; staffX += -high * 0.3 + throwIt * (1 - back) * 0.85; staffZ = high * 0.06;
@@ -229,7 +255,7 @@ export class ToadFigure {
     this.shell.rotation.set(jolt * 0.1 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
     this.fire = fire;
     this.legs.forEach((l, i) => {
-      const s = i < 3 ? -1 : 1, phase = this.stride * 1.6 + i * 2.1, out = act === 'smash' || act === 'dizzy' ? 0.04 : 0;
+      const s = i < 3 ? -1 : 1, phase = this.stride * 1.6 + i * 2.1, out = act === 'smash' || act === 'dizzy' || act === 'dash' ? 0.04 : 0;
       l.rotation.set(Math.sin(phase) * 0.28 * going, 0, s * (Math.max(0, Math.cos(phase)) * 0.26 * going + out + scatter * (0.34 + Math.sin(time * 14 + i * 2) * 0.1)));
       l.position.y = LEGS[i % 3]!.hip[1] - scatter * 0.25 + Math.max(0, y - 0.15) * 0.75;
     });

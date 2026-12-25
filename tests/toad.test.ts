@@ -50,11 +50,11 @@ describe('the Wartlock', () => {
     expect(stays.news('ball')).toHaveLength(1);
     expect(stays.news('hearts')[0]).toMatchObject({ hearts: 5 - TOAD.fire.hearts });
     const walks = start(8, 0.9);
-    walks.until('fire'); walks.step(TOAD.fire.lands * 20); walks.step(30, { dx: 1, dz: 0 });
+    walks.until('fire'); walks.step(Math.round(TOAD.fire.lands * 20)); walks.step(30, { dx: 1, dz: 0 });
     expect(walks.news('ball')).toHaveLength(1);
     expect(walks.news('hearts')).toEqual([]);
     const weak = start(8, 0.9);
-    hitToad(weak.adventure, weak.ada, TOAD.health * 0.55);
+    hitToad(weak.adventure, weak.ada, TOAD.health * 0.55, 1);
     weak.until('fire'); weak.step(TOAD.fire.lands * 20 + 1);
     expect(weak.news('ball')).toHaveLength(3);
   });
@@ -73,17 +73,45 @@ describe('the Wartlock', () => {
     adventure.moveTo(ada, x, z); step(1);
     expect(news('hearts').filter(h => h.ouch)).toHaveLength(before);
   });
-  it('drops on its face after each third of its health, and takes twice as much then', () => {
+  it('drops on its face after each third of its health', () => {
     const { adventure, ada, step } = start(6), third = TOAD.health / 3;
-    hitToad(adventure, ada, third - 1); expect(toadOf(adventure)!.act).not.toBe('dizzy');
-    hitToad(adventure, ada, 1); expect(toadOf(adventure)!.act).toBe('dizzy');
-    hitToad(adventure, ada, 2); expect(toadOf(adventure)!.health).toBe(TOAD.health - third - 4);
+    hitToad(adventure, ada, third - 1, 1); expect(toadOf(adventure)!.act).not.toBe('dizzy');
+    hitToad(adventure, ada, 1, 1); expect(toadOf(adventure)!.act).toBe('dizzy');
     step(TOAD.dizzy * 20 + 1); expect(toadOf(adventure)!.act).not.toBe('dizzy');
+  });
+  it('has armor that stops fists but not the sword, and none while it is dizzy', () => {
+    const { adventure, ada, news } = start(6), health = () => toadOf(adventure)!.health;
+    hitToad(adventure, ada, 1, 0); expect(health()).toBe(TOAD.health - 0.3);
+    hitToad(adventure, ada, 2, 1); expect(health()).toBe(TOAD.health - 2.3);
+    hitToad(adventure, ada, TOAD.health / 3, 1);
+    const before = health();
+    hitToad(adventure, ada, 1, 0); expect(health()).toBeCloseTo(before - 1);
+    expect(news('hit').map(h => h.blocked)).toEqual([true, false, false, false]);
+    for (let i = 0; i < 400 && toadOf(adventure)!.act !== 'beaten'; i++) hitToad(adventure, ada, 1, 0);
+    expect(health()).toBe(0);
+  });
+  it('dashes at you from afar and sweeps twice', () => {
+    const { adventure, ada, until, step, news } = start(8, 0.1);
+    until('dash');
+    const from = toadOf(adventure)!.z;
+    until('double');
+    expect(toadOf(adventure)!.z - from).toBeGreaterThan(2);
+    expect(Math.abs(ada.z - toadOf(adventure)!.z)).toBeLessThan(TOAD.slash.radius);
+    step(TOAD.double.lasts * 20);
+    expect(news('land').map(l => actName(l.act))).toEqual(['double', 'double']);
+  });
+  it('rains one small fireball every third of a second for 4 seconds, which hurt where they land', () => {
+    const { adventure, ada, until, step, news } = start(5, 0.4);
+    toadOf(adventure)!; adventure.moveTo(ada, OPEN.spawn.x, OPEN.spawn.z + 6);
+    until('rain'); step((TOAD.rain.starts + TOAD.rain.pours) * 20);
+    const drops = news('drop');
+    expect(drops).toHaveLength(12);
+    for (const d of drops) expect(Math.hypot(d.x - toadOf(adventure)!.x, d.z - toadOf(adventure)!.z)).toBeLessThanOrEqual(TOAD.rain.farthest + 0.02);
   });
   it('gives a spark to everyone who hit it, once, and leaves', () => {
     const { world, adventure, ada, step, news } = start(6), ben = world.join('Ben', 0, { ...OPEN.spawn, facing: 0 }), eve = world.join('Eve', 0, { ...OPEN.spawn, facing: 0 });
-    hitToad(adventure, ben, 1); hitToad(adventure, ada, TOAD.health);
-    expect(hitToad(adventure, eve, 5)).toBe(false);
+    hitToad(adventure, ben, 1, 1); hitToad(adventure, ada, TOAD.health, 1);
+    expect(hitToad(adventure, eve, 5, 1)).toBe(false);
     expect([ada, ben, eve].map(p => adventure.bag(p).spark ?? 0)).toEqual([1, 1, 0]);
     step(TOAD.beaten * 20 + 1);
     expect(toadOf(adventure)).toBeNull();
@@ -91,7 +119,7 @@ describe('the Wartlock', () => {
   });
   it('knocks someone out without taking anything, and gets its strength back when everyone leaves', () => {
     const { world, adventure, ada, step, said } = start(1.4);
-    adventure.give(ada, { branch: 2 }); hitToad(adventure, ada, 5);
+    adventure.give(ada, { branch: 2 }); hitToad(adventure, ada, 5, 1);
     for (let i = 0; i < 1200 && !said.length; i++) { step(); adventure.moveTo(ada, toadOf(adventure)!.x, toadOf(adventure)!.z + 1.4); }
     expect(said[0]).toMatch(/knocked out/);
     expect(adventure.bag(ada)).toEqual({ branch: 2 });
@@ -100,7 +128,7 @@ describe('the Wartlock', () => {
   });
   it('ignores nonsense from a browser', () => {
     const { ask, news, step } = start(6);
-    ask({ swing: 'left' }); ask({ swing: null }); ask({ wake: 'yes' }); ask({}); step();
+    ask({ swing: 'left' }); ask({ swing: null }); ask({ wake: 'yes' }); ask({ arm: 'cannon' }); ask({}); step();
     expect(news('swing')).toEqual([]);
     ask({ swing: 1 }); ask({ swing: 1 });
     expect(news('swing')).toHaveLength(1);

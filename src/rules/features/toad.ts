@@ -11,25 +11,41 @@ import type { Feature } from './feature';
 const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 /** Everything to tune about the fight, in seconds, tiles and hearts. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
-  health: 60, speed: 1.7, sees: 9, forgets: 15,
+  /** More health makes the fight longer with every weapon, and keeps how much better the sword is. */
+  health: 60,
+  /** The share of a blow its shell stops. A weapon with `pierce` 1 ignores it, and so does everything while it is dizzy. */
+  armor: 0.7,
+  speed: 2, sees: 9, forgets: 15,
   /** The claw comes down on one spot. You have until `lands` to leave the circle, and it stops following you at `aims`. */
-  smash: { aims: 0.6, lands: 1.0, lasts: 1.95, ahead: 1.75, radius: 1.3, hearts: 2 },
+  smash: { aims: 0.45, lands: 0.85, lasts: 1.65, ahead: 1.9, radius: 1.55, hearts: 2 },
   /** A wide sweep in front of it, for whoever stays close. `arc` is to each side. */
-  slash: { aims: 0.4, lands: 0.7, lasts: 1.45, radius: 2.7, arc: 1.25, hearts: 1 },
+  slash: { aims: 0.33, lands: 0.58, lasts: 1.2, radius: 3, arc: 1.3, hearts: 1 },
+  /** It crouches until `aims`, rushes at you until it is `near` or `lasts` is over, and goes straight on to `double`. */
+  dash: { aims: 0.4, lasts: 1.1, speed: 9, near: 1.9 },
+  /** Two sweeps, one after the other, with a step toward you before each. They reach as far as `slash`. */
+  double: { lands: [0.4, 0.88], locks: 0.2, lasts: 1.5, step: 0.5, hearts: 1 },
   /** One ball at first, and three when it is down to half its health. It explodes where you stood, or on whoever it hits first.
    * `hearts` is for a direct hit, and `blast` is how far the explosion reaches, for 1 heart. */
-  fire: { aims: 0.7, lands: 1.0, lasts: 1.85, speed: 6.8, radius: 0.65, range: 12, spread: 0.36, hearts: 2, blast: 1.4 },
+  fire: { aims: 0.6, lands: 0.85, lasts: 1.6, speed: 7.8, radius: 0.75, range: 12, spread: 0.36, hearts: 2, blast: 1.6 },
   /** The ground a fireball leaves burning. Standing in it costs a heart, again and again. */
-  burn: { lasts: 4, radius: 1.2, hearts: 1 },
-  /** After each third of its health the staff slips and it drops on its face. Everything hurts it twice as much then. */
-  dizzy: 3, rest: [0.7, 1.3], beaten: 2.6,
+  burn: { lasts: 4, radius: 1.35, hearts: 1 },
+  /** Small fireballs out of the staff, one `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
+   * It waits `again` before the next rain. */
+  rain: { starts: 0.6, pours: 4, every: 0.33, ends: 0.6, falls: 0.95, nearest: 1.6, farthest: 6.5, radius: 0.85, hearts: 1, again: 14 },
+  /** After each third of its health the staff slips and it drops on its face, with nothing to protect it. */
+  dizzy: 3, rest: [0.5, 1.05], beaten: 2.6,
 } as const;
-/** STAND-IN. How close a swing must be to its middle, and what it does. */
-export const SWING = { reach: 2.35, arc: 1.2, rest: 0.4, fists: 1, sword: 3 } as const;
+/** STAND-IN, with the numbers meant for combat.ts. reach is to the middle of the toad. moves: until the next blow in ms, and its damage. */
+export const SWING = {
+  arc: 1.4, chain: 350,
+  fists: { reach: 2.15, pierce: 0, moves: [[310, 1], [310, 1], [460, 1]] },
+  sword: { reach: 2.55, pierce: 1, moves: [[270, 2], [240, 2], [570, 4]] },
+} as const;
+export type Arm = 'fists' | 'sword';
 const HEARTS = 5, SAFE = 0.8, HEAL_AFTER = 5;
 
-export type ToadAct = 'wait' | 'walk' | 'smash' | 'slash' | 'fire' | 'dizzy' | 'beaten';
-const ACTS: readonly ToadAct[] = ['wait', 'walk', 'smash', 'slash', 'fire', 'dizzy', 'beaten'];
+export type ToadAct = 'wait' | 'walk' | 'smash' | 'slash' | 'fire' | 'dizzy' | 'beaten' | 'dash' | 'double' | 'rain';
+const ACTS: readonly ToadAct[] = ['wait', 'walk', 'smash', 'slash', 'fire', 'dizzy', 'beaten', 'dash', 'double', 'rain'];
 /** What the browser hears. `toad` comes ten times a second. aim is where the claw will land. */
 export type ToadNews =
   | { t: 'toad'; x: number; z: number; facing: number; act: number; age: number; health: number; full: number; aim: [x: number, z: number] }
@@ -39,32 +55,37 @@ export type ToadNews =
   /** `hit` is the player it hit, or 0. */
   | { t: 'burst'; id: number; x: number; z: number; hit: number }
   | { t: 'burn'; id: number; x: number; z: number; left: number }
+  /** One small fireball of the rain, and where it comes down. */
+  | { t: 'drop'; x: number; z: number }
   | { t: 'out' }
   | { t: 'land'; act: number; x: number; z: number }
-  | { t: 'hit'; x: number; z: number; big: boolean }
+  /** `blocked` is when its armor stopped part of the blow. */
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean }
   | { t: 'beaten'; x: number; z: number }
-  | { t: 'swing'; player: number; way: number }
+  | { t: 'swing'; player: number; way: number; rest: number }
   | { t: 'hearts'; hearts: number; full: number; ouch: boolean };
 export const actName = (act: number): ToadAct => ACTS[act] ?? 'wait';
 
 interface Ball { id: number; x: number; z: number; way: number; left: number }
 /** Burning ground. `left` is in steps. */
 interface Burn { id: number; x: number; z: number; left: number }
+/** A small fireball on its way down. `left` is in steps. */
+type Drop = Omit<Burn, 'id'>;
 interface Boss extends Body {
   health: number; act: ToadAct; age: number; rest: number; aim: { x: number; z: number }; target: number;
-  slips: number; last: ToadAct; bored: number; hitBy: Set<number>; step: number;
+  rainAt: number; slips: number; last: ToadAct; bored: number; hitBy: Set<number>; step: number;
 }
-interface Fighter { hearts: number; safe: number; heal: number; rest: number }
-interface Fight { boss: Boss | null; balls: Ball[]; burns: Burn[]; nextBall: number; fighters: Map<number, Fighter> }
+interface Fighter { hearts: number; safe: number; heal: number; free: number; move: number; arm: Arm }
+interface Fight { boss: Boss | null; balls: Ball[]; burns: Burn[]; drops: Drop[]; nextBall: number; fighters: Map<number, Fighter> }
 const fights = new WeakMap<Adventure, Fight>();
 const fightOf = (adventure: Adventure) => {
   let f = fights.get(adventure);
-  if (!f) fights.set(adventure, f = { boss: null, balls: [], burns: [], nextBall: 1, fighters: new Map() });
+  if (!f) fights.set(adventure, f = { boss: null, balls: [], burns: [], drops: [], nextBall: 1, fighters: new Map() });
   return f;
 };
 const fighterOf = (fight: Fight, player: Player) => {
   let f = fight.fighters.get(player.id);
-  if (!f) fight.fighters.set(player.id, f = { hearts: HEARTS, safe: 0, heal: 0, rest: 0 });
+  if (!f) fight.fighters.set(player.id, f = { hearts: HEARTS, safe: 0, heal: 0, free: 0, move: -1, arm: 'sword' });
   return f;
 };
 const tell = (adventure: Adventure, news: ToadNews, to?: Player) => adventure.news('toad', news as unknown as Note, to);
@@ -94,7 +115,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   const at = exactly ? near : arena(adventure, near);
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
-  fight.boss = { ...at, facing: wayTo(at, near), health: TOAD.health, act: 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, slips: 0, last: 'wait', bored: 0, hitBy: new Set(), step: 0 };
+  fight.boss = { ...at, facing: wayTo(at, near), health: TOAD.health, act: 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), slips: 0, last: 'wait', bored: 0, hitBy: new Set(), step: 0 };
   share(adventure, fight.boss);
 }
 export const toadOf = (adventure: Adventure): Readonly<Boss> | null => fightOf(adventure).boss;
@@ -127,14 +148,30 @@ function hurt(adventure: Adventure, fight: Fight, player: Player, hearts: number
 /** How far in front of it a fireball begins. */
 const START = 1.3;
 
+/** It never does the same thing twice in a row. Each of these is as likely as its number. */
 function choose(adventure: Adventure, b: Boss, target: Player) {
-  const away = far(b, target), roll = adventure.random();
-  // Close by it uses the claw, far off fire. It rarely does the same thing twice in a row.
-  const act: ToadAct = away < 1.6 ? (b.last === 'slash' ? 'smash' : 'slash') : away < 3.2 ? (roll < (b.last === 'smash' ? 0.2 : 0.6) ? 'smash' : b.last === 'fire' || away < 2.2 ? 'slash' : 'fire') : b.last === 'fire' && roll < 0.6 ? 'walk' : 'fire';
-  if (act !== 'walk') b.last = act;
+  const away = far(b, target), rain = b.rainAt <= 0 ? 2 : 0;
+  const all: [ToadAct, number][] = away < 1.7 ? [['slash', 4], ['smash', 2], ['rain', rain]]
+    : away < 3.4 ? [['slash', away < TOAD.slash.radius - 0.3 ? 2 : 0], ['smash', 3], ['rain', rain], ['fire', away < 2.2 ? 0 : 2]]
+    : [['dash', away < 9 ? 3 : 0], ['rain', away < 7 ? rain : 0], ['fire', 4]];
+  const can = all.filter(([act]) => act !== b.last);
+  let roll = adventure.random() * can.reduce((sum, [, n]) => sum + n, 0);
+  const act = can.find(([, n]) => (roll -= n) < 0)?.[0] ?? 'smash';
+  b.last = act;
   begin(b, act);
   b.target = target.id;
   b.aim = { x: b.x, z: b.z };
+}
+
+/** Moves it for one step, around trees and along water. It keeps looking the same way. */
+function go(adventure: Adventure, b: Boss, way: number, speed: number) {
+  const { facing } = b, parts = Math.ceil(speed / WALK_SPEED), long = speed / WALK_SPEED / parts;
+  for (let i = 0; i < parts; i++) adventure.land.walk(b, { dx: Math.sin(way) * long, dz: Math.cos(way) * long });
+  b.facing = facing;
+}
+function sweep(adventure: Adventure, fight: Fight, b: Boss, people: Player[], hearts: number) {
+  tell(adventure, { t: 'land', act: ACTS.indexOf(b.act), x: round(b.x), z: round(b.z) });
+  for (const p of people) if (far(p, b) < TOAD.slash.radius && gap(wayTo(b, p), b.facing) < TOAD.slash.arc) hurt(adventure, fight, p, hearts, b, 1.4);
 }
 
 function act(adventure: Adventure, fight: Fight, b: Boss) {
@@ -150,12 +187,10 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     b.bored = 0;
     const closest = near[0]!, away = far(b, closest), way = wayTo(b, closest);
     if (b.rest > 0) b.rest--;
-    if (b.rest === 0 && (b.act === 'wait' || away < 2.4 || (b.last !== 'fire' && away > 3.2) || b.age > steps(2.2))) { choose(adventure, b, closest); return; }
+    if (b.rest === 0 && away < TOAD.fire.range - 1) { choose(adventure, b, closest); return; }
     if (away > 1.9) {
       if (b.act !== 'walk') begin(b, 'walk');
-      const { facing } = b;
-      adventure.land.walk(b, { dx: (Math.sin(way) * TOAD.speed) / WALK_SPEED, dz: (Math.cos(way) * TOAD.speed) / WALK_SPEED });
-      b.facing = facing;
+      go(adventure, b, way, TOAD.speed);
     } else if (b.act !== 'wait') begin(b, 'wait');
     face(b, way, 0.13);
     return;
@@ -169,13 +204,46 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   }
   if (b.act === 'dizzy') { if (now >= TOAD.dizzy) done(); return; }
 
+  if (b.act === 'dash') {
+    if (now <= TOAD.dash.aims) { if (target) face(b, wayTo(b, target), 0.25); return; }
+    // It turns only a little on the way, so you can get out of its path.
+    if (target) face(b, wayTo(b, target), 0.06);
+    go(adventure, b, b.facing, TOAD.dash.speed);
+    if (now >= TOAD.dash.lasts || !target || far(b, target) < TOAD.dash.near) begin(b, 'double');
+    return;
+  }
+  if (b.act === 'double') {
+    const { lands, locks, lasts, step, hearts } = TOAD.double, next = lands.find(l => b.age <= steps(l));
+    if (next !== undefined && target && now <= next - locks) {
+      face(b, wayTo(b, target), 0.25);
+      if (far(b, target) > 1.5) go(adventure, b, b.facing, step / (lands[0] - locks));
+    }
+    if (next !== undefined && b.age === steps(next)) sweep(adventure, fight, b, people, hearts);
+    if (now >= lasts) done();
+    return;
+  }
+  if (b.act === 'rain') {
+    const { starts, pours, every, ends, falls, nearest, farthest } = TOAD.rain, since = b.age - steps(starts);
+    // Counting in whole steps would drift, so it asks how many should have left by now.
+    const left = (n: number) => n < 0 ? 0 : Math.min(Math.round(pours / every), Math.floor((n * STEP_MS) / 1000 / every) + 1);
+    if (left(since) > left(since - 1)) {
+      const way = adventure.random() * Math.PI * 2, away = nearest + (farthest - nearest) * Math.sqrt(adventure.random());
+      const drop = { x: b.x + Math.sin(way) * away, z: b.z + Math.cos(way) * away, left: steps(falls) };
+      fight.drops.push(drop);
+      tell(adventure, { t: 'drop', x: round(drop.x), z: round(drop.z) });
+    }
+    if (now >= starts + pours + ends) { b.rainAt = steps(TOAD.rain.again); done(); }
+    return;
+  }
+
   const move = TOAD[b.act];
   if (now <= move.aims && target) {
     face(b, wayTo(b, target), 0.2);
     if (b.act === 'smash') { const d = Math.min(Math.max(far(b, target), 1.25), TOAD.smash.ahead + 0.5); b.aim = { x: b.x + Math.sin(b.facing) * d, z: b.z + Math.cos(b.facing) * d }; }
   }
   if (b.age === steps(move.lands)) {
-    if (b.act === 'fire') {
+    if (b.act === 'slash') sweep(adventure, fight, b, people, move.hearts);
+    else if (b.act === 'fire') {
       const three = b.health * 2 <= TOAD.health, away = Math.min(TOAD.fire.range, Math.max(3, target ? far(b, target) + 0.2 : 7));
       for (const side of three ? [-1, 0, 1] : [0]) {
         const way = b.facing + side * TOAD.fire.spread, on = (d: number) => ({ x: b.x + Math.sin(way) * d, z: b.z + Math.cos(way) * d });
@@ -187,9 +255,8 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
         tell(adventure, { t: 'ball', id: ball.id, x: round(ball.x), z: round(ball.z), way: round(way), to: [round(to.x), round(to.z)] });
       }
     } else {
-      const smash = b.act === 'smash', from = smash ? b.aim : b;
-      tell(adventure, { t: 'land', act: ACTS.indexOf(b.act), x: round(from.x), z: round(from.z) });
-      for (const p of people) if (smash ? far(p, b.aim) < TOAD.smash.radius : far(p, b) < TOAD.slash.radius && gap(wayTo(b, p), b.facing) < TOAD.slash.arc) hurt(adventure, fight, p, move.hearts, b, 1.4);
+      tell(adventure, { t: 'land', act: ACTS.indexOf(b.act), x: round(b.aim.x), z: round(b.aim.z) });
+      for (const p of people) if (far(p, b.aim) < TOAD.smash.radius) hurt(adventure, fight, p, move.hearts, b, 1.4);
     }
   }
   if (now >= move.lasts) done();
@@ -211,6 +278,14 @@ function fly(adventure: Adventure, fight: Fight) {
   });
 }
 
+function fall(adventure: Adventure, fight: Fight) {
+  fight.drops = fight.drops.filter(d => {
+    if (--d.left > 0) return true;
+    for (const p of adventure.players.values()) if (far(p, d) < TOAD.rain.radius) hurt(adventure, fight, p, TOAD.rain.hearts, d, 0.4);
+    return false;
+  });
+}
+
 function burn(adventure: Adventure, fight: Fight) {
   fight.burns = fight.burns.filter(b => --b.left > 0);
   for (const p of adventure.players.values()) {
@@ -219,32 +294,36 @@ function burn(adventure: Adventure, fight: Fight) {
   }
 }
 
-/** For combat.ts to call when a blow lands on it. Returns false if it can't be hurt now. */
-export function hitToad(adventure: Adventure, player: Player, damage: number): boolean {
+/** For combat.ts to call when a blow lands on it. pierce is the share of its armor that the weapon ignores. Returns false if it can't be hurt now. */
+export function hitToad(adventure: Adventure, player: Player, damage: number, pierce: number): boolean {
   const fight = fightOf(adventure), b = fight.boss;
   if (!b || b.act === 'beaten') return false;
-  b.health = Math.max(0, b.health - damage * (b.act === 'dizzy' ? 2 : 1));
+  const dizzy = b.act === 'dizzy', stopped = (dizzy ? 0 : TOAD.armor) * (1 - pierce);
+  b.health = Math.max(0, round(b.health - damage * (1 - stopped)));
   b.hitBy.add(player.id);
-  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), big: b.act === 'dizzy' });
+  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: dizzy, blocked: stopped > 0 });
   if (b.health === 0) {
     begin(b, 'beaten');
-    fight.balls = []; fight.burns = [];
+    fight.balls = []; fight.burns = []; fight.drops = [];
     tell(adventure, { t: 'out' });
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z) });
     // Everyone who hit it gets a spark of their own.
     for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) { adventure.give(p, { spark: 1 }); adventure.say(p, 'You beat the Wartlock! It dropped a spark.'); }
-  } else if (b.act !== 'dizzy' && b.health <= TOAD.health * (1 - (b.slips + 1) / 3)) { b.slips++; begin(b, 'dizzy'); }
+  } else if (!dizzy && b.health <= TOAD.health * (1 - (b.slips + 1) / 3)) { b.slips++; begin(b, 'dizzy'); }
   share(adventure, b);
   return true;
 }
 
-/** STAND-IN for swinging. */
+/** STAND-IN for swinging. Without the sword in your bag you always use your fists. */
 function swing(adventure: Adventure, fight: Fight, player: Player, way: number) {
-  const f = fighterOf(fight, player), b = fight.boss;
-  if (f.rest > 0) return;
-  f.rest = steps(SWING.rest);
-  tell(adventure, { t: 'swing', player: player.id, way: round(way) });
-  if (b && far(player, b) < SWING.reach && (far(player, b) < 0.9 || gap(wayTo(player, b), way) < SWING.arc)) hitToad(adventure, player, adventure.bag(player).thorn_sword ? SWING.sword : SWING.fists);
+  const f = fighterOf(fight, player), b = fight.boss, { now } = adventure, arm = SWING[adventure.bag(player).thorn_sword ? f.arm : 'fists'];
+  // Presses can arrive unevenly, so one may come a little early.
+  if (now < f.free - 60) return;
+  f.move = now <= f.free + SWING.chain ? (f.move + 1) % arm.moves.length : 0;
+  const [rest, damage] = arm.moves[f.move]!;
+  f.free = Math.max(now, f.free) + rest;
+  tell(adventure, { t: 'swing', player: player.id, way: round(way), rest });
+  if (b && far(player, b) < arm.reach && (far(player, b) < 0.9 || gap(wayTo(player, b), way) < SWING.arc)) hitToad(adventure, player, damage, arm.pierce);
 }
 
 export const toad: Feature = {
@@ -258,7 +337,6 @@ export const toad: Feature = {
     const fight = fightOf(adventure), b = fight.boss;
     for (const [id, f] of fight.fighters) {
       if (f.safe > 0) f.safe--;
-      if (f.rest > 0) f.rest--;
       if (f.hearts < HEARTS && (f.heal > 0 ? --f.heal : 0) === 0) {
         const player = adventure.players.get(id);
         f.hearts++; f.heal = steps(1.5);
@@ -267,8 +345,9 @@ export const toad: Feature = {
     }
     if (fight.burns.length) burn(adventure, fight);
     if (fight.balls.length) fly(adventure, fight);
+    if (fight.drops.length) fall(adventure, fight);
     if (!b) return;
-    b.age++; b.step++;
+    b.age++; b.step++; b.rainAt--;
     const before = b.act;
     act(adventure, fight, b);
     if (!fight.boss) return;
@@ -276,9 +355,10 @@ export const toad: Feature = {
     if (b.act !== 'beaten') for (const p of adventure.players.values()) if (far(p, b) < 0.75) { const way = far(p, b) > 0.05 ? wayTo(b, p) : b.facing; adventure.moveTo(p, b.x + Math.sin(way) * 1.1, b.z + Math.cos(way) * 1.1); }
     if (b.act !== before || b.step % 2 === 0) share(adventure, b);
   },
-  /** `{ swing: way }` in radians, and `{ wake: true }` to try the fight where you are. The Hollow will wake it by itself. */
-  ask(adventure, player, { swing: way, wake }) {
+  /** `{ swing: way }` in radians, `{ arm: 'fists' }` to put the sword away, and `{ wake: true }` to try the fight where you are. The Hollow will wake it by itself. */
+  ask(adventure, player, { swing: way, wake, arm }) {
     if (typeof way === 'number' && Number.isFinite(way)) swing(adventure, fightOf(adventure), player, way);
+    if (arm === 'fists' || arm === 'sword') fighterOf(fightOf(adventure), player).arm = arm;
     if (wake === true) wakeToad(adventure, player);
   },
 };
