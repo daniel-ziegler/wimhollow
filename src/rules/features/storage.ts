@@ -62,9 +62,9 @@ function landing({ land, things }: Adventure, player: Player, x: number, z: numb
   }
   return best ?? land.nearestFree(player.x, player.z);
 }
-/** Puts all that someone has of an item on the ground, in one pile that anyone can take. False if they have none. */
-export function putDown(adventure: Adventure, player: Player, item: ItemId, x: number, z: number): boolean {
-  const count = adventure.bag(player)[item] ?? 0;
+/** Puts all that someone has of an item on the ground, or up to `most`, in one pile that anyone can take. False if they have none. */
+export function putDown(adventure: Adventure, player: Player, item: ItemId, x: number, z: number, most = Infinity): boolean {
+  const count = Math.min(most, adventure.bag(player)[item] ?? 0);
   if (count < 1 || !adventure.take(player, { [item]: count })) return false;
   const spot = landing(adventure, player, x, z);
   adventure.add('loot', spot.x, spot.z, { item, count, placed: true });

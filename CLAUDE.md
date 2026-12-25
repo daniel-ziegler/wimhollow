@@ -176,7 +176,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
 
-**Dropping:** an item dragged out of the bar onto the world leaves the bag, all of it, and lies there as a `loot` with `placed: true` until anyone takes it with E (`putDown` in `features/storage.ts`). It isn't a `pickup`, because those come back after they are taken, and are cleared away around puzzles. The key can't be dropped (`canPutDown`), since everyone gets a new one.
+**Dropping:** an item dragged out of the bar onto the world leaves the bag, all of it, and lies there as a `loot` with `placed: true` until anyone takes it with E (`putDown` in `features/storage.ts`). In the open bag a right click drops one in front of you, or asks how many of a stack (`#split` in `ui/features/bag.ts`), and on a phone a tap brings up a Drop button. It isn't a `pickup`, because those come back after they are taken, and are cleared away around puzzles. The key can't be dropped (`canPutDown`), since everyone gets a new one.
 
 **An item you were given:** `adventure.news('bag', { got: item }, player)` right after `give` shows it in the middle for a second and flies it to its slot in the bar (`client/ui/gift.ts`), before any new recipe's card. A workbench is such an item: it is placed with `useItem`, and none stands in the world at first.
 
