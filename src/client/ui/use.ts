@@ -1,8 +1,11 @@
 import { isItemId, itemInfo } from '../../rules/items';
-import { thingInfo, useWord, type Thing } from '../../rules/things';
+import { thingInfo, useWord, type Thing, type ThingKind } from '../../rules/things';
 
-/** What E would do, in one word, and what to. Only screen readers hear the name, because the button is right over the thing. */
-export interface Use { word: string; name: string }
+/** What E would do, in one word, and what to. Only screen readers hear the name, because the button is right over the thing.
+ * optional: nobody needs it to get on, so its button only shows now and then, see hints.ts. */
+export interface Use { word: string; name: string; optional?: boolean }
+/** Things like that. Everything else shows its button each time. */
+const OPTIONAL: readonly ThingKind[] = ['test_lamp'];
 
 /** A button over something in the world, with a tip that points down at it. Its look is .over in style.css. */
 export function overButton(use: () => void): HTMLButtonElement {
@@ -24,5 +27,5 @@ export function label(button: HTMLButtonElement, { word, name }: Use) {
 /** What the button says for a thing. */
 export function useOf(thing: Thing): Use {
   const { item, count } = thing.state, many = thing.kind === 'loot' && Number(count) > 1 ? `${count} × ` : '';
-  return { word: useWord(thing) ?? '', name: `${many}${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}` };
+  return { word: useWord(thing) ?? '', name: `${many}${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}`, optional: OPTIONAL.includes(thing.kind) };
 }

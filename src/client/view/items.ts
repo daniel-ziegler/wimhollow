@@ -1,11 +1,13 @@
 // The shape of every item, for when it lies in the world. They follow the official art style: chunky, a few big forms, clear facets on gems.
 import * as THREE from 'three';
 import type { ItemId } from '../../rules/items';
+import { seeded } from '../../rules/map';
 import { workbench } from './features/crafting';
 import { gemFruit, gemSeed } from './gem';
 import { goldenAcorn, roseTruffle } from './finds';
 import { COLORS } from './palette';
-import { bare, block, boulder, join, leaf, part, put } from './shapes';
+import { rockShape } from './forest/rocks';
+import { bare, block, fine, join, leaf, part, put } from './shapes';
 import { thornSword } from './thorn-sword';
 
 interface Shape { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }
@@ -48,6 +50,23 @@ function leatherBoots(): THREE.BufferGeometry {
   }));
 }
 
+const PEBBLE = [0xc9b9a4, 0xbcac9c, 0xaea09a].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c));
+/** A small stone in the colors of the forest's rocks. Every side has a tone of its own. */
+function pebble(size: readonly [number, number, number], seed: number, x: number, z: number, mossy = false) {
+  const shape = fine(part(rockShape({ size, seed, turn: seed, chips: 3, ledges: 0 }, 6), 0xffffff, x, 0, z)), at = shape.getAttribute('position'), color = shape.getAttribute('color'), random = seeded(seed), side = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const tones = new Map<string, THREE.Color>();
+  for (let i = 0; i < at.count; i += 3) {
+    a.fromBufferAttribute(at, i); b.fromBufferAttribute(at, i + 1); c.fromBufferAttribute(at, i + 2);
+    side.copy(b).sub(a).cross(c.clone().sub(a)).normalize(); a.add(b).add(c).divideScalar(3);
+    const way = [side.x, side.y, side.z].map(v => Math.round(v * 2)).join();
+    if (!tones.has(way)) tones.set(way, PEBBLE[Math.floor(random() * PEBBLE.length)]!);
+    const moss = mossy && Math.hypot(a.x - x - size[0] * 0.55, (a.y - size[1] * 0.75) * 0.8, a.z - z) < size[0] * (0.42 + 0.16 * random());
+    const tone = moss ? MOSS[random() < 0.6 ? 0 : 1]! : tones.get(way)!;
+    for (let k = i; k < i + 3; k++) color.setXYZ(k, tone.r, tone.g, tone.b);
+  }
+  return shape;
+}
+
 /** TypeScript complains if a new item has none. */
 export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
   // Standing, because it lies in tall grass that would hide it.
@@ -63,8 +82,8 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
     part(new THREE.CylinderGeometry(0.05, 0.065, 0.85, 9).rotateZ(1.5), woods[1], 0, 0.07), part(new THREE.CylinderGeometry(0.047, 0.047, 0.02, 9).rotateZ(1.5), woods[3], -0.43, 0.1), part(new THREE.CylinderGeometry(0.052, 0.052, 0.02, 9).rotateZ(1.5), woods[3], 0.43, 0.04),
     part(put(new THREE.CylinderGeometry(0.025, 0.035, 0.32, 8), [0.1, 0.13, 0.14], [1.1, 0.3, 0]), woods[1]), part(put(leaf(0.2, 0.12, 0.3), [0.14, 0.18, 0.26], [0.8, 0.4, 0]), leaves[3]), part(put(leaf(0.16, 0.1, 0.3), [0.12, 0.18, 0.25], [0.7, -1, 0]), leaves[2]),
   ]) }),
-  // A small pile, pale and without moss, so that it doesn't look like one of the shore's own rocks.
-  stone: () => ({ solid: join([part(boulder(0.18, 3).scale(1.1, 0.72, 0.95), stones[3], -0.08, 0.11), part(boulder(0.14, 8).scale(1.05, 0.8, 1), stones[2], 0.19, 0.09, 0.05), part(boulder(0.1, 5).scale(1.1, 0.75, 1), stones[1], 0.02, 0.06, 0.2), part(boulder(0.115, 12).scale(1.1, 0.75, 1), stones[4], 0.02, 0.27)]) }),
+  // The moss is on one side of the pile, so that only some of those lying around show it.
+  stone: () => ({ solid: join([pebble([0.19, 0.17, 0.165], 427, -0.08, -0.06, true), pebble([0.13, 0.12, 0.115], 440, 0.18, 0.05), pebble([0.095, 0.085, 0.09], 453, 0, 0.2)]) }),
   glowcap: () => {
     const all = [mushroom(0, 0, 0.3, 0.19, 0.08), mushroom(0.19, 0.1, 0.18, 0.12, -0.2), mushroom(-0.14, 0.15, 0.13, 0.09, 0.2)];
     return { solid: join(all.map(m => m.stem)), glow: join(all.flatMap(m => [m.cap, ...m.spots])) };
