@@ -2,6 +2,7 @@
 import { REACH } from '../config';
 import type { Items } from '../items';
 import type { Land } from '../land';
+import { GARDENS, reachOf } from './puzzle-board';
 import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../spots';
 import { nearestOn, solidRadius, type Thing } from '../things';
 
@@ -12,7 +13,7 @@ export const isPiece = (value: unknown): value is Piece => (PIECES as readonly u
 export const COST: Items = { branch: 1 };
 
 /** A puzzle and its chest need their ground, and new people need a way out of the start. */
-const GARDEN_ROOM = 5, START_ROOM = 1.5;
+const GARDEN_ROOM = 1.2, START_ROOM = 1.5;
 /** Plants and things to pick up keep this much room beside a wall. */
 const PLANT_ROOM = 0.3;
 
@@ -30,7 +31,8 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: num
   const { spawn } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
   if (piece !== 'floor' && Math.hypot(spawn.x - spot.x, spawn.z - spot.z) < START_ROOM) return null;
   for (const t of land.things.values()) {
-    if (t.kind === 'garden' && Math.hypot(t.x - spot.x, t.z - spot.z) < GARDEN_ROOM) return null;
+    const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board);
+    if (garden && Math.hypot(t.x - spot.x, t.z - spot.z) < reachOf(garden) + GARDEN_ROOM) return null;
     if (t.kind !== 'pickup' && t.kind !== 'gem_plant') continue;
     if (piece === 'floor' ? Math.floor(t.x) === Math.floor(x) && Math.floor(t.z) === Math.floor(z) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM) return null;
   }
