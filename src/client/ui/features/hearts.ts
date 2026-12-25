@@ -16,8 +16,11 @@ const COLORS: Record<(typeof HEART_KINDS)[number]['name'], { body: string; shade
 };
 /** The stripes of a rainbow heart, from the top. */
 const STRIPES = ['#f0634a', '#f79a4b', '#ffd45e', '#8fcf6b', '#4fb3c9', '#9a6fd0'];
-/** How long a hit stays to be seen before that part drains too, and how little is little. */
-const HOLD = 350, LOW = 0.2;
+/** How long a hit stays to be seen before that part drains too. */
+const HOLD = 350;
+/** From this share of your health on, the hearts shake and low-health.ts warns you. */
+export const LOW = 0.3;
+export const isLow = (health: number, most: number) => health > 0 && health <= most * LOW;
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), written = (n: number) => Math.round(n).toLocaleString('en-US');
 /** Millions are too long for a phone. */
 const short = (n: number) => (n < 999_999.5 ? written(n) : `${(n / 1e6).toFixed(2)}M`);
@@ -68,7 +71,7 @@ export class Hearts {
     this.kinds = heartsFor(most);
     if (this.row.children.length !== this.kinds.length) { this.row.innerHTML = '<svg viewBox="0 0 32 30" aria-hidden="true"></svg>'.repeat(this.kinds.length); this.drawn.length = 0; }
     if (!first && grew) this.kinds.forEach((kind, i) => { if (kind !== before[i]) this.row.children[i]!.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1.35)' }, { transform: 'none' }], 450); });
-    this.element.classList.toggle('low', health > 0 && health <= most * LOW);
+    this.element.classList.toggle('low', isLow(health, most));
     this.element.setAttribute('aria-label', `${written(health)} of ${written(most)} health`);
     this.draw();
   }

@@ -27,6 +27,18 @@ export class FightSounds {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
 
+  /** Two soft, deep thumps. The higher tone in each is what small speakers can play. */
+  heartbeat() {
+    const a = this.audio;
+    if (!a || !this.on) return;
+    for (const [after, volume] of [[0, 0.7], [0.2, 0.45]] as const) for (const [from, to, share] of [[82, 44, 1], [165, 88, 0.4]] as const) {
+      const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + 0.001 + after;
+      o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + 0.17);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(volume * share, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+      o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.19);
+    }
+  }
+
   play(h: Happening, game: Game) {
     const a = this.audio;
     if (!a || !this.on) return;
