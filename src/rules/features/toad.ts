@@ -104,8 +104,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
   fight.boss = { ...at, facing: wayTo(at, near), health: TOAD.health, act: 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), stagger: 0, last: 'wait', bored: 0, hitBy: new Set(), step: 0 };
   const { boss } = fight;
-  fight.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, // STAND-IN until combat.ts hands over each weapon's new damage and stagger: fists 2 and 1, the sword 6 and 5.
-    hit: (player, _damage, _dir, pierce) => { hitToad(adventure, player, pierce ? 6 : 2, pierce ? 5 : 1); } };
+  fight.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger) => { hitToad(adventure, player, damage, stagger); } };
   addFoe(adventure, fight.foe);
   share(adventure, boss);
 }

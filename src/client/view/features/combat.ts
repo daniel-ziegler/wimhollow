@@ -45,15 +45,17 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, 
 }
 
 const PIP = new THREE.PlaneGeometry(0.075, 0.1), BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
+/** One mark on an imp's health bar is what a fist takes away. */
+const EACH = WEAPONS.fists.moves[0].damage, PIPS = Math.ceil(IMP.hp / EACH);
 class Marks {
   readonly group = new THREE.Group();
   private readonly pips: THREE.Mesh[] = [];
   private readonly bang = new THREE.Group();
   private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6);
   constructor() {
-    const wide = IMP.hp * 0.095, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
+    const wide = PIPS * 0.095, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
     back.renderOrder = 5; this.group.add(back);
-    for (let i = 0; i < IMP.hp; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * 0.095 - wide / 2; pip.renderOrder = 6; this.pips.push(pip); this.group.add(pip); }
+    for (let i = 0; i < PIPS; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * 0.095 - wide / 2; pip.renderOrder = 6; this.pips.push(pip); this.group.add(pip); }
     for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.full); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
     this.bang.position.y = 0.22; this.group.add(this.bang);
   }
@@ -61,7 +63,7 @@ class Marks {
     const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', awake = imp.hp < IMP.hp || imp.state !== 'idle';
     this.group.visible = alive && awake;
     this.group.position.set(imp.x, 1.3, imp.z); this.group.quaternion.copy(FACING);
-    this.pips.forEach((pip, i) => { pip.material = i < imp.hp ? this.full : this.empty; });
+    this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : this.empty; });
     this.bang.visible = imp.state === 'wind';
   }
 }
