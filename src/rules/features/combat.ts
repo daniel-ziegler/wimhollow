@@ -49,6 +49,8 @@ export const HERO = {
   safe: 300, knock: 0.6,
   /** Out of a fight for `rest`, you get `heals` of your greatest health back every `heal`. */
   rest: 6000, heal: 1000, heals: 0.02,
+  /** Until then you still get `mends` health back every `mend`. Items could add to it. */
+  mend: 2000, mends: 1,
   down: 2200, safeAwake: 2500,
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,
@@ -64,7 +66,7 @@ const STRIDE = WALK_SPEED * STEP_MS / 1000;
 const SEE = 30, SHARE_EVERY = 2;
 
 interface Hero {
-  health: number; most: number; safeUntil: number; downUntil: number; healAt: number;
+  health: number; most: number; safeUntil: number; downUntil: number; healAt: number; mendAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
   /** Which way they last punched, and where. They look there until they walk on, or with a mouse until the blow is over. */
@@ -108,7 +110,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, dashes: player.dashes, bites: [], alone: false, weapon: 'fists', blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, free: 0, dashes: player.dashes, bites: [], alone: false, weapon: 'fists', blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -172,8 +174,12 @@ class Fight {
     if (blow && now >= blow.at) { hero.blow = null; this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
-    if (now >= hero.healAt && hero.health < hero.most) {
-      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals)); hero.healAt = now + HERO.heal;
+    if (hero.health >= hero.most) hero.mendAt = now + HERO.mend;
+    else if (now >= hero.healAt) {
+      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals)); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
+      this.tell(player);
+    } else if (now >= hero.mendAt) {
+      hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
       this.tell(player);
     }
   }

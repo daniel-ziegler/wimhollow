@@ -210,7 +210,8 @@ describe('its petals', () => {
     const { step, drains, hurts, ada, at, heard } = shoot();
     step(steps(9000));
     expect(hurts).toEqual([]);
-    expect(drains.map(d => d.health)).toEqual([95, 90, 85, 80, 75, 70]);
+    // Each takes 5, and in between they get a little back.
+    expect(drains.map(d => d.health)).toEqual([95, 90, 86, 81, 77, 72]);
     expect(drains.at(-1)!.at - drains[0]!.at).toBe(POISON.every * (POISON.times - 1));
     expect({ x: ada.x, z: ada.z }).toEqual(at);
     expect(heard.filter(([n]) => n.t === 'sick').map(([n]) => (n as { left: number }).left)).toEqual([POISON.every * POISON.times, 0]);

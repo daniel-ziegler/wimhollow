@@ -1,6 +1,7 @@
 // The fireballs that people throw. How they look is in fireball-looks.ts.
 import * as THREE from 'three';
 import { FIREBALL, type FireballNews } from '../../../rules/features/fireball';
+import { kindOf } from '../../../rules/features/kinds';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game } from '../../game';
@@ -33,6 +34,11 @@ function live(game: Game): Scene {
         return;
       }
       sparks.burst(m.x, 0.6, m.z, drop(m.id)?.way ?? 0); fire.wink({ x: m.x, y: 0.5, z: m.z });
+      const hit = [...fight.imps.values()].find(i => Math.hypot(i.x - m.x, i.z - m.z) < kindOf(i).radius + 0.75), big = [...game.land.bodies].find(b => Math.hypot(b.x - m.x, b.z - m.z) < b.radius + 1);
+      // On the side of something big, and in the middle of an enemy.
+      const at = hit ? { x: hit.x, y: 0.5, z: hit.z } : big ? { x: m.x + (big.x - m.x) * 0.35, y: 0.7, z: m.z + (big.z - m.z) * 0.35 } : { x: m.x, y: 0.5, z: m.z };
+      // It stays on an enemy that is thrown back.
+      fire.warm(() => { const now = hit && fight.imps.get(hit.id); if (now) { at.x = now.x; at.z = now.z; } return at; });
       fight.note({ t: 'boom', x: m.x, z: m.z });
     },
     frame(now, elapsed) {

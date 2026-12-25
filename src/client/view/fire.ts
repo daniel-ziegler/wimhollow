@@ -4,7 +4,7 @@
 // Every picture: say what burns (`hold`, `ground`), then call `update`. `burst` and `wrap` are called once and burn out by themselves.
 import * as THREE from 'three';
 
-const MOST = 1500, LIGHTS = 8, WRAP = 1.05;
+const MOST = 1500, LIGHTS = 8, WRAP = 1.05, WARM = 1;
 /** How the flames behave. rate: puffs a second. tear: how ragged they are. bands: 0 is smooth, 1 is flat color. */
 const LOOK = { rate: 230, life: [0.24, 0.6], size: [0.18, 0.29], heat: 0.33, rise: 7, swirl: 5.4, core: 0.3, tear: 0.525, bands: 0.8 } as const;
 interface At { readonly x: number; readonly y: number; readonly z: number }
@@ -54,6 +54,7 @@ export class Fire {
   private puffs: Puff[] = [];
   private wraps: Wrap[] = [];
   private flashes: (Light & { age: number })[] = [];
+  private warms: { at: () => At; age: number }[] = [];
   private lights: Light[] = [];
   private cores: (At & { size: number })[] = [];
   private time = 0;
@@ -104,6 +105,8 @@ export class Fire {
     }
     this.flashes.push({ x: at.x, y: at.y, z: at.z, power: 0.9 * size, age: 0 });
   }
+  /** A soft glow on whatever something hot just hit, as if it were still warm. It fades within a second. at: where that is now. */
+  warm(at: () => At) { this.warms.push({ at, age: 0 }); }
   /** Burning ground. strength goes from 1 to 0 as it burns out. */
   ground(x: number, z: number, radius: number, seconds: number, strength: number) {
     for (let n = some(300 * radius * radius * (0.25 + 0.75 * strength) * seconds); n > 0; n--) {
@@ -149,6 +152,7 @@ export class Fire {
       this.lights.push({ x: w.x, y: 0.6, z: w.z, power: 0.8 * Math.min(1, left * 1.4) });
       return true;
     });
+    this.warms = this.warms.filter(w => { const left = 1 - (w.age += seconds) / WARM; if (left <= 0) return false; this.lights.push({ ...w.at(), power: 1.5 * left * (2 - left) }); return true; });
     this.flashes = this.flashes.filter(f => { const left = 1 - (f.age += seconds) / 0.22; if (left <= 0) return false; this.lights.unshift({ x: f.x, y: f.y, z: f.z, power: f.power * left * left }); return true; });
 
     const { aPuff, aHeat, aLong, right, up } = this;
