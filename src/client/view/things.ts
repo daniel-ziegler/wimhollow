@@ -23,13 +23,13 @@ export class ThingsView {
     this.ring.scale.setScalar(1 + Math.sin(seconds * 5) * 0.05);
     if (!this.stale) return;
     this.stale = false;
-    const lists = new Map<string, THREE.Matrix4[]>(), all = [...things], tile = (x: number, z: number) => `${Math.floor(x)},${Math.floor(z)}`;
-    const walls = new Set(all.filter(t => thingInfo(t.kind).grid === 'wall').map(t => tile(t.x, t.z)));
+    const lists = new Map<string, THREE.Matrix4[]>(), all = [...things], spot = (x: number, z: number) => `${x},${z}`;
+    const edges = new Map(all.filter(t => thingInfo(t.kind).grid === 'edge').map(t => [spot(t.x, t.z), t.kind]));
     for (const { kind, x, z, state } of all) {
-      const beside: Beside = (dx, dz) => walls.has(tile(x + dx, z + dz)), { look, turn } = THING_SHAPES[kind], word = look ? look(state, beside) : '';
+      const beside: Beside = (dx, dz) => edges.get(spot(x + dx, z + dz)), { look } = THING_SHAPES[kind], word = look ? look(state, beside) : '';
       if (word === null) continue;
-      const key = `${kind}/${word}`, list = lists.get(key), turns = turn ? turn(state, beside) : Number(state.turn ?? 0);
-      const place = new THREE.Matrix4().makeRotationY(turns * Math.PI / 2).setPosition(x, 0, z);
+      const key = `${kind}/${word}`, list = lists.get(key);
+      const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, 0, z);
       if (list) list.push(place); else lists.set(key, [place]);
     }
     for (const key of new Set([...this.looks.keys(), ...lists.keys()])) this.place(key, lists.get(key) ?? []);

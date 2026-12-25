@@ -16,18 +16,16 @@ const PATIENCE_MS = 6000;
 const tell = (adventure: Adventure, news: BuildingNews) => adventure.news('building', { ...news });
 
 export const building: Feature = {
-  /** { build, x, z, turn } puts up a piece, and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
-  ask(adventure, player, { build, x, z, turn, take }) {
+  /** { build, x, z } puts up a piece on that tile or its nearest edge, and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
+  ask(adventure, player, { build, x, z, take }) {
     if (!adventure.bag(player).builders_wand) return;
     if (isPiece(build) && Number.isFinite(x) && Number.isFinite(z)) {
       const at = { x: Number(x), z: Number(z) };
-      if (!inReach(player, at, USE_SLACK)) return;
-      const plan = planFor(adventure.land, adventure.players.values(), build, at.x, at.z);
-      if (!plan) return;
+      const plan = Math.hypot(at.x, at.z) < 1e5 ? planFor(adventure.land, adventure.players.values(), build, at.x, at.z) : null;
+      if (!plan || !inReach(player, plan, USE_SLACK)) return;
       if (plan.instead) adventure.remove(plan.instead);
       else if (adventure.things.size >= MOST_PIECES || !adventure.take(player, COST)) return;
-      adventure.clearGround(plan.x, plan.z);
-      adventure.add(build, plan.x, plan.z, build === 'floor' ? {} : { turn: plan.instead ? plan.instead.state.turn ?? 0 : turn === 1 ? 1 : 0 });
+      adventure.add(build, plan.x, plan.z, plan.turn === undefined ? {} : { turn: plan.turn });
       tell(adventure, { x: plan.x, z: plan.z, gone: false });
     } else if (typeof take === 'number') {
       const thing = adventure.things.get(take);

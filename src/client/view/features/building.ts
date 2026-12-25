@@ -1,6 +1,7 @@
-// Walls, floors and doors, one tile each, and what the wand would do. Walls join up with the walls and doors next to them.
+// Floors on the tiles, walls and doors on the lines between them, and what the wand would do.
 import * as THREE from 'three';
-import type { Thing, ThingState } from '../../../rules/things';
+import { pieceAt } from '../../../rules/spots';
+import type { ThingState } from '../../../rules/things';
 import { wand } from '../../building';
 import type { Game } from '../../game';
 import { Batch, inkGhost } from '../ink';
@@ -12,47 +13,41 @@ import type { Beside, FeatureView, Scene } from './scene';
 const { woods, stones, teals, golds, iron } = COLORS;
 const QUARTER = Math.PI / 2, TALL = 1.34;
 
-// ---- how walls join ----
-/** The four sides, each a quarter turn on from the one before. */
-const SIDES = [[1, 0], [0, -1], [-1, 0], [0, 1]] as const;
-/** The sides where each kind of wall meets another, before it is turned. */
-const JOINTS = { through: [0, 2], end: [0], corner: [0, 3], tee: [0, 2, 3], cross: [0, 1, 2, 3] } as const;
-/** Which wall fits its neighbors, and how it is turned. */
-function wallFor(state: ThingState, beside: Beside): { look: keyof typeof JOINTS | 'alone'; turn: number } {
-  const sides = SIDES.map(([x, z]) => beside(x, z)), count = sides.filter(Boolean).length;
-  for (const [look, joints] of Object.entries(JOINTS) as [keyof typeof JOINTS, readonly number[]][])
-    if (joints.length === count) for (let turn = 0; turn < 4; turn++) if (joints.every(j => sides[(j + turn) % 4])) return { look, turn };
-  return { look: 'alone', turn: Number(state.turn ?? 0) };
+// ---- how walls meet ----
+/** The four ways out of a corner, along the ground. */
+const WAYS = [[0.5, 0], [0, -0.5], [-0.5, 0], [0, 0.5]] as const;
+/**
+ * Whether a wall draws the post at one of its ends, -1 or 1. Walls that go straight on need none,
+ * and where several meet only the first of them draws it.
+ */
+function hasPost(state: ThingState, beside: Beside, end: -1 | 1): boolean {
+  const [x, z] = Number(state.turn) % 2 ? [0, -end / 2] : [end / 2, 0]; // turned as the shape is
+  const there = WAYS.map(([dx, dz]) => { const at: [number, number] = [x + dx, z + dz]; return at[0] || at[1] ? beside(...at) : 'wall'; });
+  const met = there.filter(Boolean).length, straight = met === 2 && Boolean(there[0]) === Boolean(there[2]);
+  const mine = WAYS.findIndex(([dx, dz]) => x + dx === 0 && z + dz === 0);
+  return !straight && there.indexOf('wall') === mine;
 }
-/** A door stands in line with its neighbors. */
-function doorTurn(state: ThingState, beside: Beside) {
-  const along = Number(beside(1, 0)) + Number(beside(-1, 0)), across = Number(beside(0, 1)) + Number(beside(0, -1));
-  return along === across ? Number(state.turn ?? 0) : along > across ? 0 : 1;
-}
+/** Which of the two posts to draw: '', 'l', 'r' or 'lr'. */
+const postsOf = (state: ThingState, beside: Beside) => (hasPost(state, beside, -1) ? 'l' : '') + (hasPost(state, beside, 1) ? 'r' : '');
 
 // ---- shapes ----
-/** Half a wall, from the middle of the tile to one side of it: rough stones below, as under the cottage, then boards. */
-const arm = (side: number, open: boolean) => {
-  const at = (shape: THREE.BufferGeometry, color: number, x: number, y: number) => part(shape.translate(x, y, 0), color, 0, 0, 0, side * QUARTER);
-  const s = (i: number) => stones[1 + ((i + side) % 3)]!;
-  return [
-    at(block(0.3, 0.19, 0.24), s(0), 0.15, 0.095), at(block(0.2, 0.19, 0.24), s(1), 0.4, 0.095), at(block(0.18, 0.18, 0.24), s(2), 0.09, 0.28), at(block(0.32, 0.18, 0.24), s(3), 0.34, 0.28),
-    at(block(0.25, 0.92, 0.13, 0.015), woods[2], 0.125, 0.82), at(block(0.25, 0.92, 0.13, 0.015), woods[side % 2 ? 2 : 3], 0.375, 0.82),
-    at(block(0.5, 0.09, 0.19), woods[0], 0.25, 0.41), at(block(0.5, 0.12, 0.25), woods[0], 0.25, TALL - 0.06),
-    ...(open ? [at(block(0.13, TALL + 0.06, 0.28), woods[1], 0.435, TALL / 2 + 0.03)] : []),
-  ];
-};
-const post = () => [part(block(0.24, TALL + 0.08, 0.24), woods[1], 0, TALL / 2 + 0.04), part(block(0.32, 0.09, 0.32), woods[0], 0, TALL + 0.08)];
-const wallShape = (look: string) => {
-  if (look === 'alone' || look === 'end' || look === 'through') return join([...arm(0, look === 'alone'), ...arm(2, look !== 'through')]);
-  return join([...JOINTS[look as 'corner' | 'tee' | 'cross'].flatMap(side => arm(side, false)), ...post()]);
-};
+/** Rough stones below, as under the cottage, then boards, with a beam on top. */
+const wallShape = (posts: string) => join([
+  ...[[-0.35, 0.3, 2], [-0.03, 0.34, 3], [0.32, 0.36, 1]].map(([x, wide, i]) => part(block(wide!, 0.19, 0.2), stones[i!]!, x, 0.095)),
+  ...[[-0.41, 0.18, 1], [-0.12, 0.4, 2], [0.29, 0.42, 3]].map(([x, wide, i]) => part(block(wide!, 0.18, 0.2), stones[i!]!, x, 0.28)),
+  ...[-0.375, -0.125, 0.125, 0.375].map((x, i) => part(block(0.25, 0.92, 0.12, 0.015), woods[i % 2 ? 2 : 3], x, 0.82)),
+  part(block(1, 0.09, 0.17), woods[0], 0, 0.41), part(block(1, 0.12, 0.22), woods[0], 0, TALL - 0.06),
+  ...(['l', 'r'] as const).filter(end => posts.includes(end)).flatMap(end => {
+    const x = end === 'l' ? -0.5 : 0.5;
+    return [part(block(0.22, TALL + 0.08, 0.22), woods[1], x, TALL / 2 + 0.04), part(block(0.29, 0.09, 0.29), woods[0], x, TALL + 0.08)];
+  }),
+]);
 const doorShape = (look: string) => {
   // Moved to its hinge before it turns, so that its ink lines turn with it.
   const on = look === 'open', leaf = (shape: THREE.BufferGeometry, color: number, x: number, y: number, z = 0) =>
     on ? part(shape.translate(x + 0.38, y, z), color, -0.38, 0, 0.05, -QUARTER) : part(shape, color, x, y, z);
   return join([
-    ...[-0.44, 0.44].map(x => part(block(0.13, 1.5, 0.28), woods[1], x, 0.75)), part(block(1.02, 0.14, 0.32), woods[0], 0, 1.5), part(block(0.76, 0.06, 0.28), stones[2], 0, 0.03),
+    ...[-0.44, 0.44].map(x => part(block(0.13, 1.5, 0.24), woods[1], x, 0.75)), part(block(1.02, 0.14, 0.28), woods[0], 0, 1.5), part(block(0.76, 0.06, 0.24), stones[2], 0, 0.03),
     ...[-0.25, 0, 0.25].map((x, i) => leaf(block(0.245, 1.34, 0.08, 0.015), teals[i === 1 ? 2 : 1], x, 0.75)), ...[0.36, 1.12].map(y => leaf(block(0.72, 0.09, 0.12, 0.015), iron, 0, y)),
     ...[-0.07, 0.07].map(z => leaf(new THREE.SphereGeometry(0.045, 10, 8), golds[1], 0.27, 0.74, z)),
   ]);
@@ -63,9 +58,9 @@ const floorShape = () => join([-0.375, -0.125, 0.125, 0.375].flatMap((x, i) => [
 
 const shapes = {
   ember_lantern: { look: s => (s.lit ? 'lit' : 'out'), draw: look => lantern(look === 'lit', 1.7) },
-  wall: { look: (s, beside) => wallFor(s, beside).look, turn: (s, beside) => wallFor(s, beside).turn, draw: look => ({ solid: wallShape(look) }) },
+  wall: { look: postsOf, draw: look => ({ solid: wallShape(look) }) },
   floor: { draw: () => ({ solid: floorShape() }) },
-  door: { look: s => (s.open ? 'open' : 'shut'), turn: doorTurn, draw: look => ({ solid: doorShape(look) }) },
+  door: { look: s => (s.open ? 'open' : 'shut'), draw: look => ({ solid: doorShape(look) }) },
 } satisfies FeatureView['shapes'];
 
 // ---- the wand ----
@@ -84,20 +79,22 @@ function live(game: Game): Scene {
   let bursts: { x: number; z: number; gone: boolean; began: number }[] = [], drawn = 0;
   group.add(ghost, tile, sparks.group);
 
-  const besides = (x: number, z: number): Beside => (dx, dz) => game.land.thingsOn(Math.floor(x + dx), Math.floor(z + dz)).some((t: Thing) => t.kind === 'wall' || t.kind === 'door');
+  /** What the ghost would meet, by the same rules as the walls themselves. */
+  const besides = (x: number, z: number): Beside => (dx, dz) => pieceAt(game.land, 'edge', { x: x + dx, z: z + dz })?.kind;
   return {
     group,
     welcome() { bursts = []; },
     news(news) { const { x, z, gone } = news as { x: number; z: number; gone: boolean }; bursts.push({ x, z, gone, began: performance.now() }); },
     frame(now) {
       const { aim } = wand;
-      ghost.visible = tile.visible = aim !== null;
+      ghost.visible = aim !== null && !('done' in aim && aim.done);
+      tile.visible = ghost.visible && (aim && 'take' in aim ? aim.take.kind : aim?.build) === 'floor';
       if (aim) {
-        const taking = 'take' in aim, kind = taking ? aim.take.kind : aim.build, { x, z } = taking ? aim.take : aim.plan, state = taking ? aim.take.state : { turn: wand.turn }, beside = besides(x, z);
-        const { look, turn } = kind === 'wall' ? wallFor(state, beside) : { look: kind === 'door' && state.open ? 'open' : 'shut', turn: kind === 'door' ? doorTurn(state, beside) : 0 };
+        const taking = 'take' in aim, kind = taking ? aim.take.kind : aim.build, { x, z } = taking ? aim.take : aim.plan;
+        const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0 }, look = kind === 'wall' ? postsOf(state, besides(x, z)) : state.open ? 'open' : 'shut';
         behind.geometry = ghost.geometry = shapeOf(`${kind}/${look}`, () => (kind === 'wall' ? wallShape(look) : kind === 'door' ? doorShape(look) : floorShape()));
-        ghost.position.set(x, 0.01, z); ghost.rotation.y = turn * QUARTER;
-        ghost.scale.setScalar(taking || ('plan' in aim && aim.plan.instead) ? 1.03 : 1);
+        ghost.position.set(x, 0.01, z); ghost.rotation.y = Number(state.turn ?? 0) * QUARTER;
+        ghost.scale.setScalar(taking || aim.plan.instead ? 1.03 : 1);
         tile.position.set(x, 0, z);
         const color = taking || !aim.allowed ? COLORS.refused : COLORS.teals[3];
         paint.color.set(color); under.color.set(color); (veiled.uniforms.uColor!.value as THREE.Color).set(color);

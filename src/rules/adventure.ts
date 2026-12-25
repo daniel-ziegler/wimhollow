@@ -5,7 +5,7 @@ import { FEATURES, type Feature, type FeatureName } from './features';
 import { holds, listItems, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
-import { spotFor, type Spot } from './spots';
+import { spotFor, type Place } from './spots';
 import { thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import type { Player, World } from './world';
 
@@ -101,9 +101,9 @@ export class Adventure {
 
   /**
    * Where a new thing would stand if someone asks for it at a point, or null if there is no room.
-   * Kinds with a `grid` in things.ts go to the middle of the tile.
+   * Floors go to the middle of the tile, and walls and doors to its nearest edge, with the `turn` for their state.
    */
-  spotFor(kind: ThingKind, x: number, z: number): Spot | null { return spotFor(this.land, this.players.values(), kind, x, z); }
+  spotFor(kind: ThingKind, x: number, z: number): Place | null { return spotFor(this.land, this.players.values(), kind, x, z); }
   /** Puts a new thing in the world, saved and shown to everyone. Get the spot from spotFor() first. */
   add(kind: ThingKind, x: number, z: number, state: ThingState = {}): Thing {
     const thing: Thing = { id: this.nextThing++, kind, x, z, state: { ...thingInfo(kind).state, ...state } };
