@@ -8,9 +8,9 @@ import type { Game } from './game';
 /** How far behind the news imps are shown, in milliseconds. Hides uneven arrival. */
 const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
-const EARLY = 800;
-/** How long a hit of yours holds the picture of your punch and of the imp. */
-const STOP = [50, 50, 90, 125];
+const EARLY = 1100;
+/** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
+const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130] } as const satisfies Record<WeaponName, readonly number[]>;
 /** How fast you walk during a punch. */
 const SLOW = 0.6;
 /** How far from you an imp has to be for a tap or key to aim at it. */
@@ -29,23 +29,27 @@ export interface SeenImp extends Omit<Sample, 'at'> {
 export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean }
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
 export type Happening =
-  | { t: 'swing'; who: number; move: number }
+  | { t: 'swing'; who: number; move: number; weapon: WeaponName }
   | { t: 'dash'; who: number }
-  | { t: 'hit' | 'beaten'; by: number; imp: number; x: number; z: number; dir: number }
+  | { t: 'hit' | 'beaten'; by: number; imp: number; x: number; z: number; dir: number; weapon: WeaponName }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   | { t: 'tuft'; who: number; x: number; z: number }
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout'); x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
+const weaponIn = (m: Record<string, unknown>): WeaponName => (m.weapon === 'thorn_sword' ? 'thorn_sword' : 'fists');
 
 export class Fight {
   readonly imps = new Map<number, SeenImp>();
   readonly swings = new Map<number, Swing>();
   readonly down = new Set<number>();
+  private readonly armed = new Map<number, WeaponName>();
   /** The way each person last punched. They go on facing it until they walk. */
   readonly looks = new Map<number, number>();
-  hearts: number = HERO.hearts;
+  health: number = HERO.health;
+  /** The most health you can have. */
+  most: number = HERO.health;
   /** Until when nothing can hurt you, by this browser's clock. */
   safeUntil = 0;
   happened: Happening[] = [];
@@ -56,43 +60,51 @@ export class Fight {
   private wish: number | null = null;
   /** What the server says a punch of yours hit, while the fist is still on its way. It shows when the fist lands. */
   private answers: Record<string, unknown>[] = [];
-  private stop: { left: number; imp: SeenImp } | null = null;
+  private stop: { left: number; imps: SeenImp[] } | null = null;
   private now = 0;
 
   constructor(private readonly game: Game) {}
 
   /** What you fight with. */
   get weapon(): WeaponName { return weaponOf(this.game.bag); }
+  /** What someone holds. Yours changes with your bag at once. */
+  weaponOf(who: number): WeaponName { return who === this.game.you ? this.weapon : this.armed.get(who) ?? 'fists'; }
   private moveOf(swing: Swing) { return (WEAPONS[swing.weapon] as Weapon).moves[swing.move]!; }
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.offset = null; this.wish = null; this.stop = null; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.offset = null; this.wish = null; this.stop = null; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
     const m = news as Record<string, unknown>, { you } = this.game;
     if (Array.isArray(m.imps)) this.snapshot(num(m.at), m.imps as number[][], now);
-    else if ('swing' in m) { if (m.swing !== you) { this.looks.set(num(m.swing), num(m.dir)); this.swings.set(num(m.swing), { weapon: m.weapon === 'thorn_sword' ? 'thorn_sword' : 'fists', dir: num(m.dir), move: num(m.move), at: now, checked: true }); this.news_.push({ t: 'swing', who: num(m.swing), move: num(m.move) }); } }
+    else if ('armed' in m) this.armed.set(num(m.armed), weaponIn(m));
+    else if ('swing' in m) {
+      if (m.swing === you) return;
+      const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
+      this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now, checked: true });
+      this.news_.push({ t: 'swing', who, move, weapon });
+    }
     else if ('hit' in m) {
       const imp = this.imps.get(num(m.hit)), mine = m.by === you ? this.swings.get(you) : undefined;
       if (!imp) return;
       if (mine && !mine.checked) { this.answers.push(m); return; }
       imp.hp = num(m.hp);
       if (m.by !== you || now - imp.hitAt > 500) this.mark(imp, num(m.dir), num(m.by), now);
-      if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, x: imp.x, z: imp.z, dir: num(m.dir) });
+      if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
     } else if ('bit' in m) {
-      const who = num(m.bit), hearts = num(m.hearts);
-      if (who === you) { this.hearts = hearts; this.safeUntil = now + HERO.safe; this.wish = null; }
-      if (!hearts) this.down.add(who);
-      this.news_.push({ t: hearts ? 'bit' : 'fell', who, dir: num(m.dir) });
+      const who = num(m.bit), health = num(m.health);
+      if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; this.wish = null; }
+      if (!health) this.down.add(who);
+      this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir) });
     } else if ('woke' in m) {
       const who = num(m.woke);
       this.down.delete(who);
-      if (who === you) { this.hearts = num(m.hearts); this.safeUntil = now + HERO.safeAwake; }
+      if (who === you) { this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
       this.news_.push({ t: 'woke', who });
     } else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z) });
-    else if ('hearts' in m) { this.hearts = num(m.hearts); if (m.down === true) this.down.add(you); }
+    else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); }
   }
 
   private snapshot(at: number, list: number[][], now: number) {
@@ -112,7 +124,7 @@ export class Fight {
 
   private mark(imp: SeenImp, dir: number, by: number, now: number) {
     imp.hitAt = now; imp.hitDir = dir;
-    this.news_.push({ t: 'hit', by, imp: imp.id, x: imp.x, z: imp.z, dir });
+    this.news_.push({ t: 'hit', by, imp: imp.id, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by) });
   }
 
   /** Call once per drawn frame, before drawing. */
@@ -121,7 +133,7 @@ export class Fight {
     if (this.stop) {
       const held = Math.min(elapsedMs, this.stop.left), mine = this.swings.get(this.game.you);
       if (mine) mine.at += held;
-      this.stop.imp.hitAt += held;
+      for (const imp of this.stop.imps) imp.hitAt += held;
       if ((this.stop.left -= elapsedMs) <= 0) this.stop = null;
     }
     const at = this.serverNow - BEHIND;
@@ -130,8 +142,10 @@ export class Fight {
       const move = this.moveOf(swing);
       if (!swing.checked && now - swing.at >= move.contact) {
         swing.checked = true;
-        const answers = who === this.game.you ? this.answers : [], imp = this.imps.get(num(answers[0]?.hit)) ?? this.reachable(swing);
-        if (imp && now - imp.hitAt > 120) { this.mark(imp, swing.dir, who, now); this.stop = { left: STOP[imp.hp <= move.damage ? 3 : swing.move]!, imp }; }
+        const answers = who === this.game.you ? this.answers : [], known = answers.flatMap(m => this.imps.get(num(m.hit)) ?? []);
+        const imps = (known.length ? known : this.reachable(swing)).filter(imp => now - imp.hitAt > 120);
+        for (const imp of imps) this.mark(imp, swing.dir, who, now);
+        if (imps.length) this.stop = { left: STOP[swing.weapon][imps.some(imp => imp.hp <= move.damage) ? 3 : swing.move]!, imps };
         this.answers = [];
         for (const answer of answers) this.receive(answer, now);
       }
@@ -156,15 +170,14 @@ export class Fight {
   }
 
   private standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }
-  /** The imp that a punch this way would touch, as you see it. */
-  private reachable({ dir, weapon }: Swing): SeenImp | null {
-    const me = this.game.position, { reach, arc } = WEAPONS[weapon];
-    let best: SeenImp | null = null, least = reach + IMP.target + 0.1;
+  /** The imps that a punch this way would touch, as you see them. */
+  private reachable(swing: Swing): SeenImp[] {
+    const { dir, weapon } = swing, me = this.game.position, { arc, most } = WEAPONS[weapon], reach = this.moveOf(swing).reach ?? WEAPONS[weapon].reach, found: { imp: SeenImp; gap: number }[] = [];
     for (const imp of this.imps.values()) {
       const dx = imp.x - me.x, dz = imp.z - me.z, gap = Math.hypot(dx, dz);
-      if (this.standing(imp) && gap < least && Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc) { best = imp; least = gap; }
+      if (this.standing(imp) && gap < reach + IMP.target + 0.1 && Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc) found.push({ imp, gap });
     }
-    return best;
+    return found.sort((a, b) => a.gap - b.gap).slice(0, most).map(f => f.imp);
   }
   /** The closest standing imp to a point. angry: only one that isn't wandering peacefully. */
   nearest(x: number, z: number, within: number, angry = false): SeenImp | null {
@@ -207,7 +220,7 @@ export class Fight {
     const move = now <= over + HERO.chain ? (last!.move + 1) % WEAPONS[this.weapon].moves.length : 0;
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false });
-    this.news_.push({ t: 'swing', who: you, move });
+    this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
     return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND) };
   }
 }
