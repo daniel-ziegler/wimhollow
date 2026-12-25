@@ -446,7 +446,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   const fight = fightOf(adventure), b = fight.boss;
   if (!b || b.act === 'beaten') return false;
   if (isTucked(b.act) || b.act === 'rise') {
-    if (b.act === 'shell' && !isArmed(adventure, player)) { grumble(b); adventure.say(player, 'Your fists do nothing to this shell. A sword might wake what’s inside.'); }
+    if (b.act === 'shell' && !isArmed(adventure, player)) { grumble(b); adventure.say(player, 'That does nothing to this shell. A sword might wake what’s inside.'); }
     else if (b.act !== 'rise' && isArmed(adventure, player)) rise(adventure, b);
     tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: false, blocked: true });
     share(adventure, b);

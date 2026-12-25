@@ -1,4 +1,4 @@
-// The fireballs that people throw. They are the same fire as the Wartlock's, only smaller.
+// The fireballs that people throw. They are the same fire as the Wartlock's, only smaller and calmer.
 import * as THREE from 'three';
 import { FIREBALL, type FireballNews } from '../../../rules/features/fireball';
 import { fightOf } from '../../fight';
@@ -8,7 +8,7 @@ import { Fire } from '../fire';
 import { COLORS } from '../palette';
 import type { FeatureView, Scene } from './scene';
 
-const HIGH = 0.72, SIZE = 1.3;
+const HIGH = 0.72, SIZE = 1.05;
 /** The throw: the free hand shoots out, stays there for a moment and comes back. In milliseconds. */
 const OUT = 70, HOLD = 210, OVER = 400;
 /** How long the ring of an explosion lasts, in seconds. */
@@ -17,7 +17,7 @@ const RING = 0.3;
 interface Ball { x: number; z: number; way: number; age: number }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fire = new Fire(), balls = new Map<number, Ball>(), mine = fireballsOf(game), fight = fightOf(game);
+  const group = new THREE.Group(), fire = new Fire(true), balls = new Map<number, Ball>(), mine = fireballsOf(game), fight = fightOf(game);
   const ring = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), rings: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; age: number }[] = [];
   group.add(fire.mesh);
   return {
@@ -31,7 +31,7 @@ function live(game: Game): Scene {
         return;
       }
       balls.delete(m.id);
-      fire.burst({ x: m.x, y: 0.5, z: m.z }, 0.95);
+      fire.burst({ x: m.x, y: 0.5, z: m.z }, 0.78);
       const mesh = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: COLORS.golds[3], transparent: true, depthWrite: false }));
       mesh.position.set(m.x, 0.1, m.z); mesh.renderOrder = 3; group.add(mesh); rings.push({ mesh, age: 0 });
       fight.note({ t: 'boom', x: m.x, z: m.z });

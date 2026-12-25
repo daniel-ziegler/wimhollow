@@ -7,6 +7,8 @@ import * as THREE from 'three';
 const MOST = 1500, LIGHTS = 8, WRAP = 1.05;
 /** How the flames behave. rate: puffs a second. keep: how much of a ball's speed a puff keeps. tear: how ragged they are. bands: 0 is smooth, 1 is flat color with a dark edge. */
 const LOOK = { rate: 230, life: [0.24, 0.6], size: [0.18, 0.29], heat: 0.33, keep: 0.36, rise: 7, swirl: 12, core: 0.3, sparks: 14, tear: 1.05, bands: 0.8 } as const;
+/** A calmer fire: fewer sparks, less torn, and it swirls less. Shares of LOOK. */
+const CALM = { sparks: 0.25, tear: 0.5, swirl: 0.45 } as const, FULL = { sparks: 1, tear: 1, swirl: 1 } as const;
 interface At { readonly x: number; readonly y: number; readonly z: number }
 interface Puff {
   x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; heat: number; seed: number;
@@ -64,7 +66,10 @@ export class Fire {
   private readonly heatScene = new THREE.Scene();
   private readonly right = new THREE.Vector3(1, 0, 0); private readonly up = new THREE.Vector3(0, 1, 0);
 
-  constructor() {
+  private readonly mood;
+
+  constructor(calm = false) {
+    this.mood = calm ? CALM : FULL;
     const square = new THREE.PlaneGeometry(1, 1);
     this.shape.setIndex(square.index); this.shape.setAttribute('position', square.getAttribute('position'));
     const each = (name: string, size: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * size), size); a.setUsage(THREE.DynamicDrawUsage); this.shape.setAttribute(name, a); return a; };
@@ -76,7 +81,7 @@ export class Fire {
     puffs.frustumCulled = false; this.heatScene.add(puffs);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       ...adds, depthTest: true, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
-      uniforms: { uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uTime: { value: 0 }, uTear: { value: LOOK.tear }, uBands: { value: LOOK.bands }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
+      uniforms: { uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uTime: { value: 0 }, uTear: { value: LOOK.tear * this.mood.tear }, uBands: { value: LOOK.bands }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.visible = false;
     this.mesh.onBeforeRender = (renderer, _, camera) => this.drawHeat(renderer, camera as THREE.OrthographicCamera);
@@ -89,7 +94,7 @@ export class Fire {
       const t = Math.random(), keep = LOOK.keep * (Math.random() < 0.5 ? 1 : between(0.3, 1.5));
       this.flame(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t, vx * keep, 0, vz * keep, size);
     }
-    for (let n = some(LOOK.sparks * 3 * seconds); n > 0; n--) this.spark(to.x, to.y, to.z, vx * 0.4 + between(-2, 2), between(0, 3), vz * 0.4 + between(-2, 2));
+    for (let n = some(LOOK.sparks * 3 * this.mood.sparks * seconds); n > 0; n--) this.spark(to.x, to.y, to.z, vx * 0.4 + between(-2, 2), between(0, 3), vz * 0.4 + between(-2, 2));
     this.cores.push({ x: to.x, y: to.y, z: to.z, size });
     this.lights.push({ ...to, power: 0.95 * size });
   }
@@ -114,7 +119,7 @@ export class Fire {
   burst(at: At, size: number) {
     for (let i = 0; i < 70; i++) { const a = (i / 70) * 6.283 + between(-0.05, 0.05), v = between(4.2, 6) * size; this.flame(at.x, 0.2, at.z, Math.sin(a) * v, between(0, 0.8), Math.cos(a) * v, 1.1 * size, 0.85); }
     for (let i = 0; i < 60; i++) { const a = between(0, 6.283), v = between(0.3, 2.6) * size; this.flame(at.x, at.y, at.z, Math.sin(a) * v, between(0.5, 5) * size, Math.cos(a) * v, 1.5 * size, 1.25); }
-    for (let i = 0; i < 34; i++) { const a = between(0, 6.283), v = between(2, 7) * size; this.spark(at.x, at.y, at.z, Math.sin(a) * v, between(2, 7), Math.cos(a) * v); }
+    for (let i = 0; i < 34 * this.mood.sparks; i++) { const a = between(0, 6.283), v = between(2, 7) * size; this.spark(at.x, at.y, at.z, Math.sin(a) * v, between(2, 7), Math.cos(a) * v); }
     this.flashes.push({ x: at.x, y: at.y, z: at.z, power: 2.6 * size, age: 0 });
   }
   /** Flames close around somebody and move with them for about a second. who returns null once they are gone. */
@@ -127,7 +132,7 @@ export class Fire {
   }
 
   private add(p: Partial<Puff> & Pick<Puff, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'life' | 'size' | 'heat'>) {
-    if (this.puffs.length < MOST - 40) this.puffs.push({ age: 0, seed: Math.random(), rise: LOOK.rise, swirl: LOOK.swirl, drag: 3.2, shrink: 0.4, spark: false, on: null, ...p });
+    if (this.puffs.length < MOST - 40) this.puffs.push({ age: 0, seed: Math.random(), rise: LOOK.rise, swirl: LOOK.swirl * this.mood.swirl, drag: 3.2, shrink: 0.4, spark: false, on: null, ...p });
   }
   private flame(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life = 1) {
     const a = between(0, 6.283), s = Math.random() * size;
