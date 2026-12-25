@@ -116,6 +116,8 @@ export class View {
   /** Moves the picture a little for a moment, in tiles, such as when a hit lands. */
   readonly nudge = { x: 0, z: 0 };
 
+  /** How many tiles of height are in view. */
+  get zoomed() { return this.tall; }
   zoom(factor: number) { this.tall = Math.min(22, Math.max(7, this.tall * factor)); this.aim(); }
 
   private aim() {

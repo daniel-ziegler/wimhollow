@@ -11,7 +11,8 @@ import type { Thing } from './things';
 import type { Refusal } from './world';
 
 export type ClientMessage =
-  | { t: 'hello'; name: string }
+  /** at: where they were when the connection broke. Only counts right after the world itself restarted, see `welcome` in room.ts. */
+  | { t: 'hello'; name: string; at?: { x: number; z: number } }
   /** seq is the number of the last step in moves. face: where the mouse makes them look, see `face` in World. Without it they look where they walk. */
   | { t: 'walk'; seq: number; moves: Move[]; face?: number }
   /** The mouse turned someone who stands still. */
@@ -78,7 +79,9 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
   switch (m.t) {
     case 'hello': {
       const name = cleanName(m.name);
-      return name ? { t: 'hello', name } : null;
+      if (!name) return null;
+      const at = m.at as { x?: unknown; z?: unknown } | null | undefined;
+      return at && spot(at.x) && spot(at.z) ? { t: 'hello', name, at: { x: at.x, z: at.z } } : { t: 'hello', name };
     }
     case 'walk': {
       if (!whole(m.seq) || m.seq < 0 || !Array.isArray(m.moves) || (m.face !== undefined && !angle(m.face))) return null;

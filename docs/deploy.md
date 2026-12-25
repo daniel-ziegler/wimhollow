@@ -56,7 +56,7 @@ The world stops running when nobody is connected. People who do nothing for 15 m
 
 ## Saves and backups
 
-The world is saved in the Durable Object's own SQLite database. Things are saved the moment they're placed, and where people stand every 20 seconds and when they leave.
+The world is saved in the Durable Object's own SQLite database. Things are saved the moment they're placed, and where people stand every 20 seconds and when they leave. An update restarts the world without a last save, so for 30 seconds after a start the server believes a browser that reconnects about where its player stood, once, if they could have walked there since.
 
 - Undoing a code change on GitHub never undoes the world.
 - Never delete the Worker, or remove or rename `WorldHost` in `wrangler.jsonc`, unless you mean to lose the world. A rename needs Cloudflare's [`renamed` setting](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/).
