@@ -115,11 +115,11 @@ export class PeopleView {
     up.position.y = -drop + Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
     up.rotation.set(0.07 * sway + lean, twist, swing * 0.05);
     arms.forEach(({ up: raised, out }, i) => {
-      const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out);
-      // A thrown fist goes straight ahead, however far the body has turned.
-      arm.rotation.set(side * swing * 0.4 * (1 - raised) - (1.75 + far * 0.15) * raised, side * -0.35 * raised * (1 - far) - twist * Math.min(1, far), 0, 'YXZ');
-      arm.position.set(side * (7 - far * 4) - Math.sin(twist) * out * 6, 21 - raised * 2, 1.5 + raised * 2 + Math.cos(twist) * out * 6);
-      arm.scale.set(1 + far * 0.3, 1 + far * 0.85, 1 + far * 0.3);
+      const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out), back = Math.max(0, -out);
+      // The arm always starts at the shoulder. It stretches to throw a fist, which goes straight ahead however far the body has turned, and swings down and back to draw one.
+      arm.rotation.set(side * swing * 0.4 * (1 - raised) - (1.75 - far * 0.25) * (1 - back * 1.1) * raised, side * -0.35 * raised * (1 - far) - twist * Math.min(1, far), 0, 'YXZ');
+      arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7);
+      arm.scale.set(1 + far * 0.2, 1 + far * 0.95, 1 + far * 0.2);
     });
     parts.tail.rotation.x = 0.5 + sway * (0.45 + Math.abs(swing) * 0.2);
     parts.head.rotation.set(-0.12 - lean * 0.5, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
