@@ -16,7 +16,7 @@ const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
   /** For each player who is near when the fight starts. The same goes for `stagger`. */
-  health: 480,
+  health: 384,
   /** Taken off every blow. While it is stunned, less than 0 makes every blow hurt more. */
   armor: 1, stunnedArmor: -1,
   /** Blows fill a bar with their stagger. When it is full, the staff slips and the toad lies there stunned. */
@@ -31,26 +31,26 @@ export const TOAD = {
    * walks home and gets its strength back bit by bit, all of it in `heals` seconds. Whoever hits it or comes within `minds` on its way is chased again. */
   chase: { reach: 26, loses: 14, looks: 2, heals: 8, minds: 5 },
   /** The claw comes down on one spot. You have until `lands` to leave the circle, and it stops following you at `aims`. */
-  smash: { aims: 0.25, lands: 0.85, lasts: 1.45, ahead: 2.1, radius: 2.65, damage: 48 },
+  smash: { aims: 0.25, lands: 0.85, lasts: 1.45, ahead: 2.1, radius: 2.65, damage: 43 },
   /** What a smash sends out along the ground, all around, from the edge of its circle until it is `reach` from the middle. It hurts as it passes. */
-  shock: { speed: 5.5, reach: 4.9, damage: 24 },
+  shock: { speed: 5.5, reach: 4.9, damage: 22 },
   /** A wide sweep in front of it, for whoever stays close. `arc` is to each side. */
-  slash: { aims: 0.3, lands: 0.5, lasts: 1, radius: 3.5, arc: 1.3, damage: 24 },
+  slash: { aims: 0.3, lands: 0.5, lasts: 1, radius: 3.5, arc: 1.3, damage: 22 },
   /** It crouches until `aims`, rushes at you until it is `near` or `lasts` is over, and goes straight on to `double`.
    * It waits `again` before the next one. */
   dash: { aims: 0.35, lasts: 1, speed: 10.5, near: 2.2, again: 14 },
   /** Two sweeps, one after the other, with a step toward you before each. They reach as far as `slash`. Only the last one knocks you back. */
-  double: { lands: [0.35, 0.75], locks: 0.15, lasts: 1.25, step: 0.5, damage: 24 },
+  double: { lands: [0.35, 0.75], locks: 0.15, lasts: 1.25, step: 0.5, damage: 22 },
   /** One ball at first, and three when it is down to half its health. It explodes where you stood, or on whoever it hits first.
    * `damage` is for a direct hit, and `near` for whoever else is within `blast` of the explosion. */
-  fire: { aims: 0.4, lands: 0.7, lasts: 1.35, speed: 11.5, radius: 0.75, range: 12, spread: 0.7, damage: 48, near: 24, blast: 2.24 },
+  fire: { aims: 0.4, lands: 0.7, lasts: 1.35, speed: 11.5, radius: 0.75, range: 12, spread: 0.7, damage: 43, near: 22, blast: 2.24 },
   /** The ground a fireball leaves burning. Standing in it costs a heart, again and again, once you haven't been hurt for `every`. */
-  burn: { lasts: 4, radius: 1.89, damage: 24, every: 1 },
+  burn: { lasts: 4, radius: 1.89, damage: 22, every: 1 },
   /** Small fireballs out of the staff, `balls` at once `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
    * Now and then one is meant for someone near, right where they stand
    * or a little ahead of them if they walk. It gets likelier each time they pour out without that, and after `strays` times it is certain.
    * Each leaves a small fire that `burns` for a second. It waits `again` before the next rain. */
-  rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, strays: 7, radius: 1.47, burns: 1, damage: 24, again: 14 },
+  rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, strays: 7, radius: 1.47, burns: 1, damage: 22, again: 14 },
   /** Up close it fights with its claw. It throws fire only at whoever is further away than this. */
   shoots: 4.5,
   /** Where the land has a place for it, it lives there. `returns` minutes after it was beaten there it is back. */

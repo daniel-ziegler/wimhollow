@@ -291,11 +291,11 @@ describe.each(LIVES)('the Wartlock at home on %s', name => {
   });
   it('looks around, walks home and heals bit by bit when they are gone, and turns on whoever hits it on the way', () => {
     const { adventure, step, ada } = visit(4), boss = () => toadOf(adventure)!, { looks, heals } = TOAD.chase;
-    fight(adventure, ada, step); hitToad(adventure, ada, 241, 1);
+    fight(adventure, ada, step); hitToad(adventure, ada, TOAD.health / 2 + TOAD.armor, 1);
     adventure.moveTo(ada, HOME.x, HOME.z - TOAD.chase.reach - 10);
     while (!boss().bored) step();
-    step(looks * 20 - 5); expect(boss().health).toBe(240);
-    step(5 + heals * 5); expect(boss().health).toBeGreaterThan(320); expect(boss().health).toBeLessThan(400);
+    step(looks * 20 - 5); expect(boss().health).toBe(TOAD.health / 2);
+    step(5 + heals * 5); expect(boss().health).toBeGreaterThan(TOAD.health * 0.66); expect(boss().health).toBeLessThan(TOAD.health * 0.84);
     hitToad(adventure, ada, 11, 1); expect(boss().angry).toBe(true);
     step((looks + heals + 8) * 20);
     expect(boss()).toMatchObject({ act: 'shell', health: TOAD.health, angry: false }); expect(boss().hitBy.size).toBe(0);

@@ -35,7 +35,7 @@ const SEEN = 40;
 function live(game: Game): Scene {
   const group = new THREE.Group();
   let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
-  const fire = new Fire(true), splinters = new Sparks(), parts = pieces().map(shape => new Batch(shape, true)), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
+  const fire = new Fire(), splinters = new Sparks(), parts = pieces().map(shape => new Batch(shape, true)), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
   const staffAt = new THREE.Vector3();
   group.add(fire.mesh, ...parts.map(p => p.group));
   let splintering = false;
@@ -146,7 +146,7 @@ function live(game: Game): Scene {
           break;
         case 'gone': if (news && actName(news.act) !== 'beaten') { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
         case 'ball': balls.set(m.id, { x: m.x, y: FLIES + 1, z: m.z, way: m.way, age: 0, flat: throwOne(m.x, FLIES + 1, m.z, m.way, BIG), marks: lay(...m.to, [[disc, corals[2], 0.3, TOAD.fire.blast], [rim, golds[3], 0.95, TOAD.fire.blast]]) }); break;
-        case 'burst': splinters.burst(m.x, 0.7, m.z, balls.get(m.id)?.way ?? 0, BIG); dropBall(m.id); light(m.id, m.x, m.z, 0); fire.burst({ x: m.x, y: 0.6, z: m.z }, 1.45 * 1.4); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5);
+        case 'burst': splinters.burst(m.x, 0.7, m.z, balls.get(m.id)?.way ?? 0, BIG); dropBall(m.id); light(m.id, m.x, m.z, 0); fire.wink({ x: m.x, y: 0.6, z: m.z }, 2.2); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5);
           if (m.hit) fire.wrap(() => game.people.get(m.hit)?.shown ?? null);
           break;
         case 'burn': light(m.id, m.x, m.z, TOAD.burn.lasts - m.left); break;
@@ -252,7 +252,7 @@ function live(game: Game): Scene {
           continue;
         }
         splinters.burst(d.to[0], 0.3, d.to[1], 0, SMALL); douse(d.flat);
-        fire.burst({ x: d.to[0], y: 0.3, z: d.to[1] }, 0.85 * 1.4); light(--small, d.to[0], d.to[1], 0, TOAD.rain.radius * 0.8, TOAD.rain.burns);
+        fire.wink({ x: d.to[0], y: 0.3, z: d.to[1] }, 1.4); light(--small, d.to[0], d.to[1], 0, TOAD.rain.radius * 0.8, TOAD.rain.burns);
         lift(d.marks); drops.splice(i, 1);
       }
       for (let i = shocks.length - 1; i >= 0; i--) {
@@ -270,7 +270,7 @@ function live(game: Game): Scene {
       }
       fire.update(seconds);
       const flown = splinters.step(seconds), some = flown.some(p => p.length > 0);
-      if (some || splintering) parts.forEach((p, i) => { p.place(flown[i]!); p.group.children[2]!.visible = false; }); // They shine, so they cast no shadow.
+      if (some || splintering) parts.forEach((p, i) => { p.place(flown[i]!); p.group.children[1]!.visible = p.group.children[2]!.visible = false; }); // They shine, so they have no line and cast no shadow.
       splintering = some;
 
       const loose: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [], shard: [] };

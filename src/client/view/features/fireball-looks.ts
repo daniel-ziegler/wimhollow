@@ -1,12 +1,11 @@
-// How a flying fireball looks, yours and the Wartlock's: a round ball in three clean colors with a thin ink line. Its flames all come out of the middle of the ball,
+// How a flying fireball looks, yours and the Wartlock's: a round ball in clean colors, without a line around it. Its flames all come out of the middle of the ball,
 // and bits of them break off and burn out behind it as sparks.
 import * as THREE from 'three';
 import type { Fire } from '../fire';
-import { INK_VALUES } from '../ink';
 import { bare, join, part } from '../shapes';
 
 /** The radius of the ball in tiles, and how much room the shader has around it, in such radii: behind, before and to the sides. */
-const RADIUS = 0.25, ROOM = { back: 7.6, front: 1.7, side: 2.1 };
+const RADIUS = 0.25, ROOM = { back: 7.6, front: 1.7, side: 2.6 };
 
 const VERTEX = /* glsl */`uniform vec3 uWay; uniform float uSize; out vec2 vAt;
 void main() {
@@ -16,7 +15,7 @@ void main() {
   // Nearer than its middle, so that the ground doesn't cut it.
   mid.z += .5*max(1., uSize); gl_Position = projectionMatrix*mid;
 }`;
-const FRAGMENT = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform float uTime, uLong, uLine, uSize; uniform vec3 uInk;
+const FRAGMENT = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform float uTime, uLong;
 float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.3); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
 /** Below 0 inside a flame that is round in front and runs out to a point behind. from: where it begins. */
@@ -33,13 +32,13 @@ float shape(vec2 p, float s, float beat) {
   // Noise that streams back with the wind tears the flames, more so toward the tail.
   vec2 q = vec2(p.x*.95 + beat*.62, p.y*1.9);
   float tear = ns(q + 9.)*.75 + ns(q*2.2 + 21.)*.25 - .46;
-  p.y += sin(p.x*1.9 + beat*2.1)*.15*back;
+  p.y += sin(p.x*1.5 + beat*1.7)*.34*back;
   // One long tongue straight back, and one that curls away to each side of it. All three begin in the middle of the ball.
-  float d = flame(p, at, s, (4.7 + wag*.7)*uLong*s*s + .5, wag2*.25);
+  float d = flame(p, at, s, (4.6 + wag)*uLong*s*s + .5, wag2*.25);
   if (s < .5) return d + tear*(.12 + .95*back);
-  d = melt(d, flame(p, root, .74*s, (3.1 + wag2*.8)*uLong*s*s + .4, .8 + wag*.25), .4);
-  d = melt(d, flame(p, root, .74*s, (3.1 - wag2*.8)*uLong*s*s + .4, -.8 + wag*.25), .4);
-  d += tear*(.12 + .95*back);
+  d = melt(d, flame(p, root, .74*s, (3.1 + wag2*1.2)*uLong*s*s + .4, .8 + wag*.4), .4);
+  d = melt(d, flame(p, root, .74*s, (3.1 - wag2*1.2)*uLong*s*s + .4, -.8 + wag*.4), .4);
+  d += tear*(.08 + .75*back);
   // Bits that broke off, on their way back.
   for (int i = 0; i < 4; i++) {
     float k = float(i), t = beat*.11 + k*.25, go = fract(t), r = (.4 - .3*go)*s; if (go < .12) continue;
@@ -49,13 +48,13 @@ float shape(vec2 p, float s, float beat) {
 }
 vec3 screen(vec3 c) { return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }
 void main() {
-  // It changes a few times a second, like drawings.
-  float beat = floor(uTime*22.)/22.*14., soft = fwidth(vAt.x), line = max(uLine/(${RADIUS}*uSize), .08/uSize)*.6;
-  float outer = shape(vAt, 1., beat), mid = shape(vAt, .72, beat), core = shape(vAt, .42, beat);
-  float a = 1. - smoothstep(line - soft, line + soft, outer); if (a < .01) discard;
+  // It breathes: the ball swells and stretches a little, and the flames answer behind it.
+  float beat = uTime*14., soft = fwidth(vAt.x), breath = .07*sin(beat*1.7); vec2 p = vAt/vec2(1. + breath, 1. - breath*.7);
+  float outer = shape(p, 1., beat), mid = shape(p, .72, beat), core = shape(p, .42 + breath*.5, beat);
+  float a = 1. - smoothstep(-soft, soft, outer); if (a < .01) discard;
   vec3 red = vec3(.87, .11, .03), orange = vec3(1., .36, .03), gold = vec3(1., .74, .16), pale = vec3(1., .95, .66), c = red;
   c = mix(c, orange, 1. - smoothstep(-soft, soft, outer + .2)); c = mix(c, gold, 1. - smoothstep(-soft, soft, mid + .06)); c = mix(c, pale, 1. - smoothstep(-soft, soft, core));
-  o = vec4(screen(mix(c, mix(uInk, vec3(.42, .03, .02), .7), smoothstep(-soft, soft, outer))), a);
+  o = vec4(screen(c), a);
 }`;
 
 const sheet = new THREE.PlaneGeometry(1, 1);
@@ -72,7 +71,7 @@ export class FlatBall {
   constructor(way: number, private readonly size = 1) {
     this.mesh = new THREE.Mesh(sheet, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uWay: { value: new THREE.Vector3(Math.sin(way), 0, Math.cos(way)) }, uTime: { value: 0 }, uLong: { value: 0 }, uSize: { value: size }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk },
+      uniforms: { uWay: { value: new THREE.Vector3(Math.sin(way), 0, Math.cos(way)) }, uTime: { value: 0 }, uLong: { value: 0 }, uSize: { value: size } },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 11;
   }
@@ -94,9 +93,9 @@ export class Sparks {
   private all: Spark[] = [];
   /** What it breaks into, to all sides. way: where the ball flew, which most of them follow a little. */
   burst(x: number, y: number, z: number, way: number, size = 1) {
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3, v = (2.2 + Math.random() * 3.6) * Math.sqrt(size), big = i % 3 === 0;
-      this.all.push({ x, y, z, vx: Math.sin(a) * v + Math.sin(way) * 1.2, vy: (1.4 + Math.random() * 3.6) * Math.sqrt(size), vz: Math.cos(a) * v + Math.cos(way) * 1.2, age: 0, life: 0.28 + Math.random() * 0.3, size: (big ? 0.23 : 0.1 + Math.random() * 0.06) * Math.sqrt(size), kind: i % 2 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.3, v = (2.2 + Math.random() * 3.6) * Math.sqrt(size), big = i % 3 === 0;
+      this.all.push({ x, y, z, vx: Math.sin(a) * v + Math.sin(way) * 1.2, vy: (1.4 + Math.random() * 3.6) * Math.sqrt(size), vz: Math.cos(a) * v + Math.cos(way) * 1.2, age: 0, life: 0.16 + Math.random() * 0.16, size: (big ? 0.23 : 0.1 + Math.random() * 0.06) * Math.sqrt(size), kind: i % 2 });
     }
   }
   /** Moves them on, and returns where the slivers of each color are. */

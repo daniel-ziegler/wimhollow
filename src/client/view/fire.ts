@@ -1,14 +1,12 @@
 // Living fire. Hundreds of small soft puffs of heat are thrown off, rise and swirl. They are added up into one picture of heat, and a last
 // step turns that heat into flat flame colors, torn by moving noise, so that separate puffs melt into tongues of flame.
 //
-// Every picture: say what burns (`hold`, `cling`, `ground`), then call `update`. `burst` and `wrap` are called once and burn out by themselves.
+// Every picture: say what burns (`hold`, `ground`), then call `update`. `burst` and `wrap` are called once and burn out by themselves.
 import * as THREE from 'three';
 
 const MOST = 1500, LIGHTS = 8, WRAP = 1.05;
-/** How the flames behave. rate: puffs a second. tear: how ragged they are. bands: 0 is smooth, 1 is flat color with a dark edge. */
-const LOOK = { rate: 230, life: [0.24, 0.6], size: [0.18, 0.29], heat: 0.33, rise: 7, swirl: 12, core: 0.3, tear: 1.05, bands: 0.8 } as const;
-/** A calmer fire: fewer sparks, less torn, and it swirls less. Shares of LOOK. */
-const CALM = { sparks: 0.25, tear: 0.5, swirl: 0.45 } as const, FULL = { sparks: 1, tear: 1, swirl: 1 } as const;
+/** How the flames behave. rate: puffs a second. tear: how ragged they are. bands: 0 is smooth, 1 is flat color. */
+const LOOK = { rate: 230, life: [0.24, 0.6], size: [0.18, 0.29], heat: 0.33, rise: 7, swirl: 5.4, core: 0.3, tear: 0.525, bands: 0.8 } as const;
 interface At { readonly x: number; readonly y: number; readonly z: number }
 interface Puff {
   x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; heat: number; seed: number;
@@ -32,7 +30,7 @@ const PUFF_FRAGMENT = /* glsl */`in vec2 vAt, vHeat; in float vFar; uniform floa
 void main() { float f = 1. - length(vAt); if (f <= 0.) discard; float n = ns(vAt*2.1 + vHeat.y*41. - vec2(0., uTime*5.)), h = vHeat.x*smoothstep(0., .95, f + (n - .5)*.75)*smoothstep(0., .3, f); o = vec4(h, h*vFar, 0., 0.); }`;
 const FLAME_FRAGMENT = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uHeat; uniform vec2 uSize, uPan, uDepth; uniform float uTime, uTear, uBands; uniform vec4 uLights[${LIGHTS}]; ${NOISE}
 vec3 smoothFlame(float x) { vec3 c = mix(vec3(.28, .012, .004), vec3(.95, .085, .008), smoothstep(.06, .3, x)); c = mix(c, vec3(1., .30, .012), smoothstep(.26, .52, x)); c = mix(c, vec3(1., .66, .10), smoothstep(.5, .85, x)); return mix(c, vec3(1., .97, .74), smoothstep(.85, 1.45, x)); }
-vec3 flatFlame(float x) { const float e = .025; vec3 c = mix(vec3(.09, .01, .02), vec3(.80, .065, .02), smoothstep(.19 - e, .19 + e, x)); c = mix(c, vec3(1., .24, .016), smoothstep(.36 - e, .36 + e, x)); c = mix(c, vec3(1., .58, .06), smoothstep(.62 - e, .62 + e, x)); return mix(c, vec3(1., .93, .55), smoothstep(.98 - e, .98 + e, x)); }
+vec3 flatFlame(float x) { const float e = .025; vec3 c = vec3(.80, .065, .02); c = mix(c, vec3(1., .24, .016), smoothstep(.36 - e, .36 + e, x)); c = mix(c, vec3(1., .58, .06), smoothstep(.62 - e, .62 + e, x)); return mix(c, vec3(1., .93, .55), smoothstep(.98 - e, .98 + e, x)); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }
 void main() {
   float light = 0.; for (int i = 0; i < ${LIGHTS}; i++) if (uLights[i].w > 0.) { vec2 d = vUv*uSize - uLights[i].xy; float r = dot(d, d); light += uLights[i].w*(.36*exp(-r*uLights[i].z*2.8) + .09*exp(-r*uLights[i].z*.6)); }
@@ -66,10 +64,7 @@ export class Fire {
   private readonly heatScene = new THREE.Scene();
   private readonly right = new THREE.Vector3(1, 0, 0); private readonly up = new THREE.Vector3(0, 1, 0);
 
-  private readonly mood;
-
-  constructor(calm = false) {
-    this.mood = calm ? CALM : FULL;
+  constructor() {
     const square = new THREE.PlaneGeometry(1, 1);
     this.shape.setIndex(square.index); this.shape.setAttribute('position', square.getAttribute('position'));
     const each = (name: string, size: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * size), size); a.setUsage(THREE.DynamicDrawUsage); this.shape.setAttribute(name, a); return a; };
@@ -81,7 +76,7 @@ export class Fire {
     puffs.frustumCulled = false; this.heatScene.add(puffs);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       ...adds, depthTest: true, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
-      uniforms: { uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uTime: { value: 0 }, uTear: { value: LOOK.tear * this.mood.tear }, uBands: { value: LOOK.bands }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
+      uniforms: { uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uTime: { value: 0 }, uTear: { value: LOOK.tear }, uBands: { value: LOOK.bands }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.visible = false;
     this.mesh.onBeforeRender = (renderer, _, camera) => this.drawHeat(renderer, camera as THREE.OrthographicCamera);
@@ -100,11 +95,14 @@ export class Fire {
     this.cores.push({ ...at, size: size * 0.7 });
     this.lights.push({ ...at, power: 0.5 * size });
   }
-  /** Flames that cling to the surface of something, at any of these places. strength goes from 1 to 0 as they burn out. */
-  cling(places: readonly At[], seconds: number, strength: number) {
-    if (!places.length) return;
-    for (let n = some(420 * (0.3 + 0.7 * strength) * seconds); n > 0; n--) { const p = places[Math.floor(Math.random() * places.length)]!; this.flame(p.x, p.y, p.z, 0, 0.4, 0, 0.6 + 0.5 * strength, 1.1); }
-    this.lights.push({ ...places[Math.floor(places.length / 2)]!, power: 0.8 * strength });
+  /** Something small that hit: a few little flames that lick out and are gone within a third of a second. */
+  wink(at: At, size = 1) {
+    const turn = between(0, 6.283);
+    for (let i = 0; i < 7; i++) {
+      const a = turn + i * 0.9 + between(-0.2, 0.2), far = between(0.12, 0.34) * size, up = between(-0.2, 0.3) * size, out = between(0.6, 1.5) * size, life = between(0.18, 0.32);
+      for (let k = 0; k < 4; k++) this.add({ x: at.x + Math.sin(a) * far, y: Math.max(0.08, at.y + up + k * 0.07 * size), z: at.z + Math.cos(a) * far, vx: Math.sin(a) * out, vy: (0.4 + k * 0.6) * size, vz: Math.cos(a) * out, life: life * (1 - k * 0.08), size: (0.2 - k * 0.025) * size, heat: 0.42, shrink: 0.8 });
+    }
+    this.flashes.push({ x: at.x, y: at.y, z: at.z, power: 0.9 * size, age: 0 });
   }
   /** Burning ground. strength goes from 1 to 0 as it burns out. */
   ground(x: number, z: number, radius: number, seconds: number, strength: number) {
@@ -116,13 +114,6 @@ export class Fire {
     if (Math.random() < 9 * strength * seconds) { const a = between(0, 6.283); this.spark(x + Math.sin(a) * radius * 0.6, 0.3, z + Math.cos(a) * radius * 0.6, between(-1, 1), between(2, 4), between(-1, 1)); }
     this.lights.push({ x, y: 0.2, z, power: 0.75 * strength });
   }
-  /** An explosion: a ring that rolls out along the ground, a ball that climbs, and sparks. */
-  burst(at: At, size: number) {
-    for (let i = 0; i < 70; i++) { const a = (i / 70) * 6.283 + between(-0.05, 0.05), v = between(4.2, 6) * size; this.flame(at.x, 0.2, at.z, Math.sin(a) * v, between(0, 0.8), Math.cos(a) * v, 1.1 * size, 0.85); }
-    for (let i = 0; i < 60; i++) { const a = between(0, 6.283), v = between(0.3, 2.6) * size; this.flame(at.x, at.y, at.z, Math.sin(a) * v, between(0.5, 5) * size, Math.cos(a) * v, 1.5 * size, 1.25); }
-    for (let i = 0; i < 34 * this.mood.sparks; i++) { const a = between(0, 6.283), v = between(2, 7) * size; this.spark(at.x, at.y, at.z, Math.sin(a) * v, between(2, 7), Math.cos(a) * v); }
-    this.flashes.push({ x: at.x, y: at.y, z: at.z, power: 2.6 * size, age: 0 });
-  }
   /** Flames close around somebody and move with them for about a second. who returns null once they are gone. */
   wrap(who: Wrap['who']) {
     const at = who();
@@ -133,7 +124,7 @@ export class Fire {
   }
 
   private add(p: Partial<Puff> & Pick<Puff, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'life' | 'size' | 'heat'>) {
-    if (this.puffs.length < MOST - 40) this.puffs.push({ age: 0, seed: Math.random(), rise: LOOK.rise, swirl: LOOK.swirl * this.mood.swirl, drag: 3.2, shrink: 0.4, spark: false, on: null, ...p });
+    if (this.puffs.length < MOST - 40) this.puffs.push({ age: 0, seed: Math.random(), rise: LOOK.rise, swirl: LOOK.swirl, drag: 3.2, shrink: 0.4, spark: false, on: null, ...p });
   }
   private flame(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life = 1) {
     const a = between(0, 6.283), s = Math.random() * size;
@@ -158,7 +149,7 @@ export class Fire {
       this.lights.push({ x: w.x, y: 0.6, z: w.z, power: 0.8 * Math.min(1, left * 1.4) });
       return true;
     });
-    this.flashes = this.flashes.filter(f => { const left = 1 - (f.age += seconds) / 0.45; if (left <= 0) return false; this.lights.unshift({ x: f.x, y: f.y, z: f.z, power: f.power * left * left }); return true; });
+    this.flashes = this.flashes.filter(f => { const left = 1 - (f.age += seconds) / 0.22; if (left <= 0) return false; this.lights.unshift({ x: f.x, y: f.y, z: f.z, power: f.power * left * left }); return true; });
 
     const { aPuff, aHeat, aLong, right, up } = this;
     let count = 0;
