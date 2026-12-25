@@ -1,9 +1,12 @@
+import type { Object3D } from 'three';
 import type { FeatureName } from '../../../rules/features';
 import type { ItemId } from '../../../rules/items';
 import type { Move } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
+import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
 import type { Look } from '../../view/view';
+import type { Use } from '../use';
 
 /** What a feature's screens can see and do. */
 export interface App {
@@ -33,13 +36,18 @@ export interface App {
   look(at: Look | null): void;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null): void;
+  /** What E would do right now: a thing, an offer, or nothing. */
+  readonly using: Thing | Offer | null;
+  /** Where a point of the world is on the screen, in points from the top left. It may be outside it. */
+  onScreen(at: { x: number; y: number; z: number }): { x: number; y: number };
   /** Draws these oaks too, in place of the last ones. Nobody bumps into them. */
   shelter(trees: readonly Scenery[]): void;
 }
 
-/** Something that E and the Use button can do and that isn't a thing, such as petting an animal. far: how many tiles away it is.
- * sign: a button of your own that shows there instead of the Use button. It has the class `now` while E does this. */
-export interface Offer { text: string; far: number; use(): void; sign?: HTMLElement }
+/** Something that E can do and that isn't a thing, such as petting an animal. far: how many tiles away it is. at: where the button over it goes.
+ * figure: how it is drawn, which gets the faint white line. Things get both by themselves.
+ * sign: a button of your own that shows instead of the usual one. It has the class `now` while E does this. */
+export interface Offer extends Use { far: number; at: { x: number; y: number; z: number }; figure?: Object3D | null; use(): void; sign?: HTMLElement }
 
 /** One feature's buttons and panels. Leave out what you don't need. */
 export interface Screen {

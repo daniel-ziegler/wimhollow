@@ -56,8 +56,8 @@ export class Builder {
   }
   /** A round trunk, whose light the shader works out. Each corner carries which way it faces. */
   bark(shape: THREE.BufferGeometry, kind = 0) {
-    const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), first = this.offset.length / 3, index = shape.index!, white = new THREE.Color(kind, 1, 1), around = shape.getAttribute('uv'), line = new THREE.Color(STYLE.bark[1]);
-    for (const part of [BARK, LINE]) for (let i = 0; i < p.count; i++) this.corner(new THREE.Vector3().fromBufferAttribute(p, i), part, part === BARK ? white : line, n.getX(i), n.getY(i), 0.5, 0.5, n.getZ(i));
+    const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), first = this.offset.length / 3, index = shape.index!, calm = shape.getAttribute('calm'), sunk = shape.getAttribute('sunk'), around = shape.getAttribute('uv'), line = new THREE.Color(STYLE.bark[1]);
+    for (const part of [BARK, LINE]) for (let i = 0; i < p.count; i++) this.corner(new THREE.Vector3().fromBufferAttribute(p, i).addScaledVector(new THREE.Vector3().fromBufferAttribute(n, i), part === LINE && sunk?.getX(i) ? -0.07 : 0), part, part === BARK ? new THREE.Color(kind, calm ? calm.getX(i) : 0, 1) : line, n.getX(i), n.getY(i), 0.5, 0.5, n.getZ(i));
     if (around) for (let k = 0; k < 2; k++) for (let i = 0; i < p.count; i++) { const at = (first + k * p.count + i) * 2; this.uv[at] = around.getX(i); this.uv[at + 1] = around.getY(i); }
     for (const from of [first, first + p.count]) for (let i = 0; i < index.count; i++) this.index.push(from + index.getX(i));
   }

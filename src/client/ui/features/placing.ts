@@ -2,11 +2,12 @@
 // Taking one back: hold Q beside it, or the button below it. It takes a moment, because Q is right next to the keys for walking and E.
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
-import { itemInfo, ITEMS } from '../../../rules/items';
+import { itemInfo, type ItemId } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
-import { ghostAhead, ghostAt, placing as hand } from '../../placing';
+import { ghostAhead, ghostAt, placing as hand, type Ghost } from '../../placing';
+import { label, overButton, type Use } from '../use';
 import './placing.css';
 import type { StartScreen } from './screen';
 
@@ -19,17 +20,21 @@ const FIRST = 0.6;
 /** How often to look again while you stand still, because others move and build too. */
 const AGAIN_MS = 250;
 
+/** What E does with something in hand. */
+const useOfItem = (item: ItemId): Use => ({ word: itemInfo(item).use ?? '', name: itemInfo(item).name });
+/** Where the sign floats over a see-through thing. */
+const above = ({ item, x, z }: Ghost) => ({ x, y: OVER[item as keyof typeof OVER] ?? 1, z });
+
 export const placing: StartScreen = app => {
-  const { game } = app, fight = fightOf(game), sign = document.createElement('button'), remove = document.createElement('button');
-  sign.id = 'place-sign'; remove.id = 'remove-sign';
+  const { game } = app, fight = fightOf(game), sign = overButton(() => place()), remove = document.createElement('button');
+  sign.id = 'place-sign'; remove.id = 'remove-sign'; remove.type = 'button'; remove.hidden = true;
   // Under everything else on the screen.
-  for (const b of [sign, remove]) { b.type = 'button'; b.hidden = true; document.getElementById('hud')!.prepend(b); }
+  document.getElementById('hud')!.prepend(remove);
 
   // ---- putting down ----
   /** What the last ghost was worked out from. */
   let key = '', looked = 0;
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
-  sign.addEventListener('click', () => { sign.blur(); place(); });
   function aim(now: number) {
     const item = app.aimed, { x, z, facing } = game.position, { pointer } = app;
     if (!item || fight.isDown) { hand.ghost = null; key = ''; return; }
@@ -37,11 +42,7 @@ export const placing: StartScreen = app => {
     if (from === key && now - looked < AGAIN_MS) return;
     key = from; looked = now;
     hand.ghost = pointer ? ghostAt(game, item, pointer) : ghostAhead(game, item);
-    const { use, name } = itemInfo(item);
-    if (sign.dataset.item === item) return;
-    sign.dataset.item = item;
-    sign.innerHTML = `<kbd aria-hidden="true">E</kbd>${use}`;
-    sign.setAttribute('aria-label', `${use}: ${name}`); sign.setAttribute('aria-keyshortcuts', 'E');
+    label(sign, useOfItem(item));
   }
 
   // ---- taking back ----
@@ -83,11 +84,11 @@ export const placing: StartScreen = app => {
     frame(now) {
       aim(now); takeBack(now);
       const { ghost } = hand;
-      app.pin(sign, ghost?.allowed ? { x: ghost.x, y: OVER[ghost.item as keyof typeof OVER] ?? 1, z: ghost.z } : null);
+      app.pin(sign, ghost?.allowed ? above(ghost) : null);
     },
     offer() {
       const { ghost } = hand, { x, z } = game.position;
-      return ghost?.allowed ? { text: `${itemInfo(ghost.item).use}: ${ITEMS[ghost.item].name}`, far: Math.min(FIRST, Math.hypot(ghost.x - x, ghost.z - z)), use: place, sign } : null;
+      return ghost?.allowed ? { ...useOfItem(ghost.item), at: above(ghost), far: Math.min(FIRST, Math.hypot(ghost.x - x, ghost.z - z)), use: place, sign } : null;
     },
     key(code) {
       if (code !== 'KeyQ' || !near) return false;

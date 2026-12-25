@@ -1,12 +1,7 @@
-/* Over the see-through seed or workbench, like the other signs in the world. `now` is what E would do. */
-#place-sign { position: absolute; left: 0; top: 0; min-height: 2.9rem; margin: 0; padding: .3rem 1.2rem; border-radius: 1.5rem; box-shadow: 0 .25rem .8rem rgb(0 0 0 / .35); pointer-events: auto; white-space: nowrap; }
-#place-sign::after { content: ''; position: absolute; left: 50%; bottom: -.5rem; border: .55rem solid transparent; border-top-color: #f2b63d; border-bottom: 0; transform: translateX(-50%); }
-#place-sign kbd { display: none; min-width: 1.75em; margin: 0 .55rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fff3c0; box-shadow: 0 .16rem 0 #b8743c; font: inherit; line-height: 1.5; text-align: center; }
-#place-sign.now kbd { display: inline-block; }
 /* Below a plant or workbench, quieter than what E does. It fills up while you hold it. */
 #remove-sign { --full: 0; position: absolute; left: 0; top: 0; height: 2.6rem; min-height: 0; margin: 3.1rem 0 0; padding: 0 1rem; border: 2px solid #fff3c0; border-radius: 1.3rem; background: linear-gradient(90deg, #c4524a calc(var(--full) * 100%), rgb(29 24 48 / .78) 0); color: #fff8e4; font-size: .9rem; white-space: nowrap; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #remove-sign kbd { display: inline-block; min-width: 1.7em; margin: 0 .4rem 0 -.3rem; padding: 0 .35em; border-radius: .4rem; background: #fff3c0; color: #1d1830; font: inherit; line-height: 1.5; text-align: center; }
-body.at-garden :is(#place-sign, #remove-sign) { display: none; }
-@media (pointer: coarse) { :is(#place-sign.now, #remove-sign) kbd { display: none; } }
+body.at-garden #remove-sign { display: none; }
+@media (pointer: coarse) { #remove-sign kbd { display: none; } }
 /* A mouse clicks the ground itself, and has Q for the other. */
-@media (pointer: fine) { :is(#place-sign, #remove-sign) { pointer-events: none; } #remove-sign { height: 2rem; margin-top: 2.5rem; } #place-sign { min-height: 2.4rem; padding: .15rem 1rem; } }
+@media (pointer: fine) { :is(#place-sign, #remove-sign) { pointer-events: none; } #remove-sign { height: 2rem; margin-top: 2.5rem; } }

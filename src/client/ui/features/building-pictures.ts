@@ -19,6 +19,10 @@ export const PICTURES = {
     shape('M8 9h7v34H8Z', wood.shade), shape('M33 9h7v34h-7Z', wood.shade), shape('M5 5h38v7H5Z', wood.dark), shape('M15 12h6v31h-6Z', teal.mid), shape('M21 12h6v31h-6Z', teal.light), shape('M27 12h6v31h-6Z', teal.mid),
     shape('M15 18h18v3.500H15Z', INK), shape('M15 34h18v3.500H15Z', INK), '<circle cx="29.5" cy="28" r="2" fill="#f2b63d"/>',
   ].join('')),
+  storage_chest: svg([
+    shape('M8 22h32v19H8Z', wood.light), shape('M8 32h32v9H8Z', wood.mid), shape('M5 21h7v21H5Z', wood.shade), shape('M36 21h7v21h-7Z', wood.shade),
+    shape('M9 9h30l6 12H3Z', wood.mid), shape('M20 9h8l2 12H18Z', teal.light), shape('M20.500 19h7v9h-7Z', '#f2b63d'),
+  ].join('')),
   // A wall, crossed out.
   take: svg([
     ...[7, 16, 25, 34].map((x, i) => shape(`M${x} 13h9v20h-9Z`, i % 2 ? wood.mid : wood.light)), shape('M4 8h40v6H4Z', wood.dark), shape('M5 33h20v9H5Z', stone.light), shape('M25 33h18v9H25Z', stone.dark),

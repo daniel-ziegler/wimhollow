@@ -1,6 +1,6 @@
 // The Wartlock's fight: where its claw will land, its fireballs, and what flies around when something is hit.
 import * as THREE from 'three';
-import { actName, TOAD, type ToadNews } from '../../../rules/features/toad';
+import { actName, isTucked, TOAD, type ToadNews } from '../../../rules/features/toad';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { Fire } from '../fire';
@@ -196,7 +196,7 @@ function live(game: Game): Scene {
         thump += seconds;
         const push = calm.matches || thump > 0.5 || Math.hypot(game.position.x - at.x, game.position.z - at.z) > 14 ? 0 : 0.16 * Math.exp(-thump * 9) * Math.cos(thump * 38);
         nudge.x = nudge.z = push * 0.7;
-        fight.boss = act === 'beaten' ? null : { x: at.x, z: at.z, radius: TOAD.radius };
+        fight.boss = act === 'beaten' ? null : { x: at.x, z: at.z, radius: TOAD.radius, resting: isTucked(act) };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
         // The picture holds still for a moment when a blow lands, and it only trembles.
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
@@ -231,7 +231,7 @@ function live(game: Game): Scene {
           for (const [mesh, size] of [[sweep, grown], [sweepFull, radius * coming], [sweepEdge, grown]] as const) { mesh.visible = coming > 0.05; mesh.position.set(at.x, 0.06, at.z); mesh.rotation.y = at.facing; mesh.scale.setScalar(size); }
         }
         fire.hold(toad.flameAt(staffAt), seconds, STAFF * toad.fire);
-        if (act === 'fire' && age < 1 && Math.random() < seconds * 26) { const p = toad.flameAt(new THREE.Vector3()), a = Math.random() * 6.28; bits.push({ kind: 'ember', x: p.x + Math.sin(a) * 0.7, y: p.y, z: p.z + Math.cos(a) * 0.7, dx: -Math.sin(a) * 1.8, dy: 1.6, dz: -Math.cos(a) * 1.8, age: 0, life: 0.38, size: 0.8 }); }
+        if (act === 'fire' && age < TOAD.fire.lands + 0.3 && Math.random() < seconds * 26) { const p = toad.flameAt(new THREE.Vector3()), a = Math.random() * 6.28; bits.push({ kind: 'ember', x: p.x + Math.sin(a) * 0.7, y: p.y, z: p.z + Math.cos(a) * 0.7, dx: -Math.sin(a) * 1.8, dy: 1.6, dz: -Math.cos(a) * 1.8, age: 0, life: 0.38, size: 0.8 }); }
       }
 
       for (const [id, ball] of balls) {

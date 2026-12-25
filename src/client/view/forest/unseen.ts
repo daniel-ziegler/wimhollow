@@ -35,7 +35,7 @@ const VERTEX = /* glsl */`precision highp float; uniform sampler2D uMap; uniform
 in vec4 aAt; in vec3 aShow; uniform float uLine; out float vShow, vUp; flat out float vLow; out vec3 vLight;
 void main() { bool line = aAt.w > 2.5; vec3 w = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; vShow = aShow.x; vLow = aShow.y; vUp = w.y; vLight = lightOn(w);
 #ifdef RIM
-  bool mine = line; w += normalize(mat3(instanceMatrix)*position)*uLine*2.2;
+  bool mine = line; w += normalize(mat3(instanceMatrix)*position)*uLine*3.1;
 #else
   bool mine = !line;
 #endif

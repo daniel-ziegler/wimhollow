@@ -27,6 +27,8 @@ const MENHIR: Outline = [[-0.5, 0], [0.5, 0], [0.53, 0.34], [0.47, 0.7], [0.5, 0
 
 /** How the tablet leans back, and where its front begins. The view and the click on it use these too. */
 export const FRONT = { lean: -0.16, y: 0.46, z: 0, wide: 1.6, tall: 1.88 } as const;
+/** The text on it: the size of an em, how high its first line stands above the bottom of the front, how far apart the lines are, and how far the stone reaches out in front of FRONT.z. */
+export const WORDS = { size: 0.142, first: 1.06, apart: 0.29, out: 0.057 } as const;
 
 export interface RuinShapes {
   solid: THREE.BufferGeometry; glow: THREE.BufferGeometry;
@@ -36,6 +38,8 @@ export interface RuinShapes {
   earth: THREE.BufferGeometry;
   /** What the tablet says, and the worn scribbles that show in its place until you read it. */
   words: THREE.BufferGeometry; scribbles: THREE.BufferGeometry;
+  /** The stone that bears them, by itself, for its white line. */
+  bearer: THREE.BufferGeometry;
   /** Climbing leaves of each color. */
   leaves: Map<number, THREE.Matrix4[]>;
 }
@@ -161,7 +165,9 @@ function tablet(b: Builder, glow: THREE.BufferGeometry[]) {
   const face = ragged(loose(slab(MENHIR.map(([u, v]) => [u * wide, 0.06 + v * tall]), 0.05).translate(0, 0, 0.05), stones[4]), 'x', gone.map(([u, v]) => [u - 0.04, v - 0.07]));
   let front = face;
   for (const [nx, ny, d] of [[-0.85, 0.5, 1.3], [-0.95, -0.35, 0.735], [0.8, -0.6, 0.6], [-0.7, -0.7, 0.53]] as const) front = cut(front, at(nx, ny, 0.25).normalize(), d);
-  for (const part of [back, front]) { const done = finish(part); if (done) b.solids.push(place(done)); }
+  const standing = [back, front].flatMap(part => { const done = finish(part); return done ? [place(done)] : []; });
+  b.solids.push(...standing);
+  const bearer = join(standing.map(g => g.clone()));
   // Cracks run in from the edges and stop short of the words.
   const marks = new Marks(), side = sidesOf(front).filter(s => s.normal.z > 0.9).sort((a, c) => c.area - a.area)[0]!;
   for (const [x, up, out, long, thick] of [[-0.5, 1.45, 2.7, 0.42, 0.042], [-0.66, 0.75, 3.3, 0.24, 0.03], [0.62, 0.3, -0.3, 0.3, 0.04], [0.5, 1.4, 0.9, 0.34, 0.044], [-0.35, 0.12, -1.7, 0.2, 0.034], [0.2, 0.1, -1.4, 0.16, 0.03]] as const)
@@ -170,7 +176,7 @@ function tablet(b: Builder, glow: THREE.BufferGeometry[]) {
   for (const size of [0.07, 0.04, 0.05]) marks.blot(side, dice, size, new THREE.Color(0xd3d3a8));
   const scars = marks.finish();
   if (scars) b.marks.push(place(scars));
-  const lift = side.flat + 0.007, size = 0.142, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: 1.06 - i * 0.29 }));
+  const lift = side.flat + 0.007, { size } = WORDS, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: WORDS.first - i * WORDS.apart }));
   const words = place(carved(lines, size * 0.075), 0, lift), scribbles = place(scribbled(new Dice(seeded(77)), lines.map(({ shapes, up }) => {
     const across = new THREE.Box2().setFromPoints(shapes.flatMap(s => s.getPoints(2)));
     return { from: across.min.x, to: across.max.x, up };
@@ -179,7 +185,7 @@ function tablet(b: Builder, glow: THREE.BufferGeometry[]) {
   glow.push(place(part(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 8).rotateX(Math.PI / 2), teals[2]), 1.62, side.flat));
   // The corner that broke off lies beside it.
   b.lay(slab([[0, 0], [0.5, 0.06], [0.46, 0.36], [0.2, 0.43], [-0.04, 0.24]], 0.34).translate(-0.23, -0.2, 0.17), stones[2], [1.42, 0.2, 0.75], [-1.25, 0.5, 0.1], { half: 0, split: 0 });
-  return { words, scribbles };
+  return { words, scribbles, bearer };
 }
 
 const wave = (x: number, y: number, z: number) => Math.sin(x * 1.7 + z * 0.8 + 0.4) + Math.sin(z * 1.9 - y * 1.1 + 2) + Math.sin(y * 1.6 + x * 0.9 + 4);

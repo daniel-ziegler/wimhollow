@@ -32,8 +32,8 @@ function live(_game: Game): Scene {
 
   const flat = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, ...ON_GROUND });
   const lay = (to: THREE.Group, shape: THREE.BufferGeometry, paint: THREE.Material, order: number) => { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; to.add(m); return m; };
-  const r = HONEY.radius, edge = blot(r + 0.045), rim = blot(r), top = blot(r * 0.86, -0.03, -0.05), deepEdge = blot(r + 0.045 * r / HONEY.deep.radius), shine = blot(0.2, -0.45, -0.38).scale(1.5, 1, 0.8), fleck = blot(0.09, 0.2, -0.62);
-  const line = flat(new THREE.Color(INK).lerp(new THREE.Color(golds[0]), 0.25).getHex()), dark = flat(AMBER), gold = flat(golds[1]), pale = flat(golds[3]);
+  const r = HONEY.radius, edge = blot(r + 0.032), rim = blot(r), top = blot(r * 0.86, -0.03, -0.05), deepEdge = blot(r + 0.032 * r / HONEY.deep.radius), shine = blot(0.2, -0.45, -0.38).scale(1.5, 1, 0.8), fleck = blot(0.09, 0.2, -0.62);
+  const line = flat(new THREE.Color(INK).lerp(new THREE.Color(golds[0]), 0.5).getHex()), dark = flat(AMBER), gold = flat(golds[1]), pale = flat(golds[3]);
   const disc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), ring = new THREE.RingGeometry(0.93, 1.02, 48).rotateX(-Math.PI / 2), red = flat(corals[2], 0.3), fill = flat(corals[2], 0.45), bright = flat(golds[3], 0.95);
 
   const land = (id: number) => { for (const m of [...flings.get(id)?.marks ?? [], ...brews.get(id)?.marks ?? []]) group.remove(m); flings.delete(id); brews.delete(id); };

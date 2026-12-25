@@ -5,7 +5,7 @@
 #build button { width: 3.7rem; height: 3.7rem; border-radius: 1rem; }
 #build button[aria-pressed="true"] { background: #fff3c0; box-shadow: inset 0 -.22rem 0 #f2b63d, 0 .2rem .6rem rgb(12 34 58 / .35); }
 #build button[aria-pressed="true"] { transform: translateY(-.35rem); }
-#build.bare button[data-piece] svg { opacity: .38; }
+#build button.poor svg { opacity: .38; }
 #build button svg { width: 86%; height: 86%; overflow: visible; }
 /* Q goes on to the next one, where there is a keyboard. */
 @media (hover: hover) and (pointer: fine) {
@@ -22,5 +22,6 @@ body.building :is(#tools, #hint) { visibility: hidden; }
 body.at-garden #build { visibility: hidden; }
 /* Above what you wear, and left of the buttons for your thumb. */
 @media (max-width: 660px) { #build { left: 10px; bottom: calc(var(--above) + 70px); transform: none; justify-items: start; } }
-@media (max-width: 540px) { #build > div { gap: .35rem; } #build button { width: 3.3rem; height: 3.3rem; } }
+/* Five of them would reach over the button that opens a chest or door, so they go above it. */
+@media (max-width: 540px) { #build { bottom: calc(var(--above) + 136px); } #build > div { gap: .3rem; } #build button { width: 2.9rem; height: 2.9rem; } }
 @media (max-height: 500px) { #build { gap: .2rem; } #build button { width: 2.9rem; height: 2.9rem; } #twigs { height: 1.2rem; } }

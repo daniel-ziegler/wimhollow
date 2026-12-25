@@ -3,10 +3,3 @@ body.reading #hud > :not(#tablet-back), body.reading #labels { opacity: 0; point
 #tablet-back { position: fixed; z-index: 5; top: calc(14px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px 0 14px; pointer-events: auto; }
 #tablet-back[hidden] { display: none; }
 #tablet-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
-/* Over the tablet, with a tip that points down at it. */
-#tablet-sign { position: absolute; left: 0; top: 0; min-height: 2.9rem; margin: 0; padding: .3rem 1.2rem; border-radius: 1.5rem; box-shadow: 0 .25rem .8rem rgb(0 0 0 / .35); pointer-events: auto; white-space: nowrap; }
-#tablet-sign::after { content: ''; position: absolute; left: 50%; bottom: -.5rem; border: .55rem solid transparent; border-top-color: #f2b63d; border-bottom: 0; transform: translateX(-50%); }
-#tablet-sign kbd { display: none; min-width: 1.75em; margin: 0 .55rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fff3c0; box-shadow: 0 .16rem 0 #b8743c; font: inherit; line-height: 1.5; text-align: center; }
-#tablet-sign.now kbd { display: inline-block; }
-body.at-garden #tablet-sign, #tablet-sign[hidden] { display: none; }
-@media (pointer: coarse) { #tablet-sign.now kbd { display: none; } }

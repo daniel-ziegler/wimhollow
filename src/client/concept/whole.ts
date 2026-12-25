@@ -17,13 +17,16 @@ export function growWhole(o: Oak, blobs: readonly Blob[]) {
 
   const limbs: Limb[] = [];
   ring.forEach(([x, y, z, r], i) => {
-    const from = 2.75 + 1.5 * ((i * 0.618 + 0.2) % 1), s = sway(from), start = new THREE.Vector3(s.x, from, s.z), end = new THREE.Vector3(x, y + r * 0.3, z);
+    const near = (x * 0.669 + z * 0.743) / Math.hypot(x, z);
+    // One that comes straight at you would only look like a knob on the trunk, so none grow there.
+    if (near > 0.6) return;
+    const from = 2.55 + 1.75 * ((i * 0.618 + 0.35) % 1), s = sway(from), start = new THREE.Vector3(s.x, from, s.z), end = new THREE.Vector3(x, y + r * 0.3, z);
     const curve = new THREE.CubicBezierCurve3(start, new THREE.Vector3(x * 0.42, from + 0.22, z * 0.42), new THREE.Vector3(x * 0.8, (from + end.y) / 2, z * 0.8), end), wide = 0.15 + 0.04 * random(), me = limbs.length;
-    limbs.push({ path: curve.getPoints(12), wide: t => wide * (1 - 0.8 * t), soft: 0.3, sides: 14, rings: 34, parent: -1 });
+    limbs.push({ path: curve.getPoints(12), wide: t => wide * (1 - 0.8 * t), soft: 0.32, sides: 14, rings: 34, parent: -1 });
     for (const t of [0.5, 0.74]) {
       const at = curve.getPoint(t), way = curve.getTangent(t).add(new THREE.Vector3(random() - 0.5, 0.25 + random() * 0.4, random() - 0.5).multiplyScalar(1.7)).setLength(r * 0.62), w = wide * (1 - 0.8 * t) * 0.72;
       const twig = new THREE.QuadraticBezierCurve3(at, at.clone().addScaledVector(way, 0.55), at.clone().add(way).add(new THREE.Vector3(0, 0.14, 0)));
-      limbs.push({ path: twig.getPoints(5), wide: u => w * (1 - 0.78 * u), soft: 0.12, sides: 9, rings: 12, parent: me });
+      limbs.push({ path: twig.getPoints(5), wide: u => w * (1 - 0.78 * u), soft: 0.16, sides: 9, rings: 12, parent: me });
     }
   });
 
@@ -42,7 +45,7 @@ export function growWhole(o: Oak, blobs: readonly Blob[]) {
   const field = (at: THREE.Vector3) => { let d = toTrunk(at); limbs.forEach((l, i) => { if (boxes[i]!.containsPoint(at)) d = soften(d, toLimb(at, l), l.soft); }); return d; };
   const slope = (at: THREE.Vector3) => { const e = 0.012, d = field(at); return { d, way: new THREE.Vector3(field(p.set(at.x + e, at.y, at.z)) - d, field(p.set(at.x, at.y + e, at.z)) - d, field(p.set(at.x, at.y, at.z + e)) - d).divideScalar(e) }; };
 
-  const at: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = [];
+  const at: number[] = [], normal: number[] = [], uv: number[] = [], calm: number[] = [], sunk: number[] = [], index: number[] = [];
   const tube = (rings: number, sides: number, mine: number, point: (i: number, a: number) => THREE.Vector3, along: (i: number) => number) => {
     const first = at.length / 3;
     for (let i = 0; i <= rings; i++) for (let j = 0; j < sides; j++) {
@@ -54,7 +57,9 @@ export function growWhole(o: Oak, blobs: readonly Blob[]) {
       const own = mine < 0 ? toTrunk(spot) : toLimb(spot, limbs[mine]!);
       let other = mine < 0 ? 9 : toTrunk(spot);
       limbs.forEach((l, n) => { if (n !== mine && boxes[n]!.containsPoint(spot)) other = Math.min(other, toLimb(spot, l)); });
-      if (other < own) spot.addScaledVector(way, -Math.min(0.06, (own - other) * 0.5));
+      sunk.push(other < own + 0.01 ? 1 : 0);
+      if (other < own) spot.addScaledVector(way, -Math.min(0.14, (own - other) * 0.9));
+      const near = Math.min(1, Math.max(0, 1 - (other - own) / (mine >= 0 && limbs[mine]!.parent >= 0 ? 0.14 : 0.34))); calm.push(near * near * (3 - 2 * near));
       const scale = along(i);
       at.push(spot.x, spot.y, spot.z); normal.push(way.x, way.y, way.z); uv.push(Math.cos(a) * scale, Math.sin(a) * scale);
     }
@@ -74,6 +79,6 @@ export function growWhole(o: Oak, blobs: readonly Blob[]) {
     }, i => 2 + (i / l.rings) * long); // 2 and more tells the shader that this is a branch, and how far along it a point is
   });
   const shape = new THREE.BufferGeometry();
-  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(index);
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); shape.setAttribute('calm', new THREE.Float32BufferAttribute(calm, 1)); shape.setAttribute('sunk', new THREE.Float32BufferAttribute(sunk, 1)); shape.setIndex(index);
   return shape;
 }
