@@ -1,10 +1,11 @@
 // What stands in the Mushroom Hollow besides its trees: spotted mushrooms, strange plants, the giant vine and fireflies.
 // They are solid shapes with ink lines, so the world's light and shadows fall on them as on everything else.
 import * as THREE from 'three';
-import { HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along, type Spot } from '../../../rules/hollow';
+import { FAMILIES, HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along, type Spot } from '../../../rules/hollow';
 import { seeded, type Scenery } from '../../../rules/map';
 import { Batch, underneath } from '../ink';
 import type { Look } from '../land';
+import { LAMPLIGHT, type Lamp } from '../sky';
 import { bare, boulder, join, part } from '../shapes';
 
 type Three = readonly [number, number, number];
@@ -46,13 +47,16 @@ function blade(long: number, wide: number) {
 class Sculpt {
   private readonly solid: THREE.BufferGeometry[] = [];
   private readonly bright: THREE.BufferGeometry[] = [];
+  private readonly nightly: THREE.BufferGeometry[] = [];
   constructor(private readonly base = new THREE.Matrix4()) {}
   add(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(this.made(shape, color, at)); }
   glow(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.bright.push(this.made(shape, color, at)); }
   /** A mark on a surface, without an ink line. */
   mark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(bare(this.made(shape, color, at))); }
+  /** A mark that shines at night. */
+  nightMark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.nightly.push(bare(this.made(shape, color, at))); }
   private made(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { if (at) shape.applyMatrix4(at); return part(shape.applyMatrix4(this.base), color); }
-  batches() { return [...(this.solid.length ? [new Batch(join(this.solid))] : []), ...(this.bright.length ? [new Batch(join(this.bright), true)] : [])]; }
+  batches() { return [...(this.solid.length ? [new Batch(join(this.solid))] : []), ...(this.bright.length ? [new Batch(join(this.bright), true)] : []), ...(this.nightly.length ? [new Batch(join(this.nightly), 'night')] : [])]; }
 }
 
 // ---- mushrooms ----
@@ -75,7 +79,7 @@ function mushroom(look: number, tall: number, big: boolean) {
     if (used.some(u => u.at.distanceTo(at) < (u.r + r) * 1.12)) continue;
     used.push({ at, r });
     const facing = new THREE.Quaternion().setFromUnitVectors(UP, v([at.x, at.y / dome / dome, at.z]).normalize());
-    s.mark(ball(10, 5), 0xfff1dc, cap.clone().multiply(new THREE.Matrix4().compose(at, facing, v([r, r * 0.22, r]))));
+    s.nightMark(ball(10, 5), 0xfff1dc, cap.clone().multiply(new THREE.Matrix4().compose(at, facing, v([r, r * 0.22, r]))));
   }
   return s.batches();
 }
@@ -228,6 +232,16 @@ const SWARMS: readonly (readonly [right: number, up: number, count: number, spre
 /** Pools of light on the ground under what glows. */
 const LIGHTS: readonly (readonly [right: number, up: number, wide: number, color: number])[] = [[0.4, 3.4, 2.6, 0xc070e0], [2.6, -0.6, 2, 0xe0a060], [-3.2, -0.9, 2, 0x60b0d0], [8.4, -1, 1.9, 0xe0a050], [3.2, -4.6, 1.8, 0xe070b0], [-14, -2.5, 2, 0x50c0a0], [-9, 13.5, 1.8, 0x60b0d0], [5.5, 13, 1.8, 0x50c0a0], [-13.5, -12.5, 1.6, 0xe070b0]];
 
+/** What lights up around it at night: the strange plants, the mushrooms, and flowers in a few dark corners. wide is how far it reaches. */
+const LAMPS: readonly (readonly [right: number, up: number, high: number, wide: number, color: keyof typeof LAMPLIGHT])[] = [
+  [-3.2, -0.9, 1.6, 3.1, 'blue'], [-9, 13.5, 1.6, 3, 'blue'], [2.6, -0.6, 1.2, 2.9, 'gold'], [8.4, -1, 1, 2.8, 'gold'], [3.2, -4.6, 0.5, 2.4, 'pink'], [-13.5, -12.5, 0.5, 2.2, 'pink'],
+  [-14, -2.5, 1.7, 2.8, 'mint'], [5.5, 13, 1.7, 2.8, 'mint'], [0.4, 3.6, 0.6, 2.4, 'violet'], [-11.2, 6.3, 1.6, 2.6, 'mint'], [7.2, 3, 2.4, 2.6, 'mint'],
+];
+const lampsOf = (at: Spot, scenery: readonly Scenery[]): Lamp[] => [
+  ...LAMPS.map(([right, up, y, wide, color]) => ({ ...spotAt(at, right, up), y, wide, color: LAMPLIGHT[color] })),
+  ...scenery.filter(s => s.kind === 'mushroom' && s.look === 0).map(s => ({ x: s.x, y: 0.5, z: s.z, wide: 1.6 + s.size * 1.05, color: LAMPLIGHT.rose })),
+  ...FAMILIES.map(([right, up, , size]) => ({ ...spotAt(at, right, up), y: 0.3, wide: 1.1 + size * 1.9, color: LAMPLIGHT.rose })),
+];
 function lights(at: Spot, right: THREE.Vector3, up: THREE.Vector3) {
   const random = seeded(41), spots: number[] = [], colors: number[] = [], gold = new THREE.Color(0xffd070).convertLinearToSRGB();
   for (const [r, u, wide, color] of LIGHTS) { const { x, z } = spotAt(at, r, u); spots.push(x, 0.02, z, -wide); colors.push(...new THREE.Color(color).convertLinearToSRGB().toArray()); }
@@ -297,6 +311,7 @@ const NEAR = 24; // tiles around the picture where these are made ready
 export class HollowThings {
   readonly group = new THREE.Group();
   private readonly kinds: { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; swaying: Swaying[]; make: () => Batch[]; batches: Batch[] | null }[] = [];
+  readonly lamps: readonly Lamp[];
   private readonly glow;
   private readonly under;
 
@@ -312,6 +327,7 @@ export class HollowThings {
       const from = spotAt(at, 0.3, 3.8);
       this.kinds.push({ at: points.map(p => ({ ...spotAt(at, p[0], p[1]), r: 6 })), places: [place([from.x, 0, from.z])], swaying: [], make: () => vine(at, from, points, wide, taper, detail), batches: null });
     }
+    this.lamps = lampsOf(at, scenery);
     this.glow = lights(at, right, up);
     this.under = shadeUnder(at);
     this.group.add(this.glow.mesh, this.under);

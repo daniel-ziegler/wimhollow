@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ObjectKind, PlacedObject } from '../../rules/objects';
 import { Batch } from './ink';
 import { COLORS } from './palette';
+import { LAMPLIGHT, type Lamp } from './sky';
 import { bare, block, join, leaf, part, put } from './shapes';
 
 /** One model per kind of thing, standing at 0,0. TypeScript complains if a new kind has none. */
@@ -35,6 +36,7 @@ export class ObjectsView {
   private readonly flames = new Batch(part(new THREE.IcosahedronGeometry(0.15, 1).scale(0.9, 1.15, 0.9), COLORS.golds[2], 0, 1.23), true);
   private readonly lights: THREE.PointLight[] = [];
   private lanterns: PlacedObject[] = [];
+  lamps: Lamp[] = [];
   private readonly ghost: THREE.Mesh;
   private readonly tile: THREE.Mesh;
   private readonly ghostPaint = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false });
@@ -61,6 +63,7 @@ export class ObjectsView {
     for (const [kind, batch] of this.batches) batch.place(places(byKind.get(kind) ?? []));
     this.lanterns = byKind.get('lantern') ?? [];
     this.flames.place(places(this.lanterns));
+    this.lamps = this.lanterns.map(l => ({ x: l.x + 0.5, y: 1.1, z: l.z + 0.5, wide: 4, color: LAMPLIGHT.gold }));
   }
 
   /** Moves the few real lights to the lanterns nearest to you. */
