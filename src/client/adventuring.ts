@@ -1,6 +1,7 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and holds the Use button.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { USE_REACH } from '../rules/config';
+import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
 import type { FeatureName } from '../rules/features';
 import { ITEMS, itemInfo, type ItemId } from '../rules/items';
@@ -45,6 +46,7 @@ export class Adventuring implements App {
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
+  shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {

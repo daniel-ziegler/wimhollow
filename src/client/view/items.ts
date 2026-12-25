@@ -94,3 +94,15 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
   }),
   thorn_sword: () => ({ solid: thornSword() }),
 };
+
+/** How an item is held. at: the point of it that is in the middle of the fist. turn: its own turn there, for one that lies on its side in the world. */
+export interface Grip { at: readonly [number, number, number]; turn?: readonly [number, number, number]; size?: number }
+/** For anything without its own grip: by its foot, which suits something small and round. */
+const BY_THE_FOOT: Grip = { at: [0, 0.05, 0] };
+const GRIPS: Partial<Record<ItemId, Grip>> = {
+  branch: { at: [-0.12, 0.08, 0], turn: [0, 0, 1.571] },
+  chest_key: { at: [0, 0.26, 0] },
+  spark: { at: [0, 0.16, 0] },
+  builders_wand: { at: [0.02, 0.2, 0] },
+};
+export const gripOf = (item: ItemId): Grip => GRIPS[item] ?? BY_THE_FOOT;
