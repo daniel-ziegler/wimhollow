@@ -1,0 +1,74 @@
+// The cairn puzzle, in the Mushroom Hollow. Everyone sees the same stones, and anyone can move them.
+// See cairn-stones.ts for its rules. What it opens is not decided yet.
+import { PLACES } from '../hollow';
+import type { Adventure } from '../adventure';
+import type { Thing } from '../things';
+import { after, allowed, isWon, MOST_MOVES, movesText, readMoves, STEPS, type Move } from './cairn-stones';
+import type { Feature } from './feature';
+
+// Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
+const RIGHT = [0.7431, -0.6691] as const, DOWN = [0.6691, 0.7431] as const;
+/** Where the piles stand: near the front of their open ground, with the finished cairns this far behind. */
+export const CAIRNS = { x: PLACES.cairns.x + 1.1 * DOWN[0], z: PLACES.cairns.z + 1.1 * DOWN[1], apart: 1.42, back: 2.3 } as const;
+/** Enemies and buildings stay this far from the middle, so that people can think in peace. */
+export const CAIRNS_REACH = 4;
+/** A point beside the middle of the piles, in tiles across and down the screen. */
+export const beside = (across: number, down: number) => ({ x: CAIRNS.x + across * RIGHT[0] + down * DOWN[0], z: CAIRNS.z + across * RIGHT[1] + down * DOWN[1] });
+export function fromMiddle(x: number, z: number) {
+  const dx = x - CAIRNS.x, dz = z - CAIRNS.z;
+  return { across: dx * RIGHT[0] + dz * RIGHT[1], down: dx * DOWN[0] + dz * DOWN[1] };
+}
+/** How far across the middle each slab lies. The fourth only rises for the last step. */
+export const slabAcross = (slab: number) => (slab - 1.5) * CAIRNS.apart;
+
+const REACH = 9; // tiles from the middle
+const cairnsIn = (adventure: Adventure): Thing | undefined => adventure.thingsOf('cairns')[0];
+/** Lays the slabs that this step needs. */
+function laySlabs(adventure: Adventure, step: number) {
+  for (let slab = adventure.thingsOf('cairn_slab').length; slab < STEPS[step]!.spots.length; slab++) {
+    const { x, z } = beside(slabAcross(slab), 0);
+    adventure.add('cairn_slab', x, z);
+  }
+}
+/** Starts the whole puzzle over for everyone. */
+export function topple(adventure: Adventure) {
+  const thing = cairnsIn(adventure);
+  if (!thing) return;
+  for (const slab of adventure.thingsOf('cairn_slab').slice(STEPS[0]!.spots.length)) adventure.remove(slab);
+  adventure.change(thing, { step: 0, moves: '', solved: false });
+}
+const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 3 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 9);
+
+export const cairns: Feature = {
+  open(adventure) {
+    // Only land with the Hollow has room for them.
+    if (cairnsIn(adventure) || !adventure.land.map.wild?.hollow) return;
+    adventure.add('cairns', CAIRNS.x, CAIRNS.z);
+    laySlabs(adventure, 0);
+    for (let across = -4; across <= 4; across++) for (let down = -4; down <= 2; down++) {
+      const { x, z } = beside(across, down);
+      adventure.clearGround(x, z);
+    }
+  },
+  /** { step, at } say which stones the browser saw: the step, and how many moves were made. Then { move }, { undo } or { again }. */
+  ask(adventure, player, { step, at, move, undo, again }) {
+    const thing = cairnsIn(adventure);
+    if (!thing || thing.state.solved || step !== thing.state.step || Math.hypot(player.x - thing.x, player.z - thing.z) > REACH) return;
+    const now = STEPS[Number(step)]!, moves = readMoves(now, thing.state.moves);
+    // Someone else was quicker. Their move is on its way to this browser.
+    if (at !== moves.length) return;
+    if (undo === true || again === true) {
+      if (moves.length) adventure.change(thing, { moves: movesText(again === true ? [] : moves.slice(0, -1)) });
+      return;
+    }
+    if (!isMove(move) || moves.length >= MOST_MOVES || !allowed(after(now, moves), move)) return;
+    moves.push(move);
+    if (!isWon(after(now, moves))) adventure.change(thing, { moves: movesText(moves) });
+    else if (thing.state.step === STEPS.length - 1) adventure.change(thing, { moves: movesText(moves), solved: true });
+    else {
+      const next = Number(step) + 1;
+      adventure.change(thing, { step: next, moves: '' });
+      laySlabs(adventure, next);
+    }
+  },
+};

@@ -1,0 +1,96 @@
+// The cairn puzzle: carved stones lie in the wrong piles, and you rebuild each mark's cairn, biggest stone at the bottom.
+// Any stone may rest on any bigger one. A stone on the very next size of its own mark locks to it, and they lift as one.
+// A stone is a number: mark * 10 + size, where size 1 is the smallest.
+
+/** A move: from this slab, so many stones off the top, to that slab. */
+export type Move = readonly [from: number, count: number, to: number];
+/** spots: the slabs, each from the bottom up. gone: the marks of finished cairns. */
+export interface Stones { spots: number[][]; gone: number[] }
+export interface Step { marks: number; sizes: number; spots: readonly (readonly number[])[] }
+
+/** Two small ones that show how it goes, and then the real one. tests/cairns.test.ts checks that each can be won, and in how many moves. */
+export const STEPS: readonly Step[] = [
+  { marks: 1, sizes: 3, spots: [[1, 3], [2], []] },
+  { marks: 2, sizes: 3, spots: [[2, 11], [1, 13], [12, 3]] },
+  { marks: 3, sizes: 4, spots: [[3, 22, 13], [1, 24, 21], [12, 4, 11], [23, 2, 14]] },
+];
+
+export const markOf = (stone: number) => Math.floor(stone / 10);
+export const sizeOf = (stone: number) => stone % 10;
+export const fresh = (step: Step): Stones => ({ spots: step.spots.map(s => [...s]), gone: [] });
+
+/** Whether two stones, one on the other, lock together. */
+export const locks = (upper: number, lower: number | undefined) => lower !== undefined && markOf(upper) === markOf(lower) && sizeOf(lower) - sizeOf(upper) === 1;
+/** How many stones at the top of a pile lift as one. */
+export function liftable(pile: readonly number[]): number {
+  let n = Math.min(1, pile.length);
+  while (n > 0 && n < pile.length && locks(pile[pile.length - n]!, pile[pile.length - n - 1])) n++;
+  return n;
+}
+export function allowed({ spots }: Stones, [from, count, to]: Move): boolean {
+  const source = spots[from], target = spots[to];
+  if (!source || !target || from === to || !(count >= 1) || count > liftable(source)) return false;
+  return !target.length || sizeOf(source[source.length - count]!) < sizeOf(target.at(-1)!);
+}
+/** The stones once they have landed, before a finished cairn goes to its place. For drawing. */
+export function landed({ spots, gone }: Stones, [from, count, to]: Move): Stones {
+  const next = spots.map(s => [...s]);
+  next[to]!.push(...next[from]!.splice(-count));
+  return { spots: next, gone: [...gone] };
+}
+/** The stones after an allowed move. */
+export function move(step: Step, stones: Stones, by: Move): Stones {
+  const next = landed(stones, by);
+  for (const pile of next.spots) if (liftable(pile) === step.sizes) next.gone.push(markOf(pile.splice(-step.sizes)[0]!));
+  return next;
+}
+export const isWon = ({ spots }: Stones) => spots.every(s => !s.length);
+
+// ---- what is saved: every move of this step, as text like "012 110" ----
+export const MOST_MOVES = 400;
+export const movesText = (moves: readonly Move[]) => moves.map(m => m.join('')).join(' ');
+export function readMoves(step: Step, text: unknown): Move[] {
+  const moves: Move[] = [];
+  let stones = fresh(step);
+  for (const word of String(text).split(' ')) {
+    const by = [...word].map(Number) as unknown as Move;
+    if (by.length !== 3 || !allowed(stones, by)) break;
+    moves.push(by); stones = move(step, stones, by);
+  }
+  return moves;
+}
+export const after = (step: Step, moves: readonly Move[]) => moves.reduce((stones, by) => move(step, stones, by), fresh(step));
+
+// ---- looking ahead ----
+/** Every useful move. Moving a whole pile to an empty slab changes nothing, so it is left out. */
+export function movesFrom(stones: Stones): Move[] {
+  const { spots } = stones, empty = spots.findIndex(s => !s.length), list: Move[] = [];
+  spots.forEach((pile, from) => {
+    for (let count = 1; count <= liftable(pile); count++) spots.forEach((target, to) => {
+      const by: Move = [from, count, to];
+      if ((target.length || (to === empty && count < pile.length)) && allowed(stones, by)) list.push(by);
+    });
+  });
+  return list;
+}
+/** The fewest moves until `done`, by trying everything, or null if there is no way. The biggest step has about 9,000 boards. */
+export function search(step: Step, start: Stones, done: (stones: Stones, by: Move) => boolean): Move[] | null {
+  interface Node { stones: Stones; back: Node | null; by: Move | null }
+  // Slabs are all alike, so their order doesn't matter.
+  const key = (s: Stones) => s.spots.map(p => p.join()).sort().join('|');
+  const queue: Node[] = [{ stones: start, back: null, by: null }], seen = new Set([key(start)]);
+  for (const node of queue) for (const by of movesFrom(node.stones)) {
+    const next: Node = { stones: move(step, node.stones, by), back: node, by };
+    if (done(next.stones, by)) {
+      const path: Move[] = [];
+      for (let at: Node | null = next; at?.by; at = at.back) path.unshift(at.by);
+      return path;
+    }
+    const name = key(next.stones);
+    if (!seen.has(name)) { seen.add(name); queue.push(next); }
+  }
+  return null;
+}
+export const solve = (step: Step, stones: Stones) => (isWon(stones) ? [] : search(step, stones, isWon));
+/** A few moves from the start in which stones lock and then move as one, for the stones to act out by themselves. */
+export const showing = (step: Step) => search(step, fresh(step), (stones, [, count]) => count > 1 && !stones.gone.length) ?? [];

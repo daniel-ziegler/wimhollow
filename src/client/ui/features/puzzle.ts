@@ -16,6 +16,7 @@ export const puzzle: StartScreen = app => {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const all = FENCINGS.map(fencing => ({ fencing, garden: fencing.garden, view: viewOf(fencing.garden), wasSolved: true, leaveAt: 0 }));
   const last = all.at(-1)!, before = all.at(-2)!, grove = clearing(app, last.garden, before.garden);
+  let looking = false; // whether the view is at one of the gardens now
   let here: Fencing | null = null, finger: number | null = null, sent = '', sentAt = 0;
   const on = ({ garden }: Fencing, e: PointerEvent): Spot => { const { x, z } = app.ground(e.clientX, e.clientY); return toBoard(garden, x, z); };
   const send = (fencing: Fencing, done: boolean) => { sent = fencing.fence.join(); sentAt = performance.now(); app.ask('puzzle', { garden: fencing.garden.id, fence: fencing.fence, done }); };
@@ -73,9 +74,12 @@ export const puzzle: StartScreen = app => {
       const found = app.game.me && all.find(({ fencing, garden, leaveAt }) => thingOf(garden) && fencing.open && (!fencing.solved || now < leaveAt)
         && Math.hypot(x - garden.x, z - garden.z) < nearEnough(garden, fencing === here));
       const view = thingOf(last.garden) ? grove.frame(now, last.fencing.open, last.fencing.solved) : null;
+      if (!found && !here && !view && !looking) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
       if (found?.fencing !== here) { if (finger !== null) release(); here = found?.fencing ?? null; }
       document.body.classList.toggle('at-garden', here !== null || (grove.filming && view !== null));
-      app.look(grove.filming && view ? view : found?.view ?? view);
+      const look = grove.filming && view ? view : found?.view ?? view;
+      looking = look !== null;
+      app.look(look);
       for (const { fencing } of all) fencing.tick(now);
       if (here && finger !== null && here.fence.join() !== sent && now - sentAt > SEND_MS) send(here, false);
     },
