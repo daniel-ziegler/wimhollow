@@ -31,7 +31,7 @@ const ENDINGS: Record<Ending, string> = {
 // The one world, unless the address asks for another: ?world=forest. With ?alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
 const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
-/** Where to begin in a world that runs alone: &at=96,90. */
+/** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
 // With ?dev, &time=night keeps that time of day on this screen, and &time=130 the moment that many seconds after dawn begins.
