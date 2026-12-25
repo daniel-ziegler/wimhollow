@@ -18,8 +18,8 @@ import { CREATURES } from './view/features/figures';
 import type { Scene } from './view/features/scene';
 import type { Look, View } from './view/view';
 
-/** How far the button floats over the top of a thing, and how close an angry enemy makes a click a blow, in tiles. */
-const OVER = 0.25, FIGHTING = 5;
+/** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
+const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
 
 interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
@@ -112,7 +112,8 @@ export class Adventuring implements App {
     outline.point(offer?.figure ? { figure: offer.figure } : target && { thing: target.id });
     const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
-    button.classList.toggle('fight', fightOf(this.game).nearest(x, z, FIGHTING, true) !== null);
+    const fight = fightOf(this.game);
+    button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
     this.pin(button, offer?.sign ? null : at);
   }
   /** The closest thing that can be used right now. */
