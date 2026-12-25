@@ -1,14 +1,16 @@
-// How a thrown fireball can look: flat flames in three clean colors with an ink line, drawn like the rest of the world.
-// The flames change a few times a second, like drawings, and not smoothly.
+// How a thrown fireball can look: a comet in three clean colors with an ink line, whose tail is torn into tongues of flame.
+// The first is only the comet and the last the soft flames, and those in the middle are steps between the two.
 import * as THREE from 'three';
 import { INK_VALUES } from '../ink';
 import { bare, join, part } from '../shapes';
 
-/** Each is a shape in the shader below. The last one is the soft flames of ../fire.ts. */
-export const LOOKS = ['Comet', 'Three tongues', 'Ball with drops', 'Swirl', 'Soft flames'] as const;
+/** The last one is the soft flames of ../fire.ts. */
+export const LOOKS = ['Comet', 'Closer to the comet', 'In between', 'Closer to the soft flames', 'Soft flames'] as const;
+/** How much of the soft flames is in each of the others, from 0 to 1. */
+const TORN = [0, 0.35, 0.65, 1];
 export const SOFT = LOOKS.length - 1;
 /** The radius of the ball in tiles, and how much room the shader has around it, in such radii: behind, before and to the sides. */
-const RADIUS = 0.25, ROOM = { back: 6, front: 1.7, side: 2.1 };
+const RADIUS = 0.25, ROOM = { back: 7.4, front: 1.7, side: 2.1 };
 
 const VERTEX = /* glsl */`uniform vec3 uWay; out vec2 vAt;
 void main() {
@@ -18,41 +20,33 @@ void main() {
   // Nearer than its middle, so that the ground doesn't cut it.
   mid.z += .5; gl_Position = projectionMatrix*mid;
 }`;
-const FRAGMENT = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform float uTime, uLong, uLine; uniform vec3 uInk; uniform int uLook;
-const float TAU = 6.2832;
+const FRAGMENT = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform float uTime, uLong, uLine; uniform float uTorn; uniform vec3 uInk;
+float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.3); }
+float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
 /** Below 0 inside a flame that is round in front and runs out to a point behind. from: where it begins. */
 float flame(vec2 p, vec2 from, float r, float len, float bend) {
   p -= from; float t = clamp(-p.x/len, 0., 1.); p.y -= bend*t*t;
   return p.x > 0. ? length(p) - r : abs(p.y) - r*(1. - t)*(1. + .35*t) + max(0., -p.x - len);
 }
+/** s is 1 for the whole flame and less for the brighter ones inside, which are shorter and sit further to the front. */
 float shape(vec2 p, float s, float beat) {
-  float wag = sin(beat*2.4), wag2 = sin(beat*3.7 + 1.);
-  // s is 1 for the whole flame and less for the brighter ones inside, which are shorter and sit further to the front.
-  vec2 at = vec2((1. - s)*.22, 0.);
-  if (uLook == 0) { p.y += sin(p.x*1.7 + beat*2.1)*.16*clamp(-p.x*.5, 0., 1.); return flame(p, at, s, (4.6 + wag*.5)*uLong*s*s + .5, wag2*.35); }
-  if (uLook == 1) return min(flame(p, at, s, (4.1 + wag*.6)*uLong*s*s + .5, wag2*.3), min(
-    flame(p, at + vec2(-.1, .5*s), .52*s, (2.9 + wag2*.6)*uLong*s + .3, .75 + wag*.2), flame(p, at + vec2(-.1, -.5*s), .52*s, (2.5 - wag*.6)*uLong*s + .3, -.75 + wag2*.2)));
-  if (uLook == 2) {
-    float d = flame(p, at, s, 1.9*s*s + .4*wag*s, wag2*.3);
-    for (int i = 0; i < 3; i++) { float k = float(i), go = fract(beat*.16 + k/3.), r = (.5 - .42*go)*s; d = min(d, flame(p, vec2((-1.7 - go*3.2)*uLong, sin(k*2.6 + floor(beat*.16 + k/3.)*1.9)*.42) + at*r, r, r*2.2, 0.)); }
-    return d;
-  }
-  return flame(p, at, s, 2.4*uLong*s*s + .3, wag*.4);
+  float wag = sin(beat*2.4), wag2 = sin(beat*3.7 + 1.), back = clamp(-p.x*.4 + .15, 0., 1.);
+  // Noise that streams back with the wind pushes the flames about and tears them, more so toward the tail.
+  vec2 q = vec2(p.x*.75 + beat*.62, p.y*1.7);
+  float push = ns(q*.9 + 4.) - .5, tear = ns(vec2(q.x*1.15, q.y*1.35) + 9.) *.8 + ns(q*vec2(2.1, 2.5) + 21.)*.2 - .44;
+  p.y += sin(p.x*1.7 + beat*2.1)*.16*clamp(-p.x*.5, 0., 1.) + push*1.3*uTorn*back;
+  float wide = 1. + .28*uTorn*back;
+  return flame(vec2(p.x, p.y/wide), vec2((1. - s)*.22, 0.), s, (4.6 + 1.5*uTorn + wag*.5)*uLong*s*s + .5, wag2*.35) + tear*uTorn*(.18 + 1.5*back);
 }
 vec3 screen(vec3 c) { return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }
 void main() {
-  float beat = floor(uTime*14.), soft = fwidth(vAt.x), line = max(uLine/${RADIUS}, .08);
+  // The comet changes a few times a second, like drawings. The more it is torn, the more drawings there are.
+  float often = mix(14., 26., uTorn), beat = floor(uTime*often)/often*14., soft = fwidth(vAt.x), line = max(uLine/${RADIUS}, .08)*(1. - .5*uTorn);
   float outer = shape(vAt, 1., beat), mid = shape(vAt, .72, beat), core = shape(vAt, .42, beat);
   float a = 1. - smoothstep(line - soft, line + soft, outer); if (a < .01) discard;
   vec3 red = vec3(.87, .11, .03), orange = vec3(1., .36, .03), gold = vec3(1., .74, .16), pale = vec3(1., .95, .66), c = red;
-  if (uLook == 3) {
-    // Two bright arms that turn inside the ball.
-    float r = length(vAt), arm = fract((atan(vAt.y, vAt.x) - uTime*16. + r*2.6)/TAU*2.);
-    c = mix(red, orange, 1. - smoothstep(-soft, soft, mid)); if (r < .8) c = mix(c, arm < .45 ? gold : orange, 1. - smoothstep(.8 - soft*2., .8, r)); if (r < .3) c = pale;
-  } else {
-    c = mix(c, orange, 1. - smoothstep(-soft, soft, outer + .2)); c = mix(c, gold, 1. - smoothstep(-soft, soft, mid + .06)); c = mix(c, pale, 1. - smoothstep(-soft, soft, core));
-  }
-  o = vec4(screen(mix(c, uInk, smoothstep(-soft, soft, outer))), a);
+  c = mix(c, orange, 1. - smoothstep(-soft, soft, outer + .2)); c = mix(c, gold, 1. - smoothstep(-soft, soft, mid + .06)); c = mix(c, pale, 1. - smoothstep(-soft, soft, core));
+  o = vec4(screen(mix(c, mix(uInk, vec3(.42, .03, .02), uTorn*.8), smoothstep(-soft, soft, outer))), a);
 }`;
 
 const sheet = new THREE.PlaneGeometry(1, 1);
@@ -62,7 +56,7 @@ export class FlatBall {
   constructor(look: number, way: number) {
     this.mesh = new THREE.Mesh(sheet, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uWay: { value: new THREE.Vector3(Math.sin(way), 0, Math.cos(way)) }, uLook: { value: look }, uTime: { value: 0 }, uLong: { value: 0 }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk },
+      uniforms: { uWay: { value: new THREE.Vector3(Math.sin(way), 0, Math.cos(way)) }, uTorn: { value: TORN[look] ?? 0 }, uTime: { value: 0 }, uLong: { value: 0 }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 9;
   }
