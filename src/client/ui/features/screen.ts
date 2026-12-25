@@ -27,6 +27,8 @@ export interface Screen {
   frame?(now: number, elapsedMs: number): void;
   /** A key was pressed. Return true if you used it. The letters W, A, S, D and E are taken. */
   key?(code: string): boolean;
+  /** Return true to keep the person from walking, such as while they are knocked out. */
+  still?(): boolean;
   /** A tap on the ground, with no tool or item in hand. Return true if you used it, and it won't also mean "walk here". */
   tap?(x: number, z: number): boolean;
 }

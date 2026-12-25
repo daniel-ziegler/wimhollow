@@ -83,6 +83,9 @@ export class Adventuring implements App {
   }
   private use() { if (this.target) this.links.send({ t: 'use', id: this.target.id }); }
 
+  /** Whether something keeps you from walking right now. */
+  get still(): boolean { return this.screens.some(([, screen]) => screen.still?.() ?? false); }
+
   /** Returns true if a key did something here. */
   key(code: string): boolean {
     if (code === 'KeyE') { this.use(); return true; }

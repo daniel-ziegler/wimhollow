@@ -138,7 +138,7 @@ let last = performance.now(), frames = 0, counted = last, worst = 0;
 view.renderer.setAnimationLoop(() => {
   const now = performance.now(), elapsed = now - last;
   last = now;
-  game.advance(now, elapsed, () => (online ? input.direction(game.position) : null));
+  game.advance(now, elapsed, () => (online && !adventuring?.still ? input.direction(game.position) : null));
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
   if (view.forest) {

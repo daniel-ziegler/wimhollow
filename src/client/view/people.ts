@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Person } from '../game';
+import type { Arm, Person } from '../game';
 import { inkFill, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
 import { COLORS, INK } from './palette';
 import { bare, join, part, put } from './shapes';
@@ -8,6 +8,7 @@ const PARTS = ['left', 'right', 'body', 'tail', 'armL', 'armR', 'head'] as const
 type Part = (typeof PARTS)[number];
 /** Where each part is joined on, before the figure is shrunk to size. Things turn around this point. */
 const JOINTS: Record<Part, [number, number, number]> = { left: [-3.2, 0, 0], right: [3.2, 0, 0], body: [0, 0, 0], tail: [2.4, 25.5, -4.6], armL: [-7, 21, 1.5], armR: [7, 21, 1.5], head: [0, 34, 0] };
+const REST = { up: 0, out: 0 };
 const SIZE = 0.03; // makes the explorer 1.26 tall
 
 interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number }
@@ -93,10 +94,11 @@ export class PeopleView {
       if (!figure) this.figures.set(person.id, figure = this.create(person));
       const { x, z, facing } = person.shown;
       figure.group.position.set(x, 0, z);
-      figure.group.rotation.y = facing;
+      const { turn = facing, lean = 0, lie = 0 } = person.pose ?? {};
+      figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
-      this.pose(figure, this.time + person.id * 1.7);
+      this.pose(figure, this.time + person.id * 1.7, lean, person.pose?.arms);
       this.at.set(x, 1.5, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
@@ -104,14 +106,19 @@ export class PeopleView {
       if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
     }
   }
-  /** Steps while walking. Standing still, they breathe and look around. */
-  private pose({ up, parts, stride, sway }: Figure, time: number) {
+  /** Steps while walking. Standing still, they breathe and look around. Arms are put up for a fight. */
+  private pose({ up, parts, stride, sway }: Figure, time: number, lean: number, arms: readonly [Arm, Arm] = [REST, REST]) {
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
     parts.left.position.set(-3.2, Math.max(0, -lift) * 2.6, swing * 4.4);
     parts.right.position.set(3.2, Math.max(0, lift) * 2.6, -swing * 4.4);
     up.position.y = Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
-    up.rotation.set(0.07 * sway, 0, swing * 0.05);
-    parts.armL.rotation.x = -swing * 0.4; parts.armR.rotation.x = swing * 0.4;
+    up.rotation.set(0.07 * sway + lean, 0, swing * 0.05);
+    arms.forEach(({ up: raised, out }, i) => {
+      const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out);
+      arm.rotation.set(side * swing * 0.4 * (1 - raised) - (1.75 + far * 0.15) * raised, side * -0.35 * raised * (1 - far), 0);
+      arm.position.set(side * (7 - far * 4), 21 - raised * 2, 1.5 + raised * 2 + out * 11);
+      arm.scale.setScalar(1 + far * 0.45);
+    });
     parts.tail.rotation.x = 0.5 + sway * (0.45 + Math.abs(swing) * 0.2);
     parts.head.rotation.set(-0.12, (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
   }
