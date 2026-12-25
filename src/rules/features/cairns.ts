@@ -40,7 +40,7 @@ export function topple(adventure: Adventure) {
   const thing = cairnsIn(adventure);
   if (!thing) return;
   for (const slab of adventure.thingsOf('cairn_slab').slice(STEPS[0]!.spots.length)) adventure.remove(slab);
-  adventure.change(thing, { step: 0, moves: '', solved: false });
+  adventure.change(thing, { step: 0, moves: '', solved: false, hint: '' });
 }
 const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 3 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 9);
 
@@ -51,6 +51,7 @@ export const cairns: Feature = {
     if (built?.state.solved) adventure.learn('thorn_sword');
     // The last step has other stones than when these moves were made. Solved stays solved.
     if (built && built.state.deal !== DEAL) adventure.change(built, built.state.step === STEPS.length - 1 && !built.state.solved ? { moves: '', deal: DEAL } : { deal: DEAL });
+    if (built && !built.state.solved) laySlabs(adventure, built, Number(built.state.step));
     if (built || !middle) return;
     adventure.add('cairns', middle.x, middle.z, { deal: DEAL });
     laySlabs(adventure, middle, 0);

@@ -88,7 +88,7 @@ export function startOver(adventure: Adventure) {
   for (const garden of GARDENS) {
     const thing = thingOf(adventure, garden);
     if (!thing) continue;
-    adventure.change(thing, { fence: fenceText([garden.board.start]), solved: false });
+    adventure.change(thing, { fence: fenceText([garden.board.start]), solved: false, clues: 0 });
     show(adventure, garden, thing);
   }
   handsOf(adventure).clear();
