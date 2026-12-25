@@ -45,6 +45,8 @@ export function clearing(app: App, last: Garden, before: Garden) {
         if (ms > 0) { app.shelter(trees); shown = trees.length ? 'moving' : 'none'; }
       }
       const since = solvedAt === null ? Infinity : now - solvedAt, { x, z } = app.game.position;
+      // Whoever is here already, with the treetops gone, has seen it.
+      if (shown === 'none' && Math.hypot(x - last.x, z - last.z) < CLEARING.reach) filming = false;
       if (filming && since < FILM.ends) return since < FILM.starts ? null : { ...FAR_OUT, pace: FILM.pace };
       filming = false;
       return open && !done && Math.hypot(x - last.x, z - last.z) < CLEARING.reach ? FAR_OUT : null;
