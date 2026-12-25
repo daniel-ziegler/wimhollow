@@ -41,9 +41,9 @@ export const TOAD = {
   /** Small fireballs out of the staff, `balls` at once `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
    * Each leaves a small fire that `burns` for a second. It waits `again` before the next rain. */
   rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, radius: 1.47, burns: 1, damage: 20, again: 14 },
-  /** How long it is stunned, with `stunnedArmor`. */
   /** When it was only called to a place, it goes away after this long without anyone near. */
   leaves: 20,
+  /** How long it is stunned, with `stunnedArmor`. */
   dizzy: 3, rest: [0.4, 0.85], beaten: 2.6,
 } as const;
 export type ToadAct = 'wait' | 'walk' | 'smash' | 'slash' | 'fire' | 'dizzy' | 'beaten' | 'dash' | 'double' | 'rain';
