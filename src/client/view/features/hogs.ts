@@ -8,7 +8,9 @@ import { COLORS } from '../palette';
 import { bare, join } from '../shapes';
 import type { FeatureView, Scene } from './scene';
 
-const { plums, violets, pinks, woods } = COLORS, FUR = 0xfbeed2, NOSE = 0x5a2a4d;
+/** Blue like a globe thistle, so that nobody takes one for an imp or a cub, which are pink. The petals go from tail to head. */
+const BLUES = { under: 0x4d7fb8, petals: [COLORS.violets[0], 0x7f83dc, 0xa3aef0, 0xd6defc], coat: 0x4b4a80, soft: 0x8b8fe0, eye: 0x3f4a90, glint: 0x8fa8f0 } as const;
+const { woods } = COLORS, FUR = 0xfbeed2, NOSE = 0x5a2a4d;
 const FLAT = [0, 0, 0] as const;
 /** The parts are in tiles. The head and the feet stand around their own joints. */
 const HEAD = { at: [0, 0, 0.1], size: [0.225, 0.195, 0.2] } as const;
@@ -22,7 +24,7 @@ function spines(count: number, size: readonly [number, number, number], back: nu
     const y = 1 - ((i + 0.5) / count) * 2, a = i * 2.39996, r = Math.sqrt(1 - y * y), z = Math.cos(a) * r, x = Math.sin(a) * r;
     if (y < (round ? -0.8 : -0.35) || (!round && z > 0.42 + Math.max(0, y) * 0.35)) continue;
     const way = new THREE.Vector3(x * 0.95, y * 0.9 + 0.12, z * 0.7 - back).normalize(), t = (z + 1) / 1.7;
-    const color = y < -0.05 ? violets[2] : t > 0.75 ? 0xffc4dc : t > 0.5 ? 0xf58fbd : t > 0.28 ? pinks[2] : pinks[0];
+    const color = y < -0.05 ? BLUES.under : BLUES.petals[t > 0.75 ? 3 : t > 0.5 ? 2 : t > 0.28 ? 1 : 0];
     out.push(piece(petal(6, 5), color, [x * size[0] * 0.85, y * size[1] * 0.85, z * size[2] * 0.85], [Math.acos(way.y), Math.atan2(way.x, way.z), 0], [0.062, 0.25 + (i % 4) * 0.016, 0.034]));
   }
   return out;
@@ -30,20 +32,20 @@ function spines(count: number, size: readonly [number, number, number], back: nu
 function shapes() {
   const sides = [-1, 1], egg = HEAD;
   const head = [
-    ...sides.flatMap(s => [piece(ball(), plums[1], [s * 0.18, 0.13, 0.08], FLAT, [0.07, 0.075, 0.04]), spot(pinks[2], [s * 0.18, 0.13, 0.115], [0.042, 0.047, 0.025])]),
+    ...sides.flatMap(s => [piece(ball(), BLUES.coat, [s * 0.18, 0.13, 0.08], FLAT, [0.07, 0.075, 0.04]), spot(BLUES.soft, [s * 0.18, 0.13, 0.115], [0.042, 0.047, 0.025])]),
     piece(ball(24, 16), FUR, egg.at, FLAT, egg.size),
     piece(new THREE.LatheGeometry([[0, 0], [0.1, 0], [0.08, 0.05], [0.045, 0.095], [0, 0.11]].map(([x, y]) => new THREE.Vector2(x, y)), 16).rotateX(Math.PI / 2), FUR, [0, -0.055, 0.255], [0.05, 0, 0]),
     piece(ball(), NOSE, [0, -0.045, 0.37], FLAT, [0.034, 0.028, 0.026]), spot(0xffffff, [-0.01, -0.032, 0.392], [0.009, 0.007, 0.004]),
     ...sides.flatMap(s => onEgg(egg, s * 0.17, -0.035, 0, [spot(0xec86aa, FLAT, [0.036, 0.021, 0.008])])),
   ];
-  const brows = sides.flatMap(s => onEgg(egg, s * 0.108, 0.142, 0.012, [piece(petal(), pinks[2], [s * 0.034, 0, 0], [0, 0, s * 1.4], [0.017, 0.074, 0.016])]));
-  const open = [...sides.flatMap(s => onEgg(egg, s * 0.112, 0.039, -0.003, eye(0.062, 0.074, 0x7d3f5e, 0xe27fa6, 0.66))), ...brows];
+  const brows = sides.flatMap(s => onEgg(egg, s * 0.108, 0.142, 0.012, [piece(petal(), BLUES.soft, [s * 0.034, 0, 0], [0, 0, s * 1.4], [0.017, 0.074, 0.016])]));
+  const open = [...sides.flatMap(s => onEgg(egg, s * 0.112, 0.039, -0.003, eye(0.062, 0.074, BLUES.eye, BLUES.glint, 0.66))), ...brows];
   const shut = [...sides.flatMap(s => onEgg(egg, s * 0.112, 0.035, 0.004, [bare(piece(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), NOSE))])), ...brows];
   return {
-    body: join([piece(ball(24, 16), plums[1], FLAT, FLAT, [0.27, 0.235, 0.31]), ...spines(150, [0.25, 0.22, 0.3], 0.55, false)]),
+    body: join([piece(ball(24, 16), BLUES.coat, FLAT, FLAT, [0.27, 0.235, 0.31]), ...spines(150, [0.25, 0.22, 0.3], 0.55, false)]),
     head: join(head), open: join(open), shut: join(shut),
     foot: piece(ball(12, 8), woods[0], FLAT, FLAT, [0.07, 0.048, 0.1]), paw: piece(ball(12, 8), FUR, FLAT, FLAT, [0.056, 0.056, 0.07]),
-    curled: join([piece(ball(20, 14), plums[1], FLAT, FLAT, [0.25, 0.24, 0.25]), ...spines(120, [0.24, 0.23, 0.24], 0.15, true)]),
+    curled: join([piece(ball(20, 14), BLUES.coat, FLAT, FLAT, [0.25, 0.24, 0.25]), ...spines(120, [0.24, 0.23, 0.24], 0.15, true)]),
   };
 }
 let made: ReturnType<typeof shapes> | null = null;
