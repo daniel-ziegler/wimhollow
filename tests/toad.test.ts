@@ -38,7 +38,7 @@ describe('the Wartlock', () => {
     expect(walks.hurts).toEqual([]);
   });
   it('sweeps at whoever is close, but not behind it', () => {
-    const { world, until, step, news, hurts } = start(1.4), at = OPEN.spawn;
+    const { world, until, step, news, hurts } = start(1.4, 0.1), at = OPEN.spawn;
     world.join('Ben', 0, { x: at.x, z: at.z - 1.9, facing: 0 });
     until('slash'); step(TOAD.slash.lands * 20 + 1);
     expect(actName(news('land')[0]!.act)).toBe('slash');
@@ -92,12 +92,22 @@ describe('the Wartlock', () => {
     step(TOAD.double.lasts * 20);
     expect(news('land').map(l => actName(l.act))).toEqual(['double', 'double']);
   });
-  it('rains one small fireball every third of a second for 4 seconds, which hurt where they land', () => {
+  it('rains a small fireball every 0.2 seconds for 4 seconds, and each leaves fire for a second', () => {
     const { adventure, until, step, news } = start(1.4, 0.9);
     until('rain'); step((TOAD.rain.starts + TOAD.rain.pours) * 20);
     const drops = news('drop');
-    expect(drops).toHaveLength(12);
+    expect(drops).toHaveLength(20);
     for (const d of drops) expect(Math.hypot(d.x - toadOf(adventure)!.x, d.z - toadOf(adventure)!.z)).toBeLessThanOrEqual(TOAD.rain.farthest + 0.02);
+  });
+  it('sends a shockwave all around from a smash, which misses whoever is out of its reach', () => {
+    const { world, until, step, adventure } = start(1.4), { hurts } = start(1.4);
+    until('smash'); step(TOAD.smash.lands * 20 - 1);
+    const { aim } = toadOf(adventure)!, by = (away: number) => world.join(`P${away}`, 0, { x: aim.x - away, z: aim.z, facing: 0 });
+    const near = by(2.6), safe = by(TOAD.shock.reach + 0.4), before = { near: near.x, safe: safe.x };
+    step(12);
+    expect(near.x).toBeLessThan(before.near - 0.3);
+    expect(safe.x).toBeCloseTo(before.safe);
+    expect(hurts).toEqual([]);
   });
   it('gives a spark to everyone who hit it, once, and leaves', () => {
     const { world, adventure, ada, step, news } = start(6), ben = world.join('Ben', 0, { ...OPEN.spawn, facing: 0 }), eve = world.join('Eve', 0, { ...OPEN.spawn, facing: 0 });
@@ -113,6 +123,17 @@ describe('the Wartlock', () => {
     hitToad(adventure, ada, 5, 1);
     world.moveTo(ada, 2, 2); step(400);
     expect(toadOf(adventure)!.health).toBe(TOAD.health);
+  });
+  it('is made for as many players as are near, and keeps its share of health when one joins', () => {
+    const { world, adventure, ada, step } = start(6), boss = () => toadOf(adventure)!;
+    expect(boss()).toMatchObject({ crowd: 1, health: TOAD.health });
+    hitToad(adventure, ada, TOAD.health / 4 + TOAD.armor, 30);
+    const ben = world.join('Ben', 1, { x: 2, z: 2, facing: 0 });
+    step(); expect(boss().crowd).toBe(1);
+    world.moveTo(ben, boss().x + 5, boss().z); step();
+    expect(boss()).toMatchObject({ crowd: 2, health: TOAD.health * 1.5, stagger: 60 });
+    world.leave(ben.id); step(20);
+    expect(boss()).toMatchObject({ crowd: 2, health: TOAD.health * 1.5 });
   });
   it('can be hit with fists and with the sword, through the shared fighting', () => {
     const { adventure, ada, step, news } = start(1.4), now = () => adventure.now;

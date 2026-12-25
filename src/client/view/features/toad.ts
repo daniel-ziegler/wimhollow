@@ -13,9 +13,11 @@ const { corals, golds, stones, woods } = COLORS;
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; kind: 'ember' | 'dust' }
 interface Ball { x: number; y: number; z: number; way: number; age: number; marks: THREE.Mesh[] }
 /** Burning ground, with the black patch under it. */
-interface Burn { x: number; z: number; age: number; marks: THREE.Mesh[] }
+interface Burn { x: number; z: number; age: number; lasts: number; radius: number; marks: THREE.Mesh[] }
 /** How much bigger the fireball is than the flame it is made of. */
 const BIG = 2.5, STAFF = 0.72;
+/** The ring that a smash sends out along the ground. */
+interface Shock { x: number; z: number; radius: number; marks: THREE.Mesh[] }
 interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: THREE.Mesh[] }
 /** How high it flies. */
 const FLIES = 0.8;
@@ -23,7 +25,7 @@ const FLIES = 0.8;
 function live(game: Game): Scene {
   const group = new THREE.Group();
   let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
-  const fire = new Fire(), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
+  const fire = new Fire(), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
   const staffAt = new THREE.Vector3();
   group.add(fire.mesh);
   let embers: Batch | null = null, dust: Batch | null = null;
@@ -35,21 +37,25 @@ function live(game: Game): Scene {
   const wedge = (from: number, to: number) => new THREE.RingGeometry(from, to, 40, 1, Math.PI / 2 - TOAD.slash.arc, TOAD.slash.arc * 2).rotateX(Math.PI / 2);
   const both = (paint: THREE.MeshBasicMaterial) => { paint.side = THREE.DoubleSide; return paint; };
   const spot = under(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), flat(corals[2], 0.28), -3), full = under(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), flat(corals[2], 0.4), -2), edge = under(new THREE.RingGeometry(0.955, 1.02, 56).rotateX(-Math.PI / 2), flat(golds[3], 0.95), -1);
+  /** How far the shockwave will go: a paler circle around the first one. */
+  const outer = under(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), flat(corals[3], 0.16), -5), outerEdge = under(new THREE.RingGeometry(0.98, 1.005, 64).rotateX(-Math.PI / 2), flat(golds[3], 0.6), -4);
   const sweep = under(wedge(0.1, 1), both(flat(corals[2], 0.28)), -3), sweepFull = under(wedge(0.1, 1), both(flat(corals[2], 0.4)), -2), sweepEdge = under(wedge(0.965, 1.01), both(flat(golds[3], 0.95)), -1);
   const slashShape = wedge(0.45, 1), ringShape = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
 
   // Where a fireball will come down, and what it leaves. The edge is ragged like a scorch mark, but keeps to the size that burns.
   const disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), rim = new THREE.RingGeometry(0.94, 1.02, 56).rotateX(-Math.PI / 2), scorch = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
   { const p = scorch.getAttribute('position'); for (let i = 1; i < p.count; i++) { const a = ((i - 1) / 40) * 6.283, k = 1.04 + 0.05 * Math.sin(a * 5) + 0.04 * Math.sin(a * 9 + 1); p.setXYZ(i, p.getX(i) * k, 0, p.getZ(i) * k); } }
+  const front = new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2), trail = new THREE.RingGeometry(0.76, 0.94, 64).rotateX(-Math.PI / 2);
   const lay = (x: number, z: number, shapes: readonly [THREE.BufferGeometry, number, number, number][]) => shapes.map(([shape, color, opacity, size], i) => {
     const m = under(shape, flat(color, opacity), i - 6); m.userData.opacity = opacity; m.position.set(x, 0.05, z); m.scale.setScalar(size); m.visible = true; return m;
   });
   const lift = (marks: THREE.Mesh[]) => { for (const m of marks) { group.remove(m); (m.material as THREE.Material).dispose(); } };
   const dropBall = (id: number) => { lift(balls.get(id)?.marks ?? []); balls.delete(id); };
   const dropRain = () => { for (const d of drops) lift(d.marks); drops.length = 0; };
-  const light = (id: number, x: number, z: number, age: number) => {
-    const r = TOAD.burn.radius;
-    burns.set(id, { x, z, age, marks: lay(x, z, [[scorch, woods[0], 0.75, r], [scorch, corals[0], 0.7, r * 0.78], [rim, corals[3], 0.9, r]]) });
+  /** The small fires of the rain, which count down so that they never share a number with a big one. */
+  let small = 0;
+  const light = (id: number, x: number, z: number, age: number, r: number = TOAD.burn.radius, lasts: number = TOAD.burn.lasts) => {
+    burns.set(id, { x, z, age, lasts, radius: r, marks: lay(x, z, [[scorch, woods[0], 0.75, r], [scorch, corals[0], 0.7, r * 0.78], [rim, corals[3], 0.9, r]]) });
   };
 
   const burst = (kind: Bit['kind'], x: number, y: number, z: number, count: number, fast: number, size = 1) => {
@@ -80,7 +86,7 @@ function live(game: Game): Scene {
 
   return {
     group,
-    welcome() { leave(); for (const id of [...balls.keys()]) dropBall(id); dropRain(); for (const b of burns.values()) lift(b.marks); burns.clear(); },
+    welcome() { leave(); for (const id of [...balls.keys()]) dropBall(id); dropRain(); for (const s of shocks) lift(s.marks); shocks.length = 0; for (const b of burns.values()) lift(b.marks); burns.clear(); },
     news(message) {
       const m = message as ToadNews;
       switch (m.t) {
@@ -99,9 +105,9 @@ function live(game: Game): Scene {
           drops.push({ x: from.x, y: from.y, z: from.z, from: { x: from.x, y: from.y, z: from.z }, to: [m.x, m.z], age: 0, marks: lay(m.x, m.z, [[disc, corals[2], 0.3, r], [rim, golds[3], 0.9, r]]) });
           break;
         }
-        case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, TOAD.burn.lasts - 0.4); break;
+        case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
         case 'land':
-          if (actName(m.act) === 'smash') { wave(ringShape, golds[3], m.x, 0.08, m.z, TOAD.smash.radius * 1.35); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); }
+          if (actName(m.act) === 'smash') { wave(ringShape, golds[3], m.x, 0.08, m.z, TOAD.smash.radius * 1.35); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: lay(m.x, m.z, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
           else wave(slashShape, golds[3], m.x, 0.55, m.z, TOAD.slash.radius, at.facing);
           break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
@@ -111,7 +117,7 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000;
-      for (const m of [spot, full, edge, sweep, sweepFull, sweepEdge]) m.visible = false;
+      for (const m of [spot, full, edge, outer, outerEdge, sweep, sweepFull, sweepEdge]) m.visible = false;
       if (toad && news) {
         const act = actName(news.act), age = news.age + Math.min(0.3, (now - heard) / 1000), share = 1 - Math.exp(-seconds * (act === 'dash' ? 22 : 12)), was = { ...at };
         at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
@@ -122,7 +128,7 @@ function live(game: Game): Scene {
         toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
         if (act === 'smash' && age < TOAD.smash.lands) {
           const { radius } = TOAD.smash, [x, z] = news.aim, grown = Math.min(1, age / 0.15) * radius;
-          for (const [mesh, size] of [[spot, grown], [full, radius * Math.min(1, age / TOAD.smash.lands)], [edge, grown]] as const) { mesh.visible = age > 0.05; mesh.position.set(x, 0.06, z); mesh.scale.setScalar(size); }
+          for (const [mesh, size] of [[spot, grown], [full, radius * Math.min(1, age / TOAD.smash.lands)], [edge, grown], [outer, grown * TOAD.shock.reach / radius], [outerEdge, grown * TOAD.shock.reach / radius]] as const) { mesh.visible = age > 0.05; mesh.position.set(x, 0.06, z); mesh.scale.setScalar(size); }
         }
         if (act === 'dash' && age > TOAD.dash.aims) { if (Math.random() < seconds * 45) burst('dust', at.x, 0.15, at.z, 2, 1.6, 1.5); }
         // How far the sweep that is coming has got, from 0 to 1. The second of two starts as soon as the first is over.
@@ -148,14 +154,21 @@ function live(game: Game): Scene {
         const d = drops[i]!, t = (d.age += seconds) / TOAD.rain.falls, was = { x: d.x, y: d.y, z: d.z };
         // Up out of the staff and down on its spot.
         d.x = d.from.x + (d.to[0] - d.from.x) * t; d.z = d.from.z + (d.to[1] - d.from.z) * t; d.y = d.from.y * (1 - t) + 0.2 * t + 7 * t * (1 - t);
-        if (t < 1) { fire.ball(was, d, seconds, 1.05); continue; }
-        fire.burst({ x: d.to[0], y: 0.3, z: d.to[1] }, 0.75); wave(ringShape, golds[3], d.to[0], 0.1, d.to[1], TOAD.rain.radius * 1.15);
+        if (t < 1) { fire.ball(was, d, seconds, 1.4); continue; }
+        fire.burst({ x: d.to[0], y: 0.3, z: d.to[1] }, 0.85); light(--small, d.to[0], d.to[1], 0, TOAD.rain.radius * 0.8, TOAD.rain.burns); wave(ringShape, golds[3], d.to[0], 0.1, d.to[1], TOAD.rain.radius * 1.15);
         lift(d.marks); drops.splice(i, 1);
       }
+      for (let i = shocks.length - 1; i >= 0; i--) {
+        const s = shocks[i]!, { reach, speed } = TOAD.shock, gone = (s.radius += speed * seconds) - reach;
+        if (gone > 0.5) { lift(s.marks); shocks.splice(i, 1); continue; }
+        for (const m of s.marks) { m.scale.setScalar(Math.min(reach, s.radius)); (m.material as THREE.MeshBasicMaterial).opacity = m.userData.opacity * Math.min(1, 1 - gone / 0.5); }
+        // Earth thrown up along the front.
+        if (gone < 0) for (let n = Math.ceil(seconds * 130); n > 0; n--) { const a = Math.random() * 6.283; bits.push({ kind: 'dust', x: s.x + Math.sin(a) * s.radius, y: 0.1, z: s.z + Math.cos(a) * s.radius, dx: Math.sin(a) * 1.6, dy: 1.8 + Math.random() * 1.6, dz: Math.cos(a) * 1.6, age: 0, life: 0.4, size: 1.1 + Math.random() * 0.7 }); }
+      }
       for (const [id, b] of burns) {
-        const left = 1 - (b.age += seconds) / TOAD.burn.lasts;
+        const left = 1 - (b.age += seconds) / b.lasts;
         if (left <= 0) { lift(b.marks); burns.delete(id); continue; }
-        fire.ground(b.x, b.z, TOAD.burn.radius, seconds, Math.min(1, left * 4));
+        fire.ground(b.x, b.z, b.radius, seconds, Math.min(1, left * 4));
         for (const m of b.marks) (m.material as THREE.MeshBasicMaterial).opacity = m.userData.opacity * Math.min(1, left * 6);
       }
       fire.update(seconds);
