@@ -71,7 +71,7 @@ describe('the mist', () => {
     expect(rooms.sort((a, b) => a - b)[36]).toBeGreaterThan(2.8);
   });
   it('keeps them safe while they sleep and just after, and no longer', () => {
-    const w = woods(), ada = w.join('Ada', 61, 126);
+    const w = woods(), ada = w.join('Ada', 61, map.size - 1);
     w.step();
     const hurts = () => hurtPlayer(w.adventure, ada, 10, 0, 0), wait = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) w.step(); };
     expect(hurts()).toBe(false);
@@ -85,7 +85,7 @@ describe('the mist', () => {
     expect(fromStart(ada)).toBeGreaterThan(30);
   });
   it('leaves someone who is knocked out to wake up at the start by themselves', () => {
-    const w = woods(), ada = w.join('Ada', 72.5, 126);
+    const w = woods(), ada = w.join('Ada', 72.5, map.size - 1);
     hurtPlayer(w.adventure, ada, 1000, 0, 0);
     expect(isDown(w.adventure, ada)).toBe(true);
     w.step();

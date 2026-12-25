@@ -12,11 +12,11 @@ import { gardenAt, gardensIn } from './imps';
 /** In tiles from the edge of the world. */
 export const MIST = {
   /** Where the first thin mist lies. */
-  begins: 12,
-  /** Where it is so thick that you lose yourself. More than 0, so that nobody ever reaches the edge itself. */
-  turns: 2.5,
+  begins: 13,
+  /** Where it is so thick that you lose yourself. Well above 0, so that nobody ever reaches the edge itself. */
+  turns: 1.2,
   /** How thick it is where people wake up. Less than 0, because its wisps drift out a little. */
-  outside: -0.35,
+  outside: -0.28,
   /** How long someone sleeps, and how long after waking nothing can hurt them, in milliseconds. */
   sleep: 5900, calm: 2000,
   /** They wake up on open ground: this far from anything solid and from water. It is looked for up to `search` tiles from where they went in. */
