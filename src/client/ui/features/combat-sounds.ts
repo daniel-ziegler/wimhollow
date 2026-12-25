@@ -45,6 +45,7 @@ export class FightSounds {
     };
     switch (h.t) {
       case 'swing': hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04); break;
+      case 'dash': hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
       case 'thud': case 'hit': tone(t, 0.14, 190 * p, 55, 1); tone(t, 0.05, 520 * p, 180, 0.3, 'triangle'); hiss(t, 0.06, 2200, 700, 0.6, 0.002); break;
       // Knuckles on a shell: short and dull, with nothing after it.

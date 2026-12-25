@@ -279,7 +279,8 @@ function fly(adventure: Adventure, fight: Fight) {
   fight.balls = fight.balls.filter(ball => {
     const long = Math.min(most, ball.left);
     ball.x += Math.sin(ball.way) * long; ball.z += Math.cos(ball.way) * long; ball.left -= long;
-    const hit = people.filter(p => far(p, ball) < TOAD.fire.radius).sort((p, q) => far(p, ball) - far(q, ball))[0];
+    // It flies on past someone who dashes.
+    const hit = people.filter(p => !p.dodge && far(p, ball) < TOAD.fire.radius).sort((p, q) => far(p, ball) - far(q, ball))[0];
     if (!hit && ball.left > 0.001) return true;
     tell(adventure, { t: 'burst', id: ball.id, x: round(ball.x), z: round(ball.z), hit: hit?.id ?? 0 });
     fight.burns.push({ id: ball.id, x: ball.x, z: ball.z, left: steps(TOAD.burn.lasts), radius: TOAD.burn.radius });
@@ -359,8 +360,8 @@ export const toad: Feature = {
     if (b.act !== 'beaten') grow(b, crowdAt(adventure, b));
     act(adventure, fight, b);
     if (!fight.boss) return;
-    // Nobody can stand inside it.
-    if (b.act !== 'beaten') for (const p of adventure.players.values()) if (far(p, b) < 0.75) { const way = far(p, b) > 0.05 ? wayTo(b, p) : b.facing; adventure.moveTo(p, b.x + Math.sin(way) * 1.1, b.z + Math.cos(way) * 1.1); }
+    // Nobody can stand inside it, but a dash goes through.
+    if (b.act !== 'beaten') for (const p of adventure.players.values()) if (!p.dodge && far(p, b) < 0.75) { const way = far(p, b) > 0.05 ? wayTo(b, p) : b.facing; adventure.moveTo(p, b.x + Math.sin(way) * 1.1, b.z + Math.cos(way) * 1.1); }
     if (b.act !== before || b.step % 2 === 0) share(adventure, b);
   },
   /** `{ wake: true }`, to try the fight where you are. The Hollow will wake it by itself. */

@@ -2,6 +2,7 @@
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
 import { weaponOf, WEAPONS, HERO, type Weapon, type WeaponName } from '../rules/features/combat';
 import { IMP, IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
+import { dashOf } from './dash';
 import type { Game } from './game';
 
 /** How far behind the news imps are shown, in milliseconds. Hides uneven arrival. */
@@ -29,6 +30,7 @@ export interface Swing { weapon: WeaponName; dir: number; move: number; at: numb
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
 export type Happening =
   | { t: 'swing'; who: number; move: number }
+  | { t: 'dash'; who: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; x: number; z: number; dir: number }
   /** A blow on the boss: one that went in, and one that its armor stopped. */
   | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number }
@@ -193,6 +195,13 @@ export class Fight {
   }
   get pace() { return this.busy(this.game.you, this.now) ? SLOW : 1; }
 
+  /** Someone dashes, which cuts their punch short. */
+  dashed(who: number, now: number) {
+    this.swings.delete(who); this.looks.delete(who);
+    if (who === this.game.you) { const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
+    this.news_.push({ t: 'dash', who });
+  }
+
   /** Asks for a punch. */
   want(now: number) { this.wish = now; }
 
@@ -202,6 +211,7 @@ export class Fight {
     const { wish } = this, { you, position } = this.game, last = this.swings.get(you);
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
+    if (dashOf(this.game).active) return null;
     const over = last ? last.at + this.moveOf(last).time : -1e9;
     if (now < over) return null;
     this.wish = null;

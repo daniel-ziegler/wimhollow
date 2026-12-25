@@ -17,7 +17,7 @@ import type { Look, View } from './view/view';
 interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
-  private readonly screens: [FeatureName | 'bag', Screen][] = [];
+  private readonly screens: [FeatureName, Screen][] = [];
   private readonly scenes: [FeatureName, Scene][] = [];
   private readonly button = new UseButton(() => this.use());
   private target: Thing | null = null;
@@ -33,7 +33,7 @@ export class Adventuring implements App {
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
-      if (screen) this.screens.push([name as FeatureName | 'bag', screen]);
+      if (screen) this.screens.push([name as FeatureName, screen]);
     }
   }
 
@@ -92,7 +92,8 @@ export class Adventuring implements App {
   /** The step you asked for, slower while a screen slows you down. */
   pace(move: Move | null): Move | null {
     const pace = Math.min(1, ...this.screens.map(([, screen]) => screen.pace?.() ?? 1));
-    return move && pace < 1 ? { dx: Math.round(move.dx * pace * 1000) / 1000, dz: Math.round(move.dz * pace * 1000) / 1000 } : move;
+    const paced = move && pace < 1 ? { dx: Math.round(move.dx * pace * 1000) / 1000, dz: Math.round(move.dz * pace * 1000) / 1000 } : move;
+    return this.still ? paced : this.screens.reduce((step, [, screen]) => (screen.steer ? screen.steer(step) : step), paced);
   }
   /** Whether something keeps you from walking right now. */
   get still(): boolean { return this.screens.some(([, screen]) => screen.still?.() ?? false); }

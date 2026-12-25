@@ -70,7 +70,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
-| Bag and recipe card | (in the base) | | `bag.ts` |
+| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:
 
@@ -87,7 +87,7 @@ The project's prototype plan says what each step does, and the task board says w
 
 The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings. It took the place of the Ember Lantern. The placed `ember_lantern` in `rules/things.ts` is left over from that: don't build anything new on it.
 
-**Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. Any feature can add its own CSS file and import it.
+**Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. For the bag, add a picture as `client/ui/items/<id>.webp` (256 pixels, clear background), and `<id>-line.webp` with its white outline if there is a recipe for it. Until then the bag shows its name. Any feature can add its own CSS file and import it.
 
 **Rules** are a `Feature` (`rules/features/feature.ts`): `open`, `step`, `joined`, `left`, `use`, `useItem` and `ask`, all optional. They run on the server and change the world only through the `Adventure` they are given (`rules/adventure.ts`), which saves and tells everyone by itself:
 
@@ -100,9 +100,13 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Use** works by itself: give a kind a `use` word in `rules/things.ts` and a function under `use` in your feature. An item with a `use` word goes to `useItem` with the spot that was tapped. For anything else, a screen calls `app.ask('yourfeature', {...})` and your `ask` gets it. Check every field there, because a browser can send anything.
 
+**The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
+
 **Things that take time:** store when it ends (`until: adventure.now + 60_000`) and look at it in `step`. Time goes on while nobody plays.
 
 **Things that move all the time**, like enemies, are not things: every `change` is a row written, and the free plan has 100,000 a day. Keep them in your feature, send them with `news` and draw them in `live`. The same goes for fast actions: `ask` can carry a step number.
+
+**The dash** is part of walking: a `Move` with `dash: 1` to `4`, whose lengths, charges and recharge time are `DASH` in `rules/config.ts`. `Land.walk` takes it in small pieces, so it stops at anything solid. The server counts the charges. `player.dodge` is above 0 while nothing may hurt someone.
 
 **Solid things are round** (`radius` in `rules/things.ts`), which both sides use for walking. A row of walls at 0.5 leaves no gap.
 
@@ -112,7 +116,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 ## Common changes
 
-- **Another fence puzzle:** `/?world=prototype` has one garden, up the road from the start. Its board is `THICKET` in `rules/features/puzzle-board.ts`, and `tests/puzzle.test.ts` checks that it has exactly one answer. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
+- **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens near the start of `/?world=prototype` in the order they are solved: two small ones, then the one with the chest. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.

@@ -20,7 +20,7 @@ function start(away: number, luck = 0.5) {
   const at = OPEN.spawn, ada = world.join('Ada', 0, { x: at.x, z: at.z + away, facing: 0 });
   wakeToad(adventure, at, true);
   let seq = 0;
-  const step = (count = 1, move?: { dx: number; dz: number }) => { for (let i = 0; i < count; i++) { now += STEP_MS; if (move) world.receive(ada, ++seq, [move]); world.step(STEP_MS); adventure.step(); } };
+  const step = (count = 1, move?: { dx: number; dz: number; dash?: number }) => { for (let i = 0; i < count; i++) { now += STEP_MS; if (move) world.receive(ada, ++seq, [move]); world.step(STEP_MS); adventure.step(); } };
   const until = (act: string) => { for (let i = 0; i < 400; i++) { if (toadOf(adventure)?.act === act) return; step(); } throw new Error(`It never did ${act}`); };
   const news = <T extends ToadNews['t']>(t: T) => heard.map(h => h[0]).filter(m => m.t === t) as Extract<ToadNews, { t: T }>[];
   return { world, adventure, ada, step, until, news, said, hurts, ask: (ask: Record<string, unknown>, who = ada) => adventure.receive(who, { t: 'ask', feature: 'toad', ask }) };
@@ -118,6 +118,19 @@ describe('the Wartlock', () => {
     expect(near.x).toBeLessThan(before.near - 0.3);
     expect(safe.x).toBeCloseTo(before.safe);
     expect(hurts).toEqual([]);
+  });
+  it('cannot hurt someone who dashes at the right moment, with the claw or with a fireball', () => {
+    const slam = start(2.2);
+    slam.until('smash'); slam.step(TOAD.smash.lands * 20 - 2);
+    slam.step(1, { dx: 1, dz: 0, dash: 1 }); slam.step(2);
+    expect(slam.news('land')).toHaveLength(1);
+    expect(slam.hurts).toEqual([]);
+    const ball = start(8, 0.9);
+    ball.until('fire');
+    for (let i = 0; i < 60 && !ball.news('ball').length; i++) ball.step();
+    const { x, z, to } = ball.news('ball')[0]!, flies = Math.hypot(to[0] - x, to[1] - z) / TOAD.fire.speed;
+    ball.step(Math.floor((flies - 0.15) * 20)); ball.step(1, { dx: 0, dz: -1, dash: 1 }); ball.step(4);
+    expect(ball.hurts).toEqual([]);
   });
   it('gives a spark to everyone who hit it, once, and leaves', () => {
     const { world, adventure, ada, step, news } = start(6), ben = world.join('Ben', 0, { ...OPEN.spawn, facing: 0 }), eve = world.join('Eve', 0, { ...OPEN.spawn, facing: 0 });

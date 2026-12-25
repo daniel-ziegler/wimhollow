@@ -1,23 +1,31 @@
 // What people can carry, and what they can craft from it.
+/** The bag's pages, in order. */
+export const GROUPS = { plants: 'Plants', gems: 'Gems', weapons: 'Weapons', materials: 'Materials', tools: 'Tools' } as const;
+export type Group = keyof typeof GROUPS;
 export interface ItemInfo {
   name: string;
+  /** Which page of the bag it is on. */
+  group: Group;
   /** Set this if the item can be used on the ground, like planting a seed. It is the word on the button. */
   use?: string;
 }
 
-/** To add one: add it here, then give it a shape in src/client/view/items.ts. Never rename an id, because saved bags hold it. */
+/**
+ * To add one: add it here, then give it a shape in src/client/view/items.ts, and for the bag a picture in src/client/ui/items/.
+ * Never rename an id, because saved bags hold it.
+ */
 export const ITEMS = {
-  gem_seed: { name: 'Gem seed', use: 'Plant' },
-  glow_gem: { name: 'Glow gem' },
-  thistle_tuft: { name: 'Thistle tuft' },
-  branch: { name: 'Branch' },
-  stone: { name: 'Stone' },
-  glowcap: { name: 'Glowcap' },
-  chest_key: { name: 'Chest key' },
-  spark: { name: 'Spark' },
+  gem_seed: { name: 'Gem seed', group: 'plants', use: 'Plant' },
+  glow_gem: { name: 'Glow gem', group: 'gems' },
+  thistle_tuft: { name: 'Thistle tuft', group: 'plants' },
+  branch: { name: 'Branch', group: 'materials' },
+  stone: { name: 'Stone', group: 'materials' },
+  glowcap: { name: 'Glowcap', group: 'plants' },
+  chest_key: { name: 'Chest key', group: 'tools' },
+  spark: { name: 'Spark', group: 'materials' },
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
-  builders_wand: { name: 'Builder’s Wand' },
-  thorn_sword: { name: 'Thorn Sword' },
+  builders_wand: { name: 'Builder’s Wand', group: 'tools' },
+  thorn_sword: { name: 'Thorn Sword', group: 'weapons' },
 } as const satisfies Record<string, ItemInfo>;
 
 export type ItemId = keyof typeof ITEMS;

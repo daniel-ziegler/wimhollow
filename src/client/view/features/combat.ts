@@ -294,6 +294,11 @@ class CombatScene implements Scene {
       }
       // Its own drawing does the rest.
       case 'thud': case 'clink': if (h.by === this.game.you) this.jolt(h.dir, h.t === 'thud' ? 0.09 : 0.03, now); break;
+      case 'dash': {
+        const at = this.game.people.get(h.who)?.shown;
+        if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
+        break;
+      }
       case 'swing': case 'wind': break;
     }
   }

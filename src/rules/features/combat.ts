@@ -57,6 +57,8 @@ interface Hero {
   hearts: number; safeUntil: number; downUntil: number; healAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
+  /** How many dashes were seen. A new one cuts a punch short. */
+  dashes: number;
   bites: { steps: number; x: number; z: number; dir: number }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
@@ -84,7 +86,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { hearts: HERO.hearts, safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, bites: [], alone: false });
+    if (!hero) this.heroes.set(key, hero = { hearts: HERO.hearts, safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, dashes: player.dashes, bites: [], alone: false });
     return hero;
   }
   private canFight(p: Player) { const h = this.hero(p); return !h.downUntil && h.safeUntil <= this.adventure.now + HERO.safe; }
@@ -114,6 +116,8 @@ class Fight {
       adventure.news('combat', { woke: player.id, hearts: hero.hearts });
       return;
     }
+    if (player.dodge) hero.bites = [];
+    if (player.dashes !== hero.dashes) { hero.dashes = player.dashes; hero.move = -1; hero.free = Math.min(hero.free, now); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
     if (hero.hearts < HERO.hearts && now >= hero.healAt) {
@@ -126,10 +130,10 @@ class Fight {
     if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= IMP.bite) this.hurt(player, 1, bite.dir, HERO.knock);
   }
 
-  /** Returns whether it hurt: not while knocked out, or just after being hurt. */
+  /** Returns whether it hurt: not while knocked out, in a dash, or just after being hurt. */
   hurt(player: Player, hearts: number, dir: number, push: number): boolean {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
-    if (hero.downUntil || now < hero.safeUntil) return false;
+    if (hero.downUntil || player.dodge || now < hero.safeUntil) return false;
     hero.hearts = Math.max(0, hero.hearts - hearts); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.hearts) hero.downUntil = now + HERO.down;
     else {

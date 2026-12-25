@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { BACK_AFTER_MS } from '../src/rules/features/gathering';
+import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -80,4 +81,34 @@ it('something that has no time to come back is gone for good once taken', () => 
   again.say({ t: 'use', id: thing.id });
   expect(again.last('bag')!.bag).toEqual({ thistle_tuft: 1 });
   expect(again.last('thingGone')).toEqual({ t: 'thingGone', id: thing.id });
+});
+
+describe('branches and stones', () => {
+  it('lie near the start: branches beside trees, stones by the water, all with room to stand', () => {
+    const ada = join('Ada'), land = new Land(LANDS['forest-1']()), { map } = land, near = (s: { x: number; z: number }, far: number) => Math.hypot(s.x - map.spawn.x, s.z - map.spawn.z) < far;
+    const branches = ada.lying('branch'), stones = ada.lying('stone');
+    // The first recipe needs 4 and 2.
+    expect(branches.filter(s => near(s, 12)).length).toBeGreaterThanOrEqual(4);
+    expect(stones.filter(s => near(s, 12)).length).toBeGreaterThanOrEqual(2);
+    for (const s of branches) expect(map.scenery.some(t => t.kind === 'oak' && Math.hypot(t.x - s.x, t.z - s.z) < 2)).toBe(true);
+    for (const s of stones) expect(map.wild!.shore(s.x, s.z)).toBeLessThan(1.5);
+    // The two small gardens may come to a saved world after these do.
+    const gardens = [{ x: 73, z: 49.5, radius: 3.8 }, { x: 58.5, z: 60.9, radius: 1.9 }, { x: 63.8, z: 57.7, radius: 2.1 }];
+    for (const s of [...branches, ...stones]) {
+      expect(land.isFree(s.x, s.z)).toBe(true);
+      for (const g of gardens) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(g.radius + 0.7);
+      // Never two items on one spot, or Use would pick the wrong one.
+      for (const other of ada.things) if (other.kind === 'pickup' && other.id !== s.id) expect(Math.hypot(other.x - s.x, other.z - s.z)).toBeGreaterThan(0.8);
+    }
+  });
+  it.each(['branch', 'stone'] as const)('a %s is gone for everyone once taken, and back after a minute', item => {
+    const [first] = join('Zoe').lying(item), ada = joinBeside('Ada', first!), ben = join('Ben');
+    ada.say({ t: 'use', id: first!.id });
+    expect(ada.last('bag')!.bag).toEqual({ [item]: 1 });
+    expect(ben.last('thing')!.thing).toMatchObject({ id: first!.id, state: { gone: true } });
+    step(59_000);
+    expect(ben.last('thing')!.thing.state.gone).toBe(true);
+    step(1000);
+    expect(ben.last('thing')!.thing).toMatchObject({ id: first!.id, state: { gone: false } });
+  });
 });

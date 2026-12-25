@@ -1,12 +1,12 @@
-import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from './config';
+import { DASH, PLAYER_RADIUS, STEP_MS, WALK_SPEED } from './config';
 import { CHUNK } from './forest';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { solidRadius, type Thing } from './things';
 
 export interface Body { x: number; z: number; facing: number }
-/** Which way to walk for one step. Length 0 to 1. */
-export interface Move { dx: number; dz: number }
+/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. */
+export interface Move { dx: number; dz: number; dash?: number }
 /** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
 export type Cleared = [chunk: number, low: number, high: number];
 /** Everything that people changed about wild land. The rest grows from its seed. */
@@ -145,6 +145,12 @@ export class Land {
   walk(body: Body, move: Move) {
     const length = Math.hypot(move.dx, move.dz);
     if (length < 0.01) return;
+    if (move.dash) {
+      // In pieces no longer than a walking step, so that it can't jump over anything thin.
+      const far = (DASH.steps[move.dash - 1] ?? 0) / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far), share = far / pieces / length;
+      for (let i = 0; i < pieces; i++) this.walk(body, { dx: move.dx * share, dz: move.dz * share });
+      return;
+    }
     const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length);
     body.facing = Math.atan2(move.dx, move.dz);
     let x = body.x + move.dx * scale, z = body.z + move.dz * scale;
