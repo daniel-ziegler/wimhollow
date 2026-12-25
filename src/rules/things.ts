@@ -31,7 +31,7 @@ export const THINGS = {
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
   /** Stages 0, 1 and 2 are growing. 3 is ready to pick. */
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
-  workbench: { name: 'Workbench', radius: 0.55, state: {}, use: () => 'Craft' },
+  workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
   ember_lantern: { name: 'Ember Lantern', radius: 0.3, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
   wall: { name: 'Wall', radius: 0.5, grid: 'wall', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
