@@ -45,8 +45,10 @@ export const TOAD = {
   /** The ground a fireball leaves burning. Standing in it costs a heart, again and again, once you haven't been hurt for `every`. */
   burn: { lasts: 4, radius: 1.89, damage: 24, every: 1 },
   /** Small fireballs out of the staff, `balls` at once `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
+   * Now and then one is meant for someone near, right where they stand
+   * or a little ahead of them if they walk. It gets likelier each time they pour out without that, and after `strays` times it is certain.
    * Each leaves a small fire that `burns` for a second. It waits `again` before the next rain. */
-  rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, radius: 1.47, burns: 1, damage: 24, again: 14 },
+  rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, strays: 7, radius: 1.47, burns: 1, damage: 24, again: 14 },
   /** Up close it fights with its claw. It throws fire only at whoever is further away than this. */
   shoots: 4.5,
   /** Where the land has a place for it, it lives there. `returns` minutes after it was beaten there it is back. */
@@ -101,16 +103,22 @@ interface Boss extends Body {
 }
 /** The open ground that it lives on. */
 interface Home { readonly x: number; readonly z: number; readonly radius: number }
-interface Fight { boss: Boss | null; balls: Ball[]; burns: Burn[]; drops: Drop[]; shocks: Shock[]; nextBall: number; foe: Foe | null }
+interface Fight { boss: Boss | null; balls: Ball[]; burns: Burn[]; drops: Drop[]; shocks: Shock[]; nextBall: number; foe: Foe | null; /** How often the rain has poured since a ball was meant for someone, and where everyone was then. */ strayed: number; stood: Map<number, { x: number; z: number }> }
 const fights = new WeakMap<Adventure, Fight>();
 const fightOf = (adventure: Adventure) => {
   let f = fights.get(adventure);
-  if (!f) fights.set(adventure, f = { boss: null, balls: [], burns: [], drops: [], shocks: [], nextBall: 1, foe: null });
+  if (!f) fights.set(adventure, f = { boss: null, balls: [], burns: [], drops: [], shocks: [], nextBall: 1, foe: null, strayed: 0, stood: new Map() });
   return f;
 };
 const tell = (adventure: Adventure, news: ToadNews, to?: Player) => adventure.news('toad', news as unknown as Note, to);
 const round = (n: number) => Math.round(n * 100) / 100;
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Where someone will be if they go on as they did since they `stood` there, or anywhere on the way to it. */
+function ahead(adventure: Adventure, p: { x: number; z: number }, stood: { x: number; z: number } | undefined, times: number) {
+  const dx = stood ? p.x - stood.x : 0, dz = stood ? p.z - stood.z : 0, walked = Math.hypot(dx, dz), share = adventure.random() * times;
+  // A dash goes further than anyone walks, so it doesn't count.
+  return walked > 1.2 ? { x: p.x, z: p.z } : { x: p.x + dx * share, z: p.z + dz * share };
+}
 const wayTo = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.atan2(b.x - a.x, b.z - a.z);
 const gap = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
@@ -341,15 +349,20 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     return;
   }
   if (b.act === 'rain') {
-    const { starts, pours, every, balls, ends, falls, nearest, farthest } = TOAD.rain, since = b.age - steps(starts);
+    const { starts, pours, every, balls, ends, falls, nearest, farthest, strays } = TOAD.rain, since = b.age - steps(starts);
     // Counting in whole steps would drift, so it asks how many should have left by now.
     const left = (n: number) => n < 0 ? 0 : Math.min(Math.round(pours / every), Math.floor((n * STEP_MS) / 1000 / every + 1e-6) + 1);
-    if (left(since) > left(since - 1)) for (let i = 0; i < balls; i++) {
-      // Those that leave together go to different sides.
-      const way = (adventure.random() + i / balls) * Math.PI * 2, away = nearest + (farthest - nearest) * Math.sqrt(adventure.random());
-      const drop = { x: b.x + Math.sin(way) * away, z: b.z + Math.cos(way) * away, left: steps(falls) };
-      fight.drops.push(drop);
-      tell(adventure, { t: 'drop', x: round(drop.x), z: round(drop.z) });
+    if (left(since) > left(since - 1)) {
+      const inReach = people.filter(p => far(p, b) < farthest), chosen = inReach.length > 0 && adventure.random() * strays < ++fight.strayed ? inReach[Math.floor(adventure.random() * inReach.length)] : undefined;
+      if (chosen) fight.strayed = 0;
+      for (let i = 0; i < balls; i++) {
+        // Those that leave together go to different sides.
+        const way = (adventure.random() + i / balls) * Math.PI * 2, away = nearest + (farthest - nearest) * Math.sqrt(adventure.random());
+        const drop = { ...(chosen && i === 0 ? ahead(adventure, chosen, fight.stood.get(chosen.id), falls / every) : { x: b.x + Math.sin(way) * away, z: b.z + Math.cos(way) * away }), left: steps(falls) };
+        fight.drops.push(drop);
+        tell(adventure, { t: 'drop', x: round(drop.x), z: round(drop.z) });
+      }
+      fight.stood = new Map(people.map(p => [p.id, { x: p.x, z: p.z }]));
     }
     if (now >= starts + pours + ends) { b.rainAt = steps(TOAD.rain.again); done(); }
     return;

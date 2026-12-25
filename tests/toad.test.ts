@@ -151,7 +151,16 @@ describe('the Wartlock', () => {
     Object.assign(toadOf(adventure)!, { act: 'rain', age: 0 }); step((TOAD.rain.starts + TOAD.rain.pours) * 20);
     const drops = news('drop');
     expect(drops).toHaveLength(40);
-    for (const d of drops) expect(Math.hypot(d.x - toadOf(adventure)!.x, d.z - toadOf(adventure)!.z)).toBeLessThanOrEqual(TOAD.rain.farthest + 0.02);
+    for (const d of drops) expect(Math.hypot(d.x - toadOf(adventure)!.x, d.z - toadOf(adventure)!.z)).toBeLessThan(TOAD.rain.farthest + 1);
+  });
+  it('drops some of the rain right on someone who stands near, and the rest anywhere', () => {
+    const { adventure, step, news, ada } = start(6);
+    Object.assign(toadOf(adventure)!, { act: 'rain', age: 0 });
+    const near: number[] = [];
+    for (let i = 0, seen = 0; i < (TOAD.rain.starts + TOAD.rain.pours) * 20; i++) { const { x, z } = ada; step(1); for (const d of news('drop').slice(seen)) near.push(Math.hypot(d.x - x, d.z - z)); seen = news('drop').length; }
+    const aimed = near.filter(d => d < 0.6).length;
+    expect(aimed).toBeGreaterThanOrEqual(3);
+    expect(aimed).toBeLessThan(near.length / 2);
   });
   it('sends a shockwave all around from a smash, which misses whoever is out of its reach', () => {
     const { world, until, step, adventure } = start(1.4), { hurts } = start(1.4);
