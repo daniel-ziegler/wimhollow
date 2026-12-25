@@ -1,12 +1,11 @@
 // The hand that moves the cairn puzzle's stones. Come close and the view moves in. Then drag, or tap a stone and tap a slab. There is no text.
-import { beside, CAIRNS, fromMiddle, slabAcross } from '../../../rules/features/cairns';
+import { beside, CAIRNS, COME, fromMiddle, GO, slabAcross } from '../../../rules/features/cairns';
 import { liftable, STEPS } from '../../../rules/features/cairn-stones';
 import { stacking, type Lifted } from '../../stacking';
 import { heights, touched } from '../../view/features/cairns';
 import './cairns.css';
 import type { StartScreen } from './screen';
 
-const COME = 5.6, GO = 6.4; // tiles from the middle
 const DRAG = 7; // points of the screen before a press becomes a drag
 const LINGER_MS = 3400; // how long the view stays once it's solved: until the stones have hopped. Then the recipe's card comes
 const UP = 0.8391; // a point this much higher looks like one tile farther up the ground
@@ -33,7 +32,7 @@ export const cairns: StartScreen = app => {
   const ask = (what: Record<string, unknown>) => app.ask('cairns', { step: stacking.step, at: stacking.count, ...what });
   function go(from: Lifted, to: number) {
     const move = [from.from, from.count, to] as const, said = { step: stacking.step, at: stacking.count, move };
-    if (stacking.go(move)) app.ask('cairns', said);
+    app.ask('cairns', stacking.go(move) ? said : { ...said, no: true });
   }
 
   const buttons = Object.entries(ICONS).map(([name, path]) => {

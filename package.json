@@ -12,7 +12,7 @@
     "check": "node scripts/check.mjs",
     "types": "tsc -p src/rules && tsc -p src/server && tsc -p src/client",
     "test": "tsc -p tests && vitest run",
-    "test:saves": "vitest run tests/old-save.test.ts tests/room.test.ts tests/adventure.test.ts tests/move-land.test.ts tests/start-over.test.ts"
+    "test:saves": "vitest run tests/old-save.test.ts tests/room.test.ts tests/adventure.test.ts tests/move-land.test.ts tests/start-over.test.ts tests/attempts.test.ts"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",

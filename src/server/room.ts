@@ -7,6 +7,7 @@ import { asksReset } from '../rules/features/testing';
 import type { WorldMap } from '../rules/map';
 import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
 import { World, type Player } from '../rules/world';
+import type { AttemptSave } from './attempt-save';
 import type { AdventureSave } from './adventure-save';
 import type { Save } from './save';
 import type { WildSave } from './wild-save';
@@ -56,10 +57,10 @@ export class Room {
 
   constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave,
     /** startOver: makes the whole world new, and calls end() here. */
-    private readonly extra?: { save: AdventureSave; testing: boolean; random: () => number; startOver?: () => void }) {
+    private readonly extra?: { save: AdventureSave; testing: boolean; random: () => number; attempts?: AttemptSave; startOver?: () => void }) {
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
-      now, random: extra.random, keep: extra.save,
+      now, random: extra.random, keep: extra.save, attempts: extra.attempts,
       cleared: chunks => this.shareCleared(chunks),
       tell: (message, to) => {
         if (!to) { this.sendAll(message); return; }
@@ -208,12 +209,16 @@ export class Room {
     this.adventure?.joined(player);
   }
 
-  /** For a world that was reset. Everyone comes back in, to the new one. Saves nothing, because that would land in the new world. */
+  /** For a world that was reset. Everyone comes back in, to the new one. Saves nothing but the attempts at puzzles, because that would land in the new world. */
   end() {
+    this.adventure?.attempts.end();
     const guests = [...this.guests];
     this.guests.clear();
     for (const { connection } of guests) try { connection.close(CLOSE.fresh, 'The world was reset'); } catch { /* already closed */ }
   }
+
+  /** Everyone's attempts at the puzzles, with what happened up to now. */
+  attempts(world: string) { this.adventure?.attempts.flush(); return this.extra?.attempts?.all(world, this.now()) ?? null; }
 
   private savePlace(guest: Guest) {
     if (!guest.player || !guest.unsaved) return;
