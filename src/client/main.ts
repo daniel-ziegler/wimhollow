@@ -21,8 +21,6 @@ import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still
 import type { ForestSettings } from './view/forest/style';
 import { keepTime } from './view/sky';
 import { View } from './view/view';
-import { DIRTS } from './view/forest/dirts';
-import { picker } from './view/forest/picker';
 
 const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
@@ -155,7 +153,6 @@ const input = new Input({
   },
   second(x, z) { if (online) adventuring?.second(x, z); },
   tap(x, z) {
-    if (world === 'paths') return;
     if (!online) return false;
     if (!hud.tool) return adventuring?.tap(x, z) ?? false;
     const tx = Math.floor(x), tz = Math.floor(z), there = game.land.objectAt(tx, tz);
@@ -193,8 +190,8 @@ const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
 let last = performance.now();
 
-const picture = (at?: number, step?: number) => {
-  const now = at ?? performance.now(), elapsed = step ?? now - last;
+view.renderer.setAnimationLoop(() => {
+  const now = performance.now(), elapsed = now - last;
   last = now;
   meter.begin(elapsed);
   // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.
@@ -218,8 +215,4 @@ const picture = (at?: number, step?: number) => {
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();
   speed.frame(now);
-};
-if (!('__still' in window)) view.renderer.setAnimationLoop(() => picture());
-const choose = (look: number) => { const v = view.forest!.paintValues, d = DIRTS[look]!; v.uDirt.value = look; if (look) { d.colors.forEach((c, i) => v.uEarth.value[i]!.set(c)); v.uWay.value = [...d.way]; } };
-if (world === 'paths') { picker(choose, 1); choose(1); }
-Object.assign(window, { __wim: { view, game, picture, choose } });
+});

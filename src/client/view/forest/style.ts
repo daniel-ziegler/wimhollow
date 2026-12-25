@@ -8,7 +8,9 @@ export const STYLE = {
   /** What sunlight and shade multiply colors by. */
   sun: LIGHT.sun, shade: LIGHT.shade,
   /** Grass in broad patches: most of it, sunny, cool, and the darkest. blades is how clearly single blades show in between. */
-  grass: [0x62aa56, 0x78b954, 0x4c9854, 0x3a8451], blades: 0.05, cleared: 0xb3a56a, path: 0xeed4a4, pathDark: 0xdebc8a, pathEdge: 0xc49c70, pebble: 0xd8cdb2, pebbleDark: 0xa59aa0, bank: 0x6d4f45,
+  grass: [0x62aa56, 0x78b954, 0x4c9854, 0x3a8451], blades: 0.05, cleared: 0xb3a56a, bank: 0x6d4f45,
+  /** Dirt paths: most of the earth, paler where feet go, crumbled spots, where green comes through, warmer drifts, and half-buried stones. */
+  earth: [0xa88a63, 0xbf9f78, 0x71503a, 0x8a8a55, 0xb1855a, 0xa09a98],
   water: { shallow: 0x70c0ac, middle: 0x3e9c9c, deep: 0x287a8c, glint: 0xb0e2de, shoreLine: 0xe2f6e8 },
   /** The path to the Mushroom Hollow: its flat stones and their sunny rims. The ground around it shows between them. */
   stones: [0xc9c6b6, 0xb4b5ab, 0xa5a99f, 0xbdb39f], stoneLight: 0xe8e4d2,
