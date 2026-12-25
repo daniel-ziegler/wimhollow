@@ -48,12 +48,13 @@ export const TROUPE = {
 
 export const TOTTER: Kind = {
   one: 'Totterstack', many: 'Totterstacks', some: 'A Totterstack',
-  hp: 3 * TOTTER_EACH, radius: 0.42, target: 0.6, speed: 1.8, stroll: 0.9, sight: 6.5, lose: 11, sprout: 750,
+  hp: 3 * TOTTER_EACH, radius: 0.42, target: 0.6, speed: 1.8, stroll: 0.9, sight: 6.5, lose: 9, roam: 11, sprout: 750,
   range: 2.4, wind: SLAM.wind, lock: SLAM.lock, pounce: SLAM.down, leap: 2.3, tired: SLAM.tired, bite: 0, damage: 25,
   hurt: 420, dead: 700, temper: Infinity, madPush: 0, killPush: 5, together: 2, tufts: false,
   forest: null,
-  hollow: { wild: 2, more: 0.5, fromPeople: 9 },
-  form: 0b111,
+  // Three of them already.
+  hollow: { share: 2, group: [1], nearest: 0 },
+  form: 0b111, full: imp => TOTTER_EACH * heightOf(imp.form),
   steady: imp => heightOf(imp.form) > 1,
   think,
 };
