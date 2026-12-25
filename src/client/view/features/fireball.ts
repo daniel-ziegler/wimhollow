@@ -60,7 +60,7 @@ function live(game: Game): Scene {
       for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]!, left = 1 - (f.age += seconds) / 0.3; if (left <= 0) flashes.splice(i, 1); else fire.glow({ x: f.x, y: 0.5, z: f.z }, 1.5 * left * left); }
       fire.update(seconds);
       const places = sparks.step(seconds), some = places.some(p => p.length > 0);
-      if (some || sparking) pieces.forEach((p, i) => p.place(places[i]!));
+      if (some || sparking) pieces.forEach((p, i) => { p.place(places[i]!); p.group.children[2]!.visible = false; }); // They shine, so they cast no shadow.
       sparking = some;
     },
   };
