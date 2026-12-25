@@ -55,6 +55,8 @@ Show an early version as soon as it runs, and go back and forth on that. The ful
 
 Walking is different, so that it feels instant: the browser moves you at once with `Land.walk`, and the server runs the same steps and has the last word. If they disagree, `Game.correct` moves you to the server's answer. So `walk` must give the same result on both sides: anything it depends on must be known to both.
 
+With a mouse, people look at it whichever way they walk: `Game.face` in the browser, `Player.face` on the server. It goes along with the steps, or as a `face` message of its own at most four times a second while standing. When the mouse rests for a second (`client/mouse.ts`), after a puzzle (`app.restMouse()`), and without a mouse, as on phones, people look where they walk. In a dash and during a punch they look where that goes.
+
 Fast combat would build on this: send actions with a step number, as walking does, and let the server decide hits. Other people are drawn about 0.13 seconds behind, so judging a hit fairly also needs a short history of where everyone was.
 
 ## The prototype's features
@@ -118,6 +120,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 **Health and weapons:** everyone starts with 100 health, shown as hearts of 20. `hurtPlayer(adventure, player, damage, dir, push)` takes health, and `growHealth(adventure, player)` gives one more heart for good. Which hearts show how much is in `rules/features/health.ts`. Weapons are in `WEAPONS` in `rules/features/combat.ts`: `weaponOf` says which one is worn in the main hand slot, so nobody has to hold it in the bar. A sword is worn on the back and drawn by itself to swing.
 
 **Equipment:** an item with `wear: 'weapon'`, `'boots'` or `'pendant'` in `rules/items.ts` belongs in that slot, and goes there by itself while the slot is empty. It stays in the bag. Rules ask `wornBy(adventure, player).pendant` from `rules/features/gear.ts`, and the browser `game.worn.pendant`. Screens hear of a change in `changed`. The first boots come with the wand's recipe, and `dash` on the item says how often they dash. Nobody can dash without boots.
+
+**The pull of an attack:** a blow moves you up to `pull` tiles toward the enemy you aim at, if one is within the weapon's `from` (`WEAPONS`). With no enemy there, nobody moves. It is part of walking: a `Move` with `pull`, limited by `PULL` in `rules/config.ts`. "Attack pull" (`?dev`) has sliders for it.
 
 **The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
 
