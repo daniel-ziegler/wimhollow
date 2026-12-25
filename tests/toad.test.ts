@@ -92,14 +92,14 @@ describe('the Wartlock', () => {
     adventure.moveTo(ada, x, z); step(1);
     expect(hurts).toHaveLength(before);
   });
-  it('is stunned when its stagger bar is full, and has no armor until it gets up', () => {
+  it('is stunned when its stagger bar is full, and then every blow does 1 more until it gets up', () => {
     const { adventure, ada, step } = start(6), boss = () => toadOf(adventure)!, blows = TOAD.stagger / 5, lost = blows * 5;
     for (let i = 0; i < blows - 1; i++) hitToad(adventure, ada, 6, 5);
     expect(boss()).toMatchObject({ health: TOAD.health - lost + 5, stagger: TOAD.stagger - 5 }); expect(boss().act).not.toBe('dizzy');
     hitToad(adventure, ada, 6, 5); expect(boss().act).toBe('dizzy');
-    hitToad(adventure, ada, 6, 5); expect(boss().health).toBe(TOAD.health - lost - 6);
+    hitToad(adventure, ada, 6, 5); expect(boss().health).toBe(TOAD.health - lost - 7);
     step(TOAD.dizzy * 20 + 1); expect(boss().act).not.toBe('dizzy'); expect(boss().stagger).toBe(0);
-    hitToad(adventure, ada, 2, 1); expect(boss()).toMatchObject({ health: TOAD.health - lost - 7, stagger: 1 });
+    hitToad(adventure, ada, 2, 1); expect(boss()).toMatchObject({ health: TOAD.health - lost - 8, stagger: 1 });
   });
   it('loses its stagger slowly when nobody hits it for 5 seconds, and counts down while it is stunned', () => {
     const { adventure, ada, step, news } = start(6), boss = () => toadOf(adventure)!, bar = () => news('toad').at(-1)!.stagger;
