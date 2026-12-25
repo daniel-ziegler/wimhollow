@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { CHUNK, chance, noise } from '../../../rules/forest';
 import type { Cleared, Land } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
+import { OBJECTS } from '../../../rules/objects';
+import { solidRadius, thingInfo } from '../../../rules/things';
 import { INK_VALUES } from '../ink';
 import type { LandView, Look } from '../land';
 import { makePaint, type Paint } from './paint';
-import { growBed, NUMBERS, type Bed } from './plants';
+import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, type Bed, type Solid } from './plants';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
 import { STYLE, usualSettings, type ForestSettings } from './style';
 
@@ -19,7 +21,7 @@ const TREE_HEIGHT = 7.5; // a tall tree, for finding what can be seen
 const OPEN_SECONDS = 0.25, CLOSE_SECONDS = 0.5;
 const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop can hide
 
-interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[] }
+interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[]; cleared: Uint8Array; /** What people put there, when its plants last grew. */ placed: string }
 
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
@@ -86,10 +88,15 @@ export class ForestView implements LandView {
   }
   cleared(changed: readonly Cleared[]) {
     const across = this.land.map.size / CHUNK;
-    for (const [id] of changed) {
-      const cx = id % across, cz = Math.floor(id / across), chunk = this.chunks.get(this.key(cx, cz));
+    // The round edge of a clearing can reach into the chunks beside it.
+    const near = new Set(changed.flatMap(([id]) => [-1, 0, 1].flatMap(b => [-1, 0, 1].map(a => this.key(id % across + a, Math.floor(id / across) + b)))));
+    for (const key of near) {
+      const chunk = this.chunks.get(key);
       if (!chunk) continue;
-      this.shade(cx, cz);
+      const now = clearedAround(chunk.cx, chunk.cz, this.isCleared);
+      if (now.every((bare, i) => bare === chunk.cleared[i])) continue;
+      chunk.cleared = now;
+      this.shade(chunk.cx, chunk.cz);
       this.plant(chunk);
     }
   }
@@ -113,7 +120,7 @@ export class ForestView implements LandView {
     const plants = new THREE.Mesh(shape, this.paint.plants);
     for (const mesh of [ground, plants]) { mesh.position.set(cx * CHUNK, 0, cz * CHUNK); mesh.updateMatrixWorld(); mesh.matrixAutoUpdate = false; }
     plants.renderOrder = -1;
-    const chunk: Chunk = { cx, cz, ground, plants, bed: { data: new Uint16Array(0), upTo: [0] }, scenery: this.wild.scenery(cx, cz) };
+    const chunk: Chunk = { cx, cz, ground, plants, bed: { data: new Uint16Array(0), upTo: [0] }, scenery: this.wild.scenery(cx, cz), cleared: clearedAround(cx, cz, this.isCleared), placed: '' };
     this.plant(chunk);
     this.group.add(ground, plants);
     this.chunks.set(this.key(cx, cz), chunk);
@@ -129,8 +136,29 @@ export class ForestView implements LandView {
   /** Frees one chunk's own memory, but not the card that all chunks share. */
   private release(shape: THREE.InstancedBufferGeometry) { shape.deleteAttribute('position'); shape.index = null; shape.dispose(); }
 
+  /** Everything solid that people put in or near a chunk. */
+  private placedIn(cx: number, cz: number): Solid[] {
+    const found: Solid[] = [], add = (x: number, z: number, r: number) => {
+      if (x > cx * CHUNK - 2 && z > cz * CHUNK - 2 && x < (cx + 1) * CHUNK + 2 && z < (cz + 1) * CHUNK + 2) found.push({ x, z, r });
+    };
+    for (const { kind, x, z } of this.land.objects.values()) add(x + 0.5, z + 0.5, OBJECTS[kind].radius + 0.1);
+    for (const thing of this.land.things.values()) {
+      const radius = thingInfo(thing.kind).grid ? 0.6 : solidRadius(thing); // a whole tile, also under an open door
+      if (radius > 0) add(thing.x, thing.z, radius + 0.1);
+    }
+    return found;
+  }
+  /** Call this when something was put down or taken away. Only the plants around it grow again. */
+  furnished() {
+    for (const chunk of this.chunks.values()) if (JSON.stringify(this.placedIn(chunk.cx, chunk.cz)) !== chunk.placed) this.plant(chunk);
+  }
+
   private plant(chunk: Chunk) {
-    chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.isCleared);
+    const placed = this.placedIn(chunk.cx, chunk.cz), solids = [...placed];
+    chunk.placed = JSON.stringify(placed);
+    for (let b = chunk.cz - 1; b <= chunk.cz + 1; b++) for (let a = chunk.cx - 1; a <= chunk.cx + 1; a++)
+      for (const s of this.wild.scenery(a, b)) if (s.kind === 'oak' || this.isStanding(a, b, s)) solids.push(...solidsUnder(s));
+    chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, clearing(chunk.cx, chunk.cz, chunk.cleared), solids);
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
     shape.setAttribute('aPlant', new THREE.InstancedBufferAttribute(chunk.bed.data, NUMBERS));
@@ -153,6 +181,7 @@ export class ForestView implements LandView {
       const tall = (s.kind === 'oak' ? CROWN : 0.45) * s.size, r = (s.kind === 'oak' ? 2.35 : s.kind === 'bush' ? 0.95 : 0.6) * s.size;
       near.push({ x: s.x - (this.sun.x / this.sun.y) * tall, z: s.z - (this.sun.z / this.sun.y) * tall, r });
     }
+    const bareness = clearing(cx, cz, clearedAround(cx, cz, this.isCleared));
     const wide = this.around * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS;
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
@@ -162,7 +191,7 @@ export class ForestView implements LandView {
         const at = ((z0 + j) * wide + x0 + i) * 4;
         this.dots[at] = Math.max(0, light) * 255;
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - this.wild.path(x, z))) * 255; // a half is one tile out
-        this.dots[at + 2] = this.isCleared(Math.floor(x), Math.floor(z)) ? 255 : 0;
+        this.dots[at + 2] = bareness(x, z) * 255;
         this.dots[at + 3] = Math.min(1, Math.max(0, (this.wild.shore(x, z) + 4) / 8)) * 255;
       }
       this.map.addUpdateRange(((z0 + j) * wide + x0) * 4, n * 4);
@@ -203,7 +232,10 @@ export class ForestView implements LandView {
       if (fall.seconds < FALL_SECONDS) continue;
       this.falling.delete(id);
       const cx = Math.floor(fall.item.x / CHUNK), cz = Math.floor(fall.item.z / CHUNK);
-      for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) if (this.chunks.has(this.key(a, b))) this.shade(a, b);
+      for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) {
+        const chunk = this.chunks.get(this.key(a, b));
+        if (chunk) { this.shade(a, b); this.plant(chunk); }
+      }
     }
     this.hidden = this.settings.fade && me !== null && this.covered(me) > (this.hidden ? 0 : 1);
     this.open = Math.min(1, Math.max(0, this.open + (this.hidden ? look.elapsed / OPEN_SECONDS : -look.elapsed / CLOSE_SECONDS)));
