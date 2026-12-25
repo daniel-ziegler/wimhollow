@@ -73,7 +73,7 @@ interface Place { x: number; y: number; z: number; pitch: number; yaw: number; r
 /** For the health that floats over it. */
 export function sizeOfTotter(imp: SeenImp) {
   const inside = mushroomsIn(imp.form), high = inside.reduce((sum, i, k) => sum + LOOKS[i]!.r * (k === inside.length - 1 ? HIGH : STANDS), 0);
-  return { tall: (imp.state === 'idle' ? 0.9 : high) + 0.3, hp: inside.length * TOTTER_EACH };
+  return { tall: (imp.state === 'idle' ? 0.9 : high) + 0.5, hp: inside.length * TOTTER_EACH };
 }
 /** Both slams show where they will land. */
 export function slamStrip(imp: SeenImp): Strip | null {
