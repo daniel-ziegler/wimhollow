@@ -24,7 +24,7 @@ function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: number) {
 
 const SEEDS = 10, SEED_GAP = 1.9;
 /** The three gardens on the land called forest-1, with some room around them. Listed here because a saved world may not have all of them yet. */
-const GARDENS = [{ x: 73, z: 49.5, radius: 4.5 }, { x: 58.5, z: 60.9, radius: 2.6 }, { x: 63.8, z: 57.7, radius: 2.8 }];
+export const GARDENS = [{ x: 73, z: 49.5, radius: 4.5 }, { x: 58.5, z: 60.9, radius: 2.6 }, { x: 63.8, z: 57.7, radius: 2.8 }];
 /** On open grass around the first chest, nearest first, and never in a garden. */
 function seedSpots(adventure: Adventure): Spot[] {
   const { land } = adventure, found: Spot[] = [], chest = adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
