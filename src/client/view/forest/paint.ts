@@ -128,7 +128,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         vec2 cell = floor(p/.95), at = (cell + .25 + .5*vec2(hash(cell), hash(cell + 41.)))*.95; float big = .1 + .1*hash(cell + 7.);
         if (hash(cell + 19.) < .5 && ground(at).g > .62) { vec2 d = p - at; d = vec2(dot(d, uRight.xz), dot(d, uUp.xz)); float l = length(d*vec2(.8, 1.05)), rim = length((d - vec2(.025, -.04))*vec2(.8, 1.05));
           dirt = mix(dirt, uGround[6]*.8, smoothstep(big + .012, big, rim)); dirt = mix(dirt, uGround[5], smoothstep(big, big - .012, l)); }
-        c = mix(c, mix(uGround[1], dirt, smoothstep(.475, .495, way)), smoothstep(.44, .455, way));
+        if (dusk) dirt = mix(dirt*vec3(.72, .56, .82), uGround[7], .35); // the path into the Hollow takes its color
+        c = mix(c, mix(dusk ? uGround[7]*.8 : uGround[1], dirt, smoothstep(.475, .495, way)), smoothstep(.44, .455, way));
         c = mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, shore + stroke*.05));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
         o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false),

@@ -97,7 +97,7 @@ describe('a Totterstack', () => {
 
 describe('in the Mushroom Hollow', () => {
   // The Hollow lies elsewhere in each of these.
-  it.each(['forest-3', 'forest-4'] as const)('two of them grow in %s, away from the boss and the chest, and not in the green forest', name => {
+  it.each(['forest-3', 'forest-4', 'forest-5'] as const)('two of them grow in %s, away from the boss and the chest, and not in the green forest', name => {
     const map = LANDS[name](), m = place(map), wild = map.wild!, { boss } = placesIn(wild.hollowAt!);
     m.join(map.spawn.x, map.spawn.z);
     const { x, z } = hollowTiles(map)[0]!, watcher = m.join(x, z, 'Bo');

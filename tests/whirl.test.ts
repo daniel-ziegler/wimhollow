@@ -89,7 +89,7 @@ it('takes a few hits while it is dizzy', () => {
 });
 
 it('lives only in the Mushroom Hollow, away from the boss and the chest', () => {
-  for (const name of ['forest-3', 'forest-4'] as const) {
+  for (const name of ['forest-3', 'forest-4', 'forest-5'] as const) {
     const map = LANDS[name](), at = map.wild!.hollowAt!, f = field([], map), { boss, chest } = placesIn(at), tops: { x: number; z: number }[] = [];
     f.join(at.x, at.z); f.run(20);
     for (const n of f.news) if (Array.isArray(n.imps)) for (const i of n.imps as number[][]) if (i[8] === 4 && i[4] === 0) tops.push({ x: i[1]!, z: i[2]! });
