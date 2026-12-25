@@ -1,4 +1,7 @@
-#dash { --full: 1; position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12rem); width: 4.4rem; height: 4.4rem; padding: 0; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: .1rem; color: #1d1830; background: #5cc4b4; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* Next to the satchel, on the side of the thumb. Never smaller than a finger needs. */
+#dash { --full: 1; position: absolute; left: calc(50% + 849 * var(--bar)); bottom: calc(var(--floor) + 8 * var(--bar)); width: max(150 * var(--bar), 3.5rem); height: max(150 * var(--bar), 3.5rem); min-height: 0; padding: 0; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: .05rem; color: #1d1830; background: #5cc4b4; box-shadow: 0 calc(7 * var(--bar)) 0 rgb(29 24 48 / .42); font: 600 max(32 * var(--bar), .95rem)/1.1 Fredoka, sans-serif; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #dash.waiting { color: #fff3c0; background: conic-gradient(#2f7f86 calc(var(--full) * 1turn), #2a2745 0); }
-#dash kbd { font: inherit; font-size: .68rem; font-weight: 600; opacity: .8; }
-@media (pointer: coarse) { #dash { right: calc(max(1rem, env(safe-area-inset-right)) + 5.6rem); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12.3rem); } #dash kbd { display: none; } }
+#dash kbd { font: 800 max(19 * var(--bar), .62rem)/1.1 Nunito, sans-serif; opacity: .8; }
+@media (pointer: coarse) { #dash kbd { display: none; } }
+/* Above the bar on narrow screens, left of the satchel. */
+@media (max-width: 660px) { #dash { left: auto; right: 80px; bottom: var(--above); width: 60px; height: 60px; } }

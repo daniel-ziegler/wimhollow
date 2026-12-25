@@ -2,7 +2,7 @@ import { BEAT_MS, HEARTBEAT_MS } from '../rules/config';
 import type { WorldName } from '../rules/lands';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../rules/protocol';
 
-export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside';
+export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside' | 'fresh';
 interface Events {
   message(message: ServerMessage): void;
   /** Dropped, and trying again. */
@@ -76,6 +76,7 @@ export class Connection {
       if (event.code === CLOSE.elsewhere) this.end('elsewhere');
       else if (event.code === CLOSE.idle) this.end('idle');
       else if (event.code === CLOSE.full) this.end('full');
+      else if (event.code === CLOSE.fresh) this.end('fresh');
       else this.lost();
     };
   }

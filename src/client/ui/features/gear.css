@@ -20,6 +20,16 @@
   #bag .with-gear .pockets { grid-area: 3 / 1; }
 }
 
+/* The same three while the bag is closed: left of the bar, and a little smaller than its slots. */
+#worn { position: absolute; right: calc(50% + 665 * var(--p)); bottom: calc(var(--floor) + 10 * var(--p)); pointer-events: auto; }
+#worn .gear { display: flex; gap: calc(12 * var(--p)); padding: calc(18 * var(--p)) calc(18 * var(--p)) calc(16 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(40 * var(--p)); background: var(--deep); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); }
+#worn .gear > div > span { display: none; }
+#hud #worn .slot { width: calc(108 * var(--p)); height: calc(108 * var(--p)); cursor: pointer; }
+#worn .slot > :is(img, .no-picture) { left: calc(11 * var(--p)); top: calc(17 * var(--p)); width: calc(80 * var(--p)) !important; height: calc(80 * var(--p)) !important; }
+#worn .slot > svg { position: absolute; left: 26%; top: 30%; width: 48%; color: var(--t3); }
+#hud #worn .slot.bare { opacity: .5; }
+@media (max-width: 660px) { #worn { --p: .34px; right: auto; left: 10px; bottom: var(--above); } }
+
 /* The sign for something you were given to wear. */
 #found { --ink: #1d1830; position: absolute; left: 50%; top: max(4.6rem, calc(env(safe-area-inset-top) + 4.2rem)); translate: -50% 0; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.3rem .5rem .7rem; border: 3px solid var(--ink); border-radius: 1.3rem; background: #fbf3dc; color: var(--ink); box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); white-space: nowrap; pointer-events: none; animation: found .35s cubic-bezier(.3, 1.6, .6, 1); }
 #found[hidden] { display: none; }

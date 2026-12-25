@@ -1,0 +1,8 @@
+#start-over { width: min(23rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.4rem; border: 0; border-radius: 1.2rem; background: rgb(24 28 52 / .97); color: inherit; pointer-events: auto; }
+#start-over::backdrop { background: rgb(12 18 34 / .6); }
+#start-over form { display: grid; gap: .9rem; }
+#start-over h2, #start-over p { margin: 0; }
+#start-over h2 { font-size: 1.3rem; }
+#start-over .answers { display: flex; flex-wrap: wrap; gap: .5rem; }
+#start-over .answers button { flex: 1 1 auto; }
+#start-over .erase { background: #b8573f; color: #fff8e4; }

@@ -1,4 +1,4 @@
-// Planting gem seeds, growing them and picking the gems.
+// Planting gem seeds, growing them and picking the gem fruit.
 import type { Adventure } from '../adventure';
 import { tileAt } from '../map';
 import type { Thing } from '../things';
