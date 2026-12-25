@@ -7,7 +7,7 @@ import type { Game } from './game';
 /** How far behind the news imps are shown, in milliseconds. Hides uneven arrival. */
 const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
-const EARLY = 500;
+const EARLY = 800;
 /** How long a hit of yours holds the picture of your punch and of the imp. */
 const STOP = [35, 35, 75, 100];
 /** How fast you walk during a punch. */
@@ -191,7 +191,7 @@ export class Fight {
     let dir = at && Math.hypot(at.x - position.x, at.z - position.z) > 0.2 ? Math.atan2(at.x - position.x, at.z - position.z) : this.looks.get(you) ?? position.facing;
     // A little help with aiming. With keys it looks further to the sides.
     const imp = this.nearest(position.x, position.z, HELP);
-    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); if (Math.abs(wrap(to - dir)) < (at ? 0.6 : 1.9)) dir = to; }
+    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : 1.9)) dir = to; }
     const move = now <= over + HERO.chain ? (last!.move + 1) % this.weapon.moves.length : 0;
     this.looks.set(you, dir);
     this.swings.set(you, { dir, move, at: now, checked: false });

@@ -90,10 +90,10 @@ const PUNCHES: readonly (readonly [Stance, Stance, Stance])[] = [
 ];
 /** Where the body is `ms` into a punch that began from the stance `from`. It flows from one punch into the next without going back to rest. */
 function punching(move: number, ms: number, from: Stance): Stance {
-  const { contact, time } = WEAPONS.fists.moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.45, follow = contact + 60;
+  const { contact, time } = WEAPONS.fists.moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.45, follow = contact * 1.9;
   const [a, b, t] = ms < wind ? [from, back, out3(ms / wind)] as const
     : ms < contact ? [back, land, smooth((ms - wind) / (contact - wind))] as const
-    : ms < follow ? [land, end, out3((ms - contact) / 60)] as const
+    : ms < follow ? [land, end, out3((ms - contact) / (follow - contact))] as const
     : [end, GUARD, smooth(clamp((ms - follow) / (time - follow)))] as const;
   return a.map((v, i) => mix(v, b[i]!, t)) as Stance;
 }
@@ -110,11 +110,11 @@ class Streak {
   }
   show(x: number, z: number, dir: number, move: number, now: number) {
     const side = move % 2 ? -1 : 1;
-    this.at = now; this.far = move === 2 ? 1.05 : 0.85;
+    this.at = now; this.far = move === 2 ? 1.2 : 1;
     this.mesh.position.set(x + Math.cos(dir) * side * 0.09, 0.56, z - Math.sin(dir) * side * 0.09); this.mesh.rotation.y = dir;
   }
   frame(now: number) {
-    const q = (now - this.at) / 110;
+    const q = (now - this.at) / 150;
     this.mesh.visible = q >= 0 && q < 1;
     this.mesh.scale.set(this.far * (1 - q * q), 1, this.far);
     (this.mesh.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - q * q);
