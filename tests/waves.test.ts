@@ -22,14 +22,14 @@ type Seen = { id: number; x: number; z: number; state: number };
 function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
   let now = 1e12, roll = seed;
   const world = new World(field), news: { to: Player | undefined; m: WaveNews }[] = [], notes = new Map<string, Note>(), keep = () => {};
-  const seen = new Map<number, Seen[]>(), hearts = new Map<number, number>();
+  const seen = new Map<number, Seen[]>(), health = new Map<number, number>();
   const adventure = new Adventure(world, saved, {
     now: () => now, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: keep,
     tell: (message, to) => {
       if (message.t !== 'news') return;
       if (message.feature === 'waves') news.push({ to, m: message.news as unknown as WaveNews });
-      const { bit, hearts: left } = message.news as { bit?: number; hearts?: number }, whose = bit ?? to?.id;
-      if (message.feature === 'combat' && whose !== undefined && left !== undefined) hearts.set(whose, left);
+      const { bit, health: left } = message.news as { bit?: number; health?: number }, whose = bit ?? to?.id;
+      if (message.feature === 'combat' && whose !== undefined && left !== undefined) health.set(whose, left);
       const all = (message.news as { imps?: number[][] }).imps;
       if (message.feature === 'combat' && all && to) seen.set(to.id, all.map(([id, x, z, , state]) => ({ id: id!, x: x!, z: z!, state: state! })));
     },
@@ -59,7 +59,7 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
     } else if (beat % 8 === 0) adventure.receive(p, { t: 'ask', feature: 'combat', ask: { punch: way, seen: now } });
   };
   const seenBy = (name: string) => seen.get([...world.players.values()].find(p => p.name === name)!.id) ?? [];
-  return { adventure, news, notes, hearts, seenBy, time: () => now, join, run, put, last, until, fight, stateOf: () => ({ things: [...adventure.things.values()], notes: [...notes] as [string, Note][] }) };
+  return { adventure, news, notes, health, seenBy, time: () => now, join, run, put, last, until, fight, stateOf: () => ({ things: [...adventure.things.values()], notes: [...notes] as [string, Note][] }) };
 }
 /** A room of 3 by 3 tiles around a plant, with a gap in one side. */
 const smallBase = (m: ReturnType<typeof meadow>) => {
@@ -203,8 +203,8 @@ describe('the attack on the base', () => {
     const at = m.seenBy('Ada').find(i => i.id === id)!;
     ada.x = Math.floor(at.x) + 3.5; ada.z = Math.floor(at.z) + 0.5;
     const placed = walls.map(([x, z]) => m.put('wall', Math.floor(ada.x) + x, Math.floor(ada.z) + z));
-    const hearts = m.hearts.get(ada.id) ?? 5;
-    return { m, placed, hurt: () => (m.hearts.get(ada.id) ?? 5) < hearts };
+    const health = m.health.get(ada.id) ?? 100;
+    return { m, placed, hurt: () => (m.health.get(ada.id) ?? 100) < health };
   };
   it('walks around a wall to someone who hit it', () => {
     const { m, placed, hurt } = chased([[0, -0.5], [0, 0.5], [0, 1.5]]);

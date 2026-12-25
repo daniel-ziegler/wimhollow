@@ -34,7 +34,8 @@ export const bag: FeatureView = {
           const places: THREE.Matrix4[] = [];
           for (const [who, held] of hands) {
             const person = held === item ? game.people.get(who) : undefined;
-            if (person) places.push(new THREE.Matrix4().makeRotationY(person.shown.facing).setPosition(person.shown.x, 0, person.shown.z).multiply(HELD));
+            // A weapon is worn on the back until it is used, and then it needs the hand. See people.ts.
+            if (person && person.holds !== item && !person.drawn) places.push(new THREE.Matrix4().makeRotationY(person.shown.facing).setPosition(person.shown.x, 0, person.shown.z).multiply(HELD));
           }
           for (const batch of made) {
             batch.place(places);
