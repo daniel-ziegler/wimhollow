@@ -32,6 +32,9 @@ export const THINGS = {
   garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false } },
   /** Part of the hedge along the path to the gardens in the forest. gate is the garden that opens it. shape only changes its looks. See features/grove.ts. */
   bramble: { name: 'Bramble', radius: s => (s.open ? 0 : 0.5), state: { gate: '', open: false, shape: 0, turn: 0 } },
+  /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step. */
+  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false } },
+  cairn_slab: { name: 'Slab', radius: 0.5, state: {} },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
