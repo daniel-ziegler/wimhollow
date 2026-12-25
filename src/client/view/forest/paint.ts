@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CHUNK } from '../../../rules/forest';
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
 import { INK_VALUES } from '../ink';
-import { MOST_MOONS, SKY, SKY_GLSL } from '../sky';
+import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
 import { FIRST_LYING, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { STYLE } from './style';
@@ -22,7 +22,7 @@ precision highp float;
 uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uSun, uShade;${SKY_GLSL}
 vec4 ground(vec2 p) { return texture(uMap, (p - uMapBox.xy)*uMapBox.zw); }
 vec3 lit(vec3 c, float s) { return c*mix(uShade, uSun, s); }
-vec4 shown(vec3 c, float a) { c = clamp(c, 0., 1.); return vec4(mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)), a); }
+vec4 shown(vec3 c, float a) { c = clamp(c, 0., 1.); return vec4(mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN, a); }
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }`;
 /** Grass comes in broad patches of one flat color. Tufts take the color of the patch they grow in, which gives patches a grassy edge. */
@@ -78,7 +78,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
   u.uStamps.value.premultiplyAlpha = true;
   u.uBlades.value.wrapS = u.uBlades.value.wrapT = THREE.RepeatWrapping;
   const make = (vertexShader: string, fragmentShader: string, leafy: boolean) => new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, uniforms: u, vertexShader: COMMON + TURF + VIEW + vertexShader, fragmentShader: `${COMMON}${TURF}${VIEW}${leafy ? STAMP : ''}out vec4 o;${fragmentShader}`,
+    glslVersion: THREE.GLSL3, uniforms: u, vertexShader: COMMON + TURF + VIEW + vertexShader, fragmentShader: `${GRAIN_GLSL}${COMMON}${TURF}${VIEW}${leafy ? STAMP : ''}out vec4 o;${fragmentShader}`,
     alphaToCoverage: leafy, side: leafy ? THREE.DoubleSide : THREE.FrontSide,
     // Coverage only softens edges. The page itself must stay solid.
     ...(leafy && { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }),
@@ -116,9 +116,9 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
       void main() {
         vec2 p = vAt.xz; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunOn((p - uMapBox.xy)*uMapBox.zw, g.r, (ns(p*5.) - .5)*.18, .4, .46); vec3 k = lightOn(vAt); float night = uDark*uDark, mist = mistOn(vAt);
         // Here and there the shore glows at night.
-        float lively = night > 0. ? night*smoothstep(.5, .53, ns(p*.33 + 2.)) : 0.;
+        float lively = night > 0. ? night*smoothstep(.42, .62, ns(p*.33 + 2.)) : 0.;
         if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*lively*.8); o = shown(inMist(c, mist), 1.); return; }
-        k += vec3(.08, .4, .4)*lively*(smoothstep(1.02, .98, shore)*.35 + smoothstep(.47, .43, shore)*.5);
+        k += vec3(.08, .4, .4)*lively*smoothstep(1.3, 0., shore)*.8;
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
         vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
         vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; c = mix(c, uGround[dusk ? 7 : 2], bare*.75); c *= 1. + stroke*uBladeStrength;
@@ -137,7 +137,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
       in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uPeople[${MOST_PEOPLE}]; uniform vec3 uBeds[${MOST_BEDS}];
       out vec2 vUv; flat out vec3 vLeaf, vPetal, vLight; flat out float vSun, vTuft, vShine, vMist; out vec2 vCard;
       /** 1 where a light makes the flowers around it shine. */
-      float shining(vec3 p) { if (uDark <= 0.) return 0.; for (int i = 0; i < uLampCount; i++) { if (uLampColors[i].w > .5 && length(p.xz - uLamps[i].xz) < uLamps[i].w*.85) return uDark*uDark; } return 0.; }
+      float shining(vec3 p) { if (uDark <= 0.) return 0.; for (int i = 0; i < uLampCount; i++) { if (uLampColors[i].w > .5 && length(p.xz - uLamps[i].xz) < uLamps[i].w*.65) return uDark*uDark; } return 0.; }
       void main() {
         vec3 at = (modelMatrix*vec4(aPlant.x/65535.*${CHUNK}., 0., aPlant.y/65535.*${CHUNK}., 1.)).xyz; int k = int(aPlant.z)/4, petal = int(aPlant.z) - k*4; float r = aPlant.w/65535., r2 = fract(r*37.);
         bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(.78 + .44*r); vLeaf = k == 0 ? turf(at.xz, 0.)*(r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
