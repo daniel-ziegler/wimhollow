@@ -88,7 +88,7 @@ describe('recipes to gather for', () => {
     for (const learn of RECIPE_IDS) ada.tool({ learn });
     ada.ask({ recipe: 'thorn_sword', on: true }); ada.ask({ recipe: 'builders_wand', on: true }); ada.ask({ recipe: 'thorn_sword', on: true }); ada.ask({ recipe: 'thorn_sword', on: false });
     expect(ada.packed()!.chosen).toEqual(['builders_wand']);
-    expect(ben.packed()).toBeUndefined();
+    expect(ben.packed()!.chosen).toEqual([]);
     start();
     expect(join('Ada').packed()!.chosen).toEqual(['builders_wand']);
   });
@@ -116,5 +116,40 @@ describe('in hand', () => {
     expect(ben.hands().at(-1)).toEqual({ who: seen!.who, hand: null });
     ada.give('stone'); ada.ask({ hand: 'stone' }); ada.hangUp();
     expect(ben.hands().at(-1)).toEqual({ who: seen!.who, hand: null });
+  });
+});
+
+describe('new recipes', () => {
+  it('stay new for each person until they looked at them, also after a restart', () => {
+    const ada = join('Ada'), ben = join('Ben');
+    ada.tool({ learn: 'thorn_sword' });
+    ada.ask({ old: ['thorn_sword'] });
+    expect(ada.packed()!.old).toEqual(['thorn_sword']);
+    expect(ben.packed()!.old).toEqual([]);
+    start();
+    expect(join('Ada').packed()!.old).toEqual(['thorn_sword']);
+    expect(join('Ben').packed()!.old).toEqual([]);
+  });
+  it('can’t be looked at before anyone knows them, and other nonsense changes nothing', () => {
+    const ada = join('Ada');
+    for (const old of [['thorn_sword'], 'thorn_sword', [null, 'constructor', 7], {}]) ada.ask({ old });
+    expect(ada.packed()!.old).toEqual([]);
+  });
+  it('leaves the bar and the chosen recipes as they were', () => {
+    const ada = join('Ada');
+    ada.give('branch'); ada.tool({ learn: 'thorn_sword' });
+    ada.ask({ recipe: 'thorn_sword', on: true }); ada.ask({ old: ['thorn_sword'] });
+    expect(ada.packed()).toEqual({ bar: bar('branch'), chosen: ['thorn_sword'], old: ['thorn_sword'] });
+  });
+  it('doesn’t call recipes new that were known before bars kept track of it', () => {
+    const ada = join('Ada');
+    ada.give('branch'); ada.tool({ learn: 'thorn_sword' });
+    const key = 'bag:ada', [row] = db.run('SELECT value FROM adventure_notes WHERE key = ?', key);
+    db.run('UPDATE adventure_notes SET value = ? WHERE key = ?', JSON.stringify({ bar: (JSON.parse(String(row!.value)) as Packed).bar, chosen: [] }), key);
+    start();
+    const back = join('Ada');
+    expect(back.packed()).toEqual({ bar: bar('branch'), chosen: [], old: ['thorn_sword'] });
+    back.tool({ learn: 'builders_wand' });
+    expect(back.packed()!.old).toEqual(['thorn_sword']);
   });
 });
