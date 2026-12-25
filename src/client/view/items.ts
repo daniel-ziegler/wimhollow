@@ -5,7 +5,7 @@ import { COLORS } from './palette';
 import { bare, block, boulder, crystal, join, leaf, part, put } from './shapes';
 
 interface Shape { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }
-const { golds, teals, violets, plums, leaves, stones, woods, corals, iron } = COLORS;
+const { golds, teals, violets, plums, leaves, stones, woods, corals, pinks, iron } = COLORS;
 const round = (r: number) => new THREE.SphereGeometry(r, 14, 10);
 
 /** Glow gems, here and on a grown plant: a tall one with smaller ones leaning away from it. */
@@ -32,9 +32,17 @@ const mushroom = (x: number, z: number, tall: number, wide: number, lean: number
 
 /** TypeScript complains if a new item has none. */
 export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
+  // A rose gem in an open brown husk, with a teal curl. Nothing green, so that it shows against the grass.
   gem_seed: () => ({
-    glow: part(put(new THREE.OctahedronGeometry(0.16), [0, 0.23, 0], [0.15, 0.4, 0.2], [0.85, 1.25, 0.85]), COLORS.gem),
-    solid: join([0, 1, 2, 3, 4].map(i => part(put(leaf(0.24, 0.14, 0.6).rotateX(0.75), [0, 0.02, 0], [0, i * 1.257, 0]), leaves[2 + (i % 2)]!))),
+    glow: join([
+      part(put(new THREE.OctahedronGeometry(0.17), [0, 0.32, 0], [0.12, 0.4, 0.14], [0.85, 1.3, 0.85]), pinks[1]),
+      part(put(new THREE.OctahedronGeometry(0.075), [0.15, 0.2, 0.1], [0.5, 0.2, -0.5], [0.85, 1.3, 0.85]), pinks[3]),
+    ]),
+    solid: join([
+      part(put(round(0.15), [0, 0.1, 0], [0, 0, 0], [1.1, 0.75, 1.1]), woods[1]),
+      ...[0, 1, 2, 3, 4].map(i => part(put(leaf(0.3, 0.2, 0.45).rotateX(0.62), [0, 0.05, 0], [0, i * 1.257 + 0.3, 0]), woods[1 + (i % 2)]!)),
+      part(put(new THREE.TorusGeometry(0.075, 0.022, 7, 16, 4.6), [-0.2, 0.3, 0.04], [0, 0.6, 0.6]), teals[2]),
+    ]),
   }),
   glow_gem: () => ({ glow: join(gems(1)) }),
   thistle_tuft: () => ({ solid: join([
