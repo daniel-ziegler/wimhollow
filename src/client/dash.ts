@@ -1,5 +1,6 @@
 // Your dash, at once in this browser. The server counts the charges again, see World.
 import { DASH } from '../rules/config';
+import { itemInfo, type Dashing } from '../rules/items';
 import type { Move } from '../rules/land';
 import type { Game } from './game';
 
@@ -7,21 +8,26 @@ import type { Game } from './game';
 const EARLY = 180;
 
 export class Dash {
-  /** 1 is one dash ready. */
-  charge: number = DASH.charges;
+  /** 1 is one dash ready. It is as full as the boots allow at first. */
+  charge = Infinity;
   private wish = -1e9;
   private next = 0;
   private way: Move = { dx: 0, dz: 1 };
 
+  constructor(private readonly game: Pick<Game, 'worn'>) {}
+
+  /** What your boots let you do, or null without any. */
+  get boots(): Dashing | null { const { boots } = this.game.worn; return boots ? itemInfo(boots).dash ?? null : null; }
   get active() { return this.next > 0; }
-  welcome() { this.charge = DASH.charges; this.next = 0; this.wish = -1e9; }
+  welcome() { this.charge = Infinity; this.next = 0; this.wish = -1e9; }
   want(now: number) { this.wish = now; }
-  frame(elapsedMs: number) { this.charge = Math.min(DASH.charges, this.charge + elapsedMs / DASH.recharge); }
+  frame(elapsedMs: number) { const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
 
   /** Starts the dash you asked for, if you can. Without a move it goes where you face. */
   start(now: number, move: Move | null, facing: number): boolean {
-    if (this.next || now - this.wish > EARLY || this.charge < 1 - 1e-6) return false;
-    this.wish = -1e9; this.charge--; this.next = 1;
+    const { boots } = this;
+    if (!boots || this.next || now - this.wish > EARLY || this.charge < 1 - 1e-6) return false;
+    this.wish = -1e9; this.charge = Math.min(boots.charges, this.charge) - 1; this.next = 1;
     const dir = move && Math.hypot(move.dx, move.dz) > 0.01 ? Math.atan2(move.dx, move.dz) : facing;
     this.way = { dx: Math.round(Math.sin(dir) * 1000) / 1000, dz: Math.round(Math.cos(dir) * 1000) / 1000 };
     return true;
@@ -38,6 +44,6 @@ const dashes = new WeakMap<Game, Dash>();
 /** The screens and the fight share one. */
 export function dashOf(game: Game): Dash {
   let dash = dashes.get(game);
-  if (!dash) dashes.set(game, dash = new Dash());
+  if (!dash) dashes.set(game, dash = new Dash(game));
   return dash;
 }

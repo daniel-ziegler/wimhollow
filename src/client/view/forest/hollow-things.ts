@@ -1,10 +1,11 @@
 // What stands in the Mushroom Hollow besides its trees: spotted mushrooms, strange plants, the giant vine and fireflies.
 // They are solid shapes with ink lines, so the world's light and shadows fall on them as on everything else.
 import * as THREE from 'three';
-import { HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along } from '../../../rules/hollow';
+import { FAMILIES, HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along, type Spot } from '../../../rules/hollow';
 import { seeded, type Scenery } from '../../../rules/map';
 import { Batch, underneath } from '../ink';
 import type { Look } from '../land';
+import { LAMPLIGHT, type Lamp } from '../sky';
 import { bare, boulder, join, part } from '../shapes';
 
 type Three = readonly [number, number, number];
@@ -46,13 +47,16 @@ function blade(long: number, wide: number) {
 class Sculpt {
   private readonly solid: THREE.BufferGeometry[] = [];
   private readonly bright: THREE.BufferGeometry[] = [];
+  private readonly nightly: THREE.BufferGeometry[] = [];
   constructor(private readonly base = new THREE.Matrix4()) {}
   add(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(this.made(shape, color, at)); }
   glow(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.bright.push(this.made(shape, color, at)); }
   /** A mark on a surface, without an ink line. */
   mark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(bare(this.made(shape, color, at))); }
+  /** A mark that shines at night. */
+  nightMark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.nightly.push(bare(this.made(shape, color, at))); }
   private made(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { if (at) shape.applyMatrix4(at); return part(shape.applyMatrix4(this.base), color); }
-  batches() { return [...(this.solid.length ? [new Batch(join(this.solid))] : []), ...(this.bright.length ? [new Batch(join(this.bright), true)] : [])]; }
+  batches() { return [...(this.solid.length ? [new Batch(join(this.solid))] : []), ...(this.bright.length ? [new Batch(join(this.bright), true)] : []), ...(this.nightly.length ? [new Batch(join(this.nightly), 'night')] : [])]; }
 }
 
 // ---- mushrooms ----
@@ -75,7 +79,7 @@ function mushroom(look: number, tall: number, big: boolean) {
     if (used.some(u => u.at.distanceTo(at) < (u.r + r) * 1.12)) continue;
     used.push({ at, r });
     const facing = new THREE.Quaternion().setFromUnitVectors(UP, v([at.x, at.y / dome / dome, at.z]).normalize());
-    s.mark(ball(10, 5), 0xfff1dc, cap.clone().multiply(new THREE.Matrix4().compose(at, facing, v([r, r * 0.22, r]))));
+    s.nightMark(ball(10, 5), 0xfff1dc, cap.clone().multiply(new THREE.Matrix4().compose(at, facing, v([r, r * 0.22, r]))));
   }
   return s.batches();
 }
@@ -151,9 +155,9 @@ const strange: Record<(typeof ODD)[number], () => Batch[]> = {
 
 // ---- the giant vine ----
 /** Old stems wound around each other, with knots, hooked thorns, roots, leaves and curling tips. In world places, around `from`. */
-function vine(from: { x: number; z: number }, points: typeof VINE, wide: number, taper: readonly [number, number], detail: number) {
+function vine(at: Spot, from: Spot, points: typeof VINE, wide: number, taper: readonly [number, number], detail: number) {
   const s = new Sculpt(place([-from.x, 0, -from.z])), random = seeded(points.length), between = (a: number, b: number) => a + (b - a) * random();
-  const line = new THREE.CatmullRomCurve3(Array.from({ length: 121 }, (_, i) => v(along(points, i / 120)))); line.arcLengthDivisions = 600;
+  const line = new THREE.CatmullRomCurve3(Array.from({ length: 121 }, (_, i) => v(along(at, points, i / 120)))); line.arcLengthDivisions = 600;
   const side = (c: THREE.Curve<THREE.Vector3>, t: number) => new THREE.Vector3().crossVectors(c.getTangentAt(t), UP).normalize();
   const around = (c: THREE.Curve<THREE.Vector3>, t: number, a: number, far: number) => { const x = side(c, t), y = new THREE.Vector3().crossVectors(x, c.getTangentAt(t)).normalize(); return x.multiplyScalar(Math.cos(a) * far).addScaledVector(y, Math.sin(a) * far); };
   // The middle line itself is crooked, by less than walking into it would show.
@@ -206,10 +210,10 @@ function vine(from: { x: number; z: number }, points: typeof VINE, wide: number,
 }
 
 /** The shadow straight under the parts of the vine that people can walk below. It shows how high the vine is there. */
-function shadeUnder() {
+function shadeUnder(middle: Spot) {
   const at: number[] = [], index: number[] = [], STEPS = 260;
   for (let i = 0; i <= STEPS; i++) {
-    const [x, y, z] = along(VINE, i / STEPS), [a, , b] = along(VINE, (i - 0.5) / STEPS), [c, , d] = along(VINE, (i + 0.5) / STEPS), long = Math.hypot(c - a, d - b) || 1;
+    const [x, y, z] = along(middle, VINE, i / STEPS), [a, , b] = along(middle, VINE, (i - 0.5) / STEPS), [c, , d] = along(middle, VINE, (i + 0.5) / STEPS), long = Math.hypot(c - a, d - b) || 1;
     // Thins out to nothing where the vine comes down.
     const wide = VINE_WIDE * 1.05 * Math.min(1, Math.max(0, (y - VINE_WIDE - HEADROOM + 0.5) / 0.6)) * (1 + 0.12 * Math.sin(i * 0.9) + 0.08 * Math.sin(i * 2.3));
     for (const side of [-1, 1]) at.push(x - ((d - b) / long) * wide * side, 0, z + ((c - a) / long) * wide * side);
@@ -228,10 +232,20 @@ const SWARMS: readonly (readonly [right: number, up: number, count: number, spre
 /** Pools of light on the ground under what glows. */
 const LIGHTS: readonly (readonly [right: number, up: number, wide: number, color: number])[] = [[0.4, 3.4, 2.6, 0xc070e0], [2.6, -0.6, 2, 0xe0a060], [-3.2, -0.9, 2, 0x60b0d0], [8.4, -1, 1.9, 0xe0a050], [3.2, -4.6, 1.8, 0xe070b0], [-14, -2.5, 2, 0x50c0a0], [-9, 13.5, 1.8, 0x60b0d0], [5.5, 13, 1.8, 0x50c0a0], [-13.5, -12.5, 1.6, 0xe070b0]];
 
-function lights(right: THREE.Vector3, up: THREE.Vector3) {
+/** What lights up around it at night: the strange plants, the mushrooms, and flowers in a few dark corners. wide is how far it reaches. */
+const LAMPS: readonly (readonly [right: number, up: number, high: number, wide: number, color: keyof typeof LAMPLIGHT])[] = [
+  [-3.2, -0.9, 1.6, 3.1, 'blue'], [-9, 13.5, 1.6, 3, 'blue'], [2.6, -0.6, 1.2, 2.9, 'gold'], [8.4, -1, 1, 2.8, 'gold'], [3.2, -4.6, 0.5, 2.4, 'pink'], [-13.5, -12.5, 0.5, 2.2, 'pink'],
+  [-14, -2.5, 1.7, 2.8, 'mint'], [5.5, 13, 1.7, 2.8, 'mint'], [0.4, 3.6, 0.6, 2.4, 'violet'], [-11.2, 6.3, 1.6, 2.6, 'mint'], [7.2, 3, 2.4, 2.6, 'mint'],
+];
+const lampsOf = (at: Spot, scenery: readonly Scenery[]): Lamp[] => [
+  ...LAMPS.map(([right, up, y, wide, color]) => ({ ...spotAt(at, right, up), y, wide, color: LAMPLIGHT[color] })),
+  ...scenery.filter(s => s.kind === 'mushroom' && s.look === 0).map(s => ({ x: s.x, y: 0.5, z: s.z, wide: 1.6 + s.size * 1.05, color: LAMPLIGHT.rose })),
+  ...FAMILIES.map(([right, up, , size]) => ({ ...spotAt(at, right, up), y: 0.3, wide: 1.1 + size * 1.9, color: LAMPLIGHT.rose })),
+];
+function lights(at: Spot, right: THREE.Vector3, up: THREE.Vector3) {
   const random = seeded(41), spots: number[] = [], colors: number[] = [], gold = new THREE.Color(0xffd070).convertLinearToSRGB();
-  for (const [r, u, wide, color] of LIGHTS) { const { x, z } = spotAt(r, u); spots.push(x, 0.02, z, -wide); colors.push(...new THREE.Color(color).convertLinearToSRGB().toArray()); }
-  for (const [r, u, count, spread] of SWARMS) for (let i = 0; i < count; i++) { const { x, z } = spotAt(r + (random() * 2 - 1) * spread, u + (random() * 2 - 1) * spread * 0.75); spots.push(x, 0.6 + random() * 1.5, z, 0.3 + random() * 0.16); colors.push(gold.r, gold.g, gold.b); }
+  for (const [r, u, wide, color] of LIGHTS) { const { x, z } = spotAt(at, r, u); spots.push(x, 0.02, z, -wide); colors.push(...new THREE.Color(color).convertLinearToSRGB().toArray()); }
+  for (const [r, u, count, spread] of SWARMS) for (let i = 0; i < count; i++) { const { x, z } = spotAt(at, r + (random() * 2 - 1) * spread, u + (random() * 2 - 1) * spread * 0.75); spots.push(x, 0.6 + random() * 1.5, z, 0.3 + random() * 0.16); colors.push(gold.r, gold.g, gold.b); }
   const card = new THREE.PlaneGeometry(2, 2), shape = new THREE.InstancedBufferGeometry(), time = { value: 0 };
   shape.index = card.index; shape.setAttribute('position', card.getAttribute('position'));
   shape.setAttribute('aSpot', new THREE.InstancedBufferAttribute(new Float32Array(spots), 4)); shape.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(colors), 3));
@@ -254,12 +268,12 @@ function lights(right: THREE.Vector3, up: THREE.Vector3) {
 
 // ---- brushing past ----
 const TOUCH = 0.7; // tiles from its solid middle where a plant feels someone
-const SPRING = 70, SLOWS = 5; // how fast it swings, and how soon that dies down
-/** One plant or mushroom that leans away from people and swings back. */
+const SPRING = 70, SLOWS = 13; // how fast it swings, and how soon that dies down
+/** One plant or mushroom that leans away from people and settles back, without swinging to and fro. */
 interface Swaying { x: number; z: number; reach: number; most: number; base: THREE.Matrix4; leanX: number; leanZ: number; speedX: number; speedZ: number; still: boolean }
 const swaying = (s: Scenery, base: THREE.Matrix4): Swaying => {
   const big = s.kind === 'mushroom' && s.size > 0.9;
-  return { x: s.x, z: s.z, reach: Math.max(s.radius + TOUCH, big ? s.size * 0.75 : 0), most: big ? 0.13 : s.kind === 'mushroom' ? 0.34 : 0.24, base, leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
+  return { x: s.x, z: s.z, reach: Math.max(s.radius + TOUCH, big ? s.size * 0.75 : 0), most: big ? 0.08 : s.kind === 'mushroom' ? 0.2 : 0.15, base, leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
 };
 /** Moves one on by a moment. Returns whether it has to be drawn in a new place. */
 function sway(s: Swaying, people: Look['people'], elapsed: number): boolean {
@@ -284,7 +298,7 @@ function sway(s: Swaying, people: Look['people'], elapsed: number): boolean {
 const axis = new THREE.Vector3(), lean = new THREE.Matrix4(), spot = new THREE.Vector3();
 /** Its place, tipped over at the foot. A quick swing also squeezes it a little. */
 function leaning(s: Swaying, out: THREE.Matrix4) {
-  const far = Math.hypot(s.leanX, s.leanZ), squeeze = 1 - Math.min(0.07, Math.hypot(s.speedX, s.speedZ) * 0.035);
+  const far = Math.hypot(s.leanX, s.leanZ), squeeze = 1 - Math.min(0.03, Math.hypot(s.speedX, s.speedZ) * 0.018);
   out.copy(s.base);
   if (far < 1e-5) return;
   spot.setFromMatrixPosition(s.base);
@@ -297,10 +311,11 @@ const NEAR = 24; // tiles around the picture where these are made ready
 export class HollowThings {
   readonly group = new THREE.Group();
   private readonly kinds: { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; swaying: Swaying[]; make: () => Batch[]; batches: Batch[] | null }[] = [];
+  readonly lamps: readonly Lamp[];
   private readonly glow;
   private readonly under;
 
-  constructor(scenery: readonly Scenery[], { right, up }: { right: THREE.Vector3; up: THREE.Vector3 }) {
+  constructor(at: Spot, scenery: readonly Scenery[], { right, up }: { right: THREE.Vector3; up: THREE.Vector3 }) {
     const kind = (items: readonly Scenery[], make: () => Batch[]) => {
       const places = items.map(s => place([s.x, 0, s.z], [0, s.kind === 'mushroom' ? (s.id * 2.4) % 6.283 : 0, 0], s.size));
       if (items.length) this.kinds.push({ at: items.map(s => ({ x: s.x, z: s.z, r: 4 })), places, swaying: items.map((s, i) => swaying(s, places[i]!.clone())), make, batches: null });
@@ -309,11 +324,12 @@ export class HollowThings {
     ODD.forEach((name, look) => kind(scenery.filter(s => s.kind === 'odd' && s.look === look), strange[name]));
     for (const [points, wide, taper, detail] of [[VINE, VINE_WIDE, [1.2, 0.75], 3.4], [SHOOT, 0.22, [1.1, 0.45], 6]] as const) {
       // In a sunny spot, because the light on all of it is that of the place it stands.
-      const from = spotAt(0.3, 3.8);
-      this.kinds.push({ at: points.map(p => ({ ...spotAt(p[0], p[1]), r: 6 })), places: [place([from.x, 0, from.z])], swaying: [], make: () => vine(from, points, wide, taper, detail), batches: null });
+      const from = spotAt(at, 0.3, 3.8);
+      this.kinds.push({ at: points.map(p => ({ ...spotAt(at, p[0], p[1]), r: 6 })), places: [place([from.x, 0, from.z])], swaying: [], make: () => vine(at, from, points, wide, taper, detail), batches: null });
     }
-    this.glow = lights(right, up);
-    this.under = shadeUnder();
+    this.lamps = lampsOf(at, scenery);
+    this.glow = lights(at, right, up);
+    this.under = shadeUnder(at);
     this.group.add(this.glow.mesh, this.under);
   }
 

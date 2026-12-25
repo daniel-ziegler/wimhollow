@@ -1,8 +1,9 @@
 // Thistlehogs: small friendly animals that wander the forest. They harm nobody and nothing harms them.
 // They live only in memory, because they move all the time. After a restart there are new ones.
 import type { Adventure } from '../adventure';
-import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
+import { PLAYER_RADIUS, STEP_MS, USE_SLACK, WALK_SPEED } from '../config';
 import type { Player } from '../world';
+import { isDown } from './combat';
 import type { Feature } from './feature';
 import { gardenAt, gardensIn, wrap, type GardenSpot } from './imps';
 
@@ -17,14 +18,20 @@ export const HOG = {
   roam: 5,
   /** Someone this close is greeted for `greet`, and again after `shy`. */
   notice: 1.9, greet: 3200, shy: 9000,
-  /** Someone walks right into it: it curls up for `curl`. */
-  bump: PLAYER_RADIUS + 0.2, curl: 2200,
+  /** Someone walks right into it: it curls up for `curl`, and moves away this fast. */
+  bump: PLAYER_RADIUS + 0.26, curl: 2800, away: 1.7,
+  /** Someone this close can pet it, for `pet` each time. It comes this near to the hand, at this speed. */
+  reach: 1.5, pet: 2400, hand: 0.96, comes: 2.2,
+  /** Petting ends when they walk this far. */
+  leaves: 0.9,
+  /** Whoever pets it is trusted for this long: it doesn't curl up when they walk into it. */
+  trust: 120_000,
 } as const;
 /** The browser gets the place in this list, so add new ones at the end. */
-export const HOG_STATES = ['walk', 'sniff', 'greet', 'curl'] as const;
+export const HOG_STATES = ['walk', 'sniff', 'greet', 'curl', 'pet'] as const;
 export type HogState = (typeof HOG_STATES)[number];
-/** What the browser hears. `at` and `since` are times on the server's clock. */
-export interface HogNews { at: number; hogs: [id: number, x: number, z: number, facing: number, state: number, since: number][] }
+/** What the browser hears. `at` and `since` are times on the server's clock. `by`: who pets it. */
+export interface HogNews { at: number; hogs: [id: number, x: number, z: number, facing: number, state: number, since: number, by: number[]][] }
 
 export interface Hog {
   readonly id: number; readonly home: { x: number; z: number };
@@ -34,6 +41,10 @@ export interface Hog {
   to: { x: number; z: number };
   /** It greets nobody before this. */
   shyUntil: number;
+  /** Who pets it, until when, and where they stood as they began. It goes to the first of them. */
+  readonly pets: Map<number, { until: number; x: number; z: number }>;
+  /** Whom it trusts, until when. */
+  readonly trusts: Map<number, number>;
 }
 
 const STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP, SEE = 30, SHARE_EVERY = 2;
@@ -51,7 +62,7 @@ class Hogs {
   joined(player: Player) { this.alone.delete(player.id); }
 
   step() {
-    this.gardens = gardensIn(this.adventure.thingsOf('garden'));
+    this.gardens = gardensIn(this.adventure.things.values());
     if (this.all.length < HOG.count) this.settle();
     for (const hog of this.all) this.live(hog);
     if (++this.steps % SHARE_EVERY === 0) this.share();
@@ -59,12 +70,28 @@ class Hogs {
 
   private may(at: { x: number; z: number }) { return this.adventure.land.isFree(at.x, at.z, HOG.radius) && !gardenAt(this.gardens, at); }
 
+  /** One more, at home in this spot. */
+  begin(spot: { x: number; z: number }, facing: number) {
+    const { now } = this.adventure;
+    this.all.push({ id: this.all.length + 1, home: spot, ...spot, facing, state: 'sniff', since: now, until: now + 1000, to: spot, shyUntil: 0, pets: new Map(), trusts: new Map() });
+  }
+
+  /** Someone reaches out to one. It always works, also on one that is curled up. */
+  pet(player: Player, id: number) {
+    const hog = this.all.find(h => h.id === id), { now } = this.adventure;
+    if (!hog || far(hog, player) > HOG.reach + USE_SLACK || isDown(this.adventure, player)) return;
+    hog.pets.set(player.id, { until: now + HOG.pet, x: player.x, z: player.z });
+    hog.trusts.set(player.id, now + HOG.trust);
+    if (hog.state !== 'pet') this.set(hog, 'pet', HOG.pet);
+    hog.until = now + HOG.pet;
+  }
+
   /** Tries one place for a new one. */
   private settle() {
-    const { adventure } = this, { land, now } = adventure, { spawn } = land.map;
+    const { adventure } = this, { land } = adventure, { spawn } = land.map;
     const a = adventure.random() * Math.PI * 2, r = HOG.nearest + adventure.random() * ((this.all.length ? HOG.farthest : HOG.first) - HOG.nearest), spot = { x: spawn.x + Math.sin(a) * r, z: spawn.z + Math.cos(a) * r };
     if (!this.may(spot) || this.all.some(o => far(o.home, spot) < HOG.apart)) return;
-    this.all.push({ id: this.all.length + 1, home: spot, ...spot, facing: a, state: 'sniff', since: now, until: now + 1000, to: spot, shyUntil: 0 });
+    this.begin(spot, a);
   }
 
   private set(hog: Hog, state: HogState, lasts: number) { const { now } = this.adventure; hog.state = state; hog.since = now; hog.until = now + lasts; }
@@ -74,12 +101,15 @@ class Hogs {
     let near: Player | null = null, gap = Infinity;
     for (const p of adventure.players.values()) { const g = far(p, hog); if (g < gap) { near = p; gap = g; } }
     const turn = (to: { x: number; z: number }, rate: number) => { hog.facing = wrap(hog.facing + wrap(Math.atan2(to.x - hog.x, to.z - hog.z) - hog.facing) * Math.min(1, STEP * rate)); };
+    if (hog.state === 'pet') { this.petted(hog, turn); return; }
     if (near && gap < HOG.bump) {
-      if (hog.state !== 'curl') this.set(hog, 'curl', HOG.curl);
-      hog.until = Math.max(hog.until, now + HOG.curl / 2);
-      // It rolls out from under them.
+      if (!((hog.trusts.get(near.id) ?? 0) > now)) {
+        if (hog.state !== 'curl') this.set(hog, 'curl', HOG.curl);
+        hog.until = Math.max(hog.until, now + HOG.curl / 2);
+      }
+      // It shuffles out from under them.
       const away = gap > 1e-6 ? Math.atan2(hog.x - near.x, hog.z - near.z) : hog.facing;
-      this.go(hog, away, 1.6);
+      this.go(hog, away, HOG.away);
       return;
     }
     if (near && gap < HOG.notice && now >= hog.shyUntil && (hog.state === 'walk' || hog.state === 'sniff')) { this.set(hog, 'greet', HOG.greet); hog.shyUntil = now + HOG.greet + HOG.shy; }
@@ -103,6 +133,22 @@ class Hogs {
     }
   }
 
+  /** It comes to the hand, and stays for as long as someone pets it. */
+  private petted(hog: Hog, turn: (to: { x: number; z: number }, rate: number) => void) {
+    const { players, now } = this.adventure;
+    for (const [id, pet] of hog.pets) {
+      const player = players.get(id);
+      if (!player || now >= pet.until || far(player, pet) > HOG.leaves || isDown(this.adventure, player)) hog.pets.delete(id);
+    }
+    const [first] = hog.pets.keys(), player = first === undefined ? undefined : players.get(first);
+    if (!player) { this.set(hog, 'sniff', 1400); hog.shyUntil = now + HOG.shy; return; }
+    turn(player, 9);
+    const gap = far(hog, player), more = gap - HOG.hand;
+    if (Math.abs(more) < 0.04) return;
+    const to = gap > 1e-6 ? Math.atan2(player.x - hog.x, player.z - hog.z) : hog.facing + Math.PI;
+    this.go(hog, more > 0 ? to : to + Math.PI, Math.min(HOG.comes, Math.abs(more) / STEP));
+  }
+
   /** By the same rules as people, so trees, water and walls stop it. It also keeps out of the fence puzzles. */
   private go(hog: Hog, angle: number, speed: number) {
     const body = { x: hog.x, z: hog.z, facing: 0 }, k = (speed * STEP) / STRIDE;
@@ -117,7 +163,7 @@ class Hogs {
       const near = this.all.filter(h => far(h, player) < SEE);
       if (!near.length && this.alone.has(player.id)) continue;
       if (near.length) this.alone.delete(player.id); else this.alone.add(player.id);
-      adventure.news('hogs', { at: now, hogs: near.map(h => [h.id, tidy(h.x), tidy(h.z), tidy(h.facing), HOG_STATES.indexOf(h.state), h.since]) }, player);
+      adventure.news('hogs', { at: now, hogs: near.map(h => [h.id, tidy(h.x), tidy(h.z), tidy(h.facing), HOG_STATES.indexOf(h.state), h.since, [...h.pets.keys()]]) }, player);
     }
   }
 }
@@ -132,7 +178,14 @@ function hogsIn(adventure: Adventure): Hogs {
 /** The hogs of a world, for other features and tests. */
 export const allHogs = (adventure: Adventure): readonly Hog[] => hogsIn(adventure).all;
 
+/** Puts one more next to someone, with the plants there cleared away, for a page made to try them. */
+export const bringHog = (adventure: Adventure, { x, z }: { x: number; z: number }) => {
+  for (const s of [-1, 1]) adventure.clearGround(x + s, z - s);
+  for (let i = 0; i < 16; i++) { const a = 2.3 + i * 0.39, spot = { x: x + Math.sin(a) * 1.4, z: z + Math.cos(a) * 1.4 }; if (adventure.land.isFree(spot.x, spot.z, HOG.radius)) { hogsIn(adventure).begin(spot, a + Math.PI); return; } }
+};
+
 export const hogs: Feature = {
   step(adventure) { hogsIn(adventure).step(); },
   joined(adventure, player) { hogsIn(adventure).joined(player); },
+  ask(adventure, player, { pet }) { if (typeof pet === 'number') hogsIn(adventure).pet(player, pet); },
 };

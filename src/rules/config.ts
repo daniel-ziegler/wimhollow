@@ -3,15 +3,14 @@
 /** One simulation step. Every movement input covers exactly one step. */
 export const STEP_MS = 50;
 export const WALK_SPEED = 4.4; // tiles per second
-/** Everyone's dash. steps: how far each step of it goes, in tiles, so it starts fast and eases out. */
+/** A dash. How often someone can dash is up to their boots, in items.ts. steps: how far each step of it goes, in tiles, so it starts fast and eases out. */
 export const DASH = {
-  charges: 1,
-  /** Milliseconds until a charge is back. */
-  recharge: 4000,
   steps: [0.8, 0.7, 0.6, 0.4],
   /** For this many steps nothing can hurt you. None for now: it may become an upgrade. */
   dodge: 0,
 } as const;
+/** How much of their speed people keep in a puddle of honey. A dash goes right through. */
+export const STICKY = 0.5;
 export const PLAYER_RADIUS = 0.28; // tiles
 
 /** How far from the edge people can wade into water, in tiles, and how much slower they walk that far in. */

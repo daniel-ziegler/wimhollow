@@ -43,7 +43,7 @@ export function tryRaid(adventure: Adventure, player: Player) {
   made.push(adventure.add('storage_chest', x, z - 0.8, { branch: 12, stone: 8, glow_gem: 3 }));
   built.set(adventure, made);
   adventure.moveTo(player, x, z + 2.5);
-  const { builders_wand, branch = 0 } = adventure.bag(player);
-  adventure.give(player, { ...(!builders_wand && { builders_wand: 1 }), ...(branch < 20 && { branch: 20 - branch }) });
+  const { builders_wand, leather_boots, branch = 0 } = adventure.bag(player);
+  adventure.give(player, { ...(!builders_wand && { builders_wand: 1 }), ...(!leather_boots && { leather_boots: 1 }), ...(branch < 20 && { branch: 20 - branch }) });
   restart(adventure, wall, SECONDS);
 }

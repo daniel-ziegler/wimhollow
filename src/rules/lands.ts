@@ -1,20 +1,26 @@
 // Which worlds exist, and the land each one is made of.
 import { forest } from './forest';
-import { withHollow } from './hollow';
+import { withClearing } from './grove-land';
+import { FAR, NEAR, withHollow } from './hollow';
 import { valley, type WorldMap } from './map';
+import { wider } from './wider-land';
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
   'valley-1': valley,
   'forest-1': () => forest(20261225),
   /** The same forest with the Mushroom Hollow south-east of the start. */
-  'forest-2': () => withHollow(forest(20261225)),
+  'forest-2': () => withHollow(forest(20261225), NEAR),
+  /** That forest with a clearing among dense trees, where the last fence garden lies. */
+  'forest-3': () => withClearing(withHollow(forest(20261225), NEAR)),
+  /** More forest to the south and east, with the Mushroom Hollow out there, a walk from the start and well inside the edges. */
+  'forest-4': () => withHollow(wider(withClearing(forest(20261225)), 184), FAR),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-2', hollow: 'forest-2' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-3', hollow: 'forest-3' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'prototype' satisfies WorldName;
