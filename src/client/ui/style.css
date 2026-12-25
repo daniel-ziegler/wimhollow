@@ -48,6 +48,8 @@ body.at-garden .over { display: none; }
 @media (pointer: fine) { .over.fight { pointer-events: none; } }
 /* A mouse needs less room than a finger, and then it hides less of you. */
 @media (pointer: fine) { .over { min-height: 2.4rem; padding: .15rem 1rem; } }
+/* Something optional, about to go away by itself. */
+.over.fade { opacity: 0; transition: opacity .4s; }
 @keyframes over-in { from { opacity: 0; } }
 #side { position: absolute; top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); left: max(.8rem, env(safe-area-inset-left)); display: grid; justify-items: start; gap: .5rem; pointer-events: none; }
 #side > * { pointer-events: auto; }
