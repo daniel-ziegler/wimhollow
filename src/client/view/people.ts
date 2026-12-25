@@ -6,7 +6,6 @@ import { inkFill, inkFlash, inkGhost, inkGlow, inkLine, marks, PERSON, shadow, S
 import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS, INK } from './palette';
 import { bare, join, part, put } from './shapes';
-import { swordLook } from './thorn-sword';
 
 const PARTS = ['left', 'right', 'body', 'tail', 'armL', 'armR', 'head'] as const;
 type Part = (typeof PARTS)[number];
@@ -143,8 +142,7 @@ export class PeopleView {
   }
   /** Puts a weapon on someone's back, or takes it away. */
   private hold(figure: Figure, item: ItemId | null) {
-    if ((figure.held?.item ?? null) === item && (figure as { look?: number }).look === swordLook.now) return;
-    if ((figure as { look?: number }).look !== swordLook.now) { (figure as { look?: number }).look = swordLook.now; this.items.clear(); }
+    if ((figure.held?.item ?? null) === item) return;
     if (figure.held) { figure.up.remove(figure.held.joint, figure.held.back); for (const paint of figure.held.paints) paint.dispose(); }
     figure.held = null;
     const shape = item && (this.items.get(item) ?? fittedItem(item));
@@ -218,7 +216,6 @@ export class PeopleView {
       figure.flash.uniforms.uFlash!.value = person.flash;
       for (const over of figure.flashes) over.visible = person.flash > 0.01;
       this.hold(figure, person.holds);
-      if (person.id === you) (swordLook as { drawn?: number }).drawn = person.drawn;
       this.carry(figure, person.hand === person.holds ? null : person.hand);
       this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn);
       this.at.set(x, 1.5, z).project(camera);

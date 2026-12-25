@@ -31,7 +31,7 @@ const mushroom = (x: number, z: number, tall: number, wide: number, lean: number
 /** The leather sheath that a sword is worn in, tied with twine. It fits a sword standing in the same place. */
 export function sheath(): THREE.BufferGeometry {
   const flat = (top: number, bottom: number, from: number, to: number, color: number) => part(put(new THREE.CylinderGeometry(top, bottom, to - from, 14), [0, (from + to) / 2, 0], [0, 0, 0], [1, 1, 0.42]), color);
-  return join([flat(0.095, 0.165, 0.46, 1.22, woods[1]), flat(0.18, 0.18, 0.42, 0.49, woods[2]), flat(0.15, 0.16, 0.66, 0.69, 0xe6d9ba), flat(0.145, 0.155, 0.72, 0.75, 0xe6d9ba), flat(0.04, 0.104, 1.17, 1.3, woods[0])]);
+  return join([flat(0.095, 0.16, 0.56, 1.22, woods[1]), flat(0.17, 0.175, 0.53, 0.59, woods[2]), flat(0.15, 0.16, 0.66, 0.69, 0xe6d9ba), flat(0.145, 0.155, 0.72, 0.75, 0xe6d9ba), flat(0.04, 0.104, 1.17, 1.3, woods[0])]);
 }
 
 /** A pair of soft boots with turned-down cuffs, side by side. */
