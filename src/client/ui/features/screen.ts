@@ -79,6 +79,11 @@ export interface Screen {
 /** Builds your elements once and adds them to #hud or #side. Your styles go in a .css file next to yours, imported there. */
 export type StartScreen = (app: App) => Screen;
 
+/** For keys that do what a mouse button does: whether something is open that a click wouldn't get past, a puzzle or the big map. */
+export const clickless = (): boolean => document.body.classList.contains('at-garden') || document.querySelector('#map.big') !== null;
+/** Where such a key aims: at the mouse while you look at it, and otherwise null, for whatever is near. */
+export const keyAim = (app: App) => (app.game.face === null ? null : app.pointer);
+
 /** Dev mode, for the people who make the game: add ?dev to the address. It only decides what is shown here, not what the rules allow. */
 export const DEV = new URLSearchParams(__TRY__ || location.search).has('dev');
 
