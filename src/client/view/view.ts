@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
@@ -47,13 +48,14 @@ export class View {
   private map: WorldMap | null = null;
   /** How far you are in the Mushroom Hollow, from 0 to 1. It follows slowly, so that the light doesn't jump at its edge. */
   private inHollow: number | null = null;
+  private readonly edges = new Edges();
   private sharpness = 1;
   private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
   private height = 1;
 
   constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, land: Land) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
@@ -120,6 +122,8 @@ export class View {
   /** Moves the picture a little for a moment, in tiles, such as when a hit lands. */
   readonly nudge = { x: 0, z: 0 };
 
+  /** How many tiles of height are in view. */
+  get zoomed() { return this.tall; }
   zoom(factor: number) { this.tall = Math.min(22, Math.max(7, this.tall * factor)); this.aim(); }
 
   private aim() {
@@ -205,6 +209,7 @@ export class View {
     this.scene.updateMatrixWorld();
     cullBatches(this.scene, this.camera);
     this.renderer.render(this.scene, this.camera);
+    this.edges.smooth(this.renderer);
     this.tall = tall;
   }
 }

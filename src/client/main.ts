@@ -17,6 +17,7 @@ import { Lab } from './ui/lab';
 import { SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { Meter } from './speed';
+import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
 import type { ForestSettings } from './view/forest/style';
 import { keepTime } from './view/sky';
 import { View } from './view/view';
@@ -45,6 +46,13 @@ if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(ti
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
 const mouse = new Mouse();
+/** Short breaks, as after an update, are only mentioned when they last longer than this. */
+const PATIENCE_MS = 2500;
+let complaint = 0;
+/** The page is about to load itself again, right after the next picture. */
+let reloading = false;
+/** How many pictures of the world this page has drawn since you came in, until the one it began with is taken away. */
+let drawn = 0;
 let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: number } | null = null;
 
 const game = new Game(WORLDS[world], message => connection?.send(message) ?? false);
@@ -73,19 +81,21 @@ if (alone) {
   };
   if (hot?.ready) hot.ready(start); else start(null);
 } else {
+  const zoom = zoomBefore();
+  if (zoom) view.zoom(zoom / view.zoomed);
   const door = new Door(name => {
     hud.show(true);
     hud.notice('Walking in…', true);
     connection = new Connection(world, name, {
       message: receive,
-      waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
+      waiting: () => { online = false; complaint ||= window.setTimeout(() => { liftPicture(); hud.notice('Lost the connection. Trying again…', true); }, PATIENCE_MS); },
       ended: why => {
-        online = false; connection = null;
+        online = false; connection = null; calm(); liftPicture();
         // A new page, so that nothing of the old world is left on it.
         if (why === 'fresh') { sessionStorage.setItem('was-reset', 'yes'); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
         hud.show(false); void door.open(ENDINGS[why]);
       },
-    });
+    }, () => (game.me ? game.position : null));
   });
   void door.open();
 }
@@ -94,7 +104,7 @@ function receive(message: ServerMessage) {
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
-    case 'welcome': if (!alone) void reloadIfUpdated(); online = true; hud.notice(resetNotice()); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
+    case 'welcome': calm(); if (!alone) void reloadIfUpdated(); online = true; hud.notice(resetNotice()); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
     case 'left': listPeople(); break;
     case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;
@@ -106,20 +116,23 @@ function receive(message: ServerMessage) {
     case 'tick': case 'bag': case 'learned': case 'news': break;
   }
 }
+function calm() { clearTimeout(complaint); complaint = 0; }
 /** What to say to someone whose world was just reset, once. */
 function resetNotice() {
   if (alone || sessionStorage.getItem('was-reset') === null) return '';
   sessionStorage.removeItem('was-reset');
   return WAS_RESET;
 }
-/** After an update everyone reconnects, still running the old page. Fetch the new one, once. */
+/** After an update everyone reconnects, still running the old page. Fetch the new one while they play on, then change to it, once. */
 async function reloadIfUpdated() {
   try {
     const { build } = (await (await fetch('/version.json', { cache: 'no-store' })).json()) as { build: string };
     if (build === __BUILD__ || sessionStorage.getItem('reloaded-for') === build) return;
+    for (let tries = 0; tries < 5 && !(await fetchPage(build)); tries++) await new Promise(done => setTimeout(done, 1500));
     sessionStorage.setItem('reloaded-for', build);
-    sessionStorage.setItem('walk-back-in', 'yes');
-    location.reload();
+    reloading = true;
+    // Nothing is drawn while the page is out of sight.
+    if (document.hidden) reloadBehindPicture(canvas, view.zoomed);
   } catch { /* offline again: the next connection will check */ }
 }
 function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
@@ -195,6 +208,8 @@ view.renderer.setAnimationLoop(() => {
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
   }
   view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online) ?? lab?.frame(now, elapsed));
+  if (online && drawn < 3 && ++drawn === 3) liftPicture();
+  if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();
   speed.frame(now);
 });
