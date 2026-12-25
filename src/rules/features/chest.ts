@@ -20,6 +20,8 @@ const KEY = 'chest:key';
 /** Opens it for good, whatever locked it, and teaches everyone its recipe. */
 export function openChest(adventure: Adventure, chest: Thing) {
   if (!chest.state.open) adventure.change(chest, { open: true, lock: '' });
+  // The first chest also brings everyone a workbench, see crafting.ts. Its recipe comes first, and so does its card.
+  if (chest.state.recipe === 'builders_wand') adventure.learn('workbench');
   if (isRecipeId(chest.state.recipe)) adventure.learn(chest.state.recipe);
 }
 

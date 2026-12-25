@@ -4,7 +4,7 @@ import { CHUNK } from '../../../rules/forest';
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
 import { INK_VALUES } from '../ink';
 import { MOST_MOONS, SKY, SKY_GLSL } from '../sky';
-import { FIRST_LYING, MOST_PEOPLE, PLANTS, SIZES } from './plants';
+import { FIRST_LYING, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { STYLE } from './style';
 
@@ -61,6 +61,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
     uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uLeafSize: { value: 1 },
     /** Everyone nearby: grass leans away from them, and each has a small shadow. */
     uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector2(1e6, 1e6)) },
+    /** Who lies on the ground: the middle of them, and how flat they lie, from 0 to 1. Plants lie down there, and rise again as they get up. */
+    uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
     /** Rings on the water: where, and how old in seconds. */
     uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector3(0, 0, -1)) },
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
@@ -132,13 +134,15 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false),
 
     plants: make(/* glsl */`
-      in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uPeople[${MOST_PEOPLE}];
+      in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uPeople[${MOST_PEOPLE}]; uniform vec3 uBeds[${MOST_BEDS}];
       out vec2 vUv; flat out vec3 vLeaf, vPetal, vLight; flat out float vSun, vTuft, vShine, vMist; out vec2 vCard;
       /** 1 where a light makes the flowers around it shine. */
       float shining(vec3 p) { if (uDark <= 0.) return 0.; for (int i = 0; i < uLampCount; i++) { if (uLampColors[i].w > .5 && length(p.xz - uLamps[i].xz) < uLamps[i].w*.85) return uDark*uDark; } return 0.; }
       void main() {
         vec3 at = (modelMatrix*vec4(aPlant.x/65535.*${CHUNK}., 0., aPlant.y/65535.*${CHUNK}., 1.)).xyz; int k = int(aPlant.z)/4, petal = int(aPlant.z) - k*4; float r = aPlant.w/65535., r2 = fract(r*37.);
         bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(.78 + .44*r); vLeaf = k == 0 ? turf(at.xz, 0.)*(r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
+        // More room on the side of the camera, where a plant would hide them.
+        for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         float clear = 1.; vec2 lean = WIND*(.02 + gust(at.xz)*.14 + .03*sin(uTime*2.3 + r*6.3 + at.x));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) { vec2 d = at.xz - uPeople[i]; float l = length(d); lean += d/max(l, .1)*smoothstep(.75, .15, l)*.55; clear = min(clear, smoothstep(.7, 1.2, l)); }
         vec3 w = at + uRight*position.x*size.x*(r2 < .5 ? -1. : 1.) + normalize(vec3(0., 1., 0.) + uUp*.35)*up*size.y + vec3(lean.x, 0., lean.y)*up*up*size.y;

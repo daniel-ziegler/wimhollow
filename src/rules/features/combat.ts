@@ -217,6 +217,12 @@ class Fight {
     return true;
   }
 
+  /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
+  layDown(player: Player, sleep: number, calm: number) {
+    const { now } = this.adventure, hero = this.hero(player);
+    hero.free = now + sleep; hero.safeUntil = now + sleep + calm; hero.move = -1; hero.blow = null; hero.bites = [];
+  }
+
   /** pull: how far their browser pulls them with it, along x and z. Those steps are still on their way. */
   punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0]) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
@@ -336,6 +342,8 @@ export const hurtPlayer = (adventure: Adventure, player: Player, damage: number,
 export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
 /** Whether someone is knocked out, so that enemies leave them alone. */
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
+/** Someone falls asleep on the ground, and enemies leave them alone. */
+export const layDown = (adventure: Adventure, player: Player, sleep: number, calm: number) => { fightIn(adventure).layDown(player, sleep, calm); };
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };
