@@ -32,10 +32,11 @@ export interface Kind {
   overWalls?: boolean;
   /**
    * How many wander the forest for one person. Each other person adds `more`. nearest and farthest are from where people
-   * start, and fromPeople is how far from anyone it grows. hollow: it lives in the Mushroom Hollow instead, and nearest and
-   * farthest are from its middle. null: only where something calls it.
+   * start, and fromPeople is how far from anyone it grows. null: only where something calls it.
    */
-  forest: { wild: number; more: number; nearest: number; farthest: number; fromPeople: number; hollow?: true } | null;
+  forest: { wild: number; more: number; nearest: number; farthest: number; fromPeople: number } | null;
+  /** The same for the Mushroom Hollow, wherever the land has one. */
+  hollow?: { wild: number; more: number; fromPeople: number };
   /**
    * Behavior of its own. Called on every step while it isn't growing, hurt or dead. Return true when it has done its step,
    * or false to let it do what every kind does in this state. So a kind can change one state and leave the rest.

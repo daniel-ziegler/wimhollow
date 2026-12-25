@@ -1,5 +1,5 @@
 // The fence puzzles: draw a fence through a garden beside the road, so that no mouse can reach a seed.
-// Two small gardens teach it, one after the other. Finishing the third opens the chest, which teaches the builder's wand, and the sword with it.
+// Two small gardens teach it, one after the other. Finishing the third opens the chest, which teaches the builder's wand.
 // Everyone sees the same fences. See puzzle-board.ts for the rules of a fence.
 import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
@@ -24,8 +24,6 @@ function handsOf(adventure: Adventure) {
 const thingOf = (adventure: Adventure, { id }: Garden): Thing | undefined => adventure.thingsOf('garden').find(t => t.state.board === id);
 /** The chest that the last garden locks. */
 const chestOf = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.lock === 'garden');
-/** What the last garden teaches besides the recipe in its chest. The chest keeps the wand: walls need it, the raid needs walls, and the key needs the raid. */
-const teachMore = (adventure: Adventure) => { adventure.learn('thorn_sword'); };
 /** Whether every garden before this one is solved. */
 const isOpen = (adventure: Adventure, garden: Garden) => GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved);
 
@@ -111,8 +109,6 @@ export const puzzle: Feature = {
       const thing = thingOf(adventure, garden);
       if (thing?.x !== garden.x || thing.z !== garden.z) lay(adventure, garden, thing);
     }
-    // Solved before it taught the sword.
-    if (GARDENS.some(g => g.chest && thingOf(adventure, g)?.state.solved)) teachMore(adventure);
     if (adventure.recall('puzzle:brambles') !== PLANTED) plant(adventure);
     const opening = new Map<string, { began: number; tiles: number }>();
     allOpening.set(adventure, opening);
@@ -158,6 +154,6 @@ export const puzzle: Feature = {
     if (text !== thing.state.fence) adventure.change(thing, { fence: text, solved });
     else if (!wrong) show(adventure, garden, thing);
     if (solved && !garden.chest) allOpening.get(adventure)?.set(garden.id, { began: adventure.now, tiles: 0 });
-    if (solved && garden.chest) { const chest = chestOf(adventure); if (chest) openChest(adventure, chest); teachMore(adventure); }
+    if (solved && garden.chest) { const chest = chestOf(adventure); if (chest) openChest(adventure, chest); }
   },
 };

@@ -34,7 +34,7 @@ export const WHIRLIGILL: Kind = {
   // It spins in `rush`, and flies in `slash`. It doesn't jump, so `leap` and `bite` are 0.
   range: WHIRL.from, wind: 540, lock: 150, pounce: 0, leap: 0, tired: 1250, bite: 0, damage: 15,
   hurt: 380, dead: 600, temper: Infinity, madPush: 0, killPush: 9, together: 2, tufts: false,
-  forest: { hollow: true, wild: 4, more: 0.5, nearest: 4, farthest: 19, fromPeople: 9 },
+  forest: null, hollow: { wild: 4, more: 0.5, fromPeople: 9 },
   struck: (imp, angle, was) => {
     const { memory } = imp;
     if (was === 'rush') {
