@@ -11,7 +11,7 @@ const line = (paths: string, width: number) => `<svg viewBox="0 0 48 48" aria-hi
 const CROSS = line('<path d="m9 9 30 30M39 9 9 39"/>', 7), TICK = line('<path d="m8 26 11 11L40 11"/>', 8);
 const HAMMER = line('<path d="M10 8h20l8 7v5H10Z" fill="#7d748f"/><path d="M20 21h8v22h-8Z" fill="#dba468"/>', 4);
 /** Empty pockets are drawn up to this many. */
-const POCKETS = 6;
+const POCKETS = 15;
 /** The slider marks each amount with a dot, up to this many. */
 const MOST_DOTS = 12;
 const TOAST_MS = 2600, ANSWER_MS = 4000;

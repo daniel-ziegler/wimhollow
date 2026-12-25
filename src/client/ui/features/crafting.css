@@ -4,12 +4,12 @@
 #bench .belt { flex: none; }
 #bench .page { container-type: size; --all: calc(424 + 57 * var(--rows, 4)); --art: var(--p); gap: calc(40 * var(--p)); padding-right: calc(58 * var(--p)); padding-bottom: calc(26 * var(--p)); }
 #bench section { position: relative; min-height: 0; container-type: inline-size; }
-#bench .recipes .pockets { --p: min(var(--art), 100cqw / 1010); }
-#bench .recipes .pockets { grid-template-columns: repeat(3, minmax(0, calc(316 * var(--p)))); justify-content: space-between; }
-#bench .recipes .pockets { padding-bottom: calc(10 * var(--p)); }
-#bench .recipes .pocket { height: max(276 * var(--p), 88px); }
-#bench .recipes .pocket > :is(img, .no-picture) { width: max(176 * var(--p), 46px); height: max(176 * var(--p), 46px); }
-#bench .recipes .pocket > span:not(.no-picture) { bottom: calc(22 * var(--p)); font-size: max(28 * var(--p), .68rem); }
+/* As small as the bag's item pockets, and as close together. */
+#bench .recipes .pockets { --size: max(184 * var(--p), 84px); grid-template-columns: repeat(auto-fill, var(--size)); gap: calc(18 * var(--p)); padding-top: calc(18 * var(--p)); }
+#bench .recipes .pocket { height: var(--size); border-radius: calc(26 * var(--p)) calc(26 * var(--p)) calc(46 * var(--p)) calc(46 * var(--p)); }
+#bench .recipes .pocket::after { border-radius: calc(4 * var(--p)) calc(4 * var(--p)) calc(36 * var(--p)) calc(36 * var(--p)); }
+#bench .recipes .pocket > :is(img, .no-picture) { top: calc(24 * var(--p)); width: max(112 * var(--p), 46px); height: max(112 * var(--p), 46px); }
+#bench .recipes .pocket > span:not(.no-picture) { bottom: calc(16 * var(--p)); font-size: max(19 * var(--p), .66rem); }
 #bench .recipes .pockets > p { grid-column: 1 / -1; font-size: max(26 * var(--p), .95rem); color: var(--t3); }
 /* Recipes you have enough for are lit. The others stay as in the bag. */
 #bench .recipes .pocket.ready { background: var(--t1); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--t2), inset 0 calc(20 * var(--p)) 0 var(--ink); }
