@@ -20,9 +20,10 @@ float over(float v, float at) { float a = fwidth(v)*.7 + 1e-5; return smoothstep
 float sun(vec2 p) { vec4 g = texture(uMap, (p - uMapBox.xy)*uMapBox.zw); return smoothstep(.4, .46, g.r + (ns(p*5.) - .5)*.18); }`;
 
 const flowing = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, uTime: TIME }, side: THREE.DoubleSide, ...marks(SOLID),
-  vertexShader: `in vec4 aFlow; in vec3 aMore; in float aRock; out vec4 vFlow; out vec3 vAt, vMore; out float vRock; void main() { vRock = aRock; vAt = position; vFlow = aFlow; vMore = aMore; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
+  vertexShader: `in vec4 aFlow; in vec3 aMore; in vec4 aRock; out vec4 vFlow, vRock; out vec3 vAt, vMore; void main() { vRock = aRock; vAt = position; vFlow = aFlow; vMore = aMore; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
+  // vRock: how far to a rock, how much the water runs straight at it, foam it sheds, how sheltered the water is behind it.
   // vFlow: how many seconds the water took to get here, across, how steep, foam. vMore: how far to the edge, how far to where it starts, how far past where it lands.
-  fragmentShader: `${GRAIN_GLSL}${HEAD} in vec4 vFlow; in vec3 vAt, vMore; out vec4 o; in float vRock;
+  fragmentShader: `${GRAIN_GLSL}${HEAD} in vec4 vFlow; in vec3 vAt, vMore; in vec4 vRock; out vec4 o;
 void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), foam = vFlow.w;
   float run = s - uTime, side = sign(t)*7., m = vMore.y;
   // The banks stand still. Only the water between them moves.
@@ -31,17 +32,23 @@ void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), fo
   if (m < .1 + .35*ns(vec2(t*4., 2.))) discard;
   if (vMore.z > .16) discard;
   // Long strands along the way it runs, which part around rocks and join again below them.
-  float bend = (ns(vec2(t*1.3, m*.5 + 3.)) - .5)*.3, a = ns(vec2((t + bend)*6., run*.7)), b = ns(vec2((t + bend)*13., run*1.1 + 20.)), strand = a*.6 + b*.4;
+  float bend = (ns(vec2(t*1.3, m*.5 + 3.)) - .5)*.12, a = ns(vec2((t + bend)*6., run*.7)), b = ns(vec2((t + bend)*13., run*1.1 + 20.)), strand = a*.6 + b*.4;
   float shallow = .27 + (ns(vec2(m*1.1, side + 9.)) - .5)*.16;
   vec3 calm = mix(uShallow, uMiddle, over(edge, shallow)); calm = mix(calm, uMiddle*.86, over(edge, shallow + .34));
-  float glint = ns(vec2((t + bend)*8., run*.42))*.7 + ns(vec2((t + bend)*17., run*.9 + 50.))*.3; calm = mix(calm, uShallow, over(glint, .62)*.8); calm = mix(calm, uGlint, over(glint, .71));
-  vec3 fall = mix(uMiddle*1.1, uShallow*1.06, over(strand, .36)); fall = mix(fall, uGlint, over(strand, .5 - uPale)); fall = mix(fall, uWhite, over(strand, .62 - uPale*1.3));
+  // Open water is smooth: broad, soft changes of tone that drift along, and now and then a small glint.
+  float swell = ns(vec2((t + bend)*3.6, run*.9))*.65 + ns(vec2((t + bend)*8., run*1.9 + 50.))*.35; calm = mix(calm, mix(uMiddle, uShallow, .55), over(swell, .6)); calm = mix(calm, uShallow, over(swell, .72)*.8);
+  calm = mix(calm, uMiddle*.86, vRock.w*over(vRock.w + (a - .5)*.5, .5));
+  // Falling water is a clear sheet that only opens up in a few places.
+  vec3 fall = mix(uMiddle*1.02, mix(uMiddle, uShallow, .6), over(strand, .4)); fall = mix(fall, uShallow*1.05, over(strand, .56 - uPale)); fall = mix(fall, uGlint, over(strand, .73 - uPale));
   float falls = over(steep + (b - .5)*.3, .38); vec3 color = mix(calm, fall, falls);
   // The shadow of the bank, and beside it a thin line of light that breaks up as the water passes.
-  float lap = abs(edge - .15 - .012*sin(m*5. - uTime*2.)); color = mix(color, uGlint, (1. - over(lap, .016))*over(ns(vec2(run*1.7, side)), .36)); color = mix(color, uDeep*.8, (1. - over(edge, .085))*(1. - falls)); color = mix(color, uGlint, (1. - over(edge, .1))*falls);
-  // White water where it lands on a ledge and where it runs against a rock.
-  float churn = (ns(vec2(t*8., run*3.6)) - .5)*.62 + (ns(vec2(t*19. + uTime*.8, run*8.)) - .5)*.3, f = foam + churn + (strand - .5)*.3; color = mix(color, uGlint, over(f, .38)); color = mix(color, uWhite, over(f, .58));
-  float wake = vRock + churn*.2; color = mix(color, uGlint, 1. - over(wake, .15)); color = mix(color, uWhite, 1. - over(wake, .085));
+  float lap = abs(edge - .15 - .012*sin(m*5. - uTime*2.)); color = mix(color, uGlint, (1. - over(lap, .016))*over(ns(vec2(run*1.7, side)), .36)); color = mix(color, uDeep*.8, (1. - over(edge, .085))*(1. - falls)); color = mix(color, uGlint, (1. - over(edge + (b - .5)*.08, .085))*falls);
+  // White only where the water hits something: a ledge, the pond, or the side of a rock that it runs into.
+  float churn = (ns(vec2(t*8., run*3.6)) - .5)*.62 + (ns(vec2(t*19. + uTime*.8, run*8.)) - .5)*.3, f = foam + (churn + (strand - .5)*.3)*smoothstep(.02, .3, foam); color = mix(color, uGlint, over(f, .36)); color = mix(color, uWhite, over(f, .54));
+  // Against a rock it piles up in a cushion that swells and sinks. Along the sides only a thin line is left.
+  float beat = .8 + .2*sin(uTime*3.1 + t*9.) + churn*.5, hit = vRock.y, wide = mix(.03, .25, hit)*beat; color = mix(color, uGlint, 1. - over(vRock.x, wide)); color = mix(color, uWhite, (1. - over(vRock.x, wide*.66))*step(.12, hit));
+  // What it sheds trails off both sides, breaks up and closes behind the rock.
+  float trail = vRock.z*(1. - .75*falls), shed = trail + churn*.75*smoothstep(.0, .3, trail); color = mix(color, uGlint, over(shed, .5)); color = mix(color, uWhite, over(shed, .74));
   vec3 lit = mix(vec3(.62, .77, .88), vec3(1.05), sun(vAt.xz));
   o = vec4(screen(inMist(inLight(color*lit, lightOn(vAt)), mistOn(vAt))), 1.); }` });
 
@@ -49,29 +56,46 @@ void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), fo
 const RING = [0, .05, .1, .15, .2, .28, .38, .5].flatMap(d => Array.from({ length: d ? 12 : 1 }, (_, i) => [i / 12 * 6.283, d]));
 export function stream({ points, at, un, ground, rocks, wide = 40, pull = 13 , start = 0, soft = 1.8 }) {
   const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'centripetal'), long = curve.getLength(), rows = Math.ceil(long / .045), line = curve.getSpacedPoints(rows);
-  const pos = [], flow = [], more = [], index = [], landed = [], hits = [], stones = [], n = wide + 1, ys = Array(n).fill(null), falls = Array(n).fill(0), along = Array(n).fill(0), time = Array(n).fill(0), past = Array(n).fill(0), fresh = Array(n).fill(0), last = Array(n);
+  const pos = [], flow = [], more = [], index = [], landed = [], hits = [], stones = [], n = wide + 1, ys = Array(n).fill(null), falls = Array(n).fill(0), along = Array(n).fill(0), time = Array(n).fill(0), hold = [], past = Array(n).fill(0), fresh = Array(n).fill(0), last = Array(n);
   for (let i = 0; i <= rows; i++) { const p = line[i], a = line[Math.max(0, i - 2)], b = line[Math.min(rows, i + 2)], l = Math.hypot(b.x - a.x, b.y - a.y), nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
     for (let j = 0; j < n; j++) { const t = (j / wide * 2 - 1) * p.z, q = at(p.x + nx * t, p.y + ny * t), land = ground(q.x, q.z), step = last[j] ? Math.hypot(q.x - last[j].x, q.z - last[j].z) : 0;
       let y = ys[j], foam = 0; const near = rocks.filter(r => Math.hypot(r.o.x - q.x, r.o.z - q.z) < Math.max(r.o.size[0], r.o.size[2]) * 1.25);
       let floor = land + .03, poke = 0, lift = .15; for (const r of near) { const h = r.top(q.x, q.z); if (h === null) continue; if (r.o.sill && (y === null || h < y + .45)) { floor = Math.max(floor, h + .035); lift = 1.6; } else if (y !== null && h > y) poke = 1; }
       if (y === null) y = floor; else { const free = y - falls[j] * step; falls[j] += pull * step;
-        if (free <= floor) { const slope = Math.max(0, (y - floor) / Math.max(step, 1e-4)); if (falls[j] > soft && slope < 1.3) { fresh[j] = Math.min(1, falls[j] / (soft * 2.5)); if (y > .2 && fresh[j] > .45) hits.push({ x: q.x, y: floor, z: q.z, hard: fresh[j] }); } falls[j] = Math.min(falls[j], Math.min(slope, 1.1)); along[j] += Math.hypot(step, y - floor); y = Math.min(floor, y + step * lift); } else { along[j] += Math.hypot(step, y - free); y = free; } }
+        if (free <= floor) { const slope = Math.max(0, (y - floor) / Math.max(step, 1e-4)); if (falls[j] > soft && slope < 1.3) { fresh[j] = Math.min(1, falls[j] / (soft * 2.5)); if (y > .2 && fresh[j] > .45 && p.z - Math.abs(t) > .16) hits.push({ o: i * n + j, x: q.x, y: floor, z: q.z, hard: fresh[j] }); } falls[j] = Math.min(falls[j], Math.min(slope, 1.1)); along[j] += Math.hypot(step, y - floor); y = Math.min(floor, y + step * lift); } else { along[j] += Math.hypot(step, y - free); y = free; } }
       time[j] += Math.hypot(step, (ys[j] ?? y) - y) / (.85 + Math.min(2.6, 1.3 * Math.max(0, (ys[j] ?? y) - y) / Math.max(step, .01)));
       foam = fresh[j]; fresh[j] = Math.max(0, fresh[j] - step * 3.2);
       if (y < .05 && i > 5) { if (past[j] === 0) landed.push({ x: q.x, z: q.z, hard: Math.min(1, .35 + foam) }); past[j] += step; }
       const drop = ys[j] === null ? 0 : (ys[j] - y) / Math.max(step, .01); ys[j] = y; last[j] = q;
       pos.push(q.x, y, q.z); 
-      // Strands go around a rock like a stream does, and close again behind it.
-      let bent = t, rocky = .6; for (const r of near) { if (r.o.sill) continue; const [ru, rv] = un(r.o.x, r.o.z), across = (p.x + nx * t - ru) * nx + (p.y + ny * t - rv) * ny, far = Math.hypot(p.x + nx * t - ru, p.y + ny * t - rv), size = r.o.size[0] * .85; bent -= across * .5 * Math.min(1, (size / Math.max(far, .01)) ** 2); }
-      for (const r of rocks) { if (r.o.sill || Math.hypot(r.o.x - q.x, r.o.z - q.z) > r.o.size[0] + .75) continue; for (const [k, d] of RING) { if (d >= rocky) continue; const h = r.top(q.x + Math.cos(k) * d, q.z + Math.sin(k) * d); if (h !== null && h > y - .02) rocky = d; } } stones.push(rocky);
-      flow.push(time[j], bent, Math.min(1, drop / 2.4), foam * .75); more.push(p.z - Math.abs(t), i / rows * long - start, past[j]);
+      let rocky = .6, hit = 0, inside = -1; const down = at(b.x, b.y), up = at(a.x, a.y), dl = Math.hypot(down.x - up.x, down.z - up.z) || 1, dx = (down.x - up.x) / dl, dz = (down.z - up.z) / dl;
+      rocks.forEach((r, which) => { if (r.o.sill || Math.hypot(r.o.x - q.x, r.o.z - q.z) > r.o.size[0] + .75) return;
+        for (const [k, d] of RING) { if (d >= rocky) continue; const h = r.top(q.x + Math.cos(k) * d, q.z + Math.sin(k) * d); if (h !== null && h > y - .02) { rocky = d; if (!d) inside = which; const wx = r.o.x - q.x, wz = r.o.z - q.z, l_ = Math.hypot(wx, wz) || 1; hit = Math.max(0, (wx * dx + wz * dz) / l_); } } });
+      hold.push(inside); stones.push(rocky, hit, 0, 0);
+      flow.push(time[j], t, Math.min(1, drop / 2.4), foam * .75); more.push(p.z - Math.abs(t), i / rows * long - start, past[j]);
       if (i && j) { const k = i * n + j; index.push(k, k - 1, k - n, k - 1, k - n - 1, k - n); } } }
+  // The water parts around every rock and closes again behind it: each strand keeps the same share of the stream, as in a real one.
+  const share = hold.map((_, o) => o % n / wide * 2 - 1), fixed = hold.map((_, o) => o % n === 0 || o % n === wide), mean = line.reduce((sum, p) => sum + p.z, 0) / line.length, shape = rocks.map(() => ({ from: 1e9, to: -1, left: 1e9, right: -1, side: 0 }));
+  hold.forEach((r, o) => { if (r < 0) return; const s = shape[r], i = Math.floor(o / n), j = o % n; s.from = Math.min(s.from, i); s.to = Math.max(s.to, i); s.left = Math.min(s.left, j); s.right = Math.max(s.right, j); });
+  hold.forEach((r, o) => { if (r < 0) return; const s = shape[r]; share[o] = s.left < 2 ? -1 : s.right > wide - 2 ? 1 : (s.left + s.right) / wide - 1; fixed[o] = true; });
+  for (let turn = 0; turn < 260; turn++) for (let i = 0; i <= rows; i++) { const c = (2 * line[i].z / wide / .045) ** 2; for (let j = 1; j < wide; j++) { const o = i * n + j; if (fixed[o]) continue; const up = share[i ? o - n : o], down = share[i < rows ? o + n : o]; share[o] += 1.7 * ((share[o - 1] + share[o + 1] + c * (up + down)) / (2 + 2 * c) - share[o]); } }
+  // Foam trails from both sides of a rock and meets behind it. In between lies sheltered water.
+  const step = long / rows; for (const s of shape) { if (s.to < 0 || s.right - s.left < 3) continue; const mid = (s.left + s.right) / 2, start_ = Math.round((s.from + s.to) / 2);
+    for (let i = start_; i <= rows; i++) { const cell = 2 * line[i].z / wide, half = (s.right - s.left) / 2 * cell, reach = half * 2.6, gone = (i - s.to) * step / reach; if (gone > 2) break;
+      for (let j = 0; j < n; j++) { const o = (i * n + j) * 4, across = Math.abs(j - mid) * cell, rim = half * Math.sqrt(Math.max(0, 1 - Math.max(0, gone))) + .03, band = .05 + .05 * Math.max(0, Math.min(1, gone)), fade = Math.max(0, gone < 0 ? .55 : .85 - gone * .43);
+        stones[o + 2] = Math.max(stones[o + 2], fade * Math.exp(-(((across - rim) / band) ** 2))); if (gone > 0 && gone < 1) stones[o + 3] = Math.max(stones[o + 3], Math.min(1, Math.max(0, (rim - across) / .1)) * (1 - gone * .5)); } } }
+  // Only where it lands on something level does it turn white. Down a slope it just slides on.
+  const level = hold.map((_, o) => { let sum = 0; for (let k = 1; k <= 7; k++) sum += flow[Math.min(o + k * n, (rows + 1) * n - n + o % n) * 4 + 2]; return Math.max(0, 1 - sum / 7 * 2.4); });
+  level.forEach((l, o) => { flow[o * 4 + 3] *= l; }); const lands = hits.filter(h => level[h.o] > .55);
+  // It turns white a little before it lands, and it swells up in front of a rock.
+  for (let j = 0; j < n; j++) { let near = 0; for (let i = rows; i >= 0; i--) { const o = i * n + j, was = flow[o * 4 + 3]; near = Math.max(was, near - (i < rows ? Math.hypot(step, pos[o * 3 + 1] - pos[(o + n) * 3 + 1]) : 0) * 3.6); flow[o * 4 + 3] = Math.max(was, near * .95); flow[o * 4 + 1] = share[o] * mean;
+    pos[o * 3 + 1] += .09 * stones[o * 4 + 1] * Math.exp(-((stones[o * 4] / .2) ** 2)); } }
   // Side by side strands move together, so the sheet has no jags.
   const g = new THREE.BufferGeometry(), smooth = (list, size, k, times) => { for (let r = 0; r < times; r++) { const old = list.slice(); for (let i = 0; i <= rows; i++) for (let j = 1; j < n - 1; j++) { const o = (i * n + j) * size + k; list[o] = (old[o - size] + old[o] * 2 + old[o + size]) / 4; } } };
-  smooth(stones, 1, 0, 2); smooth(pos, 3, 1, 2); smooth(flow, 4, 0, 5); smooth(flow, 4, 2, 3); smooth(flow, 4, 3, 2); smooth(more, 3, 2, 3);
+  for (const k of [0, 1, 2, 3]) smooth(stones, 4, k, 2); smooth(pos, 3, 1, 2); smooth(flow, 4, 0, 5); smooth(flow, 4, 2, 3); smooth(flow, 4, 3, 2); smooth(more, 3, 2, 3);
   // Landings on the way down, for the foam in a basin.
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(stones, 1)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 4)); g.setAttribute('aMore', new THREE.Float32BufferAttribute(more, 3)); g.setIndex(index);
-  const mesh = new THREE.Mesh(g, flowing); mesh.frustumCulled = false; return { mesh, landed, hits };
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(stones, 4)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 4)); g.setAttribute('aMore', new THREE.Float32BufferAttribute(more, 3)); g.setIndex(index);
+  const mesh = new THREE.Mesh(g, flowing); mesh.frustumCulled = false; return { mesh, landed, hits: lands };
 }
 
 /** Foam, rings and the wet edge of stones on all still water. It reads how far each point is from a stone and from a landing. */
