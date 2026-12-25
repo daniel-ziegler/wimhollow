@@ -1,3 +1,4 @@
+import { isItemId, itemInfo } from '../../rules/items';
 import { thingInfo, useWord, type Thing } from '../../rules/things';
 
 /** The Use button. It shows while you stand next to something that can be used. */
@@ -9,7 +10,7 @@ export class UseButton {
     document.getElementById('hud')!.append(this.button);
   }
   show(thing: Thing | null) {
-    const text = thing ? `${useWord(thing)}: ${thingInfo(thing.kind).name}` : '';
+    const item = thing?.state.item, text = thing ? `${useWord(thing)}: ${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}` : '';
     this.button.hidden = !thing;
     if (thing && this.button.textContent !== text) this.button.textContent = text;
   }

@@ -36,7 +36,7 @@ function joinBeside(name: string, { x, z }: { x: number; z: number }) {
 }
 
 describe('gem seeds', () => {
-  it('lie all around the first chest, on open grass that nothing hides, and out of the gardens', () => {
+  it('lie around the first chest, on open grass and out of the gardens', () => {
     const ada = join('Ada'), seeds = ada.lying('gem_seed'), chest = ada.things.find(t => t.kind === 'chest')!, map = LANDS['forest-1']();
     expect(seeds.length).toBeGreaterThanOrEqual(8);
     expect(seeds.filter(s => Math.hypot(s.x - chest.x, s.z - chest.z) < 4).length).toBeGreaterThanOrEqual(3);
