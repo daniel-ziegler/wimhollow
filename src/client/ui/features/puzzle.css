@@ -1,0 +1,3 @@
+/* At the garden there is nothing to read: only the garden. */
+body.at-garden :is(#side, #tools, #hint, #who, #use, #labels) { opacity: 0; pointer-events: none; visibility: hidden; }
+#side, #tools, #hint, #who, #use, #labels { transition: opacity .3s; }

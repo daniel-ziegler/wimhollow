@@ -3,3 +3,4 @@ declare const __BUILD__: string;
 declare const __TRY__: string;
 /** Only where the page is published as a Claude artifact: carries things over when a new version replaces the page. */
 interface Window { claude?: { hot?: { snapshot(keep: () => unknown): void; ready?(start: (kept: unknown) => void): void } } }
+declare module '*.css';
