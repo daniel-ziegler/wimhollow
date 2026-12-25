@@ -115,6 +115,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Health and weapons:** everyone starts with 100 health, shown as hearts of 20. `hurtPlayer(adventure, player, damage, dir, push)` takes health, and `growHealth(adventure, player)` gives one more heart for good. Which hearts show how much is in `rules/features/health.ts`. Weapons are in `WEAPONS` in `rules/features/combat.ts`: `weaponOf` picks the best one in the bag, so nobody has to hold it. A sword is worn on the back and drawn by itself to swing.
 
+**The pull of an attack:** a blow moves you up to `pull` tiles toward the enemy you aim at, if one is within the weapon's `from` (`WEAPONS`). With no enemy there, nobody moves. It is part of walking: a `Move` with `pull`, limited by `PULL` in `rules/config.ts`. "Attack pull" (`?dev`) has sliders for it.
+
 **The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
 
 **Things that take time:** store when it ends (`until: adventure.now + 60_000`) and look at it in `step`. Time goes on while nobody plays.
