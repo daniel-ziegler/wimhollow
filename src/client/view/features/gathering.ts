@@ -6,6 +6,7 @@ import { isItemId, type ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
 import { pieceAt } from '../../../rules/spots';
 import { Batch } from '../ink';
+import { soilAt } from '../forest/soil';
 import { ITEM_SHAPES } from '../items';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -67,7 +68,7 @@ function live(game: Game): Scene {
         }
         if (pile && state.placed && t < HOP_MS) { places.push(hop(game, x, z, 1 - t / HOP_MS, turn, size)); continue; }
         const wave = bright ? Math.sin(now / 520 + id) : 0;
-        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : 0;
+        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : soilAt(game.land.map, x, z);
         places.push(place(x, floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS))));
         if (!(bright || SPARKLING.includes(state.item)) || t < GROW_MS) continue;
         for (let i = 0; i < SPARKLES; i++) {

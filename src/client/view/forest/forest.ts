@@ -18,7 +18,7 @@ import { ahead } from '../ahead';
 import { Masks } from './hidden';
 import { HOLLOW_CLUMPS, ROCKS, CLUMPS } from './rocks';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
-import { stanceOf, trunkCovers } from './trunks';
+import { soilCovers, stanceOf } from './trunks';
 import { Unseen } from './unseen';
 import { usualSettings, type ForestSettings } from './style';
 
@@ -129,7 +129,7 @@ export class ForestView implements LandView {
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
       const stand = (form: THREE.BufferGeometry, whole: boolean) => {
-        const mesh = new THREE.InstancedMesh(form, this.paint.trees, 256);
+        const mesh = new THREE.InstancedMesh(form, shape === 'soil' ? this.paint.soil : this.paint.trees, 256);
         mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
         this.stands.push({ shape, version, whole, mesh }); this.group.add(mesh);
       };
@@ -240,7 +240,7 @@ export class ForestView implements LandView {
     const placed = this.placedIn(chunk.cx, chunk.cz), solids = [...placed];
     chunk.placed = JSON.stringify(placed);
     for (let b = chunk.cz - 1; b <= chunk.cz + 1; b++) for (let a = chunk.cx - 1; a <= chunk.cx + 1; a++)
-      for (const s of this.wild.scenery(a, b)) if (isTree(s) || this.isStanding(a, b, s)) solids.push(...(s.kind === 'oak' ? trunkCovers(s, stanceOf(s)) : solidsUnder(s)));
+      for (const s of this.wild.scenery(a, b)) if (isTree(s) || this.isStanding(a, b, s)) solids.push(...(s.kind === 'oak' ? soilCovers(s, stanceOf(s)) : solidsUnder(s)));
     chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids, Math.round(this.settings.plants));
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
@@ -351,7 +351,7 @@ export class ForestView implements LandView {
     if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
   }
 
-  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return clumpOf(item, shape); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
+  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return clumpOf(item, shape); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
 
   /** How many points of a person standing here are behind a treetop. Bushes don't count. */
   private covered(me: { x: number; z: number }) {
@@ -382,7 +382,7 @@ export class ForestView implements LandView {
   private put(out: THREE.Matrix4, shape: Shape, item: Scenery, tilt = 0) {
     const shrink = tilt > 0.8 ? Math.max(0.01, (1 - tilt) / 0.2) : 1;
     TURN.setFromAxisAngle(this.away, tilt * 1.5); SIZE.setScalar(item.size * shrink);
-    if (shape === 'trunk' || shape === 'stump') { const own = stanceOf(item); TURN.multiply(ABOUT.setFromAxisAngle(UP, own.turn)); SIZE.x *= own.thick; SIZE.z *= own.thick; }
+    if (shape === 'trunk' || shape === 'soil' || shape === 'stump') { const own = stanceOf(item); TURN.multiply(ABOUT.setFromAxisAngle(UP, own.turn)); SIZE.x *= own.thick; SIZE.z *= own.thick; if (shape === 'soil') SIZE.y *= own.heap; }
     return out.compose(PLACE.set(item.x, 0, item.z), TURN, SIZE);
   }
 
@@ -408,6 +408,7 @@ export class ForestView implements LandView {
       if (this.onScreen(item.x, item.z, 3.5, look) > 1) continue;
       const kind = shapeOf(item), fall = this.falling.get(item.id);
       if (!kind) continue;
+      if (kind === 'oak') add('soil', item); // it stays when the tree is felled
       if (this.isStanding(chunk.cx, chunk.cz, item)) { add(kind, item); if (kind === 'oak') add('trunk', item); continue; }
       if (fall) for (const part of kind === 'oak' ? [kind, 'trunk'] as const : [kind]) add(part, item, (fall.seconds / FALL_SECONDS) ** 2.2);
       if (isTree(item)) add(kind === 'oak' ? 'stump' : 'hollowstump', item);
@@ -463,7 +464,7 @@ export class ForestView implements LandView {
     this.hollow?.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
-    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.groundShape.dispose(); this.card.dispose();
+    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose();
   }
 }
 

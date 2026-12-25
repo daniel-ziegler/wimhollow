@@ -4,7 +4,7 @@ import { LIGHT } from '../palette';
 
 export const STYLE = {
   /** Fine lines around leaves and petals. 0 is none, 1 is full. leafLine and petalLine are what they multiply the color by. */
-  outline: 1, leafLine: [0.33, 0.42, 0.46], petalLine: [0.46, 0.36, 0.48],
+  outline: 1, leafLine: [0.33, 0.42, 0.46], petalLine: [0.46, 0.36, 0.48], /** The same for treetops and bushes, closer to the leaf's own color. */ treeLine: [0.49, 0.56, 0.59],
   /** What sunlight and shade multiply colors by. */
   sun: LIGHT.sun, shade: LIGHT.shade,
   /** Grass in broad patches: most of it, sunny, cool, and the darkest. blades is how clearly single blades show in between. */
@@ -14,8 +14,8 @@ export const STYLE = {
   stones: [0xc9c6b6, 0xb4b5ab, 0xa5a99f, 0xbdb39f], stoneLight: 0xe8e4d2,
   /** Treetops from their sunniest leaves to their darkest. */
   leaves: [0xb4ca62, 0x8cb35a, 0x5f9c55, 0x3f8350, 0x2a694c, 0x1c4f43, 0x133a39], heart: 0x1c564a, blossoms: [0xfdf6ea, 0xeda0bd, 0xb9c4f0],
-  /** An oak's trunk from its deepest shade to its sunniest side. barkTints are what single trees multiply it by, so that they differ a little. */
-  trunk: [0x35243a, 0x4a333c, 0x6b463e, 0x8f604a], barkTints: [[1, 1, 1], [1.5, 1.28, 1], [0.6, 0.6, 0.72], [1, 1.25, 1.3]],
+  /** An oak's bark from its deepest shade to its sunniest side, and then its cracks. barkTints are what single trees multiply it by, so that they differ a little. */
+  trunk: [0x4f373d, 0x60423c, 0x785240, 0x906548, 0xa67a56, 0x4c3237], barkTints: [[1, 1, 1], [1.16, 1.1, 1.02], [0.84, 0.85, 0.92], [1.02, 1.1, 1.16], [1.1, 0.98, 0.9]],
   bark: [0x8a5a48, 0x68433d, 0x453038], cut: 0xdba468, cutRim: 0xb0714a, rock: [0xc4b9a6, 0x978c98, 0x6a6282], /** The line around a rock, in the shade and in the sun. */ rockLine: [0x453f50, 0x7d7472],
   plants: {
     grass: { leaf: 0x62aa56, petals: [] }, fern: { leaf: 0x3a8450, petals: [] }, broad: { leaf: 0x2f7a50, petals: [] },
