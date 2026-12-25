@@ -136,8 +136,9 @@ class Stacking {
   get perched(): number[][] { return this.ready && !this.demo ? this.shown.spots.filter(pile => perched(this.board, pile)).map(pile => pile.slice(-this.board.sizes)) : []; }
   private nudge() {
     const way = solve(this.board, this.stones);
+    // The last step doesn't show the next move: thinking is the point of it.
     if (!way) this.stuck = true;
-    else if (way[0]) this.act('hop', this.stones.spots[way[0][0]]!.slice(-way[0][1]));
+    else if (way[0] && this.step < DEMO_STEPS) this.act('hop', this.stones.spots[way[0][0]]!.slice(-way[0][1]));
   }
 
   frame(now: number) {
