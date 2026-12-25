@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { HERO, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
+import { addFoe, HERO, hurtPlayer, removeFoe, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
 import type { WorldMap } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -191,5 +191,22 @@ describe('imps', () => {
     m.run(3000);
     const { imps } = m.news('imps').at(-1)!;
     expect((imps as Note[]).length).toBe(5);
+  });
+});
+
+describe('other enemies', () => {
+  it('can be punched, and can hurt people', () => {
+    const m = meadow(), ada = m.join('Ada'), hits: number[] = [], boss = { x: MID + 2, z: MID, radius: 1.2, hit: (_p: Player, damage: number) => { hits.push(damage); } };
+    addFoe(m.adventure, boss);
+    m.punch(ada, { x: MID - 2, z: MID }); m.run(1000);
+    expect(hits).toEqual([]);
+    m.punch(ada, boss); m.run(1000);
+    expect(hits).toEqual([1]);
+    removeFoe(m.adventure, boss); m.punch(ada, boss);
+    expect(hits).toEqual([1]);
+    expect(hurtPlayer(m.adventure, ada, 2, Math.PI / 2, 1)).toBe(true);
+    expect(ada.x).toBeCloseTo(MID + 1, 1);
+    expect(hurtPlayer(m.adventure, ada, 2, 0)).toBe(false);
+    expect(m.news('bit')).toMatchObject([{ bit: ada.id, hearts: HERO.hearts - 2 }]);
   });
 });
