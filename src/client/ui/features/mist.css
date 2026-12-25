@@ -1,3 +1,0 @@
-/* Nothing but white: no names, no buttons, no hearts. They come back slowly as the mist opens. */
-:is(#hud, #labels) { transition: opacity .6s; }
-body.all-white :is(#hud, #labels) { opacity: 0; visibility: hidden; transition: none; }

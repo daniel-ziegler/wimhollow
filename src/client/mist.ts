@@ -4,7 +4,7 @@ import { STEP_MS } from '../rules/config';
 import type { Game } from './game';
 
 /** How thick the mist is when it begins to close around you. It is shut at 1, which is just where the rules take you out. */
-const CLOSES = 0.76;
+const CLOSES = 0.35;
 /** In milliseconds: how long you wait in the white for the server to say that you fell asleep, before you may walk again. */
 const PATIENCE = 1500;
 /** In milliseconds. Outside it stays shut for a moment and then opens slowly, like eyes. */
