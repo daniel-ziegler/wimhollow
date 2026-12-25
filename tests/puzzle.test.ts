@@ -1,8 +1,8 @@
-// The fence puzzle beside the road, and the chest it opens.
+// The fence puzzles beside the road, and the chest that the last one opens.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { allFences, fenceText, GARDEN, isFence, isFinished, nextCorners, raids, THICKET, toBoard, toLand } from '../src/rules/features/puzzle-board';
+import { allFences, fenceText, GARDENS, isFence, isFinished, nextCorners, pulledBack, raids, reachOf, readFence, THICKET, toBoard, toLand, type Garden } from '../src/rules/features/puzzle-board';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { useWord } from '../src/rules/things';
@@ -12,8 +12,14 @@ import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
 
 const fences = [...allFences(THICKET)], good = fences.filter(f => !raids(THICKET, f).length), bad = fences.find(f => raids(THICKET, f).length)!;
+const [first, second, GARDEN] = GARDENS as [Garden, Garden, Garden];
+const answer = ({ board }: Garden) => [...allFences(board)].find(f => !raids(board, f).length)!;
 
-describe('the board', () => {
+describe('the boards', () => {
+  it('start easy: most fences work in the first garden, and one in the second', () => {
+    const count = ({ board }: Garden) => { const all = [...allFences(board)]; return [all.length, all.filter(f => !raids(board, f).length).length]; };
+    expect([first, second, GARDEN].map(count)).toEqual([[9, 5], [29, 1], [655, 1]]);
+  });
   it('has exactly one answer, and neither the shortest way nor the garden’s edge is it', () => {
     expect(fences.length).toBe(655);
     expect(good.length).toBe(1);
@@ -21,10 +27,10 @@ describe('the board', () => {
     const edge = new Set(THICKET.lines.filter(l => l.sides.includes(-1)).flatMap(l => [l.a, l.b]));
     expect(good[0]!.every(c => edge.has(c))).toBe(false);
   });
-  it('is a whole garden: every bed is closed, and every furrow has its beds beside it', () => {
-    expect(THICKET.at.length - THICKET.lines.length + THICKET.beds.length).toBe(1);
-    THICKET.beds.forEach(({ loop }, bed) => loop.forEach((c, i) => {
-      const next = loop[(i + 1) % loop.length]!, line = THICKET.lines.find(l => (l.a === c && l.b === next) || (l.b === c && l.a === next));
+  it.each(GARDENS)('is a whole garden: every bed is closed, and every furrow has its beds beside it ($id)', ({ board }) => {
+    expect(board.at.length - board.lines.length + board.beds.length).toBe(1);
+    board.beds.forEach(({ loop }, bed) => loop.forEach((c, i) => {
+      const next = loop[(i + 1) % loop.length]!, line = board.lines.find(l => (l.a === c && l.b === next) || (l.b === c && l.a === next));
       expect(line?.sides).toContain(bed);
     }));
   });
@@ -34,53 +40,70 @@ describe('the board', () => {
     expect(isFence(THICKET, good[0])).toBe(true);
     expect(isFinished(THICKET, good[0]!)).toBe(true);
   });
-  it('lies on dry open ground beside the road', () => {
+  it.each(GARDENS)('lies on dry open ground beside the road, clear of the others ($id)', garden => {
     const { wild, scenery, tiles, size } = LANDS['forest-1']();
-    for (const p of THICKET.at) {
-      const { x, z } = toLand(p), [bx, by] = toBoard(x, z);
+    for (const p of garden.board.at) {
+      const { x, z } = toLand(garden, p), [bx, by] = toBoard(garden, x, z);
       expect(Math.hypot(bx - p[0], by - p[1])).toBeLessThan(0.1);
       expect(tiles[Math.floor(z) * size + Math.floor(x)]).toBe('grass');
       expect(Math.min(...scenery.map(s => Math.hypot(s.x - x, s.z - z) - s.radius))).toBeGreaterThan(0.4);
     }
-    expect(wild!.path(GARDEN.x, GARDEN.z)).toBeLessThan(6);
+    expect(wild!.path(garden.x, garden.z)).toBeLessThan(6);
+    for (const other of GARDENS) if (other !== garden) expect(Math.hypot(other.x - garden.x, other.z - garden.z)).toBeGreaterThan(reachOf(other) + reachOf(garden) + 1);
   });
 });
 
-describe('playing it together', () => {
+describe('playing them together', () => {
   let sqlite: DatabaseSync, now: number, room: Room;
   const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
   const start = () => {
     const wild = new WildSave(db, WORLDS.prototype);
     room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
   };
-  beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
-  function join(name: string, walk = true) {
+  /** Changes what is saved, as if it had happened earlier, and starts again. */
+  const rewrite = (change: (kind: string, state: Record<string, unknown>) => Record<string, unknown> | null) => {
+    for (const { id, kind, state } of db.run('SELECT id, kind, state FROM adventure_things')) {
+      const next = change(String(kind), JSON.parse(String(state)) as Record<string, unknown>);
+      if (next) db.run('UPDATE adventure_things SET state = ? WHERE id = ?', JSON.stringify(next), id!); else db.run('DELETE FROM adventure_things WHERE id = ?', id!);
+    }
+    start();
+  };
+  const small = (state: Record<string, unknown>) => state.board === 'first' || state.board === 'second';
+  const skipSmallOnes = () => rewrite((_, state) => (small(state) ? { ...state, solved: true } : state));
+  /** As it was saved when there was only one garden. */
+  const oneGarden = (fence: number[], solved: boolean) => rewrite((kind, { board, ...state }) => (small({ board }) ? null : kind === 'garden' ? { fence: fenceText(fence), solved } : { ...state, ...(solved && kind === 'chest' && { open: true, lock: '' }) }));
+  beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); skipSmallOnes(); });
+  function join(name: string, walk = true, to = GARDEN) {
     const heard: ServerMessage[] = [], line = room.connect({ send: text => { heard.push(JSON.parse(text)); }, close: () => {} });
     const say = (message: ClientMessage) => line.message(JSON.stringify(message));
     say({ t: 'hello', name });
     const last = <T extends ServerMessage['t']>(t: T) => heard.findLast(m => m.t === t) as Extract<ServerMessage, { t: T }> | undefined;
-    const me = last('welcome')!.players.at(-1)!, far = Math.hypot(GARDEN.x - me.x, GARDEN.z - me.z);
-    if (walk && far > 6) for (let seq = 1; seq <= 55; seq++) { say({ t: 'walk', seq, moves: [{ dx: (GARDEN.x - me.x) / far, dz: (GARDEN.z - me.z) / far }] }); now += STEP_MS; room.step(); }
-    return { heard, say, last, draw: (fence: number[], done = true) => say({ t: 'ask', feature: 'puzzle', ask: { fence, done } }), hangUp: () => line.closed() };
+    const me = last('welcome')!.players.at(-1)!, far = Math.hypot(to.x - me.x, to.z - me.z);
+    if (walk && far > 6) for (let seq = 1; seq <= 55; seq++) { say({ t: 'walk', seq, moves: [{ dx: (to.x - me.x) / far, dz: (to.z - me.z) / far }] }); now += STEP_MS; room.step(); }
+    return { heard, say, last, draw: (fence: number[], done = true, garden = to.id) => say({ t: 'ask', feature: 'puzzle', ask: { garden, fence, done } }), hangUp: () => line.closed() };
   }
-  const garden = (guest: ReturnType<typeof join>) => guest.last('welcome')!.adventure!.things.find(t => t.kind === 'garden')!;
+  const garden = (guest: ReturnType<typeof join>) => guest.last('welcome')!.adventure!.things.find(t => t.kind === 'garden' && t.state.board === 'thicket')!;
 
   it('shows everyone the fence as it is drawn, and saves it when the hand lets go', () => {
     const ada = join('Ada'), ben = join('Ben');
     ada.draw(good[0]!.slice(0, 2), false);
-    expect(ben.last('news')).toEqual({ t: 'news', feature: 'puzzle', news: { drawing: good[0]!.slice(0, 2), by: ada.last('welcome')!.you } });
+    expect(ben.last('news')).toEqual({ t: 'news', feature: 'puzzle', news: { garden: 'thicket', drawing: good[0]!.slice(0, 2), by: ada.last('welcome')!.you } });
     expect(ben.last('thing')).toBeUndefined();
     ben.draw(bad.slice(0, 3)); // Ada's hand is on it
     expect(ada.last('thing')).toBeUndefined();
     ada.draw(good[0]!.slice(0, 3));
-    expect(ben.last('thing')!.thing.state).toEqual({ fence: fenceText(good[0]!.slice(0, 3)), solved: false });
+    expect(ben.last('thing')!.thing.state).toEqual({ board: 'thicket', fence: fenceText(good[0]!.slice(0, 3)), solved: false });
     ada.hangUp(); ben.hangUp(); start();
     expect(garden(join('Cy')).state.fence).toBe(fenceText(good[0]!.slice(0, 3)));
   });
-  it('lets the mice through a wrong fence, and keeps the chest shut', () => {
+  it('lets the mice through a wrong fence, pulls it back by one stretch for everyone, and keeps the chest shut', () => {
     const ada = join('Ada'), ben = join('Ben');
     ada.draw(bad);
-    expect(ben.last('news')!.news).toEqual({ raid: bad });
+    for (const { heard, last } of [ada, ben]) {
+      expect(heard.slice(-2).map(m => m.t)).toEqual(['news', 'thing']); // the mice first, so that the fence stays until they have eaten
+      expect(last('thing')!.thing.state).toEqual({ board: 'thicket', fence: fenceText(bad.slice(0, -1)), solved: false });
+    }
+    expect(ben.last('news')!.news).toEqual({ garden: 'thicket', raid: bad });
     const chest = ada.last('welcome')!.adventure!.things.find(t => t.kind === 'chest')!;
     expect(useWord(chest)).toBeNull();
     ada.say({ t: 'use', id: chest.id });
@@ -91,14 +114,14 @@ describe('playing it together', () => {
   it('opens the chest and teaches everyone the recipe once, for good', () => {
     const ada = join('Ada'), ben = join('Ben');
     ben.draw(good[0]!);
-    expect(ada.heard.filter(m => m.t === 'thing').map(m => m.thing.state)).toEqual([{ fence: fenceText(good[0]!), solved: true }, { open: true, lock: '', recipe: 'builders_wand' }]);
+    expect(ada.heard.filter(m => m.t === 'thing').map(m => m.thing.state)).toEqual([{ board: 'thicket', fence: fenceText(good[0]!), solved: true }, { open: true, lock: '', recipe: 'builders_wand' }]);
     expect(ada.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'builders_wand' }]);
     ada.draw(bad); ada.draw(good[0]!);
     expect(ada.heard.filter(m => m.t === 'thing' || m.t === 'learned').length).toBe(3);
     ada.hangUp(); ben.hangUp(); start();
     const { things, recipes } = join('Cy').last('welcome')!.adventure!;
     expect(recipes).toEqual(['builders_wand']);
-    expect(things.filter(t => t.kind === 'garden' || t.kind === 'chest').map(t => t.state.solved ?? t.state.open)).toEqual([true, true]);
+    expect(things.filter(t => t.kind === 'garden' || t.kind === 'chest').map(t => t.state.solved ?? t.state.open)).toEqual([true, true, true, true]);
   });
   it('ignores people far away, and frees the fence when its hand leaves', () => {
     const cy = join('Cy', false), ada = join('Ada');
@@ -106,8 +129,33 @@ describe('playing it together', () => {
     expect(ada.last('thing')).toBeUndefined();
     const ben = join('Ben');
     ada.draw(good[0]!.slice(0, 2), false); ada.hangUp();
-    expect(ben.last('news')!.news).toEqual({ drawing: [THICKET.start], by: 0 });
+    expect(ben.last('news')!.news).toEqual({ garden: 'thicket', drawing: [THICKET.start], by: 0 });
     ben.draw(good[0]!.slice(0, 2));
     expect(ben.last('thing')!.thing.state.fence).toBe(fenceText(good[0]!.slice(0, 2)));
+  });
+  it('takes the gardens in order, and only the last one opens the chest', () => {
+    rewrite((_, state) => (small(state) ? { ...state, solved: false } : state));
+    const ada = join('Ada', true, first), ben = join('Ben', true, second), cy = join('Cy');
+    ben.draw(answer(second)); cy.draw(good[0]!);
+    expect(ada.last('thing')).toBeUndefined();
+    ada.draw(answer(first)); ben.draw(answer(second));
+    expect(cy.heard.flatMap(m => (m.t === 'thing' ? [[m.thing.state.board, m.thing.state.solved]] : []))).toEqual([['first', true], ['second', true]]);
+    expect(cy.last('learned')).toBeUndefined();
+    cy.draw(good[0]!);
+    expect(ada.last('learned')).toEqual({ t: 'learned', recipe: 'builders_wand' });
+  });
+  it('adds the small gardens to a world saved before them, and keeps the old one as it was', () => {
+    for (const [id, x] of [[900, first.x + 1], [901, first.x + 9]] as const) new AdventureSave(db).thing({ id, kind: 'pickup', x, z: first.z, state: { item: 'branch', gone: false } });
+    oneGarden(good[0]!, true);
+    let state = join('Ada').last('welcome')!.adventure!.things;
+    expect(state.filter(t => t.kind === 'garden').map(t => [t.state.board, t.state.solved])).toEqual([['thicket', true], ['first', false], ['second', false]]);
+    expect(state.filter(t => t.kind === 'chest').map(t => t.state.open)).toEqual([true]);
+    expect(state.filter(t => t.kind === 'pickup').map(t => t.id)).toEqual([901]); // what lay inside is gone
+    oneGarden(good[0]!.slice(0, 4), false);
+    state = join('Ada').last('welcome')!.adventure!.things;
+    expect(state.find(t => t.state.board === 'thicket')!.state.fence).toBe(fenceText(good[0]!.slice(0, 4)));
+    expect(state.filter(t => t.kind === 'chest').length).toBe(1);
+    // A wrong fence that was left standing is shown pulled back.
+    expect(readFence(THICKET, fenceText(bad))).toEqual(pulledBack(bad));
   });
 });
