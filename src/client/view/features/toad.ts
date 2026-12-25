@@ -79,15 +79,30 @@ function live(game: Game): Scene {
   let shove = { x: 0, z: 0, size: 0 };
   const fight = fightOf(game), blows: { m: Extract<ToadNews, { t: 'hit' }>; at: number }[] = [];
   const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
-    const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.15, z = m.z + Math.cos(way) * 1.15;
+    const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
     if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); spark(x, z, stones[4], 0.42); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
-    toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 0.8 : 0.25); shove = { x: -Math.sin(way), z: -Math.cos(way), size: heavy ? 0.34 : 0.2 };
-    burst('ember', x, 1.1, z, heavy ? 20 : 12, 3, 1.3); spark(x, z, golds[1], heavy ? 1.45 : 1.05); spark(x, z, golds[3], heavy ? 0.85 : 0.6);
+    toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 1 : 0.25); shove = { x: -Math.sin(way), z: -Math.cos(way), size: heavy ? 0.5 : 0.32 };
+    burst('ember', x, 1.1, z, heavy ? 26 : 16, 3.6, 1.5); burst('dust', x, 0.8, z, heavy ? 12 : 7, 3, 1.3);
+    // An ink star with a gold and a pale one in it, like the ones on imps but bigger.
+    const big = (heavy ? 1.95 : 1.4) * (m.by === game.you ? 1 : 0.6);
+    spark(x, z, 0x1c2340, big * 1.16); spark(x, z, golds[1], big); spark(x, z, golds[3], big * 0.6);
   };
-  const leave = () => { if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; blows.length = 0; };
+  /** What it mumbles in its shell, written in the air above it. */
+  const words = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
+  words.visible = false; words.renderOrder = 6; words.rotation.set(-0.7, 0.733, 0, 'YXZ'); group.add(words);
+  const write = (text: string) => {
+    const c = document.createElement('canvas'), pen = c.getContext('2d')!; c.width = 512; c.height = 128;
+    pen.font = '800 76px Nunito, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'round';
+    pen.lineWidth = 18; pen.strokeStyle = '#1c2340'; pen.strokeText(text, 256, 64); pen.fillStyle = '#fff8e4'; pen.fillText(text, 256, 64);
+    const paint = words.material as THREE.MeshBasicMaterial; paint.map?.dispose(); paint.map = new THREE.CanvasTexture(c); paint.map.colorSpace = THREE.SRGBColorSpace; paint.needsUpdate = true;
+  };
+  const MUMBLES = ['Grrmbl…', 'Hrrmpf!', 'Mrrrgh…'];
+  /** The last of its acts that was shown, and whether it has burst out of its shell. */
+  let shown = '', mumbled = 0, burstOut = false;
+  const leave = () => { if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
@@ -114,7 +129,7 @@ function live(game: Game): Scene {
         }
         case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
         case 'land':
-          if (actName(m.act) === 'smash') { wave(ringShape, golds[3], m.x, 0.08, m.z, TOAD.smash.radius * 1.35); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: lay(m.x, m.z, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
+          if (actName(m.act) === 'smash') { wave(ringShape, golds[3], m.x, 0.08, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: lay(m.x, m.z, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
           else wave(slashShape, golds[3], m.x, 0.55, m.z, TOAD.slash.radius, at.facing);
           break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
@@ -139,6 +154,21 @@ function live(game: Game): Scene {
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const shake = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         toad.group.position.set(at.x + shove.x * shove.size + shake, 0, at.z + shove.z * shove.size); toad.group.rotation.y = at.facing;
+        if (act !== shown) {
+          if (act === 'grumble') { fight.note({ t: 'grumble', x: at.x, z: at.z }); write(MUMBLES[mumbled++ % MUMBLES.length]!); burst('dust', at.x, 0.1, at.z, 10, 1.6, 1.2); }
+          if (act === 'rise') burstOut = age > TOAD.rise.bursts + 0.3;
+          shown = act;
+        }
+        if (act === 'rise') {
+          if (age < TOAD.rise.bursts) { if (Math.random() < seconds * 30) burst('dust', at.x, 0.1, at.z, 2, 2, 1.3); }
+          else if (!burstOut) {
+            burstOut = true; fight.note({ t: 'roar', x: at.x, z: at.z });
+            burst('dust', at.x, 0.2, at.z, 34, 4.6, 2.1); burst('ember', at.x, 1.4, at.z, 26, 4, 1.7);
+            wave(ringShape, golds[3], at.x, 0.1, at.z, 4.6); wave(ringShape, corals[2], at.x, 0.12, at.z, 3.2);
+          }
+        }
+        words.visible = act === 'grumble' && age < TOAD.grumble.lasts;
+        if (words.visible) { const t = age / TOAD.grumble.lasts, paint = words.material as THREE.MeshBasicMaterial; words.position.set(at.x, 2.5 + t * 0.5, at.z); words.scale.setScalar(Math.min(1, 0.5 + t * 4)); paint.opacity = Math.min(1, (1 - t) * 4); }
         toad.shine(elapsed);
         if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
         if (act === 'smash' && age < TOAD.smash.lands) {

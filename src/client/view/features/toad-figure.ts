@@ -118,6 +118,10 @@ const jaw = () => join([
   tube(Array.from({ length: 13 }, (_, i): P => { const x = -0.94 + i * 0.1567; return [x * 0.95, 0.075 - x * x * 0.2, 0.31 + Math.sqrt(1 - x * x * 0.97) * 0.79]; }), t => 0.034 * (0.6 + 0.4 * Math.sin(t * Math.PI)), plums[0], 30, 7),
   ...[[-0.5, -0.2], [0.42, -0.24], [0.62, -0.12]].map(([x, y]) => bare(blob([x! * 0.9, -0.17 + y! * 0.4, 0.33 + Math.sqrt(1 - x! * x! - y! * y!) * 0.78], [0.05, 0.04, 0.03], 0xb591aa))),
 ]);
+/** What looks out of the shell while it is tucked in: two eyes in the dark. They open and close by themselves. */
+const eyes = () => join([-1, 1].flatMap(s => [bare(blob([s * 0.36, 0, 0], [0.24, 0.2, 0.1], golds[2])), bare(blob([s * 0.36, -0.01, 0.075], [0.13, 0.085, 0.05], INK)), bare(blob([s * 0.36 - 0.06, 0.07, 0.12], [0.04, 0.035, 0.02], 0xffffff))]));
+/** How the empty-looking shell lies: tipped back, so that its opening shows. */
+const LIES = { pitch: -0.62, roll: 0.1 };
 const mouthInside = () => bare(blob([0, 0.9, 0.62], [0.8, 0.2, 0.66], 0x5f2848));
 
 /** One leg out to the side, from the hip at 0,0,0. */
@@ -162,8 +166,13 @@ const lerp = THREE.MathUtils.lerp, ease = (t: number) => { const c = Math.min(1,
 /** 0 before `from`, 1 after `to`. */
 const over = (t: number, from: number, to: number) => ease((t - from) / (to - from));
 
-let shapes: Record<'shell' | 'head' | 'inside' | 'jaw' | 'staff' | 'claw' | 'finger', THREE.BufferGeometry> & { legs: THREE.BufferGeometry[] } | null = null;
-const make = () => shapes ??= { shell: shell(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) };
+let shapes: Record<'shell' | 'head' | 'inside' | 'jaw' | 'staff' | 'claw' | 'finger' | 'eyes', THREE.BufferGeometry> & { legs: THREE.BufferGeometry[]; /** How high the lying shell has to be to rest on the ground. */ lies: number } | null = null;
+function lowest(shape: THREE.BufferGeometry) {
+  const turned = shape.clone().applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(LIES.pitch, 0, LIES.roll, 'YXZ')));
+  turned.computeBoundingBox();
+  return -turned.boundingBox!.min.y - 0.06;
+}
+const make = () => shapes ??= (({ shell, ...rest }) => ({ shell, ...rest, lies: lowest(shell) }))({ shell: shell(), eyes: eyes(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) });
 
 /** Red, so you always see where it is, also behind trees. */
 const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
@@ -177,7 +186,11 @@ export class ToadFigure {
   private readonly tilt = new THREE.Group(); // everything that leans with the body
   private readonly shell = new THREE.Group(); private readonly jaw = new THREE.Group(); private readonly staff = new THREE.Group();
   private readonly claw = new THREE.Group(); private readonly finger = new THREE.Group(); private readonly flame = new THREE.Group();
-  private readonly legs: THREE.Group[] = [];
+  private readonly legs: THREE.Group[] = []; private readonly eyes = new THREE.Group();
+  /** Everything of it but the shell, and the red around the shell. */
+  private readonly body: THREE.Object3D[] = []; private readonly red: THREE.Mesh[] = []; private readonly lies: number;
+  /** 0 while it is tucked into its shell, and 1 when it is all out. */
+  private out = 1; private awake = 0;
   private stride = 0; private going = 0; private jolt = 0; private time = 0;
   /** Milliseconds since the last blow, and how strong it was. */
   private since = 1e9; private hit = 0; private bright = 0;
@@ -188,7 +201,7 @@ export class ToadFigure {
     const add = (to: THREE.Group, shape: THREE.BufferGeometry) => {
       const b = new Batch(shape); b.place([new THREE.Matrix4()]); to.add(b.group);
       // After everything that can hide it: first its shape behind trees, then the outline around all of it.
-      for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); }
+      for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); this.red.push(m); }
       const over = new THREE.Mesh(shape, this.flash); over.renderOrder = 3; over.frustumCulled = false; over.visible = false; to.add(over); this.flashes.push(over);
     };
     add(this.shell, s.shell); add(this.tilt, s.head); add(this.tilt, s.inside); add(this.jaw, s.jaw); add(this.staff, s.staff); add(this.claw, s.claw); add(this.finger, s.finger);
@@ -197,6 +210,12 @@ export class ToadFigure {
     this.tilt.add(this.shell, this.jaw, this.staff, this.claw);
     s.legs.forEach((shape, i) => { const l = new THREE.Group(), { hip } = LEGS[i % 3]!; l.position.set(hip[0] * (i < 3 ? -1 : 1), hip[1], hip[2]); add(l, shape); this.legs.push(l); this.group.add(l); });
     this.group.add(this.tilt);
+    this.lies = s.lies;
+    // Just inside the opening, looking out of it.
+    const way = SPINE.getTangent(0), { x, y, z } = SPINE.getPoint(0).addScaledVector(way, -0.02);
+    add(this.eyes, s.eyes); this.eyes.position.set(x, y, z); this.eyes.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), way.clone().negate());
+    this.shell.add(this.eyes);
+    this.body.push(this.jaw, this.staff, this.claw, ...this.legs, ...this.tilt.children.filter(c => ![this.shell, this.jaw, this.staff, this.claw].includes(c as THREE.Group)));
   }
 
   /** How big the staff's flame burns. 1 is at rest, and it grows while a fireball is coming. */
@@ -207,7 +226,7 @@ export class ToadFigure {
   /** Goes on while the picture holds still: it is white for a moment, and so is its outline, which shows behind trees. */
   shine(ms: number) {
     this.since += ms;
-    const white = Math.max(0, 1 - (this.since / (110 + 50 * this.hit)) ** 3) * this.bright;
+    const white = Math.max(0, 1 - (this.since / (150 + 60 * this.hit)) ** 3) * this.bright;
     this.flash.uniforms.uFlash!.value = white;
     for (const m of this.flashes) m.visible = white > 0.01;
     OUTLINE.uniforms.uColor!.value.copy(RED).lerp(WHITE, white);
@@ -258,17 +277,39 @@ export class ToadFigure {
       // The staff slips, and it drops flat on its face.
       const down = over(age, 0, 0.32), back = act === 'dizzy' ? over(age, 2.5, 3) : 0, flat = down * (1 - back);
       y -= flat * 0.42; pitch += flat * 0.2; roll = lerp(roll, -0.12 + Math.sin(time * 5) * 0.03, flat); staffZ = flat * 1.15; staffY = flat * 0.2; clawX = lerp(clawX, 0.05, flat); clawY = flat * 0.75; jawX += flat * 0.22; fire = 1 - flat * 0.6; scatter = flat; open = lerp(open, 0.45, flat);
+    } else if (act === 'rise') {
+      // It throws itself up out of the shell, rears with its claw and its staff in the air, and roars.
+      const { bursts, lasts } = TOAD.rise, up = over(age, bursts - 0.1, bursts + 0.2), roar = over(age, bursts + 0.3, bursts + 0.5) * (1 - over(age, lasts - 0.25, lasts)), shakes = Math.sin(age * 44) * roar;
+      y += Math.sin(Math.min(1, Math.max(0, (age - bursts + 0.1) / 0.5)) * Math.PI) * 0.7 + roar * 0.2; pitch += -roar * 0.26 + shakes * 0.012; roll += shakes * 0.015;
+      clawX += -up * 0.6 - roar * 1.3; open = lerp(open, 0.75, roar); staffY = roar * 0.55; staffX = -roar * 0.25; staffZ = roar * 0.1; jawX += roar * 0.5; fire = up + roar * 1.8;
     }
+    // Tucked in, only the shell is left. It breathes, and it rocks and rattles when something bothers it.
+    const tucked = act === 'shell' || act === 'grumble', bursts = act === 'rise' ? over(age, TOAD.rise.bursts - 0.12, TOAD.rise.bursts + 0.12) : tucked ? 0 : 1;
+    this.out = act === 'rise' ? bursts : this.out + (bursts - this.out) * Math.min(1, seconds * 7);
+    const { out } = this, inside = 1 - out;
+    if (inside > 0.001) {
+      const cross = act === 'grumble' ? Math.sin(Math.min(1, age / TOAD.grumble.lasts) * Math.PI) : act === 'rise' ? Math.min(1, 0.3 + age / TOAD.rise.bursts) : 0;
+      // Every few seconds something stirs in there, even when nobody is near.
+      const stir = Math.max(0, Math.sin(time * 0.9)) ** 14;
+      this.awake += (Math.max(cross > 0.05 ? 1 : 0, stir > 0.25 ? 0.55 : 0) - this.awake) * Math.min(1, seconds * 9);
+      const shake = cross * (act === 'rise' ? 1.5 : 1);
+      y = lerp(y, this.lies + Math.abs(Math.sin(time * 17)) * 0.06 * shake, inside); pitch = lerp(pitch, LIES.pitch + breath * 0.012 + Math.sin(time * 19) * 0.045 * shake, inside);
+      roll = lerp(roll, LIES.roll + Math.sin(time * 23) * 0.085 * shake + Math.sin(time * 6) * 0.03 * stir, inside); turn = lerp(turn, Math.sin(time * 15) * 0.05 * shake, inside);
+    }
+    this.eyes.visible = inside > 0.4 && this.awake > 0.06; this.eyes.scale.set(1, Math.max(0.05, this.awake * (Math.sin(time * 1.7) > 0.985 ? 0.1 : 1)), 1);
+    for (const part of this.body) { part.visible = out > 0.04; part.scale.setScalar(Math.max(0.04, out)); }
+    // It isn't an enemy yet, so it isn't lit up as one.
+    for (const m of this.red) m.visible = out > 0.5;
     y -= jolt * 0.07; pitch -= jolt * 0.17;
-    this.tilt.scale.set(1 + jolt * 0.05, 1 - jolt * 0.09, 1 + jolt * 0.05);
-    this.tilt.position.y = y; this.tilt.rotation.set(pitch, turn, roll, 'YXZ');
+    const swell = inside * breath * 0.018; this.tilt.scale.set(1 + jolt * 0.05 + swell, 1 - jolt * 0.09 + swell, 1 + jolt * 0.05 + swell);
+    this.tilt.position.y = y; this.tilt.position.z = inside * 1.1; this.tilt.rotation.set(pitch, turn, roll, 'YXZ');
     this.staff.position.set(STAFF_ARM[0], STAFF_ARM[1] + staffY, STAFF_ARM[2]);
     // The staff stays upright while the body leans, because it is what holds the body up.
     this.staff.rotation.set(staffX - pitch, 0, staffZ - roll);
     if (act === 'walk' || act === 'wait') this.staff.position.y -= y + STAFF_ARM[0] * Math.sin(roll) - step * 0.14;
     this.claw.rotation.set(clawX, clawY, clawZ, 'YXZ'); this.finger.rotation.y = open; this.jaw.rotation.x = jawX;
     this.shell.rotation.set(jolt * 0.14 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
-    this.fire = fire;
+    this.fire = fire * out;
     this.legs.forEach((l, i) => {
       const s = i < 3 ? -1 : 1, phase = this.stride * 1.6 + i * 2.1, out = act === 'smash' || act === 'dizzy' || act === 'dash' ? 0.04 : 0;
       l.rotation.set(Math.sin(phase) * 0.28 * going, 0, s * (Math.max(0, Math.cos(phase)) * 0.26 * going + out + scatter * (0.34 + Math.sin(time * 14 + i * 2) * 0.1)));
