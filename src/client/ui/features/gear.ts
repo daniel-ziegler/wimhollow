@@ -24,7 +24,7 @@ export function gearSlots(worn: Worn, picked: ItemId | null): string {
   }).join('')}</div>`;
 }
 
-/** Milliseconds: how long the sign waits, because the cards of the recipes that came with it go first, one after the other, and how long it stays. */
+/** Milliseconds: how long the sign waits, because the workbench and the cards of the recipes that came with it go first, one after the other, and how long it stays. */
 const WAITS = 1700, AFTER_CARD = 900, STAYS = 5000;
 export const gear: StartScreen = () => {
   const sign = document.createElement('div');
@@ -38,7 +38,7 @@ export const gear: StartScreen = () => {
       if (!sign.hidden && now > until) sign.hidden = true;
       if (!found) return;
       if (document.body.classList.contains('at-garden')) at = now + WAITS;
-      else if (document.querySelector('#unlocked:not([hidden])')) at = now + AFTER_CARD;
+      else if (document.querySelector(':is(#gift, #unlocked):not([hidden])')) at = now + AFTER_CARD;
       if (now < at) return;
       sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : ''}</p>`;
       sign.hidden = false; found = null; until = now + STAYS;
