@@ -7,7 +7,7 @@ import { INK_VALUES, PERSON, type Batch } from './ink';
 export type Pointed = { thing: number } | { figure: THREE.Object3D };
 
 /** How wide the line and the ink line inside it are together, in ink lines, how strong the white is, and the milliseconds it takes to come up. */
-const WIDE = 2.7, STRENGTH = 0.62, COMES_MS = 140;
+const WIDE = 3.4, STRENGTH = 0.62, COMES_MS = 140;
 /** Drawn this much closer to you than it is, in tiles, so that the grass at its foot doesn't swallow the line. */
 const NEARER = 0.12;
 /** Marks what the thing itself covers in the picture. */

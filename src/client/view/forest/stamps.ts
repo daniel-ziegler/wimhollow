@@ -7,6 +7,8 @@ export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 
 export type Stamp = (typeof STAMPS)[number];
 export const ACROSS = 4, DOWN = 5; // stamps along the sheet's sides
 const CELL = 512, S = 512; // each is drawn on a 512 grid
+/** How wide every line is, times the width that each drawing gives it. */
+const LINES = 0.7;
 type Point = readonly [x: number, y: number];
 
 /** Where a stem leaves the ground. A clump is round, so its stems start further up at the sides, and no two at the same height. */
@@ -30,7 +32,7 @@ export function drawStamps(): HTMLCanvasElement {
   };
   const outline = (petal: number) => {
     if (!lineWidth) return;
-    g.strokeStyle = `rgb(120,${petal * 255},${lineDark * 255})`; g.lineWidth = lineWidth * 2; g.lineJoin = 'round'; g.stroke();
+    g.strokeStyle = `rgb(120,${petal * 255},${lineDark * 255})`; g.lineWidth = lineWidth * 2 * LINES; g.lineJoin = 'round'; g.stroke();
   };
   const dot = (x: number, y: number, rx: number, ry = rx, turn = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, turn, 0, 7); };
   const leaf = (x: number, y: number, turn: number, long: number, wide: number, light: number, petal = 0) => {
@@ -48,7 +50,8 @@ export function drawStamps(): HTMLCanvasElement {
     outline(0); g.fill();
   };
   /** One outline around a whole flower, instead of around each petal. */
-  const grouped = (width: number, dark: number, draw: () => void) => {
+  const grouped = (wide: number, dark: number, draw: () => void) => {
+    const width = wide * LINES;
     const before = g;
     onLayer.clearRect(0, 0, S, S); g = onLayer; draw(); g = before;
     onShadow.globalCompositeOperation = 'copy'; onShadow.drawImage(layer, 0, 0);
@@ -197,7 +200,7 @@ export function drawStamps(): HTMLCanvasElement {
       g.translate(256, 14); g.rotate(Math.PI / 2); pen(5.5, 0.95);
       fill(1); shape(); outline(0); g.fill();
       g.save(); shape(); g.clip(); fill(0.8); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(long * 0.5, wide * 0.07, long, 0); g.lineTo(long, wide); g.lineTo(0, wide); g.fill();
-      g.strokeStyle = `rgb(120,0,${0.95 * 255})`; g.lineCap = 'round'; g.lineWidth = 4;
+      g.strokeStyle = `rgb(120,0,${0.95 * 255})`; g.lineCap = 'round'; g.lineWidth = 4 * LINES;
       const vein = (a: number, b: number, c: number, d: number) => { g.beginPath(); g.moveTo(a * long, b * wide); g.lineTo(c * long, d * wide); g.stroke(); };
       vein(0.06, 0, 0.86, 0);
       for (let i = 1; i <= 6; i++) { const t = (i / 7) * 0.72 + 0.04; for (const side of [-1, 1]) vein(t, 0, t + 0.17, side * 0.33 * Math.sin(Math.PI * (t * 0.9 + 0.12))); }
