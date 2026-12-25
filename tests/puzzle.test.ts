@@ -1,7 +1,7 @@
 // The fence puzzles beside the road, and the chest that the last one opens.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { STEP_MS } from '../src/rules/config';
+import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { allFences, fenceText, GARDENS, isFence, isFinished, nextCorners, pulledBack, raids, reachOf, readFence, THICKET, toBoard, toLand, type Garden } from '../src/rules/features/puzzle-board';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -48,7 +48,11 @@ describe('the boards', () => {
       expect(tiles[Math.floor(z) * size + Math.floor(x)]).toBe('grass');
       expect(Math.min(...scenery.map(s => Math.hypot(s.x - x, s.z - z) - s.radius))).toBeGreaterThan(0.4);
     }
-    expect(wild!.path(garden.x, garden.z)).toBeLessThan(6);
+    // Out of sight of the start, even on a wide screen, but a short walk from the road.
+    const { spawn } = LANDS['forest-1'](), dx = garden.x - spawn.x, dz = garden.z - spawn.z, right = Math.abs(dx * 0.7431 - dz * 0.6691), up = Math.abs(dx * 0.6691 + dz * 0.7431);
+    expect(right - garden.wide / 2 > 14.3 || up - garden.deep / 2 > 12.5).toBe(true);
+    expect(Math.hypot(dx, dz)).toBeLessThan(26);
+    expect(wild!.path(garden.x, garden.z)).toBeLessThan(9);
     for (const other of GARDENS) if (other !== garden) expect(Math.hypot(other.x - garden.x, other.z - garden.z)).toBeGreaterThan(reachOf(other) + reachOf(garden) + 1);
   });
 });
@@ -79,7 +83,7 @@ describe('playing them together', () => {
     say({ t: 'hello', name });
     const last = <T extends ServerMessage['t']>(t: T) => heard.findLast(m => m.t === t) as Extract<ServerMessage, { t: T }> | undefined;
     const me = last('welcome')!.players.at(-1)!, far = Math.hypot(to.x - me.x, to.z - me.z);
-    if (walk && far > 6) for (let seq = 1; seq <= 55; seq++) { say({ t: 'walk', seq, moves: [{ dx: (to.x - me.x) / far, dz: (to.z - me.z) / far }] }); now += STEP_MS; room.step(); }
+    if (walk && far > 6) for (let seq = 1; seq <= Math.ceil((far - reachOf(to) - 1) / (WALK_SPEED * STEP_MS / 1000)); seq++) { say({ t: 'walk', seq, moves: [{ dx: (to.x - me.x) / far, dz: (to.z - me.z) / far }] }); now += STEP_MS; room.step(); }
     return { heard, say, last, draw: (fence: number[], done = true, garden = to.id) => say({ t: 'ask', feature: 'puzzle', ask: { garden, fence, done } }), hangUp: () => line.closed() };
   }
   const garden = (guest: ReturnType<typeof join>) => guest.last('welcome')!.adventure!.things.find(t => t.kind === 'garden' && t.state.board === 'thicket')!;
@@ -143,6 +147,26 @@ describe('playing them together', () => {
     expect(cy.last('learned')).toBeUndefined();
     cy.draw(good[0]!);
     expect(ada.last('learned')).toEqual({ t: 'learned', recipe: 'builders_wand' });
+  });
+  it('moves gardens that were saved somewhere else, with their fences, the chest and the seeds', () => {
+    const chestAt = (g: { x: number; z: number }) => { const [x, y] = THICKET.at[THICKET.end]!; return toLand({ ...GARDEN, x: g.x, z: g.z }, [x + 62, y]); };
+    const old = { x: 73, z: 49.5 }, half = fenceText(good[0]!.slice(0, 4));
+    for (const [state, open] of [[{ fence: half, solved: false }, false], [{ fence: fenceText(good[0]!), solved: true }, true]] as const) {
+      rewrite((kind, was) => (was.board === 'thicket' ? { ...was, ...state } : kind === 'chest' ? { ...was, open, lock: open ? '' : 'garden' } : was));
+      const seeds = db.run("SELECT id FROM adventure_things WHERE kind = 'pickup' AND state LIKE '%gem_seed%'").length, chest = chestAt(old);
+      db.run("UPDATE adventure_things SET x = ?, z = ? WHERE state LIKE '%thicket%'", old.x, old.z);
+      db.run("UPDATE adventure_things SET x = ?, z = ? WHERE kind = 'chest'", chest.x, chest.z);
+      db.run("UPDATE adventure_things SET x = 60, z = 70 WHERE state LIKE '%gem_seed%'");
+      start(); start();
+      const things = join('Ada').last('welcome')!.adventure!.things, of = (kind: string) => things.filter(t => t.kind === kind), now = chestAt(GARDEN);
+      expect(of('garden').length).toBe(3);
+      expect(of('garden').find(t => t.state.board === 'thicket')).toMatchObject({ x: GARDEN.x, z: GARDEN.z, state });
+      expect(of('chest')).toMatchObject([{ state: { open, recipe: 'builders_wand' } }]);
+      expect(Math.hypot(of('chest')[0]!.x - now.x, of('chest')[0]!.z - now.z)).toBeLessThan(0.01);
+      const lying = of('pickup').filter(t => t.state.item === 'gem_seed');
+      expect(lying.length).toBe(seeds);
+      for (const s of lying) expect(Math.hypot(s.x - now.x, s.z - now.z)).toBeLessThan(10);
+    }
   });
   it('adds the small gardens to a world saved before them, and keeps the old one as it was', () => {
     for (const [id, x] of [[900, first.x + 1], [901, first.x + 9]] as const) new AdventureSave(db).thing({ id, kind: 'pickup', x, z: first.z, state: { item: 'branch', gone: false } });

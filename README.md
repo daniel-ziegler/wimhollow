@@ -2,7 +2,7 @@
 
 A cozy isometric 3D world that a family explores and builds together, in the browser.
 
-This is the foundation: open the page, enter your name, and walk around the same small valley as everyone else, on a phone or a computer. You can place lanterns, flowers and crates, and they stay when everyone leaves. The look, the valley and the things in it are placeholders.
+This is the foundation: open the page, enter your name, and walk around the same forest as everyone else, on a phone or a computer. You can fell trees, solve the first puzzle, fight thistle imps and fill a bag, and the world stays as you left it. It is an early version, and more is added all the time.
 
 ## Run it on your computer
 

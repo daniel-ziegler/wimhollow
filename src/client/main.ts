@@ -1,4 +1,4 @@
-import { ADVENTURES, isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
@@ -24,9 +24,9 @@ const ENDINGS: Record<Ending, string> = {
   outside: 'The family code has changed. Enter the new one.',
 };
 
-// The family's world, unless the address asks for a test world: ?world=forest. With &alone it needs no server or code.
+// The one world, unless the address asks for another: ?world=forest. With ?alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
-const world = isWorldName(asked) ? asked : 'main', alone = world !== 'main' && query.has('alone');
+const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
