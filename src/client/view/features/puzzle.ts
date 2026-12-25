@@ -1,11 +1,12 @@
 // The gardens of the fence puzzles: raised beds of turf, mice, seeds, and a woven fence that grows behind a red flag.
 import * as THREE from 'three';
+import { FLAG, flagWay, lengthOf as tilesOf, spotAlong } from '../../../rules/features/grove';
 import { toLand, type Garden } from '../../../rules/features/puzzle-board';
-import type { ThingState } from '../../../rules/things';
 import { along, FENCINGS, furrow, MICE_MS, type Fencing, type Spot } from '../../fencing';
 import { Batch, inkFill, inkLine } from '../ink';
 import { COLORS } from '../palette';
 import { bare, join, leaf, part, put } from '../shapes';
+import { brambleShape, gates } from './brambles';
 import { recipePaper } from './chest';
 import type { FeatureView, Scene } from './scene';
 
@@ -129,7 +130,7 @@ const placeIn = (garden: Garden) => (x: number, y: number, z: number, turn = 0, 
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 
-type Things = { land: { things: ReadonlyMap<number, { kind: string; state: ThingState }> } };
+type Things = Parameters<typeof gates>[0];
 /** Shapes that every garden shares. */
 const shared = () => ({ mouse: mouse(), seed: seed(), sunflower: sunflower(), flag: flag(), prize: recipePaper('builders_wand') });
 
@@ -145,8 +146,8 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
   group.add(still, mice.group, seeds.group, flowers.group, ends.group, ring, ...prizes.map(b => b.group));
   const woven = new Map<string, Batch>(), homes = board.mice.map(middle), beds = board.seeds.map(middle), end = here([...board.at[board.end]!]);
   const facing = homes.map((_, i) => FACING_YOU + [-0.45, 0.35, 0.6][i % 3]!);
-  // Where the flag comes from: the last post of the garden before.
-  const last = before && toLand(before.garden, before.garden.board.at[before.garden.board.end]!), origin = last && new THREE.Vector2(last.x - garden.x, last.z - garden.z);
+  // The flag comes from the last post of the garden before, along the path.
+  const way = before ? flagWay(before.garden, garden) : [], hops = Math.ceil(tilesOf(way) / FLAG.far);
   let solvedAt = 0, wasSolved: boolean | null = null, comesAt = -1e9, wasOpen: boolean | null = null, tip = here([...board.at[board.start]!]);
 
   /** Shows a stretch of fence, made once and kept. */
@@ -166,8 +167,9 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
     welcome() { wasSolved = wasOpen = null; },
     frame(now, elapsed) {
       const { fence, part: piece, solved, raid, open } = fencing;
-      group.visible = [...game.land.things.values()].some(t => t.kind === 'garden' && t.state.board === garden.id);
-      if (!group.visible) return;
+      // The gardens in the forest stay a surprise until the way there opens.
+      group.visible = open && [...game.land.things.values()].some(t => t.kind === 'garden' && t.state.board === garden.id);
+      if (!group.visible) { wasOpen = open; return; }
       if (solved && wasSolved === false) solvedAt = now;
       else if (solved && wasSolved === null) solvedAt = -1e9;
       wasSolved = solved;
@@ -185,10 +187,10 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
       // The flag follows the hand, and hops when it waits for one.
       const goal = here(piece ? along(furrow(board, fence.at(-1)!, piece.to), piece.share) : [...board.at[fence.at(-1)!]!]);
       // It comes hopping from the garden before, once that one is solved.
-      if (open && wasOpen === false) comesAt = now + COME_MS;
+      if (open && wasOpen === false) comesAt = now + FLAG.wait;
       wasOpen = open;
-      const way = origin?.distanceTo(goal) ?? 0, hops = Math.ceil(way / 1.1), trip = origin ? Math.max(0, (now - comesAt) / STEP_MS) : hops, coming = trip < hops;
-      if (coming) tip = origin!.clone().lerp(goal, trip / hops);
+      const trip = Math.max(0, (now - comesAt) / FLAG.hop), coming = trip < hops;
+      if (coming) { const { x, z } = spotAlong(way, trip * FLAG.far); tip.set(x - garden.x, z - garden.z); }
       else tip = tip.lerp(goal, 1 - Math.exp(-elapsed / 35));
       const waiting = !coming && fencing.waits(now), beat = (now % 1500) / 1500, hop = waiting ? Math.max(0, Math.sin(beat * Math.PI * 3)) * (beat < 0.34 ? 0.16 : 0) : 0;
       const lift = coming ? 0.3 * (trip === 0 ? 1.3 : 1) + Math.sin((trip % 1) * Math.PI) * 0.5 : fence.length === 1 && !piece ? 0.3 : 0, stuck = piece?.stuck ? Math.sin(now / 28) * 0.12 : 0;
@@ -221,7 +223,8 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
         else if (!home) me.y += Math.sin(f * Math.PI) * 0.16;
         if (t > trip) eaten.set(which, Math.max(eaten.get(which) ?? 0, back > trip ? pop((back - trip) / 450) : Math.max(0, 1 - (t - trip) / 550)));
       }
-      if (raid && over) fencing.raid = null;
+      // Pictures can be far apart, such as after looking at another page, so the fence may not have gone back yet.
+      if (raid?.pulled && over) fencing.raid = null;
       mice.place(at.map(m => place(m.x, m.y, m.z, m.turn, [m.wide, m.tall, m.wide])));
       seeds.place(solved && since > 900 ? [] : beds.map((b, i) => place(b.x, BED - 0.02, b.y, FACING_YOU + 0.2 * (i - 1), Math.max(0.001, (eaten.get(i) ?? 1) * (solved ? 1 - pop((since - 500) / 400) : 1)))));
       flowers.place(solved ? beds.map((b, i) => place(b.x, BED, b.y, FACING_YOU + Math.sin(now / 900 + i) * 0.06, Math.max(0.001, 1.15 * pop((since - 700 - i * 220) / 700)))) : []);
@@ -232,15 +235,14 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
   };
 }
 
-const COME_MS = 1100, STEP_MS = 230; // when the flag leaves for the next garden, and how long each hop takes
 function live(game: Things): Scene {
-  const shapes = shared(), group = new THREE.Group(), plots = FENCINGS.map((fencing, i) => plot(game, fencing, FENCINGS[i - 1], shapes));
+  const shapes = shared(), group = new THREE.Group(), plots = FENCINGS.map((fencing, i) => plot(game, fencing, FENCINGS[i - 1], shapes)).concat(gates(game));
   group.add(...plots.map(p => p.group));
   return { group, welcome() { for (const p of plots) p.welcome?.(); }, frame(now, elapsed) { for (const p of plots) p.frame?.(now, elapsed); } };
 }
 
 export const puzzle = {
   // Drawn below instead, because the fence changes while you draw it.
-  shapes: { garden: { look: () => null, draw: () => ({}) } },
+  shapes: { garden: { look: () => null, draw: () => ({}) }, bramble: brambleShape },
   live,
 } satisfies FeatureView;
