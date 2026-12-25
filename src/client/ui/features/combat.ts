@@ -3,6 +3,7 @@ import { fightOf } from '../../fight';
 import './combat.css';
 import { FightSounds } from './combat-sounds';
 import { Hearts } from './hearts';
+import { LowHealth } from './low-health';
 import { pullSliders } from './pull-sliders';
 import { DEV, side, type StartScreen } from './screen';
 
@@ -12,7 +13,7 @@ const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const hearts = new Hearts(), hurt = make('hurt'), knocked = make('knocked'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
+  const hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), knocked = make('knocked'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
   knocked.textContent = 'You were knocked out. You still have all your things.';
   punch.type = sound.type = 'button'; punch.textContent = 'Punch';
   punch.hidden = !matchMedia('(pointer: coarse)').matches;
@@ -31,7 +32,10 @@ export const combat: StartScreen = app => {
   const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
   sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
   label();
-  hud.prepend(hurt, knocked); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
+  hud.prepend(low.element, hurt, knocked); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
+
+  // Someone who is hurt before their first punch hears it too.
+  for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => sounds.wake(), { once: true });
 
   let last = 0;
   return {
@@ -61,6 +65,7 @@ export const combat: StartScreen = app => {
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       hearts.frame(fight.health, fight.most, now, Math.min(100, now - last));
+      low.frame(fight.isDown ? 0 : fight.health, fight.most, now);
       last = now;
       knocked.classList.toggle('on', fight.isDown);
     },

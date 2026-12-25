@@ -50,7 +50,7 @@ export const bag: StartScreen = app => {
   craft.addEventListener('click', () => { tools.hidden = !tools.hidden; craft.setAttribute('aria-expanded', String(!tools.hidden)); craft.blur(); });
   if (DEV) side().append(craft, tools);
 
-  let bar: Bar = EMPTY_BAR, chosen: readonly RecipeId[] = [];
+  let bar: Bar = EMPTY_BAR, chosen: readonly RecipeId[] = [], placed: readonly ItemId[] | null = null;
   /** The slot in hand. */
   let hand: number | null = null, told: ItemId | null = null;
   /** Tells everyone what you hold. */
@@ -115,10 +115,13 @@ export const bag: StartScreen = app => {
     if (pockets) pockets.scrollTop = scroll;
   };
   const count = (item: ItemId) => game.bag[item] ?? 0;
-  const slots = () => `<div class="strap">${bar.map((kept, i) => {
-    const item = kept && comes(kept) ? null : kept, is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed'].filter(Boolean).join(' ');
-    return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : ''}</button>`;
-  }).join('')}</div>`;
+  /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. */
+  const calling = () => (open || hand !== null || !placed ? -1 : bar.findIndex(item => item && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item)));
+  const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${8 + i * 10.5}%"><kbd>${i + 1}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}!</span>`;
+  const slots = () => { const calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
+    const item = kept && comes(kept) ? null : kept, is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
+    return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : ''}${item && calls === i ? call(item, i) : ''}</button>`;
+  }).join('')}</div>`; };
   const needs = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
     const enough = count(item) >= wanted;
     return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}</span><b>${count(item)}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
@@ -351,7 +354,7 @@ export const bag: StartScreen = app => {
   addEventListener('keydown', e => { if (open && !/^(KeyI|Escape|Digit[1-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation(); }, true);
 
   return {
-    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; old = null; known = new Set(game.recipes); cards = []; drop(); card.hide(); gifts = []; gift.hide(); landed = null; app.hold(null); show(false); },
+    welcome() { bar = EMPTY_BAR; chosen = []; placed = null; hand = told = null; old = null; known = new Set(game.recipes); cards = []; drop(); card.hide(); gifts = []; gift.hide(); landed = null; app.hold(null); show(false); },
     changed() {
       for (const id of game.recipes) if (!known.has(id)) { known.add(id); bringUp(id, CARD_AFTER_MS); }
       const item = hand === null ? null : bar[hand] ?? null;
@@ -364,11 +367,11 @@ export const bag: StartScreen = app => {
       draw();
     },
     news(news) {
-      const { got } = news as { got?: unknown };
-      if (isItemId(got)) { gifts.push(got); cardAt = performance.now() + CARD_AFTER_MS; draw(); return; }
+      const { got, soon } = news as { got?: unknown; soon?: boolean };
+      if (isItemId(got)) { gifts.push(got); cardAt = performance.now() + (soon ? 0 : CARD_AFTER_MS); draw(); return; }
       if (!('bar' in (news as object))) return;
       const packed = news as Packed;
-      ({ bar, chosen } = packed);
+      ({ bar, chosen, placed } = packed);
       old = new Set(packed.old);
       draw();
     },
