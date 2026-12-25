@@ -98,6 +98,10 @@ export class Fire {
     this.cores.push({ x: to.x, y: to.y, z: to.z, size });
     this.lights.push({ ...to, power: 0.95 * size });
   }
+  /** A small spark that comes off something burning at this speed, and falls. */
+  ember(at: At, vx: number, vy: number, vz: number) {
+    this.add({ x: at.x, y: at.y, z: at.z, vx, vy, vz, life: between(0.45, 0.75), size: between(0.05, 0.08), heat: 2.2, shrink: 0.6, drag: 1.4, rise: -9, swirl: 3, spark: true });
+  }
   /** Only the light of something that burns, without flames. */
   glow(at: At, power: number) { this.lights.push({ ...at, power }); }
   /** A flame that stays in one place, like the one on a staff. */
@@ -106,6 +110,12 @@ export class Fire {
     for (let n = some(LOOK.rate * 0.6 * seconds); n > 0; n--) this.flame(at.x, at.y, at.z, 0, 0.5, 0, size, 0.75);
     this.cores.push({ ...at, size: size * 0.7 });
     this.lights.push({ ...at, power: 0.5 * size });
+  }
+  /** Flames that cling to the surface of something, at any of these places. strength goes from 1 to 0 as they burn out. */
+  cling(places: readonly At[], seconds: number, strength: number) {
+    if (!places.length) return;
+    for (let n = some(420 * (0.3 + 0.7 * strength) * seconds); n > 0; n--) { const p = places[Math.floor(Math.random() * places.length)]!; this.flame(p.x, p.y, p.z, 0, 0.4, 0, 0.6 + 0.5 * strength, 1.1); }
+    this.lights.push({ ...places[Math.floor(places.length / 2)]!, power: 0.8 * strength });
   }
   /** Burning ground. strength goes from 1 to 0 as it burns out. */
   ground(x: number, z: number, radius: number, seconds: number, strength: number) {

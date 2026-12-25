@@ -1,6 +1,5 @@
 // The Fireball button, which fills up again after each one. The right mouse button does the same.
 import { fireballsOf } from '../../fireball';
-import { LOOKS } from '../../view/features/fireball-looks';
 import './fireball.css';
 import { side, type StartScreen } from './screen';
 
@@ -22,8 +21,6 @@ export const fireball: StartScreen = app => {
     const add = (text: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => { act(); b.blur(); }); side().append(b); return b; };
     wear = add('', () => app.ask('gear', mine.has ? { off: 'pendant' } : { wear: 'fire_pendant' }));
     add('Call an imp', () => app.ask('testing', { foe: 'imp' }));
-    const name = () => `Fireball ${mine.look + 1} of ${LOOKS.length}: ${LOOKS[mine.look]}`;
-    const look = add(name(), () => { mine.look = (mine.look + 1) % LOOKS.length; look.textContent = name(); });
   }
 
   let ready = true;

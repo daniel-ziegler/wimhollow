@@ -1,16 +1,11 @@
-// How a thrown fireball can look: a comet in three clean colors with an ink line, whose tail is torn into tongues of flame.
-// The first is only the comet and the last the soft flames, and those in the middle are steps between the two.
+// How a thrown fireball looks: a round ball in three clean colors with a thin ink line. Its flames all come out of the middle of the ball,
+// and bits of them break off and burn out behind it as sparks.
 import * as THREE from 'three';
 import { INK_VALUES } from '../ink';
 import { bare, join, part } from '../shapes';
 
-/** The last one is the soft flames of ../fire.ts. */
-export const LOOKS = ['Comet', 'Closer to the comet', 'In between', 'Closer to the soft flames', 'Soft flames'] as const;
-/** How much of the soft flames is in each of the others, from 0 to 1. */
-const TORN = [0, 0.35, 0.65, 1];
-export const SOFT = LOOKS.length - 1;
 /** The radius of the ball in tiles, and how much room the shader has around it, in such radii: behind, before and to the sides. */
-const RADIUS = 0.25, ROOM = { back: 7.4, front: 1.7, side: 2.1 };
+const RADIUS = 0.25, ROOM = { back: 7.6, front: 1.7, side: 2.1 };
 
 const VERTEX = /* glsl */`uniform vec3 uWay; out vec2 vAt;
 void main() {
@@ -20,7 +15,7 @@ void main() {
   // Nearer than its middle, so that the ground doesn't cut it.
   mid.z += .5; gl_Position = projectionMatrix*mid;
 }`;
-const FRAGMENT = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform float uTime, uLong, uLine; uniform float uTorn; uniform vec3 uInk;
+const FRAGMENT = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform float uTime, uLong, uLine; uniform vec3 uInk;
 float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.3); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
 /** Below 0 inside a flame that is round in front and runs out to a point behind. from: where it begins. */
@@ -28,37 +23,50 @@ float flame(vec2 p, vec2 from, float r, float len, float bend) {
   p -= from; float t = clamp(-p.x/len, 0., 1.); p.y -= bend*t*t;
   return p.x > 0. ? length(p) - r : abs(p.y) - r*(1. - t)*(1. + .35*t) + max(0., -p.x - len);
 }
+/** Two shapes that melt into each other. */
+float melt(float a, float b, float k) { float h = max(k - abs(a - b), 0.)/k; return min(a, b) - h*h*k*.25; }
 /** s is 1 for the whole flame and less for the brighter ones inside, which are shorter and sit further to the front. */
 float shape(vec2 p, float s, float beat) {
-  float wag = sin(beat*2.4), wag2 = sin(beat*3.7 + 1.), back = clamp(-p.x*.4 + .15, 0., 1.);
-  // Noise that streams back with the wind pushes the flames about and tears them, more so toward the tail.
-  vec2 q = vec2(p.x*.75 + beat*.62, p.y*1.7);
-  float push = ns(q*.9 + 4.) - .5, tear = ns(vec2(q.x*1.15, q.y*1.35) + 9.) *.8 + ns(q*vec2(2.1, 2.5) + 21.)*.2 - .44;
-  p.y += sin(p.x*1.7 + beat*2.1)*.16*clamp(-p.x*.5, 0., 1.) + push*1.3*uTorn*back;
-  float wide = 1. + .28*uTorn*back;
-  return flame(vec2(p.x, p.y/wide), vec2((1. - s)*.22, 0.), s, (4.6 + 1.5*uTorn + wag*.5)*uLong*s*s + .5, wag2*.35) + tear*uTorn*(.18 + 1.5*back);
+  float wag = sin(beat*2.4), wag2 = sin(beat*3.7 + 1.), back = clamp(-p.x*.4 + .1, 0., 1.);
+  vec2 at = vec2((1. - s)*.22, 0.), root = at - vec2(.35, 0.), all = p;
+  // Noise that streams back with the wind tears the flames, more so toward the tail.
+  vec2 q = vec2(p.x*.95 + beat*.62, p.y*1.9);
+  float tear = ns(q + 9.)*.75 + ns(q*2.2 + 21.)*.25 - .46;
+  p.y += sin(p.x*1.9 + beat*2.1)*.15*back;
+  // One long tongue straight back, and one that curls away to each side of it. All three begin in the middle of the ball.
+  float d = flame(p, at, s, (4.7 + wag*.7)*uLong*s*s + .5, wag2*.25);
+  if (s < .5) return d + tear*(.12 + .95*back);
+  d = melt(d, flame(p, root, .74*s, (3.1 + wag2*.8)*uLong*s*s + .4, .8 + wag*.25), .4);
+  d = melt(d, flame(p, root, .74*s, (3.1 - wag2*.8)*uLong*s*s + .4, -.8 + wag*.25), .4);
+  d += tear*(.12 + .95*back);
+  // Bits that broke off, on their way back.
+  for (int i = 0; i < 4; i++) {
+    float k = float(i), t = beat*.11 + k*.25, go = fract(t), r = (.4 - .3*go)*s; if (go < .12) continue;
+    d = min(d, flame(all, vec2((-2.6 - go*3.8)*uLong, (h1(vec2(floor(t), k)) - .5)*(.5 + 1.3*go)) + at*r, r, r*3.4, 0.));
+  }
+  return d;
 }
 vec3 screen(vec3 c) { return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }
 void main() {
-  // The comet changes a few times a second, like drawings. The more it is torn, the more drawings there are.
-  float often = mix(14., 26., uTorn), beat = floor(uTime*often)/often*14., soft = fwidth(vAt.x), line = max(uLine/${RADIUS}, .08)*(1. - .5*uTorn);
+  // It changes a few times a second, like drawings.
+  float beat = floor(uTime*22.)/22.*14., soft = fwidth(vAt.x), line = max(uLine/${RADIUS}, .08)*.6;
   float outer = shape(vAt, 1., beat), mid = shape(vAt, .72, beat), core = shape(vAt, .42, beat);
   float a = 1. - smoothstep(line - soft, line + soft, outer); if (a < .01) discard;
   vec3 red = vec3(.87, .11, .03), orange = vec3(1., .36, .03), gold = vec3(1., .74, .16), pale = vec3(1., .95, .66), c = red;
   c = mix(c, orange, 1. - smoothstep(-soft, soft, outer + .2)); c = mix(c, gold, 1. - smoothstep(-soft, soft, mid + .06)); c = mix(c, pale, 1. - smoothstep(-soft, soft, core));
-  o = vec4(screen(mix(c, mix(uInk, vec3(.42, .03, .02), uTorn*.8), smoothstep(-soft, soft, outer))), a);
+  o = vec4(screen(mix(c, mix(uInk, vec3(.42, .03, .02), .7), smoothstep(-soft, soft, outer))), a);
 }`;
 
 const sheet = new THREE.PlaneGeometry(1, 1);
-/** One flying ball in one of the flat looks. */
+/** One flying ball. */
 export class FlatBall {
   readonly mesh;
-  constructor(look: number, way: number) {
+  constructor(way: number) {
     this.mesh = new THREE.Mesh(sheet, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uWay: { value: new THREE.Vector3(Math.sin(way), 0, Math.cos(way)) }, uTorn: { value: TORN[look] ?? 0 }, uTime: { value: 0 }, uLong: { value: 0 }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk },
+      uniforms: { uWay: { value: new THREE.Vector3(Math.sin(way), 0, Math.cos(way)) }, uTime: { value: 0 }, uLong: { value: 0 }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk },
     }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 9;
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 11;
   }
   /** age: seconds since it was thrown. Its tail grows out of the hand. */
   show(x: number, y: number, z: number, age: number) {
@@ -72,10 +80,10 @@ export class FlatBall {
 const sliver = (color: number, inside: number) => join([part(new THREE.OctahedronGeometry(1).scale(0.3, 0.3, 1), color), bare(part(new THREE.OctahedronGeometry(1).scale(0.2, 0.31, 0.62), inside))]);
 export const slivers = () => [sliver(0xf0701e, 0xffc23d), sliver(0xffb52e, 0xfff0b0)] as const;
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; kind: number }
-/** What a fireball breaks into: slivers that fly out to all sides, fall, bounce once and burn out. */
+/** Slivers of fire that fall, bounce once and burn out. */
 export class Sparks {
   private all: Spark[] = [];
-  /** way: where the ball flew, which most of them follow a little. */
+  /** What it breaks into, to all sides. way: where the ball flew, which most of them follow a little. */
   burst(x: number, y: number, z: number, way: number) {
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3, v = 2.2 + Math.random() * 3.6, big = i % 3 === 0;
