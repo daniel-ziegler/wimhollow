@@ -30,6 +30,8 @@ export interface Kind {
   tufts: boolean;
   /** It walks over walls, doors and fences, but not through trees or water. */
   overWalls?: boolean;
+  /** For one that is wider than people: how far its middle stays from walls, trees and everything else, as they are drawn. */
+  room?: number;
   /**
    * How many wander the forest for one person. Each other person adds `more`. nearest and farthest are from where people
    * start, and fromPeople is how far from anyone it grows. null: only where something calls it.

@@ -3,6 +3,8 @@
 import { weaponOf, WEAPONS, HERO, type Weapon, type WeaponName } from '../rules/features/combat';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
+import { PLAYER_RADIUS } from '../rules/config';
+import { roam } from '../rules/features/kinds/roomy';
 import { dashOf } from './dash';
 import type { Game } from './game';
 
@@ -174,12 +176,25 @@ export class Fight {
     const from = s[0]!, to = s[1], share = to && to.at > from.at ? Math.max(0, Math.min(1, (at - from.at) / (to.at - from.at))) : 0;
     imp.x = from.x + ((to?.x ?? from.x) - from.x) * share;
     imp.z = from.z + ((to?.z ?? from.z) - from.z) * share;
+    this.yield(imp);
     imp.facing = from.facing + wrap((to?.facing ?? from.facing) - from.facing) * share;
     // A new state begins at its own moment, between two pieces of news.
     const state = to && to.since <= at ? to : from;
     imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.t = Math.max(0, at - state.since);
     imp.speed += (Math.hypot(imp.x - x, imp.z - z) / Math.max(1, elapsedMs) * 1000 - imp.speed) * Math.min(1, elapsedMs / 80);
     if (imp.state !== was && (imp.state === 'wind' || imp.state === 'pounce' || imp.state === 'tired')) this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z });
+  }
+
+  /** One that is wider than people steps out of their way at once on this screen, a moment before the server's answer, so that nobody is drawn between its legs. */
+  private yield(imp: SeenImp) {
+    const { room, radius } = kindOf(imp);
+    if (!room || imp.state === 'dead') return;
+    for (const { shown } of this.game.people.values()) {
+      const dx = imp.x - shown.x, dz = imp.z - shown.z, gap = Math.hypot(dx, dz), short = radius + PLAYER_RADIUS - gap;
+      if (short <= 0 || gap < 1e-6) continue;
+      const parts = Math.ceil(short / 0.1);
+      for (let i = 0; i < parts; i++) roam(this.game.land, imp, dx / gap * short / parts, dz / gap * short / parts, room);
+    }
   }
 
   /** For the boss's drawing: how long until a blow of this person lands, in milliseconds. */

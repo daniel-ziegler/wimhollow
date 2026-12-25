@@ -1,6 +1,6 @@
 // The Bellstilt's poison cloud: the circle that warns of it, and the violet puffs that stay for a while.
 import * as THREE from 'three';
-import { BELLSTILT, spread, type BellstiltNews } from '../../../rules/features/bellstilt';
+import { BELLSTILT, spread, type BellstiltNews } from '../../../rules/features/bellstilt-cloud';
 import type { Game } from '../../game';
 import { Batch, SOLID } from '../ink';
 import { COLORS } from '../palette';
