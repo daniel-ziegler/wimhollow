@@ -23,11 +23,12 @@ const hits = (n: number) => () => n;
 export const STUFF: { readonly [K in ThingKind]?: { hits(thing: Thing): number; after: number } } = {
   gem_plant: { hits: t => Number(t.state.stage) || 0, after: 0 },
   storage_chest: { hits: t => listItems(contents(t)).length, after: 0 },
+  workbench: { hits: hits(18), after: 40 },
   wall: { hits: hits(4), after: 80 },
   door: { hits: hits(4), after: 80 },
   floor: { hits: hits(2), after: 80 },
 };
-/** Things this close to the first wall belong to the base, and ways are found this far around it, in tiles. */
+/** Things this close to its middle belong to the base, and ways are found this far around it, in tiles. */
 export const BASE = 12, REACHES = 24;
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 export type { Spot };
