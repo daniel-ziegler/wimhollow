@@ -12,6 +12,7 @@ import type { Game } from './game';
 import { ghostAt } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
+import { hint, rest } from './ui/hints';
 import { label, overButton, useOf } from './ui/use';
 import { ahead } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
@@ -105,21 +106,24 @@ export class Adventuring implements App {
     if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
     if (this.offer) this.target = null;
     this.offer?.sign?.classList.add('now');
-    this.mark();
+    this.mark(elapsed);
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
     this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
   }
   /** Puts the button over what E would use, and the faint white line around it. */
-  private mark() {
+  private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
     outline.point(offer?.figure ? { figure: offer.figure } : target && { thing: target.id });
     const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
     const fight = fightOf(this.game);
     button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
-    this.pin(button, offer?.sign ? null : at);
+    // Something optional has its button only now and then.
+    const shows = use?.optional && at ? hint(use.name, elapsed) : 'show';
+    button.classList.toggle('fade', shows === 'fade');
+    this.pin(button, offer?.sign || !shows ? null : at);
   }
   /** The closest thing that can be used right now. */
   private nearest(from: { x: number; z: number }, reach: number): Thing | null {
@@ -130,7 +134,11 @@ export class Adventuring implements App {
     }
     return best;
   }
-  private use() { if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id }); }
+  private use() {
+    const use = this.offer ?? (this.target && useOf(this.target));
+    if (use?.optional) rest(use.name);
+    if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id });
+  }
 
   /** The step you asked for, slower while a screen slows you down. */
   pace(move: Move | null): Move | null {

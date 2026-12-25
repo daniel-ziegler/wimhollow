@@ -33,7 +33,7 @@ export const hogs: StartScreen = app => {
     welcome() { going = null; },
     offer() {
       const hog = petting.inReach;
-      return hog && !danger() ? { word: 'Pet', name: 'Thistlehog', far: petting.far(hog), at: { x: hog.x, y: OVER, z: hog.z }, figure: hog.figure, use: () => pet(hog) } : null;
+      return hog && !danger() ? { word: 'Pet', name: 'Thistlehog', optional: true, far: petting.far(hog), at: { x: hog.x, y: OVER, z: hog.z }, figure: hog.figure, use: () => pet(hog) } : null;
     },
     press: click,
     tap(x, z) {
