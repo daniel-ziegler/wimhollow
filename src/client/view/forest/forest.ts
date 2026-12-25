@@ -7,7 +7,7 @@ import type { LandView, Look } from '../land';
 import { makePaint, type Paint } from './paint';
 import { growBed, NUMBERS, type Bed } from './plants';
 import { growShapes, type Blob, type Shape } from './shapes';
-import { usualSettings, type ForestSettings } from './style';
+import { STYLE, usualSettings, type ForestSettings } from './style';
 
 const DOTS = 4; // points of the ground map along each tile
 const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
@@ -15,7 +15,6 @@ const SPARE = 1; // chunks kept ready just off the screen
 const GROW_EACH_FRAME = 1;
 const FALL_SECONDS = 0.9;
 const TREE_HEIGHT = 6.2; // a tall tree, for finding what can be seen
-const OPEN = 1.9; // how far treetops open around you, in tiles
 const OPEN_SECONDS = 0.25, CLOSE_SECONDS = 0.5;
 const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop can hide
 
@@ -173,6 +172,8 @@ export class ForestView implements LandView {
     const v = this.paint.values, { me } = look;
     v.uTime.value = look.seconds % 1000;
     v.uOutline.value = this.settings.outline;
+    v.uLeafSize.value = this.settings.leafSize;
+    v.uShade.value.fromArray(STYLE.shade).lerp(v.uSun.value, 1 - this.settings.shade).clampScalar(0, 2);
     if (me) v.uMe.value.set(me.x, 0, me.z);
     v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p) spot.set(p.x, p.z); else spot.set(1e6, 1e6); });
 
@@ -202,7 +203,7 @@ export class ForestView implements LandView {
     }
     this.hidden = this.settings.fade && me !== null && this.covered(me) > (this.hidden ? 0 : 1);
     this.open = Math.min(1, Math.max(0, this.open + (this.hidden ? look.elapsed / OPEN_SECONDS : -look.elapsed / CLOSE_SECONDS)));
-    v.uOpen.value = OPEN * this.open * this.open * (3 - 2 * this.open);
+    v.uOpen.value = this.settings.open * this.open * this.open * (3 - 2 * this.open);
     const d = this.drawnAt;
     if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
   }
@@ -273,7 +274,7 @@ export class ForestView implements LandView {
   pick(ground: { x: number; z: number }): Scenery | null {
     const across = (x: number, z: number) => x * this.right.x + z * this.right.z, upward = (x: number, z: number) => x * this.up.x + z * this.up.z;
     const px = across(ground.x, ground.z), py = upward(ground.x, ground.z), me = this.open > 0.5 ? this.last?.me : null;
-    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < OPEN * 0.8 : false;
+    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < this.settings.open * 0.8 : false;
     let best: Scenery | null = null;
     for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
       if (s.kind === 'rock' || !this.isStanding(chunk.cx, chunk.cz, s)) continue;
