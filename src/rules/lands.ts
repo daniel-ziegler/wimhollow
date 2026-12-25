@@ -2,11 +2,13 @@
 import { forest } from './forest';
 import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
+import { withHollowBeyond } from './hollow-beyond';
 import { valley, type WorldMap } from './map';
 import { withTrail } from './trail';
 import { wider, withoutLake } from './wider-land';
 
 const farHollow = () => withHollow(wider(withoutLake(withClearing(forest(20261225)), NEAR), 184), FAR);
+const pathToHollow = () => withTrail(farHollow());
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -19,13 +21,15 @@ export const LANDS = {
   /** More forest to the south and east, with the Mushroom Hollow out there, a walk from the start and well inside the edges. People had built where it was before, so the lake that it hid there is gone. */
   'forest-4': farHollow,
   /** The same with a path from the start to the Hollow. */
-  'forest-5': () => withTrail(farHollow()),
+  'forest-5': pathToHollow,
+  /** A wider map, and a Hollow that reaches about twice as far, away from the start. Everything that was in it stays where it is. */
+  'forest-6': () => withHollowBeyond(wider(pathToHollow(), 224, 60_000, 16)),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-5', hollow: 'forest-5' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-6', hollow: 'forest-6' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'prototype' satisfies WorldName;
