@@ -30,6 +30,13 @@ function laySlabs(adventure: Adventure, step: number) {
     adventure.add('cairn_slab', x, z);
   }
 }
+/** Starts the whole puzzle over for everyone. */
+export function topple(adventure: Adventure) {
+  const thing = cairnsIn(adventure);
+  if (!thing) return;
+  for (const slab of adventure.thingsOf('cairn_slab').slice(STEPS[0]!.spots.length)) adventure.remove(slab);
+  adventure.change(thing, { step: 0, moves: '', solved: false });
+}
 const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 3 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 9);
 
 export const cairns: Feature = {

@@ -71,7 +71,7 @@ describe('playing it together', () => {
     now += STEP_MS; room.step();
     const seen = () => heard.flatMap(m => (m.t === 'welcome' ? m.adventure!.things : m.t === 'thing' ? [m.thing] : [])).filter(t => t.kind === 'cairns').at(-1)!.state;
     const slabs = () => new Set(heard.flatMap(m => (m.t === 'welcome' ? m.adventure!.things : m.t === 'thing' ? [m.thing] : [])).filter(t => t.kind === 'cairn_slab').map(t => t.id)).size;
-    return { heard, seen, slabs, ask: (ask: Record<string, unknown>) => say({ t: 'ask', feature: 'cairns', ask }), hangUp: () => line.closed() };
+    return { heard, seen, slabs, ask: (ask: Record<string, unknown>) => say({ t: 'ask', feature: 'cairns', ask }), testing: (ask: Record<string, unknown>) => say({ t: 'ask', feature: 'testing', ask }), hangUp: () => line.closed() };
   }
   const play = (who: ReturnType<typeof join>, step: number) => ways[step]!.forEach((by, at) => who.ask({ step, at, move: by }));
 
@@ -102,6 +102,10 @@ describe('playing it together', () => {
     ada.hangUp(); ben.hangUp(); start();
     expect(join('Cy').seen().solved).toBe(true);
     expect(join('Di').slabs()).toBe(4);
+    const eve = join('Eve');
+    eve.testing({ cairns: true });
+    expect(eve.seen()).toEqual({ step: 0, moves: '', solved: false });
+    expect(join('Flo').slabs()).toBe(3);
   });
   it('keeps enemies and walls away from the stones and whoever stands in front of them', () => {
     join('Ada');
