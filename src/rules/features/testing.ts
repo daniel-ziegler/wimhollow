@@ -32,7 +32,7 @@ export const testing: Feature = {
       for (const id of RECIPE_IDS) adventure.learn(id);
     }
     if (empty === true) adventure.take(player, adventure.bag(player));
-    if (grow === true) growHealth(adventure, player);
+    if (grow === 1 || grow === 10 || grow === -1 || grow === -10) growHealth(adventure, player, grow);
     if (isThingKind(put)) {
       const x = player.x + Math.sin(player.facing) * 1.3, z = player.z + Math.cos(player.facing) * 1.3, spot = adventure.spotFor(put, x, z);
       if (spot && adventure.things.size < MOST_THINGS) {

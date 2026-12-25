@@ -19,7 +19,10 @@ export const testing: StartScreen = app => {
     button('Some of everything', () => app.ask('testing', { all: true })),
     ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
     ...RECIPE_IDS.map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
-    button('+1 heart', () => app.ask('testing', { grow: true })),
+    button('+1 heart', () => app.ask('testing', { grow: 1 })),
+    button('-1 heart', () => app.ask('testing', { grow: -1 })),
+    button('+10 hearts', () => app.ask('testing', { grow: 10 })),
+    button('-10 hearts', () => app.ask('testing', { grow: -10 })),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));
