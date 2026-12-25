@@ -1,4 +1,4 @@
-// The first wall brings imps a minute later. They come in three waves, for the group's plants, chests and buildings.
+// A newly built wall brings imps a minute later, until they are beaten once. Walls that stood before are left out of that. They come in three waves, for the group's plants, chests and buildings.
 // They chop plants back, which grow again, and carry off what is in the chests. Beat a thief and it drops what it took.
 //
 // For the key (chest.ts): `adventure.recall(DEFENDED)` is `{ x, z }`, where the last imp fell, once all waves are beaten.
@@ -18,6 +18,8 @@ import { contents, drop, putIn, takeOut } from './storage';
 import { hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
 
 export const DEFENDED = 'waves:defended';
+/** Walls with a number up to this one bring no imps: they are from before there were raids, or from before the last defeat. */
+const OLD = 'waves:old';
 /** What thieves carry right now, so that a restart loses nothing. */
 const STOLEN = 'waves:stolen';
 /** Imps in each wave for one player, and how many more in each for everyone else who is near. Imps never get tougher. */
@@ -124,7 +126,10 @@ function arrive(adventure: Adventure, attack: Attack) {
   attack.full = strength(attack);
 }
 
+const forgive = (adventure: Adventure) => adventure.remember(OLD, Math.max(0, ...adventure.things.keys()));
+
 function finish(adventure: Adventure, attack: Attack, how: 'won' | 'lost' | 'off') {
+  forgive(adventure);
   attacks.delete(adventure);
   for (const [imp, { loot }] of attack.imps) if (loot) drop(adventure, imp.x, imp.z, loot.item, loot.count);
   if ([...attack.imps.values()].some(r => r.loot)) adventure.remember(STOLEN, []);
@@ -240,8 +245,9 @@ function look(adventure: Adventure, attack: Attack) {
 }
 
 export const waves: Feature = {
-  /** Puts back what thieves had when the world stopped. */
+  /** Leaves bases from before the raids alone, and puts back what thieves had when the world stopped. */
   open(adventure) {
+    if (adventure.recall(OLD) === undefined) forgive(adventure);
     const stolen = adventure.recall(STOLEN);
     if (!Array.isArray(stolen) || !stolen.length) return;
     for (const { item, count, chest, x, z } of stolen as unknown as Loot[]) {
@@ -263,7 +269,9 @@ export const waves: Feature = {
     const attack = attacks.get(adventure);
     if (!attack) {
       // Once beaten, they stay away. After a defeat, the next wall brings them back.
-      if (adventure.recall(DEFENDED) === undefined) for (const thing of adventure.things.values()) if (thing.kind === 'wall') { begin(adventure, thing); break; }
+      if (adventure.recall(DEFENDED) !== undefined) return;
+      const old = Number(adventure.recall(OLD));
+      for (const thing of adventure.things.values()) if (thing.kind === 'wall' && thing.id > old) { begin(adventure, thing); break; }
       return;
     }
     if (++attack.step % 10 === 0) look(adventure, attack);

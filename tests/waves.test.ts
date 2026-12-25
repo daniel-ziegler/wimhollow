@@ -217,6 +217,27 @@ describe('the attack on the base', () => {
     expect(placed.some(w => !m.adventure.things.has(w.id))).toBe(true);
   });
 
+  it('leaves a base alone that stood before there were raids, until someone builds a new wall', () => {
+    const before = meadow(); smallBase(before);
+    const { things } = before.stateOf(), m = meadow({ ...NEW_ADVENTURE, things, nextThing: 100 });
+    m.join('Ada', MID + 20, MID); m.run(130);
+    expect(m.news).toEqual([]); expect(m.adventure.things.size).toBe(12);
+    const { notes } = m.stateOf(), again = meadow({ ...NEW_ADVENTURE, things, notes, nextThing: 100 });
+    again.join('Ada', MID + 20, MID); again.run(5);
+    expect(again.news).toEqual([]);
+    again.put('wall', MID + 0.5, MID + 4); again.run(0.1);
+    expect(again.last('attack')).toMatchObject({ wave: 1, seconds: 60 });
+  });
+
+  it('does not come back after a defeat because of walls that are far away', () => {
+    const m = meadow(); m.join('Ada', MID + 25, MID);
+    m.put('wall', MID + 0.5, MID); m.put('wall', MID + BASE + 6.5, MID);
+    m.until(() => Boolean(m.last('over')), 200);
+    expect(m.last('over')).toMatchObject({ how: 'lost' });
+    m.run(5);
+    expect(m.news.at(-1)!.m.t).toBe('over'); expect(m.adventure.thingsOf('wall')).toHaveLength(1);
+  });
+
   it('starts the minute again after a restart', () => {
     const m = meadow(); m.join('Ada'); smallBase(m); m.run(65);
     const { things, notes } = m.stateOf(), again = meadow({ ...NEW_ADVENTURE, things, notes, nextThing: 100 });
