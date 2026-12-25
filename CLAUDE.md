@@ -111,7 +111,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
 | The cairns, a second puzzle | `cairns.ts`, `cairn-stones.ts` | `cairns.ts` | `cairns.ts` |
 | Chests, the key | `chest.ts` | `chest.ts` | |
-| Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | |
+| Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | `gathering.ts` |
 | Growing gem plants | `plants.ts` | `plants.ts` | |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts` | |
@@ -179,6 +179,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 **Dropping:** an item dragged out of the bar onto the world leaves the bag, all of it, and lies there as a `loot` with `placed: true` until anyone takes it with E (`putDown` in `features/storage.ts`). In the open bag a right click drops one in front of you, or asks how many of a stack (`#split` in `ui/features/bag.ts`), and on a phone a tap brings up a Drop button. It isn't a `pickup`, because those come back after they are taken, and are cleared away around puzzles. The key can't be dropped (`canPutDown`), since everyone gets a new one.
 
 **An item you were given:** `adventure.news('bag', { got: item }, player)` right after `give` shows it in the middle for a second and flies it to its slot in the bar (`client/ui/gift.ts`), before any new recipe's card. A workbench is such an item: it is placed with `useItem`, and none stands in the world at first.
+
+**Anything that comes into a bag** shows as a line such as "+2 Gem fruit" by itself (`client/ui/features/gathering.ts`), so rules don't need to `say` it.
 
 **A new recipe** brings up its card by itself after `learn(recipe)`, for everyone who plays (`client/ui/recipe-card.ts`). It waits while the bag, the workbench or a garden fills the screen. Then the bag says "New!" until that person has looked, which is saved as `old` with their bar. **Unlock a recipe** (with `?dev`) shows it again. `Leaves` in `client/ui/leaves.ts` throws leaves over any screen.
 

@@ -299,7 +299,6 @@ class Fight {
     if (!lucky) return;
     adventure.give(player, { thistle_tuft: 1 });
     adventure.news('combat', { tuft: player.id, x: tidy(imp.x), z: tidy(imp.z) });
-    adventure.say(player, 'You got a thistle tuft!');
   }
 
   /** Tells each person about the imps they could see. */
