@@ -84,7 +84,7 @@ export interface Imp {
  * gets `part` of its health back every `heals`. Whoever hits it can be hit back for `minds`, wherever they stand.
  * One that was sent somewhere, as in a raid, has no leash.
  */
-export const LEASH = { more: 5, close: 3, minds: 2500, heals: 200, part: 0.05, there: 2.5 } as const;
+export const LEASH = { more: 6, close: 3, minds: 3200, heals: 200, part: 0.05, there: 2.5 } as const;
 /** How much of the Hollow is around a spot, from 0 in the forest to 1: people have left it below `people`, and a kind that `staysInHollow` keeps to where there is more than `enemy`. */
 const HOLLOW_EDGE = { people: 0.5, enemy: 0.8 } as const;
 /** It can give up in these. It ends an attack first. */
