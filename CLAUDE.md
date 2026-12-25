@@ -79,7 +79,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
-| Thistlehogs, which are friendly | `hogs.ts` | `hogs.ts` | |
+| Thistlehogs, which are friendly and can be petted | `hogs.ts` | `hogs.ts` | `hogs.ts` |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 
@@ -143,6 +143,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - **Another kind of enemy:** copy `rules/features/kinds/imp.ts`, change the numbers, and add it at the end of the list in `kinds/index.ts`. Then the type checker asks for a line in `FIGURES` in `client/view/features/figures.ts`, with a drawing in a file of its own, and for its `VOICE` in `client/ui/features/combat-sounds.ts`. With only that it walks, pounces and gets hurt like an imp. For an attack of its own, give it a `think`: see `Kind` and `KindStep` in `kinds/kind.ts`. `forest` says how many wander about, and `WAVES` in `waves.ts` how many come in a raid. Test tools can call one. `spawnFoe(adventure, kind, x, z)` puts one anywhere.
 - **Other stones for the cairn puzzle**, which stands in the Hollow at `placesIn(...).cairns`**:** change `STEPS` in `rules/features/cairn-stones.ts`. `tests/cairns.test.ts` solves each step and says how many moves it takes. Finishing the last one sets `solved` on the `cairns` thing, and opens nothing yet. "Reset the cairn puzzle" in the test tools (`?dev`) starts it over.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
+- **Something else for E to do**, that isn't a thing: return an `offer` from a screen, as `ui/features/hogs.ts` does for petting. The closest offer or thing wins. `SHOW=hog AT=57.6,62.6 npm run try` begins next to a thistlehog.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself under **Chop and decorate**, with `?dev`.
 - **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
