@@ -28,6 +28,8 @@ export const combat: StartScreen = app => {
   const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at); if (ask) app.ask('combat', ask); };
   const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); byMouse = by === 'mouse'; fight.want(now); go(now, at); };
   let byMouse = false;
+  // Starting the sound can stop the picture for a tenth of a second, so the first press anywhere does it, such as the one that walks in, and not the first punch.
+  for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => sounds.wake(), { once: true, capture: true });
   const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
   sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
   label();
