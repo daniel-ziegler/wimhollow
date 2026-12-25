@@ -202,6 +202,8 @@ function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { st
   return { stance: each(cut.body[2], READY, t), blade: blend(cut.blade[2], READY_BLADE, t) };
 }
 
+/** The sword's marks were drawn for a reach of 1.4 tiles, and grow with it, so that they show what it hits. */
+const GROWN = WEAPONS.thorn_sword.reach / 1.4;
 const STEPS = 22, TAIL = 100, FADE = 110;
 /** The crescent a sword leaves in the air, laid over the way the blade really went: a wide pale band with a bright edge. */
 class Slash {
@@ -226,7 +228,7 @@ class Slash {
     const last = Math.min(ms, end), first = Math.max(cut.from, Math.min(ms, end + 30) - TAIL), left = 1 - clamp((ms - end) / FADE), wide = (move === 2 ? 0.98 : 0.72) * left;
     for (let i = 0; i <= STEPS; i++) {
       const t = i / STEPS, held = cutting(move, mix(first, last - 0.01, t), from, fromBlade), w = wide * t ** 0.8, pose = poseOf(held.stance, held.blade, turn);
-      [w, w * 0.42, w * 0.42, 0].forEach((back, k) => { onBlade(at, pose, BLADE + 0.03 - back, this.spot); this.at.setXYZ(i * 4 + k, this.spot.x, Math.max(0.03, this.spot.y), this.spot.z); });
+      [w, w * 0.42, w * 0.42, 0].forEach((back, k) => { onBlade(at, pose, BLADE + 0.03 - back, this.spot); this.at.setXYZ(i * 4 + k, at.x + (this.spot.x - at.x) * GROWN, Math.max(0.03, this.spot.y), at.z + (this.spot.z - at.z) * GROWN); });
     }
     this.at.needsUpdate = true;
   }
@@ -355,7 +357,7 @@ class CombatScene implements Scene {
     this.bits.frame(seconds);
     const wave = (now - this.wave.at) / 260;
     this.wave.mesh.visible = wave < 1;
-    this.wave.mesh.scale.setScalar(0.35 + 0.85 * out3(clamp(wave))); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
+    this.wave.mesh.scale.setScalar((0.35 + 0.85 * out3(clamp(wave))) * GROWN); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
     for (const s of this.stars) {
       const q = (now - s.at) / 180;
       s.mesh.visible = q < 1;
@@ -435,7 +437,7 @@ class CombatScene implements Scene {
   /** The blade gets there, whether or not it hits anything. The last cut goes into the ground. */
   private land(who: number, at: { x: number; z: number }, dir: number, move: number, now: number) {
     if (move !== 2) return;
-    const x = at.x + Math.sin(dir) * 1.25, z = at.z + Math.cos(dir) * 1.25;
+    const x = at.x + Math.sin(dir) * 1.25 * GROWN, z = at.z + Math.cos(dir) * 1.25 * GROWN;
     this.wave.at = now; this.wave.mesh.position.set(x, 0.05, z);
     this.bits.throw(9, x, z, 0, Math.PI, 2.6, DUST, true); this.bits.throw(5, x, z, dir, 0.9, 2.2, FRESH);
     if (who === this.game.you) this.jolt(dir, 0.14, now);
