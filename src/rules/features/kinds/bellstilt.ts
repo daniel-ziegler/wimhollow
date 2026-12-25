@@ -1,6 +1,6 @@
 // The Bellstilt: a bellflower on three stilts. It walks round walls, trees and people, and shoots petals that
 // poison. To whoever comes close it drops a cloud of poison where it stands. It never jumps at anyone.
-import { BELLSTILT, dropCloud, shootPetal } from '../bellstilt-cloud';
+import { BELLSTILT, dropCloud, shootPetal, tell } from '../bellstilt-cloud';
 import type { Imp } from '../imps';
 import type { Kind, KindStep } from './kind';
 import { wayRound } from './roomy';
@@ -33,8 +33,19 @@ export const BELLSTILT_KIND: Kind = {
         // Only at people: whatever else it is sent to can't be poisoned.
         if (who) {
           memory.shot ??= now + petal.first;
-          if (now >= memory.shot && gap < petal.range && sees(who)) { memory.shot = now + petal.every; shootPetal(adventure, imp, who); }
-        } else delete memory.shot;
+          // A hit while it aimed made it miss its moment, so it aims again.
+          if (memory.aims && now > memory.shot + 100) { memory.aims = 0; memory.shot = now + petal.aims; }
+          if (!memory.aims && now >= memory.shot - petal.aims && gap < petal.range && sees(who)) {
+            memory.aims = 1; memory.aimX = who.x; memory.aimZ = who.z; memory.shot = Math.max(memory.shot, now + petal.aims);
+            tell(adventure, { t: 'aims', by: imp.id });
+          }
+          if (memory.aims) {
+            const spot = { x: memory.aimX!, z: memory.aimZ! };
+            slow(12); turn(to(spot), 9);
+            if (now >= memory.shot) { memory.aims = 0; memory.shot = now + petal.every; shootPetal(adventure, imp, spot); }
+            return true;
+          }
+        } else { delete memory.shot; memory.aims = 0; }
         // Between two clouds it keeps its distance, and always looks at whoever it goes for.
         if (!ready && gap < away) walk(imp, step, to(at) + Math.PI, 1, speed, to(at));
         else if (!ready && gap < away + 0.4) { slow(8); turn(to(at), 5); }

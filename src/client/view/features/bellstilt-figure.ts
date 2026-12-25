@@ -84,7 +84,7 @@ const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v))
 // Marked like people, so that nobody's see-through version shows on top of it.
 const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID));
 
-/** When each Bellstilt last shot a petal. The drawing of the petals fills this in. */
+/** When each Bellstilt last shot a petal, or is about to. The drawing of the petals fills this in. */
 export const shotAt = new Map<number, number>();
 interface Foot { x: number; z: number; y: number; /** 0 to 1 while it takes a step. */ step: number | null; fromX: number; fromZ: number }
 
@@ -139,8 +139,9 @@ export class BellstiltFigure implements Figure {
       case 'dead': size = 1 - smooth(clamp(t / 320)); high -= 0.3 * clamp(t / 320); mood = 'sore'; break;
       case 'sprout': size = out3(t / 900); high -= 0.35 * (1 - smooth(clamp(t / 900))); break;
     }
-    // It spits a petal: the bell squashes and springs back.
-    const shot = (now - (shotAt.get(imp.id) ?? -Infinity)) / 260;
+    // Before it spits a petal the bell swells up and glows, and then it springs back.
+    const shot = (now - (shotAt.get(imp.id) ?? -Infinity)) / 260, swell = 1 + (shot * 260) / BELLSTILT.petal.aims;
+    if (shot < 0 && swell > 0 && state === 'chase') { const e = smooth(clamp(swell)); tall -= 0.1 * e; wide += 0.05 * e; high -= 0.05 * e; hot = Math.max(hot, 0.6 * e); mood = 'angry'; }
     if (shot >= 0 && shot < 1 && state === 'chase') { const kick = Math.sin(shot * Math.PI * 2) * (1 - shot); tall -= 0.13 * kick; wide += 0.05 * kick; high += 0.05 * kick; hot = Math.max(hot, 0.35 * (1 - shot)); mood = 'angry'; }
     this.high += (high - this.high) * (1 - Math.exp(-seconds * 22));
     const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.03 : 0, x = imp.x + Math.cos(imp.hitDir) * shiver, z = imp.z - Math.sin(imp.hitDir) * shiver;

@@ -205,11 +205,13 @@ describe('its petals', () => {
     expect(drains).toHaveLength(2 + POISON.times);
     for (const [i, d] of drains.slice(1).entries()) expect(d.at - drains[i]!.at).toBe(POISON.every);
   });
-  it('can be dodged by walking aside half a second after they are shot', () => {
-    const { step, drains, heard } = shoot();
-    step(steps(300)); step(steps(200), { dx: 0, dz: 1 }); step(steps(5000));
-    expect(drains).toEqual([]);
-    expect(heard.some(([n]) => n.t === 'gone' && !n.hit)).toBe(true);
+  it('can be dodged by walking aside, with half a second to notice them, from as near as it likes to stand', () => {
+    const { adventure, ada, at, step, drains, heard } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + BELLSTILT.away, at.z)!;
+    Object.assign(foe.memory, { next: Infinity }); Object.assign(foe, { target: ada.id, state: 'chase' });
+    while (!heard.some(([n]) => n.t === 'aims')) step();
+    // It never moves nearer while it aims, and shoots at where they were.
+    step(steps(500)); step(steps(200), { dx: 0, dz: 1 }); step(steps(900));
+    expect(shots(heard)).toBe(1); expect(drains).toEqual([]);
   });
   it('stop at a wall', () => {
     const { adventure, at, step, drains, heard } = start();

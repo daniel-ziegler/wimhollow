@@ -84,6 +84,7 @@ function live(game: Game): Scene {
       const m = message as BellstiltNews, now = performance.now();
       if (m.t === 'cloud') add(m);
       else if (m.t === 'stop') drop(m.id);
+      else if (m.t === 'aims') shotAt.set(m.by, now + BELLSTILT.petal.aims);
       else if (m.t === 'petal') { darts.set(m.id, { x: m.x, z: m.z, dir: m.dir, at: now }); shotAt.set(m.by, now); }
       else if (m.t === 'gone') { darts.delete(m.id); splashes.push({ x: m.x, z: m.z, at: now, size: m.hit ? 1.5 : 1 }); }
       else if (m.left > 0) sick.set(m.who, now + m.left); else sick.delete(m.who);

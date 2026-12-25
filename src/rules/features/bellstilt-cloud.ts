@@ -21,7 +21,7 @@ export const BELLSTILT = {
   /** Someone who hits it during the warning stops the cloud, and it tries again after this long. */
   retry: 1500,
   /** After a cloud it stands still for `tired`. Then it backs off until it is `away` from whoever it goes for. */
-  tired: 800, away: 2.7,
+  tired: 800, away: 3.6,
   cloud: {
     /** The circle on the ground shows this long before the poison is there, and only `rushed` for someone closer than `near`. */
     warns: 500, rushed: 300, near: 1.5,
@@ -32,9 +32,11 @@ export const BELLSTILT = {
   },
   petal: {
     /** One every so often at whoever it goes for, from up to `range` away. The first comes `first` after it notices them. */
-    every: 1500, first: 700, range: 7,
-    /** It flies straight to where they stood, about as fast as people walk, and hits whoever's middle comes this close to it. */
-    speed: 4.5, flies: 8.5, hits: 0.45,
+    every: 1500, first: 900, range: 7,
+    /** This long before each one it stands still and swells up, and picks the spot it shoots at. */
+    aims: 400,
+    /** It flies straight to that spot, slower than people walk, and hits whoever's middle comes this close to it. */
+    speed: 3.4, flies: 8.5, hits: 0.45,
     /** Where it starts: outside the stilts. */
     from: 1.25,
   },
@@ -47,6 +49,8 @@ export type BellstiltNews =
   | { t: 'cloud'; id: number; x: number; z: number; opens: number; ends: number }
   /** It never opened, because the Bellstilt was beaten first. */
   | { t: 'stop'; id: number }
+  /** It is about to shoot a petal. */
+  | { t: 'aims'; by: number }
   /** It flies this way at `BELLSTILT.petal.speed` until it is `gone`. `by` is the enemy that shot it. */
   | { t: 'petal'; id: number; by: number; x: number; z: number; dir: number }
   | { t: 'gone'; id: number; x: number; z: number; hit: boolean }
