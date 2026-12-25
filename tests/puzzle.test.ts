@@ -3,6 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { allFences, fenceText, GARDENS, isFence, isFinished, nextCorners, pulledBack, raids, reachOf, readFence, THICKET, toBoard, toLand, type Garden } from '../src/rules/features/puzzle-board';
+import { bramblesOn, toGrove } from '../src/rules/features/grove';
+import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { useWord } from '../src/rules/things';
@@ -40,7 +42,7 @@ describe('the boards', () => {
     expect(isFence(THICKET, good[0])).toBe(true);
     expect(isFinished(THICKET, good[0]!)).toBe(true);
   });
-  it.each(GARDENS)('lies on dry open ground beside the road, clear of the others ($id)', garden => {
+  it.each(GARDENS)('lies on dry open ground, clear of the others, and only the first beside the road ($id)', garden => {
     const { wild, scenery, tiles, size } = LANDS['forest-1']();
     for (const p of garden.board.at) {
       const { x, z } = toLand(garden, p), [bx, by] = toBoard(garden, x, z);
@@ -48,12 +50,46 @@ describe('the boards', () => {
       expect(tiles[Math.floor(z) * size + Math.floor(x)]).toBe('grass');
       expect(Math.min(...scenery.map(s => Math.hypot(s.x - x, s.z - z) - s.radius))).toBeGreaterThan(0.4);
     }
-    // Out of sight of the start, even on a wide screen, but a short walk from the road.
+    // Out of sight of the start, even on a wide screen.
     const { spawn } = LANDS['forest-1'](), dx = garden.x - spawn.x, dz = garden.z - spawn.z, right = Math.abs(dx * 0.7431 - dz * 0.6691), up = Math.abs(dx * 0.6691 + dz * 0.7431);
     expect(right - garden.wide / 2 > 14.3 || up - garden.deep / 2 > 12.5).toBe(true);
-    expect(Math.hypot(dx, dz)).toBeLessThan(26);
-    expect(wild!.path(garden.x, garden.z)).toBeLessThan(9);
+    if (garden === first) expect(wild!.path(garden.x, garden.z)).toBeLessThan(6);
+    else expect(wild!.path(garden.x, garden.z)).toBeGreaterThan(14);
     for (const other of GARDENS) if (other !== garden) expect(Math.hypot(other.x - garden.x, other.z - garden.z)).toBeGreaterThan(reachOf(other) + reachOf(garden) + 1);
+  });
+});
+
+describe('the way into the forest', () => {
+  /** Whether people can walk from one spot to another past brambles, with these gardens solved. */
+  function reaches(from: { x: number; z: number }, to: { x: number; z: number }, solved: string[]) {
+    const land = new Land(LANDS['forest-1']()), N = 0.1, key = (i: number, j: number) => i * 10000 + j;
+    bramblesOn(land).forEach(({ x, z, gate }, id) => { if (!solved.includes(gate)) land.putThing({ id, kind: 'bramble', x, z, state: { gate, open: false } }); });
+    const free = land.nearestFree(from.x, from.z), start = [Math.round(free.x / N), Math.round(free.z / N)] as const, seen = new Set([key(...start)]), todo = [start];
+    for (let at = todo.pop(); at; at = todo.pop()) {
+      if (Math.hypot(at[0] * N - to.x, at[1] * N - to.z) < 1) return true;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const next = [at[0] + dx, at[1] + dz] as const, x = next[0] * N, z = next[1] * N;
+        if (x < 66 || x > 106 || z < 24 || z > 54 || seen.has(key(...next)) || !land.isFree(x, z)) continue;
+        seen.add(key(...next)); todo.push(next);
+      }
+    }
+    return false;
+  }
+  it('opens one garden at a time, and there is no other way in', () => {
+    expect(reaches(first, second, [])).toBe(false);
+    expect(reaches(first, GARDEN, [])).toBe(false);
+    expect(reaches(first, second, ['first'])).toBe(true);
+    expect(reaches(first, GARDEN, ['first'])).toBe(false);
+    expect(reaches(second, GARDEN, ['first', 'second'])).toBe(true);
+  });
+  // The second one is drawn only once the way there is open.
+  it('keeps the clearing off a wide screen for someone on the road', () => {
+    const { wild } = LANDS['forest-1'](), { x: gx, z: gz, wide, deep } = GARDEN;
+    for (let x = 60; x < 76; x += 0.5) for (let z = 36; z < 60; z += 0.5) {
+      if (wild!.path(x, z) > 1) continue;
+      const dx = gx - x, dz = gz - z;
+      expect(Math.max(Math.abs(dx * 0.7431 - dz * 0.6691) - wide / 2 - 14.2, Math.abs(dx * 0.6691 + dz * 0.7431) - deep / 2 - 12.4)).toBeGreaterThan(0);
+    }
   });
 });
 
@@ -148,6 +184,28 @@ describe('playing them together', () => {
     cy.draw(good[0]!);
     expect(ada.last('learned')).toEqual({ t: 'learned', recipe: 'builders_wand' });
   });
+  it('draws the brambles back ahead of the flag, and leaves them open after a restart', () => {
+    rewrite((kind, state) => (small(state) ? { ...state, solved: false } : kind === 'bramble' ? { ...state, open: false } : state));
+    const ada = join('Ada', true, first), closed = (guest: ReturnType<typeof join>, gate: string) => guest.last('welcome')!.adventure!.things.filter(t => t.kind === 'bramble' && t.state.gate === gate && !t.state.open).length;
+    const count = closed(ada, 'first'), opened = () => ada.heard.filter(m => m.t === 'thing' && m.thing.kind === 'bramble').length;
+    expect(count).toBeGreaterThan(3);
+    ada.draw(answer(first));
+    now += 500; room.step();
+    expect(opened()).toBe(0);
+    for (let i = 0; i < 200; i++) { now += STEP_MS; room.step(); }
+    expect(opened()).toBe(count);
+    ada.hangUp(); start();
+    expect([closed(join('Ben', false), 'first'), closed(join('Cy', false), 'second') > 0]).toEqual([0, true]);
+  });
+  it('puts someone who last stood behind the brambles in front of them', () => {
+    rewrite((kind, state) => (small(state) ? { ...state, solved: false } : kind === 'bramble' ? { ...state, open: false } : state));
+    join('Ada', false).hangUp();
+    db.run('UPDATE players SET x = ?, z = ? WHERE name = ?', GARDEN.x, GARDEN.z, 'Ada');
+    start();
+    const ada = join('Ada', false), { players } = join('Ben', false).last('welcome')!, me = players.find(p => p.id === ada.last('welcome')!.you)!;
+    expect(toGrove(me)).toBeGreaterThan(0.2);
+    expect(Math.hypot(me.x - first.x, me.z - first.z)).toBeLessThan(5);
+  });
   it('moves gardens that were saved somewhere else, with their fences, the chest and the seeds', () => {
     const chestAt = (g: { x: number; z: number }) => { const [x, y] = THICKET.at[THICKET.end]!; return toLand({ ...GARDEN, x: g.x, z: g.z }, [x + 62, y]); };
     const old = { x: 73, z: 49.5 }, half = fenceText(good[0]!.slice(0, 4));
@@ -165,7 +223,7 @@ describe('playing them together', () => {
       expect(Math.hypot(of('chest')[0]!.x - now.x, of('chest')[0]!.z - now.z)).toBeLessThan(0.01);
       const lying = of('pickup').filter(t => t.state.item === 'gem_seed');
       expect(lying.length).toBe(seeds);
-      for (const s of lying) expect(Math.hypot(s.x - now.x, s.z - now.z)).toBeLessThan(10);
+      for (const s of lying) expect(toGrove(s)).toBeLessThan(-0.5);
     }
   });
   it('adds the small gardens to a world saved before them, and keeps the old one as it was', () => {
