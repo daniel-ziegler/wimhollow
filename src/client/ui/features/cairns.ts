@@ -2,7 +2,7 @@
 import { beside, CAIRNS, fromMiddle, slabAcross } from '../../../rules/features/cairns';
 import { liftable, STEPS } from '../../../rules/features/cairn-stones';
 import { stacking, type Lifted } from '../../stacking';
-import { heights } from '../../view/features/cairns';
+import { heights, touched } from '../../view/features/cairns';
 import './cairns.css';
 import type { StartScreen } from './screen';
 
@@ -26,8 +26,7 @@ export const cairns: StartScreen = app => {
   function under(at: { across: number; up: number }): Lifted | null {
     const from = slabAt(at.across), pile = stacking.stones.spots[from]!, ys = heights(pile);
     if (!within(at) || !pile.length || Math.abs(at.across - slabAcross(from)) > 0.68 || at.up > ys.at(-1)! + 0.95) return null;
-    // You see the front of a stone, which is nearer than its middle and so looks lower.
-    const low = Math.max(0, ys.findLastIndex(y => y <= at.up + 0.27));
+    const low = touched(pile, at.up);
     return { from, count: Math.min(pile.length - low, liftable(pile)) };
   }
   const ask = (what: Record<string, unknown>) => app.ask('cairns', { step: stacking.step, at: stacking.count, ...what });

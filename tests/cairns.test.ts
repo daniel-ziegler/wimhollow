@@ -110,3 +110,17 @@ describe('playing it together', () => {
     expect(ada.seen()).toEqual({ step: 0, moves: '', solved: false });
   });
 });
+
+describe('touching a locked cairn', () => {
+  it('lifts the stone you see there, and gives the bottom one the edge', async () => {
+    const { heights, touched } = await import('../src/client/view/features/cairns');
+    const pile = [4, 3, 2, 1], ys = heights(pile);
+    // The edge between two stones looks this high: the upper stone's front foot.
+    const edge = (i: number) => ys[i]! + 0.14 - [0, 0.32, 0.42, 0.52, 0.63][pile[i]!]! * 0.901 * 0.8391;
+    for (const i of [1, 2, 3]) {
+      expect(touched(pile, edge(i) + 0.03)).toBe(i - 1);
+      expect(touched(pile, edge(i) + 0.12)).toBe(i);
+    }
+    expect(touched(pile, -0.5)).toBe(0);
+  });
+});
