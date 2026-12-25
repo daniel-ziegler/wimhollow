@@ -20,7 +20,7 @@ const LOW: readonly string[] = ['branch', 'stone', 'glowcap', 'golden_acorn', 'r
 /** Where each item lies in a new world. An older world gets the items that it never had. */
 const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
   gem_seed: seedSpots, branch: a => branchSpots(a.land, keepOut(a)), stone: a => stoneSpots(a.land, keepOut(a)),
-  golden_acorn: a => acornSpots(a.land, keepOut(a), hides), rose_truffle: a => truffleSpots(a.land),
+  golden_acorn: a => acornSpots(a.land, [...keepOut(a), ...a.thingsOf('ruin').map(({ x, z }) => ({ x, z, radius: 6 }))], hides), rose_truffle: a => truffleSpots(a.land),
   glowcap: ({ land }) => {
     const { hollowAt, hollowBeyond } = land.map.wild ?? {}, isFree = (x: number, z: number) => land.isFree(x, z, 0.35);
     return [...(hollowAt ? glowcapSpots(hollowAt, isFree) : []), ...(hollowBeyond ? glowcapSpots(hollowBeyond, isFree, FAMILIES_BEYOND) : [])];

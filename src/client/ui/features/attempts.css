@@ -1,0 +1,12 @@
+#attempts { width: min(64rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); box-sizing: border-box; padding: 1.2rem; border: 0; border-radius: 1.2rem; background: rgb(24 28 52 / .97); color: inherit; pointer-events: auto; }
+#attempts[open] { display: flex; flex-direction: column; gap: .8rem; }
+#attempts::backdrop { background: rgb(12 18 34 / .6); }
+#attempts h2, #attempts p { margin: 0; }
+#attempts h2 { font-size: 1.3rem; }
+#attempts .list { overflow: auto; min-height: 0; }
+#attempts table { border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+#attempts th, #attempts td { padding: .35rem .6rem; text-align: left; white-space: nowrap; }
+#attempts th { position: sticky; top: 0; background: rgb(24 28 52); }
+#attempts tbody tr:nth-child(odd) { background: rgb(255 255 255 / .06); }
+#attempts .answers { display: flex; flex-wrap: wrap; gap: .5rem; }
+#attempts .answers button { flex: 1 1 auto; }

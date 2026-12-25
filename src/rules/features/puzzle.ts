@@ -7,10 +7,32 @@ import type { Player } from '../world';
 import { openChest } from './chest';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, isShutIn, lengthOf, PLANTED, spotAlong, trailFrom } from './grove';
-import { fenceText, GARDENS, isFence, isFinished, pulledBack, raids, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
+import { fenceText, GARDENS, isFence, isFinished, nearEnough, pulledBack, raids, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
 
 /** What everyone hears: someone is drawing, or a finished fence let mice through and is about to be pulled back. */
 export type PuzzleNews = { garden: string } & ({ drawing: number[]; by: number } | { raid: number[] });
+
+/** What attempts at a garden call their moves: the corners after the start post. */
+const movesOf = (fence: readonly number[]) => fence.slice(1);
+const MOST_TRAIL = 80;
+/**
+ * Writes down where the fence went since the last message. The browser says it as pairs in `trail`: how many milliseconds ago, and the corner
+ * that was added, or, below 0, how many corners were left. If that doesn't lead to this fence, only the fence itself counts.
+ */
+function track(adventure: Adventure, player: Player, { id, board }: Garden, from: unknown, trail: unknown, fence: readonly number[]) {
+  const steps: { ago: number; fence: number[] }[] = [];
+  if (isFence(board, from) && Array.isArray(trail) && trail.length <= MOST_TRAIL && trail.length % 2 === 0 && trail.every(n => Number.isInteger(n))) {
+    let at = [...from];
+    for (let i = 0; i < trail.length; i += 2) {
+      const ago = Number(trail[i]), to = Number(trail[i + 1]);
+      at = to < 0 ? at.slice(0, -to) : [...at, to];
+      steps.push({ ago: Math.max(0, Math.min(5000, ago)), fence: at });
+    }
+    if (at.join() !== fence.join() || !steps.every(s => isFence(board, s.fence))) steps.length = 0;
+  }
+  for (const step of steps) adventure.attempts.now(player, 'fence', id, movesOf(step.fence), step.ago);
+  adventure.attempts.now(player, 'fence', id, movesOf(fence));
+}
 
 const REACH = 5; // tiles from the edge of a garden
 const HOLD_MS = 2500; // how long one person's hand keeps others from drawing, after its last move
@@ -88,6 +110,7 @@ export function startOver(adventure: Adventure) {
   for (const garden of GARDENS) {
     const thing = thingOf(adventure, garden);
     if (!thing) continue;
+    adventure.attempts.over('fence', garden.id, 'reset');
     adventure.change(thing, { fence: fenceText([garden.board.start]), solved: false, clues: 0 });
     show(adventure, garden, thing);
   }
@@ -131,16 +154,29 @@ export const puzzle: Feature = {
     const hands = handsOf(adventure);
     for (const garden of GARDENS) {
       const thing = thingOf(adventure, garden);
-      if (thing && hands.get(garden.id)?.by === player.id) { hands.delete(garden.id); show(adventure, garden, thing); }
+      if (thing && hands.get(garden.id)?.by === player.id) {
+        hands.delete(garden.id);
+        show(adventure, garden, thing);
+        // What they had drawn and not let go of is gone.
+        adventure.attempts.now(player, 'fence', garden.id, movesOf(readFence(garden.board, thing.state.fence)));
+      }
     }
   },
-  /** { garden, fence, done }: where the fence goes now, and whether the hand let go of it. */
-  ask(adventure, player, { garden: id, fence, done }) {
+  boards(adventure) {
+    return GARDENS.flatMap(garden => {
+      const thing = thingOf(adventure, garden), { id, board, x, z } = garden;
+      if (!thing || thing.state.solved || !isOpen(adventure, garden)) return [];
+      return [{ puzzle: 'fence', board: id, x, z, come: nearEnough(garden, false), go: nearEnough(garden, true), layout: board, moves: movesOf(readFence(board, thing.state.fence)) }];
+    });
+  },
+  /** { garden, fence, done }: where the fence goes now, and whether the hand let go of it. { from, trail }: how it got there, see track. */
+  ask(adventure, player, { garden: id, fence, done, from, trail }) {
     const garden = GARDENS.find(g => g.id === id), thing = garden && thingOf(adventure, garden);
     if (!garden || !thing || thing.state.solved || !isFence(garden.board, fence) || !isOpen(adventure, garden)) return;
     if (Math.hypot(player.x - garden.x, player.z - garden.z) > reachOf(garden) + REACH) return;
     const hands = handsOf(adventure), hand = hands.get(garden.id);
     if (hand && hand.by !== player.id && adventure.now < hand.until) { if (done === true) show(adventure, garden, thing, player); return; }
+    track(adventure, player, garden, from, trail, fence);
     if (done !== true) {
       hands.set(garden.id, { by: player.id, until: adventure.now + HOLD_MS });
       adventure.news('puzzle', { garden: garden.id, drawing: fence, by: player.id });
@@ -148,6 +184,8 @@ export const puzzle: Feature = {
     }
     hands.delete(garden.id);
     const finished = isFinished(garden.board, fence), solved = finished && raids(garden.board, fence).length === 0, wrong = finished && !solved;
+    if (wrong) adventure.attempts.wrong(player, 'fence', garden.id);
+    if (solved) adventure.attempts.over('fence', garden.id, 'solved');
     // What is saved is the fence pulled back already. Everyone hears of the raid first, and sees it pulled back once the mice have eaten.
     if (wrong) adventure.news('puzzle', { garden: garden.id, raid: fence });
     const text = fenceText(wrong ? pulledBack(fence) : fence);

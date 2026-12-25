@@ -1,5 +1,6 @@
 // The shared base of the prototype: bags, recipes, things with a state, and the Use button.
 // Each feature adds its own part in features/. This file only connects them, and knows nothing about any of them.
+import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
 import { holds, listItems, type ItemId, type Items, type RecipeId } from './items';
@@ -35,6 +36,8 @@ export interface Host {
     recipe(recipe: RecipeId): void;
     note(key: string, value: Note): void;
   };
+  /** Writes down how people go about the puzzles. Without it nobody does. */
+  attempts?: AttemptKeep;
 }
 
 export class Adventure {
@@ -43,6 +46,8 @@ export class Adventure {
   private readonly notes: Map<string, Note>;
   private readonly features: readonly Feature[];
   private nextThing: number;
+  /** How people go about the puzzles, for tuning them later. Nothing in the game may depend on it. */
+  readonly attempts: Attempts;
 
   /** testing: whether to add the tools that hand out anything. */
   constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, testing: boolean) {
@@ -52,6 +57,7 @@ export class Adventure {
     this.notes = new Map(saved.notes);
     this.nextThing = saved.nextThing;
     this.features = Object.values<Feature>(FEATURES).filter(f => testing || !f.testing);
+    this.attempts = new Attempts(this, host.attempts, () => this.features.flatMap(f => f.boards?.(this) ?? []));
     for (const feature of this.features) feature.open?.(this);
   }
 
@@ -149,8 +155,8 @@ export class Adventure {
   welcome(player: Player) { return { things: [...this.things.values()], bag: this.bag(player), recipes: [...this.recipes] }; }
   /** Call after the welcome is sent. */
   joined(player: Player) { for (const feature of this.features) feature.joined?.(this, player); }
-  left(player: Player) { for (const feature of this.features) feature.left?.(this, player); }
-  step() { for (const feature of this.features) feature.step?.(this); }
+  left(player: Player) { for (const feature of this.features) feature.left?.(this, player); this.attempts.left(player); }
+  step() { for (const feature of this.features) feature.step?.(this); this.attempts.step(); }
 
   receive(player: Player, message: Extract<ClientMessage, { t: 'use' | 'useItem' | 'ask' }>) {
     switch (message.t) {

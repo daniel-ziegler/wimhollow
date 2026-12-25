@@ -2,7 +2,9 @@
 // To move to another host, replace this file and index.ts.
 import { DurableObject } from 'cloudflare:workers';
 import { STEP_MS } from '../rules/config';
+import { ATTEMPTS_PATH } from '../rules/attempts';
 import { ADVENTURES, isWorldName, LANDS, WORLDS, type WorldName } from '../rules/lands';
+import { openAttempts } from './attempt-save';
 import { AdventureSave } from './adventure-save';
 import type { Env } from './index';
 import { moveLand } from './move-land';
@@ -13,6 +15,7 @@ import { WildSave } from './wild-save';
 
 export class WorldHost extends DurableObject<Env> {
   private room: Room;
+  private readonly world: WorldName;
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -25,12 +28,13 @@ export class WorldHost extends DurableObject<Env> {
     // Cloudflare can start a world without telling it its name. Find it by its id then, so that no world opens another one's save.
     const name = ctx.id.name ?? Object.keys(WORLDS).find(known => env.WORLD.idFromName(known).equals(ctx.id));
     if (!isWorldName(name)) throw new Error('No such world');
+    this.world = name;
     this.room = this.open(name, db);
   }
 
   private open(name: WorldName, db: Database): Room {
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), testing: ADVENTURES[name].testing, random: Math.random, startOver: () => this.startOver(name, db) };
+    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), testing: ADVENTURES[name].testing, random: Math.random, attempts: openAttempts(db), startOver: () => this.startOver(name, db) };
     const save = new Save(db);
     if (wild) moveLand(db, WORLDS[name], wild, save, adventure?.save);
     return new Room(LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
@@ -45,7 +49,8 @@ export class WorldHost extends DurableObject<Env> {
   }
 
   /** index.ts has already checked the pass. Nothing else can reach this. */
-  override async fetch(): Promise<Response> {
+  override async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
     const { 0: browser, 1: server } = new WebSocketPair();
     // Plain accept(), not Cloudflare's hibernating sockets: the timer keeps this object awake while anyone plays,
     // and with nobody connected it goes to sleep by itself.

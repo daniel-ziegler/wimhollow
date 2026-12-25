@@ -11,7 +11,7 @@ import type { Scenery } from '../map';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { after, allowed, isWon, move as moved, readMoves, STEPS, type Move, type Stones } from './cairn-stones';
-import { beside } from './cairns';
+import { beside, boardOf } from './cairns';
 import type { Feature } from './feature';
 import type { Spot } from './gathering-spots';
 import { GARDENS, lineBetween, reachOf, toLand, type Garden } from './puzzle-board';
@@ -21,15 +21,15 @@ export const FOOD = { garden: 'golden_acorn', cairns: 'rose_truffle' } as const 
 
 /**
  * The furrows that it marks, one for each acorn, by their number in the board's `lines`. `answer` is the only fence that works, corner by corner, and says which marks are pegs.
- * The order decides how strong the hints are. First come furrows that someone could rule out alone, each time the one that saves the least work, and never one that the
- * marks before it already settle. At the last garden the first four barely help, and it takes twelve until simple steps lead to the end. Pegs come only after those, because
- * some of them give everything away. A board that changes needs a new list, and `clues` in saved worlds only counts how many were given.
+ * The order decides how strong the hints are. First come furrows without a fence, chosen so that every acorn saves some work and none gives much away. At the last garden
+ * someone who starts to draw and backs out at each dead end has 321 stretches to try, and after each acorn 217, 212, 110, 56, 26, 24, 16, 8, 2 and 0. Pegs come only after
+ * those, because some of them give everything away. A board that changes needs a new list, and `clues` in saved worlds only counts how many were given.
  */
 export const CLUES: { readonly [garden: string]: { readonly answer: readonly number[]; readonly order: readonly number[] } } = {
-  pen: { answer: [10, 8, 3, 0, 1, 2, 5, 6, 12], order: [6, 19, 9, 2, 16, 18, 0, 1, 8, 3, 10, 5, 12] },
+  pen: { answer: [10, 8, 3, 0, 1, 2, 5, 6, 12], order: [9, 2, 16, 18, 10, 3, 0, 1, 8, 12, 5] },
   grove: {
     answer: [26, 19, 20, 27, 9, 10, 11, 18, 16, 17, 22, 25, 8, 7, 6, 5, 12, 13, 21, 15, 14, 4, 3, 0],
-    order: [29, 43, 27, 2, 16, 37, 21, 19, 11, 26, 13, 0, 3, 5, 6, 12, 40, 41, 15, 24, 9, 10, 14, 17, 20, 38, 39, 31, 7, 25, 32, 42, 22, 35, 36],
+    order: [16, 2, 11, 19, 18, 43, 37, 13, 1, 0, 3, 35, 39, 9, 10, 38, 20, 17, 25, 31, 22, 7, 6, 5, 36, 42, 32, 41, 12, 40, 24, 15, 14],
   },
 };
 export interface Clue { line: number; /** Whether the fence goes there. */ fence: boolean }
@@ -80,6 +80,8 @@ function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clue
   const given = Number(thing.state.clues);
   if (!waitsAt(garden, id => things.find(t => t.state.board === id)?.state.solved === true) || given >= CLUES[garden.id]!.order.length) return;
   if (!adventure.take(player, { [FOOD.garden]: 1 })) return;
+  // How people did without hints and with ten of them says different things about a puzzle, so each is written down.
+  adventure.attempts.hint(player, 'fence', garden.id, { ...cluesIn(garden, given + 1).at(-1)! });
   adventure.news('crow', { at: garden.id, fed: player.id });
   adventure.change(thing, { clues: given + 1 });
 }
@@ -88,11 +90,12 @@ function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: 
   if (thing.state.solved || thing.state.step !== CAIRN_STEP || far(player, thing) > CAIRNS_REACH) return;
   const step = STEPS[CAIRN_STEP]!, moves = readMoves(step, thing.state.moves), stones = after(step, moves);
   if (made !== moves.length || hintFor(stones, thing.state.hint)) return;
-  if (way === null) { adventure.news('crow', { at: 'cairns', stuck: true }); return; }
+  if (way === null) { adventure.attempts.hint(player, 'cairns', boardOf(thing), 'stuck'); adventure.news('crow', { at: 'cairns', stuck: true }); return; }
   if (!Array.isArray(way) || !way.length || way.length > LONGEST) return;
   let then = stones;
   for (const by of way) { if (!isMove(by) || !allowed(then, by)) return; then = moved(step, then, by); }
   if (!isWon(then) || !adventure.take(player, { [FOOD.cairns]: 1 })) return;
+  adventure.attempts.hint(player, 'cairns', boardOf(thing), [...way[0] as Move]);
   adventure.news('crow', { at: 'cairns', fed: player.id });
   adventure.change(thing, { hint: hintText(stones, way[0] as Move) });
 }

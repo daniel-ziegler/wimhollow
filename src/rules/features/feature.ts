@@ -1,4 +1,5 @@
 import type { Adventure } from '../adventure';
+import type { PuzzleBoard } from '../attempts';
 import type { ItemId } from '../items';
 import type { Thing, ThingKind } from '../things';
 import type { Player } from '../world';
@@ -21,6 +22,8 @@ export interface Feature {
   useItem?: { readonly [I in ItemId]?: (adventure: Adventure, player: Player, spot: { x: number; z: number }) => void };
   /** Your own message from the browser, for anything that Use can't say. It can hold anything at all, so check every field. */
   ask?(adventure: Adventure, player: Player, ask: Readonly<Record<string, unknown>>): void;
+  /** For a puzzle: its boards that are open and not solved, so that attempts at them are written down, see attempts.ts. */
+  boards?(adventure: Adventure): PuzzleBoard[];
   /** Only in test worlds. */
   testing?: true;
 }

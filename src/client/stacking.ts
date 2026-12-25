@@ -102,7 +102,7 @@ class Stacking {
     return true;
   }
   back(all: boolean) {
-    this.calm();
+    this.calm(); this.acts = [];
     this.moves = all ? [] : this.moves.slice(0, -1);
     this.shown = this.stones;
     this.wait(`${this.step}/${movesText(this.moves)}/false`);
