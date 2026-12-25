@@ -43,9 +43,12 @@ export function join(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 type Three = readonly [number, number, number];
-/** Stretches, turns and moves a shape, in that order. */
-export const put = (shape: THREE.BufferGeometry, [x, y, z]: Three = [0, 0, 0], [rx, ry, rz]: Three = [0, 0, 0], size: Three | number = 1) =>
-  shape.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), typeof size === 'number' ? new THREE.Vector3().setScalar(size) : new THREE.Vector3(...size)));
+/** Stretches, turns and moves a shape, in that order. Works on finished parts too: their ink line turns with them. */
+export function put(shape: THREE.BufferGeometry, [x, y, z]: Three = [0, 0, 0], [rx, ry, rz]: Three = [0, 0, 0], size: Three | number = 1) {
+  const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), out = shape.getAttribute('aOut'), v = new THREE.Vector3();
+  if (out) for (let i = 0; i < out.count; i++) { v.fromBufferAttribute(out, i).applyQuaternion(turn); out.setXYZ(i, v.x, v.y, v.z); }
+  return shape.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, typeof size === 'number' ? new THREE.Vector3().setScalar(size) : new THREE.Vector3(...size)));
+}
 
 /** A box with cut corners, which looks softer than a plain one. */
 export function block(wide: number, tall: number, deep: number, cut = 0.03): THREE.BufferGeometry {

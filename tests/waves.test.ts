@@ -99,7 +99,7 @@ describe('the attack on the base', () => {
     const thuds = m.news.flatMap(({ m: n }) => (n.t === 'thud' ? [n] : []));
     expect(thuds.filter(t => t.broke)).toHaveLength(11);
     expect(thuds[0]).toMatchObject({ x: MID + 0.5, z: MID + 0.5, leaf: true });
-    m.run(90);
+    m.run(125);
     expect(m.news.at(-1)!.m.t).toBe('over');
     expect(m.adventure.thingsOf('gem_plant')[0]!.state.stage).toBe(3);
     m.put('wall', MID + 0.5, MID + 0.5); m.run(0.1);
@@ -168,6 +168,17 @@ describe('the attack on the base', () => {
     const { m } = robbed(), { things, notes } = m.stateOf(), again = meadow({ ...NEW_ADVENTURE, things, notes, nextThing: 100 });
     expect(contents(again.adventure.thingsOf('storage_chest')[0]!)).toEqual({ branch: 5 });
     expect(again.notes.get('waves:stolen')).toEqual([]);
+  });
+
+  it('goes on to something else when a plant is picked on its way there', () => {
+    const m = meadow(); m.join('Ada', MID + 20, MID);
+    const plant = m.put('gem_plant', MID + 0.5, MID + 0.5); m.put('wall', MID + 5.5, MID + 0.5);
+    m.until(() => m.seenBy('Ada').some(i => i.state === 3), 90);
+    m.adventure.remove(plant);
+    m.until(() => Boolean(m.last('thud')), 30);
+    expect(m.last('thud')).toMatchObject({ leaf: false });
+    m.until(() => Boolean(m.last('over')), 60);
+    expect(m.last('over')).toMatchObject({ how: 'lost' });
   });
 
   it('leaves empty chests and seedlings alone', () => {
