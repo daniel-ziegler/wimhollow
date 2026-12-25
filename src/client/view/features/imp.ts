@@ -4,7 +4,8 @@ import { IMP } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
-import { bare, join, part, put } from '../shapes';
+import { ball, eye, onEgg, petal, piece, spot } from '../face';
+import { bare, join } from '../shapes';
 
 const { plums, violets, pinks, woods } = COLORS;
 const TUFT = [violets[2], pinks[0], pinks[2], 0xf58fbd, 0xffc4dc];
@@ -13,47 +14,34 @@ const UNIT = 0.0275;
 const TAU = Math.PI * 2;
 type Three = readonly [number, number, number];
 const FLAT: Three = [0, 0, 0];
-const ball = (wide = 14, high = 10) => new THREE.SphereGeometry(1, wide, high);
 /** A flat, pointed leaf that is closed on all sides, so that it gets a line all round. It points along +y from 0. */
-const spike = () => new THREE.SphereGeometry(1, 6, 6).translate(0, 1, 0).scale(1, 0.5, 1);
-const piece = (shape: THREE.BufferGeometry, color: number, at: Three, turn: Three = FLAT, size: Three = [1, 1, 1]) => part(put(shape, at, turn, size), color);
+const spike = () => petal(6, 6);
 
 /** The body is an egg, and the face lies on it. */
-const EGG = { y: 12.5, wide: 10.4, tall: 10.2, deep: 9.4 };
-const IRIS = 0x5b86dc, GLINT = 0xb4dcfa, WHITE = 0xffffff, LIP = 0x5a1f48, CHEEK = 0xd69ac0;
-/** Puts parts made around 0, looking along +z, onto the egg at x and y, `out` from its skin. */
-function onEgg(x: number, y: number, out: number, parts: THREE.BufferGeometry[]): THREE.BufferGeometry[] {
-  const { wide, tall, deep } = EGG, h = y - EGG.y, z = Math.sqrt(Math.max(0, 1 - (x / wide) ** 2 - (h / tall) ** 2)) * deep;
-  const n = new THREE.Vector3(x / wide ** 2, h / tall ** 2, z / deep ** 2).normalize();
-  return parts.map(p => put(p, [x + n.x * out, y + n.y * out, z + n.z * out], [-Math.asin(n.y), Math.atan2(n.x, n.z), 0]));
-}
-const spot = (color: number, at: Three, size: Three) => bare(piece(ball(14, 10), color, at, FLAT, size));
-const fang = (x: number, y: number) => onEgg(x, y, 0.15, [piece(new THREE.ConeGeometry(0.62, 1.2, 8), 0xfffaf0, [0, -0.6, 0], [Math.PI, 0, 0])]);
+const EGG = { at: [0, 12.5, 0], size: [10.4, 10.2, 9.4] } as const;
+const IRIS = 0x5b86dc, GLINT = 0xb4dcfa, LIP = 0x5a1f48, CHEEK = 0xd69ac0;
+const fang = (x: number, y: number) => onEgg(EGG, x, y, 0.15, [piece(new THREE.ConeGeometry(0.62, 1.2, 8), 0xfffaf0, [0, -0.6, 0], [Math.PI, 0, 0])]);
 /** Petals for eyebrows and puffed cheeks. They stay when the eyes squeeze shut. */
 const brows = (angry: boolean) => [-1, 1].flatMap(s => [
-  ...onEgg(s * 4.4, angry ? 17 : 17.7, 0.3, [piece(new THREE.SphereGeometry(1, 10, 6).translate(0, 1, 0).scale(1, 0.5, 1), violets[2], [s * 2.6, 0.5, 0], [0, 0, s * (angry ? 2.15 : 1.85)], [1.05, 5, 1.1])]),
-  ...onEgg(s * 5.6, 10.2, -0.7, [piece(ball(), CHEEK, FLAT, FLAT, [2.3, 1.8, 1.4])]),
+  ...onEgg(EGG, s * 4.4, angry ? 4.5 : 5.2, 0.3, [piece(petal(), violets[2], [s * 2.6, 0.5, 0], [0, 0, s * (angry ? 2.15 : 1.85)], [1.05, 5, 1.1])]),
+  ...onEgg(EGG, s * 5.6, -2.3, -0.7, [piece(ball(), CHEEK, FLAT, FLAT, [2.3, 1.8, 1.4])]),
 ]);
 /** Wide-set blue eyes and a tiny mouth, which opens when it is about to pounce. */
 function face(angry: boolean) {
-  const w = 3, h = 3.6;
-  const eyes = [-1, 1].flatMap(s => onEgg(s * 5, 13.7, -0.1, [
-    piece(ball(24, 16), INK, FLAT, FLAT, [w, h, 1.25]), spot(IRIS, [0, -h * 0.1, 0.42], [w * 0.84, h * 0.8, 1.05]), spot(GLINT, [0, -h * 0.42, 0.66], [w * 0.52, h * 0.34, 0.86]),
-    spot(INK, [0, h * 0.1, 0.78], [w * 0.62, h * 0.62, 0.86]), spot(WHITE, [-w * 0.3, h * 0.34, 1.42], [w * 0.29, h * 0.27, 0.36]), spot(WHITE, [w * 0.34, -h * 0.3, 1.4], [w * 0.12, h * 0.11, 0.25]),
-  ]));
-  const mouth = angry ? onEgg(0, 10, 0, [spot(LIP, FLAT, [1.5, 1.6, 0.5]), spot(pinks[2], [0, -0.72, 0.2], [0.9, 0.64, 0.42])])
-    : [-1, 1].flatMap(s => onEgg(s * 0.5, 10.45, 0.05, [bare(piece(new THREE.CapsuleGeometry(0.28, 0.95, 4, 8), INK, FLAT, [0, 0, s * 0.95]))]));
-  return [...eyes, ...brows(angry), ...mouth, ...fang(0, angry ? 11.3 : 10.6)];
+  const eyes = [-1, 1].flatMap(s => onEgg(EGG, s * 5, 1.2, -0.1, eye(3, 3.6, IRIS, GLINT)));
+  const mouth = angry ? onEgg(EGG, 0, -2.5, 0, [spot(LIP, FLAT, [1.5, 1.6, 0.5]), spot(pinks[2], [0, -0.72, 0.2], [0.9, 0.64, 0.42])])
+    : [-1, 1].flatMap(s => onEgg(EGG, s * 0.5, -2.05, 0.05, [bare(piece(new THREE.CapsuleGeometry(0.28, 0.95, 4, 8), INK, FLAT, [0, 0, s * 0.95]))]));
+  return [...eyes, ...brows(angry), ...mouth, ...fang(0, angry ? -1.2 : -1.9)];
 }
 /** Eyes squeezed shut, > <, and a small open mouth. */
 const sore = () => [
-  ...[-1, 1].flatMap(s => onEgg(s * 4.9, 13.8, 0.1, [-1, 1].map(q => bare(piece(new THREE.CapsuleGeometry(0.75, 3.6, 4, 8), INK, [0, q * 1.15, 0], [0, 0, Math.PI / 2 + s * q * 0.62]))))),
-  ...brows(false), ...onEgg(0, 10, 0, [spot(LIP, FLAT, [1.2, 1.2, 0.5])]),
+  ...[-1, 1].flatMap(s => onEgg(EGG, s * 4.9, 1.3, 0.1, [-1, 1].map(q => bare(piece(new THREE.CapsuleGeometry(0.75, 3.6, 4, 8), INK, [0, q * 1.15, 0], [0, 0, Math.PI / 2 + s * q * 0.62]))))),
+  ...brows(false), ...onEgg(EGG, 0, -2.5, 0, [spot(LIP, FLAT, [1.2, 1.2, 0.5])]),
 ];
 
 function shapes() {
   const torso = [
-    piece(ball(32, 24), plums[2], [0, 12.5, 0], FLAT, [10.4, 10.2, 9.4]),
+    piece(ball(32, 24), plums[2], EGG.at, FLAT, EGG.size),
     piece(ball(), plums[0], [0, 20, -1.6], FLAT, [6.8, 3, 6]),
   ];
   for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) {
