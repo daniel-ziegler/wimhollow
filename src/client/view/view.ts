@@ -14,7 +14,13 @@ import { ThingsView } from './things';
 const DISTANCE = 60, SHADOW_REACH = 17;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
+/** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
+export interface Look { x: number; z: number; wide: number; deep: number }
+
 export class View {
+  look: Look | null = null;
+  /** The height in view while it moves toward `look` or back. */
+  private easing: number | null = null;
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
   readonly things = new ThingsView();
@@ -28,7 +34,7 @@ export class View {
   private land!: LandView;
   private map: WorldMap | null = null;
   private sharpness = 1;
-  private tall = 13; // tiles of height in view
+  private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
   private height = 1;
 
@@ -45,6 +51,8 @@ export class View {
     this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group);
     this.showLand(land);
     this.focus.set(land.map.spawn.x, 0, land.map.spawn.z);
+    // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
+    Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }
@@ -73,13 +81,17 @@ export class View {
     this.aim();
   }
 
+  /** Moves the picture a little for a moment, in tiles, such as when a hit lands. */
+  readonly nudge = { x: 0, z: 0 };
+
   zoom(factor: number) { this.tall = Math.min(22, Math.max(7, this.tall * factor)); this.aim(); }
 
   private aim() {
     const half = this.tall / 2, side = half * (this.width / this.height);
     Object.assign(this.camera, { left: -side, right: side, top: half, bottom: -half });
-    this.camera.position.copy(this.focus).addScaledVector(this.land.lookFrom, DISTANCE);
-    this.camera.lookAt(this.focus);
+    const { x, y, z } = this.focus;
+    this.camera.position.set(x + this.nudge.x, y, z + this.nudge.z).addScaledVector(this.land.lookFrom, DISTANCE);
+    this.camera.lookAt(x + this.nudge.x, y, z + this.nudge.z);
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
   }
@@ -101,12 +113,19 @@ export class View {
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
     if (me) {
-      const far = Math.hypot(me.shown.x - this.focus.x, me.shown.z - this.focus.z) > 8;
-      const share = far ? 1 : 1 - Math.exp(-elapsedMs / 110);
-      this.focus.x += (me.shown.x - this.focus.x) * share;
-      this.focus.z += (me.shown.z - this.focus.z) * share;
+      const to = this.look ?? me.shown, slow = this.look || this.easing !== null ? 260 : 110;
+      const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > 8;
+      const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
+      this.focus.x += (to.x - this.focus.x) * share;
+      this.focus.z += (to.z - this.focus.z) * share;
     }
-    const { tall } = this;
+    const { tall } = this, { look } = this;
+    if (look || this.easing !== null) {
+      const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : tall;
+      this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / 260);
+      this.tall = this.easing;
+      if (!look && Math.abs(this.easing - tall) < 0.02) this.easing = null;
+    }
     if (tour) { this.focus.set(tour.x, 0, tour.z); this.tall = tour.tall; }
     this.aim();
     setLine(this.tall / this.height);
