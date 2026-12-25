@@ -38,19 +38,43 @@ function driftAt(x: number, z: number, woods: number, path: number): Flowers | n
   return list[Math.floor(chance(a, b, 27) * list.length)]!;
 }
 
+const REACH = 3; // tiles that a cleared tile is felt around it
+const ACROSS = CHUNK + REACH * 2;
+const SOFT = 1.1; // how round the edges of cleared ground are, in tiles
+const EDGE = 0.42; // lower puts the edge further out
+
+/** Which tiles in and around a chunk are cleared. */
+export function clearedAround(cx: number, cz: number, isCleared: (tx: number, tz: number) => boolean): Uint8Array {
+  return Uint8Array.from({ length: ACROSS * ACROSS }, (_, i) => +isCleared(cx * CHUNK - REACH + (i % ACROSS), cz * CHUNK - REACH + Math.floor(i / ACROSS)));
+}
+/**
+ * How bare the ground is at any point of that chunk, from 0 to 1. The edge of the grass is at a half.
+ * Clearing is saved in square tiles. This blurs them together, so that what you see has round, uneven edges.
+ */
+export function clearing(cx: number, cz: number, tiles: Uint8Array): (x: number, z: number) => number {
+  if (!tiles.includes(1)) return () => 0;
+  return (x, z) => {
+    const px = x - cx * CHUNK + REACH, pz = z - cz * CHUNK + REACH, tx = Math.floor(px), tz = Math.floor(pz);
+    let sum = 0;
+    for (let j = Math.max(0, tz - 2); j <= Math.min(ACROSS - 1, tz + 2); j++) for (let i = Math.max(0, tx - 2); i <= Math.min(ACROSS - 1, tx + 2); i++)
+      if (tiles[j * ACROSS + i]) sum += Math.exp(-((px - i - 0.5) ** 2 + (pz - j - 0.5) ** 2) / SOFT ** 2);
+    return Math.min(1, Math.max(0, (sum / (Math.PI * SOFT ** 2) + (noise(x * 0.9, z * 0.9, 41) - 0.5) * 0.16) * 0.5 / EDGE));
+  };
+}
+
 /** Grows one chunk. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
-export function growBed(wild: Wild, cx: number, cz: number, isCleared: (tx: number, tz: number) => boolean): Bed {
+export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number): Bed {
   const data = new Uint16Array(CHUNK * CHUNK * MOST_PLANTS * NUMBERS), upTo = [0];
   const tiles = Array.from({ length: CHUNK * CHUNK }, (_, i) => {
     const x = cx * CHUNK + (i % CHUNK), z = cz * CHUNK + Math.floor(i / CHUNK);
-    return { x, z, bare: isCleared(x, z), woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
+    return { x, z, woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
       rocky: noise(x * 0.35, z * 0.35, 63), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55) };
   });
   let n = 0;
   for (let layer = 0; layer < MOST_PLANTS; layer++) {
     for (const t of tiles) {
       const salt = 100 + layer * 4, dx = chance(t.x, t.z, salt), dz = chance(t.x, t.z, salt + 1), roll = chance(t.x, t.z, salt + 2);
-      if (t.bare || (t.path < 2.2 && wild.path(t.x + dx, t.z + dz) < 1.1)) continue;
+      if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && wild.path(t.x + dx, t.z + dz) < 1.1)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
       let kind: PlantKind = 'grass', color = 0;
       if (wet) {
