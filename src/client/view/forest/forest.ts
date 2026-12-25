@@ -9,6 +9,7 @@ import { LATE, lateShadows, SKY, type Lamp } from '../sky';
 import { LIGHT } from '../palette';
 import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
+import { fromPath } from './earth';
 import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, type Bed, type Solid } from './plants';
 import { HollowThings } from './hollow-things';
@@ -78,7 +79,7 @@ export class ForestView implements LandView {
   private readonly falling = new Map<number, { item: Scenery; seconds: number }>();
   private canopy: readonly Scenery[] = [];
   private readonly crowns: Record<'oak' | 'hollowtree', Blob[][]>;
-  /** Where the Mushroom Hollow is, one point for each tile. */
+  /** Where the Mushroom Hollow and the paths are, one point for each tile. */
   private readonly place: THREE.DataTexture;
   private readonly hollow: HollowThings | null;
   private readonly ripples: Ripples;
@@ -116,9 +117,9 @@ export class ForestView implements LandView {
     this.moons = moonsIn(land.map);
     this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh);
-    const place = new Uint8Array(tiles * tiles * 2), { hollow, hollowAt, hollowBeyond, stony } = this.wild;
-    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 2] = (hollow?.(x, z) ?? 0) * 255; place[i * 2 + 1] = (stony?.(x, z) ?? 0) * 255; }
-    this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGFormat);
+    const place = new Uint8Array(tiles * tiles * 4), { earthen = this.wild.path, shore, hollow, hollowAt, hollowBeyond, stony } = this.wild;
+    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = fromPath(earthen(x, z), shore(x, z)) * 255; }
+    this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
     this.place.needsUpdate = true;
     this.hollow = hollowAt ? new HollowThings(hollowAt, hollowBeyond, land.map.scenery, { right: this.right, up: this.up }) : null;
@@ -463,7 +464,7 @@ export class ForestView implements LandView {
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
     this.hollow?.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); lateShadows(null); this.lateMap.dispose();
-    this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
+    this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose();
   }
 }

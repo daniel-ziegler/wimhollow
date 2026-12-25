@@ -99,6 +99,9 @@ function shoreStones(wild: Wild, cx: number, cz: number): Solid[] {
   return found;
 }
 
+/** Flowers keep off paths. Beside dirt ones grass comes closer, and paint.ts thins it out there. */
+const byPath = (wild: Wild, x: number, z: number, layer: number) => { const path = wild.path(x, z), dirt = (wild.earthen ?? wild.path)(x, z); return path >= (dirt > path ? 1.1 : layer < LEADING ? 1.45 : 0.35); };
+
 /** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
 export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, around: readonly Solid[], layers: number): Bed {
   // Only what reaches into this chunk matters, and looking through the rest for every plant takes long. No plant keeps further off than a tile.
@@ -119,7 +122,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
   for (let layer = 0; layer < layers; layer++) {
     for (const t of tiles) {
       const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
-      if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && wild.path(t.x + dx, t.z + dz) < 1.1)) continue;
+      if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
       // The Hollow's pools show their whole shore: nothing stands on it or in front of it.
       if (t.hollow && !wet && (shore < 0.35 || (shore < 1.6 && wild.shore(t.x + dx - FRONT.x, t.z + dz - FRONT.z) < 0.35))) continue;
