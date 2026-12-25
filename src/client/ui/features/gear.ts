@@ -24,8 +24,8 @@ export function gearSlots(worn: Worn, picked: ItemId | null): string {
   }).join('')}</div>`;
 }
 
-/** Milliseconds: how long the sign waits, because the card of the recipe from the same chest comes first, and how long it stays. */
-const WAITS = 1700, AFTER_CARD = 300, STAYS = 5000;
+/** Milliseconds: how long the sign waits, because the cards of the recipes that came with it go first, one after the other, and how long it stays. */
+const WAITS = 1700, AFTER_CARD = 900, STAYS = 5000;
 export const gear: StartScreen = () => {
   const sign = document.createElement('div');
   sign.id = 'found'; sign.hidden = true; sign.setAttribute('role', 'status');
