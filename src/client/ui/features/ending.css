@@ -1,0 +1,26 @@
+/* The ending. --e is one pixel of its design, which is 600 wide and 760 tall. The sizes that must stay readable have a least size. */
+#ending { --ink: #1d1830; --e: min(1.1px, 100vw / 600, 100dvh / 760); position: fixed; inset: 0; z-index: 8; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+#ending .dim { position: absolute; inset: 0; background: #1f1c46; opacity: .74; animation: ending-dim .6s; }
+#ending .middle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#ending .medal { position: relative; flex: none; width: calc(500 * var(--e)); height: calc(500 * var(--e)); animation: ending-pop .6s .15s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+#ending .medal svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#ending .star { transform-origin: 100px 100px; animation: halo-turn 60s linear infinite; }
+#ending .medal img { position: absolute; left: 13%; top: 11%; width: 74%; height: 74%; object-fit: contain; }
+#ending h2 { position: relative; flex: none; width: calc(560 * var(--e)); height: calc(104 * var(--e)); margin: calc(-92 * var(--e)) 0 0; color: var(--ink); animation: ending-pop .5s .55s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+#ending h2 svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#ending h2 b { position: absolute; inset: 0 0 calc(18 * var(--e)); display: grid; place-items: center; font: 600 calc(39 * var(--e))/1 Fredoka, sans-serif; white-space: nowrap; }
+#ending p { margin: calc(22 * var(--e)) 1rem calc(24 * var(--e)); font: 800 max(15px, 23 * var(--e))/1.3 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; text-shadow: 0 2px 0 var(--ink); animation: ending-up .5s .95s backwards; }
+#ending button { min-height: max(44px, 62 * var(--e)); padding: 0 max(1.8rem, 46 * var(--e)); border: max(2px, 4 * var(--e)) solid var(--ink); border-radius: 2rem; background: linear-gradient(#ffdf86 50%, #f2b63d 50%); color: var(--ink); font: 600 max(18px, 28 * var(--e))/1 Fredoka, sans-serif; animation: ending-up .5s 1.2s backwards; }
+#ending button:hover { background: linear-gradient(#fff3c0 50%, #ffdf86 50%); }
+#ending button:active { translate: 0 2px; }
+/* There is only one button, so it needs no ring to say where the keyboard is. */
+#ending button:focus-visible { outline: none; }
+#ending.going { pointer-events: none; }
+#ending.going .dim { opacity: 0; transition: opacity .4s; }
+#ending.going .middle { opacity: 0; scale: .92; transition: opacity .3s, scale .4s; }
+/* Everything else on the screen makes room for it. */
+#hud.at-ending > :not(#ending) { opacity: 0 !important; }
+@keyframes ending-dim { from { opacity: 0; } }
+@keyframes ending-pop { from { scale: 0; } }
+@keyframes ending-up { from { opacity: 0; translate: 0 .8rem; } }
+@media (prefers-reduced-motion: reduce) { #ending, #ending * { animation: none !important; transition: none !important; } }

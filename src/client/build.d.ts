@@ -4,4 +4,5 @@ declare const __TRY__: string;
 /** Only where the page is published as a Claude artifact: carries things over when a new version replaces the page. */
 interface Window { claude?: { hot?: { snapshot(keep: () => unknown): void; ready?(start: (kept: unknown) => void): void } } }
 declare module '*.css';
+declare module '*.webp' { const url: string; export default url; }
 interface ImportMeta { glob(files: string, how: { eager: true; import: 'default' }): Record<string, string> }

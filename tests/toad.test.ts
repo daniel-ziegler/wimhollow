@@ -301,7 +301,7 @@ describe.each(LIVES)('the Wartlock at home on %s', name => {
   });
   it('is back five minutes after it was beaten, also after a restart, but not under anyone', () => {
     const { adventure, step, ada, notes, skip, now } = visit(4);
-    fight(adventure, ada, step); hitToad(adventure, ada, 10_000, 0); step(100);
+    fight(adventure, ada, step); hitToad(adventure, ada, 10_000, 0); step(TOAD.beaten * 20 + 1);
     expect(toadOf(adventure)).toBeNull(); expect(adventure.bag(ada).spark).toBe(1);
     const later = visit(12, { ...NEW_ADVENTURE, notes: [...notes] as never }, now + 60_000); later.step(5);
     expect(toadOf(later.adventure)).toBeNull();
