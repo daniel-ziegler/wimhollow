@@ -1,13 +1,14 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import type { Game } from '../game';
-import { drawLand } from './land';
+import { ForestView } from './forest/forest';
+import { ValleyView, type LandView } from './land';
 import { ObjectsView } from './objects';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
 
-const LOOK_FROM = new THREE.Vector3(1, 0.95, 1).normalize(); // the corner-on view from above
 const DISTANCE = 60, SHADOW_REACH = 17;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
@@ -21,11 +22,14 @@ export class View {
   private readonly focus = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private land!: LandView;
+  private map: WorldMap | null = null;
+  private sharpness = 1;
   private tall = 13; // tiles of height in view
   private width = 1;
   private height = 1;
 
-  constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, map: WorldMap) {
+  constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, land: Land) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -35,16 +39,32 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.normalBias = 0.04;
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
-    this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, drawLand(map), this.objects.group, this.people.group);
-    this.focus.set(map.spawn.x, 0, map.spawn.z);
+    this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.people.group);
+    this.showLand(land);
+    this.focus.set(land.map.spawn.x, 0, land.map.spawn.z);
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }
 
+  /** The land you can fell and clear, if this is it. */
+  get forest(): ForestView | null { return this.land instanceof ForestView ? this.land : null; }
+
+  showLand(land: Land) {
+    if (this.map === land.map) { this.land.reset(land); return; }
+    if (this.map) { this.scene.remove(this.land.group); this.land.dispose(); }
+    this.map = land.map;
+    this.land = land.map.wild ? new ForestView(land) : new ValleyView(land.map);
+    this.sun.castShadow = this.renderer.shadowMap.enabled = this.land.shadows;
+    this.scene.add(this.land.group);
+  }
+
+  /** 1 is as sharp as the game goes. Lower draws fewer points, which is faster. */
+  sharpen(sharpness: number) { this.sharpness = sharpness; this.resize(); }
+
   private resize() {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.sharpness);
     this.renderer.setSize(this.width, this.height, false);
     this.aim();
   }
@@ -54,7 +74,7 @@ export class View {
   private aim() {
     const half = this.tall / 2, side = half * (this.width / this.height);
     Object.assign(this.camera, { left: -side, right: side, top: half, bottom: -half });
-    this.camera.position.copy(this.focus).addScaledVector(LOOK_FROM, DISTANCE);
+    this.camera.position.copy(this.focus).addScaledVector(this.land.lookFrom, DISTANCE);
     this.camera.lookAt(this.focus);
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
@@ -67,7 +87,8 @@ export class View {
     return { x: hit.x, z: hit.z };
   }
 
-  draw(game: Game | null, now: number, elapsedMs: number) {
+  /** tour: somewhere else to look and how many tiles to show, for the speed test. */
+  draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
     if (me) {
       const far = Math.hypot(me.shown.x - this.focus.x, me.shown.z - this.focus.z) > 8;
@@ -75,12 +96,18 @@ export class View {
       this.focus.x += (me.shown.x - this.focus.x) * share;
       this.focus.z += (me.shown.z - this.focus.z) * share;
     }
+    const { tall } = this;
+    if (tour) { this.focus.set(tour.x, 0, tour.z); this.tall = tour.tall; }
     this.aim();
     // Moves in whole tiles, so shadow edges don't shimmer as you walk.
     this.sun.target.position.set(Math.round(this.focus.x), 0, Math.round(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (game) this.people.update(game.people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
+    const others = [...(game?.people.values() ?? [])].map(p => p.shown);
+    if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
+    this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, seconds: now / 1000, elapsed: elapsedMs / 1000 });
     this.renderer.render(this.scene, this.camera);
+    this.tall = tall;
   }
 }

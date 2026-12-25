@@ -1,14 +1,18 @@
 // The land itself: what each tile is, and the fixed scenery on it.
 // Placeholder valley. World generation isn't decided yet: anything that returns a WorldMap can replace valley().
 
+import type { Wild } from './forest';
+
 export type Tile = 'grass' | 'path' | 'water' | 'bridge';
-export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well';
-export interface Scenery { kind: SceneryKind; x: number; z: number; radius: number; size: number }
+export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush';
+export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number }
 export interface WorldMap {
   size: number;
   tiles: readonly Tile[]; // row by row: tiles[z * size + x]
   scenery: readonly Scenery[];
   spawn: { x: number; z: number };
+  /** Only on land that can be felled and cleared. */
+  wild?: Wild;
 }
 
 export const tileAt = (map: WorldMap, x: number, z: number): Tile | undefined => {
@@ -48,7 +52,7 @@ export function valley(): WorldMap {
   }
   const map: WorldMap = { size, tiles, scenery: [], spawn: { x: mid, z: mid + 2.2 } };
 
-  const scenery: Scenery[] = [{ kind: 'well', x: mid, z: mid, radius: 0.75, size: 1 }];
+  const scenery: Scenery[] = [{ id: 0, kind: 'well', x: mid, z: mid, radius: 0.75, size: 1 }];
   const random = seeded(20261225);
   for (let tries = 0; tries < 900 && scenery.length < 110; tries++) {
     const x = 0.8 + random() * (size - 1.6), z = 0.8 + random() * (size - 1.6);
@@ -62,7 +66,7 @@ export function valley(): WorldMap {
     if (!clear || scenery.some(s => squared(s.x - x, s.z - z) < 1.9 * 1.9)) continue;
     const kind: SceneryKind = roll < 0.5 ? 'pine' : roll < 0.83 ? 'oak' : 'rock';
     const radius = kind === 'rock' ? 0.4 + scale * 0.25 : 0.32;
-    scenery.push({ kind, x, z, radius, size: 0.8 + scale * 0.5 });
+    scenery.push({ id: scenery.length, kind, x, z, radius, size: 0.8 + scale * 0.5 });
   }
   return { ...map, scenery };
 }

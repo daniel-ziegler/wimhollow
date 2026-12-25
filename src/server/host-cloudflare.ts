@@ -2,10 +2,11 @@
 // To move to another host, replace this file and index.ts.
 import { DurableObject } from 'cloudflare:workers';
 import { STEP_MS } from '../rules/config';
-import { valley } from '../rules/map';
+import { isWorldName, LANDS, WORLDS } from '../rules/lands';
 import type { Env } from './index';
 import { Room } from './room';
-import { Save, type Row } from './save';
+import { Save, type Database, type Row } from './save';
+import { WildSave } from './wild-save';
 
 export class WorldHost extends DurableObject<Env> {
   private readonly room: Room;
@@ -14,11 +15,15 @@ export class WorldHost extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const { storage } = ctx;
-    const save = new Save({
+    const db: Database = {
       run: (sql, ...values) => storage.sql.exec(sql, ...values).toArray() as Row[],
       together: work => storage.transactionSync(work),
-    });
-    this.room = new Room(valley(), save, () => Date.now());
+    };
+    // Cloudflare can start a world without telling it its name. The family's world must still open then.
+    const name = ctx.id.name ?? 'main';
+    if (!isWorldName(name)) throw new Error('No such world');
+    const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
+    this.room = new Room(LANDS[wild?.land ?? WORLDS[name]](), new Save(db), () => Date.now(), wild);
   }
 
   /** index.ts has already checked the pass. Nothing else can reach this. */

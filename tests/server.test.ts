@@ -30,11 +30,11 @@ beforeAll(async () => { writeFileSync(path(folder, 'vars'), `FAMILY_CODE="${CODE
 afterAll(async () => { await crash(); rmSync(folder, { recursive: true, force: true }); });
 
 const enter = (code: string, origin = SITE) => fetch(`${SITE}/api/enter`, { method: 'POST', body: JSON.stringify({ code }), headers: { Origin: origin } });
-const connect = (cookie: string, origin = SITE) => new WebSocket(`ws://localhost:${PORT}/api/world`, { headers: { Cookie: cookie, Origin: origin } });
+const connect = (cookie: string, origin = SITE, world = '') => new WebSocket(`ws://localhost:${PORT}/api/world${world}`, { headers: { Cookie: cookie, Origin: origin } });
 const refusedWith = (socket: WebSocket) => new Promise(done => { socket.on('unexpected-response', (_, r) => done(r.statusCode)); socket.on('open', () => done('open')); socket.on('error', () => {}); });
 
-async function join(name: string, cookie: string) {
-  const heard: ServerMessage[] = [], socket = connect(cookie);
+async function join(name: string, cookie: string, world?: string) {
+  const heard: ServerMessage[] = [], socket = connect(cookie, SITE, world);
   let check = () => {};
   socket.on('message', data => { heard.push(JSON.parse(String(data))); check(); });
   const wait = <T extends ServerMessage['t']>(t: T, ok: (m: Extract<ServerMessage, { t: T }>) => boolean = () => true) =>
@@ -67,6 +67,13 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   await ben.wait('tick', m => m.moved.some(([id, x]) => id === ada.welcome.you && x > 20.4));
   ada.say({ t: 'place', kind: 'lantern', x: 21, z: 24 });
   const { object } = await ben.wait('placed');
+
+  // The test world is another world: nobody from this one is in it, and it has land to fell.
+  const cy = await join('Cy', cookie, '?name=forest');
+  expect(cy.welcome).toMatchObject({ players: [{ name: 'Cy' }], objects: [], wild: { land: 'forest-1' } });
+  expect(ada.welcome).not.toHaveProperty('wild');
+  expect(await refusedWith(connect(cookie, SITE, '?name=nowhere'))).toBe(404);
+  cy.socket.close();
 
   const dropped = new Promise(done => ben.socket.on('close', done));
   await crash();

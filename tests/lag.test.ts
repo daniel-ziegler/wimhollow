@@ -22,7 +22,7 @@ it('keeps your own walking exact and others smooth with 80 to 200 ms of delay ea
   };
   const join = (name: string) => {
     const up = post(), down = post();
-    const game: Game = new Game(valley(), message => { up(() => line.message(JSON.stringify(message))); return true; });
+    const game: Game = new Game('valley-1', message => { up(() => line.message(JSON.stringify(message))); return true; });
     const line = room.connect({ send: text => down(() => game.receive(JSON.parse(text), now)), close: () => { throw new Error('closed'); } });
     line.message(JSON.stringify({ t: 'hello', name }));
     return game;

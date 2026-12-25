@@ -1,11 +1,19 @@
 import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from './config';
+import { CHUNK } from './forest';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 
 export interface Body { x: number; z: number; facing: number }
 /** Which way to walk for one step. Length 0 to 1. */
 export interface Move { dx: number; dz: number }
+/** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
+export type Cleared = [chunk: number, low: number, high: number];
+/** Everything that people changed about wild land. The rest grows from its seed. */
+export interface Changes { felled: number[]; cleared: Cleared[] }
 interface Circle { x: number; z: number; radius: number }
+
+const chunkAt = (map: WorldMap, tx: number, tz: number) => Math.floor(tz / CHUNK) * (map.size / CHUNK) + Math.floor(tx / CHUNK);
+const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 
 /**
  * The map plus everything placed on it, and the rules for walking around it.
@@ -17,12 +25,18 @@ export class Land {
   private readonly byTile = new Map<number, PlacedObject>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
 
-  constructor(readonly map: WorldMap, objects: Iterable<PlacedObject> = []) {
+  readonly felled = new Set<number>();
+  /** By chunk. */
+  readonly cleared = new Map<number, Cleared>();
+
+  constructor(readonly map: WorldMap, objects: Iterable<PlacedObject> = [], changes?: Changes) {
     for (const item of map.scenery) {
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
     }
     for (const object of objects) this.add(object);
+    for (const id of changes?.felled ?? []) this.felled.add(id);
+    for (const [chunk, low, high] of changes?.cleared ?? []) this.cleared.set(chunk, [chunk, low, high]);
   }
 
   private key(tx: number, tz: number) { return tz * this.map.size + tx; }
@@ -40,12 +54,37 @@ export class Land {
     this.byTile.delete(this.key(object.x, object.z));
   }
 
+  /** Trees, rocks and so on that still stand on a tile. */
+  standing(tx: number, tz: number): Scenery[] {
+    if (tx < 0 || tz < 0 || tx >= this.map.size || tz >= this.map.size) return [];
+    return this.sceneryByTile.get(this.key(tx, tz))?.filter(s => !this.felled.has(s.id)) ?? [];
+  }
+
+  isCleared(tx: number, tz: number) {
+    const [, low, high] = this.cleared.get(chunkAt(this.map, tx, tz)) ?? [0, 0, 0], bit = bitAt(tx, tz);
+    return ((bit < 32 ? low : high) >>> (bit % 32) & 1) === 1;
+  }
+
+  /** Clears the brush on a tile and the 8 around it. Returns the chunks that changed. */
+  clear(tx: number, tz: number): Cleared[] {
+    const changed = new Set<Cleared>(), { size } = this.map;
+    for (let z = Math.max(0, tz - 1); z <= Math.min(size - 1, tz + 1); z++) for (let x = Math.max(0, tx - 1); x <= Math.min(size - 1, tx + 1); x++) {
+      if (this.isCleared(x, z) || this.map.tiles[this.key(x, z)] !== 'grass') continue;
+      const chunk = chunkAt(this.map, x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
+      const half = bit < 32 ? 1 : 2;
+      bits[half] = (bits[half] | (1 << (bit % 32))) >>> 0;
+      this.cleared.set(chunk, bits);
+      changed.add(bits);
+    }
+    return [...changed];
+  }
+
   /** Solid round things near a point. */
   private *solidsNear(x: number, z: number): Generator<Circle> {
     const cx = Math.floor(x), cz = Math.floor(z);
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       if (tx < 0 || tz < 0 || tx >= this.map.size || tz >= this.map.size) continue;
-      yield* this.sceneryByTile.get(this.key(tx, tz)) ?? [];
+      for (const item of this.sceneryByTile.get(this.key(tx, tz)) ?? []) if (!this.felled.has(item.id)) yield item;
       const object = this.objectAt(tx, tz);
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
     }

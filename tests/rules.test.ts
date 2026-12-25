@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { REACH, STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { Land } from '../src/rules/land';
+import { LANDS } from '../src/rules/lands';
 import { tileAt, valley, type Tile, type WorldMap } from '../src/rules/map';
 import { cleanName, parseClientMessage } from '../src/rules/protocol';
 import { World } from '../src/rules/world';
@@ -104,5 +105,48 @@ describe('messages from browsers', () => {
     expect(cleanName('李小龍')).toBe('李小龍');
     expect(cleanName('a'.repeat(17))).toBeNull();
     expect(cleanName('...')).toBeNull();
+  });
+});
+
+describe('the forest', () => {
+  const map = LANDS['forest-1'](), here = (x: number, z: number) => ({ x, z, facing: 0 });
+  const oak = map.scenery.find(s => s.kind === 'oak' && s.x > 60 && s.z > 60)!;
+
+  it('never changes what it grows, because saved worlds stand on it', () => {
+    // If this fails, put forest() back as it was and add the new land under a new name in lands.ts.
+    let sum = 0;
+    for (const s of map.scenery) sum = (Math.imul(sum, 31) + s.id * 7 + Math.round(s.x * 1000) + Math.round(s.z * 1000) * 3 + s.kind.length) | 0;
+    for (const t of map.tiles) sum = (Math.imul(sum, 31) + t.charCodeAt(0)) | 0;
+    expect(sum).toBe(-149458698);
+  });
+  it('gives everything its own number, and grows each chunk alone the same way', () => {
+    expect(new Set(map.scenery.map(s => s.id)).size).toBe(map.scenery.length);
+    const chunk = map.wild!.scenery(8, 9);
+    expect(chunk).toEqual(map.scenery.filter(s => Math.floor(s.x / 8) === 8 && Math.floor(s.z / 8) === 9));
+    expect(new Land(map).isFree(map.spawn.x, map.spawn.z)).toBe(true);
+  });
+  it('lets you fell a tree in reach once, and walk where it stood', () => {
+    const world = new World(map), near = world.join('Ada', 0, here(oak.x + 1, oak.z)), far = world.join('Ben', 0, here(64, 64));
+    far.x = oak.x + 9;
+    expect(world.land.isFree(oak.x, oak.z)).toBe(false);
+    expect(world.fell(far, oak.id)).toBe('far');
+    expect(world.fell(near, oak.id)).toBe(null);
+    expect(world.fell(near, oak.id)).toBe('gone');
+    expect(world.land.isFree(oak.x, oak.z)).toBe(true);
+    expect(world.fell(near, map.scenery.find(s => s.kind === 'rock')!.id)).toBe('gone');
+    expect(world.fell(near, -5)).toBe('gone');
+  });
+  it('clears brush around a tile, across chunks, and carries it over exactly', () => {
+    const land = new Land(field()), wide = new Land({ ...field(), size: 24, tiles: Array(576).fill('grass') });
+    expect(land.isCleared(5, 5)).toBe(false);
+    expect(wide.clear(8, 16)).toHaveLength(4);
+    expect(wide.clear(8, 16)).toHaveLength(0);
+    const again = new Land(wide.map, [], { felled: [], cleared: [...wide.cleared.values()] });
+    for (let z = 0; z < 24; z++) for (let x = 0; x < 24; x++) expect(again.isCleared(x, z)).toBe(Math.abs(x - 8) <= 1 && Math.abs(z - 16) <= 1);
+  });
+  it('leaves tame land alone', () => {
+    const world = new World(valley()), ada = world.join('Ada', 0);
+    for (const s of world.land.map.scenery) expect(world.fell(ada, s.id)).toBe('gone');
+    expect(world.clear(ada, Math.floor(ada.x), Math.floor(ada.z))).toBe('gone');
   });
 });

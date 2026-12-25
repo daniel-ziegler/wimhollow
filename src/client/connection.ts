@@ -1,4 +1,5 @@
 import { BEAT_MS, HEARTBEAT_MS } from '../rules/config';
+import type { WorldName } from '../rules/lands';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../rules/protocol';
 
 export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside';
@@ -20,7 +21,7 @@ export class Connection {
   private stopped = false;
   private readonly watch: number;
 
-  constructor(private readonly name: string, private readonly events: Events) {
+  constructor(private readonly world: WorldName, private readonly name: string, private readonly events: Events) {
     this.watch = window.setInterval(() => this.check(), 1000);
     // Phones freeze pages in the background, so look at once when the page or the network comes back.
     document.addEventListener('visibilitychange', this.wake);
@@ -60,7 +61,7 @@ export class Connection {
 
   private open() {
     this.lastHeard = performance.now();
-    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world`);
+    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world?name=${this.world}`);
     this.socket = socket;
     socket.onopen = () => this.send({ t: 'hello', name: this.name });
     socket.onmessage = event => {

@@ -5,6 +5,7 @@ import type { WorldMap } from '../rules/map';
 import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
 import { World, type Player } from '../rules/world';
 import type { Save } from './save';
+import type { WildSave } from './wild-save';
 
 export interface Connection {
   send(text: string): void;
@@ -42,8 +43,8 @@ export class Room {
   private lastBeat: number;
   private lastSave: number;
 
-  constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number) {
-    this.world = new World(map, save.objects(), save.nextObjectId());
+  constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave) {
+    this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.lastStep = this.lastBeat = this.lastSave = now();
   }
 
@@ -129,6 +130,20 @@ export class Room {
         this.sendAll({ t: 'removed', id: result.id });
         break;
       }
+      case 'fell': {
+        const why = this.world.fell(player, message.id);
+        if (why) { this.send(guest, { t: 'refused', why }); break; }
+        this.wild?.fell(message.id);
+        this.sendAll({ t: 'felled', id: message.id });
+        break;
+      }
+      case 'clear': {
+        const result = this.world.clear(player, message.x, message.z);
+        if (typeof result === 'string') { this.send(guest, { t: 'refused', why: result }); break; }
+        this.wild?.clear(result);
+        this.sendAll({ t: 'cleared', chunks: result });
+        break;
+      }
       case 'here':
         break;
     }
@@ -146,9 +161,11 @@ export class Room {
     guest.player = player;
     guest.unsaved = true;
     this.savePlace(guest);
+    const { land } = this.world;
     this.send(guest, {
       t: 'welcome', you: player.id, tick: this.world.tick,
-      players: [...this.world.players.values()].map(info), objects: [...this.world.land.objects.values()],
+      players: [...this.world.players.values()].map(info), objects: [...land.objects.values()],
+      ...(this.wild && { wild: { land: this.wild.land, felled: [...land.felled], cleared: [...land.cleared.values()] } }),
     });
     this.sendAll({ t: 'joined', player: info(player) }, guest);
   }
