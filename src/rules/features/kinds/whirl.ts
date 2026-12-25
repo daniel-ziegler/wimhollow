@@ -1,0 +1,134 @@
+// The Whirligill: a small chanterelle that spins like a top. It lives in the Mushroom Hollow. When it sees you it takes a
+// run-up and whirs after you in slow, swaying curves, bounces off trees, stones and walls, and gets dizzy in the end.
+// Hits hurt it but don't stop its spin, except one at the very last moment: then it flies off and bowls over whatever enemy it meets.
+import { PLAYER_RADIUS, STEP_MS } from '../../config';
+import type { Player } from '../../world';
+import type { Imp } from '../imps';
+import type { Kind, KindStep } from './kind';
+
+/** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
+export const WHIRL = {
+  /** It starts a run from this near, and hops back to at least `room` first. */
+  from: 5.5, room: 2.2, every: 350,
+  /** How fast it spins along and for how long at most. A walk is 4.4. */
+  speed: 6, spin: 4200,
+  /** It always turns towards you by this many radians in a second, so a step to the side gets you out of its way. */
+  turn: 1.95,
+  /** It sways to both sides of its way in an even beat: by `least` to `most` radians, different each time, and once around in `beat`. */
+  sway: { least: 0.25, most: 0.55, beat: 1300 },
+  /** After this many bounces it is dizzy. A bounce brings it at most `aim` radians nearer to you. */
+  bounces: 5, aim: 0.6,
+  /** How near its middle has to come, where you saw it `late` ago, and how long until it can hurt again. */
+  touch: 1, late: 130, again: 900,
+  /** It is light: a hit throws it back this fast, and it comes at you again at once. While it is dizzy it takes `sore` hits before that. */
+  light: 13, sore: 3,
+  /** A hit while it spins knocks it away only when it is this near to touching someone, and not within `calm` after another hit, so hitting wildly never does it. */
+  parry: 0.5, calm: 700,
+  /** Knocked away while it spins. */
+  fly: { speed: 11, time: 750, damage: 10, push: 5, near: 0.45 },
+} as const;
+
+export const WHIRLIGILL: Kind = {
+  one: 'Whirligill', many: 'Whirligills', some: 'A Whirligill',
+  hp: 18, radius: 0.3, target: 0.55, speed: 3, stroll: 1.2, sight: 6.5, lose: 11, sprout: 600,
+  // It spins in `rush`, and flies in `slash`. It doesn't jump, so `leap` and `bite` are 0.
+  range: WHIRL.from, wind: 540, lock: 150, pounce: 0, leap: 0, tired: 1250, bite: 0, damage: 15,
+  hurt: 380, dead: 600, temper: Infinity, madPush: 0, killPush: 9, together: 2, tufts: false,
+  forest: null, hollow: { wild: 4, more: 0.5, fromPeople: 9 },
+  struck: (imp, angle, was) => {
+    const { memory } = imp;
+    if (was === 'rush') {
+      const wild = memory.clock! < (memory.struck ?? 0) + WHIRL.calm;
+      memory.struck = memory.clock!;
+      if (wild || memory.gap! > WHIRL.touch + WHIRL.parry) return true;
+    }
+    if (was === 'rush' || was === 'slash') { imp.dir = angle; memory.met = 0; memory.sore = 0; return 'slash'; }
+    memory.sore = (memory.sore ?? 0) + 1;
+    if (was === 'tired' && memory.sore < WHIRL.sore) return true;
+    // Once it winds up nothing stops it, so step aside or wait and hit it as it comes.
+    if (was === 'wind') return true;
+    memory.sore = 0; memory.angry = 1;
+    imp.vx = Math.sin(angle) * WHIRL.light; imp.vz = Math.cos(angle) * WHIRL.light;
+    return 'hurt';
+  },
+  think,
+};
+
+const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
+
+/** Turns it off whatever stands in its way. Returns whether it bounced. */
+function bounce(imp: Imp, { adventure: { land } }: KindStep, speed: number): boolean {
+  const ahead = speed * STEP_MS / 1000 + 0.05, free = (a: number, far: number) => land.isFree(imp.x + Math.sin(a) * far, imp.z + Math.cos(a) * far, PLAYER_RADIUS);
+  if (free(imp.dir, ahead)) return false;
+  // Away from every side that is blocked.
+  let x = 0, z = 0;
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; if (!free(a, ahead)) { x -= Math.sin(a); z -= Math.cos(a); } }
+  const long = Math.hypot(x, z), dx = Math.sin(imp.dir), dz = Math.cos(imp.dir);
+  if (long < 1e-6) { imp.dir = wrap(imp.dir + Math.PI); return true; }
+  const into = Math.min(0, (dx * x + dz * z) / long);
+  imp.dir = into ? Math.atan2(dx - 2 * into * x / long, dz - 2 * into * z / long) : Math.atan2(x, z);
+  return true;
+}
+
+function think(imp: Imp, step: KindStep): boolean {
+  const { adventure, t, who } = step, { now } = adventure, { memory } = imp;
+  /** At full speed at once, the way it is going. */
+  const fly = (speed: number) => { imp.vx = Math.sin(imp.dir) * speed; imp.vz = Math.cos(imp.dir) * speed; imp.facing = imp.dir; };
+  switch (imp.state) {
+    case 'chase': {
+      if (!who) return false;
+      const gap = step.far(who), busy = [...step.others].filter(o => o.kind === imp.kind && o.target === who.id && (o.state === 'wind' || o.state === 'rush')).length;
+      step.turn(step.to(who), 9);
+      if (memory.angry && step.sees(who)) { memory.angry = 0; imp.dir = step.to(who); step.set('wind'); return true; }
+      if (gap < WHIRL.from && step.sees(who) && busy < WHIRLIGILL.together && now >= (memory.ready ?? 0) && (gap > WHIRL.room || t > 900)) { imp.dir = step.to(who); step.set('wind'); return true; }
+      // Hops to where it has room for a run, and around you while it waits.
+      if (gap < WHIRL.room + 0.6) step.go(WHIRLIGILL.speed, step.to(who) + Math.PI);
+      else if (gap < WHIRL.from - 0.5 && step.sees(who)) step.go(WHIRLIGILL.speed * 0.6, step.to(who) + (imp.id % 2 ? 1.5 : -1.5));
+      else step.go(WHIRLIGILL.speed, step.to(who));
+      return true;
+    }
+    case 'wind':
+      step.slow(12);
+      if (who && t < WHIRLIGILL.wind - WHIRLIGILL.lock) imp.dir += clamp(wrap(step.to(who) - imp.dir), 0.35);
+      imp.facing = imp.dir;
+      if (t >= WHIRLIGILL.wind) { memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (WHIRL.sway.least + adventure.random() * (WHIRL.sway.most - WHIRL.sway.least)); step.set('rush'); }
+      return true;
+    case 'rush': {
+      /** Goes on this way, and begins to sway anew from there. */
+      const off = (way: number) => { imp.dir = memory.way = way; memory.even = t; };
+      if (bounce(imp, step, WHIRL.speed)) { memory.bounces!++; off(imp.dir + (who ? clamp(wrap(step.to(who) - imp.dir), WHIRL.aim) : 0)); }
+      else {
+        if (who) memory.way! += clamp(wrap(step.to(who) - memory.way!), WHIRL.turn * STEP_MS / 1000);
+        imp.dir = memory.way! + memory.sway! * Math.sin((t - memory.even!) / WHIRL.sway.beat * TAU);
+      }
+      const seen = trail(imp, now - WHIRL.late);
+      memory.clock = now; memory.gap = Math.min(...[...adventure.players.values()].filter(p => step.may(p)).map(p => Math.hypot(p.x - seen.x, p.z - seen.z)));
+      if (now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch && step.may(p) && step.sees(p) && step.hurt(p, WHIRLIGILL.damage)) { memory.hit = now + WHIRL.again; off(away(p, seen)); }
+      if (memory.bounces! > WHIRL.bounces || t > WHIRL.spin) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
+      fly(WHIRL.speed * Math.min(1, 0.4 + t / 250));
+      return true;
+    }
+    case 'slash': {
+      const left = 1 - t / WHIRL.fly.time, { near, damage, push } = WHIRL.fly;
+      bounce(imp, step, WHIRL.fly.speed);
+      fly(WHIRL.fly.speed * (0.35 + 0.65 * left));
+      for (const other of step.others) if (other.state !== 'dead' && other.state !== 'sprout' && other.id !== memory.met && step.far(other) < near + step.wide(other)) {
+        const angle = Math.atan2(other.x - imp.x, other.z - imp.z);
+        memory.met = other.id;
+        step.bowl(other, damage, push, angle);
+        // It glances off, as one ball off another.
+        imp.dir = angle + (wrap(imp.dir - angle) >= 0 ? 1.4 : -1.4);
+        break;
+      }
+      if (left <= 0) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); }
+      return true;
+    }
+    default: return false;
+  }
+}
+const away = (from: Player, at: { x: number; z: number }) => Math.atan2(at.x - from.x, at.z - from.z);
+/** Where it was at that moment, which is about where people see it now. */
+function trail(imp: Imp, when: number): { x: number; z: number } {
+  for (let i = imp.trail.length - 1; i >= 0; i--) if (imp.trail[i]!.at <= when) return imp.trail[i]!;
+  return imp;
+}
