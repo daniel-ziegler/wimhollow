@@ -87,8 +87,8 @@ The project's prototype plan says what each step does, and the task board says w
 
 | Feature | Needs | Gives |
 | --- | --- | --- |
-| Puzzle | | Opens the first chest |
-| Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('builders_wand')`, later `learn('thorn_sword')` |
+| Puzzle | | Opens the first chest, and `learn('thorn_sword')` |
+| Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('builders_wand')`. The one in the Hollow has `thorn_sword`, which the puzzle now teaches first |
 | Gathering | | `gem_seed`, `branch`, `stone`, `glowcap` |
 | Plants | `gem_seed` | `glow_gem` |
 | Combat | | `thistle_tuft`, and imps for the attack |
