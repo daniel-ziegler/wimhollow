@@ -31,12 +31,42 @@ const leafShape = (() => {
 })();
 const tinted = color => { const g = leafShape.clone(), c = new THREE.Color(color), a = g.getAttribute('color'); for (let i = 0; i < a.count; i++) a.setXYZ(i, c.r, c.g, c.b); return g; };
 
+// ---- cutting finished parts ----
+/** A part as loose triangles: [three points, color]. */
+const soup = g => { const p = g.getAttribute('position'), c = g.getAttribute('color'), out = []; for (let i = 0; i < p.count; i += 3) out.push([[0, 1, 2].map(k => V(p.getX(i + k), p.getY(i + k), p.getZ(i + k))), [c.getX(i), c.getY(i), c.getZ(i)]]); return out; };
+/** Keeps what lies below a plane. The cut is closed with a flat face unless `inner` is false. */
+function clip(tris, n, d, inner) {
+  const out = [], edges = [];
+  for (const [pts, color] of tris) {
+    const far = pts.map(p => p.dot(n) - d); if (far.every(f => f <= 1e-6)) { out.push([pts, color]); continue; } if (far.every(f => f >= -1e-6)) continue;
+    const poly = [], on = []; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (far[i] <= 0) poly.push(pts[i]); if (far[i] > 0 !== far[j] > 0) { const q = pts[i].clone().lerp(pts[j], far[i] / (far[i] - far[j])); poly.push(q); on.push(q); } }
+    for (let i = 1; i < poly.length - 1; i++) out.push([[poly[0], poly[i], poly[i + 1]], color]); if (on.length === 2 && on[0].distanceToSquared(on[1]) > 1e-10) edges.push([...on, color]);
+  }
+  if (inner === false || !edges.length) return out;
+  const key = p => `${Math.round(p.x * 2e3)},${Math.round(p.y * 2e3)},${Math.round(p.z * 2e3)}`, up = new Map(), root = k => { while (up.get(k) !== k) k = up.get(k); return k; };
+  for (const [a, b] of edges) { for (const k of [key(a), key(b)]) if (!up.has(k)) up.set(k, k); up.set(root(key(a)), root(key(b))); }
+  const loops = new Map(); for (const e of edges) { const k = root(key(e[0])); if (!loops.has(k)) loops.set(k, []); loops.get(k).push(e); }
+  for (const loop of loops.values()) { const mid = V(0, 0, 0); for (const [a, b] of loop) mid.add(a).add(b); mid.divideScalar(loop.length * 2); const c = inner === null ? loop[0][2].map((v, i) => v * [.86, .83, .88][i]) : new THREE.Color(inner).toArray();
+    for (const [a, b] of loop) { const face = b.clone().sub(a).cross(mid.clone().sub(a)).dot(n) > 0; out.push([face ? [a, b, mid] : [b, a, mid], c]); } }
+  return out;
+}
+function finish(tris) {
+  if (!tris.length) return null; const pos = [], col = []; for (const [pts, c] of tris) for (const p of pts) { pos.push(p.x, p.y, p.z); col.push(...c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const done = part(g, 0xffffff); done.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); return done;
+}
+/** Cuts a part along a jagged line, strip by strip, so that the pieces still meet. */
+function jag(g, line, across, up, inner) {
+  const flat = !g.getAttribute('aOut').array.some(v => v), all = soup(g), ends = [[line[0][0] - 50, line[0][1]], ...line, [line.at(-1)[0] + 50, line.at(-1)[1]]], out = [], unit = V(0, 0, 0).setComponent(across, 1); g.computeBoundingBox(); const lo = g.boundingBox.min.getComponent(across), hi = g.boundingBox.max.getComponent(across);
+  for (let i = 1; i < ends.length; i++) { const [a, b] = ends[i - 1], [c, d] = ends[i]; if (c - a < 1e-3 || c < lo || a > hi) continue; const n = V(0, 0, 0).setComponent(across, b - d).setComponent(up, c - a).normalize(), at = V(0, 0, 0).setComponent(across, a).setComponent(up, b); out.push(...clip(clip(clip(all, n, at.dot(n), inner), unit, c, false), unit.clone().negate(), -a, false)); }
+  const done = finish(out); return done && flat ? bare(done) : done;
+}
+
 export class Ruin {
   constructor(turn, seed) {
     this.group = new THREE.Group(); this.turn = turn; this.group.rotation.y = turn; this.r = rng(seed);
     this.solids = []; this.floors = []; this.brights = []; this.leaves = new Map();
     /** Round spots nobody walks through, and round spots where nothing grows. */
-    this.feet = []; this.bare = []; this.steps = [];
+    this.feet = []; this.bare = []; this.steps = []; this.fallen = [];
   }
   between(a, b) { return a + (b - a) * this.r(); }
   pick(list) { return list[Math.floor(this.r() * list.length)]; }
@@ -114,6 +144,48 @@ export class Ruin {
     });
   }
   rubble(x, z, size, colors) { this.add(block(size * 1.3, size * .8, size, .05), this.pick(colors), [x, size * .28, z], [this.between(-.25, .25), this.between(0, 3), this.between(-.25, .25)]); this.foot(x, z, size * .6); }
+
+  // ---- time and weather ----
+  /** Breaks everything above a jagged line. `line` lists [across, up], and beyond its ends it goes on level. Small stones go as a whole and are kept in `fallen`, larger parts are cut through. */
+  broke(line, { across = 0, up = 1, where = () => true, from = 0, small = .85, inner = null, floors = false } = {}) {
+    const high = u => { if (u <= line[0][0]) return line[0][1]; for (let i = 1; i < line.length; i++) if (u <= line[i][0]) { const [a, b] = line[i - 1], [c, d] = line[i]; return b + (d - b) * (u - a) / Math.max(1e-6, c - a); } return line.at(-1)[1]; };
+    const pass = (list, start = 0) => list.flatMap((g, i) => {
+      if (i < start) return [g]; g.computeBoundingBox(); const { min, max } = g.boundingBox, c = min.clone().add(max).multiplyScalar(.5), size = max.clone().sub(min); if (!where(c.x, c.y, c.z, size)) return [g];
+      const mu = min.getComponent(across), xu = max.getComponent(across), low = Math.min(high(mu), high(xu), ...line.filter(([u]) => u > mu && u < xu).map(p => p[1]));
+      if (max.getComponent(up) <= low) return [g];
+      if (Math.max(size.x, size.y, size.z) < small) { if (c.getComponent(up) < high(c.getComponent(across)) + this.between(-.12, .12)) return [g]; if (Math.min(size.x, size.y, size.z) > .09) this.fallen.push(g); return []; }
+      const cut = jag(g, line, across, up, inner); return cut ? [cut] : [];
+    });
+    if (floors) { this.floors = pass(this.floors); this.bare = this.bare.filter(([x, z]) => (up === 2 ? z : x) < high(across ? z : x) + .1); return; }
+    this.solids = pass(this.solids, from); this.brights = pass(this.brights);
+    for (const [c, list] of this.leaves) this.leaves.set(c, list.filter(m => { const p = [m.elements[12], m.elements[13], m.elements[14]]; return !where(...p, V(.2, .2, .2)) || p[up] < high(p[across]) - .05; }));
+    for (const m of this.group.children.filter(m => m.isMesh)) { m.updateMatrix(); const b = new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute('position')).applyMatrix4(m.matrix), c = b.getCenter(V(0, 0, 0)); if (where(c.x, c.y, c.z, b.getSize(V(0, 0, 0))) && c.getComponent(up) > high(c.getComponent(across)) - .05) this.group.remove(m); }
+  }
+  /** Lays stones that broke off on the ground, inside a rectangle. */
+  drop(n, x0, z0, x1, z1, list = this.fallen) {
+    for (let i = 0; i < n && list.length; i++) { const g = list[Math.floor(this.r() * list.length)].clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(V(0, 0, 0)), s = g.boundingBox.getSize(V(0, 0, 0)), x = this.between(x0, x1), z = this.between(z0, z1), low = Math.min(s.x, s.y, s.z), big = Math.max(s.x, s.y, s.z);
+      this.solids.push(put(g.translate(-c.x, -c.y, -c.z), [x, low * .38, z], [this.between(-.35, .35), this.between(0, 6.2), this.between(-.35, .35)])); if (big > .34) this.foot(x, z, big * .4); else this.bare.push([x, z, big * .5]); }
+  }
+  /** Knocks corners off stones, and lets some of them grow dark or green. */
+  worn(much = .5, { from = 0, where = () => true, stain = .22 } = {}) {
+    this.solids = this.solids.map((g, i) => {
+      if (i < from || !g.getAttribute('aOut').array.some(v => v)) return g; g.computeBoundingBox(); const { min, max } = g.boundingBox, c = min.clone().add(max).multiplyScalar(.5), s = max.clone().sub(min), big = Math.max(s.x, s.y, s.z), low = Math.min(s.x, s.y, s.z); if (big < .25 || big > 1.5 || low < .11 || !where(c.x, c.y, c.z, s)) return g;
+      if (this.r() < stain) { const t = new THREE.Color(this.r() < .6 && c.y < 1.6 ? 0x6f8f5e : 0x6b6084), a = g.getAttribute('color'), k = this.between(.1, .26); for (let j = 0; j < a.count; j++) a.setXYZ(j, a.getX(j) + (t.r - a.getX(j)) * k, a.getY(j) + (t.g - a.getY(j)) * k, a.getZ(j) + (t.b - a.getZ(j)) * k); }
+      if (this.r() > much) return g;
+      const n = V(this.r() < .5 ? -1 : 1, this.r() < .8 ? 1 : -1, this.r() < .75 ? 1 : -1); n.x *= this.between(.4, 1.2); n.y *= this.between(.4, 1.2); n.z *= this.between(.3, .9); n.normalize();
+      const p = g.getAttribute('position'), v = V(0, 0, 0); let far = -1e9; for (let j = 0; j < p.count; j++) far = Math.max(far, v.fromBufferAttribute(p, j).dot(n)); const mid = c.dot(n), d = mid + (far - mid) * this.between(.6, .86);
+      return finish(clip(soup(g), n, d, null)) ?? g;
+    });
+  }
+  /** Turns and moves the parts from one number up to another around a point, such as a column that leans or fell. */
+  lean(from, to, pivot, rot, move = [0, 0, 0]) { for (let i = from; i < (to ?? this.solids.length); i++) put(this.solids[i].translate(-pivot[0], -pivot[1], -pivot[2]), pivot.map((v, k) => v + move[k]), rot); }
+  /** A crack: wide at its first point, ending in nothing. Drawn flat and then turned and moved into place. */
+  crack(pts, wide, at, rot = [0, 0, 0], color = 0x4b4060) {
+    const side = [], back = []; pts.forEach(([x, y], i) => { const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), w = wide * (1 - i / (pts.length - 1)) / 2 + .004; side.push([x - dy / l * w, y + dx / l * w]); back.unshift([x + dy / l * w, y - dx / l * w]); });
+    this.mark(slab([...side, ...back], .015), color, at, rot);
+  }
+  /** Takes away the floor stones that `test` names, so that grass comes back there. */
+  gone(test) { this.floors = this.floors.filter(g => { g.computeBoundingBox(); const c = g.boundingBox.getCenter(V(0, 0, 0)); return !test(c.x, c.z); }); this.bare = this.bare.filter(([x, z]) => !test(x, z)); }
 
   build() {
     const shape = list => mergeGeometries(list);

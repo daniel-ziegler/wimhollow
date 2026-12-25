@@ -5,7 +5,8 @@ import { STEP_MS } from '../src/rules/config';
 import { Input } from '../src/client/input';
 import { View } from '../src/client/view/view';
 import { DOWN, meadow, RIGHT, SITES, toLocal, toWorld } from './world.js';
-import { face } from './faces.js';
+import { face, write } from './faces.js';
+import { TEXTS } from './riddles.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const { map, bare, shore } = meadow(), land = new Land({ ...map, wild: { ...map.wild, shore } }), view = new View(canvas, $('labels'), new Land(map));
@@ -34,7 +35,7 @@ let here = SITES[0], reading = false, spare = 0, zoom = 1, still = 0;
 
 function go(site) {
   close(); here = site; zoom = 1;
-  Object.assign(body, toWorld(site, ...({ bath: [2.65, 2.3], glass: [2.1, 2.5], moon: [1.5, 3], stone: [1.7, 2.3], deco: [1.35, 1.9] }[site.id] ?? [2, 2.9]))); const spot = land.isFree(body.x, body.z) ? body : land.nearestFree(body.x, body.z); body.x = spot.x; body.z = spot.z;
+  Object.assign(body, toWorld(site, ...({ bath: [2.65, 2.3], glass: [2.1, 2.5], moon: [1.5, 3], stone: [1.7, 2.3], deco: [1.35, 1.9], fairy: [1.3, 2.2], roman: [1.6, 2.2], gothic: [1.5, 2.2], shrine: [1.05, 2.6], pyramid: [1.6, 2.7], witch: [1.6, 2.4] }[site.id] ?? [2, 2.9]))); const spot = land.isFree(body.x, body.z) ? body : land.nearestFree(body.x, body.z); body.x = spot.x; body.z = spot.z;
   const t = toWorld(site, ...site.ruin.tablet.at.filter((_, i) => i !== 1)); body.facing = Math.atan2(t.x - body.x, t.z - body.z);
   Object.assign(before, body); Object.assign(me.shown, body); input?.release(); view.look = framing(); view.focus.set(view.look.x, 0, view.look.z); view.easing = null; view.tall = tallFor(view.look); mark();
 }
@@ -50,9 +51,13 @@ function framing() {
 
 // ---- the tablet ----
 const slab = $('slab'), read = $('read'), ray = new THREE.Raycaster();
+let said = 0;
+function say(i) { said = (i + TEXTS.length) % TEXTS.length; write($('face').firstElementChild, TEXTS[said].lines); $('which').innerHTML = `<b>${TEXTS[said].name}</b><small>${said + 1} of ${TEXTS.length}</small>`; }
+$('back').onclick = () => say(said - 1); $('next').onclick = () => say(said + 1);
+document.fonts.addEventListener?.('loadingdone', () => { if (reading) write($('face').firstElementChild, TEXTS[said].lines); });
 function open(site) {
   if (reading && here === site) return;
-  here = site; reading = true; $('face').innerHTML = face(site.id); slab.hidden = false; slab.style.animation = 'none'; void slab.offsetWidth; slab.style.animation = '';
+  here = site; reading = true; $('face').innerHTML = face(site.id); slab.hidden = false; say(said); slab.style.animation = 'none'; void slab.offsetWidth; slab.style.animation = '';
   const { stand, via } = site.ruin.tablet, to = toWorld(site, ...stand); walkTo = null; if (Math.hypot(to.x - body.x, to.z - body.z) < 9) { const goal = p => ({ ...p, best: 99, stuck: 0 }); walkTo = via && toLocal(site, body.x, body.z)[1] > -.2 ? { ...goal(toWorld(site, ...via)), then: goal(to) } : goal(to); }
   if (site.ruin.awake) { site.ruin.awake.visible = true; site.ruin.asleep.visible = false; }
   slab.focus({ preventScroll: true }); mark();
@@ -68,7 +73,7 @@ let walkTo = null, lastPoint = { x: 0, y: 0 };
 for (const type of ['pointerdown', 'pointerup', 'pointermove']) canvas.addEventListener(type, e => { lastPoint = { x: e.clientX, y: e.clientY }; if (type === 'pointermove' && e.pointerType === 'mouse') canvas.style.cursor = tabletAt(e.clientX, e.clientY) ? 'pointer' : ''; }, true);
 const input = new Input({
   canvas, ground: (x, y) => view.ground(x, y), axes: () => view.axes, zoom: f => { zoom = Math.min(1.5, Math.max(.5, zoom * f)); }, hover() {},
-  key: code => { if (code === 'Escape') close(); else if (code === 'KeyE' || code === 'Enter') reading ? close() : here.far < 6 && open(here); else if (/^Digit[1-6]$/.test(code)) go(SITES[code[5] - 1]); },
+  key: code => { if (code === 'Escape') close(); else if (code === 'BracketLeft' || code === 'BracketRight') { if (reading) say(said + (code === 'BracketLeft' ? -1 : 1)); } else if (code === 'KeyE' || code === 'Enter') reading ? close() : here.far < 6 && open(here); else if (/^Digit[1-9]$/.test(code)) go(SITES[code[5] - 1]); },
   press: () => (tabletAt(lastPoint.x, lastPoint.y) ? 'tap' : 'walk'),
   tap() { const s = tabletAt(lastPoint.x, lastPoint.y); if (s) { open(s); return true; } walkTo = null; if (reading) { close(); return true; } return false; },
 });
@@ -77,7 +82,7 @@ const input = new Input({
 const nav = $('styles');
 nav.innerHTML = SITES.map(s => `<button type="button" id="go-${s.id}">${s.name}</button>`).join('');
 SITES.forEach(s => { $(`go-${s.id}`).onclick = () => { go(s); history.replaceState?.(null, '', `#${s.id}`); }; });
-function mark() { for (const s of SITES) $(`go-${s.id}`).setAttribute('aria-current', String(s === here)); }
+function mark() { for (const s of SITES) $(`go-${s.id}`).setAttribute('aria-current', String(s === here)); const b = $(`go-${here.id}`); if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
 
 const at = new THREE.Vector3();
 function frame(now, elapsed) {
@@ -96,6 +101,7 @@ function frame(now, elapsed) {
   const n = nearest(body.x, body.z); if (n.site !== here && !reading) { here = n.site; mark(); } here.far = Math.hypot(here.x - body.x, here.z - body.z);
   // Near a ruin the camera holds still on it. Between two of them it follows the explorer.
   view.look = here.far < 7.5 || reading ? framing() : { x: me.shown.x, z: me.shown.z, wide: 9.2 * zoom, deep: 15.2 * zoom };
+  for (const s of SITES) if (s.ruin.float) s.ruin.float.position.set(Math.sin(now / 1900) * .12, Math.sin(now / 1100) * .14, 0);
   for (const s of SITES) s.ruin.group.visible = Math.hypot(s.x - view.focus.x, s.z - view.focus.z) < 24;
   view.draw(game, now, elapsed);
   read.hidden = reading || here.far > 7.5;
