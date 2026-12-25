@@ -75,10 +75,10 @@ uniform float uShow; void main() { o = vec4(screen(inMist(stepped(normalize(vNor
 const lines: THREE.Material[] = [];
 /** Leaves out every ink line, for the speed test. */
 export const showLines = (shown: boolean) => { for (const paint of lines) paint.visible = shown; };
-/** The back of each part, a little bigger, in its own color darkened toward ink. */
-export const inkLine = (extra?: THREE.ShaderMaterialParameters) => { const paint = make(/* glsl */`in vec3 color, aOut; out vec3 vColor;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*step(.1, dot(aOut, aOut)); gl_Position = projectionMatrix*viewMatrix*w; }`,
-/* glsl */`in vec3 vColor; ${LINE_GLSL} void main() { o = vec4(screen(lineOf(uInk, vColor)*uTint), 1.); }`, { side: THREE.BackSide, ...extra }); lines.push(paint); return paint; };
+/** The back of each part, a little bigger, in its own color darkened toward ink. `fine` in shapes.ts makes it finer and paler. */
+export const inkLine = (extra?: THREE.ShaderMaterialParameters) => { const paint = make(/* glsl */`in vec3 color, aOut; out vec3 vColor; out float vFine;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide; gl_Position = projectionMatrix*viewMatrix*w; }`,
+/* glsl */`in vec3 vColor; in float vFine; ${LINE_GLSL} void main() { o = vec4(screen(mix(lineOf(uInk, vColor), vColor*.42, vFine)*uTint), 1.); }`, { side: THREE.BackSide, ...extra }); lines.push(paint); return paint; };
 /** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
 export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3) => {
   const paint = make(/* glsl */`out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
