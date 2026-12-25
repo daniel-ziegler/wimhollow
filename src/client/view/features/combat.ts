@@ -290,6 +290,8 @@ class CombatScene implements Scene {
         this.tufts.push({ spot: new THREE.Object3D(), who: h.who, x: h.x, z: h.z, at: now });
         break;
       }
+      // Its own drawing does the rest.
+      case 'thud': case 'clink': if (h.by === this.game.you) this.jolt(h.dir, h.t === 'thud' ? 0.09 : 0.03, now); break;
       case 'swing': case 'wind': break;
     }
   }

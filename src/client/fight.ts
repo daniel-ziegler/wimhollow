@@ -30,6 +30,8 @@ export interface Swing { weapon: WeaponName; dir: number; move: number; at: numb
 export type Happening =
   | { t: 'swing'; who: number; move: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; x: number; z: number; dir: number }
+  /** A blow on the boss: one that went in, and one that its armor stopped. */
+  | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   | { t: 'tuft'; who: number; x: number; z: number }
@@ -54,10 +56,13 @@ export class Fight {
   private wish: number | null = null;
   /** What the server says a punch of yours hit, while the fist is still on its way. It shows when the fist lands. */
   private answers: Record<string, unknown>[] = [];
-  private stop: { left: number; imp: SeenImp } | null = null;
+  private stop: { left: number; imp: SeenImp | null } | null = null;
   private now = 0;
 
   constructor(private readonly game: Game) {}
+
+  /** The boss, while there is one. Its own drawing keeps this up to date. */
+  boss: { x: number; z: number; radius: number } | null = null;
 
   /** What you fight with. */
   get weapon(): WeaponName { return weaponOf(this.game.bag); }
@@ -119,7 +124,7 @@ export class Fight {
     if (this.stop) {
       const held = Math.min(elapsedMs, this.stop.left), mine = this.swings.get(this.game.you);
       if (mine) mine.at += held;
-      this.stop.imp.hitAt += held;
+      if (this.stop.imp) this.stop.imp.hitAt += held;
       if ((this.stop.left -= elapsedMs) <= 0) this.stop = null;
     }
     const at = this.serverNow - BEHIND;
@@ -153,6 +158,15 @@ export class Fight {
     if (imp.state !== was && (imp.state === 'wind' || imp.state === 'pounce' || imp.state === 'tired')) this.news_.push({ t: imp.state, x: imp.x, z: imp.z });
   }
 
+  /** For the boss's drawing: how long until a blow of this person lands, in milliseconds. */
+  untilContact(who: number, now: number) { const swing = this.swings.get(who); return swing ? Math.max(0, swing.at + this.moveOf(swing).contact - now) : 0; }
+  /** A blow landed on the boss. */
+  struck(by: number, x: number, z: number, dir: number, blocked: boolean) {
+    this.news_.push({ t: blocked ? 'clink' : 'thud', by, x, z, dir });
+    const mine = by === this.game.you ? this.swings.get(by) : undefined;
+    if (mine && !blocked) this.stop = { left: STOP[mine.move]!, imp: null };
+  }
+
   private standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }
   /** The imp that a punch this way would touch, as you see it. */
   private reachable({ dir, weapon }: Swing): SeenImp | null {
@@ -164,10 +178,11 @@ export class Fight {
     }
     return best;
   }
-  /** The closest standing imp to a point. angry: only one that isn't wandering peacefully. */
-  nearest(x: number, z: number, within: number, angry = false): SeenImp | null {
-    let best: SeenImp | null = null;
+  /** The closest standing enemy to a point. angry: only one that isn't wandering peacefully. */
+  nearest(x: number, z: number, within: number, angry = false): { x: number; z: number } | null {
+    let best: { x: number; z: number } | null = null;
     for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within && !(angry && imp.state === 'idle')) { best = imp; within = gap; } }
+    if (this.boss && Math.hypot(this.boss.x - x, this.boss.z - z) - this.boss.radius < within) best = this.boss;
     return best;
   }
 
@@ -191,9 +206,9 @@ export class Fight {
     if (now < over) return null;
     this.wish = null;
     let dir = at && Math.hypot(at.x - position.x, at.z - position.z) > 0.2 ? Math.atan2(at.x - position.x, at.z - position.z) : this.looks.get(you) ?? position.facing;
-    // A little help with aiming. With keys it looks further to the sides.
+    // A little help with aiming. With keys it looks further to the sides, and all around for a boss.
     const imp = this.nearest(position.x, position.z, HELP);
-    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : 1.9)) dir = to; }
+    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : imp === this.boss ? 4 : 1.9)) dir = to; }
     const move = now <= over + HERO.chain ? (last!.move + 1) % WEAPONS[this.weapon].moves.length : 0;
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false });

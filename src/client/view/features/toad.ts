@@ -1,6 +1,7 @@
 // The Wartlock's fight: where its claw will land, its fireballs, and what flies around when something is hit.
 import * as THREE from 'three';
 import { actName, TOAD, type ToadNews } from '../../../rules/features/toad';
+import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { Fire } from '../fire';
 import { Batch, SOLID } from '../ink';
@@ -22,7 +23,7 @@ const FLIES = 0.8;
 function live(game: Game): Scene {
   const group = new THREE.Group();
   let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
-  const fire = new Fire(), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], bits: Bit[] = [], swings: { mesh: THREE.Mesh; player: number; age: number }[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
+  const fire = new Fire(), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
   const staffAt = new THREE.Vector3();
   group.add(fire.mesh);
   let embers: Batch | null = null, dust: Batch | null = null;
@@ -35,7 +36,7 @@ function live(game: Game): Scene {
   const both = (paint: THREE.MeshBasicMaterial) => { paint.side = THREE.DoubleSide; return paint; };
   const spot = under(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), flat(corals[2], 0.28), -3), full = under(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), flat(corals[2], 0.4), -2), edge = under(new THREE.RingGeometry(0.955, 1.02, 56).rotateX(-Math.PI / 2), flat(golds[3], 0.95), -1);
   const sweep = under(wedge(0.1, 1), both(flat(corals[2], 0.28)), -3), sweepFull = under(wedge(0.1, 1), both(flat(corals[2], 0.4)), -2), sweepEdge = under(wedge(0.965, 1.01), both(flat(golds[3], 0.95)), -1);
-  const slashShape = wedge(0.45, 1), swingShape = new THREE.RingGeometry(0.6, 1.45, 24, 1, Math.PI / 2 - 1.1, 2.2).rotateX(Math.PI / 2), ringShape = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
+  const slashShape = wedge(0.45, 1), ringShape = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
 
   // Where a fireball will come down, and what it leaves. The edge is ragged like a scorch mark, but keeps to the size that burns.
   const disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), rim = new THREE.RingGeometry(0.94, 1.02, 56).rotateX(-Math.PI / 2), scorch = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
@@ -63,9 +64,17 @@ function live(game: Game): Scene {
   };
   const star = new THREE.CircleGeometry(1, 10);
   { const p = star.getAttribute('position'); for (let i = 1; i < p.count; i++) { const a = ((i - 1) / 10) * 6.283, r = i % 2 ? 1 : 0.38; p.setXYZ(i, Math.sin(a) * r, Math.cos(a) * r, 0); } }
-  /** The pale spark of a blow that didn't get through. It faces the camera, which never turns. */
-  const clink = (x: number, z: number) => { wave(star, stones[4], x, 1.05, z, 0.42); const { mesh } = waves[waves.length - 1]!; mesh.rotation.set(-0.7, 0.733, 0, 'YXZ'); (mesh.material as THREE.MeshBasicMaterial).depthTest = false; };
-  const leave = () => { if (toad) group.remove(toad.group); toad = null; news = null; };
+  /** The spark of a blow. It faces the camera, which never turns. */
+  const spark = (x: number, z: number, color: number, size: number) => { wave(star, color, x, 1.05, z, size); const { mesh } = waves[waves.length - 1]!; mesh.rotation.set(-0.7, 0.733, 0, 'YXZ'); (mesh.material as THREE.MeshBasicMaterial).depthTest = false; };
+  const fight = fightOf(game), blows: { m: Extract<ToadNews, { t: 'hit' }>; at: number }[] = [];
+  const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
+    const who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 0.85, z = m.z + Math.cos(way) * 0.85;
+    fight.struck(m.by, x, z, way + Math.PI, m.blocked);
+    // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
+    if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); spark(x, z, stones[4], 0.42); return; }
+    toad?.hurt(); burst('ember', x, 1.1, z, m.big ? 14 : 8, 2.4, 1.2); spark(x, z, golds[1], m.big ? 1 : 0.75);
+  };
+  const leave = () => { if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
@@ -95,19 +104,9 @@ function live(game: Game): Scene {
           if (actName(m.act) === 'smash') { wave(ringShape, golds[3], m.x, 0.08, m.z, TOAD.smash.radius * 1.35); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); }
           else wave(slashShape, golds[3], m.x, 0.55, m.z, TOAD.slash.radius, at.facing);
           break;
-        case 'hit': {
-          const who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 0.85, z = m.z + Math.cos(way) * 0.85;
-          // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
-          if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); clink(x, z); } else { toad?.hurt(); burst('ember', x, 1.1, z, m.big ? 14 : 8, 2.4, 1.2); }
-          break;
-        }
+        // It shows when the fist or blade gets there, which is a moment after the server decided.
+        case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
         case 'beaten': burst('ember', m.x, 1.6, m.z, 30, 3.4, 1.6); break;
-        case 'swing': {
-          const mesh = new THREE.Mesh(swingShape, new THREE.MeshBasicMaterial({ color: golds[3], transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
-          mesh.rotation.y = m.way; mesh.renderOrder = 3; group.add(mesh); swings.push({ mesh, player: m.player, age: 0 });
-          break;
-        }
-        case 'hearts': break;
       }
     },
     frame(now, elapsed) {
@@ -117,6 +116,8 @@ function live(game: Game): Scene {
         const act = actName(news.act), age = news.age + Math.min(0.3, (now - heard) / 1000), share = 1 - Math.exp(-seconds * (act === 'dash' ? 22 : 12)), was = { ...at };
         at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
         at.facing += Math.atan2(Math.sin(news.facing - at.facing), Math.cos(news.facing - at.facing)) * share;
+        fight.boss = act === 'beaten' ? null : { x: at.x, z: at.z, radius: TOAD.radius };
+        while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
         toad.group.position.set(at.x, 0, at.z); toad.group.rotation.y = at.facing;
         toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
         if (act === 'smash' && age < TOAD.smash.lands) {
@@ -173,12 +174,6 @@ function live(game: Game): Scene {
         const w = waves[i]!, t = (w.age += seconds) / 0.28, paint = w.mesh.material as THREE.MeshBasicMaterial;
         w.mesh.scale.setScalar(w.size * (0.6 + 0.4 * (1 - (1 - Math.min(1, t)) ** 2))); paint.opacity = 0.9 * Math.max(0, 1 - t);
         if (t > 1) { group.remove(w.mesh); paint.dispose(); waves.splice(i, 1); }
-      }
-      for (let i = swings.length - 1; i >= 0; i--) {
-        const s = swings[i]!, person = game.people.get(s.player), paint = s.mesh.material as THREE.MeshBasicMaterial;
-        s.age += seconds; paint.opacity = 0.85 * Math.max(0, 1 - s.age / 0.2);
-        if (person) s.mesh.position.set(person.shown.x, 0.6, person.shown.z);
-        if (s.age > 0.2 || !person) { group.remove(s.mesh); paint.dispose(); swings.splice(i, 1); }
       }
     },
   };

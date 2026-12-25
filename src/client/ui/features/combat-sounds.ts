@@ -46,7 +46,9 @@ export class FightSounds {
     switch (h.t) {
       case 'swing': hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04); break;
       // A fist thumps where a blade would ring.
-      case 'hit': tone(t, 0.14, 190 * p, 55, 1); tone(t, 0.05, 520 * p, 180, 0.3, 'triangle'); hiss(t, 0.06, 2200, 700, 0.6, 0.002); break;
+      case 'thud': case 'hit': tone(t, 0.14, 190 * p, 55, 1); tone(t, 0.05, 520 * p, 180, 0.3, 'triangle'); hiss(t, 0.06, 2200, 700, 0.6, 0.002); break;
+      // Knuckles on a shell: short and dull, with nothing after it.
+      case 'clink': tone(t, 0.07, 640 * p, 560, 0.35, 'triangle'); tone(t, 0.05, 1370 * p, 1250, 0.12); hiss(t, 0.03, 1500, 900, 0.25, 0.002); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
       case 'wind': tone(t, 0.6, 170, 520, 0.12, 'sawtooth'); break;
       case 'pounce': tone(t, 0.2, 700, 260, 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;

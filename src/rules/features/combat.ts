@@ -231,6 +231,8 @@ export const spawnImp = (adventure: Adventure, x: number, z: number, orders: Imp
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
 /** Takes hearts from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. */
 export const hurtPlayer = (adventure: Adventure, player: Player, hearts: number, dir: number, push: number = HERO.knock) => fightIn(adventure).hurt(player, hearts, dir, push);
+/** Whether someone is knocked out, so that enemies leave them alone. */
+export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };
