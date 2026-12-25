@@ -4,11 +4,12 @@ import { CHUNK } from '../../../rules/forest';
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
 import { INK_VALUES } from '../ink';
 import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
-import { FIRST_LYING, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
+import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { STYLE } from './style';
 
 const vec = (color: number) => new THREE.Color(color);
+const cellOf = (name: Stamp) => { const i = STAMPS.indexOf(name); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); };
 const triple = (a: readonly number[]) => new THREE.Vector3(...(a as [number, number, number]));
 
 function sheet(canvas: HTMLCanvasElement) {
@@ -30,7 +31,12 @@ const TURF = /* glsl */`uniform vec3 uGrass[8]; uniform sampler2D uPlace;
 /** 1 in the Mushroom Hollow and 0 outside it, with an uneven edge. */
 float hollow(vec2 p) { return step(.5, texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r + (ns(p*.9) - .5)*.22 + (ns(p*3.7) - .5)*.1); }
 vec3 turf(vec2 p, float stroke) { float t = ns(p*.17 + 9.)*.6 + ns(p*.47)*.3 + ns(p*1.3)*.1 + stroke*.03;
-  int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; return uGrass[hollow(p) > .5 ? k + 4 : k]; }`;
+  int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; return uGrass[hollow(p) > .5 ? k + 4 : k]; }
+/** Here and there the shore glows at night. */
+float lively(vec2 p) { float night = uDark*uDark; return night > 0. ? night*smoothstep(.42, .62, ns(p*.33 + 2.)) : 0.; }
+vec3 shoreGlow(float lively, float shore) { return vec3(.08, .4, .4)*lively*smoothstep(1.3, 0., shore)*.8; }
+/** The sun on the ground, with the uneven edge that the ground's own shade has. */
+float sunny(vec2 p, float early) { return sunOn((p - uMapBox.xy)*uMapBox.zw, early, (ns(p*5.) - .5)*.18, .4, .46); }`;
 const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime;
 const vec2 WIND = vec2(.86, -.51);
 float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTime*.55, dot(p, vec2(-WIND.y, WIND.x))*.1))); }`;
@@ -38,9 +44,10 @@ float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTim
 const STAMP = /* glsl */`uniform sampler2D uStamps; uniform float uOutline; uniform vec3 uLeafLine, uPetalLine;
 /** How much of the last stamp is petal here. */
 float petals = 0.;
-vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) {
-  vec4 t = texture(uStamps, uv); float a = clamp((t.a - .5)/max(fwidth(t.a), .08) + .5, 0., 1.); if (a < .15) discard;
-  t.rgb /= max(t.a, .01); petals = t.g; vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(uLeafLine, uPetalLine, t.g), t.b*uOutline), a); }`;
+vec4 inked(vec2 uv, vec3 leaf, vec3 petal) {
+  vec4 t = texture(uStamps, uv); float a = clamp((t.a - .5)/max(fwidth(t.a), .08) + .5, 0., 1.);
+  t.rgb /= max(t.a, .01); petals = t.g; vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(uLeafLine, uPetalLine, t.g), t.b*uOutline), a); }
+vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) { vec4 c = inked(uv, leaf, petal); if (c.a < .15) discard; return c; }`;
 
 /** A trunk in flat steps of light. way is where it faces, and tree a number of its own for each tree, which moves the edges between the steps and tints it. */
 const TRUNK = /* glsl */`uniform vec3 uToSun, uTrunk[4], uBark[4];
@@ -73,7 +80,10 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
     uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },
     uLeaf: { value: kinds.map(k => vec(k.leaf)) },
     uPetal: { value: kinds.flatMap(k => [0, 1, 2].map(i => vec(k.petals[i % Math.max(1, k.petals.length)] ?? k.leaf))) },
-    uSize: { value: PLANTS.map(k => new THREE.Vector2(...SIZES[k])) }, uCell: { value: PLANTS.map(k => { const look = STYLE.plants[k], i = STAMPS.indexOf('stamp' in look ? look.stamp : k as Stamp); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); }) },
+    uSize: { value: PLANTS.map(k => new THREE.Vector2(...SIZES[k])) }, uCell: { value: PLANTS.map(k => { const look = STYLE.plants[k]; return cellOf('stamp' in look ? look.stamp : k as Stamp); }) },
+    /** How often the drawing of a foot would fit in the plant's own, across and up, and which of them it is on grass. */
+    uFoot: { value: PLANTS.map(k => { const wide = FEET[k]; return wide ? new THREE.Vector3(SIZES[k][0] / wide, SIZES[k][1] / FOOT_TALL, wide > 0.7 ? 1 : 0) : new THREE.Vector3(); }) },
+    uFootCell: { value: (['foot', 'widefoot', 'mound'] as const).map(cellOf) },
   };
   u.uStamps.value.premultiplyAlpha = true;
   u.uBlades.value.wrapS = u.uBlades.value.wrapT = THREE.RepeatWrapping;
@@ -130,11 +140,9 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         if (hash(cell + 31.) < .22 && far > 2.2) c = mix(c, vec3(.75, .9, 1.), smoothstep(.055, .045, length(q - at)*(.8 + own))*(.65 + .35*sin(uTime*(.6 + own) + own*40.))*uMoon*inside);
         return c; }
       void main() {
-        vec2 p = vAt.xz; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunOn((p - uMapBox.xy)*uMapBox.zw, g.r, (ns(p*5.) - .5)*.18, .4, .46); vec3 k = lightOn(vAt); float night = uDark*uDark, mist = mistOn(vAt);
-        // Here and there the shore glows at night.
-        float lively = night > 0. ? night*smoothstep(.42, .62, ns(p*.33 + 2.)) : 0.;
-        if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*lively*.8); o = shown(inMist(c, mist), 1.); return; }
-        k += vec3(.08, .4, .4)*lively*smoothstep(1.3, 0., shore)*.8;
+        vec2 p = vAt.xz; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
+        if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*glow*.8); o = shown(inMist(c, mist), 1.); return; }
+        k += shoreGlow(glow, shore);
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
         vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
         vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; c = mix(c, uGround[dusk ? 7 : 2], bare*.75); c *= 1. + stroke*uBladeStrength;
@@ -151,13 +159,13 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false),
 
     plants: make(/* glsl */`
-      in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uPeople[${MOST_PEOPLE}]; uniform vec3 uBeds[${MOST_BEDS}];
-      out vec2 vUv; flat out vec3 vLeaf, vPetal, vLight; flat out float vSun, vTuft, vShine, vMist; out vec2 vCard;
+      in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3], uPeople[${MOST_PEOPLE}]; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
+      out vec2 vUv, vGround; out vec3 vFoot; flat out vec2 vFootCell; flat out vec3 vLeaf, vPetal, vLight; flat out float vSun, vTuft, vShine, vMist, vTip; out vec2 vCard;
       /** 1 where a light makes the flowers around it shine. */
       float shining(vec3 p) { if (uDark <= 0.) return 0.; for (int i = 0; i < uLampCount; i++) { if (uLampColors[i].w > .5 && length(p.xz - uLamps[i].xz) < uLamps[i].w*.65) return uDark*uDark; } return 0.; }
       void main() {
         vec3 at = (modelMatrix*vec4(aPlant.x/65535.*${CHUNK}., 0., aPlant.y/65535.*${CHUNK}., 1.)).xyz; int k = int(aPlant.z)/4, petal = int(aPlant.z) - k*4; float r = aPlant.w/65535., r2 = fract(r*37.);
-        bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(.78 + .44*r); vLeaf = k == 0 ? turf(at.xz, 0.)*(r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
+        bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(.78 + .44*r); vTip = k > 0 ? 1. : r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.; vLeaf = k == 0 ? turf(at.xz, 0.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         float clear = 1.; vec2 lean = WIND*(.02 + gust(at.xz)*.14 + .03*sin(uTime*2.3 + r*6.3 + at.x));
@@ -165,16 +173,32 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         vec3 w = at + uRight*position.x*size.x*(r2 < .5 ? -1. : 1.) + normalize(vec3(0., 1., 0.) + uUp*.35)*up*size.y + vec3(lean.x, 0., lean.y)*up*up*size.y;
         vUv = (uCell[k] + vec2(position.x + .5, 1. - up)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.); vCard = vec2(position.x, up); vTuft = k == 0 ? 1. : 0.; vSun = sunOn((at.xz - uMapBox.xy)*uMapBox.zw, ground(at.xz).r, (r2 - .5)*.1, .4, .46); vLight = lightOn(at + vec3(0., .3, 0.)); vMist = mistOn(at + vec3(0., .2, 0.)); vShine = k == ${PLANTS.indexOf('lily')} ? uDark*uDark : shining(at);
         if (lying) { if (hollow(at.xz) > .5) vLeaf *= vec3(.62, .8, 1.); float t = r*6.3; vec2 d = mat2(cos(t), sin(t), -sin(t), cos(t))*position.xy*size.x; w = at + vec3(d.x + .02*sin(uTime*.8 + r*9.), .01, d.y); at.y = .01; }
+        // Its foot, and the spot of ground behind each point of it on the screen.
+        vec4 g = ground(at.xz); bool earth = g.b > .45 || g.g > .42; vFoot = vec3(position.x*uFoot[k].x*(r2 < .5 ? 1. : -1.) + .5, up*uFoot[k].y, up*size.y); vFootCell = uFootCell[earth ? 2 : int(uFoot[k].z)]; if (uFoot[k].x <= 0.) vFootCell.x = -1.;
+        vGround = at.xz + (uRight*position.x*size.x*(r2 < .5 ? -1. : 1.)).xz + normalize(uUp.xz)*up*size.y*dot(normalize(vec3(0., 1., 0.) + uUp*.35), uUp)/length(uUp.xz);
         // Plants are stacked as if each stood straight up where it grows, never by how it leans, so swaying can't swap which one is in front.
         // Close to a person they count as lying flat, so that tall ones don't hide the person's face.
         float high = lying ? 0. : clear*up*size.y*dot(normalize(vec3(0., 1., 0.) + uUp*.35), uUp)/uUp.y;
         vec4 root = projectionMatrix*viewMatrix*vec4(at + vec3(0., high, 0.), 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); gl_Position.z = root.z; if (lying) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w + vec3(0., .02 + .02*r, 0.), 1.)).z; }`, /* glsl */`
-      in vec2 vUv, vCard; flat in vec3 vLeaf, vPetal, vLight; flat in float vSun, vTuft, vShine, vMist;
+      in vec2 vUv, vCard, vGround; in vec3 vFoot; flat in vec2 vFootCell; uniform vec3 uGround[9]; flat in vec3 vLeaf, vPetal, vLight; flat in float vSun, vTuft, vShine, vMist, vTip;
       void main() {
         // Tufts end in a ragged curve, so no flat edge shows where they meet the painted grass.
         if (vCard.y < vTuft*(.03 + 3.2*vCard.x*vCard.x + .16*abs(fract(vCard.x*13.) - .5))) discard;
-        vec4 c = stamp(vUv, vLeaf, vPetal); if (vTuft > .5) c.rgb = vLeaf;
-        o = shown(inMist(mix(inLight(lit(c.rgb, vSun), vLight), c.rgb*1.15, petals*vShine), vMist), c.a); }`, true),
+        // Beside a dirt path they stay behind its edge, at uneven heights, instead of hanging over it.
+        if (vTuft > .5 && vCard.y < .14 + .2*hash(floor(vUv*170.).xx + 2.) && ground(vGround).g > .46 && texture(uPlace, (vGround - uMapBox.xy)*uMapBox.zw).g < .1) discard;
+        vec4 c = inked(vUv, vLeaf, vPetal), foot = vec4(0.); if (vTuft > .5) c.rgb = vLeaf*(vCard.y > .2 + .25*hash(floor(vUv*300.).xx) ? vTip : 1.); float petal = petals; vec3 turfy = vec3(0.), soil = turfy; vec4 g = turfy.xxxx;
+        if (vFootCell.x >= 0. && vFoot.y < 1.) {
+          // The ground's own color rises into the stems, up to an uneven edge.
+          g = ground(vGround); bool dusk = hollow(vGround) > .5; turfy = turf(vGround, 0.); soil = mix(turfy, uGround[dusk ? 7 : 2], smoothstep(.5, .56, g.b)*.75); soil = mix(soil, uGround[0], smoothstep(.44, .46, g.g)); soil = mix(soil, uGround[dusk ? 8 : 3], smoothstep(.2, .17, g.a*8. - 4.));
+          c.rgb = mix(c.rgb, soil*.72, (1. - petal)*(.38*step(vFoot.z, .1 + .1*hash(floor(vUv*230.).xx)) + .3*step(vFoot.z, .06 + .05*hash(floor(vUv*230.).xx + 5.))));
+          // Nothing grows on the stones of a path.
+          if (abs(vFoot.x - .5) < .5 && (g.g < .4 || texture(uPlace, (vGround - uMapBox.xy)*uMapBox.zw).g < .1)) foot = inked((vFootCell + vec2(vFoot.x, 1. - vFoot.y)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.), turfy, soil);
+        }
+        float a = max(c.a, foot.a); if (a < .15) discard;
+        vec3 plant = mix(inLight(lit(c.rgb, vSun), vLight), c.rgb*1.15, petal*vShine);
+        // What grows around it is lit as the ground there is, so that nothing shows where one ends and the other begins.
+        if (foot.a > 0.) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
+        o = shown(inMist(plant, vMist), a); }`, true),
 
     trees: make(/* glsl */`
       in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh; flat out float vInk; out vec4 vLight;
