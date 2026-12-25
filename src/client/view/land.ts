@@ -5,8 +5,10 @@ import type { Spot } from '../game';
 import { COLORS } from './palette';
 import { join, painted, part } from './shapes';
 
+/** Someone lying on the ground: their middle, and how flat they lie, from 0 to 1. */
+export interface Bed { x: number; z: number; lie: number }
 /** What a land may use to draw one frame. Sizes are in tiles across the screen. */
-export interface Look { focus: Spot; wide: number; tall: number; me: Spot | null; people: readonly Spot[]; seconds: number; elapsed: number }
+export interface Look { focus: Spot; wide: number; tall: number; me: Spot | null; people: readonly Spot[]; beds: readonly Bed[]; seconds: number; elapsed: number }
 /** A way to draw one kind of land. */
 export interface LandView {
   readonly group: THREE.Group;
