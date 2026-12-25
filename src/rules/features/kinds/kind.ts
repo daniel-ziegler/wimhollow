@@ -1,0 +1,68 @@
+// What makes one kind of enemy different from another. Each kind has a file of its own here, and a line in index.ts.
+// imps.ts runs them all: it lets them grow, wander, chase, wind up, pounce, rest, get hurt and die by these numbers.
+import type { Adventure } from '../../adventure';
+import type { Player } from '../../world';
+import type { Imp, ImpState } from '../imps';
+
+type Spot = { x: number; z: number };
+
+/** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
+export interface Kind {
+  /** For messages: "imp", "imps" and "An imp". */
+  one: string; many: string; some: string;
+  /** radius: how much room it takes. target: how wide it is for weapons, which is more, so that a near miss still hits. */
+  hp: number; radius: number; target: number; speed: number; stroll: number;
+  /** How near someone may come before it goes for them by itself. 0: it leaves people alone until one hits it. */
+  sight: number;
+  /** It goes for them until they are this far away or knocked out. */
+  lose: number;
+  sprout: number;
+  /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
+  range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;
+  /** How near a jump has to pass to hurt someone, and what it takes from their health. */
+  bite: number; damage: number;
+  hurt: number; dead: number;
+  /** This many hits in a row make it mad: it is thrown back, then attacks and nothing stops it. Infinity: never. */
+  temper: number; madPush: number; killPush: number;
+  /** How many of its kind may attack the same person at once. */
+  together: number;
+  /** Whether people who beat it can get a thistle tuft. */
+  tufts: boolean;
+  /** It walks over walls, doors and fences, but not through trees or water. */
+  overWalls?: boolean;
+  /**
+   * How many wander the forest for one person. Each other person adds `more`. nearest and farthest are from where people
+   * start, and fromPeople is how far from anyone it grows. null: only where something calls it.
+   */
+  forest: { wild: number; more: number; nearest: number; farthest: number; fromPeople: number } | null;
+  /**
+   * Behavior of its own. Called on every step while it isn't growing, hurt or dead. Return true when it has done its step,
+   * or false to let it do what every kind does in this state. So a kind can change one state and leave the rest.
+   */
+  think?(imp: Imp, step: KindStep): boolean;
+}
+
+/** What a kind's think() can see and do. */
+export interface KindStep {
+  readonly adventure: Adventure;
+  /** Milliseconds since it entered its state. */
+  readonly t: number;
+  /** Who it goes for. null: nobody, or they got away. */
+  readonly who: Player | null;
+  /** What it was sent to, such as a plant in a raid. */
+  readonly goal: Spot | null;
+  /** The browsers draw it by its state, so use the ones there are: `wind` before an attack, `pounce` for the attack, `tired` after it. */
+  set(state: ImpState): void;
+  /** Speeds up towards an angle, or slows down. It is moved after think(). */
+  go(speed: number, angle: number): void;
+  slow(rate: number): void;
+  turn(angle: number, rate: number): void;
+  to(at: Spot): number;
+  far(at: Spot): number;
+  /** Whether it may hurt someone: not while they are knocked out, just hurt, or at a fence puzzle. */
+  may(player: Player): boolean;
+  /** Whether no wall or tree stands between them. */
+  sees(at: Spot): boolean;
+  /** Takes health from someone and pushes them away from it. Returns false if they are safe just now. */
+  hurt(player: Player, damage: number, push?: number): boolean;
+}

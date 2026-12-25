@@ -1,5 +1,5 @@
 // Fighting thistle imps: who decides a hit, hearts, drops and being knocked out.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
@@ -7,6 +7,7 @@ import { STEP_MS } from '../src/rules/config';
 import { heartsFor, nextHealth } from '../src/rules/features/health';
 import { addFoe, growHealth, HERO, hurtPlayer, removeFoe, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
+import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import type { WorldMap } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -257,8 +258,55 @@ describe('imps', () => {
     Object.defineProperty(m.adventure, 'random', { value: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
     m.join('Ada');
     m.run(3000);
-    const { imps } = m.news('imps').at(-1)!;
-    expect((imps as Note[]).length).toBe(5);
+    const { imps } = m.news('imps').at(-1)!, kinds = (imps as number[][]).map(row => IMP_KIND_IDS[row[8]!]);
+    expect(kinds.filter(k => k === 'imp').length).toBe(5);
+  });
+});
+
+describe('a kind of enemy', () => {
+  const plain = { ...IMP };
+  afterEach(() => { for (const key of Object.keys(IMP)) if (!(key in plain)) delete (IMP as unknown as Record<string, unknown>)[key]; Object.assign(IMP, plain); });
+
+  it('can go for people it sees, and not through a wall', () => {
+    IMP.sight = 6;
+    const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 7, MID);
+    m.run(1000);
+    expect(foe.target).toBe(null);
+    for (let z = MID - 6; z < MID + 6; z++) m.adventure.add('wall', MID + 3, z + 0.5, { turn: 1 });
+    ada.x = MID + 2;
+    m.run(1000);
+    expect(foe.target).toBe(null);
+    ada.x = MID + 4;
+    m.run(200);
+    expect(foe.target).toBe(ada.id);
+  });
+
+  it('can think for itself and hurt people its own way', () => {
+    let hurt = 0;
+    IMP.think = (imp, step) => {
+      if (imp.state !== 'chase' || !step.who) return false;
+      step.slow(20);
+      if (step.t > 500 && step.hurt(step.who, 5)) hurt++;
+      return true;
+    };
+    const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 4, MID);
+    m.anger(foe, ada);
+    m.run(700);
+    expect(hurt).toBe(1);
+    expect(foe.x).toBeCloseTo(MID + 4, 1);
+    expect(m.news('bit').at(-1)!.health).toBe(HERO.health - 5);
+  });
+
+  it('can step over walls', () => {
+    const cross = () => {
+      const m = meadow(), goal = { x: MID - 5, z: MID }, foe = m.imp(MID + 5, MID, { goal, reach: 0 });
+      for (let z = MID - 15; z < MID + 15; z++) m.adventure.add('wall', MID, z + 0.5, { turn: 1 });
+      m.run(8000);
+      return foe.x;
+    };
+    expect(cross()).toBeGreaterThan(MID);
+    IMP.overWalls = true;
+    expect(cross()).toBeCloseTo(MID - 5, 0);
   });
 });
 

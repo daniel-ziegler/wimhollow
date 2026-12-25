@@ -5,7 +5,8 @@ import type { Items } from '../items';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { FIRST_HEALTH, nextHealth } from './health';
-import { IMP, IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
+import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
+import { IMP_KIND_IDS, IMP_KINDS, kindOf, type ImpKind } from './kinds';
 
 export interface Weapon {
   /** From the middle of the person to the end of the weapon, in tiles. */
@@ -47,8 +48,8 @@ export const HERO = {
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,
 } as const;
-/** wild: how many wander the forest for one person. Each other person adds one. A beaten one comes back after `back`. */
-const FOREST = { wild: 5, back: 60_000, nearest: 9, farthest: 20, apart: 5, fromPeople: 7, fromTrees: 3.6 };
+/** Enemies in the forest: when a beaten one comes back, and how far they grow from each other and from trees that would hide them. */
+const BACK = 60_000, APART = 5, FROM_TREES = 3.6;
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
@@ -63,7 +64,7 @@ interface Hero {
   move: number; free: number;
   /** How many dashes were seen. A new one cuts a punch short. */
   dashes: number;
-  bites: { steps: number; x: number; z: number; dir: number }[];
+  bites: { steps: number; x: number; z: number; dir: number; by: ImpKind }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
   /** What everyone was last told this person fights with. */
@@ -80,14 +81,15 @@ class Fight {
   readonly foes = new Set<Foe>();
   private readonly heroes = new Map<string, Hero>();
   private steps = 0;
-  /** When each missing wild imp may come back. */
-  private readonly due: number[] = [];
   private readonly wild = new Set<Imp>();
+  /** When each missing wild one may come back. */
+  private readonly due = new Map<ImpKind, number[]>(IMP_KIND_IDS.map(kind => [kind, []]));
   /** Places are far from people only once someone is here, so the first imps wait for the first step. */
   private started = false;
 
   constructor(private readonly adventure: Adventure) {
-    this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir }); });
+    this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind }); },
+      (p, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push));
   }
 
   /** By name, so that leaving and coming back doesn't heal you. */
@@ -132,7 +134,8 @@ class Fight {
     const { adventure } = this;
     this.steps++;
     this.imps.look();
-    this.fillForest();
+    for (const kind of IMP_KIND_IDS) this.fillForest(kind);
+    this.started = true;
     this.imps.step();
     for (const player of adventure.players.values()) this.look(player);
     if (this.steps % SHARE_EVERY === 0) this.share();
@@ -164,7 +167,8 @@ class Fight {
   }
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
-    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= IMP.bite) this.hurt(player, IMP.damage, bite.dir, HERO.knock);
+    const own = IMP_KINDS[bite.by];
+    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, own.damage, bite.dir, HERO.knock);
   }
 
   /** Returns whether it hurt: not while knocked out, in a dash, or just after being hurt. */
@@ -204,7 +208,7 @@ class Fight {
       return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= weapon.arc + wide || gap < 0.14) ? [{ gap, hit }] : [];
     };
     [
-      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), IMP.target, () => this.hit(player, imp, dir, move))),
+      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), kindOf(imp).target, () => this.hit(player, imp, dir, move))),
       ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => foe.hit(player, move.damage, dir, move.stagger), breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
   }
@@ -216,13 +220,14 @@ class Fight {
     this.imps.strike(imp, dir, move);
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: tidy(dir) });
     if (imp.hp > 0) return;
-    if (this.wild.delete(imp)) this.due.push(adventure.now + FOREST.back);
+    if (this.wild.delete(imp)) this.due.get(imp.kind)!.push(adventure.now + BACK);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) this.reward(p, imp);
     imp.orders?.died?.(imp);
   }
 
   /** Each person who hit it has their own luck, and the fifth without a tuft always has one. */
   private reward(player: Player, imp: Imp) {
+    if (!kindOf(imp).tufts) return;
     const { adventure } = this, note = `combat:dry:${adventure.key(player)}`, dry = Number(adventure.recall(note) ?? 0) + 1;
     const lucky = dry >= TUFT.certain || adventure.random() < TUFT.chance;
     adventure.remember(note, lucky ? 0 : dry);
@@ -232,21 +237,24 @@ class Fight {
     adventure.say(player, 'You got a thistle tuft!');
   }
 
-  private fillForest() {
-    const { adventure } = this, { now, land } = adventure;
-    if (!this.started) { this.started = true; for (let i = 0; i < FOREST.wild; i++) this.due.push(now); }
-    while (this.wild.size + this.due.length < FOREST.wild + adventure.players.size - 1) this.due.push(now + 5000);
-    const ready = this.due.findIndex(at => at <= now);
+  private fillForest(kind: ImpKind) {
+    const { adventure } = this, { now, land } = adventure, { forest } = kindOf({ kind }), due = this.due.get(kind)!;
+    if (!forest) return;
+    const { wild, more, nearest, farthest, fromPeople } = forest;
+    const have = [...this.wild].filter(imp => imp.kind === kind).length, most = wild + Math.floor(more * Math.max(0, adventure.players.size - 1));
+    if (!this.started) for (let i = 0; i < wild; i++) due.push(now);
+    while (have + due.length < most) due.push(now + 5000);
+    const ready = due.findIndex(at => at <= now);
     if (ready < 0) return;
-    if (this.wild.size >= FOREST.wild + adventure.players.size - 1) { this.due.splice(ready, 1); return; }
-    const { spawn } = land.map, angle = adventure.random() * Math.PI * 2, r = FOREST.nearest + adventure.random() * (FOREST.farthest - FOREST.nearest);
+    if (have >= most) { due.splice(ready, 1); return; }
+    const { spawn } = land.map, angle = adventure.random() * Math.PI * 2, r = nearest + adventure.random() * (farthest - nearest);
     const x = spawn.x + Math.sin(angle) * r, z = spawn.z + Math.cos(angle) * r;
     const near = (list: Iterable<{ x: number; z: number }>, gap: number) => [...list].some(o => Math.hypot(o.x - x, o.z - z) < gap);
-    if (near(adventure.players.values(), FOREST.fromPeople) || near(this.wild, FOREST.apart) || this.imps.atGarden({ x, z })) return;
+    if (near(adventure.players.values(), fromPeople) || near(this.wild, APART) || this.imps.atGarden({ x, z })) return;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
-    if (land.map.scenery.some(s => s.kind === 'oak' && !land.felled.has(s.id) && Math.hypot(s.x - x, s.z - z - 1.8) < FOREST.fromTrees)) return;
-    const imp = this.imps.spawn(x, z, null);
-    if (imp) { this.wild.add(imp); this.due.splice(ready, 1); }
+    if (land.map.scenery.some(s => s.kind === 'oak' && !land.felled.has(s.id) && Math.hypot(s.x - x, s.z - z - 1.8) < FROM_TREES)) return;
+    const imp = this.imps.spawn(x, z, null, kind);
+    if (imp) { this.wild.add(imp); due.splice(ready, 1); }
   }
 
   /** Tells each person about the imps they could see. */
@@ -256,7 +264,7 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, tidy(i.x), tidy(i.z), tidy(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad ? 1 : 0]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, tidy(i.x), tidy(i.z), tidy(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind)]) }, player);
     }
   }
 }
@@ -272,9 +280,10 @@ function fightIn(adventure: Adventure): Fight {
   return fight;
 }
 
-/** Puts an imp in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. */
-export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => fightIn(adventure).imps.spawn(x, z, orders);
-/** Takes an imp away without a drop. */
+/** Puts an enemy of any kind in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. */
+export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null) => fightIn(adventure).imps.spawn(x, z, orders, kind);
+export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => spawnFoe(adventure, 'imp', x, z, orders);
+/** Takes an enemy away without a drop. */
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
 /** Takes health from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. */
 export const hurtPlayer = (adventure: Adventure, player: Player, damage: number, dir: number, push: number = HERO.knock) => fightIn(adventure).hurt(player, damage, dir, push);

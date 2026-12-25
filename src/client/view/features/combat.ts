@@ -1,6 +1,7 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
-import { IMP, wrap } from '../../../rules/features/imps';
+import { wrap } from '../../../rules/features/imps';
+import { kindOf } from '../../../rules/features/kinds';
 import { HERO, WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { fightOf, type SeenImp } from '../../fight';
 import type { Blade, Game, Person, Pose } from '../../game';
@@ -8,7 +9,7 @@ import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, PERSON } from '../ink';
 import { BLADE, CARRY, onBlade } from '../people';
-import { ImpFigure } from './imp';
+import { FIGURES, type Figure } from './figures';
 import type { FeatureView, Scene } from './scene';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
@@ -21,11 +22,11 @@ const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ col
 /** The strip where a pounce will land. It fills up, and is drawn on the ground but never over people. */
 class Lane {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  constructor() {
-    const long = IMP.leap + 1;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06, long).rotateX(-Math.PI / 2).translate(0, 0.03, IMP.leap / 2), new THREE.ShaderMaterial({
+  constructor(private readonly kind: SeenImp['kind']) {
+    const { leap } = kindOf({ kind }), long = leap + 1;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06, long).rotateX(-Math.PI / 2).translate(0, 0.03, leap / 2), new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc, side: THREE.DoubleSide,
-      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: IMP.leap } },
+      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: leap } },
       vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
       fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uLong;
 void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, w = fwidth(d);
@@ -38,32 +39,32 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, 
   }
   show(imp: SeenImp) {
     const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms;
-    this.mesh.visible = wind || jump;
+    this.mesh.visible = FIGURES[this.kind].lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-    u.uFill!.value = jump ? 1 : imp.t / IMP.wind;
-    u.uShow!.value = jump ? 1 - clamp(imp.t / IMP.pounce) : clamp(imp.t / 110);
+    u.uFill!.value = jump ? 1 : imp.t / kindOf(imp).wind;
+    u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
   }
 }
 
 const PIP = new THREE.PlaneGeometry(0.075, 0.1), BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
 /** One mark on an imp's health bar is what a fist takes away. */
-const EACH = WEAPONS.fists.moves[0].damage, PIPS = Math.ceil(IMP.hp / EACH);
+const EACH = WEAPONS.fists.moves[0].damage;
 class Marks {
   readonly group = new THREE.Group();
   private readonly pips: THREE.Mesh[] = [];
   private readonly bang = new THREE.Group();
   private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6); private readonly lost = mark(CREAM, 6);
-  constructor() {
-    const wide = PIPS * 0.095, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
+  constructor(private readonly kind: SeenImp['kind']) {
+    const count = Math.ceil(kindOf({ kind }).hp / EACH), wide = count * 0.095, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
     back.renderOrder = 5; this.group.add(back);
-    for (let i = 0; i < PIPS; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * 0.095 - wide / 2; pip.renderOrder = 6; this.pips.push(pip); this.group.add(pip); }
+    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * 0.095 - wide / 2; pip.renderOrder = 6; this.pips.push(pip); this.group.add(pip); }
     for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.full); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
     this.bang.position.y = 0.22; this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', awake = imp.hp < IMP.hp || imp.state !== 'idle';
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', awake = imp.hp < kindOf(imp).hp || imp.state !== 'idle';
     this.group.visible = alive && awake;
-    this.group.position.set(imp.x, 1.3, imp.z); this.group.quaternion.copy(FACING);
+    this.group.position.set(imp.x, FIGURES[this.kind].tall, imp.z); this.group.quaternion.copy(FACING);
     // A lost mark lights up before it goes dark, and the whole bar jumps.
     const since = now - imp.hitAt, lit = since < 170;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
@@ -74,8 +75,11 @@ class Marks {
 
 class Foe {
   readonly group = new THREE.Group();
-  private readonly figure = new ImpFigure(); private readonly lane = new Lane(); private readonly marks = new Marks();
-  constructor() { this.group.add(this.lane.mesh, this.figure.group, this.marks.group); }
+  private readonly figure: Figure; private readonly lane; private readonly marks;
+  constructor(kind: SeenImp['kind']) {
+    this.figure = FIGURES[kind].make(); this.lane = new Lane(kind); this.marks = new Marks(kind);
+    this.group.add(this.lane.mesh, this.figure.group, this.marks.group);
+  }
   frame(imp: SeenImp, now: number, seconds: number) {
     this.figure.pose(imp, now, seconds); this.lane.show(imp); this.marks.show(imp, now);
   }
@@ -292,7 +296,7 @@ class CombatScene implements Scene {
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
-      if (!foe) { this.foes.set(imp.id, foe = new Foe()); this.group.add(foe.group); }
+      if (!foe) { this.foes.set(imp.id, foe = new Foe(imp.kind)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
     this.people(now, seconds);
