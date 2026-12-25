@@ -1,4 +1,4 @@
-import { DASH, PLAYER_RADIUS, STEP_MS, WALK_SPEED } from './config';
+import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, WALK_SPEED } from './config';
 import { CHUNK } from './forest';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
@@ -30,6 +30,9 @@ export class Land {
   readonly things = new Map<number, Thing>();
   private readonly thingsByTile = new Map<number, Thing[]>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
+
+  /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
+  readonly puddles = new Map<number, { x: number; z: number; radius: number }>();
 
   readonly felled = new Set<number>();
   /** By chunk. */
@@ -161,6 +164,17 @@ export class Land {
         if (this.isFree(tx + dx + 0.5, tz + dz + 0.5)) return { x: tx + dx + 0.5, z: tz + dz + 0.5 };
       }
     return { ...this.map.spawn };
+  }
+
+  isSticky(at: { x: number; z: number }) {
+    for (const p of this.puddles.values()) if (Math.hypot(p.x - at.x, p.z - at.z) < p.radius) return true;
+    return false;
+  }
+
+  /** One step of a person, who honey slows down. Enemies use walk() and don't mind it. */
+  stride(body: Body, move: Move) {
+    const pace = !move.dash && this.isSticky(body) ? STICKY / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
+    this.walk(body, pace === 1 ? move : { dx: move.dx * pace, dz: move.dz * pace });
   }
 
   /** One step of walking. Changes the body. */

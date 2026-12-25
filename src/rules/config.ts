@@ -12,6 +12,8 @@ export const DASH = {
   /** For this many steps nothing can hurt you. None for now: it may become an upgrade. */
   dodge: 0,
 } as const;
+/** How much of their speed people keep in a puddle of honey. A dash goes right through. */
+export const STICKY = 0.5;
 export const PLAYER_RADIUS = 0.28; // tiles
 
 /** How far away (in tiles) you can place or remove things. */
