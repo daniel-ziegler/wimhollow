@@ -137,9 +137,13 @@ describe('health', () => {
     for (let i = 0; i < 5; i++) growHealth(m.adventure, ada);
     expect(told()).toMatchObject({ most: 280 });
     expect(heartsFor(280)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    expect([heartsFor(100), heartsFor(200), heartsFor(1000), heartsFor(1e9)].map(h => [h.length, h[0], h.at(-1)])).toEqual([[5, 0, 0], [10, 0, 0], [10, 1, 1], [10, 3, 3]]);
+    expect([heartsFor(100), heartsFor(200), heartsFor(1000), heartsFor(25_000), heartsFor(1e9)].map(h => [h.length, h[0], h.at(-1)])).toEqual([[5, 0, 0], [10, 0, 0], [10, 1, 1], [10, 3, 3], [10, 7, 7]]);
     m.run(HERO.rest + HERO.heal * 5);
     expect(told()).toEqual({ health: 280, most: 280, down: false });
+    growHealth(m.adventure, ada, -1);
+    expect(told()).toEqual({ health: 200, most: 200, down: false });
+    growHealth(m.adventure, ada, -10);
+    expect(told()).toEqual({ health: 100, most: 100, down: false });
   });
   it('are lost to a pounce, and come back once the fight is over', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 3, MID);

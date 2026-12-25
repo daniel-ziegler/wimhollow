@@ -99,9 +99,7 @@ class Fight {
   private own(player: Player): number { return Number(this.adventure.recall(`combat:health:${this.adventure.key(player)}`) ?? HERO.health); }
   /** With what their weapon adds. */
   private most(player: Player): number {
-    let most = this.own(player);
-    for (let i = 0; i < WEAPONS[weaponOf(this.adventure.bag(player))].hearts; i++) most = nextHealth(most);
-    return most;
+    return nextHealth(this.own(player), WEAPONS[weaponOf(this.adventure.bag(player))].hearts);
   }
   /** Sees whether their greatest health has changed. A new heart is full, and one that goes takes only what no longer fits. */
   private measure(player: Player) {
@@ -111,10 +109,10 @@ class Fight {
     hero.most = most;
     this.tell(player);
   }
-  /** One more heart, or a better one, which is full. */
-  grow(player: Player) {
+  /** That many more hearts, or better ones, which are full. Fewer than 0 takes them away. */
+  grow(player: Player, hearts: number) {
     const { adventure } = this;
-    adventure.remember(`combat:health:${adventure.key(player)}`, nextHealth(this.own(player)));
+    adventure.remember(`combat:health:${adventure.key(player)}`, nextHealth(this.own(player), hearts));
     this.measure(player);
   }
   /** Shows someone their own health. */
@@ -274,8 +272,8 @@ export const spawnImp = (adventure: Adventure, x: number, z: number, orders: Imp
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
 /** Takes health from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. */
 export const hurtPlayer = (adventure: Adventure, player: Player, damage: number, dir: number, push: number = HERO.knock) => fightIn(adventure).hurt(player, damage, dir, push);
-/** Gives someone one more heart, or a better one once they have ten. */
-export const growHealth = (adventure: Adventure, player: Player) => { fightIn(adventure).grow(player); };
+/** Gives someone more hearts, or better ones once they have ten. Fewer than 0 takes them away, down to the first five. */
+export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };
