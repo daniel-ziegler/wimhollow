@@ -17,3 +17,9 @@
 /* On a phone it goes under two rows of hearts and their number, beside the buttons. */
 @media (max-width: 640px) { #toad-bar { top: calc(max(.6rem, env(safe-area-inset-top)) + 5.1rem); left: auto; right: .8rem; transform: none; width: 52vw; } }
 #hud:has(#toad-bar:not([hidden])) #hint { display: none; }
+/* The name of the boss when its fight begins. */
+#boss-title { position: absolute; inset: auto 0 22%; padding: .7rem 1rem 1rem; text-align: center; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(24 28 52 / .86) 22%, rgb(24 28 52 / .86) 78%, transparent); animation: boss-in 2s both; }
+#boss-title span { display: block; color: #ff9d86; font-size: clamp(.85rem, 3vw, 1.1rem); font-weight: 800; }
+#boss-title strong { display: block; color: #ffdf86; font-size: clamp(2.2rem, 9vw, 4.4rem); font-weight: 800; line-height: 1; text-shadow: 0 .06em 0 #7a2f4c; }
+@keyframes boss-in { 0% { opacity: 0; transform: scale(1.35); } 9% { opacity: 1; transform: scale(1); } 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #boss-title { animation: none; } }
