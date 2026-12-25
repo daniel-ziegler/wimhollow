@@ -1,4 +1,4 @@
-// The three slots for what you wear, beside the pockets of the bag. bag.ts puts them there and hears the presses.
+// The three slots for what you wear, beside the pockets of the bag and left of the bar. bag.ts puts them there and hears the presses.
 // And a small sign for the first boots.
 import type { GearNews } from '../../../rules/features/gear';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
@@ -16,11 +16,11 @@ const ICONS: Record<WearSlot, string> = {
 /** Which slot an item is worn in, if any. */
 export const slotFor = (item: ItemId): WearSlot | undefined => itemInfo(item).wear;
 
-/** picked: an item that waits for a slot. Its own one lights up. */
-export function gearSlots(worn: Worn, picked: ItemId | null): string {
+/** picked: an item that waits for a slot. Its own one lights up. press: what a press on a full slot does, for screen readers. */
+export function gearSlots(worn: Worn, picked: ItemId | null, press = 'Press to take it off'): string {
   return `<div class="gear" role="group" aria-label="What you wear">${WEAR_SLOTS.map(slot => {
     const item = worn[slot], lit = picked !== null && slotFor(picked) === slot;
-    return `<div><button type="button" class="slot ${lit ? 'open-to' : ''}" data-at="wear-${slot}" data-wear="${slot}" aria-label="${WEAR[slot]}: ${item ? `${ITEMS[item].name}. Press to take it off` : 'empty'}">${item ? picture(item) : ICONS[slot]}</button><span>${WEAR[slot]}</span></div>`;
+    return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item ? '' : 'bare'}" data-at="wear-${slot}" data-wear="${slot}" aria-label="${WEAR[slot]}: ${item ? `${ITEMS[item].name}. ${press}` : 'empty'}">${item ? picture(item) : ICONS[slot]}</button><span>${WEAR[slot]}</span></div>`;
   }).join('')}</div>`;
 }
 

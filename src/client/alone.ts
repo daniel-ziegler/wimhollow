@@ -34,6 +34,7 @@ export class Alone {
     arrived = true;
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
+    if (__TRY__.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
     window.setInterval(() => this.step(), STEP_MS);
   }
 
