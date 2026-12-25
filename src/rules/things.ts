@@ -27,6 +27,9 @@ export const THINGS = {
   chest: { name: 'Chest', radius: 0.45, state: { open: false, lock: '', recipe: '' }, use: s => (s.open || s.lock ? null : 'Open') },
   /** The fence puzzle, see features/puzzle.ts. fence lists the corners it has reached. */
   garden: { name: 'Garden', radius: 0, state: { fence: '', solved: false } },
+  /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step. */
+  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false } },
+  cairn_slab: { name: 'Slab', radius: 0.5, state: {} },
   /** Any item lying in the world. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false }, use: s => (s.gone ? null : 'Take') },
   /** Stages 0, 1 and 2 are growing. 3 is ready to pick. */
