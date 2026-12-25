@@ -6,6 +6,7 @@ import { STEP_MS, WALK_SPEED } from '../config';
 import type { Body } from '../land';
 import type { Player } from '../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, type Foe } from './combat';
+import { finish } from './ending';
 import type { Feature } from './feature';
 
 const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
@@ -343,7 +344,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     tell(adventure, { t: 'out' });
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z) });
     // Everyone who hit it gets a spark of their own.
-    for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) { adventure.give(p, { spark: 1 }); adventure.say(p, 'You beat the Wartlock! It dropped a spark.'); }
+    for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) { adventure.give(p, { spark: 1 }); adventure.say(p, 'You beat the Wartlock! It dropped a spark.'); finish(adventure, p); }
   } else if (!stunned && b.stagger >= fullStagger(b)) begin(b, 'dizzy');
   share(adventure, b);
   return true;

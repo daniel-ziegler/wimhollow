@@ -190,6 +190,9 @@ class Fight {
     return true;
   }
 
+  /** Nothing hurts them for so many milliseconds, and enemies leave them alone. */
+  keepSafe(player: Player, ms: number) { const hero = this.hero(player); hero.safeUntil = Math.max(hero.safeUntil, this.adventure.now + ms); }
+
   punch(player: Player, dir: number, seen: number) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
     // Presses can arrive unevenly, so one may come a little early.
@@ -292,6 +295,8 @@ export const spawnImp = (adventure: Adventure, x: number, z: number, orders: Imp
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
 /** Takes health from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. */
 export const hurtPlayer = (adventure: Adventure, player: Player, damage: number, dir: number, push: number = HERO.knock) => fightIn(adventure).hurt(player, damage, dir, push);
+/** Keeps someone from harm for so many milliseconds from now, such as while a screen covers the world. */
+export const keepSafe = (adventure: Adventure, player: Player, ms: number) => { fightIn(adventure).keepSafe(player, ms); };
 /** Gives someone more hearts, or better ones once they have ten. Fewer than 0 takes them away, down to the first five. */
 export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
 /** Whether someone is knocked out, so that enemies leave them alone. */
