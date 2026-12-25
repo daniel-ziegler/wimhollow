@@ -1,1 +1,5 @@
 declare const __BUILD__: string;
+/** What to use as the page's address when it was built with "npm run try", and otherwise empty. */
+declare const __TRY__: string;
+/** Only where the page is published as a Claude artifact: carries things over when a new version replaces the page. */
+interface Window { claude?: { hot?: { snapshot(keep: () => unknown): void; ready?(start: (kept: unknown) => void): void } } }

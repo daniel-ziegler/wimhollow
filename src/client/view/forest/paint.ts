@@ -37,7 +37,7 @@ export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { rig
     uMap: { value: map }, uMapBox: { value: mapBox }, uSun: { value: triple(STYLE.sun) }, uShade: { value: triple(STYLE.shade) },
     uRight: { value: axes.right }, uUp: { value: axes.up }, uAway: { value: axes.away }, uTime: { value: 0 },
     /** Where you stand, and how wide the treetops are open around you now. */
-    uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 },
+    uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uLeafSize: { value: 1 },
     /** Everyone nearby: grass leans away from them, and each has a small shadow. */
     uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector2(1e6, 1e6)) },
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
@@ -101,14 +101,14 @@ export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { rig
         vec4 c = stamp(vUv, vLeaf, vPetal); o = shown(lit(c.rgb*(.86 + .2*vCard.y), vSun), c.a); }`, true),
 
     trees: make(/* glsl */`
-      in vec4 aAt; in vec3 aColor; uniform float uOpen; uniform vec2 uPick; out vec2 vUv; out vec3 vColor; out float vOpen;
+      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; out vec2 vUv; out vec3 vColor; out float vOpen;
       void main() {
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); vOpen = 0.;
         if (abs(aAt.w - .5) < 1.) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
           // Each clump lets go at its own distance, so the opening has a leafy edge and not a round one. The heart opens widest.
           float edge = uOpen*mix(1.12, .72 + .5*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
           vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
-        float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g));
+        float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g));
         vUv = uv; vColor = aColor*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`, /* glsl */`
       in vec2 vUv; in vec3 vColor; in float vOpen;
       void main() { if (vOpen > .6) discard; vec4 c = stamp(vUv, vColor, vColor); o = shown(c.rgb, c.a); }`, true),

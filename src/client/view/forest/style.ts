@@ -20,6 +20,14 @@ export const STYLE = {
 export type PlantKind = keyof typeof STYLE.plants;
 
 /** What the test panel can change while playing. */
-export interface ForestSettings { /** Plants on each tile. */ plants: number; outline: number; fade: boolean }
+export interface ForestSettings { plants: number; outline: number; open: number; leafSize: number; shade: number; fade: boolean }
 export const MOST_PLANTS = 40;
-export const usualSettings = (): ForestSettings => ({ plants: 10, outline: STYLE.outline, fade: true });
+export const usualSettings = (): ForestSettings => ({ plants: 10, outline: STYLE.outline, open: 1.9, leafSize: 1, shade: 1, fade: true });
+/** The panel's sliders. To try a new one, add it to the settings above and use it in forest.ts. */
+export const SLIDERS: readonly { name: Exclude<keyof ForestSettings, 'fade'>; label: string; min: number; max: number; step: number }[] = [
+  { name: 'plants', label: 'Plants on each tile', min: 0, max: MOST_PLANTS, step: 1 },
+  { name: 'outline', label: 'Outlines', min: 0, max: 1, step: 0.05 },
+  { name: 'open', label: 'Opening in the treetops', min: 1, max: 4, step: 0.1 },
+  { name: 'leafSize', label: 'Leaf size', min: 0.6, max: 1.6, step: 0.05 },
+  { name: 'shade', label: 'Darkness of shade', min: 0, max: 1.3, step: 0.05 },
+];

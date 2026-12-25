@@ -1,5 +1,5 @@
 // A panel for trying the forest: how many plants, how sharp, and a speed test whose result can be sent to someone.
-import { MOST_PLANTS, type ForestSettings } from '../view/forest/style';
+import { SLIDERS, usualSettings, type ForestSettings } from '../view/forest/style';
 import type { View } from '../view/view';
 
 const STEPS = [0, 5, 10, 20, 30, 40] as const, SETTLE = 700, MEASURE = 3000, TALL = 13;
@@ -20,8 +20,9 @@ export class Lab {
   private readonly result = el('pre');
   private readonly copy: HTMLButtonElement;
   private readonly run: HTMLButtonElement;
-  private readonly plants: HTMLInputElement;
-  private readonly plantsLabel = el('span');
+  private readonly sliders = SLIDERS.map(s => ({ ...s, input: range(s.min, s.max, s.step, usualSettings()[s.name]), text: el('span') }));
+  /** The sliders you moved, which a new version of the page keeps. */
+  readonly moved: Partial<ForestSettings> = {};
   private sharp = 1;
   private recent: number[] = [];
   private told = 0;
@@ -29,19 +30,19 @@ export class Lab {
 
   constructor(private readonly view: View, private readonly middle: { x: number; z: number }) {
     const settings = view.forest!.settings;
-    this.plants = range(0, MOST_PLANTS, 1, settings.plants);
-    this.plants.addEventListener('input', () => this.set({ plants: Number(this.plants.value) }));
-    const outline = range(0, 1, 0.05, settings.outline), sharp = range(0.5, 1, 0.05, 1), fade = Object.assign(el('input'), { type: 'checkbox', checked: settings.fade });
-    outline.addEventListener('input', () => this.set({ outline: Number(outline.value) }));
+    for (const { name, input } of this.sliders) input.addEventListener('input', () => this.move({ [name]: Number(input.value) }));
+    const sharp = range(0.5, 1, 0.05, 1), fade = Object.assign(el('input'), { type: 'checkbox', checked: settings.fade });
     sharp.addEventListener('change', () => { this.sharp = Number(sharp.value); view.sharpen(this.sharp); });
     fade.addEventListener('change', () => this.set({ fade: fade.checked }));
     this.run = button('Run the speed test (25 seconds)', () => this.start());
-    this.copy = button('Copy the result', () => void this.share());
+    this.copy = button('Copy the result', () => void this.share(this.copy, this.result.textContent));
+    const copySettings = button('Copy these settings', () => void this.share(copySettings, this.describe()));
+    const usual = button('Back to the usual', () => { this.move(usualSettings()); fade.checked = true; for (const key of Object.keys(this.moved)) delete this.moved[key as keyof ForestSettings]; });
     this.copy.hidden = this.result.hidden = true;
     this.panel.id = 'lab-panel'; this.panel.hidden = true; this.result.setAttribute('role', 'status');
-    const plantsRow = el('label', '', [this.plantsLabel, this.plants]), fadeRow = el('label', '', [fade, el('span', 'Open treetops that hide you')]);
+    const fadeRow = el('label', '', [fade, el('span', 'Open treetops that hide you')]);
     fadeRow.className = 'row';
-    this.panel.append(this.speed, plantsRow, el('label', 'Outlines', [outline]), el('label', 'Sharpness', [sharp]), fadeRow, this.run, this.result, this.copy);
+    this.panel.append(this.speed, ...this.sliders.map(s => el('label', '', [s.text, s.input])), fadeRow, copySettings, usual, el('label', 'Sharpness', [sharp]), this.run, this.result, this.copy);
     const open = button('Forest test', () => { this.panel.hidden = !this.panel.hidden; open.setAttribute('aria-expanded', String(!this.panel.hidden)); });
     open.setAttribute('aria-expanded', 'false');
     const lab = el('div', '', [open, this.panel]);
@@ -52,7 +53,14 @@ export class Lab {
 
   private set(change: Partial<ForestSettings>) {
     this.view.forest?.apply(change);
-    this.plantsLabel.textContent = `Plants on each tile: ${this.view.forest?.settings.plants}`;
+    const settings = this.view.forest?.settings ?? usualSettings();
+    for (const { name, label, input, text } of this.sliders) { input.value = `${settings[name]}`; text.textContent = `${label}: ${settings[name]}`; }
+  }
+  /** A change made by hand. */
+  move(change: Partial<ForestSettings>) { Object.assign(this.moved, change); this.set(change); }
+  private describe() {
+    const settings = this.view.forest!.settings;
+    return `Forest settings: ${this.sliders.map(s => `${s.label.toLowerCase()} ${settings[s.name]}`).join(', ')}`;
   }
 
   private start() {
@@ -94,9 +102,11 @@ export class Lab {
     }), `Picture ${c.width} x ${c.height}, sharpness ${Math.round(this.sharp * 100)}%`, `Graphics: ${chip}`].join('\n');
   }
 
-  private async share() {
-    try { await navigator.clipboard.writeText(this.result.textContent); this.copy.textContent = 'Copied'; } catch { this.copy.textContent = 'Select the text above to copy it'; }
-    setTimeout(() => { this.copy.textContent = 'Copy the result'; }, 2500);
+  private async share(from: HTMLButtonElement, text: string) {
+    const usual = from.textContent;
+    try { await navigator.clipboard.writeText(text); from.textContent = 'Copied'; } catch { this.result.hidden = false; this.result.textContent = text; from.textContent = 'Select the text below to copy it'; }
+    from.disabled = true;
+    setTimeout(() => { from.textContent = usual; from.disabled = false; }, 2500);
   }
 }
 const rate = (gaps: readonly number[]) => (gaps.length ? Math.round((1000 * gaps.length) / gaps.reduce((a, b) => a + b, 0)) : 0);

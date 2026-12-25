@@ -9,9 +9,9 @@ export class Alone {
   private readonly you;
   private last = performance.now();
 
-  constructor(name: WorldName, private readonly tell: (message: ServerMessage) => void) {
+  constructor(name: WorldName, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
     this.world = new World(LANDS[WORLDS[name]]());
-    this.you = this.world.join('You', 0);
+    this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     const { id, look, x, z, facing } = this.you;
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [], cleared: [] } });
     window.setInterval(() => this.step(), STEP_MS);
