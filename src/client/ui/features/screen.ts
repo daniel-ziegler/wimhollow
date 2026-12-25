@@ -33,6 +33,8 @@ export interface App {
   look(at: Look | null): void;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null): void;
+  /** Where a point of the world is on the screen, in points from the top left. It may be outside it. */
+  onScreen(at: { x: number; y: number; z: number }): { x: number; y: number };
   /** Draws these oaks too, in place of the last ones. Nobody bumps into them. */
   shelter(trees: readonly Scenery[]): void;
 }
