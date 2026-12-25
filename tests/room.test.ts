@@ -85,7 +85,7 @@ describe('a room', () => {
     expect(last(computer, 'welcome')!.players).toHaveLength(1);
   });
 
-  it('has no felling, and no extra tables, in the family world', () => {
+  it('has no felling, and no extra tables, in the first valley', () => {
     const ada = join('Ada');
     ada.say({ t: 'fell', id: 1 }); ada.say({ t: 'clear', x: 20, z: 24 });
     expect(ada.heard.filter(m => m.t === 'refused')).toHaveLength(2);
