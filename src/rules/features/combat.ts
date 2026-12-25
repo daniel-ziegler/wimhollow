@@ -28,9 +28,9 @@ export const WEAPONS = {
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2 },
   ] },
   thorn_sword: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, moves: [
-    { time: 270, contact: 160, damage: 6, stagger: 5, push: 3.2 },
-    { time: 240, contact: 130, damage: 6, stagger: 5, push: 3.4 },
-    { time: 870, contact: 480, damage: 12, stagger: 20, push: 10.5, reach: 1.75, charges: true },
+    { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.6 },
+    { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.7 },
+    { time: 870, contact: 480, damage: 12, stagger: 20, push: 5.25, reach: 1.75, charges: true },
   ] },
 } as const satisfies Record<string, Weapon>;
 export type WeaponName = keyof typeof WEAPONS;
@@ -42,7 +42,7 @@ export const HERO = {
   /** After being hurt, nothing can hurt you again for `safe`. */
   safe: 300, knock: 0.6,
   /** Out of a fight for `rest`, you get `heals` of your greatest health back every `heal`. */
-  rest: 6000, heal: 1500, heals: 0.2,
+  rest: 6000, heal: 1000, heals: 0.02,
   down: 2200, safeAwake: 2500,
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,

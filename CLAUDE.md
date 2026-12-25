@@ -113,7 +113,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Things that move all the time**, like enemies, are not things: every `change` is a row written, and the free plan has 100,000 a day. Keep them in your feature, send them with `news` and draw them in `live`. The same goes for fast actions: `ask` can carry a step number.
 
-**The dash** is part of walking: a `Move` with `dash: 1` to `4`, whose lengths, charges and recharge time are `DASH` in `rules/config.ts`. `Land.walk` takes it in small pieces, so it stops at anything solid. The server counts the charges. `player.dodge` is above 0 while nothing may hurt someone.
+**The dash** is part of walking: a `Move` with `dash: 1` to `4`, whose lengths, charges and recharge time are `DASH` in `rules/config.ts`. `Land.walk` takes it in small pieces, so it stops at anything solid. The server counts the charges. It doesn't protect anyone from harm: `player.dodge` is above 0 while nothing may hurt someone, but `DASH.dodge` is 0 until that comes as an upgrade.
 
 **Solid things are round** (`radius` in `rules/things.ts`), which both sides use for walking. Walls and doors are lines instead, one tile long, on the edges between tiles: `x` is a whole number and `turn` is 1 when they run along z, or `z` is and `turn` is 0. `land.edge(tx, tz, dx, dz)` finds the one between two tiles, and `nearestOn` the nearest point of one.
 
