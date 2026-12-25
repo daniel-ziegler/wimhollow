@@ -26,7 +26,7 @@ float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return 
 /** Grass comes in broad patches of one flat color. Tufts take the color of the patch they grow in, which gives patches a grassy edge. */
 const TURF = /* glsl */`uniform vec3 uGrass[4];
 vec3 turf(vec2 p, float stroke) { float t = ns(p*.17 + 9.)*.6 + ns(p*.47)*.3 + ns(p*1.3)*.1 + stroke*.03;
-  return t > .6 ? uGrass[1] : t > .43 ? uGrass[0] : t > .31 ? uGrass[2] : uGrass[3]; }`;
+  return t > .66 ? uGrass[1] : t > .4 ? uGrass[0] : t > .31 ? uGrass[2] : uGrass[3]; }`;
 const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime;
 const vec2 WIND = vec2(.86, -.51);
 float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTime*.55, dot(p, vec2(-WIND.y, WIND.x))*.1))); }`;
@@ -80,13 +80,13 @@ export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { rig
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
         vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
         vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); c = mix(c, uGround[2], bare*.75); c *= 1. + stroke*uBladeStrength;
-        float way = g.g + (ns(p*3.) - .5)*.16 + stroke*.07;
+        float way = g.g + (ns(p*3.) - .5)*.18 + (ns(vec2(q.x*9., q.y*1.6)) - .5)*.14 + stroke*.1;
         float worn = ns(p*vec2(1.1, 1.4) + 5.)*.7 + ns(p*3.1)*.3; vec3 dirt = mix(uGround[0], uGround[4], smoothstep(.6, .61, worn));
         // Flat stones set into the path, each with a sunny top and a shaded rim.
         vec2 cell = floor(p/.95), at = (cell + .25 + .5*vec2(hash(cell), hash(cell + 41.)))*.95; float big = .1 + .1*hash(cell + 7.);
         if (hash(cell + 19.) < .5 && ground(at).g > .62) { vec2 d = p - at; d = vec2(dot(d, uRight.xz), dot(d, uUp.xz)); float l = length(d*vec2(.8, 1.05)), rim = length((d - vec2(.025, -.04))*vec2(.8, 1.05));
           dirt = mix(dirt, uGround[6]*.8, smoothstep(big + .012, big, rim)); dirt = mix(dirt, uGround[5], smoothstep(big, big - .012, l)); }
-        c = mix(c, mix(uGround[1], dirt, smoothstep(.49, .52, way)), smoothstep(.43, .45, way));
+        c = mix(c, mix(uGround[1], dirt, smoothstep(.475, .495, way)), smoothstep(.44, .455, way));
         c = mix(c, uGround[3], smoothstep(.2, .17, shore + stroke*.05));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
         o = shown(lit(c, s), 1.); }`, false),
@@ -117,11 +117,11 @@ export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { rig
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); vOpen = 0.;
         if (abs(aAt.w - .5) < 1.) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
           // Each clump lets go at its own distance, so the opening has a leafy edge and not a round one. The heart opens widest.
-          float edge = uOpen*mix(1.12, .72 + .5*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
+          float edge = uOpen*mix(1.12, .84 + .36*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
           vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
         float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g));
         vInk = step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine; else if (aAt.w > 1.5) w = at;
-        vUv = uv; vColor = aColor*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`, /* glsl */`
+        vUv = uv; vColor = aColor*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`, /* glsl */`
       in vec2 vUv; in vec3 vColor; in float vOpen; flat in float vInk; uniform vec3 uInk;
       void main() { if (vOpen > .6) discard;
         if (vInk > .5) { if (gl_FrontFacing) discard; o = shown(mix(uInk, vColor*.22, .45), 1.); return; }
