@@ -41,7 +41,7 @@ const versionFile: Plugin = {
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
 // It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock.
-// AT says where you begin, such as AT=96,90.
+// AT says where you begin, such as AT=140,116.
 // DEV=1 also shows what ?dev shows in the game.
 // With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.
 export default defineConfig(({ mode }) => {
