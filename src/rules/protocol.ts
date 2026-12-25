@@ -51,8 +51,8 @@ export type ServerMessage =
   | { t: 'say'; text: string }
   | { t: 'news'; feature: FeatureName; news: Note };
 
-/** Why the server closed a connection. Anything else means "try again". */
-export const CLOSE = { elsewhere: 4001, idle: 4002, full: 4003, badMessage: 4004 } as const;
+/** Why the server closed a connection. fresh: the world was reset, so come back in with a new page. Anything else means "try again". */
+export const CLOSE = { elsewhere: 4001, idle: 4002, full: 4003, badMessage: 4004, fresh: 4005 } as const;
 
 export const MAX_MESSAGE_LENGTH = 1024;
 

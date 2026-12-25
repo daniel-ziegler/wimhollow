@@ -31,7 +31,7 @@ const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygo
 export const bag: StartScreen = app => {
   const { game } = app, hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; hud.append(e); return e; };
-  const hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), pack = make('bag'), ghost = make('dragged');
+  const worn = make('worn'), hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), pack = make('bag'), ghost = make('dragged');
   satchel.type = 'button'; satchel.setAttribute('aria-label', 'Open the bag');
   pack.hidden = ghost.hidden = true;
   pack.setAttribute('role', 'dialog'); pack.setAttribute('aria-label', 'Your bag');
@@ -136,6 +136,7 @@ export const bag: StartScreen = app => {
   function draw() {
     if (drag?.moving) return; // The finger is on something that this would replace.
     put(hotbar, open ? '' : slots());
+    put(worn, open ? '' : gearSlots(game.worn, null, 'Press to open the bag'));
     const isNew = fresh().length;
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');
@@ -215,6 +216,8 @@ export const bag: StartScreen = app => {
     if (slot) { take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
   });
   satchel.addEventListener('click', () => show(true));
+  // Everything you can wear is among the weapons.
+  worn.addEventListener('click', e => { if ((e.target as Element).closest('[data-wear]')) { page = 'items'; group = 'weapons'; show(true); } });
   pack.addEventListener('click', e => {
     if (swallow) { swallow = false; return; }
     const button = (e.target as Element).closest('button'), data = button?.dataset ?? {};

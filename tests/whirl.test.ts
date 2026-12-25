@@ -100,3 +100,13 @@ it('lives only in the Mushroom Hollow, away from the boss and the chest', () => 
   const f = field(); f.join(MID, MID); f.run(10);
   expect(f.news.some(n => Array.isArray(n.imps) && (n.imps as number[][]).some(i => i[8] === 4))).toBe(false);
 });
+
+it('winds up even while two people keep hitting it', () => {
+  const f = field(), hitters = [f.join(MID - 1, MID), f.join(MID + 1, MID)], top = f.top(MID, MID);
+  let beat = 0;
+  top.state = 'chase'; top.target = hitters[0]!.id;
+  // Hits every 0.2 seconds, sooner than it recovers from one.
+  f.run(1.5, () => { if (beat++ % 4 === 0 && top.state !== 'rush') { top.hp = WHIRLIGILL.hp; const p = hitters[beat % 8 < 4 ? 0 : 1]!; f.punch(p, Math.atan2(top.x - p.x, top.z - p.z)); } });
+  expect(top.hp).toBeLessThan(WHIRLIGILL.hp);
+  expect(['rush', 'tired']).toContain(top.state);
+});

@@ -44,8 +44,14 @@ export interface Kind {
   /** How near a jump has to pass to hurt someone, and what it takes from their health. */
   bite: number; damage: number;
   hurt: number; dead: number;
-  /** This many hits in a row make it mad: it is thrown back, then attacks and nothing stops it. Infinity: never. */
+  /**
+   * This many hits in a row make it mad, from one person or several: it is thrown back, shakes that off, and attacks. Hits
+   * still hurt it then, but nothing stops it until it has attacked. So nobody can keep it from doing anything by hitting it
+   * again and again. 2 for everyone, or Infinity for a kind that has its own answer to that.
+   */
   temper: number; madPush: number; killPush: number;
+  /** The state that begins its attack once it is mad. Usually `wind`. */
+  strikesBack?: ImpState;
   /** How many of its kind may attack the same person at once. */
   together: number;
   /** Whether people who beat it can get a thistle tuft. */
