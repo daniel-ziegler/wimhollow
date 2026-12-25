@@ -1,7 +1,7 @@
 // Draws wild land a chunk at a time, as you come near it.
 import * as THREE from 'three';
 import { CHUNK, chance, noise } from '../../../rules/forest';
-import type { Cleared, Land } from '../../../rules/land';
+import { chunkOf, type Cleared, type Land } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
 import { OBJECTS } from '../../../rules/objects';
 import { solidRadius, thingInfo } from '../../../rules/things';
@@ -78,12 +78,12 @@ export class ForestView implements LandView {
     this.map = new THREE.DataTexture(this.dots, side, side);
     this.map.minFilter = this.map.magFilter = THREE.LinearFilter;
     this.map.needsUpdate = true;
-    const place = new Uint8Array(tiles * tiles), { hollow } = this.wild;
+    const place = new Uint8Array(tiles * tiles), { hollow, hollowAt } = this.wild;
     if (hollow) for (let i = 0; i < place.length; i++) place[i] = hollow((i % tiles) + start + 0.5, Math.floor(i / tiles) + start + 0.5) * 255;
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RedFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
     this.place.needsUpdate = true;
-    this.hollow = hollow ? new HollowThings(land.map.scenery, { right: this.right, up: this.up }) : null;
+    this.hollow = hollowAt ? new HollowThings(hollowAt, land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
     this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
@@ -108,9 +108,8 @@ export class ForestView implements LandView {
     this.stale = true;
   }
   cleared(changed: readonly Cleared[]) {
-    const across = this.land.map.size / CHUNK;
     // The round edge of a clearing can reach into the chunks beside it.
-    const near = new Set(changed.flatMap(([id]) => [-1, 0, 1].flatMap(b => [-1, 0, 1].map(a => this.key(id % across + a, Math.floor(id / across) + b)))));
+    const near = new Set(changed.flatMap(([number]) => { const [cx, cz] = chunkOf(number); return [-1, 0, 1].flatMap(b => [-1, 0, 1].map(a => this.key(cx + a, cz + b))); }));
     for (const key of near) {
       const chunk = this.chunks.get(key);
       if (!chunk) continue;

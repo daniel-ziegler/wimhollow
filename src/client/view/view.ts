@@ -68,7 +68,7 @@ export class View {
     this.land = land.map.wild ? new ForestView(land) : new ValleyView(land.map);
     this.sun.castShadow = this.renderer.shadowMap.enabled = this.land.shadows;
     lightFrom(this.forest?.sunMap ?? null);
-    this.people.hollow = land.map.wild?.hollow !== undefined;
+    this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
   }
 
