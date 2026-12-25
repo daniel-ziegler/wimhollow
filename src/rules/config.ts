@@ -14,6 +14,10 @@ export const DASH = {
 } as const;
 export const PLAYER_RADIUS = 0.28; // tiles
 
+/** How far from the edge people can wade into water, in tiles, and how much slower they walk that far in. */
+export const WADE = 0.7;
+export const WADE_SLOW = 0.5;
+
 /** How far away (in tiles) you can place or remove things. */
 export const REACH = 5;
 /** How close you must be to use something. The server allows a little more, because it hears of your steps late. */

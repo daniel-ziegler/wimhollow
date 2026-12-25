@@ -5,6 +5,7 @@ import { STEP_MS } from '../rules/config';
 import { ADVENTURES, isWorldName, LANDS, WORLDS } from '../rules/lands';
 import { AdventureSave } from './adventure-save';
 import type { Env } from './index';
+import { moveLand } from './move-land';
 import { Room } from './room';
 import { Save, type Database, type Row } from './save';
 import { WildSave } from './wild-save';
@@ -25,7 +26,9 @@ export class WorldHost extends DurableObject<Env> {
     if (!isWorldName(name)) throw new Error('No such world');
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
     const adventure = ADVENTURES[name] && { save: new AdventureSave(db), testing: ADVENTURES[name].testing, random: Math.random };
-    this.room = new Room(LANDS[wild?.land ?? WORLDS[name]](), new Save(db), () => Date.now(), wild, adventure);
+    const save = new Save(db);
+    if (wild) moveLand(db, WORLDS[name], wild, save, adventure?.save);
+    this.room = new Room(LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
   }
 
   /** index.ts has already checked the pass. Nothing else can reach this. */
