@@ -3,6 +3,8 @@
 import { weaponOf, WEAPONS, HERO, type Weapon, type WeaponName } from '../rules/features/combat';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
+import { PLAYER_RADIUS } from '../rules/config';
+import { roam } from '../rules/features/kinds/roomy';
 import { dashOf } from './dash';
 import type { Game } from './game';
 
@@ -43,8 +45,12 @@ export type Happening =
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName }
   /** A blow on the boss: one that went in, and one that its armor stopped. */
   | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
+  /** Something heavy comes down on the ground. weight: 1 for the whole boss. */
+  | { t: 'drop'; x: number; z: number; weight: number }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
+  /** Something heavy comes down. */
+  | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
   | { t: 'grumble' | 'roar'; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number }
@@ -122,6 +128,10 @@ export class Fight {
       if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; this.wish = null; this.stop = { left: OUCH, imps: [] }; }
       if (!health) this.down.add(who);
       this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir) });
+    } else if ('drained' in m) {
+      const who = num(m.drained), health = num(m.health);
+      if (who === you) this.health = health;
+      if (!health) { this.down.add(who); this.news_.push({ t: 'fell', who, dir: 0 }); }
     } else if ('woke' in m) {
       const who = num(m.woke);
       this.down.delete(who);
@@ -188,12 +198,25 @@ export class Fight {
     const from = s[0]!, to = s[1], share = to && to.at > from.at ? Math.max(0, Math.min(1, (at - from.at) / (to.at - from.at))) : 0;
     imp.x = from.x + ((to?.x ?? from.x) - from.x) * share;
     imp.z = from.z + ((to?.z ?? from.z) - from.z) * share;
+    this.yield(imp);
     imp.facing = from.facing + wrap((to?.facing ?? from.facing) - from.facing) * share;
     // A new state begins at its own moment, between two pieces of news.
     const state = to && to.since <= at ? to : from;
     imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.form = state.form; imp.after = state.after; imp.t = Math.max(0, at - state.since);
     imp.speed += (Math.hypot(imp.x - x, imp.z - z) / Math.max(1, elapsedMs) * 1000 - imp.speed) * Math.min(1, elapsedMs / 80);
     if (imp.state !== was && imp.state !== 'sprout' && imp.state !== 'idle' && imp.state !== 'chase' && imp.state !== 'hurt' && imp.state !== 'dead') this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z });
+  }
+
+  /** One that is wider than people steps out of their way at once on this screen, a moment before the server's answer, so that nobody is drawn between its legs. */
+  private yield(imp: SeenImp) {
+    const { room, radius } = kindOf(imp);
+    if (!room || imp.state === 'dead') return;
+    for (const { shown } of this.game.people.values()) {
+      const dx = imp.x - shown.x, dz = imp.z - shown.z, gap = Math.hypot(dx, dz), short = radius + PLAYER_RADIUS - gap;
+      if (short <= 0 || gap < 1e-6) continue;
+      const parts = Math.ceil(short / 0.1);
+      for (let i = 0; i < parts; i++) roam(this.game.land, imp, dx / gap * short / parts, dz / gap * short / parts, room);
+    }
   }
 
   /** The enemy that an attack this way pulls you to: the closest to where you aim, counting both the angle and how far it is. */
@@ -218,6 +241,9 @@ export class Fight {
     const mine = by === this.game.you ? this.swings.get(by) : undefined;
     if (mine && !blocked) this.stop = { left: STOP[mine.weapon][mine.move]! * HEAVY, imps: [] };
   }
+
+  /** Part of the boss came down on the ground. */
+  dropped(x: number, z: number, weight: number) { this.news_.push({ t: 'drop', x, z, weight }); }
 
   private standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }
   /** The imps that a punch this way would touch, as you see them. */

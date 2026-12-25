@@ -1,6 +1,8 @@
 // The thistle cub, which plays a game with you. When it sees you it crouches, turned to you, ready to jump.
 // While anyone near looks at it, it only lurks like that. Once every back is turned it wiggles, runs
-// up faster than you can walk, and slashes. After three hits in a row it scampers off and lurks again.
+// up faster than you can walk, and slashes. If it misses, the game goes on.
+// Once it has hit someone or someone has hit it, the game is over: it is angry and goes on attacking them, watched or not,
+// until they are knocked out or far away. After three hits in a row it jumps back and comes again.
 // In a raid it goes for walls, plants and chests as imps do, and for people who turn their backs on it.
 import type { Player } from '../../world';
 import type { Kind } from './kind';
@@ -18,7 +20,9 @@ export const AMBUSH = {
   /** It starts to slash this near, lands it after `swipe` and still reaches this far then. It keeps running meanwhile. */
   start: 1.6, swipe: 180, reach: 2.2, slash: 420,
   /** Hits in a row until it runs off, and for how long. */
-  scare: 3, flee: 1000,
+  scare: 3, flee: 500,
+  /** Angry, it follows a little slower than a walk, so that people can get away. This near it crouches for `aim`, and then it runs. */
+  follow: 4.2, close: 3.2, aim: 380,
 } as const;
 
 export const CUB: Kind = {
@@ -37,8 +41,9 @@ export const CUB: Kind = {
       for (const p of adventure.players.values()) if (step.far(p) < near && step.may(p) && step.sees(p)) { best = p; near = step.far(p); }
       return best;
     };
-    /** Back to its walk, or to what it was sent for. */
-    const leave = () => { imp.target = null; step.set(goal ? 'chase' : 'idle'); };
+    const angry = () => imp.memory.angry === 1;
+    /** Calm again, and back to its walk, or to what it was sent for. */
+    const leave = () => { imp.target = null; imp.memory.angry = 0; imp.row = 0; step.set(goal ? 'chase' : 'idle'); };
 
     switch (imp.state) {
       case 'idle': {
@@ -58,6 +63,7 @@ export const CUB: Kind = {
       case 'peek':
         step.slow(12);
         if (who) step.turn(step.to(who), 9);
+        if (angry()) { if (!who) leave(); else if (t >= AMBUSH.aim) step.set('rush'); return true; }
         if (!who || (goal && watched())) leave(); else if (watched()) step.set('lurk'); else if (t >= AMBUSH.peek) step.set('rush');
         return true;
       case 'rush':
@@ -72,13 +78,22 @@ export const CUB: Kind = {
           return true;
         }
         step.slow(10);
-        if (!imp.bitten) { imp.bitten = true; if (who && step.far(who) < AMBUSH.reach && step.sees(who)) step.hurt(who, CUB.damage); }
+        if (!imp.bitten) { imp.bitten = true; if (who && step.far(who) < AMBUSH.reach && step.sees(who) && step.hurt(who, CUB.damage)) imp.memory.angry = 1; }
         if (t >= AMBUSH.slash) step.set('tired');
         return true;
       case 'chase': {
-        // It comes here when it has rested or was hit, and stays here only on its way to something.
+        // It comes here when it has rested or was hit, and stays here only on its way to something or someone.
+        if (imp.row) imp.memory.angry = 1;
+        if (angry() && !who) { leave(); if (!goal) return true; }
         if (imp.row >= AMBUSH.scare) { imp.row = 0; imp.memory.flee = now + AMBUSH.flee; }
         if (who && now < (imp.memory.flee ?? 0)) { const away = step.to(who) + Math.PI; step.turn(away, 14); step.go(AMBUSH.speed, away); return true; }
+        if (angry() && who) {
+          // Someone behind a wall: it breaks through, as imps do.
+          if (!step.sees(who)) return false;
+          if (step.far(who) < AMBUSH.close) { step.set('peek'); return true; }
+          step.turn(step.to(who), 12); step.go(AMBUSH.follow, step.to(who));
+          return true;
+        }
         if (!goal) { step.set('lurk'); return true; }
         const back = t > 150 && !watched() ? prey() : null;
         imp.target = back?.id ?? null;
