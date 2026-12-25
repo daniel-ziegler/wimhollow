@@ -9,7 +9,7 @@ import { STYLE } from '../src/client/view/forest/style';
 import { LOOKS } from './looks.js';
 import { HIGH, HIGH_GLSL, makeRock } from './rocks.js';
 import { SCENES } from './scenes.js';
-import { stream, surface } from './water.js';
+import { splash, stream, surface, TIME } from './water.js';
 import { play } from './play.js';
 
 // Without ?scene this is the world to walk in, where the water flows.
@@ -57,7 +57,7 @@ const LOOK = LOOKS.find(l => l.id === 'calmriver');
 const extras = new THREE.Group(); view.scene.add(extras);
 const lowest = (x, z, w, d) => { let y = 9; for (let i = 0; i < 12; i++) { const a = i * .5236; y = Math.min(y, ground(x + Math.cos(a) * w * .75, z + Math.sin(a) * d * .75)); } return Math.min(y, ground(x, z)); };
 const rock = (u, v, w, h, d, more, n) => { const p = at(u, v), base = more.on ?? lowest(p.x, p.z, w, d), wet = base < .05 && shore(p.x, p.z) < .3, small = w < .6;
-  return makeRock({ ...p, y: base, size: [w, h, d], seed: 211 + SCENES.indexOf(scene) * 71 + n * 13, look: small ? { ...LOOK, ledges: 0, chips: 5 } : { ...LOOK, ledges: more.moss === 0 ? 0 : LOOK.ledges, sides: 8 }, turn: more.flat >= 1 ? A + (n % 3 - 1) * .1 : .6 + n * 1.7, sunk: more.sink !== undefined ? more.sink * h : more.on !== undefined || more.flat >= 1 ? .02 : h * .1, ...more, wet }); };
+  return makeRock({ ...p, y: base, size: [w, h, d], seed: 211 + SCENES.indexOf(scene) * 71 + n * 13, look: small ? { ...LOOK, ledges: 0, chips: 5 } : { ...LOOK, ledges: more.moss === 0 || more.whole ? 0 : LOOK.ledges, sides: 8 }, turn: more.flat >= 1 ? A + (n % 3 - 1) * .1 : .6 + n * 1.7, sunk: more.sink !== undefined ? more.sink * h : more.on !== undefined || more.flat >= 1 ? .02 : h * .1, ...more, wet }); };
 const rocks = scene.rocks.map(([u, v, w, h, d, more], n) => { if (!more.sill) return rock(u, v, w, h, d, more, n);
   // A stone that water runs over is as high as the water above it. Its foot stays in the ground.
   const p = at(...more.sill), mid = at(u, v), goal = ground(p.x, p.z) + .015, on = Math.min(lowest(mid.x, mid.z, w, d), goal - .5) - .12; let r, tall = goal - on;
@@ -66,8 +66,8 @@ scene.pebbles.forEach(([u, v], n) => { const s = .17 + .13 * chance(n, 3, 17); r
 for (const r of rocks) { extras.add(r.group); r.near(rocks.filter(b => b !== r && b.o.size[0] > .3 && Math.hypot(b.o.x - r.o.x, b.o.z - r.o.z) < 4).sort((a, b) => b.o.size[1] - a.o.size[1])); }
 
 // ---- water ----
-const landed = [], runs = scene.streams.map(s => { const run = stream({ at, ground, rocks, pull: scene.pull, start: 0, ...s }); landed.push(...run.landed); extras.add(run.mesh); return run; });
-extras.add(surface({ middle: at(0, 0), rocks: rocks.filter(r => !r.o.sill), landed }));
+const landed = [], hits = [], runs = scene.streams.map(s => { const run = stream({ at, un: (x, z) => { const { u, v } = un(x, z); return [u, v]; }, ground, rocks, pull: scene.pull, start: 0, ...s }); landed.push(...run.landed); hits.push(...run.hits); extras.add(run.mesh); return run; });
+extras.add(surface({ middle: at(0, 0), rocks: rocks.filter(r => !r.o.sill), landed }), splash({ landed, hits, away: D }));
 
 // ---- plants ----
 const spots = rocks.flatMap(r => r.spots), me = at(...scene.me), kinds = Object.fromEntries(PLANTS.map((k, i) => [k, i]));
@@ -86,5 +86,5 @@ forest.furnished();
 const walking = playing && play({ view, forest, land, scene, at, un, ground, running, steep, rocks, SIZE, me: at(...scene.begin) });
 if (!walking) {
 const body = { ...me, facing: Math.atan2(D.x * Math.cos(scene.turn) + R.x * Math.sin(scene.turn), D.z * Math.cos(scene.turn) + R.z * Math.sin(scene.turn)) }, player = { id: 1, name: '', look: 0, samples: [], shown: body, walking: false, pose: null, holds: null, drawn: 0, flash: 0 }, game = { me: player, you: 1, people: new Map([[1, player]]), land };
-window.__pond = { scene, view, shoot(u, v, tall) { const [a, b, c] = scene.view, p = at(u ?? a, v ?? b); tall ??= c; for (let k = 0; k < 3; k++) { view.focus.set(p.x, 0, p.z); view.look = { ...p, wide: 1, deep: (tall - .6) / view.land.lookFrom.y }; view.easing = null; view.tall = tall; view.draw(game, 1000 + k * 16, 16); } } };
+window.__pond = { scene, view, shoot(u, v, tall, t) { if (t) TIME.value = t; const [a, b, c] = scene.view, p = at(u ?? a, v ?? b); tall ??= c; for (let k = 0; k < 3; k++) { view.focus.set(p.x, 0, p.z); view.look = { ...p, wide: 1, deep: (tall - .6) / view.land.lookFrom.y }; view.easing = null; view.tall = tall; view.draw(game, 1000 + k * 16, 16); } } };
 }

@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { INK_VALUES, marks, SOLID } from '../src/client/view/ink';
 import { GRAIN_GLSL, SKY_GLSL } from '../src/client/view/sky';
+import { chance as roll } from '../src/rules/forest';
 import { STYLE } from '../src/client/view/forest/style';
 import { HIGH, HIGH_GLSL } from './rocks.js';
 
+const chance = (i, k) => roll(i, k, 41);
 const col = hex => ({ value: new THREE.Color(hex) }), w = STYLE.water;
 export const TIME = { value: 3.2 };
 const COLORS = { uShallow: col(w.shallow), uMiddle: col(w.middle), uDeep: col(w.deep), uGlint: col(w.glint), uWhite: col(0xf2fbf2) };
@@ -15,52 +17,59 @@ float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return 
 float over(float v, float at) { float a = fwidth(v)*.7 + 1e-5; return smoothstep(at - a, at + a, v); }
 float sun(vec2 p) { vec4 g = texture(uMap, (p - uMapBox.xy)*uMapBox.zw); return smoothstep(.4, .46, g.r + (ns(p*5.) - .5)*.18); }`;
 
-const flowing = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, uTime: TIME, uTorn: { value: 0 } }, side: THREE.DoubleSide, ...marks(SOLID),
-  vertexShader: `in vec4 aFlow; in vec3 aMore; out vec4 vFlow; out vec3 vAt, vMore; void main() { vAt = position; vFlow = aFlow; vMore = aMore; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
+const flowing = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, uTime: TIME }, side: THREE.DoubleSide, ...marks(SOLID),
+  vertexShader: `in vec4 aFlow; in vec3 aMore; in float aRock; out vec4 vFlow; out vec3 vAt, vMore; out float vRock; void main() { vRock = aRock; vAt = position; vFlow = aFlow; vMore = aMore; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
   // vFlow: how many seconds the water took to get here, across, how steep, foam. vMore: how far to the edge, how far to where it starts, how far past where it lands.
-  fragmentShader: `${GRAIN_GLSL}${HEAD} in vec4 vFlow; in vec3 vAt, vMore; out vec4 o; uniform float uTorn;
+  fragmentShader: `${GRAIN_GLSL}${HEAD} in vec4 vFlow; in vec3 vAt, vMore; out vec4 o; in float vRock;
 void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), foam = vFlow.w;
-  float run = s - uTime, bend = (ns(vec2(t*1.3, run*.4 + 3.)) - .5)*.35;
-  float ragged = (ns(vec2(run*2.6, sign(t)*7.)) - .5)*.2 + (ns(vec2(run*6., sign(t)*3.)) - .5)*.07, edge = vMore.x + ragged;
+  float run = s - uTime, side = sign(t)*7., m = vMore.y;
+  // The banks stand still. Only the water between them moves.
+  float edge = vMore.x + (ns(vec2(m*1.7, side)) - .5)*.2 + (ns(vec2(m*6., side + 3.)) - .5)*.05;
   if (edge < .05) discard;
-  if (vMore.y < .1 + .35*ns(vec2(t*4., 2.))) discard;
-  if (vMore.z > .12 + .3*ns(vec2(t*5., 9.))) discard;
-  // Long strands along the way it runs, which part and join.
-  float a = ns(vec2((t + bend)*5.5, run*.75)), b = ns(vec2((t + bend)*12., run*1.1 + 20.)), c = ns(vec2((t - bend)*3., run*.5 + 40.)), strand = a*.6 + b*.4;
-  vec3 calm = mix(uMiddle, uShallow, over(c + (.32 - min(edge, .32))*1.6, .5)); calm = mix(calm, uGlint, over(strand, .72)*.75);
-  vec3 fall = mix(uMiddle*1.12, uShallow*1.08, over(strand, .3)); fall = mix(fall, uGlint, over(strand, .47)); fall = mix(fall, uWhite, over(strand, .62));
-  float falls = over(steep + (b - .5)*.3, .38), split = ns(vec2(t*4.2 + 11., s*.55 + 5.))*.62 + ns(vec2(t*13., s*1.4 + 2.))*.38 + min(edge - .3, 0.)*.5 + (1. - smoothstep(.45, .85, steep))*.6;
-  // Rock shows between the strands of a fall.
-  if (uTorn > 0. && split < uTorn) discard; vec3 color = mix(calm, fall, falls);
-  if (uTorn > 0.) color = mix(color, uGlint, (1. - over(split, uTorn + .035))*falls);
-  // A bright edge along the side, and foam where it bends and lands.
-  color = mix(color, uGlint, 1. - over(edge, .115)); color = mix(color, uWhite, (1. - over(edge, .085))*step(.4, ns(vec2(run*2.2, t*2.))));
-  float f = foam + (strand - .5)*.6 + (ns(vec2(t*9., run*4.)) - .5)*.55 + (ns(vec2(t*22., run*9.)) - .5)*.25; color = mix(color, uGlint, over(f, .42)); color = mix(color, uWhite, over(f, .62));
+  if (m < .1 + .35*ns(vec2(t*4., 2.))) discard;
+  if (vMore.z > .16) discard;
+  // Long strands along the way it runs, which part around rocks and join again below them.
+  float bend = (ns(vec2(t*1.3, m*.5 + 3.)) - .5)*.3, a = ns(vec2((t + bend)*6., run*.7)), b = ns(vec2((t + bend)*13., run*1.1 + 20.)), strand = a*.6 + b*.4;
+  float shallow = .27 + (ns(vec2(m*1.1, side + 9.)) - .5)*.16;
+  vec3 calm = mix(uShallow, uMiddle, over(edge, shallow)); calm = mix(calm, uMiddle*.86, over(edge, shallow + .34));
+  float glint = ns(vec2((t + bend)*8., run*.42))*.7 + ns(vec2((t + bend)*17., run*.9 + 50.))*.3; calm = mix(calm, uShallow, over(glint, .62)*.8); calm = mix(calm, uGlint, over(glint, .71));
+  vec3 fall = mix(uMiddle*1.1, uShallow*1.06, over(strand, .36)); fall = mix(fall, uGlint, over(strand, .5)); fall = mix(fall, uWhite, over(strand, .62));
+  float falls = over(steep + (b - .5)*.3, .38); vec3 color = mix(calm, fall, falls);
+  // The shadow of the bank, and beside it a thin line of light that breaks up as the water passes.
+  float lap = abs(edge - .15 - .012*sin(m*5. - uTime*2.)); color = mix(color, uGlint, (1. - over(lap, .016))*over(ns(vec2(run*1.7, side)), .36)); color = mix(color, uDeep*.8, (1. - over(edge, .085))*(1. - falls)); color = mix(color, uGlint, (1. - over(edge, .1))*falls);
+  // White water where it lands on a ledge and where it runs against a rock.
+  float churn = (ns(vec2(t*8., run*3.6)) - .5)*.62 + (ns(vec2(t*19. + uTime*.8, run*8.)) - .5)*.3, f = foam + churn + (strand - .5)*.3; color = mix(color, uGlint, over(f, .38)); color = mix(color, uWhite, over(f, .58));
+  float wake = vRock + churn*.2; color = mix(color, uGlint, 1. - over(wake, .15)); color = mix(color, uWhite, 1. - over(wake, .085));
   vec3 lit = mix(vec3(.62, .77, .88), vec3(1.05), sun(vAt.xz));
   o = vec4(screen(inMist(inLight(color*lit, lightOn(vAt)), mistOn(vAt))), 1.); }` });
 
 /** A stream along points [u, v, half its width], from the top down. ground and rocks say how high the land is. It falls freely where they drop away faster than water does. */
-export function stream({ points, at, ground, rocks, wide = 30, pull = 13 , start = 0, soft = 1.8, torn = 0 }) {
+const RING = [0, .05, .1, .15, .2, .28, .38, .5].flatMap(d => Array.from({ length: d ? 12 : 1 }, (_, i) => [i / 12 * 6.283, d]));
+export function stream({ points, at, un, ground, rocks, wide = 40, pull = 13 , start = 0, soft = 1.8 }) {
   const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'centripetal'), long = curve.getLength(), rows = Math.ceil(long / .045), line = curve.getSpacedPoints(rows);
-  const pos = [], flow = [], more = [], index = [], landed = [], n = wide + 1, ys = Array(n).fill(null), falls = Array(n).fill(0), along = Array(n).fill(0), time = Array(n).fill(0), past = Array(n).fill(0), fresh = Array(n).fill(0), last = Array(n);
+  const pos = [], flow = [], more = [], index = [], landed = [], hits = [], stones = [], n = wide + 1, ys = Array(n).fill(null), falls = Array(n).fill(0), along = Array(n).fill(0), time = Array(n).fill(0), past = Array(n).fill(0), fresh = Array(n).fill(0), last = Array(n);
   for (let i = 0; i <= rows; i++) { const p = line[i], a = line[Math.max(0, i - 2)], b = line[Math.min(rows, i + 2)], l = Math.hypot(b.x - a.x, b.y - a.y), nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
     for (let j = 0; j < n; j++) { const t = (j / wide * 2 - 1) * p.z, q = at(p.x + nx * t, p.y + ny * t), land = ground(q.x, q.z), step = last[j] ? Math.hypot(q.x - last[j].x, q.z - last[j].z) : 0;
       let y = ys[j], foam = 0; const near = rocks.filter(r => Math.hypot(r.o.x - q.x, r.o.z - q.z) < Math.max(r.o.size[0], r.o.size[2]) * 1.25);
-      let floor = land + .03, poke = 0, lift = .15; for (const r of near) { const h = r.top(q.x, q.z); if (h === null) continue; if (y === null || h < y + (r.o.sill ? .45 : .004)) { floor = Math.max(floor, h + .035); if (r.o.sill) lift = 1.6; } else poke = 1; }
+      let floor = land + .03, poke = 0, lift = .15; for (const r of near) { const h = r.top(q.x, q.z); if (h === null) continue; if (r.o.sill && (y === null || h < y + .45)) { floor = Math.max(floor, h + .035); lift = 1.6; } else if (y !== null && h > y) poke = 1; }
       if (y === null) y = floor; else { const free = y - falls[j] * step; falls[j] += pull * step;
-        if (free <= floor) { const slope = Math.max(0, (y - floor) / Math.max(step, 1e-4)); if (falls[j] > soft && slope < 1.3) fresh[j] = Math.min(1, falls[j] / (soft * 2.5)); falls[j] = Math.min(falls[j], Math.min(slope, 1.1)); along[j] += Math.hypot(step, y - floor); y = Math.min(floor, y + step * lift); } else { along[j] += Math.hypot(step, y - free); y = free; } }
+        if (free <= floor) { const slope = Math.max(0, (y - floor) / Math.max(step, 1e-4)); if (falls[j] > soft && slope < 1.3) { fresh[j] = Math.min(1, falls[j] / (soft * 2.5)); if (y > .2 && fresh[j] > .45) hits.push({ x: q.x, y: floor, z: q.z, hard: fresh[j] }); } falls[j] = Math.min(falls[j], Math.min(slope, 1.1)); along[j] += Math.hypot(step, y - floor); y = Math.min(floor, y + step * lift); } else { along[j] += Math.hypot(step, y - free); y = free; } }
       time[j] += Math.hypot(step, (ys[j] ?? y) - y) / (.85 + Math.min(2.6, 1.3 * Math.max(0, (ys[j] ?? y) - y) / Math.max(step, .01)));
       foam = fresh[j]; fresh[j] = Math.max(0, fresh[j] - step * 3.2);
       if (y < .05 && i > 5) { if (past[j] === 0) landed.push({ x: q.x, z: q.z, hard: Math.min(1, .35 + foam) }); past[j] += step; }
       const drop = ys[j] === null ? 0 : (ys[j] - y) / Math.max(step, .01); ys[j] = y; last[j] = q;
-      pos.push(q.x, y, q.z); flow.push(time[j], t, Math.min(1, drop / 2.4), Math.max(foam * .75, poke * .55)); more.push(p.z - Math.abs(t), i / rows * long - start, past[j]);
+      pos.push(q.x, y, q.z); 
+      // Strands go around a rock like a stream does, and close again behind it.
+      let bent = t, rocky = .6; for (const r of near) { if (r.o.sill) continue; const [ru, rv] = un(r.o.x, r.o.z), across = (p.x + nx * t - ru) * nx + (p.y + ny * t - rv) * ny, far = Math.hypot(p.x + nx * t - ru, p.y + ny * t - rv), size = r.o.size[0] * .85; bent -= across * .5 * Math.min(1, (size / Math.max(far, .01)) ** 2); }
+      for (const r of rocks) { if (r.o.sill || Math.hypot(r.o.x - q.x, r.o.z - q.z) > r.o.size[0] + .75) continue; for (const [k, d] of RING) { if (d >= rocky) continue; const h = r.top(q.x + Math.cos(k) * d, q.z + Math.sin(k) * d); if (h !== null && h > y - .02) rocky = d; } } stones.push(rocky);
+      flow.push(time[j], bent, Math.min(1, drop / 2.4), foam * .75); more.push(p.z - Math.abs(t), i / rows * long - start, past[j]);
       if (i && j) { const k = i * n + j; index.push(k, k - 1, k - n, k - 1, k - n - 1, k - n); } } }
   // Side by side strands move together, so the sheet has no jags.
   const g = new THREE.BufferGeometry(), smooth = (list, size, k, times) => { for (let r = 0; r < times; r++) { const old = list.slice(); for (let i = 0; i <= rows; i++) for (let j = 1; j < n - 1; j++) { const o = (i * n + j) * size + k; list[o] = (old[o - size] + old[o] * 2 + old[o + size]) / 4; } } };
-  smooth(pos, 3, 1, 2); smooth(flow, 4, 0, 5); smooth(flow, 4, 2, 3); smooth(flow, 4, 3, 2); smooth(more, 3, 2, 3);
+  smooth(stones, 1, 0, 2); smooth(pos, 3, 1, 2); smooth(flow, 4, 0, 5); smooth(flow, 4, 2, 3); smooth(flow, 4, 3, 2); smooth(more, 3, 2, 3);
   // Landings on the way down, for the foam in a basin.
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 4)); g.setAttribute('aMore', new THREE.Float32BufferAttribute(more, 3)); g.setIndex(index);
-  const paint = flowing.clone(); paint.uniforms = { ...flowing.uniforms, uTorn: { value: torn } }; const mesh = new THREE.Mesh(g, paint); mesh.frustumCulled = false; return { mesh, landed };
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(stones, 1)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 4)); g.setAttribute('aMore', new THREE.Float32BufferAttribute(more, 3)); g.setIndex(index);
+  const mesh = new THREE.Mesh(g, flowing); mesh.frustumCulled = false; return { mesh, landed, hits };
 }
 
 /** Foam, rings and the wet edge of stones on all still water. It reads how far each point is from a stone and from a landing. */
@@ -71,9 +80,9 @@ export function surface({ middle, rocks, landed, reach = 15 }) {
     for (const l of landed) s = Math.min(s, Math.hypot(x - l.x, z - l.z) / (.45 + .55 * l.hard));
     const o = (j * N + i) * 4; data[o] = d; data[o + 1] = s; }
   const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
-  const paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, ...HIGH, uTime: TIME, uFar: { value: tex }, uFarBox: { value: new THREE.Vector4(middle.x - reach, middle.z - reach, .5 / reach, .5 / reach) } }, transparent: true, depthWrite: false,
+  const paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, ...HIGH, uTime: TIME, uLanding: { value: new THREE.Vector2(landed.reduce((n, l) => n + l.x, 0) / landed.length, landed.reduce((n, l) => n + l.z, 0) / landed.length) }, uFar: { value: tex }, uFarBox: { value: new THREE.Vector4(middle.x - reach, middle.z - reach, .5 / reach, .5 / reach) } }, transparent: true, depthWrite: false,
     vertexShader: `${HIGH_GLSL} out vec3 vAt; out float vTilt; void main() { vAt = position; vTilt = abs(high(vAt.xz + vec2(.09, 0.)) - high(vAt.xz - vec2(.09, 0.))) + abs(high(vAt.xz + vec2(0., .09)) - high(vAt.xz - vec2(0., .09))); vAt.y = high(vAt.xz) + .008; gl_Position = projectionMatrix*viewMatrix*vec4(vAt, 1.); }`,
-    fragmentShader: `${GRAIN_GLSL}${HEAD} uniform sampler2D uFar; uniform vec4 uFarBox; in vec3 vAt; in float vTilt; out vec4 o;
+    fragmentShader: `${GRAIN_GLSL}${HEAD} uniform vec2 uLanding; uniform sampler2D uFar; uniform vec4 uFarBox; in vec3 vAt; in float vTilt; out vec4 o;
 void main() { if (vTilt > .06) discard; vec2 p = vAt.xz; float shore = texture(uMap, (p - uMapBox.xy)*uMapBox.zw).a*8. - 4.; if (shore > -.1) discard;
   vec2 q = vec2(dot(p, vec2(.743, -.669)), dot(p, vec2(.669, .743))), wave = vec2(sin(q.y*5. + uTime), sin(q.x*3. + uTime*.7)*.4)*.03; float rough = (ns(p*4. + uTime*.2) - .5)*.1 + (ns(p*11.) - .5)*.04;
   vec2 far = texture(uFar, (p - uFarBox.xy)*uFarBox.zw).rg; float d = far.x + rough*.5, s = far.y;
@@ -84,7 +93,28 @@ void main() { if (vTilt > .06) discard; vec2 p = vAt.xz; float shore = texture(u
   // Rings run out from where water lands, torn and thinner the further they go.
   float torn = ns(p*2.2 - uTime*.2), k = s + rough*1.2, ring = fract(k*1.55 - uTime*.35), thin = .2*(1. - s/2.7);
   c = mix(c, vec4(uGlint, .85), step(.6, k)*(1. - over(abs(ring - .5), max(thin, .001)))*step(s, 2.6)*over(torn, .27 + s*.1));
-  float f = s + (ns(p*6. + vec2(uTime*.4, 0.)) - .5)*.34 + (ns(p*15.) - .5)*.14; c = mix(c, vec4(uGlint, .95), 1. - over(f, .72)); c = mix(c, vec4(uWhite, 1.), 1. - over(f, .46));
+  // White water boils up where it lands, is carried outward, breaks into pieces and dissolves.
+  vec2 e = p - uLanding.xy; float way = atan(e.y, e.x), out_ = length(e);
+  float lumps = ns(vec2(way*5., out_*3.6 - uTime*1.15))*.55 + ns(vec2(way*13. + 5., out_*8. - uTime*1.7))*.3 + ns(p*9. + vec2(sin(uTime*1.3), cos(uTime*1.1))*.5)*.15, beat = .06*sin(uTime*2.1 + way*3.) + .05*sin(uTime*3.4 - way*5.);
+  float thin2 = smoothstep(.05, 1.25 + beat*2., s); c = mix(c, vec4(uShallow, .85), over(lumps - thin2*.62, .06)*step(s, 1.5)); c = mix(c, vec4(uGlint, .95), over(lumps - thin2*.85, .1)); c = mix(c, vec4(uWhite, 1.), over(lumps - thin2*1.05, .2));
   if (c.a < .02) discard; vec3 lit = mix(vec3(.62, .77, .88), vec3(1.05), sun(p)); o = vec4(screen(inMist(inLight(c.rgb*lit, lightOn(vAt)), mistOn(vAt))), c.a); }` });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(reach * 2, reach * 2, 200, 200).rotateX(-Math.PI / 2).translate(middle.x, 0, middle.z), paint); mesh.frustumCulled = false; mesh.renderOrder = -.5; return mesh;
+}
+
+/** Foam that wells up in lumps where water lands, and drops that jump out of it. Each lump and drop lives a moment and then begins again. */
+export function splash({ landed, hits, away }) {
+  const spots = [], every = (list, n, big) => { for (let i = 0; i < n && list.length; i++) { const l = list[Math.floor((i + chance(i, 1)) / n * list.length)]; spots.push([l.x, l.y ?? .02, l.z, big * (.55 + .75 * chance(i, 2)) * (.6 + .4 * l.hard), chance(i, 3), i % 3 === 2 ? 1 : 0]); } };
+  every(landed, 130, .2); every(hits, 60, .11);
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = spots.length;
+  g.setAttribute('aSpot', new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap(s => s.slice(0, 4))), 4)); g.setAttribute('aOwn', new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap(s => s.slice(4))), 2));
+  const paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, uTime: TIME, uOut: { value: new THREE.Vector2(away.x, away.z) } }, ...marks(SOLID),
+    vertexShader: `in vec4 aSpot; in vec2 aOwn; uniform float uTime; uniform vec2 uOut; out vec2 vUv; out vec3 vAt; out float vSeed, vLife; float h(float n) { return fract(sin(n*91.7)*4375.5); }
+void main() { float drop = aOwn.y, beat = uTime*(drop > .5 ? 1.5 : .8 + .5*h(aOwn.x)) + aOwn.x*7., turn = floor(beat), life = fract(beat); vSeed = h(aOwn.x*13. + turn); vLife = life; vUv = position.xy;
+  float turnTo = (vSeed - .5)*2.2, big = aSpot.w*(drop > .5 ? .2*(1. - life*.6) : pow(sin(3.1416*pow(life, .6)), .8)); vec2 way = mat2(cos(turnTo), sin(turnTo), -sin(turnTo), cos(turnTo))*uOut;
+  vec3 at = aSpot.xyz; at.xz += way*(drop > .5 ? life*(.35 + .5*h(vSeed)) : life*.4 + (vSeed - .5)*.16); at.y += drop > .5 ? life*(1. - life)*(1.1 + 1.3*vSeed)*(aSpot.w*4.) : big*.35; vAt = at;
+  vec4 eye = viewMatrix*vec4(at, 1.); eye.xy += position.xy*big*vec2(1.15, .85); gl_Position = projectionMatrix*eye; }`,
+    fragmentShader: `${GRAIN_GLSL}${HEAD} in vec2 vUv; in vec3 vAt; in float vSeed, vLife; out vec4 o;
+void main() { float a = atan(vUv.y, vUv.x), r = length(vUv) + .09*sin(a*3. + vSeed*40.) + .06*sin(a*5. - vSeed*70.); if (r > .88) discard;
+  vec3 c = mix(uGlint, uWhite, over(vUv.y*.8 + vUv.x*-.35 + .25*sin(vUv.x*4. + vSeed*20.), -.22)); vec3 lit = mix(vec3(.62, .77, .88), vec3(1.05), sun(vAt.xz)); o = vec4(screen(inMist(inLight(c*lit, lightOn(vAt)), mistOn(vAt))), 1.); }` });
+  const mesh = new THREE.Mesh(g, paint); mesh.frustumCulled = false; return mesh;
 }
