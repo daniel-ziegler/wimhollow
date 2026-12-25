@@ -32,7 +32,7 @@ export const toad: StartScreen = app => {
   // Only on a page made for trying things: it comes by itself, you can change weapons, and it says how long you took.
   let started = false, since = 0;
   const sword = () => app.game.worn.weapon !== null;
-  const arm = TRYING ? button('', () => app.ask('gear', sword() ? { off: 'weapon' } : { wear: 'thorn_sword' })) : null;
+  const arm = TRYING ? button('', () => { if (app.game.bag.thorn_sword) app.ask('gear', sword() ? { off: 'weapon' } : { wear: 'thorn_sword' }); else app.ask('testing', { give: 'thorn_sword' }); }) : null;
   let players = 1;
   const crowd = TRYING ? button('Players: 1', () => { players = players % 3 + 1; crowd!.textContent = `Players: ${players}`; app.ask('testing', { helpers: players - 1 }); }) : null;
   const begin = () => {

@@ -28,7 +28,7 @@ void main() { vAt = position.xy*2.; vHeat = aHeat; float l = length(aLong); vec2
   vFar = -(viewMatrix*vec4(aPuff.xyz, 1.)).z - uMiddle; gl_Position = projectionMatrix*viewMatrix*vec4(aPuff.xyz + uRight*o.x + uUp*o.y, 1.); }`;
 const PUFF_FRAGMENT = /* glsl */`in vec2 vAt, vHeat; in float vFar; uniform float uTime; out vec4 o; ${NOISE}
 void main() { float f = 1. - length(vAt); if (f <= 0.) discard; float n = ns(vAt*2.1 + vHeat.y*41. - vec2(0., uTime*5.)), h = vHeat.x*smoothstep(0., .95, f + (n - .5)*.75)*smoothstep(0., .3, f); o = vec4(h, h*vFar, 0., 0.); }`;
-const FLAME_FRAGMENT = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uHeat; uniform vec2 uSize, uPan, uDepth; uniform float uTime, uTear, uBands, uBlue; uniform vec4 uLights[${LIGHTS}]; ${NOISE}
+const FLAME_FRAGMENT = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uHeat; uniform vec2 uSize, uPan, uDepth; uniform float uTime, uTear, uBands; uniform vec4 uLights[${LIGHTS}]; ${NOISE}
 vec3 smoothFlame(float x) { vec3 c = mix(vec3(.28, .012, .004), vec3(.95, .085, .008), smoothstep(.06, .3, x)); c = mix(c, vec3(1., .30, .012), smoothstep(.26, .52, x)); c = mix(c, vec3(1., .66, .10), smoothstep(.5, .85, x)); return mix(c, vec3(1., .97, .74), smoothstep(.85, 1.45, x)); }
 vec3 flatFlame(float x) { const float e = .025; vec3 c = mix(vec3(.09, .01, .02), vec3(.80, .065, .02), smoothstep(.19 - e, .19 + e, x)); c = mix(c, vec3(1., .24, .016), smoothstep(.36 - e, .36 + e, x)); c = mix(c, vec3(1., .58, .06), smoothstep(.62 - e, .62 + e, x)); return mix(c, vec3(1., .93, .55), smoothstep(.98 - e, .98 + e, x)); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }
@@ -44,7 +44,7 @@ void main() {
     a = mix(smoothstep(.05, .27, x), smoothstep(.105, .155, x), uBands); c = mix(smoothFlame(x), flatFlame(x), uBands);
   }
   // Flames cover what is behind them. The light around them only adds.
-  o = vec4(screen(c)*a + vec3(1., .40, .08)*light*(1. - a*.8), a); if (uBlue > .5) o = o.bgra;
+  o = vec4(screen(c)*a + vec3(1., .40, .08)*light*(1. - a*.8), a);
   gl_FragDepth = a > .01 ? clamp((far - .5 + uDepth.x)/uDepth.y, 0., 1.) : 0.;
 }`;
 
@@ -64,8 +64,7 @@ export class Fire {
   private readonly heatScene = new THREE.Scene();
   private readonly right = new THREE.Vector3(1, 0, 0); private readonly up = new THREE.Vector3(0, 1, 0);
 
-  /** blue: what people throw, so that nobody takes it for an enemy's. */
-  constructor(blue = false) {
+  constructor() {
     const square = new THREE.PlaneGeometry(1, 1);
     this.shape.setIndex(square.index); this.shape.setAttribute('position', square.getAttribute('position'));
     const each = (name: string, size: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * size), size); a.setUsage(THREE.DynamicDrawUsage); this.shape.setAttribute(name, a); return a; };
@@ -77,7 +76,7 @@ export class Fire {
     puffs.frustumCulled = false; this.heatScene.add(puffs);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       ...adds, depthTest: true, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
-      uniforms: { uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uTime: { value: 0 }, uTear: { value: LOOK.tear }, uBands: { value: LOOK.bands }, uBlue: { value: blue ? 1 : 0 }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
+      uniforms: { uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uTime: { value: 0 }, uTear: { value: LOOK.tear }, uBands: { value: LOOK.bands }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.visible = false;
     this.mesh.onBeforeRender = (renderer, _, camera) => this.drawHeat(renderer, camera as THREE.OrthographicCamera);

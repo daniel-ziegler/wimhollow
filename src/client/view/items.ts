@@ -94,13 +94,13 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
     ...[0, 2.094, 4.189].map(a => part(new THREE.TorusGeometry(0.06, 0.026, 8, 16), golds[1], Math.sin(a) * 0.075, 0.52 + Math.cos(a) * 0.075)), part(new THREE.CylinderGeometry(0.028, 0.028, 0.34, 8), golds[1], 0, 0.27), part(block(0.12, 0.05, 0.05, 0.01), golds[1], 0.07, 0.12), part(block(0.09, 0.05, 0.05, 0.01), golds[1], 0.055, 0.21),
     part(new THREE.OctahedronGeometry(0.045), corals[2], 0, 0.52, 0.03)]) }),
   spark: () => ({ glow: join([part(put(new THREE.OctahedronGeometry(0.13), [0, 0.32, 0], [0, 0, 0], [0.8, 1.7, 0.8]), golds[2]), part(put(new THREE.OctahedronGeometry(0.12), [0, 0.32, 0], [0, 0.6, 1.571], [0.7, 1.6, 0.7]), corals[3]), part(new THREE.OctahedronGeometry(0.045), corals[2], 0.2, 0.52), part(new THREE.OctahedronGeometry(0.035), golds[1], -0.18, 0.12)]) }),
-  // A drop of gold on a cord, around a blue flame.
+  // A drop of gold on a cord, around a flame.
   fire_pendant: () => ({
     solid: join([
       part(put(new THREE.TorusGeometry(0.17, 0.018, 8, 28), [0, 0.66, 0], [0, 0, 0], [0.8, 1, 1]), woods[1]),
       part(put(new THREE.TorusGeometry(0.15, 0.036, 9, 26), [0, 0.27, 0]), golds[1]), part(put(new THREE.ConeGeometry(0.07, 0.13, 10), [0, 0.45, 0]), golds[1]), part(put(round(0.036), [0, 0.09, 0]), golds[0]),
     ]),
-    glow: join([part(put(new THREE.OctahedronGeometry(0.1), [0, 0.28, 0], [0, 0.4, 0], [0.95, 1.4, 0.7]), 0x3f8fe0), part(put(new THREE.OctahedronGeometry(0.05), [0, 0.26, 0.05], [0, 0.4, 0], [0.9, 1.4, 0.7]), COLORS.teals[3])]),
+    glow: join([part(put(new THREE.OctahedronGeometry(0.1), [0, 0.28, 0], [0, 0.4, 0], [0.95, 1.4, 0.7]), corals[2]), part(put(new THREE.OctahedronGeometry(0.05), [0, 0.26, 0.05], [0, 0.4, 0], [0.9, 1.4, 0.7]), golds[3])]),
   }),
   builders_wand: () => ({
     // A crooked stick that splits at the top to hold a gem.

@@ -1,6 +1,6 @@
-#fireball { --full: 1; position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 17.2rem); width: 4.4rem; height: 4.4rem; padding: 0; border-radius: 50%; display: grid; place-content: center; justify-items: center; background: #3f74b8; color: #fff; font-size: .85rem; line-height: 1.15; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+#fireball { --full: 1; position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 17.2rem); width: 4.4rem; height: 4.4rem; padding: 0; border-radius: 50%; display: grid; place-content: center; justify-items: center; background: #d9742b; color: #fff; font-size: .85rem; line-height: 1.15; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #fireball[hidden] { display: none; }
 #fireball:active { transform: scale(.94); }
-#fireball.waiting { color: #fff3c0; background: conic-gradient(#3f74b8 calc(var(--full) * 1turn), #2a2745 0); }
+#fireball.waiting { color: #fff3c0; background: conic-gradient(#d9742b calc(var(--full) * 1turn), #2a2745 0); }
 #fireball kbd { font: inherit; font-size: .62rem; font-weight: 600; opacity: .85; }
 @media (pointer: coarse) { #fireball { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 17.8rem); } #fireball kbd { display: none; } }
