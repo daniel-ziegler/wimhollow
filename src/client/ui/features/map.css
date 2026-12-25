@@ -1,0 +1,23 @@
+/* A round map in a leather ring, like the strap of the bar. --wide is the map inside the ring. */
+#side #map { --wide: clamp(8.5rem, 17vmin, 11rem); --ink: #1d1830; position: relative; box-sizing: content-box; width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border: 7px solid #8f6a45; border-radius: 50%; outline: 3px solid var(--ink); outline-offset: -1px; background: #1b4d5f; box-shadow: inset 0 0 0 2.5px var(--ink), 0 5px 0 2px rgb(29 24 48 / .42); }
+#side #map:focus-visible { outline-color: #8ff5df; }
+#map::after { content: ""; position: absolute; inset: -4.5px; border: 1.5px dashed #dcb27a; border-radius: inherit; opacity: .8; pointer-events: none; }
+#map canvas { position: absolute; inset: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px); border-radius: inherit; }
+#map kbd { position: absolute; z-index: 1; right: 0; bottom: 0; min-width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 1rem; background: #fbf3dc; color: var(--ink); font: 600 .85rem/1 Fredoka, sans-serif; }
+@media (pointer: coarse) { #map kbd { display: none; } }
+@media (max-width: 740px), (max-height: 500px) { #side #map { --wide: 5.6rem; border-width: 5px; outline-width: 2px; } #map::after { inset: -3.5px; border-width: 1px; } }
+
+/* The big one: in the middle, above the bar, over everything else. */
+#side #map.big { position: fixed; z-index: 2; left: 50%; top: calc(50% - 1.5rem); translate: -50% -50%; width: min(100vw - 2.5rem, 60rem, 145dvh - 16rem); height: min(100dvh - 11rem, 44rem, 125vw); border-radius: 2.4rem; }
+#side #map.big canvas { border-radius: 1.9rem; }
+#map.big kbd { right: .5rem; bottom: .5rem; }
+@media (max-height: 500px) { #side #map.big { top: 50%; width: min(100vw - 2.5rem, 150dvh); height: calc(100dvh - 2.5rem); } }
+/* A raid or the boss is still announced on top of it. */
+#hud:has(#map.big) :is(#waves, #toad-bar, #notice) { z-index: 3; }
+
+/* Friends who are close, but not on the screen. */
+#friends { position: absolute; inset: 0; overflow: hidden; }
+#friends > div { position: absolute; left: 0; top: 0; display: grid; justify-items: center; }
+#friends svg { width: 2.9rem; height: 2.9rem; overflow: visible; }
+#friends path { fill: var(--cloak); stroke: #fff3c0; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 .8px #1d1830) drop-shadow(0 0 .8px #1d1830) drop-shadow(0 1px 0 #1d1830); }
+#friends b { max-width: 6.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .3rem; font: 800 .8rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #fff3c0; -webkit-text-stroke: .22rem #1d1830; paint-order: stroke fill; }

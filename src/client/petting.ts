@@ -1,9 +1,10 @@
 // What this browser knows about the thistlehogs: where they are drawn, and who pets them. The drawing and the screens share it.
+import type { Object3D } from 'three';
 import { HOG } from '../rules/features/hogs';
 import type { Game } from './game';
 
-/** As it is drawn, a moment behind the news. by: who pets it. */
-export interface SeenHog { readonly id: number; x: number; z: number; by: readonly number[] }
+/** As it is drawn, a moment behind the news. by: who pets it. figure: how it is drawn. */
+export interface SeenHog { readonly id: number; x: number; z: number; by: readonly number[]; figure: Object3D }
 
 /** Your own hand moves at once. This long after you ask, the server's word counts, in milliseconds. */
 const TRUST_ME = 900;

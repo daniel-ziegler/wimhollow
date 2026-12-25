@@ -1,8 +1,10 @@
 // A world that runs in this page only: no server, no family code, nothing saved. For trying things quickly.
 import { Adventure, NEW_ADVENTURE } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
+import { giveGoals } from '../rules/features/goals';
 import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
+import { layOut } from '../rules/features/uses-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
@@ -42,6 +44,19 @@ export class Alone {
     arrived = true;
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
+    if (this.adventure && __TRY__.includes('show=uses')) layOut(this.adventure, this.you);
+    if (this.adventure && __TRY__.includes('show=planting')) {
+      // A seed to pick up, a plant to pick and one that still grows, and a workbench.
+      const { x, z } = this.you;
+      this.adventure.add('pickup', x - 1.6, z + 0.6, { item: 'gem_seed' });
+      this.adventure.add('gem_plant', x + 2.2, z - 1.8, { stage: 3 }); this.adventure.add('gem_plant', x + 3.6, z - 0.6, { stage: 1 });
+      this.adventure.add('workbench', x - 1.5, z - 3);
+    }
+    if (this.adventure && __TRY__.includes('show=sparkles')) {
+      giveGoals(this.adventure, this.you);
+      this.adventure.learn('thorn_sword');
+      this.adventure.add('workbench', this.you.x + 1.5, this.you.z - 3);
+    }
     if (__TRY__.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
   }
 

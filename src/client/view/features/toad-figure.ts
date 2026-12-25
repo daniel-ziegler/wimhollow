@@ -175,7 +175,7 @@ const make = () => shapes ??= (({ shell, ...rest }) => ({ shell, ...rest, lies: 
 
 /** Red, so you always see where it is, also behind trees. */
 const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
-const OUTLINE = inkHalo(0xe0322e, 3.4);
+const OUTLINE = inkHalo(0xe0322e, 4.9);
 const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
 /** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
 const fit = (age: number, { lands, lasts }: { lands: number; lasts: number }, blow: number, end: number) => age < lands ? (age / lands) * blow : blow + ((age - lands) / (lasts - lands)) * (end - blow);

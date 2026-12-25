@@ -5,7 +5,9 @@ import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
 /** The width of an ink line, in points of the screen. It stays the same however far you zoom. */
-const LINE = 1.25;
+const LINE = 0.875;
+/** The color of the ink line around something: its own color, darkened toward ink. */
+export const LINE_GLSL = /* glsl */`vec3 lineOf(vec3 ink, vec3 color) { return mix(ink, color*.29, .67); }`;
 
 const sunny = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1);
 sunny.needsUpdate = true;
@@ -76,7 +78,7 @@ export const showLines = (shown: boolean) => { for (const paint of lines) paint.
 /** The back of each part, a little bigger, in its own color darkened toward ink. */
 export const inkLine = (extra?: THREE.ShaderMaterialParameters) => { const paint = make(/* glsl */`in vec3 color, aOut; out vec3 vColor;
 void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*step(.1, dot(aOut, aOut)); gl_Position = projectionMatrix*viewMatrix*w; }`,
-/* glsl */`in vec3 vColor; void main() { o = vec4(screen(mix(uInk, vColor*.22, .45)*uTint), 1.); }`, { side: THREE.BackSide, ...extra }); lines.push(paint); return paint; };
+/* glsl */`in vec3 vColor; ${LINE_GLSL} void main() { o = vec4(screen(lineOf(uInk, vColor)*uTint), 1.); }`, { side: THREE.BackSide, ...extra }); lines.push(paint); return paint; };
 /** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
 export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3) => {
   const paint = make(/* glsl */`out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
@@ -132,13 +134,22 @@ export class Batch {
   /** Which copies were drawn last, by their number. */
   private shown: number[] = [];
   private moved = false;
-  constructor(private readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false) {}
+  /** Which thing each copy is, if they are things. */
+  private ids: readonly number[] = [];
+  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false) {}
 
-  place(places: readonly THREE.Matrix4[]) {
+  /** ids: the numbers of the things that these are, in the same order, so that the one you can use gets its white line. */
+  place(places: readonly THREE.Matrix4[], ids: readonly number[] = []) {
+    this.ids = ids;
     if (this.all.length < places.length * 16) this.grow(Math.max(16, places.length * 2));
     places.forEach((m, i) => m.toArray(this.all, i * 16));
     this.count = places.length;
     this.moved = true;
+  }
+  /** Where the copy that is this thing stands, or null. It is only good until the next call. */
+  placeOf(thing: number): THREE.Matrix4 | null {
+    const i = this.ids.indexOf(thing);
+    return i < 0 ? null : OWN.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld);
   }
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
@@ -175,10 +186,10 @@ export class Batch {
     for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0; }
   }
 }
-const PLACE = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();
-/** Call before each picture, once everything is in its place. */
-export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera) {
+const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();
+/** Call before each picture, once everything is in its place. `each` gets every batch that isn't hidden. */
+export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera, each: (batch: Batch) => void) {
   const { x, y, z } = SKY.uToSun.value;
   const frame: Frame = { toScreen: TO_SCREEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), across: (camera.right - camera.left) / 2, up: (camera.top - camera.bottom) / 2, shadeX: x / y, shadeZ: z / y };
-  scene.traverseVisible(o => { if (o instanceof Copies) o.batch.cull(frame); });
+  scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } });
 }

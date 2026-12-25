@@ -1,27 +1,28 @@
 import { isItemId, itemInfo } from '../../rules/items';
 import { thingInfo, useWord, type Thing } from '../../rules/things';
 
-/** The Use button. It shows while you stand next to something that can be used. */
-export class UseButton {
-  private readonly button = document.createElement('button');
-  private readonly label = document.createElement('span');
-  constructor(use: () => void) {
-    this.button.id = 'use'; this.button.type = 'button'; this.button.hidden = true;
-    // The key that adventuring.ts listens for. style.css hides it where there is no keyboard.
-    const key = document.createElement('kbd');
-    key.textContent = 'E'; key.ariaHidden = 'true'; this.button.setAttribute('aria-keyshortcuts', 'E');
-    this.button.append(key, this.label);
-    this.button.addEventListener('click', () => { use(); this.button.blur(); });
-    document.getElementById('hud')!.append(this.button);
-  }
-  /** text: what it does now, or null to hide it. */
-  show(text: string | null) {
-    this.button.hidden = text === null;
-    if (text !== null && this.label.textContent !== text) this.label.textContent = text;
-  }
+/** What E would do, in one word, and what to. Only screen readers hear the name, because the button is right over the thing. */
+export interface Use { word: string; name: string }
+
+/** A button over something in the world, with a tip that points down at it. Its look is .over in style.css. */
+export function overButton(use: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'over'; button.hidden = true;
+  button.addEventListener('click', () => { button.blur(); use(); });
+  // Under everything else on the screen.
+  document.getElementById('hud')!.prepend(button);
+  return button;
 }
+export function label(button: HTMLButtonElement, { word, name }: Use) {
+  const text = `${word}: ${name}`;
+  if (button.ariaLabel === text) return;
+  // The key that adventuring.ts listens for. style.css hides it where there is no keyboard.
+  button.innerHTML = '<kbd aria-hidden="true">E</kbd>'; button.append(word);
+  button.ariaLabel = text; button.setAttribute('aria-keyshortcuts', 'E');
+}
+
 /** What the button says for a thing. */
-export function useText(thing: Thing): string {
+export function useOf(thing: Thing): Use {
   const { item, count } = thing.state, many = thing.kind === 'loot' && Number(count) > 1 ? `${count} × ` : '';
-  return `${useWord(thing)}: ${many}${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}`;
+  return { word: useWord(thing) ?? '', name: `${many}${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}` };
 }

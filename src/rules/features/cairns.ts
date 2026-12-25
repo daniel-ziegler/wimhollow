@@ -4,7 +4,7 @@ import { placesIn, type Spot } from '../hollow';
 import type { WorldMap } from '../map';
 import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
-import { after, allowed, isWon, MOST_MOVES, movesText, readMoves, STEPS, type Move } from './cairn-stones';
+import { after, allowed, DEAL, isWon, MOST_MOVES, movesText, readMoves, STEPS, type Move } from './cairn-stones';
 import type { Feature } from './feature';
 
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
@@ -49,8 +49,10 @@ export const cairns: Feature = {
     const middle = cairnsSpot(adventure.land.map), built = cairnsIn(adventure);
     // Finished before it taught anything.
     if (built?.state.solved) adventure.learn('thorn_sword');
+    // The last step has other stones than when these moves were made. Solved stays solved.
+    if (built && built.state.deal !== DEAL) adventure.change(built, built.state.step === STEPS.length - 1 && !built.state.solved ? { moves: '', deal: DEAL } : { deal: DEAL });
     if (built || !middle) return;
-    adventure.add('cairns', middle.x, middle.z);
+    adventure.add('cairns', middle.x, middle.z, { deal: DEAL });
     laySlabs(adventure, middle, 0);
     for (let across = -4; across <= 4; across++) for (let down = -4; down <= 2; down++) {
       const { x, z } = beside(middle, across, down);

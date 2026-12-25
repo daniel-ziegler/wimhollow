@@ -92,11 +92,12 @@ function live(game: Game): Scene {
       if ('found' in heard) for (const id of heard.found) found.set(id, now);
     },
     frame(now) {
-      const boxes: THREE.Matrix4[] = [], floating: THREE.Matrix4[] = [];
+      const boxes: THREE.Matrix4[] = [], ids: number[] = [], floating: THREE.Matrix4[] = [];
       missing.fade(0);
       for (const { id, kind, x, z, state } of game.land.things.values()) {
         if (kind !== 'chest' || state.lock !== 'key') continue;
         const t = now - (tried.get(id) ?? -1e9), shake = t < RATTLE_MS ? Math.sin(t / 22) * (1 - t / RATTLE_MS) : 0;
+        ids.push(id);
         boxes.push(place(x + shake * 0.035, Math.abs(shake) * 0.03, z, Number(state.turn ?? 0) * Math.PI / 2, 1, shake * 0.05));
         if (t >= HINT_MS) continue;
         // It only fades in and out, and shakes with the chest. Nothing rises out of it, or it would look like something you were given.
@@ -111,7 +112,7 @@ function live(game: Game): Scene {
         if (t >= FOUND_MS || !at) { found.delete(id); continue; }
         floating.push(place(at.x, 1.85 + pop(t / 500) * 0.25 + Math.sin(now / 300) * 0.03, at.z, FACING_YOU + Math.PI * 2 * (1 - clamp(t / 900)) ** 2, 1.1 * shown(t, FOUND_MS)));
       }
-      for (const b of locked) b.place(boxes);
+      for (const b of locked) b.place(boxes, ids);
       for (const b of keys) b.place(floating);
     },
   };

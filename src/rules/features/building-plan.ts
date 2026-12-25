@@ -3,15 +3,18 @@ import { REACH } from '../config';
 import type { Items } from '../items';
 import type { Land } from '../land';
 import { CAIRNS_REACH } from './cairns';
+import { hides } from './gathering';
 import { GARDENS, reachOf } from './puzzle-board';
 import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../spots';
 import { nearestOn, solidRadius, type Thing } from '../things';
 
-export const PIECES = ['wall', 'floor', 'door'] as const;
+export const PIECES = ['wall', 'floor', 'door', 'storage_chest'] as const;
 export type Piece = (typeof PIECES)[number];
 export const isPiece = (value: unknown): value is Piece => (PIECES as readonly unknown[]).includes(value);
-/** For any piece. Taking one back returns it. */
-export const COST: Items = { branch: 1 };
+/** Taking a piece back returns this. */
+export const costOf = (piece: Piece): Items => ({ branch: piece === 'storage_chest' ? 4 : 1 });
+/** Where a piece goes: walls and doors on the nearest edge, floors and chests in the middle of the tile. */
+export const placeFor = (piece: Piece, x: number, z: number): Place => placeOf(piece === 'storage_chest' ? 'floor' : piece, x, z);
 
 /** A puzzle and its chest need their ground, the Wartlock needs its own, and new people need a way out of the start. */
 const GARDEN_ROOM = 1.2, START_ROOM = 1.5;
@@ -25,19 +28,21 @@ export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x -
 
 /** Null if there is no room. This doesn't look at who asks, or what they carry. */
 export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: number, z: number): Plan | null {
-  const place = placeOf(piece, x, z), there = piece === 'door' ? pieceAt(land, 'edge', place) : undefined;
+  const place = placeFor(piece, x, z), there = piece === 'door' ? pieceAt(land, 'edge', place) : undefined;
   if (there?.kind === 'wall') return { ...place, instead: there };
-  const spot = spotFor(land, people, piece, x, z);
+  const spot = spotFor(land, people, piece, place.x, place.z);
   if (!spot) return null;
-  const { spawn, boss } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
+  const { spawn, boss, arena } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
   if (piece !== 'floor' && Math.hypot(spawn.x - spot.x, spawn.z - spot.z) < START_ROOM) return null;
-  if (boss && Math.hypot(boss.x - spot.x, boss.z - spot.z) < boss.radius + 0.5) return null;
+  for (const open of [boss, arena]) if (open && Math.hypot(open.x - spot.x, open.z - spot.z) < open.radius + 0.5) return null;
+  // Under a treetop nobody would find it again.
+  if (piece === 'storage_chest' && land.map.scenery.some(s => !land.felled.has(s.id) && hides(s, spot.x, spot.z))) return null;
   for (const t of land.things.values()) {
     const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board);
     if (garden && Math.hypot(t.x - spot.x, t.z - spot.z) < reachOf(garden) + GARDEN_ROOM) return null;
     if (t.kind === 'cairns' && Math.hypot(t.x - spot.x, t.z - spot.z) < CAIRNS_REACH) return null;
     if (t.kind !== 'pickup' && t.kind !== 'loot' && t.kind !== 'gem_plant') continue;
-    if (piece === 'floor' ? Math.floor(t.x) === Math.floor(x) && Math.floor(t.z) === Math.floor(z) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM) return null;
+    if (piece === 'floor' ? Math.floor(t.x) === Math.floor(x) && Math.floor(t.z) === Math.floor(z) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM + (piece === 'storage_chest' ? solidRadius(stands) : 0)) return null;
   }
   return spot;
 }

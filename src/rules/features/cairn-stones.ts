@@ -13,8 +13,10 @@ export interface Step { marks: number; sizes: number; spots: readonly (readonly 
 export const STEPS: readonly Step[] = [
   { marks: 1, sizes: 3, spots: [[1, 3], [2], []] },
   { marks: 2, sizes: 3, spots: [[2, 11], [1, 13], [12, 3]] },
-  { marks: 3, sizes: 4, spots: [[3, 22, 13], [1, 24, 21], [12, 4, 11], [23, 2, 14]] },
+  { marks: 3, sizes: 4, spots: [[2, 14, 21], [3, 12, 1], [4, 11, 23], [13, 22, 24]] },
 ];
+/** Raise this when the last step gets other stones. Saved worlds that are in the middle of it then start that step over. */
+export const DEAL = 1;
 
 export const markOf = (stone: number) => Math.floor(stone / 10);
 export const sizeOf = (stone: number) => stone % 10;

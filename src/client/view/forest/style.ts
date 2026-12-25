@@ -4,7 +4,7 @@ import { LIGHT } from '../palette';
 
 export const STYLE = {
   /** Fine lines around leaves and petals. 0 is none, 1 is full. leafLine and petalLine are what they multiply the color by. */
-  outline: 1, leafLine: [0.17, 0.27, 0.34], petalLine: [0.3, 0.2, 0.34],
+  outline: 1, leafLine: [0.33, 0.42, 0.46], petalLine: [0.46, 0.36, 0.48],
   /** What sunlight and shade multiply colors by. */
   sun: LIGHT.sun, shade: LIGHT.shade,
   /** Grass in broad patches: most of it, sunny, cool, and the darkest. blades is how clearly single blades show in between. */

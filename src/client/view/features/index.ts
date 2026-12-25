@@ -10,10 +10,12 @@ import { crafting } from './crafting';
 import { dash } from './dash';
 import { fireball } from './fireball';
 import { gathering } from './gathering';
+import { goals } from './goals';
 import { hogs } from './hogs';
 import { hollow } from './hollow';
 import { honey } from './honey';
 import { mist } from './mist';
+import { placing } from './placing';
 import { plants } from './plants';
 import { puzzle } from './puzzle';
 import { ruin } from './ruin';
@@ -23,7 +25,7 @@ import { testing } from './testing';
 import { toad } from './toad';
 import { waves } from './waves';
 
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, chest, gathering, plants, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, ruin, mist, bag, toad, fireball, bellstilt, testing };
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, chest, gathering, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, ruin, mist, bag, toad, fireball, bellstilt, goals, testing };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
   ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...testing.shapes,

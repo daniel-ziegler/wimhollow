@@ -1,6 +1,6 @@
-// The builder's wand: hold it from the bar, choose a wall, floor or door, and press the ground. There is no text.
+// The builder's wand: hold it from the bar, choose a wall, floor, door or storage chest, and press the ground. There is no text.
 // A mouse draws a row of walls or floors while you hold it, and its right button takes one back. On a touch screen each tap is one piece, and holding still walks.
-import { COST, inReach, PIECES, planFor } from '../../../rules/features/building-plan';
+import { costOf, inReach, PIECES, placeFor, planFor } from '../../../rules/features/building-plan';
 import { holds } from '../../../rules/items';
 import { edgeAt, pieceAt, placeOf } from '../../../rules/spots';
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
@@ -11,7 +11,7 @@ import type { StartScreen } from './screen';
 
 interface Spot { x: number; z: number }
 const TOOLS: readonly WandTool[] = [...PIECES, 'take'];
-const NAMES: Record<WandTool, string> = { wall: 'Wall', floor: 'Floor', door: 'Door', take: 'Take back' };
+const NAMES: Record<WandTool, string> = { wall: 'Wall', floor: 'Floor', door: 'Door', storage_chest: 'Storage chest', take: 'Take back' };
 /** The view looks down at 40 degrees, so a point this high hides the ground this many tiles behind it. */
 const LEAN = 1 / Math.tan((40 * Math.PI) / 180), WALL_TOP = 1.3;
 const CORNER = 0.42; // how near the mouse must come to a corner for a wall to go there
@@ -27,7 +27,7 @@ export const building: StartScreen = app => {
   };
   const bar = document.createElement('div'), row = document.createElement('div');
   bar.id = 'build'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'What to build');
-  const buttons = TOOLS.map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); if (tool !== 'take') b.dataset.piece = tool; row.append(b); return b; });
+  const buttons = TOOLS.map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); row.append(b); return b; });
   bar.innerHTML = TWIGS; bar.append(row);
   hud.append(bar);
   const next = () => TOOLS[(TOOLS.indexOf(wand.tool) + 1) % TOOLS.length]!;
@@ -44,7 +44,7 @@ export const building: StartScreen = app => {
     document.body.classList.toggle('building', wand.out);
     buttons.forEach((b, i) => { b.setAttribute('aria-pressed', String(TOOLS[i] === wand.tool)); b.classList.toggle('next', TOOLS[i] === next()); });
     const { branch = 0 } = app.game.bag;
-    bar.classList.toggle('bare', !holds(app.game.bag, COST));
+    buttons.forEach((b, i) => { const tool = TOOLS[i]!; b.classList.toggle('poor', tool !== 'take' && !holds(app.game.bag, costOf(tool))); });
     bar.querySelectorAll('#twigs g').forEach((twig, i) => twig.classList.toggle('none', i >= branch));
   };
   /** At a fence puzzle the hand draws the fence, so the wand stays away. */
@@ -65,6 +65,8 @@ export const building: StartScreen = app => {
     }
     return undefined;
   };
+  /** The chest that is drawn at a point. It is about half a tile high. */
+  const chestNear = (at: Spot): Thing | undefined => [...app.game.land.things.values()].find(t => t.kind === 'storage_chest' && Math.hypot(t.x - at.x, t.z - at.z) < 0.6);
   /** The piece that is drawn at a point of the screen, if `at` is the ground under that point. Walls stand in front of the ground behind them. */
   const pieceUnder = (at: Spot): Thing | undefined => {
     const a = app.ground(0, 0), b = app.ground(0, 10), long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
@@ -72,15 +74,15 @@ export const building: StartScreen = app => {
       const back = (up * LEAN) / long, wall = wallNear({ x: at.x + (b.x - a.x) * back, z: at.z + (b.z - a.z) * back }, 0.13);
       if (wall) return wall;
     }
-    return wallNear(at, 0.25) ?? pieceAt(app.game.land, 'floor', placeOf('floor', at.x, at.z));
+    return wallNear(at, 0.25) ?? chestNear(at) ?? pieceAt(app.game.land, 'floor', placeOf('floor', at.x, at.z));
   };
   const aimAt = (at: Spot, tool = wand.tool): Aim | null => {
     const { land, position, bag } = app.game;
     if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) ? { take: thing } : null; }
-    const under = tool === 'door' ? pieceUnder(at) : undefined, { x, z } = under && under.kind !== 'floor' ? under : at, place = placeOf(tool, x, z);
+    const under = tool === 'door' ? pieceUnder(at) : undefined, { x, z } = under && under.kind !== 'floor' ? under : at, place = placeFor(tool, x, z);
     if (!inReach(position, place)) return null;
-    const plan = planFor(land, people(), tool, x, z), done = pieceAt(land, tool === 'floor' ? 'floor' : 'edge', place)?.kind === tool;
-    return { build: tool, plan: plan ?? place, allowed: plan !== null && (plan.instead !== undefined || holds(bag, COST)), done };
+    const plan = planFor(land, people(), tool, x, z), done = tool === 'storage_chest' ? chestNear(place) !== undefined : pieceAt(land, tool === 'floor' ? 'floor' : 'edge', place)?.kind === tool;
+    return { build: tool, plan: plan ?? place, allowed: plan !== null && (plan.instead !== undefined || holds(bag, costOf(tool))), done };
   };
   /** Does it. Returns whether it could. */
   const act = (aim: Aim): boolean => {

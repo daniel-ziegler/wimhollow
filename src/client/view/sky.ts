@@ -36,7 +36,7 @@ export interface Lamp { x: number; y: number; z: number; wide: number; color: Th
 /** A light fades out over this many times its `wide`. */
 export const FADE = 1.3;
 export const MOST_LAMPS = 28, MOST_MOONS = 4;
-export const LAMPLIGHT = { gold: [1.45, 0.86, 0.38], person: [0.95, 0.62, 0.36], blue: [0.42, 0.85, 1.35], mint: [0.4, 1.25, 0.95], pink: [1.35, 0.5, 0.9], rose: [1.25, 0.55, 0.62], violet: [0.95, 0.5, 1.4] } as const satisfies Record<string, Three>;
+export const LAMPLIGHT = { gold: [1.45, 0.86, 0.38], person: [0.95, 0.62, 0.36], blue: [0.42, 0.85, 1.35], mint: [0.4, 1.25, 0.95], pink: [1.35, 0.5, 0.9], rose: [1.25, 0.55, 0.62], violet: [0.95, 0.5, 1.4], pale: [0.92, 0.88, 0.66] } as const satisfies Record<string, Three>;
 
 const EARLY = new THREE.Vector3(...LIGHT.from).normalize();
 /** Where the light comes from at dusk and at night. The shadows of trees at that time come from here too, see forest.ts. */

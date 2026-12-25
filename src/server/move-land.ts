@@ -11,7 +11,7 @@ import type { Database, Save } from './save';
 import type { WildSave } from './wild-save';
 
 /** Which land may follow which. The new one has to keep the numbers of every tree, bush and rock that it shares with the old one. */
-const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4', 'forest-5', 'forest-6'], 'forest-2': ['forest-3', 'forest-4', 'forest-5', 'forest-6'], 'forest-3': ['forest-4', 'forest-5', 'forest-6'], 'forest-4': ['forest-5', 'forest-6'], 'forest-5': ['forest-6'] };
+const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7'], 'forest-2': ['forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7'], 'forest-3': ['forest-4', 'forest-5', 'forest-6', 'forest-7'], 'forest-4': ['forest-5', 'forest-6', 'forest-7'], 'forest-5': ['forest-6', 'forest-7'], 'forest-6': ['forest-7'] };
 const AROUND = 1.2; // tiles kept free of trees and bushes around what people built
 
 /** What belongs to the Hollow itself: the cairn puzzle, the chest that needs the key, and glowcaps that grow there. */

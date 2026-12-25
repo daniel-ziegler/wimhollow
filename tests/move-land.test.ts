@@ -161,4 +161,24 @@ describe('moving a saved world to the land with the Hollow', () => {
     expect(caps.length).toBeGreaterThan(was.length + 8);
     expect(new Set(caps.map(c => `${c.x},${c.z}`)).size).toBe(caps.length);
   });
+  it("opens up the Wartlock's arena without moving or losing anything", () => {
+    const { save, adventure, wild } = start('forest-6'), before = LANDS['forest-6'](), map = LANDS['forest-7'](), arena = map.arena!, stays = new Map(map.scenery.map(s => [s.id, s]));
+    const gone = before.scenery.filter(s => !stays.has(s.id)), known = new Set(before.scenery.map(s => s.id));
+    expect(gone.length).toBeGreaterThan(4); expect(gone.length).toBeLessThan(12);
+    for (const s of map.scenery) expect(known.has(s.id)).toBe(true);
+    expect(map.tiles).toEqual(before.tiles);
+    const x = Math.floor(arena.x), z = Math.floor(arena.z);
+    save.addObject({ id: 1, kind: 'crate', x, z, by: 'Ada' }, now);
+    adventure.thing({ id: 7001, kind: 'wall', x: x + 2.5, z: z + 1, state: { turn: 0 } });
+    adventure.thing({ id: 7002, kind: 'workbench', x: x - 1.4, z: z + 0.6, state: {} });
+    adventure.thing({ id: 7003, kind: 'loot', x: x + 0.3, z: z + 3.2, state: { item: 'branch', count: 2, placed: true } });
+    adventure.bag('ada', 'branch', 7);
+    // One tree that somebody felled and that is gone now, and one that stays.
+    const kept = map.scenery.find(s => s.kind === 'hollowtree')!;
+    wild.fell(gone.find(s => s.kind === 'hollowtree')!.id); wild.fell(kept.id);
+    const was = everything(), after = start('forest-7'), is = everything();
+    expect(after.wild.land).toBe('forest-7');
+    for (const table of ['players', 'objects', 'adventure_things', 'adventure_bags', 'adventure_recipes', 'adventure_notes', 'wild_felled', 'wild_cleared']) expect(is[table]).toEqual(was[table]);
+    expect(welcome(after.room, 'Ada').adventure!.things.map(t => t.id)).toEqual(expect.arrayContaining([7001, 7002, 7003]));
+  });
 });
