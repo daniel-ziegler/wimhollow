@@ -33,9 +33,9 @@ export const WEAPONS = {
     { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.1 },
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
-  thorn_sword: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 2.2, moves: [
-    { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.1, pull: 0.15 },
-    { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.1, pull: 0.15 },
+  thorn_sword: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 2.6, moves: [
+    { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.6, pull: 0.15 },
+    { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.7, pull: 0.15 },
     { time: 760, contact: 410, damage: 12, stagger: 20, push: 5.25, pull: 0.25, reach: 1.75, charges: true },
   ] },
 } as const satisfies Record<string, Weapon>;
