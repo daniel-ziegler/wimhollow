@@ -26,8 +26,8 @@ export interface ThingInfo {
  * A `turn` in the state turns it by that many quarter turns. Never rename a kind, because saves hold it.
  */
 export const THINGS = {
-  /** lock says what keeps it shut, such as 'garden'. recipe is what it teaches, if anything. */
-  chest: { name: 'Chest', radius: 0.45, state: { open: false, lock: '', recipe: '' }, use: s => (s.open || s.lock ? null : 'Open') },
+  /** lock says what keeps it shut, such as 'garden'. With 'key' people can try it, and it opens for whoever has one. recipe is what it teaches, if anything. */
+  chest: { name: 'Chest', radius: 0.45, state: { open: false, lock: '', recipe: '' }, use: s => (s.open || (s.lock && s.lock !== 'key') ? null : 'Open') },
   /** A fence puzzle, see features/puzzle.ts. board says which, and fence lists the corners it has reached. */
   garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
