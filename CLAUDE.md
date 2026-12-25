@@ -66,6 +66,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Feature | Rules (`src/rules/features/`) | Drawing (`src/client/view/features/`) | Screens (`src/client/ui/features/`) |
 | --- | --- | --- | --- |
 | The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
+| The cairns, a second puzzle | `cairns.ts`, `cairn-stones.ts` | `cairns.ts` | `cairns.ts` |
 | Chests, the key | `chest.ts` | `chest.ts` | |
 | Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | |
 | Growing gem plants | `plants.ts` | `plants.ts` | |
@@ -132,6 +133,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 ## Common changes
 
 - **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens in the order they are solved: a small one beside the road, a small one on a path into the forest, and the one with the chest in a clearing. The path, the clearings and the brambles around them are in `grove.ts` there, and solving a garden opens the brambles behind it. Raise `PLANTED` when brambles should stand elsewhere in saved worlds too. Moving one there moves it in saved worlds too, and imps keep away from all of them. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. To let someone new try them, press "Reset the fence puzzle" twice in the test tools (`?dev`). Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches. The lock `key` opens for whoever has a `chest_key`. That chest stands where the land says with `keyChest` (`WorldMap` in `rules/map.ts`), and a land without one has no such chest.
+- **Other stones for the cairn puzzle**, which stands in the Hollow at `PLACES.cairns`**:** change `STEPS` in `rules/features/cairn-stones.ts`. `tests/cairns.test.ts` solves each step and says how many moves it takes. Finishing the last one sets `solved` on the `cairns` thing, and opens nothing yet. "Reset the cairn puzzle" in the test tools (`?dev`) starts it over.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself under **Chop and decorate**, with `?dev`.

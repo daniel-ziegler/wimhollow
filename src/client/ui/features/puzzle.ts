@@ -70,6 +70,7 @@ export const puzzle: StartScreen = app => {
       const { x, z } = app.game.position;
       const found = app.game.me && all.find(({ fencing, garden, leaveAt }) => thingOf(garden) && fencing.open && (!fencing.solved || now < leaveAt)
         && Math.hypot(x - garden.x, z - garden.z) < reachOf(garden) + (fencing === here ? GO : COME));
+      if (!found && !here) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
       if (found?.fencing !== here) { if (finger !== null) release(); here = found?.fencing ?? null; }
       document.body.classList.toggle('at-garden', here !== null);
       app.look(found?.view ?? null);

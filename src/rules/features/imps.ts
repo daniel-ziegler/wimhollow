@@ -4,6 +4,7 @@ import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
 import type { Player } from '../world';
+import { CAIRNS_REACH } from './cairns';
 import { GARDENS, reachOf } from './puzzle-board';
 
 /** From the combat prototype. Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -84,8 +85,9 @@ export function gardenAt(gardens: readonly GardenSpot[], at: { x: number; z: num
   const gap = Math.min(...gardens.map(g => far(g, at) - g.reach));
   return gap < GARDEN_EDGE ? 'in' : gap < GARDEN_PEACE ? 'by' : null;
 }
+/** The cairn puzzle counts as a garden too. */
 export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
-  [...things].flatMap(t => { const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : []; });
+  [...things].flatMap(t => { const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
 const KEEP_TRAIL = 700;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
@@ -142,7 +144,7 @@ export class Imps {
 
   /** Finds the gardens again. Call it before step(). */
   look() {
-    this.gardens = gardensIn(this.adventure.thingsOf('garden'));
+    this.gardens = gardensIn(this.adventure.things.values());
   }
 
   step() {
