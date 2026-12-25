@@ -34,17 +34,17 @@ void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), fo
   // Long strands along the way it runs, which part around rocks and join again below them.
   float bend = (ns(vec2(t*1.3, m*.5 + 3.)) - .5)*.12, a = ns(vec2((t + bend)*6., run*.7)), b = ns(vec2((t + bend)*13., run*1.1 + 20.)), strand = a*.6 + b*.4;
   float shallow = .27 + (ns(vec2(m*1.1, side + 9.)) - .5)*.16;
-  vec3 calm = mix(uShallow, uMiddle, over(edge, shallow)); calm = mix(calm, uMiddle*.86, over(edge, shallow + .34));
+  vec3 calm = mix(uShallow, uMiddle, over(edge, shallow)); calm = mix(calm, uMiddle*.82, over(edge, shallow + .2));
   // Open water is smooth: broad, soft changes of tone that drift along, and now and then a small glint.
   float swell = ns(vec2((t + bend)*3.6, run*.9))*.65 + ns(vec2((t + bend)*8., run*1.9 + 50.))*.35; calm = mix(calm, mix(uMiddle, uShallow, .55), over(swell, .6)); calm = mix(calm, uShallow, over(swell, .72)*.8);
   calm = mix(calm, uMiddle*.86, vRock.w*over(vRock.w + (a - .5)*.5, .5));
   // Falling water is a clear sheet that only opens up in a few places.
-  vec3 fall = mix(uMiddle*1.02, mix(uMiddle, uShallow, .6), over(strand, .4)); fall = mix(fall, uShallow*1.05, over(strand, .56 - uPale)); fall = mix(fall, uGlint, over(strand, .73 - uPale));
+  vec3 fall = mix(uMiddle*.9, mix(uMiddle, uShallow, .6), over(strand, .46)); fall = mix(fall, uShallow*1.05, over(strand, .61 - uPale)); fall = mix(fall, uGlint, over(strand, .73 - uPale));
   float falls = over(steep + (b - .5)*.3, .38); vec3 color = mix(calm, fall, falls);
   // The shadow of the bank, and beside it a thin line of light that breaks up as the water passes.
   float lap = abs(edge - .15 - .012*sin(m*5. - uTime*2.)); color = mix(color, uGlint, (1. - over(lap, .016))*over(ns(vec2(run*1.7, side)), .36)); color = mix(color, uDeep*.8, (1. - over(edge, .085))*(1. - falls)); color = mix(color, uGlint, (1. - over(edge + (b - .5)*.08, .085))*falls);
   // White only where the water hits something: a ledge, the pond, or the side of a rock that it runs into.
-  float churn = (ns(vec2(t*8., run*3.6)) - .5)*.62 + (ns(vec2(t*19. + uTime*.8, run*8.)) - .5)*.3, f = foam + (churn + (strand - .5)*.3)*smoothstep(.02, .3, foam); color = mix(color, uGlint, over(f, .36)); color = mix(color, uWhite, over(f, .54));
+  float churn = (ns(vec2(t*8., run*2.3)) - .5)*.72 + (ns(vec2(t*19. + uTime*.8, run*8.)) - .5)*.3, f = foam + (churn + (strand - .5)*.3)*smoothstep(.02, .3, foam); color = mix(color, uGlint, over(f, .36)); color = mix(color, uWhite, over(f, .54));
   // Against a rock it piles up in a cushion that swells and sinks. Along the sides only a thin line is left.
   float beat = .8 + .2*sin(uTime*3.1 + t*9.) + churn*.5, hit = vRock.y, wide = mix(.03, .25, hit)*beat; color = mix(color, uGlint, 1. - over(vRock.x, wide)); color = mix(color, uWhite, (1. - over(vRock.x, wide*.66))*step(.12, hit));
   // What it sheds trails off both sides, breaks up and closes behind the rock.
@@ -64,7 +64,7 @@ export function stream({ points, at, un, ground, rocks, wide = 40, pull = 13 , s
       if (y === null) y = floor; else { const free = y - falls[j] * step; falls[j] += pull * step;
         if (free <= floor) { const slope = Math.max(0, (y - floor) / Math.max(step, 1e-4)); if (falls[j] > soft && slope < 1.3) { fresh[j] = Math.min(1, falls[j] / (soft * 2.5)); if (y > .2 && fresh[j] > .45 && p.z - Math.abs(t) > .16) hits.push({ o: i * n + j, x: q.x, y: floor, z: q.z, hard: fresh[j] }); } falls[j] = Math.min(falls[j], Math.min(slope, 1.1)); along[j] += Math.hypot(step, y - floor); y = Math.min(floor, y + step * lift); } else { along[j] += Math.hypot(step, y - free); y = free; } }
       time[j] += Math.hypot(step, (ys[j] ?? y) - y) / (.85 + Math.min(2.6, 1.3 * Math.max(0, (ys[j] ?? y) - y) / Math.max(step, .01)));
-      foam = fresh[j]; fresh[j] = Math.max(0, fresh[j] - step * 3.2);
+      foam = fresh[j]; fresh[j] = Math.max(0, fresh[j] - step * 1.9);
       if (y < .05 && i > 5) { if (past[j] === 0) landed.push({ x: q.x, z: q.z, hard: Math.min(1, .35 + foam) }); past[j] += step; }
       const drop = ys[j] === null ? 0 : (ys[j] - y) / Math.max(step, .01); ys[j] = y; last[j] = q;
       pos.push(q.x, y, q.z); 
@@ -81,7 +81,7 @@ export function stream({ points, at, un, ground, rocks, wide = 40, pull = 13 , s
   for (let turn = 0; turn < 260; turn++) for (let i = 0; i <= rows; i++) { const c = (2 * line[i].z / wide / .045) ** 2; for (let j = 1; j < wide; j++) { const o = i * n + j; if (fixed[o]) continue; const up = share[i ? o - n : o], down = share[i < rows ? o + n : o]; share[o] += 1.7 * ((share[o - 1] + share[o + 1] + c * (up + down)) / (2 + 2 * c) - share[o]); } }
   // Foam trails from both sides of a rock and meets behind it. In between lies sheltered water.
   const step = long / rows; for (const s of shape) { if (s.to < 0 || s.right - s.left < 3) continue; const mid = (s.left + s.right) / 2, start_ = Math.round((s.from + s.to) / 2);
-    for (let i = start_; i <= rows; i++) { const cell = 2 * line[i].z / wide, half = (s.right - s.left) / 2 * cell, reach = half * 2.6, gone = (i - s.to) * step / reach; if (gone > 2) break;
+    for (let i = start_; i <= rows; i++) { const cell = 2 * line[i].z / wide, half = (s.right - s.left) / 2 * cell, reach = half * 3.1, gone = (i - s.to) * step / reach; if (gone > 2) break;
       for (let j = 0; j < n; j++) { const o = (i * n + j) * 4, across = Math.abs(j - mid) * cell, rim = half * Math.sqrt(Math.max(0, 1 - Math.max(0, gone))) + .03, band = .05 + .05 * Math.max(0, Math.min(1, gone)), fade = Math.max(0, gone < 0 ? .55 : .85 - gone * .43);
         stones[o + 2] = Math.max(stones[o + 2], fade * Math.exp(-(((across - rim) / band) ** 2))); if (gone > 0 && gone < 1) stones[o + 3] = Math.max(stones[o + 3], Math.min(1, Math.max(0, (rim - across) / .1)) * (1 - gone * .5)); } } }
   // Only where it lands on something level does it turn white. Down a slope it just slides on.
@@ -130,7 +130,7 @@ void main() { if (vTilt > .06) discard; vec2 p = vAt.xz; float shore = texture(u
 /** Foam that wells up in lumps where water lands, and drops that jump out of it. Each lump and drop lives a moment and then begins again. */
 export function splash({ landed, hits, away }) {
   const spots = [], every = (list, n, big) => { for (let i = 0; i < n && list.length; i++) { const l = list[Math.floor((i + chance(i, 1)) / n * list.length)]; spots.push([l.x, l.y ?? .02, l.z, big * (.55 + .75 * chance(i, 2)) * (.6 + .4 * l.hard), chance(i, 3), i % 3 === 2 ? 1 : 0]); } };
-  every(landed, 130, .2); every(hits, 60, .11);
+  every(landed, 130, .2); every(hits, 40, .085);
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = spots.length;
   g.setAttribute('aSpot', new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap(s => s.slice(0, 4))), 4)); g.setAttribute('aOwn', new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap(s => s.slice(4))), 2));
   const paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, uTime: TIME, uOut: { value: new THREE.Vector2(away.x, away.z) } }, ...marks(SOLID),
