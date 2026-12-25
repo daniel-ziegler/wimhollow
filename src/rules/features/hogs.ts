@@ -51,7 +51,7 @@ class Hogs {
   joined(player: Player) { this.alone.delete(player.id); }
 
   step() {
-    this.gardens = gardensIn(this.adventure.thingsOf('garden'));
+    this.gardens = gardensIn(this.adventure.things.values());
     if (this.all.length < HOG.count) this.settle();
     for (const hog of this.all) this.live(hog);
     if (++this.steps % SHARE_EVERY === 0) this.share();
