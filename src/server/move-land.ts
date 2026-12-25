@@ -47,7 +47,7 @@ export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save,
       const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), hollowMoved = moveHollow(before, map, wild, adventure);
       const things = adventure?.load().things ?? [], shared = new Set(before.scenery.filter(s => !hollowMoved || s.id < HOLLOW_FIRST).map(s => s.id));
       const old = new Land(before, objects, wild.changes());
-      const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && !ofHollow(t))];
+      const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && t.kind !== 'loot' && !ofHollow(t))];
       for (const s of map.scenery)
         if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < s.radius + AROUND)) wild.fell(s.id);
       const land = new Land(map, objects, wild.changes());

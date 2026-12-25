@@ -1,8 +1,10 @@
 // Items lying in the world. They use the item shapes in view/items.ts.
-// Bright ones float a little and sparkle, so that you notice them. Seeds sparkle too, because they are small and brown. A taken one hops to whoever stands closest.
+// Bright ones float a little and sparkle, so that you notice them. Seeds sparkle too, because they are small and brown. A taken one hops to whoever stands closest,
+// and one that someone drops hops out of their hands.
 import * as THREE from 'three';
 import { isItemId, type ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
+import { pieceAt } from '../../../rules/spots';
 import { Batch } from '../ink';
 import { ITEM_SHAPES } from '../items';
 import { COLORS } from '../palette';
@@ -26,6 +28,8 @@ function live(game: Game): Scene {
   const drawn = new Map<ItemId, { batches: Batch[]; bright: boolean }>();
   /** By the number of the thing: whether it was gone, and when that changed. */
   let seen = new Map<number, { gone: boolean; since: number }>();
+  /** What people dropped, as it lay in the last picture, and what of it was just taken. null until you have seen the world once. */
+  let piles: Map<number, Pile> | null = null, taken: (Pile & { since: number })[] = [];
   group.add(stars.group);
 
   const batchesOf = (item: ItemId) => {
@@ -41,25 +45,26 @@ function live(game: Game): Scene {
 
   return {
     group,
-    welcome() { seen = new Map(); },
+    welcome() { seen = new Map(); piles = null; taken = []; },
     frame(now) {
-      const lying = new Map<ItemId, THREE.Matrix4[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>();
+      const lying = new Map<ItemId, THREE.Matrix4[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>(), lie = new Map<number, Pile>();
+      const placesOf = (item: ItemId) => { batchesOf(item); let places = lying.get(item); if (!places) lying.set(item, places = []); return places; };
       for (const { id, kind, x, z, state } of game.land.things.values()) {
-        if (kind !== 'pickup' || !isItemId(state.item)) continue;
-        const gone = state.gone === true, before = seen.get(id);
-        const mine = !before ? { gone, since: -1e9 } : before.gone === gone ? before : { gone, since: now };
+        if ((kind !== 'pickup' && kind !== 'loot') || !isItemId(state.item)) continue;
+        const gone = state.gone === true, before = seen.get(id), pile = kind === 'loot';
+        if (pile) lie.set(id, { id, item: state.item, x, z });
+        const mine = !before ? { gone, since: pile && piles ? now : -1e9 } : before.gone === gone ? before : { gone, since: now };
         still.set(id, mine);
-        const { bright } = batchesOf(state.item), size = SIZE[state.item] ?? 1, places = lying.get(state.item) ?? [];
-        lying.set(state.item, places);
+        const { bright } = batchesOf(state.item), size = SIZE[state.item] ?? 1, places = placesOf(state.item);
         const t = now - mine.since, turn = state.item === 'chest_key' ? FACING_YOU : id * 2.4;
         if (gone) {
-          if (t >= HOP_MS) continue;
-          const s = t / HOP_MS, to = closest(game, x, z);
-          places.push(place(x + (to.x - x) * s * s, Math.sin(s * Math.PI * 0.75) * 0.95, z + (to.z - z) * s * s, turn + s * 5, size * (1 - s * s * 0.7)));
+          if (t < HOP_MS) places.push(hop(game, x, z, t / HOP_MS, turn, size));
           continue;
         }
+        if (pile && state.placed && t < HOP_MS) { places.push(hop(game, x, z, 1 - t / HOP_MS, turn, size)); continue; }
         const wave = bright ? Math.sin(now / 520 + id) : 0;
-        places.push(place(x, bright ? 0.07 + wave * 0.045 : 0, z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * pop(t / GROW_MS)));
+        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : 0;
+        places.push(place(x, floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS))));
         if (!(bright || state.item === 'gem_seed') || t < GROW_MS) continue;
         for (let i = 0; i < SPARKLES; i++) {
           const clock = now / SPARKLE_MS + i / SPARKLES + id * 0.37, round = Math.floor(clock), k = clock - round, a = (round * 2.4 + i * 2.1 + id) % 6.283;
@@ -67,10 +72,20 @@ function live(game: Game): Scene {
         }
       }
       seen = still;
+      for (const [id, pile] of piles ?? []) if (!lie.has(id)) taken.push({ ...pile, since: now });
+      piles = lie;
+      taken = taken.filter(({ since }) => now - since < HOP_MS);
+      for (const { id, item, x, z, since } of taken) placesOf(item).push(hop(game, x, z, (now - since) / HOP_MS, id * 2.4, SIZE[item] ?? 1));
       for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? []);
       stars.place(shining);
     },
   };
+}
+interface Pile { id: number; item: ItemId; x: number; z: number }
+/** On its way from where it lies, at 0, to whoever stands closest, at 1. */
+function hop(game: Game, x: number, z: number, s: number, turn: number, size: number) {
+  const to = closest(game, x, z);
+  return place(x + (to.x - x) * s * s, Math.sin(s * Math.PI * 0.75) * 0.95, z + (to.z - z) * s * s, turn + s * 5, size * (1 - s * s * 0.7));
 }
 function closest(game: Game, x: number, z: number) {
   let best = { x, z }, near = 4;

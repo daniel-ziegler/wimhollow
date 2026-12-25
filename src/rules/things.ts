@@ -45,8 +45,8 @@ export const THINGS = {
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
   /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
   storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
-  /** What a thief dropped. Walking there picks it up. */
-  loot: { name: 'Dropped things', radius: 0, state: { item: 'stone', count: 1 } },
+  /** What a thief dropped, which walking there picks up. With `placed`, someone dropped it out of their bar, and it waits for Use. See features/storage.ts. */
+  loot: { name: 'Dropped things', radius: 0, state: { item: 'stone', count: 1, placed: false }, use: s => (s.placed ? 'Take' : null) },
   /** The old ruin with the tablet, all in one, and the round spots in it that nobody walks through. See features/ruin.ts. */
   ruin: { name: 'Ruin', radius: 0, state: {} },
   ruin_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },

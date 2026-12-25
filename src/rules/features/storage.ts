@@ -6,13 +6,19 @@ import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { isItemId, ITEM_IDS, ITEMS, type ItemId, type Items } from '../items';
 import type { Thing } from '../things';
+import type { Player } from '../world';
 import type { Feature } from './feature';
+import { hides } from './gathering';
 
 /** What the browser hears when you press Use on a chest. */
 export interface StorageNews { open: number }
 
-/** How close you have to be to pick up what lies there, in tiles. */
+/** How close you have to be to pick up what a thief dropped, in tiles. */
 const PICK_UP = 0.9;
+/** How far from someone their things land, and how much room each has from others that lie there, in tiles. */
+const NEAREST = 0.7, FARTHEST = 2.4, APART = 0.55;
+/** Which ways to try, from where someone aims, in radians. */
+const ASIDE = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.14];
 
 /** The state holds a count for each item, like `{ branch: 3 }`. */
 export function contents({ state }: Thing): Items {
@@ -32,11 +38,52 @@ export function takeOut(adventure: Adventure, chest: Thing, item: ItemId, most =
 /** Leaves items on the ground for whoever walks there. */
 export const drop = (adventure: Adventure, x: number, z: number, item: ItemId, count: number) => adventure.add('loot', x, z, { item, count });
 
+/**
+ * Where something lands that a person drops toward a spot: that way, but only as far as nothing is between, so that it
+ * never ends up behind a wall or in the water. It turns aside a little when treetops would hide it, or things lie there.
+ */
+function landing({ land, things }: Adventure, player: Player, x: number, z: number) {
+  const dx = x - player.x, dz = z - player.z, far = Math.hypot(dx, dz), toward = far > 0.01 ? Math.atan2(dx, dz) : player.facing;
+  const most = Math.min(FARTHEST, Math.max(NEAREST, far)), pieces = Math.ceil(most / 0.1);
+  const lying = [...things.values()].filter(t => t.kind === 'loot' || t.kind === 'pickup');
+  const trees = land.map.scenery.filter(s => !land.felled.has(s.id) && Math.hypot(s.x - player.x, s.z - player.z) < 14).map(s => (s.kind === 'hollowtree' ? { ...s, kind: 'oak' as const } : s));
+  let best: { x: number; z: number } | null = null, good = -1, from = 0;
+  for (const aside of ASIDE) {
+    for (let i = 0; i <= pieces; i++) {
+      const at = most * i / pieces, spot = { x: player.x + Math.sin(toward + aside) * at, z: player.z + Math.cos(toward + aside) * at };
+      if (!land.isFree(spot.x, spot.z, 0.25)) break;
+      const how = (trees.some(s => hides(s, spot.x, spot.z)) ? 0 : 2) + (lying.every(t => Math.hypot(t.x - spot.x, t.z - spot.z) >= APART) ? 1 : 0) + (at >= NEAREST - 0.01 ? 0.5 : 0);
+      // Along the first line that will do, it goes as far as it can.
+      if (how > good || (how === good && aside === from)) { best = spot; good = how; from = aside; }
+    }
+    if (good === 3.5) break;
+  }
+  return best ?? land.nearestFree(player.x, player.z);
+}
+/** Puts all that someone has of an item on the ground, in one pile that anyone can take. False if they have none. */
+export function putDown(adventure: Adventure, player: Player, item: ItemId, x: number, z: number): boolean {
+  const count = adventure.bag(player)[item] ?? 0;
+  if (count < 1 || !adventure.take(player, { [item]: count })) return false;
+  const spot = landing(adventure, player, x, z);
+  adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
+  return true;
+}
+/** Everyone has their own key, and gets a new one if it is gone, so theirs stay with them. */
+export const canPutDown = (item: ItemId) => item !== 'chest_key';
+
 export const storage: Feature = {
-  use: { storage_chest: (adventure, player, chest) => adventure.news('storage', { open: chest.id } satisfies StorageNews as unknown as Note, player) },
+  use: {
+    storage_chest: (adventure, player, chest) => adventure.news('storage', { open: chest.id } satisfies StorageNews as unknown as Note, player),
+    loot(adventure, player, pile) {
+      const { item, count } = pile.state;
+      if (!isItemId(item)) return;
+      adventure.remove(pile);
+      adventure.give(player, { [item]: Number(count) });
+    },
+  },
 
   step(adventure) {
-    for (const loot of adventure.thingsOf('loot')) for (const player of adventure.players.values()) {
+    for (const loot of adventure.thingsOf('loot')) if (!loot.state.placed) for (const player of adventure.players.values()) {
       if (Math.hypot(player.x - loot.x, player.z - loot.z) > PICK_UP) continue;
       const { item, count } = loot.state;
       adventure.remove(loot);

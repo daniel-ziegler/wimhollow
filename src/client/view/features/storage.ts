@@ -1,7 +1,5 @@
-// The storage chest: a flat wooden crate with rope handles, so nobody takes it for the puzzle's chest. And what thieves drop.
+// The storage chest: a flat wooden crate with rope handles, so nobody takes it for the puzzle's chest.
 import * as THREE from 'three';
-import { isItemId } from '../../../rules/items';
-import { ITEM_SHAPES } from '../items';
 import { COLORS } from '../palette';
 import { block, join, part, put } from '../shapes';
 import type { FeatureView } from './scene';
@@ -21,9 +19,7 @@ export const storage = {
         glow: part(block(0.15, 0.16, 0.06), golds[1], 0, 0.38, 0.33),
       }),
     },
-    loot: {
-      look: s => (isItemId(s.item) ? s.item : null),
-      draw: item => (isItemId(item) ? ITEM_SHAPES[item]() : {}),
-    },
+    // Drawn with the other items that lie in the world, in gathering.ts.
+    loot: { look: () => null, draw: () => ({}) },
   },
 } satisfies FeatureView;

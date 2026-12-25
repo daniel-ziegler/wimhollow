@@ -13,7 +13,7 @@ function lampOf({ kind, x, z, state }: Thing): Lamp[] {
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
   if (kind === 'test_lamp') return state.lit ? lamp(1.1, 3.4, 'gold') : [];
   if (kind === 'gem_plant') return Number(state.stage) >= 3 ? lamp(0.5, 1.7, 'pink') : [];
-  return kind === 'pickup' && state.item === 'glowcap' && !state.gone ? lamp(0.3, 1.2, 'mint') : [];
+  return (kind === 'pickup' || kind === 'loot') && state.item === 'glowcap' && !state.gone ? lamp(0.3, 1.2, 'mint') : [];
 }
 
 type Look = { [layer in 'solid' | 'glow']?: Batch };

@@ -44,3 +44,46 @@ describe('storage chests', () => {
     expect(adventure.bag(ada)).toEqual({ glow_gem: 4 }); expect(adventure.thingsOf('loot')).toEqual([]);
   });
 });
+
+describe('dropping things out of the bar', () => {
+  function two() {
+    const r = room(), ben = r.world.join('Ben', 0, { x: 18, z: 15, facing: 0 });
+    const drag = (drop: unknown, x: unknown, z: unknown, who = r.ada) => r.adventure.receive(who, { t: 'ask', feature: 'bag', ask: { drop, x, z } as Record<string, Note> });
+    const take = (who = ben) => { for (const pile of r.adventure.thingsOf('loot')) r.adventure.receive(who, { t: 'use', id: pile.id }); };
+    const bar = (who = r.ada) => (r.adventure.recall(`bag:${r.adventure.key(who)}`) as { bar: (string | null)[] } | undefined)?.bar.filter(Boolean);
+    return { ...r, ben, drag, take, bar, piles: () => r.adventure.thingsOf('loot') };
+  }
+
+  it('puts all of it in one pile, which waits until someone takes it, once', () => {
+    const { adventure, ada, ben, drag, take, bar, piles } = two();
+    adventure.joined(ada); adventure.joined(ben);
+    adventure.give(ada, { branch: 5, stone: 2 }); adventure.step();
+    expect(bar()).toEqual(['branch', 'stone']);
+    drag('branch', 17, 15); adventure.step();
+    expect(adventure.bag(ada)).toEqual({ stone: 2 }); expect(bar()).toEqual(['stone']);
+    expect(piles().map(p => p.state)).toEqual([{ item: 'branch', count: 5, placed: true }]); expect(piles()[0]!.x).toBeCloseTo(17, 0);
+    // Standing right on it takes nothing by itself.
+    ada.x = 17; adventure.step(); adventure.step();
+    expect(piles()).toHaveLength(1);
+    const { id } = piles()[0]!;
+    for (const who of [ben, ada, ben]) adventure.receive(who, { t: 'use', id });
+    expect(adventure.bag(ben)).toEqual({ branch: 5 }); expect(adventure.bag(ada)).toEqual({ stone: 2 }); expect(piles()).toEqual([]);
+    // Things that grow back in the forest don't when they were dropped.
+    drag('branch', 17, 15, ben); take(ada); adventure.step();
+    expect(adventure.bag(ada)).toEqual({ stone: 2, branch: 5 }); expect(adventure.thingsOf('pickup')).toEqual([]);
+  });
+  it('lands close by, never behind a wall, and beside what lies there already', () => {
+    const { adventure, ada, drag, piles } = two();
+    adventure.give(ada, { branch: 1, stone: 1, spark: 1 });
+    adventure.add('wall', 14, 15.5, { turn: 1 });
+    drag('branch', 2, 15.5); drag('stone', 15, 2); drag('spark', 15, 2);
+    const [branch, stone, spark] = piles();
+    expect(branch!.x).toBeGreaterThan(14); expect(stone!.z).toBeCloseTo(12.6); expect(spark!.z).toBeGreaterThan(stone!.z + 0.5);
+  });
+  it('ignores nonsense, what you don’t have, and the key that everyone has', () => {
+    const { adventure, ada, drag, piles } = two();
+    adventure.give(ada, { branch: 2, chest_key: 1 });
+    for (const [item, x] of [['branch', NaN], ['branch', '1'], ['branch', null], ['nothing', 16], ['stone', 16], ['chest_key', 16]] as const) drag(item, x, 15);
+    expect(piles()).toEqual([]); expect(adventure.bag(ada)).toEqual({ branch: 2, chest_key: 1 });
+  });
+});
