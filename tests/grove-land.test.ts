@@ -1,7 +1,7 @@
 // The clearing deep in the forest, and what it leaves alone.
 import { describe, expect, it } from 'vitest';
 import { CLEARING } from '../src/rules/grove-land';
-import { hollowness } from '../src/rules/hollow';
+import { hollowness, NEAR } from '../src/rules/hollow';
 import { LANDS } from '../src/rules/lands';
 
 describe('the clearing', () => {
@@ -12,8 +12,8 @@ describe('the clearing', () => {
     expect(map.tiles).toEqual(old.tiles);
     const kept = new Set(map.scenery.map(s => s.id));
     // Trees went only near the gardens, and nothing at all changed in the Hollow.
-    for (const s of old.scenery) if (!kept.has(s.id)) { expect(hollowness(s.x, s.z)).toBe(0); expect(Math.hypot(s.x - CLEARING.x, s.z - CLEARING.z)).toBeLessThan(28); }
-    for (const s of map.scenery) if (!before.has(s.id)) expect(hollowness(s.x, s.z)).toBe(0);
+    for (const s of old.scenery) if (!kept.has(s.id)) { expect(hollowness(NEAR, s.x, s.z)).toBe(0); expect(Math.hypot(s.x - CLEARING.x, s.z - CLEARING.z)).toBeLessThan(28); }
+    for (const s of map.scenery) if (!before.has(s.id)) expect(hollowness(NEAR, s.x, s.z)).toBe(0);
   });
   it('gives every tree its own number, also in the chunks that are drawn', () => {
     expect(new Set(map.scenery.map(s => s.id)).size).toBe(map.scenery.length);

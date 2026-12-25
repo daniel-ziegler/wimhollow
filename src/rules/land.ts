@@ -15,7 +15,12 @@ export interface Changes { felled: number[]; cleared: Cleared[] }
 /** tip: it is the end of a wall. */
 interface Circle { x: number; z: number; radius: number; tip?: boolean }
 
-const chunkAt = (map: WorldMap, tx: number, tz: number) => Math.floor(tz / CHUNK) * (map.size / CHUNK) + Math.floor(tx / CHUNK);
+const ACROSS = 16, OUTSIDE = 1000; // chunks along the first forest, whose numbers are in saves
+/** The number of a chunk in `Cleared`. It stays the same when a land gets wider. */
+export const chunkNumber = (cx: number, cz: number) => (cx < ACROSS && cz < ACROSS ? cz * ACROSS + cx : OUTSIDE * (cz + 1) + cx);
+export const chunkOf = (number: number): readonly [cx: number, cz: number] =>
+  number < OUTSIDE ? [number % ACROSS, Math.floor(number / ACROSS)] : [number % OUTSIDE, Math.floor(number / OUTSIDE) - 1];
+const chunkAt = (tx: number, tz: number) => chunkNumber(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK));
 const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 
 /**
@@ -93,7 +98,7 @@ export class Land {
   }
 
   isCleared(tx: number, tz: number) {
-    const [, low, high] = this.cleared.get(chunkAt(this.map, tx, tz)) ?? [0, 0, 0], bit = bitAt(tx, tz);
+    const [, low, high] = this.cleared.get(chunkAt(tx, tz)) ?? [0, 0, 0], bit = bitAt(tx, tz);
     return ((bit < 32 ? low : high) >>> (bit % 32) & 1) === 1;
   }
 
@@ -102,7 +107,7 @@ export class Land {
     const changed = new Set<Cleared>(), { size } = this.map;
     for (let z = Math.max(0, tz - 1); z <= Math.min(size - 1, tz + 1); z++) for (let x = Math.max(0, tx - 1); x <= Math.min(size - 1, tx + 1); x++) {
       if (this.isCleared(x, z) || this.map.tiles[this.key(x, z)] !== 'grass') continue;
-      const chunk = chunkAt(this.map, x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
+      const chunk = chunkAt(x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
       const half = bit < 32 ? 1 : 2;
       bits[half] = (bits[half] | (1 << (bit % 32))) >>> 0;
       this.cleared.set(chunk, bits);
