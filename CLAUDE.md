@@ -207,7 +207,9 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - Something that shines at night is a `Lamp`: a line in `lampOf` in `view/things.ts` for a thing, in `LAMPS` in `hollow-things.ts` for the Hollow. The flowers that shine, the moon in the pools and the fireflies, with their colors (`TINTS`), are in `forest/night.ts`. Lights fade out evenly, without the clean steps that solid things have, because Becca asked for that. At most 28 lamps show at once, and none cost anything by day.
 - Tree shadows are worked out twice on the ground map, for the sun on the left and for the evening sun and moon on the right (`LATE`), and one fades into the other.
 
-**Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from people in `hollow-things.ts`.
+**Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from everything that walks in `hollow-things.ts`.
+
+**Plants part around everything that walks**, lie flat under it and spring back (`client/view/forest/tread.ts`). A drawing of something new that walks lists it under `walkers`, with where it is and how wide. For a kind of enemy, `wide` in `figures.ts` is enough.
 
 ## Common changes
 
