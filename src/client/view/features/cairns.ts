@@ -20,6 +20,7 @@ const MARKS = [
   { rock: [0xaa6274, 0xc57683, 0xd9969b], dull: 0x5a1f38, lit: 0xfff3c0 }, // rose granite
 ] as const;
 const LOOKS_LOWER = 0.8391; // a point this much nearer to you looks as if it were lower
+const NEARER = 0.3; // dragged stones are this much nearer to you than the piles, and higher by what that looks lower, so that they don't drop when the drag begins
 const SMALL = 0.62; // a finished cairn, beside the piles it came from
 
 /** How high each stone of a pile lies above its slab. */
@@ -231,7 +232,7 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
         const below = j > 0 && locks(id, pile[j - 1]), above = j < pile.length - 1 && locks(pile[j + 1]!, id);
         const first = held?.from === i && j === pile.length - held.count, under = held?.from === i && j === pile.length - held.count - 1;
         const p = at(slabAcross(i) + (hand && drag ? drag.across : 0), SLAB + y + (hand ? 0.24 : isTop(hover) ? 0.07 : 0), 0);
-        if (hand && drag) { p.y += Math.max(-y - 0.1, drag.up); p.add(LEAN.clone().multiplyScalar(0.3)); }
+        if (hand && drag) { p.y += Math.max(-y - 0.1, drag.up + NEARER * LOOKS_LOWER); p.add(LEAN.clone().multiplyScalar(NEARER)); }
         const seam = below && !first;
         put(id, p, 1, seam || (above && !under), seam, hand && drag !== null, order++);
       }));
