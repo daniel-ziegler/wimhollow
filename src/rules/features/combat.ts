@@ -1,9 +1,10 @@
-// Fighting, hearts and drops. The server decides every hit. How imps behave is in imps.ts.
+// Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Items } from '../items';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP, IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 
 export interface Weapon {
@@ -34,11 +35,11 @@ export type WeaponName = keyof typeof WEAPONS;
 export const weaponOf = (bag: Readonly<Items>): WeaponName => (bag.thorn_sword ? 'thorn_sword' : 'fists');
 
 export const HERO = {
-  hearts: 5,
+  health: FIRST_HEALTH,
   /** After a bite nothing can hurt you for `safe`. */
   safe: 1000, knock: 0.6,
-  /** Out of a fight for `rest`, you get a heart back every `heal`. */
-  rest: 6000, heal: 1500,
+  /** Out of a fight for `rest`, you get `heals` of your greatest health back every `heal`. */
+  rest: 6000, heal: 1500, heals: 0.2,
   down: 2200, safeAwake: 2500,
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,
@@ -54,7 +55,7 @@ const STRIDE = WALK_SPEED * STEP_MS / 1000;
 const SEE = 30, SHARE_EVERY = 2;
 
 interface Hero {
-  hearts: number; safeUntil: number; downUntil: number; healAt: number;
+  health: number; safeUntil: number; downUntil: number; healAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
   bites: { steps: number; x: number; z: number; dir: number }[];
@@ -86,16 +87,28 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { hearts: HERO.hearts, safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, bites: [], alone: false, weapon: 'fists' });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, bites: [], alone: false, weapon: 'fists' });
     return hero;
   }
+  /** The most health someone can have. It is saved. */
+  most(player: Player): number { return Number(this.adventure.recall(`combat:health:${this.adventure.key(player)}`) ?? HERO.health); }
+  /** One more heart, or a better one, which is full. */
+  grow(player: Player) {
+    const { adventure } = this, was = this.most(player), hero = this.hero(player), most = nextHealth(was);
+    if (most === was) return;
+    adventure.remember(`combat:health:${adventure.key(player)}`, most);
+    if (!hero.downUntil) hero.health += most - was;
+    this.tell(player);
+  }
+  /** Shows someone their own health. */
+  private tell(player: Player) { const hero = this.hero(player); this.adventure.news('combat', { health: hero.health, most: this.most(player), down: hero.downUntil > 0 }, player); }
   private canFight(p: Player) { const h = this.hero(p); return !h.downUntil && h.safeUntil <= this.adventure.now + HERO.safe; }
 
   joined(player: Player) {
     const hero = this.hero(player);
     hero.alone = false; hero.bites = []; hero.weapon = 'fists';
     for (const other of this.adventure.players.values()) if (other !== player && this.hero(other).weapon !== 'fists') this.adventure.news('combat', { armed: other.id, weapon: this.hero(other).weapon }, player);
-    this.adventure.news('combat', { hearts: hero.hearts, down: hero.downUntil > 0 }, player);
+    this.tell(player);
   }
 
   step() {
@@ -113,35 +126,36 @@ class Fight {
     if (hero.downUntil) {
       if (now < hero.downUntil) return;
       const { spawn } = adventure.land.map;
-      hero.downUntil = 0; hero.hearts = HERO.hearts; hero.safeUntil = now + HERO.safeAwake; hero.bites = [];
+      hero.downUntil = 0; hero.health = this.most(player); hero.safeUntil = now + HERO.safeAwake; hero.bites = [];
       adventure.moveTo(player, spawn.x, spawn.z);
-      adventure.news('combat', { woke: player.id, hearts: hero.hearts });
+      adventure.news('combat', { woke: player.id, health: hero.health });
       return;
     }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
-    if (hero.hearts < HERO.hearts && now >= hero.healAt) {
-      hero.hearts++; hero.healAt = now + HERO.heal;
-      adventure.news('combat', { hearts: hero.hearts }, player);
+    if (now >= hero.healAt && hero.health < this.most(player)) {
+      const most = this.most(player);
+      hero.health = Math.min(most, hero.health + Math.ceil(most * HERO.heals)); hero.healAt = now + HERO.heal;
+      this.tell(player);
     }
   }
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
-    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= IMP.bite) this.hurt(player, 1, bite.dir, HERO.knock);
+    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= IMP.bite) this.hurt(player, IMP.damage, bite.dir, HERO.knock);
   }
 
   /** Returns whether it hurt: not while knocked out, or just after being hurt. */
-  hurt(player: Player, hearts: number, dir: number, push: number): boolean {
+  hurt(player: Player, damage: number, dir: number, push: number): boolean {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (hero.downUntil || now < hero.safeUntil) return false;
-    hero.hearts = Math.max(0, hero.hearts - hearts); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
-    if (!hero.hearts) hero.downUntil = now + HERO.down;
+    hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
+    if (!hero.health) hero.downUntil = now + HERO.down;
     else {
       const body = { x: player.x, z: player.z, facing: 0 }, parts = Math.ceil(push / STRIDE);
       for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(dir) * push / parts / STRIDE, dz: Math.cos(dir) * push / parts / STRIDE });
       adventure.moveTo(player, body.x, body.z);
     }
-    adventure.news('combat', { bit: player.id, hearts: hero.hearts, dir: tidy(dir) });
+    adventure.news('combat', { bit: player.id, health: hero.health, dir: tidy(dir) });
     return true;
   }
 
@@ -231,8 +245,10 @@ function fightIn(adventure: Adventure): Fight {
 export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => fightIn(adventure).imps.spawn(x, z, orders);
 /** Takes an imp away without a drop. */
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
-/** Takes hearts from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. */
-export const hurtPlayer = (adventure: Adventure, player: Player, hearts: number, dir: number, push: number = HERO.knock) => fightIn(adventure).hurt(player, hearts, dir, push);
+/** Takes health from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. */
+export const hurtPlayer = (adventure: Adventure, player: Player, damage: number, dir: number, push: number = HERO.knock) => fightIn(adventure).hurt(player, damage, dir, push);
+/** Gives someone one more heart, or a better one once they have ten. */
+export const growHealth = (adventure: Adventure, player: Player) => { fightIn(adventure).grow(player); };
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };

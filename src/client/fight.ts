@@ -45,7 +45,9 @@ export class Fight {
   private readonly armed = new Map<number, WeaponName>();
   /** The way each person last punched. They go on facing it until they walk. */
   readonly looks = new Map<number, number>();
-  hearts: number = HERO.hearts;
+  health: number = HERO.health;
+  /** The most health you can have. */
+  most: number = HERO.health;
   /** Until when nothing can hurt you, by this browser's clock. */
   safeUntil = 0;
   happened: Happening[] = [];
@@ -90,17 +92,17 @@ export class Fight {
       if (m.by !== you || now - imp.hitAt > 500) this.mark(imp, num(m.dir), num(m.by), now);
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
     } else if ('bit' in m) {
-      const who = num(m.bit), hearts = num(m.hearts);
-      if (who === you) { this.hearts = hearts; this.safeUntil = now + HERO.safe; this.wish = null; }
-      if (!hearts) this.down.add(who);
-      this.news_.push({ t: hearts ? 'bit' : 'fell', who, dir: num(m.dir) });
+      const who = num(m.bit), health = num(m.health);
+      if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; this.wish = null; }
+      if (!health) this.down.add(who);
+      this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir) });
     } else if ('woke' in m) {
       const who = num(m.woke);
       this.down.delete(who);
-      if (who === you) { this.hearts = num(m.hearts); this.safeUntil = now + HERO.safeAwake; }
+      if (who === you) { this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
       this.news_.push({ t: 'woke', who });
     } else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z) });
-    else if ('hearts' in m) { this.hearts = num(m.hearts); if (m.down === true) this.down.add(you); }
+    else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); }
   }
 
   private snapshot(at: number, list: number[][], now: number) {

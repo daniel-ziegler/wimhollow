@@ -1,6 +1,7 @@
 // Tools for trying things out, and a lamp that shows how a feature is made: it is added once, has a state, and changes with time.
 import { isItemId, isRecipeId } from '../items';
 import { isThingKind, thingInfo } from '../things';
+import { growHealth } from './combat';
 import type { Feature } from './feature';
 
 const LAMP_MS = 60_000, MOST_THINGS = 300;
@@ -22,10 +23,11 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, learn, empty, put, remove }) {
+  ask(adventure, player, { give, learn, empty, put, remove, grow }) {
     if (isItemId(give)) adventure.give(player, { [give]: 1 });
     if (isRecipeId(learn)) adventure.learn(learn);
     if (empty === true) adventure.take(player, adventure.bag(player));
+    if (grow === true) growHealth(adventure, player);
     if (isThingKind(put)) {
       const x = player.x + Math.sin(player.facing) * 1.3, z = player.z + Math.cos(player.facing) * 1.3, spot = adventure.spotFor(put, x, z);
       if (spot && adventure.things.size < MOST_THINGS) {

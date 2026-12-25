@@ -4,7 +4,8 @@ import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { addFoe, HERO, hurtPlayer, removeFoe, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
+import { heartsFor } from '../src/rules/features/health';
+import { addFoe, growHealth, HERO, hurtPlayer, removeFoe, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
 import type { WorldMap } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -99,14 +100,26 @@ describe('punches', () => {
   });
 });
 
-describe('hearts', () => {
+describe('health', () => {
+  it('grows by a heart at a time, and each heart stands for the same share', () => {
+    const m = meadow(), ada = m.join('Ada'), told = () => m.news('most', ada).at(-1);
+    hurtPlayer(m.adventure, ada, 30, 0);
+    growHealth(m.adventure, ada);
+    expect(told()).toEqual({ health: 90, most: 120, down: false });
+    for (let i = 0; i < 5; i++) growHealth(m.adventure, ada);
+    expect(told()).toMatchObject({ most: 280 });
+    expect(heartsFor(280)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect([heartsFor(100), heartsFor(200), heartsFor(1000), heartsFor(1e9)].map(h => [h.length, h[0], h.at(-1)])).toEqual([[5, 0, 0], [10, 0, 0], [10, 1, 1], [10, 3, 3]]);
+    m.run(HERO.rest + HERO.heal * 5);
+    expect(told()).toEqual({ health: 280, most: 280, down: false });
+  });
   it('are lost to a pounce, and come back once the fight is over', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 3, MID);
     m.anger(foe, ada);
     m.run(4000, () => { if (m.news('bit').length) removeImp(m.adventure, foe); });
-    expect(m.news('bit')).toMatchObject([{ bit: ada.id, hearts: HERO.hearts - 1 }]);
+    expect(m.news('bit')).toMatchObject([{ bit: ada.id, health: HERO.health - IMP.damage }]);
     m.run(HERO.rest + 100);
-    expect(m.news('hearts', ada).at(-1)).toEqual({ hearts: HERO.hearts });
+    expect(m.news('most', ada).at(-1)).toEqual({ health: HERO.health, most: HERO.health, down: false });
   });
   it('are safe when you step out of the way in time', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 2, MID);
@@ -127,8 +140,8 @@ describe('hearts', () => {
     const foe = m.imp(ada.x + 1, ada.z);
     m.anger(foe, ada);
     m.run(40_000, () => { if (m.news('woke').length) removeImp(m.adventure, foe); });
-    expect(m.news('bit').some(n => n.hearts === 0)).toBe(true);
-    expect(m.news('woke')).toEqual([{ woke: ada.id, hearts: HERO.hearts }]);
+    expect(m.news('bit').some(n => n.health === 0)).toBe(true);
+    expect(m.news('woke')).toEqual([{ woke: ada.id, health: HERO.health }]);
     expect(Math.hypot(ada.x - MID, ada.z - MID)).toBeLessThan(2);
     expect(m.adventure.bag(ada)).toEqual({ branch: 3 });
   });
@@ -218,10 +231,10 @@ describe('other enemies', () => {
     expect(hits).toEqual([[FIST, 1], [SWORD, 5]]);
     removeFoe(m.adventure, boss); m.punch(ada, boss);
     expect(hits).toEqual([[FIST, 1], [SWORD, 5]]);
-    expect(hurtPlayer(m.adventure, ada, 2, Math.PI / 2, 1)).toBe(true);
+    expect(hurtPlayer(m.adventure, ada, 40, Math.PI / 2, 1)).toBe(true);
     expect(ada.x).toBeCloseTo(MID + 1, 1);
-    expect(hurtPlayer(m.adventure, ada, 2, 0)).toBe(false);
-    expect(m.news('bit')).toMatchObject([{ bit: ada.id, hearts: HERO.hearts - 2 }]);
+    expect(hurtPlayer(m.adventure, ada, 40, 0)).toBe(false);
+    expect(m.news('bit')).toMatchObject([{ bit: ada.id, health: HERO.health - 40 }]);
   });
 });
 
