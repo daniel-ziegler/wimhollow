@@ -74,6 +74,10 @@ export class Land {
     if (rest.length) this.thingsByTile.set(key, rest); else this.thingsByTile.delete(key);
   }
 
+  thingsOn(tx: number, tz: number): readonly Thing[] {
+    return tx < 0 || tz < 0 || tx >= this.map.size || tz >= this.map.size ? [] : this.thingsByTile.get(this.key(tx, tz)) ?? [];
+  }
+
   /** Trees, rocks and so on that still stand on a tile. */
   standing(tx: number, tz: number): Scenery[] {
     if (tx < 0 || tz < 0 || tx >= this.map.size || tz >= this.map.size) return [];

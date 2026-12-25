@@ -89,6 +89,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. Any feature can add its own CSS file and import it.
 
+**The wand** (`client/building.ts`) takes the ground's taps while it is out: `wand.out`. A mouse press never reaches `input.ts` then, except out of reach. What may stand where is `planFor` in `rules/features/building-plan.ts`, on both sides. Walls join up by themselves: a shape's `look` and `turn` in `view/features/` get `beside(dx, dz)`, which says whether a wall or door is next to it, so nothing about corners is saved.
+
 **Rules** are a `Feature` (`rules/features/feature.ts`): `open`, `step`, `joined`, `left`, `use`, `useItem` and `ask`, all optional. They run on the server and change the world only through the `Adventure` they are given (`rules/adventure.ts`), which saves and tells everyone by itself:
 
 - `give(player, { branch: 2 })` and `take(player, { branch: 2 })`, which takes all or nothing and says which. Nothing else changes a bag. `take(player, RECIPES.thorn_sword.needs)` works.

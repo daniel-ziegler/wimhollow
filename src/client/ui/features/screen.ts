@@ -14,6 +14,8 @@ export interface App {
   /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
   aim(item: ItemId | null): void;
   readonly aimed: ItemId | null;
+  /** Puts away any tool from the bar at the bottom, so that taps reach your screen. */
+  dropTool(): void;
   /** The point on the ground under a point on the screen. */
   ground(clientX: number, clientY: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */

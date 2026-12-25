@@ -22,8 +22,9 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, learn, empty, put, remove }) {
+  ask(adventure, player, { give, kit, learn, empty, put, remove }) {
     if (isItemId(give)) adventure.give(player, { [give]: 1 });
+    if (kit === true) adventure.give(player, adventure.bag(player).builders_wand ? { branch: 40 } : { builders_wand: 1, branch: 40 });
     if (isRecipeId(learn)) adventure.learn(learn);
     if (empty === true) adventure.take(player, adventure.bag(player));
     if (isThingKind(put)) {

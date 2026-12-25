@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import type { Thing, ThingKind } from '../../rules/things';
+import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
+import type { Beside } from './features/scene';
 import { Batch } from './ink';
 import { COLORS } from './palette';
 
@@ -22,17 +23,19 @@ export class ThingsView {
     this.ring.scale.setScalar(1 + Math.sin(seconds * 5) * 0.05);
     if (!this.stale) return;
     this.stale = false;
-    const lists = new Map<string, Thing[]>();
-    for (const thing of things) {
-      const { look } = THING_SHAPES[thing.kind], word = look ? look(thing.state) : '';
+    const lists = new Map<string, THREE.Matrix4[]>(), all = [...things], tile = (x: number, z: number) => `${Math.floor(x)},${Math.floor(z)}`;
+    const walls = new Set(all.filter(t => thingInfo(t.kind).grid === 'wall').map(t => tile(t.x, t.z)));
+    for (const { kind, x, z, state } of all) {
+      const beside: Beside = (dx, dz) => walls.has(tile(x + dx, z + dz)), { look, turn } = THING_SHAPES[kind], word = look ? look(state, beside) : '';
       if (word === null) continue;
-      const key = `${thing.kind}/${word}`, list = lists.get(key);
-      if (list) list.push(thing); else lists.set(key, [thing]);
+      const key = `${kind}/${word}`, list = lists.get(key), turns = turn ? turn(state, beside) : Number(state.turn ?? 0);
+      const place = new THREE.Matrix4().makeRotationY(turns * Math.PI / 2).setPosition(x, 0, z);
+      if (list) list.push(place); else lists.set(key, [place]);
     }
     for (const key of new Set([...this.looks.keys(), ...lists.keys()])) this.place(key, lists.get(key) ?? []);
   }
 
-  private place(key: string, list: Thing[]) {
+  private place(key: string, places: THREE.Matrix4[]) {
     let look = this.looks.get(key);
     if (!look) {
       const cut = key.indexOf('/'), shapes = THING_SHAPES[key.slice(0, cut) as ThingKind].draw(key.slice(cut + 1));
@@ -42,7 +45,6 @@ export class ThingsView {
         if (shape) this.group.add((look[layer] = new Batch(shape, layer === 'glow')).group);
       }
     }
-    const places = list.map(t => new THREE.Matrix4().makeRotationY(Number(t.state.turn ?? 0) * Math.PI / 2).setPosition(t.x, 0, t.z));
     look.solid?.place(places); look.glow?.place(places);
   }
 
