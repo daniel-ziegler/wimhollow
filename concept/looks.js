@@ -12,3 +12,11 @@ export const LOOKS = [
   { id: 'ancient', name: 'Ancient Stone', ...none, sides: 8, slopes: 8, chips: 16, ledges: 3, round: 42, soft: 48, facet: .42, uneven: .36, wobble: .12, bands: 4, edge: .026, moss: .305, crack: .58, seeds: [19, 0, 66], crackSize: 2.5, patch: 1, damp: 1, stroke: 1, pits: .2, lichen: .9,
     tones: [0x403c52, 0x645e72, 0x8f8788, 0xb9aa96, 0xd8c8aa], warm: [1.1, .96, .9], cool: [.9, .97, 1.07], lip: 0xf6e8ca, pick: { tones: [0x776e7e, 0x9b9096, 0xc6b7a3, 0xe6d6b8, 0xf6e8cc] } },
 ];
+
+// Second round. `like` takes the shapes of an earlier look, by its place in the list.
+const [, facet, , river] = LOOKS;
+LOOKS.push(
+  { ...facet, id: 'cutriver', name: 'Mossy Clean Cut', like: 1, tones: river.tones, pick: river.pick, warm: river.warm, cool: river.cool, lip: river.lip,
+    facet: .19, uneven: .07, wobble: .05, edge: .017, chips: 6, ledges: 1, round: 48, soft: 55, moss: .235, crack: .385, crackSize: 1.6, patch: .4, damp: .8 },
+  { ...river, id: 'calmriver', name: 'Mossy Riverbank, fewer cracks', like: 3, crack: .4 },
+);
