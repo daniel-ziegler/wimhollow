@@ -28,6 +28,8 @@ export function finish(adventure: Adventure, player: Player, again = false) {
   adventure.remember(note(adventure, player), 'won');
   bring(adventure, player, again);
 }
+/** Whether they have ever beaten it. The spark is from a time before the ending. */
+export const hasWon = (adventure: Adventure, player: Player) => Boolean(adventure.recall(note(adventure, player))) || (adventure.bag(player).spark ?? 0) > 0;
 /** For trying it out: their next win counts as the first. */
 export const forgetEnding = (adventure: Adventure, player: Player) => { adventure.remember(note(adventure, player), null); };
 
