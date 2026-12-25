@@ -15,6 +15,8 @@ export interface WorldMap {
   keyChest?: { x: number; z: number };
   /** The open ground where the Wartlock lives, on land that has a place for it. Nothing can be built there. See features/toad.ts. */
   boss?: { x: number; z: number; radius: number };
+  /** More open ground beside it, for the fight. No enemy has its home there, and nothing can be built there either. */
+  arena?: { x: number; z: number; radius: number };
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }
