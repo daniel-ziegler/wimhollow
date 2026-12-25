@@ -3,7 +3,8 @@ import { fightOf } from '../../fight';
 import './combat.css';
 import { FightSounds } from './combat-sounds';
 import { Hearts } from './hearts';
-import { side, type StartScreen } from './screen';
+import { pullSliders } from './pull-sliders';
+import { DEV, side, type StartScreen } from './screen';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
@@ -30,7 +31,7 @@ export const combat: StartScreen = app => {
   const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
   sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
   label();
-  hud.prepend(hurt, knocked); hud.append(hearts.element, punch); side().append(sound);
+  hud.prepend(hurt, knocked); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
 
   let last = 0;
   return {
