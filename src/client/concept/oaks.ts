@@ -51,8 +51,8 @@ const SIX: readonly Oak[] = [
     roots: [r(-1.4, 1.45, 0.32), r(-0.35, 1, 0.3), r(0.65, 0.9, 0.3), r(1.7, 1.1, 0.33), r(3.2, 1, 0.34), r(4.4, 1.1, 0.3)], wide: 0.56, narrow: 0.6, tall: 4.1, high: 1, flare: 0.3, ridge: 0.045, ridges: 6, up: 0.7, spread: 1.06, lean: 0.75, bend: 1.25, seed: 17,
     colors: [0x352a40, 0x554650, 0x7a6764, 0x9b887a, 0xbdab93, 0x2d2238], grain: 1, twist: 0.13, lichen: 1, moss: 0.4, mossHigh: 0.7, shade: 2.4 },
 ];
-/** Golden grain's shape and shading in Mossy foot's browns, with no moss. */
-const brown: Oak = { ...SIX[1]!, name: 'Brown grain', about: 'Golden grain in brown, no moss. Walk behind it to see the branches', colors: [0x33243a, 0x4f3638, 0x76503f, 0x9c6e4b, 0xbf9062, 0x2e1c30], moss: 0, whole: true };
+/** Golden grain's shape and shading in Mossy foot's browns, brought closer together, with no moss. */
+const brown: Oak = { ...SIX[1]!, name: 'Brown grain', about: 'Golden grain in brown, no moss. Walk behind it to see the branches', colors: [0x4f373d, 0x60423c, 0x785240, 0x906548, 0xa67a56, 0x4c3237], moss: 0, whole: true };
 export const OAKS: readonly Oak[] = [...SIX, brown];
 
 /** Which way is right on the screen and toward you, along the ground. */
