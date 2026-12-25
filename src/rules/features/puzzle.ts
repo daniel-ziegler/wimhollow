@@ -99,14 +99,6 @@ export function startOver(adventure: Adventure) {
   for (const player of adventure.players.values()) letOut(adventure, player);
 }
 
-/** For the concept page: solves the first garden, wherever you stand. */
-export function openFirst(adventure: Adventure) {
-  const garden = GARDENS[0]!, thing = thingOf(adventure, garden);
-  if (!thing || thing.state.solved) return;
-  adventure.change(thing, { fence: '0 2 3 1', solved: true });
-  allOpening.get(adventure)?.set(garden.id, { began: adventure.now, tiles: 0 });
-}
-
 export const puzzle: Feature = {
   open(adventure) {
     // The spots were picked for this land. Another land needs spots of its own.

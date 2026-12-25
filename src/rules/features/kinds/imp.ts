@@ -6,5 +6,5 @@ export const IMP: Kind = {
   hp: 27, radius: 0.36, target: 0.6, speed: 2.5, stroll: 1, sight: 0, lose: 9, sprout: 750,
   range: 2.15, wind: 720, lock: 200, pounce: 270, leap: 2.7, tired: 850, bite: 0.6, damage: 20,
   hurt: 520, dead: 700, temper: 3, madPush: 7, killPush: 7, together: 2, tufts: true,
-  forest: { wild: 0, more: 0, nearest: 9, farthest: 20, fromPeople: 7 },
+  forest: { wild: 5, more: 1, nearest: 9, farthest: 20, fromPeople: 7 },
 };

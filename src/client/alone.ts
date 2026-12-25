@@ -6,7 +6,6 @@ import { tryRaid } from '../rules/features/raid-try';
 import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { endToad, wakeToad } from '../rules/features/toad';
-import { openFirst, startOver } from '../rules/features/puzzle';
 import { World } from '../rules/world';
 import { Helpers } from './helpers';
 
@@ -37,9 +36,6 @@ export class Alone {
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
     window.setInterval(() => this.step(), STEP_MS);
   }
-
-  /** For the concept page: opens the way behind the first garden, or closes it all again. */
-  gate(open: boolean) { if (this.adventure) (open ? openFirst : startOver)(this.adventure); }
 
   private step() {
     this.helpers?.step();

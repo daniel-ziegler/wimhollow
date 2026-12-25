@@ -2,7 +2,7 @@
 // In each drawing red is light and dark, green is where the petal color goes, blue is outline, and alpha is the shape.
 import { seeded } from '../../../rules/map';
 
-export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'boulder', 'platter', 'rose', 'trefoil', 'berries'] as const;
+export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'boulder', 'platter'] as const;
 export type Stamp = (typeof STAMPS)[number];
 export const ACROSS = 4, DOWN = 5; // stamps along the sheet's sides
 const CELL = 512, S = 512; // each is drawn on a 512 grid
@@ -185,38 +185,6 @@ export function drawStamps(): HTMLCanvasElement {
       vein(0.06, 0, 0.86, 0);
       for (let i = 1; i <= 6; i++) { const t = (i / 7) * 0.72 + 0.04; for (const side of [-1, 1]) vein(t, 0, t + 0.17, side * 0.33 * Math.sin(Math.PI * (t * 0.9 + 0.12))); }
       g.restore();
-    },
-    /** An open wild rose of five notched petals. */
-    rose() {
-      grouped(11, 0.9, () => {
-        for (let i = 0; i < 5; i++) {
-          const a = i * 1.2566 - 1.57, c = Math.cos(a), s = Math.sin(a), light = c * -0.5 + s * -0.6;
-          g.save(); g.translate(256, 256); g.rotate(a); fill(light > 0 ? 1.2 : 0.85, 1);
-          g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(70, -130, 190, -150, 226, -62); g.quadraticCurveTo(228, -14, 200, 0); g.quadraticCurveTo(228, 14, 226, 62); g.bezierCurveTo(190, 150, 70, 130, 0, 0); g.fill();
-          g.fillStyle = 'rgb(96,255,0)'; g.beginPath(); g.moveTo(40, -5); g.lineTo(140, 0); g.lineTo(40, 5); g.fill(); g.restore();
-        }
-      });
-    },
-    /** Three toothed leaves on one stalk, as a blackberry has. */
-    trefoil() {
-      const one = (turn: number, long: number, light: number) => {
-        const wide = long * 0.36, rim = (side: number) => Array.from({ length: 7 }, (_, i) => { const t = (i + 1) / 8, w = wide * Math.sin(Math.PI * t ** 0.8) * side; return [[long * t, w], [long * (t + 0.035), w * 0.84]] as const; }).flat();
-        g.save(); g.translate(256, 330); g.rotate(turn);
-        const half = (points: readonly (readonly [number, number])[]) => { g.beginPath(); g.moveTo(0, 0); for (const [x, y] of points) g.lineTo(x, y); g.lineTo(long, 0); };
-        half(rim(-1)); for (const [x, y] of rim(1).reverse()) g.lineTo(x, y); g.closePath(); pen(6, 1); fill(light); outline(0); g.fill();
-        fill(light * 0.78); half(rim(1)); g.closePath(); g.fill();
-        g.strokeStyle = 'rgb(80,0,140)'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(long * 0.9, 0); g.stroke(); g.restore();
-      };
-      one(0.12, 225, 0.86); one(Math.PI - 0.12, 225, 0.9); one(-1.57, 300, 1.05);
-    },
-    /** Three berries of round beads, each bead with a light side. */
-    berries() {
-      for (const [x, y, r] of [[150, 200, 1], [345, 165, 0.92], [265, 335, 1.12]] as const) grouped(9, 0.95, () => {
-        for (let row = 0; row < 4; row++) for (let i = 0; i < [3, 4, 3, 2][row]!; i++) {
-          const bx = x + (i - ([3, 4, 3, 2][row]! - 1) / 2) * 44 * r, by = y + (row - 1.5) * 40 * r;
-          g.fillStyle = 'rgb(96,255,0)'; dot(bx, by, 30 * r); g.fill(); g.fillStyle = 'rgb(140,255,0)'; dot(bx - 5 * r, by - 6 * r, 21 * r); g.fill(); g.fillStyle = 'rgb(235,255,0)'; dot(bx - 10 * r, by - 11 * r, 7 * r); g.fill();
-        }
-      });
     },
     solid() { g.fillStyle = 'rgb(128,0,0)'; g.fillRect(-9, -9, S + 18, S + 18); },
   };

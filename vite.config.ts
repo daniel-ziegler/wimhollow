@@ -16,7 +16,7 @@ const onePage: Plugin = {
       else if (name.endsWith('.css')) html = html.replace(tag, () => `<style>${file.source}</style>`);
       if (file !== page) delete bundle[name];
     }
-    page.source = html.replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="Concept art for the game Wimhollow: five designs for the thorn bushes around the fence puzzle, in an isometric 3D forest, next to how they look now. Pick a design, walk along it with a hooded explorer, and open or close the thorns.">');
+    page.source = html.replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.">');
   },
 };
 /** Puts the styles inside the page. As a file of their own they could fail to load, and without them the picture grows forever and hides the buttons. */

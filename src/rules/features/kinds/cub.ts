@@ -27,7 +27,7 @@ export const CUB: Kind = {
   // What it does to walls and plants in a raid. For people it has the slash.
   range: 2.5, wind: 450, lock: 150, pounce: 250, leap: 2, tired: 900, bite: 0.55, damage: 15,
   hurt: 420, dead: 600, temper: Infinity, madPush: 7, killPush: 8, together: 2, tufts: true,
-  forest: { wild: 0, more: 0, nearest: 14, farthest: 24, fromPeople: 10 },
+  forest: { wild: 2, more: 0.5, nearest: 14, farthest: 24, fromPeople: 10 },
 
   think(imp, step) {
     const { adventure, t, goal, who } = step, { now } = adventure;
