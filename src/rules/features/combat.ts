@@ -39,8 +39,8 @@ export const weaponOf = (bag: Readonly<Items>): WeaponName => (bag.thorn_sword ?
 
 export const HERO = {
   health: FIRST_HEALTH,
-  /** After a bite nothing can hurt you for `safe`. */
-  safe: 1000, knock: 0.6,
+  /** After being hurt, nothing can hurt you again for `safe`. */
+  safe: 300, knock: 0.6,
   /** Out of a fight for `rest`, you get `heals` of your greatest health back every `heal`. */
   rest: 6000, heal: 1500, heals: 0.2,
   down: 2200, safeAwake: 2500,
