@@ -4,9 +4,9 @@ import { seeded } from '../../../rules/map';
 import { ACROSS, STAMPS } from './stamps';
 import { STYLE } from './style';
 
-type Blob = readonly [x: number, y: number, z: number, radius: number];
-/** What a corner belongs to. Leaves and the heart behind them open up when they would hide you. */
-const LEAF = 0, HEART = 1, WOOD = 2;
+export type Blob = readonly [x: number, y: number, z: number, radius: number];
+/** What a corner belongs to. A treetop's leaves, and the heart behind them, open up when they hide you. The rest never does. */
+const LOW_LEAF = -1, LEAF = 0, HEART = 1, WOOD = 2;
 const cell = (name: (typeof STAMPS)[number]) => { const i = STAMPS.indexOf(name); return [i % ACROSS, Math.floor(i / ACROSS)] as const; };
 
 class Builder {
@@ -17,13 +17,13 @@ class Builder {
   private readonly index: number[] = [];
 
   corner(at: THREE.Vector3, part: number, color: THREE.Color, dx = 0, dy = 0, u = 0.5, v = 0.5) {
-    const [cx, cy] = cell(part === LEAF ? 'leaves' : 'solid');
+    const [cx, cy] = cell(part <= LEAF ? 'leaves' : 'solid');
     this.offset.push(dx, dy, 0); this.at.push(at.x, at.y, at.z, part); this.uv.push((cx + u) / ACROSS, (cy + v) / ACROSS); this.color.push(color.r, color.g, color.b);
     return this.offset.length / 3 - 1;
   }
-  card(at: THREE.Vector3, size: number, turn: number, color: THREE.Color) {
+  card(at: THREE.Vector3, part: number, size: number, turn: number, color: THREE.Color) {
     const c = Math.cos(turn) * size, s = Math.sin(turn) * size;
-    const [a, b, d, e] = ([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] as const).map(([x, y]) => this.corner(at, LEAF, color, x * c - y * s, x * s + y * c, x + 0.5, 0.5 - y));
+    const [a, b, d, e] = ([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] as const).map(([x, y]) => this.corner(at, part, color, x * c - y * s, x * s + y * c, x + 0.5, 0.5 - y));
     this.index.push(a!, b!, d!, a!, d!, e!);
   }
   solid(shape: THREE.BufferGeometry, part: number, paint: (normal: THREE.Vector3, at: THREE.Vector3) => THREE.Color) {
@@ -48,7 +48,7 @@ const colors = (list: readonly number[]) => list.map(c => new THREE.Color(c));
 /** Lit from one side in two flat tones, like the rest of the picture. */
 const twoTone = (light: number, dark: number, sun: THREE.Vector3) => { const [a, b] = colors([light, dark]); return (n: THREE.Vector3) => (n.dot(sun) > 0.25 ? a! : b!); };
 
-function crown(b: Builder, blobs: readonly Blob[], perArea: number, size: number, random: () => number, sun: THREE.Vector3, away: THREE.Vector3) {
+function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perArea: number, size: number, random: () => number, sun: THREE.Vector3, away: THREE.Vector3) {
   const tones = colors(STYLE.leaves), heart = new THREE.Color(STYLE.heart);
   const top = Math.max(...blobs.map(o => o[1] + o[3])), bottom = Math.min(...blobs.map(o => o[1] - o[3]));
   const cards: { at: THREE.Vector3; tone: number; far: number }[] = [];
@@ -67,29 +67,55 @@ function crown(b: Builder, blobs: readonly Blob[], perArea: number, size: number
         cards.push({ at, tone, far: at.dot(away) });
       }
     }
-    b.solid(new THREE.IcosahedronGeometry(r * 0.8, 2).translate(x, y, z), HEART, () => heart);
+    b.solid(new THREE.IcosahedronGeometry(r * 0.8, 2).translate(x, y, z), opens ? HEART : WOOD, () => heart);
   }
   // Nearest first, so the leaves behind them can be skipped.
   cards.sort((p, q) => p.far - q.far);
-  for (const { at, tone } of cards) b.card(at, size * (0.8 + random() * 0.4), random() * 6.283, tones[tone]!);
+  for (const { at, tone } of cards) b.card(at, opens ? LEAF : LOW_LEAF, size * (0.8 + random() * 0.4), random() * 6.283, tones[tone]!);
 }
 
 const trunk = (tall: number, wide: number) => new THREE.CylinderGeometry(wide * 0.6, wide, tall, 9, 1).translate(0, tall / 2, 0);
 
+/** One straight, narrowing piece of a branch. */
+function limb(from: THREE.Vector3, to: THREE.Vector3, wide: number, narrow: number, sides: number) {
+  const along = to.clone().sub(from), tall = along.length();
+  return new THREE.CylinderGeometry(narrow, wide, tall, sides, 1, true).translate(0, tall / 2, 0)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize())).translate(from.x, from.y, from.z);
+}
+/** The branches inside a treetop, one to each round part of it. You see them when the leaves open. */
+function branches(b: Builder, blobs: readonly Blob[], random: () => number, wood: (n: THREE.Vector3) => THREE.Color) {
+  const PIECES = 3;
+  for (const [x, y, z, r] of blobs) {
+    const side = Math.hypot(x, z) > 0.9, from = new THREE.Vector3(0, side ? 1.6 + random() * 0.6 : 2.2, 0), wide = side ? 0.13 : 0.2;
+    // Leaves the trunk sideways and then turns up, as an oak's branches do.
+    const bend = side ? new THREE.Vector3(x * 0.6, from.y + 0.3, z * 0.6) : new THREE.Vector3(-x * 0.2, 2.9, -z * 0.2);
+    const curve = new THREE.QuadraticBezierCurve3(from, bend, new THREE.Vector3(x, y + r * 0.3, z)), width = (t: number) => wide * (1 - t * 0.75);
+    for (let i = 0; i < PIECES; i++) b.solid(limb(curve.getPoint(i / PIECES), curve.getPoint((i + 1) / PIECES), width(i / PIECES), width((i + 1) / PIECES), 6), WOOD, wood);
+    for (const t of [0.5, 0.75]) {
+      const start = curve.getPoint(t), out = curve.getTangent(t).add(new THREE.Vector3(random() - 0.5, 0.2 + random() * 0.4, random() - 0.5).multiplyScalar(1.7)).setLength(r * 0.55);
+      b.solid(limb(start, out.add(start), width(t) * 0.6, 0.015, 4), WOOD, wood);
+    }
+  }
+}
+
 export type Shape = 'oak' | 'bush' | 'rock' | 'stump';
 /** A few versions of each shape, so neighbors differ. */
-export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): Record<Shape, THREE.BufferGeometry[]> {
+export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each oak's treetop. */ crowns: Blob[][] } {
   const random = seeded(12), wobble = (n: number) => (random() - 0.5) * n;
   const make = (count: number, draw: (b: Builder) => void) => Array.from({ length: count }, () => { const b = new Builder(); draw(b); return b.build(); });
   const wood = twoTone(STYLE.bark, STYLE.barkDark, sun), stone = twoTone(STYLE.rock[0], STYLE.rock[1], sun), moss = new THREE.Color(STYLE.moss);
-  return {
+  const crowns: Blob[][] = [];
+  const shapes = {
     oak: make(4, b => {
-      b.solid(trunk(2.6, 0.42), WOOD, wood);
-      for (let i = 0; i < 4; i++) b.solid(new THREE.ConeGeometry(0.16, 0.9, 5).rotateZ(1.15).translate(-0.42, 0.12, 0).rotateY(i * 1.57 + wobble(0.6)), WOOD, wood);
+      b.solid(trunk(2.3, 0.36), WOOD, wood);
+      for (let i = 0; i < 4; i++) b.solid(new THREE.ConeGeometry(0.16, 0.9, 5).rotateZ(1.15).translate(-0.38, 0.12, 0).rotateY(i * 1.57 + wobble(0.6)), WOOD, wood);
       const ring = Array.from({ length: 6 }, (_, i): Blob => { const a = i * 1.047 + wobble(0.5), d = 1.25 + wobble(0.4); return [Math.cos(a) * d, 2.9 + wobble(0.9), Math.sin(a) * d, 1.05 + random() * 0.3]; });
-      crown(b, [[0, 3.6, 0, 1.6], [wobble(1), 4.6 + wobble(0.4), wobble(1), 1.2], ...ring], 27, 0.56, random, sun, away);
+      const blobs: Blob[] = [[0, 3.6, 0, 1.6], [wobble(1), 4.6 + wobble(0.4), wobble(1), 1.2], ...ring];
+      crowns.push(blobs);
+      branches(b, blobs, seeded(crowns.length), wood);
+      crown(b, blobs, true, 27, 0.56, random, sun, away);
     }),
-    bush: make(3, b => crown(b, [[0, 0.5, 0, 0.72], [0.6 + wobble(0.2), 0.36, wobble(0.6), 0.5], [-0.55, 0.38, wobble(0.6), 0.52], [wobble(0.4), 0.4, 0.55, 0.5]], 34, 0.36, random, sun, away)),
+    bush: make(3, b => crown(b, [[0, 0.5, 0, 0.72], [0.6 + wobble(0.2), 0.36, wobble(0.6), 0.5], [-0.55, 0.38, wobble(0.6), 0.52], [wobble(0.4), 0.4, 0.55, 0.5]], false, 34, 0.36, random, sun, away)),
     rock: make(3, b => {
       for (const [x, z, r] of [[0, 0, 0.52], [0.5, 0.22, 0.27], [-0.32, 0.45, 0.2]] as const)
         b.solid(new THREE.IcosahedronGeometry(r, 1).scale(1.1, 0.82, 1).rotateY(random() * 6).translate(x, r * 0.35, z), WOOD, (n, at) => (n.y > 0.72 && at.x < 0.3 ? moss : stone(n)));
@@ -99,4 +125,5 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): Record<Shap
       b.solid(new THREE.CylinderGeometry(0.34, 0.44, 0.36, 10).translate(0, 0.18, 0), WOOD, n => (n.y > 0.9 ? cut : wood(n)));
     }),
   };
+  return { shapes, crowns };
 }

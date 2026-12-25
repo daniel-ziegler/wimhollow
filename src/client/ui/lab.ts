@@ -39,7 +39,7 @@ export class Lab {
     this.copy = button('Copy the result', () => void this.share());
     this.copy.hidden = this.result.hidden = true;
     this.panel.id = 'lab-panel'; this.panel.hidden = true; this.result.setAttribute('role', 'status');
-    const plantsRow = el('label', '', [this.plantsLabel, this.plants]), fadeRow = el('label', '', [fade, el('span', 'Open treetops around you')]);
+    const plantsRow = el('label', '', [this.plantsLabel, this.plants]), fadeRow = el('label', '', [fade, el('span', 'Open treetops that hide you')]);
     fadeRow.className = 'row';
     this.panel.append(this.speed, plantsRow, el('label', 'Outlines', [outline]), el('label', 'Sharpness', [sharp]), fadeRow, this.run, this.result, this.copy);
     const open = button('Forest test', () => { this.panel.hidden = !this.panel.hidden; open.setAttribute('aria-expanded', String(!this.panel.hidden)); });
