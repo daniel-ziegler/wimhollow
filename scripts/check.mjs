@@ -1,0 +1,21 @@
+// "npm run check": the types and the build, in a few seconds. The save tests run too when your branch
+// touches how worlds are saved, because undoing a merge can't undo that. "npm test" runs every test.
+import { execSync, spawnSync } from 'node:child_process';
+
+const SAVES = /^src\/(server\/|rules\/lands\.ts)/;
+
+function touchesSaves() {
+  try {
+    const base = execSync('git merge-base HEAD origin/main', { encoding: 'utf8' }).trim();
+    return execSync(`git diff --name-only ${base}`, { encoding: 'utf8' }).split('\n').some(file => SAVES.test(file));
+  } catch {
+    return true; // Without a main to compare with, better to test them.
+  }
+}
+
+const steps = ['types', 'build'];
+if (process.argv.includes('--saves') || touchesSaves()) steps.push('test:saves');
+for (const step of steps) {
+  const { status } = spawnSync('npm', ['run', step], { stdio: 'inherit', shell: process.platform === 'win32' });
+  if (status !== 0) process.exit(status ?? 1);
+}

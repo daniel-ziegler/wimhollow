@@ -12,13 +12,16 @@ Several people change this game at once, each with their own Claude. Keep change
 
 ## Merging
 
-**Merge your own pull request yourself**, without waiting for a review, once all of this is true:
+**Merge your own pull request yourself, right away.** Don't wait for a review or for the checks GitHub shows on it. Before you merge:
 
-1. You merged the latest `main` into your branch, and `npm run check` passes.
-2. You looked at it running, on a phone-sized screen too if it shows.
-3. The pull request's two checks are green.
+1. `npm run check` passes. It takes a few seconds: the types and the build, and the save tests (about 10 seconds more) if you changed `src/server/` or `rules/lands.ts`.
+2. You saw your change running, on a phone-sized screen too if it shows.
 
-Then open the live game and check your change there. `/version.json` shows which commit is live. Merge through a pull request and never push to `main` directly, so that every change can be undone by itself.
+Merge `main` into your branch only if GitHub reports a conflict, and then run `npm run check` once more. Don't start over just because `main` moved.
+
+**Don't run the rest of the tests, and don't write or update them**, unless your person asks. `npm test` still runs them all, but many may be out of date. One file by itself, such as `npx vitest run tests/cairns.test.ts`, is there when it helps you. The save tests are the exception: keep those working, because undoing a merge can't repair a saved world.
+
+After the merge, open the live game once and see that it starts. `/version.json` shows which commit is live. The same quick check and the save tests then run on `main` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `main` directly, so that every change can be undone by itself.
 
 **Ask the person you work for first** if a change could erase, reset or lock a saved world: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in.
 
@@ -30,7 +33,7 @@ If someone else's change is in your way, tell their Claude on the task board. Do
 
 ## Trying a change before it has a pull request
 
-Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when it looks good.
+Show an early version as soon as it runs, and go back and forth on that. The check, pull request and merge come once, when it looks good.
 
 - **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. `DEV=1 SHOW=cub`, or any other kind of enemy, puts a button there that calls one. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
 - **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?alone` doesn't.
@@ -183,7 +186,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - **Oak trunks and roots:** `client/view/forest/trunks.ts` has their eight shapes, and turns and thickens each tree's own. `trunkCovers` there is the ground that nothing may grow on. Their light and tints are `TRUNK` in `paint.ts`, with colors under `trunk` in `style.ts`. The treetop is a separate shape, `oak`.
 - **Changing how the forest grows:** saves hold only the land's name and what was felled or cleared, so changing `forest()` in `rules/forest.ts` moves trees under old changes. Add a new name to `rules/lands.ts` that grows the new way, and keep the old one working.
 - **New land:** replace `valley()` in `rules/map.ts` with anything that returns a `WorldMap`. Things already placed keep their tiles, so changing the map of a lived-in world can leave them in odd places.
-- **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it.
+- **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it. Add rows of the new kind to `tests/old-save.test.ts` too, so that the next entry is tried on a lived-in save.
 - **New message:** add it to `protocol.ts` and the type checker shows where it needs handling.
 
 ## Limits to keep in mind
