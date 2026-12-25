@@ -62,6 +62,8 @@ interface Hero {
   health: number; most: number; safeUntil: number; downUntil: number; healAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
+  /** Which way they last punched, and where. They look there until they walk on. */
+  look: { dir: number; x: number; z: number } | null;
   /** How many dashes were seen. A new one cuts a punch short. */
   dashes: number;
   bites: { steps: number; x: number; z: number; dir: number; by: ImpKind }[];
@@ -89,14 +91,15 @@ class Fight {
 
   constructor(private readonly adventure: Adventure) {
     this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind }); },
-      (p, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push));
+      (p, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push),
+      p => { const { look } = this.hero(p); return look && Math.hypot(p.x - look.x, p.z - look.z) < 0.1 ? look.dir : p.facing; });
   }
 
   /** By name, so that leaving and coming back doesn't heal you. */
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, dashes: player.dashes, bites: [], alone: false, weapon: 'fists', blow: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, dashes: player.dashes, bites: [], alone: false, weapon: 'fists', blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -193,6 +196,7 @@ class Fight {
     hero.move = now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
     const move = weapon.moves[hero.move]!;
     hero.free = Math.max(now, hero.free) + move.time;
+    hero.look = { dir, x: player.x, z: player.z };
     hero.healAt = Math.max(hero.healAt, now + HERO.rest);
     adventure.news('combat', { swing: player.id, dir: tidy(dir), move: hero.move, weapon: name });
     if (move.charges) hero.blow = { at: now + move.contact, dir, seen: seen + move.contact, weapon, move };

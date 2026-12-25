@@ -52,6 +52,7 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
     // Out through the doorway, because not every enemy comes in.
     const straightOn = straight(adventure.land, p, foe), next = straightOn ? foe : new Paths(adventure.land, { x: MID, z: MID }, [{ x: Math.floor(foe.x) + 0.5, z: Math.floor(foe.z) + 0.5 }]).next(p);
     const way = Math.atan2(foe.x - p.x, foe.z - p.z), walk = Math.atan2(next.x - p.x, next.z - p.z);
+    p.facing = way;
     if (far(foe) > 0.95 || !straightOn) {
       // Steps sideways for a while when something is in the way.
       const around = aside.get(p.id) ?? 0, go = walk + (around > 0 ? 1.7 : 0), body = { x: p.x, z: p.z, facing: 0 };

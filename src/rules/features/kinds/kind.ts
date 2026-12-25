@@ -51,7 +51,9 @@ export interface KindStep {
   readonly who: Player | null;
   /** What it was sent to, such as a plant in a raid. */
   readonly goal: Spot | null;
-  /** The browsers draw it by its state, so use the ones there are: `wind` before an attack, `pounce` for the attack, `tired` after it. */
+  /** Whether someone looks its way: where they walk, or where they just punched. */
+  faces(player: Player): boolean;
+  /** The browsers draw it by its state, so use the ones there are: `wind` before an attack, `pounce` for the attack, `tired` after it. A new one goes at the end of IMP_STATES. */
   set(state: ImpState): void;
   /** Speeds up towards an angle, or slows down. It is moved after think(). */
   go(speed: number, angle: number): void;

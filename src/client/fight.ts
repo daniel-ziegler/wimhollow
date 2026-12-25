@@ -34,13 +34,13 @@ export interface Swing { weapon: WeaponName; dir: number; move: number; at: numb
 export type Happening =
   | { t: 'swing'; who: number; move: number; weapon: WeaponName }
   | { t: 'dash'; who: number }
-  | { t: 'hit' | 'beaten'; by: number; imp: number; x: number; z: number; dir: number; weapon: WeaponName }
+  | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName }
   /** A blow on the boss: one that went in, and one that its armor stopped. */
   | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   | { t: 'tuft'; who: number; x: number; z: number }
-  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout'); kind: ImpKind; x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'hide' | 'peek' | 'rush' | 'slash'); kind: ImpKind; x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const weaponIn = (m: Record<string, unknown>): WeaponName => (m.weapon === 'thorn_sword' ? 'thorn_sword' : 'fists');
@@ -104,7 +104,7 @@ export class Fight {
       if (mine && !mine.checked) { this.answers.push(m); return; }
       imp.hp = num(m.hp);
       if (m.by !== you || now - imp.hitAt > 500) this.mark(imp, num(m.dir), num(m.by), now);
-      if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
+      if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
     } else if ('bit' in m) {
       const who = num(m.bit), health = num(m.health);
       this.hurts.set(who, { at: now, dir: num(m.dir) });
@@ -137,7 +137,7 @@ export class Fight {
 
   private mark(imp: SeenImp, dir: number, by: number, now: number) {
     imp.hitAt = now; imp.hitDir = dir;
-    this.news_.push({ t: 'hit', by, imp: imp.id, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by) });
+    this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by) });
   }
 
   /** Call once per drawn frame, before drawing. */
@@ -179,7 +179,7 @@ export class Fight {
     const state = to && to.since <= at ? to : from;
     imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.t = Math.max(0, at - state.since);
     imp.speed += (Math.hypot(imp.x - x, imp.z - z) / Math.max(1, elapsedMs) * 1000 - imp.speed) * Math.min(1, elapsedMs / 80);
-    if (imp.state !== was && (imp.state === 'wind' || imp.state === 'pounce' || imp.state === 'tired')) this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z });
+    if (imp.state !== was && imp.state !== 'sprout' && imp.state !== 'idle' && imp.state !== 'chase' && imp.state !== 'hurt' && imp.state !== 'dead') this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z });
   }
 
   /** For the boss's drawing: how long until a blow of this person lands, in milliseconds. */
@@ -203,10 +203,10 @@ export class Fight {
     }
     return found.sort((a, b) => a.gap - b.gap).slice(0, most).map(f => f.imp);
   }
-  /** The closest standing enemy to a point. angry: only one that isn't wandering peacefully. */
+  /** The closest standing enemy to a point. angry: only one that isn't wandering peacefully or hiding. */
   nearest(x: number, z: number, within: number, angry = false): SeenImp | Fight['boss'] {
     let best: SeenImp | Fight['boss'] = null;
-    for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within && !(angry && imp.state === 'idle')) { best = imp; within = gap; } }
+    for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within && !(angry && (imp.state === 'idle' || imp.state === 'hide'))) { best = imp; within = gap; } }
     if (this.boss && Math.hypot(this.boss.x - x, this.boss.z - z) - this.boss.radius < within) best = this.boss;
     return best;
   }

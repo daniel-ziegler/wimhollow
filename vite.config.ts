@@ -40,9 +40,9 @@ const versionFile: Plugin = {
 };
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
-// It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock,
-// and SHOW=cub with a button that calls a thistle cub.
-// DEV=1 also shows what ?dev shows in the game, and SHOW=cub needs it.
+// It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock.
+// DEV=1 also shows what ?dev shows in the game.
+// With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {

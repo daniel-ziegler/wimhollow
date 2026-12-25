@@ -53,6 +53,7 @@ export class Room {
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
       now, random: extra.random, keep: extra.save,
       cleared: chunks => this.shareCleared(chunks),
+      felled: id => this.shareFelled(id),
       tell: (message, to) => {
         if (!to) { this.sendAll(message); return; }
         for (const guest of this.guests) if (guest.player === to) this.send(guest, message);
@@ -147,8 +148,7 @@ export class Room {
       case 'fell': {
         const why = this.world.fell(player, message.id);
         if (why) { this.send(guest, { t: 'refused', why }); break; }
-        this.wild?.fell(message.id);
-        this.sendAll({ t: 'felled', id: message.id });
+        this.shareFelled(message.id);
         break;
       }
       case 'clear': {
@@ -165,6 +165,10 @@ export class Room {
     }
   }
 
+  private shareFelled(id: number) {
+    this.wild?.fell(id);
+    this.sendAll({ t: 'felled', id });
+  }
   private shareCleared(chunks: Cleared[]) {
     this.wild?.clear(chunks);
     this.sendAll({ t: 'cleared', chunks });
