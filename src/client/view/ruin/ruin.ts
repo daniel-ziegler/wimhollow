@@ -6,6 +6,7 @@ import { seeded } from '../../../rules/map';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import { at, cut, Dice, edgeFrom, finish, loose, Marks, ragged, sidesOf, sizeOf, somewhereOn, type Point, type Stone } from './breaking';
+import { carved, scribbled } from './carving';
 import { letters } from './letters';
 
 type Three = readonly [number, number, number];
@@ -33,6 +34,8 @@ export interface RuinShapes {
   floor: THREE.BufferGeometry;
   /** Ground heaped against the stones and over the paving. It is painted like the ground around it. */
   earth: THREE.BufferGeometry;
+  /** What the tablet says, and the worn scribbles that show in its place until you read it. */
+  words: THREE.BufferGeometry; scribbles: THREE.BufferGeometry;
   /** Climbing leaves of each color. */
   leaves: Map<number, THREE.Matrix4[]>;
 }
@@ -167,17 +170,16 @@ function tablet(b: Builder, glow: THREE.BufferGeometry[]) {
   for (const size of [0.07, 0.04, 0.05]) marks.blot(side, dice, size, new THREE.Color(0xd3d3a8));
   const scars = marks.finish();
   if (scars) b.marks.push(place(scars));
-  // Cut into the stone: a pale edge below each letter catches the light.
-  const lift = side.flat + 0.007, size = 0.222;
-  TABLET.forEach((text, i) => {
-    const up = 1.285 - i * 0.222;
-    for (const [color, dx, dy, dz] of [[0xfff6dc, 0.006, -0.007, 0], [teals[0], 0, 0, 0.002]] as const) b.marks.push(bare(put(part(letters(text, size), color), [0, y, z], [0, 0, 0])).translate(dx, up + dy - y, lift + dz - z));
-    for (const g of b.marks.slice(-2)) place(g);
-  });
+  const lift = side.flat + 0.007, size = 0.222, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: 1.285 - i * 0.222 }));
+  const words = place(carved(lines, size * 0.075), 0, lift), scribbles = place(scribbled(new Dice(seeded(77)), lines.map(({ shapes, up }) => {
+    const across = new THREE.Box2().setFromPoints(shapes.flatMap(s => s.getPoints(2)));
+    return { from: across.min.x, to: across.max.x, up };
+  }), size * 0.5), 0, lift);
   b.marks.push(place(bare(part(new THREE.RingGeometry(0.115, 0.135, 28), stones[1])), 1.62, lift));
   glow.push(place(part(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 8).rotateX(Math.PI / 2), teals[2]), 1.62, side.flat));
   // The corner that broke off lies beside it.
   b.lay(slab([[0, 0], [0.5, 0.06], [0.46, 0.36], [0.2, 0.43], [-0.04, 0.24]], 0.34).translate(-0.23, -0.2, 0.17), stones[2], [1.42, 0.2, 0.75], [-1.25, 0.5, 0.1], { half: 0, split: 0 });
+  return { words, scribbles };
 }
 
 const wave = (x: number, y: number, z: number) => Math.sin(x * 1.7 + z * 0.8 + 0.4) + Math.sin(z * 1.9 - y * 1.1 + 2) + Math.sin(y * 1.6 + x * 0.9 + 4);
@@ -300,7 +302,7 @@ export function* buildRuin(): Generator<void, RuinShapes> {
   for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) if (i < 3 || k) b.lay(block(0.62, 0.3 * (i + 1), 0.42), dice.pick(GREYS), [4.02 + k * 0.6, 0.15 * (i + 1) - 0.05, 0.8 - i * 0.43], [0, dice.either(0, 0.06), dice.either(0, 0.03)], { half: 0.35, split: 0.25 });
   for (const [x, z, s] of [[-3.3, 0.6, 0.5], [-2.7, 1.7, 0.36], [-4.1, -0.9, 0.42], [3, 2.6, 0.4], [-1.6, 2.2, 0.3], [2.3, 1.5, 0.28], [2.6, 0.1, 0.42]] as const)
     b.lay(block(s * 1.3, s * 0.8, s), dice.pick(GREYS), [x, s * 0.18, z], [dice.either(0.1, 0.35), dice.between(0, 3), dice.either(0.1, 0.35)], { half: 0.6, split: 0.25 });
-  tablet(b, glow);
+  const carving = tablet(b, glow);
   yield* b.work();
   yield;
   const leaves = ivy(b);
@@ -309,7 +311,7 @@ export function* buildRuin(): Generator<void, RuinShapes> {
   yield;
   const solid = join([...b.solids, ...cushions, ...b.marks]);
   yield;
-  return { solid, glow: join(glow), floor: join(b.floors), earth: earth(b), leaves };
+  return { solid, glow: join(glow), floor: join(b.floors), earth: earth(b), leaves, ...carving };
 }
 /** One small ivy leaf, folded nowhere, with its stalk up. */
 export function leafShape(color: number) {

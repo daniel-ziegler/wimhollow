@@ -1,6 +1,7 @@
 // Reading the tablet in the ruin. A click on it, or E next to it, moves the view in until you can read the stone itself. Another click, any key or the Back button moves it out again.
 import { AT_TABLET, fromRuin, ruinOf, TABLET, toRuin } from '../../../rules/features/ruin';
 import { fightOf } from '../../fight';
+import { tablet } from '../../view/features/ruin';
 import { FRONT } from '../../view/ruin/ruin';
 import './ruin.css';
 import type { StartScreen } from './screen';
@@ -24,7 +25,7 @@ export const ruin: StartScreen = app => {
 
   function close() {
     if (!reading) return;
-    reading = null; back.hidden = true;
+    reading = null; tablet.read = false; back.hidden = true;
     document.body.classList.remove('reading');
     app.look(null);
   }
@@ -32,7 +33,7 @@ export const ruin: StartScreen = app => {
     const at = spot();
     if (!at) return;
     const { x, z } = app.game.position;
-    reading = { x, z }; back.hidden = false;
+    reading = { x, z }; tablet.read = true; back.hidden = false;
     document.body.classList.add('reading');
     app.look({ x: at.x - DOWN.x * MIDDLE / UP, z: at.z - DOWN.z * MIDDLE / UP, wide: 2.05, deep: 2.5, alone: true });
   }

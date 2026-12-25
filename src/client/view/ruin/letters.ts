@@ -29,7 +29,7 @@ const LETTERS: { readonly [letter: string]: readonly [wide: number, outline: str
 };
 
 /** A line of text around x = 0, standing on y = 0. `size` is an em. */
-export function letters(text: string, size: number): THREE.ShapeGeometry {
+export function letters(text: string, size: number): THREE.Shape[] {
   const line = new THREE.ShapePath(), glyphs = [...text].map(c => { const glyph = LETTERS[c]; if (!glyph) throw new Error(`The tablet has no letter ${c}`); return glyph; });
   let left = -glyphs.reduce((sum, [wide]) => sum + wide, 0) / 2;
   for (const [wide, outline] of glyphs) {
@@ -44,5 +44,5 @@ export function letters(text: string, size: number): THREE.ShapeGeometry {
     }
     left += wide;
   }
-  return new THREE.ShapeGeometry(line.toShapes(), 4);
+  return line.toShapes();
 }

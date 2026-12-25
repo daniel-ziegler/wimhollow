@@ -46,6 +46,6 @@ describe('the ruin', () => {
     expect(world.land.isFree(back.x, back.z)).toBe(true);
   });
   it('has a shape for every letter on the tablet', () => {
-    for (const line of TABLET) for (const letter of line.replaceAll(' ', '')) expect(letters(letter, 1).getAttribute('position').count).toBeGreaterThan(0);
+    for (const line of TABLET) for (const letter of line.replaceAll(' ', '')) expect(letters(letter, 1)).not.toHaveLength(0);
   });
 });
