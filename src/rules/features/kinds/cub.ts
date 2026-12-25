@@ -23,18 +23,19 @@ export const AMBUSH = {
 
 export const CUB: Kind = {
   one: 'thistle cub', many: 'thistle cubs', some: 'A thistle cub',
-  hp: 18, radius: 0.32, target: 0.58, speed: 3.7, stroll: 1.3, sight: 0, lose: 10, sprout: 600,
+  hp: 18, radius: 0.32, target: 0.58, speed: 3.7, stroll: 1.3, sight: 0, lose: 9, roam: 14, sprout: 600,
   // What it does to walls and plants in a raid. For people it has the slash.
   range: 2.5, wind: 450, lock: 150, pounce: 250, leap: 2, tired: 900, bite: 0.55, damage: 15,
   hurt: 420, dead: 600, temper: Infinity, madPush: 7, killPush: 8, together: 2, tufts: true,
-  forest: { wild: 2, more: 0.5, nearest: 14, farthest: 24, fromPeople: 10 },
+  // Hunts alone, each in a wide stretch of its own.
+  forest: { share: 3, group: [1], nearest: 18, alone: 24 },
 
   think(imp, step) {
     const { adventure, t, goal, who } = step, { now } = adventure;
     const watched = () => [...adventure.players.values()].some(p => step.far(p) < AMBUSH.watch && step.faces(p) && step.sees(p));
     const prey = () => {
       let best: Player | null = null, near: number = AMBUSH.near;
-      for (const p of adventure.players.values()) if (step.far(p) < near && step.may(p) && step.sees(p)) { best = p; near = step.far(p); }
+      for (const p of adventure.players.values()) if (step.far(p) < near && step.may(p) && step.keeps(p) && step.sees(p)) { best = p; near = step.far(p); }
       return best;
     };
     /** Back to its walk, or to what it was sent for. */

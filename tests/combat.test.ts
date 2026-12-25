@@ -223,7 +223,10 @@ describe('imps', () => {
     foe.x = ben.x + 0.9; foe.z = ben.z; foe.trail.length = 0; foe.state = 'tired';
     m.punch(ben, foe); m.run(1000);
     expect(foe).toMatchObject({ target: ben.id });
-    m.world.moveTo(ben, 3, 3); m.run(4000);
+    // Ben gets away, so it is Ada's turn, who hit it too. Then she leaves as well.
+    m.world.moveTo(ben, 3, 3); m.run(2500);
+    expect(foe).toMatchObject({ target: ada.id });
+    m.world.moveTo(ada, 3, 3); m.run(4000);
     expect(foe).toMatchObject({ target: null, state: 'idle' });
   });
   it('sent for a thing turn on whoever hits them, and go back to it when that person is gone', () => {
@@ -254,14 +257,15 @@ describe('imps', () => {
     m.anger(foe, ada);
     m.run(6000, () => { if (Math.abs(foe.z - MID) < 4) expect(foe.x).toBeLessThan(MID + 1); });
   });
-  it('wander the forest, about five for one person', () => {
+  it('live all around, with a few cubs among them', () => {
     let seed = 1;
     const m = meadow();
     Object.defineProperty(m.adventure, 'random', { value: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
     m.join('Ada');
     m.run(3000);
     const { imps } = m.news('imps').at(-1)!, kinds = (imps as number[][]).map(row => IMP_KIND_IDS[row[8]!]);
-    expect([kinds.filter(k => k === 'imp').length, kinds.filter(k => k === 'cub').length]).toEqual([5, 2]);
+    const many = kinds.filter(k => k === 'imp').length, cubs = kinds.filter(k => k === 'cub').length;
+    expect(cubs).toBeGreaterThan(0); expect(many).toBeGreaterThan(cubs); expect(many).toBeLessThan(16);
   });
 });
 
@@ -327,7 +331,7 @@ describe('thistle cubs', () => {
 
   it('peek and run at you when you turn away, faster than a walk, and slash', () => {
     const m = meadow(), ada = m.join('Ada'); ada.facing = Math.PI / 2;
-    const foe = cub(m, MID + 5, MID), seen = new Set<string>();
+    const foe = cub(m, MID + 3, MID), seen = new Set<string>();
     face(ada, foe, true);
     // She walks on, away from it.
     m.run(6000, () => { seen.add(foe.state); m.adventure.land.walk(ada, { dx: -1, dz: 0 }); });
