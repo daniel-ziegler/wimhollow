@@ -17,7 +17,7 @@ const place = (x: number, y: number, z: number, turn: number, size: number) =>
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 /** A star with four long points, which looks the same from the camera's side at any turn. */
-const sparkle = () => join([[1, 0.16, 0.16], [0.16, 1, 0.16], [0.16, 0.16, 1]].map(([x, y, z]) => bare(part(put(new THREE.OctahedronGeometry(0.1), [0, 0, 0], [0, 0, 0], [x!, y!, z!]), COLORS.golds[3]))));
+export const sparkle = () => join([[1, 0.16, 0.16], [0.16, 1, 0.16], [0.16, 0.16, 1]].map(([x, y, z]) => bare(part(put(new THREE.OctahedronGeometry(0.1), [0, 0, 0], [0, 0, 0], [x!, y!, z!]), COLORS.golds[3]))));
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), stars = new Batch(sparkle(), true);
