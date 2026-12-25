@@ -1,0 +1,10 @@
+#storage { position: absolute; z-index: 3; left: 50%; bottom: max(6.5rem, calc(env(safe-area-inset-bottom) + 6rem)); transform: translateX(-50%); width: min(34rem, calc(100vw - 1.6rem)); max-height: 46dvh; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem 1.2rem; padding: .8rem 1rem 1rem; border-radius: 1rem; background: rgb(24 28 52 / .94); pointer-events: auto; }
+#storage[hidden] { display: none; }
+#storage header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+#storage :is(h2, h3, p) { margin: 0; }
+#storage h2 { font-size: 1.05rem; }
+#storage h3 { font-size: .88rem; opacity: .8; }
+#storage p { display: flex; align-items: center; gap: .4rem; min-height: 2.75rem; font-size: .9rem; }
+#storage p span { flex: 1; }
+#storage button { min-height: 2.5rem; padding: .3rem .7rem; font-size: .85rem; }
+@media (max-width: 640px) { #storage { grid-template-columns: 1fr; } }

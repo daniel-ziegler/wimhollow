@@ -1,6 +1,7 @@
 // A world that runs in this page only: no server, no family code, nothing saved. For trying things quickly.
 import { Adventure, NEW_ADVENTURE } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
+import { tryRaid } from '../rules/features/raid-try';
 import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { endToad, wakeToad } from '../rules/features/toad';
@@ -59,7 +60,9 @@ export class Alone {
       case 'fell': { const why = world.fell(you, m.id); this.tell(why ? { t: 'refused', why } : { t: 'felled', id: m.id }); break; }
       case 'clear': { const c = world.clear(you, m.x, m.z); this.tell(typeof c === 'string' ? { t: 'refused', why: c } : { t: 'cleared', chunks: c }); break; }
       case 'use': case 'useItem': case 'ask':
+        // Both only here, because on a server they would happen in everyone's world.
         if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.helpers === 'number') this.bring(m.ask.helpers);
+        else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);
         break;
       case 'hello': case 'here': break;

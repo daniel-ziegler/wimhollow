@@ -2,6 +2,7 @@
 import type { Adventure } from '../adventure';
 import { isItemId, type ItemId } from '../items';
 import { tileAt, type Scenery } from '../map';
+import { keyTaken } from './chest';
 import type { Feature } from './feature';
 import { branchSpots, stoneSpots, type Spot } from './gathering-spots';
 import { bramblesOn, toGrove, trailFrom } from './grove';
@@ -72,6 +73,7 @@ export const gathering: Feature = {
       const { item } = thing.state;
       if (!isItemId(item)) return;
       adventure.give(player, { [item]: 1 });
+      if (item === 'chest_key') keyTaken(adventure, player);
       const wait = BACK_AFTER_MS[item];
       if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else adventure.remove(thing);
     },

@@ -64,11 +64,9 @@ describe('a dash', () => {
       expect(body.x).toBeLessThan(MID + 1.4);
     }
   });
-  it('keeps you from being hurt for a moment, and no longer', () => {
+  it('doesn’t keep you from being hurt', () => {
     const g = game();
     g.send(g.ada, EAST); g.run(STEP_MS);
-    expect(hurtPlayer(g.adventure, g.ada, 1, 0)).toBe(false);
-    g.run(STEP_MS * DASH.dodge);
     expect(hurtPlayer(g.adventure, g.ada, 1, 0)).toBe(true);
   });
   it('stops the sword’s charged cut before it lands', () => {

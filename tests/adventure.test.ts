@@ -64,7 +64,9 @@ describe('bags and recipes', () => {
     start();
     const { bag, recipes, things } = join('Ada').last('welcome')!.adventure!;
     expect([bag, recipes]).toEqual([{ branch: 3 }, ['thorn_sword']]);
-    expect(things.find(t => t.id === 9000)).toMatchObject({ kind: 'ember_lantern', state: { lit: true } });
+    expect(things.find(t => t.id === 9000)).toBeUndefined();
+    // Its row stays in the save, and its number isn't used again.
+    expect(new AdventureSave(db).load().nextThing).toBeGreaterThan(9000);
   });
   it('takes everything or nothing', () => {
     let result: unknown[] = [];
