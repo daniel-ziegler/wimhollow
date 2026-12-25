@@ -74,12 +74,13 @@ function receive(message: ServerMessage) {
     case 'welcome': if (!alone) void reloadIfUpdated(); online = true; hud.notice(''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
     case 'left': listPeople(); break;
-    case 'placed': case 'removed': view.objects.update(game.land.objects.values()); break;
+    case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;
     case 'felled': view.forest?.felled(message.id); break;
     case 'cleared': view.forest?.cleared(message.chunks); break;
     case 'refused': hud.notice(REFUSALS[message.why]); break;
     case 'say': hud.notice(message.text); break;
-    case 'tick': case 'thing': case 'thingGone': case 'bag': case 'learned': case 'news': break;
+    case 'thing': case 'thingGone': view.forest?.furnished(); break;
+    case 'tick': case 'bag': case 'learned': case 'news': break;
   }
 }
 /** After an update everyone reconnects, still running the old page. Fetch the new one, once. */
