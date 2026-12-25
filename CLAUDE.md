@@ -30,7 +30,7 @@ If someone else's change is in your way, tell their Claude on the task board. Do
 
 Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when it looks good.
 
-- **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
+- **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. `DEV=1 SHOW=cub`, or any other kind of enemy, puts a button there that calls one. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
 - **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?alone` doesn't.
 - **Something to tune by eye:** make it a slider in `client/view/forest/style.ts`. The person finds the value themselves and sends it with "Copy these settings".
 
@@ -71,6 +71,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | |
 | Growing gem plants | `plants.ts` | `plants.ts` | |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
+| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts` | |
+| Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
 | Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |
@@ -133,6 +135,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 ## Common changes
 
 - **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens in the order they are solved: a small one beside the road, a small one on a path into the forest, and the one with the chest in a clearing. The path, the clearings and the brambles around them are in `grove.ts` there, and solving a garden opens the brambles behind it. Raise `PLANTED` when brambles should stand elsewhere in saved worlds too. Moving one there moves it in saved worlds too, and imps keep away from all of them. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. To let someone new try them, press "Reset the fence puzzle" twice in the test tools (`?dev`). Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches. The lock `key` opens for whoever has a `chest_key`. That chest stands where the land says with `keyChest` (`WorldMap` in `rules/map.ts`), and a land without one has no such chest.
+- **Another kind of enemy:** copy `rules/features/kinds/imp.ts`, change the numbers, and add it at the end of the list in `kinds/index.ts`. Then the type checker asks for a line in `FIGURES` in `client/view/features/figures.ts`, with a drawing in a file of its own, and for its `VOICE` in `client/ui/features/combat-sounds.ts`. With only that it walks, pounces and gets hurt like an imp. For an attack of its own, give it a `think`: see `Kind` and `KindStep` in `kinds/kind.ts`. `forest` says how many wander about, and `WAVES` in `waves.ts` how many come in a raid. Test tools can call one. `spawnFoe(adventure, kind, x, z)` puts one anywhere.
 - **Other stones for the cairn puzzle**, which stands in the Hollow at `PLACES.cairns`**:** change `STEPS` in `rules/features/cairn-stones.ts`. `tests/cairns.test.ts` solves each step and says how many moves it takes. Finishing the last one sets `solved` on the `cairns` thing, and opens nothing yet. "Reset the cairn puzzle" in the test tools (`?dev`) starts it over.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.

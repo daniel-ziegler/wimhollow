@@ -120,7 +120,7 @@ export class Game {
     this.pending = this.pending.filter(p => p.seq > ack);
     const old = { ...this.body };
     this.body.x = x; this.body.z = z;
-    for (const p of this.pending) this.land.walk(this.body, p.move);
+    for (const p of this.pending) this.land.stride(this.body, p.move);
     this.body.facing = old.facing;
     const dx = old.x - this.body.x, dz = old.z - this.body.z, gap = Math.hypot(dx, dz);
     if (gap < 1e-4) return;
@@ -139,7 +139,7 @@ export class Game {
       this.before = { ...this.body };
       const move = steer();
       if (move) {
-        this.land.walk(this.body, move);
+        this.land.stride(this.body, move);
         this.pending.push({ seq: ++this.seq, move });
         this.outbox.push(move);
       }
