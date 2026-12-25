@@ -10,8 +10,10 @@ import { LOOKS } from './looks.js';
 import { HIGH, HIGH_GLSL, makeRock } from './rocks.js';
 import { SCENES } from './scenes.js';
 import { stream, surface } from './water.js';
+import { play } from './play.js';
 
-const pick = +(new URLSearchParams(location.search).get('scene') ?? 0), SIZE = 96, C = 41 + pick * 4.7, A = 42 * Math.PI / 180, R = { x: Math.cos(A), z: -Math.sin(A) }, D = { x: Math.sin(A), z: Math.cos(A) };
+// Without ?scene this is the world to walk in, where the water flows.
+const asked = new URLSearchParams(location.search).get('scene'), playing = asked === null, pick = +(asked ?? SCENES.length - 1), SIZE = 96, C = SCENES[pick].middle ?? 41 + pick * 4.7, A = 42 * Math.PI / 180, R = { x: Math.cos(A), z: -Math.sin(A) }, D = { x: Math.sin(A), z: Math.cos(A) };
 /** From tiles across and down the screen to a place in the world, and back. */
 const at = (u, v) => ({ x: C + R.x * u + D.x * v, z: C + R.z * u + D.z * v }), un = (x, z) => ({ u: (x - C) * R.x + (z - C) * R.z, v: (x - C) * D.x + (z - C) * D.z });
 const noon = middleOf('day'); Date.now = () => noon;
@@ -21,7 +23,11 @@ const shore = (x, z) => { const { u, v } = un(x, z); const wet = scene.shore(u, 
 const running = (x, z) => { const { u, v } = un(x, z); let d = 9; for (const { points } of scene.streams) for (let i = 1; i < points.length; i++) { const [a, b, r] = points[i - 1], [c, e, s] = points[i], t = Math.min(1, Math.max(0, ((u - a) * (c - a) + (v - b) * (e - b)) / ((c - a) ** 2 + (e - b) ** 2))); d = Math.min(d, Math.hypot(u - a - (c - a) * t, v - b - (e - b) * t) - r - (s - r) * t); } return d; };
 const ground = (x, z) => { const { u, v } = un(x, z); return scene.high(u, v, uneven(x, z, .6)); };
 
-const grown = [...scene.trees.map(t => ['oak', ...t]), ...scene.bushes.map(t => ['bush', ...t])].map(([kind, u, v, size], i) => ({ id: 5000 + i * 7, kind, ...at(u, v), radius: .4, size }));
+// Thick woods close the world off just outside the picture.
+const woods = []; if (playing) for (let i = 0; i < 560; i++) { const u = (chance(i, 1, 31) - .5) * 54, v = (chance(i, 2, 32) - .5) * 58 + 2, far = Math.hypot(u / 13.5, (v - .5) / 11.5); if (far < 1.02 || (v > 2 && v < 18 && Math.abs(u) < 17) || (v > -3 && Math.abs(u) < 15.5 && v < 18) || (running(at(u, v).x, at(u, v).z) < 1.3) || [...scene.trees, ...woods].some(([a, b]) => Math.hypot(a - u, b - v) < 2.5)) continue; woods.push([u, v, .92 + chance(i, 3, 33) * .25]); }
+// Low bushes stand along the near side, where trees would hide the pond.
+const hedge = playing ? Array.from({ length: 34 }, (_, i) => { const a = (i + (chance(i, 4, 34) - .5) * .7) / 33 * 3.5 - .18, k = 1.08 + chance(i, 5, 35) * .16; return [Math.cos(a) * 13 * k, .5 + Math.sin(a) * 11 * k, .75 + chance(i, 6, 36) * .4]; }) : [];
+const grown = [...[...scene.trees, ...woods].map(t => ['oak', ...t]), ...[...scene.bushes, ...hedge].map(t => ['bush', ...t])].map(([kind, u, v, size], i) => ({ id: 5000 + i * 7, kind, ...at(u, v), radius: .4, size }));
 const scenery = (cx, cz) => grown.filter(s => Math.floor(s.x / 8) === cx && Math.floor(s.z / 8) === cz);
 const tiles = []; for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) tiles.push(shore(x + .5, z + .5) < -.1 ? 'water' : 'grass');
 const land = new Land({ size: SIZE, tiles, scenery: grown, spawn: { x: C, z: C }, wild: { path: () => 99, shore, woods: (x, z) => un(x, z).v < -7 ? .7 : .1, scenery } });
@@ -77,5 +83,8 @@ forest.plant = chunk => { plant(chunk); const { data } = chunk.bed, free = [];
   scene.plants.forEach(([name, u, v, color = 0], n) => { const p = at(u, v); if (Math.floor(p.x / 8) !== chunk.cx || Math.floor(p.z / 8) !== chunk.cz) return; const i = free.splice(Math.floor(free.length / 2), 1)[0]; if (i === undefined) return; data.set([(p.x / 8 - chunk.cx) * 65535, (p.z / 8 - chunk.cz) * 65535, kinds[name] * 4 + color, 9000 + chance(n, 5, 6) * 50000], i); }); };
 forest.furnished();
 
+const walking = playing && play({ view, forest, land, scene, at, un, ground, running, steep, rocks, SIZE, me: at(...scene.begin) });
+if (!walking) {
 const body = { ...me, facing: Math.atan2(D.x * Math.cos(scene.turn) + R.x * Math.sin(scene.turn), D.z * Math.cos(scene.turn) + R.z * Math.sin(scene.turn)) }, player = { id: 1, name: '', look: 0, samples: [], shown: body, walking: false, pose: null, holds: null, drawn: 0, flash: 0 }, game = { me: player, you: 1, people: new Map([[1, player]]), land };
 window.__pond = { scene, view, shoot(u, v, tall) { const [a, b, c] = scene.view, p = at(u ?? a, v ?? b); tall ??= c; for (let k = 0; k < 3; k++) { view.focus.set(p.x, 0, p.z); view.look = { ...p, wide: 1, deep: (tall - .6) / view.land.lookFrom.y }; view.easing = null; view.tall = tall; view.draw(game, 1000 + k * 16, 16); } } };
+}

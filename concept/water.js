@@ -15,13 +15,13 @@ float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return 
 float over(float v, float at) { float a = fwidth(v)*.7 + 1e-5; return smoothstep(at - a, at + a, v); }
 float sun(vec2 p) { vec4 g = texture(uMap, (p - uMapBox.xy)*uMapBox.zw); return smoothstep(.4, .46, g.r + (ns(p*5.) - .5)*.18); }`;
 
-const flowing = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, uTime: TIME }, side: THREE.DoubleSide, ...marks(SOLID),
+const flowing = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, uTime: TIME, uTorn: { value: 0 } }, side: THREE.DoubleSide, ...marks(SOLID),
   vertexShader: `in vec4 aFlow; in vec3 aMore; out vec4 vFlow; out vec3 vAt, vMore; void main() { vAt = position; vFlow = aFlow; vMore = aMore; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
-  // vFlow: along, across, how steep, foam. vMore: how far to the edge, how far to where it starts, how far past where it lands.
-  fragmentShader: `${GRAIN_GLSL}${HEAD} in vec4 vFlow; in vec3 vAt, vMore; out vec4 o;
+  // vFlow: how many seconds the water took to get here, across, how steep, foam. vMore: how far to the edge, how far to where it starts, how far past where it lands.
+  fragmentShader: `${GRAIN_GLSL}${HEAD} in vec4 vFlow; in vec3 vAt, vMore; out vec4 o; uniform float uTorn;
 void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), foam = vFlow.w;
-  float bend = (ns(vec2(t*1.3, s*.9 + 3.)) - .5)*.35, run = s*mix(1., .55, steep) - uTime*mix(.6, 1.6, steep);
-  float ragged = (ns(vec2(s*2.6 - uTime, sign(t)*7.)) - .5)*.2 + (ns(vec2(s*8. - uTime*2., sign(t)*3.)) - .5)*.07, edge = vMore.x + ragged;
+  float run = s - uTime, bend = (ns(vec2(t*1.3, run*.4 + 3.)) - .5)*.35;
+  float ragged = (ns(vec2(run*2.6, sign(t)*7.)) - .5)*.2 + (ns(vec2(run*6., sign(t)*3.)) - .5)*.07, edge = vMore.x + ragged;
   if (edge < .05) discard;
   if (vMore.y < .1 + .35*ns(vec2(t*4., 2.))) discard;
   if (vMore.z > .12 + .3*ns(vec2(t*5., 9.))) discard;
@@ -29,34 +29,38 @@ void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), fo
   float a = ns(vec2((t + bend)*5.5, run*.75)), b = ns(vec2((t + bend)*12., run*1.1 + 20.)), c = ns(vec2((t - bend)*3., run*.5 + 40.)), strand = a*.6 + b*.4;
   vec3 calm = mix(uMiddle, uShallow, over(c + (.32 - min(edge, .32))*1.6, .5)); calm = mix(calm, uGlint, over(strand, .72)*.75);
   vec3 fall = mix(uMiddle*1.12, uShallow*1.08, over(strand, .3)); fall = mix(fall, uGlint, over(strand, .47)); fall = mix(fall, uWhite, over(strand, .62));
-  float falls = over(steep + (b - .5)*.3, .38); vec3 color = mix(calm, fall, falls);
+  float falls = over(steep + (b - .5)*.3, .38), split = ns(vec2(t*4.2 + 11., s*.55 + 5.))*.62 + ns(vec2(t*13., s*1.4 + 2.))*.38 + min(edge - .3, 0.)*.5 + (1. - smoothstep(.45, .85, steep))*.6;
+  // Rock shows between the strands of a fall.
+  if (uTorn > 0. && split < uTorn) discard; vec3 color = mix(calm, fall, falls);
+  if (uTorn > 0.) color = mix(color, uGlint, (1. - over(split, uTorn + .035))*falls);
   // A bright edge along the side, and foam where it bends and lands.
-  color = mix(color, uGlint, 1. - over(edge, .115)); color = mix(color, uWhite, (1. - over(edge, .085))*step(.4, ns(vec2(s*2.2 - uTime*.6, t*2.))));
-  float f = foam + (strand - .5)*.9 + (ns(vec2(t*15., run*5.)) - .5)*.4; color = mix(color, uGlint, over(f, .42)); color = mix(color, uWhite, over(f, .62));
+  color = mix(color, uGlint, 1. - over(edge, .115)); color = mix(color, uWhite, (1. - over(edge, .085))*step(.4, ns(vec2(run*2.2, t*2.))));
+  float f = foam + (strand - .5)*.6 + (ns(vec2(t*9., run*4.)) - .5)*.55 + (ns(vec2(t*22., run*9.)) - .5)*.25; color = mix(color, uGlint, over(f, .42)); color = mix(color, uWhite, over(f, .62));
   vec3 lit = mix(vec3(.62, .77, .88), vec3(1.05), sun(vAt.xz));
   o = vec4(screen(inMist(inLight(color*lit, lightOn(vAt)), mistOn(vAt))), 1.); }` });
 
 /** A stream along points [u, v, half its width], from the top down. ground and rocks say how high the land is. It falls freely where they drop away faster than water does. */
-export function stream({ points, at, ground, rocks, wide = 30, pull = 13 , start = 0 }) {
+export function stream({ points, at, ground, rocks, wide = 30, pull = 13 , start = 0, soft = 1.8, torn = 0 }) {
   const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'centripetal'), long = curve.getLength(), rows = Math.ceil(long / .045), line = curve.getSpacedPoints(rows);
-  const pos = [], flow = [], more = [], index = [], landed = [], n = wide + 1, ys = Array(n).fill(null), falls = Array(n).fill(0), along = Array(n).fill(0), past = Array(n).fill(0), fresh = Array(n).fill(0), last = Array(n);
+  const pos = [], flow = [], more = [], index = [], landed = [], n = wide + 1, ys = Array(n).fill(null), falls = Array(n).fill(0), along = Array(n).fill(0), time = Array(n).fill(0), past = Array(n).fill(0), fresh = Array(n).fill(0), last = Array(n);
   for (let i = 0; i <= rows; i++) { const p = line[i], a = line[Math.max(0, i - 2)], b = line[Math.min(rows, i + 2)], l = Math.hypot(b.x - a.x, b.y - a.y), nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
     for (let j = 0; j < n; j++) { const t = (j / wide * 2 - 1) * p.z, q = at(p.x + nx * t, p.y + ny * t), land = ground(q.x, q.z), step = last[j] ? Math.hypot(q.x - last[j].x, q.z - last[j].z) : 0;
       let y = ys[j], foam = 0; const near = rocks.filter(r => Math.hypot(r.o.x - q.x, r.o.z - q.z) < Math.max(r.o.size[0], r.o.size[2]) * 1.25);
       let floor = land + .03, poke = 0, lift = .15; for (const r of near) { const h = r.top(q.x, q.z); if (h === null) continue; if (y === null || h < y + (r.o.sill ? .45 : .004)) { floor = Math.max(floor, h + .035); if (r.o.sill) lift = 1.6; } else poke = 1; }
       if (y === null) y = floor; else { const free = y - falls[j] * step; falls[j] += pull * step;
-        if (free <= floor) { const slope = Math.max(0, (y - floor) / Math.max(step, 1e-4)); if (falls[j] > 1.8 && slope < 1.3) fresh[j] = Math.min(1, falls[j] / 4.5); falls[j] = Math.min(falls[j], Math.min(slope, 1.1)); along[j] += Math.hypot(step, y - floor); y = Math.min(floor, y + step * lift); } else { along[j] += Math.hypot(step, y - free); y = free; } }
+        if (free <= floor) { const slope = Math.max(0, (y - floor) / Math.max(step, 1e-4)); if (falls[j] > soft && slope < 1.3) fresh[j] = Math.min(1, falls[j] / (soft * 2.5)); falls[j] = Math.min(falls[j], Math.min(slope, 1.1)); along[j] += Math.hypot(step, y - floor); y = Math.min(floor, y + step * lift); } else { along[j] += Math.hypot(step, y - free); y = free; } }
+      time[j] += Math.hypot(step, (ys[j] ?? y) - y) / (.85 + Math.min(2.6, 1.3 * Math.max(0, (ys[j] ?? y) - y) / Math.max(step, .01)));
       foam = fresh[j]; fresh[j] = Math.max(0, fresh[j] - step * 3.2);
       if (y < .05 && i > 5) { if (past[j] === 0) landed.push({ x: q.x, z: q.z, hard: Math.min(1, .35 + foam) }); past[j] += step; }
       const drop = ys[j] === null ? 0 : (ys[j] - y) / Math.max(step, .01); ys[j] = y; last[j] = q;
-      pos.push(q.x, y, q.z); flow.push(along[j], t, Math.min(1, drop / 2.4), Math.max(foam * .75, poke * .55)); more.push(p.z - Math.abs(t), i / rows * long - start, past[j]);
+      pos.push(q.x, y, q.z); flow.push(time[j], t, Math.min(1, drop / 2.4), Math.max(foam * .75, poke * .55)); more.push(p.z - Math.abs(t), i / rows * long - start, past[j]);
       if (i && j) { const k = i * n + j; index.push(k, k - 1, k - n, k - 1, k - n - 1, k - n); } } }
   // Side by side strands move together, so the sheet has no jags.
   const g = new THREE.BufferGeometry(), smooth = (list, size, k, times) => { for (let r = 0; r < times; r++) { const old = list.slice(); for (let i = 0; i <= rows; i++) for (let j = 1; j < n - 1; j++) { const o = (i * n + j) * size + k; list[o] = (old[o - size] + old[o] * 2 + old[o + size]) / 4; } } };
   smooth(pos, 3, 1, 2); smooth(flow, 4, 0, 5); smooth(flow, 4, 2, 3); smooth(flow, 4, 3, 2); smooth(more, 3, 2, 3);
   // Landings on the way down, for the foam in a basin.
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 4)); g.setAttribute('aMore', new THREE.Float32BufferAttribute(more, 3)); g.setIndex(index);
-  const mesh = new THREE.Mesh(g, flowing); mesh.frustumCulled = false; return { mesh, landed };
+  const paint = flowing.clone(); paint.uniforms = { ...flowing.uniforms, uTorn: { value: torn } }; const mesh = new THREE.Mesh(g, paint); mesh.frustumCulled = false; return { mesh, landed };
 }
 
 /** Foam, rings and the wet edge of stones on all still water. It reads how far each point is from a stone and from a landing. */
@@ -82,5 +86,5 @@ void main() { if (vTilt > .06) discard; vec2 p = vAt.xz; float shore = texture(u
   c = mix(c, vec4(uGlint, .85), step(.6, k)*(1. - over(abs(ring - .5), max(thin, .001)))*step(s, 2.6)*over(torn, .27 + s*.1));
   float f = s + (ns(p*6. + vec2(uTime*.4, 0.)) - .5)*.34 + (ns(p*15.) - .5)*.14; c = mix(c, vec4(uGlint, .95), 1. - over(f, .72)); c = mix(c, vec4(uWhite, 1.), 1. - over(f, .46));
   if (c.a < .02) discard; vec3 lit = mix(vec3(.62, .77, .88), vec3(1.05), sun(p)); o = vec4(screen(inMist(inLight(c.rgb*lit, lightOn(vAt)), mistOn(vAt))), c.a); }` });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(reach * 2, reach * 2, 260, 260).rotateX(-Math.PI / 2).translate(middle.x, 0, middle.z), paint); mesh.frustumCulled = false; mesh.renderOrder = -.5; return mesh;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(reach * 2, reach * 2, 200, 200).rotateX(-Math.PI / 2).translate(middle.x, 0, middle.z), paint); mesh.frustumCulled = false; mesh.renderOrder = -.5; return mesh;
 }

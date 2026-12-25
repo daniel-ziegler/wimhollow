@@ -147,7 +147,13 @@ export const HIGH = { uHigh: { value: null }, uHighBox: { value: new THREE.Vecto
 export const HIGH_GLSL = `uniform sampler2D uHigh; uniform vec4 uHighBox; float high(vec2 p) { return texture(uHigh, (p - uHighBox.xy)*uHighBox.zw).r; }`;
 const drape = shadow.clone(); drape.uniforms = { ...shadow.uniforms, ...HIGH };
 drape.vertexShader = drape.vertexShader.replace('void main() {', HIGH_GLSL + ' void main() {').replace('w.xz -= uToSun.xz/uToSun.y*max(w.y, 0.); w.y = .012;', 'float t = 0.; vec2 way = uToSun.xz/uToSun.y; for (int i = 0; i < 18; i++) t += max(w.y - t - high(w.xz - way*t), 0.)*.5; w.xz -= way*t; w.y = high(w.xz) + .014;');
+// On a steep bank behind a rock it would stand up like a dark arch, so it stops a little way up.
+drape.vertexShader = drape.vertexShader.replace('out vec2 vAt;', 'out vec2 vAt; out float vClimb;').replace('w.y = high(w.xz) + .014;', 'w.y = high(w.xz) + .014; vClimb = w.y - (PLACE*vec4(0., 0., 0., 1.)).y;');
+drape.fragmentShader = drape.fragmentShader.replace('in vec2 vAt;', 'in vec2 vAt; in float vClimb;').replace('void main() {', 'void main() { if (vClimb > .45) discard;');
+if (!drape.fragmentShader.includes('vClimb >') || !drape.vertexShader.includes('out float vClimb')) throw new Error('no climb');
 if (!drape.vertexShader.includes('way*t')) throw new Error('no drape');
+// People and bushes cast theirs the same way.
+shadow.uniforms = drape.uniforms; shadow.vertexShader = drape.vertexShader; shadow.fragmentShader = drape.fragmentShader;
 /** The rim of a rock: a hair of its own color, a little darker, lighter where the sun reaches. */
 const rim = (tones, fine) => { const [dark, , mid] = tones.map(lin); return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, ...marks(SOLID),
   uniforms: { ...INK_VALUES, uDarkRim: { value: dark.multiplyScalar(.8) }, uSunRim: { value: mid.multiplyScalar(.62) }, uFine: { value: fine } },
@@ -156,7 +162,7 @@ const rim = (tones, fine) => { const [dark, , mid] = tones.map(lin); return new 
 
 export function makeRock(o) {
   const { look, size: [w, h, d], seed } = o, { planes, ledges } = planesOf(o), big = Math.max(.12, (w + d) / 2), sharp = look.round / big;
-  const ico = new THREE.IcosahedronGeometry(1, w > 1 ? 40 : w > .4 ? 26 : 12), at = ico.getAttribute('position'), v = V(0, 0, 0);
+  const ico = new THREE.IcosahedronGeometry(1, w > 1 ? 28 : w > .4 ? 20 : 10), at = ico.getAttribute('position'), v = V(0, 0, 0);
   for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).normalize(); const t = reach(planes, ledges, v, sharp); at.setXYZ(i, v.x * t, Math.max(-.12, v.y * t), v.z * t); }
   ico.deleteAttribute('uv'); ico.deleteAttribute('normal');
   // Corners that touch move together, so that the ink line has no gaps.
@@ -173,7 +179,7 @@ export function makeRock(o) {
     uBig: big, uSeed: seed % 97, uFacet: paint.facet, uBands: paint.bands, uTall: h, uWet: o.wet ? 1 : 0, uStroke: paint.stroke, uShine: paint.shine ?? .62, uNear: pad([], NEAR), uNearSize: Array.from({ length: NEAR }, () => V(1, 1, 1)), uNears: 0 };
   const fill = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])) }, ...marks(SOLID),
     vertexShader: `precision highp float; out vec3 vP, vAt; void main() { vP = position; vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, fragmentShader: GRAIN_GLSL + HEAD + NOISE + FRAGMENT });
-  const group = new THREE.Group(); for (const m of [fill, rim(paint.tones, look.fine ?? .55), drape]) { const mesh = new THREE.Mesh(ico, m); mesh.frustumCulled = false; group.add(mesh); }
+  const group = new THREE.Group(); for (const m of [fill, rim(paint.tones, look.fine ?? .55), drape]) { const mesh = new THREE.Mesh(ico, m); group.add(mesh); mesh.frustumCulled = m !== drape; }
   group.position.set(o.x, (o.y ?? 0) - (o.sunk ?? 0), o.z);
   /** How high its top is over a place in the world, or null beside it. */
   const top = (x, z) => { const a = x - o.x, b = z - o.z; let y = 9; for (const [nx, ny, nz, q] of planes) { if (ny > .02) y = Math.min(y, (q - nx * a - nz * b) / ny); } for (const [nx, ny, nz, q] of planes) if (ny <= .02 && nx * a + ny * y + nz * b > q) return null; if (y < -.1) return null; return y - .02 * big + group.position.y; };
