@@ -344,11 +344,11 @@ describe('the base for trying it alone', () => {
     m.run(3);
     expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 0 });
     const raiders = m.seenBy('Ada').filter(i => !wild.has(i.id)).map(i => i.id);
-    expect(raiders.length).toBeGreaterThanOrEqual(3);
+    expect(raiders.length).toBeGreaterThanOrEqual(WAVES[0]!.imp!);
     m.adventure.remember(DEFENDED, { x: 1, z: 1 });
     tryRaid(m.adventure, ada); m.run(0.2);
     expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8 });
     expect(m.adventure.thingsOf('wall')).toHaveLength(11); expect(m.adventure.thingsOf('storage_chest')).toHaveLength(1);
-    expect(m.seenBy('Ada').filter(i => raiders.includes(i.id)).length).toBeLessThanOrEqual(raiders.length - 3);
+    expect(m.seenBy('Ada').filter(i => raiders.includes(i.id)).length).toBeLessThanOrEqual(raiders.length - WAVES[0]!.imp!);
   });
 });
