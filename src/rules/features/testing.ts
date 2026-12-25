@@ -40,7 +40,8 @@ export const testing: Feature = {
     if (boss === true) wakeToad(adventure, player);
     const kind = IMP_KIND_IDS.find(id => id === foe);
     if (kind) {
-      const angles = Array.from({ length: 12 }, (_, i) => player.facing + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 6);
+      // First from the top of the screen, where trees don't hide it.
+      const angles = Array.from({ length: 12 }, (_, i) => Math.PI * 1.25 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 6);
       if (!angles.some(a => spawnFoe(adventure, kind, player.x + Math.sin(a) * 4, player.z + Math.cos(a) * 4))) adventure.say(player, `There’s no room for ${IMP_KINDS[kind].some.toLowerCase()} here.`);
     }
     if (isThingKind(put)) {
