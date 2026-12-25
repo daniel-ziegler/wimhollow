@@ -5,7 +5,6 @@ import { HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along } from '../../../r
 import { seeded, type Scenery } from '../../../rules/map';
 import { Batch, underneath } from '../ink';
 import type { Look } from '../land';
-import { FOREST, TIME } from '../times';
 import { bare, boulder, join, part } from '../shapes';
 
 type Three = readonly [number, number, number];
@@ -50,7 +49,6 @@ class Sculpt {
   constructor(private readonly base = new THREE.Matrix4()) {}
   add(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(this.made(shape, color, at)); }
   glow(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.bright.push(this.made(shape, color, at)); }
-  spot(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { (TIME.dark > .5 ? this.bright : this.solid).push(bare(this.made(shape, color, at))); }
   /** A mark on a surface, without an ink line. */
   mark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(bare(this.made(shape, color, at))); }
   private made(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { if (at) shape.applyMatrix4(at); return part(shape.applyMatrix4(this.base), color); }
@@ -77,7 +75,7 @@ function mushroom(look: number, tall: number, big: boolean) {
     if (used.some(u => u.at.distanceTo(at) < (u.r + r) * 1.12)) continue;
     used.push({ at, r });
     const facing = new THREE.Quaternion().setFromUnitVectors(UP, v([at.x, at.y / dome / dome, at.z]).normalize());
-    s.spot(ball(10, 5), 0xfff1dc, cap.clone().multiply(new THREE.Matrix4().compose(at, facing, v([r, r * 0.22, r]))));
+    s.mark(ball(10, 5), 0xfff1dc, cap.clone().multiply(new THREE.Matrix4().compose(at, facing, v([r, r * 0.22, r]))));
   }
   return s.batches();
 }
@@ -230,10 +228,6 @@ const SWARMS: readonly (readonly [right: number, up: number, count: number, spre
 /** Pools of light on the ground under what glows. */
 const LIGHTS: readonly (readonly [right: number, up: number, wide: number, color: number])[] = [[0.4, 3.4, 2.6, 0xc070e0], [2.6, -0.6, 2, 0xe0a060], [-3.2, -0.9, 2, 0x60b0d0], [8.4, -1, 1.9, 0xe0a050], [3.2, -4.6, 1.8, 0xe070b0], [-14, -2.5, 2, 0x50c0a0], [-9, 13.5, 1.8, 0x60b0d0], [5.5, 13, 1.8, 0x50c0a0], [-13.5, -12.5, 1.6, 0xe070b0]];
 
-// Fireflies of the forest picture, in world places.
-const seen = (x: number, z: number) => { const dx = x - 96, dz = z - 90; return [dx * .7431 - dz * .6691, -dx * .6691 - dz * .7431] as const; };
-if (FOREST) (SWARMS as unknown as number[][]).push([...seen(54, 68), 9, 4], [...seen(60, 59), 6, 2.6], [...seen(66, 53), 6, 3], [...seen(70, 48), 5, 2.5], [...seen(50, 60), 5, 3], [...seen(56, 52), 5, 3]);
-
 function lights(right: THREE.Vector3, up: THREE.Vector3) {
   const random = seeded(41), spots: number[] = [], colors: number[] = [], gold = new THREE.Color(0xffd070).convertLinearToSRGB();
   for (const [r, u, wide, color] of LIGHTS) { const { x, z } = spotAt(r, u); spots.push(x, 0.02, z, -wide); colors.push(...new THREE.Color(color).convertLinearToSRGB().toArray()); }
@@ -249,9 +243,9 @@ function lights(right: THREE.Vector3, up: THREE.Vector3) {
         if (vFlat > .5) p += vec3(position.x, 0., position.y)*-aSpot.w;
         else { p += vec3(sin(uTime*.5 + k)*.5, sin(uTime*.9 + k*2.)*.22, cos(uTime*.43 + k*1.3)*.5) + (uRight*position.x + uUp*position.y)*aSpot.w; vLit = .4 + .6*smoothstep(-.5, .4, sin(uTime*1.1 + k*4.)); }
         gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
-    fragmentShader: /* glsl */`const float FLY = ${TIME.fly.toFixed(2)}; in vec2 vAt; in vec3 vTint; flat in float vFlat, vLit; out vec4 o;
+    fragmentShader: /* glsl */`in vec2 vAt; in vec3 vTint; flat in float vFlat, vLit; out vec4 o;
       void main() { float d = length(vAt); if (d > 1.) discard; if (vFlat > .5) { o = vec4(vTint*.2*(1. - d*d)*(1. - d*d), 0.); return; }
-        float a = max(.5*(1. - d)*(1. - d), max(.6*step(d, .4), step(d, .2)))*vLit*FLY; o = vec4(mix(vTint, vec3(1., .97, .74), step(d, .2))*a, a); }`,
+        float a = max(.5*(1. - d)*(1. - d), max(.6*step(d, .4), step(d, .2)))*vLit; o = vec4(mix(vTint, vec3(1., .97, .74), step(d, .2))*a, a); }`,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(shape, paint);
   mesh.frustumCulled = false; mesh.renderOrder = 3;
@@ -303,7 +297,7 @@ const NEAR = 24; // tiles around the picture where these are made ready
 export class HollowThings {
   readonly group = new THREE.Group();
   private readonly kinds: { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; swaying: Swaying[]; make: () => Batch[]; batches: Batch[] | null }[] = [];
-  readonly glow;
+  private readonly glow;
   private readonly under;
 
   constructor(scenery: readonly Scenery[], { right, up }: { right: THREE.Vector3; up: THREE.Vector3 }) {

@@ -117,7 +117,6 @@ function grow(b: Boss, crowd: number) {
 
 /** Brings it to open ground near a point. hollow.ts can call this with its own spot. */
 export function wakeToad(adventure: Adventure, near: { x: number; z: number }, exactly = false) {
-  if (adventure) return;
   const fight = fightOf(adventure);
   if (fight.boss) return;
   const at = exactly ? near : arena(adventure, near);

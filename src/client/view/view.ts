@@ -10,9 +10,6 @@ import { ObjectsView } from './objects';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
 import { ThingsView } from './things';
-import { Mood } from './times';
-const Q = new URLSearchParams(location.search), CX = Number(Q.get('cx')), CZ = Number(Q.get('cz')), TALL = Number(Q.get('tall') ?? 20);
-let mood: Mood | null = null;
 
 const DISTANCE = 60, SHADOW_REACH = 17;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
@@ -42,7 +39,7 @@ export class View {
   private height = 1;
 
   constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, land: Land) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, preserveDrawingBuffer: true, antialias: true, stencil: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
@@ -116,7 +113,6 @@ export class View {
 
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
-    now = 14000; tour = { x: CX, z: CZ, tall: TALL };
     const me = game?.me;
     if (me) {
       const to = this.look ?? me.shown, slow = this.look || this.easing !== null ? 260 : 110;
@@ -144,8 +140,7 @@ export class View {
     const others = [...(game?.people.values() ?? [])].map(p => p.shown);
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, seconds: now / 1000, elapsed: elapsedMs / 1000 });
-    const f = this.forest!; mood ??= new Mood(f.sunMap.texture, f.sunMap.box); mood.draw(this.renderer, this.scene, this.camera, f.hollow!.glow.mesh, me ? new THREE.Vector3(me.shown.x, 0, me.shown.z) : new THREE.Vector3());
-    (window as any).__drawn = ((window as any).__drawn ?? 0) + (me ? 1 : 0);
+    this.renderer.render(this.scene, this.camera);
     this.tall = tall;
   }
 }
