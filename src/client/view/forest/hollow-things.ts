@@ -2,10 +2,12 @@
 // They are solid shapes with ink lines, so the world's light and shadows fall on them as on everything else.
 import * as THREE from 'three';
 import { FAMILIES, HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along, type Spot } from '../../../rules/hollow';
+import { chance } from '../../../rules/forest';
 import { seeded, type Scenery } from '../../../rules/map';
 import { Batch, underneath } from '../ink';
 import type { Look } from '../land';
-import { LAMPLIGHT, type Lamp } from '../sky';
+import { tintOf } from './night';
+import { LAMPLIGHT, SKY, type Lamp } from '../sky';
 import { bare, boulder, join, part } from '../shapes';
 
 type Three = readonly [number, number, number];
@@ -243,23 +245,23 @@ const lampsOf = (at: Spot, scenery: readonly Scenery[]): Lamp[] => [
   ...FAMILIES.map(([right, up, , size]) => ({ ...spotAt(at, right, up), y: 0.3, wide: 1.1 + size * 1.9, color: LAMPLIGHT.rose })),
 ];
 function lights(at: Spot, right: THREE.Vector3, up: THREE.Vector3) {
-  const random = seeded(41), spots: number[] = [], colors: number[] = [], gold = new THREE.Color(0xffd070).convertLinearToSRGB();
+  const random = seeded(41), spots: number[] = [], colors: number[] = [];
   for (const [r, u, wide, color] of LIGHTS) { const { x, z } = spotAt(at, r, u); spots.push(x, 0.02, z, -wide); colors.push(...new THREE.Color(color).convertLinearToSRGB().toArray()); }
-  for (const [r, u, count, spread] of SWARMS) for (let i = 0; i < count; i++) { const { x, z } = spotAt(at, r + (random() * 2 - 1) * spread, u + (random() * 2 - 1) * spread * 0.75); spots.push(x, 0.6 + random() * 1.5, z, 0.3 + random() * 0.16); colors.push(gold.r, gold.g, gold.b); }
+  for (const [r, u, count, spread] of SWARMS) for (let i = 0; i < count; i++) { const { x, z } = spotAt(at, r + (random() * 2 - 1) * spread, u + (random() * 2 - 1) * spread * 0.75); spots.push(x, 0.6 + random() * 1.5, z, 0.3 + random() * 0.16); colors.push(...tintOf(chance(i, Math.round(r * 10 + u), 93))); }
   const card = new THREE.PlaneGeometry(2, 2), shape = new THREE.InstancedBufferGeometry(), time = { value: 0 };
   shape.index = card.index; shape.setAttribute('position', card.getAttribute('position'));
   shape.setAttribute('aSpot', new THREE.InstancedBufferAttribute(new Float32Array(spots), 4)); shape.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(colors), 3));
   const paint = new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, uniforms: { uTime: time, uRight: { value: right }, uUp: { value: up } },
-    // A size below 0 means a light lying on the ground. The others fly, each on its own small round, and blink slowly.
-    vertexShader: /* glsl */`in vec4 aSpot; in vec3 aTint; uniform float uTime; uniform vec3 uRight, uUp; out vec2 vAt; out vec3 vTint; flat out float vFlat, vLit;
+    glslVersion: THREE.GLSL3, uniforms: { uTime: time, uRight: { value: right }, uUp: { value: up }, uDark: SKY.uDark },
+    // A size below 0 means a light lying on the ground. The others fly, each on its own small round, and blink slowly. By day they are all gold.
+    vertexShader: /* glsl */`in vec4 aSpot; in vec3 aTint; uniform float uTime, uDark; uniform vec3 uRight, uUp; out vec2 vAt; out vec3 vTint; flat out float vFlat, vLit;
       void main() { vLit = 1.; vAt = position.xy; float k = aSpot.x*3.7 + aSpot.z*5.1; vFlat = step(aSpot.w, 0.); vec3 p = aSpot.xyz; vTint = aTint;
         if (vFlat > .5) p += vec3(position.x, 0., position.y)*-aSpot.w;
-        else { p += vec3(sin(uTime*.5 + k)*.5, sin(uTime*.9 + k*2.)*.22, cos(uTime*.43 + k*1.3)*.5) + (uRight*position.x + uUp*position.y)*aSpot.w; vLit = .4 + .6*smoothstep(-.5, .4, sin(uTime*1.1 + k*4.)); }
+        else { vTint = mix(vec3(1., .82, .44), aTint, uDark); p += vec3(sin(uTime*.5 + k)*.5, sin(uTime*.9 + k*2.)*.22, cos(uTime*.43 + k*1.3)*.5) + (uRight*position.x + uUp*position.y)*aSpot.w*(1. + .4*uDark); vLit = .4 + .6*smoothstep(-.5, .4, sin(uTime*1.1 + k*4.)); }
         gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
-    fragmentShader: /* glsl */`in vec2 vAt; in vec3 vTint; flat in float vFlat, vLit; out vec4 o;
+    fragmentShader: /* glsl */`uniform float uDark; in vec2 vAt; in vec3 vTint; flat in float vFlat, vLit; out vec4 o;
       void main() { float d = length(vAt); if (d > 1.) discard; if (vFlat > .5) { o = vec4(vTint*.2*(1. - d*d)*(1. - d*d), 0.); return; }
-        float heart = smoothstep(.42, .06, d), a = max(.6*(1. - d)*(1. - d), heart)*vLit; o = vec4(mix(vTint, vec3(1., .97, .74), heart)*a, a); }`,
+        float heart = smoothstep(.42, .06, d), a = max(.6*(1. - d)*(1. - d), heart)*vLit; o = vec4(mix(vTint, vec3(1., .97, .74), heart*(1. - .5*uDark))*a, a); }`,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(shape, paint);
   mesh.frustumCulled = false; mesh.renderOrder = 3;
