@@ -18,5 +18,5 @@ const [, facet, , river] = LOOKS;
 LOOKS.push(
   { ...facet, id: 'cutriver', name: 'Mossy Clean Cut', like: 1, tones: river.tones, pick: river.pick, warm: river.warm, cool: river.cool, lip: river.lip,
     facet: .19, uneven: .07, wobble: .05, edge: .017, chips: 6, ledges: 1, round: 48, soft: 55, moss: .235, splits: [3, 1.2, 0], shine: .4, patch: .4, damp: .8 },
-  { ...river, id: 'calmriver', name: 'Mossy Riverbank, fewer cracks', like: 3, splits: [3, 1.2, 0], shine: .36 },
+  { ...river, pick: { tones: [0x5c5564, 0x80767f, 0xaa9d98, 0xcfbda4, 0xe2d1b3], moss: .3 }, id: 'calmriver', name: 'Mossy Riverbank, fewer cracks', like: 3, splits: [3, 1.2, 0], shine: .36 },
 );
