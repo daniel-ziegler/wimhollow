@@ -47,8 +47,10 @@ export const building: StartScreen = app => {
     bar.classList.toggle('bare', !holds(app.game.bag, COST));
     bar.querySelectorAll('#twigs g').forEach((twig, i) => twig.classList.toggle('none', i >= branch));
   };
+  /** At a fence puzzle the hand draws the fence, so the wand stays away. */
+  const busy = () => document.body.classList.contains('at-garden');
   const hold = (out: boolean) => {
-    wand.out = out && Boolean(app.game.bag.builders_wand);
+    wand.out = out && Boolean(app.game.bag.builders_wand) && !busy();
     if (wand.out) { app.dropTool(); app.aim(null); } else { wand.aim = null; drag = null; }
     show();
   };
@@ -155,6 +157,9 @@ export const building: StartScreen = app => {
       if (!act(aim)) no();
       return true;
     },
-    frame() { wand.aim = wand.out && mouse ? aimAt(app.ground(mouse.x, mouse.y)) : null; },
+    frame() {
+      if (wand.out && busy()) hold(false);
+      wand.aim = wand.out && mouse ? aimAt(app.ground(mouse.x, mouse.y)) : null;
+    },
   };
 };

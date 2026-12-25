@@ -12,6 +12,8 @@ interface Options {
   /** Which way right and down on the screen point along the ground. */
   axes(): { right: { x: number; z: number }; down: { x: number; z: number } };
   zoom(factor: number): void;
+  /** The left mouse button went down. 'done': that was all of it. 'tap': wait for tap() on release. 'walk': as with a finger, where a tap or hold also walks. */
+  press(x: number, z: number): 'done' | 'tap' | 'walk';
   /** A tap or click on the ground. Return true if a tool used it, and it won't also mean "walk here". */
   tap(x: number, z: number): boolean;
   hover(x: number, z: number): void;
@@ -22,7 +24,7 @@ interface Options {
 export class Input {
   private readonly held = new Set<string>();
   private readonly pointers = new Map<number, { x: number; y: number }>();
-  private press: { id: number; since: number; pinched: boolean; startX: number; startY: number } | null = null;
+  private press: { id: number; since: number; pinched: boolean; walks: boolean; startX: number; startY: number } | null = null;
   private goal: { x: number; z: number; best: number; stuck: number } | null = null;
 
   constructor(private readonly o: Options) {
@@ -40,7 +42,10 @@ export class Input {
       canvas.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 1) {
-        this.press = { id: e.pointerId, since: performance.now(), pinched: false, startX: e.clientX, startY: e.clientY };
+        this.press = null;
+        const at = o.ground(e.clientX, e.clientY), means = e.pointerType === 'mouse' ? o.press(at.x, at.z) : 'walk';
+        if (means === 'done') return;
+        this.press = { id: e.pointerId, since: performance.now(), pinched: false, walks: means === 'walk', startX: e.clientX, startY: e.clientY };
         this.goal = null;
       } else if (this.press) this.press.pinched = true;
     });
@@ -59,12 +64,12 @@ export class Input {
     const up = (e: PointerEvent) => {
       this.pointers.delete(e.pointerId);
       if (this.press?.id !== e.pointerId) return;
-      const { since, pinched, startX, startY } = this.press;
+      const { since, pinched, walks, startX, startY } = this.press;
       this.press = null;
       const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
       if (e.type === 'pointercancel' || pinched || moved > 14 || performance.now() - since > HOLD_MS * 1.6) return;
       const at = o.ground(e.clientX, e.clientY);
-      if (!o.tap(at.x, at.z)) this.goal = { ...at, best: Infinity, stuck: 0 };
+      if (!o.tap(at.x, at.z) && walks) this.goal = { ...at, best: Infinity, stuck: 0 };
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
@@ -83,7 +88,7 @@ export class Input {
       const on = this.o.axes();
       return unit(on.right.x * right + on.down.x * down, on.right.z * right + on.down.z * down);
     }
-    if (this.press && !this.press.pinched && performance.now() - this.press.since > HOLD_MS) {
+    if (this.press?.walks && !this.press.pinched && performance.now() - this.press.since > HOLD_MS) {
       const pointer = this.pointers.get(this.press.id);
       if (!pointer) return null;
       const at = this.o.ground(pointer.x, pointer.y);

@@ -40,25 +40,26 @@ function join(name: string, branches = 0, wand = true) {
   };
 }
 const steps = (count: number) => { for (let i = 0; i < count; i++) { now += STEP_MS; room.step(); } };
-/** Tiles near the start where a floor fits, and a wall or door on the edge toward -z, nearest first. */
-function freeTiles(from: { x: number; z: number }) {
+/** Tiles near the start where a floor fits, and a wall or door on the edges toward -z and -x, nearest first. */
+function freeTiles({ me: from, last }: ReturnType<typeof join>) {
   const land = new Land(LANDS[WORLDS.prototype]()), found: { x: number; z: number }[] = [];
+  for (const thing of last('welcome')!.adventure!.things) land.putThing(thing);
   for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) {
     const x = Math.floor(from.x) + dx + 0.5, z = Math.floor(from.z) + dz + 0.5;
-    if (Math.hypot(x - from.x, z - from.z) < 4.5 && planFor(land, [from], 'wall', x, z - 0.4) && planFor(land, [from], 'floor', x, z) && Math.hypot(x - from.x + 1, z - from.z + 2.5) > 1) found.push({ x, z });
+    if (Math.hypot(x - from.x, z - from.z) < 4.5 && planFor(land, [from], 'wall', x, z - 0.4) && planFor(land, [from], 'wall', x - 0.4, z) && planFor(land, [from], 'floor', x, z) && Math.hypot(x - from.x + 1, z - from.z + 2.5) > 1) found.push({ x, z });
   }
   found.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
   return found.map(({ x, z }) => ({ tile: { x, z }, near: { x, z: z - 0.4 }, edge: { x, z: z - 0.5 } }));
 }
 const field = (things: [ThingKind, number, number][] = []) => {
   const land = new Land({ size: 40, scenery: [], spawn: { x: 5, z: 5 }, tiles: Array(1600).fill('grass') });
-  things.forEach(([kind, x, z], i) => land.putThing({ id: i + 1, kind, x, z, state: {} }));
+  things.forEach(([kind, x, z], i) => land.putThing({ id: i + 1, kind, x, z, state: kind === 'garden' ? { board: 'thicket' } : {} }));
   return land;
 };
 
 describe('the wand', () => {
   it('builds a piece for one branch, for everyone, and keeps it after a restart', () => {
-    const ada = join('Ada', 3), ben = join('Ben'), [spot] = freeTiles(ada.me);
+    const ada = join('Ada', 3), ben = join('Ben'), [spot] = freeTiles(ada);
     ada.ask({ build: 'floor', ...spot!.near }); ada.ask({ build: 'wall', ...spot!.near });
     expect(ada.bag()).toEqual({ builders_wand: 1, branch: 1 });
     expect(ben.built()).toMatchObject([{ kind: 'floor', ...spot!.tile }, { kind: 'wall', ...spot!.edge, state: { turn: 0 } }]);
@@ -69,7 +70,7 @@ describe('the wand', () => {
     expect(bag.branch).toBe(1);
   });
   it('needs the wand, a branch, room and to be close, and takes nothing when it says no', () => {
-    const ada = join('Ada', 1), ben = join('Ben', 1, false), [spot, other] = freeTiles(ada.me);
+    const ada = join('Ada', 1), ben = join('Ben', 1, false), [spot, other] = freeTiles(ada);
     ben.ask({ build: 'wall', ...spot!.near });
     ada.ask({ build: 'wall', x: ada.me.x + 9, z: ada.me.z });
     for (const bad of [{ build: 'chest' }, { build: 'wall', x: null }, { build: 'wall', x: '1' }, { take: 1.5 }, { take: 'x' }, {}, { build: 'wall', x: 1e300 }]) ada.ask({ ...spot!.near, ...bad });
@@ -82,7 +83,7 @@ describe('the wand', () => {
     expect(ada.bag().branch).toBe(1);
   });
   it('takes a piece back and returns its branch, but nothing else in the world', () => {
-    const ada = join('Ada', 1), [spot] = freeTiles(ada.me);
+    const ada = join('Ada', 1), [spot] = freeTiles(ada);
     ada.ask({ build: 'wall', ...spot!.near });
     const wall = ada.last('thing')!.thing, lamp = ada.last('welcome')!.adventure!.things.find(t => t.kind === 'test_lamp')!;
     ada.ask({ take: lamp.id }); ada.ask({ take: wall.id }); ada.ask({ take: wall.id });
@@ -90,7 +91,7 @@ describe('the wand', () => {
     expect(ada.bag().branch).toBe(1);
   });
   it('puts a door where a wall was, for free, turned the same way', () => {
-    const ada = join('Ada', 1), [spot] = freeTiles(ada.me);
+    const ada = join('Ada', 1), [spot] = freeTiles(ada);
     ada.ask({ build: 'wall', x: spot!.tile.x - 0.4, z: spot!.tile.z });
     ada.ask({ build: 'door', x: spot!.tile.x - 0.4, z: spot!.tile.z });
     expect(ada.last('thing')!.thing).toMatchObject({ kind: 'door', x: spot!.tile.x - 0.5, z: spot!.tile.z, state: { turn: 1, open: false } });

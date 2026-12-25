@@ -16,6 +16,8 @@ export interface App {
   readonly aimed: ItemId | null;
   /** Puts away any tool from the bar at the bottom, so that taps reach your screen. */
   dropTool(): void;
+  /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */
+  readonly pointer: { x: number; z: number } | null;
   /** The point on the ground under a point on the screen. */
   ground(clientX: number, clientY: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
@@ -34,6 +36,12 @@ export interface Screen {
   frame?(now: number, elapsedMs: number): void;
   /** A key was pressed. Return true if you used it. The letters W, A, S, D and E are taken. */
   key?(code: string): boolean;
+  /** Return true to keep the person from walking, such as while they are knocked out. */
+  still?(): boolean;
+  /** How fast you may walk right now, from 0 to 1. Leave it out for full speed. */
+  pace?(): number;
+  /** The left mouse button went down on the ground, with no tool or item in hand and nothing usable there. Return true if you used it. A mouse click never walks here. */
+  press?(x: number, z: number): boolean;
   /** A tap on the ground, with no tool or item in hand. Return true if you used it, and it won't also mean "walk here". */
   tap?(x: number, z: number): boolean;
 }

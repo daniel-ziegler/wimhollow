@@ -173,7 +173,7 @@ describe('features', () => {
   });
   it('moves someone at once, and tells their own browser and everyone else', () => {
     const feature = FEATURES.combat as Feature, before = feature.ask;
-    feature.ask = (a, p) => { a.moveTo(p, 70, 64); a.news('combat', { hearts: 5 }, p); a.remember('combat:test', [1, { a: 2 }]); };
+    feature.ask = (a, p) => { a.moveTo(p, 70, 64); a.news('combat', { hearts: 4 }, p); a.remember('combat:test', [1, { a: 2 }]); };
     const ada = join('Ada'), ben = join('Ben');
     try {
       ada.say({ t: 'walk', seq: 3, moves: Array(3).fill({ dx: 1, dz: 0 }) });
@@ -184,8 +184,9 @@ describe('features', () => {
     expect(moved![0]).toBe(id);
     expect(Math.hypot(moved![1] - 70, moved![2] - 64)).toBeLessThan(3);
     expect(ada.last('tick')!.ack).toBe(3);
-    expect(ada.last('news')).toEqual({ t: 'news', feature: 'combat', news: { hearts: 5 } });
-    expect(ben.last('news')).toBeUndefined();
+    const sent = { t: 'news', feature: 'combat', news: { hearts: 4 } };
+    expect(ada.heard).toContainEqual(sent);
+    expect(ben.heard).not.toContainEqual(sent);
     expect(new AdventureSave(db).load().notes).toContainEqual(['combat:test', [1, { a: 2 }]]);
   });
   it('leaves the test tools out of worlds that are not for testing', () => {

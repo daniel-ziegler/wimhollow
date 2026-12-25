@@ -39,6 +39,8 @@ button:disabled { opacity: .55; cursor: default; }
 @media (max-width: 480px) { #tools:has(button:nth-child(5)) { gap: .1rem; } #tools:has(button:nth-child(5)) button { min-width: 0; padding: .3rem .55rem; font-size: .84rem; } }
 
 #use { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 7.5rem); min-height: 3.6rem; padding: .5rem 1.3rem; border-radius: 1.8rem; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; }
+#use kbd { display: inline-block; min-width: 1.75em; margin: 0 .6rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fff3c0; box-shadow: 0 .16rem 0 #b8743c; font: inherit; line-height: 1.5; text-align: center; }
+@media (pointer: coarse) { #use kbd { display: none; } }
 #side { position: absolute; top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); left: max(.8rem, env(safe-area-inset-left)); display: grid; justify-items: start; gap: .5rem; pointer-events: none; }
 #side > * { pointer-events: auto; }
 #side button { min-height: 2.75rem; font-size: .88rem; }
