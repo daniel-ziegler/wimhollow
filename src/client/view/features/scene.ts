@@ -19,6 +19,8 @@ export interface ThingShape {
 export interface Scene {
   /** Add your meshes to it. */
   readonly group: THREE.Group;
+  /** Gets it ready soon after the page opens, so that no picture waits when it first shows. For shaders of its own. */
+  readonly early?: boolean;
   /** Ground of your own, such as a mound. It gets the paint of the land, so that no edge shows. Add it to the group too. */
   readonly earth?: THREE.Mesh;
   /** How far to move the whole picture right now, in tiles. For a small kick when a hit lands. */
