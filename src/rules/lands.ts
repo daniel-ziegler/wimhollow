@@ -13,9 +13,11 @@ export const LANDS = {
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
-/** The land a new world starts with. `main` is the family's world. The others are for trying things, and each has a save of its own. */
+/** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
 export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-1', hollow: 'forest-2' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
-/** Worlds with the prototype's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. */
+/** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
+export const HOME = 'prototype' satisfies WorldName;
+/** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. */
 export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean } } = { prototype: { testing: true }, hollow: { testing: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);
