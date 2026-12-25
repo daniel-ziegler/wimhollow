@@ -96,6 +96,8 @@ export class Input {
     }
     if (this.goal) {
       const goal = this.goal, dx = goal.x - from.x, dz = goal.z - from.z, distance = Math.hypot(dx, dz);
+      // Something put you elsewhere, far from where you were going.
+      if (distance > goal.best + 3) { this.goal = null; return null; }
       // Give up when something is in the way for half a second.
       if (distance < goal.best - 0.02) { goal.best = distance; goal.stuck = 0; } else goal.stuck++;
       if (distance < 0.15 || goal.stuck > 10) { this.goal = null; return null; }
