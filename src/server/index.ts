@@ -1,6 +1,6 @@
 // The front door. Pages and scripts are served by Cloudflare before this runs, so only /api/ requests get here.
 import { codeIsSet, codeMatches, hasPass, makePassCookie } from './door';
-import { isWorldName } from '../rules/lands';
+import { HOME, isWorldName } from '../rules/lands';
 import type { WorldHost } from './host-cloudflare';
 
 export { WorldHost } from './host-cloudflare';
@@ -41,7 +41,7 @@ export default {
 
     if (url.pathname === '/api/world' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
       if (!(await inside())) return answer(401, { state: 'outside' });
-      const name = url.searchParams.get('name') ?? 'main';
+      const name = url.searchParams.get('name') ?? HOME;
       return isWorldName(name) ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
     }
     return answer(404, { state: 'not-found' });

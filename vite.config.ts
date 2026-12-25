@@ -40,11 +40,11 @@ const versionFile: Plugin = {
 };
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
-// WORLD picks which test world it opens.
+// It opens the one world, or the one that WORLD names.
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
-    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?world=${process.env.WORLD ?? 'forest'}&alone` : '') },
+    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}` : '') },
     build: { target: 'es2022', chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };

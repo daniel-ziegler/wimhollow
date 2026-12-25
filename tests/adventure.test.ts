@@ -191,7 +191,7 @@ describe('features', () => {
     ada.ask({ give: 'branch' });
     expect(ada.last('bag')).toBeUndefined();
   });
-  it('is not in the family world, which gets no new tables and ignores its messages', () => {
+  it('is not in the first valley, which gets no new tables and ignores its messages', () => {
     expect(ADVENTURES).not.toHaveProperty('main');
     sqlite = new DatabaseSync(':memory:');
     room = new Room(LANDS['valley-1'](), new Save(db), () => now);
