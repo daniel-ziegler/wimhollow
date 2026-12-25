@@ -4,9 +4,8 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { growHealth, HERO, hurtPlayer } from '../src/rules/features/combat';
 import { actName, endToad, hitToad, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
-import { LANDS } from '../src/rules/lands';
+import { LANDS, type LandName } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
-import { PLACES } from '../src/rules/hollow';
 import { planFor } from '../src/rules/features/building-plan';
 import { World, type Player } from '../src/rules/world';
 
@@ -197,8 +196,11 @@ describe('the Wartlock', () => {
   });
 });
 
-describe('the Wartlock at home in the Hollow', () => {
-  const HOME = PLACES.boss, far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z), land = LANDS['forest-2']();
+// On every land that has a place for it, wherever that is.
+const LIVES = (Object.keys(LANDS) as LandName[]).filter(name => LANDS[name]().boss);
+it('has a place on the land with the Hollow', () => { expect(LIVES).toContain('forest-2'); });
+describe.each(LIVES)('the Wartlock at home on %s', name => {
+  const land = LANDS[name](), HOME = land.boss!, far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
   /** Ada stands this far from the middle of its ground, toward the way in. */
   function visit(away: number, saved = NEW_ADVENTURE, start = 1e12) {
     const world = new World(land), heard: ToadNews[] = [], notes = new Map<string, unknown>(), skip = () => {};
