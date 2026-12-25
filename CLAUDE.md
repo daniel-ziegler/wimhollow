@@ -76,7 +76,6 @@ Each feature has its own files, already connected. Change only your own feature'
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
-| Thistlehogs, which are friendly | `hogs.ts` | `hogs.ts` | |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:
@@ -132,7 +131,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself under **Chop and decorate**, with `?dev`.
 - **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
-- **New creature's face:** big glossy eyes, petals for brows, pink cheeks and a tiny mouth, so that they all look related. `eye`, `petal` and `onEgg` in `client/view/face.ts` make them, and `view/features/imp.ts` and `hogs.ts` show how.
+- **New creature's face:** big glossy eyes, petals for brows, pink cheeks and a tiny mouth, so that they all look related. `eye`, `petal` and `onEgg` in `client/view/face.ts` make them, and `view/features/imp.ts` shows how.
 - **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. One tile is 1 unit, and the explorer is 1.26 tall.
 - **Tuning the forest's look:** open `/?world=forest&alone`. It is the bare forest with sliders, a speed test and nothing saved. Without `&alone` it is a separate world with its own save. Every color, outline and amount is in `client/view/forest/style.ts`.
 - **Changing how the forest grows:** saves hold only the land's name and what was felled or cleared, so changing `forest()` in `rules/forest.ts` moves trees under old changes. Add a new name to `rules/lands.ts` that grows the new way, and keep the old one working.
