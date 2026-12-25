@@ -1,5 +1,5 @@
 // The Whirligill: a small chanterelle that spins like a top. It lives in the Mushroom Hollow. When it sees you it takes a
-// run-up, whirs straight at you, bounces off trees, stones and walls, and swings around for another try until it is dizzy.
+// run-up and whirs after you in slow, swaying curves, bounces off trees, stones and walls, and gets dizzy in the end.
 // Hit it while it spins and it flies off the way you hit it, and bowls over whatever enemy it meets.
 import { PLAYER_RADIUS, STEP_MS } from '../../config';
 import type { Player } from '../../world';
@@ -11,13 +11,15 @@ export const WHIRL = {
   /** It starts a run from this near, and hops back to at least `room` first. */
   from: 5.5, room: 2.2, every: 350,
   /** How fast it spins along and for how long at most. A walk is 4.4. */
-  speed: 8.4, spin: 2700,
-  /** Once it is this far past you it swings around, by `turn` radians in a second. Until then it goes straight on. */
-  past: 1.9, turn: 6.5,
+  speed: 5.2, spin: 4200,
+  /** It always turns towards you by this many radians in a second, so a step to the side gets you out of its way. */
+  turn: 1.7,
+  /** It sways to both sides of its way in an even beat: by `least` to `most` radians, different each time, and once around in `beat`. */
+  sway: { least: 0.25, most: 0.55, beat: 1300 },
   /** After this many bounces it is dizzy. A bounce brings it at most `aim` radians nearer to you. */
-  bounces: 4, aim: 0.6,
+  bounces: 5, aim: 0.6,
   /** How near its middle has to come, where you saw it `late` ago, and how long until it can hurt again. */
-  touch: 0.78, late: 130, again: 900,
+  touch: 0.95, late: 130, again: 900,
   /** It is light: a hit throws it back this fast, and it comes at you again at once. While it is dizzy it takes `sore` hits before that. */
   light: 13, sore: 3,
   /** Knocked away while it spins. */
@@ -27,8 +29,8 @@ export const WHIRL = {
 export const WHIRLIGILL: Kind = {
   one: 'Whirligill', many: 'Whirligills', some: 'A Whirligill',
   hp: 18, radius: 0.3, target: 0.55, speed: 3, stroll: 1.2, sight: 6.5, lose: 11, sprout: 600,
-  // `leap` is how much of its way the ground shows while it winds up. It spins in `rush`, and flies in `slash`.
-  range: WHIRL.from, wind: 540, lock: 150, pounce: 0, leap: 4.5, tired: 1250, bite: 0, damage: 15,
+  // It spins in `rush`, and flies in `slash`. It doesn't jump, so `leap` and `bite` are 0.
+  range: WHIRL.from, wind: 540, lock: 150, pounce: 0, leap: 0, tired: 1250, bite: 0, damage: 15,
   hurt: 380, dead: 600, temper: Infinity, madPush: 0, killPush: 9, together: 2, tufts: false,
   forest: { hollow: true, wild: 4, more: 0.5, nearest: 4, farthest: 19, fromPeople: 9 },
   struck: (imp, angle, was) => {
@@ -82,17 +84,18 @@ function think(imp: Imp, step: KindStep): boolean {
       step.slow(12);
       if (who && t < WHIRLIGILL.wind - WHIRLIGILL.lock) imp.dir += clamp(wrap(step.to(who) - imp.dir), 0.35);
       imp.facing = imp.dir;
-      if (t >= WHIRLIGILL.wind) { memory.bounces = 0; memory.back = 0; memory.hit = 0; memory.sore = 0; step.set('rush'); }
+      if (t >= WHIRLIGILL.wind) { memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (WHIRL.sway.least + adventure.random() * (WHIRL.sway.most - WHIRL.sway.least)); step.set('rush'); }
       return true;
     case 'rush': {
-      if (bounce(imp, step, WHIRL.speed)) { memory.bounces!++; memory.back = 0; if (who) imp.dir += clamp(wrap(step.to(who) - imp.dir), WHIRL.aim); }
-      else if (who) {
-        const off = wrap(step.to(who) - imp.dir);
-        if (Math.abs(off) > 1.4 && step.far(who) > WHIRL.past) memory.back = 1;
-        if (memory.back) { imp.dir += clamp(off, WHIRL.turn * STEP_MS / 1000); if (Math.abs(off) < 0.12) memory.back = 0; }
+      /** Goes on this way, and begins to sway anew from there. */
+      const off = (way: number) => { imp.dir = memory.way = way; memory.even = t; };
+      if (bounce(imp, step, WHIRL.speed)) { memory.bounces!++; off(imp.dir + (who ? clamp(wrap(step.to(who) - imp.dir), WHIRL.aim) : 0)); }
+      else {
+        if (who) memory.way! += clamp(wrap(step.to(who) - memory.way!), WHIRL.turn * STEP_MS / 1000);
+        imp.dir = memory.way! + memory.sway! * Math.sin((t - memory.even!) / WHIRL.sway.beat * TAU);
       }
       const seen = trail(imp, now - WHIRL.late);
-      if (now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch && step.may(p) && step.sees(p) && step.hurt(p, WHIRLIGILL.damage)) { memory.hit = now + WHIRL.again; imp.dir = away(p, seen); memory.back = 0; }
+      if (now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch && step.may(p) && step.sees(p) && step.hurt(p, WHIRLIGILL.damage)) { memory.hit = now + WHIRL.again; off(away(p, seen)); }
       if (memory.bounces! > WHIRL.bounces || t > WHIRL.spin) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
       fly(WHIRL.speed * Math.min(1, 0.4 + t / 250));
       return true;

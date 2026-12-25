@@ -25,25 +25,30 @@ function field(scenery: Scenery[] = [], map: WorldMap = { size: SIZE, scenery, s
 }
 const bites = (news: Record<string, unknown>[]) => news.filter(n => 'bit' in n).length;
 
-it('sees you, winds up, and spins right through where you stand', () => {
+it('sees you, winds up, and spins into you where you stand', () => {
   const f = field(); f.join(MID, MID + 4); f.top(MID, MID);
   f.run(4);
   expect(bites(f.news)).toBeGreaterThan(0);
   expect(f.news.find(n => 'bit' in n)!.health).toBe(HERO.health - WHIRLIGILL.damage);
 });
 
-it('misses someone who steps aside, comes around for more, and is dizzy in the end', () => {
+it('comes after someone in gentle turns, never in a jerk, and is dizzy in the end', () => {
   const f = field(), ada = f.join(MID, MID + 4), top = f.top(MID, MID), seen = new Set<string>();
-  let turned = 0, last = 0;
-  f.run(6, () => { seen.add(top.state); if (top.state === 'rush') { if (last && Math.abs(top.dir - last) > 0.05) turned++; last = top.dir; ada.x = MID + 1.6; } });
-  expect(turned).toBeGreaterThan(3);
+  let sharpest = 0, last: number | null = null, met = 0;
+  f.run(7, () => {
+    seen.add(top.state);
+    // Touching someone throws it back, which is no turn of its own.
+    if (top.state === 'rush' && bites(f.news) === met) { if (last !== null) sharpest = Math.max(sharpest, Math.abs(top.dir - last)); last = top.dir; ada.x = Math.min(ada.x + 0.1, MID + 4); } else last = null;
+    met = bites(f.news);
+  });
+  expect(sharpest).toBeGreaterThan(0.01); expect(sharpest).toBeLessThan(0.3);
   expect(seen).toContain('tired');
 });
 
 it('bounces off a tree and never goes through it', () => {
   const tree: Scenery = { id: 1, kind: 'oak', x: MID, z: MID + 5, radius: 0.45, size: 1 }, f = field([tree]), ada = f.join(MID, MID + 3.4), top = f.top(MID, MID);
   let nearest = 9, bounced = 0;
-  f.run(6, () => { if (top.state === 'rush') ada.x = MID + 3; nearest = Math.min(nearest, Math.hypot(top.x - tree.x, top.z - tree.z)); bounced = Math.max(bounced, top.memory.bounces ?? 0); });
+  f.run(6, () => { if (top.state === 'rush') ada.z = MID + 7; nearest = Math.min(nearest, Math.hypot(top.x - tree.x, top.z - tree.z)); bounced = Math.max(bounced, top.memory.bounces ?? 0); });
   expect(bounced).toBeGreaterThan(0); expect(nearest).toBeGreaterThan(0.4);
 });
 
