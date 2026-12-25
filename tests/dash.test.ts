@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Dash } from '../src/client/dash';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { DASH, STEP_MS, WALK_SPEED } from '../src/rules/config';
-import { HERO, hurtPlayer } from '../src/rules/features/combat';
+import { addFoe, HERO, hurtPlayer, WEAPONS } from '../src/rules/features/combat';
 import { Land, type Move } from '../src/rules/land';
 import type { WorldMap } from '../src/rules/map';
 import { parseClientMessage, type ServerMessage } from '../src/rules/protocol';
@@ -70,6 +70,19 @@ describe('a dash', () => {
     expect(hurtPlayer(g.adventure, g.ada, 1, 0)).toBe(false);
     g.run(STEP_MS * DASH.dodge);
     expect(hurtPlayer(g.adventure, g.ada, 1, 0)).toBe(true);
+  });
+  it('stops the sword’s charged cut before it lands', () => {
+    for (const dashes of [false, true]) {
+      const g = game(), landed: number[] = [], foe = { x: MID + 1, z: MID, radius: 3, hit: (_: Player, damage: number) => { landed.push(damage); } };
+      addFoe(g.adventure, foe); g.adventure.give(g.ada, { thorn_sword: 1 });
+      const { moves } = WEAPONS.thorn_sword, cut = () => g.adventure.receive(g.ada, { t: 'ask', feature: 'combat', ask: { punch: Math.PI / 2, seen: 1e12 } });
+      for (const move of moves.slice(0, 2)) { cut(); g.run(move.time); }
+      const before = landed.length;
+      cut(); g.run(100);
+      if (dashes) g.send(g.ada, EAST);
+      g.run(1000);
+      expect(landed.length - before).toBe(dashes ? 0 : 1);
+    }
   });
   it('cuts a punch short, so the next one can begin right after', () => {
     const g = game(), punch = () => g.adventure.receive(g.ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: 1e12 } });
