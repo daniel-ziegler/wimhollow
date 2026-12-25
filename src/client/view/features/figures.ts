@@ -11,8 +11,8 @@ export interface Figure {
   pose(imp: SeenImp, now: number, seconds: number): void;
   dispose(): void;
 }
-/** tall: where its health floats, in tiles. lane: whether the ground shows the way of its jump while it winds up. */
-export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; tall: number; lane: boolean }>> = {
-  imp: { make: () => new ImpFigure(), tall: 1.3, lane: true },
-  cub: { make: () => new CubFigure(), tall: 1.3, lane: true },
+/** tall: where its health floats, in tiles. fluff: the colors of what flies off when it is hit. lane: whether the ground shows the way of its jump while it winds up. */
+export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; tall: number; lane: boolean; fluff: readonly number[] }>> = {
+  imp: { make: () => new ImpFigure(), tall: 1.3, lane: true, fluff: [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8] },
+  cub: { make: () => new CubFigure(), tall: 1.3, lane: true, fluff: [0xffc93f, 0xffeb94, 0xf0962f, 0xd4682a] },
 };

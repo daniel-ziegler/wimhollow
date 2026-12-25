@@ -255,7 +255,7 @@ function star(): THREE.Group {
   return group;
 }
 
-const FLUFF = [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
+const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
 /** How long after the last swing began the sword goes back into its sheath, in milliseconds. */
 const AWAY = 1700;
@@ -407,10 +407,10 @@ class CombatScene implements Scene {
         const sword = h.weapon === 'thorn_sword';
         if (h.by === this.game.you) this.jolt(h.dir, 0.11, now);
         this.star(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4, sword ? 0.6 : 0.54, now);
-        bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FLUFF); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
+        bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FIGURES[h.kind].fluff); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
         break;
       }
-      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FLUFF, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
+      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FIGURES[h.kind].fluff, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
       case 'pounce': bits.throw(4, h.x, h.z, 0, Math.PI, 1.6, DUST, true); break;
       case 'tired': case 'sprout': bits.throw(6, h.x, h.z, 0, Math.PI, 1.9, DUST, true); break;
       case 'bit': case 'fell': case 'woke': {

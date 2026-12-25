@@ -1,4 +1,4 @@
-// The thistle cub: a lion cub on four paws, with a thistle for a mane. Modeled in tiles, looking along +z.
+// The thistle cub: a lion cub on four paws, with a golden thistle for a mane. Modeled in tiles, looking along +z.
 import * as THREE from 'three';
 import { CUB } from '../../../rules/features/kinds/cub';
 import type { SeenImp } from '../../fight';
@@ -7,7 +7,8 @@ import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
 
-const { plums, violets, pinks, golds } = COLORS, FUR = plums[2], ROSE = 0xf58fbd, PALE = 0xffc4dc, BLUSH = 0xec86aa;
+/** Yellow all over, with deep orange around the mane, so that it stands out from grass and sand. Its violet eyes are the opposite of yellow. */
+const FUR = 0xf7c040, LEGS = 0xe39c30, PAWS = 0xfff0bd, MANE = [0xd4682a, 0xf0962f, 0xffc93f, 0xffeb94] as const, BROW = 0xb9552a, BLUSH = 0xf28a5e, IRIS = 0x6a4bb0, GLINT = 0xb79cf0;
 const TAU = Math.PI * 2;
 type Three = readonly [number, number, number];
 const NONE: Three = [0, 0, 0];
@@ -45,15 +46,15 @@ const both = (build: (side: number) => void) => { build(-1); build(1); };
 const HEAD: Three = [0.29, 0.25, 0.24], EGG: Egg = { at: NONE, size: HEAD };
 const EYE = { x: 0.133, y: 0.005, wide: 0.083, high: 0.095 }, MOUTH = 0.075, DARK = 0x5a1f48;
 const tooth = (y = -0.02) => part(put(new THREE.ConeGeometry(0.018, 0.042, 6), [0, y, 0], [Math.PI, 0, 0]), 0xfffaf0);
-/** Big golden eyes under petal brows. When it is fierce, the brows come down and the mouth opens. */
+/** Big violet eyes under petal brows. When it is fierce, the brows come down and the mouth opens. */
 function face(s: Sculpture, fierce: boolean) {
   const { wide: w, high: h } = EYE, k = MOUTH, my = fierce ? -0.125 : -0.13;
   both(side => {
-    const brow = part(put(petal(), [side * w * 0.86, h * (fierce ? 0.98 : 1.18), w * 0.42], [-0.12, 0, side * (fierce ? 2.12 : 1.86)], [w * 0.36, w * 1.75, w * 0.34]), ROSE);
-    s.take(onEgg(EGG, side * EYE.x, EYE.y, -w * 0.05, [...eye(w, h, golds[1], golds[2]), brow]));
+    const brow = part(put(petal(), [side * w * 0.86, h * (fierce ? 0.98 : 1.18), w * 0.42], [-0.12, 0, side * (fierce ? 2.12 : 1.86)], [w * 0.36, w * 1.75, w * 0.34]), BROW);
+    s.take(onEgg(EGG, side * EYE.x, EYE.y, -w * 0.05, [...eye(w, h, IRIS, GLINT), brow]));
   });
   if (fierce) {
-    s.take(onEgg(EGG, 0, my, 0, [spot(DARK, NONE, [k * 0.85, k * 0.62, 0.014]), spot(pinks[2], [0, -k * 0.28, 0.006], [k * 0.5, k * 0.27, 0.012])]));
+    s.take(onEgg(EGG, 0, my, 0, [spot(DARK, NONE, [k * 0.85, k * 0.62, 0.014]), spot(COLORS.pinks[2], [0, -k * 0.28, 0.006], [k * 0.5, k * 0.27, 0.012])]));
     both(side => s.take(onEgg(EGG, side * 0.45 * k, my + 0.5 * k, 0.004, [tooth()])));
   } else both(side => {
     const line = [[0.9, 0.2], [0.65, -0.2], [0.25, -0.2], [0, 0.18]].map(([a, b]): Three => { const x = side * a! * k, y = my + b! * k; return [x, y, Math.sqrt(1 - (x / HEAD[0]) ** 2 - (y / HEAD[1]) ** 2) * HEAD[2] + 0.002]; });
@@ -69,16 +70,16 @@ const LEG = 0.225;
 
 function shapes() {
   const leg = (side: number, back: boolean) => sculpt(s => {
-    s.add(tube([NONE, [side * 0.03, -0.12, back ? -0.02 : 0.04], [side * 0.02, -LEG, back ? 0.0 : 0.05]], t => 0.074 - 0.014 * t), plums[1]);
-    s.add(ball(14, 10), plums[0], [side * 0.02, -LEG + 0.005, back ? 0.03 : 0.09], NONE, [0.072, 0.05, 0.088]);
+    s.add(tube([NONE, [side * 0.03, -0.12, back ? -0.02 : 0.04], [side * 0.02, -LEG, back ? 0.0 : 0.05]], t => 0.074 - 0.014 * t), LEGS);
+    s.add(ball(14, 10), PAWS, [side * 0.02, -LEG + 0.005, back ? 0.03 : 0.09], NONE, [0.072, 0.05, 0.088]);
   });
-  const rings = [[17, 0.36, -0.55, 0, violets[2]], [16, 0.35, -0.3, 0.5, pinks[0]], [15, 0.29, -0.05, 0, ROSE], [14, 0.215, 0.2, 0.5, PALE]] as const;
+  const rings = [[17, 0.36, -0.55, 0, MANE[0]], [16, 0.35, -0.3, 0.5, MANE[1]], [15, 0.29, -0.05, 0, MANE[2]], [14, 0.215, 0.2, 0.5, MANE[3]]] as const;
   return {
     body: sculpt(s => s.add(ball(22, 16), FUR, [0, 0, -0.07], NONE, [0.2, 0.18, 0.28])),
     front: [leg(-1, false), leg(1, false)], back: [leg(-1, true), leg(1, true)],
     tail: sculpt(s => {
       s.add(tube([NONE, [0.08, 0.04, -0.2], [0.2, 0.23, -0.26]], t => 0.035 - 0.008 * t), FUR);
-      s.in([0.2, 0.22, -0.26], [0, 0, -0.35], () => ([[8, 0.35, 0.18, violets[2]], [7, 0.75, 0.21, pinks[0]], [5, 1.1, 0.23, ROSE], [2, 1.4, 0.24, PALE]] as const).forEach(([count, up, long, color], k) => {
+      s.in([0.2, 0.22, -0.26], [0, 0, -0.35], () => ([[8, 0.35, 0.18, MANE[0]], [7, 0.75, 0.21, MANE[1]], [5, 1.1, 0.23, MANE[2]], [2, 1.4, 0.24, MANE[3]]] as const).forEach(([count, up, long, color], k) => {
         for (let i = 0; i < count; i++) { const a = (i + k * 0.5) / count * TAU; s.add(petal(6), color, [Math.sin(a) * 0.04, 0, Math.cos(a) * 0.04], [Math.PI / 2 - up, a, 0], [0.034, long, 0.02]); }
       }));
     }),
@@ -88,7 +89,7 @@ function shapes() {
     head: sculpt(s => {
       s.add(ball(24, 18), FUR, NONE, NONE, HEAD);
       both(side => {
-        s.in([side * 0.19, 0.2, 0.04], [0, 0, -side * 0.5], () => { s.add(ball(12, 10), FUR, NONE, NONE, [0.085, 0.09, 0.05]); s.mark(ball(12, 8), pinks[2], [0, 0.005, 0.035], NONE, [0.05, 0.055, 0.03]); });
+        s.in([side * 0.19, 0.2, 0.04], [0, 0, -side * 0.5], () => { s.add(ball(12, 10), FUR, NONE, NONE, [0.085, 0.09, 0.05]); s.mark(ball(12, 8), BLUSH, [0, 0.005, 0.035], NONE, [0.05, 0.055, 0.03]); });
         s.take(onEgg(EGG, side * 0.203, -0.09, 0, [spot(BLUSH, NONE, [EYE.wide * 0.55, EYE.wide * 0.32, 0.008])]));
       });
       s.mark(ball(12, 8), 0x5a2a4d, [0, -0.08, 0.232], NONE, [0.03, 0.02, 0.02]);
@@ -186,7 +187,7 @@ export class CubFigure {
     const sore = state === 'hurt' || state === 'dead';
     this.faces.ouch.visible = sore; this.faces.fierce.visible = !sore && fierce; this.faces.calm.visible = !sore && !fierce;
     const blink = 1.6 - sinceHit * 11;
-    this.flash.color.set(blink > hot ? COLORS.golds[3] : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
+    this.flash.color.set(blink > hot ? 0xffffff : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }
 }
