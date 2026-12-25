@@ -43,6 +43,8 @@ export type Happening =
   | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
+  /** The Wartlock grumbles in its shell, or bursts out of it. */
+  | { t: 'grumble' | 'roar'; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number }
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot'); kind: ImpKind; x: number; z: number };
 
@@ -246,6 +248,9 @@ export class Fight {
     if (who === this.game.you) { const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
     this.news_.push({ t: 'dash', who });
   }
+
+  /** For whatever else belongs to a fight. */
+  note(happening: Happening) { this.news_.push(happening); }
 
   /** Asks for a punch. */
   want(now: number) { this.wish = now; }
