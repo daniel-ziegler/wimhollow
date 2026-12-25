@@ -5,6 +5,7 @@ import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { IMP } from '../src/rules/features/imps';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import { countAs, DEFENDED, EACH_MORE, WAVES, type WaveNews } from '../src/rules/features/waves';
+import { tryRaid } from '../src/rules/features/raid-try';
 import { contents } from '../src/rules/features/storage';
 import { BASE, Paths, stuffAround } from '../src/rules/features/waves-paths';
 import { Land } from '../src/rules/land';
@@ -321,5 +322,25 @@ describe('the way to plants and buildings', () => {
       for (const spot of spots.filter((_, i) => i % 9 === 0)) expect(follow(land, spot.x, spot.z, at), `from ${spot.x}, ${spot.z}`).toBe(goal);
       land.deleteThing(1);
     }
+  });
+});
+
+describe('the base for trying it alone', () => {
+  it('is built at once, brings the imps in seconds, and can be played again after a win', () => {
+    const m = meadow(), ada = m.join('Ada');
+    tryRaid(m.adventure, ada); m.run(0.2);
+    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8, left: 3 });
+    expect(m.adventure.thingsOf('wall')).toHaveLength(11);
+    m.run(7);
+    const wild = new Set(m.seenBy('Ada').map(i => i.id));
+    m.run(3);
+    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 0 });
+    const raiders = m.seenBy('Ada').filter(i => !wild.has(i.id)).map(i => i.id);
+    expect(raiders.length).toBeGreaterThanOrEqual(3);
+    m.adventure.remember(DEFENDED, { x: 1, z: 1 });
+    tryRaid(m.adventure, ada); m.run(0.2);
+    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8 });
+    expect(m.adventure.thingsOf('wall')).toHaveLength(11); expect(m.adventure.thingsOf('storage_chest')).toHaveLength(1);
+    expect(m.seenBy('Ada').filter(i => raiders.includes(i.id)).length).toBeLessThanOrEqual(raiders.length - 3);
   });
 });

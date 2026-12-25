@@ -94,11 +94,18 @@ const progress = (attack: Attack): WaveNews => {
 /** Changes when someone builds, opens a door or fells a tree, and when a plant or chest has something to lose again. */
 const sight = (adventure: Adventure) => [...adventure.things.values()].filter(t => hitsLeft(t) > 0 || solidRadius(t) > 0).map(t => `${t.id}${solidRadius(t) > 0 ? 's' : ''}${hitsLeft(t) > 0 ? 'h' : ''}`).join() + `/${adventure.land.felled.size}`;
 
-function begin(adventure: Adventure, { x, z }: Thing) {
+function begin(adventure: Adventure, { x, z }: Thing, wait = FIRST_WAIT) {
   const home = { x, z }, stuff = stuffAround(adventure.land, home);
-  const attack: Attack = { home, imps: new Map(), wave: 0, players: crowd(adventure, home), wait: FIRST_WAIT, damage: new Map(), full: 1, stuff, paths: new Paths(adventure.land, home, stuff), exits: [], away: null, chases: new Map(), seen: sight(adventure), step: 0 };
+  const attack: Attack = { home, imps: new Map(), wave: 0, players: crowd(adventure, home), wait, damage: new Map(), full: 1, stuff, paths: new Paths(adventure.land, home, stuff), exits: [], away: null, chases: new Map(), seen: sight(adventure), step: 0 };
   attacks.set(adventure, attack);
   tell(adventure, progress(attack));
+}
+
+/** Starts the raid again around this wall, also when it was beaten before. Only for trying it out: see raid-try.ts. */
+export function restart(adventure: Adventure, wall: Thing, inSeconds: number) {
+  for (const imp of attacks.get(adventure)?.imps.keys() ?? []) removeImp(adventure, imp);
+  adventure.remember(DEFENDED, null); adventure.remember(STOLEN, []);
+  begin(adventure, wall, seconds(inSeconds));
 }
 
 /** The first wave comes from one side, the second from two and the third from three, so a group has to spread out. */
@@ -269,7 +276,7 @@ export const waves: Feature = {
     const attack = attacks.get(adventure);
     if (!attack) {
       // Once beaten, they stay away. After a defeat, the next wall brings them back.
-      if (adventure.recall(DEFENDED) !== undefined) return;
+      if (adventure.recall(DEFENDED)) return;
       const old = Number(adventure.recall(OLD));
       for (const thing of adventure.things.values()) if (thing.kind === 'wall' && thing.id > old) { begin(adventure, thing); break; }
       return;

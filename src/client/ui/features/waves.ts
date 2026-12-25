@@ -1,15 +1,17 @@
 // How the defense is going: the warning, the wave and how much of the base stands.
 import './waves.css';
 import type { WaveNews } from '../../../rules/features/waves';
+import { raidButton } from './raid-try';
 import type { StartScreen } from './screen';
 
-export const waves: StartScreen = () => {
+export const waves: StartScreen = app => {
   const make = (tag: string, name: string, ...inside: HTMLElement[]) => { const e = document.createElement(tag); e.className = name; e.append(...inside); return e; };
   const title = make('strong', ''), text = make('span', ''), fill = make('i', ''), bar = make('div', 'waves-base', fill), panel = make('div', '', title, text, bar);
   panel.id = 'waves'; panel.hidden = true; panel.setAttribute('role', 'status');
   bar.setAttribute('role', 'img');
   document.getElementById('hud')!.append(panel);
 
+  const again = __TRY__ ? raidButton(app) : null;
   let attack: Extract<WaveNews, { t: 'attack' }> | null = null, comes = 0, hide = 0, shown = '';
   const show = (head: string, line: string) => {
     if (shown === head + line) return;
@@ -17,7 +19,7 @@ export const waves: StartScreen = () => {
   };
   const stop = () => { clearTimeout(hide); attack = null; panel.hidden = true; };
   return {
-    welcome: stop,
+    welcome: () => { stop(); again?.('first'); },
     news(news) {
       const m = news as WaveNews;
       if (m.t === 'attack') {
@@ -29,6 +31,7 @@ export const waves: StartScreen = () => {
         bar.setAttribute('aria-label', `Your base: ${Math.round(m.whole * 100)}%`);
       } else if (m.t === 'over') {
         stop();
+        again?.(m.how);
         if (m.how === 'off') return;
         panel.hidden = false; bar.hidden = true;
         if (m.how === 'won') show('Your base is safe!', 'You beat all three waves.'); else show('The imps won this time', 'Your plants will grow back. The imps return when you build a new wall.');
