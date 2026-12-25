@@ -19,6 +19,21 @@ const onePage: Plugin = {
     page.source = html.replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.">');
   },
 };
+/** Puts the styles inside the page. As a file of their own they could fail to load, and without them the picture grows forever and hides the buttons. */
+const stylesInside: Plugin = {
+  name: 'styles-inside', enforce: 'post',
+  generateBundle(_, bundle) {
+    const page = bundle['index.html'];
+    if (page?.type !== 'asset') throw new Error('The build made no page');
+    for (const [name, file] of Object.entries(bundle)) {
+      if (file.type !== 'asset' || !name.endsWith('.css')) continue;
+      const html = String(page.source), tag = new RegExp(`<link[^>]*${name.replaceAll('.', '\\.')}"[^>]*>`);
+      if (!tag.test(html)) throw new Error(`The page doesn't use ${name}`);
+      page.source = html.replace(tag, () => `<style>${file.source}</style>`);
+      delete bundle[name];
+    }
+  },
+};
 const versionFile: Plugin = {
   name: 'version-file',
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build }) }); },
@@ -31,6 +46,6 @@ export default defineConfig(({ mode }) => {
   return {
     define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?world=${process.env.WORLD ?? 'forest'}&alone` : '') },
     build: { target: 'es2022', chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying },
-    plugins: [trying ? onePage : versionFile],
+    plugins: trying ? [onePage] : [stylesInside, versionFile],
   };
 });

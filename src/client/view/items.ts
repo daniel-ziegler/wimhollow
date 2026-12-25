@@ -54,7 +54,16 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
     ...[0, 2.094, 4.189].map(a => part(new THREE.TorusGeometry(0.06, 0.026, 8, 16), golds[1], Math.sin(a) * 0.075, 0.52 + Math.cos(a) * 0.075)), part(new THREE.CylinderGeometry(0.028, 0.028, 0.34, 8), golds[1], 0, 0.27), part(block(0.12, 0.05, 0.05, 0.01), golds[1], 0.07, 0.12), part(block(0.09, 0.05, 0.05, 0.01), golds[1], 0.055, 0.21),
     part(new THREE.OctahedronGeometry(0.045), corals[2], 0, 0.52, 0.03)]) }),
   spark: () => ({ glow: join([part(put(new THREE.OctahedronGeometry(0.13), [0, 0.32, 0], [0, 0, 0], [0.8, 1.7, 0.8]), golds[2]), part(put(new THREE.OctahedronGeometry(0.12), [0, 0.32, 0], [0, 0.6, 1.571], [0.7, 1.6, 0.7]), corals[3]), part(new THREE.OctahedronGeometry(0.045), corals[2], 0.2, 0.52), part(new THREE.OctahedronGeometry(0.035), golds[1], -0.18, 0.12)]) }),
-  ember_lantern: () => lantern(true),
+  builders_wand: () => ({
+    // A crooked stick that splits at the top to hold a gem.
+    solid: join([
+      part(put(new THREE.CylinderGeometry(0.036, 0.03, 0.32, 9), [0.02, 0.16, 0], [0, 0, 0.12]), woods[1]), part(put(new THREE.CylinderGeometry(0.034, 0.037, 0.34, 9), [0.012, 0.47, 0], [0, 0, -0.16]), woods[1]),
+      part(put(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 10), [0.0, 0.32, 0]), golds[1]), part(put(new THREE.CylinderGeometry(0.052, 0.046, 0.05, 10), [0.036, 0.62, 0], [0, 0, -0.16]), golds[1]),
+      ...[-1, 1].map(s => part(put(new THREE.TorusGeometry(0.12, 0.024, 8, 12, 2.3), [0.05, 0.77, 0], [0, 0, s > 0 ? -1.45 : 2.3]), woods[2])),
+      part(put(leaf(0.18, 0.11, 0.4), [0.05, 0.6, 0.03], [0.9, 0.7, 0]), leaves[3]), part(put(leaf(0.14, 0.09, 0.4), [0.03, 0.6, 0.02], [0.8, -0.8, 0]), leaves[2]),
+    ]),
+    glow: part(put(new THREE.OctahedronGeometry(0.1), [0.055, 0.81, 0], [0, 0.4, 0], [0.8, 1.35, 0.8]), COLORS.gem),
+  }),
   thorn_sword: () => ({ solid: join([
     part(put(leaf(0.85, 0.2, 0), [0, 0.3, 0.015]), 0xcfe6dc), part(put(leaf(0.85, 0.2, 0).rotateY(Math.PI), [0, 0.3, -0.015]), 0xa9cfc8), bare(part(new THREE.BoxGeometry(0.014, 0.68, 0.045), teals[1], 0, 0.64)),
     ...[0.48, 0.66, 0.84].flatMap(y => [-1, 1].map(s => part(put(new THREE.ConeGeometry(0.03, 0.12, 5), [s * 0.1, y, 0], [0, 0, -s * 0.9]), plums[2]))),
