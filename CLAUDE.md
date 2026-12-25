@@ -81,7 +81,7 @@ The project's prototype plan says what each step does, and the task board says w
 | Feature | Needs | Gives |
 | --- | --- | --- |
 | Puzzle | | Opens the first chest |
-| Chests | The solved puzzle, or `chest_key` for the one in the Hollow | `learn('builders_wand')`, later `learn('thorn_sword')` |
+| Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('builders_wand')`, later `learn('thorn_sword')` |
 | Gathering | | `gem_seed`, `branch`, `stone`, `glowcap` |
 | Plants | `gem_seed` | `glow_gem` |
 | Combat | | `thistle_tuft`, and imps for the attack |
@@ -124,7 +124,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 ## Common changes
 
-- **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens of `/?world=prototype`, just out of sight of the start, in the order they are solved: two small ones, then the one with the chest. Moving one there moves it in saved worlds too, and imps keep away from all of them. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
+- **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens of `/?world=prototype`, just out of sight of the start, in the order they are solved: two small ones, then the one with the chest. Moving one there moves it in saved worlds too, and imps keep away from all of them. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches. The lock `key` opens for whoever has a `chest_key`. That chest stands where the land says with `keyChest` (`WorldMap` in `rules/map.ts`), and a land without one has no such chest.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.
