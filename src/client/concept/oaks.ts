@@ -23,7 +23,7 @@ export interface Oak {
   moss: number; mossHigh: number; gold: number; lichen: number;
   /** Where the shade under the leaves begins. */
   shade: number;
-  /** Whether trunk and branches are one smooth shape, see whole.ts. */
+  /** Whether trunk and branches are one smooth shape that grows out of the ground, with lines in the bark's own color, see whole.ts. */
   whole?: boolean;
 }
 const r = (turn: number, long: number, wide: number): Root => ({ turn, long, wide });
@@ -52,7 +52,7 @@ const SIX: readonly Oak[] = [
     colors: [0x352a40, 0x554650, 0x7a6764, 0x9b887a, 0xbdab93, 0x2d2238], grain: 1, twist: 0.13, lichen: 1, moss: 0.4, mossHigh: 0.7, shade: 2.4 },
 ];
 /** Golden grain's shape and shading in Mossy foot's browns, brought closer together, with no moss. */
-const brown: Oak = { ...SIX[1]!, name: 'Brown grain', about: 'Golden grain in brown, no moss. Walk behind it to see the branches', colors: [0x4f373d, 0x60423c, 0x785240, 0x906548, 0xa67a56, 0x4c3237], moss: 0, whole: true };
+const brown: Oak = { ...SIX[1]!, name: 'Brown grain', about: 'Golden grain in brown, no moss. Soft lines, and roots that grow out of the ground', colors: [0x4f373d, 0x60423c, 0x785240, 0x906548, 0xa67a56, 0x4c3237], moss: 0, whole: true };
 export const OAKS: readonly Oak[] = [...SIX, brown];
 
 /** Which way is right on the screen and toward you, along the ground. */
@@ -118,37 +118,41 @@ export function crownOf(o: Oak, middle: number): Blob[] {
 /** What the foot covers, at size 1, so that nothing grows through it. */
 export function coversOf(o: Oak) {
   const spots = [{ x: 0, z: 0, r: o.wide * (1 + o.flare) + 0.12 }];
-  for (const root of o.roots) { const a = facing(root.turn), tip = wideAt(o, 0, a); for (const back of [0.12, 0.36]) if (tip - back > o.wide) spots.push({ x: Math.cos(a) * (tip - back), z: Math.sin(a) * (tip - back), r: 0.2 }); }
+  for (const root of o.roots) { const a = facing(root.turn), tip = wideAt(o, 0, a); for (const back of o.whole ? [0.42] : [0.12, 0.36]) if (tip - back > o.wide) spots.push({ x: Math.cos(a) * (tip - back), z: Math.sin(a) * (tip - back), r: 0.2 }); }
   return spots;
 }
 
 const list = (from: readonly number[]) => from.map(c => new THREE.Color(c));
 export const oakValues = {
   uRich: { value: OAKS.flatMap(o => list(o.colors)) }, uMoss: { value: list([0x2a443f, 0x4c6a3c, 0x7d9142, 0xb3b755]) },
-  uBarkA: { value: OAKS.map(o => new THREE.Vector4(o.grain, o.patch, o.plate, o.twist)) }, uBarkB: { value: OAKS.map(o => new THREE.Vector4(o.moss, o.mossHigh, o.gold, o.lichen)) }, uBarkC: { value: OAKS.map(o => o.shade) },
+  uBarkA: { value: OAKS.map(o => new THREE.Vector4(o.grain, o.patch, o.plate, o.twist)) }, uBarkB: { value: OAKS.map(o => new THREE.Vector4(o.moss, o.mossHigh, o.gold, o.lichen)) }, uBarkC: { value: OAKS.map(o => new THREE.Vector2(o.shade, o.whole ? 1 : 0)) },
+  /** How much closer the lines around leaves are to the leaf's own color, from 0 to 1. */
+  uLeafSoft: { value: 0 },
 };
 /** calm is 1 where a branch leaves the trunk, so that only the light shows there and no grain ends. */
 /** Bark in flat pieces of color with thin cracks. Needs hash, edge and uToSun. around is a point on a circle, high the height, kind the design. */
-export const RICH = /* glsl */`uniform vec3 uRich[${OAKS.length * 6}], uMoss[4]; uniform vec4 uBarkA[${OAKS.length}], uBarkB[${OAKS.length}]; uniform float uBarkC[${OAKS.length}];
+export const RICH = /* glsl */`uniform vec3 uRich[${OAKS.length * 6}], uMoss[4]; uniform vec4 uBarkA[${OAKS.length}], uBarkB[${OAKS.length}]; uniform vec2 uBarkC[${OAKS.length}];
+/** An edge between two tones of bark, which runs over softly on the smooth kinds. */
+float tone(float d, float soft) { return soft > .5 ? smoothstep(-.075, .075, d) : edge(d); }
 float pick(vec2 i, float n) { return hash(vec2(mod(i.x, n), i.y)); }
 /** Smooth noise that meets itself around the trunk, n times around. */
 float pn(vec2 p, float n) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(pick(i, n), pick(i + vec2(1, 0), n), f.x), mix(pick(i + vec2(0, 1), n), pick(i + 1., n), f.x), f.y); }
 vec3 rich(vec3 way, vec2 around, float high, float tree, int kind, float calm) {
-  vec4 A = uBarkA[kind], B = uBarkB[kind]; int at = kind*6; float light = dot(way, uToSun), own = floor(tree*37.);
+  vec4 A = uBarkA[kind], B = uBarkB[kind]; int at = kind*6; float soft = uBarkC[kind].y, lines = 1. - .55*soft; float light = dot(way, uToSun), own = floor(tree*37.);
   // On a branch the grain runs along it, with fewer lines around it.
   bool limb = length(around) > 1.5; float u = atan(around.y, around.x)/6.28318 + A.w*high, y = (limb ? length(around)*1.4 : high) + own*3.7;
   float n1 = limb ? 7. : 20., n2 = limb ? 14. : 46., n3 = limb ? 9. : 30., n4 = limb ? 11. : 34.;
   float wide = pn(vec2(u*7., y*1.3), 7.) - .5, g = pn(vec2(u*n1 + wide*2.2, y*.95), n1) - .5, fine = pn(vec2(u*n2 + wide*3., y*2.3 + 7.), n2) - .5, crumb = pn(vec2(u*n3, y*9.), n3) - .5;
   // The edges between light and shade break up along the grain.
-  float busy = 1. - calm, rough = (A.x*(g*.62 + fine*.42) + (1. - A.x)*(wide*.45 + crumb*.2))*busy, l = light + rough - (B.x > 0. ? .75 : .2)*smoothstep(-.02, .02, high - uBarkC[kind] + rough*.9);
-  vec3 c = mix(uRich[at], mix(uRich[at + 1], mix(uRich[at + 2], uRich[at + 3], edge(l - .46)), edge(l - .02)), edge(l + .42));
-  if (B.z > 0.) c = mix(c, uRich[at + 4], edge(l - .74 + .1*smoothstep(1.2, 2.2, high))*B.z);
+  float busy = 1. - calm, rough = (1. - .42*soft)*(A.x*(g*.62 + fine*.42) + (1. - A.x)*(wide*.45 + crumb*.2))*busy, l = light + rough - (B.x > 0. ? .75 : .2)*smoothstep(-.02 - .3*soft, .02 + .3*soft, high - uBarkC[kind].x + rough*.9);
+  vec3 c = mix(uRich[at], mix(uRich[at + 1], mix(uRich[at + 2], uRich[at + 3], tone(l - .46, soft)), tone(l - .02, soft)), tone(l + .42, soft));
+  if (B.z > 0.) c = mix(c, uRich[at + 4], tone(l - .74 + .1*smoothstep(1.2, 2.2, high), soft)*B.z);
   else c = mix(c, uRich[at + 4], edge(l - .86)*.8);
   float crack = 0.;
   if (A.x > 0.) { float broken = pn(vec2(u*9., y*1.7 + 3.), 9.); crack = max(crack, edge(.05*A.x*busy - .01*calm - abs(g + .06))*edge(broken - .36));
     float thin = pn(vec2(u*n4 + wide*2.6, y*1.25 + 21.), n4) - .5, gone = pn(vec2(u*17. + 5., y*2.1 + 13.), 17.);
     crack = max(crack, edge(.05*busy - .01*calm - abs(thin - .04))*edge(gone - .5)*.62*A.x);
-    c = mix(c, light > -.1 ? uRich[at + 4] : uRich[at + 2], edge(.04*busy - .01*calm - abs(thin + .16))*edge(.46 - gone)*edge(l + .3)*.55*A.x); }
+    c = mix(c, light > -.1 ? uRich[at + 4] : uRich[at + 2], edge(.04*busy - .01*calm - abs(thin + .16))*edge(.46 - gone)*edge(l + .3)*.55*A.x*lines); }
   if (A.y > 0.) {
     // Broad pieces of older and younger bark, one over the other.
     float warp = pn(vec2(u*13. + 2., y*3.6), 13.) - .5, p = pn(vec2(u*8. + warp*1.1, y*1.9 + warp*.7), 8.) + crumb*.12, pale = p - .56, old = .38 - p;
@@ -163,7 +167,7 @@ vec3 rich(vec3 way, vec2 around, float high, float tree, int kind, float calm) {
     float gap = next - near + crumb*.16 + fine*.12; c *= mine > .66 ? 1.16 : mine < .3 ? .86 : 1.;
     c = mix(c, c*1.22, edge(.2 - gap)*step(0., light)); crack = max(crack, edge(.075 - gap));
   }
-  c = mix(c, mix(uRich[at + 5], c, .18), crack*.9);
+  c = mix(c, mix(uRich[at + 5], c, .18), crack*.9*lines);
   if (B.w > 0.) { float spot = pn(vec2(u*12., y*3.4 + 11.), 12.) + crumb*.22 - .7; c = mix(c, mix(uRich[at + 4], vec3(.5, .62, .5), .55)*(light > .1 ? 1. : .55), edge(spot)*B.w*.85); }
   // Moss: thick at the foot and on what faces up, thinner higher, and more of it away from the sun.
   float m = (pn(vec2(u*9. + 4., y*2.2), 9.) - .5)*.9 + (pn(vec2(u*34., y*11.), 34.) - .5)*.5 + (1. - smoothstep(0., B.y*1.7, high))*.95 - .5*smoothstep(.16, .0, high) - light*.16 + way.y*.35 - (1.22 - B.x*.62);

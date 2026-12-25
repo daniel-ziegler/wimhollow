@@ -65,8 +65,8 @@ export function growWhole(o: Oak, blobs: readonly Blob[]) {
     }
     for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) { const a = first + i * sides + j, b = first + i * sides + ((j + 1) % sides), c = a + sides, d = b + sides; index.push(a, c, b, c, d, b); }
   };
-  const FOOT = 12, UPPER = 80;
-  tube(FOOT + UPPER, 48, -1, (i, a) => {
+  const FOOT = 34, UPPER = 80;
+  tube(FOOT + UPPER, 112, -1, (i, a) => {
     const y = i <= FOOT ? -0.12 + (NARROWS + 0.12) * (i / FOOT) ** 1.8 : NARROWS + (tip - NARROWS) * ((i - FOOT) / UPPER), s = sway(y), w = thick(y, a);
     return new THREE.Vector3(Math.cos(a) * w + s.x, y, Math.sin(a) * w + s.z);
   }, () => 1);
@@ -80,5 +80,33 @@ export function growWhole(o: Oak, blobs: readonly Blob[]) {
   });
   const shape = new THREE.BufferGeometry();
   shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); shape.setAttribute('calm', new THREE.Float32BufferAttribute(calm, 1)); shape.setAttribute('sunk', new THREE.Float32BufferAttribute(sunk, 1)); shape.setIndex(index);
+  return shape;
+}
+
+/** The ground around the foot, which swells up against the bark so that the roots come out of it. */
+export function growMound(o: Oak) {
+  const SIDES = 112, RINGS = 12, IN = 0.22, OUT = 0.5, at: number[] = [], calm: number[] = [], index: number[] = [];
+  for (let i = 0; i <= RINGS; i++) for (let j = 0; j < SIDES; j++) {
+    // It is higher between the roots than at their tips, and uneven all around.
+    const a = (j / SIDES) * Math.PI * 2, t = i / RINGS, foot = wideAt(o, 0.1, a), r = foot - IN + (IN + OUT) * t, close = 1 - Math.max(0, r - foot) / OUT;
+    const high = 0.125 + 0.03 * Math.cos(a * 5 + 1) + 0.022 * Math.cos(a * 9 + 4) + 0.03 * Math.max(0, 1 - (foot - o.wide) / 0.5);
+    at.push(Math.cos(a) * r, -0.015 + (high + 0.015) * close * close * (3 - 2 * close), Math.sin(a) * r); calm.push(close);
+  }
+  for (let i = 0; i < RINGS; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, b = i * SIDES + ((j + 1) % SIDES), c = a + SIDES, d = b + SIDES; index.push(a, b, c, c, b, d); }
+  const uv = new Array<number>(calm.length * 2).fill(0);
+  // Rows of grass that stand up in front of the bark. The shader cuts the blades out of them. calm is 2 at their foot and 3 at the top, and uv says how far around a point is.
+  for (const [off, tall, shift] of [[0.08, 0.34, 0], [0.2, 0.3, 40]] as const) {
+    const first = at.length / 3; let long = shift, before: [number, number] | null = null;
+    for (let j = 0; j <= SIDES * 2; j++) {
+      const a = (j / SIDES) * Math.PI, r = wideAt(o, 0.1, a) + off, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (before) long += Math.hypot(x - before[0], z - before[1]);
+      before = [x, z];
+      const y = 0.1 - off * 0.3;
+      at.push(x, y, z, x * 1.03, y + tall, z * 1.03); calm.push(2, 3); uv.push(long, 0, long, 1);
+      if (j) { const b = first + j * 2; index.push(b - 2, b - 1, b, b, b - 1, b + 1); }
+    }
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('calm', new THREE.Float32BufferAttribute(calm, 1)); shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(index);
   return shape;
 }

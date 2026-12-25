@@ -16,6 +16,6 @@ export function treeField(size = 128): WorldMap {
   const inGrove = (x: number, z: number) => Math.hypot(x - GROVE.x, z - GROVE.z) < 19 ? 0.45 : 0;
   const wild: Wild = { path: () => 99, shore: () => 99, woods: inGrove, calm: (x, z) => Math.hypot(x - LONE.x + 2, z - LONE.z + 2) < 7.5 + 3 * noise(x * 0.3, z * 0.3, 3) || noise(x * 0.16, z * 0.16, 4) < 0.6, scenery: (cx, cz) => trees.filter(t => Math.floor(t.x / CHUNK) === cx && Math.floor(t.z / CHUNK) === cz),
     // A little worn earth around each foot, uneven, so that the roots show.
-    bare: (x, z) => Math.max(0, ...trees.map(t => 0.98 - Math.hypot(x - t.x - 0.2, z - t.z - 0.2) * 0.27 + (noise(x * 1.7, z * 1.7, 9) - 0.5) * 0.45 - 0.12 * chance(t.id, 1, 2))) };
+    bare: (x, z) => Math.max(0, ...trees.map(t => 0.98 - Math.hypot(x - t.x - 0.2, z - t.z - 0.2) * (t.look === 7 ? 0.54 : 0.27) + (noise(x * 1.7, z * 1.7, 9) - 0.5) * 0.45 - 0.12 * chance(t.id, 1, 2))) };
   return { size, tiles: Array.from({ length: size * size }, () => 'grass' as const), scenery: trees, spawn: { x: LONE.x + 1.75, z: LONE.z - 0.3 }, wild };
 }

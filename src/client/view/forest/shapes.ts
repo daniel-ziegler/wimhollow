@@ -6,7 +6,7 @@ import { seenIndex, type Heart, type Masks } from './hidden';
 import { ACROSS, DOWN, STAMPS, type Stamp } from './stamps';
 import { STYLE } from './style';
 import { growHollowTrees } from './hollow-trees';
-import { growWhole } from '../../concept/whole';
+import { growMound, growWhole } from '../../concept/whole';
 import { crownOf, growOak, growVines, OAKS } from '../../concept/oaks';
 import { growStump, growTrunk, TRUNK_LOOKS } from './trunks';
 
@@ -55,11 +55,18 @@ export class Builder {
     }
   }
   /** A round trunk, whose light the shader works out. Each corner carries which way it faces. */
-  bark(shape: THREE.BufferGeometry, kind = 0) {
+  bark(shape: THREE.BufferGeometry, kind = 0, own = false) {
     const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), first = this.offset.length / 3, index = shape.index!, calm = shape.getAttribute('calm'), sunk = shape.getAttribute('sunk'), around = shape.getAttribute('uv'), line = new THREE.Color(STYLE.bark[1]);
-    for (const part of [BARK, LINE]) for (let i = 0; i < p.count; i++) this.corner(new THREE.Vector3().fromBufferAttribute(p, i).addScaledVector(new THREE.Vector3().fromBufferAttribute(n, i), part === LINE && sunk?.getX(i) ? -0.07 : 0), part, part === BARK ? new THREE.Color(kind, calm ? calm.getX(i) : 0, 1) : line, n.getX(i), n.getY(i), 0.5, 0.5, n.getZ(i));
+    for (const part of [BARK, LINE]) for (let i = 0; i < p.count; i++) this.corner(new THREE.Vector3().fromBufferAttribute(p, i).addScaledVector(new THREE.Vector3().fromBufferAttribute(n, i), part === LINE && sunk?.getX(i) ? -0.07 : 0), part, part === BARK ? new THREE.Color(kind, calm ? calm.getX(i) : 0, 1) : own ? new THREE.Color(kind, calm ? calm.getX(i) : 0, 2) : line, n.getX(i), n.getY(i), 0.5, 0.5, n.getZ(i));
     if (around) for (let k = 0; k < 2; k++) for (let i = 0; i < p.count; i++) { const at = (first + k * p.count + i) * 2; this.uv[at] = around.getX(i); this.uv[at + 1] = around.getY(i); }
     for (const from of [first, first + p.count]) for (let i = 0; i < index.count; i++) this.index.push(from + index.getX(i));
+  }
+  /** Ground that rises around a foot. calm says how close to the bark a point is. */
+  earth(shape: THREE.BufferGeometry) {
+    const p = shape.getAttribute('position'), calm = shape.getAttribute('calm'), first = this.offset.length / 3;
+    for (let i = 0; i < p.count; i++) this.corner(new THREE.Vector3().fromBufferAttribute(p, i), BARK, new THREE.Color(99, calm.getX(i), 1), 0, 1);
+    const around = shape.getAttribute('uv'); for (let i = 0; i < p.count; i++) { this.uv[(first + i) * 2] = around.getX(i); this.uv[(first + i) * 2 + 1] = around.getY(i); }
+    for (let i = 0; i < shape.index!.count; i++) this.index.push(first + shape.index!.getX(i));
   }
   build() {
     const g = new THREE.BufferGeometry();
@@ -177,7 +184,8 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: R
     const b = new Builder(), blobs = crownOf(o, CROWN); crowns.push(blobs);
     if (!o.whole) branches(b, blobs, seeded(40 + i), wood, new THREE.Vector3(blobs[0]![0], o.up, blobs[0]![2]));
     crown(b, blobs, true, 22, 0.7, seeded(60 + i), sun, away); shapes.oak.push(withSeen(b, away));
-    const t = new Builder(), { stems, leaves } = growVines(o); t.bark(o.whole ? growWhole(o, blobs) : growOak(o), i + 1);
+    const t = new Builder(), { stems, leaves } = growVines(o); t.bark(o.whole ? growWhole(o, blobs) : growOak(o), i + 1, o.whole);
+    if (o.whole) t.earth(growMound(o));
     for (const stem of stems) for (let k = 1; k < stem.length; k++) t.solid(limb(stem[k - 1]!, stem[k]!, 0.018, 0.016, 5), WOOD, vine);
     leaves.sort((p, q) => p.at.dot(away) - q.at.dot(away));
     leaves.forEach((leaf, k) => { const light = leaf.out.dot(sun) + ((k * 0.618) % 1) * 0.7 - 0.2 + leaf.at.y * 0.05, tone = light > 0.75 ? 0 : light > 0.45 ? 1 : light > 0.05 ? 2 : light > -0.3 ? 3 : 4; t.card(leaf.at, LOW_LEAF, leaf.size, leaf.turn, vineLeaves[tone]!); });

@@ -22,6 +22,7 @@ import type { ForestSettings } from './view/forest/style';
 import { keepTime } from './view/sky';
 import { View } from './view/view';
 import { GROVE, LONE } from '../rules/tree-field';
+import { oakValues } from './concept/oaks';
 import { picker } from './concept/picker';
 
 const REFUSALS: Record<Refusal, string> = {
@@ -216,6 +217,8 @@ const picture = (when?: number, passed?: number) => {
   speed.frame(now);
 };
 const w = window as unknown as { __still?: boolean; __wim?: unknown }, place = () => view.showLand(game.land);
-const choose = (look: number) => { LONE.look = look; view.forest?.again(); if (Math.hypot(game.position.x - LONE.x, game.position.z - LONE.z) > 20 && connection instanceof Alone) { connection.begin(); place(); } };
-picker(choose, () => { if (connection instanceof Alone) { connection.begin({ x: GROVE.x + 0.5, z: GROVE.z + 1 }); place(); } }, LONE.look ?? 0);
+const soft = (look: number) => { oakValues.uLeafSoft.value = look === 7 ? 0.24 : 0; };
+soft(LONE.look ?? 0);
+const choose = (look: number) => { LONE.look = look; soft(look); view.forest?.again(); if (Math.hypot(game.position.x - LONE.x, game.position.z - LONE.z) > 20 && connection instanceof Alone) { connection.begin(); place(); } };
+picker(choose, () => { soft(0); if (connection instanceof Alone) { connection.begin({ x: GROVE.x + 0.5, z: GROVE.z + 1 }); place(); } }, LONE.look ?? 0);
 if (w.__still) w.__wim = { game, view, picture, choose, go: (x: number, z: number) => { if (connection instanceof Alone) { connection.begin({ x, z }); place(); } } }; else view.renderer.setAnimationLoop(() => picture());
