@@ -35,10 +35,13 @@ export const THINGS = {
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0, until: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
   workbench: { name: 'Workbench', radius: 0.55, state: {}, use: () => 'Craft' },
-  ember_lantern: { name: 'Ember Lantern', radius: 0.3, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
+  storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
+  /** What a thief dropped. Walking there picks it up. */
+  loot: { name: 'Dropped things', radius: 0, state: { item: 'stone', count: 1 } },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;
