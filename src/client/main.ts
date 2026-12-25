@@ -15,6 +15,8 @@ import { Lab } from './ui/lab';
 import type { ForestSettings } from './view/forest/style';
 import { keepTime } from './view/sky';
 import { View } from './view/view';
+import { design } from './thorns';
+import { picker } from './picker';
 
 const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
@@ -153,8 +155,10 @@ const stats = query.has('stats') ? document.getElementById('stats')! : null;
 if (stats) stats.hidden = false;
 let last = performance.now(), frames = 0, counted = last, worst = 0;
 
-view.renderer.setAnimationLoop(() => {
-  const now = performance.now(), elapsed = now - last;
+let began: { x: number; z: number } | null = null, overview = true;
+canvas.addEventListener('pointerdown', () => { if (innerWidth < innerHeight) overview = false; });
+const picture = (when?: number, passed?: number) => {
+  const now = when ?? performance.now(), elapsed = passed ?? now - last;
   last = now;
   game.advance(now, elapsed, () => {
     const move = online && !adventuring?.still ? input.direction(game.position) : null;
@@ -162,6 +166,10 @@ view.renderer.setAnimationLoop(() => {
   });
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
+  // The concept page begins with the whole hedge in view, until you walk.
+  began ??= online ? { ...game.position } : null;
+  if (began && Math.hypot(game.position.x - began.x, game.position.z - began.z) > 0.3) overview = false;
+  if (overview) view.look = innerWidth < innerHeight ? { x: 76.4, z: 44.7, wide: 12.5, deep: 10 } : { x: 78, z: 44.2, wide: 21, deep: 15 };
   if (view.forest) {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
@@ -173,4 +181,10 @@ view.renderer.setAnimationLoop(() => {
   const { render } = view.renderer.info, at = game.position;
   stats.textContent = `${Math.round(frames * 1000 / (now - counted))} frames/s, slowest ${Math.round(worst)} ms\n${render.calls} draws, ${render.triangles} triangles\nat ${at.x.toFixed(2)}, ${at.z.toFixed(2)}, ${game.corrections} corrections`;
   frames = worst = 0; counted = now;
-});
+};
+// Pictures for the concept art are taken one frame at a time.
+design.forest = view.forest; design.now = Number((window as unknown as { __thorn?: string }).__thorn ?? 1) || 0;
+if (alone) picker(open => { if (connection instanceof Alone) connection.gate(open); }, () => [...game.land.things.values()].some(t => t.kind === 'bramble' && t.state.gate === 'first' && t.state.open === true));
+const w = window as unknown as { __still?: boolean; __wim?: unknown };
+if (w.__still) w.__wim = { game, view, hud, picture, send: (m: ClientMessage) => connection?.send(m), adventuring, alone: () => connection }; else view.renderer.setAnimationLoop(() => picture());
+

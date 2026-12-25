@@ -5,6 +5,7 @@ import type { ThingState } from '../../../rules/things';
 import { Batch } from '../ink';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
+import { thorns, design } from '../../thorns';
 import type { Scene, ThingShape } from './scene';
 
 const { leaves, plums, roses, corals } = COLORS, SHAPES = 3, DUCK_MS = 750, EACH_MS = 90;
@@ -37,8 +38,9 @@ function bramble(shape: number): THREE.BufferGeometry {
   return join(parts);
 }
 
-type Things = { land: { things: ReadonlyMap<number, { id: number; kind: string; x: number; z: number; state: ThingState }> } };
-export function gates(game: Things): Scene {
+type Things = { land: { map: { scenery: readonly import('../../../rules/map').Scenery[] }; things: ReadonlyMap<number, { id: number; kind: string; x: number; z: number; state: ThingState }> } };
+export function gates(game: Things): Scene { return thorns(game, oldGates(game)); }
+function oldGates(game: Things): Scene {
   const group = new THREE.Group(), batches = Array.from({ length: SHAPES }, (_, i) => new Batch(bramble(i)));
   /** When each open one began to duck away. */
   let openedAt = new Map<number, number>(), closed = new Set<number>();
@@ -63,4 +65,4 @@ export function gates(game: Things): Scene {
     },
   };
 }
-export const brambleShape: ThingShape = { look: s => (s.gate ? null : String(Number(s.shape) % SHAPES)), draw: look => ({ solid: bramble(Number(look)) }) };
+export const brambleShape: ThingShape = { look: s => (design.now || s.gate ? null : String(Number(s.shape) % SHAPES)), draw: look => ({ solid: bramble(Number(look)) }) };

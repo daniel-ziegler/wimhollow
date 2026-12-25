@@ -14,7 +14,7 @@ export const HIVE: Kind = {
   // `pounce` is the throw, and `tired` is while it dips for more honey. It never jumps or bites.
   range: 6, wind: 650, lock: 0, pounce: 350, leap: 0, tired: 1500, bite: 0, damage: 0,
   hurt: 450, dead: 700, temper: Infinity, madPush: 0, killPush: 5, together: 2, tufts: false,
-  forest: { wild: 1, more: 0, nearest: 13, farthest: 22, fromPeople: 8 },
+  forest: { wild: 0, more: 0, nearest: 13, farthest: 22, fromPeople: 8 },
   think,
 };
 

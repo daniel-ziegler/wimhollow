@@ -69,7 +69,7 @@ const colors = (list: readonly number[]) => list.map(c => new THREE.Color(c));
 export const toned = (list: readonly number[], sun: THREE.Vector3) => { const [a, b, c] = colors(list); return (n: THREE.Vector3) => { const light = n.dot(sun); return light > 0.62 ? a! : light > 0.05 ? b! : c!; }; };
 
 /** Leaves in small rosettes. Neighbors share a tone and each has a brighter middle on top, so a treetop reads as many soft tufts. */
-function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perArea: number, size: number, random: () => number, sun: THREE.Vector3, away: THREE.Vector3, blossom?: THREE.Color, shades: readonly number[] = STYLE.leaves, middleColor: number = STYLE.heart) {
+export function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perArea: number, size: number, random: () => number, sun: THREE.Vector3, away: THREE.Vector3, blossom?: THREE.Color, shades: readonly number[] = STYLE.leaves, middleColor: number = STYLE.heart) {
   const tones = colors(shades), heart = new THREE.Color(middleColor);
   const right = new THREE.Vector3().crossVectors(away, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, away);
   const top = Math.max(...blobs.map(o => o[1] + o[3])), bottom = Math.min(...blobs.map(o => o[1] - o[3]));

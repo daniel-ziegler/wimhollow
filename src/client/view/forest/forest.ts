@@ -51,12 +51,12 @@ export class ForestView implements LandView {
   private readonly lateMap: THREE.DataTexture;
   private readonly moons;
   private readonly fireflies: Fireflies;
-  private readonly paint: Paint;
-  private readonly right: THREE.Vector3;
+  readonly paint: Paint;
+  readonly right: THREE.Vector3;
   private readonly up: THREE.Vector3;
-  private readonly away: THREE.Vector3;
+  readonly away: THREE.Vector3;
   /** Treetops keep their light of the day. Only the color of it changes. */
-  private readonly sun = new THREE.Vector3(...LIGHT.from).normalize();
+  readonly sun = new THREE.Vector3(...LIGHT.from).normalize();
   private readonly chunks = new Map<number, Chunk>();
   private readonly shapes: Record<Shape, THREE.BufferGeometry[]>;
   private readonly stands: { shape: Shape; version: number; mesh: THREE.InstancedMesh }[] = [];
