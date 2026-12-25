@@ -31,7 +31,9 @@ const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygo
 export const bag: StartScreen = app => {
   const { game } = app, hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; hud.append(e); return e; };
-  const worn = make('worn'), hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), pack = make('bag'), ghost = make('dragged');
+  const worn = make('worn'), hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), gathering = document.createElement('div'), pack = make('bag'), ghost = make('dragged');
+  // The goals go above it: see goals.ts.
+  tracks.append(gathering);
   satchel.type = 'button'; satchel.setAttribute('aria-label', 'Open the bag');
   pack.hidden = ghost.hidden = true;
   pack.setAttribute('role', 'dialog'); pack.setAttribute('aria-label', 'Your bag');
@@ -141,7 +143,7 @@ export const bag: StartScreen = app => {
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');
     put(satchel, `${isNew ? HALO : ''}<img src="${SATCHEL}" alt="" draggable="false"><kbd>I</kbd>${isNew ? sign(isNew) : ''}`);
-    put(tracks, chosen.filter(id => game.recipes.has(id)).map(id => `<section class="${holds(game.bag, RECIPES[id].needs) ? 'ready' : ''}"><h2>${picture(RECIPES[id].makes, true)}${ITEMS[RECIPES[id].makes].name}</h2><ul>${needs(id)}</ul></section>`).join(''));
+    put(gathering, chosen.filter(id => game.recipes.has(id)).map(id => `<section class="${holds(game.bag, RECIPES[id].needs) ? 'ready' : ''}"><h2>${picture(RECIPES[id].makes, true)}${ITEMS[RECIPES[id].makes].name}</h2><ul>${needs(id)}</ul></section>`).join(''));
     if (!open) return;
     if (page === 'recipes') looked = true;
     put(pack, `<div class="tabs" role="tablist">${(['items', 'recipes'] as const).map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${id === 'items' ? 'Items' : `Recipes${isNew ? sign(isNew) : ''}`}</button>`).join('')}</div>

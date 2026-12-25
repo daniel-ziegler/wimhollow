@@ -35,6 +35,7 @@ export const ruin: StartScreen = app => {
     const { x, z } = app.game.position;
     reading = { x, z }; tablet.read = true; back.hidden = false;
     document.body.classList.add('reading');
+    app.ask('goals', { read: true });
     app.look({ x: at.x - DOWN.x * MIDDLE / UP, z: at.z - DOWN.z * MIDDLE / UP, wide: 2.05, deep: 2.5, alone: true });
   }
   /** Whether a point on the screen, given the ground under it, shows the tablet. */
