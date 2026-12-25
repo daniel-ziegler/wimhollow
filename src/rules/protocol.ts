@@ -12,8 +12,10 @@ import type { Refusal } from './world';
 
 export type ClientMessage =
   | { t: 'hello'; name: string }
-  /** seq is the number of the last step in moves. */
-  | { t: 'walk'; seq: number; moves: Move[] }
+  /** seq is the number of the last step in moves. face: where the mouse makes them look, see `face` in World. Without it they look where they walk. */
+  | { t: 'walk'; seq: number; moves: Move[]; face?: number }
+  /** The mouse turned someone who stands still. */
+  | { t: 'face'; face: number }
   | { t: 'place'; kind: ObjectKind; x: number; z: number }
   | { t: 'remove'; id: number }
   | { t: 'fell'; id: number }
@@ -65,6 +67,7 @@ export const nameKey = (name: string) => name.toLowerCase();
 
 const whole = (v: unknown): v is number => Number.isSafeInteger(v);
 const spot = (v: unknown): v is number => typeof v === 'number' && Math.abs(v) < 1e5;
+const angle = (v: unknown): v is number => typeof v === 'number' && Math.abs(v) <= 7;
 const unit = (v: unknown): v is number => typeof v === 'number' && v >= -1 && v <= 1;
 
 export function parseClientMessage(text: unknown): ClientMessage | null {
@@ -78,7 +81,7 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
       return name ? { t: 'hello', name } : null;
     }
     case 'walk': {
-      if (!whole(m.seq) || m.seq < 0 || !Array.isArray(m.moves)) return null;
+      if (!whole(m.seq) || m.seq < 0 || !Array.isArray(m.moves) || (m.face !== undefined && !angle(m.face))) return null;
       if (m.moves.length < 1 || m.moves.length > MAX_STEPS_PER_MESSAGE) return null;
       const moves: Move[] = [];
       for (const pair of m.moves) {
@@ -87,8 +90,10 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
         if (dash !== undefined && !(whole(dash) && dash >= 1 && dash <= DASH.steps.length)) return null;
         moves.push(dash === undefined ? { dx, dz } : { dx, dz, dash });
       }
-      return { t: 'walk', seq: m.seq, moves };
+      return { t: 'walk', seq: m.seq, moves, ...(m.face !== undefined && { face: m.face }) };
     }
+    case 'face':
+      return angle(m.face) ? { t: 'face', face: m.face } : null;
     case 'place':
       return isObjectKind(m.kind) && whole(m.x) && whole(m.z) ? { t: 'place', kind: m.kind, x: m.x, z: m.z } : null;
     case 'remove':

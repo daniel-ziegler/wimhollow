@@ -9,7 +9,7 @@ import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 /** holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
-export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; holds: ItemId | null; drawn: number; flash: number }
+export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; holds: ItemId | null; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
@@ -22,6 +22,8 @@ export interface Blade { yaw: number; elev: number; wrist: number; roll: number;
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
 const BEHIND = 2.5;
+/** Someone who stands still tells the others that they turned at most this often, in milliseconds, and only if they turned this far. */
+const TELL_TURN = { every: 250, from: 0.12 };
 
 const turn = (from: number, to: number, share: number) => {
   const gap = ((to - from + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
@@ -45,6 +47,10 @@ export class Game {
   private outbox: Move[] = [];
   private seq = 0;
   private spare = 0;
+  /** Which way your mouse makes you look, whichever way you walk. Null without a mouse: then you look where you walk. */
+  face: number | null = null;
+  /** What the others last heard of it. */
+  private told: { face: number | null; at: number } = { face: null, at: 0 };
   private clock: number | null = null; // server tick minus local time in steps
   corrections = 0;
 
@@ -72,7 +78,7 @@ export class Game {
         this.people.clear();
         this.you = m.you;
         this.clock = m.tick - now / STEP_MS;
-        this.pending = []; this.outbox = []; this.seq = 0; this.spare = 0; this.slip = { x: 0, z: 0 };
+        this.pending = []; this.outbox = []; this.seq = 0; this.spare = 0; this.slip = { x: 0, z: 0 }; this.told = { face: null, at: 0 };
         for (const p of m.players) this.meet(p, m.tick);
         this.body = { ...this.me!.shown };
         this.before = { ...this.body };
@@ -91,6 +97,7 @@ export class Game {
           const last = person.samples.at(-1)!;
           // Nothing is sent about people who stand still, so mark when they set off.
           if (m.tick - last.tick > 2) person.samples.push({ ...last, tick: m.tick - 1 });
+          person.aims ||= x === last.x && z === last.z && facing !== last.facing;
           person.samples.push({ x, z, facing, tick: m.tick });
           if (person.samples.length > 40) person.samples.shift();
         }
@@ -110,7 +117,7 @@ export class Game {
 
   private meet(p: PlayerInfo, tick: number) {
     const at = { x: p.x, z: p.z, facing: p.facing };
-    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, holds: null, drawn: 0, flash: 0 });
+    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, holds: null, drawn: 0, flash: 0, aims: false });
   }
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
@@ -143,8 +150,13 @@ export class Game {
         this.pending.push({ seq: ++this.seq, move });
         this.outbox.push(move);
       }
+      if (this.face !== null && !move?.dash) this.body.facing = this.face;
       if (this.outbox.length >= STEPS_PER_MESSAGE || (!move && this.outbox.length)) this.flush();
       me.walking = move !== null;
+    }
+    if (this.face !== null && !me.walking && now - this.told.at > TELL_TURN.every && (this.told.face === null || Math.abs(turn(this.told.face, this.face, 1) - this.told.face) > TELL_TURN.from)) {
+      this.told = { face: tidy(this.face), at: now };
+      this.send({ t: 'face', face: this.told.face! });
     }
     const share = this.spare / STEP_MS, fade = Math.exp(-elapsedMs / 90);
     this.slip.x *= fade; this.slip.z *= fade;
@@ -154,21 +166,26 @@ export class Game {
       facing: turn(me.shown.facing, this.body.facing, 1 - Math.exp(-elapsedMs / 60)),
     };
     const at = this.tickNow(now) - BEHIND;
-    for (const person of this.people.values()) if (person !== me) show(person, at);
+    for (const person of this.people.values()) if (person !== me) show(person, at, elapsedMs);
   }
 
   private flush() {
-    this.send({ t: 'walk', seq: this.seq, moves: this.outbox });
+    if (this.face !== null) this.told = { face: tidy(this.face), at: this.told.at };
+    this.send({ t: 'walk', seq: this.seq, moves: this.outbox, ...(this.face !== null && { face: tidy(this.face) }) });
     this.outbox = [];
   }
 }
 
-function show(person: Person, tick: number) {
-  const s = person.samples;
+const tidy = (n: number) => Math.round(n * 100) / 100;
+
+function show(person: Person, tick: number, elapsedMs: number) {
+  const s = person.samples, was = person.shown.facing;
   while (s.length > 1 && s[1]!.tick <= tick) s.shift();
   const from = s[0]!, to = s[1];
+  // News of someone turning on the spot comes only now and then, so they turn softly.
+  const soft = 1 - Math.exp(-elapsedMs / 80);
   person.walking = to !== undefined && from.tick <= tick && Math.hypot(to.x - from.x, to.z - from.z) > 1e-3;
-  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: from.facing }; return; }
+  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turn(was, from.facing, soft) }; return; }
   const share = (tick - from.tick) / (to.tick - from.tick);
-  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turn(from.facing, to.facing, share) };
+  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turn(was, turn(from.facing, to.facing, share), soft) };
 }

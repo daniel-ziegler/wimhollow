@@ -17,7 +17,7 @@ const SHOULDER = [-6.2, 21, 2] as const;
 const SIZE = 0.03; // makes the explorer 1.26 tall
 const DEEP = 0.24; // how far the water comes up at its deepest
 
-interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[] }
+interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[] }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
 interface Held { item: ItemId; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] }
 
@@ -164,7 +164,7 @@ export class PeopleView {
     const label = document.createElement('span');
     label.textContent = person.name;
     this.labels.append(label); this.group.add(group);
-    return { group, up, parts, label, stride: 0, sway: 0, duck: 0, held: null, flash, flashes };
+    return { group, up, parts, label, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, flash, flashes };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
@@ -181,11 +181,15 @@ export class PeopleView {
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
+      const { was, way } = figure, dx = x - was.x, dz = z - was.z, gone = Math.hypot(dx, dz), soon = Math.min(1, seconds * 14);
+      if (person.walking && gone > 1e-4) { way.x += (dx / gone - way.x) * soon; way.z += (dz / gone - way.z) * soon; }
+      was.x = x; was.z = z;
+      const go = way.x || way.z ? Math.atan2(way.x, way.z) - turn : 0;
       figure.duck += ((this.hollow ? ducking(x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       figure.flash.uniforms.uFlash!.value = person.flash;
       for (const over of figure.flashes) over.visible = person.flash > 0.01;
       this.hold(figure, person.holds);
-      this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn);
+      this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn, Math.cos(go), Math.sin(go));
       this.at.set(x, 1.5, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
@@ -193,19 +197,21 @@ export class PeopleView {
       if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
     }
   }
-  /** Steps while walking. Standing still, they breathe and look around. Arms are put up for a fight. */
-  private pose({ up, parts, stride, sway, duck, held: thing }: Figure, time: number, held: Pose | null, drawn: number) {
+  /** Steps while walking. ahead and side: which way they go, seen from the way they look: 1, 0 is straight ahead and -1, 0 backwards. Standing still, they breathe and look around. Arms are put up for a fight. */
+  private pose({ up, parts, stride, sway, duck, held: thing }: Figure, time: number, held: Pose | null, drawn: number, ahead: number, side: number) {
     const { lean = 0, twist = 0, drop = 0, stride: stance = 0, arms = [REST, REST] } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
-    parts.left.position.set(-3.2, Math.max(0, -lift) * 2.6, swing * 4.4 + set);
-    parts.right.position.set(3.2, Math.max(0, lift) * 2.6, -swing * 4.4 - set);
+    // Sideways the feet close and open instead of passing each other, and they point a little that way.
+    parts.left.position.set(-3.2 + swing * side * 2, Math.max(0, -lift) * 2.6, swing * ahead * 4.4 + set);
+    parts.right.position.set(3.2 - swing * side * 2, Math.max(0, lift) * 2.6, -swing * ahead * 4.4 - set);
+    parts.left.rotation.y = parts.right.rotation.y = side * (ahead < -0.2 ? -0.6 : 0.6) * sway;
     up.position.y = -drop + Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
     up.scale.y = 1 - duck * 0.2;
-    up.rotation.set(0.07 * sway + lean + duck * 0.45, twist, swing * 0.05);
+    up.rotation.set(0.07 * sway * ahead + lean + duck * 0.45, twist, swing * 0.05 - 0.07 * sway * side);
     arms.forEach(({ up: raised, out }, i) => {
       const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out), back = Math.max(0, -out);
       // The arm always starts at the shoulder. It stretches to throw a fist, which goes straight ahead however far the body has turned, and swings down and back to draw one.
-      arm.rotation.set(side * swing * 0.4 * (1 - raised) - (1.75 - far * 0.25) * (1 - back * 1.1) * raised, side * -0.35 * raised * (1 - far) - twist * Math.min(1, far), 0, 'YXZ');
+      arm.rotation.set(side * swing * ahead * 0.4 * (1 - raised) - (1.75 - far * 0.25) * (1 - back * 1.1) * raised, side * -0.35 * raised * (1 - far) - twist * Math.min(1, far), 0, 'YXZ');
       arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7);
       arm.scale.set(1 + far * 0.2, 1 + far * 0.95, 1 + far * 0.2);
     });
@@ -228,7 +234,7 @@ export class PeopleView {
       thing.shine.visible = glow > 0.01;
       thing.paints[0].opacity = glow * 0.85; thing.paints[1].opacity = glow * 0.4;
     }
-    parts.tail.rotation.x = 0.5 + sway * (0.45 + Math.abs(swing) * 0.2);
+    parts.tail.rotation.x = 0.5 + sway * (0.45 * ahead + Math.abs(swing) * 0.2); parts.tail.rotation.z = -0.5 * sway * side;
     parts.head.rotation.set(-0.12 - lean * 0.5 - duck * 0.2, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
   }
 }

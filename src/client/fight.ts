@@ -50,7 +50,7 @@ export class Fight {
   readonly swings = new Map<number, Swing>();
   readonly down = new Set<number>();
   private readonly armed = new Map<number, WeaponName>();
-  /** The way each person last punched. They go on facing it until they walk. */
+  /** The way each person last punched. They go on facing it until they walk, or with a mouse until the blow is over. */
   readonly looks = new Map<number, number>();
   health: number = HERO.health;
   /** The most health you can have. */
@@ -164,7 +164,10 @@ export class Fight {
       }
       if (now - swing.at > move.time + 500) this.swings.delete(who);
     }
-    for (const [id, person] of this.game.people) if (person.walking && !this.busy(id, now)) this.looks.delete(id);
+    for (const [id, person] of this.game.people) {
+      if (!this.looks.has(id) || this.busy(id, now)) continue;
+      if (person.walking || (id === this.game.you ? this.game.face !== null : person.aims)) this.looks.delete(id);
+    }
     this.happened = this.news_; this.news_ = [];
   }
 

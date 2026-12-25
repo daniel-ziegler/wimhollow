@@ -353,6 +353,16 @@ describe('thistle cubs', () => {
     expect(foe.state).toBe('lurk');
   });
 
+  it('are held back by someone who walks away but looks back with the mouse', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 5, MID);
+    let seq = 0;
+    const back = (face?: number) => m.run(1000, () => { m.world.receive(ada, ++seq, [{ dx: -0.3, dz: 0 }], face); });
+    back(Math.PI / 2);
+    expect([foe.state, ada.x < MID - 1]).toEqual(['lurk', true]);
+    back();
+    expect(['peek', 'rush', 'slash']).toContain(foe.state);
+  });
+
   it('leave someone alone who is far away or knocked out', () => {
     const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + AMBUSH.near + 4, MID);
     expect([foe.target, foe.state]).toEqual([null, 'idle']);

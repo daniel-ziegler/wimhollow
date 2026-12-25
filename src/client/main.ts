@@ -149,6 +149,12 @@ let last = performance.now(), frames = 0, counted = last, worst = 0;
 view.renderer.setAnimationLoop(() => {
   const now = performance.now(), elapsed = now - last;
   last = now;
+  // You look at the mouse, whichever way you walk. Without one, as on a phone, you look where you walk.
+  if (!online || !mouse) game.face = null;
+  else if (!adventuring?.still) {
+    const to = view.ground(mouse.x, mouse.y), { shown } = game.me ?? { shown: game.position }, dx = to.x - shown.x, dz = to.z - shown.z;
+    if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
+  }
   game.advance(now, elapsed, () => {
     const move = online && !adventuring?.still ? input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;

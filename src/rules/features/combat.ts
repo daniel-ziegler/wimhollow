@@ -62,7 +62,7 @@ interface Hero {
   health: number; most: number; safeUntil: number; downUntil: number; healAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
-  /** Which way they last punched, and where. They look there until they walk on. */
+  /** Which way they last punched, and where. They look there until they walk on, or with a mouse until the blow is over. */
   look: { dir: number; x: number; z: number } | null;
   /** How many dashes were seen. A new one cuts a punch short. */
   dashes: number;
@@ -92,7 +92,7 @@ class Fight {
   constructor(private readonly adventure: Adventure) {
     this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind }); },
       (p, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push),
-      p => { const { look } = this.hero(p); return look && Math.hypot(p.x - look.x, p.z - look.z) < 0.1 ? look.dir : p.facing; });
+      p => { const { look, free } = this.hero(p); return look && (p.face === null ? Math.hypot(p.x - look.x, p.z - look.z) < 0.1 : adventure.now < free) ? look.dir : p.facing; });
   }
 
   /** By name, so that leaving and coming back doesn't heal you. */

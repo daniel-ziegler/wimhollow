@@ -55,6 +55,8 @@ Show an early version as soon as it runs, and go back and forth on that. The ful
 
 Walking is different, so that it feels instant: the browser moves you at once with `Land.walk`, and the server runs the same steps and has the last word. If they disagree, `Game.correct` moves you to the server's answer. So `walk` must give the same result on both sides: anything it depends on must be known to both.
 
+With a mouse, people look at it whichever way they walk: `Game.face` in the browser, `Player.face` on the server. It goes along with the steps, or as a `face` message of its own at most four times a second while standing. Without a mouse, as on phones, people look where they walk. In a dash and during a punch they look where that goes.
+
 Fast combat would build on this: send actions with a step number, as walking does, and let the server decide hits. Other people are drawn about 0.13 seconds behind, so judging a hit fairly also needs a short history of where everyone was.
 
 ## The prototype's features

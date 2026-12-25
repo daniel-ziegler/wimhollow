@@ -24,6 +24,8 @@ export interface Player extends Body {
   /** How many more steps nothing can hurt them, and how many dashes they have made. */
   dodge: number;
   dashes: number;
+  /** Which way their mouse makes them look, whichever way they walk. Null without a mouse. In a dash they look where it goes. */
+  face: number | null;
 }
 
 const MAX_CREDIT = 10; // half a second of catching up after a network hiccup
@@ -57,6 +59,7 @@ export class World {
   readonly players = new Map<number, Player>();
   /** Empty where the land isn't wild. */
   private readonly choppable = new Map<number, Scenery>();
+  /** Those to tell everyone about, though they took no step. */
   private readonly jumped = new Set<Player>();
   tick = 0;
   private nextPlayer = 1;
@@ -68,7 +71,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
     const spot = this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, charge: DASH.charges, dash: 0, dodge: 0, dashes: 0 };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, charge: DASH.charges, dash: 0, dodge: 0, dashes: 0, face: null };
     this.players.set(player.id, player);
     return player;
   }
@@ -86,11 +89,20 @@ export class World {
   }
 
   /** Queues steps from a player's browser. Steps already seen are skipped. */
-  receive(player: Player, seq: number, moves: Move[]) {
+  receive(player: Player, seq: number, moves: Move[], face: number | null = null) {
+    player.face = face;
     if (seq <= player.received) return;
     player.queue.push(...moves.slice(-Math.min(moves.length, seq - player.received)));
     player.received = seq;
     if (player.queue.length > MAX_QUEUE) player.queue.splice(0, player.queue.length - MAX_QUEUE);
+  }
+
+  /** Turns someone to where their mouse is. */
+  look(player: Player, face: number) {
+    player.face = face;
+    if (player.queue.length) return;
+    player.facing = face;
+    this.jumped.add(player);
   }
 
   /** The step itself, or a plain one where it asks for a dash that isn't ready. */
@@ -114,7 +126,9 @@ export class World {
       const wanted = player.queue.length > 6 ? 3 : player.queue.length > STEPS_PER_MESSAGE ? 2 : 1;
       let took = 0;
       while (took < wanted && player.queue.length && player.credit >= 1) {
-        this.land.walk(player, this.allowed(player, player.queue.shift()!));
+        const move = this.allowed(player, player.queue.shift()!);
+        this.land.walk(player, move);
+        if (player.face !== null && !move.dash) player.facing = player.face;
         player.credit--;
         took++;
       }
