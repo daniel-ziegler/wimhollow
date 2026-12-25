@@ -172,7 +172,7 @@ class Slash {
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 12), 3);
   private readonly spot = new THREE.Vector3();
   constructor() {
-    const shape = new THREE.BufferGeometry(), colors: number[] = [], index: number[] = [], pale = new THREE.Color(COLORS.teals[3]), bright = new THREE.Color(0xfdfbe8);
+    const shape = new THREE.BufferGeometry(), colors: number[] = [], index: number[] = [], pale = new THREE.Color(COLORS.plums[3]), bright = new THREE.Color(0xfdf3e4);
     for (let i = 0; i <= STEPS; i++) {
       for (const c of [pale, pale, bright, bright]) colors.push(c.r, c.g, c.b);
       if (i < STEPS) for (const k of [0, 2]) { const a = i * 4 + k; index.push(a, a + 1, a + 5, a, a + 5, a + 4); }
@@ -269,12 +269,12 @@ function star(): THREE.Group {
 
 const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
-/** How long after the last swing began the sword goes back into its sheath, in milliseconds. */
-const AWAY = 1700;
+/** How long after the end of a fight the sword goes back into its sheath, in milliseconds. */
+const AWAY = 3000;
 /** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
 const FLASH = 130, REEL = 420, BLINK = 170;
 /** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
-interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; slash: Slash }
+interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; slash: Slash; /** When they last swung, or something was after them. */ fought: number }
 
 class CombatScene implements Scene {
   readonly group = new THREE.Group();
@@ -343,13 +343,14 @@ class CombatScene implements Scene {
       person.holds = sword ? 'thorn_sword' : null;
       let held = this.held.get(person.id);
       if (!held) {
-        this.held.set(person.id, held = { lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, slash: new Slash() });
+        this.held.set(person.id, held = { lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, slash: new Slash(), fought: -1e9 });
         this.group.add(held.streak.mesh, held.slash.mesh);
       }
       const ease = (rate: number) => 1 - Math.exp(-seconds * rate);
-      // Drawn to swing, and put away again when nobody around is angry.
+      // Drawn to swing, and put away again a while after the fight. It stays out as long as anything is after them.
+      if (busy || fight.hunted(person.id, shown.x, shown.z) || fight.nearest(shown.x, shown.z, 5, true)) held.fought = now;
       if (!sword || down) person.drawn = 0;
-      else if (!busy && person.drawn > 0 && !(swing && now - swing.at < AWAY) && !fight.nearest(shown.x, shown.z, 5, true)) person.drawn = Math.max(0, person.drawn - seconds / 0.42);
+      else if (person.drawn > 0 && now - held.fought > AWAY) person.drawn = Math.max(0, person.drawn - seconds / 0.42);
       const fighting = busy || (!down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
       if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.fromBlade = held.blade; held.thrown = false; }

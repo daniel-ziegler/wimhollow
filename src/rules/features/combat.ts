@@ -269,7 +269,7 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, tidy(i.x), tidy(i.z), tidy(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind)]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, tidy(i.x), tidy(i.z), tidy(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.target ?? 0]) }, player);
     }
   }
 }

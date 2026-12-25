@@ -18,8 +18,10 @@ const OUCH = 90, HEAVY = 1.4;
 const SLOW = 0.6;
 /** How far from you an imp has to be for a tap or key to aim at it. */
 const HELP = 2.6;
+/** How near a boss you are in its fight, in tiles. */
+const BOSS_NEAR = 16;
 
-interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean }
+interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean; /** Whom it is after, or 0. */ after: number }
 export interface SeenImp extends Omit<Sample, 'at'> {
   id: number; kind: ImpKind; samples: Sample[];
   /** Milliseconds since it entered its state, as shown. */
@@ -126,9 +128,9 @@ export class Fight {
     // Follow late news slowly and early news quickly.
     this.offset += (guess - this.offset) * (guess > this.offset ? 0.3 : 0.02);
     const here = new Set<number>();
-    for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0] of list) {
+    for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0, after = 0] of list) {
       here.add(id);
-      const sample: Sample = { at, x, z, facing, state: IMP_STATES[state] ?? 'idle', since: at - age, hp, mad: mad === 1 }, imp = this.imps.get(id);
+      const sample: Sample = { at, x, z, facing, state: IMP_STATES[state] ?? 'idle', since: at - age, hp, mad: mad === 1, after }, imp = this.imps.get(id);
       if (imp) { imp.samples.push(sample); if (imp.samples.length > 20) imp.samples.shift(); if (hp < imp.hp && !this.answers.some(m => m.hit === id)) imp.hp = hp; }
       else this.imps.set(id, { ...sample, id, kind: IMP_KIND_IDS[kind] ?? 'imp', samples: [sample], t: age, speed: 0, hitAt: -1e9, hitDir: 0 });
     }
@@ -177,7 +179,7 @@ export class Fight {
     imp.facing = from.facing + wrap((to?.facing ?? from.facing) - from.facing) * share;
     // A new state begins at its own moment, between two pieces of news.
     const state = to && to.since <= at ? to : from;
-    imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.t = Math.max(0, at - state.since);
+    imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.after = state.after; imp.t = Math.max(0, at - state.since);
     imp.speed += (Math.hypot(imp.x - x, imp.z - z) / Math.max(1, elapsedMs) * 1000 - imp.speed) * Math.min(1, elapsedMs / 80);
     if (imp.state !== was && imp.state !== 'sprout' && imp.state !== 'idle' && imp.state !== 'chase' && imp.state !== 'hurt' && imp.state !== 'dead') this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z });
   }
@@ -209,6 +211,12 @@ export class Fight {
     for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within && !(angry && (imp.state === 'idle' || imp.state === 'lurk'))) { best = imp; within = gap; } }
     if (this.boss && Math.hypot(this.boss.x - x, this.boss.z - z) - this.boss.radius < within) best = this.boss;
     return best;
+  }
+
+  /** Whether an enemy is after this person, or a boss fights near them. */
+  hunted(who: number, x: number, z: number): boolean {
+    for (const imp of this.imps.values()) if (imp.after === who && this.standing(imp)) return true;
+    return this.boss !== null && Math.hypot(this.boss.x - x, this.boss.z - z) < BOSS_NEAR;
   }
 
   /** Whether this person is in the middle of a punch. */
