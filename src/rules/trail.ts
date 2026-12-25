@@ -43,8 +43,8 @@ export function withTrail(land: WorldMap, points = TO_HOLLOW): WorldMap {
     return near + (noise(x * 0.35, z * 0.35, 941) - 0.5) * 0.5 + 0.9 * Math.max(0, 1 - length(x - endX, z - endZ) / NARROWS);
   };
   const path = (x: number, z: number) => Math.min(old.path(x, z), old.shore(x, z) < 0.9 ? 99 : trail(x, z));
-  // Its stones lie on top of the other paths that it crosses.
-  const stony = (x: number, z: number) => Math.min(1, Math.max(0, 2 - trail(x, z) * 0.8));
+  // Its stones begin at the edge of the other paths that it meets, and never lie on them.
+  const stony = (x: number, z: number) => Math.min(1, Math.max(0, Math.min(1.5 - trail(x, z), old.path(x, z) - 0.15)));
   /** Whether it stands in the way, or its treetop would hide the path. */
   const inTheWay = (s: Scenery) => {
     if (trail(s.x, s.z) < (s.kind === 'oak' || s.kind === 'hollowtree' ? 2.1 : 1.5) + (s.kind === 'vine' ? -1.5 : 0)) return true;
@@ -57,7 +57,7 @@ export function withTrail(land: WorldMap, points = TO_HOLLOW): WorldMap {
   const gone = new Set(land.scenery.filter(inTheWay).map(s => s.id)), inside = (cx: number, cz: number) => cx >= 0 && cz >= 0 && cx * CHUNK < size && cz * CHUNK < size;
   const stays = (s: Scenery) => !gone.has(s.id);
   // Trees past the edge of the world can have the same numbers.
-  const wild: Wild = { ...old, path, stony, scenery: (cx, cz) => (inside(cx, cz) ? old.scenery(cx, cz).filter(stays) : old.scenery(cx, cz)) };
+  const wild: Wild = { ...old, path, stony, earthen: old.path, scenery: (cx, cz) => (inside(cx, cz) ? old.scenery(cx, cz).filter(stays) : old.scenery(cx, cz)) };
   const tiles = land.tiles.map((tile, i): Tile => (tile === 'grass' && path((i % size) + 0.5, Math.floor(i / size) + 0.5) < 1 ? 'path' : tile));
   return { ...land, wild, tiles, scenery: land.scenery.filter(stays) };
 }

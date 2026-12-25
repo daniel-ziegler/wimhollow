@@ -14,6 +14,9 @@ import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
 import { Lab } from './ui/lab';
+import { SpeedPanel } from './ui/speed';
+import { SpeedTest } from './ui/speed-test';
+import { Meter } from './speed';
 import type { ForestSettings } from './view/forest/style';
 import { keepTime } from './view/sky';
 import { View } from './view/view';
@@ -164,14 +167,16 @@ function preview() {
   return { kind: hud.tool === 'remove' ? null : hud.tool, x, z, allowed };
 }
 
-// Add ?stats to the address to see speed on a real device.
-const stats = query.has('stats') ? document.getElementById('stats')! : null;
-if (stats) stats.hidden = false;
-let last = performance.now(), frames = 0, counted = last, worst = 0;
+// F2, or ?stats in the address, shows how fast the game runs here. With ?dev there is also a preset speed test.
+const meter = new Meter(view.renderer.getContext() as WebGL2RenderingContext);
+const speed = new SpeedPanel(view, game, meter, query.has('stats'));
+const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
+let last = performance.now();
 
 view.renderer.setAnimationLoop(() => {
   const now = performance.now(), elapsed = now - last;
   last = now;
+  meter.begin(elapsed);
   // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.
   if (!online || !mouse.at || !mouse.follows(now)) game.face = null;
   else if (!adventuring?.still) {
@@ -188,11 +193,7 @@ view.renderer.setAnimationLoop(() => {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
   }
-  view.draw(online || game.me ? game : null, now, elapsed, lab?.frame(now, elapsed));
-  if (!stats) return;
-  frames++; worst = Math.max(worst, elapsed);
-  if (now - counted < 1000) return;
-  const { render } = view.renderer.info, at = game.position;
-  stats.textContent = `${Math.round(frames * 1000 / (now - counted))} frames/s, slowest ${Math.round(worst)} ms\n${render.calls} draws, ${render.triangles} triangles\nat ${at.x.toFixed(2)}, ${at.z.toFixed(2)}, ${game.corrections} corrections`;
-  frames = worst = 0; counted = now;
+  view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online) ?? lab?.frame(now, elapsed));
+  meter.end();
+  speed.frame(now);
 });

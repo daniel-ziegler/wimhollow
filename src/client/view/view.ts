@@ -4,7 +4,7 @@ import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import type { Game } from '../game';
 import { ForestView } from './forest/forest';
-import { lightFrom, setLine } from './ink';
+import { lightFrom, setLine, showLines } from './ink';
 import { ValleyView, type LandView } from './land';
 import { ObjectsView } from './objects';
 import { COLORS } from './palette';
@@ -17,6 +17,9 @@ const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
 export interface Look { x: number; z: number; wide: number; deep: number; /** Milliseconds it takes to get most of the way there. */ pace?: number; /** Hides everyone, so that nobody stands in front of what you look at. */ alone?: boolean }
+
+/** What the speed test can leave out, to see what it costs. 'page' is everything that lies over the picture. */
+export type Part = 'plants' | 'trees' | 'ground' | 'things' | 'lines' | 'sharpness' | 'page';
 
 /** How far down the screen a pin stays, in points, so that it never leaves at the top. */
 const PIN_ROOM = 84;
@@ -88,6 +91,15 @@ export class View {
 
   /** 1 is as sharp as the game goes. Lower draws fewer points, which is faster. */
   sharpen(sharpness: number) { this.sharpness = sharpness; this.resize(); }
+
+  /** Leaves out one part of the picture until you call it with another, or with null. */
+  leaveOut(part: Part | null) {
+    for (const p of ['plants', 'trees', 'ground'] as const) this.forest?.show(p, part !== p);
+    this.things.group.visible = this.objects.group.visible = part !== 'things';
+    showLines(part !== 'lines');
+    this.sharpen(part === 'sharpness' ? 0.5 : 1);
+    document.body.classList.toggle('bare-page', part === 'page');
+  }
 
   private resize() {
     this.width = this.canvas.clientWidth || 1;
