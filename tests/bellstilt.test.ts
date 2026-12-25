@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { PLAYER_RADIUS, STEP_MS } from '../src/rules/config';
 import { BELLSTILT, CLOUD_RADIUS, dropCloud, reachAt, shootPetal, stopCloud, type BellstiltNews } from '../src/rules/features/bellstilt-cloud';
-import { combat, HERO, hollowTiles, spawnFoe } from '../src/rules/features/combat';
+import { combat, HERO, densOf, spawnFoe } from '../src/rules/features/combat';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { roomAt } from '../src/rules/features/kinds/roomy';
 import { LANDS, type LandName } from '../src/rules/lands';
@@ -256,12 +256,13 @@ describe.each((Object.keys(LANDS) as LandName[]).filter(name => LANDS[name]().wi
       now: () => now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
       tell: m => { if (m.t === 'news' && m.feature === 'combat') for (const row of ((m.news as { imps?: number[][] }).imps ?? [])) if (IMP_KIND_IDS[row[8]!] === 'bellstilt') seen.set(row[0]!, { x: row[1]!, z: row[2]! }); },
     }, true);
-    const ada = world.join('Ada', 0, { ...map.spawn, facing: 0 });
-    for (let i = 0; i < steps(20_000); i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
-    // Looks for them all over the Hollow, because people hear only of those nearby.
-    for (const at of hollowTiles(map).filter((_, i) => i % 60 === 0)) { adventure.moveTo(ada, at.x, at.z); now += STEP_MS; world.step(STEP_MS); adventure.step(); }
+    const ada = world.join('Ada', 0, { ...map.spawn, facing: 0 }), homes = densOf(adventure).all, home = homes.find(h => h.kind === 'bellstilt' && h.inHollow)!;
+    expect(hollow!(home.x, home.z)).toBe(1);
+    for (const h of homes) if (h.kind === 'whirl' || h.kind === 'totter') expect(Math.hypot(h.x - home.x, h.z - home.z)).toBeGreaterThan(13);
+    adventure.moveTo(ada, home.x + 15, home.z);
+    for (let i = 0; i < steps(1000); i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
     const there = [...seen.values()].filter(at => hollow!(at.x, at.z) > 0.5);
-    expect(there.length).toBeGreaterThanOrEqual(2);
+    expect(there.length).toBe(1);
     for (const at of there) expect(adventure.land.isFree(at.x, at.z)).toBe(true);
   });
 });

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
-import { hollowTiles, spawnFoe } from '../src/rules/features/combat';
+import { densOf, spawnFoe } from '../src/rules/features/combat';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { mushroomsIn, SLAM, slamOf, TOTTER, TOTTER_EACH, TROUPE } from '../src/rules/features/kinds/totter';
 import { placesIn } from '../src/rules/hollow';
@@ -72,7 +72,8 @@ describe('a Totterstack', () => {
     ada.x = 3; ada.z = 3;
     m.run(4);
     expect(foe.form).toBe(0b111); expect(m.seen).toHaveLength(0);
-    expect(foe.hp).toBe(TOTTER.hp - 8);
+    // Nobody is there, so it gets its strength back.
+    expect(foe.hp).toBe(TOTTER.hp);
   });
   it('is beaten one by one, and the last one still fights', () => {
     const m = place(), ada = m.join(MID, MID + 1), foe = m.call();
@@ -97,18 +98,15 @@ describe('a Totterstack', () => {
 
 describe('in the Mushroom Hollow', () => {
   // The Hollow lies elsewhere in each of these.
-  it.each(['forest-3', 'forest-4', 'forest-5'] as const)('two of them grow in %s, away from the boss and the chest, and not in the green forest', name => {
+  it.each(['forest-3', 'forest-4', 'forest-5'] as const)('they live in %s, away from the boss and the chest, and not in the green forest', name => {
     const map = LANDS[name](), m = place(map), wild = map.wild!, { boss } = placesIn(wild.hollowAt!);
     m.join(map.spawn.x, map.spawn.z);
-    const { x, z } = hollowTiles(map)[0]!, watcher = m.join(x, z, 'Bo');
-    const spots: number[][] = [];
-    m.run(20, () => { if (spots.length < 2) for (const i of m.seen) if (!spots.some(s => s[0] === i[0])) spots.push(i); watcher.x = map.keyChest!.x; watcher.z = map.keyChest!.z; });
-    expect(spots.length).toBe(2);
-    for (const [, sx, sz] of spots) {
-      expect(wild.hollow!(sx!, sz!)).toBeGreaterThan(0.8);
-      expect(Math.hypot(sx! - boss.x, sz! - boss.z)).toBeGreaterThan(8);
-      expect(Math.hypot(sx! - map.keyChest!.x, sz! - map.keyChest!.z)).toBeGreaterThan(5);
+    const homes = densOf(m.adventure).all, mine = homes.filter(d => d.kind === 'totter');
+    expect(mine.length).toBeGreaterThan(0);
+    for (const { x, z } of mine) {
+      expect(wild.hollow!(x, z)).toBe(1);
+      expect(Math.hypot(x - boss.x, z - boss.z)).toBeGreaterThan(8);
+      expect(Math.hypot(x - map.keyChest!.x, z - map.keyChest!.z)).toBeGreaterThan(5);
     }
-    expect(hollowTiles(LANDS['forest-1']())).toEqual([]);
   });
 });

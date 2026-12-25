@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, USE_SLACK, WALK_SPEED } from '../config';
 import type { Player } from '../world';
-import { isDown } from './combat';
+import { densOf, isDown } from './combat';
 import type { Feature } from './feature';
 import { gardenAt, gardensIn, wrap, type GardenSpot } from './imps';
 
@@ -14,6 +14,8 @@ export const HOG = {
   nearest: 4, farthest: 15, apart: 5,
   /** The first one stays closer, so that newcomers meet it. */
   first: 6,
+  /** More live in pairs all over the forest: this many pairs, this far from the start and from each other. Where they live, no enemies do. */
+  pairs: 7, fromStart: 35, between: 26, peace: 8,
   /** How far they wander from where they began. */
   roam: 5,
   /** Someone this close is greeted for `greet`, and again after `shy`. */
@@ -54,6 +56,7 @@ const tidy = (n: number) => Math.round(n * 100) / 100;
 class Hogs {
   readonly all: Hog[] = [];
   private steps = 0;
+  private spread = false;
   private gardens: GardenSpot[] = [];
   /** Who was last told that no hog is near, so they aren't told again. */
   private readonly alone = new Set<number>();
@@ -63,7 +66,7 @@ class Hogs {
 
   step() {
     this.gardens = gardensIn(this.adventure.things.values());
-    if (this.all.length < HOG.count) this.settle();
+    if (this.all.length < HOG.count) this.settle(); else if (!this.spread) this.pairUp();
     for (const hog of this.all) this.live(hog);
     if (++this.steps % SHARE_EVERY === 0) this.share();
   }
@@ -92,6 +95,16 @@ class Hogs {
     const a = adventure.random() * Math.PI * 2, r = HOG.nearest + adventure.random() * ((this.all.length ? HOG.farthest : HOG.first) - HOG.nearest), spot = { x: spawn.x + Math.sin(a) * r, z: spawn.z + Math.cos(a) * r };
     if (!this.may(spot) || this.all.some(o => far(o.home, spot) < HOG.apart)) return;
     this.begin(spot, a);
+  }
+
+  /** The pairs far from the start, all at once. */
+  private pairUp() {
+    this.spread = true;
+    const { adventure } = this;
+    for (const { x, z } of densOf(adventure).quiet(HOG.pairs, HOG.fromStart, HOG.between, HOG.peace)) {
+      const a = adventure.random() * Math.PI * 2;
+      for (const side of [-0.6, 0.6]) { const spot = { x: x + Math.sin(a) * side, z: z + Math.cos(a) * side }; if (this.may(spot)) this.begin(spot, a + side); }
+    }
   }
 
   private set(hog: Hog, state: HogState, lasts: number) { const { now } = this.adventure; hog.state = state; hog.since = now; hog.until = now + lasts; }

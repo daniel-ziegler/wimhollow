@@ -1,10 +1,9 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
 import { PULL, STEP_MS, WALK_SPEED } from '../config';
-import { placesIn } from '../hollow';
 import type { Worn } from '../items';
-import type { WorldMap } from '../map';
 import type { Player } from '../world';
+import { Dens } from './dens';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { FIRST_HEALTH, nextHealth } from './health';
@@ -54,8 +53,6 @@ export const HERO = {
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,
 } as const;
-/** Enemies in the forest: when a beaten one comes back, and how far they grow from each other and from trees that would hide them. */
-const BACK = 60_000, APART = 5, FROM_TREES = 3.6;
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
@@ -86,34 +83,14 @@ interface Hero {
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
 export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number): void }
 
-/** The wild ones of one kind in the forest or in the Hollow. `due`: when each missing one may come back. */
-interface Band { readonly kind: ImpKind; readonly inHollow: boolean; readonly wild: number; readonly more: number; readonly fromPeople: number; readonly nearest?: number; readonly farthest?: number; readonly due: number[] }
-/** Wild ones in the Hollow grow this far from the boss's ground and from the chest there. */
-const FROM_BOSS = 10, FROM_CHEST = 6;
-const inHollow = new WeakMap<WorldMap, { x: number; z: number }[]>();
-/** The middle of every tile well inside the Mushroom Hollow, read from the land, so it doesn't matter where that is. Empty on land without one. */
-export function hollowTiles(map: WorldMap): readonly { x: number; z: number }[] {
-  let tiles = inHollow.get(map);
-  if (!tiles) {
-    inHollow.set(map, tiles = []);
-    const { hollow, hollowAt } = map.wild ?? {}, { keyChest } = map, boss = hollowAt && placesIn(hollowAt).boss;
-    const near = (at: { x: number; z: number } | undefined, x: number, z: number, gap: number) => at && Math.hypot(at.x - x, at.z - z) < gap;
-    if (hollow) for (let z = 0.5; z < map.size; z++) for (let x = 0.5; x < map.size; x++) if (hollow(x, z) >= 1 && !near(boss, x, z, FROM_BOSS) && !near(keyChest, x, z, FROM_CHEST)) tiles.push({ x, z });
-  }
-  return tiles;
-}
-
 class Fight {
   readonly imps: Imps;
   readonly foes = new Set<Foe>();
   private readonly heroes = new Map<string, Hero>();
   private steps = 0;
-  private readonly bands: Band[] = IMP_KIND_IDS.flatMap(kind => {
-    const { forest, hollow } = kindOf({ kind });
-    return [...(forest ? [{ ...forest, kind, inHollow: false, due: [] }] : []), ...(hollow ? [{ ...hollow, kind, inHollow: true, due: [] }] : [])];
-  });
-  /** Places are far from people only once someone is here, so the first imps wait for the first step. */
-  private started = false;
+  /** Made on the first step, when everything that was saved stands in its place. */
+  private homes: Dens | null = null;
+  get dens(): Dens { return this.homes ??= new Dens(this.adventure, this.imps); }
 
   constructor(private readonly adventure: Adventure) {
     this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind }); },
@@ -164,8 +141,7 @@ class Fight {
     const { adventure } = this;
     this.steps++;
     this.imps.look();
-    for (const band of this.bands) this.fill(band);
-    this.started = true;
+    this.dens.step();
     this.imps.step();
     for (const player of adventure.players.values()) this.look(player);
     if (this.steps % SHARE_EVERY === 0) this.share();
@@ -275,8 +251,8 @@ class Fight {
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: tidy(dir) });
     if (imp.hp > 0) return;
     // One in parts is beaten with its last part.
-    const band = this.bands.find(b => b === imp.troupe.band);
-    if (band && !this.imps.kin(imp).length) band.due.push(adventure.now + BACK);
+    const den = this.dens.all.find(d => d === imp.troupe.band);
+    if (den && !this.imps.kin(imp).length) this.dens.beaten(den);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) this.reward(p, imp);
     imp.orders?.died?.(imp);
   }
@@ -291,32 +267,6 @@ class Fight {
     adventure.give(player, { thistle_tuft: 1 });
     adventure.news('combat', { tuft: player.id, x: tidy(imp.x), z: tidy(imp.z) });
     adventure.say(player, 'You got a thistle tuft!');
-  }
-
-  /** Any spot in its part of the land, good or not. */
-  private somewhere({ inHollow, nearest = 0, farthest = 0 }: Band) {
-    const { adventure } = this, { map } = adventure.land, random = () => adventure.random();
-    if (inHollow) { const tiles = hollowTiles(map); return tiles[Math.floor(random() * tiles.length)]!; }
-    const angle = random() * Math.PI * 2, r = nearest + random() * (farthest - nearest);
-    return { x: map.spawn.x + Math.sin(angle) * r, z: map.spawn.z + Math.cos(angle) * r };
-  }
-  private fill(band: Band) {
-    const { adventure } = this, { now, land } = adventure, { kind, due, wild, more, fromPeople } = band;
-    if (band.inHollow && !hollowTiles(land.map).length) return;
-    const alive = [...this.imps.all.values()].filter(imp => imp.troupe.band && imp.state !== 'dead');
-    const have = new Set(alive.filter(imp => imp.troupe.band === band).map(imp => imp.troupe)).size, most = wild + Math.floor(more * Math.max(0, adventure.players.size - 1));
-    if (!this.started) for (let i = 0; i < wild; i++) due.push(now);
-    while (have + due.length < most) due.push(now + 5000);
-    const ready = due.findIndex(at => at <= now);
-    if (ready < 0) return;
-    if (have >= most) { due.splice(ready, 1); return; }
-    const { x, z } = this.somewhere(band);
-    const near = (list: Iterable<{ x: number; z: number }>, gap: number) => [...list].some(o => Math.hypot(o.x - x, o.z - z) < gap);
-    if (near(adventure.players.values(), fromPeople) || near(alive, APART) || this.imps.atGarden({ x, z })) return;
-    // In a clearing. The camera looks from the south, so trees there would hide the fight.
-    if (land.map.scenery.some(s => (s.kind === 'oak' || s.kind === 'hollowtree') && !land.felled.has(s.id) && Math.hypot(s.x - x, s.z - z - 1.8) < FROM_TREES)) return;
-    const imp = this.imps.spawn(x, z, null, kind);
-    if (imp) { imp.troupe.band = band; due.splice(ready, 1); }
   }
 
   /** Tells each person about the imps they could see. */
@@ -345,6 +295,8 @@ function fightIn(adventure: Adventure): Fight {
 /** Puts an enemy of any kind in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. */
 export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null) => fightIn(adventure).imps.spawn(x, z, orders, kind);
 export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => spawnFoe(adventure, 'imp', x, z, orders);
+/** Where the wild ones of this world live. */
+export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens;
 /** Takes an enemy away without a drop. */
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
 /** Takes health from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. */
