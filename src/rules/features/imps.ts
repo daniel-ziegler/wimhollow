@@ -96,6 +96,8 @@ export class Imps {
     private readonly adventure: Adventure, private readonly mayFight: (p: Player) => boolean, private readonly bite: (p: Player, imp: Imp) => void,
     private readonly hurt: (p: Player, damage: number, dir: number, push?: number) => boolean,
     private readonly facing: (p: Player) => number,
+    /** One enemy was thrown into another by this player. */
+    private readonly bowl: (by: Player, imp: Imp, angle: number, hit: { damage: number; push: number }) => void,
   ) {}
 
   private canFight(p: Player) { return this.mayFight(p) && !this.atGarden(p); }
@@ -132,6 +134,8 @@ export class Imps {
     const push = dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
     if (tough) return;
+    const special = dead ? null : own.struck?.(imp, angle, imp.state) ?? null;
+    if (special) { if (special !== true) this.set(imp, special); return; }
     imp.facing = angle + Math.PI;
     imp.mad = maddened;
     imp.barrier = null;
@@ -147,7 +151,7 @@ export class Imps {
     for (const imp of this.all.values()) {
       this.think(imp);
       this.move(imp, imp.vx * STEP, imp.vz * STEP);
-      if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'sprout') this.giveWay(imp);
+      if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'sprout' && imp.state !== 'slash') this.giveWay(imp);
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();
@@ -171,6 +175,8 @@ export class Imps {
       if (own.think(imp, {
         adventure, t, who, goal, go, slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
         may: p => this.canFight(p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, hurt: (p, damage, push) => this.hurt(p, damage, to(p), push),
+        others: [...this.all.values()].filter(o => o !== imp), wide: other => kindOf(other).target,
+        bowl: (other, damage, push, angle) => { const by = imp.target === null ? undefined : adventure.players.get(imp.target); if (by) this.bowl(by, other, angle, { damage, push }); },
       })) return;
     }
 

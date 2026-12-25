@@ -32,14 +32,17 @@ export interface Kind {
   overWalls?: boolean;
   /**
    * How many wander the forest for one person. Each other person adds `more`. nearest and farthest are from where people
-   * start, and fromPeople is how far from anyone it grows. null: only where something calls it.
+   * start, and fromPeople is how far from anyone it grows. hollow: it lives in the Mushroom Hollow instead, and nearest and
+   * farthest are from its middle. null: only where something calls it.
    */
-  forest: { wild: number; more: number; nearest: number; farthest: number; fromPeople: number } | null;
+  forest: { wild: number; more: number; nearest: number; farthest: number; fromPeople: number; hollow?: true } | null;
   /**
    * Behavior of its own. Called on every step while it isn't growing, hurt or dead. Return true when it has done its step,
    * or false to let it do what every kind does in this state. So a kind can change one state and leave the rest.
    */
   think?(imp: Imp, step: KindStep): boolean;
+  /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. */
+  struck?(imp: Imp, angle: number, was: ImpState): ImpState | true | null;
 }
 
 /** What a kind's think() can see and do. */
@@ -67,4 +70,10 @@ export interface KindStep {
   sees(at: Spot): boolean;
   /** Takes health from someone and pushes them away from it. Returns false if they are safe just now. */
   hurt(player: Player, damage: number, push?: number): boolean;
+  /** Every other enemy, also dead ones. */
+  readonly others: Iterable<Imp>;
+  /** How wide another one is for weapons. */
+  wide(other: Imp): number;
+  /** Hits another enemy, as a blow from whoever it goes for. Nothing happens when nobody is there to have done it. */
+  bowl(other: Imp, damage: number, push: number, angle: number): void;
 }

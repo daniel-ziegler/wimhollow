@@ -5,7 +5,7 @@ import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55 };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, whirl: 1.7 };
 
 export class FightSounds {
   on = true;
@@ -71,8 +71,11 @@ export class FightSounds {
       // The cub's game: a small growl as it crouches, a curious "mip?", and a giggle as it runs.
       case 'lurk': [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(t + d, 0.05, (330 + i * 25) * p, 260, 0.13, 'triangle')); break;
       case 'peek': tone(t, 0.1, 760 * p, 1240, 0.16); break;
-      case 'rush': [980, 1240, 1040, 1320, 1120].forEach((f, i) => tone(t + i * 0.075, 0.065, f * p, f * 1.18, 0.2, 'triangle')); break;
-      case 'slash': hiss(t + 0.13, 0.13, 1400 * p, 4200, 0.5, 0.04); tone(t, 0.14, 620 * p, 1080, 0.18, 'triangle'); break;
+      // The Whirligill hums as it spins, up and then slowly down.
+      case 'rush': if (h.kind === 'whirl') { tone(t, 0.35, 260 * p, 620 * p, 0.12, 'triangle'); tone(t + 0.3, 1.8, 600 * p, 300 * p, 0.1, 'triangle'); hiss(t, 1.6, 900, 1500, 0.14, 0.2); break; }
+        [980, 1240, 1040, 1320, 1120].forEach((f, i) => tone(t + i * 0.075, 0.065, f * p, f * 1.18, 0.2, 'triangle')); break;
+      case 'slash': if (h.kind === 'whirl') { tone(t, 0.4, 1500 * p, 500 * p, 0.2, 'triangle'); hiss(t, 0.35, 3200, 900, 0.3, 0.02); break; }
+        hiss(t + 0.13, 0.13, 1400 * p, 4200, 0.5, 0.04); tone(t, 0.14, 620 * p, 1080, 0.18, 'triangle'); break;
       case 'sprout': break;
     }
   }

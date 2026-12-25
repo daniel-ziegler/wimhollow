@@ -3,6 +3,7 @@ import type { Adventure } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Items } from '../items';
 import type { Player } from '../world';
+import { placesIn } from '../hollow';
 import type { Feature } from './feature';
 import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
@@ -92,7 +93,8 @@ class Fight {
   constructor(private readonly adventure: Adventure) {
     this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind }); },
       (p, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push),
-      p => { const { look } = this.hero(p); return look && Math.hypot(p.x - look.x, p.z - look.z) < 0.1 ? look.dir : p.facing; });
+      p => { const { look } = this.hero(p); return look && Math.hypot(p.x - look.x, p.z - look.z) < 0.1 ? look.dir : p.facing; },
+      (by, imp, angle, hit) => this.hit(by, imp, angle, hit));
   }
 
   /** By name, so that leaving and coming back doesn't heal you. */
@@ -217,7 +219,7 @@ class Fight {
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
   }
 
-  private hit(player: Player, imp: Imp, dir: number, move: Weapon['moves'][number]) {
+  private hit(player: Player, imp: Imp, dir: number, move: { damage: number; push: number }) {
     const { adventure } = this;
     imp.hitBy.add(adventure.key(player));
     imp.target = player.id;
@@ -251,10 +253,14 @@ class Fight {
     const ready = due.findIndex(at => at <= now);
     if (ready < 0) return;
     if (have >= most) { due.splice(ready, 1); return; }
-    const { spawn } = land.map, angle = adventure.random() * Math.PI * 2, r = nearest + adventure.random() * (farthest - nearest);
-    const x = spawn.x + Math.sin(angle) * r, z = spawn.z + Math.cos(angle) * r;
+    const hollow = land.map.wild?.hollowAt, from = forest.hollow ? hollow : land.map.spawn;
+    if (!from) return;
+    const angle = adventure.random() * Math.PI * 2, r = nearest + adventure.random() * (farthest - nearest);
+    const x = from.x + Math.sin(angle) * r, z = from.z + Math.cos(angle) * r;
     const near = (list: Iterable<{ x: number; z: number }>, gap: number) => [...list].some(o => Math.hypot(o.x - x, o.z - z) < gap);
     if (near(adventure.players.values(), fromPeople) || near(this.wild, APART) || this.imps.atGarden({ x, z })) return;
+    // The boss and the chest have their ground to themselves.
+    if (forest.hollow && hollow) { const { boss, chest } = placesIn(hollow); if (near([boss], boss.radius + 3) || near([chest], 4)) return; }
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
     if (land.map.scenery.some(s => s.kind === 'oak' && !land.felled.has(s.id) && Math.hypot(s.x - x, s.z - z - 1.8) < FROM_TREES)) return;
     const imp = this.imps.spawn(x, z, null, kind);
