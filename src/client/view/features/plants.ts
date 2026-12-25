@@ -58,7 +58,7 @@ const petal = (long: number, wide: number, up: number) => {
   const shape = new THREE.SphereGeometry(1, 10, 8), p = shape.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const t = (p.getY(i) + 1) / 2, x = p.getX(i);
-    p.setXYZ(i, x * wide * (0.42 + 0.72 * t ** 0.7), Math.sin(up) * t * long + x * x * wide * 0.45 - 0.38 * long * t ** 3 + p.getZ(i) * 0.012, 0.03 + Math.cos(up) * t * long);
+    p.setXYZ(i, x * wide * (0.42 + 0.72 * t ** 0.7), Math.sin(up) * t * long + x * x * wide * 0.45 - 0.38 * long * t ** 3 - p.getZ(i) * 0.012, 0.03 + Math.cos(up) * t * long);
   }
   return shape;
 };
