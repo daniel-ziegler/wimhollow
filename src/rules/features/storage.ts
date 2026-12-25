@@ -17,6 +17,8 @@ export interface StorageNews { open: number }
 const PICK_UP = 0.9;
 /** How far from someone their things land, and how much room each has from others that lie there, in tiles. */
 const NEAREST = 0.7, FARTHEST = 2.4, APART = 0.55;
+/** Counts treetops as this much bigger, so that no part of an item is under their leaves. */
+const CROWN = 1.3;
 /** Which ways to try, from where someone aims, in radians. */
 const ASIDE = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.14];
 
@@ -46,7 +48,7 @@ function landing({ land, things }: Adventure, player: Player, x: number, z: numb
   const dx = x - player.x, dz = z - player.z, far = Math.hypot(dx, dz), toward = far > 0.01 ? Math.atan2(dx, dz) : player.facing;
   const most = Math.min(FARTHEST, Math.max(NEAREST, far)), pieces = Math.ceil(most / 0.1);
   const lying = [...things.values()].filter(t => t.kind === 'loot' || t.kind === 'pickup');
-  const trees = land.map.scenery.filter(s => !land.felled.has(s.id) && Math.hypot(s.x - player.x, s.z - player.z) < 14).map(s => (s.kind === 'hollowtree' ? { ...s, kind: 'oak' as const } : s));
+  const trees = land.map.scenery.filter(s => !land.felled.has(s.id) && Math.hypot(s.x - player.x, s.z - player.z) < 14).map(s => ({ ...s, kind: s.kind === 'hollowtree' ? 'oak' as const : s.kind, size: s.size * CROWN }));
   let best: { x: number; z: number } | null = null, good = -1, from = 0;
   for (const aside of ASIDE) {
     for (let i = 0; i <= pieces; i++) {
