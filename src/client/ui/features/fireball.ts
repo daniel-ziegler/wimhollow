@@ -19,7 +19,7 @@ export const fireball: StartScreen = app => {
   let wear: HTMLButtonElement | null = null, given = false;
   if (TRYING) {
     const add = (text: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => { act(); b.blur(); }); side().append(b); return b; };
-    wear = add('', () => app.ask('testing', mine.has ? { take: 'fire_pendant' } : { give: 'fire_pendant' }));
+    wear = add('', () => app.ask('gear', mine.has ? { off: 'pendant' } : { wear: 'fire_pendant' }));
     add('Call an imp', () => app.ask('testing', { foe: 'imp' }));
   }
 

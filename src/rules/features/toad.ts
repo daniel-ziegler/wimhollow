@@ -7,7 +7,6 @@ import type { Body } from '../land';
 import type { Player } from '../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, type Foe } from './combat';
 import type { Feature } from './feature';
-import { hasFireball } from './fireball';
 
 const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
@@ -375,8 +374,9 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z) });
     // Everyone who hit it gets a pendant of their own, and once they have one, gems.
     for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
-      const has = hasFireball(adventure.bag(p));
+      const has = (adventure.bag(p).fire_pendant ?? 0) > 0;
       adventure.give(p, has ? { glow_gem: TOAD.gems } : { fire_pendant: 1 });
+      if (!has) adventure.news('gear', { found: 'fire_pendant' }, p);
       adventure.say(p, has ? `You beat the Wartlock! It dropped ${TOAD.gems} glow gems.` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
     }
   } else if (!stunned && b.stagger >= fullStagger(b)) begin(b, 'dizzy');

@@ -1,10 +1,11 @@
 // The spell of the fire pendant: whoever wears one throws a fireball. The server flies it and decides what it hits.
 import type { Adventure } from '../adventure';
 import { STEP_MS } from '../config';
-import type { Items } from '../items';
+import type { Worn } from '../items';
 import type { Player } from '../world';
 import { blast, isDown, touched } from './combat';
 import type { Feature } from './feature';
+import { wornBy } from './gear';
 import { wrap } from './imps';
 
 /** Next to it, a cut of the sword does 6 damage and 5 stagger, and its last one 12 and 20. */
@@ -21,8 +22,8 @@ const START = 0.45;
 /** A press can arrive a little early. */
 const EARLY = 150;
 
-/** Whether someone can throw it. */
-export const hasFireball = (bag: Readonly<Items>): boolean => (bag.fire_pendant ?? 0) > 0;
+/** Whether someone who wears this can throw it. */
+export const hasFireball = (worn: Worn): boolean => worn.pendant === 'fire_pendant';
 
 export type FireballNews =
   | { t: 'ball'; id: number; by: number; x: number; z: number; way: number }
@@ -61,7 +62,7 @@ export const fireball: Feature = {
   ask(adventure, player, { cast }) {
     if (typeof cast !== 'number' || !Number.isFinite(cast)) return;
     const spells = spellsIn(adventure), { now } = adventure, key = adventure.key(player), ready = spells.ready.get(key) ?? 0;
-    if (!hasFireball(adventure.bag(player)) || isDown(adventure, player) || now < ready - EARLY) return;
+    if (!hasFireball(wornBy(adventure, player)) || isDown(adventure, player) || now < ready - EARLY) return;
     spells.ready.set(key, Math.max(now, ready) + FIREBALL.every);
     const ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way: wrap(cast), left: FIREBALL.range };
     tell(adventure, { t: 'ball', id: ball.id, by: player.id, x: round(ball.x + Math.sin(ball.way) * START), z: round(ball.z + Math.cos(ball.way) * START), way: round(ball.way) });

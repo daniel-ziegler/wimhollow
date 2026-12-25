@@ -25,6 +25,13 @@ function start() {
 }
 
 describe('the fireball', () => {
+  it('is only for whoever wears the pendant, not for whoever keeps it in the bag', () => {
+    const { adventure, ada, cast, news } = start(), gear = (ask: Record<string, unknown>) => adventure.receive(ada, { t: 'ask', feature: 'gear', ask });
+    adventure.give(ada, { fire_pendant: 1 }); gear({ off: 'pendant' });
+    cast(); expect(news('ball')).toHaveLength(0);
+    gear({ wear: 'fire_pendant' });
+    cast(); expect(news('ball')).toHaveLength(1);
+  });
   it('is only for someone with the pendant, and takes a while to come back', () => {
     const { adventure, ada, step, cast, news } = start();
     cast(); expect(news('ball')).toHaveLength(0);

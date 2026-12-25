@@ -45,10 +45,26 @@ function edge(board: Garden['board']): number[] {
 }
 const mixed = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5; return v - Math.floor(v); };
 
+/** Stakes all around, so nobody thinks that mice could walk around the outside. The chest fills the gap in it. */
+function palisade(line: THREE.Vector2[], garden: Garden) {
+  const parts: THREE.BufferGeometry[] = [], [endX, endY] = garden.board.at[garden.board.end]!, chest = hereIn(garden)([endX + 62, endY]);
+  let left = 0, count = 0;
+  line.forEach((a, i) => {
+    const b = line[(i + 1) % line.length]!, long = a.distanceTo(b);
+    for (; left < long; left += 0.19) {
+      const p = a.clone().lerp(b, left / long), tall = 0.27 + mixed(count) * 0.07, color = woods[count % 3 ? 0 : 1];
+      count++;
+      if (garden.chest && p.distanceTo(chest) < 0.55) continue;
+      parts.push(part(new THREE.CylinderGeometry(0.052, 0.058, tall, 6), color, p.x, tall / 2, p.y), part(new THREE.ConeGeometry(0.056, 0.09, 6), woods[2], p.x, tall + 0.04, p.y));
+    }
+    left -= long;
+  });
+  return parts;
+}
 function ground(garden: Garden) {
   const { board } = garden, here = hereIn(garden);
   const around = (corners: readonly number[]) => corners.flatMap((c, i) => furrow(board, c, corners[(i + 1) % corners.length]!).slice(0, -1)).map(here);
-  const rim = around(edge(board)), parts = [part(plate(inset(rim, -0.27), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.2), 0.036), SOIL)];
+  const rim = around(edge(board)), parts = [part(plate(inset(rim, -0.5), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.44), 0.036), SOIL), ...palisade(inset(rim, -0.36), garden)];
   board.beds.forEach(({ loop }, i) => {
     const turf = inset(around(loop), 0.155), heart = here([...board.beds[i]!.middle]), taken = board.seeds.includes(i) || board.mice.includes(i);
     parts.push(part(plate(turf, BED), TURF[(i * 7) % 4]!));

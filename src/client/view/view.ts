@@ -9,13 +9,14 @@ import { ValleyView, type LandView } from './land';
 import { ObjectsView } from './objects';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
+import { LAMPLIGHT, lightLamps, shine, showMoons, type Lamp } from './sky';
 import { ThingsView } from './things';
 
 const DISTANCE = 60, SHADOW_REACH = 17;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
-export interface Look { x: number; z: number; wide: number; deep: number }
+export interface Look { x: number; z: number; wide: number; deep: number; /** Milliseconds it takes to get most of the way there. */ pace?: number }
 
 export class View {
   look: Look | null = null;
@@ -33,6 +34,8 @@ export class View {
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private land!: LandView;
   private map: WorldMap | null = null;
+  /** How far you are in the Mushroom Hollow, from 0 to 1. It follows slowly, so that the light doesn't jump at its edge. */
+  private inHollow: number | null = null;
   private sharpness = 1;
   private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
@@ -68,7 +71,7 @@ export class View {
     this.land = land.map.wild ? new ForestView(land) : new ValleyView(land.map);
     this.sun.castShadow = this.renderer.shadowMap.enabled = this.land.shadows;
     lightFrom(this.forest?.sunMap ?? null);
-    this.people.hollow = land.map.wild?.hollow !== undefined;
+    this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
   }
 
@@ -111,12 +114,24 @@ export class View {
     return { x: hit.x, z: hit.z };
   }
 
+  /** The light of this time of day, and at night the lights around you. */
+  private light(people: readonly { x: number; z: number }[], elapsedMs: number) {
+    const { forest, focus: { x, z } } = this, hollow = this.map?.wild?.hollow?.(x, z) ?? 0;
+    this.inHollow = this.inHollow === null ? hollow : hollow + (this.inHollow - hollow) * Math.exp(-elapsedMs / 1500);
+    shine(forest ? Date.now() : null, this.inHollow);
+    if (!forest) return;
+    const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide;
+    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
+    lightLamps([...people.map(p => ({ x: p.x, y: 0.5, z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
+    showMoons(forest.moonsNear(x, z));
+  }
+
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
     if (me) {
-      const to = this.look ?? me.shown, slow = this.look || this.easing !== null ? 260 : 110;
-      const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > 8;
+      const to = this.look ?? me.shown, away = this.look !== null || this.easing !== null, slow = away ? this.look?.pace ?? 260 : 110;
+      const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 8);
       const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
       this.focus.x += (to.x - this.focus.x) * share;
       this.focus.z += (to.z - this.focus.z) * share;
@@ -124,7 +139,7 @@ export class View {
     const { tall } = this, { look } = this;
     if (look || this.easing !== null) {
       const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : tall;
-      this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / 260);
+      this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / (look?.pace ?? 260));
       this.tall = this.easing;
       if (!look && Math.abs(this.easing - tall) < 0.02) this.easing = null;
     }
@@ -139,6 +154,7 @@ export class View {
     if (game) this.people.update(game.people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     const others = [...(game?.people.values() ?? [])].map(p => p.shown);
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
+    this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
     this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, seconds: now / 1000, elapsed: elapsedMs / 1000 });
     this.renderer.render(this.scene, this.camera);
     this.tall = tall;

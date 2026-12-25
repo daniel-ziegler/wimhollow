@@ -17,7 +17,7 @@ export class Fireballs {
 
   constructor(private readonly game: Game) {}
 
-  get has() { return hasFireball(this.game.bag); }
+  get has() { return hasFireball(this.game.worn); }
   /** How far it is on its way to the next one. 1 is ready. */
   charge(now: number) { return Math.max(0, Math.min(1, 1 - (this.readyAt - now) / FIREBALL.every)); }
   welcome() { this.casts.clear(); this.readyAt = 0; this.wish = null; }

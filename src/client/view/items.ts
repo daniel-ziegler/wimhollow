@@ -60,6 +60,18 @@ export function sheath(): THREE.BufferGeometry {
   return join([flat(0.095, 0.165, 0.46, 1.22, woods[1]), flat(0.18, 0.18, 0.42, 0.49, golds[1]), flat(0.152, 0.158, 0.68, 0.73, woods[2]), flat(0.04, 0.104, 1.17, 1.3, golds[1])]);
 }
 
+/** A pair of soft boots with turned-down cuffs, side by side. */
+function leatherBoots(): THREE.BufferGeometry {
+  return join([-1, 1].flatMap(s => {
+    const at = (g: THREE.BufferGeometry, turn = s * 0.14) => put(g, [s * 0.15, 0, 0], [0, turn, 0]);
+    return [
+      part(at(put(round(1), [0, 0.09, 0.09], [0, 0, 0], [0.105, 0.09, 0.18])), woods[2]), part(at(new THREE.CylinderGeometry(0.095, 0.09, 0.3, 12).translate(0, 0.24, -0.02)), woods[2]),
+      part(at(put(new THREE.CylinderGeometry(1, 1, 0.035, 14), [0, 0.018, 0.06], [0, 0, 0], [0.115, 1, 0.215])), woods[0]), part(at(new THREE.CylinderGeometry(0.128, 0.108, 0.1, 12).translate(0, 0.38, -0.02)), woods[3]),
+      part(at(put(new THREE.TorusGeometry(0.098, 0.018, 8, 16), [0, 0.17, -0.01], [1.571, 0, 0])), woods[1]), bare(part(at(put(block(0.05, 0.05, 0.02, 0.01), [0, 0.17, 0.105])), golds[1])),
+    ];
+  }));
+}
+
 /** TypeScript complains if a new item has none. */
 export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
   gem_seed: () => gemSeed(0.78),
@@ -101,4 +113,17 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
     glow: part(put(new THREE.OctahedronGeometry(0.1), [0.055, 0.81, 0], [0, 0.4, 0], [0.8, 1.35, 0.8]), COLORS.gem),
   }),
   thorn_sword: () => ({ solid: thornSword() }),
+  leather_boots: () => ({ solid: leatherBoots() }),
 };
+
+/** How an item is held. at: the point of it that is in the middle of the fist. turn: its own turn there, for one that lies on its side in the world. */
+export interface Grip { at: readonly [number, number, number]; turn?: readonly [number, number, number]; size?: number }
+/** For anything without its own grip: by its foot, which suits something small and round. */
+const BY_THE_FOOT: Grip = { at: [0, 0.05, 0] };
+const GRIPS: Partial<Record<ItemId, Grip>> = {
+  branch: { at: [-0.12, 0.08, 0], turn: [0, 0, 1.571] },
+  chest_key: { at: [0, 0.26, 0] },
+  spark: { at: [0, 0.16, 0] },
+  builders_wand: { at: [0.02, 0.2, 0] },
+};
+export const gripOf = (item: ItemId): Grip => GRIPS[item] ?? BY_THE_FOOT;

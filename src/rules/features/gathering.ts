@@ -18,7 +18,7 @@ const LOW: readonly string[] = ['branch', 'stone', 'glowcap'] satisfies ItemId[]
 /** Where each item lies in a new world. An older world gets the items that it never had. */
 const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
   gem_seed: seedSpots, branch: a => branchSpots(a.land, keepOut(a)), stone: a => stoneSpots(a.land, keepOut(a)),
-  glowcap: ({ land }) => (land.map.wild?.hollow ? glowcapSpots((x, z) => land.isFree(x, z, 0.35)) : []),
+  glowcap: ({ land }) => (land.map.wild?.hollowAt ? glowcapSpots(land.map.wild.hollowAt, (x, z) => land.isFree(x, z, 0.35)) : []),
 };
 
 /** Whether a treetop or bush stands between a spot and the camera, which looks at the land turned by 42 degrees. */
@@ -31,7 +31,7 @@ const SEEDS = 10, SEED_GAP = 1.6;
 /** The gardens, with some room around them. */
 export const KEEP_OUT = GARDENS.map(g => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 }));
 /** Also out of the brambles, and off the path between them. */
-const keepOut = ({ land }: Adventure) => [...KEEP_OUT, ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'second'].flatMap(trailFrom).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
+const keepOut = ({ land }: Adventure) => [...KEEP_OUT, ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(trailFrom).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
 const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
 /** In a world saved before the first chest moved, the seeds still lie round its old place. */
 function seedsLeftBehind(adventure: Adventure) {

@@ -20,6 +20,7 @@ function start(away: number, luck = 0.5) {
     tell: (m: ServerMessage, to) => { if (m.t === 'news' && m.feature === 'toad') heard.push([m.news as unknown as ToadNews, to]); if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) hurts.push((m.news as { health: number }).health); if (m.t === 'say') said.push(m.text); },
   }, true);
   const at = OPEN.spawn, ada = world.join('Ada', 0, { x: at.x, z: at.z + away, facing: 0 });
+  adventure.give(ada, { leather_boots: 1 });
   wakeToad(adventure, at, true);
   let seq = 0;
   const step = (count = 1, move?: { dx: number; dz: number; dash?: number }) => { for (let i = 0; i < count; i++) { now += STEP_MS; if (move) world.receive(ada, ++seq, [move]); world.step(STEP_MS); adventure.step(); } };
@@ -157,7 +158,7 @@ describe('the Wartlock', () => {
     adventure.give(ben, { fire_pendant: 1 });
     hitToad(adventure, ben, 1, 1); hitToad(adventure, ada, TOAD.health + 1, 1);
     expect(hitToad(adventure, eve, 5, 1)).toBe(false);
-    expect([ada, ben, eve].map(p => adventure.bag(p))).toEqual([{ fire_pendant: 1 }, { fire_pendant: 1, glow_gem: TOAD.gems }, {}]);
+    expect([ada, ben, eve].map(p => { const { fire_pendant = 0, glow_gem = 0 } = adventure.bag(p); return [fire_pendant, glow_gem]; })).toEqual([[1, 0], [1, TOAD.gems], [0, 0]]);
     step(TOAD.beaten * 20 + 1);
     expect(toadOf(adventure)).toBeNull();
     expect(news('gone')).toHaveLength(1);
@@ -207,7 +208,7 @@ describe.each(LIVES)('the Wartlock at home on %s', name => {
     const world = new World(land), heard: ToadNews[] = [], notes = new Map<string, unknown>(), skip = () => {};
     let now = start, seq = 0;
     const adventure = new Adventure(world, saved, {
-      now: () => now, random: () => 0.5, cleared: skip, felled: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (k, v) => { notes.set(k, v); } },
+      now: () => now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (k, v) => { notes.set(k, v); } },
       tell: m => { if (m.t === 'news' && m.feature === 'toad') heard.push(m.news as unknown as ToadNews); },
     }, true);
     const ada = world.join('Ada', 0, { x: HOME.x, z: HOME.z - away, facing: 0 });

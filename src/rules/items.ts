@@ -1,13 +1,25 @@
 // What people can carry, and what they can craft from it.
 /** The bag's pages, in order. */
-export const GROUPS = { plants: 'Plants', gems: 'Gems', weapons: 'Weapons', materials: 'Materials', tools: 'Tools' } as const;
+export const GROUPS = { plants: 'Plants', gems: 'Gems', weapons: 'Equipment', materials: 'Materials', tools: 'Tools' } as const;
 export type Group = keyof typeof GROUPS;
+/** What people can wear, one item each. features/gear.ts keeps track of it. */
+export const WEAR = { weapon: 'Main hand', boots: 'Boots', pendant: 'Pendant' } as const;
+export type WearSlot = keyof typeof WEAR;
+export const WEAR_SLOTS = Object.keys(WEAR) as WearSlot[];
+export type Worn = Readonly<Record<WearSlot, ItemId | null>>;
+export const NOTHING_WORN: Worn = { weapon: null, boots: null, pendant: null };
+/** How often someone can dash. recharge: milliseconds until a dash is back. */
+export interface Dashing { charges: number; recharge: number }
 export interface ItemInfo {
   name: string;
   /** Which page of the bag it is on. */
   group: Group;
   /** Set this if the item can be used on the ground, like planting a seed. It is the word on the button. */
   use?: string;
+  /** Set this if people wear it, and where. It goes into that slot by itself when the slot is empty. */
+  wear?: WearSlot;
+  /** For boots: the dash they give. */
+  dash?: Dashing;
 }
 
 /**
@@ -24,10 +36,11 @@ export const ITEMS = {
   chest_key: { name: 'Chest key', group: 'tools' },
   spark: { name: 'Spark', group: 'materials' },
   /** Whoever has it can throw a fireball, see features/fireball.ts. */
-  fire_pendant: { name: 'Fire Pendant', group: 'weapons' },
+  fire_pendant: { name: 'Fire Pendant', group: 'weapons', wear: 'pendant' },
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
-  thorn_sword: { name: 'Thorn Sword', group: 'weapons' },
+  thorn_sword: { name: 'Thorn Sword', group: 'weapons', wear: 'weapon' },
+  leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
 } as const satisfies Record<string, ItemInfo>;
 
 export type ItemId = keyof typeof ITEMS;

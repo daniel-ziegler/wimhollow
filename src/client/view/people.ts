@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { ducking } from '../../rules/hollow';
 import type { ItemId } from '../../rules/items';
 import type { Blade, Person, Pose } from '../game';
-import { inkFill, inkFlash, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
-import { ITEM_SHAPES, sheath } from './items';
+import { inkFill, inkFlash, inkGhost, inkGlow, inkLine, marks, PERSON, shadow, SOLID } from './ink';
+import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS, INK } from './palette';
 import { bare, join, part, put } from './shapes';
 
@@ -17,9 +17,12 @@ const SHOULDER = [-6.2, 21, 2] as const;
 const SIZE = 0.03; // makes the explorer 1.26 tall
 const DEEP = 0.24; // how far the water comes up at its deepest
 
-interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[] }
+interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[] }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
 interface Held { item: ItemId; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] }
+
+/** Anything else from the item bar, in the other fist. turn: how it lies in the hand. */
+interface Carried { item: ItemId; joint: THREE.Group; turn: THREE.Quaternion }
 
 const ball = (r: number, a = 18, b = 14) => new THREE.SphereGeometry(r, a, b);
 const lathe = (points: [number, number][]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 40);
@@ -56,6 +59,12 @@ function reach({ yaw, elev, wrist, roll, far }: Blade, body: THREE.Quaternion, a
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
 const fittedItem = (item: ItemId) => { const { solid } = ITEM_SHAPES[item](); return solid ? fitted(solid) : null; };
+/** The middle of the free fist, on an arm that hangs down. See `arm` in explorer. */
+const FIST = [0.4, -8.4, 3.4] as const;
+/** How big an item is in the hand, next to one that lies in the world. */
+const IN_HAND = 0.78;
+/** An item leans forward in the hand, and the wrist takes up part of what the arm turns. */
+const LEAN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, 0, -0.18)), WRIST = 0.6;
 const calmArm = new THREE.Quaternion(), fold3 = new THREE.Vector3(), body = new THREE.Object3D(), arm = new THREE.Object3D(), sword = new THREE.Object3D();
 body.add(sword);
 /** Where a point on someone's blade is, `along` tiles from the hand, for a pose. For the streak behind it. */
@@ -110,26 +119,28 @@ export class PeopleView {
   private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc });
   private readonly looks = new Map<number, Record<Part, THREE.BufferGeometry>>();
   private readonly items = new Map<ItemId, THREE.BufferGeometry>();
+  private readonly glow = inkGlow(marks(PERSON | SOLID));
+  private readonly carried = new Map<ItemId, { shape: THREE.BufferGeometry; bright: boolean }[]>();
   private cover: THREE.BufferGeometry | null = null;
   private readonly at = new THREE.Vector3();
   private time = 0;
 
-  /** Whether this land has the low arch that people duck under. */
-  hollow = false;
+  /** The middle of the Hollow, on land with its low arch that people duck under. */
+  hollowAt: { readonly x: number; readonly z: number } | undefined;
   /** How deep someone stands in water here, from 0 to 1. */
   wading: (x: number, z: number) => number = () => 0;
 
   constructor(private readonly labels: HTMLElement) {}
 
   /** People are drawn after everything that can hide them, and the see-through version last. */
-  private paint(joint: THREE.Group, shape: THREE.BufferGeometry) {
-    for (const [paint, order] of [[this.fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
+  private paint(joint: THREE.Group, shape: THREE.BufferGeometry, bright = false) {
+    for (const [paint, order] of [[bright ? this.glow : this.fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
       const mesh = new THREE.Mesh(shape, paint);
       mesh.renderOrder = order; mesh.castShadow = paint === this.fill;
       joint.add(mesh);
     }
   }
-  /** Puts an item in someone's hand, or takes it away. */
+  /** Puts a weapon on someone's back, or takes it away. */
   private hold(figure: Figure, item: ItemId | null) {
     if ((figure.held?.item ?? null) === item) return;
     if (figure.held) { figure.up.remove(figure.held.joint, figure.held.back); for (const paint of figure.held.paints) paint.dispose(); }
@@ -145,6 +156,26 @@ export class PeopleView {
     back.position.copy(WORN.at); back.quaternion.copy(WORN.turn);
     figure.up.add(joint, back);
     figure.held = { item, joint, back, shine, paints };
+  }
+
+  /** Puts anything else in someone's fist, or takes it away. */
+  private carry(figure: Figure, item: ItemId | null) {
+    if ((figure.carried?.item ?? null) === item) return;
+    if (figure.carried) figure.up.remove(figure.carried.joint);
+    figure.carried = null;
+    if (!item) return;
+    const { at, turn = [0, 0, 0], size = 1 } = gripOf(item), scale = IN_HAND * size / SIZE;
+    let shapes = this.carried.get(item);
+    if (!shapes) {
+      const { solid, glow } = ITEM_SHAPES[item]();
+      shapes = [solid && { shape: solid, bright: false }, glow && { shape: glow, bright: true }].filter(s => !!s);
+      for (const { shape } of shapes) shape.translate(-at[0], -at[1], -at[2]).scale(scale, scale, scale);
+      this.carried.set(item, shapes);
+    }
+    const joint = new THREE.Group();
+    for (const { shape, bright } of shapes) this.paint(joint, shape, bright);
+    figure.up.add(joint);
+    figure.carried = { item, joint, turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)) };
   }
 
   private create(person: Person): Figure {
@@ -164,7 +195,7 @@ export class PeopleView {
     const label = document.createElement('span');
     label.textContent = person.name;
     this.labels.append(label); this.group.add(group);
-    return { group, up, parts, label, stride: 0, sway: 0, duck: 0, held: null, flash, flashes };
+    return { group, up, parts, label, stride: 0, sway: 0, duck: 0, held: null, carried: null, flash, flashes };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
@@ -181,10 +212,11 @@ export class PeopleView {
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
-      figure.duck += ((this.hollow ? ducking(x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
+      figure.duck += ((this.hollowAt ? ducking(this.hollowAt, x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       figure.flash.uniforms.uFlash!.value = person.flash;
       for (const over of figure.flashes) over.visible = person.flash > 0.01;
       this.hold(figure, person.holds);
+      this.carry(figure, person.hand === person.holds ? null : person.hand);
       this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn);
       this.at.set(x, 1.5, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
@@ -194,7 +226,7 @@ export class PeopleView {
     }
   }
   /** Steps while walking. Standing still, they breathe and look around. Arms are put up for a fight. */
-  private pose({ up, parts, stride, sway, duck, held: thing }: Figure, time: number, held: Pose | null, drawn: number) {
+  private pose({ up, parts, stride, sway, duck, held: thing, carried }: Figure, time: number, held: Pose | null, drawn: number) {
     const { lean = 0, twist = 0, drop = 0, stride: stance = 0, arms = [REST, REST] } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
     parts.left.position.set(-3.2, Math.max(0, -lift) * 2.6, swing * 4.4 + set);
@@ -209,6 +241,12 @@ export class PeopleView {
       arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7);
       arm.scale.set(1 + far * 0.2, 1 + far * 0.95, 1 + far * 0.2);
     });
+    if (carried) {
+      // Placed after the arm in the same frame, so that it never leaves the fist. It isn't a part of the arm, which would stretch it in a punch.
+      const { joint, turn } = carried, { position, quaternion, scale } = parts.armR;
+      joint.position.set(...FIST).multiply(scale).applyQuaternion(quaternion).add(position);
+      joint.quaternion.identity().slerp(quaternion, WRIST).multiply(LEAN).multiply(turn);
+    }
     if (thing && drawn <= 0) { thing.joint.position.copy(WORN.at); thing.joint.quaternion.copy(WORN.turn); thing.shine.visible = false; }
     if (thing && drawn > 0) {
       const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far } = held?.blade ?? CARRY, calm = held?.blade ? 0 : 1;
