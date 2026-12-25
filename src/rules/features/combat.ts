@@ -28,15 +28,15 @@ export interface Weapon {
 }
 /** Every number about hitting. A foe with armor takes that much off each hit. */
 export const WEAPONS = {
-  fists: { reach: 1, arc: 1.35, most: 1, hearts: 0, from: 1.8, moves: [
-    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.2 },
-    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.2 },
-    { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.3 },
+  fists: { reach: 1, arc: 1.35, most: 1, hearts: 0, from: 1.6, moves: [
+    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.1 },
+    { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.1 },
+    { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
-  thorn_sword: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 3, moves: [
-    { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.6, pull: 0.6 },
-    { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.7, pull: 0.6 },
-    { time: 760, contact: 410, damage: 12, stagger: 20, push: 5.25, pull: 1.1, reach: 1.75, charges: true },
+  thorn_sword: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 2.2, moves: [
+    { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.6, pull: 0.15 },
+    { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.7, pull: 0.15 },
+    { time: 760, contact: 410, damage: 12, stagger: 20, push: 5.25, pull: 0.25, reach: 1.75, charges: true },
   ] },
 } as const satisfies Record<string, Weapon>;
 export type WeaponName = keyof typeof WEAPONS;
@@ -57,7 +57,7 @@ const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
 /** The sliders in dev mode can make attacks pull this many times as far. */
-export const MOST_PULL = 2;
+export const MOST_PULL = 4;
 /** A bite is decided this many steps after it touches you, so that a dodge you made in time on your screen counts. */
 const MERCY = 3;
 const STRIDE = WALK_SPEED * STEP_MS / 1000;
