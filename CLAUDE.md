@@ -4,6 +4,8 @@ Several people change this game at once, each with their own Claude. Keep change
 
 `npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). Add `?stats` to the address for frame rate, position and corrections.
 
+**Dev mode:** add `?dev` to the address to see **Test tools** and **Chop and decorate** (`/?alone&dev` to try things without saving, `DEV=1 npm run try` for a page made for trying). Without it nobody sees them. Put any new button that is only for making or testing the game behind `DEV` from `client/ui/features/screen.ts`. It only hides buttons: the server's rules don't check it.
+
 **There is one world**, at the plain address. In the code it is called `prototype` (`HOME` in `rules/lands.ts`), because it began as the prototype's test world, and `/?world=prototype` leads to the same place. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
 
 ## Merging
@@ -57,7 +59,7 @@ Fast combat would build on this: send actions with a step number, as walking doe
 
 ## The prototype's features
 
-The world has bags, recipes, things that remember something, and a Use button (E). **Test tools** hands out any item, recipe or thing, to everyone and for real, while the first playable loop is being built. To take it away, set `testing: false` in `ADVENTURES` in `rules/lands.ts`. `/?alone` and `npm run try` save nothing.
+The world has bags, recipes, things that remember something, and a Use button (E). **Test tools** (with `?dev`) hands out any item, recipe or thing, to everyone and for real, while the first playable loop is being built. To take it away, set `testing: false` in `ADVENTURES` in `rules/lands.ts`. `/?alone` and `npm run try` save nothing.
 
 Each feature has its own files, already connected. Change only your own feature's files, plus lines in the shared lists. `rules/features/testing.ts` is a small working example.
 
@@ -127,7 +129,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens in the order they are solved: a small one beside the road, a small one on a path into the forest, and the one with the chest in a clearing. The path, the clearings and the brambles around them are in `grove.ts` there, and solving a garden opens the brambles behind it. Raise `PLANTED` when brambles should stand elsewhere in saved worlds too. Moving one there moves it in saved worlds too, and imps keep away from all of them. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches. The lock `key` opens for whoever has a `chest_key`. That chest stands where the land says with `keyChest` (`WorldMap` in `rules/map.ts`), and a land without one has no such chest.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
-- **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.
+- **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself under **Chop and decorate**, with `?dev`.
 - **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
 - **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. One tile is 1 unit, and the explorer is 1.26 tall.
 - **Tuning the forest's look:** open `/?world=forest&alone`. It is the bare forest with sliders, a speed test and nothing saved. Without `&alone` it is a separate world with its own save. Every color, outline and amount is in `client/view/forest/style.ts`.
