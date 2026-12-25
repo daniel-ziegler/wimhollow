@@ -1,0 +1,15 @@
+:is(#speed, #speed-test) { position: fixed; z-index: 9; right: max(.6rem, env(safe-area-inset-right)); width: min(19rem, calc(100vw - 1.2rem)); display: grid; gap: .5rem; padding: .7rem .8rem; border-radius: 1rem; background: rgb(24 28 52 / .92); font-size: .85rem; pointer-events: none; }
+#speed { top: max(3.6rem, calc(env(safe-area-inset-top) + 3.2rem)); }
+#speed-test { top: max(1rem, env(safe-area-inset-top)); left: 0; right: 0; margin: auto; bottom: auto; width: min(44rem, calc(100vw - 1.2rem)); max-height: calc(100dvh - 2rem); overflow: auto; pointer-events: auto; }
+:is(#speed, #speed-test) :is(button, textarea) { pointer-events: auto; font-size: .85rem; min-height: 2.75rem; }
+:is(#speed, #speed-test) :is(p, pre) { margin: 0; white-space: pre-line; font-variant-numeric: tabular-nums; }
+:is(#speed, #speed-test) textarea { width: 100%; border-radius: .6rem; font-family: ui-monospace, monospace; font-size: .75rem; user-select: text; -webkit-user-select: text; }
+#speed header { display: flex; align-items: center; gap: .5rem; }
+#speed header strong { flex: 1; font-size: 1rem; font-variant-numeric: tabular-nums; }
+#speed header button { min-width: 2.75rem; margin: -.4rem -.5rem -.4rem 0; padding: 0; background: none; color: inherit; font-size: 1.4rem; }
+#speed kbd { padding: .05em .45em; border-radius: .4rem; background: #fff3c0; color: #1d1830; font: inherit; font-weight: 700; }
+:is(#speed, #speed-test) .careful { color: #ffdf86; }
+#speed-test pre { overflow: auto; white-space: pre; font: .78rem/1.45 ui-monospace, monospace; user-select: text; -webkit-user-select: text; }
+#speed-test .answers { display: flex; flex-wrap: wrap; gap: .5rem; }
+@media (pointer: coarse) { #speed kbd { display: none; } }
+.bare-page :is(#hud, #labels) { display: none; }
