@@ -113,7 +113,8 @@ class Fight {
   constructor(private readonly adventure: Adventure) {
     this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind }); },
       (p, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push),
-      p => { const { look } = this.hero(p); return look && Math.hypot(p.x - look.x, p.z - look.z) < 0.1 ? look.dir : p.facing; });
+      p => { const { look } = this.hero(p); return look && Math.hypot(p.x - look.x, p.z - look.z) < 0.1 ? look.dir : p.facing; },
+      (by, imp, angle, hit) => this.hit(by, imp, angle, hit));
   }
 
   /** By name, so that leaving and coming back doesn't heal you. */
@@ -238,7 +239,7 @@ class Fight {
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
   }
 
-  private hit(player: Player, imp: Imp, dir: number, move: Weapon['moves'][number]) {
+  private hit(player: Player, imp: Imp, dir: number, move: { damage: number; push: number }) {
     const { adventure } = this;
     imp.hitBy.add(adventure.key(player));
     imp.target = player.id;

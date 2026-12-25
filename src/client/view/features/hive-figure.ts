@@ -14,7 +14,7 @@ const ball = (wide = 12, high = 9) => new THREE.SphereGeometry(1, wide, high);
 const lathe = (points: readonly P2[]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 28);
 type P2 = readonly [number, number];
 /** A limb or a run of honey along a curve, as thick as `thick` says from 0 at its start to 1 at its end. */
-function tube(points: readonly P[], thick: (t: number) => number, rows = 10, sides = 7) {
+export function tube(points: readonly P[], thick: (t: number) => number, rows = 10, sides = 7) {
   const curve = new THREE.CatmullRomCurve3(points.map(v)), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
   for (let row = 0; row <= rows; row++) {
     const mid = curve.getPointAt(row / rows), r = thick(row / rows);
@@ -23,7 +23,7 @@ function tube(points: readonly P[], thick: (t: number) => number, rows = 10, sid
   return shape;
 }
 /** Collects the parts of one shape. `in` places everything added inside it. */
-class Model {
+export class Model {
   readonly parts: THREE.BufferGeometry[] = [];
   private place = new THREE.Matrix4();
   add(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.parts.push(part(put(shape, at, turn, size).applyMatrix4(this.place), color)); return this; }

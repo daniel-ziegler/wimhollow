@@ -6,6 +6,7 @@ import { CubFigure } from './cub';
 import { HiveFigure } from './hive-figure';
 import { ImpFigure } from './imp';
 import { sizeOfTotter, slamStrip, TotterFigure } from './totter';
+import { WhirlFigure } from './whirl-figure';
 
 export interface Figure {
   readonly group: THREE.Group;
@@ -21,4 +22,5 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; tall: number; s
   cub: { make: () => new CubFigure(), tall: 1.3, lane: true, fluff: [0xffc93f, 0xffeb94, 0xf0962f, 0xd4682a] },
   hive: { make: () => new HiveFigure(), tall: 1.75, lane: false, fluff: [0xe9ad3e, 0xf2be55, 0xf5a51f, 0xffeb94] },
   totter: { make: () => new TotterFigure(), tall: 2.3, size: sizeOfTotter, lane: slamStrip, fluff: [0x4c9d90, 0xdfaa50, 0xd66f5e, 0xf3dcc0] },
+  whirl: { make: () => new WhirlFigure(), tall: 1.15, lane: false, fluff: [0xe8a868, 0xf7d9a4, 0xc9834e, 0xfff3c0] },
 };

@@ -48,6 +48,8 @@ export interface Kind {
   think?(imp: Imp, step: KindStep): boolean;
   /** Calls think() while it is hurt too, for one that can do something about being hit again and again. */
   thinksHurt?: boolean;
+  /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. */
+  struck?(imp: Imp, angle: number, was: ImpState): ImpState | true | null;
 }
 
 /** What a kind's think() can see and do. */
@@ -81,4 +83,10 @@ export interface KindStep {
   split(form: number): Imp | null;
   /** Takes this one away without a drop, because another part took it in. */
   leave(): void;
+  /** Every other enemy, also dead ones. */
+  readonly others: Iterable<Imp>;
+  /** How wide another one is for weapons. */
+  wide(other: Imp): number;
+  /** Hits another enemy, as a blow from whoever it goes for. Nothing happens when nobody is there to have done it. */
+  bowl(other: Imp, damage: number, push: number, angle: number): void;
 }
