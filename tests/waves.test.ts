@@ -148,9 +148,9 @@ describe('the attack on the base', () => {
 
   it('has a thief take one kind of item and get away with it', () => {
     const { m } = robbed();
-    const before = m.last('attack')!.left;
-    m.until(() => m.last('attack')!.left < before, 40);
-    expect(m.last('attack')!.left).toBe(before - 1);
+    const before = m.last('attack')!.left.imp!;
+    m.until(() => m.last('attack')!.left.imp! < before, 40);
+    expect(m.last('attack')!.left.imp).toBe(before - 1);
     expect(m.adventure.thingsOf('loot')).toEqual([]); expect(m.notes.get('waves:stolen')).toEqual([]);
   });
 
