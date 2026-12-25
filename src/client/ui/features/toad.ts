@@ -28,7 +28,7 @@ export const toad: StartScreen = app => {
     if (!TRYING || started) return;
     started = true;
     app.ask('testing', { give: 'thorn_sword' }); wake();
-    app.say(matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash through attacks!' : 'Walk with WASD. Hold the mouse to hit. Space dashes through attacks!');
+    app.say(matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash out of the way!' : 'Walk with WASD. Hold the mouse to hit. Space dashes out of the way!');
   };
   const show = (on: boolean) => { bar.hidden = !on; if (call) call.hidden = on; };
   return {

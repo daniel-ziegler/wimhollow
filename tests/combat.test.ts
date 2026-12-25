@@ -159,6 +159,9 @@ describe('health', () => {
     m.run(4000, () => { if (m.news('bit').length) removeImp(m.adventure, foe); });
     expect(m.news('bit')).toMatchObject([{ bit: ada.id, health: HERO.health - IMP.damage }]);
     m.run(HERO.rest + 100);
+    const heals = HERO.health * HERO.heals, missing = () => HERO.health - Number(m.news('most', ada).at(-1)!.health);
+    expect(missing()).toBeLessThan(IMP.damage); expect(missing()).toBeGreaterThan(0);
+    m.run(HERO.heal * IMP.damage / heals);
     expect(m.news('most', ada).at(-1)).toEqual({ health: HERO.health, most: HERO.health, down: false });
   });
   it('are safe when you step out of the way in time', () => {

@@ -92,14 +92,14 @@ describe('the Wartlock', () => {
     adventure.moveTo(ada, x, z); step(1);
     expect(hurts).toHaveLength(before);
   });
-  it('is stunned when its stagger bar is full, and has no armor until it gets up', () => {
+  it('is stunned when its stagger bar is full, and then every blow does 1 more until it gets up', () => {
     const { adventure, ada, step } = start(6), boss = () => toadOf(adventure)!, blows = TOAD.stagger / 5, lost = blows * 5;
     for (let i = 0; i < blows - 1; i++) hitToad(adventure, ada, 6, 5);
     expect(boss()).toMatchObject({ health: TOAD.health - lost + 5, stagger: TOAD.stagger - 5 }); expect(boss().act).not.toBe('dizzy');
     hitToad(adventure, ada, 6, 5); expect(boss().act).toBe('dizzy');
-    hitToad(adventure, ada, 6, 5); expect(boss().health).toBe(TOAD.health - lost - 6);
+    hitToad(adventure, ada, 6, 5); expect(boss().health).toBe(TOAD.health - lost - 7);
     step(TOAD.dizzy * 20 + 1); expect(boss().act).not.toBe('dizzy'); expect(boss().stagger).toBe(0);
-    hitToad(adventure, ada, 2, 1); expect(boss()).toMatchObject({ health: TOAD.health - lost - 7, stagger: 1 });
+    hitToad(adventure, ada, 2, 1); expect(boss()).toMatchObject({ health: TOAD.health - lost - 8, stagger: 1 });
   });
   it('loses its stagger slowly when nobody hits it for 5 seconds, and counts down while it is stunned', () => {
     const { adventure, ada, step, news } = start(6), boss = () => toadOf(adventure)!, bar = () => news('toad').at(-1)!.stagger;
@@ -138,18 +138,18 @@ describe('the Wartlock', () => {
     expect(safe.x).toBeCloseTo(before.safe);
     expect(hurts).toEqual([]);
   });
-  it('cannot hurt someone who dashes at the right moment, with the claw or with a fireball', () => {
+  it('hurts someone who dashes too late to get away, with the claw or with a fireball', () => {
     const slam = start(2.2);
     slam.until('smash'); slam.step(TOAD.smash.lands * 20 - 2);
     slam.step(1, { dx: 1, dz: 0, dash: 1 }); slam.step(2);
     expect(slam.news('land')).toHaveLength(1);
-    expect(slam.hurts).toEqual([]);
+    expect(slam.hurts).toEqual([HERO.health - TOAD.smash.damage]);
     const ball = start(8, 0.9);
     ball.until('fire');
     for (let i = 0; i < 60 && !ball.news('ball').length; i++) ball.step();
     const { x, z, to } = ball.news('ball')[0]!, flies = Math.hypot(to[0] - x, to[1] - z) / TOAD.fire.speed;
     ball.step(Math.floor((flies - 0.15) * 20)); ball.step(1, { dx: 0, dz: -1, dash: 1 }); ball.step(4);
-    expect(ball.hurts).toEqual([]);
+    expect(ball.hurts).toHaveLength(1);
   });
   it('gives a spark to everyone who hit it, once, and leaves', () => {
     const { world, adventure, ada, step, news } = start(6), ben = world.join('Ben', 0, { ...OPEN.spawn, facing: 0 }), eve = world.join('Eve', 0, { ...OPEN.spawn, facing: 0 });
