@@ -30,14 +30,14 @@ function face(look: Look) {
   const open = [piece(ball(20, 14), INK, O, O, [w, h, w * 0.4]), spot(IRIS, [0, -h * 0.12, w * 0.14], [w * 0.8, h * 0.76, w * 0.33]), spot(INK, [0, h * 0.1, w * 0.26], [w * 0.62, h * 0.62, w * 0.29]), spot(0xfff6e6, [-w * 0.26, h * 0.36, w * 0.46], [w * 0.25, h * 0.23, w * 0.1])];
   const line = (turn: number, at: P = O) => bare(piece(new THREE.CapsuleGeometry(0.011, 0.075, 3, 6), INK, at, [0, 0, turn]));
   const brow = (s: number) => piece(petal(), BROW, [s * w * 0.78, h * (look === 'angry' ? 1.16 : 1.36), w * 0.42], [-0.12, 0, s * (look === 'angry' ? 2.05 : 1.8)], [w * 0.31, w * 1.5, w * 0.3]);
-  const mouth = look === 'calm' ? both(s => onEgg(egg, s * 0.013, -0.066, 0.003, [bare(piece(new THREE.CapsuleGeometry(0.007, 0.026, 3, 6), INK, O, [0, 0, s * 0.95]))]))
+  const mouth = look === 'calm' ? both(s => onEgg(egg, s * 0.013, -0.066, 0.003, [bare(piece(new THREE.CapsuleGeometry(0.007, 0.026, 3, 6), INK, O, [0, 0, -s * 1.1]))]))
     : onEgg(egg, 0, -0.07, 0, [spot(0x5a1f48, O, [0.042, dizzy ? 0.026 : 0.034, 0.012]), spot(COLORS.pinks[2], [0, -0.014, 0.005], [0.025, 0.013, 0.01])]);
   return join([
     ...mouth,
     ...both(s => [
       ...onEgg(egg, s * 0.095, 0.004, dizzy ? 0.006 : -0.003, dizzy ? [line(0.8), line(-0.8)] : open.map(g => g.clone())),
       ...onEgg(egg, s * 0.095, 0.004, 0, [brow(s)]),
-      ...onEgg(egg, s * 0.158, -0.055, 0, [spot(0xec8f6a, O, [0.032, 0.018, 0.006])]),
+      ...onEgg(egg, s * 0.158, -0.055, 0, [spot(0xf08a94, O, [0.032, 0.018, 0.006])]),
     ]),
   ]);
 }
