@@ -24,7 +24,7 @@ const lathe = (points: [number, number][]) => new THREE.LatheGeometry(points.map
 const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
 
 /** A sword in hand between two cuts: low beside the hip, with the point up and ahead. */
-export const CARRY: Blade = { yaw: -0.6, elev: -0.35, wrist: 1.5, roll: 0.8, far: 1 };
+export const CARRY: Blade = { yaw: -0.9, elev: 0.5, wrist: 1.0, roll: 1.2, far: 1 };
 /** Where a sword is worn: across the back, with its grip over the shoulder of the sword arm. */
 const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion() };
 {
