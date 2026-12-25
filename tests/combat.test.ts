@@ -23,11 +23,13 @@ function meadow(luck = 0.99) {
   const join = (name: string, x = MID, z = MID) => { const p = world.join(name, 0, { x, z, facing: 0 }); adventure.joined(p); return p; };
   const run = (ms: number, each?: () => void) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; world.step(STEP_MS); adventure.step(); each?.(); } };
   const imp = (x: number, z: number, orders?: ImpOrders) => { const made = spawnImp(adventure, x, z, orders)!; run(IMP.sprout); return made; };
+  /** Makes it go for someone, as if they had hit it. */
+  const anger = (foe: Imp, p: Player) => { foe.target = p.id; foe.state = 'chase'; foe.since = now; };
   const punch = (p: Player, at: { x: number; z: number }, seen = now) => adventure.receive(p, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - p.x, at.z - p.z), seen } });
   /** Punches until it is beaten. It is put back in reach each time, and can't bite. */
   const beat = (p: Player, foe: Imp) => { for (let i = 0; i < 40 && foe.hp > 0; i++) { foe.x = p.x + 0.8; foe.z = p.z; foe.state = 'tired'; foe.since = now; foe.trail.length = 0; punch(p, foe); run(400); } };
   const news = (key: string, to?: Player) => told.flatMap(({ message: m, to: who }) => (m.t === 'news' && m.feature === 'combat' && (!to || !who || who === to) && key in (m.news as News) ? [m.news as News] : []));
-  return { adventure, world, join, run, imp, punch, beat, news, get now() { return now; } };
+  return { adventure, world, join, run, imp, anger, punch, beat, news, get now() { return now; } };
 }
 
 describe('punches', () => {
@@ -85,6 +87,7 @@ describe('punches', () => {
 describe('hearts', () => {
   it('are lost to a pounce, and come back once the fight is over', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 3, MID);
+    m.anger(foe, ada);
     m.run(4000, () => { if (m.news('bit').length) removeImp(m.adventure, foe); });
     expect(m.news('bit')).toMatchObject([{ bit: ada.id, hearts: HERO.hearts - 1 }]);
     m.run(HERO.rest + 100);
@@ -92,6 +95,7 @@ describe('hearts', () => {
   });
   it('are safe when you step out of the way in time', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 2, MID);
+    m.anger(foe, ada);
     let leaps = 0, was = '';
     m.run(4000, () => {
       if (foe.state === 'pounce' && was !== 'pounce') leaps++;
@@ -108,6 +112,7 @@ describe('hearts', () => {
       m.adventure.give(ada, { branch: 3 });
       if (lantern) m.adventure.add('ember_lantern', MID - 12, MID);
       const foe = m.imp(ada.x + 1, ada.z);
+      m.anger(foe, ada);
       m.run(40_000, () => { if (m.news('woke').length) removeImp(m.adventure, foe); });
       expect(m.news('bit').some(n => n.hearts === 0)).toBe(true);
       expect(m.news('woke')).toEqual([{ woke: ada.id, hearts: HERO.hearts }]);
@@ -137,6 +142,29 @@ describe('drops', () => {
 });
 
 describe('imps', () => {
+  it('leave people alone until one hits them, then go for that person until they get away', () => {
+    const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID, MID + 1.5), foe = m.imp(MID + 1, MID);
+    m.run(8000);
+    expect(m.news('bit')).toEqual([]);
+    foe.x = ada.x + 0.9; foe.z = ada.z; foe.trail.length = 0;
+    m.punch(ada, foe); m.run(1500);
+    expect(foe).toMatchObject({ target: ada.id });
+    foe.x = ben.x + 0.9; foe.z = ben.z; foe.trail.length = 0; foe.state = 'tired';
+    m.punch(ben, foe); m.run(1000);
+    expect(foe).toMatchObject({ target: ben.id });
+    m.world.moveTo(ben, 3, 3); m.run(4000);
+    expect(foe).toMatchObject({ target: null, state: 'idle' });
+  });
+  it('sent for a thing turn on whoever hits them, and go back to it when that person is gone', () => {
+    const m = meadow(), ada = m.join('Ada', MID + 2, MID + 1), goal = { x: MID, z: MID }, foe = m.imp(MID - 5, MID, { goal, reach: 0 });
+    m.run(4000);
+    expect(m.news('bit')).toEqual([]);
+    expect(Math.hypot(foe.x - MID, foe.z - MID)).toBeLessThan(0.5);
+    m.world.moveTo(ada, foe.x + 0.9, foe.z); m.punch(ada, foe); m.run(3000, () => { ada.x = MID + 3; ada.z = MID; });
+    expect(m.news('bit').length).toBeGreaterThan(0);
+    m.world.moveTo(ada, 3, 3); goal.x = MID + 4; m.run(6000);
+    expect(Math.hypot(foe.x - goal.x, foe.z - goal.z)).toBeLessThan(0.5);
+  });
   it('walk to a goal when another feature sends them, attack it, and say when they are beaten', () => {
     const m = meadow(), ada = m.join('Ada', 3, 3);
     let bites = 0, beaten = 0;
@@ -149,9 +177,10 @@ describe('imps', () => {
   });
   it('stay out of water and behind walls', () => {
     const m = meadow();
-    m.join('Ada', MID + 3, MID);
+    const ada = m.join('Ada', MID + 3, MID);
     for (let dz = -4; dz <= 4; dz++) m.adventure.add('wall', MID + 0.5, MID + 0.5 + dz, {});
     const foe = m.imp(MID - 1.5, MID);
+    m.anger(foe, ada);
     m.run(6000, () => { if (Math.abs(foe.z - MID) < 4) expect(foe.x).toBeLessThan(MID + 0.5); });
   });
   it('wander the forest, about five for one person', () => {

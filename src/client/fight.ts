@@ -29,7 +29,7 @@ export type Happening =
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   | { t: 'tuft'; who: number; x: number; z: number }
-  | { t: ImpState & ('notice' | 'wind' | 'pounce' | 'tired' | 'sprout'); x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout'); x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 
@@ -128,7 +128,7 @@ export class Fight {
     const state = to && to.since <= at ? to : from;
     imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.t = Math.max(0, at - state.since);
     imp.speed += (Math.hypot(imp.x - x, imp.z - z) / Math.max(1, elapsedMs) * 1000 - imp.speed) * Math.min(1, elapsedMs / 80);
-    if (imp.state !== was && (imp.state === 'notice' || imp.state === 'wind' || imp.state === 'pounce' || imp.state === 'tired')) this.news_.push({ t: imp.state, x: imp.x, z: imp.z });
+    if (imp.state !== was && (imp.state === 'wind' || imp.state === 'pounce' || imp.state === 'tired')) this.news_.push({ t: imp.state, x: imp.x, z: imp.z });
   }
 
   private standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }
@@ -142,10 +142,10 @@ export class Fight {
     }
     return best;
   }
-  /** The closest standing imp to a point. */
-  nearest(x: number, z: number, within: number): SeenImp | null {
+  /** The closest standing imp to a point. angry: only one that isn't wandering peacefully. */
+  nearest(x: number, z: number, within: number, angry = false): SeenImp | null {
     let best: SeenImp | null = null;
-    for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within) { best = imp; within = gap; } }
+    for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within && !(angry && imp.state === 'idle')) { best = imp; within = gap; } }
     return best;
   }
 

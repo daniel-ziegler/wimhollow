@@ -4,6 +4,7 @@ import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import type { Game } from '../game';
 import { ForestView } from './forest/forest';
+import { lightFrom, setLine } from './ink';
 import { ValleyView, type LandView } from './land';
 import { ObjectsView } from './objects';
 import { COLORS } from './palette';
@@ -57,6 +58,7 @@ export class View {
     this.map = land.map;
     this.land = land.map.wild ? new ForestView(land) : new ValleyView(land.map);
     this.sun.castShadow = this.renderer.shadowMap.enabled = this.land.shadows;
+    lightFrom(this.forest?.sunMap ?? null);
     this.scene.add(this.land.group);
   }
 
@@ -82,6 +84,12 @@ export class View {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Which way right and down on the screen point along the ground. */
+  get axes() {
+    const { x, z } = this.land.lookFrom, l = Math.hypot(x, z);
+    return { right: { x: z / l, z: -x / l }, down: { x: x / l, z: z / l } };
+  }
+
   ground(clientX: number, clientY: number) {
     const box = this.canvas.getBoundingClientRect(), hit = new THREE.Vector3();
     this.ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera);
@@ -101,6 +109,7 @@ export class View {
     const { tall } = this;
     if (tour) { this.focus.set(tour.x, 0, tour.z); this.tall = tour.tall; }
     this.aim();
+    setLine(this.tall / this.height);
     // Moves in whole tiles, so shadow edges don't shimmer as you walk.
     this.sun.target.position.set(Math.round(this.focus.x), 0, Math.round(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);

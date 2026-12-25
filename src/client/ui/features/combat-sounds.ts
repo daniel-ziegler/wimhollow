@@ -48,7 +48,6 @@ export class FightSounds {
       // A fist thumps where a blade would ring.
       case 'hit': tone(t, 0.14, 190 * p, 55, 1); tone(t, 0.05, 520 * p, 180, 0.3, 'triangle'); hiss(t, 0.06, 2200, 700, 0.6, 0.002); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
-      case 'notice': tone(t, 0.08, 520, 760, 0.14, 'square'); tone(t + 0.1, 0.12, 760, 1050, 0.14, 'square'); break;
       case 'wind': tone(t, 0.6, 170, 520, 0.12, 'sawtooth'); break;
       case 'pounce': tone(t, 0.2, 700, 260, 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
       case 'tired': tone(t, 0.12, 120, 50, 0.45); hiss(t, 0.1, 700, 250, 0.25); break;

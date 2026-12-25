@@ -97,6 +97,7 @@ function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
 const input = new Input({
   canvas,
   ground: (x, y) => view.ground(x, y),
+  axes: () => view.axes,
   zoom: factor => view.zoom(factor),
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
   key: code => { if (online && !adventuring?.key(code)) hud.key(code); },

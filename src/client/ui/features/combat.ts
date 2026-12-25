@@ -6,8 +6,8 @@ import { FightSounds } from './combat-sounds';
 import { side, type StartScreen } from './screen';
 
 const HEART = '<svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27C5 19 2.5 14 3 9.5 3.500 5 7 2.800 10.200 3 13 3.200 15 5 16 7.500 17 5 19 3.200 21.800 3 25 2.800 28.500 5 29 9.500 29.500 14 27 19 16 27Z"/></svg>';
-/** With an imp this close, a tap near you is a punch and not a walk. */
-const FIGHTING = 4, NEAR = 2.6;
+/** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
+const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
@@ -35,8 +35,7 @@ export const combat: StartScreen = app => {
     },
     tap(x, z) {
       const me = app.game.position, dx = x - me.x, dz = z - me.z;
-      if (!fight.nearest(me.x, me.z, FIGHTING)) return false;
-      if (Math.hypot(dx, dz) > NEAR) return false;
+      if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT))) return false;
       sounds.wake(); fight.want(Math.atan2(dx, dz));
       return true;
     },

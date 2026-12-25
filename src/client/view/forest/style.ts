@@ -1,20 +1,24 @@
-// The look of the forest, all in one place. Change these to try another style.
+// The look of the forest, all in one place, following the official art style. Change these to try another style.
 // Colors are plain screen colors. Each plant has a leaf color and up to three petal colors.
+import { LIGHT } from '../palette';
+
 export const STYLE = {
-  /** Thin lines around leaves and petals. 0 is none, 1 is full. Players can change it in the test panel. */
-  outline: 0.75, leafLine: 0x173c3a, petalLine: 0x4a3050,
+  /** Fine lines around leaves and petals. 0 is none, 1 is full. leafLine and petalLine are what they multiply the color by. */
+  outline: 1, leafLine: [0.17, 0.27, 0.34], petalLine: [0.3, 0.2, 0.34],
   /** What sunlight and shade multiply colors by. */
-  sun: [1.12, 1.06, 0.92], shade: [0.2, 0.42, 0.74],
-  grass: [0x63a548, 0x78b550, 0x4f9646], blades: 0.34, cleared: 0x9aa85a, path: 0xdfc08c, pathEdge: 0xb9935c, bank: 0x74553a,
+  sun: LIGHT.sun, shade: LIGHT.shade,
+  /** Grass in broad patches: most of it, sunny, cool, and the darkest. blades is how clearly single blades show in between. */
+  grass: [0x62aa56, 0x7dbb55, 0x4c9854, 0x3a8451], blades: 0.05, cleared: 0xb3a56a, path: 0xeed4a4, pathDark: 0xdebc8a, pathEdge: 0xc49c70, pebble: 0xd8cdb2, pebbleDark: 0xa59aa0, bank: 0x6d4f45,
   water: { shallow: 0x70c0ac, middle: 0x3e9c9c, deep: 0x287a8c, glint: 0xb0e2de, shoreLine: 0xe2f6e8 },
   /** Treetops from their sunniest leaves to their darkest. */
-  leaves: [0xcfd36c, 0x97bb5a, 0x639f55, 0x3f815a, 0x2a605a], heart: 0x285c50,
-  bark: 0x7d4f3a, barkDark: 0x4a3038, cut: 0xdcb27a, rock: [0xa8a096, 0x77707f], moss: 0x7da552,
+  leaves: [0xbfd267, 0x9dc05c, 0x67a457, 0x3a8152, 0x22624c, 0x174a43, 0x0f3437], heart: 0x1c564a, blossoms: [0xfdf6ea, 0xeda0bd, 0xb9c4f0],
+  bark: [0x9a614a, 0x7a4a40, 0x523845], cut: 0xdba468, rock: [0xc4b9a6, 0x978c98, 0x6a6282], moss: [0xa0c45a, 0x6aa352],
   plants: {
-    grass: { leaf: 0x67aa49, petals: [] }, fern: { leaf: 0x3f8f52, petals: [] }, broad: { leaf: 0x37804f, petals: [] },
-    lupin: { leaf: 0x55994c, petals: [0x7a68d8, 0xe07aa6, 0xf0e2a0] }, foxglove: { leaf: 0x55994c, petals: [0xd45c8c, 0xe893b4, 0xc06ac0] },
-    daisy: { leaf: 0x67aa49, petals: [0xfdfaf0, 0xf5cc4a, 0xf28e4a] }, wild: { leaf: 0x6fae55, petals: [0xf4f4ea, 0xc6a4ec, 0xf7d968] },
-    reed: { leaf: 0x5f9a4e, petals: [0x8e4a34] },
+    grass: { leaf: 0x62aa56, petals: [] }, fern: { leaf: 0x3a8450, petals: [] }, broad: { leaf: 0x2f7a50, petals: [] },
+    lupin: { leaf: 0x3f8a50, petals: [0x6d63c6, 0xf3dd92, 0x7f70d4] }, foxglove: { leaf: 0x3f8a50, petals: [0xd9508a, 0xe27fa6, 0xf3dd92] },
+    daisy: { leaf: 0x4f9a52, petals: [0xfbf8f0, 0xf2b63d, 0xf6cf5c] }, wild: { leaf: 0x5aa254, petals: [0xf7f0cf, 0xc08ed8, 0xf7f0cf] },
+    reed: { leaf: 0x3f8a50, petals: [0x8a4a34] }, poppy: { leaf: 0x4f9a52, petals: [0xf0634a, 0xff8f5c, 0xf0634a] }, iris: { leaf: 0x3f8a50, petals: [0xf6f2ff, 0xc3b0ee, 0xa9bdf2] },
+    lily: { leaf: 0x3f8a50, petals: [0xf0a3b4, 0xf6c6cc, 0xe88aa0] }, pad: { leaf: 0x66ab55, petals: [] }, boulder: { leaf: 0x86b458, petals: [0xb3a89f] },
   },
 } as const;
 export type PlantKind = keyof typeof STYLE.plants;
@@ -22,7 +26,7 @@ export type PlantKind = keyof typeof STYLE.plants;
 /** What the test panel can change while playing. */
 export interface ForestSettings { plants: number; outline: number; open: number; leafSize: number; shade: number; fade: boolean }
 export const MOST_PLANTS = 40;
-export const usualSettings = (): ForestSettings => ({ plants: 10, outline: STYLE.outline, open: 1.9, leafSize: 1, shade: 1, fade: true });
+export const usualSettings = (): ForestSettings => ({ plants: 14, outline: STYLE.outline, open: 1.9, leafSize: 1, shade: 1, fade: true });
 /** The panel's sliders. To try a new one, add it to the settings above and use it in forest.ts. */
 export const SLIDERS: readonly { name: Exclude<keyof ForestSettings, 'fade'>; label: string; min: number; max: number; step: number }[] = [
   { name: 'plants', label: 'Plants on each tile', min: 0, max: MOST_PLANTS, step: 1 },

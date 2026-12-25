@@ -2,74 +2,79 @@
 import * as THREE from 'three';
 import { IMP } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
-import { ink, inked, Parts, place, type Ink } from './ink';
+import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { COLORS, INK } from '../palette';
+import { bare, join, part, put } from '../shapes';
 
-const C = {
-  body: 0x8a65a0, under: 0x6d4d86, belly: 0xf4dfc0, scaleDark: 0x4b3560, scale: 0x74528e, foot: 0x5f3943, cream: 0xfff3c0, ink: 0x1d1830,
-  tuft: [0x8b78d8, 0xc94f86, 0xe27fa6, 0xf58fbd, 0xffc4dc],
-} as const;
+const { plums, violets, pinks, woods, golds } = COLORS, BELLY = 0xf4dfc0;
+const TUFT = [violets[2], pinks[0], pinks[2], 0xf58fbd, 0xffc4dc];
 /** The models are made in small units, and the imp is about 1 tile tall. */
 const UNIT = 0.0275;
 const TAU = Math.PI * 2;
+type Three = readonly [number, number, number];
+const FLAT: Three = [0, 0, 0];
 const ball = (wide = 14, high = 10) => new THREE.SphereGeometry(1, wide, high);
 /** A flat, pointed leaf that is closed on all sides, so that it gets a line all round. It points along +y from 0. */
 const spike = () => new THREE.SphereGeometry(1, 6, 6).translate(0, 1, 0).scale(1, 0.5, 1);
+const piece = (shape: THREE.BufferGeometry, color: number, at: Three, turn: Three = FLAT, size: Three = [1, 1, 1]) => part(put(shape, at, turn, size), color);
 
 function shapes() {
-  const torso = new Parts()
-    .add(ball(20, 16), C.body, place(0, 12.5, 0, [0, 0, 0], [10.4, 10.2, 9.4]))
-    .add(ball(), C.under, place(0, 9.8, -0.4, [0, 0, 0], [9.9, 8, 8.9]))
-    .add(ball(), C.belly, place(0, 10, 3.7, [0, 0, 0], [6.6, 6.4, 6.6]));
+  const torso = [
+    piece(ball(20, 16), plums[2], [0, 12.5, 0], FLAT, [10.4, 10.2, 9.4]), bare(piece(ball(), plums[1], [0, 9.8, -0.4], FLAT, [9.9, 8, 8.9])), bare(piece(ball(18, 12), BELLY, [0, 10, 3.7], FLAT, [6.6, 6.4, 6.6])),
+    piece(ball(), plums[0], [0, 20, -1.6], FLAT, [6.8, 3, 6]),
+  ];
   for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) {
     const a = (i + row * 0.5) / 9 * TAU;
     if (Math.cos(a) > 0.45) continue; // not over the face
-    torso.add(spike(), row ? C.scale : C.scaleDark, place(Math.sin(a) * (8.6 - row * 1.6), 17 + row * 2.4, Math.cos(a) * (7.8 - row * 1.4), [2.35, a, 0], [2.9, 9, 0.9]));
+    torso.push(piece(spike(), plums[row]!, [Math.sin(a) * (8.6 - row * 1.6), 17 + row * 2.4, Math.cos(a) * (7.8 - row * 1.4)], [2.35, a, 0], [2.9, 9, 0.9]));
   }
-  torso.add(ball(), C.scaleDark, place(0, 20, -1.6, [0, 0, 0], [6.8, 3, 6]));
 
-  const eyes = new Parts(), ouch = new Parts();
-  for (const s of [-1, 1]) {
-    eyes.add(ball(), C.cream, place(s * 4, 15, 7.4, [0, 0, 0], [3.7, 4.1, 2.5]))
-      .add(ball(10, 8), C.ink, place(s * 3.5, 14.7, 9.3, [0, 0, 0], [1.9, 2.6, 1]))
-      .add(ball(8, 6), 0xffffff, place(s * 3.5 - 0.6, 15.8, 10.2, [0, 0, 0], [0.75, 0.85, 0.4]))
-      .add(ball(10, 6), C.scaleDark, place(s * 4.3, 18.4, 8.8, [0, 0, s * 0.45], [4.4, 1.3, 1.7]));
-    for (const q of [-1, 1]) ouch.add(new THREE.CapsuleGeometry(0.9, 4.2, 3, 6), C.ink, place(s * 3.9, 14.8 + q * 1.35, 9.6, [0, 0, Math.PI / 2 + s * q * 0.62]));
-  }
-  const mouth = new Parts().add(ball(), C.ink, place(0, 8.9, 9.5, [0, 0, 0], [3.9, 1.7, 1]));
-  for (const s of [-1, 1]) mouth.add(new THREE.ConeGeometry(0.95, 2.3, 5), C.cream, place(s * 2.1, 9.3, 10.4, [Math.PI, 0, 0]));
+  const eyes = [-1, 1].flatMap(s => [
+    piece(ball(), golds[3], [s * 4, 15, 7.4], FLAT, [3.7, 4.1, 2.5]), bare(piece(ball(10, 8), INK, [s * 3.5, 14.7, 9.3], FLAT, [1.9, 2.6, 1])),
+    bare(piece(ball(8, 6), 0xffffff, [s * 3.5 - 0.6, 15.8, 10.2], FLAT, [0.75, 0.85, 0.4])), piece(ball(10, 6), plums[0], [s * 4.3, 18.4, 8.8], [0, 0, s * 0.45], [4.4, 1.3, 1.7]),
+  ]);
+  const ouch = [-1, 1].flatMap(s => [-1, 1].map(q => bare(piece(new THREE.CapsuleGeometry(0.9, 4.2, 3, 6), INK, [s * 3.9, 14.8 + q * 1.35, 9.6], [0, 0, Math.PI / 2 + s * q * 0.62]))));
+  const mouth = [bare(piece(ball(), INK, [0, 8.9, 9.5], FLAT, [3.9, 1.7, 1])), ...[-1, 1].map(s => bare(piece(new THREE.ConeGeometry(0.95, 2.3, 5), golds[3], [s * 2.1, 9.3, 10.4], [Math.PI, 0, 0])))];
 
-  const tuft = new Parts();
-  C.tuft.forEach((color, k) => {
+  const tuft = TUFT.flatMap((color, k) => {
     const count = [12, 11, 9, 7, 3][k]!, up = [0.2, 0.48, 0.78, 1.08, 1.4][k]!, long = [11, 13.5, 15, 16, 16][k]!;
-    for (let i = 0; i < count; i++) {
+    return Array.from({ length: count }, (_, i) => {
       const a = (i + k * 0.5) / count * TAU, short = Math.cos(a) > 0.4 && k < 2 ? 0.62 : 1;
-      tuft.add(spike(), color, place(Math.sin(a) * (4 - k * 0.8), k * 0.5, Math.cos(a) * (4 - k * 0.8), [Math.PI / 2 - up, a, 0], [1.75, long * short * (0.92 + (i * 7 % 5) * 0.04), 1]));
-    }
+      return piece(spike(), color, [Math.sin(a) * (4 - k * 0.8), k * 0.5, Math.cos(a) * (4 - k * 0.8)], [Math.PI / 2 - up, a, 0], [1.75, long * short * (0.92 + (i * 7 % 5) * 0.04), 1]);
+    });
   });
-  const foot = new Parts().add(ball(10, 7), C.foot, place(0, 1.7, 1.4, [0, 0, 0], [3.1, 2, 4.4]));
-  const arm = (s: number) => {
-    const parts = new Parts().add(new THREE.CapsuleGeometry(1.4, 6, 3, 7), C.scaleDark, place(s * 3.6, 0, 0, [0, 0, Math.PI / 2]));
-    for (const q of [-0.65, 0, 0.65]) parts.add(spike(), C.scale, place(s * 6.4, 0, 0, [Math.PI / 2, s * Math.PI / 2 + q, 0], [1.3, 5.6, 0.8]));
-    return parts;
-  };
-  return { torso: torso.shape(), eyes: eyes.shape(), ouch: ouch.shape(), mouth: mouth.shape(), tuft: tuft.shape(), foot: foot.shape(), left: arm(1).shape(), right: arm(-1).shape() };
+  const arm = (s: number) => join([
+    piece(new THREE.CapsuleGeometry(1.4, 6, 3, 7), plums[0], [s * 3.6, 0, 0], [0, 0, Math.PI / 2]),
+    ...[-0.65, 0, 0.65].map(q => piece(spike(), plums[1], [s * 6.4, 0, 0], [Math.PI / 2, s * Math.PI / 2 + q, 0], [1.3, 5.6, 0.8])),
+  ]);
+  return { torso: join([...torso, ...mouth]), eyes: join(eyes), ouch: join(ouch), tuft: join(tuft), foot: piece(ball(10, 7), woods[0], [0, 1.7, 1.4], FLAT, [3.1, 2, 4.4]), left: arm(1), right: arm(-1) };
 }
 let made: ReturnType<typeof shapes> | null = null;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3;
 
+// Marked like people, so that nobody's see-through version shows on top of an imp.
+const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID));
+
 export class ImpFigure {
   readonly group = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly hair = new THREE.Group();
-  private readonly paint: Ink = ink();
+  /** Drawn over the imp when it is hit, and while it is about to jump. */
+  private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   private readonly eyes; private readonly ouch; private readonly feet; private readonly arms;
   private stride = 0;
 
   constructor() {
-    const s = made ??= shapes(), add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => { const m = inked(shape, this.paint); to.add(m); return m; };
+    const s = made ??= shapes();
+    const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => {
+      const whole = new THREE.Group();
+      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [this.flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+      to.add(whole);
+      return whole;
+    };
     this.group.add(this.body);
-    add(s.torso, this.body); add(s.mouth, this.body);
+    add(s.torso, this.body);
     this.eyes = add(s.eyes, this.body); this.ouch = add(s.ouch, this.body);
     this.hair.position.set(0, 21.8, -2.4); this.body.add(this.hair); add(s.tuft, this.hair);
     this.feet = [add(s.foot, this.group), add(s.foot, this.group)];
@@ -78,7 +83,7 @@ export class ImpFigure {
     this.body.rotation.order = 'YXZ';
     this.group.scale.setScalar(UNIT);
   }
-  dispose() { this.paint.paint.dispose(); this.paint.line.dispose(); }
+  dispose() { this.flash.dispose(); }
 
   /** The poses follow the prototype, state by state. Heights are in the model's units. */
   pose(imp: SeenImp, now: number, seconds: number) {
@@ -95,7 +100,6 @@ export class ImpFigure {
         pitch = 0.16 * sp * run; roll = Math.sin(this.stride) * 0.1 * sp; turn = (1 - sp) * Math.sin(time * 0.9) * 0.3; arms = 0.35 * run; armX = Math.sin(this.stride) * 0.5 * sp;
         break;
       }
-      case 'notice': { const q = clamp(imp.t / IMP.notice); y = Math.sin(Math.min(1, q * 1.7) * Math.PI) * 9; flare = out3(Math.min(1, q * 2.5)) * (1 - q * 0.6); arms = 1 - q; tall = q > 0.6 ? 1 - Math.sin((q - 0.6) / 0.4 * Math.PI) * 0.14 : 1.08; break; }
       case 'wind': {
         const q = clamp(imp.t / IMP.wind), e = out3(Math.min(1, q * 1.6)), last = imp.t > IMP.wind - IMP.lock;
         tall = 1 - 0.3 * e; pitch = -0.3 * e; roll = Math.sin(time * 48) * 0.035 * q; flare = e * 1.1 + (last ? 0.4 : 0); arms = e;
@@ -123,6 +127,7 @@ export class ImpFigure {
     const sore = state === 'hurt' || state === 'dead';
     this.ouch.visible = sore; this.eyes.visible = !sore;
     const blink = 1.2 - sinceHit * 13;
-    if (blink > hot) this.paint.flash.set(1, 0.9, 0.62, Math.min(1, blink)); else this.paint.flash.set(0.87, 0.12, 0.07, hot);
+    this.flash.color.set(blink > hot ? COLORS.golds[3] : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
+    this.flash.visible = this.flash.opacity > 0.01;
   }
 }

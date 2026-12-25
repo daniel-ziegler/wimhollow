@@ -1,53 +1,91 @@
 import * as THREE from 'three';
-import type { Person } from '../game';
-import { COLORS } from './palette';
-import { join, painted, part } from './shapes';
+import type { Arm, Person } from '../game';
+import { inkFill, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
+import { COLORS, INK } from './palette';
+import { bare, join, part, put } from './shapes';
 
-interface Figure { group: THREE.Group; body: THREE.Mesh; feet: THREE.Mesh[]; label: HTMLElement; stride: number; sway: number }
+const PARTS = ['left', 'right', 'body', 'tail', 'armL', 'armR', 'head'] as const;
+type Part = (typeof PARTS)[number];
+/** Where each part is joined on, before the figure is shrunk to size. Things turn around this point. */
+const JOINTS: Record<Part, [number, number, number]> = { left: [-3.2, 0, 0], right: [3.2, 0, 0], body: [0, 0, 0], tail: [2.4, 25.5, -4.6], armL: [-7, 21, 1.5], armR: [7, 21, 1.5], head: [0, 34, 0] };
+const REST = { up: 0, out: 0 };
+const SIZE = 0.03; // makes the explorer 1.26 tall
 
-/** Small cloaked figures with a name above. A placeholder until there are real characters. */
+interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number }
+
+const ball = (r: number, a = 18, b = 14) => new THREE.SphereGeometry(r, a, b);
+const lathe = (points: [number, number][]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 40);
+const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
+
+/** The hooded explorer from the style guide, in the colors of one person. */
+function explorer(cloakColor: number): Record<Part, THREE.BufferGeometry> {
+  const red = cloakColor, dark = mixed(red, 0x5a2050, 0.28), trim = mixed(red, COLORS.golds[2], 0.42);
+  const { h } = new THREE.Color(red).getHSL({ h: 0, s: 0, l: 0 }), cool = h > 0.35 && h < 0.6; // a teal cloak gets a gold scarf
+  const [scarf, tail] = cool ? [COLORS.golds[1], COLORS.golds[0]] : [COLORS.teals[2], COLORS.teals[1]];
+  const boot = () => join([part(put(ball(1), [0, 1.9, 1.2], [0, 0, 0], [2.9, 2.5, 4]), COLORS.iron), part(new THREE.CylinderGeometry(2, 2.2, 6, 12), COLORS.iron, 0, 5)]);
+  const arm = (side: number) => join([part(put(new THREE.CapsuleGeometry(2, 7, 5, 12), [0, -4, 1.6], [-0.4, 0, side * 0.12]), dark), part(put(ball(2), [side * 0.4, -8.4, 3.4]), COLORS.skin)]);
+
+  const cloak = lathe([[9.6, 5], [9.2, 5.6], [7.2, 14], [4.8, 22], [3.4, 27], [0, 28]]), p = cloak.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { // folds along the hem
+    const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i)), k = Math.max(0, 1 - (y - 5) / 16);
+    p.setXYZ(i, p.getX(i) * (1 + Math.sin(a * 6) * 0.1 * k), y + Math.cos(a * 6) * 0.8 * k, p.getZ(i) * (0.88 + Math.sin(a * 6) * 0.1 * k) - k * 1.2);
+  }
+  const hem = lathe([[9.5, 5.2], [9.9, 5.4], [9.3, 7.3], [8.9, 7.2]]).scale(1.03, 1, 0.92);
+  const hood = ball(1, 32, 24), q = hood.getAttribute('position');
+  for (let i = 0; i < q.count; i++) { // drawn out to a point behind, and open in front
+    const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = Math.max(0, -z * 0.8 + y * 0.5) ** 2.6;
+    q.setXYZ(i, x * 8.4 * (1 - k * 0.32), (y + k * 0.3) * 8.2, Math.min((z - k * 1.05) * 7.8, 4.6));
+  }
+  return {
+    left: boot(), right: boot(), armL: arm(-1), armR: arm(1), tail: part(put(new THREE.BoxGeometry(4.6, 11, 1.4), [0, -5, 0]), tail),
+    body: join([part(cloak, red), part(put(hem, [0, -0.2, -1]), trim), part(put(new THREE.TorusGeometry(4.4, 2, 9, 24), [0, 25.4, 0.4], [Math.PI / 2 - 0.12, 0, 0], [1, 1, 0.95]), scarf)]),
+    head: join([
+      part(hood, red), part(new THREE.TorusGeometry(6.3, 1.1, 8, 32), trim, 0, -0.6, 4.6), bare(part(put(ball(1, 24, 18), [0, -1, 3.4], [0, 0, 0], [6.1, 6.2, 5.4]), COLORS.skin)),
+      ...[-1, 1].flatMap(s => [
+        bare(part(put(ball(1), [s * 2.6, -1.4, 8.2], [0, 0, 0], [1.25, 2, 0.8]), INK)), bare(part(put(ball(0.5, 8, 6), [s * 2.6 - 0.4, -0.4, 8.9]), 0xe9fff4)),
+        bare(part(put(ball(1), [s * 4, -3.8, 7.2], [0, 0, 0], [1.1, 0.7, 0.5]), COLORS.blush))]),
+    ]),
+  };
+}
+
+/** Hooded explorers with a name above. */
 export class PeopleView {
   readonly group = new THREE.Group();
   private readonly figures = new Map<number, Figure>();
-  private readonly paint = Object.assign(painted(), { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp });
+  private readonly fill = inkFill(marks(PERSON | SOLID));
+  private readonly line = inkLine(marks(PERSON | SOLID));
   /** Drawn only where something else stands in front, so you can see people behind trees. */
-  private readonly hidden = new THREE.MeshBasicMaterial({ color: 0xfff3c0, transparent: true, opacity: 0.35, depthFunc: THREE.GreaterDepth, depthWrite: false,
-    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
-  private readonly foot = part(new THREE.BoxGeometry(0.13, 0.12, 0.2), COLORS.boots, 0, 0.06, 0.02);
-  private readonly bodies = new Map<number, THREE.BufferGeometry>();
+  private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc });
+  private readonly looks = new Map<number, Record<Part, THREE.BufferGeometry>>();
   private readonly at = new THREE.Vector3();
+  private time = 0;
 
   constructor(private readonly labels: HTMLElement) {}
 
-  private body(look: number) {
-    const cloak = COLORS.cloaks[look % COLORS.cloaks.length]!;
-    let shape = this.bodies.get(look);
-    if (!shape) this.bodies.set(look, shape = join([
-      part(new THREE.ConeGeometry(0.32, 0.75, 9), cloak, 0, 0.47),
-      part(new THREE.SphereGeometry(0.23, 10, 8), cloak, 0, 0.88, -0.02),
-      part(new THREE.ConeGeometry(0.13, 0.26, 7).rotateX(-0.7), cloak, 0, 1.08, -0.13),
-      part(new THREE.SphereGeometry(0.17, 10, 8), COLORS.skin, 0, 0.87, 0.09),
-      part(new THREE.SphereGeometry(0.028, 6, 5), COLORS.iron, -0.065, 0.89, 0.25),
-      part(new THREE.SphereGeometry(0.028, 6, 5), COLORS.iron, 0.065, 0.89, 0.25),
-      part(new THREE.TorusGeometry(0.17, 0.035, 5, 10).rotateX(Math.PI / 2), COLORS.stone, 0, 0.72),
-    ]));
-    return shape;
-  }
-
   private create(person: Person): Figure {
-    const group = new THREE.Group(), body = new THREE.Mesh(this.body(person.look), this.paint), ghost = new THREE.Mesh(body.geometry, this.hidden);
-    body.castShadow = true;
-    // People are drawn after everything that can hide them, and the see-through version last.
-    body.renderOrder = 1; ghost.renderOrder = 2;
-    body.add(ghost); group.add(body);
-    const feet = [-0.1, 0.1].map(x => { const f = new THREE.Mesh(this.foot, this.paint); f.position.x = x; f.renderOrder = 1; group.add(f); return f; });
+    const look = person.look % COLORS.cloaks.length, shapes = this.looks.get(look) ?? explorer(COLORS.cloaks[look]!);
+    this.looks.set(look, shapes);
+    const group = new THREE.Group(), up = new THREE.Group(), parts = {} as Record<Part, THREE.Group>;
+    group.scale.setScalar(SIZE); group.add(up);
+    for (const name of PARTS) {
+      const joint = parts[name] = new THREE.Group();
+      joint.position.set(...JOINTS[name]);
+      // People are drawn after everything that can hide them, and the see-through version last.
+      for (const [paint, order] of [[this.fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
+        const mesh = new THREE.Mesh(shapes[name], paint);
+        mesh.renderOrder = order; mesh.castShadow = paint === this.fill;
+        joint.add(mesh);
+      }
+      (name === 'left' || name === 'right' ? group : up).add(joint);
+    }
     const label = document.createElement('span');
     label.textContent = person.name;
     this.labels.append(label); this.group.add(group);
-    return { group, body, feet, label, stride: 0, sway: 0 };
+    return { group, up, parts, label, stride: 0, sway: 0 };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
+    this.time += seconds;
     for (const [id, figure] of this.figures) if (!people.has(id)) {
       figure.label.remove(); this.group.remove(figure.group); this.figures.delete(id);
     }
@@ -60,18 +98,28 @@ export class PeopleView {
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
-      const swing = Math.sin(figure.stride) * figure.sway;
-      figure.body.position.y = Math.abs(Math.cos(figure.stride)) * 0.06 * figure.sway;
-      figure.body.rotation.set(0.1 * figure.sway + lean, 0, swing * 0.05);
-      figure.feet.forEach((foot, i) => {
-        foot.position.z = swing * (i ? -0.16 : 0.16);
-        foot.position.y = Math.max(0, Math.cos(figure!.stride) * (i ? -1 : 1)) * 0.08 * figure!.sway;
-      });
-      this.at.set(x, 1.45, z).project(camera);
+      this.pose(figure, this.time + person.id * 1.7, lean, person.pose?.arms);
+      this.at.set(x, 1.5, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
       figure.label.classList.toggle('you', person.id === you);
       if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
     }
+  }
+  /** Steps while walking. Standing still, they breathe and look around. Arms are put up for a fight. */
+  private pose({ up, parts, stride, sway }: Figure, time: number, lean: number, arms: readonly [Arm, Arm] = [REST, REST]) {
+    const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
+    parts.left.position.set(-3.2, Math.max(0, -lift) * 2.6, swing * 4.4);
+    parts.right.position.set(3.2, Math.max(0, lift) * 2.6, -swing * 4.4);
+    up.position.y = Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
+    up.rotation.set(0.07 * sway + lean, 0, swing * 0.05);
+    arms.forEach(({ up: raised, out }, i) => {
+      const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out);
+      arm.rotation.set(side * swing * 0.4 * (1 - raised) - (1.75 + far * 0.15) * raised, side * -0.35 * raised * (1 - far), 0);
+      arm.position.set(side * (7 - far * 4), 21 - raised * 2, 1.5 + raised * 2 + out * 11);
+      arm.scale.setScalar(1 + far * 0.45);
+    });
+    parts.tail.rotation.x = 0.5 + sway * (0.45 + Math.abs(swing) * 0.2);
+    parts.head.rotation.set(-0.12, (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
   }
 }
