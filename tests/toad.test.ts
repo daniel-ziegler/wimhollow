@@ -44,19 +44,34 @@ describe('the Wartlock', () => {
     expect(actName(news('land')[0]!.act)).toBe('slash');
     expect(news('hearts')).toHaveLength(1);
   });
-  it('throws a fireball that hurts, can be sidestepped, and becomes three when it is weak', () => {
-    const stays = start(6, 0.9);
+  it('throws a fireball that hurts a lot, can be sidestepped, and becomes three when it is weak', () => {
+    const stays = start(8, 0.9);
     stays.until('fire'); stays.step(45);
     expect(stays.news('ball')).toHaveLength(1);
-    expect(stays.news('hearts')[0]).toMatchObject({ hearts: 4 });
-    const walks = start(6, 0.9);
+    expect(stays.news('hearts')[0]).toMatchObject({ hearts: 5 - TOAD.fire.hearts });
+    const walks = start(8, 0.9);
     walks.until('fire'); walks.step(TOAD.fire.lands * 20); walks.step(30, { dx: 1, dz: 0 });
     expect(walks.news('ball')).toHaveLength(1);
     expect(walks.news('hearts')).toEqual([]);
-    const weak = start(6, 0.9);
+    const weak = start(8, 0.9);
     hitToad(weak.adventure, weak.ada, TOAD.health * 0.55);
     weak.until('fire'); weak.step(TOAD.fire.lands * 20 + 1);
     expect(weak.news('ball')).toHaveLength(3);
+  });
+  it('leaves burning ground where the fireball lands, which hurts until it burns out', () => {
+    const { world, adventure, ada, step, until, news } = start(8, 0.9);
+    until('fire'); step(TOAD.fire.lands * 20); step(30, { dx: 1, dz: 0 });
+    const [x, z] = news('ball')[0]!.to;
+    expect(news('burst')).toMatchObject([{ x, z, hit: 0 }]);
+    const eve = world.join('Eve', 0, { x: 2, z: 2, facing: 0 });
+    adventure.joined(eve);
+    expect(news('burn')).toMatchObject([{ x, z }]);
+    adventure.moveTo(ada, x, z); step(2);
+    expect(news('hearts')).toMatchObject([{ hearts: 5 - TOAD.burn.hearts, ouch: true }]);
+    adventure.moveTo(ada, 2, 2); step(TOAD.burn.lasts * 20);
+    const before = news('hearts').filter(h => h.ouch).length;
+    adventure.moveTo(ada, x, z); step(1);
+    expect(news('hearts').filter(h => h.ouch)).toHaveLength(before);
   });
   it('drops on its face after each third of its health, and takes twice as much then', () => {
     const { adventure, ada, step } = start(6), third = TOAD.health / 3;

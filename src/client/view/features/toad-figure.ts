@@ -143,14 +143,6 @@ function staff() {
     blob([x + 0.02, GRIP[1], z - 0.02], [0.17, 0.2, 0.16], plums[2]), ...fingers, blob([-0.3, 0.05, 0.28], [0.06, 0.05, 0.05], plums[3]), blob([-0.5, 0.06, 0.38], [0.05, 0.045, 0.04], plums[3]),
   ]);
 }
-/** A drop of fire: pale at the bottom, orange at the tip, with small tongues around it. */
-const flame = (size: number) => {
-  const drop = (points: [number, number][]) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x * size, y * size)), 8);
-  return join([
-    bare(part(drop([[0, -0.2], [0.12, -0.16], [0.185, -0.05], [0.18, 0.05]]), golds[2])), bare(part(drop([[0.18, 0.05], [0.13, 0.19], [0.1, 0.25]]), golds[1])), bare(part(drop([[0.1, 0.25], [0.045, 0.4], [0, 0.6]]), corals[2])),
-    ...[0, 1, 2, 3, 4].map(i => part(put(new THREE.ConeGeometry(0.07, 0.34 + (i % 2) * 0.1, 6).translate(0, 0.17, 0), [Math.sin(i * 1.257) * 0.14 * size, -0.08, Math.cos(i * 1.257) * 0.14 * size], [Math.cos(i * 1.257) * 0.35, 0, -Math.sin(i * 1.257) * 0.35], size), i % 2 ? corals[2] : corals[3])),
-  ]);
-};
 /** A crab's pincer: a fat curve that comes to a point, with teeth on the inside. `s` is 1 for the upper finger. */
 function pincer(s: number, long: number, thick: number) {
   const curve: P[] = [[0, 0, 0], [s * 0.2, 0.02, long * 0.3], [s * 0.2, 0.02, long * 0.66], [s * -0.06, 0, long]];
@@ -170,8 +162,8 @@ const lerp = THREE.MathUtils.lerp, ease = (t: number) => { const c = Math.min(1,
 /** 0 before `from`, 1 after `to`. */
 const over = (t: number, from: number, to: number) => ease((t - from) / (to - from));
 
-let shapes: Record<'shell' | 'head' | 'inside' | 'jaw' | 'staff' | 'claw' | 'finger' | 'flame', THREE.BufferGeometry> & { legs: THREE.BufferGeometry[] } | null = null;
-const make = () => shapes ??= { shell: shell(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), flame: flame(1), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) };
+let shapes: Record<'shell' | 'head' | 'inside' | 'jaw' | 'staff' | 'claw' | 'finger', THREE.BufferGeometry> & { legs: THREE.BufferGeometry[] } | null = null;
+const make = () => shapes ??= { shell: shell(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) };
 
 export class ToadFigure {
   readonly group = new THREE.Group();
@@ -184,13 +176,16 @@ export class ToadFigure {
   constructor() {
     const s = make();
     const add = (to: THREE.Group, shape: THREE.BufferGeometry, bright = false) => { const b = new Batch(shape, bright); b.place([new THREE.Matrix4()]); to.add(b.group); };
-    add(this.shell, s.shell); add(this.tilt, s.head); add(this.tilt, s.inside); add(this.jaw, s.jaw); add(this.staff, s.staff); add(this.claw, s.claw); add(this.finger, s.finger); add(this.flame, s.flame, true);
+    add(this.shell, s.shell); add(this.tilt, s.head); add(this.tilt, s.inside); add(this.jaw, s.jaw); add(this.staff, s.staff); add(this.claw, s.claw); add(this.finger, s.finger);
     this.jaw.position.set(...JAW); this.staff.position.set(...STAFF_ARM); this.claw.position.set(...CLAW_ARM); this.finger.position.set(...PINCH); this.flame.position.set(...FLAME);
     this.staff.add(this.flame); this.claw.add(this.finger);
     this.tilt.add(this.shell, this.jaw, this.staff, this.claw);
     s.legs.forEach((shape, i) => { const l = new THREE.Group(), { hip } = LEGS[i % 3]!; l.position.set(hip[0] * (i < 3 ? -1 : 1), hip[1], hip[2]); add(l, shape); this.legs.push(l); this.group.add(l); });
     this.group.add(this.tilt);
   }
+
+  /** How big the staff's flame burns. 1 is at rest, and it grows while a fireball is coming. */
+  fire = 1;
 
   hurt() { this.jolt = 1; }
   /** Where the staff's flame is in the world. */
@@ -218,7 +213,7 @@ export class ToadFigure {
       // With the staff in the air nothing holds it up, so it sinks onto its belly.
       const up = over(age, 0, 0.5), throwIt = over(age, 0.95, 1.08), back = over(age, 1.35, 1.85), high = up * (1 - back);
       y -= high * 0.2; roll -= high * 0.16; pitch += -high * 0.12 + throwIt * (1 - back) * 0.22; staffY = high * 0.42; staffX += -high * 0.3 + throwIt * (1 - back) * 0.85; staffZ = high * 0.06;
-      jawX += high * (1 - throwIt) * 0.16 + throwIt * (1 - back) * 0.34; fire = 1 + up * (1 - throwIt) * 0.75 - throwIt * (1 - back) * 0.75; clawX -= high * 0.35;
+      jawX += high * (1 - throwIt) * 0.16 + throwIt * (1 - back) * 0.34; fire = (1 + over(age, 0, 0.95) * 1.6) * (1 - throwIt) + back; clawX -= high * 0.35;
     } else if (act === 'dizzy' || act === 'beaten') {
       // The staff slips, and it drops flat on its face.
       const down = over(age, 0, 0.32), back = act === 'dizzy' ? over(age, 2.5, 3) : 0, flat = down * (1 - back);
@@ -232,7 +227,7 @@ export class ToadFigure {
     if (act === 'walk' || act === 'wait') this.staff.position.y -= y + STAFF_ARM[0] * Math.sin(roll) - step * 0.14;
     this.claw.rotation.set(clawX, clawY, clawZ, 'YXZ'); this.finger.rotation.y = open; this.jaw.rotation.x = jawX;
     this.shell.rotation.set(jolt * 0.1 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
-    this.flame.scale.set(fire * (1 + Math.sin(time * 17) * 0.05), fire * (1 + Math.sin(time * 13 + 1) * 0.12), fire); this.flame.rotation.y = time * 2.4;
+    this.fire = fire;
     this.legs.forEach((l, i) => {
       const s = i < 3 ? -1 : 1, phase = this.stride * 1.6 + i * 2.1, out = act === 'smash' || act === 'dizzy' ? 0.04 : 0;
       l.rotation.set(Math.sin(phase) * 0.28 * going, 0, s * (Math.max(0, Math.cos(phase)) * 0.26 * going + out + scatter * (0.34 + Math.sin(time * 14 + i * 2) * 0.1)));
@@ -240,9 +235,4 @@ export class ToadFigure {
     });
   }
 }
-/** A fireball: hot in the middle, with tongues of flame behind it. It flies towards +z. */
-export const fireball = () => join([
-  part(new THREE.IcosahedronGeometry(0.24, 1), golds[2]),
-  ...[[0, 0, 0.6], [0.13, 0.05, 0.46], [-0.13, 0.04, 0.48], [0.02, 0.14, 0.42], [0.01, -0.12, 0.4]].map(([x, y, long], i) => part(put(new THREE.ConeGeometry(0.13, long!, 6).rotateX(-Math.PI / 2), [x!, y!, -0.12 - long! / 2], [0, 0, 0]), i % 2 ? corals[2] : corals[3])),
-]);
 export const ember = () => part(new THREE.OctahedronGeometry(0.09), corals[3]);
