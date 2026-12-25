@@ -12,7 +12,9 @@ export const STYLE = {
   water: { shallow: 0x70c0ac, middle: 0x3e9c9c, deep: 0x287a8c, glint: 0xb0e2de, shoreLine: 0xe2f6e8 },
   /** Treetops from their sunniest leaves to their darkest. */
   leaves: [0xb4ca62, 0x8cb35a, 0x5f9c55, 0x3f8350, 0x2a694c, 0x1c4f43, 0x133a39], heart: 0x1c564a, blossoms: [0xfdf6ea, 0xeda0bd, 0xb9c4f0],
-  bark: [0x8a5a48, 0x68433d, 0x453038], cut: 0xdba468, rock: [0xc4b9a6, 0x978c98, 0x6a6282], moss: [0xa0c45a, 0x6aa352],
+  /** An oak's trunk from its deepest shade to its sunniest side. barkTints are what single trees multiply it by, so that they differ a little. */
+  trunk: [0x35243a, 0x4a333c, 0x6b463e, 0x8f604a], barkTints: [[1, 1, 1], [1.5, 1.28, 1], [0.6, 0.6, 0.72], [1, 1.25, 1.3]],
+  bark: [0x8a5a48, 0x68433d, 0x453038], cut: 0xdba468, cutRim: 0xb0714a, rock: [0xc4b9a6, 0x978c98, 0x6a6282], moss: [0xa0c45a, 0x6aa352],
   plants: {
     grass: { leaf: 0x62aa56, petals: [] }, fern: { leaf: 0x3a8450, petals: [] }, broad: { leaf: 0x2f7a50, petals: [] },
     lupin: { leaf: 0x3f8a50, petals: [0x6a5ccb, 0xffec9e, 0xe8568c] }, foxglove: { leaf: 0x3f8a50, petals: [0xe0508a, 0xee86ac, 0xe0508a] },

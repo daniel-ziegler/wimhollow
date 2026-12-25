@@ -1,5 +1,6 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
 import { ITEM_IDS, ITEMS, RECIPE_IDS, RECIPES } from '../../../rules/items';
+import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
 import { DEV, side, type StartScreen } from './screen';
 
@@ -12,21 +13,25 @@ export const testing: StartScreen = app => {
     b.addEventListener('click', () => { act(); b.blur(); });
     return b;
   };
+  const call = (foe: ImpKind) => button(`Call ${IMP_KINDS[foe].some.toLowerCase()}`, () => app.ask('testing', { foe }));
   const open = button('Test tools', () => { panel.hidden = !panel.hidden; open.setAttribute('aria-expanded', String(!panel.hidden)); });
   open.setAttribute('aria-expanded', 'false');
   // It is for everyone who plays, so it takes a second press.
-  const RESET = 'Reset the fence puzzle';
-  let sure = 0;
-  const calm = () => { window.clearTimeout(sure); sure = 0; reset.textContent = RESET; };
-  const reset = button(RESET, () => {
-    if (!sure) { reset.textContent = 'Reset it for everyone?'; sure = window.setTimeout(calm, 8000); return; }
-    calm();
-    app.ask('testing', { gardens: true });
-    app.say('The gardens, the path and the chest are closed again.');
-  });
+  const reset = (text: string, what: 'gardens' | 'cairns', done: string) => {
+    let sure = 0;
+    const calm = () => { window.clearTimeout(sure); sure = 0; b.textContent = text; };
+    const b = button(text, () => {
+      if (!sure) { b.textContent = 'Reset it for everyone?'; sure = window.setTimeout(calm, 8000); return; }
+      calm();
+      app.ask('testing', { [what]: true });
+      app.say(done);
+    });
+    return b;
+  };
   panel.className = 'panel'; panel.hidden = true;
   panel.append(
-    reset,
+    reset('Reset the fence puzzle', 'gardens', 'The gardens, the path and the chest are closed again.'),
+    reset('Reset the cairn puzzle', 'cairns', 'The cairns have toppled again.'),
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
     button('Some of everything', () => app.ask('testing', { all: true })),
     ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
@@ -37,9 +42,11 @@ export const testing: StartScreen = app => {
     button('+10 hearts', () => app.ask('testing', { grow: 10 })),
     button('-10 hearts', () => app.ask('testing', { grow: -10 })),
     button('Call the Wartlock', () => app.ask('testing', { boss: true })),
+    ...IMP_KIND_IDS.map(call),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));
-  side().append(open, panel);
+  // A page made with SHOW=cub has that button outside too.
+  side().append(...IMP_KIND_IDS.filter(foe => __TRY__.includes(`show=${foe}`)).map(call), open, panel);
   return {};
 };

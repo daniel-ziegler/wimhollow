@@ -1,7 +1,8 @@
 // Moving a saved world to land with the Mushroom Hollow in it.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { hollowness, spotAt } from '../src/rules/hollow';
+import { cairnsSpot } from '../src/rules/features/cairns';
+import { FAR, HOLLOW_FIRST, hollowness, NEAR, placesIn, spotAt } from '../src/rules/hollow';
 import { LANDS, type LandName } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -32,8 +33,8 @@ const everything = () => Object.fromEntries(['wild_land', 'wild_felled', 'wild_c
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; });
 
 describe('moving a saved world to the land with the Hollow', () => {
-  const pool = spotAt(-8.6, -2), vine = spotAt(4.4, 3.8), tree = LANDS['forest-2']().scenery.find(s => s.kind === 'hollowtree')!, oaks = LANDS['forest-1']().scenery.filter(s => s.kind === 'oak');
-  const inside = oaks.find(s => hollowness(s.x, s.z) === 1)!, outside = oaks.find(s => hollowness(s.x, s.z) === 0)!;
+  const pool = spotAt(NEAR, -8.6, -2), vine = spotAt(NEAR, 4.4, 3.8), tree = LANDS['forest-2']().scenery.find(s => s.kind === 'hollowtree')!, oaks = LANDS['forest-1']().scenery.filter(s => s.kind === 'oak');
+  const inside = oaks.find(s => hollowness(NEAR, s.x, s.z) === 1)!, outside = oaks.find(s => hollowness(NEAR, s.x, s.z) === 0)!;
 
   function lived() {
     const { wild, save, adventure } = start('forest-1'), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => adventure.thing({ id, kind, x, z, state });
@@ -92,5 +93,37 @@ describe('moving a saved world to the land with the Hollow', () => {
     expect(quiet).toHaveBeenCalled(); quiet.mockRestore();
     expect(wild.land).toBe('forest-1');
     expect(everything()).toEqual(before);
+  });
+  it.each(['forest-1', 'forest-2'] as const)('moves on from %s to the land with the clearing, and fells its oaks where people built', from => {
+    const { save } = start(from), before = new Set(LANDS[from]().scenery.map(t => t.id)), oak = LANDS['forest-3']().scenery.find(t => t.kind === 'oak' && !before.has(t.id))!;
+    save.addObject({ id: 1, kind: 'crate', x: Math.floor(oak.x), z: Math.floor(oak.z), by: 'Ada' }, now);
+    const { wild } = start('forest-3');
+    expect(wild.land).toBe('forest-3');
+    expect(wild.changes().felled).toContain(oak.id);
+  });
+  it.each(['forest-2', 'forest-3'] as const)('takes the Hollow of %s along to its new place, and leaves what people built', from => {
+    const first = start(from), things = () => new AdventureSave(db).load().things, one = (kind: ThingKind) => things().filter(t => t.kind === kind), stone = one('cairns')[0]!, slabs = one('cairn_slab').length;
+    const near = placesIn(NEAR), there = cairnsSpot(LANDS['forest-4']())!, oak = LANDS['forest-1']().scenery.find(s => s.kind === 'oak' && hollowness(NEAR, s.x, s.z) === 1)!, felled = LANDS[from]().scenery.find(s => s.kind === 'hollowtree')!;
+    first.adventure.thing({ ...stone, state: { ...stone.state, step: 1, moves: '012' } });
+    first.adventure.thing({ id: 7001, kind: 'workbench', x: near.boss.x, z: near.boss.z, state: {} }); first.adventure.thing({ id: 7002, kind: 'workbench', x: oak.x, z: oak.z, state: {} });
+    first.wild.fell(felled.id); first.adventure.bag('ada', 'glowcap', 3);
+    const { wild } = start('forest-4');
+    expect(wild.land).toBe('forest-4');
+    expect(one('cairns')).toHaveLength(1);
+    expect(one('cairns')[0]!.x).toBeCloseTo(there.x, 6); expect(one('cairns')[0]!.z).toBeCloseTo(there.z, 6);
+    expect(one('cairns')[0]!.state).toMatchObject({ step: 1, moves: '012' });
+    expect(one('cairn_slab')).toHaveLength(slabs);
+    for (const slab of one('cairn_slab')) expect(Math.hypot(slab.x - there.x, slab.z - there.z)).toBeLessThan(4);
+    const chests = one('chest').filter(t => t.state.recipe === 'thorn_sword'), chest = placesIn(FAR).chest;
+    expect(chests).toHaveLength(1);
+    expect(Math.hypot(chests[0]!.x - chest.x, chests[0]!.z - chest.z)).toBeLessThan(0.01);
+    const caps = one('pickup').filter(t => t.state.item === 'glowcap');
+    expect(caps.length).toBeGreaterThan(8);
+    for (const cap of caps) expect(hollowness(FAR, cap.x, cap.z)).toBeGreaterThan(0.5);
+    // The forest grows back in the old place, but not where somebody built.
+    for (const id of [7001, 7002]) expect(things().find(t => t.id === id)).toMatchObject(id === 7001 ? { x: near.boss.x, z: near.boss.z } : { x: oak.x, z: oak.z });
+    expect(wild.changes().felled).toContain(oak.id);
+    expect(wild.changes().felled.filter(id => id >= HOLLOW_FIRST)).toEqual([]);
+    expect(db.run('SELECT count FROM adventure_bags')).toMatchObject([{ count: 3 }]);
   });
 });

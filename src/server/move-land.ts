@@ -1,15 +1,39 @@
 // Moves a saved world to newer land. This happens once, when a world starts whose land in lands.ts has changed.
 // Going back to older code doesn't undo it.
+import { beside, cairnsSpot } from '../rules/features/cairns';
+import { HOLLOW_FIRST } from '../rules/hollow';
 import { Land } from '../rules/land';
 import { LANDS, type LandName } from '../rules/lands';
-import { thingInfo } from '../rules/things';
+import type { WorldMap } from '../rules/map';
+import { thingInfo, type Thing } from '../rules/things';
 import type { AdventureSave } from './adventure-save';
 import type { Database, Save } from './save';
 import type { WildSave } from './wild-save';
 
 /** Which land may follow which. The new one has to keep the numbers of every tree, bush and rock that it shares with the old one. */
-const MOVES: { readonly [From in LandName]?: LandName } = { 'forest-1': 'forest-2' };
+const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4'], 'forest-2': ['forest-3', 'forest-4'], 'forest-3': ['forest-4'] };
 const AROUND = 1.2; // tiles kept free of trees and bushes around what people built
+
+/** What belongs to the Hollow itself: the cairn puzzle, the chest that needs the key, and glowcaps that grow there. */
+const ofHollow = ({ kind, state }: Thing) => kind === 'cairns' || kind === 'cairn_slab' || (kind === 'chest' && state.recipe === 'thorn_sword');
+/** Takes that along when the Hollow is somewhere else now, just as far as the Hollow went. Returns whether it is. */
+function moveHollow({ wild: was }: WorldMap, map: WorldMap, wild: WildSave, adventure?: AdventureSave) {
+  const from = was?.hollowAt, to = map.wild?.hollowAt;
+  if (!from || !to || (from.x === to.x && from.z === to.z)) return false;
+  // Trees and plants there grow again. Their numbers may mean others now.
+  for (const id of wild.changes().felled) if (id >= HOLLOW_FIRST) wild.regrow(id);
+  if (!adventure) return true;
+  const land = new Land(map, [], wild.changes()), clear = (x: number, z: number) => wild.clear(land.clear(Math.floor(x), Math.floor(z)));
+  for (const thing of adventure.load().things) {
+    if (ofHollow(thing)) { const x = thing.x - from.x + to.x, z = thing.z - from.z + to.z; adventure.thing({ ...thing, x, z }); clear(x, z); }
+    // These grow at their new spots when the world starts. One that somebody dropped elsewhere stays.
+    else if (thing.kind === 'pickup' && thing.state.item === 'glowcap' && was.hollow!(thing.x, thing.z) > 0) adventure.thingGone(thing.id);
+  }
+  adventure.note('gathering:glowcap', false);
+  const cairns = cairnsSpot(map)!;
+  for (let across = -4; across <= 4; across++) for (let down = -4; down <= 2; down++) { const { x, z } = beside(cairns, across, down); clear(x, z); }
+  return true;
+}
 
 /**
  * Nothing that people made is lost. What they built stays where it is, and new trees and bushes in its way are felled.
@@ -17,14 +41,15 @@ const AROUND = 1.2; // tiles kept free of trees and bushes around what people bu
  */
 export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave) {
   const from = wild.land;
-  if (from === to || MOVES[from] !== to) return;
+  if (from === to || !MOVES[from]?.includes(to)) return;
   try {
     db.together(() => {
-      const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), things = adventure?.load().things ?? [], shared = new Set(before.scenery.map(s => s.id));
+      const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), hollowMoved = moveHollow(before, map, wild, adventure);
+      const things = adventure?.load().things ?? [], shared = new Set(before.scenery.filter(s => !hollowMoved || s.id < HOLLOW_FIRST).map(s => s.id));
       const old = new Land(before, objects, wild.changes());
-      const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup')];
+      const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && !ofHollow(t))];
       for (const s of map.scenery)
-        if (!shared.has(s.id) && (s.kind === 'hollowtree' || s.kind === 'bush') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < s.radius + AROUND)) wild.fell(s.id);
+        if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < s.radius + AROUND)) wild.fell(s.id);
       const land = new Land(map, objects, wild.changes());
       for (const thing of things)
         // What stood close to a tree already stays there. Only what the new land gets in the way of has to go.

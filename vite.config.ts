@@ -43,6 +43,7 @@ const versionFile: Plugin = {
 // It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock.
 // AT says where you begin, such as AT=96,90.
 // DEV=1 also shows what ?dev shows in the game.
+// With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
