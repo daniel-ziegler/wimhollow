@@ -1,7 +1,8 @@
 // What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
-import type { ItemId, Items, RecipeId } from '../rules/items';
+import { NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
+import type { GearNews } from '../rules/features/gear';
 import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
@@ -34,6 +35,8 @@ export class Game {
   you = 0;
   /** Yours. Only in worlds with the prototype's features, like the recipes that the group knows. */
   bag: Readonly<Items> = {};
+  /** What you wear, as the rules last said. */
+  worn: Worn = NOTHING_WORN;
   readonly recipes = new Set<RecipeId>();
 
   /** Where your own steps have taken you, ahead of the server. */
@@ -67,6 +70,7 @@ export class Game {
         this.land = new Land(this.map, m.objects, m.wild);
         for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
         this.bag = m.adventure?.bag ?? {};
+        this.worn = NOTHING_WORN;
         this.recipes.clear();
         for (const recipe of m.adventure?.recipes ?? []) this.recipes.add(recipe);
         this.people.clear();
@@ -104,7 +108,8 @@ export class Game {
       case 'thingGone': this.land.deleteThing(m.id); break;
       case 'bag': this.bag = m.bag; break;
       case 'learned': this.recipes.add(m.recipe); break;
-      case 'refused': case 'say': case 'news': break;
+      case 'news': if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; } break;
+      case 'refused': case 'say': break;
     }
   }
 
