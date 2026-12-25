@@ -10,7 +10,7 @@ import { LOOKS } from './looks.js';
 import { HIGH, HIGH_GLSL, makeRock } from './rocks.js';
 import { SCENES } from './scenes.js';
 import { recolor, splash, stream, surface, TIME } from './water.js';
-import { bridge, log } from './props.js';
+import { bridge, log, pads } from './props.js';
 import { play } from './play.js';
 
 // Without ?scene this is the world to walk in, where the water flows.
@@ -42,13 +42,23 @@ Object.assign(forest.paint.values, HIGH); if (!forest.paint.values.uToSun) fores
 const SLOPE = `${HIGH_GLSL}
 float leaning(vec2 p) { float e = .16; vec3 n = normalize(vec3(high(p - vec2(e, 0.)) - high(p + vec2(e, 0.)), 2.*e, high(p - vec2(0., e)) - high(p + vec2(0., e)))); return dot(n, vec3(-.52, .86, .5)) + (ns(p*2.3) - .5)*.14; }
 float steepness(vec2 p) { float e = .1; return length(vec2(high(p - vec2(e, 0.)) - high(p + vec2(e, 0.)), high(p - vec2(0., e)) - high(p + vec2(0., e))))/(2.*e); }
-vec3 sloping(vec2 p) { float d = leaning(p); return d < .62 ? vec3(.66, .8, .9) : d < .76 ? vec3(.82, .91, .95) : d > .985 ? vec3(1.08, 1.05, .98) : vec3(1.); }`;
+vec3 sloping(vec2 p) { float d = leaning(p); return d < .62 ? vec3(.66, .8, .9) : d < .76 ? vec3(.82, .91, .95) : d > .985 ? vec3(1.08, 1.05, .98) : vec3(1.); }
+// A cliff of earth: worn into folds with a lit and a shaded side, dark under the overhanging grass and at its foot.
+vec3 cliff(vec3 c, vec2 p, float h) { float e = .12; vec2 up = vec2(high(p + vec2(e, 0.)) - high(p - vec2(e, 0.)), high(p + vec2(0., e)) - high(p - vec2(0., e))); up /= length(up) + 1e-4;
+  float x = dot(p, vec2(.743, -.669)), wavy = x + (ns(vec2(x*.9, h*1.6)) - .5)*.8, fine = (ns(vec2(x*5., h*4.)) - .5);
+  float fold = ns(vec2(wavy*1.7 + .22, h*.5)) - ns(vec2(wavy*1.7 - .22, h*.5 + .08)), groove = ns(vec2(wavy*3.8 + .22, h*1.1 + 9.)) - ns(vec2(wavy*3.8 - .22, h*1.1 + 9.1)), light = fold*1.15 + groove*.34 + fine*.12;
+  vec3 dark = vec3(.56, .55, .68), dim = vec3(.76, .75, .84), warm = vec3(1.2, 1.17, 1.07), bright = vec3(1.44, 1.36, 1.16);
+  vec3 tone = light > .29 ? bright : light > .1 ? warm : light > -.1 ? vec3(1.) : light > -.27 ? dim : dark;
+  float over_ = high(p + up*.42) - h, foot = h - high(p - up*.42), rag = fine*.16 + (ns(vec2(x*2.3, 4.)) - .5)*.2;
+  if (over_ < .42 + rag) tone = min(tone, dim); if (over_ < .25 + rag*.8) tone = dark;
+  if (foot < .3 + rag) tone = min(tone, dim*.98); if (foot < .14 + rag*.7) tone = dark*.95;
+  return c*tone; }`;
 // Bare earth on a steep bank, or bare rock.
 const EARTH = scene.earth ? scene.earth.map(c => { const { r, g, b } = new THREE.Color(c); return `vec3(${[r, g, b].map(n => n.toFixed(4))})`; }) : ['vec3(.235, .135, .105)', 'vec3(.29, .175, .125)'];
 const { ground: turf, plants } = forest.paint, swap = (m, which, a, b) => { if (!m[which].includes(a)) throw new Error('missing ' + a); m[which] = m[which].replace(a, b); };
 swap(turf, 'vertexShader', 'out vec3 vAt;', `out vec3 vAt; ${HIGH_GLSL}`); swap(turf, 'vertexShader', 'vAt = w.xyz;', 'w.y += high(w.xz); vAt = w.xyz;');
 swap(turf, 'fragmentShader', 'in vec3 vAt;', `in vec3 vAt; ${SLOPE}`); swap(turf, 'fragmentShader', 'o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }', `float bank = steepness(p) + (ns(p*2.) - .5)*.45 + stroke*.12; vec3 slope = sloping(p);
-        if (bank > 1.6) { float layer = vAt.y*4.2 + (ns(q*vec2(1.1, .5)) - .5)*1.6, row = fract(layer) + 2.*step(ns(q*vec2(1.7, 4.)), .82), own = hash(vec2(floor(layer), 3.)); vec3 earth = mix(${EARTH[0]}, ${EARTH[1]}, step(.5, ns(q*vec2(1.4, 2.6) + 7.))); earth = mix(earth, earth*.72, step(row, .16)); earth = mix(earth, earth*.6, step(bank, 1.78)); c = earth; slope = max(slope, vec3(.8)); }
+        if (bank > 1.6) { float layer = vAt.y*4.2 + (ns(q*vec2(1.1, .5)) - .5)*1.6, row = fract(layer) + 2.*step(ns(q*vec2(1.7, 4.)), .82), own = hash(vec2(floor(layer), 3.)); vec3 earth = mix(${EARTH[0]}, ${EARTH[1]}, step(.5, ns(q*vec2(1.4, 2.6) + 7.))); earth = mix(earth, earth*.72, step(row, .16)); earth = mix(earth, earth*.6, step(bank, 1.78)); c = cliff(earth, p, vAt.y); slope = max(slope, vec3(.74, .76, .82)); }
         o = shown(inMist(inLight(lit(c*slope, s), k), mist), 1.); }`);
 swap(plants, 'vertexShader', 'in vec4 aPlant;', `in vec4 aPlant; ${SLOPE}`); swap(plants, 'vertexShader', 'int k = int(aPlant.z)/4', 'float base = high(at.xz); at.y = base; int k = int(aPlant.z)/4'); swap(plants, 'vertexShader', 'vPetal = uPetal[k*3 + petal];', 'vPetal = uPetal[k*3 + petal]; if (k == 0) vLeaf *= sloping(at.xz);'); swap(plants, 'vertexShader', 'at.y = .01;', 'at.y = base + .012; w.y = at.y;');
 swap(plants, 'vertexShader', 'if (lying) gl_Position.z =', 'if (aPlant.w < .5) gl_Position = vec4(3., 3., 3., 1.); else if (lying) gl_Position.z =');
@@ -90,8 +100,9 @@ forest.plant = chunk => { plant(chunk); const { data } = chunk.bed, free = [];
     // Few flowers, in small drifts away from the falls, so that the water stands clear.
     const drift = noise(x * .35, z * .35, 77) > .6 && name !== 'lupin' && name !== 'foxglove' && shore(x, z) > 1.3 && body > 1.7 && v > -1.5 && v < 11;
     if (kind && (name === 'reed' || name === 'fern' || name === 'broad' ? true : !drift)) data[i + 2] = 0; if (!(data[i + 2] >> 2)) free.push(i); }
-  scene.plants.forEach(([name, u, v, color = 0], n) => { const p = at(u, v); if (Math.floor(p.x / 8) !== chunk.cx || Math.floor(p.z / 8) !== chunk.cz) return; const i = free.splice(Math.floor(free.length / 2), 1)[0]; if (i === undefined) return; data.set([(p.x / 8 - chunk.cx) * 65535, (p.z / 8 - chunk.cz) * 65535, kinds[name] * 4 + color, 9000 + chance(n, 5, 6) * 50000], i); }); };
+  scene.plants.forEach(([name, u, v, color = 0], n) => { if (name === 'pad') return; const p = at(u, v); if (Math.floor(p.x / 8) !== chunk.cx || Math.floor(p.z / 8) !== chunk.cz) return; const i = free.splice(Math.floor(free.length / 2), 1)[0]; if (i === undefined) return; data.set([(p.x / 8 - chunk.cx) * 65535, (p.z / 8 - chunk.cz) * 65535, kinds[name] * 4 + color, 9000 + chance(n, 5, 6) * 50000], i); }); };
 forest.furnished();
+extras.add(pads(scene.plants.filter(p => p[0] === 'pad').map(([, u, v], i) => ({ ...at(u, v), wide: .29 + .11 * chance(i, 2, 9), turn: chance(i, 3, 9) * 6.28, own: chance(i, 4, 9) }))));
 
 const walking = playing && play({ view, forest, land, scene, at, un, ground, running, steep, rocks, SIZE, me: at(...scene.begin) });
 if (!walking) {

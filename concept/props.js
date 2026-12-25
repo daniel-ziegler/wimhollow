@@ -1,8 +1,10 @@
-// Wood for the river gorge: an arched footbridge, a fallen tree and driftwood.
+// Wood for the river gorge: an arched footbridge, a fallen tree and driftwood. And lily pads for every pond.
 import * as THREE from 'three';
-import { inkFill, inkLine, marks, shadow, SOLID } from '../src/client/view/ink';
+import { INK_VALUES, inkFill, inkLine, marks, shadow, SOLID } from '../src/client/view/ink';
 import { block, fine, join, part, put } from '../src/client/view/shapes';
+import { GRAIN_GLSL } from '../src/client/view/sky';
 import { chance } from '../src/rules/forest';
+import { COLOR, HEAD, TIME } from './water.js';
 
 const fill = inkFill(marks(SOLID)), line = inkLine(marks(SOLID));
 const show = parts => { const shape = fine(join(parts)), group = new THREE.Group(); for (const paint of [fill, line, shadow]) { const mesh = new THREE.Mesh(shape, paint); mesh.frustumCulled = false; group.add(mesh); } return group; };
@@ -26,4 +28,31 @@ export function log(a, b, r, { color = 0xcdb796, end = 0xe2cfa8, seed = 1, stubs
   parts.push(part(geo, color), part(new THREE.CylinderGeometry(r * .5, r * .5, .02, 10), end, Math.sin(seed) * r * .5, -long / 2 - .008, Math.cos(seed) * r * .3));
   for (let i = 0; i < stubs; i++) { const k = .25 + .6 * (i + chance(i, seed, 5)) / stubs, a_ = chance(i, seed, 6) * 6.28, l = r * (2 + 3 * chance(i, seed, 7)); parts.push(put(part(new THREE.CylinderGeometry(r * .16, r * .32, l, 7), color), [Math.cos(a_) * (r + l * .3), (k - .5) * long, Math.sin(a_) * (r + l * .3)], [Math.sin(a_) * .9, 0, -Math.cos(a_) * .9])); }
   const group = show(parts); group.quaternion.copy(q); group.position.copy(A).add(B).multiplyScalar(.5); return group;
+}
+
+/** Lily pads: every part between two veins is a shallow fold with a lit and a shaded half. The rim turns up, and each pad throws a shadow on the water. */
+export function pads(list) {
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  const all = [1, 0].flatMap(shadow => list.map(p => [p.x, p.z, p.wide, p.turn, p.own, shadow])); g.instanceCount = all.length;
+  g.setAttribute('aPad', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap(a => a.slice(0, 4))), 4)); g.setAttribute('aOwn', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap(a => a.slice(4))), 2));
+  const paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLOR, uTime: TIME }, transparent: true, depthWrite: false,
+    vertexShader: `in vec4 aPad; in vec2 aOwn; uniform float uTime; out vec2 vIn; out vec3 vAt; flat out vec3 vOwn; void main() { vIn = position.xz*1.08; vOwn = vec3(aPad.w + .05*sin(uTime*.6 + aOwn.x*9.), aOwn);
+      vec2 drift = vec2(sin(uTime*.5 + aOwn.x*20.), cos(uTime*.43 + aOwn.x*31.))*.012; vAt = vec3(aPad.x + drift.x, .03, aPad.y + drift.y) + vec3(vIn.x, 0., vIn.y)*aPad.z; if (aOwn.y > .5) vAt += vec3(.075, -.012, .012); gl_Position = projectionMatrix*viewMatrix*vec4(vAt, 1.); }`,
+    fragmentShader: `${GRAIN_GLSL}${HEAD} in vec2 vIn; in vec3 vAt; flat in vec3 vOwn; out vec4 o;
+void main() { float r = length(vIn), a = mod(atan(vIn.y, vIn.x) - vOwn.x + 9.4248, 6.2832), notch = min(a, 6.2832 - a), rim = .97 + .018*sin(a*5. + vOwn.y*30.) + .012*sin(a*11.), cut = (notch - .2)*r - .015;
+  float inside = min(rim - r, cut), soft = fwidth(r)*.8 + 1e-4, shape = smoothstep(-soft, soft, inside); if (shape < .01) discard;
+  if (vOwn.z > .5) { o = vec4(screen(inMist(inLight(uDeep*.55, lightOn(vAt)), mistOn(vAt))), .5*shape); return; }
+  const float VEINS = 9.; float k = (a - .2)/(6.2832 - .4)*VEINS, f = fract(k), near = min(f, 1. - f)*r*(5.88/VEINS);
+  vec2 sun2 = normalize(vec2(-.52, -.12)), way = vIn/max(r, .01); float facing = dot(way, sun2);
+  vec3 leaf = mix(vec3(.105, .345, .1), vec3(.16, .43, .1), step(.5, vOwn.y)), dark = leaf*vec3(.68, .77, .9), deep = leaf*vec3(.42, .54, .78), light = leaf*vec3(1.36, 1.2, 1.08);
+  // Which way each half of a fold leans.
+  float side = f < .5 ? 1. : -1., lean = dot(vec2(-way.y, way.x), sun2)*side + (ns(vIn*3. + vOwn.y*40.) - .5)*.5; vec3 c = lean > .42 ? light : lean > -.28 ? leaf : dark;
+  // It dips toward the middle, and the far side of the dip catches the light.
+  float dip = r + (ns(vIn*5. + 7.) - .5)*.12; if (dip < .34) c = facing > .1 ? deep : dark; if (dip < .12) c = deep;
+  // The rim turns up: lit outside on the sun's side, and shaded within on the other.
+  float edge = rim - r + (ns(vec2(a*3., 2.)) - .5)*.05; if (edge < .15) c = facing > .25 ? light*1.12 : facing < -.25 ? dark : c; if (edge < .06 && facing < .2) c = light;
+  c = mix(c, light*1.12, (1. - over(near, .014*(1.25 - r)))*step(.08, r)*step(r, .88)*step(.25, k)*step(k, VEINS - .25));
+  c = mix(c, deep*.8, 1. - over(inside, .028));
+  vec3 lit = mix(vec3(.62, .77, .88), vec3(1.05), sun(vAt.xz)); o = vec4(screen(inMist(inLight(c*lit, lightOn(vAt)), mistOn(vAt))), shape); }` });
+  const mesh = new THREE.Mesh(g, paint); mesh.frustumCulled = false; mesh.renderOrder = -.4; return mesh;
 }

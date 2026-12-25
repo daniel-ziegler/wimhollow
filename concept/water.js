@@ -12,7 +12,8 @@ export const TIME = { value: 3.2 };
 const COLORS = { uPale: { value: 0 }, uShallow: col(w.shallow), uMiddle: col(w.middle), uDeep: col(w.deep), uGlint: col(w.glint), uWhite: col(0xf2fbf2) };
 /** Other colors for all flowing water and foam. */
 export const recolor = (c, white = 0) => { COLORS.uPale.value = white; COLORS.uShallow.value.set(c.shallow); COLORS.uMiddle.value.set(c.middle); COLORS.uDeep.value.set(c.deep); COLORS.uGlint.value.set(c.glint); };
-const HEAD = `precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uShallow, uMiddle, uDeep, uGlint, uWhite; uniform float uTime, uPale;${SKY_GLSL}
+export const COLOR = COLORS;
+export const HEAD = `precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uShallow, uMiddle, uDeep, uGlint, uWhite; uniform float uTime, uPale;${SKY_GLSL}
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
