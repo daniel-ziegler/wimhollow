@@ -127,7 +127,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The Fire Pendant's fireball | `fireball.ts` | `fireball.ts` | `fireball.ts` |
 | The ending, once the Wartlock is beaten | `ending.ts` | | `ending.ts` |
 | The stone ruin near the start, with a tablet to read | `ruin.ts` | `ruin.ts`, shapes in `client/view/ruin/` | `ruin.ts` |
-| The goals at the top right, for whoever has read the tablet | `goals.ts` | | `goals.ts` |
+| The goals at the top right, for whoever has read the tablet. The first time, the words fly there from the stone (`client/ui/goal-words.ts`, `SHOW=goals AT=56.3,62.4 npm run try` to see it at every reading) | `goals.ts` | | `goals.ts` |
 | The small map, and arrows to friends who are close | `map.ts` | | `map.ts`, its picture of the land in `map-picture.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Thistlehogs, which are friendly and can be petted | `hogs.ts` | `hogs.ts` | `hogs.ts` |

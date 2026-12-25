@@ -46,6 +46,7 @@ const versionFile: Plugin = {
 // SHOW=worn begins with a sword, boots and the wand.
 // SHOW=uses begins with one of everything that E can use.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
+// SHOW=goals sends the tablet's words to the list of goals every time you read it. With AT=56.3,62.4 you begin next to it.
 // AT says where you begin, such as AT=140,116.
 // DEV=1 also shows what ?dev shows in the game.
 // With DEV=1, TIME=night keeps that time of day.

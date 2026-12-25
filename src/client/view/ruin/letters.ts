@@ -28,6 +28,13 @@ const LETTERS: { readonly [letter: string]: readonly [wide: number, outline: str
   'z': [432, 'M435 202Q418 139 418 94Q418 50 431 -7L419 -15Q234 33 75 33Q38 18 3 -16L-15 0Q15 31 80 108L270 341L214 344Q153 346 120 346Q86 346 71 345Q49 323 33 294L13 306Q48 381 55 498L69 505Q93 493 125 488Q157 483 261 475L375 466Q409 481 435 505L453 489Q417 455 377 396L217 163L219 159Q235 166 248 169Q309 169 385 149Q403 176 414 208Z'],
 };
 
+/** The same letters as SVG paths, 1000 units to an em, with y going up: how wide the line is, and where each letter begins. */
+export function outlines(text: string) {
+  let wide = 0;
+  const glyphs = [...text].flatMap(c => { const glyph = LETTERS[c]; if (!glyph) throw new Error(`The tablet has no letter ${c}`); const x = wide; wide += glyph[0]; return glyph[1] ? [{ x, path: glyph[1] }] : []; });
+  return { wide, glyphs };
+}
+
 /** A line of text around x = 0, standing on y = 0. `size` is an em. */
 export function letters(text: string, size: number): THREE.Shape[] {
   const line = new THREE.ShapePath(), glyphs = [...text].map(c => { const glyph = LETTERS[c]; if (!glyph) throw new Error(`The tablet has no letter ${c}`); return glyph; });
