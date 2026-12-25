@@ -54,7 +54,7 @@ export const bag: StartScreen = app => {
   let open = false, page: 'items' | 'recipes' = 'items', group: Group = 'plants', shown: RecipeId | null = null, note = '';
   /** Tapped, and waiting for a tap on a slot. from is its slot if it came from the bar. */
   let picked: { item: ItemId; from: number | null } | null = null;
-  let drag: { item: ItemId; from: number | null; id: number; x: number; y: number; moving: boolean } | null = null;
+  let drag: { item: ItemId; from: number | null; id: number; x: number; y: number; /** How big its picture is where it comes from, in pixels. */ wide: number; moving: boolean } | null = null;
   /** Whether the new recipes were on screen since the bag opened, and whether it is opening on them right now. */
   let looked = false, arriving = false;
   let touch = matchMedia('(pointer: coarse)').matches, swallow = false;
@@ -253,10 +253,10 @@ export const bag: StartScreen = app => {
   // Dragging, for a mouse and a finger alike: in the open bag, and out of the bar into the world.
   const press = (e: PointerEvent) => {
     touch = e.pointerType !== 'mouse'; swallow = false;
-    const data = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot]')?.dataset;
+    const place = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot]'), data = place?.dataset;
     if (!data || e.button !== 0 || drag) return;
     const from = data.slot ? Number(data.slot) : null, item = from === null ? data.item : bar[from];
-    if (isItemId(item)) drag = { item, from, id: e.pointerId, x: e.clientX, y: e.clientY, moving: false };
+    if (isItemId(item)) drag = { item, from, id: e.pointerId, x: e.clientX, y: e.clientY, wide: place?.querySelector(':scope > :is(img, .no-picture)')?.getBoundingClientRect().width ?? 48, moving: false };
   };
   pack.addEventListener('pointerdown', press); hotbar.addEventListener('pointerdown', press);
   const slotAt = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(open ? '#bag :is([data-slot], [data-wear])' : '#hotbar [data-slot]') ?? null;
@@ -271,6 +271,7 @@ export const bag: StartScreen = app => {
       drag.moving = true;
       const some = open ? 0 : count(drag.item);
       ghost.innerHTML = `${picture(drag.item)}${some > 1 ? `<b class="count">${some}</b>` : ''}${some ? '<em>Drop</em>' : ''}`; ghost.hidden = false;
+      ghost.style.setProperty('--wide', `${drag.wide}px`);
       document.body.classList.add('dragging');
     }
     ghost.style.translate = `${e.clientX}px ${e.clientY}px`;

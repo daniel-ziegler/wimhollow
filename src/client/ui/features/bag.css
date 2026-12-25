@@ -109,7 +109,7 @@
 #bag aside li.enough :is(b, i) { color: #2f6b3c; }
 #bag aside p { margin-top: calc(12 * var(--p)); font-size: max(21 * var(--p), .78rem); color: #7a5130; }
 #bag aside button { width: 100%; margin-top: .6rem; min-height: 2.75rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--gold); font: 600 1rem/1 Fredoka, sans-serif; pointer-events: auto; }
-#dragged { position: fixed; z-index: 3; left: 0; top: 0; width: calc(120 * var(--p)); height: calc(120 * var(--p)); margin: calc(-60 * var(--p)) 0 0 calc(-60 * var(--p)); pointer-events: none; filter: drop-shadow(0 calc(8 * var(--p)) 0 rgb(29 24 48 / .4)); }
+#dragged { position: fixed; z-index: 3; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; filter: drop-shadow(0 calc(8 * var(--p)) 0 rgb(29 24 48 / .4)); }
 .dragging, .dragging * { cursor: grabbing !important; }
 /* Over the world it says what letting go does. */
 #dragged em { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; padding: .1rem .6rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--paper); color: var(--ink); font: 600 .85rem/1.2 Fredoka, sans-serif; opacity: 0; transition: opacity .12s; }
