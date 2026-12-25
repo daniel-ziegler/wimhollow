@@ -1,0 +1,279 @@
+// The Wartlock: a toad living like a hermit crab in a shell that is also its wizard hat. It leans on its staff to stand.
+import * as THREE from 'three';
+import { TOAD, type ToadAct } from '../../../rules/features/toad';
+import { Batch, HIDDEN, inkFlash, inkGhost, inkHalo, PERSON, SOLID } from '../ink';
+import { COLORS, INK } from '../palette';
+import { bare, boulder, join, leaf, part, put } from '../shapes';
+
+const { plums, corals, teals, golds, woods, leaves, stones } = COLORS;
+type P = readonly [number, number, number];
+const v = (p: P) => new THREE.Vector3(...p);
+const ball = (r = 1, a = 20, b = 14) => new THREE.SphereGeometry(r, a, b);
+const blob = (at: P, size: P, color: number, turn: P = [0, 0, 0]) => part(put(ball(), at, turn, size), color);
+/** A round bar between two points. */
+const bar = (a: P, b: P, from: number, to: number, color: number, sides = 9) => {
+  const way = v(b).sub(v(a)), shape = new THREE.CylinderGeometry(to, from, way.length(), sides);
+  shape.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize()));
+  return part(shape, color, ...v(a).addScaledVector(way, 0.5).toArray());
+};
+/** A tube through points, as thick as `thick` says along the way. */
+function tube(points: readonly P[], thick: (t: number) => number, color: number, rows = 24, sides = 9) {
+  const curve = new THREE.CatmullRomCurve3(points.map(v)), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
+  for (let row = 0; row <= rows; row++) {
+    const mid = curve.getPointAt(row / rows), r = thick(row / rows);
+    for (let i = row * (sides + 1); i < (row + 1) * (sides + 1); i++) at.setXYZ(i, mid.x + (at.getX(i) - mid.x) * r, mid.y + (at.getY(i) - mid.y) * r, mid.z + (at.getZ(i) - mid.z) * r);
+  }
+  return part(shape, color);
+}
+
+/** Moves and turns something already painted, with its ink line. */
+function shift(shape: THREE.BufferGeometry, to: THREE.Vector3, turn: THREE.Quaternion) {
+  const out = shape.getAttribute('aOut'), d = new THREE.Vector3();
+  for (let i = 0; i < out.count; i++) { d.fromBufferAttribute(out, i).applyQuaternion(turn); out.setXYZ(i, d.x, d.y, d.z); }
+  return shape.applyQuaternion(turn).translate(to.x, to.y, to.z);
+}
+
+// ---- the shell ----
+const SPINE = new THREE.CatmullRomCurve3([[0, 0.92, 0.1], [0, 1.4, -0.32], [0.03, 1.98, -0.62], [0.09, 2.5, -0.86], [0.2, 2.86, -1.2], [0.34, 2.84, -1.56], [0.4, 2.58, -1.66]].map(p => v(p as unknown as P)));
+const TURNS = 4.1;
+/** A point on the shell: t goes from the brim to the tip, a around it, starting on top. */
+function onShell(t: number, a: number, out = 0): { at: THREE.Vector3; facing: THREE.Vector3 } {
+  const mid = SPINE.getPoint(t), along = SPINE.getTangent(t), side = new THREE.Vector3(1, 0, 0).addScaledVector(along, -along.x).normalize(), up = new THREE.Vector3().crossVectors(side, along).negate();
+  const facing = side.multiplyScalar(Math.sin(a)).addScaledVector(up, -Math.cos(a));
+  const coil = (((t * TURNS * (1.25 - t * 0.25) - a / 6.2832) % 1) + 1) % 1; // where it is between two grooves
+  const r = (0.06 + 1.06 * (1 - t) ** 1.12) * (0.86 + 0.2 * Math.sqrt(Math.sin(Math.PI * coil)));
+  return { at: mid.addScaledVector(facing, r + out), facing };
+}
+function shell() {
+  const rows = 110, sides = 36, at: number[] = [], index: number[] = [], parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i <= rows; i++) for (let k = 0; k < sides; k++) at.push(...onShell(i / rows, (k / sides) * 6.2832).at.toArray());
+  for (let i = 0; i < rows; i++) for (let k = 0; k < sides; k++) { const a = i * sides + k, b = i * sides + ((k + 1) % sides); index.push(a, b, a + sides, b, b + sides, a + sides); }
+  const body = new THREE.BufferGeometry();
+  body.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); body.setIndex(index);
+  parts.push(part(body, teals[1]));
+  // A dark line in the groove, which winds all the way up.
+  const groove: P[] = [];
+  for (let a = 0.35 * 6.2832; a < TURNS * 6.2832; a += 0.22) {
+    let low = 0, high = 1; // the t where the coil number reaches this turn
+    for (let n = 0; n < 24; n++) { const t = (low + high) / 2; if (t * TURNS * (1.25 - t * 0.25) < a / 6.2832) low = t; else high = t; }
+    if (low < 0.93) groove.push(onShell(low, a, 0.012).at.toArray());
+  }
+  parts.push(bare(tube(groove, t => 0.026 * (1 - t * 0.6), teals[0], 260, 5)));
+  // The brim, like a hat's.
+  const mouth = SPINE.getPoint(0), way = SPINE.getTangent(0), brim = new THREE.TorusGeometry(1.06, 0.13, 10, 44);
+  brim.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), way));
+  parts.push(part(brim, teals[2], ...mouth.toArray()));
+  const inside = new THREE.CircleGeometry(1.0, 30).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), way));
+  parts.push(bare(part(inside, 0x1b3550, ...mouth.clone().addScaledVector(way, 0.05).toArray())));
+
+  const mark = (outline: THREE.Shape, t: number, a: number, size: number, turn: number) => {
+    const { at: spot, facing } = onShell(t, a, 0.004), flat = new THREE.ExtrudeGeometry(outline, { depth: 0.05, bevelEnabled: false, curveSegments: 10 });
+    flat.scale(size, size, 1).rotateZ(turn).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), facing));
+    parts.push(part(flat, golds[2], ...spot.toArray()));
+  };
+  const star = (points: number, deep: number) => new THREE.Shape(Array.from({ length: points * 2 }, (_, i) => { const r = i % 2 ? deep : 1, a = (i / points) * Math.PI; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); }));
+  const moon = new THREE.Shape(); moon.absarc(0, 0, 1, 0.7, 5.6, false); moon.absarc(0.42, 0, 0.78, 5.35, 0.95, true);
+  const four = star(4, 0.36), five = star(5, 0.45);
+  ([[four, 0.12, 0.75, 0.2, 0.2], [five, 0.1, 5.75, 0.16, 0.3], [moon, 0.25, 0.25, 0.18, 0.4], [five, 0.13, 1.75, 0.16, 0], [four, 0.3, 1.2, 0.15, 0.5], [moon, 0.13, 4.6, 0.19, 2.6], [four, 0.31, 5.3, 0.16, 0], [five, 0.42, 0.7, 0.11, 0.4],
+    [four, 0.46, 1.9, 0.11, 0], [five, 0.46, 5.9, 0.1, 0.2], [four, 0.27, 2.4, 0.14, 0.3], [moon, 0.4, 4.4, 0.12, 1], [four, 0.6, 0.9, 0.08, 0], [five, 0.62, 5.4, 0.07, 0], [five, 0.25, 3.6, 0.15, 0]] as [THREE.Shape, number, number, number, number][]).forEach(m => mark(...m));
+
+  const grow = (shapes: THREE.BufferGeometry[], t: number, a: number) => {
+    const { at: spot, facing } = onShell(t, a, -0.05), up = facing.clone().add(new THREE.Vector3(0, 0.9, 0)).normalize();
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+    parts.push(...shapes.map(s => shift(s, spot, turn)));
+  };
+  const toadstool = (s: number) => [
+    part(new THREE.CylinderGeometry(0.05 * s, 0.075 * s, 0.26 * s, 9), stones[4], 0, 0.13 * s), part(put(new THREE.SphereGeometry(1, 18, 9, 0, 6.2832, 0, 1.7), [0, 0.22 * s, 0], [0, 0, 0], [0.21 * s, 0.17 * s, 0.21 * s]), corals[2]),
+    ...[[0, 0], [0.8, 0.62], [2.6, 0.68], [4.4, 0.62], [5.6, 0.72]].map(([a, d]) => bare(blob([Math.sin(a!) * 0.21 * s * d!, (0.22 + 0.17 * Math.sqrt(1 - d! * d!)) * s, Math.cos(a!) * 0.21 * s * d!], [0.036 * s, 0.022 * s, 0.036 * s], golds[3]))),
+  ];
+  grow(toadstool(1.35), 0.2, 1.15); grow(toadstool(0.8), 0.13, 1.42); grow(toadstool(1.15), 0.24, 5.2); grow(toadstool(0.75), 0.33, 5.0); grow(toadstool(0.8), 0.55, 0.15);
+  const moss = (s: number, seed: number) => [part(boulder(0.2 * s, seed).scale(1.3, 0.45, 1), leaves[2]), part(boulder(0.13 * s, seed + 3).scale(1.2, 0.5, 1), leaves[3], 0.13 * s, 0.05 * s, 0.06 * s)];
+  grow(moss(1.2, 2), 0.17, 0.98); grow(moss(1, 5), 0.27, 5.4); grow(moss(1.1, 9), 0.08, 2.1); grow(moss(0.9, 4), 0.4, 0.1);
+  return join(parts);
+}
+
+// ---- the toad ----
+const HEAD: P = [0, 1.02, 0.52], WIDE: P = [0.94, 0.62, 0.78];
+/** A point on the front of the head, from -1 to 1 across and up. */
+const face = (x: number, y: number, out = 0): P => [HEAD[0] + x * WIDE[0] * (1 + out), HEAD[1] + y * WIDE[1] * (1 + out), HEAD[2] + Math.sqrt(Math.max(0, 1 - x * x - y * y)) * WIDE[2] * (1 + out)];
+function head() {
+  const warts = [[-0.45, 0.62, 0.07], [0.1, 0.8, 0.06], [0.35, 0.72, 0.08], [-0.15, 0.62, 0.05], [0.86, 0.2, 0.08], [-0.86, 0.22, 0.08], [0.78, 0.42, 0.055], [-0.78, 0.45, 0.06], [0.93, 0.02, 0.05], [-0.93, 0, 0.055], [0.16, 0.5, 0.045]] as const;
+  return join([
+    blob(HEAD, WIDE, plums[2]), blob([0, 0.62, -0.18], [0.8, 0.58, 0.78], plums[1]),
+    ...warts.map(([x, y, r]) => blob(face(x, y), [r, r * 0.8, r], plums[3])),
+    ...[-1, 1].map(s => blob(face(s * 0.13, 0.3), [0.035, 0.028, 0.03], plums[0])).map(bare),
+    ...[-1, 1].flatMap(s => [
+      blob([s * 0.47, 1.5, 0.82], [0.33, 0.31, 0.3], plums[2]),
+      blob([s * 0.49, 1.5, 0.93], [0.265, 0.255, 0.25], golds[1]),
+      bare(blob([s * 0.49, 1.545, 1.085], [0.165, 0.12, 0.118], INK, [-0.35, 0, 0])), bare(blob([s * 0.49 - 0.07, 1.625, 1.15], [0.05, 0.045, 0.04], 0xffffff)),
+      // Heavy brows, low in the middle.
+      part(put(new THREE.CapsuleGeometry(0.075, 0.42, 5, 12).rotateZ(Math.PI / 2), [s * 0.46, 1.755, 0.93], [0.15, s * 0.28, s * 0.36], [1, 1, 1.15]), plums[0]),
+    ]),
+  ]);
+}
+/** The pale lower lip and throat, which drop when the mouth opens. Turns around the corners of the mouth. */
+const JAW: P = [0, 0.95, 0.25];
+const jaw = () => join([
+  blob([0, 0.79 - JAW[1], 0.6 - JAW[2]], [0.93, 0.42, 0.8], 0xcdb0bd), blob([0, 0.55 - JAW[1], 0.42 - JAW[2]], [0.68, 0.3, 0.62], 0xe2cbc9),
+  tube(Array.from({ length: 13 }, (_, i): P => { const x = -0.94 + i * 0.1567; return [x * 0.95, 0.075 - x * x * 0.2, 0.31 + Math.sqrt(1 - x * x * 0.97) * 0.79]; }), t => 0.034 * (0.6 + 0.4 * Math.sin(t * Math.PI)), plums[0], 30, 7),
+  ...[[-0.5, -0.2], [0.42, -0.24], [0.62, -0.12]].map(([x, y]) => bare(blob([x! * 0.9, -0.17 + y! * 0.4, 0.33 + Math.sqrt(1 - x! * x! - y! * y!) * 0.78], [0.05, 0.04, 0.03], 0xb591aa))),
+]);
+const mouthInside = () => bare(blob([0, 0.9, 0.62], [0.8, 0.2, 0.66], 0x5f2848));
+
+/** One leg out to the side, from the hip at 0,0,0. */
+const LEGS: readonly { hip: P; knee: P; foot: P }[] = [[0.46, 0.72, 0.25], [0.02, 0.98, 0.0], [-0.42, 0.9, -0.42]].map(([z, wide, back]) => ({ hip: [0.62, 0.62, z!], knee: [wide!, 0.3, back! * 0.5], foot: [wide! + 0.24, -0.62, back!] }));
+const leg = (s: number, { knee, foot }: (typeof LEGS)[number]) => {
+  const k: P = [knee[0] * s * 0.8, knee[1], knee[2]], f: P = [foot[0] * s * 0.8, foot[1], foot[2]], mid = v(k).lerp(v(f), 0.52).toArray() as unknown as P;
+  return join([bar([0, 0, 0], k, 0.12, 0.15, corals[1]), blob(k, [0.155, 0.15, 0.155], corals[2]), bar(k, mid, 0.13, 0.11, corals[2]), blob(mid, [0.115, 0.1, 0.115], corals[1]), bar(mid, f, 0.105, 0.012, corals[3])]);
+};
+
+// ---- its arms. Each turns around its shoulder. ----
+const STAFF_ARM: P = [-0.72, 0.98, 0.72], CLAW_ARM: P = [0.72, 0.92, 0.7], WRIST: P = [0.42, -0.42, 0.62];
+const GRIP: P = [-0.58, 0.34, 0.5];
+const FLAME: P = [GRIP[0] - 0.02, 1.62, GRIP[2]];
+function staff() {
+  const [x, , z] = GRIP, bottom = -STAFF_ARM[1], fingers = [0, 1, 2].map(i => blob([x + 0.05, GRIP[1] + 0.12 - i * 0.12, z + 0.1], [0.13, 0.068, 0.075], plums[2], [0, 0.5, 0.1]));
+  return join([
+    tube([[x, bottom, z], [x + 0.05, bottom + 0.6, z], [x - 0.04, GRIP[1], z], [x + 0.05, 0.95, z], [x + 0.02, 1.2, z]], t => 0.085 + 0.02 * Math.sin(t * 17) + t * 0.025, woods[1], 30),
+    tube([[x + 0.02, 1.14, z], [x - 0.3, 1.36, z], [x - 0.36, 1.72, z], [x - 0.1, 2.04, z], [x + 0.24, 1.98, z], [x + 0.27, 1.74, z]], t => 0.12 - 0.085 * t, woods[2], 34),
+    tube([[x + 0.03, 1.12, z], [x + 0.26, 1.28, z], [x + 0.35, 1.46, z]], t => 0.1 - 0.08 * t, woods[2], 14),
+    tube([[x - 0.02, 0.62, z], [x - 0.16, 0.74, z + 0.03], [x - 0.2, 0.9, z + 0.03]], t => 0.055 - 0.04 * t, woods[1], 10),
+    part(put(leaf(0.24, 0.14, 0.5), [x - 0.19, 0.85, z + 0.03], [0.4, -0.9, 0.5]), leaves[2]),
+    bar([0, 0, 0], [-0.4, -0.12, 0.2], 0.24, 0.19, plums[2], 14), blob([-0.4, -0.12, 0.2], [0.195, 0.19, 0.195], plums[2]), bar([-0.4, -0.12, 0.2], [x + 0.03, GRIP[1] - 0.02, z - 0.03], 0.185, 0.14, plums[2], 14),
+    blob([x + 0.02, GRIP[1], z - 0.02], [0.17, 0.2, 0.16], plums[2]), ...fingers, blob([-0.3, 0.05, 0.28], [0.06, 0.05, 0.05], plums[3]), blob([-0.5, 0.06, 0.38], [0.05, 0.045, 0.04], plums[3]),
+  ]);
+}
+/** A crab's pincer: a fat curve that comes to a point, with teeth on the inside. `s` is 1 for the upper finger. */
+function pincer(s: number, long: number, thick: number) {
+  const curve: P[] = [[0, 0, 0], [s * 0.2, 0.02, long * 0.3], [s * 0.2, 0.02, long * 0.66], [s * -0.06, 0, long]];
+  const teeth = [0.35, 0.52, 0.69].map((t, i) => { const p = new THREE.CatmullRomCurve3(curve.map(v)).getPoint(t); return part(put(new THREE.ConeGeometry(0.055 - i * 0.008, 0.12, 6), [p.x - s * (thick * (1 - t ** 1.7 * 0.96) + 0.03), p.y, p.z], [0, 0, s * 1.571]), golds[3]); });
+  return join([tube(curve, t => thick * (1 - t ** 1.7 * 0.96), corals[2], 22, 14), ...teeth]);
+}
+const PINCH: P = [WRIST[0] + 0.24, WRIST[1] + 0.05, WRIST[2] + 0.46];
+const claw = () => join([
+  blob([0.04, -0.02, 0.02], [0.26, 0.24, 0.26], plums[2]), bar([0, 0, 0], [0.3, -0.2, 0.3], 0.23, 0.17, plums[2], 14), blob([0.3, -0.2, 0.3], [0.19, 0.19, 0.19], corals[1]), bar([0.3, -0.2, 0.3], WRIST, 0.16, 0.2, corals[1], 12),
+  blob([WRIST[0] + 0.03, WRIST[1], WRIST[2] + 0.24], [0.42, 0.33, 0.42], corals[2]),
+  ...[[0.3, 0.25, 0.2], [0.02, 0.32, 0.28], [-0.22, 0.24, 0.16], [0.16, 0.29, 0.02], [0.12, 0.26, 0.46]].map(([x, y, z]) => blob([WRIST[0] + x!, WRIST[1] + y!, WRIST[2] + z!], [0.07, 0.05, 0.07], corals[3])),
+  shift(pincer(-1, 0.86, 0.23), new THREE.Vector3(WRIST[0] - 0.14, WRIST[1] - 0.02, WRIST[2] + 0.46), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.1)),
+]);
+const finger = () => pincer(1, 0.9, 0.2);
+
+const lerp = THREE.MathUtils.lerp, ease = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+/** 0 before `from`, 1 after `to`. */
+const over = (t: number, from: number, to: number) => ease((t - from) / (to - from));
+
+let shapes: Record<'shell' | 'head' | 'inside' | 'jaw' | 'staff' | 'claw' | 'finger', THREE.BufferGeometry> & { legs: THREE.BufferGeometry[] } | null = null;
+const make = () => shapes ??= { shell: shell(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) };
+
+/** Red, so you always see where it is, also behind trees. */
+const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
+const OUTLINE = inkHalo(0xe0322e, 3.4);
+const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
+/** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
+const fit = (age: number, { lands, lasts }: { lands: number; lasts: number }, blow: number, end: number) => age < lands ? (age / lands) * blow : blow + ((age - lands) / (lasts - lands)) * (end - blow);
+
+export class ToadFigure {
+  readonly group = new THREE.Group();
+  private readonly tilt = new THREE.Group(); // everything that leans with the body
+  private readonly shell = new THREE.Group(); private readonly jaw = new THREE.Group(); private readonly staff = new THREE.Group();
+  private readonly claw = new THREE.Group(); private readonly finger = new THREE.Group(); private readonly flame = new THREE.Group();
+  private readonly legs: THREE.Group[] = [];
+  private stride = 0; private going = 0; private jolt = 0; private time = 0;
+  /** Milliseconds since the last blow, and how strong it was. */
+  private since = 1e9; private hit = 0; private bright = 0;
+  private readonly flash = inkFlash(0xfff8e4); private readonly flashes: THREE.Mesh[] = [];
+
+  constructor() {
+    const s = make();
+    const add = (to: THREE.Group, shape: THREE.BufferGeometry) => {
+      const b = new Batch(shape); b.place([new THREE.Matrix4()]); to.add(b.group);
+      // After everything that can hide it: first its shape behind trees, then the outline around all of it.
+      for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); }
+      const over = new THREE.Mesh(shape, this.flash); over.renderOrder = 3; over.frustumCulled = false; over.visible = false; to.add(over); this.flashes.push(over);
+    };
+    add(this.shell, s.shell); add(this.tilt, s.head); add(this.tilt, s.inside); add(this.jaw, s.jaw); add(this.staff, s.staff); add(this.claw, s.claw); add(this.finger, s.finger);
+    this.jaw.position.set(...JAW); this.staff.position.set(...STAFF_ARM); this.claw.position.set(...CLAW_ARM); this.finger.position.set(...PINCH); this.flame.position.set(...FLAME);
+    this.staff.add(this.flame); this.claw.add(this.finger);
+    this.tilt.add(this.shell, this.jaw, this.staff, this.claw);
+    s.legs.forEach((shape, i) => { const l = new THREE.Group(), { hip } = LEGS[i % 3]!; l.position.set(hip[0] * (i < 3 ? -1 : 1), hip[1], hip[2]); add(l, shape); this.legs.push(l); this.group.add(l); });
+    this.group.add(this.tilt);
+  }
+
+  /** How big the staff's flame burns. 1 is at rest, and it grows while a fireball is coming. */
+  fire = 1;
+
+  /** A blow landed. strong: 1 for most, and more for a heavy one. bright: how white it gets. */
+  hurt(strong: number, bright: number) { this.jolt = strong; this.hit = strong; this.bright = bright; this.since = 0; }
+  /** Goes on while the picture holds still: it is white for a moment, and so is its outline, which shows behind trees. */
+  shine(ms: number) {
+    this.since += ms;
+    const white = Math.max(0, 1 - (this.since / (110 + 50 * this.hit)) ** 3) * this.bright;
+    this.flash.uniforms.uFlash!.value = white;
+    for (const m of this.flashes) m.visible = white > 0.01;
+    OUTLINE.uniforms.uColor!.value.copy(RED).lerp(WHITE, white);
+  }
+  /** Where the staff's flame is in the world. */
+  flameAt(to: THREE.Vector3) { return this.flame.getWorldPosition(to); }
+
+  /** act: what it does, and for how many seconds. moved: tiles since the last picture. */
+  pose(act: ToadAct, age: number, moved: number, seconds: number) {
+    this.time += seconds; this.stride += moved * 3.4;
+    this.going += ((moved > 0.0008 ? 1 : 0) - this.going) * Math.min(1, seconds * 8);
+    this.jolt *= Math.exp(-seconds * 8);
+    const { time, going, jolt } = this, breath = Math.sin(time * 1.9), haul = Math.sin(this.stride), step = Math.max(0, Math.cos(this.stride)) * going;
+    // Standing, it hangs on its staff. Walking, it plants the staff ahead and hauls itself after it.
+    let y = 0.12 + breath * 0.025 + Math.max(0, haul) * 0.16 * going, pitch = -0.2 + haul * 0.07 * going, roll = 0.09 + haul * 0.05 * going, turn = 0;
+    let staffX = -step * 0.35, staffZ = 0, staffY = 0, clawX = 0.12 + breath * 0.04 + haul * 0.12 * going, clawY = 0, clawZ = 0, open = 0.12 + Math.max(0, Math.sin(time * 1.1)) * 0.16, jawX = Math.max(0, breath) * 0.02, fire = 1, scatter = 0;
+
+    if (act === 'smash') {
+      age = fit(age, TOAD.smash, 1, 1.95);
+      const up = over(age, 0, 0.55), down = over(age, 0.95, 1.05), back = over(age, 1.45, 1.95), high = up * (1 - down);
+      y += high * 0.3 - down * (1 - back) * 0.12; pitch += -high * 0.24 + down * (1 - back) * 0.2; roll += high * 0.12;
+      clawX += -high * 2.05 + down * (1 - back) * 0.16; clawY = -0.32 * (up - back); open = lerp(open, 0.6, high); if (down > 0) open *= back; jawX += high * 0.12 + down * (1 - back) * 0.18;
+      y += high * Math.sin(age * 60) * 0.012;
+    } else if (act === 'slash') {
+      age = fit(age, TOAD.slash, 0.7, 1.45);
+      const back = over(age, 0, 0.45), cut = over(age, 0.6, 0.82), rest = over(age, 1.05, 1.45);
+      turn = back * 0.75 * (1 - cut) - cut * 0.85 * (1 - rest); clawY = back * 1.0 * (1 - cut) - cut * 0.75 * (1 - rest); clawX += -0.5 * back * (1 - rest); open = lerp(open, 0.62, back * (1 - cut)); roll -= back * (1 - rest) * 0.05; y += back * (1 - rest) * 0.08;
+    } else if (act === 'dash') {
+      // It crouches and shakes, then throws itself forward.
+      const down = over(age, 0, 0.3), rush = over(age, TOAD.dash.aims - 0.04, TOAD.dash.aims + 0.08), low = down * (1 - rush);
+      y += -low * 0.26 + rush * 0.12 + low * Math.sin(time * 55) * 0.015; pitch += -low * 0.16 + rush * 0.3; staffX = low * 0.25 - rush * 0.7; clawX += -down * 0.5; clawY = down * 0.95; open = lerp(open, 0.62, down); jawX += rush * 0.3; fire = 1 + down * 0.5; scatter = low * 0.4;
+    } else if (act === 'double') {
+      // A sweep one way, and back again before it has come to rest.
+      const [one, two] = TOAD.double.lands, back = over(age, 0, one - 0.14), cut = over(age, one - 0.1, one + 0.08), again = over(age, two - 0.12, two + 0.08), rest = over(age, two + 0.25, TOAD.double.lasts), wind = over(age, one + 0.1, two - 0.12);
+      const from = lerp(back, -1, cut), side = lerp(lerp(from, -1.2, wind), 1, again) * (1 - rest);
+      turn = side * 0.85; clawY = side * 0.95; clawX += -0.5 * back * (1 - rest); open = lerp(open, 0.62, back * (1 - rest)); pitch += (Math.max(0, cut - wind) + again * (1 - rest)) * 0.12; jawX += back * (1 - rest) * 0.2; y += back * (1 - rest) * 0.08;
+    } else if (act === 'rain') {
+      // The staff goes straight up and shakes while the fire pours out of it.
+      const { starts, pours, ends } = TOAD.rain, up = over(age, 0, starts) * (1 - over(age, starts + pours, starts + pours + ends)), kick = Math.max(0, 1 - (((age - starts) % TOAD.rain.every) / TOAD.rain.every) * 2) * (age > starts && age < starts + pours ? 1 : 0);
+      y -= up * 0.2; roll -= up * 0.14; pitch -= up * 0.14; staffY = up * (0.5 + kick * 0.12); staffX = -up * 0.12 + up * Math.sin(time * 9) * 0.12; staffZ = up * Math.cos(time * 9) * 0.12; jawX += up * (0.14 + kick * 0.14); clawX -= up * (0.7 + Math.sin(time * 9) * 0.12); open = lerp(open, 0.6, up); fire = 1 + up * (0.8 + kick * 0.7);
+    } else if (act === 'fire') {
+      age = fit(age, TOAD.fire, 1, 1.85);
+      // With the staff in the air nothing holds it up, so it sinks onto its belly.
+      const up = over(age, 0, 0.5), throwIt = over(age, 0.95, 1.08), back = over(age, 1.35, 1.85), high = up * (1 - back);
+      y -= high * 0.2; roll -= high * 0.16; pitch += -high * 0.12 + throwIt * (1 - back) * 0.22; staffY = high * 0.42; staffX += -high * 0.3 + throwIt * (1 - back) * 0.85; staffZ = high * 0.06;
+      jawX += high * (1 - throwIt) * 0.16 + throwIt * (1 - back) * 0.34; fire = (1 + over(age, 0, 0.95) * 1.6) * (1 - throwIt) + back; clawX -= high * 0.35;
+    } else if (act === 'dizzy' || act === 'beaten') {
+      // The staff slips, and it drops flat on its face.
+      const down = over(age, 0, 0.32), back = act === 'dizzy' ? over(age, 2.5, 3) : 0, flat = down * (1 - back);
+      y -= flat * 0.42; pitch += flat * 0.2; roll = lerp(roll, -0.12 + Math.sin(time * 5) * 0.03, flat); staffZ = flat * 1.15; staffY = flat * 0.2; clawX = lerp(clawX, 0.05, flat); clawY = flat * 0.75; jawX += flat * 0.22; fire = 1 - flat * 0.6; scatter = flat; open = lerp(open, 0.45, flat);
+    }
+    y -= jolt * 0.07; pitch -= jolt * 0.17;
+    this.tilt.scale.set(1 + jolt * 0.05, 1 - jolt * 0.09, 1 + jolt * 0.05);
+    this.tilt.position.y = y; this.tilt.rotation.set(pitch, turn, roll, 'YXZ');
+    this.staff.position.set(STAFF_ARM[0], STAFF_ARM[1] + staffY, STAFF_ARM[2]);
+    // The staff stays upright while the body leans, because it is what holds the body up.
+    this.staff.rotation.set(staffX - pitch, 0, staffZ - roll);
+    if (act === 'walk' || act === 'wait') this.staff.position.y -= y + STAFF_ARM[0] * Math.sin(roll) - step * 0.14;
+    this.claw.rotation.set(clawX, clawY, clawZ, 'YXZ'); this.finger.rotation.y = open; this.jaw.rotation.x = jawX;
+    this.shell.rotation.set(jolt * 0.14 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
+    this.fire = fire;
+    this.legs.forEach((l, i) => {
+      const s = i < 3 ? -1 : 1, phase = this.stride * 1.6 + i * 2.1, out = act === 'smash' || act === 'dizzy' || act === 'dash' ? 0.04 : 0;
+      l.rotation.set(Math.sin(phase) * 0.28 * going, 0, s * (Math.max(0, Math.cos(phase)) * 0.26 * going + out + scatter * (0.34 + Math.sin(time * 14 + i * 2) * 0.1)));
+      l.position.y = LEGS[i % 3]!.hip[1] - scatter * 0.25 + Math.max(0, y - 0.15) * 0.75;
+    });
+  }
+}
+export const ember = () => part(new THREE.OctahedronGeometry(0.09), corals[3]);

@@ -1,5 +1,6 @@
 import type { FeatureName } from '../../../rules/features';
 import type { ItemId } from '../../../rules/items';
+import type { Move } from '../../../rules/land';
 import type { Game } from '../../game';
 import type { Look } from '../../view/view';
 
@@ -43,6 +44,8 @@ export interface Screen {
   still?(): boolean;
   /** How fast you may walk right now, from 0 to 1. Leave it out for full speed. */
   pace?(): number;
+  /** Runs for every step you take or could take, unless something keeps you still. Return the step to take instead, or the same one. */
+  steer?(move: Move | null): Move | null;
   /** The left mouse button went down on the ground, with no tool or item in hand and nothing usable there. Return true if you used it. A mouse click never walks here. */
   press?(x: number, z: number): boolean;
   /** A tap on the ground, with no tool or item in hand. Return true if you used it, and it won't also mean "walk here". */

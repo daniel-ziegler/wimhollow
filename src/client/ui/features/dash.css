@@ -1,0 +1,4 @@
+#dash { --full: 1; position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12rem); width: 4.4rem; height: 4.4rem; padding: 0; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: .1rem; color: #1d1830; background: #5cc4b4; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+#dash.waiting { color: #fff3c0; background: conic-gradient(#2f7f86 calc(var(--full) * 1turn), #2a2745 0); }
+#dash kbd { font: inherit; font-size: .68rem; font-weight: 600; opacity: .8; }
+@media (pointer: coarse) { #dash { right: calc(max(1rem, env(safe-area-inset-right)) + 5.6rem); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12.3rem); } #dash kbd { display: none; } }

@@ -1,0 +1,93 @@
+// Players that the computer plays, to try a fight for several people alone. Only for a world that runs in this page (alone.ts).
+import type { Adventure } from '../rules/adventure';
+import { STEP_MS } from '../rules/config';
+import { HERO, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
+import { TOAD, toadOf, type ToadNews } from '../rules/features/toad';
+import type { ServerMessage } from '../rules/protocol';
+import type { Player, World } from '../rules/world';
+
+interface Helper { player: Player; seq: number; freeAt: number; blows: number }
+/** Somewhere that hurts. `seen` is when a person would have noticed it. */
+interface Danger { x: number; z: number; radius: number; seen: number; until: number }
+
+/** How long they need to notice an attack, in milliseconds. */
+const NOTICES = 350;
+const FAR = 14;
+
+export class Helpers {
+  private readonly all: Helper[] = [];
+  private dangers: Danger[] = [];
+
+  /** leader: whom they follow, and whose weapon they copy. */
+  constructor(private readonly world: World, private readonly adventure: Adventure, private readonly leader: Player, private readonly tell: (message: ServerMessage) => void) {}
+
+  get count() { return this.all.length; }
+
+  /** Lets helpers join or leave until there are this many. */
+  set(count: number) {
+    while (this.all.length > count) {
+      const { player } = this.all.pop()!;
+      this.world.leave(player.id); this.adventure.left(player);
+      this.tell({ t: 'left', id: player.id });
+    }
+    while (this.all.length < count) {
+      const n = this.all.length + 1, { x, z } = this.leader, player = this.world.join(`Helper ${n}`, n * 3, { x: x + (n % 2 ? 1.5 : -1.5), z: z + 0.5, facing: 0 });
+      this.all.push({ player, seq: 0, freeAt: 0, blows: 0 });
+      this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
+      this.adventure.joined(player);
+    }
+  }
+
+  /** Everything the world tells people, so that they see fire coming. */
+  hear(message: ServerMessage) {
+    if (message.t !== 'news' || message.feature !== 'toad' || !this.all.length) return;
+    const m = message.news as unknown as ToadNews, { now } = this.adventure;
+    const add = (x: number, z: number, radius: number, lasts: number, notices = NOTICES) => this.dangers.push({ x, z, radius, seen: now + notices, until: now + lasts });
+    if (m.t === 'ball') add(m.to[0], m.to[1], TOAD.fire.blast, 1500);
+    else if (m.t === 'burst') add(m.x, m.z, TOAD.burn.radius, TOAD.burn.lasts * 1000, 0);
+    else if (m.t === 'drop') add(m.x, m.z, TOAD.rain.radius, (TOAD.rain.falls + TOAD.rain.burns) * 1000);
+  }
+
+  /** Call before each step of the world. */
+  step() {
+    const { now } = this.adventure;
+    this.dangers = this.dangers.filter(d => d.until > now);
+    this.all.forEach((helper, i) => this.play(helper, i, now));
+  }
+
+  private play(h: Helper, i: number, now: number) {
+    const { adventure, leader } = this, me = h.player, boss = toadOf(adventure);
+    if (isDown(adventure, me)) return;
+    const mine = weaponOf(adventure.bag(me)), wanted = weaponOf(adventure.bag(leader));
+    if (mine !== wanted) { if (wanted === 'thorn_sword') adventure.give(me, { thorn_sword: 1 }); else adventure.take(me, { thorn_sword: 1 }); }
+    if (Math.hypot(me.x - leader.x, me.z - leader.z) > FAR) { adventure.moveTo(me, leader.x + 1.5, leader.z + 0.5); return; }
+
+    let dx = 0, dz = 0, flees = false;
+    const flee = (from: { x: number; z: number }, much = 1) => { const d = Math.hypot(me.x - from.x, me.z - from.z) || 0.01; dx += (me.x - from.x) / d * much; dz += (me.z - from.z) / d * much; flees = true; };
+    const near = (at: { x: number; z: number }, radius: number) => Math.hypot(me.x - at.x, me.z - at.z) < radius + 0.2;
+    for (const d of this.dangers) if (now >= d.seen && near(d, d.radius)) flee(d, 2);
+
+    const alive = boss && boss.act !== 'beaten' ? boss : null, weapon = WEAPONS[wanted];
+    if (alive) {
+      const age = alive.age * STEP_MS, sweeps = alive.act === 'slash' ? TOAD.slash.lands : TOAD.double.lands[1];
+      if (alive.act === 'smash' && age > NOTICES && age < TOAD.smash.lands * 1000 + 250 && near(alive.aim, TOAD.shock.reach)) { flee(alive.aim); flee(alive, 0.5); }
+      if ((alive.act === 'slash' || alive.act === 'double') && age > NOTICES && age < sweeps * 1000 && near(alive, TOAD.slash.radius)) flee(alive);
+    }
+    const busy = now < h.freeAt;
+    if (!flees) {
+      // Each one comes from its own side.
+      const way = alive ? Math.atan2(leader.x - alive.x, leader.z - alive.z) + (i % 2 ? -1 : 1) * 1.9 : 0;
+      const goal = alive ? { x: alive.x + Math.sin(way) * 1.9, z: alive.z + Math.cos(way) * 1.9 } : { x: leader.x + (i % 2 ? -1.8 : 1.8), z: leader.z + 0.8 };
+      const away = Math.hypot(goal.x - me.x, goal.z - me.z);
+      if (away > 0.5) { dx = (goal.x - me.x) / away; dz = (goal.z - me.z) / away; }
+      if (alive && !busy && Math.hypot(alive.x - me.x, alive.z - me.z) < weapon.reach + TOAD.radius + 0.2) {
+        adventure.receive(me, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(alive.x - me.x, alive.z - me.z), seen: now } });
+        // Too long after the last blow, the combo starts again, as it does in the rules.
+        if (now > h.freeAt + HERO.chain) h.blows = 0;
+        h.freeAt = now + weapon.moves[h.blows++ % weapon.moves.length]!.time + 40;
+      }
+    }
+    const long = Math.max(1, Math.hypot(dx, dz)) / (busy ? 0.6 : 1);
+    if (dx || dz) this.world.receive(me, ++h.seq, [{ dx: dx / long, dz: dz / long }]);
+  }
+}

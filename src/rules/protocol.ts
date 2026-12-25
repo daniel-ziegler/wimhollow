@@ -1,6 +1,6 @@
 // Every message between browser and server. A browser can send anything at all, so the server only accepts
 // what parseClientMessage() lets through.
-import { MAX_NAME_LENGTH, MAX_STEPS_PER_MESSAGE } from './config';
+import { DASH, MAX_NAME_LENGTH, MAX_STEPS_PER_MESSAGE } from './config';
 import { isFeatureName, type FeatureName } from './features';
 import { isItemId, type ItemId, type Items, type RecipeId } from './items';
 import type { Changes, Cleared, Move } from './land';
@@ -83,7 +83,9 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
       const moves: Move[] = [];
       for (const pair of m.moves) {
         if (typeof pair !== 'object' || pair === null || !unit(pair.dx) || !unit(pair.dz)) return null;
-        moves.push({ dx: pair.dx, dz: pair.dz });
+        const { dx, dz, dash } = pair;
+        if (dash !== undefined && !(whole(dash) && dash >= 1 && dash <= DASH.steps.length)) return null;
+        moves.push(dash === undefined ? { dx, dz } : { dx, dz, dash });
       }
       return { t: 'walk', seq: m.seq, moves };
     }
