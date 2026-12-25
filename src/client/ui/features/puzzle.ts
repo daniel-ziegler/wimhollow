@@ -1,10 +1,10 @@
 // The hand that draws the fence. Come close and the view moves in. Then drag the red flag. There is no text.
-import { reachOf, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
+import { toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { FENCINGS, type Fencing, type Spot } from '../../fencing';
+import { clearing, nearEnough } from './clearing';
 import './puzzle.css';
 import type { StartScreen } from './screen';
 
-const COME = 1.6, GO = 2.2; // tiles from the edge of a garden
 const SEND_MS = 120;
 /** How long the view stays once it's solved. The small ones let go soon enough to see the flag hop on to the next garden. */
 const lingerMs = (garden: Garden) => (garden.chest ? 4500 : 1900);
@@ -15,6 +15,8 @@ export const puzzle: StartScreen = app => {
   const thingOf = ({ id }: Garden) => [...app.game.land.things.values()].find(t => t.kind === 'garden' && t.state.board === id);
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const all = FENCINGS.map(fencing => ({ fencing, garden: fencing.garden, view: viewOf(fencing.garden), wasSolved: true, leaveAt: 0 }));
+  const last = all.at(-1)!, before = all.at(-2)!, grove = clearing(app, last.garden, before.garden);
+  let looking = false; // whether the view is at one of the gardens now
   let here: Fencing | null = null, finger: number | null = null, sent = '', sentAt = 0;
   const on = ({ garden }: Fencing, e: PointerEvent): Spot => { const { x, z } = app.ground(e.clientX, e.clientY); return toBoard(garden, x, z); };
   const send = (fencing: Fencing, done: boolean) => { sent = fencing.fence.join(); sentAt = performance.now(); app.ask('puzzle', { garden: fencing.garden.id, fence: fencing.fence, done }); };
@@ -50,6 +52,7 @@ export const puzzle: StartScreen = app => {
   return {
     welcome() {
       finger = null; sent = ''; here = null;
+      grove.welcome();
       for (const one of all) one.fencing.forget();
       sync();
       for (const one of all) { one.wasSolved = one.fencing.solved; one.leaveAt = 0; }
@@ -57,7 +60,7 @@ export const puzzle: StartScreen = app => {
     changed() {
       sync();
       for (const one of all) {
-        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + lingerMs(one.garden); if (one.fencing === here) finger = null; }
+        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + lingerMs(one.garden); if (one.fencing === here) finger = null; if (one === before) grove.opens(performance.now()); }
         one.wasSolved = one.fencing.solved;
       }
     },
@@ -69,11 +72,14 @@ export const puzzle: StartScreen = app => {
     frame(now) {
       const { x, z } = app.game.position;
       const found = app.game.me && all.find(({ fencing, garden, leaveAt }) => thingOf(garden) && fencing.open && (!fencing.solved || now < leaveAt)
-        && Math.hypot(x - garden.x, z - garden.z) < reachOf(garden) + (fencing === here ? GO : COME));
-      if (!found && !here) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
+        && Math.hypot(x - garden.x, z - garden.z) < nearEnough(garden, fencing === here));
+      const view = thingOf(last.garden) ? grove.frame(now, last.fencing.open, last.fencing.solved) : null;
+      if (!found && !here && !view && !looking) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
       if (found?.fencing !== here) { if (finger !== null) release(); here = found?.fencing ?? null; }
-      document.body.classList.toggle('at-garden', here !== null);
-      app.look(found?.view ?? null);
+      document.body.classList.toggle('at-garden', here !== null || (grove.filming && view !== null));
+      const look = grove.filming && view ? view : found?.view ?? view;
+      looking = look !== null;
+      app.look(look);
       for (const { fencing } of all) fencing.tick(now);
       if (here && finger !== null && here.fence.join() !== sent && now - sentAt > SEND_MS) send(here, false);
     },
