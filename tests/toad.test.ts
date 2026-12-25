@@ -122,9 +122,23 @@ describe('the Wartlock', () => {
     step(TOAD.double.lasts * 20);
     expect(news('land').map(l => actName(l.act))).toEqual(['double', 'double']);
   });
+  it('knocks you back only with the second sweep after its dash, and both hit whoever stays', () => {
+    const { adventure, ada, step, hurts } = start(1.6), { lands, damage } = TOAD.double, from = { x: ada.x, z: ada.z }, away = () => Math.hypot(ada.x - from.x, ada.z - from.z);
+    Object.assign(toadOf(adventure)!, { act: 'double', age: 0, target: ada.id });
+    step(lands[0] * 20 + 1); expect(hurts).toEqual([HERO.health - damage]); expect(away()).toBeLessThan(0.6);
+    const before = away();
+    step(Math.round((lands[1] - lands[0]) * 20)); expect(hurts).toEqual([HERO.health - damage, HERO.health - damage * 2]); expect(away() - before).toBeGreaterThan(1);
+  });
+  it('throws no fire at whoever fights it up close', () => {
+    for (const roll of [0.05, 0.3, 0.5, 0.7, 0.95]) {
+      const { adventure, ada, step, news } = start(2.5, roll);
+      for (let i = 0; i < 600; i++) { const b = toadOf(adventure)!; adventure.moveTo(ada, b.x, b.z + 2.5); growHealth(adventure, ada, 1); step(); }
+      expect([...news('ball'), ...news('drop')]).toHaveLength(0);
+    }
+  });
   it('rains two small fireballs every 0.2 seconds for 4 seconds, and each leaves fire for a second', () => {
-    const { adventure, until, step, news } = start(1.4, 0.9);
-    until('rain'); step((TOAD.rain.starts + TOAD.rain.pours) * 20);
+    const { adventure, step, news } = start(8);
+    Object.assign(toadOf(adventure)!, { act: 'rain', age: 0 }); step((TOAD.rain.starts + TOAD.rain.pours) * 20);
     const drops = news('drop');
     expect(drops).toHaveLength(40);
     for (const d of drops) expect(Math.hypot(d.x - toadOf(adventure)!.x, d.z - toadOf(adventure)!.z)).toBeLessThanOrEqual(TOAD.rain.farthest + 0.02);
@@ -222,18 +236,31 @@ describe.each(LIVES)('the Wartlock at home on %s', name => {
     adventure.moveTo(ada, HOME.x, HOME.z - 7); step(100);
     expect(heard.some(m => m.t === 'toad' && !['wait', 'walk'].includes(actName(m.act)))).toBe(true);
   });
-  it('never leaves its ground, and walks back and heals when they are gone', () => {
-    const { adventure, step, ada } = visit(4), all = HOME.radius + TOAD.home.ground + TOAD.home.follows;
-    step(1); hitToad(adventure, ada, 100, 1);
-    for (let i = 0; i < 1500; i++) {
-      // Around the edge, where it would like to follow.
-      adventure.moveTo(ada, HOME.x + Math.sin(i / 90) * 8, HOME.z + Math.cos(i / 90) * 8); growHealth(adventure, ada, 1); step();
-      expect(far(toadOf(adventure)!, HOME)).toBeLessThan(HOME.radius + 0.01);
+  it('chases whoever it fights far from home, but not without end', () => {
+    const { adventure, step, ada } = visit(4), { reach } = TOAD.chase, last = { x: ada.x, z: ada.z };
+    step(30);
+    let furthest = 0;
+    // Ada backs off toward the way in, only as fast as it follows.
+    for (let i = 0; i < 1200; i++) {
+      const boss = toadOf(adventure)!;
+      if (far(ada, boss) < 6) { const free = adventure.land.nearestFree(HOME.x, ada.z - 0.5); if (free.z < last.z) { last.z = free.z; adventure.moveTo(ada, free.x, free.z); } }
+      growHealth(adventure, ada, 1); step();
+      furthest = Math.max(furthest, far(toadOf(adventure)!, HOME));
     }
-    expect(toadOf(adventure)!.health).toBeLessThan(TOAD.health);
-    adventure.moveTo(ada, HOME.x, HOME.z - all - 3); step(600);
-    expect(toadOf(adventure)).toMatchObject({ act: 'wait', health: TOAD.health });
-    expect(far(toadOf(adventure)!, HOME)).toBeLessThan(0.2);
+    expect(furthest).toBeGreaterThan(15); expect(furthest).toBeLessThanOrEqual(reach + 0.01);
+    adventure.moveTo(ada, HOME.x, HOME.z - reach - 20); step(20 * 40);
+    expect(toadOf(adventure)).toMatchObject({ act: 'wait', angry: false }); expect(far(toadOf(adventure)!, HOME)).toBeLessThan(0.2);
+  });
+  it('looks around, walks home and heals bit by bit when they are gone, and turns on whoever hits it on the way', () => {
+    const { adventure, step, ada } = visit(4), boss = () => toadOf(adventure)!, { looks, heals } = TOAD.chase;
+    step(10); hitToad(adventure, ada, 241, 1);
+    adventure.moveTo(ada, HOME.x, HOME.z - TOAD.chase.reach - 10);
+    while (!boss().bored) step();
+    step(looks * 20 - 5); expect(boss().health).toBe(240);
+    step(5 + heals * 5); expect(boss().health).toBeGreaterThan(320); expect(boss().health).toBeLessThan(400);
+    hitToad(adventure, ada, 11, 1); expect(boss().angry).toBe(true);
+    step((looks + heals + 8) * 20);
+    expect(boss()).toMatchObject({ act: 'wait', health: TOAD.health, angry: false }); expect(boss().hitBy.size).toBe(0);
   });
   it('is back five minutes after it was beaten, also after a restart, but not under anyone', () => {
     const { adventure, step, ada, notes, skip, now } = visit(4);
