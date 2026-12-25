@@ -1,5 +1,4 @@
-// The Dash button, which fills up again after each dash. Space does the same.
-import { DASH } from '../../../rules/config';
+// The Dash button, which fills up again after each dash. Space does the same. It is only there while your boots can dash.
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import './dash.css';
@@ -7,7 +6,7 @@ import type { StartScreen } from './screen';
 
 export const dash: StartScreen = app => {
   const mine = dashOf(app.game), fight = fightOf(app.game), button = document.createElement('button');
-  button.id = 'dash'; button.type = 'button'; button.innerHTML = '<span>Dash</span><kbd>Space</kbd>';
+  button.id = 'dash'; button.type = 'button'; button.innerHTML = '<span>Dash</span><kbd>Space</kbd>'; button.hidden = true;
   const want = () => mine.want(performance.now());
   button.addEventListener('pointerdown', e => { e.preventDefault(); want(); });
   button.addEventListener('click', e => { if (e.detail === 0) want(); button.blur(); });
@@ -27,9 +26,12 @@ export const dash: StartScreen = app => {
       if (typeof who === 'number' && who !== app.game.you) fight.dashed(who, performance.now());
     },
     frame(_now, elapsedMs) {
+      const { boots } = mine;
+      if (button.hidden === (boots !== null)) button.hidden = boots === null;
+      if (!boots) return;
       mine.frame(elapsedMs);
       const is = mine.charge >= 1;
-      if (!is || !ready) button.style.setProperty('--full', String(Math.min(1, mine.charge / DASH.charges)));
+      if (!is || !ready) button.style.setProperty('--full', String(Math.min(1, mine.charge)));
       if (is === ready) return;
       ready = is;
       button.classList.toggle('waiting', !is);
