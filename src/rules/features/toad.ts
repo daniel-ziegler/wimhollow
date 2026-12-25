@@ -13,8 +13,8 @@ const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 export const TOAD = {
   /** For each player who is near when the fight starts. The same goes for `stagger`. */
   health: 480,
-  /** Taken off every blow, but not while it is stunned. */
-  armor: 1,
+  /** Taken off every blow. While it is stunned, less than 0 makes every blow hurt more. */
+  armor: 1, stunnedArmor: -1,
   /** Blows fill a bar with their stagger. When it is full, the staff slips and the toad lies there stunned. */
   stagger: 90,
   /** After `waits` seconds without a blow the bar goes down again. A full one would take `lasts` seconds. */
@@ -41,7 +41,7 @@ export const TOAD = {
   /** Small fireballs out of the staff, `balls` at once `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
    * Each leaves a small fire that `burns` for a second. It waits `again` before the next rain. */
   rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, radius: 1.47, burns: 1, damage: 20, again: 14 },
-  /** How long it is stunned, with nothing to protect it. */
+  /** How long it is stunned, with `stunnedArmor`. */
   /** When it was only called to a place, it goes away after this long without anyone near. */
   leaves: 20,
   dizzy: 3, rest: [0.4, 0.85], beaten: 2.6,
@@ -328,7 +328,7 @@ function burn(adventure: Adventure, fight: Fight) {
 export function hitToad(adventure: Adventure, player: Player, damage: number, stagger: number): boolean {
   const fight = fightOf(adventure), b = fight.boss;
   if (!b || b.act === 'beaten') return false;
-  const stunned = b.act === 'dizzy', stopped = stunned ? 0 : Math.min(damage, TOAD.armor);
+  const stunned = b.act === 'dizzy', stopped = Math.min(damage, stunned ? TOAD.stunnedArmor : TOAD.armor);
   b.health = Math.max(0, round(b.health - damage + stopped));
   if (!stunned) b.stagger = Math.min(fullStagger(b), b.stagger + stagger);
   b.hitBy.add(player.id); b.quiet = 0;
