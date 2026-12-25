@@ -1,0 +1,19 @@
+/* What the crow wants, in a bubble over it: only a picture. at-garden hides the usual buttons over things, so this is one of its own. */
+#crow-wish { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 4rem; height: 4rem; margin: 0; padding: .35rem; border: 2.5px solid #1d1830; border-radius: 1.5rem; background: #fbf3e2; box-shadow: none; pointer-events: auto; animation: over-in .2s; }
+#crow-wish[hidden] { display: none; }
+#crow-wish::after { content: ''; position: absolute; left: 50%; bottom: -.62rem; width: .95rem; height: .95rem; border: solid #1d1830; border-width: 0 2.5px 2.5px 0; background: inherit; transform: translateX(-50%) rotate(45deg); }
+#crow-wish img { position: relative; z-index: 1; width: 2.9rem; height: 2.9rem; object-fit: contain; }
+#crow-wish .no-picture { font-size: .7rem; color: #1d1830; }
+/* You have none: a wish. */
+#crow-wish.none img { opacity: .42; filter: grayscale(.75); }
+#crow-wish:not(.none) { background: #ffdf86; }
+#crow-wish b { position: absolute; z-index: 2; right: -.55rem; top: -.55rem; min-width: 1.55rem; padding: 0 .35rem; border: 2px solid #1d1830; border-radius: 1rem; background: #fff; color: #1d1830; font-size: .92rem; line-height: 1.4rem; text-align: center; }
+#crow-wish kbd { position: absolute; z-index: 2; left: -.6rem; top: -.55rem; min-width: 1.5rem; border: 2px solid #1d1830; border-radius: .45rem; background: #fff3c0; color: #1d1830; font: inherit; font-size: .85rem; line-height: 1.35rem; text-align: center; }
+#crow-wish.none :is(b, kbd) { display: none; }
+@media (pointer: coarse) { #crow-wish kbd { display: none; } }
+/* In front of the stones it is beside the crow, so that it hides none of them. */
+#crow-wish.beside { margin: 1.6rem 0 0 4.6rem; }
+#crow-wish.beside::after { left: -.62rem; bottom: 1.2rem; transform: rotate(135deg); }
+/* Only on a page made with SHOW=hints. */
+#hint-places { position: absolute; z-index: 3; top: max(.7rem, env(safe-area-inset-top)); left: 50%; display: flex; gap: .4rem; transform: translateX(-50%); pointer-events: auto; }
+#hint-places button { min-height: 2.4rem; padding: 0 .8rem; font-size: .85rem; white-space: nowrap; }

@@ -11,11 +11,14 @@ import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
 
-/** The key is flat, so it always shows its side to the camera. */
+/** The key is flat and the rare finds have a front, so they always show it to the camera. */
 const FACING_YOU = 0.733;
 const HOP_MS = 380, GROW_MS = 450, SPARKLES = 3, SPARKLE_MS = 1700;
 /** How big an item lies in the world. The rest are 1. */
-const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5 };
+const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5, golden_acorn: 1.3, rose_truffle: 1.3 };
+const FACING: readonly ItemId[] = ['chest_key', 'golden_acorn', 'rose_truffle'];
+/** These sparkle although nothing about them shines. */
+const SPARKLING: readonly ItemId[] = ['gem_seed', 'golden_acorn', 'rose_truffle'];
 const place = (x: number, y: number, z: number, turn: number, size: number) =>
   new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z);
 /** From 0 to 1, a little past it and back. */
@@ -57,7 +60,7 @@ function live(game: Game): Scene {
         still.set(id, mine);
         const { bright } = batchesOf(state.item), size = SIZE[state.item] ?? 1, places = placesOf(state.item);
         ids.get(state.item)![places.length] = id; // each one here puts down one copy, or none
-        const t = now - mine.since, turn = state.item === 'chest_key' ? FACING_YOU : id * 2.4;
+        const t = now - mine.since, turn = FACING.includes(state.item) ? FACING_YOU : id * 2.4;
         if (gone) {
           if (t < HOP_MS) places.push(hop(game, x, z, t / HOP_MS, turn, size));
           continue;
@@ -66,7 +69,7 @@ function live(game: Game): Scene {
         const wave = bright ? Math.sin(now / 520 + id) : 0;
         const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : 0;
         places.push(place(x, floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS))));
-        if (!(bright || state.item === 'gem_seed') || t < GROW_MS) continue;
+        if (!(bright || SPARKLING.includes(state.item)) || t < GROW_MS) continue;
         for (let i = 0; i < SPARKLES; i++) {
           const clock = now / SPARKLE_MS + i / SPARKLES + id * 0.37, round = Math.floor(clock), k = clock - round, a = (round * 2.4 + i * 2.1 + id) % 6.283;
           shining.push(place(x + Math.sin(a) * 0.36 * size, 0.2 + k * 0.62 * size, z + Math.cos(a) * 0.36 * size, now / 900, Math.sin(k * Math.PI) * 0.95));

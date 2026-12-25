@@ -260,6 +260,8 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
           : kind === 'lit' ? new Batch(join(stone(which, size))) : new Batch(lit(which, size, kind === 'seam'), true)).place(lists.get(key) ?? []);
       }
 
+      // What the crow showed: all the stones of that move, where they would lie.
+      const tip = !held && stacking.tip && allowed(shown, stacking.tip) ? stacking.tip : null, tipped = tip ? shown.spots[tip[0]]!.slice(-tip[1]) : [], tipAt = tip ? heights([...shown.spots[tip[2]]!, ...tipped]).slice(-tip[1]) : [];
       const lifted = held ? shown.spots[held.from]!.at(-held.count) : undefined;
       ghosts.forEach((pair, i) => pair.forEach((mesh, gold) => {
         let n = 0;
@@ -268,6 +270,7 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
           if (lock !== (gold === 1) || !allowed(shown, [held.from, held.count, slabNumber])) return;
           mesh.setMatrixAt(n++, place(at(slabAcross(slabNumber), SLAB + heights([...pile, lifted]).at(-1)! + 0.01, 0), 1.01 + Math.sin(now / 220) * 0.015));
         });
+        if (gold === 1) tipped.forEach((id, k) => { if (sizeOf(id) === i + 1) mesh.setMatrixAt(n++, place(at(slabAcross(tip![2]), SLAB + tipAt[k]! + 0.01, 0), 1 + Math.sin(now / 420) * 0.03)); });
         mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
       }));
     },

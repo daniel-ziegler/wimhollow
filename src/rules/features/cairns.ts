@@ -30,7 +30,7 @@ const REACH = 9; // tiles from the middle
 /** From how near the view moves in, in tiles from the middle, and from how far it goes back. */
 export const COME = 5.6, GO = 6.4;
 /** What attempts call a step: 1 is the first. */
-const boardOf = (thing: Thing) => String(Number(thing.state.step) + 1);
+export const boardOf = (thing: Thing) => String(Number(thing.state.step) + 1);
 const cairnsIn = (adventure: Adventure): Thing | undefined => adventure.thingsOf('cairns')[0];
 /** Lays the slabs that this step needs. */
 function laySlabs(adventure: Adventure, middle: Spot, step: number) {
@@ -45,7 +45,7 @@ export function topple(adventure: Adventure) {
   if (!thing) return;
   adventure.attempts.over('cairns', boardOf(thing), 'reset');
   for (const slab of adventure.thingsOf('cairn_slab').slice(STEPS[0]!.spots.length)) adventure.remove(slab);
-  adventure.change(thing, { step: 0, moves: '', solved: false });
+  adventure.change(thing, { step: 0, moves: '', solved: false, hint: '' });
 }
 const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 3 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 9);
 
@@ -56,6 +56,7 @@ export const cairns: Feature = {
     if (built?.state.solved) adventure.learn('thorn_sword');
     // The last step has other stones than when these moves were made. Solved stays solved.
     if (built && built.state.deal !== DEAL) adventure.change(built, built.state.step === STEPS.length - 1 && !built.state.solved ? { moves: '', deal: DEAL } : { deal: DEAL });
+    if (built && !built.state.solved) laySlabs(adventure, built, Number(built.state.step));
     if (built || !middle) return;
     adventure.add('cairns', middle.x, middle.z, { deal: DEAL });
     laySlabs(adventure, middle, 0);

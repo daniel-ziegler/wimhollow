@@ -111,7 +111,7 @@ export function startOver(adventure: Adventure) {
     const thing = thingOf(adventure, garden);
     if (!thing) continue;
     adventure.attempts.over('fence', garden.id, 'reset');
-    adventure.change(thing, { fence: fenceText([garden.board.start]), solved: false });
+    adventure.change(thing, { fence: fenceText([garden.board.start]), solved: false, clues: 0 });
     show(adventure, garden, thing);
   }
   handsOf(adventure).clear();
