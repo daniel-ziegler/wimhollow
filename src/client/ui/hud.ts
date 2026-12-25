@@ -1,0 +1,55 @@
+import { OBJECT_KINDS, OBJECTS, type ObjectKind } from '../../rules/objects';
+
+export type Tool = ObjectKind | 'remove' | null;
+const get = (id: string) => document.getElementById(id)!;
+const touch = matchMedia('(pointer: coarse)').matches;
+
+/** The buttons and messages on top of the world. */
+export class Hud {
+  tool: Tool = null;
+  private timer = 0;
+  private hintTimer = 0;
+  private readonly buttons = new Map<Tool, HTMLButtonElement>();
+
+  constructor() {
+    for (const tool of [...OBJECT_KINDS, 'remove'] as const) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = tool === 'remove' ? 'Remove' : OBJECTS[tool].name;
+      button.addEventListener('click', () => { this.choose(this.tool === tool ? null : tool); button.blur(); });
+      this.buttons.set(tool, button);
+      get('tools').append(button);
+    }
+    this.choose(null);
+  }
+
+  show(visible: boolean) { get('hud').hidden = !visible; if (visible) this.choose(null); }
+
+  choose(tool: Tool) {
+    this.tool = tool;
+    clearTimeout(this.hintTimer);
+    get('hint').hidden = false;
+    if (!tool) this.hintTimer = window.setTimeout(() => { get('hint').hidden = true; }, 12_000);
+    for (const [t, button] of this.buttons) button.setAttribute('aria-pressed', String(t === tool));
+    get('hint').textContent =
+      tool === 'remove' ? `${touch ? 'Tap' : 'Click'} something nearby to remove it`
+      : tool ? `${touch ? 'Tap' : 'Click'} the ground nearby to place it`
+      : touch ? 'Tap or hold to walk. Pinch to zoom.' : 'Walk with WASD, the arrow keys, or hold the mouse. Scroll to zoom.';
+  }
+
+  key(code: string) {
+    if (code === 'Escape') this.choose(null);
+    const tool = [...this.buttons.keys()][Number(/^Digit([1-9])$/.exec(code)?.[1] ?? 0) - 1];
+    if (tool) this.choose(this.tool === tool ? null : tool);
+  }
+
+  who(names: string[]) { get('who').textContent = names.length < 2 ? 'Only you are here' : `Here: ${names.join(', ')}`; }
+
+  /** Shows a message, for a few seconds unless it should stay. */
+  notice(text: string, stay = false) {
+    clearTimeout(this.timer);
+    get('notice').textContent = text;
+    get('notice').hidden = !text;
+    if (text && !stay) this.timer = window.setTimeout(() => { get('notice').hidden = true; }, 2600);
+  }
+}

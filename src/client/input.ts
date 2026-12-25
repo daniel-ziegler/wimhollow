@@ -1,0 +1,104 @@
+import type { Body, Move } from '../rules/land';
+
+const KEYS: Record<string, [right: number, down: number]> = {
+  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
+};
+const HOLD_MS = 180;
+
+interface Options {
+  canvas: HTMLCanvasElement;
+  /** The point on the ground under a point on the screen. */
+  ground(clientX: number, clientY: number): { x: number; z: number };
+  zoom(factor: number): void;
+  /** A tap or click on the ground. Return true if a tool used it, and it won't also mean "walk here". */
+  tap(x: number, z: number): boolean;
+  hover(x: number, z: number): void;
+  key(code: string): void;
+}
+
+/** Turns keys, mouse and touch into a direction to walk in. */
+export class Input {
+  private readonly held = new Set<string>();
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  private press: { id: number; since: number; pinched: boolean; startX: number; startY: number } | null = null;
+  private goal: { x: number; z: number; best: number; stuck: number } | null = null;
+
+  constructor(private readonly o: Options) {
+    const { canvas } = o;
+    window.addEventListener('keydown', e => {
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (KEYS[e.code]) { this.held.add(e.code); this.goal = null; e.preventDefault(); } else if (!e.repeat) o.key(e.code);
+    });
+    window.addEventListener('keyup', e => this.held.delete(e.code));
+    window.addEventListener('blur', () => this.release());
+    document.addEventListener('visibilitychange', () => this.release());
+
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 1) {
+        this.press = { id: e.pointerId, since: performance.now(), pinched: false, startX: e.clientX, startY: e.clientY };
+        this.goal = null;
+      } else if (this.press) this.press.pinched = true;
+    });
+    canvas.addEventListener('pointermove', e => {
+      const at = o.ground(e.clientX, e.clientY);
+      o.hover(at.x, at.z);
+      const pointer = this.pointers.get(e.pointerId);
+      if (!pointer) return;
+      if (this.pointers.size === 2) {
+        const other = [...this.pointers].find(([id]) => id !== e.pointerId)![1];
+        const was = Math.hypot(pointer.x - other.x, pointer.y - other.y), is = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+        if (was > 10 && is > 10) o.zoom(was / is);
+      }
+      pointer.x = e.clientX; pointer.y = e.clientY;
+    });
+    const up = (e: PointerEvent) => {
+      this.pointers.delete(e.pointerId);
+      if (this.press?.id !== e.pointerId) return;
+      const { since, pinched, startX, startY } = this.press;
+      this.press = null;
+      const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
+      if (e.type === 'pointercancel' || pinched || moved > 14 || performance.now() - since > HOLD_MS * 1.6) return;
+      const at = o.ground(e.clientX, e.clientY);
+      if (!o.tap(at.x, at.z)) this.goal = { ...at, best: Infinity, stuck: 0 };
+    };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('wheel', e => { e.preventDefault(); o.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+  }
+
+  release() { this.held.clear(); this.pointers.clear(); this.press = null; this.goal = null; }
+
+  /** The direction for the next step, or null to stand still. */
+  direction(from: Body): Move | null {
+    let right = 0, down = 0;
+    for (const code of this.held) { right += KEYS[code]![0]; down += KEYS[code]![1]; }
+    if (right || down) {
+      // The camera looks at the land corner-on, so "up" on the screen is diagonal in the world.
+      return unit(right + down, down - right);
+    }
+    if (this.press && !this.press.pinched && performance.now() - this.press.since > HOLD_MS) {
+      const pointer = this.pointers.get(this.press.id);
+      if (!pointer) return null;
+      const at = this.o.ground(pointer.x, pointer.y);
+      return Math.hypot(at.x - from.x, at.z - from.z) > 0.35 ? unit(at.x - from.x, at.z - from.z) : null;
+    }
+    if (this.goal) {
+      const goal = this.goal, dx = goal.x - from.x, dz = goal.z - from.z, distance = Math.hypot(dx, dz);
+      // Give up when something is in the way for half a second.
+      if (distance < goal.best - 0.02) { goal.best = distance; goal.stuck = 0; } else goal.stuck++;
+      if (distance < 0.15 || goal.stuck > 10) { this.goal = null; return null; }
+      return unit(dx, dz);
+    }
+    return null;
+  }
+}
+
+// Rounded, so the server gets exactly the numbers used here.
+const unit = (dx: number, dz: number): Move => {
+  const length = Math.hypot(dx, dz);
+  return { dx: Math.round((dx / length) * 1000) / 1000, dz: Math.round((dz / length) * 1000) / 1000 };
+};

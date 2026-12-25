@@ -1,0 +1,99 @@
+import { MAX_OBJECTS, PLAYER_RADIUS, REACH, STEP_MS, STEPS_PER_MESSAGE } from './config';
+import { Land, type Body, type Move } from './land';
+import { tileAt, type WorldMap } from './map';
+import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
+
+export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
+
+export interface Player extends Body {
+  id: number;
+  name: string;
+  look: number;
+  /** Steps received but not taken yet. */
+  queue: Move[];
+  /** Number of the last step received, and of the last one taken. */
+  received: number;
+  ack: number;
+  /** How many steps this player may still take. Fills with real time, so a changed browser can't walk faster. */
+  credit: number;
+}
+
+const MAX_CREDIT = 10; // half a second of catching up after a network hiccup
+const MAX_QUEUE = 20;
+
+/** Whether something may be placed on a tile. The browser uses it for the preview, the server to decide. */
+export function whyNotPlace(land: Land, from: Body, kind: ObjectKind, tx: number, tz: number, people: Iterable<Body>): Refusal | null {
+  const x = tx + 0.5, z = tz + 0.5, radius = OBJECTS[kind].radius;
+  const tile = tileAt(land.map, x, z);
+  if (tile === undefined || tile === 'water') return 'water';
+  if (Math.hypot(from.x - x, from.z - z) > REACH) return 'far';
+  if (land.objectAt(tx, tz)) return 'taken';
+  if (land.map.scenery.some(s => Math.hypot(s.x - x, s.z - z) < s.radius + radius)) return 'taken';
+  for (const body of people) if (Math.hypot(body.x - x, body.z - z) < radius + PLAYER_RADIUS) return 'someone';
+  if (land.objects.size >= MAX_OBJECTS) return 'full';
+  return null;
+}
+
+/** The whole running game: people, things and time. No drawing, network or saving in here. */
+export class World {
+  readonly land: Land;
+  readonly players = new Map<number, Player>();
+  tick = 0;
+  private nextPlayer = 1;
+
+  constructor(map: WorldMap, objects: Iterable<PlacedObject> = [], private nextObject = 1) {
+    this.land = new Land(map, objects);
+  }
+
+  join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
+    const spot = this.land.nearestFree(at.x, at.z);
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT };
+    this.players.set(player.id, player);
+    return player;
+  }
+
+  leave(id: number) { this.players.delete(id); }
+
+  /** Queues steps from a player's browser. Steps already seen are skipped. */
+  receive(player: Player, seq: number, moves: Move[]) {
+    if (seq <= player.received) return;
+    player.queue.push(...moves.slice(-Math.min(moves.length, seq - player.received)));
+    player.received = seq;
+    if (player.queue.length > MAX_QUEUE) player.queue.splice(0, player.queue.length - MAX_QUEUE);
+  }
+
+  /** Moves time on by one step. elapsedMs is the real time since the last one. Returns who moved. */
+  step(elapsedMs: number): Player[] {
+    this.tick++;
+    const moved: Player[] = [];
+    for (const player of this.players.values()) {
+      player.credit = Math.min(MAX_CREDIT, player.credit + elapsedMs / STEP_MS);
+      // One step per tick looks smooth to everyone else. Take more only to catch up.
+      const wanted = player.queue.length > 6 ? 3 : player.queue.length > STEPS_PER_MESSAGE ? 2 : 1;
+      let took = 0;
+      while (took < wanted && player.queue.length && player.credit >= 1) {
+        this.land.walk(player, player.queue.shift()!);
+        player.credit--;
+        took++;
+      }
+      if (took) { player.ack = player.received - player.queue.length; moved.push(player); }
+    }
+    return moved;
+  }
+
+  place(player: Player, kind: ObjectKind, x: number, z: number): PlacedObject | Refusal {
+    const why = whyNotPlace(this.land, player, kind, x, z, this.players.values());
+    if (why) return why;
+    const object = { id: this.nextObject++, kind, x, z, by: player.name };
+    this.land.add(object);
+    return object;
+  }
+
+  remove(player: Player, id: number): PlacedObject | Refusal {
+    const object = this.land.objects.get(id);
+    if (!object) return 'gone';
+    if (Math.hypot(player.x - object.x - 0.5, player.z - object.z - 0.5) > REACH) return 'far';
+    this.land.delete(id);
+    return object;
+  }
+}

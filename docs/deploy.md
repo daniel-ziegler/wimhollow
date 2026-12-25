@@ -1,0 +1,61 @@
+# Putting Wimhollow online
+
+Checked against Cloudflare's documentation in December 2026. Their screens may have changed since.
+
+## First time
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com), open **Workers & Pages** and choose **Create application**, then **GitHub**. Allow access to the `wimhollow` repository only, and pick it.
+2. Fill in:
+   - Name: `wimhollow` (it must match `name` in `wrangler.jsonc`)
+   - Build command: `npm run build`
+   - Deploy command: `npx wrangler deploy`
+   - Preview command, if shown: `npx wrangler preview`
+3. Choose **Save and Deploy**. The page works after this, but says the world isn't open yet.
+4. In the Worker, open **Settings**, then **Variables and Secrets**, and choose **Add**. Type: **Secret**. Name: `FAMILY_CODE`. Value: at least 12 characters. Four random words are easy to say aloud and hard to guess. Choose **Deploy**.
+5. Open the `workers.dev` address that Cloudflare shows, and enter the code.
+
+From then on, merging to `main` updates the live game. Everyone reconnects by themselves within a few seconds.
+
+**Who opens it first matters a little.** Cloudflare keeps the world near the first person who joins, and doesn't move it later.
+
+**Test copies.** Every other branch gets its own address and its own world, so testing can't harm the real one. They stay closed until you set a code for them: same place as step 4, but choose **Previews Base** first. Use a different code from the real one, because test copies run code nobody has reviewed yet. Copies that already exist don't pick it up.
+
+## What keeps strangers out
+
+- Anyone can open the page, but joining needs the family code. The server checks it, and without a code set, nobody gets in.
+- A browser that has entered the code gets a signed pass for 180 days, which scripts can't read. **Changing `FAMILY_CODE` cancels every pass.** Do that if the code leaks. Someone already playing can stay for up to about 5 minutes, until Cloudflare restarts the world with the new code.
+- Guesses are limited to about 20 a minute from one network, and other websites can't use someone's pass.
+- The server decides everything that happens. A changed browser can't walk faster, reach further or send broken data into the save.
+
+What it does **not** do:
+
+- There are no accounts. Anyone with the code can use any name, including someone else's, and can remove anything.
+- A stranger could still flood the address with requests until the day's free allowance is used up. The world would be safe but closed until midnight UTC (Coordinated Universal Time).
+
+For stronger protection, Cloudflare Access can ask for an emailed sign-in code before the page even opens.
+
+## What it costs
+
+From the [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/). The free plan's daily allowance, and what this version uses:
+
+| | Free each day | What uses it |
+| --- | --- | --- |
+| Running time | 13,000 GB-s (gigabyte-seconds) | 450 an hour while anyone is connected, so about 28 hours. All worlds share it, test copies too |
+| Requests | 100,000 | 20 incoming messages count as one. A walking person sends 10 a second, so nine people walking without a pause last about 6 hours. Standing still uses almost nothing |
+| Rows written to the save | 100,000 | One for each thing placed or removed, and up to 3 a minute for each walking person |
+
+These are calculations, not measurements. When an allowance runs out, the game stops until midnight UTC. The [paid plan](https://developers.cloudflare.com/workers/platform/pricing/) starts at $5 a month. Loading the page itself is free.
+
+The world stops running when nobody is connected. People who do nothing for 15 minutes are disconnected so that it can.
+
+## Saves and backups
+
+The world is saved in the Durable Object's own SQLite database. Things are saved the moment they're placed, and where people stand every 20 seconds and when they leave.
+
+- Undoing a code change on GitHub never undoes the world.
+- Never delete the Worker, or remove or rename `WorldHost` in `wrangler.jsonc`, unless you mean to lose the world. A rename needs Cloudflare's [`renamed` setting](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/).
+- Cloudflare can restore this kind of database to any moment in the last 30 days, but the game has no button for it yet.
+
+## Moving to another host
+
+Only `src/server/index.ts` and `src/server/host-cloudflare.ts` know about Cloudflare. A Node.js server (on Fly.io, for example) would replace those two with its own WebSocket, timer and SQLite code. `tests/room.test.ts` already runs the rest that way.

@@ -1,0 +1,113 @@
+import { BEAT_MS, HEARTBEAT_MS } from '../rules/config';
+import { CLOSE, type ClientMessage, type ServerMessage } from '../rules/protocol';
+
+export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside';
+interface Events {
+  message(message: ServerMessage): void;
+  /** Dropped, and trying again. */
+  waiting(): void;
+  /** Stopped for good, until the player does something. */
+  ended(why: Ending): void;
+}
+
+/** Keeps a connection to the world, reconnecting by itself. */
+export class Connection {
+  private socket: WebSocket | null = null;
+  private failures = 0;
+  private retry = 0;
+  private lastHeard = 0;
+  private lastSent = 0;
+  private stopped = false;
+  private readonly watch: number;
+
+  constructor(private readonly name: string, private readonly events: Events) {
+    this.watch = window.setInterval(() => this.check(), 1000);
+    // Phones freeze pages in the background, so look at once when the page or the network comes back.
+    document.addEventListener('visibilitychange', this.wake);
+    window.addEventListener('online', this.wake);
+    this.open();
+  }
+
+  send(message: ClientMessage): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify(message));
+    this.lastSent = performance.now();
+    return true;
+  }
+
+  stop() {
+    this.stopped = true;
+    clearInterval(this.watch);
+    clearTimeout(this.retry);
+    document.removeEventListener('visibilitychange', this.wake);
+    window.removeEventListener('online', this.wake);
+    this.socket?.close();
+    this.socket = null;
+  }
+
+  private wake = () => {
+    if (document.hidden || this.stopped) return;
+    if (this.socket) this.check();
+    else { clearTimeout(this.retry); this.open(); }
+  };
+
+  private check() {
+    const now = performance.now();
+    if (!this.socket) return;
+    if (now - this.lastHeard > BEAT_MS * 2.5) { this.lost(); return; }
+    if (now - this.lastSent > HEARTBEAT_MS) this.send({ t: 'here' });
+  }
+
+  private open() {
+    this.lastHeard = performance.now();
+    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world`);
+    this.socket = socket;
+    socket.onopen = () => this.send({ t: 'hello', name: this.name });
+    socket.onmessage = event => {
+      if (this.socket !== socket) return;
+      this.lastHeard = performance.now();
+      const message = JSON.parse(event.data) as ServerMessage;
+      if (message.t === 'welcome') this.failures = 0;
+      this.events.message(message);
+    };
+    socket.onclose = event => {
+      if (this.socket !== socket) return;
+      if (event.code === CLOSE.elsewhere) this.end('elsewhere');
+      else if (event.code === CLOSE.idle) this.end('idle');
+      else if (event.code === CLOSE.full) this.end('full');
+      else this.lost();
+    };
+  }
+
+  private end(why: Ending) { this.stop(); this.events.ended(why); }
+
+  private lost() {
+    const old = this.socket;
+    this.socket = null;
+    old?.close();
+    this.events.waiting();
+    const delay = Math.min(10_000, 400 * 2 ** this.failures++) * (0.7 + Math.random() * 0.6);
+    this.retry = window.setTimeout(() => void this.reopen(), delay);
+  }
+
+  /** A refused WebSocket doesn't say why, so after a few failures ask whether our pass still works. */
+  private async reopen() {
+    if (this.failures >= 3) {
+      const state = await status();
+      if (this.stopped || this.socket) return;
+      if (state === 'outside' || state === 'not-set-up') { this.end('outside'); return; }
+    }
+    this.open();
+  }
+}
+
+export type DoorState = 'inside' | 'outside' | 'not-set-up' | 'wrong-code' | 'wait' | 'unreachable';
+
+async function ask(path: string, init?: RequestInit): Promise<DoorState> {
+  try {
+    const response = await fetch(path, { ...init, signal: AbortSignal.timeout(10_000) });
+    return ((await response.json()) as { state: DoorState }).state;
+  } catch { return 'unreachable'; }
+}
+export const status = () => ask('/api/status');
+export const enter = (code: string) => ask('/api/enter', { method: 'POST', body: JSON.stringify({ code }), headers: { 'Content-Type': 'application/json' } });

@@ -1,0 +1,180 @@
+// Runs one world for everyone connected to it. Knows about connections, but not which host it runs on:
+// host-cloudflare.ts supplies the sockets, the timer and the database.
+import { BEAT_MS, MAX_PLAYERS } from '../rules/config';
+import type { WorldMap } from '../rules/map';
+import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
+import { World, type Player } from '../rules/world';
+import type { Save } from './save';
+
+export interface Connection {
+  send(text: string): void;
+  close(code: number, reason: string): void;
+}
+
+interface Guest {
+  connection: Connection;
+  player: Player | null;
+  connectedAt: number;
+  heardAt: number;
+  /** When they last did something, rather than only being connected. */
+  activeAt: number;
+  /** Messages they may still send. Refills over time. */
+  allowance: number;
+  allowanceAt: number;
+  sentAck: number;
+  unsaved: boolean;
+}
+
+const HELLO_WITHIN = 10_000;
+const SILENT_AFTER = 65_000; // three missed heartbeats
+const IDLE_AFTER = 15 * 60_000; // lets the world pause when someone leaves a tab open
+const SAVE_PLACES_EVERY = 20_000;
+const MESSAGES_PER_SECOND = 30, MESSAGE_BURST = 60;
+const LOOKS = 12;
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
+const info = (p: Player): PlayerInfo => ({ id: p.id, name: p.name, look: p.look, x: p.x, z: p.z, facing: round(p.facing) });
+
+export class Room {
+  private readonly world: World;
+  private readonly guests = new Set<Guest>();
+  private lastStep: number;
+  private lastBeat: number;
+  private lastSave: number;
+
+  constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number) {
+    this.world = new World(map, save.objects(), save.nextObjectId());
+    this.lastStep = this.lastBeat = this.lastSave = now();
+  }
+
+  get empty() { return this.guests.size === 0; }
+
+  connect(connection: Connection): { message(data: unknown): void; closed(): void } {
+    const now = this.now();
+    if (this.empty) this.lastStep = this.lastBeat = this.lastSave = now;
+    const guest: Guest = {
+      connection, player: null, connectedAt: now, heardAt: now, activeAt: now,
+      allowance: MESSAGE_BURST, allowanceAt: now, sentAck: 0, unsaved: false,
+    };
+    this.guests.add(guest);
+    if (this.guests.size > MAX_PLAYERS * 2) this.drop(guest, CLOSE.full, 'The world is full');
+    return {
+      message: data => { if (this.guests.has(guest)) this.receive(guest, data); },
+      closed: () => this.drop(guest),
+    };
+  }
+
+  /** Call every STEP_MS while anyone is connected. */
+  step() {
+    const now = this.now();
+    const moved = this.world.step(now - this.lastStep);
+    this.lastStep = now;
+    const beat = now - this.lastBeat >= BEAT_MS;
+    if (beat) this.lastBeat = now;
+
+    if (moved.length || beat) {
+      const list = moved.map((p): [number, number, number, number] => [p.id, p.x, p.z, round(p.facing)]);
+      const common = JSON.stringify({ t: 'tick', tick: this.world.tick, moved: list } satisfies ServerMessage);
+      for (const guest of this.guests) {
+        if (!guest.player) continue;
+        if (guest.player.ack === guest.sentAck) { this.sendText(guest, common); continue; }
+        guest.sentAck = guest.player.ack;
+        guest.unsaved = true;
+        this.send(guest, { t: 'tick', tick: this.world.tick, moved: list, ack: guest.sentAck });
+      }
+    }
+
+    if (now - this.lastSave >= SAVE_PLACES_EVERY) {
+      this.lastSave = now;
+      for (const guest of this.guests) this.savePlace(guest);
+    }
+    for (const guest of this.guests) {
+      if (!guest.player && now - guest.connectedAt > HELLO_WITHIN) this.drop(guest, CLOSE.badMessage, 'No hello');
+      else if (now - guest.heardAt > SILENT_AFTER) this.drop(guest, 1001, 'Lost contact');
+      else if (now - guest.activeAt > IDLE_AFTER) this.drop(guest, CLOSE.idle, 'Idle');
+    }
+  }
+
+  private receive(guest: Guest, data: unknown) {
+    const now = this.now();
+    guest.allowance = Math.min(MESSAGE_BURST, guest.allowance + ((now - guest.allowanceAt) / 1000) * MESSAGES_PER_SECOND);
+    guest.allowanceAt = now;
+    const message = parseClientMessage(data);
+    if (--guest.allowance < 0 || !message || (message.t === 'hello') !== (guest.player === null)) {
+      this.drop(guest, CLOSE.badMessage, 'Unexpected message');
+      return;
+    }
+    guest.heardAt = now;
+    if (message.t !== 'here') guest.activeAt = now;
+    if (message.t === 'hello') this.welcome(guest, message.name);
+    else this.act(guest, guest.player!, message);
+  }
+
+  private act(guest: Guest, player: Player, message: Exclude<ClientMessage, { t: 'hello' }>) {
+    switch (message.t) {
+      case 'walk':
+        this.world.receive(player, message.seq, message.moves);
+        break;
+      case 'place': {
+        const result = this.world.place(player, message.kind, message.x, message.z);
+        if (typeof result === 'string') { this.send(guest, { t: 'refused', why: result }); break; }
+        this.save.addObject(result, this.now());
+        this.sendAll({ t: 'placed', object: result });
+        break;
+      }
+      case 'remove': {
+        const result = this.world.remove(player, message.id);
+        if (typeof result === 'string') { this.send(guest, { t: 'refused', why: result }); break; }
+        this.save.deleteObject(result.id);
+        this.sendAll({ t: 'removed', id: result.id });
+        break;
+      }
+      case 'here':
+        break;
+    }
+  }
+
+  private welcome(guest: Guest, name: string) {
+    const key = nameKey(name);
+    // The same name joining again is the same person on a new connection, so the newer one wins.
+    for (const other of this.guests)
+      if (other.player && nameKey(other.player.name) === key) this.drop(other, CLOSE.elsewhere, 'Joined from somewhere else');
+    if (this.world.players.size >= MAX_PLAYERS) { this.drop(guest, CLOSE.full, 'The world is full'); return; }
+
+    const saved = this.save.player(key);
+    const player = this.world.join(name, saved?.look ?? this.save.playerCount() % LOOKS, saved ?? undefined);
+    guest.player = player;
+    guest.unsaved = true;
+    this.savePlace(guest);
+    this.send(guest, {
+      t: 'welcome', you: player.id, tick: this.world.tick,
+      players: [...this.world.players.values()].map(info), objects: [...this.world.land.objects.values()],
+    });
+    this.sendAll({ t: 'joined', player: info(player) }, guest);
+  }
+
+  private savePlace(guest: Guest) {
+    if (!guest.player || !guest.unsaved) return;
+    this.save.putPlayer(nameKey(guest.player.name), guest.player, this.now());
+    guest.unsaved = false;
+  }
+
+  private drop(guest: Guest, code?: number, reason = '') {
+    if (!this.guests.delete(guest)) return;
+    if (code !== undefined) try { guest.connection.close(code, reason); } catch { /* already closed */ }
+    const player = guest.player;
+    if (!player) return;
+    this.savePlace(guest);
+    this.world.leave(player.id);
+    this.sendAll({ t: 'left', id: player.id });
+  }
+
+  private send(guest: Guest, message: ServerMessage) { this.sendText(guest, JSON.stringify(message)); }
+  private sendText(guest: Guest, text: string) {
+    try { guest.connection.send(text); } catch { /* closed: the host reports that separately */ }
+  }
+  private sendAll(message: ServerMessage, except?: Guest) {
+    const text = JSON.stringify(message);
+    for (const guest of this.guests) if (guest.player && guest !== except) this.sendText(guest, text);
+  }
+}
