@@ -1,5 +1,6 @@
 // The cairn puzzle: carved stones lie in the wrong piles, and you rebuild each mark's cairn, biggest stone at the bottom.
 // Any stone may rest on any bigger one. A stone on the very next size of its own mark locks to it, and they lift as one.
+// A cairn is finished once it stands on a slab of its own, with nothing under it.
 // A stone is a number: mark * 10 + size, where size 1 is the smallest.
 
 /** A move: from this slab, so many stones off the top, to that slab. */
@@ -38,10 +39,12 @@ export function landed({ spots, gone }: Stones, [from, count, to]: Move): Stones
   next[to]!.push(...next[from]!.splice(-count));
   return { spots: next, gone: [...gone] };
 }
+/** Whether a pile ends in a whole cairn that still stands on other stones, so it isn't finished. */
+export const perched = (step: Step, pile: readonly number[]) => pile.length > step.sizes && liftable(pile) === step.sizes;
 /** The stones after an allowed move. */
 export function move(step: Step, stones: Stones, by: Move): Stones {
   const next = landed(stones, by);
-  for (const pile of next.spots) if (liftable(pile) === step.sizes) next.gone.push(markOf(pile.splice(-step.sizes)[0]!));
+  for (const pile of next.spots) if (pile.length === step.sizes && liftable(pile) === step.sizes) next.gone.push(markOf(pile.splice(-step.sizes)[0]!));
   return next;
 }
 export const isWon = ({ spots }: Stones) => spots.every(s => !s.length);
@@ -73,7 +76,7 @@ export function movesFrom(stones: Stones): Move[] {
   });
   return list;
 }
-/** The fewest moves until `done`, by trying everything, or null if there is no way. The biggest step has about 9,000 boards. */
+/** The fewest moves until `done`, by trying everything, or null if there is no way. The biggest step has about 19,000 boards. */
 export function search(step: Step, start: Stones, done: (stones: Stones, by: Move) => boolean): Move[] | null {
   interface Node { stones: Stones; back: Node | null; by: Move | null }
   // Slabs are all alike, so their order doesn't matter.

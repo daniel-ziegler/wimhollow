@@ -1,9 +1,13 @@
-// Crafting any known recipe at a workbench, as many at once as the bag has enough for.
+// Workbenches: everyone gets one from the first chest and puts it where they like.
+// At one you craft any known recipe, as many at once as the bag has enough for.
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { isRecipeId, listItems, RECIPES, type Items, type RecipeId } from '../items';
+import { thingInfo } from '../things';
 import type { Player } from '../world';
+import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
+import { hides, keepOut } from './gathering';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
 export type CraftingNews = { open: number } | { made: RecipeId | null; count: number };
@@ -15,8 +19,37 @@ export const enoughFor = (items: Readonly<Items>, recipe: RecipeId) =>
 export const needsFor = (recipe: RecipeId, count: number): Items =>
   Object.fromEntries(listItems(RECIPES[recipe].needs).map(([item, wanted]) => [item, wanted * count]));
 
-/** The first one stands near where everyone arrives, at the first of these that has room. */
-const PLACES = [[-2, -5], [-3, -4], [0, -5], [-4, -5], [3, -2], [3, 1], [-3, 1], [0, 4]] as const;
+/** Until the first chest gave everyone a workbench, one stood this close to where people arrive. */
+const START = 7.5, START_GONE = 'crafting:start-gone';
+/** Where a workbench may stand if there is no room right where someone tapped: round about it, nearest first. */
+const AROUND = [0, 0.4, 0.8].flatMap(far => (far ? Array.from({ length: 8 }, (_, i) => [Math.sin(i * Math.PI / 4) * far, Math.cos(i * Math.PI / 4) * far] as const) : [[0, 0] as const]));
+/** Room round a workbench, beside other things, and where people arrive. */
+const ROOM = 0.7, THING_GAP = 1.1, SPAWN_ROOM = 2;
+
+/** A spot for a workbench near this one that is in nobody's way, or null. */
+function benchSpot(adventure: Adventure, x: number, z: number) {
+  const { land } = adventure, near = (a: { x: number; z: number }, b: { x: number; z: number }, gap: number) => Math.hypot(a.x - b.x, a.z - b.z) < gap;
+  const closed = keepOut(adventure), cairns = adventure.thingsOf('cairns');
+  for (const [dx, dz] of AROUND) {
+    const spot = adventure.spotFor('workbench', x + dx, z + dz);
+    if (!spot || !land.isFree(spot.x, spot.z, ROOM) || near(spot, land.map.spawn, SPAWN_ROOM)) continue;
+    // Under a treetop nobody would find it again.
+    if (land.map.scenery.some(s => !land.felled.has(s.id) && hides(s, spot.x, spot.z))) continue;
+    if (closed.some(c => near(c, spot, c.radius + ROOM)) || cairns.some(c => near(c, spot, CAIRNS_REACH))) continue;
+    if ([...adventure.things.values()].some(t => thingInfo(t.kind).grid === undefined && near(t, spot, THING_GAP))) continue;
+    return spot;
+  }
+  return null;
+}
+
+/** Everyone gets one workbench of their own once the group knows how to make them, also those who come later. */
+function firstBench(adventure: Adventure, player: Player) {
+  const note = `crafting:bench:${adventure.key(player)}`;
+  if (adventure.recall(note)) return;
+  adventure.remember(note, true);
+  adventure.give(player, { workbench: 1 });
+  adventure.news('bag', { got: 'workbench' }, player);
+}
 
 const atWorkbench = (adventure: Adventure, player: Player) =>
   adventure.thingsOf('workbench').some(t => Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK);
@@ -31,16 +64,25 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
 
 export const crafting: Feature = {
   open(adventure) {
-    // Only the forest gets one. Empty land, as in the tests, stays empty.
-    if (!adventure.land.map.wild || adventure.thingsOf('workbench').length) return;
-    const { spawn } = adventure.land.map;
-    for (const [x, z] of PLACES) {
-      const spot = adventure.spotFor('workbench', spawn.x + x, spawn.z + z);
-      if (!spot || [...adventure.things.values()].some(t => Math.hypot(t.x - spot.x, t.z - spot.z) < 1.3)) continue;
+    if (!adventure.recall(START_GONE)) {
+      const { spawn } = adventure.land.map;
+      for (const bench of adventure.thingsOf('workbench')) if (Math.hypot(bench.x - spawn.x, bench.z - spawn.z) < START) adventure.remove(bench);
+      adventure.remember(START_GONE, true);
+    }
+    // Whoever opened the first chest before it held a workbench gets theirs now.
+    if (adventure.knows('builders_wand')) adventure.learn('workbench');
+  },
+  step(adventure) {
+    if (adventure.knows('workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
+  },
+  useItem: {
+    workbench(adventure, player, { x, z }) {
+      const spot = benchSpot(adventure, x, z);
+      if (!spot) { adventure.say(player, 'There’s no good place for a workbench here.'); return; }
+      if (!adventure.take(player, { workbench: 1 })) return;
       adventure.clearGround(spot.x, spot.z);
       adventure.add('workbench', spot.x, spot.z);
-      return;
-    }
+    },
   },
   use: { workbench: (adventure, player, bench) => adventure.news('crafting', { open: bench.id }, player) },
   ask(adventure, player, { make, count }) {
