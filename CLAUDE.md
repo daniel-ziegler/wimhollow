@@ -113,6 +113,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Chests, the key | `chest.ts` | `chest.ts` | |
 | Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | `gathering.ts` |
 | Growing gem plants | `plants.ts` | `plants.ts` | |
+| Putting a seed or workbench on the ground, and taking it back | `placing.ts` | `placing.ts` | `placing.ts` |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts` | |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
@@ -141,7 +142,7 @@ The project's prototype plan says what each step does, and the task board says w
 | Cairns | | `learn('thorn_sword')` |
 | Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('workbench')` and `learn('builders_wand')`, so the first chest brings everyone their workbench. The one in the Hollow has `thorn_sword`, which the cairns may have taught already |
 | Gathering | | `gem_seed`, `branch`, `stone`, `glowcap` |
-| Plants | `gem_seed` | `glow_gem`, which players see as "Gem fruit" |
+| Plants | `gem_seed` | `glow_gem`, which players see as "Gem fruit". The plant stays and grows more (`HARVEST` in `plants.ts`), and sometimes gives a `gem_seed` |
 | Combat | | `thistle_tuft`, and imps for the attack |
 | Workbench | The recipe `workbench`, then a known recipe and what it `needs` | One `workbench` for each person, once (`firstBench` in `crafting.ts`), then `builders_wand`, `thorn_sword` |
 | Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |
@@ -175,6 +176,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 **The pull of an attack:** a blow moves you up to `pull` tiles toward the enemy you aim at, if one is within the weapon's `from` (`WEAPONS`). With no enemy there, nobody moves. It is part of walking: a `Move` with `pull`, limited by `PULL` in `rules/config.ts`. "Attack pull" (`?dev`) has sliders for it.
 
 **The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
+
+**Items for the ground:** a seed or workbench in hand shows see-through where it would go (`client/placing.ts`, by the rules' own `whyNotPlant` and `benchSpot`), under the mouse or else in front of you. E, a click or a tap puts it there. Until someone has done that once (`hasPlaced` in `rules/features/bag.ts`, saved as `placed` with their bar), a sign over its slot asks them to. Holding Q, or the button below it on a phone, digs up a plant or packs up a workbench (`removeWord` in `rules/features/placing.ts`). Another such item needs a line in `PLACES` and `AHEAD`, in `SHAPES` and `RING` in `view/features/placing.ts`, and in `OVER` in `ui/features/placing.ts`. `SHOW=planting npm run try` begins beside all of it.
 
 **Dropping:** an item dragged out of the bar onto the world leaves the bag, all of it, and lies there as a `loot` with `placed: true` until anyone takes it with E (`putDown` in `features/storage.ts`). In the open bag a right click drops one in front of you, or asks how many of a stack (`#split` in `ui/features/bag.ts`), and on a phone a tap brings up a Drop button. It isn't a `pickup`, because those come back after they are taken, and are cleared away around puzzles. The key can't be dropped (`canPutDown`), since everyone gets a new one.
 

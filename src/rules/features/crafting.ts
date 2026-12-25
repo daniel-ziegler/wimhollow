@@ -3,8 +3,11 @@
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { isRecipeId, listItems, RECIPES, type Items, type RecipeId } from '../items';
+import type { Land } from '../land';
+import { spotFor, type Spot } from '../spots';
 import { thingInfo } from '../things';
 import type { Player } from '../world';
+import { hasPlaced } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
 import { hides, keepOut } from './gathering';
@@ -26,17 +29,17 @@ const AROUND = [0, 0.4, 0.8].flatMap(far => (far ? Array.from({ length: 8 }, (_,
 /** Room round a workbench, beside other things, and where people arrive. */
 const ROOM = 0.7, THING_GAP = 1.1, SPAWN_ROOM = 2;
 
-/** A spot for a workbench near this one that is in nobody's way, or null. */
-function benchSpot(adventure: Adventure, x: number, z: number) {
-  const { land } = adventure, near = (a: { x: number; z: number }, b: { x: number; z: number }, gap: number) => Math.hypot(a.x - b.x, a.z - b.z) < gap;
-  const closed = keepOut(adventure), cairns = adventure.thingsOf('cairns');
+/** A spot for a workbench near this one that is in nobody's way, or null. The browser asks too, to show where it would go. */
+export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: number): Spot | null {
+  const near = (a: { x: number; z: number }, b: { x: number; z: number }, gap: number) => Math.hypot(a.x - b.x, a.z - b.z) < gap;
+  const things = [...land.things.values()], closed = keepOut({ land }), cairns = things.filter(t => t.kind === 'cairns'), all = [...people];
   for (const [dx, dz] of AROUND) {
-    const spot = adventure.spotFor('workbench', x + dx, z + dz);
+    const spot = spotFor(land, all, 'workbench', x + dx, z + dz);
     if (!spot || !land.isFree(spot.x, spot.z, ROOM) || near(spot, land.map.spawn, SPAWN_ROOM)) continue;
+    if (closed.some(c => near(c, spot, c.radius + ROOM)) || cairns.some(c => near(c, spot, CAIRNS_REACH))) continue;
+    if (things.some(t => thingInfo(t.kind).grid === undefined && near(t, spot, THING_GAP))) continue;
     // Under a treetop nobody would find it again.
     if (land.map.scenery.some(s => !land.felled.has(s.id) && hides(s, spot.x, spot.z))) continue;
-    if (closed.some(c => near(c, spot, c.radius + ROOM)) || cairns.some(c => near(c, spot, CAIRNS_REACH))) continue;
-    if ([...adventure.things.values()].some(t => thingInfo(t.kind).grid === undefined && near(t, spot, THING_GAP))) continue;
     return spot;
   }
   return null;
@@ -77,11 +80,12 @@ export const crafting: Feature = {
   },
   useItem: {
     workbench(adventure, player, { x, z }) {
-      const spot = benchSpot(adventure, x, z);
+      const spot = benchSpot(adventure.land, adventure.players.values(), x, z);
       if (!spot) { adventure.say(player, 'There’s no good place for a workbench here.'); return; }
       if (!adventure.take(player, { workbench: 1 })) return;
       adventure.clearGround(spot.x, spot.z);
       adventure.add('workbench', spot.x, spot.z);
+      hasPlaced(adventure, player, 'workbench');
     },
   },
   use: { workbench: (adventure, player, bench) => adventure.news('crafting', { open: bench.id }, player) },

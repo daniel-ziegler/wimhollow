@@ -4,10 +4,11 @@ import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
 import type { FeatureName } from '../rules/features';
-import { ITEMS, itemInfo, type ItemId } from '../rules/items';
+import { itemInfo, type ItemId } from '../rules/items';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { useWord, type Thing } from '../rules/things';
 import type { Game } from './game';
+import { ghostAt } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
 import { UseButton, useText } from './ui/use';
@@ -48,6 +49,7 @@ export class Adventuring implements App {
   // ---- what screens may do ----
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
+  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
   get pointer() { return this.links.pointer(); }
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
@@ -59,7 +61,7 @@ export class Adventuring implements App {
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
     this.aimed = item;
-    if (item) { this.links.dropTool(); this.say(`Tap the ground nearby: ${itemInfo(item).use} ${ITEMS[item].name}`); }
+    if (item) { this.links.dropTool(); this.say(`${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`); }
     this.changed();
   }
 
@@ -140,7 +142,13 @@ export class Adventuring implements App {
   }
   /** A tap on the ground with no tool in hand. Returns true if it did something here, and false to walk there. */
   tap(x: number, z: number): boolean {
-    if (this.aimed) { this.links.send({ t: 'useItem', item: this.aimed, x, z }); return true; }
+    if (this.aimed) {
+      // A finger out of reach walks there. A mouse puts it where the see-through one stands.
+      const { position } = this.game, at = ghostAt(this.game, this.aimed, { x, z });
+      if (!this.pointer && Math.hypot(x - position.x, z - position.z) > USE_REACH) return false;
+      this.useItem(this.aimed, at);
+      return true;
+    }
     if (this.screens.some(([, screen]) => screen.tap?.(x, z) ?? false)) return true;
     const thing = this.usable(x, z);
     if (!thing) return false;
