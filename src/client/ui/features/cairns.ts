@@ -29,7 +29,6 @@ export const cairns: StartScreen = app => {
     const low = touched(pile, at.up);
     return { from, count: Math.min(pile.length - low, liftable(pile)) };
   }
-  const ask = (what: Record<string, unknown>) => app.ask('cairns', { step: stacking.step, at: stacking.count, ...what });
   function go(from: Lifted, to: number) {
     const move = [from.from, from.count, to] as const, said = { step: stacking.step, at: stacking.count, move };
     app.ask('cairns', stacking.go(move) ? said : { ...said, no: true });
@@ -39,7 +38,11 @@ export const cairns: StartScreen = app => {
     const button = document.createElement('button');
     button.type = 'button'; button.setAttribute('aria-label', name === 'undo' ? 'Undo' : 'Start again');
     button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="${path}"/></svg>`;
-    button.addEventListener('click', () => { button.blur(); if (!stacking.ready || !stacking.count) return; ask({ [name]: true }); stacking.back(name === 'again'); });
+    button.addEventListener('click', () => { button.blur(); if (!stacking.ready || !stacking.count) return;
+      // Here first, because a world in this page answers at once.
+      const said = { step: stacking.step, at: stacking.count, [name]: true };
+      stacking.back(name === 'again'); app.ask('cairns', said);
+    });
     return button;
   });
   bar.id = 'cairn-buttons'; bar.append(...buttons);
