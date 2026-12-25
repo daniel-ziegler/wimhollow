@@ -112,7 +112,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 ## Common changes
 
-- **Another fence puzzle:** `/?world=prototype` has one garden, up the road from the start. Its board is `THICKET` in `rules/features/puzzle-board.ts`, and `tests/puzzle.test.ts` checks that it has exactly one answer. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
+- **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens near the start of `/?world=prototype` in the order they are solved: two small ones, then the one with the chest. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.
