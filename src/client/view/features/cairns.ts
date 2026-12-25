@@ -15,9 +15,9 @@ const RADIUS = [0, 0.32, 0.42, 0.52, 0.63];
 const SIDES = 7, FRONT = Math.cos(Math.PI / SIDES); // stones are cut with flat sides, one of them toward you, and this share of the radius away
 /** Each mark's rock, from shaded to worn, its carving while the stone is on its own, and once it is locked. */
 const MARKS = [
-  { rock: [0xae8d61, 0xc8a56e, 0xd8bb88], dull: 0x5f3943, lit: 0xfffbe0 }, // sandstone
+  { rock: [0xb2935a, 0xcdac64, 0xdec380], dull: 0x5f3943, lit: 0xfffbe0 }, // sandstone
   { rock: [0x5d8289, 0x749c9d, 0x91b5af], dull: 0x163a49, lit: 0xf2fff8 }, // slate
-  { rock: [0xa86d73, 0xc3887f, 0xd6a394], dull: 0x5a1f38, lit: 0xfff3c0 }, // rose granite
+  { rock: [0xaa6274, 0xc57683, 0xd9969b], dull: 0x5a1f38, lit: 0xfff3c0 }, // rose granite
 ] as const;
 const LOOKS_LOWER = 0.8391; // a point this much nearer to you looks as if it were lower
 const SMALL = 0.62; // a finished cairn, beside the piles it came from
