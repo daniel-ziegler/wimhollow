@@ -79,6 +79,8 @@ Each feature has its own files, already connected. Change only your own feature'
 
 ## Common changes
 
+- **Another fence puzzle:** `/?world=prototype` has one garden, up the road from the start. Its board is `THICKET` in `rules/features/puzzle-board.ts`, and `tests/puzzle.test.ts` checks that it has exactly one answer. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
+- **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.
 - **New look:** everything follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
 - **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. One tile is 1 unit, and the explorer is 1.26 tall.
