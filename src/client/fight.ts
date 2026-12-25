@@ -40,7 +40,7 @@ export type Happening =
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   | { t: 'tuft'; who: number; x: number; z: number }
-  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash'); kind: ImpKind; x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'swell' | 'scoot'); kind: ImpKind; x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const weaponIn = (m: Record<string, unknown>): WeaponName => (m.weapon === 'thorn_sword' ? 'thorn_sword' : 'fists');

@@ -5,7 +5,7 @@ import type { StartScreen } from './screen';
 export const honey: StartScreen = app => ({
   news(news) {
     const m = news as HoneyNews, { puddles } = app.game.land;
-    if (m.t === 'puddle') puddles.set(m.id, { x: m.x, z: m.z, radius: HONEY.radius });
+    if (m.t === 'puddle') puddles.set(m.id, { x: m.x, z: m.z, radius: m.deep ? HONEY.deep.radius : HONEY.radius, deep: m.deep });
     else if (m.t === 'dry') puddles.delete(m.id);
   },
 });

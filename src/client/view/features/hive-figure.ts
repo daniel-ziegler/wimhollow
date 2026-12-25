@@ -1,6 +1,6 @@
 // How the Grumblehive looks and moves: a fallen beehive with legs, a honey dipper and three bees. From the concept art.
 import * as THREE from 'three';
-import { HIVE } from '../../../rules/features/kinds/hive';
+import { CROWDED, HIVE } from '../../../rules/features/kinds/hive';
 import { eye, onEgg, petal, piece, spot } from '../face';
 import type { SeenImp } from '../../fight';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
@@ -136,32 +136,36 @@ export class HiveFigure {
     const { state } = hive, time = now / 1000 + hive.id * 1.7, t = hive.t, sinceHit = (now - hive.hitAt) / 1000, sp = clamp(hive.speed / HIVE.speed);
     this.stride += hive.speed * seconds * 6;
     const step = Math.sin(this.stride);
-    let tall = 1 + Math.sin(time * 2.2) * 0.02 * (1 - sp), y = Math.abs(step) * 0.05 * sp, pitch = 0.05 * sp, roll = step * 0.11 * sp, turn = 0, arm = REST + step * 0.12 * sp, honey = 1, spin = 0, fall = 0;
+    let tall = 1 + Math.sin(time * 2.2) * 0.02 * (1 - sp), y = Math.abs(step) * 0.05 * sp, pitch = 0.05 * sp, roll = step * 0.11 * sp, turn = 0, arm = REST + step * 0.12 * sp, honey = 1, spin = 0, fall = 0, puff = 0;
     switch (state) {
       // It draws back with its whole body, and trembles just before it lets go.
       case 'wind': { const q = clamp(t / HIVE.wind), e = out3(Math.min(1, q * 1.5)); arm = mix(REST, BACK, e); pitch = -0.26 * e; turn = 0.3 * e; tall = 1 - 0.07 * e; roll = 0.08 * e + Math.sin(now * 0.09) * 0.02 * q; break; }
       case 'pounce': { const q = clamp(t / 110), rest = smooth(clamp((t - 170) / (HIVE.pounce - 170))); arm = mix(mix(BACK, OVER, out3(q)), 0.35, rest); pitch = mix(-0.26, 0.3, out3(q)) * (1 - rest * 0.8); turn = mix(0.3, -0.25, out3(q)) * (1 - rest); tall = 1 + 0.08 * Math.sin(q * Math.PI); honey = q < 0.35 ? 1 : 0; break; }
       // New honey swells on the dipper.
       case 'tired': { const q = clamp(t / HIVE.tired); arm = mix(0.35, REST, smooth(clamp(q * 2))) + step * 0.12 * sp; honey = smooth(clamp((q - 0.25) / 0.7)); break; }
+      // It squats, puffs itself up and jiggles, more and more, until it pops off its own honey.
+      case 'swell': { const q = clamp(t / CROWDED.swells), e = out3(Math.min(1, q * 2)); puff = 0.12 * e + 0.2 * q * q; tall = 1 - 0.2 * e + 0.1 * q; y = -0.07 * e; pitch = 0.1 * e; roll = Math.sin(now * (0.03 + 0.012 * q)) * (0.04 + 0.07 * q); arm = -0.5 * e; break; }
+      // A hop out of it, and then as fast as its legs go, leaning far forward.
+      case 'scoot': { const hop = clamp(t / 260); y = hop < 1 ? Math.sin(hop * Math.PI) * 0.42 : Math.abs(step) * 0.09; tall = hop < 1 ? 1 + 0.16 * Math.sin(hop * Math.PI) : 1; pitch = 0.3 * hop; roll = step * 0.17 * hop; arm = -0.9 + step * 0.25; honey = 1; break; }
       case 'hurt': { const e = 1 - smooth(clamp(t / HIVE.hurt)); pitch = -0.32 * e; arm = -0.7 * e; roll = Math.sin(t / 45) * 0.12 * e; break; }
       case 'dead': { const q = clamp(t / 260); fall = q; y = Math.sin(q * Math.PI) * 0.3; pitch = -1.1 * q; spin = q * 3; arm = -1.4 * q; break; }
       case 'sprout': { const e = out3(clamp(t / HIVE.sprout)); y = -1.25 * (1 - e); roll = Math.sin(time * 40) * 0.05 * (1 - e); break; }
     }
     const squash = sinceHit < 0.4 ? -0.24 * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 26) : 0, nudge = 0.16 * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     tall *= 1 + squash;
-    const wide = 1 / Math.sqrt(tall);
+    const wide = (1 + puff) / Math.sqrt(tall);
     this.group.visible = !(state === 'dead' && t > 300);
     this.group.position.set(hive.x + Math.sin(hive.hitDir) * nudge, 0, hive.z + Math.cos(hive.hitDir) * nudge);
     this.group.rotation.y = hive.facing + spin; this.group.scale.setScalar(1 - fall * 0.25);
-    this.body.position.y = y; this.body.scale.set(wide, tall, wide); this.body.rotation.set(pitch - 0.08, turn, roll - 0.05);
+    this.body.position.y = y; this.body.scale.set(wide, tall * (1 + puff * 0.4), wide); this.body.rotation.set(pitch - 0.08, turn, roll - 0.05);
     this.arm.rotation.x = arm;
     this.dip.visible = honey > 0.02; this.dip.scale.setScalar(Math.max(0.02, honey));
     this.legs.forEach((leg, i) => {
       // Legs across from each other go together.
       const w = Math.sin(this.stride + (i === 0 || i === 3 ? 0 : Math.PI)) * sp;
-      leg.position.y = HIP + Math.max(0, w) * 0.09 + (state === 'sprout' || state === 'dead' ? y : 0); leg.rotation.x = -w * 0.4;
+      leg.position.y = HIP + Math.max(0, w) * 0.09 + (state === 'sprout' || state === 'dead' || (state === 'scoot' && t < 260) ? y : 0); leg.rotation.x = -w * 0.4;
     });
-    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25, angry = !sore && (state === 'wind' || state === 'pounce');
+    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25, angry = !sore && (state === 'wind' || state === 'pounce' || state === 'swell');
     this.faces.sore.visible = sore; this.faces.angry.visible = angry; this.faces.calm.visible = !sore && !angry;
     // The bees go round, wider and faster while it is upset.
     const upset = sore || angry ? 1 : 0;

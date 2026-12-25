@@ -40,6 +40,8 @@ export interface Kind {
    * or false to let it do what every kind does in this state. So a kind can change one state and leave the rest.
    */
   think?(imp: Imp, step: KindStep): boolean;
+  /** Calls think() while it is hurt too, for one that can do something about being hit again and again. */
+  thinksHurt?: boolean;
 }
 
 /** What a kind's think() can see and do. */
