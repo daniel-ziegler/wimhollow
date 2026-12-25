@@ -153,7 +153,7 @@ export class Fencing {
       if (to === before) {
         if (share > 0.55) { this.fence = this.fence.slice(0, -1); continue; }
         this.part = { to, share, back: true, stuck: false };
-      } else if (!legal.includes(to)) this.part = { to, share: Math.min(share, 0.45), back: false, stuck: true }; // it would touch itself
+      } else if (!legal.includes(to)) this.part = { to, share: Math.min(share, 0.8), back: false, stuck: true }; // it would touch itself
       else if (share > 0.9) { this.fence = [...this.fence, to]; continue; }
       else this.part = { to, share, back: false, stuck: false };
       return;
