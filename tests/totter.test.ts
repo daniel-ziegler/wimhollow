@@ -97,12 +97,14 @@ describe('a Totterstack', () => {
 
 describe('in the Mushroom Hollow', () => {
   // The Hollow lies elsewhere in each of these.
-  it.each(['forest-3', 'forest-4', 'forest-5'] as const)('two of them grow in %s, away from the boss and the chest, and not in the green forest', name => {
+  it.each(['forest-3', 'forest-4', 'forest-5', 'forest-6'] as const)('two of them grow in %s, away from the boss and the chest, and not in the green forest', name => {
     const map = LANDS[name](), m = place(map), wild = map.wild!, { boss } = placesIn(wild.hollowAt!);
     m.join(map.spawn.x, map.spawn.z);
-    const { x, z } = hollowTiles(map)[0]!, watcher = m.join(x, z, 'Bo');
+    const tiles = hollowTiles(map), { x, z } = tiles[0]!, watcher = m.join(x, z, 'Bo');
     const spots: number[][] = [];
-    m.run(20, () => { if (spots.length < 2) for (const i of m.seen) if (!spots.some(s => s[0] === i[0])) spots.push(i); watcher.x = map.keyChest!.x; watcher.z = map.keyChest!.z; });
+    let step = 0;
+    // People see 30 tiles far and the Hollow can be wider, so the watcher goes round all of it.
+    m.run(20, () => { if (spots.length < 2) for (const i of m.seen) if (!spots.some(s => s[0] === i[0])) spots.push(i); Object.assign(watcher, step++ % 20 < 10 ? { x: map.keyChest!.x, z: map.keyChest!.z } : tiles[Math.floor(step / 20) * 997 % tiles.length]!); });
     expect(spots.length).toBe(2);
     for (const [, sx, sz] of spots) {
       expect(wild.hollow!(sx!, sz!)).toBeGreaterThan(0.8);
