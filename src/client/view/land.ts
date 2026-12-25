@@ -7,8 +7,10 @@ import { join, painted, part } from './shapes';
 
 /** Someone lying on the ground: their middle, and how flat they lie, from 0 to 1. */
 export interface Bed { x: number; z: number; lie: number }
+/** Anyone who walks through the plants, and how wide their body is there: the middle, and how far it reaches from it. */
+export interface Walker { x: number; z: number; r: number; /** Plants never hide a person's face. */ person?: boolean }
 /** What a land may use to draw one frame. Sizes are in tiles across the screen. */
-export interface Look { focus: Spot; wide: number; tall: number; me: Spot | null; people: readonly Spot[]; beds: readonly Bed[]; seconds: number; elapsed: number }
+export interface Look { focus: Spot; wide: number; tall: number; me: Spot | null; people: readonly Spot[]; beds: readonly Bed[]; /** People and all other creatures. */ walkers: readonly Walker[]; seconds: number; elapsed: number }
 /** A way to draw one kind of land. */
 export interface LandView {
   readonly group: THREE.Group;

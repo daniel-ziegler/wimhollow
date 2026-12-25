@@ -7,6 +7,7 @@ import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
 import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { STYLE } from './style';
+import { LEAN_UNIT, type Tread } from './tread';
 
 const vec = (color: number) => new THREE.Color(color);
 const cellOf = (name: Stamp) => { const i = STAMPS.indexOf(name); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); };
@@ -60,7 +61,7 @@ vec3 trunk(vec3 way, float high, float tree) {
   return mix(uTrunk[0], mix(uTrunk[1], mix(uTrunk[2], uTrunk[3], edge(sun)), edge(day)), edge(deep))*mix(vec3(1.), uBark[int(tree*3.999)], .55 + .45*a); }`;
 
 /** place says where the Mushroom Hollow is, and where the path of stones runs, each from 0 to 1. It covers the same ground as the map. */
-export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THREE.Vector4, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
+export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
   const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
   const u = {
     ...SKY,
@@ -68,8 +69,10 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
     uRight: { value: axes.right }, uUp: { value: axes.up }, uAway: { value: axes.away }, uTime: { value: 0 },
     /** Where you stand, and how wide the treetops are open around you now. */
     uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uLeafSize: { value: 1 },
-    /** Everyone nearby: grass leans away from them, and each has a small shadow. */
+    /** Everyone nearby. Each has a small shadow. */
     uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector2(1e6, 1e6)) },
+    /** How plants lean and lie because of whoever walks there, see tread.ts. */
+    uTread: { value: tread.map },
     /** Who lies on the ground: the middle of them, and how flat they lie, from 0 to 1. Plants lie down there, and rise again as they get up. */
     uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
     /** Rings on the water: where, and how old in seconds. */
@@ -163,7 +166,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false),
 
     plants: make(/* glsl */`
-      in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3], uPeople[${MOST_PEOPLE}]; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
+      in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3]; uniform sampler2D uTread; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
       out vec2 vUv, vGround; out vec3 vFoot; flat out vec2 vFootCell; flat out vec3 vLeaf, vPetal, vLight; flat out float vSun, vTuft, vShine, vMist, vTip; out vec2 vCard;
       /** 1 where a light makes the flowers around it shine. */
       float shining(vec3 p) { if (uDark <= 0.) return 0.; for (int i = 0; i < uLampCount; i++) { if (uLampColors[i].w > .5 && length(p.xz - uLamps[i].xz) < uLamps[i].w*.65) return uDark*uDark; } return 0.; }
@@ -172,8 +175,10 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(.78 + .44*r); vTip = k > 0 ? 1. : r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.; vLeaf = k == 0 ? turf(at.xz, 0.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
-        float clear = 1.; vec2 lean = WIND*(.02 + gust(at.xz)*.14 + .03*sin(uTime*2.3 + r*6.3 + at.x));
-        for (int i = 0; i < ${MOST_PEOPLE}; i++) { vec2 d = at.xz - uPeople[i]; float l = length(d); lean += d/max(l, .1)*smoothstep(.75, .15, l)*.55; clear = min(clear, smoothstep(.7, 1.2, l)); }
+        // Bodies push plants aside and down. What leans further reaches less high, because stems don't get longer.
+        vec4 tread = texture(uTread, at.xz*${tread.across}); vec2 push = (tread.xy*255. - 128.)/${LEAN_UNIT}.; float clear = 1. - tread.a; size *= vec2(1. - .6*tread.b, (1. - .74*tread.b)/sqrt(1. + dot(push, push)));
+        vec2 lean = WIND*(.02 + gust(at.xz)*.14 + .03*sin(uTime*2.3 + r*6.3 + at.x));
+        lean = lean*(1. - tread.b) + push;
         vec3 w = at + uRight*position.x*size.x*(r2 < .5 ? -1. : 1.) + normalize(vec3(0., 1., 0.) + uUp*.35)*up*size.y + vec3(lean.x, 0., lean.y)*up*up*size.y;
         vUv = (uCell[k] + vec2(position.x + .5, 1. - up)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.); vCard = vec2(position.x, up); vTuft = k == 0 ? 1. : 0.; vSun = sunOn((at.xz - uMapBox.xy)*uMapBox.zw, ground(at.xz).r, (r2 - .5)*.1, .4, .46); vLight = lightOn(at + vec3(0., .3, 0.)); vMist = mistOn(at + vec3(0., .2, 0.)); vShine = k == ${PLANTS.indexOf('lily')} ? uDark*uDark : shining(at);
         if (lying) { if (hollow(at.xz) > .5) vLeaf *= vec3(.62, .8, 1.); float t = r*6.3; vec2 d = mat2(cos(t), sin(t), -sin(t), cos(t))*position.xy*size.x; w = at + vec3(d.x + .02*sin(uTime*.8 + r*9.), .01, d.y); at.y = .01; }

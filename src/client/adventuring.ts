@@ -93,6 +93,7 @@ export class Adventuring implements App {
     this.button.show(this.offer?.sign ? null : this.offer?.text ?? (this.target && useText(this.target)));
     this.view.things.point(this.target);
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
+    this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
   }

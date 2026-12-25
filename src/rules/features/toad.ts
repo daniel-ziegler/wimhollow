@@ -9,6 +9,7 @@ import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, weaponOf, type Foe } from './combat';
 import type { Feature } from './feature';
+import { easeOut } from './kinds/roomy';
 import { wayAround } from './way';
 
 const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
@@ -222,10 +223,14 @@ function choose(adventure: Adventure, b: Boss, target: Player) {
   b.aim = { x: b.x, z: b.z };
 }
 
+/** How far it keeps from trees and bushes. Its legs reach a little further. */
+const BULK = 1.2;
+
 /** Moves it for one step, around trees and along water. It keeps looking the same way. */
 function go(adventure: Adventure, b: Boss, way: number, speed: number) {
   const { facing } = b, parts = Math.ceil(speed / WALK_SPEED), long = speed / WALK_SPEED / parts;
   for (let i = 0; i < parts; i++) adventure.land.walk(b, { dx: Math.sin(way) * long, dz: Math.cos(way) * long });
+  easeOut(adventure.land, b, BULK, speed * STEP_MS / 1000);
   b.facing = facing;
   if (!b.home) return;
   const { home } = b, away = far(b, home), { reach } = TOAD.chase;

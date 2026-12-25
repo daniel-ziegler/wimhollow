@@ -7,7 +7,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { kindOf, type ImpKind } from './kinds';
-import { roam, roomAt, wayRound } from './kinds/roomy';
+import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { GARDENS, reachOf } from './puzzle-board';
 import { wayAround } from './way';
 
@@ -371,6 +371,7 @@ export class Imps {
     };
     for (let i = 0; i < parts; i++) {
       step(dx / parts, dz / parts);
+      if (!room) easeOut(land, body, kindOf(imp).radius, Math.hypot(dx, dz) / parts);
       for (const g of this.gardens) {
         const gap = far(body, g), out = Math.min(STRIDE, g.reach + this.room(imp) - gap);
         if (out > 0 && gap > 1e-6) step((body.x - g.x) / gap * out, (body.z - g.z) / gap * out);

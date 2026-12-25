@@ -13,6 +13,7 @@ import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, type Bed, type Solid } from './plants';
 import { HollowThings } from './hollow-things';
 import { Ripples } from './ripples';
+import { Tread } from './tread';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
 import { stanceOf, trunkCovers } from './trunks';
 import { usualSettings, type ForestSettings } from './style';
@@ -69,6 +70,7 @@ export class ForestView implements LandView {
   private readonly place: THREE.DataTexture;
   private readonly hollow: HollowThings | null;
   private readonly ripples: Ripples;
+  private readonly tread = new Tread();
   /** How far the treetops are open around you, from 0 to 1, and whether they are opening. */
   private open = 0;
   private hidden = false;
@@ -105,7 +107,7 @@ export class ForestView implements LandView {
     this.hollow = hollowAt ? new HollowThings(hollowAt, hollowBeyond, land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
     this.ripples = new Ripples(this.wild.shore);
-    this.paint = makePaint(this.map, this.place, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
+    this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
     ({ shapes: this.shapes, crowns: this.crowns } = growShapes(this.sun, this.away));
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
       const mesh = new THREE.InstancedMesh(g, this.paint.trees, 256);
@@ -277,6 +279,7 @@ export class ForestView implements LandView {
 
     v.uBeds.value.forEach((spot, i) => { const bed = look.beds[i]; if (bed) spot.set(bed.x, bed.z, bed.lie); else spot.z = 0; });
 
+    this.tread.frame(look.focus, look.walkers, look.elapsed);
     this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
 
     const { x, z } = look.focus;
@@ -412,7 +415,7 @@ export class ForestView implements LandView {
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
     this.hollow?.dispose();
     this.fireflies.dispose(); lateShadows(null); this.lateMap.dispose();
-    this.map.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose();
+    this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose();
     this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.groundShape.dispose(); this.card.dispose();
   }
 }

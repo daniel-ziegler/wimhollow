@@ -2,6 +2,7 @@
 import type * as THREE from 'three';
 import type { ImpKind } from '../../../rules/features/kinds';
 import type { SeenImp } from '../../fight';
+import type { Walker } from '../land';
 import { BellstiltFigure } from './bellstilt-figure';
 import { CubFigure } from './cub';
 import { HiveFigure } from './hive-figure';
@@ -13,16 +14,18 @@ export interface Figure {
   readonly group: THREE.Group;
   /** Puts it where the imp is, in the pose of its state. now is in milliseconds, seconds since the last picture. */
   pose(imp: SeenImp, now: number, seconds: number): void;
+  /** What of it touches the ground, for one that stands on legs and carries its body above the plants. */
+  readonly steps?: readonly Walker[];
   dispose(): void;
 }
 /** The strip of ground that an attack will hit, from the middle of the enemy. fill: how close the attack is, from 0 to 1. aims: whether it still turns. */
 export interface Strip { long: number; fill: number; show: number; aims: boolean }
-/** size: for a kind that changes, its height and its greatest health just now. tall: where its health floats, in tiles. fluff: the colors of what flies off when it is hit. lane: whether the ground shows the way of its jump while it winds up, or its own strip. */
-export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; tall: number; size?(imp: SeenImp): { tall: number; hp: number }; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
-  imp: { make: () => new ImpFigure(), tall: 1.3, lane: true, fluff: [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8] },
-  cub: { make: () => new CubFigure(), tall: 1.3, lane: true, fluff: [0xffc93f, 0xffeb94, 0xf0962f, 0xd4682a] },
-  hive: { make: () => new HiveFigure(), tall: 1.75, lane: false, fluff: [0xe9ad3e, 0xf2be55, 0xf5a51f, 0xffeb94] },
-  totter: { make: () => new TotterFigure(), tall: 2.3, size: sizeOfTotter, lane: slamStrip, fluff: [0x4c9d90, 0xdfaa50, 0xd66f5e, 0xf3dcc0] },
-  whirl: { make: () => new WhirlFigure(), tall: 1.15, lane: false, fluff: [0xe8a868, 0xf7d9a4, 0xc9834e, 0xfff3c0] },
-  bellstilt: { make: () => new BellstiltFigure(), tall: 3.3, lane: false, fluff: [0x8fd0ec, 0x4f9ccb, 0xe4f6fb, 0xa45fdc] },
+/** wide: how far its body reaches from its middle, down where the plants are. size: for a kind that changes, its height and its greatest health just now. tall: where its health floats, in tiles. fluff: the colors of what flies off when it is hit. lane: whether the ground shows the way of its jump while it winds up, or its own strip. */
+export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; size?(imp: SeenImp): { tall: number; hp: number }; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
+  imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: true, fluff: [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8] },
+  cub: { make: () => new CubFigure(), wide: 0.44, tall: 1.3, lane: true, fluff: [0xffc93f, 0xffeb94, 0xf0962f, 0xd4682a] },
+  hive: { make: () => new HiveFigure(), wide: 0.55, tall: 1.75, lane: false, fluff: [0xe9ad3e, 0xf2be55, 0xf5a51f, 0xffeb94] },
+  totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, size: sizeOfTotter, lane: slamStrip, fluff: [0x4c9d90, 0xdfaa50, 0xd66f5e, 0xf3dcc0] },
+  whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: [0xe8a868, 0xf7d9a4, 0xc9834e, 0xfff3c0] },
+  bellstilt: { make: () => new BellstiltFigure(), wide: 0.1, tall: 3.3, lane: false, fluff: [0x8fd0ec, 0x4f9ccb, 0xe4f6fb, 0xa45fdc] },
 };
