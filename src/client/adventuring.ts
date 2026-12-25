@@ -53,6 +53,7 @@ export class Adventuring implements App {
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
+  onScreen(at: { x: number; y: number; z: number }) { return this.view.onScreen(at); }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
   dropTool() { this.links.dropTool(); }
