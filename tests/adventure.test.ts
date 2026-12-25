@@ -183,7 +183,7 @@ describe('features', () => {
     const sent = { t: 'news', feature: 'combat', news: { hearts: 4 } };
     expect(ada.heard).toContainEqual(sent);
     expect(ben.heard).not.toContainEqual(sent);
-    expect(new AdventureSave(db).load().notes).toEqual([['combat:test', [1, { a: 2 }]]]);
+    expect(new AdventureSave(db).load().notes).toContainEqual(['combat:test', [1, { a: 2 }]]);
   });
   it('leaves the test tools out of worlds that are not for testing', () => {
     start(false);

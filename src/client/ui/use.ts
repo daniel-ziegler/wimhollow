@@ -1,16 +1,22 @@
+import { isItemId, itemInfo } from '../../rules/items';
 import { thingInfo, useWord, type Thing } from '../../rules/things';
 
 /** The Use button. It shows while you stand next to something that can be used. */
 export class UseButton {
   private readonly button = document.createElement('button');
+  private readonly label = document.createElement('span');
   constructor(use: () => void) {
     this.button.id = 'use'; this.button.type = 'button'; this.button.hidden = true;
+    // The key that adventuring.ts listens for. style.css hides it where there is no keyboard.
+    const key = document.createElement('kbd');
+    key.textContent = 'E'; key.ariaHidden = 'true'; this.button.setAttribute('aria-keyshortcuts', 'E');
+    this.button.append(key, this.label);
     this.button.addEventListener('click', () => { use(); this.button.blur(); });
     document.getElementById('hud')!.append(this.button);
   }
   show(thing: Thing | null) {
-    const text = thing ? `${useWord(thing)}: ${thingInfo(thing.kind).name}` : '';
+    const item = thing?.state.item, text = thing ? `${useWord(thing)}: ${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}` : '';
     this.button.hidden = !thing;
-    if (thing && this.button.textContent !== text) this.button.textContent = text;
+    if (thing && this.label.textContent !== text) this.label.textContent = text;
   }
 }
