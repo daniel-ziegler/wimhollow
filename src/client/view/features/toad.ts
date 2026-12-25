@@ -7,10 +7,11 @@ import { Fire } from '../fire';
 import { Batch, SOLID } from '../ink';
 import { COLORS } from '../palette';
 import type { FeatureView, Scene } from './scene';
+import { PLOPS, shard } from './toad-fall';
 import { ember, ToadFigure } from './toad-figure';
 
 const { corals, golds, stones, woods } = COLORS;
-interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; kind: 'ember' | 'dust' }
+interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; kind: 'ember' | 'dust' | 'shard' }
 interface Ball { x: number; y: number; z: number; way: number; age: number; marks: THREE.Mesh[] }
 /** Burning ground, with the black patch under it. */
 interface Burn { x: number; z: number; age: number; lasts: number; radius: number; marks: THREE.Mesh[] }
@@ -23,6 +24,10 @@ interface Drop { x: number; y: number; z: number; from: { x: number; y: number; 
 interface Spark { at: THREE.Vector3; a: number; fast: number; falls: number; age: number; life: number; wide: number; colors: readonly THREE.Color[] }
 /** How high it flies. */
 const FLIES = 0.8;
+/** The legs, in the order they come down. */
+const ORDER = PLOPS.map((_, i) => i).sort((a, b) => PLOPS[a]! - PLOPS[b]!);
+/** Which way it looks as it goes down: at you. */
+const FALLS = 0.75;
 /** Further away than this it can't be on the screen, in tiles. */
 const SEEN = 40;
 
@@ -32,7 +37,12 @@ function live(game: Game): Scene {
   const fire = new Fire(), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
   const staffAt = new THREE.Vector3();
   group.add(fire.mesh);
-  let embers: Batch | null = null, dust: Batch | null = null;
+  let embers: Batch | null = null, dust: Batch | null = null, shards: Batch | null = null;
+  /** Whether it has hit the ground yet, once it is beaten. */
+  let landed = false, plopped = 0;
+  /** Seconds since the thump, and how far it moves the picture. */
+  let thump = 9;
+  const nudge = { x: 0, z: 0 };
 
   // Drawn over the plants, but not over people, the toad or anything else solid.
   const ground = { depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: SOLID, stencilFuncMask: SOLID, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc } as const;
@@ -115,12 +125,12 @@ function live(game: Game): Scene {
   const MUMBLES = ['Grrmbl…', 'Hrrmpf!', 'Mrrrgh…'];
   /** The last of its acts that was shown, and whether it has burst out of its shell. */
   let shown = '', mumbled = 0, burstOut = false;
-  const leave = () => { if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
+  const leave = () => { nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
   return {
-    group,
+    group, nudge,
     welcome() { leave(); for (const id of [...balls.keys()]) dropBall(id); dropRain(); for (const s of shocks) lift(s.marks); shocks.length = 0; for (const b of burns.values()) lift(b.marks); burns.clear(); },
     news(message) {
       const m = message as ToadNews;
@@ -129,7 +139,7 @@ function live(game: Game): Scene {
           if (!toad) { toad = new ToadFigure(); group.add(toad.group); at = { x: m.x, z: m.z, facing: m.facing }; burst('dust', m.x, 0.2, m.z, 18, 2.6, 1.6); }
           news = m; heard = performance.now();
           break;
-        case 'gone': if (news) { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
+        case 'gone': if (news && actName(news.act) !== 'beaten') { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
         case 'ball': balls.set(m.id, { x: m.x, y: FLIES + 1, z: m.z, way: m.way, age: 0, marks: lay(...m.to, [[disc, corals[2], 0.3, TOAD.fire.blast], [rim, golds[3], 0.95, TOAD.fire.blast]]) }); break;
         case 'burst': dropBall(m.id); light(m.id, m.x, m.z, 0); fire.burst({ x: m.x, y: 0.6, z: m.z }, 1.45 * 1.4); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5); wave(ringShape, golds[3], m.x, 0.1, m.z, TOAD.fire.blast * 1.2);
           if (m.hit) fire.wrap(() => game.people.get(m.hit)?.shown ?? null);
@@ -147,7 +157,8 @@ function live(game: Game): Scene {
           break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
-        case 'beaten': burst('ember', m.x, 1.6, m.z, 30, 3.4, 1.6); break;
+        // Bits of its shell fly off as it cracks.
+        case 'beaten': landed = false; plopped = 0; burst('shard', m.x, 1.9, m.z, 7, 1.7); break;
       }
     },
     frame(now, elapsed) {
@@ -160,7 +171,24 @@ function live(game: Game): Scene {
       if (toad && news && seen) {
         const act = actName(news.act), age = news.age + Math.min(0.3, (now - heard) / 1000), share = 1 - Math.exp(-seconds * (act === 'dash' ? 22 : 12)), was = { ...at };
         at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
-        at.facing += Math.atan2(Math.sin(news.facing - at.facing), Math.cos(news.facing - at.facing)) * share;
+        // Beaten, it staggers round to you, so that you see its face and the cracks above it.
+        const facing = act === 'beaten' ? FALLS : news.facing;
+        at.facing += Math.atan2(Math.sin(facing - at.facing), Math.cos(facing - at.facing)) * (act === 'beaten' ? 1 - Math.exp(-seconds * 3) : share);
+        if (act === 'beaten') {
+          // The thump: dust all around it, and the picture shakes a little. Then each leg comes down with a puff of its own.
+          if (!landed && age >= TOAD.falls) {
+            landed = true; thump = 0; fight.dropped(at.x, at.z, 1);
+            for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; burst('dust', at.x + Math.sin(a) * 1.25, 0.15, at.z + Math.cos(a) * 1.25, 3, 2.2, 1.9); }
+            wave(ringShape, stones[4], at.x, 0.1, at.z, 2.7);
+          }
+          for (; plopped < ORDER.length && age >= TOAD.falls + PLOPS[ORDER[plopped]!]!; plopped++) {
+            const leg = ORDER[plopped]!, a = at.facing + (leg < 3 ? -1 : 1) * [1.1, 1.57, 2.05][leg % 3]!, x = at.x + Math.sin(a) * 1.6, z = at.z + Math.cos(a) * 1.75;
+            burst('dust', x, 0.12, z, 6, 1.2, 1.4); fight.dropped(x, z, 0.3);
+          }
+        }
+        thump += seconds;
+        const push = calm.matches || thump > 0.5 || Math.hypot(game.position.x - at.x, game.position.z - at.z) > 14 ? 0 : 0.16 * Math.exp(-thump * 9) * Math.cos(thump * 38);
+        nudge.x = nudge.z = push * 0.7;
         fight.boss = act === 'beaten' ? null : { x: at.x, z: at.z, radius: TOAD.radius };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
         // The picture holds still for a moment when a blow lands, and it only trembles.
@@ -231,7 +259,7 @@ function live(game: Game): Scene {
       }
       fire.update(seconds);
 
-      const loose: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [] };
+      const loose: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [], shard: [] };
       for (let i = bits.length - 1; i >= 0; i--) {
         const b = bits[i]!;
         b.age += seconds; b.dy -= 8 * seconds; b.x += b.dx * seconds; b.z += b.dz * seconds; b.y = Math.max(0.05, b.y + b.dy * seconds);
@@ -240,6 +268,7 @@ function live(game: Game): Scene {
       }
       if (loose.ember.length || embers) place(embers ??= new Batch(ember(), true), loose.ember);
       if (loose.dust.length || dust) place(dust ??= new Batch(dustShape(), false), loose.dust);
+      if (loose.shard.length || shards) place(shards ??= new Batch(shard()), loose.shard);
 
       // Behind each spark a dark one that is a little bigger, as its ink line. All the dark ones come first.
       const flying = new THREE.Matrix4(), turn = new THREE.Quaternion(), middle = new THREE.Vector3(), way = new THREE.Vector3(), stretch = new THREE.Vector3(), color = new THREE.Color();

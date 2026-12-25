@@ -1,0 +1,4 @@
+#poisoned { position: absolute; inset: 0; opacity: 0; pointer-events: none; box-shadow: inset 0 0 5rem 0.6rem #9fcf3f; transition: opacity 0.3s; }
+#poisoned.on { opacity: 0.75; animation: poisoned 1s ease-in-out infinite alternate; }
+@keyframes poisoned { from { opacity: 0.75; } to { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { #poisoned.on { animation: none; } }

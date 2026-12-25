@@ -3,10 +3,11 @@ import { isItemId, isRecipeId, ITEM_IDS, RECIPE_IDS } from '../items';
 import { isThingKind } from '../things';
 import { topple } from './cairns';
 import { growHealth, spawnFoe } from './combat';
+import { finish, forgetEnding } from './ending';
 import type { Feature } from './feature';
 import { IMP_KIND_IDS, IMP_KINDS } from './kinds';
 import { startOver } from './puzzle';
-import { hurryToad, wakeToad } from './toad';
+import { hitToad, hurryToad, TOAD, toadOf, wakeToad } from './toad';
 import { countAs } from './waves';
 
 /** What someone types to reset the whole world, and what the browser then sends as `world`. The rules can't do that from inside: room.ts and alone.ts do. */
@@ -34,7 +35,7 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns }) {
+  ask(adventure, player, { give, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, ending }) {
     if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
     if (isItemId(give)) adventure.give(player, { [give]: 1 });
     if (kit === true) adventure.give(player, adventure.bag(player).builders_wand ? { branch: 40 } : { builders_wand: 1, branch: 40 });
@@ -45,7 +46,13 @@ export const testing: Feature = {
     }
     if (empty === true) adventure.take(player, adventure.bag(player));
     if (grow === 1 || grow === 10 || grow === -1 || grow === -10) growHealth(adventure, player, grow);
-    if (boss === true && !wakeToad(adventure, player)) adventure.say(player, 'The Wartlock is already in a fight.');
+    if ((boss === true || boss === 'weak') && !wakeToad(adventure, player) && boss === true) adventure.say(player, 'The Wartlock is already in a fight.');
+    if (boss === 'weak') {
+      // Two hits with the sword are left, and then the ending comes even if they have seen it.
+      forgetEnding(adventure, player);
+      hitToad(adventure, player, (toadOf(adventure)?.health ?? 0) - 10 + TOAD.armor, 0);
+    }
+    if (ending === true) finish(adventure, player, true);
     if (boss === 'home') hurryToad(adventure);
     const kind = IMP_KIND_IDS.find(id => id === foe);
     if (kind) {
