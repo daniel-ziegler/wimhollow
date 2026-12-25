@@ -16,6 +16,8 @@ export interface Wild {
   shore(x: number, z: number): number;
   /** 0 in a glade to 1 in deep woods. */
   woods(x: number, z: number): number;
+  /** How much of the Mushroom Hollow is here, from 0 to 1. Only on land that has it. */
+  hollow?(x: number, z: number): number;
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }

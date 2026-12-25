@@ -4,8 +4,8 @@
 import type { Wild } from './forest';
 
 export type Tile = 'grass' | 'path' | 'water' | 'bridge';
-export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush';
-export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number }
+export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtree' | 'mushroom' | 'odd' | 'vine';
+export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number; /** Which version, for kinds whose look is chosen here and not by chance. */ look?: number }
 export interface WorldMap {
   size: number;
   tiles: readonly Tile[]; // row by row: tiles[z * size + x]

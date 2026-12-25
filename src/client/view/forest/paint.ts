@@ -1,7 +1,7 @@
 // How the forest is painted. Everything takes its sunlight from one map of the ground, so shade falls the same on all of it.
 import * as THREE from 'three';
 import { CHUNK } from '../../../rules/forest';
-import { ACROSS, drawBlades, drawStamps, STAMPS } from './stamps';
+import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
 import { INK_VALUES } from '../ink';
 import { FIRST_LYING, MOST_PEOPLE, PLANTS, SIZES } from './plants';
 import { STYLE } from './style';
@@ -24,9 +24,11 @@ vec4 shown(vec3 c, float a) { c = clamp(c, 0., 1.); return vec4(mix(c*12.92, 1.0
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }`;
 /** Grass comes in broad patches of one flat color. Tufts take the color of the patch they grow in, which gives patches a grassy edge. */
-const TURF = /* glsl */`uniform vec3 uGrass[4];
+const TURF = /* glsl */`uniform vec3 uGrass[8]; uniform sampler2D uPlace;
+/** 1 in the Mushroom Hollow and 0 outside it, with an uneven edge. */
+float hollow(vec2 p) { return step(.5, texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r + (ns(p*.9) - .5)*.22 + (ns(p*3.7) - .5)*.1); }
 vec3 turf(vec2 p, float stroke) { float t = ns(p*.17 + 9.)*.6 + ns(p*.47)*.3 + ns(p*1.3)*.1 + stroke*.03;
-  return t > .66 ? uGrass[1] : t > .4 ? uGrass[0] : t > .31 ? uGrass[2] : uGrass[3]; }`;
+  int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; return uGrass[hollow(p) > .5 ? k + 4 : k]; }`;
 const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime;
 const vec2 WIND = vec2(.86, -.51);
 float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTime*.55, dot(p, vec2(-WIND.y, WIND.x))*.1))); }`;
@@ -36,10 +38,11 @@ vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) {
   vec4 t = texture(uStamps, uv); float a = clamp((t.a - .5)/max(fwidth(t.a), .08) + .5, 0., 1.); if (a < .15) discard;
   t.rgb /= max(t.a, .01); vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(uLeafLine, uPetalLine, t.g), t.b*uOutline), a); }`;
 
-export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
-  const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water;
+/** place says where the Mushroom Hollow is, from 0 to 1. It covers the same ground as the map. */
+export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THREE.Vector4, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
+  const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
   const u = {
-    uMap: { value: map }, uMapBox: { value: mapBox }, uSun: { value: triple(STYLE.sun) }, uShade: { value: triple(STYLE.shade) },
+    uMap: { value: map }, uPlace: { value: place }, uMapBox: { value: mapBox }, uSun: { value: triple(STYLE.sun) }, uShade: { value: triple(STYLE.shade) },
     uRight: { value: axes.right }, uUp: { value: axes.up }, uAway: { value: axes.away }, uTime: { value: 0 },
     /** Where you stand, and how wide the treetops are open around you now. */
     uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uLeafSize: { value: 1 },
@@ -48,11 +51,11 @@ export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { rig
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
     uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
-    uGrass: { value: STYLE.grass.map(vec) }, uGround: { value: [STYLE.path, STYLE.pathEdge, STYLE.cleared, STYLE.bank, STYLE.pathDark, STYLE.pebble, STYLE.pebbleDark].map(vec) },
-    uWater: { value: [w.shallow, w.middle, w.deep, w.glint, w.shoreLine].map(vec) }, uBladeStrength: { value: STYLE.blades },
+    uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.path, STYLE.pathEdge, STYLE.cleared, STYLE.bank, STYLE.pathDark, STYLE.pebble, STYLE.pebbleDark, h.cleared, h.bank].map(vec) },
+    uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },
     uLeaf: { value: kinds.map(k => vec(k.leaf)) },
     uPetal: { value: kinds.flatMap(k => [0, 1, 2].map(i => vec(k.petals[i % Math.max(1, k.petals.length)] ?? k.leaf))) },
-    uSize: { value: PLANTS.map(k => new THREE.Vector2(...SIZES[k])) }, uCell: { value: PLANTS.map(k => { const i = STAMPS.indexOf(k); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); }) },
+    uSize: { value: PLANTS.map(k => new THREE.Vector2(...SIZES[k])) }, uCell: { value: PLANTS.map(k => { const look = STYLE.plants[k], i = STAMPS.indexOf('stamp' in look ? look.stamp : k as Stamp); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); }) },
   };
   u.uStamps.value.premultiplyAlpha = true;
   u.uBlades.value.wrapS = u.uBlades.value.wrapT = THREE.RepeatWrapping;
@@ -66,20 +69,20 @@ export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { rig
   return {
     values: u,
     ground: make(/* glsl */`out vec3 vAt; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[7], uWater[5]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}];
-      vec3 water(vec2 p, float w) {
+      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}];
+      vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14, e = fwidth(d) + 1e-4;
-        vec3 c = mix(mix(uWater[0], uWater[1], smoothstep(.16 - e, .16 + e, d)), uWater[2], smoothstep(.55 - e, .55 + e, d));
-        c = mix(c, uWater[3], smoothstep(.735, .765, ns(v*vec2(.9, 7.) + vec2(uTime*.13, uTime*.1)))*smoothstep(.44, .48, rough)*.6);
+        vec3 c = mix(mix(uWater[k + 0], uWater[k + 1], smoothstep(.16 - e, .16 + e, d)), uWater[k + 2], smoothstep(.55 - e, .55 + e, d));
+        c = mix(c, uWater[k + 3], smoothstep(.735, .765, ns(v*vec2(.9, 7.) + vec2(uTime*.13, uTime*.1)))*smoothstep(.44, .48, rough)*.6);
         float lap = w + .16 + .05*sin(p.x*4. + p.y*3. + uTime*1.3) + .03*sin(uTime*.9 + p.x*.8);
-        return mix(c, uWater[4], smoothstep(.045, .025, abs(lap))*.85); }
+        return mix(c, uWater[k + 4], smoothstep(.045, .025, abs(lap))*.85); }
       void main() {
         vec2 p = vAt.xz; vec4 g = ground(p); float shore = g.a*8. - 4., s = smoothstep(.4, .46, g.r + (ns(p*5.) - .5)*.18);
         if (shore < 0.) { o = shown(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), 1.); return; }
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
         vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
-        vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); c = mix(c, uGround[2], bare*.75); c *= 1. + stroke*uBladeStrength;
+        vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; c = mix(c, uGround[dusk ? 7 : 2], bare*.75); c *= 1. + stroke*uBladeStrength;
         float way = g.g + (ns(p*3.) - .5)*.18 + (ns(vec2(q.x*9., q.y*1.6)) - .5)*.14 + stroke*.1;
         float worn = ns(p*vec2(1.1, 1.4) + 5.)*.7 + ns(p*3.1)*.3; vec3 dirt = mix(uGround[0], uGround[4], smoothstep(.6, .61, worn));
         // Flat stones set into the path, each with a sunny top and a shaded rim.
@@ -87,7 +90,7 @@ export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { rig
         if (hash(cell + 19.) < .5 && ground(at).g > .62) { vec2 d = p - at; d = vec2(dot(d, uRight.xz), dot(d, uUp.xz)); float l = length(d*vec2(.8, 1.05)), rim = length((d - vec2(.025, -.04))*vec2(.8, 1.05));
           dirt = mix(dirt, uGround[6]*.8, smoothstep(big + .012, big, rim)); dirt = mix(dirt, uGround[5], smoothstep(big, big - .012, l)); }
         c = mix(c, mix(uGround[1], dirt, smoothstep(.475, .495, way)), smoothstep(.44, .455, way));
-        c = mix(c, uGround[3], smoothstep(.2, .17, shore + stroke*.05));
+        c = mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, shore + stroke*.05));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
         o = shown(lit(c, s), 1.); }`, false),
 
@@ -100,8 +103,8 @@ export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { rig
         float clear = 1.; vec2 lean = WIND*(.02 + gust(at.xz)*.14 + .03*sin(uTime*2.3 + r*6.3 + at.x));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) { vec2 d = at.xz - uPeople[i]; float l = length(d); lean += d/max(l, .1)*smoothstep(.75, .15, l)*.55; clear = min(clear, smoothstep(.7, 1.2, l)); }
         vec3 w = at + uRight*position.x*size.x*(r2 < .5 ? -1. : 1.) + normalize(vec3(0., 1., 0.) + uUp*.35)*up*size.y + vec3(lean.x, 0., lean.y)*up*up*size.y;
-        vUv = (uCell[k] + vec2(position.x + .5, 1. - up)*.98 + .01)/${ACROSS}.; vCard = vec2(position.x, up); vTuft = k == 0 ? 1. : 0.; vSun = smoothstep(.4, .46, ground(at.xz).r + (r2 - .5)*.1);
-        if (lying) { float t = r*6.3; vec2 d = mat2(cos(t), sin(t), -sin(t), cos(t))*position.xy*size.x; w = at + vec3(d.x + .02*sin(uTime*.8 + r*9.), .01, d.y); at.y = .01; }
+        vUv = (uCell[k] + vec2(position.x + .5, 1. - up)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.); vCard = vec2(position.x, up); vTuft = k == 0 ? 1. : 0.; vSun = smoothstep(.4, .46, ground(at.xz).r + (r2 - .5)*.1);
+        if (lying) { if (hollow(at.xz) > .5) vLeaf *= vec3(.62, .8, 1.); float t = r*6.3; vec2 d = mat2(cos(t), sin(t), -sin(t), cos(t))*position.xy*size.x; w = at + vec3(d.x + .02*sin(uTime*.8 + r*9.), .01, d.y); at.y = .01; }
         // Plants are stacked as if each stood straight up where it grows, never by how it leans, so swaying can't swap which one is in front.
         // Close to a person they count as lying flat, so that tall ones don't hide the person's face.
         float high = lying ? 0. : clear*up*size.y*dot(normalize(vec3(0., 1., 0.) + uUp*.35), uUp)/uUp.y;

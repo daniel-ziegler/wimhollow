@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ducking } from '../../rules/hollow';
 import type { Person, Pose } from '../game';
 import { inkFill, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
 import { COLORS, INK } from './palette';
@@ -11,7 +12,7 @@ const JOINTS: Record<Part, [number, number, number]> = { left: [-3.2, 0, 0], rig
 const REST = { up: 0, out: 0 };
 const SIZE = 0.03; // makes the explorer 1.26 tall
 
-interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number }
+interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** How far they duck, from 0 to 1. */ duck: number }
 
 const ball = (r: number, a = 18, b = 14) => new THREE.SphereGeometry(r, a, b);
 const lathe = (points: [number, number][]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 40);
@@ -60,6 +61,9 @@ export class PeopleView {
   private readonly at = new THREE.Vector3();
   private time = 0;
 
+  /** Whether this land has the low arch that people duck under. */
+  hollow = false;
+
   constructor(private readonly labels: HTMLElement) {}
 
   private create(person: Person): Figure {
@@ -81,7 +85,7 @@ export class PeopleView {
     const label = document.createElement('span');
     label.textContent = person.name;
     this.labels.append(label); this.group.add(group);
-    return { group, up, parts, label, stride: 0, sway: 0 };
+    return { group, up, parts, label, stride: 0, sway: 0, duck: 0 };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
@@ -98,6 +102,7 @@ export class PeopleView {
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
+      figure.duck += ((this.hollow ? ducking(x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       this.pose(figure, this.time + person.id * 1.7, person.pose);
       this.at.set(x, 1.5, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
@@ -107,13 +112,14 @@ export class PeopleView {
     }
   }
   /** Steps while walking. Standing still, they breathe and look around. Arms are put up for a fight. */
-  private pose({ up, parts, stride, sway }: Figure, time: number, held: Pose | null) {
+  private pose({ up, parts, stride, sway, duck }: Figure, time: number, held: Pose | null) {
     const { lean = 0, twist = 0, drop = 0, stride: stance = 0, arms = [REST, REST] } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
     parts.left.position.set(-3.2, Math.max(0, -lift) * 2.6, swing * 4.4 + set);
     parts.right.position.set(3.2, Math.max(0, lift) * 2.6, -swing * 4.4 - set);
     up.position.y = -drop + Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
-    up.rotation.set(0.07 * sway + lean, twist, swing * 0.05);
+    up.scale.y = 1 - duck * 0.2;
+    up.rotation.set(0.07 * sway + lean + duck * 0.45, twist, swing * 0.05);
     arms.forEach(({ up: raised, out }, i) => {
       const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out), back = Math.max(0, -out);
       // The arm always starts at the shoulder. It stretches to throw a fist, which goes straight ahead however far the body has turned, and swings down and back to draw one.
@@ -122,6 +128,6 @@ export class PeopleView {
       arm.scale.set(1 + far * 0.2, 1 + far * 0.95, 1 + far * 0.2);
     });
     parts.tail.rotation.x = 0.5 + sway * (0.45 + Math.abs(swing) * 0.2);
-    parts.head.rotation.set(-0.12 - lean * 0.5, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
+    parts.head.rotation.set(-0.12 - lean * 0.5 - duck * 0.2, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
   }
 }

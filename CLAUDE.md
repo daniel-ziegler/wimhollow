@@ -108,7 +108,9 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Saves:** ids of items, recipes and kinds are saved, so don't rename them. New fields in a kind's `state` reach things saved earlier. Don't edit `save.ts` or `adventure-save.ts`.
 
-**New land:** the prototype's save keeps the land it began with, `forest-1`. Adding the Hollow needs a new name in `LANDS` and a new test world in `WORLDS` that starts with it.
+**New land:** the prototype's save keeps the land it began with, `forest-1`. The Mushroom Hollow is in `forest-2`, which `/?world=hollow` starts with: the same forest with one round part replaced, and every tree outside it keeps its number.
+
+**The Hollow:** what stands where is in `rules/hollow.ts`. `PLACES` there names the open ground for the boss, the cairn puzzle and the chest. Trees are drawn in `client/view/forest/hollow-trees.ts`, the vine, mushrooms and strange plants in `hollow-things.ts`, and colors are under `hollow` in `style.ts`. `AT=96,90 WORLD=hollow npm run try` begins in the middle of it.
 
 ## Common changes
 

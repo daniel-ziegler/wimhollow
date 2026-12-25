@@ -27,6 +27,8 @@ const ENDINGS: Record<Ending, string> = {
 // The family's world, unless the address asks for a test world: ?world=forest. With &alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
 const world = isWorldName(asked) ? asked : 'main', alone = world !== 'main' && query.has('alone');
+/** Where to begin in a world that runs alone: &at=96,90. */
+const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
@@ -52,7 +54,7 @@ if (alone) {
   type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings> };
   const hot = window.claude?.hot, start = (kept: unknown) => {
     const { at, moved } = (kept ?? {}) as Kept;
-    connection = new Alone(world, receive, at);
+    connection = new Alone(world, receive, at ?? startAt);
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
   };
