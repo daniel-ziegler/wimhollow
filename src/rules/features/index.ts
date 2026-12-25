@@ -1,5 +1,6 @@
 // Every feature of the prototype. Each one is a file of its own, and only that feature's owner changes it.
 import { bag } from './bag';
+import { bellstilt } from './bellstilt';
 import { building } from './building';
 import { cairns } from './cairns';
 import { chest } from './chest';
@@ -23,6 +24,6 @@ import { toad } from './toad';
 import { waves } from './waves';
 
 export type { Feature } from './feature';
-export const FEATURES = { puzzle, cairns, ruin, chest, gear, gathering, plants, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, bag, toad, ending, testing } as const satisfies Record<string, Feature>;
+export const FEATURES = { puzzle, cairns, ruin, chest, gear, gathering, plants, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, bag, toad, ending, bellstilt, testing } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);
