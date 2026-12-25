@@ -252,7 +252,7 @@ export class ForestView implements LandView {
         };
         const at = ((z0 + j) * wide + x0 + i) * 4;
         this.dots[at] = light(near); this.late[at / 4] = light(later);
-        this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - this.wild.path(x, z))) * 255; // a half is one tile out
+        this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         this.dots[at + 2] = bareness(x, z) * 255;
         this.dots[at + 3] = Math.min(1, Math.max(0, (this.wild.shore(x, z) + 4) / 8)) * 255;
       }
