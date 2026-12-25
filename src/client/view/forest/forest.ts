@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CHUNK, chance, noise } from '../../../rules/forest';
 import type { Cleared, Land } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
+import { INK_VALUES } from '../ink';
 import type { LandView, Look } from '../land';
 import { makePaint, type Paint } from './paint';
 import { growBed, NUMBERS, type Bed } from './plants';
@@ -14,7 +15,7 @@ const MARGIN = 4; // chunks grown past the edge of the world, so you never see i
 const SPARE = 1; // chunks kept ready just off the screen
 const GROW_EACH_FRAME = 1;
 const FALL_SECONDS = 0.9;
-const TREE_HEIGHT = 6.2; // a tall tree, for finding what can be seen
+const TREE_HEIGHT = 6.8; // a tall tree, for finding what can be seen
 const OPEN_SECONDS = 0.25, CLOSE_SECONDS = 0.5;
 const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop can hide
 
@@ -22,7 +23,7 @@ interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh
 
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
-  readonly lookFrom = new THREE.Vector3(1, 1.19, 1).normalize(); // 40 degrees down, as in the cottage world
+  readonly lookFrom = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42)); // 40 degrees down and turned 42, as the style guide says
   readonly shadows = false; // the ground map has them
   readonly settings: ForestSettings = usualSettings();
   /** Milliseconds spent growing the last chunk, for the test panel. */
@@ -36,7 +37,7 @@ export class ForestView implements LandView {
   private readonly right: THREE.Vector3;
   private readonly up: THREE.Vector3;
   private readonly away: THREE.Vector3;
-  private readonly sun = new THREE.Vector3(-0.6, 0.86, 0.42).normalize();
+  private readonly sun = INK_VALUES.uToSun.value;
   private readonly chunks = new Map<number, Chunk>();
   private readonly shapes: Record<Shape, THREE.BufferGeometry[]>;
   private readonly stands: { shape: Shape; version: number; mesh: THREE.InstancedMesh }[] = [];
@@ -70,6 +71,9 @@ export class ForestView implements LandView {
       this.stands.push({ shape, version, mesh }); this.group.add(mesh);
     });
   }
+
+  /** Where the sun reaches the ground, for lighting everything else that stands here. */
+  get sunMap() { return { texture: this.map, box: this.paint.values.uMapBox.value }; }
 
   // ---- changes ----
   reset(land: Land) { this.land = land; this.falling.clear(); this.forget(); }
@@ -146,7 +150,7 @@ export class ForestView implements LandView {
     const near: { x: number; z: number; r: number }[] = [];
     for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) {
       if (!this.isStanding(a, b, s)) continue;
-      const tall = (s.kind === 'oak' ? 3.4 : 0.45) * s.size, r = (s.kind === 'oak' ? 2.35 : s.kind === 'bush' ? 0.95 : 0.6) * s.size;
+      const tall = (s.kind === 'oak' ? 3.9 : 0.45) * s.size, r = (s.kind === 'oak' ? 2.35 : s.kind === 'bush' ? 0.95 : 0.6) * s.size;
       near.push({ x: s.x - (this.sun.x / this.sun.y) * tall, z: s.z - (this.sun.z / this.sun.y) * tall, r });
     }
     const wide = this.around * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS;
@@ -279,7 +283,7 @@ export class ForestView implements LandView {
     for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
       if (s.kind === 'rock' || !this.isStanding(chunk.cx, chunk.cz, s)) continue;
       const dx = px - across(s.x, s.z), dy = (py - upward(s.x, s.z)) / this.up.y, big = s.kind === 'oak';
-      const top = !(open && big && me && s.x + s.z > me.x + me.z) && Math.hypot(dx, dy * this.up.y - (big ? 3.4 : 0.45) * s.size * this.up.y) < (big ? 2.2 : 0.85) * s.size;
+      const top = !(open && big && me && s.x + s.z > me.x + me.z) && Math.hypot(dx, dy * this.up.y - (big ? 3.9 : 0.45) * s.size * this.up.y) < (big ? 2.2 : 0.85) * s.size;
       const trunk = big && Math.abs(dx) < 0.5 && dy > -0.4 && dy < 3 * s.size;
       if ((top || trunk) && (!best || s.x + s.z > best.x + best.z)) best = s;
     }
