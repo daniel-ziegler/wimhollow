@@ -12,3 +12,19 @@
 /* How many lie in a pile, in the look of the numbers in the bar. */
 .pile { position: absolute; left: 0; top: 0; font: 600 1.05rem/1 Fredoka, sans-serif; color: #fff; -webkit-text-stroke: 4px #1d1830; paint-order: stroke fill; pointer-events: none; }
 .pile[hidden], body.at-garden .pile { display: none; }
+
+/* How close a chest is to bringing the raid: in its window, and over the chest itself. */
+.raid-meter { display: flex; align-items: center; gap: .4rem; }
+.raid-meter svg { width: 1.8rem; height: 1.8rem; flex: none; }
+.raid-meter i { flex: 1; min-width: 4rem; height: .7rem; border: 2px solid #1d1830; border-radius: .5rem; background: #4b3560; overflow: hidden; }
+.raid-meter i b { display: block; height: 100%; background: #f2b63d; transition: width .2s; }
+.raid-meter.near i b { background: #f0634a; }
+.raid-meter strong { font: 600 1rem/1 Fredoka, sans-serif; }
+#storage .warning { grid-column: 1 / -1; padding: .45rem .7rem .55rem; border-radius: .7rem; background: rgb(75 53 96 / .75); }
+#storage .warning[hidden] { display: none; }
+#storage .warning p { min-height: 0; margin-top: .25rem; font-size: .85rem; }
+#storage button.calls { background: #f0634a; }
+#chest-sign { position: absolute; left: 0; top: 0; padding: 0; box-shadow: none; background: none; pointer-events: none; }
+#chest-sign.over .raid-meter { margin-bottom: 3.4rem; }
+#chest-sign[hidden], body.at-garden #chest-sign { display: none; }
+#chest-sign strong { color: #fff; -webkit-text-stroke: 4px #1d1830; paint-order: stroke fill; }
