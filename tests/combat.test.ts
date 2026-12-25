@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
-import { STEP_MS } from '../src/rules/config';
+import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { heartsFor, nextHealth } from '../src/rules/features/health';
-import { addFoe, growHealth, HERO, hurtPlayer, removeFoe, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
+import { addFoe, growHealth, HERO, hurtPlayer, removeFoe, removeImp, spawnFoe, spawnImp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
+import { CUB } from '../src/rules/features/kinds/cub';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import type { WorldMap } from '../src/rules/map';
@@ -259,7 +260,7 @@ describe('imps', () => {
     m.join('Ada');
     m.run(3000);
     const { imps } = m.news('imps').at(-1)!, kinds = (imps as number[][]).map(row => IMP_KIND_IDS[row[8]!]);
-    expect(kinds.filter(k => k === 'imp').length).toBe(5);
+    expect([kinds.filter(k => k === 'imp').length, kinds.filter(k => k === 'cub').length]).toEqual([5, 2]);
   });
 });
 
@@ -307,6 +308,56 @@ describe('a kind of enemy', () => {
     expect(cross()).toBeGreaterThan(MID);
     IMP.overWalls = true;
     expect(cross()).toBeCloseTo(MID - 5, 0);
+  });
+});
+
+describe('thistle cubs', () => {
+  const cub = (m: ReturnType<typeof meadow>, x: number, z: number, orders?: ImpOrders) => { const made = spawnFoe(m.adventure, 'cub', x, z, orders)!; m.run(CUB.sprout + 100); return made; };
+
+  it('go for someone they see, bite for half a heart, and stop when they are knocked out', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 5, MID);
+    expect(foe.target).toBe(ada.id);
+    m.run(3000);
+    expect(m.news('bit')[0]).toMatchObject({ bit: ada.id, health: HERO.health - CUB.damage });
+    while (m.news('bit').at(-1)!.health) m.run(1000);
+    m.run(700);
+    expect(foe.state).toBe('idle');
+  });
+
+  it('leave someone alone who is far away, and are slower than a walk', () => {
+    const m = meadow(); m.join('Ada');
+    const foe = cub(m, MID + CUB.sight + 4, MID);
+    expect([foe.target, foe.state]).toEqual([null, 'idle']);
+    expect(CUB.speed).toBeGreaterThan(IMP.speed);
+    expect(CUB.speed).toBeLessThan(WALK_SPEED);
+  });
+
+  it('give up on someone who gets away, and go home', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 5, MID), home = { ...foe.home };
+    ada.x = MID - 14;
+    m.run(500);
+    expect([foe.target, foe.state]).toEqual([null, 'idle']);
+    expect(foe.home).toEqual(home);
+  });
+
+  it('take four punches or two cuts', () => {
+    for (const [sword, hits] of [[false, 4], [true, 2]] as const) {
+      const m = meadow(), ada = m.join('Ada');
+      if (sword) m.adventure.give(ada, { thorn_sword: 1 });
+      const foe = cub(m, MID + 1, MID);
+      m.beat(ada, foe);
+      expect(m.news('hit').length).toBe(hits);
+    }
+  });
+
+  it('can be sent somewhere, as in a raid, and still go for people on the way', () => {
+    let bites = 0;
+    const m = meadow(), goal = { x: MID, z: MID }, foe = cub(m, MID - 8, MID, { goal, bite: () => { bites++; } });
+    m.run(6000);
+    expect(bites).toBeGreaterThan(1);
+    const ada = m.join('Ada', MID, MID + 3);
+    m.run(1500);
+    expect(foe.target).toBe(ada.id);
   });
 });
 
