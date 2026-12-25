@@ -8,7 +8,7 @@ Run `npm run check` before you open a pull request. `npm run dev` runs the game 
 
 Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when the person says it's good.
 
-- **Look or feel, no server needed:** `npm run try` builds the forest as one page, `dist-try/index.html`, in about a second. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
+- **Look or feel, no server needed:** `npm run try` builds the forest as one page, `dist-try/index.html`, in about a second. `WORLD=name npm run try` opens another test world from `rules/lands.ts`. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
 - **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?world=forest&alone` doesn't.
 - **Something to tune by eye:** make it a slider in `client/view/forest/style.ts`. The person finds the value themselves and sends it with "Copy these settings".
 
