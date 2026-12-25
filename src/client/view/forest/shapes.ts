@@ -5,14 +5,12 @@ import { boulder } from '../shapes';
 import { ACROSS, DOWN, STAMPS, type Stamp } from './stamps';
 import { STYLE } from './style';
 import { growHollowTrees } from './hollow-trees';
-import type { Solid } from './plants';
-import { BARKS, growTrunk, type Bark, type Foot } from './trunks';
 
 /** How high the middle of a treetop is, for a tree of size 1. */
 export const CROWN = 4.4;
 export type Blob = readonly [x: number, y: number, z: number, radius: number];
 /** What a corner belongs to. A treetop's leaves, and the heart behind them, open up when they hide you. The rest never does. */
-const BLOSSOM = -2, LOW_LEAF = -1, HEART = 1, CORE = 1.9, LINE = 3, BARK = 2.2;
+const BLOSSOM = -2, LOW_LEAF = -1, HEART = 1, CORE = 1.9, LINE = 3;
 export const LEAF = 0, WOOD = 2;
 const cell = (name: Stamp) => { const i = STAMPS.indexOf(name); return [i % ACROSS, Math.floor(i / ACROSS)] as const; };
 
@@ -49,15 +47,6 @@ export class Builder {
       const at = new THREE.Vector3().fromBufferAttribute(p, i), way = out.get(key(i))!;
       this.index.push(this.corner(at, LINE, paint(new THREE.Vector3().fromBufferAttribute(n, i), at), way.x, way.y, 0.5, 0.5, way.z));
     }
-  }
-  /** A round trunk or root. The shader paints its bark, so each corner carries which way it faces, where on the bark it is, and which bark. */
-  bark(shape: THREE.BufferGeometry, look: THREE.Color, line: THREE.Color) {
-    const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), uv = shape.getAttribute('uv'), first = this.offset.length / 3, index = shape.index!;
-    for (const part of [BARK, LINE]) for (let i = 0; i < p.count; i++) {
-      this.offset.push(n.getX(i), n.getY(i), n.getZ(i)); this.at.push(p.getX(i), p.getY(i), p.getZ(i), part); this.uv.push(uv.getX(i), uv.getY(i));
-      const c = part === BARK ? look : line; this.color.push(c.r, c.g, c.b);
-    }
-    for (const part of [0, p.count]) for (let i = 0; i < index.count; i++) this.index.push(first + part + index.getX(i));
   }
   build() {
     const g = new THREE.BufferGeometry();
@@ -129,11 +118,11 @@ function branches(b: Builder, blobs: readonly Blob[], random: () => number, wood
 
 export type Shape = 'oak' | 'bush' | 'rock' | 'stump' | 'hollowtree' | 'hollowbush' | 'hollowrock' | 'hollowstump';
 /** A few versions of each shape, so neighbors differ. */
-export function growShapes(sun: THREE.Vector3, away: THREE.Vector3, foot: Foot = 'spikes', bark: Bark = 'flat'): { /** What each version of the oak covers on the ground, if it isn't just a round spot. */ covers: Solid[][] | null; shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each version's treetop. */ crowns: { oak: Blob[][]; hollowtree: Blob[][] } } {
+export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each version's treetop. */ crowns: { oak: Blob[][]; hollowtree: Blob[][] } } {
   const random = seeded(12), wobble = (n: number) => (random() - 0.5) * n;
   const make = (count: number, draw: (b: Builder, i: number) => void) => Array.from({ length: count }, (_, i) => { const b = new Builder(); draw(b, i); return b.build(); });
   const wood = toned(STYLE.bark, sun), stone = toned(STYLE.rock, sun), moss = toned([STYLE.moss[0], STYLE.moss[0], STYLE.moss[1]], sun);
-  const crowns: Blob[][] = [], covers: Solid[][] = [];
+  const crowns: Blob[][] = [];
   const hollow = growHollowTrees(sun, away), duskWood = toned(STYLE.hollow.bark, sun), [duskLight, duskDark] = STYLE.hollow.moss, duskMoss = toned([duskLight, duskLight, duskDark], sun);
   const rocks = (green: typeof moss) => (b: Builder) => {
     for (const [x, z, r] of [[0, 0, 0.52], [0.5, 0.22, 0.27], [-0.32, 0.45, 0.2]] as const)
@@ -146,13 +135,8 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3, foot: Foot =
   const bushBlobs = (): Blob[] => [[0, 0.62, 0, 0.82], [0.66 + wobble(0.2), 0.42, wobble(0.6), 0.56], [-0.6, 0.44, wobble(0.6), 0.58], [wobble(0.4), 0.44, 0.62, 0.56]];
   const shapes = {
     oak: make(4, b => {
-      const near = Math.atan2(-away.z, -away.x), version = crowns.length, line = new THREE.Color(STYLE.bark[1]);
-      // Which bark, and where its knot is: a little to the side of what faces you.
-      const look = new THREE.Color(BARKS.indexOf(bark), ((near / 6.2832) + 1 + [0.05, -0.06, 0.02, -0.03][version]!) % 1, 0.95 + 0.05 * (version % 2));
-      if (foot === 'spikes' && bark === 'flat') b.solid(trunk(3.4, 0.42), WOOD, wood);
-      else { const { shapes: parts, covers: under } = growTrunk(foot === 'spikes' ? 'plain' : foot, version, near); for (const part of parts) b.bark(part, look, line); covers.push(under); }
-      // Taken every time, so that the treetops are the same with any foot.
-      for (let i = 0; i < 4; i++) { const turned = i * 1.57 + wobble(0.6); if (foot === 'spikes') b.solid(new THREE.ConeGeometry(0.24, 0.8, 5).rotateZ(0.95).translate(-0.36, 0.14, 0).rotateY(turned), WOOD, wood); }
+      b.solid(trunk(3.4, 0.42), WOOD, wood);
+      for (let i = 0; i < 4; i++) b.solid(new THREE.ConeGeometry(0.24, 0.8, 5).rotateZ(0.95).translate(-0.36, 0.14, 0).rotateY(i * 1.57 + wobble(0.6)), WOOD, wood);
       const ring = Array.from({ length: 7 }, (_, i): Blob => { const a = i * 0.898 + wobble(0.5), d = 1.4 + wobble(0.4); return [Math.cos(a) * d, CROWN - 0.4 + wobble(1), Math.sin(a) * d, 0.85 + random() * 0.4]; });
       const blobs: Blob[] = [[0, CROWN + 0.2, 0, 1.6], [wobble(1), CROWN + 1.2 + wobble(0.4), wobble(1), 1.15], ...ring];
       crowns.push(blobs);
@@ -164,5 +148,5 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3, foot: Foot =
     hollowtree: hollow.shapes, hollowrock: make(2, rocks(duskMoss)), hollowstump: make(1, cutTrunk(duskWood, STYLE.hollow.cut)),
     hollowbush: make(STYLE.hollow.bushes.length, (b, i) => { const shades = STYLE.hollow.bushes[i]!; crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, undefined, shades, shades[5]); }),
   };
-  return { shapes, covers: foot === 'spikes' ? null : covers, crowns: { oak: crowns, hollowtree: hollow.crowns } };
+  return { shapes, crowns: { oak: crowns, hollowtree: hollow.crowns } };
 }

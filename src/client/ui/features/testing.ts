@@ -14,8 +14,19 @@ export const testing: StartScreen = app => {
   };
   const open = button('Test tools', () => { panel.hidden = !panel.hidden; open.setAttribute('aria-expanded', String(!panel.hidden)); });
   open.setAttribute('aria-expanded', 'false');
+  // It is for everyone who plays, so it takes a second press.
+  const RESET = 'Reset the fence puzzle';
+  let sure = 0;
+  const calm = () => { window.clearTimeout(sure); sure = 0; reset.textContent = RESET; };
+  const reset = button(RESET, () => {
+    if (!sure) { reset.textContent = 'Reset it for everyone?'; sure = window.setTimeout(calm, 8000); return; }
+    calm();
+    app.ask('testing', { gardens: true });
+    app.say('The gardens, the path and the chest are closed again.');
+  });
   panel.className = 'panel'; panel.hidden = true;
   panel.append(
+    reset,
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
     button('Some of everything', () => app.ask('testing', { all: true })),
     ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
