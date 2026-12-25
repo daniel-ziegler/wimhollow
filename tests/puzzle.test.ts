@@ -11,6 +11,7 @@ import { useWord } from '../src/rules/things';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
+import type { World } from '../src/rules/world';
 import { WildSave } from '../src/server/wild-save';
 
 const fences = [...allFences(THICKET)], good = fences.filter(f => !raids(THICKET, f).length), bad = fences.find(f => raids(THICKET, f).length)!;
@@ -110,8 +111,10 @@ describe('playing them together', () => {
   };
   const small = (state: Record<string, unknown>) => state.board === 'first' || state.board === 'second';
   const skipSmallOnes = () => rewrite((_, state) => (small(state) ? { ...state, solved: true } : state));
+  /** The chest that the last garden opens. The one in the Hollow has nothing to do with the gardens. */
+  const isOurs = (kind: string, state: Record<string, unknown>) => kind === 'chest' && state.recipe === 'builders_wand';
   /** As it was saved when there was only one garden. */
-  const oneGarden = (fence: number[], solved: boolean) => rewrite((kind, { board, ...state }) => (small({ board }) ? null : kind === 'garden' ? { fence: fenceText(fence), solved } : { ...state, ...(solved && kind === 'chest' && { open: true, lock: '' }) }));
+  const oneGarden = (fence: number[], solved: boolean) => rewrite((kind, { board, ...state }) => (small({ board }) ? null : kind === 'garden' ? { fence: fenceText(fence), solved } : { ...state, ...(solved && isOurs(kind, state) && { open: true, lock: '' }) }));
   beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); skipSmallOnes(); });
   function join(name: string, walk = true, to = GARDEN) {
     const heard: ServerMessage[] = [], line = room.connect({ send: text => { heard.push(JSON.parse(text)); }, close: () => {} });
@@ -161,7 +164,7 @@ describe('playing them together', () => {
     ada.hangUp(); ben.hangUp(); start();
     const { things, recipes } = join('Cy').last('welcome')!.adventure!;
     expect(recipes).toEqual(['builders_wand']);
-    expect(things.filter(t => t.kind === 'garden' || t.kind === 'chest').map(t => t.state.solved ?? t.state.open)).toEqual([true, true, true, true]);
+    expect(things.filter(t => t.kind === 'garden' || isOurs(t.kind, t.state)).map(t => t.state.solved ?? t.state.open)).toEqual([true, true, true, true]);
   });
   it('ignores people far away, and frees the fence when its hand leaves', () => {
     const cy = join('Cy', false), ada = join('Ada');
@@ -172,6 +175,23 @@ describe('playing them together', () => {
     expect(ben.last('news')!.news).toEqual({ garden: 'thicket', drawing: [THICKET.start], by: 0 });
     ben.draw(good[0]!.slice(0, 2));
     expect(ben.last('thing')!.thing.state.fence).toBe(fenceText(good[0]!.slice(0, 2)));
+  });
+  it('starts over for everyone from the test tools, and can be solved again', () => {
+    const ada = join('Ada');
+    ada.draw(good[0]!);
+    const [stands] = (room as unknown as { world: World }).world.players.values();
+    Object.assign(stands!, { x: GARDEN.x - 4.4, z: GARDEN.z });
+    ada.say({ t: 'ask', feature: 'testing', ask: { gardens: true } });
+    const { things, recipes } = join('Ben', false).last('welcome')!.adventure!;
+    expect(things.filter(t => t.kind === 'garden').map(t => [t.state.solved, String(t.state.fence).split(' ').length])).toEqual([[false, 1], [false, 1], [false, 1]]);
+    expect(things.find(t => t.kind === 'chest' && t.state.recipe === 'builders_wand')!.state).toMatchObject({ open: false, lock: 'garden' });
+    expect(things.some(t => t.kind === 'bramble' && t.state.open)).toBe(false);
+    expect(recipes).toContain('builders_wand');
+    // Ada stood in the clearing, which is closed now.
+    expect(Math.hypot(stands!.x - first.x, stands!.z - first.z)).toBeLessThan(5);
+    const cy = join('Cy', true, first);
+    cy.draw([...allFences(first.board)].find(f => !raids(first.board, f).length)!, true, 'first');
+    expect(cy.last('thing')!.thing.state).toMatchObject({ board: 'first', solved: true });
   });
   it('takes the gardens in order, and only the last one opens the chest', () => {
     rewrite((_, state) => (small(state) ? { ...state, solved: false } : state));
@@ -210,17 +230,18 @@ describe('playing them together', () => {
     const chestAt = (g: { x: number; z: number }) => { const [x, y] = THICKET.at[THICKET.end]!; return toLand({ ...GARDEN, x: g.x, z: g.z }, [x + 62, y]); };
     const old = { x: 73, z: 49.5 }, half = fenceText(good[0]!.slice(0, 4));
     for (const [state, open] of [[{ fence: half, solved: false }, false], [{ fence: fenceText(good[0]!), solved: true }, true]] as const) {
-      rewrite((kind, was) => (was.board === 'thicket' ? { ...was, ...state } : kind === 'chest' ? { ...was, open, lock: open ? '' : 'garden' } : was));
+      rewrite((kind, was) => (was.board === 'thicket' ? { ...was, ...state } : isOurs(kind, was) ? { ...was, open, lock: open ? '' : 'garden' } : was));
       const seeds = db.run("SELECT id FROM adventure_things WHERE kind = 'pickup' AND state LIKE '%gem_seed%'").length, chest = chestAt(old);
       db.run("UPDATE adventure_things SET x = ?, z = ? WHERE state LIKE '%thicket%'", old.x, old.z);
-      db.run("UPDATE adventure_things SET x = ?, z = ? WHERE kind = 'chest'", chest.x, chest.z);
+      db.run("UPDATE adventure_things SET x = ?, z = ? WHERE kind = 'chest' AND state LIKE '%builders_wand%'", chest.x, chest.z);
       db.run("UPDATE adventure_things SET x = 60, z = 70 WHERE state LIKE '%gem_seed%'");
       start(); start();
       const things = join('Ada').last('welcome')!.adventure!.things, of = (kind: string) => things.filter(t => t.kind === kind), now = chestAt(GARDEN);
       expect(of('garden').length).toBe(3);
       expect(of('garden').find(t => t.state.board === 'thicket')).toMatchObject({ x: GARDEN.x, z: GARDEN.z, state });
-      expect(of('chest')).toMatchObject([{ state: { open, recipe: 'builders_wand' } }]);
-      expect(Math.hypot(of('chest')[0]!.x - now.x, of('chest')[0]!.z - now.z)).toBeLessThan(0.01);
+      const chests = of('chest').filter(t => isOurs(t.kind, t.state));
+      expect(chests).toMatchObject([{ state: { open } }]);
+      expect(Math.hypot(chests[0]!.x - now.x, chests[0]!.z - now.z)).toBeLessThan(0.01);
       const lying = of('pickup').filter(t => t.state.item === 'gem_seed');
       expect(lying.length).toBe(seeds);
       for (const s of lying) expect(toGrove(s)).toBeLessThan(-0.5);
@@ -231,12 +252,12 @@ describe('playing them together', () => {
     oneGarden(good[0]!, true);
     let state = join('Ada').last('welcome')!.adventure!.things;
     expect(state.filter(t => t.kind === 'garden').map(t => [t.state.board, t.state.solved])).toEqual([['thicket', true], ['first', false], ['second', false]]);
-    expect(state.filter(t => t.kind === 'chest').map(t => t.state.open)).toEqual([true]);
+    expect(state.filter(t => isOurs(t.kind, t.state)).map(t => t.state.open)).toEqual([true]);
     expect(state.filter(t => t.kind === 'pickup' && t.id >= 900).map(t => t.id)).toEqual([901]); // what lay inside is gone
     oneGarden(good[0]!.slice(0, 4), false);
     state = join('Ada').last('welcome')!.adventure!.things;
     expect(state.find(t => t.state.board === 'thicket')!.state.fence).toBe(fenceText(good[0]!.slice(0, 4)));
-    expect(state.filter(t => t.kind === 'chest').length).toBe(1);
+    expect(state.filter(t => isOurs(t.kind, t.state)).length).toBe(1);
     // A wrong fence that was left standing is shown pulled back.
     expect(readFence(THICKET, fenceText(bad))).toEqual(pulledBack(bad));
   });

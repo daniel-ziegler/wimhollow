@@ -27,6 +27,8 @@ const ENDINGS: Record<Ending, string> = {
 // The one world, unless the address asks for another: ?world=forest. With ?alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
 const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
+/** Where to begin in a world that runs alone: &at=96,90. */
+const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
@@ -53,7 +55,7 @@ if (alone) {
   const hot = window.claude?.hot, start = (kept: unknown) => {
     const { at, moved } = (kept ?? {}) as Kept;
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = new Alone(world, receive, at ?? (query.get('show') === 'bellstilt' ? { x: 82, z: 82 } : undefined));
+    connection = new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 82, z: 82 } : undefined));
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
   };

@@ -6,8 +6,8 @@ import { OBJECTS } from '../../objects';
 import { nearestOn, thingInfo, solidRadius, type Thing } from '../../things';
 
 interface Circle { x: number; z: number; radius: number }
-/** How wide scenery is drawn at size 1. */
-const DRAWN: Readonly<Record<SceneryKind, number>> = { well: 0.8, oak: 0.62, pine: 0.5, rock: 0.85, bush: 1.05 };
+/** How wide scenery is drawn at size 1, up to about where a Bellstilt ends: a tree of the Hollow with its roots, a mushroom with its cap. The vine counts as wide, so that nothing tall goes under its low arch. */
+const DRAWN: Readonly<Record<SceneryKind, number>> = { well: 0.8, oak: 0.62, pine: 0.5, rock: 0.85, bush: 1.05, hollowtree: 1.1, mushroom: 1.25, odd: 1.3, vine: 2 };
 const WALL = 0.15, PLANT = 0.3;
 
 /** The nearest point of an open door's leaf, which stands out from its hinge as building.ts draws it. */

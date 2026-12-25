@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { PLAYER_RADIUS, STEP_MS } from '../src/rules/config';
 import { BELLSTILT, CLOUD_RADIUS, dropCloud, reachAt, shootPetal, stopCloud, type BellstiltNews } from '../src/rules/features/bellstilt-cloud';
-import { combat, HERO, spawnFoe } from '../src/rules/features/combat';
+import { combat, HERO, hollowTiles, spawnFoe } from '../src/rules/features/combat';
+import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { roomAt } from '../src/rules/features/kinds/roomy';
-import { LANDS } from '../src/rules/lands';
+import { LANDS, type LandName } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
@@ -230,5 +231,24 @@ describe('its petals', () => {
     expect(drains.some(d => d.health === 0)).toBe(true);
     const last = drains.findIndex(d => d.health === 0); expect(drains[last]!.who).toBe(ada.id);
     expect(heard.some(([n]) => n.t === 'sick' && n.left === 0)).toBe(true);
+  });
+});
+
+describe.each((Object.keys(LANDS) as LandName[]).filter(name => LANDS[name]().wild?.hollow))('Bellstilts in the Hollow on %s', name => {
+  it('grow there, wherever it is, with room to stand and away from people', () => {
+    const map = LANDS[name](), { hollow } = map.wild!;
+    const world = new World(map), skip = () => {}, seen = new Map<number, { x: number; z: number }>();
+    let now = 1e12, seed = 7;
+    const adventure = new Adventure(world, NEW_ADVENTURE, {
+      now: () => now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
+      tell: m => { if (m.t === 'news' && m.feature === 'combat') for (const row of ((m.news as { imps?: number[][] }).imps ?? [])) if (IMP_KIND_IDS[row[8]!] === 'bellstilt') seen.set(row[0]!, { x: row[1]!, z: row[2]! }); },
+    }, true);
+    const ada = world.join('Ada', 0, { ...map.spawn, facing: 0 });
+    for (let i = 0; i < steps(5000); i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
+    // Looks for them all over the Hollow, because people hear only of those nearby.
+    for (const at of hollowTiles(map).filter((_, i) => i % 60 === 0)) { adventure.moveTo(ada, at.x, at.z); now += STEP_MS; world.step(STEP_MS); adventure.step(); }
+    const there = [...seen.values()].filter(at => hollow!(at.x, at.z) > 0.5);
+    expect(there.length).toBeGreaterThanOrEqual(2);
+    for (const at of there) expect(adventure.land.isFree(at.x, at.z)).toBe(true);
   });
 });

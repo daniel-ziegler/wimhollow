@@ -78,6 +78,28 @@ function openPath(adventure: Adventure, garden: Garden, from: number, to: number
   return to >= long;
 }
 
+/** Sets someone who stands among closed brambles in front of the first garden. */
+function letOut(adventure: Adventure, player: Player) {
+  if (!allOpening.has(adventure) || !isShutIn(player, id => thingOf(adventure, GARDENS.find(g => g.id === id)!)?.state.solved === true)) return;
+  const first = GARDENS[0]!, { x, z } = adventure.land.nearestFree(first.x - 2, first.z + 1.8);
+  adventure.moveTo(player, x, z);
+}
+/** Starts all gardens over for everyone, with the brambles and the chest closed again. What people learned and carry stays. */
+export function startOver(adventure: Adventure) {
+  for (const garden of GARDENS) {
+    const thing = thingOf(adventure, garden);
+    if (!thing) continue;
+    adventure.change(thing, { fence: fenceText([garden.board.start]), solved: false });
+    show(adventure, garden, thing);
+  }
+  handsOf(adventure).clear();
+  allOpening.get(adventure)?.clear();
+  for (const thing of adventure.thingsOf('bramble')) if (thing.state.open) adventure.change(thing, { open: false });
+  const chest = adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
+  if (chest) adventure.change(chest, { open: false, lock: 'garden' });
+  for (const player of adventure.players.values()) letOut(adventure, player);
+}
+
 export const puzzle: Feature = {
   open(adventure) {
     // The spots were picked for this land. Another land needs spots of its own.
@@ -104,11 +126,7 @@ export const puzzle: Feature = {
     }
   },
   /** Someone who last stood where brambles grow now comes in front of them. */
-  joined(adventure, player) {
-    if (!allOpening.has(adventure) || !isShutIn(player, id => thingOf(adventure, GARDENS.find(g => g.id === id)!)?.state.solved === true)) return;
-    const first = GARDENS[0]!, { x, z } = adventure.land.nearestFree(first.x - 2, first.z + 1.8);
-    adventure.moveTo(player, x, z);
-  },
+  joined: letOut,
   left(adventure, player) {
     const hands = handsOf(adventure);
     for (const garden of GARDENS) {

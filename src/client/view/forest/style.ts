@@ -12,13 +12,26 @@ export const STYLE = {
   water: { shallow: 0x70c0ac, middle: 0x3e9c9c, deep: 0x287a8c, glint: 0xb0e2de, shoreLine: 0xe2f6e8 },
   /** Treetops from their sunniest leaves to their darkest. */
   leaves: [0xb4ca62, 0x8cb35a, 0x5f9c55, 0x3f8350, 0x2a694c, 0x1c4f43, 0x133a39], heart: 0x1c564a, blossoms: [0xfdf6ea, 0xeda0bd, 0xb9c4f0],
-  bark: [0x8a5a48, 0x68433d, 0x453038], cut: 0xdba468, rock: [0xc4b9a6, 0x978c98, 0x6a6282], moss: [0xa0c45a, 0x6aa352],
+  /** An oak's trunk from its deepest shade to its sunniest side. barkTints are what single trees multiply it by, so that they differ a little. */
+  trunk: [0x35243a, 0x4a333c, 0x6b463e, 0x8f604a], barkTints: [[1, 1, 1], [1.5, 1.28, 1], [0.6, 0.6, 0.72], [1, 1.25, 1.3]],
+  bark: [0x8a5a48, 0x68433d, 0x453038], cut: 0xdba468, cutRim: 0xb0714a, rock: [0xc4b9a6, 0x978c98, 0x6a6282], moss: [0xa0c45a, 0x6aa352],
   plants: {
     grass: { leaf: 0x62aa56, petals: [] }, fern: { leaf: 0x3a8450, petals: [] }, broad: { leaf: 0x2f7a50, petals: [] },
     lupin: { leaf: 0x3f8a50, petals: [0x6a5ccb, 0xffec9e, 0xe8568c] }, foxglove: { leaf: 0x3f8a50, petals: [0xe0508a, 0xee86ac, 0xe0508a] },
     daisy: { leaf: 0x4f9a52, petals: [0xfbf8f0, 0xf2b63d, 0xf6cf5c] }, wild: { leaf: 0x5aa254, petals: [0xf7f0cf, 0xc08ed8, 0xf7f0cf] },
     reed: { leaf: 0x3f8a50, petals: [0x8a4a34] }, poppy: { leaf: 0x4f9a52, petals: [0xf0634a, 0xff8f5c, 0xf0634a] }, iris: { leaf: 0x3f8a50, petals: [0xf6f2ff, 0xc3b0ee, 0xa9bdf2] },
+    // The Mushroom Hollow's own.
+    duskfern: { leaf: 0x3d3478, petals: [], stamp: 'fern' }, dusktuft: { leaf: 0x8a3478, petals: [], stamp: 'broad' }, spire: { leaf: 0x35567c, petals: [0x86dcd8, 0xf0b0e4, 0xb79cf0], stamp: 'lupin' }, snowbell: { leaf: 0x4a4a90, petals: [0xe6f0ff, 0xc8b4f4, 0xe6f0ff], stamp: 'wild' },
     lily: { leaf: 0x3f8a50, petals: [0xf0a3b4, 0xf6c6cc, 0xe88aa0] }, pad: { leaf: 0x66ab55, petals: [] }, boulder: { leaf: 0x86b458, petals: [0xb3a89f] },
+  },
+  /** The Mushroom Hollow, where it differs from the woods around it. In the same order as above. */
+  hollow: {
+    grass: [0x553b8e, 0x7656a6, 0x432e7a, 0x352667], cleared: 0x7d5c98, bank: 0x8b6aa6,
+    water: { shallow: 0x2f9a92, middle: 0x15757c, deep: 0x0b4c5c, glint: 0x7fd6cc, shoreLine: 0xbdf5e4 },
+    /** Two shades that its trees mix, each from the sunniest leaves to the darkest. */
+    pink: [0xd291c6, 0xb566ae, 0x924996, 0x70307c, 0x521f62, 0x371547], violet: [0xb193da, 0x8f69bf, 0x7049a4, 0x533583, 0x3b2566, 0x271749],
+    bushes: [[0xa57bc8, 0x7f56aa, 0x5f3d8b, 0x452b6e, 0x311e54, 0x23153f, 0x190f30], [0xc46fae, 0x9f4a90, 0x7c3376, 0x5c235d, 0x421847, 0x2e1034, 0x200b26], [0x8093cc, 0x5f70ae, 0x475590, 0x343f73, 0x262e5a, 0x1a2044, 0x121632]],
+    bark: [0x855379, 0x60406f, 0x432b58], cut: 0xd9a9a0, moss: [0x4f8f9c, 0x3a6d88],
   },
 } as const;
 export type PlantKind = keyof typeof STYLE.plants;

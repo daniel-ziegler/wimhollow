@@ -2,6 +2,7 @@
 import { bag } from './bag';
 import { bellstilt } from './bellstilt';
 import { building } from './building';
+import { cairns } from './cairns';
 import { chest } from './chest';
 import { combat } from './combat';
 import { crafting } from './crafting';
@@ -18,6 +19,6 @@ import { toad } from './toad';
 import { waves } from './waves';
 
 export type { Feature } from './feature';
-export const FEATURES = { puzzle, chest, gathering, plants, combat, dash, crafting, building, storage, waves, hogs, hollow, bag, toad, bellstilt, testing } as const satisfies Record<string, Feature>;
+export const FEATURES = { puzzle, cairns, chest, gathering, plants, combat, dash, crafting, building, storage, waves, hogs, hollow, bag, toad, bellstilt, testing } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);

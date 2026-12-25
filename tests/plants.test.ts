@@ -1,12 +1,14 @@
 import { expect, test } from 'vitest';
 import { growBed, NUMBERS, PLANTS, SIZES, solidsUnder } from '../src/client/view/forest/plants';
+import { stanceOf, trunkCovers, TRUNK_LOOKS } from '../src/client/view/forest/trunks';
+import { branchesUnder } from '../src/rules/features/gathering-spots';
 import { CHUNK } from '../src/rules/forest';
 import { LANDS } from '../src/rules/lands';
 
 // Only how the forest looks, but easy to break without noticing.
-test('no plant grows out of a rock, a trunk, a bush or a stone at the shore', () => {
-  const map = LANDS['forest-1'](), wild = map.wild!, across = map.size / CHUNK, inside: string[] = [];
-  const solids = map.scenery.flatMap(solidsUnder), all: { kind: string; x: number; z: number; size: number }[] = [];
+test.each(['forest-1', 'forest-2'] as const)('no plant grows out of a rock, a trunk, a bush or a stone at the shore in %s', name => {
+  const map = LANDS[name](), wild = map.wild!, across = map.size / CHUNK, inside: string[] = [];
+  const solids = map.scenery.flatMap(s => (s.kind === 'oak' ? trunkCovers(s, stanceOf(s)) : solidsUnder(s))), all: { kind: string; x: number; z: number; size: number }[] = [];
   for (let cz = 0; cz < across; cz++) for (let cx = 0; cx < across; cx++) {
     const near = solids.filter(s => Math.abs(s.x - (cx + 0.5) * CHUNK) < CHUNK && Math.abs(s.z - (cz + 0.5) * CHUNK) < CHUNK);
     const { data, upTo } = growBed(wild, cx, cz, () => 0, near);
@@ -26,4 +28,12 @@ test('no plant grows out of a rock, a trunk, a bush or a stone at the shore', ()
   expect(stones.length).toBeGreaterThan(50);
   expect(all.length).toBeGreaterThan(100_000);
   expect(inside).toEqual([]);
+});
+
+test('roots stay off the spots where branches lie, and the trees differ', () => {
+  const oaks = LANDS['forest-2']().scenery.filter(s => s.kind === 'oak'), looks = oaks.map(stanceOf);
+  const covered = oaks.filter((tree, i) => branchesUnder(tree).some(b => trunkCovers(tree, looks[i]!).some(c => Math.hypot(b.x - c.x, b.z - c.z) < c.r)));
+  expect(covered.length).toBe(0);
+  expect(new Set(looks.map(s => s.look)).size).toBe(TRUNK_LOOKS);
+  expect(new Set(looks.map(s => s.turn.toFixed(3))).size).toBeGreaterThan(oaks.length * 0.9);
 });
