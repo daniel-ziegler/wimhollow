@@ -25,8 +25,8 @@ export const building: StartScreen = app => {
     return b;
   };
   const open = button('Builder’s wand', PICTURES.wand, () => hold(!wand.out)), bar = document.createElement('div'), row = document.createElement('div');
-  open.id = 'wand'; bar.id = 'build'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'What to build');
-  const buttons = TOOLS.map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); if (tool !== 'take') b.dataset.piece = tool; row.append(b); return b; });
+  open.id = 'wand'; open.dataset.key = 'Q'; bar.id = 'build'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'What to build');
+  const buttons = TOOLS.map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); b.dataset.key = `${TOOLS.indexOf(tool) + 1}`; if (tool !== 'take') b.dataset.piece = tool; row.append(b); return b; });
   bar.innerHTML = TWIGS; bar.append(row);
   hud.append(open, bar);
 
