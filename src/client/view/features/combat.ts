@@ -1,6 +1,6 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
-import { wrap } from '../../../rules/features/imps';
+import { windOf, wrap } from '../../../rules/features/imps';
 import { kindOf } from '../../../rules/features/kinds';
 import { HERO, WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { fightOf, type SeenImp } from '../../fight';
@@ -49,7 +49,7 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, 
     }
     this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-    u.uFill!.value = jump ? 1 : imp.t / kindOf(imp).wind;
+    u.uFill!.value = jump ? 1 : imp.t / windOf(imp);
     u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
   }
 }

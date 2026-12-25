@@ -1,6 +1,6 @@
 // The thistle imp: a plum bud with a big pink thistle for hair, blue eyes and petals for eyebrows. It moves as in the combat prototype.
 import * as THREE from 'three';
-import { IMP } from '../../../rules/features/imps';
+import { IMP, windOf } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
@@ -116,7 +116,7 @@ export class ImpFigure {
         break;
       }
       case 'wind': {
-        const q = clamp(imp.t / IMP.wind), e = out3(Math.min(1, q * 1.6)), last = imp.t > IMP.wind - IMP.lock;
+        const wind = windOf(imp), q = clamp(imp.t / wind), e = out3(Math.min(1, q * 1.6)), last = imp.t > wind - IMP.lock;
         tall = 1 - 0.3 * e; pitch = -0.3 * e; roll = Math.sin(time * 48) * 0.035 * q; flare = e * 1.1 + (last ? 0.4 : 0); arms = e;
         hot = last ? 0.5 : (imp.mad ? 0.36 : 0.2) * e * (0.5 + 0.5 * Math.sin(t * 24));
         break;

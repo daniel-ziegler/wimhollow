@@ -86,7 +86,8 @@ export const testing: StartScreen = app => {
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));
-  // A page made with SHOW=cub has that button outside too.
-  side().append(...IMP_KIND_IDS.filter(foe => __TRY__.includes(`show=${foe}`)).map(call), open, panel);
+  // A page made with SHOW=cub has that button outside too, and one with SHOW=imp,cub has both.
+  const outside = /show=([\w,]+)/.exec(__TRY__)?.[1]?.split(',') ?? [];
+  side().append(...IMP_KIND_IDS.filter(foe => outside.includes(foe)).map(call), open, panel);
   return {};
 };
