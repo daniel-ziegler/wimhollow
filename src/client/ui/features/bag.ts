@@ -72,7 +72,7 @@ export const bag: StartScreen = app => {
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
   /** Whether something else fills the screen. */
-  const busy = () => open || document.body.classList.contains('at-garden') || document.querySelector('#bench:not([hidden])') !== null;
+  const busy = () => open || document.body.classList.contains('at-garden') || document.querySelector('#bench:not([hidden]), #ending:not([hidden])') !== null;
   const bringUp = (id: RecipeId, after: number) => { cards.push(id); cardAt = performance.now() + after; };
   if (DEV) {
     const again = document.createElement('button');
