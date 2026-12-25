@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CHUNK } from '../../../rules/forest';
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
-import { INK_VALUES } from '../ink';
+import { INK_VALUES, marks, TREE } from '../ink';
 import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
 import { FIRST_LYING, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
@@ -50,6 +50,9 @@ vec3 trunk(vec3 way, float high, float tree) {
   float wave = sin(high*(2.2 + 2.6*b) + tree*40.)*(.03 + .07*c), sun = light - mix(.34, .6, a) + wave, day = light - mix(-.1, .2, b) + wave*.8, deep = light + mix(.24, .5, c) - wave*.7;
   return mix(uTrunk[0], mix(uTrunk[1], mix(uTrunk[2], uTrunk[3], edge(sun)), edge(day)), edge(deep))*mix(vec3(1.), uBark[int(tree*3.999)], .55 + .45*a); }`;
 
+/** Roots go on under the ground. Where it covers them, it takes their mark away again. */
+const UNMARKED = { ...marks(TREE), stencilRef: 0 };
+
 /** place says where the Mushroom Hollow is, and where the path of stones runs, each from 0 to 1. It covers the same ground as the map. */
 export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THREE.Vector4, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
   const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
@@ -77,11 +80,12 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
   };
   u.uStamps.value.premultiplyAlpha = true;
   u.uBlades.value.wrapS = u.uBlades.value.wrapT = THREE.RepeatWrapping;
-  const make = (vertexShader: string, fragmentShader: string, leafy: boolean) => new THREE.ShaderMaterial({
+  const make = (vertexShader: string, fragmentShader: string, leafy: boolean, extra?: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, uniforms: u, vertexShader: COMMON + TURF + VIEW + vertexShader, fragmentShader: `${GRAIN_GLSL}${COMMON}${TURF}${VIEW}${leafy ? STAMP : ''}out vec4 o;${fragmentShader}`,
     alphaToCoverage: leafy, side: leafy ? THREE.DoubleSide : THREE.FrontSide,
     // Coverage only softens edges. The page itself must stay solid.
     ...(leafy && { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }),
+    ...extra,
   });
 
   return {
@@ -151,7 +155,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         c = mix(c, mix(uGround[1], dirt, smoothstep(.475, .495, way)), smoothstep(.44, .455, way));
         c = mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, shore + stroke*.05));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
-        o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false),
+        o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false, UNMARKED),
 
     plants: make(/* glsl */`
       in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uPeople[${MOST_PEOPLE}]; uniform vec3 uBeds[${MOST_BEDS}];
@@ -196,7 +200,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
       void main() { if (vOpen > .6) discard;
         if (vInk > .5) { if (gl_FrontFacing) discard; o = shown(mix(uInk, vColor*.22, .45)*uTint, 1.); return; }
         if (vInk < -.5) { o = shown(inMist(inLight(trunk(normalize(vWay), vHigh, -1. - vInk)*vColor, vLight.rgb), vLight.a), 1.); return; }
-        vec4 c = stamp(vUv, vColor, vColor); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true),
+        vec4 c = stamp(vUv, vColor, vColor); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
   };
 }
 export type Paint = ReturnType<typeof makePaint>;

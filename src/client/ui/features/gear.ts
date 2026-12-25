@@ -1,5 +1,5 @@
 // The three slots for what you wear, beside the pockets of the bag and left of the bar. bag.ts puts them there and hears the presses.
-// And a small sign for the first boots.
+// And a small sign for the first boots and the Wartlock's pendant.
 import type { GearNews } from '../../../rules/features/gear';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import { picture } from '../pictures';
@@ -40,7 +40,7 @@ export const gear: StartScreen = () => {
       if (document.body.classList.contains('at-garden')) at = now + WAITS;
       else if (document.querySelector(':is(#gift, #unlocked):not([hidden])')) at = now + AFTER_CARD;
       if (now < at) return;
-      sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : ''}</p>`;
+      sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : found === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : 'Right click'} throws a fireball!` : ''}</p>`;
       sign.hidden = false; found = null; until = now + STAYS;
     },
   };

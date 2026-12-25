@@ -185,11 +185,12 @@ describe('the Wartlock', () => {
     ball.step(Math.floor((flies - 0.15) * 20)); ball.step(1, { dx: 0, dz: -1, dash: 1 }); ball.step(4);
     expect(ball.hurts).toHaveLength(1);
   });
-  it('gives a spark to everyone who hit it, once, and leaves', () => {
+  it('gives a pendant to everyone who hit it, gems to whoever has one, and leaves', () => {
     const { world, adventure, ada, step, news } = start(6), ben = world.join('Ben', 0, { ...OPEN.spawn, facing: 0 }), eve = world.join('Eve', 0, { ...OPEN.spawn, facing: 0 });
+    adventure.give(ben, { fire_pendant: 1 });
     hitToad(adventure, ben, 1, 1); hitToad(adventure, ada, TOAD.health + 1, 1);
     expect(hitToad(adventure, eve, 5, 1)).toBe(false);
-    expect([ada, ben, eve].map(p => adventure.bag(p).spark ?? 0)).toEqual([1, 1, 0]);
+    expect([ada, ben, eve].map(p => { const { fire_pendant = 0, glow_gem = 0 } = adventure.bag(p); return [fire_pendant, glow_gem]; })).toEqual([[1, 0], [1, TOAD.gems], [0, 0]]);
     step(TOAD.beaten * 20 + 1);
     expect(toadOf(adventure)).toBeNull();
     expect(news('gone')).toHaveLength(1);
@@ -290,11 +291,11 @@ describe.each(LIVES)('the Wartlock at home on %s', name => {
   });
   it('looks around, walks home and heals bit by bit when they are gone, and turns on whoever hits it on the way', () => {
     const { adventure, step, ada } = visit(4), boss = () => toadOf(adventure)!, { looks, heals } = TOAD.chase;
-    fight(adventure, ada, step); hitToad(adventure, ada, 241, 1);
+    fight(adventure, ada, step); hitToad(adventure, ada, TOAD.health / 2 + TOAD.armor, 1);
     adventure.moveTo(ada, HOME.x, HOME.z - TOAD.chase.reach - 10);
     while (!boss().bored) step();
-    step(looks * 20 - 5); expect(boss().health).toBe(240);
-    step(5 + heals * 5); expect(boss().health).toBeGreaterThan(320); expect(boss().health).toBeLessThan(400);
+    step(looks * 20 - 5); expect(boss().health).toBe(TOAD.health / 2);
+    step(5 + heals * 5); expect(boss().health).toBeGreaterThan(TOAD.health * 0.66); expect(boss().health).toBeLessThan(TOAD.health * 0.84);
     hitToad(adventure, ada, 11, 1); expect(boss().angry).toBe(true);
     step((looks + heals + 8) * 20);
     expect(boss()).toMatchObject({ act: 'shell', health: TOAD.health, angry: false }); expect(boss().hitBy.size).toBe(0);
@@ -302,7 +303,7 @@ describe.each(LIVES)('the Wartlock at home on %s', name => {
   it('is back five minutes after it was beaten, also after a restart, but not under anyone', () => {
     const { adventure, step, ada, notes, skip, now } = visit(4);
     fight(adventure, ada, step); hitToad(adventure, ada, 10_000, 0); step(TOAD.beaten * 20 + 1);
-    expect(toadOf(adventure)).toBeNull(); expect(adventure.bag(ada).spark).toBe(1);
+    expect(toadOf(adventure)).toBeNull(); expect(adventure.bag(ada).fire_pendant).toBe(1);
     const later = visit(12, { ...NEW_ADVENTURE, notes: [...notes] as never }, now + 60_000); later.step(5);
     expect(toadOf(later.adventure)).toBeNull();
     skip(TOAD.home.returns * 60_000); adventure.moveTo(ada, HOME.x, HOME.z + 1); step(5);

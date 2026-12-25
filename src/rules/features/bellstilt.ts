@@ -25,7 +25,7 @@ function fly(adventure: Adventure) {
       p.x += Math.sin(p.dir) * far; p.z += Math.cos(p.dir) * far; p.left -= far;
       const hit = [...adventure.players.values()].find(o => Math.hypot(o.x - p.x, o.z - p.z) < PETAL.hits && canBeHurt(adventure, o));
       if (hit) poison(adventure, hit);
-      if (!hit && p.left > 0 && adventure.land.isFree(p.x, p.z, 0.05)) continue;
+      if (!hit && p.left > 0 && !adventure.land.stopsShot(p.x, p.z, 0.05)) continue;
       tell(adventure, { t: 'gone', id: p.id, x: tidy(p.x), z: tidy(p.z), hit: !!hit });
       return false;
     }

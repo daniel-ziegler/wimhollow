@@ -181,6 +181,14 @@ describe('health', () => {
     m.run(HERO.heal * IMP.damage / heals);
     expect(m.news('most', ada).at(-1)).toEqual({ health: HERO.health, most: HERO.health, down: false });
   });
+  it('come back a little in a fight too, but never beyond full health', () => {
+    const m = meadow(), ada = m.join('Ada'), last = () => m.news('most', ada).at(-1)?.health;
+    hurtPlayer(m.adventure, ada, 10, 0);
+    m.run(HERO.mend * 2 + 100); expect(last()).toBe(HERO.health - 10 + HERO.mends * 2);
+    hurtPlayer(m.adventure, ada, 10, 0);
+    m.run(HERO.rest - 100); expect(last()).toBeLessThan(HERO.health - 10);
+    m.run(HERO.rest + HERO.heal * 10); expect(last()).toBe(HERO.health);
+  });
   it('are safe when you step out of the way in time', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 2, MID);
     m.anger(foe, ada);

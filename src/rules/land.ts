@@ -1,6 +1,6 @@
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK } from './forest';
-import { tileAt, type Scenery, type WorldMap } from './map';
+import { tileAt, type Scenery, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
 
@@ -12,6 +12,8 @@ const GUIDE = 0.2; // tiles in one step, a little less than a step itself
 export type Cleared = [chunk: number, low: number, high: number];
 /** Everything that people changed about wild land. The rest grows from its seed. */
 export interface Changes { felled: number[]; cleared: Cleared[] }
+/** What stops a shot besides walls: trees with a trunk, and stones at least this wide from their middle to their edge. */
+const TRUNKS: ReadonlySet<SceneryKind> = new Set(['oak', 'pine', 'hollowtree']), LARGE = 0.45;
 /** tip: it is the end of a wall. */
 interface Circle { x: number; z: number; radius: number; tip?: boolean }
 
@@ -168,6 +170,26 @@ export class Land {
   }
   private clearOf(x: number, z: number, radius: number, walls: boolean) {
     for (const s of this.solidsNear(x, z, walls)) if (Math.hypot(s.x - x, s.z - z) < s.radius + radius - 1e-6) return false;
+    return true;
+  }
+
+  /** Whether something that flies, this wide, is stopped here. Only tree trunks, large rocks, walls and shut doors do. It passes over water and anything lower. */
+  stopsShot(x: number, z: number, radius: number): boolean {
+    const cx = Math.floor(x), cz = Math.floor(z), touches = (at: { x: number; z: number }, wide: number) => Math.hypot(at.x - x, at.z - z) < wide + radius;
+    for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
+      for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || (s.kind === 'rock' && s.radius >= LARGE)) && touches(s, s.radius)) return true;
+      for (const thing of this.thingsOn(tx, tz)) {
+        const wide = solidRadius(thing);
+        if (wide > 0 && (thingInfo(thing.kind).grid === 'edge' || (thing.kind === 'ruin_stone' && wide >= LARGE)) && touches(nearestOn(thing, { x, z }), wide)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** Whether a shot this wide would get from one point to the other. */
+  canShoot(from: { x: number; z: number }, to: { x: number; z: number }, radius: number): boolean {
+    const parts = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.1);
+    for (let i = 1; i < parts; i++) if (this.stopsShot(from.x + ((to.x - from.x) * i) / parts, from.z + ((to.z - from.z) * i) / parts, radius)) return false;
     return true;
   }
 
