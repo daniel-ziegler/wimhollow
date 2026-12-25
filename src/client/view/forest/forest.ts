@@ -95,14 +95,14 @@ export class ForestView implements LandView {
     this.lateMap.needsUpdate = true;
     lateShadows(this.lateMap);
     this.moons = moonsIn(land.map);
-    this.fireflies = new Fireflies(this.right, this.up);
+    this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh);
-    const place = new Uint8Array(tiles * tiles * 2), { hollow, hollowAt, stony } = this.wild;
+    const place = new Uint8Array(tiles * tiles * 2), { hollow, hollowAt, hollowBeyond, stony } = this.wild;
     for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 2] = (hollow?.(x, z) ?? 0) * 255; place[i * 2 + 1] = (stony?.(x, z) ?? 0) * 255; }
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
     this.place.needsUpdate = true;
-    this.hollow = hollowAt ? new HollowThings(hollowAt, land.map.scenery, { right: this.right, up: this.up }) : null;
+    this.hollow = hollowAt ? new HollowThings(hollowAt, hollowBeyond, land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
     this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
@@ -254,7 +254,7 @@ export class ForestView implements LandView {
         };
         const at = ((z0 + j) * wide + x0 + i) * 4;
         this.dots[at] = light(near); this.late[at / 4] = light(later);
-        this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - this.wild.path(x, z))) * 255; // a half is one tile out
+        this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         this.dots[at + 2] = bareness(x, z) * 255;
         this.dots[at + 3] = Math.min(1, Math.max(0, (this.wild.shore(x, z) + 4) / 8)) * 255;
       }

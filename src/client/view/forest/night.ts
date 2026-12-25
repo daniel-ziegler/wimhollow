@@ -56,39 +56,66 @@ export function moonsIn({ size, wild }: WorldMap): { x: number; z: number; size:
   return found;
 }
 
-const EACH = 4, MOST = 40;
-/** Fireflies over the shining flowers. Each flies its own small round and blinks slowly. */
+type Tint = readonly [red: number, green: number, blue: number];
+/** The colors of fireflies. Gold is in twice, so that it stays the most common. */
+const TINTS: readonly Tint[] = [[1, 0.82, 0.44], [1, 0.82, 0.44], [0.4, 0.8, 1], [1, 0.46, 0.74], [0.72, 0.52, 1]];
+/** The color of one, from a number between 0 and 1. */
+export const tintOf = (n: number): Tint => TINTS[Math.floor(n * TINTS.length)]!;
+/** Over shining flowers: how many for each patch, and for how many patches. */
+const EACH = 4, PATCHES = 10;
+/** Everywhere else: the land is laid out in squares this many tiles wide. This share of them has fireflies, one to three each, fewer in the Hollow, which has its own. HIGH of them fly over the treetops. */
+const APIECE = 4, SOME = 0.75, HOLLOW = 0.45, HIGH = 0.4, TREETOPS = 6, MOST = 320;
+const EDGE = 2; // tiles past the edge of the screen, so that none appear in sight
+
+/** Fireflies over the shining flowers and here and there in the forest and the Hollow. Each flies its own small round and blinks slowly. */
 export class Fireflies {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly time = { value: 0 };
   private readonly spots = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+  private readonly tints = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
   private shown = '';
 
-  constructor(right: THREE.Vector3, up: THREE.Vector3) {
+  constructor(right: THREE.Vector3, up: THREE.Vector3, private readonly land: WorldMap) {
     const card = new THREE.PlaneGeometry(2, 2), shape = new THREE.InstancedBufferGeometry();
-    shape.index = card.index; shape.setAttribute('position', card.getAttribute('position')); shape.setAttribute('aSpot', this.spots);
+    shape.index = card.index; shape.setAttribute('position', card.getAttribute('position')); shape.setAttribute('aSpot', this.spots); shape.setAttribute('aTint', this.tints);
     this.mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: { uTime: this.time, uRight: { value: right }, uUp: { value: up }, uDark: SKY.uDark },
-      vertexShader: /* glsl */`in vec4 aSpot; uniform float uTime, uDark; uniform vec3 uRight, uUp; out vec2 vAt; flat out float vLit;
-        void main() { vAt = position.xy; float k = aSpot.w*40.; vec3 p = aSpot.xyz + vec3(sin(uTime*.5 + k)*.5, sin(uTime*.9 + k*2.)*.22, cos(uTime*.43 + k*1.3)*.5) + (uRight*position.x + uUp*position.y)*.3;
+      vertexShader: /* glsl */`in vec4 aSpot; in vec3 aTint; uniform float uTime, uDark; uniform vec3 uRight, uUp; out vec2 vAt; flat out vec3 vTint; flat out float vLit;
+        void main() { vAt = position.xy; vTint = aTint; float k = aSpot.w*40.; vec3 p = aSpot.xyz + vec3(sin(uTime*.5 + k)*.5, sin(uTime*.9 + k*2.)*.22, cos(uTime*.43 + k*1.3)*.5) + (uRight*position.x + uUp*position.y)*.52;
           vLit = uDark*uDark*(.35 + .65*smoothstep(-.5, .4, sin(uTime*1.1 + k*4.))); gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
-      fragmentShader: /* glsl */`in vec2 vAt; flat in float vLit; out vec4 o;
-        void main() { float d = length(vAt); if (d > 1.) discard; float heart = smoothstep(.42, .06, d), a = max(.6*(1. - d)*(1. - d), heart)*vLit; o = vec4(mix(vec3(1., .82, .44), vec3(1., .97, .74), heart)*a, a); }`,
+      fragmentShader: /* glsl */`in vec2 vAt; flat in vec3 vTint; flat in float vLit; out vec4 o;
+        void main() { float d = length(vAt); if (d > 1.) discard; float heart = smoothstep(.27, .04, d), a = max(.7*(1. - d)*(1. - d), heart)*vLit; o = vec4(mix(vTint, vec3(1., .98, .92), heart*.5)*a, a); }`,
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; shape.instanceCount = 0;
   }
 
-  frame({ focus, seconds }: Look, lamps: readonly Lamp[]) {
+  frame({ focus, seconds, wide, tall }: Look, lamps: readonly Lamp[]) {
     this.time.value = seconds % 1000;
     this.mesh.visible = SKY.uDark.value > 0.05;
     if (!this.mesh.visible) return;
-    const far = (l: Lamp) => Math.hypot(l.x - focus.x, l.z - focus.z), near = [...lamps].sort((a, b) => far(a) - far(b)).slice(0, MOST / EACH);
-    const now = near.map(l => l.x.toFixed(2)).join();
+    const far = (l: Lamp) => Math.hypot(l.x - focus.x, l.z - focus.z), near = [...lamps].sort((a, b) => far(a) - far(b)).slice(0, PATCHES);
+    const reach = Math.ceil((Math.hypot(wide / 2, tall) + EDGE) / APIECE), mx = Math.floor(focus.x / APIECE), mz = Math.floor(focus.z / APIECE);
+    const now = `${mx},${mz},${reach},${near.map(l => l.x.toFixed(2)).join()}`;
     if (now === this.shown) return;
     this.shown = now;
-    near.forEach((l, i) => { for (let j = 0; j < EACH; j++) { const own = (n: number) => chance(Math.round(l.x * 10) + j, Math.round(l.z * 10), 80 + n); this.spots.setXYZW(i * EACH + j, l.x + (own(0) - 0.5) * 2.6, 0.7 + own(1) * 1.1, l.z + (own(2) - 0.5) * 2.6, own(3)); } });
-    this.spots.needsUpdate = true;
-    this.mesh.geometry.instanceCount = near.length * EACH;
+    let count = 0;
+    /** One somewhere in a square around a spot. a and b are whole numbers that only it has. */
+    const fly = (x: number, z: number, across: number, a: number, b: number, high = 0) => {
+      if (count === MOST) return;
+      const own = (n: number) => chance(a, b, 80 + n);
+      this.spots.setXYZW(count, x + (own(0) - 0.5) * across, high + 0.7 + own(1) * 1.1, z + (own(2) - 0.5) * across, own(3));
+      this.tints.setXYZ(count++, ...tintOf(own(4)));
+    };
+    for (const l of near) for (let j = 0; j < EACH; j++) fly(l.x, l.z, 2.6, Math.round(l.x * 10) + j, Math.round(l.z * 10));
+    // The nearest squares first, in case there are too many for a very large screen.
+    for (let ring = 0; ring <= reach; ring++) for (let b = mz - ring; b <= mz + ring; b++) for (let a = mx - ring; a <= mx + ring; a++) {
+      if (Math.max(Math.abs(a - mx), Math.abs(b - mz)) !== ring || a < 0 || b < 0 || a * APIECE >= this.land.size || b * APIECE >= this.land.size) continue;
+      const x = (a + 0.5) * APIECE, z = (b + 0.5) * APIECE;
+      if (chance(a, b, 90) > ((this.land.wild?.hollow?.(x, z) ?? 0) > 0.5 ? HOLLOW : SOME)) continue;
+      for (let j = Math.floor(chance(a, b, 91) * 3); j >= 0; j--) fly(x, z, APIECE, a * 3 + j, b + 5000, chance(a * 3 + j, b, 92) < HIGH ? TREETOPS : 0);
+    }
+    this.spots.needsUpdate = this.tints.needsUpdate = true;
+    this.mesh.geometry.instanceCount = count;
   }
 
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
