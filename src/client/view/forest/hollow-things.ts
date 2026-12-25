@@ -254,12 +254,12 @@ function lights(right: THREE.Vector3, up: THREE.Vector3) {
 
 // ---- brushing past ----
 const TOUCH = 0.7; // tiles from its solid middle where a plant feels someone
-const SPRING = 70, SLOWS = 5; // how fast it swings, and how soon that dies down
-/** One plant or mushroom that leans away from people and swings back. */
+const SPRING = 70, SLOWS = 13; // how fast it swings, and how soon that dies down
+/** One plant or mushroom that leans away from people and settles back, without swinging to and fro. */
 interface Swaying { x: number; z: number; reach: number; most: number; base: THREE.Matrix4; leanX: number; leanZ: number; speedX: number; speedZ: number; still: boolean }
 const swaying = (s: Scenery, base: THREE.Matrix4): Swaying => {
   const big = s.kind === 'mushroom' && s.size > 0.9;
-  return { x: s.x, z: s.z, reach: Math.max(s.radius + TOUCH, big ? s.size * 0.75 : 0), most: big ? 0.13 : s.kind === 'mushroom' ? 0.34 : 0.24, base, leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
+  return { x: s.x, z: s.z, reach: Math.max(s.radius + TOUCH, big ? s.size * 0.75 : 0), most: big ? 0.08 : s.kind === 'mushroom' ? 0.2 : 0.15, base, leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
 };
 /** Moves one on by a moment. Returns whether it has to be drawn in a new place. */
 function sway(s: Swaying, people: Look['people'], elapsed: number): boolean {
@@ -284,7 +284,7 @@ function sway(s: Swaying, people: Look['people'], elapsed: number): boolean {
 const axis = new THREE.Vector3(), lean = new THREE.Matrix4(), spot = new THREE.Vector3();
 /** Its place, tipped over at the foot. A quick swing also squeezes it a little. */
 function leaning(s: Swaying, out: THREE.Matrix4) {
-  const far = Math.hypot(s.leanX, s.leanZ), squeeze = 1 - Math.min(0.07, Math.hypot(s.speedX, s.speedZ) * 0.035);
+  const far = Math.hypot(s.leanX, s.leanZ), squeeze = 1 - Math.min(0.03, Math.hypot(s.speedX, s.speedZ) * 0.018);
   out.copy(s.base);
   if (far < 1e-5) return;
   spot.setFromMatrixPosition(s.base);
