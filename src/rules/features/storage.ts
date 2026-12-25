@@ -28,6 +28,8 @@ export function contents({ state }: Thing): Items {
   for (const id of ITEM_IDS) { const count = state[id]; if (typeof count === 'number' && count > 0) inside[id] = count; }
   return inside;
 }
+/** How many things are inside, all kinds together. */
+export const stored = (chest: Pick<Thing, 'state'>) => ITEM_IDS.reduce((sum, id) => sum + (Number(chest.state[id]) || 0), 0);
 export function putIn(adventure: Adventure, chest: Thing, item: ItemId, count: number) {
   adventure.change(chest, { [item]: (contents(chest)[item] ?? 0) + count });
 }
