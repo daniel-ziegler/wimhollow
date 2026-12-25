@@ -17,7 +17,6 @@ export const bellstilt: StartScreen = app => {
   if (!TRYING) return poison;
   const button = (text: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => { act(); b.blur(); }); side().append(b); return b; };
   const call = () => app.ask('testing', { foe: 'bellstilt' }), sword = () => (app.game.bag.thorn_sword ?? 0) > 0;
-  button('Call a Bellstilt', call);
   button('Put a wall', () => app.ask('testing', { put: 'wall' }));
   const arm = button('', () => app.ask('testing', sword() ? { empty: true } : { give: 'thorn_sword' }));
   let started = false;
