@@ -4,7 +4,7 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
 import { hurtPlayer, isDown } from '../src/rules/features/combat';
-import { MIST, mistAt } from '../src/rules/features/mist';
+import { MIST, mistAt, openGround } from '../src/rules/features/mist';
 import { LANDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
@@ -47,11 +47,26 @@ describe('the mist', () => {
     }
     expect(thin).toBeGreaterThan(20); // plenty of time to turn around
     expect(mistAt(map, before.x, before.z)).toBeGreaterThan(0.9);
-    expect(ada).toMatchObject(last);
+    expect(mistAt(map, ada.x, ada.z)).toBeLessThan(MIST.outside);
+    expect(Math.hypot(ada.x - last.x, ada.z - last.z)).toBeLessThan(MIST.search);
     expect(w.adventure.bag(ada)).toEqual({ branch: 3 });
     expect(w.led()).toEqual([undefined]); // everyone sees them lie there
     expect(fromStart(ben)).toBeLessThan(2);
     expect(w.step()).toContain(ada); // everyone hears where they are now
+  });
+  it('wakes people on open ground, wherever they go in and whichever world it is', () => {
+    const w = woods(), { land } = w.world, mid = map.size / 2, far = mid - MIST.begins - 3;
+    const rooms: number[] = [];
+    for (let a = 0; a < 72; a++) {
+      const way = a / 72 * Math.PI * 2, long = far / Math.max(Math.abs(Math.sin(way)), Math.abs(Math.cos(way))), from = land.nearestFree(mid + Math.sin(way) * long, mid + Math.cos(way) * long);
+      const at = openGround(w.adventure, from);
+      const room = Math.min(...map.scenery.map(s => Math.hypot(s.x - at.x, s.z - at.z) - s.radius));
+      rooms.push(room);
+      expect(room).toBeGreaterThan(1.8);
+      expect(land.isFree(at.x, at.z)).toBe(true);
+      expect(mistAt(map, at.x, at.z)).toBeLessThan(MIST.outside);
+    }
+    expect(rooms.sort((a, b) => a - b)[36]).toBeGreaterThan(2.8);
   });
   it('keeps them safe while they sleep and just after, and no longer', () => {
     const w = woods(), ada = w.join('Ada', 61, 126);

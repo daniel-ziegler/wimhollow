@@ -6,7 +6,7 @@ import type { Game } from './game';
 /** The mist hides everything a little before it takes you out, so that nobody sees the jump. */
 const CLOSES = 0.72, CLOSED = 0.94;
 /** In milliseconds. Outside it stays shut for a moment and then opens slowly, like eyes. */
-const HOLD = 400, OPEN = 1700;
+const HOLD = 1600, OPEN = 1900;
 /** Others are drawn a moment behind the news. */
 const LATER = 2.5 * STEP_MS;
 

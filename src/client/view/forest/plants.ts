@@ -10,6 +10,8 @@ export const SIZES: Record<PlantKind, [number, number]> = {
   poppy: [0.8, 0.8], iris: [0.85, 0.95], duskfern: [1.5, 1.1], dusktuft: [1.1, 0.85], spire: [0.95, 1.05], snowbell: [0.8, 0.75], lily: [0.42, 0.42], boulder: [0.6, 0.55], pad: [0.55, 0.55],
 };
 export const MOST_PEOPLE = 6;
+/** The most people lying on the ground that plants make room for. */
+export const MOST_BEDS = 4;
 export const NUMBERS = 4; // stored for each plant: x, z, kind and petal color, and one random number
 const INDEX = Object.fromEntries(PLANTS.map((k, i) => [k, i])) as Record<PlantKind, number>;
 /** This many plants on each tile are the ones that make a place what it is. More are only grass. */
