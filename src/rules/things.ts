@@ -32,8 +32,8 @@ export const THINGS = {
   garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
-  /** Stages 0, 1 and 2 are growing. 3 is ready to pick. */
-  gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
+  /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
+  gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0, until: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
   workbench: { name: 'Workbench', radius: 0.55, state: {}, use: () => 'Craft' },
   ember_lantern: { name: 'Ember Lantern', radius: 0.3, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },

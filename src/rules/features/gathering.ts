@@ -25,7 +25,7 @@ function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: number) {
 
 const SEEDS = 10, SEED_GAP = 1.9;
 /** The gardens, with some room around them. */
-const KEEP_OUT = GARDENS.map(g => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 }));
+export const KEEP_OUT = GARDENS.map(g => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 }));
 const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
 /** In a world saved before the first chest moved, the seeds still lie round its old place. */
 function seedsLeftBehind(adventure: Adventure) {
