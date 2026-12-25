@@ -115,6 +115,9 @@ export class ForestView implements LandView {
   /** Where the sun reaches the ground, for lighting everything else that stands here. */
   get sunMap() { return { texture: this.map, box: this.paint.values.uMapBox.value }; }
 
+  /** For ground that isn't flat. */
+  get groundPaint(): THREE.Material { return this.paint.ground; }
+
   // ---- changes ----
   reset(land: Land) { this.land = land; this.falling.clear(); this.forget(); }
   private forget() { for (const chunk of this.chunks.values()) this.drop(chunk); this.stale = true; }

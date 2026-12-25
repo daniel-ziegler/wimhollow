@@ -1,0 +1,5 @@
+/* While you read the tablet there is nothing on the screen but the tablet and the way back. */
+body.reading #hud > :not(#tablet-back), body.reading #labels { opacity: 0; pointer-events: none; visibility: hidden; }
+#tablet-back { position: fixed; z-index: 5; top: calc(14px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px 0 14px; pointer-events: auto; }
+#tablet-back[hidden] { display: none; }
+#tablet-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
