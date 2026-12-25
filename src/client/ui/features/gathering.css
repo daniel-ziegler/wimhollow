@@ -1,0 +1,16 @@
+/* What just came into your bag. It begins where the row at the bottom does, which is 2110 wide: see bag.css. */
+#gathered { position: absolute; left: max(10px, 50% - 1055 * var(--bar)); bottom: calc(var(--floor) + 200 * var(--bar)); display: grid; justify-items: start; gap: .3rem; transition: opacity .3s; }
+#gathered p { display: flex; align-items: center; gap: .4rem; margin: 0; padding: .15rem .8rem .15rem .4rem; border-radius: .8rem; background: rgb(20 38 52 / .62); color: #fbf3dc; font: 800 1rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; text-shadow: 0 1px 2px rgb(20 28 44 / .9); white-space: nowrap; animation: gathered .25s cubic-bezier(.2, 1.5, .5, 1); transition: opacity .25s; }
+#gathered p.going { opacity: 0; }
+#gathered :is(img, .no-picture) { width: 2rem; height: 2rem; object-fit: contain; }
+#gathered b { font: 600 1.2rem/1 Fredoka, sans-serif; color: #ffdf86; font-variant-numeric: tabular-nums; }
+@keyframes gathered { from { opacity: 0; transform: translateX(-1rem); } }
+@media (prefers-reduced-motion: reduce) { #gathered p { animation: none; } }
+body.at-garden #gathered { opacity: 0; }
+/* On a phone the row above the bar is below it, and the wand's buttons too while you build. */
+@media (max-width: 660px) {
+  #gathered { left: 10px; bottom: calc(var(--above) + 70px); }
+  #gathered p { font-size: .88rem; }
+  #gathered :is(img, .no-picture) { width: 1.7rem; height: 1.7rem; }
+  body.building #gathered { bottom: calc(var(--above) + 70px + 6.4rem); }
+}

@@ -3,15 +3,15 @@
 @font-face { font-family: "Nunito"; font-weight: 800; font-display: swap; src: url("@fontsource/nunito/files/nunito-latin-800-normal.woff2") format("woff2"); }
 /* The bar is smaller than in the art, so that it leaves room for the world. What you wear, the satchel and the Dash button stand beside it, and the row of them all is 2110 wide. */
 #hud { --bar: min(clamp(.34px, min(100vw / 1920, 100dvh / 1080) * .62, .8px), (100vw - 14px) / 2110); --floor: max(12px, env(safe-area-inset-bottom)); }
-:is(#hotbar, #worn, #satchel, #tracks, #bag, #bench, #dragged) {
+:is(#hotbar, #worn, #satchel, #tracks, #bag, #bench, #split, #dragged) {
   --ink: #1d1830; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --t3: #8fd8c4; --cream: #fff3c0; --paper: #fbf3dc; --gold: #f2b63d; --gold2: #ffdf86;
   --strap: #8f6a45; --stitch: #dcb27a; --tan: #d9ae78; --tan1: #b98a58; --tan0: #8a5f38;
   --p: var(--bar);
   font: 800 1rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: var(--paper); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-:is(#hotbar, #satchel, #tracks, #bag, #bench) :is(h2, ul, p) { margin: 0; padding: 0; list-style: none; }
-:is(#hotbar, #worn, #tracks, #bag, #bench, #dragged) img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-:is(#hotbar, #worn, #bag, #bench) button, #satchel { min-height: 0; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
+:is(#hotbar, #satchel, #tracks, #bag, #bench, #split) :is(h2, ul, p) { margin: 0; padding: 0; list-style: none; }
+:is(#hotbar, #worn, #tracks, #bag, #bench, #split, #dragged) img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+:is(#hotbar, #worn, #bag, #bench, #split) button, #satchel { min-height: 0; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 :is(#hotbar, #satchel, #bag, #bench) kbd { position: absolute; z-index: 2; left: calc(-9 * var(--p)); top: calc(-12 * var(--p)); min-width: max(35 * var(--p), .95rem); height: max(35 * var(--p), .95rem); padding: 0 calc(6 * var(--p)); display: grid; place-items: center; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--paper); color: var(--ink); font: 600 max(21 * var(--p), .62rem)/1 Fredoka, sans-serif; }
 .no-picture { display: grid; place-items: center; width: 100%; height: 100%; font-size: max(17 * var(--p), .55rem); line-height: 1.05; text-align: center; overflow-wrap: anywhere; }
 
@@ -109,6 +109,30 @@
 #bag aside li.enough :is(b, i) { color: #2f6b3c; }
 #bag aside p { margin-top: calc(12 * var(--p)); font-size: max(21 * var(--p), .78rem); color: #7a5130; }
 #bag aside button { width: 100%; margin-top: .6rem; min-height: 2.75rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--gold); font: 600 1rem/1 Fredoka, sans-serif; pointer-events: auto; }
+/* Drops the item that was tapped. */
+#bag .hint button { margin-left: .7rem; padding: .3rem 1rem; border: 2px solid var(--ink); border-radius: 1.2rem; background: var(--gold); color: var(--ink); font: 600 1rem/1.2 Fredoka, sans-serif; }
+
+/* ---- how many of a stack to drop ---- */
+#split { position: fixed; z-index: 3; inset: 0; display: grid; place-items: center; background: rgb(29 24 48 / .5); pointer-events: auto; }
+#split[hidden] { display: none; }
+#split .card { position: relative; width: min(21rem, 100vw - 2rem); display: grid; gap: .8rem; padding: 1rem 1.2rem 1.2rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: var(--paper); color: var(--ink); box-shadow: 0 6px 0 rgb(29 24 48 / .38); }
+#split header { display: flex; align-items: center; gap: .8rem; padding-right: 2.4rem; }
+#split header > :is(img, .no-picture) { flex: none; width: 4rem; height: 4rem; }
+#split h2 { font: 600 1.4rem/1.1 Fredoka, sans-serif; }
+#split header p { margin-top: .2rem; color: #7a5130; }
+#split .amount { display: flex; align-items: center; gap: .7rem; }
+#split :is(.less, .more, .shut) { flex: none; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 50%; background: var(--tan); font: 600 1.6rem/1 Fredoka, sans-serif; }
+#split .shut { position: absolute; right: .7rem; top: .7rem; width: 2.4rem; height: 2.4rem; }
+#split .shut svg { width: 50%; }
+#split :is(.less, .more, .shut):hover:not(:disabled) { background: var(--gold2); }
+#split :is(.less, .more):disabled { opacity: .4; }
+#split input { appearance: none; flex: 1; min-width: 0; height: 2.75rem; margin: 0; background: none; cursor: pointer; }
+#split input::-webkit-slider-runnable-track { height: 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: linear-gradient(90deg, var(--gold) calc(var(--at) * 100%), #e3cfa3 0); }
+#split input::-moz-range-track { height: .75rem; border: 2px solid var(--ink); border-radius: 1rem; background: linear-gradient(90deg, var(--gold) calc(var(--at) * 100%), #e3cfa3 0); }
+#split input::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 1.8rem; height: 1.8rem; margin-top: calc(-.4rem - 2px); border: 3px solid var(--ink); border-radius: 50%; background: var(--t2); }
+#split input::-moz-range-thumb { box-sizing: border-box; width: 1.8rem; height: 1.8rem; border: 3px solid var(--ink); border-radius: 50%; background: var(--t2); }
+#split .go { min-height: 3rem; border: 3px solid var(--ink); border-radius: 1.1rem 1.1rem 1.5rem 1.5rem; background: var(--gold); font: 600 1.3rem/1 Fredoka, sans-serif; box-shadow: inset 0 .4rem 0 var(--gold2), 0 3px 0 var(--ink); }
+#split .go:hover { background: #ffc94f; }
 #dragged { position: fixed; z-index: 3; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; filter: drop-shadow(0 calc(8 * var(--p)) 0 rgb(29 24 48 / .4)); }
 .dragging, .dragging * { cursor: grabbing !important; }
 /* Over the world it says what letting go does. */

@@ -96,16 +96,19 @@ export const bag: Feature = {
       if (added.includes('gem_seed') && !kept.placed.includes('gem_seed')) adventure.news('bag', { got: 'gem_seed', soon: true }, player);
     }
   },
-  ask(adventure, player, { item, slot, swap, recipe, on, hand, old, drop, x, z }) {
+  ask(adventure, player, { item, slot, swap, recipe, on, hand, old, drop, count, x, z }) {
     if (hand === null || (isItemId(hand) && holds(adventure.bag(player), { [hand]: 1 }))) hold(adventure, player, hand);
     const kept = read(adventure, player) ?? NOTHING_YET();
     if (typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < SLOTS && (item === null || isItemId(item))) {
       if (item !== null && !kept.bar.includes(item) && !holds(adventure.bag(player), { [item]: 1 })) return;
       write(adventure, player, { ...kept, bar: arrange(kept.bar, item, slot, swap === true) });
     }
-    // Dragged out of the bar: all of it goes on the ground, and its slot is free again.
-    if (isItemId(drop) && canPutDown(drop) && typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z)) {
-      if (!isDown(adventure, player)) putDown(adventure, player, drop, x, z);
+    // Dropped: all of it, or as many as count says. From the bar it goes toward a spot, and from the open bag, which gives none, in front of them.
+    const ahead = x === undefined && z === undefined, atX = ahead ? player.x : x, atZ = ahead ? player.z : z;
+    const some = count === undefined || (typeof count === 'number' && Number.isSafeInteger(count) && count > 0);
+    if (isItemId(drop) && canPutDown(drop) && some && typeof atX === 'number' && typeof atZ === 'number' && Number.isFinite(atX) && Number.isFinite(atZ)) {
+      if (!isDown(adventure, player)) putDown(adventure, player, drop, atX, atZ, count as number | undefined);
+      // Its slot is free again once none are left.
       const gone = !adventure.bag(player)[drop];
       write(adventure, player, { ...kept, bar: kept.bar.map(item => (gone && item === drop ? null : item)) });
     }

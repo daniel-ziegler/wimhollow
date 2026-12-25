@@ -69,7 +69,6 @@ export const placing: StartScreen = app => {
     if (full < 1 || !near) return;
     stop();
     app.ask('placing', { remove: near.id });
-    app.say(near.kind === 'workbench' ? 'You packed up the workbench.' : 'You dug up the plant and kept its seed.');
   }
   const start = () => { if (near) since = performance.now(); };
   remove.addEventListener('pointerdown', e => { e.preventDefault(); remove.setPointerCapture(e.pointerId); start(); });

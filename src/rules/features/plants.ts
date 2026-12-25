@@ -62,7 +62,6 @@ export const plants: Feature = {
       const seed = adventure.random() < HARVEST.seed;
       adventure.change(plant, { stage: READY - 1, until: adventure.now + HARVEST.again });
       adventure.give(player, { glow_gem: HARVEST.gems, ...(seed && { gem_seed: 1 }) });
-      if (seed) adventure.say(player, 'It dropped a gem seed too!');
     },
   },
 };
