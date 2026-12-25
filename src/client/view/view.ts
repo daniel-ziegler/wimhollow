@@ -16,7 +16,7 @@ const DISTANCE = 60, SHADOW_REACH = 17;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
-export interface Look { x: number; z: number; wide: number; deep: number; /** Milliseconds it takes to get most of the way there. */ pace?: number }
+export interface Look { x: number; z: number; wide: number; deep: number; /** Milliseconds it takes to get most of the way there. */ pace?: number; /** Hides everyone, so that nobody stands in front of what you look at. */ alone?: boolean }
 
 export class View {
   look: Look | null = null;
@@ -158,6 +158,7 @@ export class View {
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (game) this.things.frame(game.land.things.values(), now / 1000);
     if (game) this.people.update(game.people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
+    this.people.group.visible = !this.look?.alone;
     const others = [...(game?.people.values() ?? [])].map(p => p.shown);
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);

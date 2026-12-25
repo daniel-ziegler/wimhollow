@@ -168,9 +168,9 @@ function tablet(b: Builder, glow: THREE.BufferGeometry[]) {
   const scars = marks.finish();
   if (scars) b.marks.push(place(scars));
   // Cut into the stone: a pale edge below each letter catches the light.
-  const lift = side.flat + 0.007, size = 0.235;
+  const lift = side.flat + 0.007, size = 0.222;
   TABLET.forEach((text, i) => {
-    const up = 1.27 - i * 0.212;
+    const up = 1.285 - i * 0.222;
     for (const [color, dx, dy, dz] of [[0xfff6dc, 0.006, -0.007, 0], [teals[0], 0, 0, 0.002]] as const) b.marks.push(bare(put(part(letters(text, size), color), [0, y, z], [0, 0, 0])).translate(dx, up + dy - y, lift + dz - z));
     for (const g of b.marks.slice(-2)) place(g);
   });
@@ -198,7 +198,7 @@ function moss(b: Builder) {
     if (most < 0.26 || most > 1.5 || isTablet(middle) || !dice.chance(wave(middle.x, middle.y, middle.z) > 0.1 ? 0.42 : 0.13)) return [];
     const over = at(middle.x, box.max.y + 0.1, middle.z);
     if (boxes.some((o, j) => j !== i && o.containsPoint(over))) return [];
-    const top = sidesOf(loose(g)).filter(s => s.normal.y > 0.72 && s.area > 0.03).flatMap(s => s.triangles.map(t => t.map(p => s.u.clone().multiplyScalar(p.x).addScaledVector(s.v, p.y).addScaledVector(s.normal, s.flat)) as [Point, Point, Point]));
+    const top = sidesOf(loose(g)).filter(s => s.normal.y > 0.88 && s.area > 0.03).flatMap(s => s.triangles.map(t => t.map(p => s.u.clone().multiplyScalar(p.x).addScaledVector(s.v, p.y).addScaledVector(s.normal, s.flat)) as [Point, Point, Point]));
     if (!top.length) return [];
     // One cushion over all of it, whatever cuts the stone has there.
     const rim = around(top.flat()), heart = rim.reduce((sum, p) => sum.add(p), at(0, 0, 0)).divideScalar(rim.length), color = new THREE.Color(dice.pick([0x82bc5c, 0x67a457, 0x74ad58, 0x5b9a50])), cover: Stone = [];
@@ -251,10 +251,10 @@ function earth(b: Builder) {
   const step = 0.1, x0 = -5.3, z0 = -3.2, across = 106, down = 68, high = new Float32Array(across * down), spots: number[] = [], faces: number[] = [];
   for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
     const x = x0 + i * step, z = z0 + j * step, rough = noise(x * 2.1 + 40, z * 2.1 + 40, 3), fine = noise(x * 6 + 40, z * 6 + 40, 4);
-    let most = Math.min(0.14, (rough - 0.61) * 0.75); // patches that lie over the paving
+    let most = Math.min(0.15, (rough - 0.58) * 0.75); // patches that lie over the paving
     for (const { min, max } of b.feet) {
       const off = Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z)), reach = 0.24 + 0.46 * rough;
-      if (off < reach) { const t = 1 - off / reach; most = Math.max(most, (0.06 + 0.36 * rough * rough + 0.13 * fine) * Math.min(1, (max.y - Math.max(0, min.y)) * 2.2) * t * t * (3 - 2 * t)); }
+      if (off < reach) { const t = 1 - off / reach; most = Math.max(most, (0.08 + 0.42 * rough * rough + 0.13 * fine) * Math.min(1, (max.y - Math.max(0, min.y)) * 3.2) * t * t * (3 - 2 * t)); }
     }
     const edge = Math.min(1, Math.max(0, Math.min(i, j, across - 1 - i, down - 1 - j) / 4));
     // The way up to the tablet stays clear.

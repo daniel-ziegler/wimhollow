@@ -45,7 +45,7 @@ const SOLID: readonly (readonly [x: number, z: number, radius: number])[] = [
 /** Raise this when the ruin should stand elsewhere or other stones should be solid, and saved worlds build it again. */
 const BUILT = 1;
 /** The first of these with room for it. The start is at 64, 64. */
-export const SPOTS: readonly Spot[] = [{ x: 56, z: 60.5 }];
+export const SPOTS: readonly Spot[] = [{ x: 55.5, z: 60.5 }, { x: 73, z: 52 }, { x: 80, z: 77.5 }, { x: 48.5, z: 77.5 }];
 
 const covers = (ruin: Spot, spot: Spot, more = 0) => {
   const { x, z } = toRuin(ruin, spot);

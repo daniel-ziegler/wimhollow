@@ -6,13 +6,14 @@ import { Batch, inkFill, inkLine } from '../ink';
 import { buildRuin, leafShape, type RuinShapes } from '../ruin/ruin';
 import type { FeatureView, Scene } from './scene';
 
-const WORK_MS = 6; // of each frame, until it is built
+/** How much of the time goes into building it until it stands: a share of each frame, and at least this many milliseconds. */
+const SHARE = 0.3, WORK_MS = 6;
 const nothing = { look: () => null, draw: () => ({}) };
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), earth = new THREE.Mesh();
   group.visible = false; earth.frustumCulled = false; earth.renderOrder = -1; // before the stones, so that shadows fall on it
-  let work: ReturnType<typeof buildRuin> | null = null, ready = false;
+  let work: ReturnType<typeof buildRuin> | null = null, ready = false, last = 0;
   const show = ({ solid, glow, floor, leaves, earth: ground }: RuinShapes) => {
     ready = true;
     const one = [new THREE.Matrix4()];
@@ -31,7 +32,9 @@ function live(game: Game): Scene {
       if (!ruin) return;
       if (!ready) {
         work ??= buildRuin();
-        for (const began = performance.now(); performance.now() - began < WORK_MS;) { const { done, value } = work.next(); if (done) { show(value); break; } }
+        const began = performance.now(), long = Math.max(WORK_MS, Math.min(200, began - last) * SHARE);
+        last = began;
+        while (performance.now() - began < long) { const { done, value } = work.next(); if (done) { show(value); break; } }
       }
       if (group.position.x === ruin.x && group.position.z === ruin.z) return;
       group.position.set(ruin.x, 0, ruin.z); group.rotation.y = TURN;
