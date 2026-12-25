@@ -126,7 +126,6 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
 @media (max-width: 660px) {
   #hud { --bar: min(.34px, (100vw - 14px) / 1300); --above: calc(var(--floor) + 180 * var(--bar) + 6px); }
   #hud #satchel { left: auto; right: 10px; bottom: var(--above); width: 60px; height: 60px; }
-  #use { bottom: calc(var(--above) + 70px); }
   .has-bar #hint { bottom: calc(var(--above) + 70px); max-width: calc(100vw - 170px); }
 }
 /* Windows that are taller than wide: bigger pockets, and the strap across the whole width. */

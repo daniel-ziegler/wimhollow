@@ -7,6 +7,7 @@ import { ForestView } from './forest/forest';
 import { cullBatches, lightFrom, setLine, showLines } from './ink';
 import { ValleyView, type LandView } from './land';
 import { ObjectsView } from './objects';
+import { Outline } from './outline';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
 import { FADE, LAMPLIGHT, lightLamps, shine, showMoons, type Lamp } from './sky';
@@ -31,6 +32,7 @@ export class View {
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
   readonly things = new ThingsView();
+  readonly outline = new Outline();
   /** Ground that features add, painted like the land. */
   readonly earth: THREE.Mesh[] = [];
   /** Elements that stay over a point of the world, see `App.pin`. */
@@ -62,7 +64,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.normalBias = 0.04;
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
-    this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group);
+    this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group, this.outline.group);
     this.showLand(land);
     this.focus.set(land.map.spawn.x, 0, land.map.spawn.z);
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
@@ -186,7 +188,7 @@ export class View {
     this.sun.target.position.set(Math.round(this.focus.x), 0, Math.round(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
-    if (game) this.things.frame(game.land.things.values(), now / 1000);
+    if (game) this.things.frame(game.land.things.values());
     if (game) this.people.update(game.people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
     this.movePins();
@@ -199,7 +201,8 @@ export class View {
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
     this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, seconds: now / 1000, elapsed: elapsedMs / 1000 });
     this.scene.updateMatrixWorld();
-    cullBatches(this.scene, this.camera);
+    this.outline.begin(elapsedMs);
+    cullBatches(this.scene, this.camera, batch => this.outline.see(batch));
     this.renderer.render(this.scene, this.camera);
     this.tall = tall;
   }

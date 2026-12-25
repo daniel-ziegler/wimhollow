@@ -3,7 +3,6 @@ import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
 import type { Beside } from './features/scene';
 import { Batch } from './ink';
-import { COLORS } from './palette';
 import { LAMPLIGHT, type Lamp } from './sky';
 
 /** What shines around a thing when it is dark, if anything does. */
@@ -26,29 +25,24 @@ export class ThingsView {
   lamps: Lamp[] = [];
   /** By kind and look. */
   private readonly looks = new Map<string, Look>();
-  private readonly ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: COLORS.golds[3], transparent: true, opacity: 0.9, depthWrite: false }));
 
-  constructor() { this.ring.visible = false; this.group.add(this.ring); }
-
-  frame(things: Iterable<Thing>, seconds: number) {
-    this.ring.scale.setScalar(1 + Math.sin(seconds * 5) * 0.05);
+  frame(things: Iterable<Thing>) {
     if (!this.stale) return;
     this.stale = false;
-    const lists = new Map<string, THREE.Matrix4[]>(), all = [...things], spot = (x: number, z: number) => `${x},${z}`;
+    const lists = new Map<string, { places: THREE.Matrix4[]; ids: number[] }>(), all = [...things], spot = (x: number, z: number) => `${x},${z}`;
     this.lamps = all.flatMap(lampOf);
     const edges = new Map(all.filter(t => thingInfo(t.kind).grid === 'edge').map(t => [spot(t.x, t.z), t.kind]));
-    for (const { kind, x, z, state } of all) {
+    for (const { id, kind, x, z, state } of all) {
       const beside: Beside = (dx, dz) => edges.get(spot(x + dx, z + dz)), { look } = THING_SHAPES[kind], word = look ? look(state, beside) : '';
       if (word === null) continue;
       const key = `${kind}/${word}`, list = lists.get(key);
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, 0, z);
-      if (list) list.push(place); else lists.set(key, [place]);
+      if (list) { list.places.push(place); list.ids.push(id); } else lists.set(key, { places: [place], ids: [id] });
     }
-    for (const key of new Set([...this.looks.keys(), ...lists.keys()])) this.place(key, lists.get(key) ?? []);
+    for (const key of new Set([...this.looks.keys(), ...lists.keys()])) this.place(key, lists.get(key));
   }
 
-  private place(key: string, places: THREE.Matrix4[]) {
+  private place(key: string, { places, ids }: { places: THREE.Matrix4[]; ids: number[] } = { places: [], ids: [] }) {
     let look = this.looks.get(key);
     if (!look) {
       const cut = key.indexOf('/'), shapes = THING_SHAPES[key.slice(0, cut) as ThingKind].draw(key.slice(cut + 1));
@@ -58,12 +52,6 @@ export class ThingsView {
         if (shape) this.group.add((look[layer] = new Batch(shape, layer === 'glow')).group);
       }
     }
-    look.solid?.place(places); look.glow?.place(places);
-  }
-
-  /** Marks what the Use button would use. */
-  point(thing: Thing | null) {
-    this.ring.visible = thing !== null;
-    if (thing) this.ring.position.set(thing.x, 0.05, thing.z);
+    look.solid?.place(places, ids); look.glow?.place(places, ids);
   }
 }

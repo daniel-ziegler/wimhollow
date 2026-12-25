@@ -43,6 +43,7 @@ const versionFile: Plugin = {
 // It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock,
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
 // SHOW=worn begins with a sword, boots and the wand.
+// SHOW=uses begins with one of everything that E can use.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
 // AT says where you begin, such as AT=140,116.
 // DEV=1 also shows what ?dev shows in the game.

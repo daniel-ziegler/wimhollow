@@ -249,7 +249,7 @@ class HogScene implements Scene {
     for (const [id, b] of this.bent) if (b.k > 0.7) { const hog = petting.petted(id, now); if (hog) touched.add(hog.id); }
     for (const [id, figure] of this.figures) {
       figure.frame(now + this.offset - BEHIND, seconds, touched.has(id), hand);
-      petting.hogs.set(id, { id, x: figure.x, z: figure.z, by: figure.by });
+      petting.hogs.set(id, { id, x: figure.x, z: figure.z, by: figure.by, figure: figure.group });
       if (touched.has(id) && now - (this.rose.get(id) ?? 0) > HEART_EVERY) { this.rose.set(id, now); this.hearts.add(figure.crown, now); }
     }
     this.hearts.frame(now);

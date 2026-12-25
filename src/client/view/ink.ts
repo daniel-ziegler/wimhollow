@@ -132,13 +132,22 @@ export class Batch {
   /** Which copies were drawn last, by their number. */
   private shown: number[] = [];
   private moved = false;
-  constructor(private readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false) {}
+  /** Which thing each copy is, if they are things. */
+  private ids: readonly number[] = [];
+  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false) {}
 
-  place(places: readonly THREE.Matrix4[]) {
+  /** ids: the numbers of the things that these are, in the same order, so that the one you can use gets its white line. */
+  place(places: readonly THREE.Matrix4[], ids: readonly number[] = []) {
+    this.ids = ids;
     if (this.all.length < places.length * 16) this.grow(Math.max(16, places.length * 2));
     places.forEach((m, i) => m.toArray(this.all, i * 16));
     this.count = places.length;
     this.moved = true;
+  }
+  /** Where the copy that is this thing stands, or null. It is only good until the next call. */
+  placeOf(thing: number): THREE.Matrix4 | null {
+    const i = this.ids.indexOf(thing);
+    return i < 0 ? null : OWN.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld);
   }
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
@@ -175,10 +184,10 @@ export class Batch {
     for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0; }
   }
 }
-const PLACE = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();
-/** Call before each picture, once everything is in its place. */
-export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera) {
+const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();
+/** Call before each picture, once everything is in its place. `each` gets every batch that isn't hidden. */
+export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera, each: (batch: Batch) => void) {
   const { x, y, z } = SKY.uToSun.value;
   const frame: Frame = { toScreen: TO_SCREEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), across: (camera.right - camera.left) / 2, up: (camera.top - camera.bottom) / 2, shadeX: x / y, shadeZ: z / y };
-  scene.traverseVisible(o => { if (o instanceof Copies) o.batch.cull(frame); });
+  scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } });
 }

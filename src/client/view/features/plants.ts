@@ -95,12 +95,13 @@ function live(game: Game): Scene {
     group,
     welcome() { seen = new Map(); leaving = []; arrived = true; },
     frame(now) {
-      const places: THREE.Matrix4[][] = STAGES.map(() => []), shining: THREE.Matrix4[] = [], still = new Map<number, Seen>();
+      const places: THREE.Matrix4[][] = STAGES.map(() => []), ids: number[][] = STAGES.map(() => []), shining: THREE.Matrix4[] = [], still = new Map<number, Seen>();
       for (const { id, kind, x, z, state } of game.land.things.values()) {
         if (kind !== 'gem_plant') continue;
         const stage = Math.min(STAGES.length - 1, Math.max(0, Math.floor(Number(state.stage)) || 0)), before = seen.get(id);
         const mine = before?.stage === stage ? before : { x, z, stage, since: arrived ? -1e9 : now, isNew: !before };
         still.set(id, mine);
+        ids[stage]!.push(id);
         places[stage]!.push(place(id, mine, pop((now - mine.since) / POP_MS, mine.isNew ? 0 : 0.72)));
         if (stage < STAGES.length - 1) continue;
         for (let i = 0; i < 3; i++) {
@@ -112,7 +113,7 @@ function live(game: Game): Scene {
       leaving = leaving.filter(l => now - l.since < LEAVE_MS);
       for (const l of leaving) places[l.stage]!.push(place(l.id, l, 1 - ((now - l.since) / LEAVE_MS) ** 2));
       seen = still; arrived = false;
-      places.forEach((list, stage) => { if (list.length || stages[stage]) for (const b of batchesOf(stage)) b.place(list); });
+      places.forEach((list, stage) => { if (list.length || stages[stage]) for (const b of batchesOf(stage)) b.place(list, ids[stage]); });
       stars.place(shining);
     },
   };

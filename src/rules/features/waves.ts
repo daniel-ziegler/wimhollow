@@ -145,7 +145,8 @@ function arrive(adventure: Adventure, attack: Attack) {
   attack.full = strength(attack);
 }
 
-const forgive = (adventure: Adventure) => adventure.remember(OLD, Math.max(0, ...adventure.things.keys()));
+/** What was built until now brings no raid. */
+export const forgive = (adventure: Adventure) => adventure.remember(OLD, Math.max(0, ...adventure.things.keys()));
 
 function finish(adventure: Adventure, attack: Attack, how: 'won' | 'lost' | 'off') {
   forgive(adventure);
