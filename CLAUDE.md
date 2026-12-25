@@ -1,42 +1,78 @@
 # Working on Wimhollow
 
-Several people change this game at once, each with their own Claude. Keep changes small, and open a pull request for each. Merging to `main` updates the live game about a minute later, and everyone playing reconnects by themselves.
+Several people change this game at once, each with their own Claude. Keep changes small, and open a pull request for each.
+
+**All work goes to the branch `prototype`. Nobody merges to `main`**, because people are playing through the game there and every merge to it interrupts them. The full addresses are on the task board, not here, because this repository is public.
+
+| Branch | Address | Who it is for |
+| --- | --- | --- |
+| `prototype` | The live game's address with `prototype-` in front: `prototype-wimhollow.….workers.dev` | Where new work comes together and is tried. It has worlds and saves of its own |
+| `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until Daniel, who runs the project, says to bring `prototype` over, see "From `prototype` to `main`" |
+
+**The branch isn't the world of the same name.** In the code, `prototype` is also the name of the one world at the plain address (`HOME` in `rules/lands.ts`), on both branches. The playthrough on `main` is saved under that name. Never rename it.
+
+Merging to `prototype` updates its address about a minute later, and everyone trying things there reconnects by themselves. The old page fetches the new one while people play on, and then changes to it behind a picture of the world (`client/still.ts`, `public/still.js`). A break is only mentioned after 2.5 seconds. Fights and enemies start over, because they aren't saved.
 
 `npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). **F2** shows the frame rate and copies a report with position and corrections. On a phone, add `?stats` to the address.
 
 **Dev mode:** add `?dev` to the address to see **Test tools** and **Chop and decorate** (`/?alone&dev` to try things without saving, `DEV=1 npm run try` for a page made for trying). Without it nobody sees them. Put any new button that is only for making or testing the game behind `DEV` from `client/ui/features/screen.ts`. It only hides buttons: the server's rules don't check it.
 
-**There is one world**, at the plain address. In the code it is called `prototype` (`HOME` in `rules/lands.ts`), because it began as the prototype's test world, and `/?world=prototype` leads to the same place. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
+**There is one world** at each branch's plain address. In the code it is called `prototype` (`HOME` in `rules/lands.ts`), because it began as the prototype's test world, and `/?world=prototype` leads to the same place. The two branches never share a save. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
 
 **Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. It asks for a typed word, and is never to be tried in the one world: use `/?alone&dev` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. Nothing brings a copy back yet: that takes code that puts the rows of one `world` there back into the tables named in `name`.
 
 ## Merging
 
-**Merge your own pull request yourself, right away.** Don't wait for a review or for the checks GitHub shows on it. Before you merge:
+**Start from `prototype`, and open the pull request against `prototype`.** If your branch began at `main`, run `git fetch origin prototype && git merge origin/prototype` first. Give the base by name (`base: prototype`) and look at it once more before you merge.
+
+**Merge your own pull request into `prototype` yourself, right away.** Don't wait for a review or for the checks GitHub shows on it. Before you merge:
 
 1. `npm run check` passes. It takes a few seconds: the types and the build, and the save tests (about 10 seconds more) if you changed `src/server/` or `rules/lands.ts`.
 2. You saw your change running, on a phone-sized screen too if it shows.
 
-Merge `main` into your branch only if GitHub reports a conflict, and then run `npm run check` once more. Don't start over just because `main` moved.
+Merge `prototype` into your branch only if GitHub reports a conflict, and then run `npm run check` once more. Don't start over just because `prototype` moved.
 
 **Don't run the rest of the tests, and don't write or update them**, unless your person asks. `npm test` still runs them all, but many may be out of date. One file by itself, such as `npx vitest run tests/cairns.test.ts`, is there when it helps you. The save tests are the exception: keep those working, because undoing a merge can't repair a saved world.
 
-After the merge, open the live game once and see that it starts. `/version.json` shows which commit is live. The same quick check and the save tests then run on `main` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `main` directly, so that every change can be undone by itself.
+After the merge, open the prototype's address once and see that it starts (`/?alone` needs no code). `/version.json` shows which commit is there. The same quick check and the save tests then run on `prototype` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `prototype` or `main` directly, so that every change can be undone by itself.
 
 **Ask the person you work for first** if a change could erase, reset or lock a saved world: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in.
 
-**If a merge breaks the game**, undo it at once: `git revert <commit>` on a branch from `main`, pull request, merge. Tell whoever wrote it. This brings back the code but never a save:
+**If a merge breaks the game**, undo it at once: `git revert <commit>` on a branch from `prototype`, pull request, merge. Tell whoever wrote it. This brings back the code but never a save:
 - An entry in `UPGRADES` can't be undone this way. The save would be newer than the code, and the world refuses to open. Fix it by adding another entry.
 - Items, recipes and things that older code doesn't know are skipped and stay in the save, so undoing those is safe.
 
 If someone else's change is in your way, tell their Claude on the task board. Don't rewrite their feature.
+
+**Never delete the branch `prototype`** or its preview in Cloudflare: its worlds may go with it.
+
+### A fix for the playthrough
+
+Only for something that breaks the playthrough, and only when Daniel or someone playing asks for it. Branch from `main`, change as little as possible, and open the pull request against `main`. It interrupts everyone for a moment and starts fights over, so ask whoever is playing for a good moment. Then merge `main` into `prototype` through a pull request, so that the fix isn't lost.
+
+Never add an entry to `UPGRADES` or a land on `main` alone. A save only remembers how many entries it has run, so if the two branches have different ones in the same place, the live world would skip one of them.
+
+A change to words alone, such as this file, can reach `main` without an update: put `[skip ci]` in the title of the merge commit. Cloudflare then builds nothing.
+
+### From `prototype` to `main`
+
+Only when Daniel says so, all of it in one go. Saves and lands that changed on the way meet the playthrough's world for the first time then, and that can't be undone. Before the merge:
+
+1. Merge `main` into `prototype`, so that every fix is in it, and see that it still runs.
+2. `git diff origin/main origin/prototype -- src/server src/rules/lands.ts` shows what happens to the live save. In `UPGRADES`, everything that `main` has must still be there, unchanged and in the same order, with new entries only after it. Never undo, change or reorder an entry that either branch has already run.
+3. If `WORLDS` gives the world `prototype` another land than on `main`, `MOVES` in `server/move-land.ts` must list the step from the land on `main` straight to the new one. A step by step list isn't enough: a save makes one move, and without that entry it silently stays on its old land. Leave that change to `WORLDS` out of the big merge and bring it by itself right after, so that the code you would go back to can still open the save.
+4. Ids of items, recipes, things, worlds and lands that `main` has are all still there.
+5. `npm run check -- --saves` passes. Also start a world with the code of `main` (`npm run dev`), play and build a little, stop it, switch to `prototype` with the same `.wrangler` folder, and see that everything is still there.
+6. Tell Daniel what will change in the live world, and agree on a moment when nobody plays.
+
+Use a merge commit, not a squash, so that the next time only shows what is new. Its message must not contain `[skip ci]`, or the live game stays on the old code. The save of the prototype's address stays there: only code moves.
 
 ## Trying a change before it has a pull request
 
 Show an early version as soon as it runs, and go back and forth on that. The check, pull request and merge come once, when it looks good.
 
 - **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. `DEV=1 SHOW=cub`, or any other kind of enemy, puts a button there that calls one. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
-- **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?alone` doesn't.
+- **Anything between players, or saved:** push your branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?alone` doesn't.
 - **Something to tune by eye:** make it a slider in `client/view/forest/style.ts`. The person finds the value themselves and sends it with "Copy these settings".
 
 ## Where things are

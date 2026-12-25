@@ -1,6 +1,6 @@
 // Runs one world for everyone connected to it. Knows about connections, but not which host it runs on:
 // host-cloudflare.ts supplies the sockets, the timer and the database.
-import { BEAT_MS, MAX_PLAYERS } from '../rules/config';
+import { BEAT_MS, MAX_PLAYERS, WALK_SPEED } from '../rules/config';
 import { Adventure } from '../rules/adventure';
 import type { Cleared } from '../rules/land';
 import { asksReset } from '../rules/features/testing';
@@ -34,6 +34,9 @@ const HELLO_WITHIN = 10_000;
 const SILENT_AFTER = 65_000; // three missed heartbeats
 const IDLE_AFTER = 15 * 60_000; // lets the world pause when someone leaves a tab open
 const SAVE_PLACES_EVERY = 20_000;
+/** An update or an error restarts the world without a last save, so places in it are up to SAVE_PLACES_EVERY old. For this long
+ * after a start, people who were in it are believed about where they were, once, and no further than they could have gone. */
+const BELIEVED_FOR = 30_000, BELIEVED_WITHIN = 1.3 * WALK_SPEED * SAVE_PLACES_EVERY / 1000;
 const MESSAGES_PER_SECOND = 30, MESSAGE_BURST = 60;
 const LOOKS = 12;
 
@@ -47,6 +50,9 @@ export class Room {
   private lastStep: number;
   private lastBeat: number;
   private lastSave: number;
+  private readonly startedAt: number;
+  /** Who has been in since this world started. Their saved places are right. */
+  private readonly seen = new Set<string>();
 
   constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave,
     /** startOver: makes the whole world new, and calls end() here. */
@@ -60,7 +66,7 @@ export class Room {
         for (const guest of this.guests) if (guest.player === to) this.send(guest, message);
       },
     }, extra.testing) : null;
-    this.lastStep = this.lastBeat = this.lastSave = now();
+    this.lastStep = this.lastBeat = this.lastSave = this.startedAt = now();
   }
 
   get empty() { return this.guests.size === 0; }
@@ -123,7 +129,7 @@ export class Room {
     }
     guest.heardAt = now;
     if (message.t !== 'here') guest.activeAt = now;
-    if (message.t === 'hello') this.welcome(guest, message.name);
+    if (message.t === 'hello') this.welcome(guest, message.name, message.at);
     else this.act(guest, guest.player!, message);
   }
 
@@ -177,7 +183,7 @@ export class Room {
     this.sendAll({ t: 'cleared', chunks });
   }
 
-  private welcome(guest: Guest, name: string) {
+  private welcome(guest: Guest, name: string, at?: { x: number; z: number }) {
     const key = nameKey(name);
     // The same name joining again is the same person on a new connection, so the newer one wins.
     for (const other of this.guests)
@@ -185,7 +191,9 @@ export class Room {
     if (this.world.players.size >= MAX_PLAYERS) { this.drop(guest, CLOSE.full, 'The world is full'); return; }
 
     const saved = this.save.player(key);
-    const player = this.world.join(name, saved?.look ?? this.save.playerCount() % LOOKS, saved ?? undefined);
+    const stale = saved && at && !this.seen.has(key) && this.now() - this.startedAt < BELIEVED_FOR && Math.hypot(at.x - saved.x, at.z - saved.z) <= BELIEVED_WITHIN;
+    this.seen.add(key);
+    const player = this.world.join(name, saved?.look ?? this.save.playerCount() % LOOKS, saved ? { ...saved, ...(stale && at) } : undefined);
     guest.player = player;
     guest.unsaved = true;
     this.savePlace(guest);
