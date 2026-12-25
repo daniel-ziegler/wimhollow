@@ -5,8 +5,8 @@ import { OBJECTS, type PlacedObject } from './objects';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
 
 export interface Body { x: number; z: number; facing: number }
-/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. */
-export interface Move { dx: number; dz: number; dash?: number }
+/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
+export interface Move { dx: number; dz: number; dash?: number; pull?: readonly [number, number] }
 const GUIDE = 0.2; // tiles in one step, a little less than a step itself
 /** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
 export type Cleared = [chunk: number, low: number, high: number];
@@ -194,7 +194,7 @@ export class Land {
   /** One step of a person, who honey slows down and who big creatures stop. Enemies use walk() and mind neither. */
   stride(body: Body, move: Move) {
     const pace = !move.dash && this.isSticky(body) ? STICKY / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
-    this.walk(body, pace === 1 ? move : { dx: move.dx * pace, dz: move.dz * pace });
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace });
     this.keepOut(body);
   }
 
@@ -216,6 +216,12 @@ export class Land {
 
   /** One step of walking. Changes the body. */
   walk(body: Body, move: Move) {
+    if (move.pull) {
+      // Also in pieces. It never turns anyone.
+      const [x, z] = move.pull, { facing } = body, far = Math.hypot(x, z) / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far);
+      for (let i = 0; i < pieces; i++) this.walk(body, { dx: x / Math.hypot(x, z) * far / pieces, dz: z / Math.hypot(x, z) * far / pieces });
+      body.facing = facing;
+    }
     const length = Math.hypot(move.dx, move.dz);
     if (length < 0.01) return;
     if (move.dash) {

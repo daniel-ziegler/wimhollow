@@ -57,7 +57,8 @@ export class Alone {
   send(m: ClientMessage): boolean {
     const { world, you } = this;
     switch (m.t) {
-      case 'walk': world.receive(you, m.seq, m.moves); break;
+      case 'walk': world.receive(you, m.seq, m.moves, m.face); break;
+      case 'face': world.look(you, m.face); break;
       case 'place': { const o = world.place(you, m.kind, m.x, m.z); this.tell(typeof o === 'string' ? { t: 'refused', why: o } : { t: 'placed', object: o }); break; }
       case 'remove': { const o = world.remove(you, m.id); this.tell(typeof o === 'string' ? { t: 'refused', why: o } : { t: 'removed', id: o.id }); break; }
       case 'fell': { const why = world.fell(you, m.id); this.tell(why ? { t: 'refused', why } : { t: 'felled', id: m.id }); break; }

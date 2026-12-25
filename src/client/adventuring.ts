@@ -15,7 +15,7 @@ import { FEATURE_VIEWS } from './view/features';
 import type { Scene } from './view/features/scene';
 import type { Look, View } from './view/view';
 
-interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; say(text: string): void; dropTool(): void }
+interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
@@ -45,6 +45,7 @@ export class Adventuring implements App {
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   get pointer() { return this.links.pointer(); }
+  restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }

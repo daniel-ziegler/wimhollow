@@ -164,16 +164,16 @@ describe('playing them together', () => {
     ada.draw(bad); // the same again still shows why
     expect(ben.heard.filter(m => m.t === 'news' && JSON.stringify(m.news).includes('raid')).length).toBe(2);
   });
-  it('opens the chest and teaches everyone the wand and the sword once, for good', () => {
+  it('opens the chest and teaches everyone the recipe once, for good', () => {
     const ada = join('Ada'), ben = join('Ben');
     ben.draw(good[0]!);
     expect(ada.heard.filter(m => m.t === 'thing').map(m => m.thing.state)).toEqual([{ board: 'grove', fence: fenceText(good[0]!), solved: true }, { open: true, lock: '', recipe: 'builders_wand' }]);
-    expect(ada.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'builders_wand' }, { t: 'learned', recipe: 'thorn_sword' }]);
+    expect(ada.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'workbench' }, { t: 'learned', recipe: 'builders_wand' }]);
     ada.draw(bad); ada.draw(good[0]!);
     expect(ada.heard.filter(m => m.t === 'thing' || m.t === 'learned').length).toBe(4);
     ada.hangUp(); ben.hangUp(); start();
     const { things, recipes } = join('Cy').last('welcome')!.adventure!;
-    expect(recipes).toEqual(['builders_wand', 'thorn_sword']);
+    expect(recipes).toEqual(['builders_wand', 'workbench']);
     expect(things.filter(t => t.kind === 'garden' || isOurs(t.kind, t.state)).map(t => t.state.solved ?? t.state.open)).toEqual([true, true, true, true]);
   });
   it('ignores people far away, and frees the fence when its hand leaves', () => {
@@ -212,14 +212,7 @@ describe('playing them together', () => {
     expect(cy.heard.flatMap(m => (m.t === 'thing' ? [[m.thing.state.board, m.thing.state.solved]] : []))).toEqual([['first', true], ['pen', true]]);
     expect(cy.last('learned')).toBeUndefined();
     cy.draw(good[0]!);
-    expect(ada.heard.flatMap(m => (m.t === 'learned' ? [m.recipe] : []))).toEqual(['builders_wand', 'thorn_sword']);
-  });
-  it('teaches the sword in a world where the last garden was solved before it did', () => {
-    const known = () => join('Ada', false).last('welcome')!.adventure!.recipes;
-    expect(known()).toEqual([]);
-    db.run("INSERT INTO adventure_recipes (recipe) VALUES ('builders_wand')");
-    rewrite((kind, state) => (kind === 'garden' ? { ...state, solved: true } : isOurs(kind, state) ? { ...state, open: true, lock: '' } : state));
-    expect(known()).toEqual(['builders_wand', 'thorn_sword']);
+    expect(ada.last('learned')).toEqual({ t: 'learned', recipe: 'builders_wand' });
   });
   it('draws the brambles back ahead of the flag, and leaves them open after a restart', () => {
     rewrite((kind, state) => (small(state) ? { ...state, solved: false } : kind === 'bramble' ? { ...state, open: false } : state));

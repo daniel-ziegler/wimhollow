@@ -18,6 +18,10 @@ const OUCH = 90, HEAVY = 1.4;
 const SLOW = 0.6;
 /** How far from you an imp has to be for a tap or key to aim at it. */
 const HELP = 2.6;
+/** An attack pulls you only to enemies this near to your aim, in radians, and stops this far from their edge, in tiles. */
+const PULLED = 0.9, APART = 0.55;
+/** The pull is over this many milliseconds before a slow blow lands, so that the server has heard of it by then. */
+const EARLIER = 100;
 
 interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean }
 export interface SeenImp extends Omit<Sample, 'at'> {
@@ -55,7 +59,7 @@ export class Fight {
   readonly swings = new Map<number, Swing>();
   readonly down = new Set<number>();
   private readonly armed = new Map<number, WeaponName>();
-  /** The way each person last punched. They go on facing it until they walk. */
+  /** The way each person last punched. They go on facing it until they walk, or with a mouse until the blow is over. */
   readonly looks = new Map<number, number>();
   health: number = HERO.health;
   /** The most health you can have. */
@@ -76,6 +80,9 @@ export class Fight {
   private now = 0;
 
   constructor(private readonly game: Game) {}
+
+  /** How much of its usual pull each weapon has, and from how far. Sliders in dev mode change it, for this browser only. */
+  readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
 
   /** The boss, while there is one. Its own drawing keeps this up to date. */
   boss: { x: number; z: number; radius: number } | null = null;
@@ -169,7 +176,10 @@ export class Fight {
       }
       if (now - swing.at > move.time + 500) this.swings.delete(who);
     }
-    for (const [id, person] of this.game.people) if (person.walking && !this.busy(id, now)) this.looks.delete(id);
+    for (const [id, person] of this.game.people) {
+      if (!this.looks.has(id) || this.busy(id, now)) continue;
+      if (person.walking || (id === this.game.you ? this.game.face !== null : person.aims)) this.looks.delete(id);
+    }
     this.happened = this.news_; this.news_ = [];
   }
 
@@ -185,6 +195,18 @@ export class Fight {
     imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.t = Math.max(0, at - state.since);
     imp.speed += (Math.hypot(imp.x - x, imp.z - z) / Math.max(1, elapsedMs) * 1000 - imp.speed) * Math.min(1, elapsedMs / 80);
     if (imp.state !== was && imp.state !== 'sprout' && imp.state !== 'idle' && imp.state !== 'chase' && imp.state !== 'hurt' && imp.state !== 'dead') this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z });
+  }
+
+  /** The enemy that an attack this way pulls you to: the closest to where you aim, counting both the angle and how far it is. */
+  private pullTarget(dir: number, from: number): { x: number; z: number; radius: number } | null {
+    const { position } = this.game, foes = [...this.imps.values()].filter(imp => this.standing(imp)).map(imp => ({ x: imp.x, z: imp.z, radius: kindOf(imp).radius }));
+    let best = null, least = Infinity;
+    for (const foe of this.boss ? [...foes, this.boss] : foes) {
+      const dx = foe.x - position.x, dz = foe.z - position.z, gap = Math.hypot(dx, dz) - foe.radius, off = Math.abs(wrap(Math.atan2(dx, dz) - dir));
+      if (gap > from || off > PULLED || gap + off * 2 >= least) continue;
+      least = gap + off * 2; best = { x: foe.x, z: foe.z, radius: foe.radius };
+    }
+    return best;
   }
 
   /** For the boss's drawing: how long until a blow of this person lands, in milliseconds. */
@@ -238,7 +260,7 @@ export class Fight {
 
   /** Starts the punch you asked for, as soon as you are free to. at: where the mouse points, or null to go for whatever is near.
    * Returns what to send to the server. */
-  punch(now: number, at: { x: number; z: number } | null): { punch: number; seen: number } | null {
+  punch(now: number, at: { x: number; z: number } | null): { punch: number; seen: number; pull?: readonly [number, number] } | null {
     const { wish } = this, { you, position } = this.game, last = this.swings.get(you);
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
@@ -254,7 +276,12 @@ export class Fight {
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND) };
+    // It pulls you to the enemy you aim at, but never into it. With nobody there you stay where you are, and it doesn't hold back anyone walking away.
+    const { from } = WEAPONS[this.weapon], { pull, contact } = WEAPONS[this.weapon].moves[move]!, foe = this.pullTarget(dir, from * this.pull.from);
+    const gap = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius - APART : 0, far = Math.min(pull * this.pull[this.weapon], gap);
+    const { way } = this.game, leaving = foe && way && way.dx * (foe.x - position.x) + way.dz * (foe.z - position.z) < 0;
+    const pulled = foe && !leaving && far > 0.03 ? this.game.pullTo(Math.atan2(foe.x - position.x, foe.z - position.z), far, contact - EARLIER) : (this.game.stopPull(), undefined);
+    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND), ...(pulled && { pull: pulled }) };
   }
 }
 

@@ -1,6 +1,6 @@
 // Every message between browser and server. A browser can send anything at all, so the server only accepts
 // what parseClientMessage() lets through.
-import { DASH, MAX_NAME_LENGTH, MAX_STEPS_PER_MESSAGE } from './config';
+import { DASH, MAX_NAME_LENGTH, MAX_STEPS_PER_MESSAGE, PULL } from './config';
 import { isFeatureName, type FeatureName } from './features';
 import { isItemId, type ItemId, type Items, type RecipeId } from './items';
 import type { Changes, Cleared, Move } from './land';
@@ -12,8 +12,10 @@ import type { Refusal } from './world';
 
 export type ClientMessage =
   | { t: 'hello'; name: string }
-  /** seq is the number of the last step in moves. */
-  | { t: 'walk'; seq: number; moves: Move[] }
+  /** seq is the number of the last step in moves. face: where the mouse makes them look, see `face` in World. Without it they look where they walk. */
+  | { t: 'walk'; seq: number; moves: Move[]; face?: number }
+  /** The mouse turned someone who stands still. */
+  | { t: 'face'; face: number }
   | { t: 'place'; kind: ObjectKind; x: number; z: number }
   | { t: 'remove'; id: number }
   | { t: 'fell'; id: number }
@@ -65,6 +67,7 @@ export const nameKey = (name: string) => name.toLowerCase();
 
 const whole = (v: unknown): v is number => Number.isSafeInteger(v);
 const spot = (v: unknown): v is number => typeof v === 'number' && Math.abs(v) < 1e5;
+const angle = (v: unknown): v is number => typeof v === 'number' && Math.abs(v) <= 7;
 const unit = (v: unknown): v is number => typeof v === 'number' && v >= -1 && v <= 1;
 
 export function parseClientMessage(text: unknown): ClientMessage | null {
@@ -78,17 +81,20 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
       return name ? { t: 'hello', name } : null;
     }
     case 'walk': {
-      if (!whole(m.seq) || m.seq < 0 || !Array.isArray(m.moves)) return null;
+      if (!whole(m.seq) || m.seq < 0 || !Array.isArray(m.moves) || (m.face !== undefined && !angle(m.face))) return null;
       if (m.moves.length < 1 || m.moves.length > MAX_STEPS_PER_MESSAGE) return null;
       const moves: Move[] = [];
       for (const pair of m.moves) {
         if (typeof pair !== 'object' || pair === null || !unit(pair.dx) || !unit(pair.dz)) return null;
-        const { dx, dz, dash } = pair;
+        const { dx, dz, dash, pull } = pair;
         if (dash !== undefined && !(whole(dash) && dash >= 1 && dash <= DASH.steps.length)) return null;
-        moves.push(dash === undefined ? { dx, dz } : { dx, dz, dash });
+        if (pull !== undefined && !(Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) && Math.hypot(pull[0], pull[1]) <= PULL.step)) return null;
+        moves.push({ dx, dz, ...(dash !== undefined && { dash }), ...(pull !== undefined && { pull: [pull[0], pull[1]] as const }) });
       }
-      return { t: 'walk', seq: m.seq, moves };
+      return { t: 'walk', seq: m.seq, moves, ...(m.face !== undefined && { face: m.face }) };
     }
+    case 'face':
+      return angle(m.face) ? { t: 'face', face: m.face } : null;
     case 'place':
       return isObjectKind(m.kind) && whole(m.x) && whole(m.z) ? { t: 'place', kind: m.kind, x: m.x, z: m.z } : null;
     case 'remove':

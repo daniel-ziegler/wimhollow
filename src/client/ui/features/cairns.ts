@@ -7,7 +7,7 @@ import './cairns.css';
 import type { StartScreen } from './screen';
 
 const COME = 5.6, GO = 6.4; // tiles from the middle
-const LINGER_MS = 5000; // how long the view stays once it's solved
+const LINGER_MS = 3400; // how long the view stays once it's solved: until the stones have hopped. Then the recipe's card comes
 const UP = 0.8391; // a point this much higher looks like one tile farther up the ground
 const ICONS = { undo: 'M12 7 5 14l7 7M5 14h13a7 7 0 0 1 0 13h-4', again: 'M26 16a10 10 0 1 1-3.5-7.6M24 3v6h-6' };
 
@@ -106,7 +106,7 @@ export const cairns: StartScreen = app => {
     },
     frame(now) {
       const { x, z } = app.game.position, cairns = thing(), far = cairns ? Math.hypot(x - cairns.x, z - cairns.z) : Infinity;
-      if (stacking.solved && !wasSolved) leaveAt = now + LINGER_MS;
+      if (stacking.solved && !wasSolved) { leaveAt = now + LINGER_MS; if (stacking.near) app.restMouse(); }
       wasSolved = stacking.solved;
       const was = stacking.near;
       stacking.near = app.game.me !== undefined && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);

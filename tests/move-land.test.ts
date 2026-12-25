@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cairnsSpot } from '../src/rules/features/cairns';
 import { FAR, HOLLOW_FIRST, hollowness, NEAR, placesIn, spotAt } from '../src/rules/hollow';
+import { Land } from '../src/rules/land';
 import { LANDS, type LandName } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -50,7 +51,9 @@ describe('moving a saved world to the land with the Hollow', () => {
     lived();
     const before = everything(), { wild, room } = start('forest-2'), after = everything();
     expect(wild.land).toBe('forest-2');
-    for (const table of ['players', 'objects', 'adventure_recipes'] as const) expect(after[table]).toEqual(before[table]);
+    for (const table of ['players', 'objects'] as const) expect(after[table]).toEqual(before[table]);
+    // Whoever knows the wand gets to know the workbench too.
+    expect(after.adventure_recipes).toEqual([...before.adventure_recipes!, { recipe: 'workbench' }]);
     // Glowcaps clear a little more ground around themselves.
     for (const { chunk, low, high } of before.wild_cleared!) { const now = after.wild_cleared!.find(r => r.chunk === chunk)!; expect([Number(now.low) & Number(low), Number(now.high) & Number(high)]).toEqual([Number(low) | 0, Number(high) | 0]); }
     expect(after.adventure_bags).toEqual(before.adventure_bags);
@@ -120,6 +123,9 @@ describe('moving a saved world to the land with the Hollow', () => {
     const caps = one('pickup').filter(t => t.state.item === 'glowcap');
     expect(caps.length).toBeGreaterThan(8);
     for (const cap of caps) expect(hollowness(FAR, cap.x, cap.z)).toBeGreaterThan(0.5);
+    // No lake comes back where people may have built.
+    const after = new Land(LANDS['forest-4'](), [], wild.changes()), was = LANDS[from]();
+    was.tiles.forEach((tile, i) => { const x = (i % was.size) + 0.5, z = Math.floor(i / was.size) + 0.5; if (tile === 'grass' && hollowness(NEAR, x, z) > 0) expect(after.map.tiles[Math.floor(z) * after.map.size + Math.floor(x)]).not.toBe('water'); });
     // The forest grows back in the old place, but not where somebody built.
     for (const id of [7001, 7002]) expect(things().find(t => t.id === id)).toMatchObject(id === 7001 ? { x: near.boss.x, z: near.boss.z } : { x: oak.x, z: oak.z });
     expect(wild.changes().felled).toContain(oak.id);
