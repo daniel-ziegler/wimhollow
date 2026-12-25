@@ -1,5 +1,6 @@
 import { MAX_NAME_LENGTH } from '../../rules/config';
 import { cleanName } from '../../rules/protocol';
+import { liftPicture } from '../still';
 import { enter, status, type DoorState } from '../connection';
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -52,10 +53,11 @@ export class Door {
     const returning = sessionStorage.getItem('walk-back-in') !== null;
     sessionStorage.removeItem('walk-back-in');
     if (returning && state === 'inside') { void this.submit(); return; }
+    liftPicture();
     (this.name.value ? (this.needsCode ? this.code : this.button) : this.name).focus();
   }
 
-  private say(note: string) { get('door-note').textContent = note; }
+  private say(note: string) { get('door-note').textContent = note; if (note) liftPicture(); }
   private askCode(needed: boolean) { this.needsCode = this.code.required = needed; get('code-row').hidden = !needed; }
 
   private async submit() {

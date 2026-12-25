@@ -16,13 +16,15 @@ Checked against Cloudflare's documentation in December 2026. Their screens may h
 
 **Join link.** Add `/?code=` and the family code to the address, like `https://wimhollow.example.workers.dev/?code=four-random-words-here`. Whoever opens it only needs to enter a name. The page takes the code out of the address bar at once, but the link itself lets anyone in, so share it as carefully as the code.
 
-From then on, merging to `main` updates the live game. Everyone reconnects by themselves within a few seconds.
+From then on, merging to `main` updates the live game. Everyone reconnects by themselves within a few seconds. During a playthrough nothing is merged there: work goes to the branch `prototype` (below), and [CLAUDE.md](../CLAUDE.md) says how it gets to `main`.
 
 **Who opens it first matters a little.** Cloudflare keeps the world near the first person who joins, and doesn't move it later.
 
-**Test copies.** Every other branch gets its own address and its own world, so testing can't harm the real one. They stay closed until you set a code for them: same place as step 4, but choose **Previews Base** first. Use a different code from the real one, because test copies run code nobody has reviewed yet. Copies that already exist don't pick it up.
+**Test copies.** Every other branch gets its own address and its own world, so testing can't harm the real one. They stay closed until you set a code for them: same place as step 4, but choose **Previews Base** first. Use a different code from the real one, because test copies run code nobody has reviewed yet. Copies that already exist don't pick it up. To give one its own code, run this in a terminal, in this folder, and type the code when it asks: `npx wrangler preview secret put FAMILY_CODE --name <branch>`.
 
-**One world.** The plain address opens the one world that everyone shares. In the code and in Cloudflare it is called `prototype`, because it began as the prototype's test world, and `/?world=prototype` leads to it too. `/?alone` needs no code: it runs only in that browser and saves nothing.
+**The prototype.** The branch `prototype` is such a test copy that stays: the live address with `prototype-` in front, like `https://prototype-wimhollow.example.workers.dev`, always shows its newest version, and `/?alone` there needs no code. According to Cloudflare's documentation, its worlds are kept from one update to the next and are deleted with the preview. Never delete that preview. On the free plan, Cloudflare deletes the copy that was updated longest ago once there are more than 100. Under **Settings**, **Build**, **Branch control**, the production branch must stay `main`, whatever the default branch on GitHub is.
+
+**One world.** The plain address opens the one world that everyone shares. In the code and in Cloudflare it is called `prototype`, because it began as the prototype's test world, and `/?world=prototype` leads to it too. That name has nothing to do with the branch `prototype`, which has a world of its own under the same name. `/?alone` needs no code: it runs only in that browser and saves nothing.
 
 **Other saves.** `/?world=main` opens the first valley, which was the family's world until 25 December 2026. Its save is kept and nobody lands there by default. `/?world=forest` is for tuning how the forest looks. Both use the same code, and their running time and requests come out of the same daily allowance. To make another world the one at the plain address, change `HOME` in `src/rules/lands.ts`. No save is changed by that.
 
@@ -56,7 +58,7 @@ The world stops running when nobody is connected. People who do nothing for 15 m
 
 ## Saves and backups
 
-The world is saved in the Durable Object's own SQLite database. Things are saved the moment they're placed, and where people stand every 20 seconds and when they leave.
+The world is saved in the Durable Object's own SQLite database. Things are saved the moment they're placed, and where people stand every 20 seconds and when they leave. An update restarts the world without a last save, so for 30 seconds after a start the server believes a browser that reconnects about where its player stood, once, if they could have walked there since.
 
 - Undoing a code change on GitHub never undoes the world.
 - Never delete the Worker, or remove or rename `WorldHost` in `wrangler.jsonc`, unless you mean to lose the world. A rename needs Cloudflare's [`renamed` setting](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/).
