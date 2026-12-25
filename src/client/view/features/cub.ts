@@ -55,7 +55,7 @@ function smile(s: Sculpture, my: number) {
     s.take(onEgg(EGG, side * 0.45 * k, my - 0.22 * k, 0.004, [tooth()]));
   });
 }
-/** Eyes squeezed shut, with rosy cheeks: nobody here but us flowers. */
+/** Eyes squeezed shut, with rosy cheeks: very pleased with itself. */
 function shut(s: Sculpture) {
   both(side => {
     const lid = Array.from({ length: 5 }, (_, i): Three => { const u = i / 2 - 1; return [u * 0.066, 0.03 * (1 - u * u) - 0.012, 0.012]; });
@@ -77,7 +77,7 @@ function face(s: Sculpture, fierce: boolean) {
 }
 
 /** Where the legs and the tail begin, and the middle of the head, from the middle of the belly. */
-const BELLY = 0.27, FRONT: Three = [0.12, 0, 0.1], BACK: Three = [0.13, -0.01, -0.22], TAIL: Three = [0, 0.05, -0.32], NECK: Three = [0, 0.25, 0.22];
+const BELLY = 0.27, FRONT: Three = [0.12, 0, 0.15], BACK: Three = [0.13, -0.01, -0.36], TAIL: Three = [0, 0.05, -0.49], NECK: Three = [0, 0.24, 0.31];
 /** How far down a paw is from where its leg begins. */
 const LEG = 0.225;
 
@@ -86,9 +86,11 @@ function shapes() {
     s.add(tube([NONE, [side * 0.03, -0.12, back ? -0.02 : 0.04], [side * 0.02, -LEG, back ? 0.0 : 0.05]], t => 0.074 - 0.014 * t), LEGS);
     s.add(ball(14, 10), PAWS, [side * 0.02, -LEG + 0.005, back ? 0.03 : 0.09], NONE, [0.072, 0.05, 0.088]);
   });
-  const rings = [[17, 0.36, -0.55, 0, MANE[0]], [16, 0.35, -0.3, 0.5, MANE[1]], [15, 0.29, -0.05, 0, MANE[2]], [14, 0.215, 0.2, 0.5, MANE[3]]] as const;
+  // Many thin petals of uneven length, like fluff. Only the longest have an ink line, or it would look like wire.
+  const rings = [[30, 0.27, -0.6, 0, MANE[0]], [30, 0.265, -0.4, 0.5, MANE[1]], [28, 0.235, -0.18, 0, MANE[1]], [27, 0.2, 0.02, 0.5, MANE[2]], [24, 0.15, 0.25, 0, MANE[3]]] as const;
+  const uneven = (i: number, k: number) => (Math.sin(i * 12.99 + k * 78.2) * 43758.5) % 1;
   return {
-    body: sculpt(s => s.add(ball(22, 16), FUR, [0, 0, -0.07], NONE, [0.2, 0.18, 0.28])),
+    body: sculpt(s => s.add(ball(22, 16), FUR, [0, 0, -0.1], NONE, [0.19, 0.175, 0.42])),
     front: [leg(-1, false), leg(1, false)], back: [leg(-1, true), leg(1, true)],
     tail: sculpt(s => {
       s.add(tube([NONE, [0.08, 0.04, -0.2], [0.2, 0.23, -0.26]], t => 0.035 - 0.008 * t), FUR);
@@ -97,7 +99,7 @@ function shapes() {
       }));
     }),
     mane: sculpt(s => rings.forEach(([count, long, tilt, off, color], k) => {
-      for (let i = 0; i < count; i++) s.in(NONE, [0, 0, (i + off) / count * TAU], () => s.add(petal(6), color, [0, 0.17, -0.15 + k * 0.035], [tilt, 0, 0], [0.058, long * (0.94 + i % 3 * 0.06), 0.028]));
+      for (let i = 0; i < count; i++) s.in(NONE, [0, 0, (i + off + uneven(i, k) * 0.3) / count * TAU], () => s[k < 2 ? 'add' : 'mark'](petal(5, 4), color, [0, 0.17, -0.15 + k * 0.03], [tilt + uneven(i, k + 7) * 0.16, 0, 0], [0.034, long * (1 + uneven(i, k + 3) * 0.16), 0.024]));
     })),
     head: sculpt(s => {
       s.add(ball(24, 18), FUR, NONE, NONE, HEAD);
@@ -125,8 +127,8 @@ const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID
 
 /** Three thin crescents, one above the other, in front of it. */
 const claws = () => {
-  const s = new THREE.Shape(), wide = 1.05;
-  s.absarc(0, 0, 0.95, Math.PI / 2 - wide, Math.PI / 2 + wide, false); s.absarc(0, -0.1, 0.98, Math.PI / 2 + wide * 0.94, Math.PI / 2 - wide * 0.94, true);
+  const s = new THREE.Shape(), wide = 1.3;
+  s.absarc(0, 0, 0.95, Math.PI / 2 - wide, Math.PI / 2 + wide, false); s.absarc(0, -0.13, 0.99, Math.PI / 2 + wide * 0.94, Math.PI / 2 - wide * 0.94, true);
   return join([0, 1, 2].map(i => new THREE.ShapeGeometry(s, 14).rotateX(Math.PI / 2).scale(1 - i * 0.09, 1, 1 - i * 0.09).translate(0, 0.62 - i * 0.17, 0).toNonIndexed()));
 };
 
@@ -162,9 +164,9 @@ export class CubFigure {
 
   /** Three curved lines in the air where it slashed. They run from one side to the other and fade. */
   private slashed(ms: number) {
-    const q = clamp((ms - AMBUSH.swipe + 40) / 210);
+    const q = clamp((ms - AMBUSH.swipe + 40) / 240);
     this.claws.visible = q > 0 && q < 1;
-    this.claws.material.opacity = 0.95 * (1 - q ** 3); this.claws.rotation.set(0, mix(-0.7, 0.35, out3(q)), 0.3); this.claws.scale.set(1, 1, 0.8 + 0.3 * out3(q));
+    this.claws.material.opacity = 0.95 * (1 - q ** 3); this.claws.rotation.set(0, mix(-0.8, 0.4, out3(q)), 0.22); this.claws.scale.setScalar(1.25 + 0.4 * out3(q));
   }
 
   pose(imp: SeenImp, now: number, seconds: number) {
@@ -172,7 +174,7 @@ export class CubFigure {
     // Your own punch shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' ? 'hurt' : imp.state;
     /** y: how far the belly is above its place. air: 1 when the legs hang free. reach: front paws forward and back paws behind. swing: how far the legs go in a step. */
-    let y = 0, pitch = 0, roll = 0, turn = 0, air = 0, reach = 0, swing = 0, nod = 0, look = 0, flare = 0, lash = 0.35, hot = 0, spin = 0, size = 1, sway = 0, paw = 0, bloom = 0, mood: 'calm' | 'fierce' | 'shut' = 'calm';
+    let y = 0, pitch = 0, roll = 0, turn = 0, air = 0, reach = 0, swing = 0, nod = 0, look = 0, flare = 0, lash = 0.35, hot = 0, spin = 0, size = 1, paw = 0, mood: 'calm' | 'fierce' | 'shut' = 'calm';
     this.stride += imp.speed * seconds * 3.4;
     const run = state === 'chase' || state === 'rush' ? clamp((imp.speed - 1.4) / 1.4) : 0;
     switch (state) {
@@ -181,7 +183,7 @@ export class CubFigure {
         swing = go * mix(0.5, 0.85, run);
         // Running, it bounds: up from the back paws, down on the front ones.
         y = Math.max(0, Math.sin(this.stride)) * 0.1 * run + (1 - go) * Math.sin(time * 2.6) * 0.006; pitch = Math.cos(this.stride) * 0.16 * run;
-        nod = -pitch * 0.7 + 0.12 * run + Math.sin(this.stride * 2) * 0.04 * go * (1 - run); look = (1 - go) * Math.sin(time * 0.8) * 0.45; flare = 0.06 * run; lash = mix(0.35, 0.6, run); if (state === 'rush') { lash = 1.1; flare = 0.14; }
+        nod = -pitch * 0.7 + 0.12 * run + Math.sin(this.stride * 2) * 0.04 * go * (1 - run); look = (1 - go) * Math.sin(time * 0.8) * 0.45; flare = 0.06 * run; lash = mix(0.35, 0.6, run); if (state === 'rush') { lash = 1.1; flare = 0.14; mood = 'fierce'; }
         break;
       }
       case 'wind': {
@@ -194,17 +196,16 @@ export class CubFigure {
       case 'pounce': { const q = clamp(imp.t / CUB.pounce); y = Math.sin(q * Math.PI) * 0.36; pitch = mix(-0.5, 0.35, smooth(q)); nod = -pitch * 0.9; air = Math.sin(Math.min(1, q * 1.2 + 0.1) * Math.PI) ** 0.5; reach = 1; flare = 0.15; hot = 0.2; mood = 'fierce'; break; }
       // Very pleased with itself: it hops from paw to paw and wags.
       case 'tired': { const e = 1 - smooth(clamp((imp.t / CUB.tired - 0.75) / 0.25)); y = Math.abs(Math.sin(t * 10)) * 0.13 * e; roll = Math.sin(t * 10) * 0.16 * e; nod = -0.12 * e; look = Math.sin(t * 10) * 0.2 * e; air = Math.abs(Math.sin(t * 10)) * 0.5 * e; lash = 1.2; mood = t < 0.62 ? 'shut' : 'calm'; break; }
-      // It drops flat, turns its face to the sky with its eyes shut, and spreads its mane: a flower, swaying in the wind.
-      case 'hide': { const e = back(clamp(imp.t / 260)); bloom = e; sway = Math.sin(time * 1.7) * 0.09; lash = 0.12; flare = 0.16 * e + Math.sin(time * 2.2) * 0.02; mood = 'shut'; break; }
-      // One look over the petals, ears up, then a wiggle.
-      case 'peek': { const q = clamp(imp.t / AMBUSH.peek), up = back(clamp(q * 2.2)); bloom = 1 - 0.75 * up; nod = -0.1; look = Math.sin(q * TAU) * 0.3 * (1 - q); turn = q > 0.45 ? Math.sin(t * 42) * 0.14 : 0; flare = 0.16; lash = 1.1; break; }
+      // Ready to jump: chest on the ground, back end up, eyes on you. It sways slowly from paw to paw.
+      case 'lurk': { const e = back(clamp(imp.t / 260)); y = -0.07 * e; pitch = 0.3 * e; nod = -0.34 * e; turn = Math.sin(time * 2.4) * 0.07 * e; roll = Math.sin(time * 2.4) * 0.05 * e; flare = 0.1 * e + Math.sin(time * 5) * 0.02; lash = 0.75; mood = 'fierce'; break; }
+      // Your back is turned! Lower still, and a fast wiggle.
+      case 'peek': { const e = clamp(imp.t / 120); y = -0.07 - 0.02 * e; pitch = 0.3 + 0.06 * e; nod = -0.34 - 0.06 * e; turn = Math.sin(t * 42) * 0.15 * e; flare = 0.1 + 0.12 * e; lash = 1.1; mood = 'fierce'; break; }
       // Up on its back paws, and one front paw comes round.
       case 'slash': { const e = clamp(imp.t / (AMBUSH.swipe * 0.7)), hit = smooth(clamp((imp.t - AMBUSH.swipe * 0.7) / 110)), rest = clamp((imp.t - 320) / 100); y = 0.16 * Math.sin(Math.PI * clamp(imp.t / 330)); pitch = -0.55 * e * (1 - hit) + 0.12 * hit * (1 - rest); turn = mix(0.5 * e, -0.55, hit) * (1 - rest); nod = -pitch * 0.7; air = 0.75 * (1 - rest) * e; reach = 0.35; paw = mix(e, -0.4, hit) * (1 - rest); flare = 0.2; mood = 'fierce'; break; }
       case 'hurt': { const q = clamp(sinceHit < 0.5 ? sinceHit / 0.42 : imp.t / CUB.hurt), e = 1 - smooth(q); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 0.14; pitch = -0.4 * e; nod = -0.25 * e; air = e; reach = 0.4 * e; flare = 0.2 * e; break; }
       case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 0.4; pitch = -0.8 * q; spin = q * 6; air = 1; reach = 0.6; flare = 0.3; size = 1 - 0.25 * q; break; }
       case 'sprout': { const q = clamp(imp.t / CUB.sprout), u = q - 1, e = 1 + 2.2 * u ** 3 + 1.2 * u ** 2; size = Math.max(0.01, e); y = Math.sin(q * Math.PI) * 0.18; air = Math.sin(q * Math.PI); flare = 0.2 * (1 - q); break; }
     }
-    y -= 0.17 * bloom; pitch += 0.12 * bloom; nod -= 0.72 * bloom; roll += sway * bloom;
     // A hit squashes it for a moment, and nudges it before the server's push arrives. It trembles while the hit holds the picture.
     const squash = sinceHit < 0.4 ? -0.36 * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 26) : 0, nudge = 0.24 * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.05 : 0, wide = 1 / Math.sqrt(1 + squash);
@@ -213,14 +214,14 @@ export class CubFigure {
     this.group.rotation.y = imp.facing + spin; this.group.scale.set(wide * size, (1 + squash) * size, wide * size);
     this.body.position.y = BELLY + y; this.body.rotation.set(pitch, turn, roll);
     this.head.rotation.set(nod - 0.45, look + 0.06, 0.05); this.mane.scale.setScalar(1 + flare);
-    this.tail.rotation.set(-0.3 * air - 0.25 * bloom, Math.sin(time * (lash > 1 ? 17 : 3.5 + run * 6)) * lash, 0);
+    this.tail.rotation.set(-0.3 * air, Math.sin(time * (lash > 1 ? 17 : 3.5 + run * 6)) * lash, 0);
     const legs = (pair: readonly THREE.Group[], at: Three, hind: boolean) => pair.forEach((leg, i) => {
       // Strolling, opposite legs go together. Running, both front paws do, and then both back ones.
       const beat = mix((i === 0) === hind ? 0 : Math.PI, hind ? Math.PI + i * 0.5 : i * 0.5, run), step = Math.sin(this.stride + beat) * swing, lift = Math.max(0, Math.cos(this.stride + beat)) * swing;
       const free = hind ? 1.15 * reach : -1.35 * reach, high = BELLY + y + at[1] * Math.cos(pitch) - at[2] * Math.sin(pitch);
       leg.rotation.x = mix(-step - pitch, free, air);
       // On the ground a leg is as long as it has to be.
-      leg.scale.y = mix(Math.max(0.2, (high - 0.035 - lift * 0.09) / LEG), 1, air);
+      leg.scale.y = mix(Math.max(0.35, (high - 0.035 - lift * 0.09) / LEG), 1, air);
     });
     legs(this.front, FRONT, false); legs(this.back, BACK, true);
     this.front[1]!.rotation.x -= paw * 1.5; this.front[1]!.rotation.z = paw * 0.7; this.slashed(imp.state === 'slash' ? imp.t : 0);

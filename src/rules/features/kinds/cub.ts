@@ -1,22 +1,22 @@
-// The thistle cub, which plays a game with you. When it sees you it hides: it ducks, shuts its eyes and pretends to be a
-// flower. While anyone near looks at it, it stays like that. Once every back is turned it peeks out, runs up faster than
-// you can walk, and slashes. After three hits in a row it scampers off and hides again.
+// The thistle cub, which plays a game with you. When it sees you it crouches, turned to you, ready to jump.
+// While anyone near looks at it, it only lurks like that. Once every back is turned it wiggles, runs
+// up faster than you can walk, and slashes. After three hits in a row it scampers off and lurks again.
 // In a raid it goes for walls, plants and chests as imps do, and for people who turn their backs on it.
 import type { Player } from '../../world';
 import type { Kind } from './kind';
 
 /** Its game. Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const AMBUSH = {
-  /** How near someone has to be for it to hide from them and attack them. */
+  /** How near someone has to be for it to lurk and attack them. */
   near: 7,
   /** Someone who looks at it from this near holds it back, whoever it is after. Friends can watch each other's backs. */
   watch: 9,
-  /** How long it hides at least, and then how long it peeks before it runs. Looking at it sends it back into hiding. */
-  hide: 300, peek: 450,
+  /** How long it lurks at least, and then how long it wiggles before it runs. Looking at it makes it lurk again. */
+  lurk: 300, peek: 380,
   /** Once it runs, looking doesn't stop it. A walk is 4.4. It gives up after `tire`. */
   speed: 6.6, tire: 5000,
   /** It starts to slash this near, lands it after `swipe` and still reaches this far then. It keeps running meanwhile. */
-  start: 1.25, swipe: 190, reach: 1.6, slash: 420,
+  start: 1.6, swipe: 180, reach: 2.2, slash: 420,
   /** Hits in a row until it runs off, and for how long. */
   scare: 3, flee: 1000,
 } as const;
@@ -25,7 +25,7 @@ export const CUB: Kind = {
   one: 'thistle cub', many: 'thistle cubs', some: 'A thistle cub',
   hp: 18, radius: 0.32, target: 0.58, speed: 3.7, stroll: 1.3, sight: 0, lose: 10, sprout: 600,
   // What it does to walls and plants in a raid. For people it has the slash.
-  range: 2.5, wind: 450, lock: 150, pounce: 250, leap: 2, tired: 900, bite: 0.55, damage: 10,
+  range: 2.5, wind: 450, lock: 150, pounce: 250, leap: 2, tired: 900, bite: 0.55, damage: 15,
   hurt: 420, dead: 600, temper: Infinity, madPush: 7, killPush: 8, together: 2, tufts: true,
   forest: { wild: 2, more: 0.5, nearest: 14, farthest: 24, fromPeople: 10 },
 
@@ -45,17 +45,20 @@ export const CUB: Kind = {
         const seen = prey();
         if (!seen) return false;
         imp.target = seen.id;
-        step.set('hide');
+        step.set('lurk');
         return true;
       }
-      case 'hide':
+      case 'lurk':
         step.slow(12);
-        if (!who) leave(); else if (t >= AMBUSH.hide && !watched()) step.set('peek');
+        // Its eyes stay on whoever is nearest.
+        imp.target = prey()?.id ?? imp.target;
+        if (who) step.turn(step.to(who), 12);
+        if (!who) leave(); else if (t >= AMBUSH.lurk && !watched()) step.set('peek');
         return true;
       case 'peek':
         step.slow(12);
         if (who) step.turn(step.to(who), 9);
-        if (!who || (goal && watched())) leave(); else if (watched()) step.set('hide'); else if (t >= AMBUSH.peek) step.set('rush');
+        if (!who || (goal && watched())) leave(); else if (watched()) step.set('lurk'); else if (t >= AMBUSH.peek) step.set('rush');
         return true;
       case 'rush':
         if (!who || t > AMBUSH.tire) { leave(); return true; }
@@ -76,7 +79,7 @@ export const CUB: Kind = {
         // It comes here when it has rested or was hit, and stays here only on its way to something.
         if (imp.row >= AMBUSH.scare) { imp.row = 0; imp.memory.flee = now + AMBUSH.flee; }
         if (who && now < (imp.memory.flee ?? 0)) { const away = step.to(who) + Math.PI; step.turn(away, 14); step.go(AMBUSH.speed, away); return true; }
-        if (!goal) { step.set('hide'); return true; }
+        if (!goal) { step.set('lurk'); return true; }
         const back = t > 150 && !watched() ? prey() : null;
         imp.target = back?.id ?? null;
         if (!back) return false;

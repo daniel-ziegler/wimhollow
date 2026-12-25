@@ -317,30 +317,30 @@ describe('thistle cubs', () => {
   /** Turns someone to a place or away from it. */
   const face = (p: Player, at: { x: number; z: number }, away = false) => { p.facing = Math.atan2(at.x - p.x, at.z - p.z) + (away ? Math.PI : 0); };
 
-  it('hide for as long as you look at them', () => {
+  it('lurk for as long as you look at them, always turned to you', () => {
     const m = meadow(), ada = m.join('Ada'); ada.facing = Math.PI / 2;
     const foe = cub(m, MID + 5, MID);
-    m.run(10_000, () => { expect(['idle', 'hide']).toContain(foe.state); });
-    expect(foe.state).toBe('hide');
+    m.run(10_000, () => { expect(['idle', 'lurk']).toContain(foe.state); });
+    expect(foe.state).toBe('lurk');
     expect(m.news('bit')).toEqual([]);
   });
 
-  it('peek and run at you when you turn away, faster than a walk, and slash for half a heart', () => {
+  it('peek and run at you when you turn away, faster than a walk, and slash', () => {
     const m = meadow(), ada = m.join('Ada'); ada.facing = Math.PI / 2;
     const foe = cub(m, MID + 5, MID), seen = new Set<string>();
     face(ada, foe, true);
     // She walks on, away from it.
     m.run(6000, () => { seen.add(foe.state); m.adventure.land.walk(ada, { dx: -1, dz: 0 }); });
-    expect([...seen].slice(0, 5)).toEqual(['hide', 'peek', 'rush', 'slash', 'tired']);
+    expect([...seen].slice(0, 5)).toEqual(['lurk', 'peek', 'rush', 'slash', 'tired']);
     expect(AMBUSH.speed).toBeGreaterThan(WALK_SPEED);
     expect(m.news('bit')[0]).toMatchObject({ bit: ada.id, health: HERO.health - CUB.damage });
   });
 
-  it('go back into hiding when you look while they peek, but not once they run', () => {
+  it('lurk again when you look while they peek, but not once they run', () => {
     const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 6, MID), until = (state: string) => { for (let i = 0; i < 200 && foe.state !== state; i++) m.run(STEP_MS); expect(foe.state).toBe(state); };
     face(ada, foe, true); until('peek');
     face(ada, foe); m.run(100);
-    expect(foe.state).toBe('hide');
+    expect(foe.state).toBe('lurk');
     face(ada, foe, true); until('rush');
     face(ada, foe); m.run(100);
     expect(foe.state).toBe('rush');
@@ -349,9 +349,9 @@ describe('thistle cubs', () => {
   it('are held back by anyone who looks at them, and by the way a punch went', () => {
     const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID, MID + 2), foe = cub(m, MID + 5, MID);
     face(ada, foe, true); face(ben, foe); m.run(3000);
-    expect(foe.state).toBe('hide');
+    expect(foe.state).toBe('lurk');
     face(ben, foe, true); m.punch(ada, foe); m.run(3000);
-    expect(foe.state).toBe('hide');
+    expect(foe.state).toBe('lurk');
   });
 
   it('leave someone alone who is far away or knocked out', () => {
@@ -371,7 +371,7 @@ describe('thistle cubs', () => {
     m.run(1200);
     expect(foe.x - MID).toBeGreaterThan(4);
     m.run(500);
-    expect(foe.state).toBe('hide');
+    expect(foe.state).toBe('lurk');
     m.beat(ada, foe);
     expect(m.news('hit').length).toBe(9);
   });
