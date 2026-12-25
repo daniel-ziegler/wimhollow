@@ -5,7 +5,7 @@ import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55 };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25 };
 
 export class FightSounds {
   on = true;
@@ -73,6 +73,10 @@ export class FightSounds {
       case 'peek': tone(t, 0.1, 760 * p, 1240, 0.16); break;
       case 'rush': [980, 1240, 1040, 1320, 1120].forEach((f, i) => tone(t + i * 0.075, 0.065, f * p, f * 1.18, 0.2, 'triangle')); break;
       case 'slash': hiss(t + 0.13, 0.13, 1400 * p, 4200, 0.5, 0.04); tone(t, 0.14, 620 * p, 1080, 0.18, 'triangle'); break;
+      // The Totterstack: three little hops up, a spring for the bounce, and a squeak from the one that flies off.
+      case 'gather': [520, 660, 830].forEach((f, i) => tone(t + 0.05 + i * 0.2, 0.09, f * p, f * 1.4, 0.18, 'triangle')); break;
+      case 'bounce': tone(t, 0.24, 210 * p, 640, 0.22, 'triangle'); break;
+      case 'tumble': tone(t, 0.3, 1150 * p, 480, 0.18, 'triangle'); break;
       case 'sprout': break;
     }
   }

@@ -12,7 +12,7 @@ import { GARDENS, reachOf } from './puzzle-board';
 export { IMP } from './kinds/imp';
 
 /** The browser gets the place in this list, so add new ones at the end. */
-export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash'] as const;
+export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
 
 /** What a feature can tell an imp to do. */
@@ -56,6 +56,10 @@ export interface Imp {
   home: { x: number; z: number };
   stroll: { x: number; z: number; until: number };
   readonly orders: ImpOrders | null;
+  /** Which parts it is made of, for a kind that has some. */
+  form: number;
+  /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
+  readonly troupe: { band: unknown };
   /** For its kind's own think() to keep numbers in. */
   readonly memory: Record<string, number>;
   /** Everyone who hit it, by adventure.key(). Each of them can get a tuft. */
@@ -107,10 +111,21 @@ export class Imps {
     if (!land.isFree(x, z)) return null;
     const imp: Imp = {
       id: this.next++, kind, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: kindOf({ kind }).hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, stroll: { x, z, until: 0 }, orders, memory: {}, hitBy: new Set(), trail: [],
+      home: { x, z }, stroll: { x, z, until: 0 }, orders, form: kindOf({ kind }).form ?? 0, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
+  }
+
+  /** The other living parts of the same enemy. */
+  kin(imp: Imp): Imp[] { return [...this.all.values()].filter(o => o !== imp && o.troupe === imp.troupe && o.state !== 'dead'); }
+  private split(imp: Imp, form: number): Imp | null {
+    const { x, z, orders, kind, home } = imp, made = this.spawn(x, z, orders, kind);
+    if (!made) return null;
+    const part: Imp = { ...made, form, home, troupe: imp.troupe, target: imp.target, hitBy: new Set(imp.hitBy) };
+    this.all.set(part.id, part);
+    this.set(part, 'tumble');
+    return part;
   }
 
   set(imp: Imp, state: ImpState) { imp.state = state; imp.since = this.adventure.now; }
@@ -128,7 +143,7 @@ export class Imps {
     imp.hp = Math.max(0, imp.hp - hit.damage);
     imp.row++;
     const dead = imp.hp === 0, maddened = imp.row >= own.temper;
-    const tough = !dead && imp.mad && (imp.state === 'hurt' || imp.state === 'wind' || imp.state === 'pounce');
+    const tough = !dead && (own.steady?.(imp) || imp.mad && (imp.state === 'hurt' || imp.state === 'wind' || imp.state === 'pounce'));
     const push = dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
     if (tough) return;
@@ -171,6 +186,7 @@ export class Imps {
       if (own.think(imp, {
         adventure, t, who, goal, go, slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
         may: p => this.canFight(p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, hurt: (p, damage, push) => this.hurt(p, damage, to(p), push),
+        kin: this.kin(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
       })) return;
     }
 

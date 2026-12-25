@@ -38,8 +38,16 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, 
     this.mesh.renderOrder = 3; this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   show(imp: SeenImp) {
-    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms;
-    this.mesh.visible = FIGURES[this.kind].lane && (wind || jump);
+    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms, { lane } = FIGURES[this.kind];
+    if (typeof lane === 'function') {
+      const strip = lane(imp);
+      this.mesh.visible = strip !== null;
+      if (!strip) return;
+      if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
+      u.uLong!.value = strip.long; u.uFill!.value = strip.fill; u.uShow!.value = strip.show;
+      return;
+    }
+    this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
     u.uFill!.value = jump ? 1 : imp.t / kindOf(imp).wind;
     u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
@@ -59,24 +67,36 @@ class Marks {
   private readonly alarm = { ready: mark(YELLOW, 6), now: mark(HEART, 6) };
   private readonly bar = new THREE.Group();
   private was: SeenImp['state'] = 'idle'; private since = 0;
+  private readonly back; private readonly each; private most = 0;
   constructor(private readonly kind: SeenImp['kind']) {
-    const count = Math.ceil(kindOf({ kind }).hp / EACH), each = Math.min(0.095, 1.05 / count), wide = count * each, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
+    const count = Math.ceil(kindOf({ kind }).hp / EACH), each = this.each = Math.min(0.095, 1.05 / count), back = this.back = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.17), mark(INK, 5));
     back.renderOrder = 5; this.bar.add(back); this.group.add(this.bar);
-    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * each - wide / 2; pip.scale.x = each / 0.095; pip.renderOrder = 6; this.pips.push(pip); this.bar.add(pip); }
+    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.scale.x = each / 0.095; pip.renderOrder = 6; this.pips.push(pip); this.bar.add(pip); }
     for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.alarm.now); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
     this.group.add(this.bang);
+    this.lay(kindOf({ kind }).hp);
+  }
+  /** Makes the bar as long as this much health. */
+  private lay(most: number) {
+    if (most === this.most) return;
+    this.most = most;
+    const count = Math.ceil(most / EACH), wide = count * this.each;
+    this.back.scale.x = wide + 0.07;
+    this.pips.forEach((pip, i) => { pip.visible = i < count; pip.position.x = (i + 0.5) * this.each - wide / 2; });
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', coming = imp.state === 'wind' || imp.state === 'peek' || imp.state === 'rush';
-    this.bar.visible = imp.hp < kindOf(imp).hp || (imp.state !== 'idle' && !ready && imp.state !== 'peek');
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', coming = imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush';
+    const { tall, hp } = FIGURES[this.kind].size?.(imp) ?? { tall: FIGURES[this.kind].tall, hp: this.most };
+    this.lay(hp);
+    this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && imp.state !== 'peek');
     this.group.visible = alive;
-    this.group.position.set(imp.x, FIGURES[this.kind].tall, imp.z); this.group.quaternion.copy(FACING);
+    this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
     // A lost mark lights up before it goes dark, and the whole bar jumps.
     const since = now - imp.hitAt, lit = since < 170;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
     this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
     // The "!" pops up each time it changes color, and trembles when it is red.
-    if ((this.was === 'lurk') !== ready || (this.was === 'peek' || this.was === 'rush' || this.was === 'wind') !== coming) this.since = now;
+    if ((this.was === 'lurk') !== ready || (this.was === 'peek' || this.was === 'rush' || this.was === 'wind' || this.was === 'bounce') !== coming) this.since = now;
     this.was = imp.state;
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = ready || coming;
