@@ -50,6 +50,7 @@ describe('honey', () => {
 
   it('slows walking but not a dash, and the browser takes the very same steps', () => {
     const m = meadow(), ada = m.join('Ada', MID), browser = new Land(map), here = { x: MID, z: MID, facing: 0 };
+    m.adventure.give(ada, { leather_boots: 1 });
     m.adventure.land.puddles.set(1, { x: MID, z: MID, radius: HONEY.radius }); browser.puddles.set(1, { x: MID, z: MID, radius: HONEY.radius });
     m.run(STEP_MS, ada, EAST); browser.stride(here, EAST);
     expect(ada.x - MID).toBeCloseTo(STEP * STICKY, 6);
