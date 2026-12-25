@@ -38,6 +38,8 @@ export interface App {
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null): void;
   /** What E would do right now: a thing, an offer, or nothing. */
   readonly using: Thing | Offer | null;
+  /** Where a point of the world is on the screen, in points from the top left. It may be outside it. */
+  onScreen(at: { x: number; y: number; z: number }): { x: number; y: number };
   /** Draws these oaks too, in place of the last ones. Nobody bumps into them. */
   shelter(trees: readonly Scenery[]): void;
 }

@@ -4,12 +4,15 @@ import { THING_SHAPES } from './features';
 import type { Beside } from './features/scene';
 import { Batch } from './ink';
 import { LAMPLIGHT, type Lamp } from './sky';
+import { beside, CAIRNS } from '../../rules/features/cairns';
 
 /** What shines around a thing when it is dark, if anything does. */
 function lampOf({ kind, x, z, state }: Thing): Lamp[] {
   const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
   if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
+  // The cairn puzzle is told apart by color, so a pale light that changes none of them lies on its piles and its slates.
+  if (kind === 'cairns') return [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
   if (kind === 'test_lamp') return state.lit ? lamp(1.1, 3.4, 'gold') : [];
   if (kind === 'gem_plant') return Number(state.stage) >= 3 ? lamp(0.5, 1.7, 'pink') : [];
   return (kind === 'pickup' || kind === 'loot') && state.item === 'glowcap' && !state.gone ? lamp(0.3, 1.2, 'mint') : [];

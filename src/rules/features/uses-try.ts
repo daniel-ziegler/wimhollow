@@ -3,7 +3,6 @@ import type { Adventure } from '../adventure';
 import type { ThingKind, ThingState } from '../things';
 import type { Player } from '../world';
 import { bringHog } from './hogs';
-import { forgive } from './waves';
 
 const APART = 2.6; // tiles, so that only one is in reach at a time
 const ROW: readonly [ThingKind, ThingState?][] = [
@@ -28,6 +27,5 @@ export function layOut(adventure: Adventure, player: Player) {
     adventure.add(kind, at.x, at.z, state);
     if (kind === 'door') for (const side of [-1, 1]) adventure.add('wall', at.x + side, at.z, { turn: 0 });
   }
-  forgive(adventure);
   bringHog(adventure, player);
 }

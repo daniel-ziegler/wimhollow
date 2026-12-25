@@ -1,4 +1,5 @@
-// A newly built wall brings imps a minute later, until they are beaten once. Walls that stood before are left out of that. They come in three waves, for the group's plants, chests and buildings.
+// The group's first builder's wand brings imps two minutes later, until they are beaten once. They come in three waves, for the
+// group's workbench, plants, chests and buildings, around where the wand was made. After a defeat they come back by themselves.
 // They chop plants back, which grow again, and carry off what is in the chests. Beat a thief and it drops what it took.
 //
 // For the key (chest.ts): `adventure.recall(DEFENDED)` is `{ x, z }`, where the last imp fell, once all waves are beaten.
@@ -19,8 +20,9 @@ import { contents, drop, putIn, takeOut } from './storage';
 import { hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
 
 export const DEFENDED = 'waves:defended';
-/** Walls with a number up to this one bring no imps: they are from before there were raids, or from before the last defeat. */
-const OLD = 'waves:old';
+/** Set once someone has a wand: where the raid comes to, and after a defeat from when on (`after`). Kept until they are beaten. */
+const CALLED = 'waves:called';
+interface Called { x: number; z: number; after?: number }
 /** What thieves carry right now, so that a restart loses nothing. */
 const STOLEN = 'waves:stolen';
 /** Every kind in kinds/ can take part: say in WAVES how many come. A kind with its own think() has to walk to `goal` by itself. */
@@ -33,11 +35,13 @@ const busy = (imp: Imp) => imp.state === 'wind' || imp.state === 'pounce';
 /** Who comes in each wave for one player, and how many more imps in each for everyone else who is near. They never get tougher. */
 export const WAVES: readonly Count[] = [{ imp: 2 }, { imp: 2, cub: 1, hive: 1 }, { imp: 2, cub: 1, hive: 2 }];
 export const EACH_MORE = 1;
-/** Who is this close to the first wall counts, in tiles. */
+/** Who is this close to the middle of the base counts, in tiles. */
 const NEAR = 30;
 const seconds = (n: number) => Math.round((n * 1000) / STEP_MS);
-/** From the first wall to the first wave, and between waves. */
-const FIRST_WAIT = seconds(60), WAIT = seconds(8);
+/** From the wand to the first wave, and between waves. */
+const FIRST_WAIT = seconds(120), WAIT = seconds(8);
+/** Milliseconds of peace after a defeat, before the next warning. */
+const PEACE_MS = 60_000;
 /** They appear this far from the nearest plant or building. */
 const NEAREST = 7.5, FARTHEST = 11;
 /** A thief that gets this far from everything is gone. */
@@ -63,7 +67,7 @@ interface Raider { kind: RaiderKind; orders: ImpOrders; breaks: Thing | null; lo
 interface Loot { item: ItemId; count: number; chest: number; x: number; z: number }
 
 interface Attack {
-  /** Where the first wall was built. */
+  /** The middle of the base: what stood nearest to where the wand was made. */
   home: Spot;
   raiders: Map<Imp, Raider>;
   wave: number;
@@ -85,7 +89,7 @@ interface Attack {
   seen: string;
   step: number;
 }
-/** Kept only while it runs. After a restart the minute starts again if a wall still stands. */
+/** Kept only while it runs. After a restart the warning starts again. */
 const attacks = new WeakMap<Adventure, Attack>();
 
 /** The number of players to pretend there are, for trying it out alone. See features/testing.ts. */
@@ -113,11 +117,11 @@ function begin(adventure: Adventure, { x, z }: Thing, wait = FIRST_WAIT) {
   tell(adventure, progress(attack));
 }
 
-/** Starts the raid again around this wall, also when it was beaten before. Only for trying it out: see raid-try.ts. */
-export function restart(adventure: Adventure, wall: Thing, inSeconds: number) {
+/** Starts the raid again around this thing, also when it was beaten before. Only for trying it out: see raid-try.ts. */
+export function restart(adventure: Adventure, middle: Thing, inSeconds: number) {
   for (const imp of attacks.get(adventure)?.raiders.keys() ?? []) removeImp(adventure, imp);
   adventure.remember(DEFENDED, null); adventure.remember(STOLEN, []);
-  begin(adventure, wall, seconds(inSeconds));
+  begin(adventure, middle, seconds(inSeconds));
 }
 
 /** The first wave comes from one side, the second from two and the third from three, so a group has to spread out. */
@@ -145,11 +149,28 @@ function arrive(adventure: Adventure, attack: Attack) {
   attack.full = strength(attack);
 }
 
-/** What was built until now brings no raid. */
-export const forgive = (adventure: Adventure) => adventure.remember(OLD, Math.max(0, ...adventure.things.keys()));
+/** Remembers that the raid is on its way. A wand that someone already carries counts too, as in worlds from before the wand brought it. */
+function called(adventure: Adventure): Called | null {
+  const known = adventure.recall(CALLED) as unknown as Called | undefined;
+  if (known) return known;
+  const maker = [...adventure.players.values()].find(p => (adventure.bag(p).builders_wand ?? 0) > 0);
+  if (!maker) return null;
+  const call: Called = { x: round(maker.x), z: round(maker.z) };
+  adventure.remember(CALLED, call as unknown as Note);
+  return call;
+}
+/** Something to attack, as near as there is. A wand is made at a workbench, so that is usually it. */
+function nearestStuff(adventure: Adventure, { x, z }: Spot): Thing | null {
+  let best: Thing | null = null, least = Infinity;
+  for (const thing of adventure.things.values()) {
+    const far = Math.hypot(thing.x - x, thing.z - z);
+    if (far < least && hitsLeft(thing) > 0) { best = thing; least = far; }
+  }
+  return best;
+}
 
 function finish(adventure: Adventure, attack: Attack, how: 'won' | 'lost' | 'off') {
-  forgive(adventure);
+  if (how === 'lost') adventure.remember(CALLED, { ...attack.home, after: adventure.now + PEACE_MS });
   attacks.delete(adventure);
   for (const [imp, { loot }] of attack.raiders) if (loot) drop(adventure, imp.x, imp.z, loot.item, loot.count);
   if ([...attack.raiders.values()].some(r => r.loot)) adventure.remember(STOLEN, []);
@@ -266,9 +287,8 @@ function look(adventure: Adventure, attack: Attack) {
 }
 
 export const waves: Feature = {
-  /** Leaves bases from before the raids alone, and puts back what thieves had when the world stopped. */
+  /** Puts back what thieves had when the world stopped. */
   open(adventure) {
-    if (adventure.recall(OLD) === undefined) forgive(adventure);
     const stolen = adventure.recall(STOLEN);
     if (!Array.isArray(stolen) || !stolen.length) return;
     for (const { item, count, chest, x, z } of stolen as unknown as Loot[]) {
@@ -289,10 +309,12 @@ export const waves: Feature = {
   step(adventure) {
     const attack = attacks.get(adventure);
     if (!attack) {
-      // Once beaten, they stay away. After a defeat, the next wall brings them back.
+      // Once beaten, they stay away.
       if (adventure.recall(DEFENDED)) return;
-      const old = Number(adventure.recall(OLD));
-      for (const thing of adventure.things.values()) if (thing.kind === 'wall' && thing.id > old) { begin(adventure, thing); break; }
+      const call = called(adventure);
+      if (!call || adventure.now < (call.after ?? 0)) return;
+      const middle = nearestStuff(adventure, call);
+      if (middle) begin(adventure, middle);
       return;
     }
     if (++attack.step % 10 === 0) look(adventure, attack);
