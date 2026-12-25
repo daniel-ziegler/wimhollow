@@ -1,10 +1,12 @@
 // The Wartlock's health. Hearts and blows are in combat.ts.
 import './toad.css';
-import { actName, type ToadNews } from '../../../rules/features/toad';
+import { actName, bodiesOf, isTucked, TOAD, type ToadNews } from '../../../rules/features/toad';
 import { side, type StartScreen } from './screen';
 
 /** On a page made for trying things, unless that page shows something else. */
-const TRYING = __TRY__ !== '' && !__TRY__.includes('show=');
+const HOME = __TRY__.includes('show=wartlock'), TRYING = HOME || (__TRY__ !== '' && !__TRY__.includes('show='));
+/** Its health shows for whoever is this near, in tiles. */
+const NEAR = 13;
 
 export const toad: StartScreen = app => {
   const bar = document.createElement('div');
@@ -12,33 +14,52 @@ export const toad: StartScreen = app => {
   document.getElementById('hud')!.append(bar);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement];
   const name = bar.querySelector('strong')!;
+  // Its name across the screen when the fight begins.
+  const title = document.createElement('div');
+  title.id = 'boss-title'; title.hidden = true; title.setAttribute('role', 'status');
+  title.innerHTML = '<span>Boss fight</span><strong>The Wartlock</strong>';
+  document.getElementById('hud')!.append(title);
+  let rising = false, named = 0;
+  const calm = () => { if (rising) app.look(null); rising = false; title.hidden = true; clearTimeout(named); };
   /** What the last blows took stays pale for a moment. */
   const lost = bar.querySelector('b')!;
   let before = 0, calming = false;
   const button = (text: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => { act(); b.blur(); }); side().append(b); return b; };
-  const wake = () => app.ask('testing', { boss: true }), call = TRYING ? button('Call the Wartlock', wake) : null;
+  const wake = () => app.ask('testing', { boss: true }), call = TRYING && !HOME ? button('Call the Wartlock', wake) : null;
+  const again = HOME ? button('Bring it back', () => app.ask('testing', { boss: 'home' })) : null;
+  if (again) again.hidden = true;
 
   // Only on a page made for trying things: it comes by itself, you can change weapons, and it says how long you took.
   let started = false, since = 0;
   const sword = () => app.game.worn.weapon !== null;
-  const arm = TRYING ? button('', () => app.ask('gear', sword() ? { off: 'weapon' } : { wear: 'thorn_sword' })) : null;
+  const arm = TRYING ? button('', () => { if (app.game.bag.thorn_sword) app.ask('gear', sword() ? { off: 'weapon' } : { wear: 'thorn_sword' }); else app.ask('testing', { give: 'thorn_sword' }); }) : null;
   let players = 1;
   const crowd = TRYING ? button('Players: 1', () => { players = players % 3 + 1; crowd!.textContent = `Players: ${players}`; app.ask('testing', { helpers: players - 1 }); }) : null;
   const begin = () => {
     if (!TRYING || started) return;
     started = true;
-    for (const give of ['thorn_sword', 'leather_boots']) app.ask('testing', { give });
-    wake();
-    app.say(matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash out of the way!' : 'Walk with WASD. Hold the mouse to hit. Space dashes out of the way!');
+    app.ask('testing', { give: 'leather_boots' });
+    if (!HOME) { app.ask('testing', { give: 'thorn_sword' }); wake(); }
+    app.say(HOME ? 'There’s a big shell nearby. Take a look, and then take the sword with the button on the left.' : (matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash out of the way!' : 'Walk with WASD. Hold the mouse to hit. Space dashes out of the way!'));
   };
   const show = (on: boolean) => { bar.hidden = !on; if (call) call.hidden = on; };
   return {
-    welcome() { show(false); since = 0; setTimeout(begin, 600); },
-    changed() { if (arm) arm.textContent = sword() ? 'Weapon: Thorn Sword' : 'Weapon: fists'; },
+    welcome() { calm(); show(false); since = 0; setTimeout(begin, 600); },
+    changed() { if (arm) arm.textContent = HOME && !sword() ? 'Take the Thorn Sword' : sword() ? 'Weapon: Thorn Sword' : 'Weapon: fists'; },
     news(news) {
       const m = news as ToadNews;
       if (m.t === 'toad') {
-        show(actName(m.act) !== 'beaten');
+        // The browser walks you by the same rules as the server, so it has to know what is in the way.
+        app.game.land.bodies = bodiesOf({ x: m.x, z: m.z, act: actName(m.act) });
+        const act = actName(m.act), near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
+        if (act === 'rise' && !rising && near && m.age < TOAD.rise.bursts) {
+          rising = true;
+          app.look({ x: m.x, z: m.z, wide: 9, deep: 7 });
+          named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, (TOAD.rise.bursts - m.age) * 1000);
+        } else if (rising && act !== 'rise') { rising = false; app.look(null); }
+        // In its shell it isn't an enemy yet.
+        show(near && act !== 'beaten' && !isTucked(act) && (act !== 'rise' || m.age >= TOAD.rise.bursts));
+        if (again) again.hidden = true;
         fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
         const stunned = actName(m.act) === 'dizzy';
         stagger.style.width = `${m.stagger * 100}%`;
@@ -53,7 +74,7 @@ export const toad: StartScreen = app => {
         if (!m.blocked) bar.firstElementChild!.nextElementSibling!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
       }
       else if (m.t === 'beaten' && TRYING) app.say(`You beat the Wartlock in ${Math.round((performance.now() - since) / 1000)} seconds!`);
-      else if (m.t === 'gone') { show(false); since = 0; }
+      else if (m.t === 'gone') { app.game.land.bodies = []; calm(); show(false); since = 0; if (again) again.hidden = false; }
     },
   };
 };

@@ -7,7 +7,7 @@ import { finish, forgetEnding } from './ending';
 import type { Feature } from './feature';
 import { IMP_KIND_IDS, IMP_KINDS } from './kinds';
 import { startOver } from './puzzle';
-import { hitToad, TOAD, toadOf, wakeToad } from './toad';
+import { hitToad, hurryToad, TOAD, toadOf, wakeToad } from './toad';
 import { countAs } from './waves';
 
 const LAMP_MS = 60_000, MOST_THINGS = 300;
@@ -40,13 +40,14 @@ export const testing: Feature = {
     }
     if (empty === true) adventure.take(player, adventure.bag(player));
     if (grow === 1 || grow === 10 || grow === -1 || grow === -10) growHealth(adventure, player, grow);
-    if (boss === true || boss === 'weak') wakeToad(adventure, player);
+    if ((boss === true || boss === 'weak') && !wakeToad(adventure, player) && boss === true) adventure.say(player, 'The Wartlock is already in a fight.');
     if (boss === 'weak') {
       // Two hits with the sword are left, and then the ending comes even if they have seen it.
       forgetEnding(adventure, player);
       hitToad(adventure, player, (toadOf(adventure)?.health ?? 0) - 10 + TOAD.armor, 0);
     }
     if (ending === true) finish(adventure, player, true);
+    if (boss === 'home') hurryToad(adventure);
     const kind = IMP_KIND_IDS.find(id => id === foe);
     if (kind) {
       // First from the top of the screen, where trees don't hide it.

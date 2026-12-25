@@ -20,12 +20,16 @@ const BIG = 2.5, STAFF = 0.72;
 /** The ring that a smash sends out along the ground. */
 interface Shock { x: number; z: number; radius: number; marks: THREE.Mesh[] }
 interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: THREE.Mesh[] }
+/** One thin spark. `a` is where it flies on the screen, from straight up. One that isn't `fast` is a ray of the flash. */
+interface Spark { at: THREE.Vector3; a: number; fast: number; falls: number; age: number; life: number; wide: number; colors: readonly THREE.Color[] }
 /** How high it flies. */
 const FLIES = 0.8;
 /** The legs, in the order they come down. */
 const ORDER = PLOPS.map((_, i) => i).sort((a, b) => PLOPS[a]! - PLOPS[b]!);
 /** Which way it looks as it goes down: at you. */
 const FALLS = 0.75;
+/** Further away than this it can't be on the screen, in tiles. */
+const SEEN = 40;
 
 function live(game: Game): Scene {
   const group = new THREE.Group();
@@ -78,24 +82,50 @@ function live(game: Game): Scene {
     const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
     mesh.position.set(x, y, z); mesh.rotation.y = turn; mesh.renderOrder = 3; group.add(mesh); waves.push({ mesh, age: 0, size });
   };
-  const star = new THREE.CircleGeometry(1, 10);
-  { const p = star.getAttribute('position'); for (let i = 1; i < p.count; i++) { const a = ((i - 1) / 10) * 6.283, r = i % 2 ? 1 : 0.38; p.setXYZ(i, Math.sin(a) * r, Math.cos(a) * r, 0); } }
-  /** The spark of a blow. It faces the camera, which never turns. */
-  const spark = (x: number, z: number, color: number, size: number) => { wave(star, color, x, 1.05, z, size); const { mesh } = waves[waves.length - 1]!; mesh.rotation.set(-0.7, 0.733, 0, 'YXZ'); (mesh.material as THREE.MeshBasicMaterial).depthTest = false; };
+  // Sparks off a blow: thin slivers that shoot away from it, slow down and fall. They face the camera, which never turns.
+  const sliver = new THREE.BufferGeometry(); sliver.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.5, 0, 0.5, 0.18, 0, 0, -0.5, 0, -0.5, 0.18, 0], 3)); sliver.setIndex([0, 3, 1, 3, 2, 1]);
+  const sparks: Spark[] = [], MOST = 220, slivers = new THREE.InstancedMesh(sliver, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true }), MOST);
+  slivers.renderOrder = 5; slivers.frustumCulled = false; slivers.count = 0; group.add(slivers);
+  const facing = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ')), right = new THREE.Vector3(1, 0, 0).applyQuaternion(facing), up = new THREE.Vector3(0, 1, 0).applyQuaternion(facing);
+  const HOT = [golds[3], golds[2], golds[1], corals[2]].map(c => new THREE.Color(c)), PALE = [0xffffff, stones[4], stones[3], stones[3]].map(c => new THREE.Color(c)), LINE = new THREE.Color(0x1c2340);
+  /** Most of them fly off to the side that the blow came from, `way`. */
+  const sparkle = (x: number, y: number, z: number, way: number, count: number, size: number, colors: readonly THREE.Color[]) => {
+    const to = new THREE.Vector3(Math.sin(way), 0, Math.cos(way)), side = Math.atan2(to.dot(right), to.dot(up) + 0.35);
+    for (let i = 0; i < count && sparks.length < MOST / 2; i++) {
+      const spread = i % 4 === 0 ? 3.14 : 1.15, a = side + (Math.random() * 2 - 1) * spread, fast = (4 + Math.random() * 11) * size, off = (0.12 + Math.random() * 0.4) * size;
+      sparks.push({ at: new THREE.Vector3(x, y, z).addScaledVector(right, Math.sin(a) * off).addScaledVector(up, Math.cos(a) * off), a, fast, falls: 0, age: 0, life: 0.18 + Math.random() * 0.3, wide: (0.035 + Math.random() * 0.05) * size, colors });
+    }
+    // A few short rays that stay where they are, for the flash itself.
+    for (let i = 0, turn = Math.random() * 6; i < 5 && sparks.length < MOST / 2; i++) sparks.push({ at: new THREE.Vector3(x, y, z), a: turn + i * 1.257 + Math.random() * 0.5, fast: 0, falls: 0, age: 0, life: 0.07 + Math.random() * 0.05, wide: (0.06 + Math.random() * 0.04) * size, colors });
+  };
   /** Which way the last blow pushed it, and how far. It only looks so: by the rules it stands its ground. */
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let shove = { x: 0, z: 0, size: 0 };
   const fight = fightOf(game), blows: { m: Extract<ToadNews, { t: 'hit' }>; at: number }[] = [];
   const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
-    const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.15, z = m.z + Math.cos(way) * 1.15;
+    const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
-    if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); spark(x, z, stones[4], 0.42); return; }
+    if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); sparkle(x, 1.05, z, way, 7, 0.6, PALE); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
-    toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 0.8 : 0.25); shove = { x: -Math.sin(way), z: -Math.cos(way), size: heavy ? 0.34 : 0.2 };
-    burst('ember', x, 1.1, z, heavy ? 20 : 12, 3, 1.3); spark(x, z, golds[1], heavy ? 1.45 : 1.05); spark(x, z, golds[3], heavy ? 0.85 : 0.6);
+    toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 1 : 0.25); shove = { x: -Math.sin(way), z: -Math.cos(way), size: heavy ? 0.5 : 0.32 };
+    burst('ember', x, 1.1, z, heavy ? 12 : 6, 3.6, 1.1); burst('dust', x, 0.8, z, heavy ? 10 : 5, 3, 1.1);
+    const mine = m.by === game.you;
+    sparkle(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT);
   };
-  const leave = () => { nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; blows.length = 0; };
+  /** What it mumbles in its shell, written in the air above it. */
+  const words = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
+  words.visible = false; words.renderOrder = 6; words.rotation.set(-0.7, 0.733, 0, 'YXZ'); group.add(words);
+  const write = (text: string) => {
+    const c = document.createElement('canvas'), pen = c.getContext('2d')!; c.width = 512; c.height = 128;
+    pen.font = '800 76px Nunito, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'round';
+    pen.lineWidth = 18; pen.strokeStyle = '#1c2340'; pen.strokeText(text, 256, 64); pen.fillStyle = '#fff8e4'; pen.fillText(text, 256, 64);
+    const paint = words.material as THREE.MeshBasicMaterial; paint.map?.dispose(); paint.map = new THREE.CanvasTexture(c); paint.map.colorSpace = THREE.SRGBColorSpace; paint.needsUpdate = true;
+  };
+  const MUMBLES = ['Grrmbl…', 'Hrrmpf!', 'Mrrrgh…'];
+  /** The last of its acts that was shown, and whether it has burst out of its shell. */
+  let shown = '', mumbled = 0, burstOut = false;
+  const leave = () => { nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
@@ -122,7 +152,7 @@ function live(game: Game): Scene {
         }
         case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
         case 'land':
-          if (actName(m.act) === 'smash') { wave(ringShape, golds[3], m.x, 0.08, m.z, TOAD.smash.radius * 1.35); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: lay(m.x, m.z, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
+          if (actName(m.act) === 'smash') { wave(ringShape, golds[3], m.x, 0.08, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: lay(m.x, m.z, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
           else wave(slashShape, golds[3], m.x, 0.55, m.z, TOAD.slash.radius, at.facing);
           break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
@@ -134,7 +164,11 @@ function live(game: Game): Scene {
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000;
       for (const m of [spot, full, edge, outer, outerEdge, sweep, sweepFull, sweepEdge]) m.visible = false;
-      if (toad && news) {
+      // It lives in one place, so most of the time nobody sees it.
+      const seen = toad !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
+      if (toad) toad.group.visible = seen;
+      if (!seen) fight.boss = null;
+      if (toad && news && seen) {
         const act = actName(news.act), age = news.age + Math.min(0.3, (now - heard) / 1000), share = 1 - Math.exp(-seconds * (act === 'dash' ? 22 : 12)), was = { ...at };
         at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
         // Beaten, it staggers round to you, so that you see its face and the cracks above it.
@@ -161,6 +195,21 @@ function live(game: Game): Scene {
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const shake = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         toad.group.position.set(at.x + shove.x * shove.size + shake, 0, at.z + shove.z * shove.size); toad.group.rotation.y = at.facing;
+        if (act !== shown) {
+          if (act === 'grumble') { fight.note({ t: 'grumble', x: at.x, z: at.z }); write(MUMBLES[mumbled++ % MUMBLES.length]!); burst('dust', at.x, 0.1, at.z, 10, 1.6, 1.2); }
+          if (act === 'rise') burstOut = age > TOAD.rise.bursts + 0.3;
+          shown = act;
+        }
+        if (act === 'rise') {
+          if (age < TOAD.rise.bursts) { if (Math.random() < seconds * 30) burst('dust', at.x, 0.1, at.z, 2, 2, 1.3); }
+          else if (!burstOut) {
+            burstOut = true; fight.note({ t: 'roar', x: at.x, z: at.z });
+            burst('dust', at.x, 0.2, at.z, 34, 4.6, 2.1); burst('ember', at.x, 1.4, at.z, 26, 4, 1.7);
+            wave(ringShape, golds[3], at.x, 0.1, at.z, 4.6); wave(ringShape, corals[2], at.x, 0.12, at.z, 3.2);
+          }
+        }
+        words.visible = act === 'grumble' && age < TOAD.grumble.lasts;
+        if (words.visible) { const t = age / TOAD.grumble.lasts, paint = words.material as THREE.MeshBasicMaterial; words.position.set(at.x, 2.5 + t * 0.5, at.z); words.scale.setScalar(Math.min(1, 0.5 + t * 4)); paint.opacity = Math.min(1, (1 - t) * 4); }
         toad.shine(elapsed);
         if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
         if (act === 'smash' && age < TOAD.smash.lands) {
@@ -210,16 +259,34 @@ function live(game: Game): Scene {
       }
       fire.update(seconds);
 
-      const seen: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [], shard: [] };
+      const loose: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [], shard: [] };
       for (let i = bits.length - 1; i >= 0; i--) {
         const b = bits[i]!;
         b.age += seconds; b.dy -= 8 * seconds; b.x += b.dx * seconds; b.z += b.dz * seconds; b.y = Math.max(0.05, b.y + b.dy * seconds);
         if (b.age > b.life) { bits.splice(i, 1); continue; }
-        seen[b.kind].push(matrix(b.x, b.y, b.z, b.age * 9, Math.max(0.01, 1 - b.age / b.life) * b.size));
+        loose[b.kind].push(matrix(b.x, b.y, b.z, b.age * 9, Math.max(0.01, 1 - b.age / b.life) * b.size));
       }
-      if (seen.ember.length || embers) place(embers ??= new Batch(ember(), true), seen.ember);
-      if (seen.dust.length || dust) place(dust ??= new Batch(dustShape(), false), seen.dust);
-      if (seen.shard.length || shards) place(shards ??= new Batch(shard()), seen.shard);
+      if (loose.ember.length || embers) place(embers ??= new Batch(ember(), true), loose.ember);
+      if (loose.dust.length || dust) place(dust ??= new Batch(dustShape(), false), loose.dust);
+      if (loose.shard.length || shards) place(shards ??= new Batch(shard()), loose.shard);
+
+      // Behind each spark a dark one that is a little bigger, as its ink line. All the dark ones come first.
+      const flying = new THREE.Matrix4(), turn = new THREE.Quaternion(), middle = new THREE.Vector3(), way = new THREE.Vector3(), stretch = new THREE.Vector3(), color = new THREE.Color();
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i]!; s.age += seconds;
+        if (s.age > s.life) { sparks.splice(i, 1); continue; }
+        s.fast *= Math.exp(-seconds * 5); s.falls += seconds * 9;
+        s.at.addScaledVector(right, Math.sin(s.a) * s.fast * seconds).addScaledVector(up, (Math.cos(s.a) * s.fast - s.falls) * seconds);
+      }
+      sparks.forEach((s, i) => {
+        const t = s.age / s.life, ray = s.fast === 0, x = Math.sin(s.a) * s.fast, y = Math.cos(s.a) * s.fast - (ray ? 0 : s.falls), a = ray ? s.a : Math.atan2(x, y);
+        const long = ray ? s.wide * 6 * (0.6 + 0.4 * t) : 0.1 + Math.hypot(x, y) * 0.06, wide = s.wide * (1 - t * t);
+        turn.copy(facing).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -a)); way.copy(right).multiplyScalar(Math.sin(a)).addScaledVector(up, Math.cos(a));
+        middle.copy(s.at).addScaledVector(way, ray ? long * 0.7 : 0);
+        slivers.setMatrixAt(i, flying.compose(middle, turn, stretch.set(wide + 0.035 * (1 - t), long + 0.06, 1))); slivers.setColorAt(i, LINE);
+        slivers.setMatrixAt(i + sparks.length, flying.compose(middle, turn, stretch.set(wide, long, 1))); slivers.setColorAt(i + sparks.length, color.copy(s.colors[ray ? 0 : Math.min(3, Math.floor(t * 4))]!));
+      });
+      slivers.count = sparks.length * 2; slivers.instanceMatrix.needsUpdate = true; if (slivers.instanceColor) slivers.instanceColor.needsUpdate = true;
 
       for (let i = waves.length - 1; i >= 0; i--) {
         const w = waves[i]!, t = (w.age += seconds) / 0.28, paint = w.mesh.material as THREE.MeshBasicMaterial;

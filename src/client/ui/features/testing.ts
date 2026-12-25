@@ -55,6 +55,7 @@ export const testing: StartScreen = app => {
     button('Call the Wartlock', () => app.ask('testing', { boss: true })),
     button('Call a weak Wartlock', () => app.ask('testing', { boss: 'weak' })),
     button('Show the ending', () => app.ask('testing', { ending: true })),
+    button('Bring it back home', () => app.ask('testing', { boss: 'home' })),
     ...IMP_KIND_IDS.map(call),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
