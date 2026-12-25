@@ -97,13 +97,15 @@ export function makePaint(map: THREE.Texture, mapBox: THREE.Vector4, axes: { rig
       void main() {
         vec3 at = (modelMatrix*vec4(aPlant.x/65535.*${CHUNK}., 0., aPlant.y/65535.*${CHUNK}., 1.)).xyz; int k = int(aPlant.z)/4, petal = int(aPlant.z) - k*4; float r = aPlant.w/65535., r2 = fract(r*37.);
         bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(.78 + .44*r); vLeaf = k == 0 ? turf(at.xz, 0.)*(r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
-        vec2 lean = WIND*(.02 + gust(at.xz)*.14 + .03*sin(uTime*2.3 + r*6.3 + at.x));
-        for (int i = 0; i < ${MOST_PEOPLE}; i++) { vec2 d = at.xz - uPeople[i]; float l = length(d); lean += d/max(l, .1)*smoothstep(.75, .15, l)*.55; }
+        float clear = 1.; vec2 lean = WIND*(.02 + gust(at.xz)*.14 + .03*sin(uTime*2.3 + r*6.3 + at.x));
+        for (int i = 0; i < ${MOST_PEOPLE}; i++) { vec2 d = at.xz - uPeople[i]; float l = length(d); lean += d/max(l, .1)*smoothstep(.75, .15, l)*.55; clear = min(clear, smoothstep(.7, 1.2, l)); }
         vec3 w = at + uRight*position.x*size.x*(r2 < .5 ? -1. : 1.) + normalize(vec3(0., 1., 0.) + uUp*.35)*up*size.y + vec3(lean.x, 0., lean.y)*up*up*size.y;
         vUv = (uCell[k] + vec2(position.x + .5, 1. - up)*.98 + .01)/${ACROSS}.; vCard = vec2(position.x, up); vTuft = k == 0 ? 1. : 0.; vSun = smoothstep(.4, .46, ground(at.xz).r + (r2 - .5)*.1);
         if (lying) { float t = r*6.3; vec2 d = mat2(cos(t), sin(t), -sin(t), cos(t))*position.xy*size.x; w = at + vec3(d.x + .02*sin(uTime*.8 + r*9.), .01, d.y); at.y = .01; }
-        // Plants are stacked by where they grow, never by how they lean, so swaying can't swap which one is in front.
-        vec4 root = projectionMatrix*viewMatrix*vec4(at, 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); gl_Position.z = root.z; if (lying) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w + vec3(0., .02 + .02*r, 0.), 1.)).z; }`, /* glsl */`
+        // Plants are stacked as if each stood straight up where it grows, never by how it leans, so swaying can't swap which one is in front.
+        // Close to a person they count as lying flat, so that tall ones don't hide the person's face.
+        float high = lying ? 0. : clear*up*size.y*dot(normalize(vec3(0., 1., 0.) + uUp*.35), uUp)/uUp.y;
+        vec4 root = projectionMatrix*viewMatrix*vec4(at + vec3(0., high, 0.), 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); gl_Position.z = root.z; if (lying) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w + vec3(0., .02 + .02*r, 0.), 1.)).z; }`, /* glsl */`
       in vec2 vUv, vCard; flat in vec3 vLeaf, vPetal; flat in float vSun, vTuft;
       void main() {
         // Tufts end in a ragged curve, so no flat edge shows where they meet the painted grass.
