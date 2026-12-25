@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { PLAYER_RADIUS, STEP_MS } from '../src/rules/config';
-import { BELLSTILT, dropCloud, shootPetal, stopCloud, type BellstiltNews } from '../src/rules/features/bellstilt-cloud';
+import { BELLSTILT, CLOUD_RADIUS, dropCloud, reachAt, shootPetal, stopCloud, type BellstiltNews } from '../src/rules/features/bellstilt-cloud';
 import { combat, HERO, spawnFoe } from '../src/rules/features/combat';
 import { roomAt } from '../src/rules/features/kinds/roomy';
 import { LANDS } from '../src/rules/lands';
@@ -11,7 +11,7 @@ import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
-const { warns, lasts, damage, every, radius, small, grows } = BELLSTILT.cloud, { petal: PETAL, poison: POISON } = BELLSTILT, steps = (ms: number) => Math.round(ms / STEP_MS);
+const { warns, lasts, damage, every, small } = BELLSTILT.cloud, { petal: PETAL, poison: POISON } = BELLSTILT, steps = (ms: number) => Math.round(ms / STEP_MS);
 /** Ada stands in the middle of a tile. */
 function start(map: WorldMap = OPEN) {
   const world = new World(map), heard: [BellstiltNews, Player | undefined][] = [], hurts: { who: number; health: number }[] = [], drains: { who: number; health: number; at: number }[] = [], skip = () => {};
@@ -54,13 +54,14 @@ describe('the poison cloud', () => {
       expect(hurts).toHaveLength(hits);
     }
   });
-  it('opens wide and spreads further', () => {
-    const { world, adventure, at, step, hurts } = start(), when = (x: number) => { const p = world.join(`p${x}`, 0, { x: at.x + x, z: at.z, facing: 0 }); return p.id; };
-    const near = when(small + 0.1), out = when(radius - 0.1), t0 = adventure.now, first = new Map<number, number>();
+  it('opens wide and never stops spreading until it is gone', () => {
+    const { world, adventure, at, step, hurts } = start(), t0 = adventure.now, first = new Map<number, number>(), ages = [1000, 3000, 6000];
+    const there = ages.map(age => world.join(`p${age}`, 0, { x: at.x + reachAt(age), z: at.z, facing: 0 }).id);
     dropCloud(adventure, at.x, at.z);
     for (let i = 0; i < steps(warns + lasts); i++) { step(); for (const h of hurts) if (!first.has(h.who)) first.set(h.who, adventure.now - t0 - warns); }
-    expect(first.get(near)).toBeGreaterThan(0); expect(first.get(near)).toBeLessThan(grows / 4 + 1);
-    expect(first.get(out)).toBeGreaterThan(grows * 0.8); expect(first.get(out)).toBeLessThanOrEqual(grows);
+    for (const [i, age] of ages.entries()) { expect(first.get(there[i]!)).toBeGreaterThan(age - STEP_MS); expect(first.get(there[i]!)).toBeLessThanOrEqual(age + STEP_MS * 2); }
+    expect(reachAt(0)).toBe(small);
+    for (let age = 100; age <= lasts; age += 100) expect(reachAt(age)).toBeGreaterThan(reachAt(age - 100));
   });
   it('hurts no more where two of them overlap', () => {
     const { adventure, at, step, hurts } = start();
@@ -70,10 +71,10 @@ describe('the poison cloud', () => {
   });
   it('poisons everyone in it, each in their own time, and nobody outside', () => {
     const { world, adventure, at, step, hurts, ada } = start();
-    const ben = world.join('Ben', 0, { x: at.x + radius - 0.1, z: at.z, facing: 0 }), cy = world.join('Cy', 0, { x: at.x - radius - 0.1, z: at.z, facing: 0 });
-    dropCloud(adventure, at.x, at.z); step(steps(warns + grows));
+    const ben = world.join('Ben', 0, { x: at.x + CLOUD_RADIUS - 0.1, z: at.z, facing: 0 }), cy = world.join('Cy', 0, { x: at.x - CLOUD_RADIUS - 0.1, z: at.z, facing: 0 });
+    dropCloud(adventure, at.x, at.z); step(steps(warns + lasts) - 1);
     expect([...new Set(hurts.map(h => h.who))].sort()).toEqual([ada.id, ben.id].sort());
-    adventure.moveTo(cy, at.x + 0.5, at.z + 0.5); step(2);
+    adventure.moveTo(cy, at.x + 0.5, at.z + 0.5); dropCloud(adventure, at.x, at.z); step(steps(warns) + 1);
     expect(hurts.map(h => h.who)).toContain(cy.id);
   });
   it('does not go through a wall or a shut door, but through an open one', () => {

@@ -23,10 +23,10 @@ export const BELLSTILT = {
   /** After a cloud it stands still for `tired`. Then it backs off until it is `away` from whoever it goes for. */
   tired: 800, away: 3.6,
   cloud: {
-    /** The circle on the ground shows this long before the poison is there, and only `rushed` for someone closer than `near`. */
-    warns: 350, rushed: 200, near: 1.5,
-    /** It opens `small`, which is already wide, and takes `grows` to reach its full radius. Walking away is faster than that. `lasts` is both together. */
-    small: 2, radius: 3.2, grows: 1000, lasts: 7000,
+    /** The Bellstilt swells up this long before the poison is there, and only `rushed` for someone closer than `near`. */
+    warns: 450, rushed: 250, near: 1.5,
+    /** It opens `small`, which is already wide. After one second it has spread `spreads` further, and it goes on, slower and slower (`eases`), until it is gone. */
+    small: 2, spreads: 1.2, eases: 0.6, lasts: 7000,
     /** Whoever is in it loses half a heart, again and again. Two clouds at once hurt no more than one. */
     damage: 10, every: 800,
   },
@@ -95,11 +95,13 @@ export function shootPetal(adventure: Adventure, by: Imp, at: { x: number; z: nu
 }
 
 /** How far an open cloud has got, this long after it opened. */
-export const reachAt = (age: number): number => { const { small, radius, grows } = BELLSTILT.cloud; return small + (radius - small) * Math.max(0, Math.min(1, age / grows)); };
+export const reachAt = (age: number): number => { const { small, spreads, eases, lasts } = BELLSTILT.cloud; return small + spreads * (Math.max(0, Math.min(lasts, age)) / 1000) ** eases; };
+/** As far as a cloud ever gets. */
+export const CLOUD_RADIUS = reachAt(BELLSTILT.cloud.lasts);
 /** How far a cloud can spread in one direction. Walls and shut doors hold it back, so that nobody is poisoned through one. */
-export function spread(land: Land, from: { x: number; z: number }, way: number): number {
+export function spread(land: Land, from: { x: number; z: number }, way: number, most = CLOUD_RADIUS): number {
   const dx = Math.sin(way), dz = Math.cos(way);
-  let far: number = BELLSTILT.cloud.radius;
+  let far = most;
   for (let tz = Math.floor(from.z - far); tz <= from.z + far; tz++) for (let tx = Math.floor(from.x - far); tx <= from.x + far; tx++) for (const t of land.thingsOn(tx, tz)) {
     if (thingInfo(t.kind).grid !== 'edge' || solidRadius(t) === 0) continue;
     // It runs along z when its turn is 1, and along x when it is 0.
@@ -111,5 +113,5 @@ export function spread(land: Land, from: { x: number; z: number }, way: number):
 }
 export const inCloud = (land: Land, cloud: { x: number; z: number }, at: { x: number; z: number }, age: number) => {
   const gap = Math.hypot(at.x - cloud.x, at.z - cloud.z);
-  return gap < reachAt(age) && gap <= spread(land, cloud, Math.atan2(at.x - cloud.x, at.z - cloud.z));
+  return gap < reachAt(age) && gap <= spread(land, cloud, Math.atan2(at.x - cloud.x, at.z - cloud.z), gap + 0.01);
 };
