@@ -1,7 +1,7 @@
-// Only on a page made with "SHOW=bellstilt npm run try": one comes by itself, and a few buttons to try it.
-import { side, type StartScreen } from './screen';
+// Only on a page made with "DEV=1 SHOW=bellstilt npm run try": one comes by itself, and a few buttons to try it.
+import { DEV, side, type StartScreen } from './screen';
 
-const TRYING = __TRY__.includes('show=bellstilt');
+const TRYING = DEV && __TRY__.includes('show=bellstilt');
 
 export const bellstilt: StartScreen = app => {
   if (!TRYING) return {};

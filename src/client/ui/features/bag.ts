@@ -3,7 +3,7 @@ import { arrange, EMPTY_BAR, MOST_CHOSEN, SLOTS, type Bar, type Packed } from '.
 import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, type Group, type ItemId, type RecipeId } from '../../../rules/items';
 import { picture, SATCHEL } from '../pictures';
 import './bag.css';
-import { side, type StartScreen } from './screen';
+import { DEV, side, type StartScreen } from './screen';
 
 const line = (paths: string, width = 3.6) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const ICONS: Record<Group, string> = {
@@ -29,12 +29,12 @@ export const bag: StartScreen = app => {
   pack.hidden = ghost.hidden = true;
   pack.setAttribute('role', 'dialog'); pack.setAttribute('aria-label', 'Your bag');
 
-  // The bar takes the place of the tools for chopping and decorating, so those move to the side.
+  // The bar takes the place of the tools for chopping and decorating, so those move to the side, in dev mode only.
   const tools = document.getElementById('tools')!, craft = document.createElement('button');
   craft.type = 'button'; craft.textContent = 'Chop and decorate'; craft.setAttribute('aria-expanded', 'false');
   tools.hidden = true; hud.classList.add('has-bar');
   craft.addEventListener('click', () => { tools.hidden = !tools.hidden; craft.setAttribute('aria-expanded', String(!tools.hidden)); craft.blur(); });
-  side().append(craft, tools);
+  if (DEV) side().append(craft, tools);
 
   let bar: Bar = EMPTY_BAR, chosen: readonly RecipeId[] = [];
   /** The slot in hand. */

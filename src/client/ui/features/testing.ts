@@ -1,10 +1,11 @@
-// Test tools: any item, recipe or thing. The rules only answer them in test worlds.
+// Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
 import { ITEM_IDS, ITEMS, RECIPE_IDS, RECIPES } from '../../../rules/items';
 import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
-import { side, type StartScreen } from './screen';
+import { DEV, side, type StartScreen } from './screen';
 
 export const testing: StartScreen = app => {
+  if (!DEV) return {};
   const panel = document.createElement('div');
   const button = (text: string, act: () => void) => {
     const b = document.createElement('button');

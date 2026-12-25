@@ -54,6 +54,9 @@ export interface Screen {
 /** Builds your elements once and adds them to #hud or #side. Your styles go in a .css file next to yours, imported there. */
 export type StartScreen = (app: App) => Screen;
 
+/** Dev mode, for the people who make the game: add ?dev to the address. It only decides what is shown here, not what the rules allow. */
+export const DEV = new URLSearchParams(__TRY__ || location.search).has('dev');
+
 /** The column on the left where buttons and small panels go. */
 export function side(): HTMLElement {
   const old = document.getElementById('side');
