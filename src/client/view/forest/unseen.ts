@@ -1,24 +1,38 @@
-// Shows what would stop you close by while leaves hide it: a pale shape with a thin rim, much calmer than the one of a person.
+// Shows what would stop you close by while leaves hide it, also the solid middle of a bush: a pale shape with a thin rim, much calmer than the one of a person.
 import * as THREE from 'three';
+import { PLAYER_RADIUS } from '../../../rules/config';
 import type { Land } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
 import { INK_VALUES, PERSON, SOLID } from '../ink';
 import { GRAIN_GLSL, SKY_GLSL } from '../sky';
+import { Builder, WOOD } from './shapes';
 import { STYLE } from './style';
 
-/** How far you are from its edge, in tiles, when it begins to show and when it shows fully. */
-const FROM = 2.4, FULL = 1.1;
+/** How far you are from touching it, in tiles, when it begins to show. From there it grows steadily, until it shows fully when it stops you. */
+const FROM = 1.6;
 const MOST = 12; // of one shape at once
 const ORDER = 2.5; // after everything that can hide them, and after people's own pale shape
 /** Marks where such a shape is already in the picture, whether you see the real one or this one. */
 const DRAWN = 32;
 /** Grass always hides the lowest part a little, which nobody needs to be told. Of a trunk it leaves out the roots, which you can walk over. */
 const LOWEST = 0.16, ABOVE_ROOTS = 0.55;
-/** Only what is this far in front of it counts, in tiles. Grass and flowers right at its foot don't. */
-const CLEAR = 0.5;
+/** Only what is this far in front of it counts, in tiles. Grass and flowers right at its foot don't. A bush's own leaves are close around its middle. */
+const CLEAR = 0.5, IN_LEAVES = 0.02;
+/** A bush stops you a little inside its leaves. This is that part of it, for a radius and height of 1. */
+const BUSH_TALL = 0.3;
+function middle() {
+  const b = new Builder(), white = new THREE.Color(1, 1, 1);
+  const mound = new THREE.SphereGeometry(1, 30, 8, 0, Math.PI * 2, 0, Math.PI / 2), at = mound.getAttribute('position');
+  for (let i = 0; i < at.count; i++) { // a little uneven, so that it looks grown
+    const a = Math.atan2(at.getX(i), at.getZ(i)), wide = 1 + 0.06 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 5);
+    at.setXYZ(i, at.getX(i) * wide, at.getY(i), at.getZ(i) * wide);
+  }
+  b.solid(mound, WOOD, () => white, true);
+  return b.build();
+}
 
 const VERTEX = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox;${SKY_GLSL}
-in vec4 aAt; in vec2 aShow; uniform float uLine; out float vShow, vUp; flat out float vLow; out vec3 vLight;
+in vec4 aAt; in vec3 aShow; uniform float uLine; out float vShow, vUp; flat out float vLow; out vec3 vLight;
 void main() { bool line = aAt.w > 2.5; vec3 w = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; vShow = aShow.x; vLow = aShow.y; vUp = w.y; vLight = lightOn(w);
 #ifdef RIM
   bool mine = line; w += normalize(mat3(instanceMatrix)*position)*uLine*2.2;
@@ -29,7 +43,7 @@ void main() { bool line = aAt.w > 2.5; vec3 w = (instanceMatrix*vec4(aAt.xyz, 1.
 #ifdef SEEN
   gl_Position.z -= .0004*gl_Position.w;
 #else
-  gl_Position.z += projectionMatrix[2][2]*${CLEAR};
+  gl_Position.z += projectionMatrix[2][2]*aShow.z;
 #endif
 }`;
 const FRAGMENT = /* glsl */`${GRAIN_GLSL}precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox;${SKY_GLSL}
@@ -60,6 +74,7 @@ export class Unseen {
   ];
   private readonly kinds = new Map<THREE.BufferGeometry, Kind>();
   private readonly spot = new THREE.Matrix4();
+  private readonly bush = middle();
 
   constructor(private readonly looksLike: LooksLike) {}
 
@@ -67,7 +82,7 @@ export class Unseen {
     const known = this.kinds.get(shape);
     if (known) return known;
     // The same corners as the real one, with a number of its own for each copy.
-    const own = new THREE.BufferGeometry(), show = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2);
+    const own = new THREE.BufferGeometry(), show = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
     own.index = shape.index;
     for (const name of ['position', 'aAt']) own.setAttribute(name, shape.getAttribute(name));
     own.setAttribute('aShow', show);
@@ -86,17 +101,17 @@ export class Unseen {
   frame(land: Land, me: { x: number; z: number } | null) {
     for (const kind of this.kinds.values()) kind.count = 0;
     if (me) {
-      const reach = Math.ceil(FROM) + 1, tx = Math.floor(me.x), tz = Math.floor(me.z);
+      const reach = Math.ceil(FROM + PLAYER_RADIUS) + 1, tx = Math.floor(me.x), tz = Math.floor(me.z);
       for (let z = tz - reach; z <= tz + reach; z++) for (let x = tx - reach; x <= tx + reach; x++) for (const item of land.standing(x, z)) {
-        const gap = Math.hypot(item.x - me.x, item.z - me.z) - item.radius;
+        const gap = Math.hypot(item.x - me.x, item.z - me.z) - item.radius - PLAYER_RADIUS;
         if (gap >= FROM) continue;
-        const looks = this.looksLike(item);
-        if (!looks) continue;
-        const kind = this.kind(looks.shape);
+        const bush = item.kind === 'bush', looks = bush ? null : this.looksLike(item);
+        if (!bush && !looks) continue;
+        const kind = this.kind(looks?.shape ?? this.bush);
         if (kind.count === MOST) continue;
-        looks.place(this.spot);
+        if (looks) looks.place(this.spot); else this.spot.makeScale(item.radius, BUSH_TALL * item.size, item.radius).setPosition(item.x, 0, item.z);
         kind.meshes[0]!.setMatrixAt(kind.count, this.spot);
-        kind.show.setXY(kind.count++, THREE.MathUtils.smoothstep(FROM - gap, 0, FROM - FULL), item.kind === 'rock' ? LOWEST : ABOVE_ROOTS);
+        kind.show.setXYZ(kind.count++, Math.min(1, 1 - gap / FROM), bush ? 0 : item.kind === 'rock' ? LOWEST : ABOVE_ROOTS, bush ? IN_LEAVES : CLEAR);
       }
     }
     for (const { show, meshes, count } of this.kinds.values()) {
@@ -106,6 +121,7 @@ export class Unseen {
   }
 
   dispose() {
+    this.bush.dispose();
     for (const { meshes } of this.kinds.values()) { meshes[0]!.geometry.dispose(); for (const mesh of meshes) mesh.dispose(); }
     for (const paint of this.paints) paint.dispose();
   }
