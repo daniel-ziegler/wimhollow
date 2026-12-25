@@ -1,6 +1,7 @@
 // The bar of nine items, the full-screen bag with its recipes, and the list of what you still gather for the recipes you chose.
 import { arrange, EMPTY_BAR, MOST_CHOSEN, SLOTS, type Bar, type Packed } from '../../../rules/features/bag';
 import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
 import { picture, SATCHEL } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
@@ -61,7 +62,13 @@ export const bag: StartScreen = app => {
   /** Every recipe that was known when this was last drawn, and the ones whose card still has to come up. */
   let known = new Set<RecipeId>(), cards: RecipeId[] = [], cardAt = 0;
   const leaves = new Leaves(), card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); cardAt = performance.now() + CARD_NEXT_MS; draw(); });
-  hud.append(card.element, leaves.front);
+  /** Things you were just given, which are shown before any card. */
+  let gifts: ItemId[] = [], landed: ItemId | null = null;
+  const slotOf = (item: ItemId) => (bar.includes(item) ? hotbar.querySelector(`[data-slot="${bar.indexOf(item)}"]`) : null);
+  const gift = new Gift(leaves, item => slotOf(item) ?? satchel, item => { landed = item; cardAt = performance.now() + CARD_NEXT_MS; draw(); });
+  /** Whether an item's slot still looks empty, because the item is on its way there. */
+  const comes = (item: ItemId) => !open && (gift.item === item || gifts.includes(item)) && count(item) === 1;
+  hud.append(gift.element, card.element, leaves.front);
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
   /** Whether something else fills the screen. */
@@ -97,8 +104,8 @@ export const bag: StartScreen = app => {
     if (pockets) pockets.scrollTop = scroll;
   };
   const count = (item: ItemId) => game.bag[item] ?? 0;
-  const slots = () => `<div class="strap">${bar.map((item, i) => {
-    const is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked'].filter(Boolean).join(' ');
+  const slots = () => `<div class="strap">${bar.map((kept, i) => {
+    const item = kept && comes(kept) ? null : kept, is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed'].filter(Boolean).join(' ');
     return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : ''}</button>`;
   }).join('')}</div>`;
   const needs = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
@@ -167,7 +174,8 @@ export const bag: StartScreen = app => {
     looked = false; arriving = value && isNew.length > 0;
     if (arriving) page = 'recipes';
     satchel.classList.remove('landed');
-    open = value; picked = null; shown = null; note = ''; drop();
+    if (value) gift.hide();
+    open = value; landed = null; picked = null; shown = null; note = ''; drop();
     pack.hidden = !open;
     // Nothing behind the bag can be reached with the Tab key.
     for (const other of hud.children) if (other !== pack && other !== ghost && other !== leaves.front) (other as HTMLElement).inert = open;
@@ -273,7 +281,7 @@ export const bag: StartScreen = app => {
   addEventListener('keydown', e => { if (open && !/^(KeyI|Escape|Digit[1-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation(); }, true);
 
   return {
-    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; old = null; known = new Set(game.recipes); cards = []; card.hide(); app.hold(null); show(false); },
+    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; old = null; known = new Set(game.recipes); cards = []; card.hide(); gifts = []; gift.hide(); landed = null; app.hold(null); show(false); },
     changed() {
       for (const id of game.recipes) if (!known.has(id)) { known.add(id); bringUp(id, CARD_AFTER_MS); }
       const item = hand === null ? null : bar[hand] ?? null;
@@ -284,6 +292,8 @@ export const bag: StartScreen = app => {
       draw();
     },
     news(news) {
+      const { got } = news as { got?: unknown };
+      if (isItemId(got)) { gifts.push(got); cardAt = performance.now() + CARD_AFTER_MS; draw(); return; }
       if (!('bar' in (news as object))) return;
       const packed = news as Packed;
       ({ bar, chosen } = packed);
@@ -292,11 +302,11 @@ export const bag: StartScreen = app => {
     },
     frame(now, elapsed) {
       const seconds = Math.min(0.05, elapsed / 1000);
-      if (cards.length && !card.open) {
+      if ((gifts.length || cards.length) && !card.open && gift.item === null) {
         if (busy()) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
-        else if (now >= cardAt) card.show(cards.shift()!);
+        else if (now >= cardAt) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.shift()!); }
       }
-      card.frame(seconds); leaves.frame(seconds);
+      gift.frame(seconds); card.frame(seconds); leaves.frame(seconds);
     },
     key(code) {
       if (code === 'KeyI') { show(!open); return true; }
