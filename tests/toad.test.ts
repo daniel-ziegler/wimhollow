@@ -73,22 +73,14 @@ describe('the Wartlock', () => {
     adventure.moveTo(ada, x, z); step(1);
     expect(hurts).toHaveLength(before);
   });
-  it('drops on its face after each third of its health', () => {
-    const { adventure, ada, step } = start(6), third = TOAD.health / 3;
-    hitToad(adventure, ada, third - 1, 1); expect(toadOf(adventure)!.act).not.toBe('dizzy');
-    hitToad(adventure, ada, 1, 1); expect(toadOf(adventure)!.act).toBe('dizzy');
-    step(TOAD.dizzy * 20 + 1); expect(toadOf(adventure)!.act).not.toBe('dizzy');
-  });
-  it('has armor that stops fists but not the sword, and none while it is dizzy', () => {
-    const { adventure, ada, news } = start(6), health = () => toadOf(adventure)!.health;
-    hitToad(adventure, ada, 1, 0); expect(health()).toBe(TOAD.health - 0.3);
-    hitToad(adventure, ada, 2, 1); expect(health()).toBe(TOAD.health - 2.3);
-    hitToad(adventure, ada, TOAD.health / 3, 1);
-    const before = health();
-    hitToad(adventure, ada, 1, 0); expect(health()).toBeCloseTo(before - 1);
-    expect(news('hit').map(h => h.blocked)).toEqual([true, false, false, false]);
-    for (let i = 0; i < 400 && toadOf(adventure)!.act !== 'beaten'; i++) hitToad(adventure, ada, 1, 0);
-    expect(health()).toBe(0);
+  it('is stunned when its stagger bar is full, and has no armor until it gets up', () => {
+    const { adventure, ada, step } = start(6), boss = () => toadOf(adventure)!, blows = TOAD.stagger / 5, lost = blows * 5;
+    for (let i = 0; i < blows - 1; i++) hitToad(adventure, ada, 6, 5);
+    expect(boss()).toMatchObject({ health: TOAD.health - lost + 5, stagger: TOAD.stagger - 5 }); expect(boss().act).not.toBe('dizzy');
+    hitToad(adventure, ada, 6, 5); expect(boss().act).toBe('dizzy');
+    hitToad(adventure, ada, 6, 5); expect(boss().health).toBe(TOAD.health - lost - 6);
+    step(TOAD.dizzy * 20 + 1); expect(boss().act).not.toBe('dizzy'); expect(boss().stagger).toBe(0);
+    hitToad(adventure, ada, 2, 1); expect(boss()).toMatchObject({ health: TOAD.health - lost - 7, stagger: 1 });
   });
   it('dashes at you from afar and sweeps twice', () => {
     const { adventure, ada, until, step, news } = start(8, 0.1);
@@ -109,7 +101,7 @@ describe('the Wartlock', () => {
   });
   it('gives a spark to everyone who hit it, once, and leaves', () => {
     const { world, adventure, ada, step, news } = start(6), ben = world.join('Ben', 0, { ...OPEN.spawn, facing: 0 }), eve = world.join('Eve', 0, { ...OPEN.spawn, facing: 0 });
-    hitToad(adventure, ben, 1, 1); hitToad(adventure, ada, TOAD.health, 1);
+    hitToad(adventure, ben, 1, 1); hitToad(adventure, ada, TOAD.health + 1, 1);
     expect(hitToad(adventure, eve, 5, 1)).toBe(false);
     expect([ada, ben, eve].map(p => adventure.bag(p).spark ?? 0)).toEqual([1, 1, 0]);
     step(TOAD.beaten * 20 + 1);
@@ -125,10 +117,10 @@ describe('the Wartlock', () => {
   it('can be hit with fists and with the sword, through the shared fighting', () => {
     const { adventure, ada, step, news } = start(1.4), now = () => adventure.now;
     adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: Math.PI, seen: now() } });
-    expect(toadOf(adventure)!.health).toBe(TOAD.health - 0.3);
+    expect(toadOf(adventure)!.health).toBe(TOAD.health - 1);
     adventure.give(ada, { thorn_sword: 1 }); step(8);
     adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: Math.PI, seen: now() } });
-    expect(toadOf(adventure)!.health).toBeLessThanOrEqual(TOAD.health - 2.3);
+    expect(toadOf(adventure)!.health).toBe(TOAD.health - 6);
     expect(news('hit')).toHaveLength(2);
   });
 });

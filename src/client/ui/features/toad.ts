@@ -5,9 +5,9 @@ import { side, type StartScreen } from './screen';
 
 export const toad: StartScreen = app => {
   const bar = document.createElement('div');
-  bar.id = 'toad-bar'; bar.hidden = true; bar.innerHTML = '<strong>The Wartlock</strong><div><i></i></div>';
+  bar.id = 'toad-bar'; bar.hidden = true; bar.innerHTML = '<strong>The Wartlock</strong><div><i></i></div><div class="stagger"><i></i></div>';
   document.getElementById('hud')!.append(bar);
-  const fill = bar.querySelector('i')!;
+  const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement];
   const button = (text: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => { act(); b.blur(); }); side().append(b); return b; };
   const call = button('Call the Wartlock', () => app.ask('toad', { wake: true }));
 
@@ -30,6 +30,7 @@ export const toad: StartScreen = app => {
       if (m.t === 'toad') {
         show(true);
         fill.style.width = `${(m.health / m.full) * 100}%`;
+        stagger.style.width = `${m.stagger * 100}%`;
         bar.classList.toggle('dizzy', actName(m.act) === 'dizzy');
         if (m.health === m.full) since = 0;
       } else if (m.t === 'hit') since ||= performance.now();
