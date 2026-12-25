@@ -37,7 +37,7 @@ function joinBeside(name: string, { x, z }: { x: number; z: number }) {
 }
 
 describe('gem seeds', () => {
-  it('lie all around the first chest, on open grass that nothing hides, and out of the gardens', () => {
+  it('lie around the first chest, on open grass and out of the gardens', () => {
     const ada = join('Ada'), seeds = ada.lying('gem_seed'), chest = ada.things.find(t => t.kind === 'chest')!, map = LANDS['forest-1']();
     expect(seeds.length).toBeGreaterThanOrEqual(8);
     expect(seeds.filter(s => Math.hypot(s.x - chest.x, s.z - chest.z) < 4).length).toBeGreaterThanOrEqual(3);
@@ -92,10 +92,11 @@ describe('branches and stones', () => {
     expect(stones.filter(s => near(s, 12)).length).toBeGreaterThanOrEqual(2);
     for (const s of branches) expect(map.scenery.some(t => t.kind === 'oak' && Math.hypot(t.x - s.x, t.z - s.z) < 2)).toBe(true);
     for (const s of stones) expect(map.wild!.shore(s.x, s.z)).toBeLessThan(1.5);
-    const gardens = ada.things.filter(t => t.kind === 'garden');
+    // The two small gardens may come to a saved world after these do.
+    const gardens = [{ x: 73, z: 49.5, radius: 3.8 }, { x: 63.6, z: 58, radius: 1.9 }, { x: 75.2, z: 57.8, radius: 2.45 }];
     for (const s of [...branches, ...stones]) {
       expect(land.isFree(s.x, s.z)).toBe(true);
-      for (const g of gardens) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(4);
+      for (const g of gardens) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(g.radius + 0.7);
     }
   });
   it.each(['branch', 'stone'] as const)('a %s is gone for everyone once taken, and back after a minute', item => {

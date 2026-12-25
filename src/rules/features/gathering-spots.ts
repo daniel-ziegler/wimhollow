@@ -3,13 +3,14 @@ import { chance } from '../forest';
 import type { Land } from '../land';
 
 export interface Spot { x: number; z: number }
+/** Ground to stay out of. */
+interface Garden extends Spot { radius: number }
 
 const FAR = 30; // tiles from the start
 const BRANCHES = 32, STONES = 8;
 const ROOM = 0.3;
 // The ground is cleared around each one, so stones lie far enough apart to leave most of the shore its reeds and flowers.
 const BRANCH_GAP = 0.9, STONE_GAP = 3.4;
-const GARDEN_ROOM = 6; // from the middle of a puzzle's garden
 
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -20,11 +21,11 @@ function inFront(a: { x: number; z: number }, spot: { x: number; z: number }, re
 }
 
 /** Keeps the spots that have room, nearest to the start first. */
-function choose(land: Land, gardens: Spot[], spots: Spot[], most: number, apart: number): Spot[] {
+function choose(land: Land, gardens: readonly Garden[], spots: Spot[], most: number, apart: number): Spot[] {
   const { spawn } = land.map, kept: Spot[] = [];
   for (const spot of spots.sort((a, b) => far(a, spawn) - far(b, spawn))) {
     if (kept.length === most) break;
-    if (far(spot, spawn) < 2 || gardens.some(g => far(spot, g) < GARDEN_ROOM) || !land.isFree(spot.x, spot.z, ROOM)) continue;
+    if (far(spot, spawn) < 2 || gardens.some(g => far(spot, g) < g.radius + 0.5) || !land.isFree(spot.x, spot.z, ROOM)) continue;
     // A rock or bush just in front would hide it.
     if (land.map.scenery.some(s => s.kind !== 'oak' && inFront(s, spot, 1.8, 0.8))) continue;
     if (kept.every(k => far(k, spot) >= apart)) kept.push(spot);
@@ -33,7 +34,7 @@ function choose(land: Land, gardens: Spot[], spots: Spot[], most: number, apart:
 }
 
 /** One or two under each tree, on the side that you look from, where the trunk doesn't hide them. */
-export function branchSpots(land: Land, gardens: Spot[]): Spot[] {
+export function branchSpots(land: Land, gardens: readonly Garden[]): Spot[] {
   const { scenery, spawn } = land.map, oaks = scenery.filter(s => s.kind === 'oak'), spots: Spot[] = [];
   for (const tree of oaks) {
     if (far(tree, spawn) > FAR) continue;
@@ -49,7 +50,7 @@ export function branchSpots(land: Land, gardens: Spot[]): Spot[] {
 }
 
 /** On dry ground along the water. */
-export function stoneSpots(land: Land, gardens: Spot[]): Spot[] {
+export function stoneSpots(land: Land, gardens: readonly Garden[]): Spot[] {
   const { wild, spawn, size } = land.map, spots: Spot[] = [];
   if (!wild) return spots;
   for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
