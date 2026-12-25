@@ -56,12 +56,13 @@ export class PeopleView {
       if (!figure) this.figures.set(person.id, figure = this.create(person));
       const { x, z, facing } = person.shown;
       figure.group.position.set(x, 0, z);
-      figure.group.rotation.y = facing;
+      const { turn = facing, lean = 0, lie = 0 } = person.pose ?? {};
+      figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
       const swing = Math.sin(figure.stride) * figure.sway;
       figure.body.position.y = Math.abs(Math.cos(figure.stride)) * 0.06 * figure.sway;
-      figure.body.rotation.set(0.1 * figure.sway, 0, swing * 0.05);
+      figure.body.rotation.set(0.1 * figure.sway + lean, 0, swing * 0.05);
       figure.feet.forEach((foot, i) => {
         foot.position.z = swing * (i ? -0.16 : 0.16);
         foot.position.y = Math.max(0, Math.cos(figure!.stride) * (i ? -1 : 1)) * 0.08 * figure!.sway;
