@@ -8,6 +8,8 @@ Several people change this game at once, each with their own Claude. Keep change
 
 **There is one world**, at the plain address. In the code it is called `prototype` (`HOME` in `rules/lands.ts`), because it began as the prototype's test world, and `/?world=prototype` leads to the same place. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
 
+**Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. It asks for a typed word, and is never to be tried in the one world: use `/?alone&dev` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. Nothing brings a copy back yet: that takes code that puts the rows of one `world` there back into the tables named in `name`.
+
 ## Merging
 
 **Merge your own pull request yourself**, without waiting for a review, once all of this is true:

@@ -2,21 +2,29 @@
 import { Adventure, NEW_ADVENTURE } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { bringHog } from '../rules/features/hogs';
+import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { tryRaid } from '../rules/features/raid-try';
 import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
-import { World } from '../rules/world';
+import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
 
 export class Alone {
-  private readonly world: World;
-  private readonly you;
-  private readonly adventure: Adventure | null;
-  private readonly helpers: Helpers | null;
+  private world!: World;
+  private you!: Player;
+  private adventure!: Adventure | null;
+  private helpers!: Helpers | null;
   private last = performance.now();
 
-  constructor(name: WorldName, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
+  constructor(private readonly name: WorldName, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
+    this.begin(at);
+    window.setInterval(() => this.step(), STEP_MS);
+  }
+
+  /** A new world, also in place of the one before. */
+  private begin(at?: { x: number; z: number }) {
+    const { name, tell } = this;
     this.world = new World(LANDS[WORLDS[name]]());
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
@@ -35,7 +43,6 @@ export class Alone {
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
     if (__TRY__.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
-    window.setInterval(() => this.step(), STEP_MS);
   }
 
   private step() {
@@ -65,8 +72,9 @@ export class Alone {
       case 'fell': { const why = world.fell(you, m.id); this.tell(why ? { t: 'refused', why } : { t: 'felled', id: m.id }); break; }
       case 'clear': { const c = world.clear(you, m.x, m.z); this.tell(typeof c === 'string' ? { t: 'refused', why: c } : { t: 'cleared', chunks: c }); break; }
       case 'use': case 'useItem': case 'ask':
-        // Both only here, because on a server they would happen in everyone's world.
-        if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.helpers === 'number') this.bring(m.ask.helpers);
+        // Helpers and raids are only here, because on a server they would happen in everyone's world.
+        if (m.t === 'ask' && asksReset(m.feature, m.ask)) { this.begin(); this.tell({ t: 'say', text: WAS_RESET }); }
+        else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.helpers === 'number') this.bring(m.ask.helpers);
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);
         break;
