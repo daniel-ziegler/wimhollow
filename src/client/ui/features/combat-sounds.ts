@@ -1,0 +1,60 @@
+// Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
+import type { Happening } from '../../fight';
+import type { Game } from '../../game';
+
+const FAR = 14;
+
+export class FightSounds {
+  on = true;
+  private audio: AudioContext | null = null;
+  private out!: GainNode;
+  private noise!: AudioBuffer;
+
+  constructor() { try { this.on = localStorage.getItem('sound') !== 'off'; } catch { /* private browsing */ } }
+  toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } }
+
+  wake() {
+    if (this.audio) { if (this.audio.state === 'suspended') void this.audio.resume(); return; }
+    if (typeof AudioContext === 'undefined') return;
+    const a = this.audio = new AudioContext();
+    this.out = a.createGain(); this.out.gain.value = 0.4;
+    this.out.connect(a.createDynamicsCompressor()).connect(a.destination);
+    this.noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  play(h: Happening, game: Game) {
+    const a = this.audio;
+    if (!a || !this.on) return;
+    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0;
+    if (loud <= 0) return;
+    const t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
+    const hiss = (when: number, length: number, from: number, to: number, volume: number, attack = 0.01) => {
+      const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+      s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 1;
+      f.frequency.setValueAtTime(from, when); f.frequency.exponentialRampToValueAtTime(to, when + length);
+      g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(volume * loud, when + attack); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
+      s.connect(f).connect(g).connect(this.out); s.start(when, Math.random() * 0.5, length + 0.05);
+    };
+    const tone = (when: number, length: number, from: number, to: number, volume: number, type: OscillatorType = 'sine') => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type; o.frequency.setValueAtTime(from, when); o.frequency.exponentialRampToValueAtTime(to, when + length);
+      g.gain.setValueAtTime(volume * loud, when); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
+      o.connect(g).connect(this.out); o.start(when); o.stop(when + length + 0.02);
+    };
+    switch (h.t) {
+      case 'swing': hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04); break;
+      // A fist thumps where a blade would ring.
+      case 'hit': tone(t, 0.14, 190 * p, 55, 1); tone(t, 0.05, 520 * p, 180, 0.3, 'triangle'); hiss(t, 0.06, 2200, 700, 0.6, 0.002); break;
+      case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
+      case 'wind': tone(t, 0.6, 170, 520, 0.12, 'sawtooth'); break;
+      case 'pounce': tone(t, 0.2, 700, 260, 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
+      case 'tired': tone(t, 0.12, 120, 50, 0.45); hiss(t, 0.1, 700, 250, 0.25); break;
+      case 'bit': case 'fell': tone(t, 0.2, 320, 90, 0.6, 'triangle'); hiss(t, 0.1, 1800, 500, 0.6, 0.002); if (h.t === 'fell') [440, 370, 294].forEach((f, i) => tone(t + 0.1 + i * 0.13, 0.2, f, f * 0.96, 0.2, 'triangle')); break;
+      case 'woke': [392, 523, 659].forEach((f, i) => tone(t + i * 0.07, 0.2, f, f, 0.2, 'triangle')); break;
+      case 'tuft': [784, 988, 1319].forEach((f, i) => tone(t + 0.6 + i * 0.08, 0.25, f, f, 0.16, 'triangle')); break;
+      case 'sprout': break;
+    }
+  }
+}
