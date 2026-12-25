@@ -1,6 +1,7 @@
 import type { FeatureName } from '../../../rules/features';
 import type { ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
+import type { Look } from '../../view/view';
 
 /** What a feature's screens can see and do. */
 export interface App {
@@ -13,6 +14,10 @@ export interface App {
   /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
   aim(item: ItemId | null): void;
   readonly aimed: ItemId | null;
+  /** The point on the ground under a point on the screen. */
+  ground(clientX: number, clientY: number): { x: number; z: number };
+  /** Moves the view to one place, close enough to fit it, until you call it with null. */
+  look(at: Look | null): void;
 }
 
 /** One feature's buttons and panels. Leave out what you don't need. */

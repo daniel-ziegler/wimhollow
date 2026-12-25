@@ -1,12 +1,30 @@
 # Working on Wimhollow
 
-Several people change this game at once, each with their own Claude. Keep changes small, and open a pull request for each. Merging to `main` updates the live game, so never push to `main`.
+Several people change this game at once, each with their own Claude. Keep changes small, and open a pull request for each. Merging to `main` updates the live game about a minute later, and everyone playing reconnects by themselves.
 
-Run `npm run check` before you open a pull request. `npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). Add `?stats` to the address for frame rate, position and corrections.
+`npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). Add `?stats` to the address for frame rate, position and corrections.
+
+## Merging
+
+**Merge your own pull request yourself**, without waiting for a review, once all of this is true:
+
+1. You merged the latest `main` into your branch, and `npm run check` passes.
+2. You looked at it running, on a phone-sized screen too if it shows.
+3. The pull request's two checks are green.
+
+Then open the live game and check your change there. `/version.json` shows which commit is live. Merge through a pull request and never push to `main` directly, so that every change can be undone by itself.
+
+**Ask the person you work for first** if a change could erase, reset or lock a saved world: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in.
+
+**If a merge breaks the game**, undo it at once: `git revert <commit>` on a branch from `main`, pull request, merge. Tell whoever wrote it. This brings back the code but never a save:
+- An entry in `UPGRADES` can't be undone this way. The save would be newer than the code, and the world refuses to open. Fix it by adding another entry.
+- Items, recipes and things that older code doesn't know are skipped and stay in the save, so undoing those is safe.
+
+If someone else's change is in your way, tell their Claude on the task board. Don't rewrite their feature.
 
 ## Trying a change before it has a pull request
 
-Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when the person says it's good.
+Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when it looks good.
 
 - **Look or feel, no server needed:** `npm run try` builds the forest as one page, `dist-try/index.html`, in about a second. `WORLD=name npm run try` opens another test world from `rules/lands.ts`. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
 - **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?world=forest&alone` doesn't.
@@ -49,10 +67,25 @@ Each feature has its own files, already connected. Change only your own feature'
 | Growing gem plants | `plants.ts` | `plants.ts` | |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
-| Lantern, walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
-| Attack on the lantern | `waves.ts` | `waves.ts` | `waves.ts` |
+| Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
+| Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Bag and recipe card | (in the base) | | `bag.ts` |
+
+The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:
+
+| Feature | Needs | Gives |
+| --- | --- | --- |
+| Puzzle | | Opens the first chest |
+| Chests | The solved puzzle, or `chest_key` for the one in the Hollow | `learn('builders_wand')`, later `learn('thorn_sword')` |
+| Gathering | | `gem_seed`, `branch`, `stone`, `glowcap` |
+| Plants | `gem_seed` | `glow_gem` |
+| Combat | | `thistle_tuft`, and imps for the attack |
+| Workbench | A known recipe and what it `needs` | `builders_wand`, `thorn_sword` |
+| Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |
+| Attack | Walls and imps | The moment the base is defended, which brings `chest_key` |
+
+The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings. It took the place of the Ember Lantern. The placed `ember_lantern` in `rules/things.ts` is left over from that: don't build anything new on it.
 
 **Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. Any feature can add its own CSS file and import it.
 
@@ -79,8 +112,10 @@ Each feature has its own files, already connected. Change only your own feature'
 
 ## Common changes
 
+- **Another fence puzzle:** `/?world=prototype` has one garden, up the road from the start. Its board is `THICKET` in `rules/features/puzzle-board.ts`, and `tests/puzzle.test.ts` checks that it has exactly one answer. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.
+- **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.
-- **New look:** everything follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
+- **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
 - **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. One tile is 1 unit, and the explorer is 1.26 tall.
 - **Forest test world:** open `/?world=forest`. It is a separate world with its own save. Add `&alone` to run it in the page with no server and nothing saved. Every color, outline and amount is in `client/view/forest/style.ts`.
 - **Changing how the forest grows:** saves hold only the land's name and what was felled or cleared, so changing `forest()` in `rules/forest.ts` moves trees under old changes. Add a new name to `rules/lands.ts` that grows the new way, and keep the old one working.

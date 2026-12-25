@@ -11,7 +11,7 @@ import type { App, Screen } from './ui/features/screen';
 import { UseButton } from './ui/use';
 import { FEATURE_VIEWS } from './view/features';
 import type { Scene } from './view/features/scene';
-import type { View } from './view/view';
+import type { Look, View } from './view/view';
 
 interface Links { send(message: ClientMessage): void; say(text: string): void; dropTool(): void }
 
@@ -39,6 +39,8 @@ export class Adventuring implements App {
   // ---- what screens may do ----
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
+  ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
+  look(at: Look | null) { this.view.look = at; }
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
     this.aimed = item;
