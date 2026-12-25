@@ -1,5 +1,5 @@
 // The cairn puzzle, in the Mushroom Hollow. Everyone sees the same stones, and anyone can move them.
-// See cairn-stones.ts for its rules. What it opens is not decided yet.
+// See cairn-stones.ts for its rules. Finishing it teaches everyone the sword.
 import { placesIn, type Spot } from '../hollow';
 import type { WorldMap } from '../map';
 import type { Adventure } from '../adventure';
@@ -46,8 +46,10 @@ const isMove = (value: unknown): value is Move => Array.isArray(value) && value.
 
 export const cairns: Feature = {
   open(adventure) {
-    const middle = cairnsSpot(adventure.land.map);
-    if (cairnsIn(adventure) || !middle) return;
+    const middle = cairnsSpot(adventure.land.map), built = cairnsIn(adventure);
+    // Finished before it taught anything.
+    if (built?.state.solved) adventure.learn('thorn_sword');
+    if (built || !middle) return;
     adventure.add('cairns', middle.x, middle.z);
     laySlabs(adventure, middle, 0);
     for (let across = -4; across <= 4; across++) for (let down = -4; down <= 2; down++) {
@@ -69,8 +71,10 @@ export const cairns: Feature = {
     if (!isMove(move) || moves.length >= MOST_MOVES || !allowed(after(now, moves), move)) return;
     moves.push(move);
     if (!isWon(after(now, moves))) adventure.change(thing, { moves: movesText(moves) });
-    else if (thing.state.step === STEPS.length - 1) adventure.change(thing, { moves: movesText(moves), solved: true });
-    else {
+    else if (thing.state.step === STEPS.length - 1) {
+      adventure.change(thing, { moves: movesText(moves), solved: true });
+      adventure.learn('thorn_sword');
+    } else {
       const next = Number(step) + 1;
       adventure.change(thing, { step: next, moves: '' });
       laySlabs(adventure, thing, next);
