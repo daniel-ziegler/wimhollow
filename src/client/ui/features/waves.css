@@ -6,5 +6,5 @@
 .waves-base.low i { background: #f0634a; }
 /* Room for the banner above short messages. */
 #hud:has(#waves:not([hidden])) #notice { top: max(6.4rem, calc(env(safe-area-inset-top) + 6rem)); }
-#waves-swing { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 11.8rem); min-width: 5rem; min-height: 5rem; border-radius: 50%; background: #f0634a; color: #fff8e4; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: manipulation; }
-@media (max-width: 640px) { #waves { left: auto; right: max(.8rem, env(safe-area-inset-right)); transform: none; min-width: 10.5rem; } }
+/* Below the hearts. */
+@media (max-width: 640px) { #waves { top: max(3rem, calc(env(safe-area-inset-top) + 2.6rem)); left: auto; right: max(.8rem, env(safe-area-inset-right)); transform: none; min-width: 10.5rem; max-width: 12.5rem; } #hud:has(#waves:not([hidden])) #notice { top: max(10.5rem, calc(env(safe-area-inset-top) + 10rem)); } }

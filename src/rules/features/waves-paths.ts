@@ -13,10 +13,10 @@ const BREAK = 60;
  * tile, so they pass a wall for a plant up to 8 tiles behind it.
  */
 export const STUFF: { readonly [K in ThingKind]?: { hits: number; after: number } } = {
-  gem_plant: { hits: 4, after: 0 },
-  wall: { hits: 5, after: 80 },
-  door: { hits: 5, after: 80 },
-  floor: { hits: 3, after: 80 },
+  gem_plant: { hits: 3, after: 0 },
+  wall: { hits: 4, after: 80 },
+  door: { hits: 4, after: 80 },
+  floor: { hits: 2, after: 80 },
 };
 /** Things this close to the first wall belong to the base, and ways are found this far around it, in tiles. */
 export const BASE = 12, REACHES = 24;

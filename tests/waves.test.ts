@@ -1,168 +1,171 @@
-// The attack on the lantern: lighting it, three waves, losing, trying again and winning.
-import { DatabaseSync } from 'node:sqlite';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { STEP_MS } from '../src/rules/config';
+// The attack on the base: the first wall, three waves, losing, trying again and winning.
+import { describe, expect, it } from 'vitest';
+import { Adventure, NEW_ADVENTURE, type Note, type SavedAdventure } from '../src/rules/adventure';
+import { STEP_MS, WALK_SPEED } from '../src/rules/config';
+import { IMP } from '../src/rules/features/imps';
 import { DEFENDED, WAVES, type WaveNews } from '../src/rules/features/waves';
-import { Paths } from '../src/rules/features/waves-paths';
+import { BASE, Paths, stuffAround } from '../src/rules/features/waves-paths';
 import { Land } from '../src/rules/land';
-import { LANDS, WORLDS } from '../src/rules/lands';
-import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
-import type { Thing } from '../src/rules/things';
-import { AdventureSave } from '../src/server/adventure-save';
-import { Room } from '../src/server/room';
-import { Save, type Database, type Row } from '../src/server/save';
-import { WildSave } from '../src/server/wild-save';
+import { LANDS } from '../src/rules/lands';
+import type { WorldMap } from '../src/rules/map';
+import type { Thing, ThingKind } from '../src/rules/things';
+import { World, type Player } from '../src/rules/world';
 
-let sqlite: DatabaseSync, now: number, room: Room, roll: number;
-const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
-const start = () => {
-  const wild = new WildSave(db, WORLDS.prototype);
-  room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647 });
-};
-beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; roll = 7; start(); });
+const SIZE = 70, MID = SIZE / 2;
+const field: WorldMap = { size: SIZE, scenery: [], spawn: { x: MID, z: MID }, tiles: Array(SIZE * SIZE).fill('grass') };
+type Seen = { id: number; x: number; z: number; state: number };
 
-const steps = (count: number, each = () => {}) => { for (let i = 0; i < count; i++) { now += STEP_MS; room.step(); each(); } };
-function join(name: string) {
-  const heard: ServerMessage[] = [], news: WaveNews[] = [];
-  const line = room.connect({ send: text => { const m = JSON.parse(text) as ServerMessage; heard.push(m); if (m.t === 'news' && m.feature === 'waves') news.push(m.news as unknown as WaveNews); }, close: () => {} });
-  const say = (message: ClientMessage) => line.message(JSON.stringify(message));
-  say({ t: 'hello', name });
-  const welcome = heard.find(m => m.t === 'welcome')!, me = welcome.players.at(-1)!, at = { x: me.x, z: me.z };
-  let seq = 0;
-  const lately = <T extends WaveNews['t']>(t: T) => news.findLast(n => n.t === t) as Extract<WaveNews, { t: T }> | undefined;
-  /** Goes to the nearest imp and swings, like someone who isn't very quick. */
-  const fight = (beat: number) => {
-    const tick = heard.findLast(m => m.t === 'tick' && m.moved.some(([id]) => id === me.id));
-    if (tick?.t === 'tick') { const [, x, z] = tick.moved.find(([id]) => id === me.id)!; Object.assign(at, { x, z }); }
-    const far = ([, x, z]: [number, number, number, ...number[]]) => Math.hypot(x - at.x, z - at.z);
-    const goal = [...(news.at(-1)?.t === 'over' ? [] : lately('imps')?.imps ?? [])].sort((a, b) => far(a) - far(b))[0];
-    if (!goal) return;
-    const gap = far(goal) || 1, dx = (goal[1] - at.x) / gap, dz = (goal[2] - at.z) / gap;
-    if (gap > 1.2) say({ t: 'walk', seq: ++seq, moves: [{ dx, dz }] });
-    else if (beat % 12 === 0) say({ t: 'ask', feature: 'waves', ask: { swing: Math.atan2(dx, dz) } });
+function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
+  let now = 1e12, roll = seed;
+  const world = new World(field), news: { to: Player | undefined; m: WaveNews }[] = [], notes = new Map<string, Note>(), keep = () => {};
+  const seen = new Map<number, Seen[]>();
+  const adventure = new Adventure(world, saved, {
+    now: () => now, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: keep,
+    tell: (message, to) => {
+      if (message.t !== 'news') return;
+      if (message.feature === 'waves') news.push({ to, m: message.news as unknown as WaveNews });
+      const all = (message.news as { imps?: number[][] }).imps;
+      if (message.feature === 'combat' && all && to) seen.set(to.id, all.map(([id, x, z, , state]) => ({ id: id!, x: x!, z: z!, state: state! })));
+    },
+    keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: (key, value) => notes.set(key, value) },
+  }, false);
+  const join = (name: string, x = MID + 3, z = MID + 3) => { const p = world.join(name, 0, { x, z, facing: 0 }); adventure.joined(p); return p; };
+  const run = (seconds: number, each?: () => void) => { for (let t = 0; t < seconds * 1000; t += STEP_MS) { now += STEP_MS; world.step(STEP_MS); adventure.step(); each?.(); } };
+  const put = (kind: ThingKind, x: number, z: number) => adventure.add(kind, x, z);
+  const last = <T extends WaveNews['t']>(t: T) => news.findLast(n => n.m.t === t)?.m as Extract<WaveNews, { t: T }> | undefined;
+  const until = (done: () => boolean, most: number, each?: () => void) => { let t = 0; while (!done() && t < most) { run(STEP_MS / 1000, each); t += STEP_MS / 1000; } return t; };
+  /** Someone who isn't very quick: walks up to the nearest imp of the wave and punches. */
+  const fight = (p: Player, beat: number) => {
+    const far = (i: Seen) => Math.hypot(i.x - p.x, i.z - p.z), foe = (seen.get(p.id) ?? []).filter(i => i.state !== 7 && i.state !== 0 && Math.hypot(i.x - MID, i.z - MID) < 14).sort((a, b) => far(a) - far(b))[0];
+    if (!foe) return;
+    const way = Math.atan2(foe.x - p.x, foe.z - p.z);
+    if (far(foe) > 0.95) { const body = { x: p.x, z: p.z, facing: 0 }; adventure.land.walk(body, { dx: Math.sin(way), dz: Math.cos(way) }); p.x = body.x; p.z = body.z; }
+    else if (beat % 8 === 0) adventure.receive(p, { t: 'ask', feature: 'combat', ask: { punch: way, seen: now } });
   };
-  return { heard, news, say, lately, fight, at, test: (ask: Record<string, unknown>) => say({ t: 'ask', feature: 'testing', ask }), hangUp: () => line.closed() };
+  return { adventure, news, notes, join, run, put, last, until, fight, stateOf: () => ({ things: [...adventure.things.values()], notes: [...notes] as [string, Note][] }) };
 }
-type Guest = ReturnType<typeof join>;
-const things = (guest: Guest) => guest.heard.filter(m => m.t === 'thing').map(m => m.thing);
-function light(guest: Guest): Thing {
-  guest.test({ put: 'ember_lantern' });
-  const lantern = things(guest).findLast(t => t.kind === 'ember_lantern')!;
-  guest.say({ t: 'use', id: lantern.id });
-  return lantern;
-}
-const stateOf = (guest: Guest, id: number) => things(guest).findLast(t => t.id === id)!.state;
+/** A plant with walls around it, except on one side. */
+const smallBase = (m: ReturnType<typeof meadow>) => {
+  m.put('gem_plant', MID + 0.5, MID + 0.5);
+  for (const [x, z] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] as const) m.put('wall', MID + x + 0.5, MID + z + 0.5);
+};
 
-describe('the attack on the lantern', () => {
-  it('goes out when nobody helps, tells everyone, and can be lit again', () => {
-    const ada = join('Ada'), ben = join('Ben'), lantern = light(ada);
-    expect(ben.lately('attack')).toMatchObject({ wave: 1, waves: 3, left: 3, seconds: 5 });
-    expect(stateOf(ben, lantern.id)).toMatchObject({ lit: true, safe: false });
-    steps(102);
-    expect(ben.lately('imps')!.imps).toHaveLength(WAVES[0]);
-    const before = now;
-    while (!ben.lately('over') && now - before < 120_000) steps(1);
-    expect(ben.lately('over')).toEqual({ t: 'over', won: false });
-    expect((now - before) / 1000).toBeGreaterThan(10);
-    expect(stateOf(ben, lantern.id).lit).toBe(false);
-    ben.say({ t: 'use', id: lantern.id });
-    expect(ada.lately('attack')).toMatchObject({ wave: 1, light: 20, seconds: 5 });
+describe('the attack on the base', () => {
+  it('starts a minute after the first wall, and nothing else starts it', () => {
+    const m = meadow(); m.join('Ada');
+    m.put('gem_plant', MID, MID); m.put('floor', MID + 2.5, MID + 0.5); m.run(5);
+    expect(m.news).toEqual([]);
+    m.put('wall', MID + 1.5, MID + 0.5); m.run(0.1);
+    expect(m.last('attack')).toMatchObject({ wave: 1, waves: 3, left: 3, seconds: 60 });
+    const ben = m.join('Ben');
+    expect(m.news.at(-1)).toMatchObject({ to: ben, m: { t: 'attack', wave: 1 } });
+    m.run(59.5);
+    expect(m.last('attack')!.seconds).toBeGreaterThan(0);
+    m.run(1);
+    expect(m.last('attack')).toMatchObject({ seconds: 0, left: WAVES[0], whole: 1 });
   });
 
-  it('is won by a pair that beats all three waves, is remembered once, and the lantern stays lit', () => {
-    const ada = join('Ada'), ben = join('Ben'), lantern = light(ada);
+  it('is called off if everything is taken down before they come', () => {
+    const m = meadow(); m.join('Ada');
+    const wall = m.put('wall', MID + 0.5, MID + 0.5); m.run(10);
+    m.adventure.remove(wall); m.run(1);
+    expect(m.last('over')).toMatchObject({ how: 'off' });
+    m.run(70);
+    expect(m.last('attack')!.wave).toBe(1); expect(m.last('attack')!.seconds).toBeGreaterThan(0);
+  });
+
+  it('goes for plants first, breaks everything if nobody helps, and comes back after a new wall', () => {
+    const m = meadow(), ada = m.join('Ada', MID + 20, MID); smallBase(m);
+    m.run(60.5);
+    const took = m.until(() => Boolean(m.last('over')), 300);
+    expect(m.last('over')).toMatchObject({ how: 'lost' });
+    expect(took).toBeGreaterThan(15);
+    expect(m.adventure.things.size).toBe(0);
+    const broken = m.news.flatMap(({ m: n }) => (n.t === 'thud' && n.broke ? [n] : []));
+    expect(broken).toHaveLength(8);
+    expect(broken.slice(0, 4)).toContainEqual(expect.objectContaining({ x: MID + 0.5, z: MID + 0.5 }));
+    m.run(90);
+    expect(m.news.at(-1)!.m.t).toBe('over');
+    m.put('wall', MID + 0.5, MID + 0.5); m.run(0.1);
+    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 60 });
+    expect(ada.x).toBe(MID + 20);
+  });
+
+  it('leaves people alone until they hit an imp', () => {
+    const m = meadow(), ada = m.join('Ada', MID + 0.5, MID + 1.6); m.put('wall', MID + 0.5, MID + 0.5);
+    const at = { x: ada.x, z: ada.z };
+    m.until(() => Boolean(m.last('over')), 200);
+    expect(m.last('over')).toMatchObject({ how: 'lost' });
+    // An imp may push past, but never moves someone.
+    expect({ x: ada.x, z: ada.z }).toEqual(at);
+  });
+
+  it('can be won by three people, is remembered, and never comes again', () => {
+    const m = meadow(), group = ['Ada', 'Ben', 'Cas'].map((name, i) => m.join(name, MID + 3, MID + i)); smallBase(m);
     let beat = 0;
-    for (; beat < 20 * 240 && !ada.lately('over'); beat++) { ada.fight(beat); ben.fight(beat + 5); steps(1); }
-    expect(ada.lately('over')).toEqual({ t: 'over', won: true });
-    expect([...new Set(ada.news.filter(n => n.t === 'attack').map(n => n.wave))]).toEqual([1, 2, 3]);
-    expect(ada.news.filter(n => n.t === 'hit' && n.down)).toHaveLength(12);
-    const note = new AdventureSave(db).load().notes.find(([key]) => key === DEFENDED);
-    expect(note![1]).toEqual({ x: expect.any(Number), z: expect.any(Number) });
-    start();
-    const again = join('Ada').heard.find(m => m.t === 'welcome')!.adventure!.things.find(t => t.id === lantern.id)!;
-    expect(again.state).toMatchObject({ lit: true, safe: true });
+    m.until(() => Boolean(m.last('over')), 600, () => { beat++; group.forEach((p, i) => m.fight(p, beat + i * 3)); });
+    expect(m.last('over')).toMatchObject({ how: 'won', left: [] });
+    expect([...new Set(m.news.flatMap(({ m: n }) => (n.t === 'attack' ? [n.wave] : [])))]).toEqual([1, 2, 3]);
+    expect(m.notes.get(DEFENDED)).toEqual({ x: expect.any(Number), z: expect.any(Number) });
+    const count = m.news.length;
+    m.put('wall', MID + 5.5, MID + 0.5); m.run(70);
+    expect(m.news).toHaveLength(count);
   });
 
-  it('puts the lantern out after a restart, so nobody is stuck in half an attack', () => {
-    const ada = join('Ada'), lantern = light(ada);
-    steps(200);
-    start();
-    const back = join('Ada');
-    expect(back.heard.find(m => m.t === 'welcome')!.adventure!.things.find(t => t.id === lantern.id)!.state.lit).toBe(false);
-    expect(back.news).toEqual([]);
-    back.say({ t: 'use', id: lantern.id });
-    expect(back.lately('attack')).toMatchObject({ wave: 1 });
-  });
-
-  it('shows someone who joins later how it is going, allows one attack at a time, and ends if the lantern is taken away', () => {
-    const ada = join('Ada');
-    light(ada); steps(120);
-    const ben = join('Ben');
-    expect(ben.lately('attack')).toMatchObject({ wave: 1, left: 3, seconds: 0 });
-    ben.say({ t: 'walk', seq: 1, moves: Array(6).fill({ dx: -1, dz: 0 }) }); steps(8);
-    light(ben);
-    expect(ben.heard.filter(m => m.t === 'say').at(-1)!.text).toContain('Another lantern');
-    ada.test({ remove: true }); steps(1);
-    expect(ben.lately('over')).toEqual({ t: 'over', won: false });
-    for (const swing of [null, 'x', undefined, {}]) ada.say({ t: 'ask', feature: 'waves', ask: { swing } });
-  });
-
-  it('breaks through walls all around, one at a time, and leaves the rest', () => {
-    const ada = join('Ada'), lantern = light(ada), { adventure } = room as unknown as { adventure: import('../src/rules/adventure').Adventure };
-    const tx = Math.floor(lantern.x), tz = Math.floor(lantern.z), walls: Thing[] = [];
-    for (let z = tz - 3; z <= tz + 3; z++) for (let x = tx - 3; x <= tx + 3; x++)
-      if (Math.max(Math.abs(x - tx), Math.abs(z - tz)) === 3) { const spot = adventure.spotFor('wall', x, z); if (spot) walls.push(adventure.add('wall', spot.x, spot.z)); }
-    expect(walls.length).toBeGreaterThan(20);
-    for (let i = 0; i < 20 * 120 && !ada.lately('over'); i++) steps(1);
-    const gone = ada.heard.filter(m => m.t === 'thingGone').length;
-    expect(ada.lately('over')).toEqual({ t: 'over', won: false });
-    expect(gone).toBeGreaterThanOrEqual(1); expect(gone).toBeLessThanOrEqual(3);
-    expect(ada.news.filter(n => n.t === 'thud' && n.broke)).toHaveLength(gone);
+  it('starts the minute again after a restart', () => {
+    const m = meadow(); m.join('Ada'); smallBase(m); m.run(65);
+    const { things, notes } = m.stateOf(), again = meadow({ ...NEW_ADVENTURE, things, notes, nextThing: 100 });
+    again.join('Ada'); again.run(0.1);
+    expect(again.last('attack')).toMatchObject({ wave: 1, seconds: 60 });
   });
 });
 
-describe('the way to the lantern', () => {
-  const map = { size: 40, scenery: [], spawn: { x: 20, z: 20 }, tiles: Array(1600).fill('grass') };
-  const lantern: Thing = { id: 1, kind: 'ember_lantern', x: 20.5, z: 20.5, state: {} };
-  const ring = (land: Land, door: boolean) => {
+describe('the way to plants and buildings', () => {
+  const plant: Thing = { id: 1, kind: 'gem_plant', x: 20.3, z: 20.6, state: {} }, home = { x: 20.5, z: 20.5 };
+  const map: WorldMap = { size: 40, scenery: [], spawn: { x: 20, z: 20 }, tiles: Array(1600).fill('grass') };
+  const ring = (door: boolean | null) => {
+    const land = new Land(map);
     let id = 2;
+    land.putThing(plant);
     for (let z = 17; z <= 23; z++) for (let x = 17; x <= 23; x++) if (Math.max(Math.abs(x - 20), Math.abs(z - 20)) === 3)
-      land.putThing(x === 23 && z === 20 ? { id: 99, kind: 'door', x: 23.5, z: 20.5, state: { open: door } } : { id: id++, kind: 'wall', x: x + 0.5, z: z + 0.5, state: {} });
+      land.putThing(x === 23 && z === 20 && door !== null ? { id: 99, kind: 'door', x: 23.5, z: 20.5, state: { open: door } } : { id: id++, kind: 'wall', x: x + 0.5, z: z + 0.5, state: {} });
+    return land;
   };
-  /** Follows the way from a spot. Returns what stops it, or null at the lantern. */
-  const follow = (land: Land, x: number, z: number) => {
-    const paths = new Paths(land, lantern), at = { x, z, facing: 0 };
-    for (let i = 0; i < 400; i++) {
-      if (Math.hypot(at.x - 20.5, at.z - 20.5) < 1.1) return null;
+  /** Follows the way from a spot, and returns what it leads to first. */
+  const follow = (land: Land, x: number, z: number, around = home) => {
+    const paths = new Paths(land, around, stuffAround(land, around)), at = { x, z, facing: 0 };
+    for (let i = 0; i < 900; i++) {
       const next = paths.next(at), far = Math.hypot(next.x - at.x, next.z - at.z) || 1;
-      if (next.breaks && Math.hypot(next.breaks.x - at.x, next.breaks.z - at.z) < 1.05) return next.breaks;
-      land.walk(at, { dx: ((next.x - at.x) / far) * 0.5, dz: ((next.z - at.z) / far) * 0.5 });
+      if (next.breaks && far < 1.45) return next.breaks;
+      land.walk(at, { dx: ((next.x - at.x) / far) * (IMP.speed / WALK_SPEED), dz: ((next.z - at.z) / far) * (IMP.speed / WALK_SPEED) });
     }
     return 'lost';
   };
-  it('goes through an open door nearby, and through the wall when all is shut', () => {
-    const open = new Land(map), shut = new Land(map);
-    open.putThing(lantern); shut.putThing(lantern); ring(open, true); ring(shut, false);
-    expect(follow(open, 30.5, 22.5)).toBeNull();
-    expect(follow(shut, 30.5, 20.5)).toMatchObject({ kind: 'door' });
-    expect(follow(shut, 10.5, 20.5)).toMatchObject({ kind: 'wall' });
+  it('goes through an open door to the plant, and breaks the door or a wall when all is shut', () => {
+    expect(follow(ring(true), 30.5, 22.5)).toBe(plant);
+    expect(follow(ring(false), 30.5, 20.5)).toMatchObject({ kind: 'door' });
+    expect(follow(ring(null), 10.5, 20.5)).toMatchObject({ kind: 'wall' });
   });
-  it('walks around water and trees, and finds the lantern from everywhere it says it can', () => {
+  it('passes a wall for a plant behind it, but not one far away', () => {
+    const land = new Land(map), wall: Thing = { id: 5, kind: 'wall', x: 25.5, z: 20.5, state: {} };
+    land.putThing(plant); land.putThing(wall);
+    expect(follow(land, 29.5, 21.5)).toBe(plant);
+    land.deleteThing(1); land.putThing({ ...plant, x: 14.5 });
+    expect(follow(land, 29.5, 21.5)).toBe(wall);
+  });
+  it('leaves things alone that are far from the first wall', () => {
+    const land = new Land(map);
+    land.putThing(plant); land.putThing({ ...plant, id: 2, x: home.x + BASE + 1 });
+    expect(stuffAround(land, home).map(t => t.id)).toEqual([1]);
+  });
+  it('walks around water and trees, from everywhere it says it can', () => {
     const land = new Land(LANDS['forest-1']());
     for (const [x, z] of [[64.5, 61.5], [57.5, 60.5], [75.5, 70.5], [84.5, 50.5]] as const) {
-      const at = land.nearestFree(x, z), goal: Thing = { id: 1, kind: 'ember_lantern', ...at, state: {} };
+      const at = land.nearestFree(x, z), goal: Thing = { id: 1, kind: 'gem_plant', ...at, state: {} };
       land.putThing(goal);
-      const paths = new Paths(land, goal), spots = paths.spots(8.5, 11.5);
+      const spots = new Paths(land, at, [goal]).spots(7.5, 11);
       expect(spots.length).toBeGreaterThan(5);
-      for (const spot of spots.filter((_, i) => i % 7 === 0)) {
-        const body = { ...spot, facing: 0 };
-        let left = 1200;
-        while (left-- && Math.hypot(body.x - at.x, body.z - at.z) >= 1.1) {
-          const next = paths.next(body), far = Math.hypot(next.x - body.x, next.z - body.z) || 1;
-          land.walk(body, { dx: ((next.x - body.x) / far) * 0.52, dz: ((next.z - body.z) / far) * 0.52 });
-        }
-        expect(left, `from ${spot.x}, ${spot.z} to ${at.x}, ${at.z}`).toBeGreaterThan(0);
-      }
+      for (const spot of spots.filter((_, i) => i % 9 === 0)) expect(follow(land, spot.x, spot.z, at), `from ${spot.x}, ${spot.z}`).toBe(goal);
       land.deleteThing(1);
     }
   });

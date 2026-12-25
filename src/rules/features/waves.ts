@@ -8,8 +8,9 @@
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS } from '../config';
 import { solidRadius, type Thing } from '../things';
+import { removeImp, spawnImp } from './combat';
 import type { Feature } from './feature';
-import { listImps, removeImp, spawnImp, stepImps, swing as swingAt, type Goal, type Imp } from './waves-imps';
+import type { Imp, ImpOrders } from './imps';
 import { Paths, STUFF, stuffAround, type Spot } from './waves-paths';
 
 export const DEFENDED = 'waves:defended';
@@ -18,24 +19,24 @@ const seconds = (n: number) => Math.round((n * 1000) / STEP_MS);
 /** From the first wall to the first wave, and between waves. */
 const FIRST_WAIT = seconds(60), WAIT = seconds(8);
 /** They appear this far from the nearest plant or building. */
-const NEAREST = 7.5, FARTHEST = 11, TO_HIT = 1.05;
+const NEAREST = 7.5, FARTHEST = 11;
+/** How far from it an imp starts to pounce at something. */
+const POUNCE = 1.6;
 
-/** What the browser hears. `whole`: how much of the base stands, 0 to 1. `imps`: number, x, z, facing and what it does, ten times a second. */
+/** What the browser hears, next to what combat.ts tells about each imp. `whole`: how much of the base stands, 0 to 1. */
 export type WaveNews =
   | { t: 'attack'; wave: number; waves: number; whole: number; left: number; seconds: number }
-  | { t: 'imps'; imps: [id: number, x: number, z: number, facing: number, doing: number][] }
-  | { t: 'swing'; player: number; way: number }
-  | { t: 'hit'; id: number; x: number; z: number; down: boolean }
   | { t: 'thud'; x: number; z: number; broke: boolean }
-  /** An imp hit someone. */
-  | { t: 'ouch'; player: number }
-  /** `off`: everything was taken down before they came. */
-  | { t: 'over'; how: 'won' | 'lost' | 'off' };
+  /** `off`: everything was taken down before they came. `left`: where the imps were that go away now. */
+  | { t: 'over'; how: 'won' | 'lost' | 'off'; left: [x: number, z: number][] };
+
+/** An imp of a wave. Its goal moves along the way, because combat.ts walks straight at it. */
+interface Raider { orders: ImpOrders; breaks: Thing | null }
 
 interface Attack {
   /** Where the first wall was built. */
   home: Spot;
-  imps: Set<Imp>;
+  imps: Map<Imp, Raider>;
   wave: number;
   /** Steps until the wave comes. 0 while it is here. */
   wait: number;
@@ -63,7 +64,7 @@ const sight = (adventure: Adventure) => [...adventure.things.values()].filter(t 
 
 function begin(adventure: Adventure, { x, z }: Thing) {
   const home = { x, z }, stuff = stuffAround(adventure.land, home);
-  const attack: Attack = { home, imps: new Set(), wave: 0, wait: FIRST_WAIT, damage: new Map(), full: 1, stuff, paths: new Paths(adventure.land, home, stuff), seen: sight(adventure), step: 0 };
+  const attack: Attack = { home, imps: new Map(), wave: 0, wait: FIRST_WAIT, damage: new Map(), full: 1, stuff, paths: new Paths(adventure.land, home, stuff), seen: sight(adventure), step: 0 };
   attacks.set(adventure, attack);
   tell(adventure, progress(attack));
 }
@@ -82,29 +83,39 @@ function arrive(adventure: Adventure, attack: Attack) {
     const off = (s: Spot) => -((s.x - home.x) * Math.sin(way) + (s.z - home.z) * Math.cos(way)) / far(s);
     spots.sort((a, b) => off(a) - off(b));
     const spot = spots.length > 1 ? spots.splice(Math.floor(adventure.random() * Math.min(8, spots.length)), 1)[0]! : spots[0]!;
-    imps.add(spawnImp(adventure, spot.x, spot.z, { goal: imp => goalOf(attack, imp), hit: imp => struck(adventure, attack, imp), down: imp => fell(adventure, attack, imp) }));
+    const raider: Raider = { orders: { goal: spot, reach: 0, bite: imp => bitten(adventure, attack, imp), died: imp => fell(adventure, attack, imp) }, breaks: null };
+    const imp = spawnImp(adventure, spot.x, spot.z, raider.orders);
+    if (imp) imps.set(imp, raider);
   }
+  if (!imps.size) { attack.wait = WAIT; return; }
   attack.damage.clear();
   attack.full = strength(attack);
 }
 
 function finish(adventure: Adventure, attack: Attack, how: 'won' | 'lost' | 'off') {
   attacks.delete(adventure);
-  for (const imp of attack.imps) removeImp(adventure, imp);
-  tell(adventure, { t: 'over', how });
+  const left = [...attack.imps.keys()].map((i): [number, number] => [round(i.x), round(i.z)]);
+  for (const imp of attack.imps.keys()) removeImp(adventure, imp);
+  tell(adventure, { t: 'over', how, left });
 }
 
-function goalOf({ paths }: Attack, imp: Imp): Goal & { breaks: Thing | null } {
-  const next = paths.next(imp), { breaks } = next;
-  return { ...next, hit: breaks !== null && Math.hypot(breaks.x - imp.x, breaks.z - imp.z) < TO_HIT };
+/** Shows each imp the next bit of its way. */
+function lead({ imps, paths }: Attack) {
+  for (const [imp, raider] of imps) {
+    // It has made up its mind.
+    if (imp.state === 'wind' || imp.state === 'pounce') continue;
+    const { x, z, breaks } = paths.next(imp);
+    raider.breaks = breaks;
+    raider.orders.goal = { x, z };
+    raider.orders.reach = breaks ? POUNCE : 0;
+  }
 }
 
-/** An imp's blow landed on a plant or building. */
-function struck(adventure: Adventure, attack: Attack, imp: Imp) {
-  if (attacks.get(adventure) !== attack) return;
-  const { hit, breaks } = goalOf(attack, imp);
-  // Someone may have opened or removed it a moment ago.
-  if (!hit || !breaks || !adventure.things.has(breaks.id)) return;
+/** An imp's pounce landed on a plant or building. */
+function bitten(adventure: Adventure, attack: Attack, imp: Imp) {
+  const breaks = attack.imps.get(imp)?.breaks;
+  // Someone may have removed it a moment ago.
+  if (attacks.get(adventure) !== attack || !breaks || !adventure.things.has(breaks.id)) return;
   const hits = (attack.damage.get(breaks.id) ?? 0) + 1, broke = hits >= STUFF[breaks.kind]!.hits;
   attack.damage.set(breaks.id, hits);
   tell(adventure, { t: 'thud', x: breaks.x, z: breaks.z, broke });
@@ -161,13 +172,6 @@ export const waves: Feature = {
       }
       return;
     }
-    stepImps(adventure);
-    if (attacks.get(adventure) !== attack) return;
-    if (attack.step % 2 === 0) tell(adventure, { t: 'imps', imps: listImps(adventure) });
-  },
-
-  /** `{ swing: way }`, the way to swing in radians. It goes when combat.ts has the real one. */
-  ask(adventure, player, { swing }) {
-    if (attacks.has(adventure) && typeof swing === 'number' && Number.isFinite(swing)) swingAt(adventure, player, swing);
+    lead(attack);
   },
 };
