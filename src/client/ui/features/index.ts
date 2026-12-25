@@ -10,4 +10,4 @@ import type { StartScreen } from './screen';
 import { testing } from './testing';
 import { waves } from './waves';
 
-export const FEATURE_SCREENS: { readonly [F in FeatureName | 'bag']?: StartScreen } = { bag, crafting, building, combat, dash, puzzle, waves, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { bag, crafting, building, combat, dash, puzzle, waves, testing };
