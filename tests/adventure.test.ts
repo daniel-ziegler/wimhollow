@@ -45,17 +45,26 @@ describe('bags and recipes', () => {
   it('gives each person their own bag, and keeps it and the shared recipes after a restart', () => {
     const ada = join('Ada'), ben = join('Ben');
     ada.ask({ give: 'branch' }); ada.ask({ give: 'branch' }); ada.ask({ give: 'gold' }); ben.ask({ give: 'stone' });
-    ada.ask({ learn: 'ember_lantern' }); ada.ask({ learn: 'ember_lantern' });
+    ada.ask({ learn: 'builders_wand' }); ada.ask({ learn: 'builders_wand' });
     expect(ada.last('bag')!.bag).toEqual({ branch: 2 });
     expect(ben.last('bag')!.bag).toEqual({ stone: 1 });
-    expect(ben.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'ember_lantern' }]);
+    expect(ben.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'builders_wand' }]);
     start();
-    expect(join('ADA').last('welcome')!.adventure).toMatchObject({ bag: { branch: 2 }, recipes: ['ember_lantern'] });
+    expect(join('ADA').last('welcome')!.adventure).toMatchObject({ bag: { branch: 2 }, recipes: ['builders_wand'] });
     const again = join('Ben');
     expect(again.last('welcome')!.adventure!.bag).toEqual({ stone: 1 });
     again.ask({ empty: true });
     start();
     expect(join('Ben').last('welcome')!.adventure!.bag).toEqual({});
+  });
+  it('opens a save from before the wand took the place of the lantern, and keeps the rest of it', () => {
+    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'ember_lantern', 2), ('ada', 'branch', 3)");
+    db.run("INSERT INTO adventure_recipes (recipe) VALUES ('ember_lantern'), ('thorn_sword')");
+    db.run("INSERT INTO adventure_things (id, kind, x, z, state) VALUES (90, 'ember_lantern', 20.5, 20.5, '{\"lit\":true}')");
+    start();
+    const { bag, recipes, things } = join('Ada').last('welcome')!.adventure!;
+    expect([bag, recipes]).toEqual([{ branch: 3 }, ['thorn_sword']]);
+    expect(things.find(t => t.id === 90)).toMatchObject({ kind: 'ember_lantern', state: { lit: true } });
   });
   it('takes everything or nothing', () => {
     let result: unknown[] = [];
