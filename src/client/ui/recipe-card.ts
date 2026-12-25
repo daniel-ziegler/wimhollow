@@ -22,9 +22,9 @@ export const sign = (count: number) => `<span class="sign"><svg viewBox="0 0 100
 /** Leaves for a corner, pointing up and left. */
 export const spray = (where: string) => `<svg class="spray ${where}" viewBox="0 0 100 100" aria-hidden="true">${leaf(58, 64, -92, 1.15, LEAF.lime)}${leaf(60, 58, 4, 1.15, LEAF.mint)}${leaf(58, 62, -66, 1.5, LEAF.iris)}${leaf(62, 58, -22, 1.5, LEAF.grass)}${leaf(60, 60, -44, 1.75, LEAF.lilac)}</svg>`;
 
-const clamp = (t: number) => Math.max(0, Math.min(1, t)), ease = (t: number) => 1 - (1 - t) ** 3;
+export const clamp = (t: number) => Math.max(0, Math.min(1, t)), ease = (t: number) => 1 - (1 - t) ** 3;
 /** From 0 to 1, past it and back. */
-const pop = (t: number) => 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2;
+export const pop = (t: number) => 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2;
 /** Seconds: how long it can't be closed, so that a press meant for the chest doesn't, and how long it flies. */
 const STAYS = 0.7, FLIES = 0.6;
 const WALKING = /^(Key[WASD]|Arrow\w+|Space)$/;

@@ -17,7 +17,10 @@ const start = () => {
   const wild = new WildSave(db, WORLDS.prototype);
   room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
 };
-beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
+/** Where the tests' workbench stands: a few steps from where people arrive. */
+const { spawn } = LANDS[WORLDS.prototype](), BENCH = { x: spawn.x - 2, z: spawn.z - 5 };
+const putBench = (id = 9001) => new AdventureSave(db).thing({ id, kind: 'workbench', ...BENCH, state: {} });
+beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); putBench(); start(); });
 
 function join(name: string) {
   const heard: ServerMessage[] = [], line = room.connect({ send: text => { heard.push(JSON.parse(text)); }, close: () => {} });
@@ -26,7 +29,8 @@ function join(name: string) {
   const welcome = heard.find(m => m.t === 'welcome')!, bench = welcome.adventure!.things.find(t => t.kind === 'workbench')!;
   const tool = (what: Record<string, unknown>) => say({ t: 'ask', feature: 'testing', ask: what });
   return {
-    bench, say, tool,
+    bench, say, tool, at: welcome.players.at(-1)!,
+    got: () => heard.flatMap(m => (m.t === 'news' && m.feature === 'bag' && 'got' in (m.news as object) ? [(m.news as { got: string }).got] : [])),
     craft: (make: unknown, count: unknown) => say({ t: 'ask', feature: 'crafting', ask: { make, count } }),
     give: (items: Partial<Record<ItemId, number>>) => { for (const [give, n] of listItems(items)) for (let i = 0; i < n; i++) tool({ give }); },
     bag: () => heard.findLast(m => m.t === 'bag')?.bag ?? {},
@@ -44,11 +48,40 @@ function join(name: string) {
 }
 
 describe('the workbench', () => {
-  it('stands near where people arrive, once, also after a restart', () => {
-    const { bench } = join('Ada');
+  it('comes to everyone once, when the group learns it and also to those who arrive later', () => {
+    const ada = join('Ada'), ben = join('Ben');
+    room.step();
+    expect([ada.bag(), ben.bag()]).toEqual([{}, {}]);
+    ada.tool({ learn: 'workbench' });
+    for (let i = 0; i < 3; i++) room.step();
+    expect([ada.bag(), ben.bag(), ada.got(), ben.got()]).toEqual([{ workbench: 1 }, { workbench: 1 }, ['workbench'], ['workbench']]);
+    ada.tool({ empty: true });
     start();
-    expect(join('Ben').bench).toEqual(bench);
-    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM adventure_things WHERE kind = 'workbench'").get()).toEqual({ n: 1 });
+    const again = join('Ada'), cy = join('Cy');
+    room.step();
+    expect([again.bag(), again.got(), cy.bag(), cy.got()]).toEqual([{}, [], { workbench: 1 }, ['workbench']]);
+  });
+  it('comes to those who opened the first chest before it held one, and takes away the one at the start only once', () => {
+    sqlite = new DatabaseSync(':memory:');
+    new Save(db); const save = new AdventureSave(db);
+    save.recipe('builders_wand'); putBench();
+    save.thing({ id: 9002, kind: 'workbench', x: BENCH.x - 20, z: BENCH.z, state: {} });
+    start();
+    const ada = join('Ada');
+    room.step();
+    expect([ada.bench.id, ada.bag().workbench]).toEqual([9002, 1]);
+    putBench(99003); start();
+    expect(sqlite.prepare("SELECT id FROM adventure_things WHERE kind = 'workbench' ORDER BY id").all()).toEqual([{ id: 9002 }, { id: 99003 }]);
+  });
+  it('goes on the ground where there is room, and stays in the bag where there is none', () => {
+    const ada = join('Ada'), at = ada.at, benches = () => sqlite.prepare("SELECT x, z FROM adventure_things WHERE kind = 'workbench' AND id <> 9001").all() as { x: number; z: number }[];
+    ada.give({ workbench: 1 });
+    ada.say({ t: 'useItem', item: 'workbench', x: at.x, z: at.z + 0.4 }); // where people arrive
+    expect([benches(), ada.bag()]).toEqual([[], { workbench: 1 }]);
+    const to = [[2, 0], [0, 2], [-2, 0], [1.6, 1.6], [-1.6, 1.6]].map(([x, z]) => ({ x: at.x + x! * 1.1, z: at.z + z! * 1.1 }));
+    for (const spot of to) if (!benches().length) ada.say({ t: 'useItem', item: 'workbench', ...spot });
+    expect([benches().length, ada.bag()]).toEqual([1, {}]);
+    expect(Math.hypot(benches()[0]!.x - spawn.x, benches()[0]!.z - spawn.z)).toBeGreaterThanOrEqual(2);
   });
   it('opens for the one who uses it, and only up close', () => {
     const ada = join('Ada'), ben = join('Ben');

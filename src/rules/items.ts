@@ -39,6 +39,8 @@ export const ITEMS = {
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
   thorn_sword: { name: 'Thorn Sword', group: 'weapons', wear: 'weapon' },
   leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
+  /** Placed on the ground, where it becomes the thing `workbench`. */
+  workbench: { name: 'Workbench', group: 'tools', use: 'Place' },
 } as const satisfies Record<string, ItemInfo>;
 
 export type ItemId = keyof typeof ITEMS;
@@ -57,6 +59,7 @@ export interface Recipe { makes: ItemId; needs: Items }
 export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
   thorn_sword: { makes: 'thorn_sword', needs: { branch: 2, thistle_tuft: 1, glowcap: 1 } },
+  workbench: { makes: 'workbench', needs: { branch: 6, stone: 3 } },
 } as const satisfies Record<string, Recipe>;
 
 export type RecipeId = keyof typeof RECIPES;
