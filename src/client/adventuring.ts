@@ -34,6 +34,7 @@ export class Adventuring implements App {
       if (!scene) continue;
       this.scenes.push([name as FeatureName, scene]);
       view.things.group.add(scene.group);
+      if (scene.earth) { view.earth.push(scene.earth); view.paintEarth(); }
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
