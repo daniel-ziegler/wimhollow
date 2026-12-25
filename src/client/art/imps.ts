@@ -128,7 +128,7 @@ export function down(p: Pose) {
     both(s => { leaf(m, [s * 0.1, 0.23, 0.03], [0.2, 0, -s * (up ? 0.7 : 1.9)], [0.055, 0.26, 0.025], violets[1]); m.add(tube([[s * 0.05, 0.07, 0], [s * 0.07, -0.02, 0.01], [s * (up ? 0.13 : 0.06), -0.09, up ? -0.1 : 0.03]], t => 0.028 - 0.01 * t), violets[0]); });
     const R: P = [0.235, 0.215, 0.215];
     m.in([0, 0.52, 0], [-0.3, 0, 0], 1, () => {
-      const n = 190; for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 2, a = i * 2.39996, r = Math.sqrt(1 - y * y), z = Math.cos(a) * r, x = Math.sin(a) * r; if (z > 0.42 || y < -0.55) continue; const l = (0.44 + i % 3 * 0.035) * (up ? 1.12 : 1), turn: P = [Math.acos(y), a, 0];
+      const n = 190; for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 2, a = i * 2.39996, r = Math.sqrt(1 - y * y), z = Math.cos(a) * r; if (z > 0.42 || y < -0.55) continue; const l = (0.44 + i % 3 * 0.035) * (up ? 1.12 : 1), turn: P = [Math.acos(y), a, 0];
         m.in(O, turn, 1, () => { m.mark(new THREE.CylinderGeometry(0.006, 0.006, l, 5), 0xd9cdf0, [0, l / 2, 0]); m.add(spike(6), i % 3 ? 0xfffaf0 : 0xe9dcf8, [0, l * 0.55, 0], O, [0.036, l * 0.55, 0.036]); }); }
       m.add(ball(28, 20), skin, O, O, R);
       face(m, R, { x: 0.46, y: 0.0, w: 0.078, h: 0.092, iris: 0x4a6fd0, glint: 0xb4dcfa, pupil: 0.62, skin, mouth: up ? 'open' : 'smile', my: -0.5, mw: 0.055, bx: 0.74, by: -0.36, lid: up ? 0.85 : 0.75, slant: up ? 0.4 : -0.1 });
