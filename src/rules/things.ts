@@ -47,6 +47,9 @@ export const THINGS = {
   storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
   /** What a thief dropped. Walking there picks it up. */
   loot: { name: 'Dropped things', radius: 0, state: { item: 'stone', count: 1 } },
+  /** The old ruin with the tablet, all in one, and the round spots in it that nobody walks through. See features/ruin.ts. */
+  ruin: { name: 'Ruin', radius: 0, state: {} },
+  ruin_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;
