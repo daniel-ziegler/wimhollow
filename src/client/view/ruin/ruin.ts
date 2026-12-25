@@ -170,7 +170,7 @@ function tablet(b: Builder, glow: THREE.BufferGeometry[]) {
   for (const size of [0.07, 0.04, 0.05]) marks.blot(side, dice, size, new THREE.Color(0xd3d3a8));
   const scars = marks.finish();
   if (scars) b.marks.push(place(scars));
-  const lift = side.flat + 0.007, size = 0.142, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: 1.11 - i * 0.24 }));
+  const lift = side.flat + 0.007, size = 0.142, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: 1.06 - i * 0.29 }));
   const words = place(carved(lines, size * 0.075), 0, lift), scribbles = place(scribbled(new Dice(seeded(77)), lines.map(({ shapes, up }) => {
     const across = new THREE.Box2().setFromPoints(shapes.flatMap(s => s.getPoints(2)));
     return { from: across.min.x, to: across.max.x, up };
