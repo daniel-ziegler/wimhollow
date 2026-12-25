@@ -21,7 +21,9 @@ export class Connection {
   private stopped = false;
   private readonly watch: number;
 
-  constructor(private readonly world: WorldName, private readonly name: string, private readonly events: Events) {
+  constructor(private readonly world: WorldName, private readonly name: string, private readonly events: Events,
+    /** Where you are, once you have been in the world. */
+    private readonly at: () => { x: number; z: number } | null = () => null) {
     this.watch = window.setInterval(() => this.check(), 1000);
     // Phones freeze pages in the background, so look at once when the page or the network comes back.
     document.addEventListener('visibilitychange', this.wake);
@@ -63,7 +65,7 @@ export class Connection {
     this.lastHeard = performance.now();
     const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world?name=${this.world}`);
     this.socket = socket;
-    socket.onopen = () => this.send({ t: 'hello', name: this.name });
+    socket.onopen = () => { const at = this.at(); this.send({ t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) }); };
     socket.onmessage = event => {
       if (this.socket !== socket) return;
       this.lastHeard = performance.now();
