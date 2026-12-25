@@ -114,6 +114,15 @@ describe('playing it together', () => {
     expect(eve.seen()).toEqual({ step: 0, moves: '', solved: false });
     expect(join('Flo').slabs()).toBe(3);
   });
+  it('teaches everyone the Thorn Sword once it is finished, also where that happened before it did', () => {
+    const ada = join('Ada'), ben = join('Ben'), learned = (who: typeof ada) => who.heard.flatMap(m => (m.t === 'learned' ? [m.recipe] : [])), known = (who: typeof ada) => who.heard.flatMap(m => (m.t === 'welcome' ? m.adventure!.recipes : []));
+    play(ada, 0); play(ben, 1);
+    expect(learned(ada)).toEqual([]);
+    play(ada, 2);
+    expect([learned(ada), learned(ben)]).toEqual([['thorn_sword'], ['thorn_sword']]);
+    ada.hangUp(); ben.hangUp(); db.run('DELETE FROM adventure_recipes'); start();
+    expect(known(join('Cy'))).toEqual(['thorn_sword']);
+  });
   it('keeps enemies and walls away from the stones and whoever stands in front of them', () => {
     join('Ada');
     const { land } = room['world'], middle = cairnsSpot(land.map)!, front = beside(middle, 0, 3), away = beside(middle, 0, 12);
