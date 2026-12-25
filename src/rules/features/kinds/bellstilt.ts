@@ -1,0 +1,72 @@
+// The Bellstilt: a bellflower on three stilts. It walks round walls, trees and people, and shoots petals that
+// poison. To whoever comes close it drops a cloud of poison where it stands. It never jumps at anyone.
+import { BELLSTILT, cloudsIn, dropCloud, followCaster, shootPetal, tell } from '../bellstilt-cloud';
+import type { Imp } from '../imps';
+import type { Kind, KindStep } from './kind';
+import { wayRound } from './roomy';
+
+const { hp, radius, target, speed, stroll, room, sight, lose, range, again, tired, away, cloud, petal } = BELLSTILT;
+
+function walk(imp: Imp, { adventure, go, turn }: KindStep, angle: number, gap: number, fast: number, face: number | null) {
+  const way = wayRound(adventure.land, imp, angle, gap, room, imp.memory.side ?? 0);
+  imp.memory.side = way.side;
+  turn(face ?? way.angle, 5);
+  go(fast, way.angle);
+}
+
+export const BELLSTILT_KIND: Kind = {
+  one: 'Bellstilt', many: 'Bellstilts', some: 'A Bellstilt',
+  hp, radius, room, target, speed, stroll, sight, lose, sprout: 900,
+  // It has no jump, so `leap` and `bite` are 0.
+  range, wind: cloud.warns, lock: 0, pounce: 300, leap: 0, tired, bite: 0, damage: 0,
+  hurt: 420, dead: 700, temper: 3, madPush: 3, killPush: 3, together: 2, tufts: false,
+  // It lives in the forest and in the Mushroom Hollow, and takes no part in raids.
+  forest: { wild: 2, more: 0.5, nearest: 12, farthest: 24, fromPeople: 9 }, hollow: { wild: 2, more: 0.5, fromPeople: 9 },
+  think(imp, step) {
+    const { adventure, t, who, goal, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp;
+    switch (imp.state) {
+      case 'chase': {
+        const at = who ?? goal;
+        if (!at) return false;
+        const gap = far(at), ready = now >= (memory.next ?? 0);
+        if (ready && gap < range && sees(at)) { slow(12); set('wind'); return true; }
+        // Only at people: whatever else it is sent to can't be poisoned.
+        if (who) {
+          memory.shot ??= now + petal.first;
+          // A hit while it aimed made it miss its moment, so it aims again.
+          if (memory.aims && now > memory.shot + 100) { memory.aims = 0; memory.shot = now + petal.aims; }
+          if (!memory.aims && now >= memory.shot - petal.aims && gap < petal.range && adventure.land.canShoot(imp, who, 0.05)) {
+            memory.aims = 1; memory.aimX = who.x; memory.aimZ = who.z; memory.shot = Math.max(memory.shot, now + petal.aims);
+            tell(adventure, { t: 'aims', by: imp.id });
+          }
+          if (memory.aims) {
+            const spot = { x: memory.aimX!, z: memory.aimZ! };
+            slow(12); turn(to(spot), 9);
+            if (now >= memory.shot) { memory.aims = 0; memory.shot = now + petal.every; shootPetal(adventure, imp, spot); }
+            return true;
+          }
+        } else { delete memory.shot; memory.aims = 0; }
+        // Between two clouds it keeps its distance, and always looks at whoever it goes for.
+        if (!ready && gap < away) walk(imp, step, to(at) + Math.PI, 1, speed, to(at));
+        else if (!ready && gap < away + 0.4) { slow(8); turn(to(at), 5); }
+        else walk(imp, step, to(at), gap, speed, who && gap < petal.range ? to(at) : null);
+        return true;
+      }
+      case 'wind': {
+        slow(12);
+        if (memory.dropped !== imp.since) {
+          // Too many hits in a row bring it here by itself. Without a cloud ready it only gets away.
+          if (now < (memory.next ?? 0)) { imp.row = 0; imp.mad = false; set('chase'); return true; }
+          const at = who ?? goal, close = at !== null && far(at) < cloud.near;
+          memory.dropped = imp.since; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, close ? cloud.rushed : cloud.warns).opens; memory.next = now + again;
+        }
+        // Only a blow right at the start stops it.
+        if (now >= memory.began! + (memory.opens! - memory.began!) * cloud.stops) imp.mad = true;
+        if (now >= memory.opens!) { const mine = cloudsIn(adventure).all.find(c => c.by === imp && c.opens === memory.opens); if (mine) followCaster(adventure, mine); set('pounce'); }
+        return true;
+      }
+      case 'pounce': slow(12); if (t >= 300) { imp.mad = false; imp.row = 0; set('tired'); } return true;
+      default: return false;
+    }
+  },
+};

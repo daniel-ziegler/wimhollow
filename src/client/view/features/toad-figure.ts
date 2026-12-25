@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TOAD, type ToadAct } from '../../../rules/features/toad';
 import { Batch, HIDDEN, inkFlash, inkGhost, inkHalo, PERSON, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
+import { cracks, fallen, lids } from './toad-fall';
 import { bare, boulder, join, leaf, part, put } from '../shapes';
 
 const { plums, corals, teals, golds, woods, leaves, stones } = COLORS;
@@ -37,7 +38,7 @@ function shift(shape: THREE.BufferGeometry, to: THREE.Vector3, turn: THREE.Quate
 const SPINE = new THREE.CatmullRomCurve3([[0, 0.92, 0.1], [0, 1.4, -0.32], [0.03, 1.98, -0.62], [0.09, 2.5, -0.86], [0.2, 2.86, -1.2], [0.34, 2.84, -1.56], [0.4, 2.58, -1.66]].map(p => v(p as unknown as P)));
 const TURNS = 4.1;
 /** A point on the shell: t goes from the brim to the tip, a around it, starting on top. */
-function onShell(t: number, a: number, out = 0): { at: THREE.Vector3; facing: THREE.Vector3 } {
+export function onShell(t: number, a: number, out = 0): { at: THREE.Vector3; facing: THREE.Vector3 } {
   const mid = SPINE.getPoint(t), along = SPINE.getTangent(t), side = new THREE.Vector3(1, 0, 0).addScaledVector(along, -along.x).normalize(), up = new THREE.Vector3().crossVectors(side, along).negate();
   const facing = side.multiplyScalar(Math.sin(a)).addScaledVector(up, -Math.cos(a));
   const coil = (((t * TURNS * (1.25 - t * 0.25) - a / 6.2832) % 1) + 1) % 1; // where it is between two grooves
@@ -181,6 +182,9 @@ const fit = (age: number, { lands, lasts }: { lands: number; lasts: number }, bl
 
 export class ToadFigure {
   readonly group = new THREE.Group();
+  /** All of it, which sinks into the ground after it is beaten. */
+  private readonly whole = new THREE.Group();
+  private readonly cracks = cracks(); private readonly lids = lids();
   private readonly tilt = new THREE.Group(); // everything that leans with the body
   private readonly shell = new THREE.Group(); private readonly jaw = new THREE.Group(); private readonly staff = new THREE.Group();
   private readonly claw = new THREE.Group(); private readonly finger = new THREE.Group(); private readonly flame = new THREE.Group();
@@ -206,8 +210,9 @@ export class ToadFigure {
     this.jaw.position.set(...JAW); this.staff.position.set(...STAFF_ARM); this.claw.position.set(...CLAW_ARM); this.finger.position.set(...PINCH); this.flame.position.set(...FLAME);
     this.staff.add(this.flame); this.claw.add(this.finger);
     this.tilt.add(this.shell, this.jaw, this.staff, this.claw);
-    s.legs.forEach((shape, i) => { const l = new THREE.Group(), { hip } = LEGS[i % 3]!; l.position.set(hip[0] * (i < 3 ? -1 : 1), hip[1], hip[2]); add(l, shape); this.legs.push(l); this.group.add(l); });
-    this.group.add(this.tilt);
+    s.legs.forEach((shape, i) => { const l = new THREE.Group(), { hip } = LEGS[i % 3]!; l.position.set(hip[0] * (i < 3 ? -1 : 1), hip[1], hip[2]); add(l, shape); this.legs.push(l); this.whole.add(l); });
+    this.shell.add(this.cracks.group); this.tilt.add(this.lids);
+    this.whole.add(this.tilt); this.group.add(this.whole);
     this.lies = s.lies;
     this.body.push(this.jaw, this.staff, this.claw, ...this.legs, ...this.tilt.children.filter(c => ![this.shell, this.jaw, this.staff, this.claw].includes(c as THREE.Group)));
   }
@@ -236,8 +241,9 @@ export class ToadFigure {
     const { time, going, jolt } = this, breath = Math.sin(time * 1.9), haul = Math.sin(this.stride), step = Math.max(0, Math.cos(this.stride)) * going;
     // Standing, it hangs on its staff. Walking, it plants the staff ahead and hauls itself after it.
     let y = 0.12 + breath * 0.025 + Math.max(0, haul) * 0.16 * going, pitch = -0.2 + haul * 0.07 * going, roll = 0.09 + haul * 0.05 * going, turn = 0;
-    let staffX = -step * 0.35, staffZ = 0, staffY = 0, clawX = 0.12 + breath * 0.04 + haul * 0.12 * going, clawY = 0, clawZ = 0, open = 0.12 + Math.max(0, Math.sin(time * 1.1)) * 0.16, jawX = Math.max(0, breath) * 0.02, fire = 1, scatter = 0;
+    let staffX = -step * 0.35, slump = 0, squash = 0, staffZ = 0, staffY = 0, clawX = 0.12 + breath * 0.04 + haul * 0.12 * going, clawY = 0, clawZ = 0, open = 0.12 + Math.max(0, Math.sin(time * 1.1)) * 0.16, jawX = Math.max(0, breath) * 0.02, fire = 1, scatter = 0;
 
+    const beaten = act === 'beaten', fall = fallen(beaten ? age : 0);
     if (act === 'smash') {
       age = fit(age, TOAD.smash, 1, 1.95);
       const up = over(age, 0, 0.55), down = over(age, 0.95, 1.05), back = over(age, 1.45, 1.95), high = up * (1 - down);
@@ -267,9 +273,14 @@ export class ToadFigure {
       const up = over(age, 0, 0.5), throwIt = over(age, 0.95, 1.08), back = over(age, 1.35, 1.85), high = up * (1 - back);
       y -= high * 0.2; roll -= high * 0.16; pitch += -high * 0.12 + throwIt * (1 - back) * 0.22; staffY = high * 0.42; staffX += -high * 0.3 + throwIt * (1 - back) * 0.85; staffZ = high * 0.06;
       jawX += high * (1 - throwIt) * 0.16 + throwIt * (1 - back) * 0.34; fire = (1 + over(age, 0, 0.95) * 1.6) * (1 - throwIt) + back; clawX -= high * 0.35;
-    } else if (act === 'dizzy' || act === 'beaten') {
+    } else if (act === 'beaten') {
+      // It rears up as the shell cracks, staggers, and drops straight down onto its belly, where it lets go of everything.
+      const { sways, limp, spread } = fall, rears = over(age, 0, 0.22) * (1 - over(age, 0.5, 1.2));
+      y = fall.y; pitch = lerp(-0.2 - rears * 0.14, 0.02, spread); roll = lerp(roll, sways * 0.09, over(age, 0, 0.3)); staffZ = limp * 1.3 + rears * 0.2; staffY = limp * 0.12; clawX = lerp(clawX - rears * 0.7, 0.1, limp); clawY = limp * 0.6; jawX += rears * 0.3 + limp * 0.1; fire = Math.max(0.01, 1 - over(age, 0.1, 0.9)); open = lerp(0.5, 0.25, limp);
+      slump = fall.slump; squash = fall.squash;
+    } else if (act === 'dizzy') {
       // The staff slips, and it drops flat on its face.
-      const down = over(age, 0, 0.32), back = act === 'dizzy' ? over(age, 2.5, 3) : 0, flat = down * (1 - back);
+      const down = over(age, 0, 0.32), back = over(age, 2.5, 3), flat = down * (1 - back);
       y -= flat * 0.42; pitch += flat * 0.2; roll = lerp(roll, -0.12 + Math.sin(time * 5) * 0.03, flat); staffZ = flat * 1.15; staffY = flat * 0.2; clawX = lerp(clawX, 0.05, flat); clawY = flat * 0.75; jawX += flat * 0.22; fire = 1 - flat * 0.6; scatter = flat; open = lerp(open, 0.45, flat);
     } else if (act === 'rise') {
       // It throws itself up out of the shell, rears with its claw and its staff in the air, and roars.
@@ -293,21 +304,27 @@ export class ToadFigure {
     // Nothing of it shows until the shell has lifted off the ground.
     for (const part of this.body) { part.visible = out > 0.12; part.scale.setScalar(Math.max(0.04, out)); }
     // It isn't an enemy yet, so it isn't lit up as one.
-    for (const m of this.red) m.visible = out > 0.5;
+    for (const m of this.red) m.visible = out > 0.5 && !beaten;
     y -= jolt * 0.07; pitch -= jolt * 0.17;
-    const swell = inside * breath * 0.03; this.tilt.scale.set(1 + jolt * 0.05 - swell * 0.5, 1 - jolt * 0.09 + swell, 1 + jolt * 0.05 - swell * 0.5);
+    const swell = inside * breath * 0.03; this.tilt.scale.set(1 + jolt * 0.05 - swell * 0.5 + squash * 0.5, 1 - jolt * 0.09 + swell - squash, 1 + jolt * 0.05 - swell * 0.5 + squash * 0.5);
     this.tilt.position.y = y; this.tilt.position.z = inside * LIES.z; this.tilt.rotation.set(pitch, turn, roll, 'YXZ');
     this.staff.position.set(STAFF_ARM[0], STAFF_ARM[1] + staffY, STAFF_ARM[2]);
     // The staff stays upright while the body leans, because it is what holds the body up.
     this.staff.rotation.set(staffX - pitch, 0, staffZ - roll);
     if (act === 'walk' || act === 'wait') this.staff.position.y -= y + STAFF_ARM[0] * Math.sin(roll) - step * 0.14;
     this.claw.rotation.set(clawX, clawY, clawZ, 'YXZ'); this.finger.rotation.y = open; this.jaw.rotation.x = jawX;
-    this.shell.rotation.set(jolt * 0.14 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
+    this.shell.rotation.set(slump * 0.1 + jolt * 0.14 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
     this.fire = fire * out;
+    this.cracks.open(beaten ? fall.open : 0); this.lids.visible = beaten && fall.shut;
+    this.whole.position.y = beaten ? -fall.sunk : 0;
     this.legs.forEach((l, i) => {
       const s = i < 3 ? -1 : 1, phase = this.stride * 1.6 + i * 2.1, out = act === 'smash' || act === 'dizzy' || act === 'dash' ? 0.04 : 0;
       l.rotation.set(Math.sin(phase) * 0.28 * going, 0, s * (Math.max(0, Math.cos(phase)) * 0.26 * going + out + scatter * (0.34 + Math.sin(time * 14 + i * 2) * 0.1)));
       l.position.y = LEGS[i % 3]!.hip[1] - scatter * 0.25 + Math.max(0, y - 0.15) * 0.75;
+      if (!beaten) return;
+      // The feet stay where they are while the body comes down between them. The thump throws the legs up, and they plop down one by one.
+      const { hip } = LEGS[i % 3]!, high = Math.max(0.27, hip[1] + y - 0.12), wide = 1 + fall.spread * 0.42;
+      l.position.y = high; l.scale.set(wide, high / hip[1], wide); l.rotation.set(0, s * fall.spread * [-0.3, 0, 0.22][i % 3]!, s * fall.kicks[i]!);
     });
   }
 }

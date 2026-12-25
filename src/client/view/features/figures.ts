@@ -2,6 +2,7 @@
 import type * as THREE from 'three';
 import type { ImpKind } from '../../../rules/features/kinds';
 import type { SeenImp } from '../../fight';
+import { BellstiltFigure } from './bellstilt-figure';
 import { CubFigure } from './cub';
 import { HiveFigure } from './hive-figure';
 import { ImpFigure } from './imp';
@@ -23,4 +24,5 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; tall: number; s
   hive: { make: () => new HiveFigure(), tall: 1.75, lane: false, fluff: [0xe9ad3e, 0xf2be55, 0xf5a51f, 0xffeb94] },
   totter: { make: () => new TotterFigure(), tall: 2.3, size: sizeOfTotter, lane: slamStrip, fluff: [0x4c9d90, 0xdfaa50, 0xd66f5e, 0xf3dcc0] },
   whirl: { make: () => new WhirlFigure(), tall: 1.15, lane: false, fluff: [0xe8a868, 0xf7d9a4, 0xc9834e, 0xfff3c0] },
+  bellstilt: { make: () => new BellstiltFigure(), tall: 3.3, lane: false, fluff: [0x8fd0ec, 0x4f9ccb, 0xe4f6fb, 0xa45fdc] },
 };

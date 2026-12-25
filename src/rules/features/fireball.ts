@@ -46,7 +46,7 @@ function fly(adventure: Adventure, ball: Ball, far: number): boolean {
   // In small pieces, so that it can't pass through a thin wall or a small enemy.
   for (let parts = Math.ceil(far / 0.2), i = 0; i < parts; i++) {
     const long = Math.min(far / parts, ball.left), x = ball.x + Math.sin(ball.way) * long, z = ball.z + Math.cos(ball.way) * long;
-    if (!adventure.land.isFree(x, z, 0.12)) { burst(adventure, ball, null); return false; }
+    if (adventure.land.stopsShot(x, z, 0.12)) { burst(adventure, ball, null); return false; }
     ball.x = x; ball.z = z; ball.left -= long;
     const first = touched(adventure, ball, FIREBALL.radius);
     if (first || ball.left <= 0.001) { burst(adventure, ball, first); return false; }

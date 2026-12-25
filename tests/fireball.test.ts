@@ -7,12 +7,13 @@ import { FIREBALL, type FireballNews } from '../src/rules/features/fireball';
 import { IMP_KINDS } from '../src/rules/features/kinds';
 import { hitToad, TOAD, toadOf, wakeToad } from '../src/rules/features/toad';
 import { LANDS } from '../src/rules/lands';
+import type { Scenery, WorldMap } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
-function start() {
-  const world = new World(OPEN), heard: FireballNews[] = [], hurts: unknown[] = [], skip = () => {};
+function start(map: WorldMap = OPEN) {
+  const world = new World(map), heard: FireballNews[] = [], hurts: unknown[] = [], skip = () => {};
   let now = 1e12;
   const adventure = new Adventure(world, NEW_ADVENTURE, {
     now: () => now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
@@ -54,6 +55,20 @@ describe('the fireball', () => {
     cast(); step(30);
     expect(news('burst')[1]!.z).toBeLessThan(spot.z);
     expect(news('burst')[1]!.z).toBeGreaterThan(z + 1.5);
+  });
+  it('flies over ponds, bushes and small stones, and only trunks and large rocks stop it', () => {
+    const stops = (thing: Partial<Scenery> | 'pond') => {
+      const pond = thing === 'pond', { x, z } = OPEN.spawn, map: WorldMap = { ...OPEN,
+        tiles: OPEN.tiles.map((t, i) => (pond && Math.abs(Math.floor(i / OPEN.size) - z - 4) < 2 ? 'water' as const : t)),
+        scenery: pond ? [] : [{ id: 1, kind: 'rock', x, z: z + 4, radius: 0.5, size: 1, ...thing }] };
+      const { adventure, ada, step, cast, news } = start(map);
+      adventure.give(ada, { fire_pendant: 1 }); cast(); step(30);
+      return news('burst')[0]!.z < z + 4;
+    };
+    expect(stops('pond')).toBe(false);
+    for (const kind of ['bush', 'mushroom', 'odd', 'vine', 'well'] as const) expect(stops({ kind }), kind).toBe(false);
+    expect(stops({ kind: 'rock', radius: 0.38 })).toBe(false);
+    for (const kind of ['oak', 'pine', 'hollowtree', 'rock'] as const) expect(stops({ kind }), kind).toBe(true);
   });
   it('hurts the enemy it hits most and those around it less, but no people', () => {
     const { world, adventure, ada, x, z, step, cast, hurts } = start(), { hp } = IMP_KINDS.imp;
