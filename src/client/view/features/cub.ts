@@ -183,7 +183,7 @@ export class CubFigure {
         swing = go * mix(0.5, 0.85, run);
         // Running, it bounds: up from the back paws, down on the front ones.
         y = Math.max(0, Math.sin(this.stride)) * 0.1 * run + (1 - go) * Math.sin(time * 2.6) * 0.006; pitch = Math.cos(this.stride) * 0.16 * run;
-        nod = -pitch * 0.7 + 0.12 * run + Math.sin(this.stride * 2) * 0.04 * go * (1 - run); look = (1 - go) * Math.sin(time * 0.8) * 0.45; flare = 0.06 * run; lash = mix(0.35, 0.6, run); if (state === 'rush') { lash = 1.1; flare = 0.14; mood = 'fierce'; }
+        nod = -pitch * 0.7 + 0.12 * run + Math.sin(this.stride * 2) * 0.04 * go * (1 - run); look = (1 - go) * Math.sin(time * 0.8) * 0.45; flare = 0.06 * run; lash = mix(0.35, 0.6, run); if (state === 'rush' || (imp.mad && state === 'chase')) { lash = 1.1; flare = 0.14; mood = 'fierce'; }
         break;
       }
       case 'wind': {
@@ -199,7 +199,7 @@ export class CubFigure {
       // Ready to jump: chest on the ground, back end up, eyes on you. It sways slowly from paw to paw.
       case 'lurk': { const e = back(clamp(imp.t / 260)); y = -0.07 * e; pitch = 0.3 * e; nod = -0.34 * e; turn = Math.sin(time * 2.4) * 0.07 * e; roll = Math.sin(time * 2.4) * 0.05 * e; flare = 0.1 * e + Math.sin(time * 5) * 0.02; lash = 0.75; mood = 'fierce'; break; }
       // Your back is turned! Lower still, and a fast wiggle.
-      case 'peek': { const e = clamp(imp.t / 120); y = -0.07 - 0.02 * e; pitch = 0.3 + 0.06 * e; nod = -0.34 - 0.06 * e; turn = Math.sin(t * 42) * 0.15 * e; flare = 0.1 + 0.12 * e; lash = 1.1; mood = 'fierce'; break; }
+      case 'peek': { const e = clamp(imp.t / 120); y = -0.07 - 0.02 * e; pitch = 0.3 + 0.06 * e; nod = -0.34 - 0.06 * e; turn = Math.sin(t * 42) * 0.15 * e; flare = 0.1 + 0.12 * e; lash = 1.1; mood = 'fierce'; if (imp.mad) hot = 0.35 * e * (0.5 + 0.5 * Math.sin(t * 30)); break; }
       // Up on its back paws, and one front paw comes round.
       case 'slash': { const e = clamp(imp.t / (AMBUSH.swipe * 0.7)), hit = smooth(clamp((imp.t - AMBUSH.swipe * 0.7) / 110)), rest = clamp((imp.t - 320) / 100); y = 0.16 * Math.sin(Math.PI * clamp(imp.t / 330)); pitch = -0.55 * e * (1 - hit) + 0.12 * hit * (1 - rest); turn = mix(0.5 * e, -0.55, hit) * (1 - rest); nod = -pitch * 0.7; air = 0.75 * (1 - rest) * e; reach = 0.35; paw = mix(e, -0.4, hit) * (1 - rest); flare = 0.2; mood = 'fierce'; break; }
       case 'hurt': { const q = clamp(sinceHit < 0.5 ? sinceHit / 0.42 : imp.t / CUB.hurt), e = 1 - smooth(q); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 0.14; pitch = -0.4 * e; nod = -0.25 * e; air = e; reach = 0.4 * e; flare = 0.2 * e; break; }
