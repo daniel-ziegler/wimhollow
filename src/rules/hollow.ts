@@ -16,7 +16,7 @@ const COS = 0.7431, SIN = 0.6691; // the camera is turned by 42 degrees
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 /** In each of these, `at` is the middle of the Hollow: `wild.hollowAt` of a land that has one. */
 export const spotAt = (at: Spot, right: number, up: number): Spot => ({ x: at.x + right * COS - up * SIN, z: at.z - right * SIN - up * COS });
-const seenFrom = (at: Spot, x: number, z: number): Seen => { const dx = x - at.x, dz = z - at.z; return [dx * COS - dz * SIN, -dx * SIN - dz * COS]; };
+export const seenFrom = (at: Spot, x: number, z: number): Seen => { const dx = x - at.x, dz = z - at.z; return [dx * COS - dz * SIN, -dx * SIN - dz * COS]; };
 /** The same ragged edges wherever the Hollow is. */
 const rough = (at: Spot, x: number, z: number, fine: number, salt: number) => noise((x - (at.x - NEAR.x)) * fine, (z - (at.z - NEAR.z)) * fine, salt) - 0.5;
 
@@ -65,9 +65,9 @@ export function along(middle: Spot, points: typeof VINE, t: number): [x: number,
 
 /** The arch that people have to duck under, which runs from side to side as you see it, and the one they walk under upright. */
 const LOW_ARCH = { right: 0.3, up: 3.8, wide: 3.4 }, TALL_ARCH = { right: -11.2, up: 6.3, wide: 5 };
-/** The ground under both arches is worn bare, which shows that people can go through. */
-function worn(at: Spot) {
-  const arches = [LOW_ARCH, TALL_ARCH].map(({ right, up, wide }) => ({ ...spotAt(at, right, up), wide }));
+/** The ground under these arches is worn bare, which shows that people can go through. */
+export function worn(at: Spot, under = [LOW_ARCH, TALL_ARCH]) {
+  const arches = under.map(({ right, up, wide }) => ({ ...spotAt(at, right, up), wide }));
   return (x: number, z: number): number => {
     const ragged = rough(at, x, z, 1.3, 931) * 0.5;
     return Math.min(1, Math.max(0, ...arches.map(a => {
@@ -85,7 +85,7 @@ export function ducking(at: Spot, x: number, z: number): number {
 // ---- what stands here ----
 /** The strange plants, by the number that `look` gives them. */
 export const ODD = ['lullcoil', 'gulpbell', 'moonreed', 'pipes', 'starmaw'] as const;
-const ODD_RADIUS = [0.3, 0.6, 0.4, 0.6, 0.7] as const;
+export const ODD_RADIUS = [0.3, 0.6, 0.4, 0.6, 0.7] as const;
 const ODD_SPOTS: readonly (readonly [look: number, right: number, up: number, size: number])[] = [
   [0, -14, -2.5, 1.1], [0, 5.5, 13, 0.9], [1, 2.6, -0.6, 1.2], [2, -3.2, -0.9, 1.05], [2, -9, 13.5, 0.9], [3, 8.4, -1, 1.05], [4, 3.2, -4.6, 0.95], [4, -13.5, -12.5, 0.85],
 ];
@@ -97,6 +97,17 @@ export const FAMILIES: readonly (readonly [right: number, up: number, count: num
 const TREES: readonly (readonly [right: number, up: number, look: number, size: number])[] = [
   [-18.4, 3, 3, 1.15], [-14.2, 12.4, 1, 1.25], [-7, 10.6, 6, 1.2], [-1.4, 9.8, 4, 1.1], [7.4, 10.8, 8, 1.2], [13.2, 10.6, 7, 1.2], [18.2, 3.8, 5, 1.1], [-17.6, -4.6, 2, 1.15], [4.8, -13.6, 7, 0.95], [-11.6, -15, 5, 1],
 ];
+
+/** Where the vine is too low to walk under: the middles of circles along it. */
+export function* lowParts(at: Spot, points: typeof VINE, wide: number): Generator<Spot> {
+  let last: readonly [number, number] = [0, 0];
+  for (let i = 0; i <= 600; i++) {
+    const [x, y, z] = along(at, points, i / 600);
+    if (y < -0.3 || y - wide > HEADROOM || length(x - last[0], z - last[1]) < wide) continue;
+    last = [x, z];
+    yield { x, z };
+  }
+}
 
 /** Numbers from here on belong to the Hollow. */
 export const HOLLOW_FIRST = 100_000;
@@ -114,16 +125,8 @@ function furnish(at: Spot, path: Wild['path']): Scenery[] {
   };
   const room = (x: number, z: number, need: number) => found.every(s => length(s.x - x, s.z - z) > s.radius + need);
 
-  // Circles along the vine wherever it is too low to walk under.
-  for (const [points, wide] of [[VINE, VINE_WIDE], [SHOOT, 0.2]] as const) {
-    let last: readonly [number, number] = [0, 0];
-    for (let i = 0; i <= 600; i++) {
-      const [x, y, z] = along(at, points, i / 600);
-      if (y < -0.3 || y - wide > HEADROOM || length(x - last[0], z - last[1]) < wide) continue;
-      last = [x, z];
-      found.push({ id: FIRST + found.length, kind: 'vine', x, z, radius: wide + 0.05, size: 1, look: 0 });
-    }
-  }
+  for (const [points, wide] of [[VINE, VINE_WIDE], [SHOOT, 0.2]] as const)
+    for (const { x, z } of lowParts(at, points, wide)) found.push({ id: FIRST + found.length, kind: 'vine', x, z, radius: wide + 0.05, size: 1, look: 0 });
   for (const [look, r, u, size] of ODD_SPOTS) add('odd', r, u, ODD_RADIUS[look]! * size, size, look);
   for (const [r, u, wide] of MUSHROOMS) add('mushroom', r, u, wide * 0.3, wide);
   for (const [r, u, count, size] of FAMILIES) for (let i = 0; i < count; i++) {
@@ -159,16 +162,16 @@ export const TREE_LOOKS = 16;
 function hiddenBy(at: Spot, s: Scenery, x: number, z: number) { const [r, u] = seenFrom(at, x, z), [right, up] = seenFrom(at, s.x, s.z); return Math.abs(r - right) < 2.8 && up > u && up - u < 8; }
 
 /** Where glowcaps grow: beside the mushroom families, on the side that you look from. */
-export function glowcapSpots(at: Spot, isFree: (x: number, z: number) => boolean): Spot[] {
+export function glowcapSpots(at: Spot, isFree: (x: number, z: number) => boolean, families = FAMILIES): Spot[] {
   const found: Spot[] = [];
-  for (const [r, u] of FAMILIES) for (const [dr, du] of [[-0.9, -1.5], [1.1, -1.3], [0.1, -1.9], [1.7, -0.4], [-1.8, -0.3]] as const) {
+  for (const [r, u] of families) for (const [dr, du] of [[-0.9, -1.5], [1.1, -1.3], [0.1, -1.9], [1.7, -0.4], [-1.8, -0.3]] as const) {
     const spot = spotAt(at, r + dr, u + du);
     if (found.filter(f => length(f.x - spot.x, f.z - spot.z) < 4).length < 2 && isFree(spot.x, spot.z)) found.push(spot);
   }
   return found;
 }
 
-const GREEN_TOP = 6; // oaks end this far below the Hollow, or their green tops would stand in the purple
+export const GREEN_TOP = 6; // oaks end this far below the Hollow, or their green tops would stand in the purple
 /** The same forest with the Hollow in it. */
 export function withHollow(forest: WorldMap, at: Spot): WorldMap {
   const { size, spawn } = forest, old = forest.wild!, chunks = size / CHUNK, inside = furnish(at, old.path);

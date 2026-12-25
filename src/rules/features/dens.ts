@@ -15,7 +15,7 @@ interface Spot { x: number; z: number }
 /** Distances are in tiles, times in milliseconds. */
 export const DENS = {
   /** From one home to the next in the forest and in the Hollow. */
-  apart: 12.5, inHollow: 8.5,
+  apart: 16.5, inHollow: 14,
   /** No home is closer to the start, to the ruin, to the way to the fence gardens, to the boss or to the chest in the Hollow. */
   start: 9, ruin: 8, grove: 3, boss: 10, chest: 6,
   /** Only where there is less mist than this. */
@@ -31,7 +31,7 @@ export const DENS = {
   /** They come when someone is this near, before anyone can see it, and go when nobody is. */
   wakes: 36, sleeps: 46,
   /** Once some were beaten, the home is full again after `back`, up to `strays` from the old spot, and never closer to anyone than `people`. */
-  back: 60_000, strays: 5, people: 10,
+  back: 180_000, strays: 5, people: 10,
   /** How far those who live together are from the middle. */
   beside: 1.4,
 } as const;

@@ -6,7 +6,7 @@ import { AT_TABLET, fromRuin, GATE, hasRoom, ruin, ruinOf, SPOTS, TABLET } from 
 import { LANDS } from '../src/rules/lands';
 import { World } from '../src/rules/world';
 
-const lands = ['forest-3', 'forest-4', 'forest-5'] as const;
+const lands = ['forest-3', 'forest-4', 'forest-5', 'forest-6'] as const;
 function open(land: keyof typeof LANDS, before?: (adventure: Adventure) => void) {
   const skip = () => {}, notes = new Map<string, unknown>(), world = new World(LANDS[land]());
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key: string, value: unknown) => { notes.set(key, value); } }, tell: skip }, true);
