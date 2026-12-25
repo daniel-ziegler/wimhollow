@@ -25,6 +25,8 @@ export class View {
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
   readonly things = new ThingsView();
+  /** Ground that features add, painted like the land. */
+  readonly earth: THREE.Mesh[] = [];
   private readonly people: PeopleView;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
@@ -73,7 +75,11 @@ export class View {
     lightFrom(this.forest?.sunMap ?? null);
     this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
+    this.paintEarth();
   }
+
+  /** Call when `earth` or the land changed. */
+  paintEarth() { if (this.forest) for (const mesh of this.earth) mesh.material = this.forest.groundPaint; }
 
   /** 1 is as sharp as the game goes. Lower draws fewer points, which is faster. */
   sharpen(sharpness: number) { this.sharpness = sharpness; this.resize(); }

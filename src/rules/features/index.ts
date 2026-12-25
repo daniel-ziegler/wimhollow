@@ -14,12 +14,13 @@ import { hollow } from './hollow';
 import { honey } from './honey';
 import { plants } from './plants';
 import { puzzle } from './puzzle';
+import { ruin } from './ruin';
 import { storage } from './storage';
 import { testing } from './testing';
 import { toad } from './toad';
 import { waves } from './waves';
 
 export type { Feature } from './feature';
-export const FEATURES = { puzzle, cairns, chest, gear, gathering, plants, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, bag, toad, testing } as const satisfies Record<string, Feature>;
+export const FEATURES = { puzzle, cairns, ruin, chest, gear, gathering, plants, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, bag, toad, testing } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);

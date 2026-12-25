@@ -18,6 +18,8 @@ export interface ThingShape {
 export interface Scene {
   /** Add your meshes to it. */
   readonly group: THREE.Group;
+  /** Ground of your own, such as a mound. It gets the paint of the land, so that no edge shows. Add it to the group too. */
+  readonly earth?: THREE.Mesh;
   /** How far to move the whole picture right now, in tiles. For a small kick when a hit lands. */
   readonly nudge?: { x: number; z: number };
   /** You arrived, or came back after losing the connection. Forget what you knew. */
