@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { BACK_AFTER_MS } from '../src/rules/features/gathering';
+import { toGrove } from '../src/rules/features/grove';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -33,17 +34,19 @@ function join(name: string) {
 function joinBeside(name: string, { x, z }: { x: number; z: number }) {
   join(name).hangUp();
   db.run('UPDATE players SET x = ?, z = ? WHERE name = ?', x + 0.6, z, name);
+  // The way there is open.
+  db.run(`UPDATE adventure_things SET state = '{"board":"' || json_extract(state, '$.board') || '","fence":"","solved":true}' WHERE kind = 'garden'`);
   start();
   return join(name);
 }
 
 describe('gem seeds', () => {
-  it('lie around the first chest, on open grass and out of the gardens', () => {
+  it('lie around the first chest and along the path to it, on open grass and out of the gardens', () => {
     const ada = join('Ada'), seeds = ada.lying('gem_seed'), chest = ada.things.find(t => t.kind === 'chest')!, map = LANDS['forest-1']();
     expect(seeds.length).toBeGreaterThanOrEqual(8);
-    expect(seeds.filter(s => Math.hypot(s.x - chest.x, s.z - chest.z) < 4).length).toBeGreaterThanOrEqual(3);
+    expect(seeds.filter(s => Math.hypot(s.x - chest.x, s.z - chest.z) < 7).length).toBeGreaterThanOrEqual(3);
     for (const s of seeds) {
-      expect(Math.hypot(s.x - chest.x, s.z - chest.z)).toBeLessThan(9);
+      expect(toGrove(s)).toBeLessThan(-0.5);
       expect(map.tiles[Math.floor(s.z) * map.size + Math.floor(s.x)]).toBe('grass');
       for (const t of map.scenery) expect(Math.hypot(t.x - s.x, t.z - s.z)).toBeGreaterThan(t.radius + 0.5);
       for (const g of ada.things.filter(t => t.kind === 'garden')) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(reachOf(GARDENS.find(({ id }) => id === g.state.board)!) + 0.5);
