@@ -227,7 +227,7 @@ function live(game: Game): Scene {
           for (const [mesh, size] of [[sweep, grown], [sweepFull, radius * coming], [sweepEdge, grown]] as const) { mesh.visible = coming > 0.05; mesh.position.set(at.x, 0.06, at.z); mesh.rotation.y = at.facing; mesh.scale.setScalar(size); }
         }
         fire.hold(toad.flameAt(staffAt), seconds, STAFF * toad.fire);
-        if (act === 'fire' && age < 1 && Math.random() < seconds * 26) { const p = toad.flameAt(new THREE.Vector3()), a = Math.random() * 6.28; bits.push({ kind: 'ember', x: p.x + Math.sin(a) * 0.7, y: p.y, z: p.z + Math.cos(a) * 0.7, dx: -Math.sin(a) * 1.8, dy: 1.6, dz: -Math.cos(a) * 1.8, age: 0, life: 0.38, size: 0.8 }); }
+        if (act === 'fire' && age < TOAD.fire.lands + 0.3 && Math.random() < seconds * 26) { const p = toad.flameAt(new THREE.Vector3()), a = Math.random() * 6.28; bits.push({ kind: 'ember', x: p.x + Math.sin(a) * 0.7, y: p.y, z: p.z + Math.cos(a) * 0.7, dx: -Math.sin(a) * 1.8, dy: 1.6, dz: -Math.cos(a) * 1.8, age: 0, life: 0.38, size: 0.8 }); }
       }
 
       for (const [id, ball] of balls) {

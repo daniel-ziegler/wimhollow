@@ -35,15 +35,15 @@ export const TOAD = {
   /** What a smash sends out along the ground, all around, from the edge of its circle until it is `reach` from the middle. It hurts as it passes. */
   shock: { speed: 5.5, reach: 4.9, damage: 11 },
   /** A wide sweep in front of it, for whoever stays close. `arc` is to each side. */
-  slash: { aims: 0.3, lands: 0.5, lasts: 1, radius: 3.5, arc: 1.3, damage: 11 },
+  slash: { aims: 0.4, lands: 0.7, lasts: 1.2, radius: 3.5, arc: 1.3, damage: 11 },
   /** It crouches until `aims`, rushes at you until it is `near` or `lasts` is over, and goes straight on to `double`.
    * It waits `again` before the next one. */
   dash: { aims: 0.35, lasts: 1, speed: 10.5, near: 2.2, again: 14 },
   /** Two sweeps, one after the other, with a step toward you before each. They reach as far as `slash`. Only the last one knocks you back. */
-  double: { lands: [0.35, 0.75], locks: 0.15, lasts: 1.25, step: 0.5, damage: 11 },
+  double: { lands: [0.5, 0.95], locks: 0.2, lasts: 1.45, step: 0.5, damage: 11 },
   /** One ball at first, and three when it is down to half its health. It explodes where you stood, or on whoever it hits first.
    * `damage` is for a direct hit, and `near` for whoever else is within `blast` of the explosion. */
-  fire: { aims: 0.4, lands: 0.7, lasts: 1.35, speed: 11.5, radius: 0.75, range: 12, spread: 0.7, damage: 22, near: 11, blast: 2.24 },
+  fire: { aims: 0.45, lands: 0.95, lasts: 1.6, speed: 11.5, radius: 0.75, range: 12, spread: 0.7, damage: 22, near: 11, blast: 2.24 },
   /** The ground a fireball leaves burning. Standing in it hurts, again and again, once you haven't been hurt for `every`. */
   burn: { lasts: 4, radius: 1.89, damage: 11, every: 1 },
   /** Small fireballs out of the staff, `balls` at once `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
@@ -64,7 +64,12 @@ export const TOAD = {
   /** When it was only called to a place, it goes away after this long without anyone near. */
   leaves: 20,
   /** How long it is stunned, with `stunnedArmor`. */
-  dizzy: 3, rest: [0.4, 0.85],
+  dizzy: 3,
+  /** How often it attacks. 1 has only the short `rest` between attacks, 0.6 is 40% less and 0.5 is half as often. Only the pauses get longer, never an attack.
+   * It also makes the `again` of the dash and the rain longer, so that the mix of attacks stays the same. */
+  pace: 0.5,
+  /** The pause after an attack at a `pace` of 1. Below half its health it is `hurries` times as long. A long attack counts as `most` seconds when `pace` makes room after it. */
+  rest: { from: 0.4, to: 0.85, hurries: 0.6, most: 2 },
   /** Beaten, its shell cracks at once. It lies on the ground after `falls`, and is gone after `beaten`. */
   falls: 2.4, beaten: 6.2,
 } as const;
@@ -103,7 +108,7 @@ interface Shock { x: number; z: number; radius: number; /** Whoever the claw its
 interface Boss extends Body {
   health: number; act: ToadAct; age: number; rest: number; aim: { x: number; z: number }; target: number;
   /** Steps until it may do these again. */
-  rainAt: number; dashAt: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for. */ crowd: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: { x: number; z: number; until: number } | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
+  rainAt: number; dashAt: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for. */ crowd: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: { x: number; z: number; until: number } | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
 }
 /** The open ground that it lives on. */
 interface Home { readonly x: number; readonly z: number; readonly radius: number }
@@ -159,7 +164,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
   const crowd = Math.max(1, crowdAt(adventure, near));
-  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), crowd, health: TOAD.health * crowd, act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
+  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), crowd, health: TOAD.health * crowd, act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   fight.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
   addFoe(adventure, fight.foe);
@@ -219,7 +224,8 @@ function choose(adventure: Adventure, b: Boss, target: Player) {
   let roll = adventure.random() * can.reduce((sum, [, n]) => sum + n, 0);
   const act = can.find(([, n]) => (roll -= n) < 0)?.[0] ?? 'smash';
   b.last = act;
-  if (act === 'dash') b.dashAt = steps(TOAD.dash.again);
+  b.began = b.step;
+  if (act === 'dash') b.dashAt = steps(TOAD.dash.again / TOAD.pace);
   begin(b, act);
   b.target = target.id;
   b.aim = { x: b.x, z: b.z };
@@ -319,7 +325,12 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     face(b, way, 0.13);
     return;
   }
-  const done = () => { b.rest = steps(TOAD.rest[0] + (TOAD.rest[1] - TOAD.rest[0]) * adventure.random()) * (b.health * 2 < fullHealth(b) ? 0.6 : 1) | 0; begin(b, 'wait'); };
+  /** The attack is over, and it pauses. `spent` is how many seconds the attack took. */
+  const done = (spent = ((b.step - b.began) * STEP_MS) / 1000) => {
+    const { from, to, hurries, most } = TOAD.rest, short = (from + (to - from) * adventure.random()) * (b.health * 2 < fullHealth(b) ? hurries : 1), long = Math.min(spent, most);
+    b.rest = steps((long + short) / TOAD.pace - long);
+    begin(b, 'wait');
+  };
   if (b.act === 'beaten') {
     if (now < TOAD.beaten) return;
     fight.boss = null; adventure.land.bodies = [];
@@ -330,7 +341,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   if (b.act === 'dizzy') {
     if (now < TOAD.dizzy) return;
     b.stagger = 0;
-    done();
+    done(0);
     return;
   }
 
@@ -368,7 +379,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
       }
       fight.stood = new Map(people.map(p => [p.id, { x: p.x, z: p.z }]));
     }
-    if (now >= starts + pours + ends) { b.rainAt = steps(TOAD.rain.again); done(); }
+    if (now >= starts + pours + ends) { b.rainAt = steps(TOAD.rain.again / TOAD.pace); done(); }
     return;
   }
 
