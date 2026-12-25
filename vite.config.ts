@@ -16,7 +16,7 @@ const onePage: Plugin = {
       else if (name.endsWith('.css')) html = html.replace(tag, () => `<style>${file.source}</style>`);
       if (file !== page) delete bundle[name];
     }
-    page.source = html.replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="A version of the Wimhollow forest to try before it goes into the game. Walk through isometric 3D woods, fell trees, clear brush, and move sliders that change how the forest looks.">');
+    page.source = html.replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.">');
   },
 };
 const versionFile: Plugin = {

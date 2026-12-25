@@ -1,9 +1,12 @@
 // Runs one world for everyone connected to it. Knows about connections, but not which host it runs on:
 // host-cloudflare.ts supplies the sockets, the timer and the database.
 import { BEAT_MS, MAX_PLAYERS } from '../rules/config';
+import { Adventure } from '../rules/adventure';
+import type { Cleared } from '../rules/land';
 import type { WorldMap } from '../rules/map';
 import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
 import { World, type Player } from '../rules/world';
+import type { AdventureSave } from './adventure-save';
 import type { Save } from './save';
 import type { WildSave } from './wild-save';
 
@@ -39,12 +42,22 @@ const info = (p: Player): PlayerInfo => ({ id: p.id, name: p.name, look: p.look,
 export class Room {
   private readonly world: World;
   private readonly guests = new Set<Guest>();
+  private readonly adventure: Adventure | null;
   private lastStep: number;
   private lastBeat: number;
   private lastSave: number;
 
-  constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave) {
+  constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave,
+    extra?: { save: AdventureSave; testing: boolean; random: () => number }) {
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
+    this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
+      now, random: extra.random, keep: extra.save,
+      cleared: chunks => this.shareCleared(chunks),
+      tell: (message, to) => {
+        if (!to) { this.sendAll(message); return; }
+        for (const guest of this.guests) if (guest.player === to) this.send(guest, message);
+      },
+    }, extra.testing) : null;
     this.lastStep = this.lastBeat = this.lastSave = now();
   }
 
@@ -70,6 +83,7 @@ export class Room {
     const now = this.now();
     const moved = this.world.step(now - this.lastStep);
     this.lastStep = now;
+    this.adventure?.step();
     const beat = now - this.lastBeat >= BEAT_MS;
     if (beat) this.lastBeat = now;
 
@@ -140,13 +154,20 @@ export class Room {
       case 'clear': {
         const result = this.world.clear(player, message.x, message.z);
         if (typeof result === 'string') { this.send(guest, { t: 'refused', why: result }); break; }
-        this.wild?.clear(result);
-        this.sendAll({ t: 'cleared', chunks: result });
+        this.shareCleared(result);
         break;
       }
+      case 'use': case 'useItem': case 'ask':
+        this.adventure?.receive(player, message);
+        break;
       case 'here':
         break;
     }
+  }
+
+  private shareCleared(chunks: Cleared[]) {
+    this.wild?.clear(chunks);
+    this.sendAll({ t: 'cleared', chunks });
   }
 
   private welcome(guest: Guest, name: string) {
@@ -166,8 +187,10 @@ export class Room {
       t: 'welcome', you: player.id, tick: this.world.tick,
       players: [...this.world.players.values()].map(info), objects: [...land.objects.values()],
       ...(this.wild && { wild: { land: this.wild.land, felled: [...land.felled], cleared: [...land.cleared.values()] } }),
+      ...(this.adventure && { adventure: this.adventure.welcome(player) }),
     });
     this.sendAll({ t: 'joined', player: info(player) }, guest);
+    this.adventure?.joined(player);
   }
 
   private savePlace(guest: Guest) {
@@ -183,6 +206,7 @@ export class Room {
     if (!player) return;
     this.savePlace(guest);
     this.world.leave(player.id);
+    this.adventure?.left(player);
     this.sendAll({ t: 'left', id: player.id });
   }
 

@@ -11,7 +11,8 @@ export class Hud {
   private hintTimer = 0;
   private readonly buttons = new Map<Tool, HTMLButtonElement>();
 
-  constructor(private readonly wild: boolean) {
+  /** chopping: start with the Chop tool in hand. */
+  constructor(wild: boolean, private readonly chopping = wild) {
     for (const tool of [...(wild ? ['chop'] as const : []), ...OBJECT_KINDS, 'remove'] as const) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -23,7 +24,7 @@ export class Hud {
     this.choose(null);
   }
 
-  show(visible: boolean) { get('hud').hidden = !visible; if (visible) this.choose(this.wild ? 'chop' : null); }
+  show(visible: boolean) { get('hud').hidden = !visible; if (visible) this.choose(this.chopping ? 'chop' : null); }
 
   choose(tool: Tool) {
     this.tool = tool;

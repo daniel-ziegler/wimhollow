@@ -2,7 +2,8 @@
 // To move to another host, replace this file and index.ts.
 import { DurableObject } from 'cloudflare:workers';
 import { STEP_MS } from '../rules/config';
-import { isWorldName, LANDS, WORLDS } from '../rules/lands';
+import { ADVENTURES, isWorldName, LANDS, WORLDS } from '../rules/lands';
+import { AdventureSave } from './adventure-save';
 import type { Env } from './index';
 import { Room } from './room';
 import { Save, type Database, type Row } from './save';
@@ -23,7 +24,8 @@ export class WorldHost extends DurableObject<Env> {
     const name = ctx.id.name ?? 'main';
     if (!isWorldName(name)) throw new Error('No such world');
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    this.room = new Room(LANDS[wild?.land ?? WORLDS[name]](), new Save(db), () => Date.now(), wild);
+    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), testing: ADVENTURES[name].testing, random: Math.random };
+    this.room = new Room(LANDS[wild?.land ?? WORLDS[name]](), new Save(db), () => Date.now(), wild, adventure);
   }
 
   /** index.ts has already checked the pass. Nothing else can reach this. */

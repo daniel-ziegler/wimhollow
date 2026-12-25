@@ -24,6 +24,8 @@ From then on, merging to `main` updates the live game. Everyone reconnects by th
 
 **Forest test world.** Add `/?world=forest` to the address of the live game or a test copy. It uses the same code but a separate world and save, and the family's world doesn't change. `/?world=forest&alone` needs no code: it runs only in that browser and saves nothing. Its running time and requests come out of the same daily allowance.
 
+**Prototype test world.** `/?world=prototype` works the same way, with a third save. It has the features of the first playable loop, and test tools that hand out any item.
+
 ## What keeps strangers out
 
 - Anyone can open the page, but joining needs the family code. The server checks it, and without a code set, nobody gets in.

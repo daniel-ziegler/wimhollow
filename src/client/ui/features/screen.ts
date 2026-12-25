@@ -1,0 +1,44 @@
+import type { FeatureName } from '../../../rules/features';
+import type { ItemId } from '../../../rules/items';
+import type { Game } from '../../game';
+
+/** What a feature's screens can see and do. */
+export interface App {
+  /** What this browser knows: game.bag, game.recipes, game.land.things, game.position. Read it and never change it. */
+  readonly game: Game;
+  /** Sends your feature's own message to its rules on the server. */
+  ask(feature: FeatureName, ask: Record<string, unknown>): void;
+  /** Shows a short message. */
+  say(text: string): void;
+  /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
+  aim(item: ItemId | null): void;
+  readonly aimed: ItemId | null;
+}
+
+/** One feature's buttons and panels. Leave out what you don't need. */
+export interface Screen {
+  /** You arrived, or came back after losing the connection. Forget what you knew. */
+  welcome?(): void;
+  /** The bag, recipes or things changed. Also runs after welcome. */
+  changed?(): void;
+  /** Your rules file sent this with adventure.news(). */
+  news?(news: unknown): void;
+  /** Runs for every picture drawn. Keep it quick. */
+  frame?(now: number, elapsedMs: number): void;
+  /** A key was pressed. Return true if you used it. The letters W, A, S, D and E are taken. */
+  key?(code: string): boolean;
+  /** A tap on the ground, with no tool or item in hand. Return true if you used it, and it won't also mean "walk here". */
+  tap?(x: number, z: number): boolean;
+}
+/** Builds your elements once and adds them to #hud or #side. Your styles go in a .css file next to yours, imported there. */
+export type StartScreen = (app: App) => Screen;
+
+/** The column on the left where buttons and small panels go. */
+export function side(): HTMLElement {
+  const old = document.getElementById('side');
+  if (old) return old;
+  const made = document.createElement('div');
+  made.id = 'side';
+  document.getElementById('hud')!.append(made);
+  return made;
+}

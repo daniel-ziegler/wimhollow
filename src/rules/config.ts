@@ -7,6 +7,9 @@ export const PLAYER_RADIUS = 0.28; // tiles
 
 /** How far away (in tiles) you can place or remove things. */
 export const REACH = 5;
+/** How close you must be to use something. The server allows a little more, because it hears of your steps late. */
+export const USE_REACH = 2;
+export const USE_SLACK = 0.8;
 export const MAX_OBJECTS = 1500;
 
 /** A little above the 9 people expected, so a stuck connection never locks someone out. */

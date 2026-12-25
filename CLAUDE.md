@@ -17,6 +17,7 @@ Show an early version as soon as it runs, and go back and forth on that. The ful
 | Folder | What it does | May use |
 | --- | --- | --- |
 | `src/rules/` | The game itself: map, walking, objects, messages, `World` | Nothing else. No browser, Three.js, Cloudflare, clock or `Math.random` |
+| `src/rules/features/`, `client/view/features/`, `client/ui/features/` | One file for each feature of the prototype, see below | as their folder |
 | `src/server/` | Who gets in (`door.ts`), one running world (`room.ts`), saves (`save.ts`) | `rules` |
 | `src/server/host-cloudflare.ts`, `index.ts` | The only server files that know about Cloudflare | |
 | `src/client/` | Connection, input, and `game.ts`, which holds what this browser believes | `rules` |
@@ -34,9 +35,51 @@ Walking is different, so that it feels instant: the browser moves you at once wi
 
 Fast combat would build on this: send actions with a step number, as walking does, and let the server decide hits. Other people are drawn about 0.13 seconds behind, so judging a hit fairly also needs a short history of where everyone was.
 
+## The prototype's features
+
+`/?world=prototype` is a test world with its own save, for the first playable loop. It has bags, recipes, things that remember something, and a Use button (E). **Test tools** there hands out any item, recipe or thing. The family's world has none of this until `ADVENTURES` in `rules/lands.ts` says so. `&alone` and `WORLD=prototype npm run try` work too, and save nothing.
+
+Each feature has its own files, already connected. Change only your own feature's files, plus lines in the shared lists. `rules/features/testing.ts` is a small working example.
+
+| Feature | Rules (`src/rules/features/`) | Drawing (`src/client/view/features/`) | Screens (`src/client/ui/features/`) |
+| --- | --- | --- | --- |
+| The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
+| Chests, the key | `chest.ts` | `chest.ts` | |
+| Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | |
+| Growing gem plants | `plants.ts` | `plants.ts` | |
+| Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
+| Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
+| Lantern, walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
+| Attack on the lantern | `waves.ts` | `waves.ts` | `waves.ts` |
+| Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
+| Bag and recipe card | (in the base) | | `bag.ts` |
+
+**Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. Any feature can add its own CSS file and import it.
+
+**Rules** are a `Feature` (`rules/features/feature.ts`): `open`, `step`, `joined`, `left`, `use`, `useItem` and `ask`, all optional. They run on the server and change the world only through the `Adventure` they are given (`rules/adventure.ts`), which saves and tells everyone by itself:
+
+- `give(player, { branch: 2 })` and `take(player, { branch: 2 })`, which takes all or nothing and says which. Nothing else changes a bag. `take(player, RECIPES.thorn_sword.needs)` works.
+- `learn(recipe)` teaches the whole group. `knows(recipe)` asks.
+- `add(kind, x, z, state)`, `change(thing, state)`, `remove(thing)`, `thingsOf(kind)`. Get the spot first from `spotFor(kind, x, z)`, which is null when there is no room, and snaps kinds with a `grid` (floors, walls, doors) to their tile. `clearGround(x, z)` clears tall grass that would hide something low.
+- `remember(key, value)` and `recall(key)` for anything else that must be saved.
+- `say(player, text)`, `moveTo(player, x, z)`, `now` and `random()`.
+- `news(feature, data, player?)` reaches `news` in your drawing and screens. It isn't saved, so send it again in `joined`.
+
+**Use** works by itself: give a kind a `use` word in `rules/things.ts` and a function under `use` in your feature. An item with a `use` word goes to `useItem` with the spot that was tapped. For anything else, a screen calls `app.ask('yourfeature', {...})` and your `ask` gets it. Check every field there, because a browser can send anything.
+
+**Things that take time:** store when it ends (`until: adventure.now + 60_000`) and look at it in `step`. Time goes on while nobody plays.
+
+**Things that move all the time**, like enemies, are not things: every `change` is a row written, and the free plan has 100,000 a day. Keep them in your feature, send them with `news` and draw them in `live`. The same goes for fast actions: `ask` can carry a step number.
+
+**Solid things are round** (`radius` in `rules/things.ts`), which both sides use for walking. A row of walls at 0.5 leaves no gap.
+
+**Saves:** ids of items, recipes and kinds are saved, so don't rename them. New fields in a kind's `state` reach things saved earlier. Don't edit `save.ts` or `adventure-save.ts`.
+
+**New land:** the prototype's save keeps the land it began with, `forest-1`. Adding the Hollow needs a new name in `LANDS` and a new test world in `WORLDS` that starts with it.
+
 ## Common changes
 
-- **New thing to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.
+- **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself.
 - **New look:** colors are in `client/view/palette.ts`, shapes in the other `view/` files.
 - **Forest test world:** open `/?world=forest`. It is a separate world with its own save. Add `&alone` to run it in the page with no server and nothing saved. Every color, outline and amount is in `client/view/forest/style.ts`.
 - **Changing how the forest grows:** saves hold only the land's name and what was felled or cleared, so changing `forest()` in `rules/forest.ts` moves trees under old changes. Add a new name to `rules/lands.ts` that grows the new way, and keep the old one working.
