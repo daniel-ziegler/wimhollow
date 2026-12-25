@@ -20,5 +20,7 @@
 @keyframes no { 25% { translate: -.3rem; } 60% { translate: .3rem; } }
 body.building :is(#tools, #hint) { visibility: hidden; }
 body.at-garden #build { visibility: hidden; }
+/* Above what you wear, and left of the buttons for your thumb. */
+@media (max-width: 660px) { #build { left: 10px; bottom: calc(var(--above) + 70px); transform: none; justify-items: start; } }
 @media (max-width: 540px) { #build > div { gap: .35rem; } #build button { width: 3.3rem; height: 3.3rem; } }
 @media (max-height: 500px) { #build { gap: .2rem; } #build button { width: 2.9rem; height: 2.9rem; } #twigs { height: 1.2rem; } }

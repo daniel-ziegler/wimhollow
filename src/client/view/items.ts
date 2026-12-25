@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { ItemId } from '../../rules/items';
 import { workbench } from './features/crafting';
-import { gemSeed, roseGem } from './gem';
+import { gemFruit, gemSeed } from './gem';
 import { COLORS } from './palette';
 import { bare, block, boulder, join, leaf, part, put } from './shapes';
 import { thornSword } from './thorn-sword';
@@ -49,8 +49,9 @@ function leatherBoots(): THREE.BufferGeometry {
 
 /** TypeScript complains if a new item has none. */
 export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
-  gem_seed: () => gemSeed(0.78),
-  glow_gem: () => ({ glow: roseGem(0.42, [0, 0.24, 0], [0.18, 0, -0.12]) }),
+  // Standing, because it lies in tall grass that would hide it.
+  gem_seed: () => ({ solid: gemSeed(0.95, [0, 0, 0], [0.1, 0, -0.3]) }),
+  glow_gem: () => gemFruit(0.42, [0, 0.22, 0], [0.18, 0, -0.12]),
   thistle_tuft: () => ({ solid: join([
     part(put(round(0.12), [0, 0.13, 0], [0, 0, 0], [1, 1.05, 1]), leaves[2]), ...[0, 1, 2, 3, 4, 5].map(i => part(put(new THREE.ConeGeometry(0.03, 0.1, 5).translate(0, 0.16, 0), [0, 0.13, 0], [1.35, i * 1.05, 0]), leaves[1])),
     ...[[9, 0.62, plums[2]], [6, 0.3, 0xb079c4], [1, 0, plums[3]]].flatMap(([n, lean, color]) => Array.from({ length: n! }, (_, i) => part(put(new THREE.ConeGeometry(0.045, 0.24, 5).translate(0, 0.12, 0), [0, 0.2, 0], [lean!, i * 6.283 / n! + lean!, 0]), color!))),

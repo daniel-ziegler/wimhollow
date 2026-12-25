@@ -1,4 +1,4 @@
-// Reading the tablet in the ruin. A click on it, or E next to it, moves the view in until you can read the stone itself. Another click, any key or the Back button moves it out again.
+// Reading the tablet in the ruin. A button over it says so when you come near. A click on it, or E next to it, moves the view in until you can read the stone itself. Another click, any key or the Back button moves it out again.
 import { AT_TABLET, fromRuin, ruinOf, TABLET, toRuin } from '../../../rules/features/ruin';
 import { fightOf } from '../../fight';
 import { tablet } from '../../view/features/ruin';
@@ -6,7 +6,7 @@ import { FRONT } from '../../view/ruin/ruin';
 import './ruin.css';
 import type { StartScreen } from './screen';
 
-const BESIDE = 2.4, SEEN = 14; // tiles: how close E works, and how far away a click on it does
+const BESIDE = 2.4, SIGN = 7, SEEN = 14; // tiles: how close E works, from where the button over it shows, and how far away a click on it works
 const ANGRY = 5; // with an angry enemy this close, a click fights
 /** Something this much higher looks like one tile farther up the ground. */
 const UP = 0.8391;
@@ -17,7 +17,7 @@ const WALK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'A
 const MIDDLE = FRONT.y + 0.98;
 
 export const ruin: StartScreen = app => {
-  const fight = fightOf(app.game), back = document.createElement('button'), canvas = document.getElementById('view') as HTMLCanvasElement;
+  const fight = fightOf(app.game), back = document.createElement('button'), sign = document.createElement('button'), canvas = document.getElementById('view') as HTMLCanvasElement;
   let reading: { x: number; z: number } | null = null;
   const thing = () => ruinOf(app.game.land.things.values());
   const spot = () => { const there = thing(); return there ? fromRuin(there, AT_TABLET.x, AT_TABLET.z) : null; };
@@ -44,9 +44,10 @@ export const ruin: StartScreen = app => {
     const from = toRuin(there, { x, z }), way = toRuin({ x: 0, z: 0 }, DOWN), far = (AT_TABLET.z - from.z) / way.z;
     return far * UP > 0.15 && far * UP < FRONT.y + 2.05 && Math.abs(from.x + way.x * far - AT_TABLET.x) < 1;
   }
+  const isBusy = (me: { x: number; z: number }) => fight.isDown || fight.nearest(me.x, me.z, ANGRY, true) !== null;
   const click = (x: number, z: number) => {
     const me = app.game.position;
-    if (!isOnTablet(x, z) || away() > SEEN || fight.isDown || fight.nearest(me.x, me.z, ANGRY, true) !== null) return false;
+    if (!isOnTablet(x, z) || away() > SEEN || isBusy(me)) return false;
     open();
     return true;
   };
@@ -55,7 +56,13 @@ export const ruin: StartScreen = app => {
   back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg>Back';
   back.setAttribute('aria-label', `The tablet says: ${TABLET.join(' ')} Back`);
   back.addEventListener('click', () => { back.blur(); close(); });
+  sign.id = 'tablet-sign'; sign.type = 'button'; sign.hidden = true;
+  sign.innerHTML = '<kbd aria-hidden="true">E</kbd>Read';
+  sign.setAttribute('aria-label', 'Read the tablet'); sign.setAttribute('aria-keyshortcuts', 'E');
+  sign.addEventListener('click', () => { sign.blur(); open(); });
   document.getElementById('hud')!.append(back);
+  // Under everything else on the screen.
+  document.getElementById('hud')!.prepend(sign);
   // Before the game's own input hears of it. A key that walks closes it and walks.
   window.addEventListener('pointerdown', e => { if (reading && e.target === canvas) { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
   window.addEventListener('keydown', e => {
@@ -67,12 +74,14 @@ export const ruin: StartScreen = app => {
   return {
     welcome: close,
     frame() {
+      const there = thing(), top = there && !reading && away() < SIGN && !isBusy(app.game.position) ? fromRuin(there, AT_TABLET.x, AT_TABLET.z - 0.35) : null;
+      app.pin(sign, top && { ...top, y: FRONT.y + FRONT.tall + 0.25 });
       if (!reading) return;
       const { x, z } = app.game.position;
       // Something pushed or beat you.
       if (Math.hypot(x - reading.x, z - reading.z) > 0.3 || fight.isDown) close();
     },
-    offer() { const far = away(); return far < BESIDE && !reading ? { text: 'Read: Tablet', far, use: open } : null; },
+    offer() { const far = away(); return far < BESIDE && !reading ? { text: 'Read: Tablet', far, use: open, sign } : null; },
     still: () => reading !== null,
     press: click,
     tap: click,

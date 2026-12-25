@@ -18,6 +18,9 @@ const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
 export interface Look { x: number; z: number; wide: number; deep: number; /** Milliseconds it takes to get most of the way there. */ pace?: number; /** Hides everyone, so that nobody stands in front of what you look at. */ alone?: boolean }
 
+/** How far down the screen a pin stays, in points, so that it never leaves at the top. */
+const PIN_ROOM = 84;
+
 export class View {
   look: Look | null = null;
   /** The height in view while it moves toward `look` or back. */
@@ -27,6 +30,8 @@ export class View {
   readonly things = new ThingsView();
   /** Ground that features add, painted like the land. */
   readonly earth: THREE.Mesh[] = [];
+  /** Elements that stay over a point of the world, see `App.pin`. */
+  readonly pins = new Map<HTMLElement, { x: number; y: number; z: number }>();
   private readonly people: PeopleView;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
@@ -107,6 +112,15 @@ export class View {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Puts the pins where their points are in this picture. */
+  private movePins() {
+    for (const [pin, { x, y, z }] of this.pins) {
+      const at = new THREE.Vector3(x, y, z).project(this.camera);
+      pin.hidden = Math.abs(at.x) > 1 || Math.abs(at.y) > 1.1;
+      if (!pin.hidden) pin.style.transform = `translate(${((at.x + 1) / 2 * this.width).toFixed(1)}px, ${Math.max(PIN_ROOM, (1 - at.y) / 2 * this.height).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+  }
+
   /** Which way right and down on the screen point along the ground. */
   get axes() {
     const { x, z } = this.land.lookFrom, l = Math.hypot(x, z);
@@ -159,6 +173,7 @@ export class View {
     if (game) this.things.frame(game.land.things.values(), now / 1000);
     if (game) this.people.update(game.people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
+    this.movePins();
     const others = [...(game?.people.values() ?? [])].map(p => p.shown);
     const beds = [...(game?.people.values() ?? [])].flatMap(({ shown: { x, z, facing }, pose }) => {
       const { lie = 0, turn = facing } = pose ?? {};

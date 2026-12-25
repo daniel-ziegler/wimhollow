@@ -6,7 +6,8 @@ import { join as path } from 'node:path';
 import { build } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
+import { RESET_WORD } from '../src/rules/features/testing';
+import { CLOSE, type ClientMessage, type ServerMessage } from '../src/rules/protocol';
 
 const PORT = 8790, SITE = `http://localhost:${PORT}`, CODE = 'code only for this test';
 const folder = mkdtempSync(path(tmpdir(), 'wimhollow-'));
@@ -99,8 +100,18 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   expect(again.welcome.players).toHaveLength(1);
   const later = await join('Dee', cookie, '?name=prototype');
   expect(later.welcome.adventure!.bag).toEqual({ branch: 1 });
-  later.socket.close();
-  again.socket.close();
+
+  // A reset empties the world for everyone, also for whoever is in it, and it stays that way after a crash.
+  const out = Promise.all([later, again].map(({ socket }) => new Promise(done => socket.on('close', done))));
+  later.say({ t: 'ask', feature: 'testing', ask: { world: RESET_WORD } });
+  expect(await out).toEqual([CLOSE.fresh, CLOSE.fresh]);
+  const fresh = await join('Dee', cookie);
+  expect(fresh.welcome).toMatchObject({ players: [{ name: 'Dee' }], objects: [], adventure: { bag: {}, recipes: [] } });
+  await crash();
+  await start();
+  const still = await join('Ben', cookie);
+  expect(still.welcome).toMatchObject({ players: [{ name: 'Ben' }], objects: [], adventure: { bag: {}, recipes: [] } });
+  still.socket.close();
 });
 
 it('stops someone guessing codes', async () => {
