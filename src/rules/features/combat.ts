@@ -60,6 +60,8 @@ interface Hero {
   bites: { steps: number; x: number; z: number; dir: number }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
+  /** What everyone was last told this person fights with. */
+  weapon: WeaponName;
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
@@ -84,14 +86,15 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { hearts: HERO.hearts, safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, bites: [], alone: false });
+    if (!hero) this.heroes.set(key, hero = { hearts: HERO.hearts, safeUntil: 0, downUntil: 0, healAt: 0, move: -1, free: 0, bites: [], alone: false, weapon: 'fists' });
     return hero;
   }
   private canFight(p: Player) { const h = this.hero(p); return !h.downUntil && h.safeUntil <= this.adventure.now + HERO.safe; }
 
   joined(player: Player) {
     const hero = this.hero(player);
-    hero.alone = false; hero.bites = [];
+    hero.alone = false; hero.bites = []; hero.weapon = 'fists';
+    for (const other of this.adventure.players.values()) if (other !== player && this.hero(other).weapon !== 'fists') this.adventure.news('combat', { armed: other.id, weapon: this.hero(other).weapon }, player);
     this.adventure.news('combat', { hearts: hero.hearts, down: hero.downUntil > 0 }, player);
   }
 
@@ -105,7 +108,8 @@ class Fight {
   }
 
   private look(player: Player) {
-    const { adventure } = this, { now } = adventure, hero = this.hero(player);
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), weapon = weaponOf(adventure.bag(player));
+    if (weapon !== hero.weapon) { hero.weapon = weapon; adventure.news('combat', { armed: player.id, weapon }); }
     if (hero.downUntil) {
       if (now < hero.downUntil) return;
       const { spawn } = adventure.land.map;

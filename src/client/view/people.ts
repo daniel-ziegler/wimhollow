@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import type { Person, Pose } from '../game';
+import type { ItemId } from '../../rules/items';
+import type { Blade, Person, Pose } from '../game';
 import { inkFill, inkGhost, inkLine, marks, PERSON, shadow, SOLID } from './ink';
+import { ITEM_SHAPES } from './items';
 import { COLORS, INK } from './palette';
 import { bare, join, part, put } from './shapes';
 
@@ -9,13 +11,43 @@ type Part = (typeof PARTS)[number];
 /** Where each part is joined on, before the figure is shrunk to size. Things turn around this point. */
 const JOINTS: Record<Part, [number, number, number]> = { left: [-3.2, 0, 0], right: [3.2, 0, 0], body: [0, 0, 0], tail: [2.4, 25.5, -4.6], armL: [-7, 21, 1.5], armR: [7, 21, 1.5], head: [0, 34, 0] };
 const REST = { up: 0, out: 0 };
+/** Where an arm that holds something is joined on: a little further forward, so that it can reach across the chest. */
+const SHOULDER = [-6.2, 21, 2] as const;
 const SIZE = 0.03; // makes the explorer 1.26 tall
 
-interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number }
+interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; held: { item: ItemId; joint: THREE.Group } | null }
 
 const ball = (r: number, a = 18, b = 14) => new THREE.SphereGeometry(r, a, b);
 const lathe = (points: [number, number][]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 40);
 const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
+
+/** How a sword is carried when nothing is going on: held out to the side, pointing up a little. */
+export const CARRY: Blade = { yaw: -0.95, elev: -0.38, wrist: 0.85, roll: 0, far: 1 };
+/** How far up an item it is held, in tiles, and how long a sword is from there. */
+const GRIP = 0.16; export const BLADE = 1.1;
+const AHEAD = new THREE.Vector3(0, 0, 1), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+const angles = new THREE.Euler(), aim = new THREE.Quaternion(), fold = new THREE.Quaternion(), rest = new THREE.Quaternion(), away = new THREE.Vector3();
+/** The arm that holds something, inside a body turned by `body`. The arm always starts at the shoulder. The held thing stands along its own y. */
+function reach({ yaw, elev, wrist, roll, far }: Blade, body: THREE.Quaternion, arm: THREE.Object3D, thing: THREE.Object3D) {
+  aim.setFromEuler(angles.set(-elev, yaw, 0, 'YXZ')).premultiply(fold.copy(body).invert());
+  arm.scale.set(1.08, far, 1.08);
+  away.set(-0.4 * 1.08, -8.4 * far, 3.4 * 1.08);
+  arm.quaternion.copy(aim).multiply(rest.setFromUnitVectors(fold3.copy(away).normalize(), AHEAD));
+  thing.position.copy(away).applyQuaternion(arm.quaternion).add(arm.position);
+  thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
+}
+const fold3 = new THREE.Vector3(), body = new THREE.Object3D(), arm = new THREE.Object3D(), sword = new THREE.Object3D();
+body.add(sword);
+/** Where a point on someone's blade is, `along` tiles from the hand, for a pose. For the streak behind it. */
+export function onBlade(at: { x: number; z: number }, pose: Pose, along: number, out: THREE.Vector3): THREE.Vector3 {
+  const { turn = 0, twist = 0, lean = 0, drop = 0, blade = CARRY } = pose;
+  body.position.set(0, -drop, 0); body.rotation.set(lean, twist, 0); arm.position.set(...SHOULDER);
+  reach(blade, body.quaternion, arm, sword);
+  body.updateMatrixWorld(true);
+  out.set(0, along / SIZE, 0).applyMatrix4(sword.matrixWorld).multiplyScalar(SIZE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
+  out.x += at.x; out.z += at.z;
+  return out;
+}
 
 /** The hooded explorer from the style guide, in the colors of one person. */
 function explorer(cloakColor: number): Record<Part, THREE.BufferGeometry> {
@@ -57,10 +89,32 @@ export class PeopleView {
   /** Drawn only where something else stands in front, so you can see people behind trees. */
   private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc });
   private readonly looks = new Map<number, Record<Part, THREE.BufferGeometry>>();
+  private readonly items = new Map<ItemId, THREE.BufferGeometry>();
   private readonly at = new THREE.Vector3();
   private time = 0;
 
   constructor(private readonly labels: HTMLElement) {}
+
+  /** People are drawn after everything that can hide them, and the see-through version last. */
+  private paint(joint: THREE.Group, shape: THREE.BufferGeometry) {
+    for (const [paint, order] of [[this.fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
+      const mesh = new THREE.Mesh(shape, paint);
+      mesh.renderOrder = order; mesh.castShadow = paint === this.fill;
+      joint.add(mesh);
+    }
+  }
+  /** Puts an item in someone's hand, or takes it away. */
+  private hold(figure: Figure, item: ItemId | null) {
+    if ((figure.held?.item ?? null) === item) return;
+    if (figure.held) figure.up.remove(figure.held.joint);
+    figure.held = null;
+    const shape = item && (this.items.get(item) ?? ITEM_SHAPES[item]().solid?.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE));
+    if (!item || !shape) return;
+    this.items.set(item, shape);
+    const joint = new THREE.Group();
+    this.paint(joint, shape); figure.up.add(joint);
+    figure.held = { item, joint };
+  }
 
   private create(person: Person): Figure {
     const look = person.look % COLORS.cloaks.length, shapes = this.looks.get(look) ?? explorer(COLORS.cloaks[look]!);
@@ -70,18 +124,13 @@ export class PeopleView {
     for (const name of PARTS) {
       const joint = parts[name] = new THREE.Group();
       joint.position.set(...JOINTS[name]);
-      // People are drawn after everything that can hide them, and the see-through version last.
-      for (const [paint, order] of [[this.fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
-        const mesh = new THREE.Mesh(shapes[name], paint);
-        mesh.renderOrder = order; mesh.castShadow = paint === this.fill;
-        joint.add(mesh);
-      }
+      this.paint(joint, shapes[name]);
       (name === 'left' || name === 'right' ? group : up).add(joint);
     }
     const label = document.createElement('span');
     label.textContent = person.name;
     this.labels.append(label); this.group.add(group);
-    return { group, up, parts, label, stride: 0, sway: 0 };
+    return { group, up, parts, label, stride: 0, sway: 0, held: null };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
@@ -98,6 +147,7 @@ export class PeopleView {
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;
+      this.hold(figure, person.holds);
       this.pose(figure, this.time + person.id * 1.7, person.pose);
       this.at.set(x, 1.5, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
@@ -107,7 +157,7 @@ export class PeopleView {
     }
   }
   /** Steps while walking. Standing still, they breathe and look around. Arms are put up for a fight. */
-  private pose({ up, parts, stride, sway }: Figure, time: number, held: Pose | null) {
+  private pose({ up, parts, stride, sway, held: thing }: Figure, time: number, held: Pose | null) {
     const { lean = 0, twist = 0, drop = 0, stride: stance = 0, arms = [REST, REST] } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
     parts.left.position.set(-3.2, Math.max(0, -lift) * 2.6, swing * 4.4 + set);
@@ -121,6 +171,11 @@ export class PeopleView {
       arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7);
       arm.scale.set(1 + far * 0.2, 1 + far * 0.95, 1 + far * 0.2);
     });
+    if (thing) {
+      const { yaw, elev, wrist, roll, far } = held?.blade ?? CARRY, calm = held?.blade ? 0 : 1;
+      parts.armL.position.set(...SHOULDER);
+      reach({ yaw: yaw + swing * 0.14 * calm, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far }, up.quaternion, parts.armL, thing.joint);
+    }
     parts.tail.rotation.x = 0.5 + sway * (0.45 + Math.abs(swing) * 0.2);
     parts.head.rotation.set(-0.12 - lean * 0.5, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
   }

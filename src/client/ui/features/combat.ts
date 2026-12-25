@@ -54,6 +54,8 @@ export const combat: StartScreen = app => {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       if (held.size && !fight.busy(app.game.you, now)) fight.want(now);
       go(now, byMouse ? app.pointer : null);
+      const word = fight.weapon === 'fists' ? 'Punch' : 'Swing';
+      if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         sounds.play(h, app.game);
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 0.8 }, { opacity: 0 }], 420);
