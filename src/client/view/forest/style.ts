@@ -10,8 +10,8 @@ export const STYLE = {
   /** Grass in broad patches: most of it, sunny, cool, and the darkest. blades is how clearly single blades show in between. */
   grass: [0x62aa56, 0x78b954, 0x4c9854, 0x3a8451], blades: 0.05, cleared: 0xb3a56a, path: 0xeed4a4, pathDark: 0xdebc8a, pathEdge: 0xc49c70, pebble: 0xd8cdb2, pebbleDark: 0xa59aa0, bank: 0x6d4f45,
   water: { shallow: 0x70c0ac, middle: 0x3e9c9c, deep: 0x287a8c, glint: 0xb0e2de, shoreLine: 0xe2f6e8 },
-  /** The path to the Mushroom Hollow: its flat stones, the ground between them, and their sunny and shaded rims. */
-  stones: [0xc9c6b6, 0xb4b5ab, 0xa5a99f, 0xbdb39f], stoneGap: 0x5a7a4c, stoneLight: 0xe8e4d2, stoneDark: 0x59605f,
+  /** The path to the Mushroom Hollow: its flat stones and their sunny rims. The ground around it shows between them. */
+  stones: [0xc9c6b6, 0xb4b5ab, 0xa5a99f, 0xbdb39f], stoneLight: 0xe8e4d2,
   /** Treetops from their sunniest leaves to their darkest. */
   leaves: [0xb4ca62, 0x8cb35a, 0x5f9c55, 0x3f8350, 0x2a694c, 0x1c4f43, 0x133a39], heart: 0x1c564a, blossoms: [0xfdf6ea, 0xeda0bd, 0xb9c4f0],
   /** An oak's trunk from its deepest shade to its sunniest side. barkTints are what single trees multiply it by, so that they differ a little. */

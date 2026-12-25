@@ -6,8 +6,11 @@ const SLOTS = 8; // as in forest.ts
 /** Numbers of what stands on the new ground begin here, between those of the forest and of the clearing. Saves hold them. */
 const FIRST = 50_000;
 
-/** The same land with its south and east edges moved out. Everything on the old ground keeps its place and number. */
-export function wider(land: WorldMap, size: number): WorldMap {
+/**
+ * The same land with its south and east edges moved out. Everything on the old ground keeps its place and number.
+ * A land can be made wider again with numbers of its own, `first`. `grown` is how many chunks across the forest was that it all grows from.
+ */
+export function wider(land: WorldMap, size: number, first = FIRST, grown = land.size / CHUNK): WorldMap {
   const old = land.wild!, was = land.size / CHUNK, chunks = size / CHUNK;
   const isNew = (cx: number, cz: number) => cx >= 0 && cz >= 0 && cx < chunks && cz < chunks && (cx >= was || cz >= was);
   const wild: Wild = {
@@ -15,7 +18,7 @@ export function wider(land: WorldMap, size: number): WorldMap {
     scenery: (cx, cz) => {
       const here = old.scenery(cx, cz);
       // The forest grows past its edge too, but only for looks: the numbers there match those of real trees.
-      return isNew(cx, cz) ? here.map(s => ({ ...s, id: FIRST + (cz * chunks + cx) * SLOTS + (s.id - (cz * was + cx) * SLOTS) })) : here;
+      return isNew(cx, cz) ? here.map(s => ({ ...s, id: first + (cz * chunks + cx) * SLOTS + (s.id - (cz * grown + cx) * SLOTS) })) : here;
     },
   };
   const tiles: Tile[] = [], scenery: Scenery[] = [...land.scenery];
