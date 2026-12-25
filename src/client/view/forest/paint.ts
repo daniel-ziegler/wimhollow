@@ -50,7 +50,7 @@ vec3 trunk(vec3 way, float high, float tree) {
   float wave = sin(high*(2.2 + 2.6*b) + tree*40.)*(.03 + .07*c), sun = light - mix(.34, .6, a) + wave, day = light - mix(-.1, .2, b) + wave*.8, deep = light + mix(.24, .5, c) - wave*.7;
   return mix(uTrunk[0], mix(uTrunk[1], mix(uTrunk[2], uTrunk[3], edge(sun)), edge(day)), edge(deep))*mix(vec3(1.), uBark[int(tree*3.999)], .55 + .45*a); }`;
 
-/** place says where the Mushroom Hollow is, from 0 to 1. It covers the same ground as the map. */
+/** place says where the Mushroom Hollow is, and where the path is made of stones, each from 0 to 1. It covers the same ground as the map. */
 export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THREE.Vector4, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
   const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
   const u = {
@@ -69,7 +69,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
     uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
     uTrunk: { value: STYLE.trunk.map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },
-    uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.path, STYLE.pathEdge, STYLE.cleared, STYLE.bank, STYLE.pathDark, STYLE.pebble, STYLE.pebbleDark, h.cleared, h.bank].map(vec) },
+    uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.path, STYLE.pathEdge, STYLE.cleared, STYLE.bank, STYLE.pathDark, STYLE.pebble, STYLE.pebbleDark, h.cleared, h.bank].map(vec) }, uStones: { value: [...STYLE.stones, STYLE.stoneGap, STYLE.stoneLight, STYLE.stoneDark].map(vec) },
     uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },
     uLeaf: { value: kinds.map(k => vec(k.leaf)) },
     uPetal: { value: kinds.flatMap(k => [0, 1, 2].map(i => vec(k.petals[i % Math.max(1, k.petals.length)] ?? k.leaf))) },
@@ -87,8 +87,24 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
   return {
     values: u,
     ground: make(/* glsl */`out vec3 vAt; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMirror, uMoons[${MOST_MOONS}]; uniform float uMirrored, uMoon;
+      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uStones[7], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMirror, uMoons[${MOST_MOONS}]; uniform float uMirrored, uMoon;
       float rim = 0.;
+      float stony(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).g; }
+      const float SLAB = .74;
+      vec2 slabAt(vec2 cell) { return (cell + .16 + .68*vec2(hash(cell + 3.), hash(cell + 57.)))*SLAB; }
+      /** A path of flat stones, each cut to fit its neighbors. Every stone lies there whole or not at all, so the edges are uneven. */
+      vec3 slabs(vec3 c, vec2 p, float way, float stroke, bool dusk) {
+        vec2 home = floor(p/SLAB), mine = home, at = vec2(0.); float near = 9.;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 cell = home + vec2(i, j), a = slabAt(cell); float d = length(a - p); if (d < near) { near = d; mine = cell; at = a; } }
+        // How far it is to the edge of this stone, and to the edge that faces away from the sun.
+        float gap = 9., low = 9.; vec2 sunny = p + normalize(uRight.xz - uUp.xz)*.045;
+        for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { vec2 cell = mine + vec2(i, j); if (cell == mine) continue; vec2 a = slabAt(cell), away = normalize(a - at), mid = (a + at)*.5; gap = min(gap, dot(mid - p, away)); low = min(low, dot(mid - sunny, away)); }
+        float rough = (ns(p*7.) - .5)*.035, own = hash(mine + 11.); gap += rough; low += rough;
+        vec3 soil = dusk ? uGround[7]*.72 : uStones[4]; c = mix(c, soil*(1. + stroke*.1), smoothstep(.5, .53, way)*.85);
+        if (ground(at).g < .5 + .1*own || stony(at) < .5) return c;
+        vec3 stone = uStones[int(own*3.999)]*(ns(p*2.3 + own*30.) > .62 ? .93 : 1.), light = uStones[5], dark = uStones[6];
+        if (dusk) { stone *= vec3(.74, .62, .92); light *= vec3(.8, .68, .98); dark *= vec3(.75, .55, .95); }
+        c = mix(c, dark, smoothstep(.022, .034, gap)); c = mix(c, light, smoothstep(.05, .06, min(gap, low + .03))); return mix(c, stone, smoothstep(.05, .06, min(gap - .02, low))); }
       vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14, e = fwidth(d) + 1e-4;
@@ -128,8 +144,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, mapBox: THRE
         vec2 cell = floor(p/.95), at = (cell + .25 + .5*vec2(hash(cell), hash(cell + 41.)))*.95; float big = .1 + .1*hash(cell + 7.);
         if (hash(cell + 19.) < .5 && ground(at).g > .62) { vec2 d = p - at; d = vec2(dot(d, uRight.xz), dot(d, uUp.xz)); float l = length(d*vec2(.8, 1.05)), rim = length((d - vec2(.025, -.04))*vec2(.8, 1.05));
           dirt = mix(dirt, uGround[6]*.8, smoothstep(big + .012, big, rim)); dirt = mix(dirt, uGround[5], smoothstep(big, big - .012, l)); }
-        if (dusk) dirt = mix(dirt*vec3(.72, .56, .82), uGround[7], .35); // the path into the Hollow takes its color
-        c = mix(c, mix(dusk ? uGround[7]*.8 : uGround[1], dirt, smoothstep(.475, .495, way)), smoothstep(.44, .455, way));
+        bool laid = stony(p) + (ns(p*2.) - .5)*.3 > .5;
+        c = mix(c, mix(uGround[1], dirt, smoothstep(.475, .495, way)), smoothstep(.44, .455, way)*(laid ? 0. : 1.)); if (laid || stony(p) > .1) c = slabs(c, p, laid ? way : 0., stroke, dusk);
         c = mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, shore + stroke*.05));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
         o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false),

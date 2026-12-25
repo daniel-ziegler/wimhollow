@@ -1,4 +1,4 @@
-// A trodden path from the start to the Mushroom Hollow, so that people find the way there.
+// A path of flat stones from the start to the Mushroom Hollow, so that people find the way there.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
 import { CHUNK, noise, type Wild } from './forest';
@@ -11,6 +11,7 @@ export const TO_HOLLOW: readonly (readonly [x: number, z: number])[] = [
 const PIECES = 5; // straight pieces between two of those
 const NARROWS = 5; // tiles over which its end gets thin
 const CROWN = 1.7; // a treetop whose middle is this close to the path hides most of it
+const OPEN = 16; // for this many tiles from the start even less may hide it, so that people see it as soon as they arrive
 const COS = 0.7431, SIN = 0.6691; // the camera is turned by 42 degrees
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 
@@ -42,18 +43,21 @@ export function withTrail(land: WorldMap, points = TO_HOLLOW): WorldMap {
     return near + (noise(x * 0.35, z * 0.35, 941) - 0.5) * 0.5 + 0.9 * Math.max(0, 1 - length(x - endX, z - endZ) / NARROWS);
   };
   const path = (x: number, z: number) => Math.min(old.path(x, z), old.shore(x, z) < 0.9 ? 99 : trail(x, z));
+  // Its stones lie on top of the other paths that it crosses.
+  const stony = (x: number, z: number) => Math.min(1, Math.max(0, 2 - trail(x, z) * 0.8));
   /** Whether it stands in the way, or its treetop would hide the path. */
   const inTheWay = (s: Scenery) => {
     if (trail(s.x, s.z) < (s.kind === 'oak' || s.kind === 'hollowtree' ? 2.1 : 1.5) + (s.kind === 'vine' ? -1.5 : 0)) return true;
     if (s.kind !== 'oak' && s.kind !== 'hollowtree') return false;
     // The middle of the treetop, as far up the screen as it reaches over the ground behind the tree.
-    for (let up = 2; up <= 5; up++) if (trail(s.x - SIN * up, s.z - COS * up) < CROWN) return true;
+    const [startX, startZ] = points[0]!, crown = CROWN + 1.8 * Math.max(0, 1 - length(s.x - startX, s.z - startZ) / OPEN);
+    for (let up = 2; up <= 5; up++) if (trail(s.x - SIN * up, s.z - COS * up) < crown) return true;
     return false;
   };
   const gone = new Set(land.scenery.filter(inTheWay).map(s => s.id)), inside = (cx: number, cz: number) => cx >= 0 && cz >= 0 && cx * CHUNK < size && cz * CHUNK < size;
   const stays = (s: Scenery) => !gone.has(s.id);
   // Trees past the edge of the world can have the same numbers.
-  const wild: Wild = { ...old, path, scenery: (cx, cz) => (inside(cx, cz) ? old.scenery(cx, cz).filter(stays) : old.scenery(cx, cz)) };
+  const wild: Wild = { ...old, path, stony, scenery: (cx, cz) => (inside(cx, cz) ? old.scenery(cx, cz).filter(stays) : old.scenery(cx, cz)) };
   const tiles = land.tiles.map((tile, i): Tile => (tile === 'grass' && path((i % size) + 0.5, Math.floor(i / size) + 0.5) < 1 ? 'path' : tile));
   return { ...land, wild, tiles, scenery: land.scenery.filter(stays) };
 }
