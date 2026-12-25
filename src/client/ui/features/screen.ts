@@ -23,6 +23,8 @@ export interface App {
   dropTool(): void;
   /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */
   readonly pointer: { x: number; z: number } | null;
+  /** Lets go of the mouse, such as after a puzzle: people look where they walk until they use it again. */
+  restMouse(): void;
   /** The point on the ground under a point on the screen. */
   ground(clientX: number, clientY: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
