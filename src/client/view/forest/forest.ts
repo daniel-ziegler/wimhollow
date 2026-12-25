@@ -12,6 +12,7 @@ import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, type Bed, type 
 import { HollowThings } from './hollow-things';
 import { Ripples } from './ripples';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
+import { stanceOf, trunkCovers } from './trunks';
 import { STYLE, usualSettings, type ForestSettings } from './style';
 
 const DOTS = 4; // points of the ground map along each tile
@@ -20,6 +21,7 @@ const SPARE = 1; // chunks kept ready just off the screen
 const GROW_EACH_FRAME = 1;
 const FALL_SECONDS = 0.9;
 const TREE_HEIGHT = 9.5; // a tall tree, for finding what can be seen
+const UP = new THREE.Vector3(0, 1, 0);
 const OPEN_SECONDS = 0.25, CLOSE_SECONDS = 0.5;
 const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop can hide
 
@@ -183,7 +185,7 @@ export class ForestView implements LandView {
     const placed = this.placedIn(chunk.cx, chunk.cz), solids = [...placed];
     chunk.placed = JSON.stringify(placed);
     for (let b = chunk.cz - 1; b <= chunk.cz + 1; b++) for (let a = chunk.cx - 1; a <= chunk.cx + 1; a++)
-      for (const s of this.wild.scenery(a, b)) if (isTree(s) || this.isStanding(a, b, s)) solids.push(...solidsUnder(s));
+      for (const s of this.wild.scenery(a, b)) if (isTree(s) || this.isStanding(a, b, s)) solids.push(...(s.kind === 'oak' ? trunkCovers(s, stanceOf(s)) : solidsUnder(s)));
     chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids);
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
@@ -276,7 +278,7 @@ export class ForestView implements LandView {
     if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
   }
 
-  private version(item: Scenery, shape: Shape) { return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
+  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'stump') return stanceOf(item).look; return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
 
   /** How many points of a person standing here are behind a treetop. Bushes don't count. */
   private covered(me: { x: number; z: number }) {
@@ -307,7 +309,7 @@ export class ForestView implements LandView {
   private arrange(look: Look) {
     this.stale = false;
     this.drawnAt = { x: look.focus.x, z: look.focus.z, wide: look.wide, tall: look.tall };
-    const spot = new THREE.Matrix4(), place = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3();
+    const spot = new THREE.Matrix4(), place = new THREE.Vector3(), turn = new THREE.Quaternion(), about = new THREE.Quaternion(), size = new THREE.Vector3();
     const lists = new Map<string, { item: Scenery; tilt: number }[]>();
     const add = (shape: Shape, item: Scenery, tilt = 0) => {
       const key = shape + this.version(item, shape), list = lists.get(key);
@@ -317,8 +319,8 @@ export class ForestView implements LandView {
       if (this.onScreen(item.x, item.z, 3.5, look) > 1) continue;
       const kind = shapeOf(item), fall = this.falling.get(item.id);
       if (!kind) continue;
-      if (this.isStanding(chunk.cx, chunk.cz, item)) { add(kind, item); continue; }
-      if (fall) add(kind, item, (fall.seconds / FALL_SECONDS) ** 2.2);
+      if (this.isStanding(chunk.cx, chunk.cz, item)) { add(kind, item); if (kind === 'oak') add('trunk', item); continue; }
+      if (fall) for (const part of kind === 'oak' ? [kind, 'trunk'] as const : [kind]) add(part, item, (fall.seconds / FALL_SECONDS) ** 2.2);
       if (isTree(item)) add(kind === 'oak' ? 'stump' : 'hollowstump', item);
     }
     for (const { shape, version, mesh } of this.stands) {
@@ -328,8 +330,9 @@ export class ForestView implements LandView {
       mesh.count = Math.min(list.length, mesh.instanceMatrix.count);
       for (let i = 0; i < mesh.count; i++) {
         const { item, tilt } = list[i]!, shrink = tilt > 0.8 ? Math.max(0.01, (1 - tilt) / 0.2) : 1;
-        turn.setFromAxisAngle(this.away, tilt * 1.5);
-        mesh.setMatrixAt(i, spot.compose(place.set(item.x, 0, item.z), turn, size.setScalar(item.size * shrink)));
+        turn.setFromAxisAngle(this.away, tilt * 1.5); size.setScalar(item.size * shrink);
+        if (shape === 'trunk' || shape === 'stump') { const own = stanceOf(item); turn.multiply(about.setFromAxisAngle(UP, own.turn)); size.x *= own.thick; size.z *= own.thick; }
+        mesh.setMatrixAt(i, spot.compose(place.set(item.x, 0, item.z), turn, size));
       }
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
