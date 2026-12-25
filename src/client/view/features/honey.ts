@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HONEY, type HoneyNews } from '../../../rules/features/honey';
 import type { Game } from '../../game';
-import { Batch, SOLID } from '../ink';
+import { Batch, ON_GROUND } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
@@ -30,8 +30,7 @@ function live(_game: Game): Scene {
   const globs = new Batch(glob()), drops = new Batch(part(put(ball(), [0, 0, 0], [0, 0, 0], 0.09), golds[1]));
   group.add(globs.group, drops.group);
 
-  // On the ground and over the grass, but not over people or anything else solid.
-  const flat = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: SOLID, stencilFuncMask: SOLID, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc });
+  const flat = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, ...ON_GROUND });
   const lay = (to: THREE.Group, shape: THREE.BufferGeometry, paint: THREE.Material, order: number) => { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; to.add(m); return m; };
   const r = HONEY.radius, edge = blot(r + 0.045), rim = blot(r), top = blot(r * 0.86, -0.03, -0.05), deepEdge = blot(r + 0.045 * r / HONEY.deep.radius), shine = blot(0.2, -0.45, -0.38).scale(1.5, 1, 0.8), fleck = blot(0.09, 0.2, -0.62);
   const line = flat(new THREE.Color(INK).lerp(new THREE.Color(golds[0]), 0.25).getHex()), dark = flat(AMBER), gold = flat(golds[1]), pale = flat(golds[3]);

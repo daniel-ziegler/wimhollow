@@ -27,8 +27,12 @@ export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = til
 
 /** Marks left on each point of the picture. A person's mark keeps their see-through version off themselves. */
 export const PERSON = 1, SOLID = 4;
+/** Treetops, trunks, bushes and rocks of the forest, which are painted by forest/paint.ts. */
+export const TREE = 16;
 const SHADED = 2;
 export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, stencilWriteMask: what, stencilZPass: THREE.ReplaceStencilOp }) as const;
+/** For flat marks that lie on the ground: over the grass, but never over people, trees or anything else solid. Draw them after those. */
+export const ON_GROUND = { depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | TREE, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc } as const;
 
 const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uSun, uShade, uInk; uniform float uLine;${SKY_GLSL}
 float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return sunOn(at, texture(uMap, at).r, 0., .36, .5); }
