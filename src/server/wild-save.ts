@@ -6,7 +6,7 @@ import type { Database } from './save';
 
 export class WildSave {
   /** The land this world was first made of, even if new worlds now start with another. */
-  readonly land: LandName;
+  land: LandName;
 
   constructor(private readonly db: Database, fresh: LandName) {
     db.run('CREATE TABLE IF NOT EXISTS wild_land (name TEXT NOT NULL)');
@@ -25,6 +25,9 @@ export class WildSave {
       cleared: this.db.run('SELECT chunk, low, high FROM wild_cleared ORDER BY chunk').map(row => [Number(row.chunk), Number(row.low), Number(row.high)]),
     };
   }
+
+  /** Only for move-land.ts, which also takes care of what people built. */
+  moveTo(land: LandName) { this.db.run('UPDATE wild_land SET name = ?', land); this.land = land; }
 
   fell(id: number) { this.db.run('INSERT OR IGNORE INTO wild_felled (id) VALUES (?)', id); }
 

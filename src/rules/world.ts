@@ -63,7 +63,7 @@ export class World {
 
   constructor(map: WorldMap, objects: Iterable<PlacedObject> = [], private nextObject = 1, changes?: Changes) {
     this.land = new Land(map, objects, changes);
-    if (map.wild) for (const item of map.scenery) if (item.kind === 'oak' || item.kind === 'bush') this.choppable.set(item.id, item);
+    if (map.wild) for (const item of map.scenery) if (item.kind === 'oak' || item.kind === 'hollowtree' || item.kind === 'bush') this.choppable.set(item.id, item);
   }
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
