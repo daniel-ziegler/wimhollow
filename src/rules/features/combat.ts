@@ -1,9 +1,10 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
 import { PULL, STEP_MS, WALK_SPEED } from '../config';
-import type { Items } from '../items';
+import type { Worn } from '../items';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { wornBy } from './gear';
 import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 import { IMP_KIND_IDS, IMP_KINDS, kindOf, type ImpKind } from './kinds';
@@ -38,8 +39,8 @@ export const WEAPONS = {
   ] },
 } as const satisfies Record<string, Weapon>;
 export type WeaponName = keyof typeof WEAPONS;
-/** The best weapon in a bag. */
-export const weaponOf = (bag: Readonly<Items>): WeaponName => (bag.thorn_sword ? 'thorn_sword' : 'fists');
+/** What someone fights with. */
+export const weaponOf = ({ weapon }: Worn): WeaponName => (weapon === 'thorn_sword' ? weapon : 'fists');
 
 export const HERO = {
   health: FIRST_HEALTH,
@@ -111,7 +112,7 @@ class Fight {
   private own(player: Player): number { return Number(this.adventure.recall(`combat:health:${this.adventure.key(player)}`) ?? HERO.health); }
   /** With what their weapon adds. */
   private most(player: Player): number {
-    return nextHealth(this.own(player), WEAPONS[weaponOf(this.adventure.bag(player))].hearts);
+    return nextHealth(this.own(player), WEAPONS[weaponOf(wornBy(this.adventure, player))].hearts);
   }
   /** Sees whether their greatest health has changed. A new heart is full, and one that goes takes only what no longer fits. */
   private measure(player: Player) {
@@ -150,7 +151,7 @@ class Fight {
   }
 
   private look(player: Player) {
-    const { adventure } = this, { now } = adventure, hero = this.hero(player), weapon = weaponOf(adventure.bag(player));
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), weapon = weaponOf(wornBy(adventure, player));
     if (weapon !== hero.weapon) { hero.weapon = weapon; adventure.news('combat', { armed: player.id, weapon }); }
     this.measure(player);
     if (hero.look && now < hero.free) { hero.look.x = player.x; hero.look.z = player.z; }
@@ -197,7 +198,7 @@ class Fight {
 
   /** pull: how far their browser pulls them with it, along x and z. Those steps are still on their way. */
   punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0]) {
-    const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(adventure.bag(player)), weapon: Weapon = WEAPONS[name];
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
     // Presses can arrive unevenly, so one may come a little early.
     if (hero.downUntil || now < hero.free - 120) return;
     hero.move = now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;

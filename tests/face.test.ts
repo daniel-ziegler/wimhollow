@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/client/game';
 import { DASH, STEP_MS } from '../src/rules/config';
+import { ITEMS } from '../src/rules/items';
 import type { Move } from '../src/rules/land';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
@@ -24,6 +25,7 @@ describe('looking at the mouse', () => {
   });
   it('looks where it goes in a dash, and without a mouse', () => {
     const world = new World(meadow()), ada = world.join('Ada', 0), { length } = DASH.steps;
+    ada.boots = ITEMS.leather_boots.dash;
     world.receive(ada, length, DASH.steps.map((_, i) => ({ ...EAST, dash: i + 1 })), WEST);
     for (let i = 0; i < length; i++) world.step(STEP_MS);
     expect(ada.facing).toBeCloseTo(Math.PI / 2);

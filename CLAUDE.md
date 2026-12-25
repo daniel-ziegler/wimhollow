@@ -83,6 +83,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Thistlehogs, which are friendly | `hogs.ts` | `hogs.ts` | |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
+| Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:
 
@@ -114,7 +115,9 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Use** works by itself: give a kind a `use` word in `rules/things.ts` and a function under `use` in your feature. An item with a `use` word goes to `useItem` with the spot that was tapped. For anything else, a screen calls `app.ask('yourfeature', {...})` and your `ask` gets it. Check every field there, because a browser can send anything.
 
-**Health and weapons:** everyone starts with 100 health, shown as hearts of 20. `hurtPlayer(adventure, player, damage, dir, push)` takes health, and `growHealth(adventure, player)` gives one more heart for good. Which hearts show how much is in `rules/features/health.ts`. Weapons are in `WEAPONS` in `rules/features/combat.ts`: `weaponOf` picks the best one in the bag, so nobody has to hold it. A sword is worn on the back and drawn by itself to swing.
+**Health and weapons:** everyone starts with 100 health, shown as hearts of 20. `hurtPlayer(adventure, player, damage, dir, push)` takes health, and `growHealth(adventure, player)` gives one more heart for good. Which hearts show how much is in `rules/features/health.ts`. Weapons are in `WEAPONS` in `rules/features/combat.ts`: `weaponOf` says which one is worn in the main hand slot, so nobody has to hold it in the bar. A sword is worn on the back and drawn by itself to swing.
+
+**Equipment:** an item with `wear: 'weapon'`, `'boots'` or `'pendant'` in `rules/items.ts` belongs in that slot, and goes there by itself while the slot is empty. It stays in the bag. Rules ask `wornBy(adventure, player).pendant` from `rules/features/gear.ts`, and the browser `game.worn.pendant`. Screens hear of a change in `changed`. The first boots come with the wand's recipe, and `dash` on the item says how often they dash. Nobody can dash without boots.
 
 **The pull of an attack:** a blow moves you up to `pull` tiles toward the enemy you aim at, if one is within the weapon's `from` (`WEAPONS`). With no enemy there, nobody moves. It is part of walking: a `Move` with `pull`, limited by `PULL` in `rules/config.ts`. "Attack pull" (`?dev`) has sliders for it.
 
@@ -126,7 +129,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Things that move all the time**, like enemies, are not things: every `change` is a row written, and the free plan has 100,000 a day. Keep them in your feature, send them with `news` and draw them in `live`. The same goes for fast actions: `ask` can carry a step number.
 
-**The dash** is part of walking: a `Move` with `dash: 1` to `4`, whose lengths, charges and recharge time are `DASH` in `rules/config.ts`. `Land.walk` takes it in small pieces, so it stops at anything solid. The server counts the charges. It doesn't protect anyone from harm: `player.dodge` is above 0 while nothing may hurt someone, but `DASH.dodge` is 0 until that comes as an upgrade.
+**The dash** is part of walking: a `Move` with `dash: 1` to `4`, whose lengths are `DASH` in `rules/config.ts`. How many charges and how fast they come back is up to the boots. `Land.walk` takes it in small pieces, so it stops at anything solid. The server counts the charges. It doesn't protect anyone from harm: `player.dodge` is above 0 while nothing may hurt someone, but `DASH.dodge` is 0 until that comes as an upgrade.
 
 **Solid things are round** (`radius` in `rules/things.ts`), which both sides use for walking. Walls and doors are lines instead, one tile long, on the edges between tiles: `x` is a whole number and `turn` is 1 when they run along z, or `z` is and `turn` is 0. `land.edge(tx, tz, dx, dz)` finds the one between two tiles, and `nearestOn` the nearest point of one.
 

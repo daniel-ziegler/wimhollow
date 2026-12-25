@@ -1,4 +1,5 @@
 import { DASH, MAX_OBJECTS, PLAYER_RADIUS, PULL, REACH, STEP_MS, STEPS_PER_MESSAGE } from './config';
+import type { Dashing } from './items';
 import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
@@ -17,7 +18,9 @@ export interface Player extends Body {
   ack: number;
   /** How many steps this player may still take. Fills with real time, so a changed browser can't walk faster. */
   credit: number;
-  /** Dashes this player may still start. Fills with real time too. */
+  /** What their boots let them do. Without any there is no dash. */
+  boots: Dashing | null;
+  /** Dashes this player may still start. Fills with real time too, up to what the boots hold. */
   charge: number;
   /** Which step of a dash was taken last, or 0. */
   dash: number;
@@ -73,7 +76,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
     const spot = this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, charge: DASH.charges, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most };
     this.players.set(player.id, player);
     return player;
   }
@@ -109,7 +112,7 @@ export class World {
 
   /** The step itself, or a plain one where it asks for a dash that isn't ready. */
   private allowed(player: Player, asked: Move): Move {
-    const { pull, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && player.charge >= 1 - EARLY;
+    const { pull, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && player.boots !== null && player.charge >= 1 - EARLY;
     if (starts) { player.charge--; player.dodge = DASH.dodge; player.dashes++; }
     if (starts || (dash > 1 && dash === player.dash + 1)) { player.dash = dash; return move; }
     player.dash = 0;
@@ -125,7 +128,7 @@ export class World {
     const moved: Player[] = [];
     for (const player of this.players.values()) {
       player.credit = Math.min(MAX_CREDIT, player.credit + elapsedMs / STEP_MS);
-      player.charge = Math.min(DASH.charges, player.charge + elapsedMs / DASH.recharge);
+      if (player.boots) player.charge = Math.min(player.boots.charges, player.charge + elapsedMs / player.boots.recharge);
       player.pull = Math.min(PULL.most, player.pull + elapsedMs / 1000 * PULL.back);
       player.dodge = Math.max(0, player.dodge - 1);
       // One step per tick looks smooth to everyone else. Take more only to catch up.

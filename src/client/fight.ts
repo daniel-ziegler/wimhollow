@@ -83,7 +83,7 @@ export class Fight {
   boss: { x: number; z: number; radius: number } | null = null;
 
   /** What you fight with. */
-  get weapon(): WeaponName { return weaponOf(this.game.bag); }
+  get weapon(): WeaponName { return weaponOf(this.game.worn); }
   /** What someone holds. Yours changes with your bag at once. */
   weaponOf(who: number): WeaponName { return who === this.game.you ? this.weapon : this.armed.get(who) ?? 'fists'; }
   private moveOf(swing: Swing) { return (WEAPONS[swing.weapon] as Weapon).moves[swing.move]!; }

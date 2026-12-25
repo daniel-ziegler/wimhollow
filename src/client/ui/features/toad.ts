@@ -20,14 +20,15 @@ export const toad: StartScreen = app => {
 
   // Only on a page made for trying things: it comes by itself, you can change weapons, and it says how long you took.
   let started = false, since = 0;
-  const sword = () => (app.game.bag.thorn_sword ?? 0) > 0;
-  const arm = TRYING ? button('', () => app.ask('testing', sword() ? { empty: true } : { give: 'thorn_sword' })) : null;
+  const sword = () => app.game.worn.weapon !== null;
+  const arm = TRYING ? button('', () => app.ask('gear', sword() ? { off: 'weapon' } : { wear: 'thorn_sword' })) : null;
   let players = 1;
   const crowd = TRYING ? button('Players: 1', () => { players = players % 3 + 1; crowd!.textContent = `Players: ${players}`; app.ask('testing', { helpers: players - 1 }); }) : null;
   const begin = () => {
     if (!TRYING || started) return;
     started = true;
-    app.ask('testing', { give: 'thorn_sword' }); wake();
+    for (const give of ['thorn_sword', 'leather_boots']) app.ask('testing', { give });
+    wake();
     app.say(matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash out of the way!' : 'Walk with WASD. Hold the mouse to hit. Space dashes out of the way!');
   };
   const show = (on: boolean) => { bar.hidden = !on; if (call) call.hidden = on; };

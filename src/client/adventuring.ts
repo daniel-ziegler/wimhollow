@@ -68,6 +68,7 @@ export class Adventuring implements App {
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
         for (const [name, part] of [...this.scenes, ...this.screens]) if (name === message.feature) part.news?.(message.news);
+        if (message.feature === 'gear') this.changed();
         break;
     }
   }
