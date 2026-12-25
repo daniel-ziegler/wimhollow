@@ -2,7 +2,7 @@ name: Check
 # Runs after a merge, so nobody waits for it. If it fails, fix or undo the merge.
 on:
   push:
-    branches: [main]
+    branches: [main, prototype]
 permissions:
   contents: read
 jobs:
