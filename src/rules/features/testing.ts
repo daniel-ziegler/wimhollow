@@ -4,7 +4,7 @@ import { isThingKind } from '../things';
 import { growHealth } from './combat';
 import type { Feature } from './feature';
 import { startOver } from './puzzle';
-import { wakeToad } from './toad';
+import { hurryToad, wakeToad } from './toad';
 import { countAs } from './waves';
 
 const LAMP_MS = 60_000, MOST_THINGS = 300;
@@ -37,7 +37,8 @@ export const testing: Feature = {
     }
     if (empty === true) adventure.take(player, adventure.bag(player));
     if (grow === 1 || grow === 10 || grow === -1 || grow === -10) growHealth(adventure, player, grow);
-    if (boss === true) wakeToad(adventure, player);
+    if (boss === true && !wakeToad(adventure, player)) adventure.say(player, 'The Wartlock is already in a fight.');
+    if (boss === 'home') hurryToad(adventure);
     if (gardens === true) startOver(adventure);
     if (isThingKind(put)) {
       const x = player.x + Math.sin(player.facing) * 1.3, z = player.z + Math.cos(player.facing) * 1.3, spot = adventure.spotFor(put, x, z);

@@ -37,6 +37,7 @@ export const testing: StartScreen = app => {
     button('+10 hearts', () => app.ask('testing', { grow: 10 })),
     button('-10 hearts', () => app.ask('testing', { grow: -10 })),
     button('Call the Wartlock', () => app.ask('testing', { boss: true })),
+    button('Bring it back home', () => app.ask('testing', { boss: 'home' })),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));

@@ -12,7 +12,7 @@ export const isPiece = (value: unknown): value is Piece => (PIECES as readonly u
 /** For any piece. Taking one back returns it. */
 export const COST: Items = { branch: 1 };
 
-/** A puzzle and its chest need their ground, and new people need a way out of the start. */
+/** A puzzle and its chest need their ground, the Wartlock needs its own, and new people need a way out of the start. */
 const GARDEN_ROOM = 1.2, START_ROOM = 1.5;
 /** Plants and things to pick up keep this much room beside a wall. */
 const PLANT_ROOM = 0.3;
@@ -28,8 +28,9 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: num
   if (there?.kind === 'wall') return { ...place, instead: there };
   const spot = spotFor(land, people, piece, x, z);
   if (!spot) return null;
-  const { spawn } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
+  const { spawn, boss } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
   if (piece !== 'floor' && Math.hypot(spawn.x - spot.x, spawn.z - spot.z) < START_ROOM) return null;
+  if (boss && Math.hypot(boss.x - spot.x, boss.z - spot.z) < boss.radius + 0.5) return null;
   for (const t of land.things.values()) {
     const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board);
     if (garden && Math.hypot(t.x - spot.x, t.z - spot.z) < reachOf(garden) + GARDEN_ROOM) return null;

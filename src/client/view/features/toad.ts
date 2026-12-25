@@ -21,6 +21,8 @@ interface Shock { x: number; z: number; radius: number; marks: THREE.Mesh[] }
 interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: THREE.Mesh[] }
 /** How high it flies. */
 const FLIES = 0.8;
+/** Further away than this it can't be on the screen, in tiles. */
+const SEEN = 40;
 
 function live(game: Game): Scene {
   const group = new THREE.Group();
@@ -123,7 +125,11 @@ function live(game: Game): Scene {
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000;
       for (const m of [spot, full, edge, outer, outerEdge, sweep, sweepFull, sweepEdge]) m.visible = false;
-      if (toad && news) {
+      // It lives in one place, so most of the time nobody sees it.
+      const seen = toad !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
+      if (toad) toad.group.visible = seen;
+      if (!seen) fight.boss = null;
+      if (toad && news && seen) {
         const act = actName(news.act), age = news.age + Math.min(0.3, (now - heard) / 1000), share = 1 - Math.exp(-seconds * (act === 'dash' ? 22 : 12)), was = { ...at };
         at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
         at.facing += Math.atan2(Math.sin(news.facing - at.facing), Math.cos(news.facing - at.facing)) * share;
@@ -182,15 +188,15 @@ function live(game: Game): Scene {
       }
       fire.update(seconds);
 
-      const seen: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [] };
+      const loose: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [] };
       for (let i = bits.length - 1; i >= 0; i--) {
         const b = bits[i]!;
         b.age += seconds; b.dy -= 8 * seconds; b.x += b.dx * seconds; b.z += b.dz * seconds; b.y = Math.max(0.05, b.y + b.dy * seconds);
         if (b.age > b.life) { bits.splice(i, 1); continue; }
-        seen[b.kind].push(matrix(b.x, b.y, b.z, b.age * 9, Math.max(0.01, 1 - b.age / b.life) * b.size));
+        loose[b.kind].push(matrix(b.x, b.y, b.z, b.age * 9, Math.max(0.01, 1 - b.age / b.life) * b.size));
       }
-      if (seen.ember.length || embers) place(embers ??= new Batch(ember(), true), seen.ember);
-      if (seen.dust.length || dust) place(dust ??= new Batch(dustShape(), false), seen.dust);
+      if (loose.ember.length || embers) place(embers ??= new Batch(ember(), true), loose.ember);
+      if (loose.dust.length || dust) place(dust ??= new Batch(dustShape(), false), loose.dust);
 
       for (let i = waves.length - 1; i >= 0; i--) {
         const w = waves[i]!, t = (w.age += seconds) / 0.28, paint = w.mesh.material as THREE.MeshBasicMaterial;

@@ -4,7 +4,7 @@ import { STEP_MS } from '../rules/config';
 import { tryRaid } from '../rules/features/raid-try';
 import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
-import { endToad, wakeToad } from '../rules/features/toad';
+import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World } from '../rules/world';
 import { Helpers } from './helpers';
 
@@ -48,7 +48,9 @@ export class Alone {
   private bring(count: number) {
     if (!this.adventure || !this.helpers) return;
     this.helpers.set(Math.min(5, Math.max(0, Math.floor(count))));
-    if (endToad(this.adventure)) wakeToad(this.adventure, this.you);
+    const called = !toadOf(this.adventure)?.home;
+    // At home it comes back by itself.
+    if (endToad(this.adventure) && called) wakeToad(this.adventure, this.you);
   }
 
   send(m: ClientMessage): boolean {

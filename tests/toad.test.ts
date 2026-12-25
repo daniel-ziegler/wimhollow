@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { HERO, hurtPlayer } from '../src/rules/features/combat';
+import { growHealth, HERO, hurtPlayer } from '../src/rules/features/combat';
 import { actName, endToad, hitToad, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
 import { LANDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
+import { PLACES } from '../src/rules/hollow';
+import { planFor } from '../src/rules/features/building-plan';
 import { World, type Player } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
@@ -192,5 +194,67 @@ describe('the Wartlock', () => {
     adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: Math.PI, seen: now() } });
     expect(toadOf(adventure)!.health).toBe(TOAD.health - 6);
     expect(news('hit')).toHaveLength(2);
+  });
+});
+
+describe('the Wartlock at home in the Hollow', () => {
+  const HOME = PLACES.boss, far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z), land = LANDS['forest-2']();
+  /** Ada stands this far from the middle of its ground, toward the way in. */
+  function visit(away: number, saved = NEW_ADVENTURE, start = 1e12) {
+    const world = new World(land), heard: ToadNews[] = [], notes = new Map<string, unknown>(), skip = () => {};
+    let now = start, seq = 0;
+    const adventure = new Adventure(world, saved, {
+      now: () => now, random: () => 0.5, cleared: skip, felled: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (k, v) => { notes.set(k, v); } },
+      tell: m => { if (m.t === 'news' && m.feature === 'toad') heard.push(m.news as unknown as ToadNews); },
+    }, true);
+    const ada = world.join('Ada', 0, { x: HOME.x, z: HOME.z - away, facing: 0 });
+    const step = (count = 1, move?: { dx: number; dz: number }) => { for (let i = 0; i < count; i++) { now += STEP_MS; if (move) world.receive(ada, ++seq, [move]); world.step(STEP_MS); adventure.step(); } };
+    return { world, adventure, ada, step, heard, notes, skip: (ms: number) => { now += ms; }, get now() { return now; } };
+  }
+  it('waits in the middle and leaves people alone until they come onto its ground', () => {
+    const { adventure, step, ada, heard } = visit(12);
+    step(200);
+    expect(toadOf(adventure)).toMatchObject({ x: HOME.x, z: HOME.z, act: 'wait' });
+    // Nobody is with it, so it sends little.
+    expect(heard.length).toBeLessThan(20);
+    adventure.moveTo(ada, HOME.x, HOME.z - 7); step(100);
+    expect(heard.some(m => m.t === 'toad' && !['wait', 'walk'].includes(actName(m.act)))).toBe(true);
+  });
+  it('never leaves its ground, and walks back and heals when they are gone', () => {
+    const { adventure, step, ada } = visit(4), all = HOME.radius + TOAD.home.ground + TOAD.home.follows;
+    step(1); hitToad(adventure, ada, 100, 1);
+    for (let i = 0; i < 1500; i++) {
+      // Around the edge, where it would like to follow.
+      adventure.moveTo(ada, HOME.x + Math.sin(i / 90) * 8, HOME.z + Math.cos(i / 90) * 8); growHealth(adventure, ada, 1); step();
+      expect(far(toadOf(adventure)!, HOME)).toBeLessThan(HOME.radius + 0.01);
+    }
+    expect(toadOf(adventure)!.health).toBeLessThan(TOAD.health);
+    adventure.moveTo(ada, HOME.x, HOME.z - all - 3); step(600);
+    expect(toadOf(adventure)).toMatchObject({ act: 'wait', health: TOAD.health });
+    expect(far(toadOf(adventure)!, HOME)).toBeLessThan(0.2);
+  });
+  it('is back five minutes after it was beaten, also after a restart, but not under anyone', () => {
+    const { adventure, step, ada, notes, skip, now } = visit(4);
+    step(1); hitToad(adventure, ada, 10_000, 0); step(100);
+    expect(toadOf(adventure)).toBeNull(); expect(adventure.bag(ada).spark).toBe(1);
+    const later = visit(12, { ...NEW_ADVENTURE, notes: [...notes] as never }, now + 60_000); later.step(5);
+    expect(toadOf(later.adventure)).toBeNull();
+    skip(TOAD.home.returns * 60_000); adventure.moveTo(ada, HOME.x, HOME.z + 1); step(5);
+    expect(toadOf(adventure)).toBeNull();
+    adventure.moveTo(ada, HOME.x, HOME.z - 12); step(5);
+    expect(toadOf(adventure)?.home).toBeTruthy();
+  });
+  it('comes when it is called and goes home afterwards, but not out of a fight', () => {
+    const { adventure, step, ada } = visit(30);
+    step(5); expect(wakeToad(adventure, ada)).toBe(true);
+    expect(toadOf(adventure)!.home).toBeNull(); expect(far(toadOf(adventure)!, HOME)).toBeGreaterThan(8);
+    expect(wakeToad(adventure, ada)).toBe(false);
+    endToad(adventure); step(2); expect(far(toadOf(adventure)!, HOME)).toBeLessThan(0.1);
+    adventure.moveTo(ada, HOME.x, HOME.z - 6); step(20); expect(wakeToad(adventure, ada)).toBe(false);
+  });
+  it('has nothing built on its ground', () => {
+    const { adventure } = visit(12);
+    expect(planFor(adventure.land, [], 'wall', HOME.x + 2, HOME.z)).toBeNull();
+    expect(planFor(adventure.land, [], 'floor', HOME.x - 3, HOME.z + 1)).toBeNull();
   });
 });
