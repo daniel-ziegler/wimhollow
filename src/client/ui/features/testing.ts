@@ -1,6 +1,9 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
 import { ITEM_IDS, ITEMS, RECIPE_IDS, RECIPES } from '../../../rules/items';
+import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
+import { middleOf, PHASES } from '../../../rules/daytime';
+import { keepTime } from '../../view/sky';
 import { DEV, side, type StartScreen } from './screen';
 
 export const testing: StartScreen = app => {
@@ -12,6 +15,15 @@ export const testing: StartScreen = app => {
     b.addEventListener('click', () => { act(); b.blur(); });
     return b;
   };
+  // The time of day changes on this screen only. The address can start with one too, see main.ts.
+  const times = [null, ...PHASES];
+  let shown = 0;
+  const time = button('Time of day: as it is', () => {
+    const phase = times[++shown % times.length]!;
+    time.textContent = `Time of day: ${phase ?? 'as it is'}`;
+    keepTime(phase && middleOf(phase));
+  });
+  const call = (foe: ImpKind) => button(`Call ${IMP_KINDS[foe].some.toLowerCase()}`, () => app.ask('testing', { foe }));
   const open = button('Test tools', () => { panel.hidden = !panel.hidden; open.setAttribute('aria-expanded', String(!panel.hidden)); });
   open.setAttribute('aria-expanded', 'false');
   // It is for everyone who plays, so it takes a second press.
@@ -35,14 +47,17 @@ export const testing: StartScreen = app => {
     ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
     ...RECIPE_IDS.map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
     ...[1, 2, 3, 4].map(players => button(`Imps for ${players}`, () => { app.ask('testing', { players }); app.say(`The next wave comes as if ${players} ${players === 1 ? 'person plays' : 'people play'}.`); })),
+    time,
     button('+1 heart', () => app.ask('testing', { grow: 1 })),
     button('-1 heart', () => app.ask('testing', { grow: -1 })),
     button('+10 hearts', () => app.ask('testing', { grow: 10 })),
     button('-10 hearts', () => app.ask('testing', { grow: -10 })),
     button('Call the Wartlock', () => app.ask('testing', { boss: true })),
+    ...IMP_KIND_IDS.map(call),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));
-  side().append(open, panel);
+  // A page made with SHOW=cub has that button outside too.
+  side().append(...IMP_KIND_IDS.filter(foe => __TRY__.includes(`show=${foe}`)).map(call), open, panel);
   return {};
 };

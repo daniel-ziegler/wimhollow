@@ -27,8 +27,6 @@ export interface Host {
   tell(message: ServerMessage, to?: Player): void;
   /** Saves and shows ground that lost its brush. */
   cleared(chunks: Cleared[]): void;
-  /** Saves and shows a tree that was felled. */
-  felled?(id: number): void;
   /** Each of these is written down at once. */
   keep: {
     thing(thing: Thing): void;
@@ -129,12 +127,6 @@ export class Adventure {
   clearGround(x: number, z: number) {
     const chunks = this.land.map.wild ? this.land.clear(Math.floor(x), Math.floor(z)) : [];
     if (chunks.length) this.host.cleared(chunks);
-  }
-  /** Leaves only the stump of a tree. */
-  fell(id: number) {
-    if (!this.land.map.wild || this.land.felled.has(id)) return;
-    this.land.felled.add(id);
-    this.host.felled?.(id);
   }
   private shareThing(thing: Thing) {
     this.host.keep.thing(thing);

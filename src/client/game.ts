@@ -8,8 +8,8 @@ import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol
 
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
-/** holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
-export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; holds: ItemId | null; drawn: number; flash: number }
+/** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
+export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; hand: ItemId | null; holds: ItemId | null; drawn: number; flash: number }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
@@ -110,7 +110,7 @@ export class Game {
 
   private meet(p: PlayerInfo, tick: number) {
     const at = { x: p.x, z: p.z, facing: p.facing };
-    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, holds: null, drawn: 0, flash: 0 });
+    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0 });
   }
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
@@ -120,7 +120,7 @@ export class Game {
     this.pending = this.pending.filter(p => p.seq > ack);
     const old = { ...this.body };
     this.body.x = x; this.body.z = z;
-    for (const p of this.pending) this.land.walk(this.body, p.move);
+    for (const p of this.pending) this.land.stride(this.body, p.move);
     this.body.facing = old.facing;
     const dx = old.x - this.body.x, dz = old.z - this.body.z, gap = Math.hypot(dx, dz);
     if (gap < 1e-4) return;
@@ -139,7 +139,7 @@ export class Game {
       this.before = { ...this.body };
       const move = steer();
       if (move) {
-        this.land.walk(this.body, move);
+        this.land.stride(this.body, move);
         this.pending.push({ seq: ++this.seq, move });
         this.outbox.push(move);
       }

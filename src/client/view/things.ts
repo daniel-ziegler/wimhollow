@@ -4,6 +4,16 @@ import { THING_SHAPES } from './features';
 import type { Beside } from './features/scene';
 import { Batch } from './ink';
 import { COLORS } from './palette';
+import { LAMPLIGHT, type Lamp } from './sky';
+
+/** What shines around a thing when it is dark, if anything does. */
+function lampOf({ kind, x, z, state }: Thing): Lamp[] {
+  const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
+  if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
+  if (kind === 'test_lamp') return state.lit ? lamp(1.1, 3.4, 'gold') : [];
+  if (kind === 'gem_plant') return Number(state.stage) >= 3 ? lamp(0.5, 1.7, 'pink') : [];
+  return kind === 'pickup' && state.item === 'glowcap' && !state.gone ? lamp(0.3, 1.2, 'mint') : [];
+}
 
 type Look = { [layer in 'solid' | 'glow']?: Batch };
 
@@ -12,6 +22,7 @@ export class ThingsView {
   readonly group = new THREE.Group();
   /** Set this when a thing is added, changed or removed. */
   stale = true;
+  lamps: Lamp[] = [];
   /** By kind and look. */
   private readonly looks = new Map<string, Look>();
   private readonly ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 32).rotateX(-Math.PI / 2),
@@ -24,6 +35,7 @@ export class ThingsView {
     if (!this.stale) return;
     this.stale = false;
     const lists = new Map<string, THREE.Matrix4[]>(), all = [...things], spot = (x: number, z: number) => `${x},${z}`;
+    this.lamps = all.flatMap(lampOf);
     const edges = new Map(all.filter(t => thingInfo(t.kind).grid === 'edge').map(t => [spot(t.x, t.z), t.kind]));
     for (const { kind, x, z, state } of all) {
       const beside: Beside = (dx, dz) => edges.get(spot(x + dx, z + dz)), { look } = THING_SHAPES[kind], word = look ? look(state, beside) : '';

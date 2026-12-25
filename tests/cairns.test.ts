@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { allowed, fresh, isWon, liftable, move, movesText, readMoves, showing, solve, STEPS, type Move } from '../src/rules/features/cairn-stones';
 import { planFor } from '../src/rules/features/building-plan';
-import { beside, CAIRNS, fromMiddle, slabAcross } from '../src/rules/features/cairns';
+import { beside, CAIRNS, cairnsSpot, fromMiddle, slabAcross } from '../src/rules/features/cairns';
 import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -44,10 +44,10 @@ describe('the stones', () => {
     expect(readMoves(STEPS[0]!, '')).toEqual([]);
   });
   it('lies on dry open ground', () => {
-    const { scenery, tiles, size } = LANDS[WORLDS.prototype]();
+    const map = LANDS[WORLDS.prototype](), { scenery, tiles, size } = map, middle = cairnsSpot(map)!;
     for (let slab = 0; slab < 4; slab++) for (const down of [0, -CAIRNS.back]) {
-      const { x, z } = beside(slabAcross(slab), down);
-      expect(fromMiddle(x, z).across).toBeCloseTo(slabAcross(slab), 3);
+      const { x, z } = beside(middle, slabAcross(slab), down);
+      expect(fromMiddle(middle, x, z).across).toBeCloseTo(slabAcross(slab), 3);
       expect(tiles[Math.floor(z) * size + Math.floor(x)]).toBe('grass');
       expect(Math.min(...scenery.map(s => Math.hypot(s.x - x, s.z - z) - s.radius))).toBeGreaterThan(0.6);
     }
@@ -61,7 +61,7 @@ describe('playing it together', () => {
     const wild = new WildSave(db, WORLDS.prototype);
     // Everyone arrives beside the stones.
     const land = LANDS[wild.land]();
-    room = new Room({ ...land, spawn: beside(0, 3) }, new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
+    room = new Room({ ...land, spawn: beside(cairnsSpot(land)!, 0, 3) }, new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
   };
   beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
   function join(name: string) {
@@ -109,7 +109,7 @@ describe('playing it together', () => {
   });
   it('keeps enemies and walls away from the stones and whoever stands in front of them', () => {
     join('Ada');
-    const { land } = room['world'], front = beside(0, 3), away = beside(0, 12);
+    const { land } = room['world'], middle = cairnsSpot(land.map)!, front = beside(middle, 0, 3), away = beside(middle, 0, 12);
     expect(gardenAt(gardensIn(land.things.values()), front)).toBe('in');
     expect(gardenAt(gardensIn(land.things.values()), away)).toBeNull();
     expect(planFor(land, [], 'floor', front.x, front.z)).toBeNull();

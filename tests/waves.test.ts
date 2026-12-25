@@ -4,10 +4,10 @@ import { Adventure, NEW_ADVENTURE, type Note, type SavedAdventure } from '../src
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { IMP } from '../src/rules/features/imps';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
-import { countAs, DEFENDED, EACH_MORE, WAVES, type WaveNews } from '../src/rules/features/waves';
+import { countAs, countOf, DEFENDED, EACH_MORE, WAVES, type WaveNews } from '../src/rules/features/waves';
 import { tryRaid } from '../src/rules/features/raid-try';
 import { contents } from '../src/rules/features/storage';
-import { BASE, Paths, stuffAround } from '../src/rules/features/waves-paths';
+import { BASE, Paths, straight, stuffAround } from '../src/rules/features/waves-paths';
 import { Land } from '../src/rules/land';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
@@ -17,7 +17,7 @@ import { World, type Player } from '../src/rules/world';
 
 const SIZE = 70, MID = SIZE / 2;
 const field: WorldMap = { size: SIZE, scenery: [], spawn: { x: MID, z: MID }, tiles: Array(SIZE * SIZE).fill('grass') };
-type Seen = { id: number; x: number; z: number; state: number };
+type Seen = { id: number; x: number; z: number; state: number; kind: number };
 
 function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
   let now = 1e12, roll = seed;
@@ -31,7 +31,7 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
       const { bit, health: left } = message.news as { bit?: number; health?: number }, whose = bit ?? to?.id;
       if (message.feature === 'combat' && whose !== undefined && left !== undefined) health.set(whose, left);
       const all = (message.news as { imps?: number[][] }).imps;
-      if (message.feature === 'combat' && all && to) seen.set(to.id, all.map(([id, x, z, , state]) => ({ id: id!, x: x!, z: z!, state: state! })));
+      if (message.feature === 'combat' && all && to) seen.set(to.id, all.map(([id, x, z, , state, , , , kind]) => ({ id: id!, x: x!, z: z!, state: state!, kind: kind! })));
     },
     keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: (key, value) => notes.set(key, value) },
   }, false);
@@ -49,10 +49,13 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
   const fight = (p: Player, beat: number) => {
     const far = (i: Seen) => Math.hypot(i.x - p.x, i.z - p.z), foe = (seen.get(p.id) ?? []).filter(i => i.state !== 7 && i.state !== 0 && Math.hypot(i.x - MID, i.z - MID) < 14).sort((a, b) => far(a) - far(b))[0];
     if (!foe) return;
-    const way = Math.atan2(foe.x - p.x, foe.z - p.z);
-    if (far(foe) > 0.95) {
+    // Out through the doorway, because not every enemy comes in.
+    const straightOn = straight(adventure.land, p, foe), next = straightOn ? foe : new Paths(adventure.land, { x: MID, z: MID }, [{ x: Math.floor(foe.x) + 0.5, z: Math.floor(foe.z) + 0.5 }]).next(p);
+    const way = Math.atan2(foe.x - p.x, foe.z - p.z), walk = Math.atan2(next.x - p.x, next.z - p.z);
+    p.facing = way;
+    if (far(foe) > 0.95 || !straightOn) {
       // Steps sideways for a while when something is in the way.
-      const around = aside.get(p.id) ?? 0, go = way + (around > 0 ? 1.7 : 0), body = { x: p.x, z: p.z, facing: 0 };
+      const around = aside.get(p.id) ?? 0, go = walk + (around > 0 ? 1.7 : 0), body = { x: p.x, z: p.z, facing: 0 };
       adventure.land.walk(body, { dx: Math.sin(go), dz: Math.cos(go) });
       aside.set(p.id, around > 0 ? around - 1 : Math.hypot(body.x - p.x, body.z - p.z) < 0.06 ? 12 : 0);
       p.x = body.x; p.z = body.z;
@@ -68,12 +71,16 @@ const smallBase = (m: ReturnType<typeof meadow>) => {
 };
 
 describe('the attack on the base', () => {
+  it('counts who is left in words', () => {
+    expect([{ imp: 3 }, { imp: 2, hive: 1 }, { imp: 2, cub: 1, hive: 2 }].map(countOf)).toEqual(['3 imps', '2 imps and 1 Grumblehive', '2 imps, 1 thistle cub and 2 Grumblehives']);
+  });
+
   it('starts a minute after the first wall, and nothing else starts it', () => {
     const m = meadow(); m.join('Ada');
     m.put('gem_plant', MID, MID); m.put('floor', MID + 2.5, MID + 0.5); m.run(5);
     expect(m.news).toEqual([]);
     m.put('wall', MID + 1.5, MID + 0.5); m.run(0.1);
-    expect(m.last('attack')).toMatchObject({ wave: 1, waves: 3, left: { imp: 3 }, seconds: 60 });
+    expect(m.last('attack')).toMatchObject({ wave: 1, waves: 3, left: WAVES[0], seconds: 60 });
     const ben = m.join('Ben');
     expect(m.news.at(-1)).toMatchObject({ to: ben, m: { t: 'attack', wave: 1 } });
     m.run(59.5);
@@ -193,8 +200,9 @@ describe('the attack on the base', () => {
   const chased = (walls: readonly (readonly [number, number])[]) => {
     const m = meadow(), ada = m.join('Ada', MID + 20, MID);
     m.put('gem_plant', MID + 6.5, MID + 0.5); m.put('wall', MID + 9.5, MID + 0.5);
-    m.until(() => m.seenBy('Ada').some(i => i.state === 2), 80);
-    const foe = () => m.seenBy('Ada').filter(i => i.state !== 7).sort((a, b) => Math.hypot(a.x - ada.x, a.z - ada.z) - Math.hypot(b.x - ada.x, b.z - ada.z))[0]!;
+    m.until(() => m.seenBy('Ada').some(i => i.state === 2 && i.kind === 0), 80);
+    // One of the wave: those in the forest are not on their way anywhere.
+    const foe = () => m.seenBy('Ada').filter(i => i.state === 2 && i.kind === 0).sort((a, b) => Math.hypot(a.x - ada.x, a.z - ada.z) - Math.hypot(b.x - ada.x, b.z - ada.z))[0]!;
     const { id } = foe();
     m.until(() => m.seenBy('Ada').some(i => i.id === id && i.state === 6), 20, () => {
       const f = m.seenBy('Ada').find(i => i.id === id)!; ada.x = f.x + 0.6; ada.z = f.z;
@@ -241,7 +249,7 @@ describe('the attack on the base', () => {
   });
 
   it('goes round a fence puzzle to the base, and still gets what stands right beside it', () => {
-    const m = meadow(), garden = GARDENS.find(g => g.id === 'second')!, middle = { x: MID, z: MID }, edge = reachOf(garden);
+    const m = meadow(), garden = GARDENS.find(g => g.id === 'pen')!, middle = { x: MID, z: MID }, edge = reachOf(garden);
     m.adventure.add('garden', MID, MID, { board: garden.id });
     m.join('Ada', MID, MID + 14);
     // One plant on the far side for whoever comes from there, one close by the garden.
@@ -302,7 +310,7 @@ describe('the way to plants and buildings', () => {
     expect(stuffAround(land, home).map(t => t.id)).toEqual([1]);
   });
   it('stays away from a fence puzzle that lies on the way', () => {
-    const land = new Land(map), garden = GARDENS.find(g => g.id === 'second')!, edge = reachOf(garden);
+    const land = new Land(map), garden = GARDENS.find(g => g.id === 'pen')!, edge = reachOf(garden);
     land.putThing(plant); land.putThing({ id: 2, kind: 'garden', x: 28, z: 20.5, state: { board: garden.id } });
     const paths = new Paths(land, home, [plant]), at = { x: 35.5, z: 20.5, facing: 0 };
     for (let i = 0; i < 900 && !paths.next(at).breaks; i++) {
@@ -329,18 +337,18 @@ describe('the base for trying it alone', () => {
   it('is built at once, brings the imps in seconds, and can be played again after a win', () => {
     const m = meadow(), ada = m.join('Ada');
     tryRaid(m.adventure, ada); m.run(0.2);
-    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8, left: { imp: 3 } });
+    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8, left: WAVES[0] });
     expect(m.adventure.thingsOf('wall')).toHaveLength(11);
     m.run(7);
     const wild = new Set(m.seenBy('Ada').map(i => i.id));
     m.run(3);
     expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 0 });
     const raiders = m.seenBy('Ada').filter(i => !wild.has(i.id)).map(i => i.id);
-    expect(raiders.length).toBeGreaterThanOrEqual(3);
+    expect(raiders.length).toBeGreaterThanOrEqual(WAVES[0]!.imp!);
     m.adventure.remember(DEFENDED, { x: 1, z: 1 });
     tryRaid(m.adventure, ada); m.run(0.2);
     expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8 });
     expect(m.adventure.thingsOf('wall')).toHaveLength(11); expect(m.adventure.thingsOf('storage_chest')).toHaveLength(1);
-    expect(m.seenBy('Ada').filter(i => raiders.includes(i.id)).length).toBeLessThanOrEqual(raiders.length - 3);
+    expect(m.seenBy('Ada').filter(i => raiders.includes(i.id)).length).toBeLessThanOrEqual(raiders.length - WAVES[0]!.imp!);
   });
 });

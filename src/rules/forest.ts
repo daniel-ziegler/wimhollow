@@ -18,6 +18,8 @@ export interface Wild {
   woods(x: number, z: number): number;
   /** How much of the Mushroom Hollow is here, from 0 to 1. Only on land that has it. */
   hollow?(x: number, z: number): number;
+  /** Its middle. */
+  hollowAt?: { readonly x: number; readonly z: number };
   /** Ground that is bare by itself, from 0 to 1. Its edge is at a half. */
   bare?(x: number, z: number): number;
   /** What stands in one chunk. */
