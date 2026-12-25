@@ -11,7 +11,7 @@ export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30
 
 /** Where each item lies in a new world. An older world gets the items that it never had. */
 const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
-  gem_seed: seedSpots, branch: ({ land }) => branchSpots(land), stone: ({ land }) => stoneSpots(land),
+  gem_seed: seedSpots, branch: a => branchSpots(a.land, a.thingsOf('garden')), stone: a => stoneSpots(a.land, a.thingsOf('garden')),
 };
 
 const SEEDS = 10, SEED_GAP = 1.9;
