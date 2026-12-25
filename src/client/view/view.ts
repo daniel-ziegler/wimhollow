@@ -45,6 +45,8 @@ export class View {
     this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group);
     this.showLand(land);
     this.focus.set(land.map.spawn.x, 0, land.map.spawn.z);
+    // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
+    Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }
