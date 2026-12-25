@@ -91,7 +91,7 @@ const ODD_SPOTS: readonly (readonly [look: number, right: number, up: number, si
 ];
 /** Caps this wide, and their stems this tall. */
 const MUSHROOMS: readonly (readonly [right: number, up: number, wide: number])[] = [[3.4, 8, 1.6], [-8.9, 2.5, 1.2], [-9.5, -18, 1], [16.8, 8, 1.15]];
-const FAMILIES: readonly (readonly [right: number, up: number, count: number, size: number])[] =
+export const FAMILIES: readonly (readonly [right: number, up: number, count: number, size: number])[] =
   [[-13.2, 3.8, 3, 0.36], [11.4, 6.6, 4, 0.42], [5.6, -10.4, 4, 0.4], [-14.4, -7.4, 5, 0.46], [-10.8, 9.6, 4, 0.4], [-1.2, 14.5, 4, 0.4], [16.4, 3.2, 3, 0.34], [-8.8, -10.6, 3, 0.38]];
 /** Trees that make the picture around the vine: right, up, shape and size. The rest are scattered. */
 const TREES: readonly (readonly [right: number, up: number, look: number, size: number])[] = [
