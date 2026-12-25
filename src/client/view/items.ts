@@ -57,6 +57,12 @@ function thornSword(): THREE.BufferGeometry {
   ]);
 }
 
+/** The leather sheath that a sword is worn in, with gold at its ends. It fits a sword standing in the same place. */
+export function sheath(): THREE.BufferGeometry {
+  const flat = (top: number, bottom: number, from: number, to: number, color: number) => part(put(new THREE.CylinderGeometry(top, bottom, to - from, 14), [0, (from + to) / 2, 0], [0, 0, 0], [1, 1, 0.42]), color);
+  return join([flat(0.095, 0.165, 0.46, 1.22, woods[1]), flat(0.18, 0.18, 0.42, 0.49, golds[1]), flat(0.152, 0.158, 0.68, 0.73, woods[2]), flat(0.04, 0.104, 1.17, 1.3, golds[1])]);
+}
+
 /** TypeScript complains if a new item has none. */
 export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
   // A rose gem held by a brown husk, with a teal sprout that curls at its tip. Not green, so that it shows against the grass.

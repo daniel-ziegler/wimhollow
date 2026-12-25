@@ -102,8 +102,8 @@ function punching(weapon: WeaponName, move: number, ms: number, from: Stance): S
 }
 
 const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t) });
-/** The sword held back and low, with the free hand in front. */
-const READY: Stance = [-0.4, 0.06, 1, 0.45, 0, 0, 0.7, -0.1], READY_BLADE: Blade = { yaw: -1.35, elev: -0.1, wrist: 0.55, roll: 0, far: 1 };
+/** The sword in hand between two cuts, with the free hand in front. */
+const READY: Stance = [-0.4, 0.06, 1, 0.45, 0, 0, 0.7, -0.1], READY_BLADE: Blade = { ...CARRY, yaw: -0.75 };
 interface Cut {
   /** The body drawn back, as the blade lands, and at the end. The sword arm's own numbers are 0. */
   body: readonly [Stance, Stance, Stance];
@@ -112,27 +112,35 @@ interface Cut {
   /** When the blade starts to move, how long it is on its way, and when it comes to rest, in milliseconds. */
   from: number; for: number; rest: number;
 }
-/** Two wide cuts from side to side, then the sword comes down from over the head. */
+/** Two wide cuts from side to side. Then the sword gathers light over the head, and comes down. */
 const CUTS: readonly Cut[] = [
   { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
     blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 95, for: 118, rest: 262 },
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
     blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 70, for: 112, rest: 232 },
   { body: [[-0.35, -0.42, -2.6, -0.4, 0, 0, 1, 0.1], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
-    blade: [{ yaw: 0, elev: 2.35, wrist: 0, roll: 0.5, far: 1.2 }, { yaw: 0.12, elev: -0.34, wrist: 0, roll: 0.5, far: 1.35 }, { yaw: 0.12, elev: -0.34, wrist: 0, roll: 0.5, far: 1.3 }], from: 190, for: 95, rest: 410 },
+    blade: [{ yaw: -0.65, elev: 2.2, wrist: 0, roll: 0.5, far: 1.2 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 0.5, far: 1.35 }, { yaw: 0.2, elev: -0.34, wrist: 0, roll: 0.5, far: 1.3 }], from: 395, for: 95, rest: 660 },
 ];
 /** How far a cut is along its way, from 0 to 1. */
 const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); return q * 0.55 + smooth(q) * 0.45; };
 /** Where the body and the blade are `ms` into a cut that began from a stance. */
 function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
   const cut = CUTS[move]!, end = cut.from + cut.for, { time } = WEAPONS.thorn_sword.moves[move]!, each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
+  if (move === 2 && ms < cut.from) {
+    // Up in 240 ms, and then it leans further back and trembles until it falls.
+    const t = out3(clamp(ms / 240)), more = clamp((ms - 200) / 195), shake = Math.sin(ms / 9) * 0.03 * more;
+    const stance = each(from, cut.body[0], t), blade = blend(fromBlade, cut.blade[0], t);
+    stance[1] -= more * 0.1; stance[2] -= more * 0.8;
+    return { stance, blade: { ...blade, elev: blade.elev + more * 0.14, yaw: blade.yaw + shake, glow: more ** 1.5 } };
+  }
   if (ms < cut.from) {
     // The hips are already on their way when the blade is still going back.
     const t = out3(ms / cut.from), lead = clamp((ms - cut.from + 25) / 25) * 0.12;
     return { stance: each(each(from, cut.body[0], t), cut.body[1], lead), blade: blend(fromBlade, cut.blade[0], t) };
   }
-  if (ms < end) return { stance: each(cut.body[0], cut.body[1], 0.12 + 0.88 * out3((ms - cut.from) / cut.for)), blade: blend(cut.blade[0], cut.blade[1], along(cut, ms)) };
-  if (ms < cut.rest) { const t = out3((ms - end) / (cut.rest - end)); return { stance: each(cut.body[1], cut.body[2], t), blade: blend(cut.blade[1], cut.blade[2], t) }; }
+  const glow = move === 2 ? 1 - clamp((ms - end) / 160) : 0;
+  if (ms < end) return { stance: each(cut.body[0], cut.body[1], 0.12 + 0.88 * out3((ms - cut.from) / cut.for)), blade: { ...blend(cut.blade[0], cut.blade[1], along(cut, ms)), glow } };
+  if (ms < cut.rest) { const t = out3((ms - end) / (cut.rest - end)); return { stance: each(cut.body[1], cut.body[2], t), blade: { ...blend(cut.blade[1], cut.blade[2], t), glow } }; }
   // After a cut to the side the blade waits there, because the next one starts from that side.
   const t = smooth(clamp((ms - cut.rest) / Math.max(1, time - cut.rest))) * (move === 2 ? 0.8 : 0);
   return { stance: each(cut.body[2], READY, t), blade: blend(cut.blade[2], READY_BLADE, t) };
@@ -159,7 +167,7 @@ class Slash {
     const cut = CUTS[move]!, end = cut.from + cut.for;
     this.mesh.visible = ms > cut.from + 8 && ms < end + FADE;
     if (!this.mesh.visible) return;
-    const last = Math.min(ms, end), first = Math.max(cut.from, Math.min(ms, end + 30) - TAIL), left = 1 - clamp((ms - end) / FADE), wide = (move === 2 ? 0.85 : 0.72) * left;
+    const last = Math.min(ms, end), first = Math.max(cut.from, Math.min(ms, end + 30) - TAIL), left = 1 - clamp((ms - end) / FADE), wide = (move === 2 ? 0.98 : 0.72) * left;
     for (let i = 0; i <= STEPS; i++) {
       const t = i / STEPS, held = cutting(move, mix(first, last - 0.01, t), from, fromBlade), w = wide * t ** 0.8, pose = poseOf(held.stance, held.blade, turn);
       [w, w * 0.42, w * 0.42, 0].forEach((back, k) => { onBlade(at, pose, BLADE + 0.03 - back, this.spot); this.at.setXYZ(i * 4 + k, this.spot.x, Math.max(0.03, this.spot.y), this.spot.z); });
@@ -242,6 +250,8 @@ function star(): THREE.Group {
 
 const FLUFF = [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
+/** How long after the last swing began the sword goes back into its sheath, in milliseconds. */
+const AWAY = 1700;
 /** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
 interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; slash: Slash }
 
@@ -252,6 +262,8 @@ class CombatScene implements Scene {
   private readonly bits = new Bits();
   private readonly stars = [star(), star(), star()].map(mesh => ({ mesh, at: -1e9, size: 1 }));
   private nextStar = 0;
+  /** The ring that runs out from where the last cut goes into the ground. */
+  private readonly wave = { at: -1e9, mesh: new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc })) };
   private readonly tufts: { spot: THREE.Object3D; who: number; x: number; z: number; at: number }[] = [];
   private readonly tuft = new Batch(ITEM_SHAPES.thistle_tuft().solid!);
   private readonly held = new Map<number, Held>();
@@ -263,7 +275,8 @@ class CombatScene implements Scene {
   constructor(private readonly game: Game) {
     this.fight = fightOf(game);
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
-    this.group.add(this.tuft.group, this.bits.mesh, ...this.stars.map(s => s.mesh));
+    this.wave.mesh.renderOrder = 3;
+    this.group.add(this.wave.mesh, this.tuft.group, this.bits.mesh, ...this.stars.map(s => s.mesh));
   }
   welcome() { this.fight.welcome(); }
   news(news: unknown) { this.fight.receive(news, performance.now()); }
@@ -282,6 +295,9 @@ class CombatScene implements Scene {
     const since = now - this.kick.at, push = since < 260 ? Math.exp(-since / 60) * Math.cos(since / 24) : 0;
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
     this.bits.frame(seconds);
+    const wave = (now - this.wave.at) / 260;
+    this.wave.mesh.visible = wave < 1;
+    this.wave.mesh.scale.setScalar(0.35 + 0.85 * out3(clamp(wave))); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
     for (const s of this.stars) {
       const q = (now - s.at) / 140;
       s.mesh.visible = q < 1;
@@ -310,13 +326,17 @@ class CombatScene implements Scene {
         this.group.add(held.streak.mesh, held.slash.mesh);
       }
       const ease = (rate: number) => 1 - Math.exp(-seconds * rate);
-      const fighting = busy || (!down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null));
+      // Drawn to swing, and put away again when nobody around is angry.
+      if (!sword || down) person.drawn = 0;
+      else if (!busy && person.drawn > 0 && !(swing && now - swing.at < AWAY) && !fight.nearest(shown.x, shown.z, 5, true)) person.drawn = Math.max(0, person.drawn - seconds / 0.42);
+      const fighting = busy || (!down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
       if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.fromBlade = held.blade; held.thrown = false; }
       held.slash.mesh.visible = false;
       if (busy) {
         const ms = now - swing.at, { contact } = WEAPONS[swing.weapon].moves[swing.move]!;
         if (swing.weapon === 'thorn_sword') {
+          person.drawn = Math.min(1, person.drawn + seconds / 0.075);
           Object.assign(held, cutting(swing.move, ms, held.from, held.fromBlade));
           if (!held.thrown && ms >= contact) { held.thrown = true; this.land(person.id, shown, swing.dir, swing.move, now); }
         } else held.stance = punching(swing.weapon, swing.move, ms, held.from);
@@ -335,17 +355,18 @@ class CombatScene implements Scene {
         if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
       }
       if (swing?.weapon === 'thorn_sword' && !down) held.slash.frame(shown, held.turn ?? shown.facing, swing.move, now - swing.at, held.from, held.fromBlade);
-      const calm = Math.abs(held.blade.yaw - CARRY.yaw) < 0.03;
-      person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) ? null : poseOf(held.stance, sword ? held.blade : null, held.turn, held.lie);
+      const calm = (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) < 0.03);
+      person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, held.turn, held.lie);
     }
   }
 
   /** The blade gets there, whether or not it hits anything. The last cut goes into the ground. */
   private land(who: number, at: { x: number; z: number }, dir: number, move: number, now: number) {
     if (move !== 2) return;
-    const x = at.x + Math.sin(dir) * 1.15, z = at.z + Math.cos(dir) * 1.15;
+    const x = at.x + Math.sin(dir) * 1.25, z = at.z + Math.cos(dir) * 1.25;
+    this.wave.at = now; this.wave.mesh.position.set(x, 0.05, z);
     this.bits.throw(9, x, z, 0, Math.PI, 2.6, DUST, true); this.bits.throw(5, x, z, dir, 0.9, 2.2, FRESH);
-    if (who === this.game.you) this.jolt(dir, 0.09, now);
+    if (who === this.game.you) this.jolt(dir, 0.14, now);
   }
 
   private jolt(dir: number, tiles: number, now: number) {

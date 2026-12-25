@@ -46,7 +46,7 @@ export class FightSounds {
     switch (h.t) {
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
-        else if (h.move === 2) hiss(t + 0.14, 0.2, 400 * p, 1700 * p, 0.6, 0.1);
+        else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.34, 0.2, 400 * p, 1900 * p, 0.65, 0.12); tone(t + 0.48, 0.24, 130, 38, 0.8); hiss(t + 0.48, 0.16, 900, 200, 0.4, 0.004); }
         else hiss(t + 0.06, 0.18, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.06);
         break;
       // A fist thumps where a blade would ring.

@@ -4,7 +4,7 @@ import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { heartsFor } from '../src/rules/features/health';
+import { heartsFor, nextHealth } from '../src/rules/features/health';
 import { addFoe, growHealth, HERO, hurtPlayer, removeFoe, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
 import type { WorldMap } from '../src/rules/map';
@@ -31,7 +31,7 @@ function meadow(luck = 0.99) {
   const anger = (foe: Imp, p: Player) => { foe.target = p.id; foe.state = 'chase'; foe.since = now; };
   const punch = (p: Player, at: { x: number; z: number }, seen = now) => adventure.receive(p, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - p.x, at.z - p.z), seen } });
   /** Punches until it is beaten. It is put back in reach each time, and can't bite. */
-  const beat = (p: Player, foe: Imp) => { for (let i = 0; i < 40 && foe.hp > 0; i++) { foe.x = p.x + 0.8; foe.z = p.z; foe.state = 'tired'; foe.since = now; foe.trail.length = 0; punch(p, foe); run(400); } };
+  const beat = (p: Player, foe: Imp) => { for (let i = 0; i < 40 && foe.hp > 0; i++) { foe.x = p.x + 0.8; foe.z = p.z; foe.state = 'tired'; foe.since = now; foe.trail.length = 0; punch(p, foe); run(500); } };
   const news = (key: string, to?: Player) => told.flatMap(({ message: m, to: who }) => (m.t === 'news' && m.feature === 'combat' && (!to || !who || who === to) && key in (m.news as News) ? [m.news as News] : []));
   return { adventure, world, join, run, imp, anger, punch, beat, news, get now() { return now; } };
 }
@@ -46,8 +46,8 @@ describe('punches', () => {
     expect(m.news('swing')).toMatchObject([{ weapon: 'thorn_sword' }]);
   });
   it('beat an imp with nine punches or three swings of the sword', () => {
-    expect([IMP.hp / FIST, IMP.hp / SWORD]).toEqual([9, 3]);
-    for (const { moves } of Object.values(WEAPONS)) expect(new Set(moves.map(move => move.damage)).size).toBe(1);
+    expect([IMP.hp / FIST, 2 * SWORD < IMP.hp, WEAPONS.thorn_sword.moves.reduce((sum, move) => sum + move.damage, 0) >= IMP.hp]).toEqual([9, true, true]);
+    expect(WEAPONS.fists.moves.map(move => move.damage)).toEqual([FIST, FIST, FIST]);
   });
   it('hit only what is in front and in reach, and everyone hears the same health', () => {
     const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID, MID + 8), foe = m.imp(MID + 1, MID);
@@ -100,7 +100,34 @@ describe('punches', () => {
   });
 });
 
+describe('the last cut of the sword', () => {
+  it('hits where people and imps are when it lands, for twice as much', () => {
+    const m = meadow(), ada = m.join('Ada'), [, , slam] = WEAPONS.thorn_sword.moves, hits: number[][] = [];
+    m.adventure.give(ada, { thorn_sword: 1 });
+    addFoe(m.adventure, { x: MID + 2.9, z: MID, radius: 1, hit: (_, damage, __, stagger) => { hits.push([damage, stagger]); } });
+    const at = { x: MID + 2.9, z: MID };
+    for (const move of WEAPONS.thorn_sword.moves) { m.punch(ada, at); if (move !== slam) m.run(move.time); }
+    expect(hits).toEqual([]);
+    m.run(slam.contact - 100);
+    expect(hits).toEqual([]);
+    m.run(150);
+    expect(hits).toEqual([[slam.damage, slam.stagger]]);
+    expect([slam.damage, slam.stagger]).toEqual([2 * SWORD, 4 * WEAPONS.thorn_sword.moves[0].stagger]);
+  });
+});
+
 describe('health', () => {
+  it('is one heart more while you have the sword, and leaving and coming back adds nothing', () => {
+    const m = meadow(), ada = m.join('Ada'), told = () => m.news('most', ada).at(-1);
+    hurtPlayer(m.adventure, ada, 40, 0);
+    m.adventure.give(ada, { thorn_sword: 1 }); m.run(100);
+    expect(told()).toEqual({ health: 80, most: 120, down: false });
+    m.adventure.take(ada, { thorn_sword: 1 }); m.run(100);
+    expect(told()).toEqual({ health: 80, most: 100, down: false });
+    m.adventure.give(ada, { thorn_sword: 1 }); m.run(100);
+    m.adventure.joined(ada); m.run(100);
+    expect(told()).toEqual({ health: 100, most: 120, down: false });
+  });
   it('grows by a heart at a time, and each heart stands for the same share', () => {
     const m = meadow(), ada = m.join('Ada'), told = () => m.news('most', ada).at(-1);
     hurtPlayer(m.adventure, ada, 30, 0);
@@ -234,7 +261,7 @@ describe('other enemies', () => {
     expect(hurtPlayer(m.adventure, ada, 40, Math.PI / 2, 1)).toBe(true);
     expect(ada.x).toBeCloseTo(MID + 1, 1);
     expect(hurtPlayer(m.adventure, ada, 40, 0)).toBe(false);
-    expect(m.news('bit')).toMatchObject([{ bit: ada.id, health: HERO.health - 40 }]);
+    expect(m.news('bit')).toMatchObject([{ bit: ada.id, health: nextHealth(HERO.health) - 40 }]);
   });
 });
 

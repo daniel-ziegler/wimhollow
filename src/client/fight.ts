@@ -7,7 +7,7 @@ import type { Game } from './game';
 /** How far behind the news imps are shown, in milliseconds. Hides uneven arrival. */
 const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
-const EARLY = 800;
+const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 75, 100], thorn_sword: [55, 60, 115, 130] } as const satisfies Record<WeaponName, readonly number[]>;
 /** How fast you walk during a punch. */
@@ -169,8 +169,8 @@ export class Fight {
 
   private standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }
   /** The imps that a punch this way would touch, as you see them. */
-  private reachable({ dir, weapon }: Swing): SeenImp[] {
-    const me = this.game.position, { reach, arc, most } = WEAPONS[weapon], found: { imp: SeenImp; gap: number }[] = [];
+  private reachable(swing: Swing): SeenImp[] {
+    const { dir, weapon } = swing, me = this.game.position, { arc, most } = WEAPONS[weapon], reach = this.moveOf(swing).reach ?? WEAPONS[weapon].reach, found: { imp: SeenImp; gap: number }[] = [];
     for (const imp of this.imps.values()) {
       const dx = imp.x - me.x, dz = imp.z - me.z, gap = Math.hypot(dx, dz);
       if (this.standing(imp) && gap < reach + IMP.radius + 0.1 && Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc) found.push({ imp, gap });
