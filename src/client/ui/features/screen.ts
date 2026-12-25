@@ -1,6 +1,7 @@
 import type { FeatureName } from '../../../rules/features';
 import type { ItemId } from '../../../rules/items';
 import type { Move } from '../../../rules/land';
+import type { Scenery } from '../../../rules/map';
 import type { Game } from '../../game';
 import type { Look } from '../../view/view';
 
@@ -26,6 +27,8 @@ export interface App {
   ground(clientX: number, clientY: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
+  /** Draws these oaks too, in place of the last ones. Nobody bumps into them. */
+  shelter(trees: readonly Scenery[]): void;
 }
 
 /** Something that E and the Use button can do and that isn't a thing, such as petting an animal. far: how many tiles away it is. */
