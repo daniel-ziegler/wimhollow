@@ -4,6 +4,7 @@ import { isItemId, type ItemId } from '../items';
 import { tileAt, type Scenery } from '../map';
 import type { Feature } from './feature';
 import { branchSpots, stoneSpots, type Spot } from './gathering-spots';
+import { GARDENS, reachOf } from './puzzle-board';
 
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
 export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000 };
@@ -13,7 +14,7 @@ const LOW: readonly string[] = ['branch', 'stone', 'glowcap'] satisfies ItemId[]
 
 /** Where each item lies in a new world. An older world gets the items that it never had. */
 const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
-  gem_seed: seedSpots, branch: a => branchSpots(a.land, GARDENS), stone: a => stoneSpots(a.land, GARDENS),
+  gem_seed: seedSpots, branch: a => branchSpots(a.land, KEEP_OUT), stone: a => stoneSpots(a.land, KEEP_OUT),
 };
 
 /** Whether a treetop or bush stands between a spot and the camera, which looks at the land turned by 42 degrees. */
@@ -23,17 +24,23 @@ function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: number) {
 }
 
 const SEEDS = 10, SEED_GAP = 1.9;
-/** The three gardens on the land called forest-1, with some room around them. Listed here because a saved world may not have all of them yet. */
-export const GARDENS = [{ x: 73, z: 49.5, radius: 4.5 }, { x: 58.5, z: 60.9, radius: 2.6 }, { x: 63.8, z: 57.7, radius: 2.8 }];
+/** The gardens, with some room around them. */
+export const KEEP_OUT = GARDENS.map(g => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 }));
+const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
+/** In a world saved before the first chest moved, the seeds still lie round its old place. */
+function seedsLeftBehind(adventure: Adventure) {
+  const chest = firstChest(adventure), seeds = adventure.thingsOf('pickup').filter(t => t.state.item === 'gem_seed');
+  return chest && seeds.every(s => Math.hypot(s.x - chest.x, s.z - chest.z) > 10) ? seeds : [];
+}
 /** On open grass around the first chest, nearest first, and never in a garden. */
 function seedSpots(adventure: Adventure): Spot[] {
-  const { land } = adventure, found: Spot[] = [], chest = adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
+  const { land } = adventure, found: Spot[] = [], chest = firstChest(adventure);
   if (!chest) return found;
   // A spiral out from the chest, so seeds lie on every side of it that has room.
   for (let i = 0; i < 400 && found.length < SEEDS; i++) {
     const far = 1.7 + i * 0.02, turn = i * 2.4, x = chest.x + Math.sin(turn) * far, z = chest.z + Math.cos(turn) * far;
     if (tileAt(land.map, x, z) !== 'grass' || !land.isFree(x, z, 0.6)) continue;
-    if (GARDENS.some(g => Math.hypot(g.x - x, g.z - z) < g.radius)) continue;
+    if (KEEP_OUT.some(g => Math.hypot(g.x - x, g.z - z) < g.radius)) continue;
     if (land.map.scenery.some(s => hides(s, x, z))) continue;
     if (found.every(s => Math.hypot(s.x - x, s.z - z) >= SEED_GAP)) found.push({ x, z });
   }
@@ -42,6 +49,8 @@ function seedSpots(adventure: Adventure): Spot[] {
 
 export const gathering: Feature = {
   open(adventure) {
+    const left = seedsLeftBehind(adventure);
+    if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
     for (const [item, spots] of Object.entries(LYING)) {
       const key = `gathering:${item}`;
       if (adventure.recall(key)) continue;

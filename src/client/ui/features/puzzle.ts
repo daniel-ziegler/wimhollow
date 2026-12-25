@@ -24,11 +24,18 @@ export const puzzle: StartScreen = app => {
     for (const { fencing, garden } of all) { fencing.sync(thingOf(garden)?.state); fencing.open = open; open &&= fencing.solved; }
   };
 
-  // Before the game's own input hears of it, because pressing the garden must not also mean "walk here".
+  /** On the beds, their edge or the chest. */
+  const inside = ({ garden }: Fencing, [x, y]: Spot) => Math.hypot(x - 500, y - 500) < 600 || (garden.chest && Math.hypot(x - 1060, y - 550) < 150);
+
+  // Before the game's own input hears of it, because at a garden a press only ever draws the fence: it doesn't punch, build or walk.
+  // A mouse has no other use there. A finger can still tap outside the garden to walk away.
   window.addEventListener('pointerdown', e => {
     if (finger !== null) { e.stopImmediatePropagation(); return; }
-    if (e.target !== canvas || e.button !== 0 || !here?.grab(on(here, e))) return;
+    if (e.target !== canvas || !here) return;
+    const at = on(here, e), grabbed = e.button === 0 && here.grab(at);
+    if (!grabbed && e.pointerType !== 'mouse' && !inside(here, at)) return;
     e.stopImmediatePropagation(); e.preventDefault();
+    if (!grabbed) return;
     finger = e.pointerId; canvas.setPointerCapture(finger);
   }, true);
   window.addEventListener('pointermove', e => {
