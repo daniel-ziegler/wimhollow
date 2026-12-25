@@ -7,6 +7,7 @@ import type { Body } from '../land';
 import type { Player } from '../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, type Foe } from './combat';
 import type { Feature } from './feature';
+import { hasFireball } from './fireball';
 
 const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
@@ -44,6 +45,8 @@ export const TOAD = {
   /** Where the land has a place for it, it lives there and fights only on its own ground: up to `ground` past the open part that it
    * walks on, and `follows` further once someone has hit it. `returns` minutes after it was beaten there it is back. */
   home: { ground: 3.5, follows: 2, returns: 5 },
+  /** What it drops for someone who already has its pendant. */
+  gems: 3,
   /** When it was only called to a place, it goes away after this long without anyone near. */
   leaves: 20,
   /** How long it is stunned, with `stunnedArmor`. */
@@ -370,8 +373,12 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     tell(adventure, { t: 'out' });
     if (b.home) adventure.remember(BACK, adventure.now + TOAD.home.returns * 60_000);
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z) });
-    // Everyone who hit it gets a spark of their own.
-    for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) { adventure.give(p, { spark: 1 }); adventure.say(p, 'You beat the Wartlock! It dropped a spark.'); }
+    // Everyone who hit it gets a pendant of their own, and once they have one, gems.
+    for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
+      const has = hasFireball(adventure.bag(p));
+      adventure.give(p, has ? { glow_gem: TOAD.gems } : { fire_pendant: 1 });
+      adventure.say(p, has ? `You beat the Wartlock! It dropped ${TOAD.gems} glow gems.` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+    }
   } else if (!stunned && b.stagger >= fullStagger(b)) begin(b, 'dizzy');
   share(adventure, b);
   return true;

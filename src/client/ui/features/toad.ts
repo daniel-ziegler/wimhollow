@@ -4,7 +4,7 @@ import { actName, type ToadNews } from '../../../rules/features/toad';
 import { side, type StartScreen } from './screen';
 
 /** On a page made for trying things, unless that page shows something else. */
-const HOME = __TRY__.includes('show=wartlock'), TRYING = HOME || (__TRY__ !== '' && !__TRY__.includes('show='));
+const HOME = /show=(wartlock|pendant)/.test(__TRY__), TRYING = HOME || (__TRY__ !== '' && !__TRY__.includes('show='));
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 13;
 
@@ -25,7 +25,7 @@ export const toad: StartScreen = app => {
   // Only on a page made for trying things: it comes by itself, you can change weapons, and it says how long you took.
   let started = false, since = 0;
   const sword = () => (app.game.bag.thorn_sword ?? 0) > 0;
-  const arm = TRYING ? button('', () => app.ask('testing', sword() ? { empty: true } : { give: 'thorn_sword' })) : null;
+  const arm = TRYING ? button('', () => app.ask('testing', sword() ? { take: 'thorn_sword' } : { give: 'thorn_sword' })) : null;
   let players = 1;
   const crowd = TRYING ? button('Players: 1', () => { players = players % 3 + 1; crowd!.textContent = `Players: ${players}`; app.ask('testing', { helpers: players - 1 }); }) : null;
   const begin = () => {

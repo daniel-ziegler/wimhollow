@@ -152,11 +152,12 @@ describe('the Wartlock', () => {
     ball.step(Math.floor((flies - 0.15) * 20)); ball.step(1, { dx: 0, dz: -1, dash: 1 }); ball.step(4);
     expect(ball.hurts).toHaveLength(1);
   });
-  it('gives a spark to everyone who hit it, once, and leaves', () => {
+  it('gives a pendant to everyone who hit it, gems to whoever has one, and leaves', () => {
     const { world, adventure, ada, step, news } = start(6), ben = world.join('Ben', 0, { ...OPEN.spawn, facing: 0 }), eve = world.join('Eve', 0, { ...OPEN.spawn, facing: 0 });
+    adventure.give(ben, { fire_pendant: 1 });
     hitToad(adventure, ben, 1, 1); hitToad(adventure, ada, TOAD.health + 1, 1);
     expect(hitToad(adventure, eve, 5, 1)).toBe(false);
-    expect([ada, ben, eve].map(p => adventure.bag(p).spark ?? 0)).toEqual([1, 1, 0]);
+    expect([ada, ben, eve].map(p => adventure.bag(p))).toEqual([{ fire_pendant: 1 }, { fire_pendant: 1, glow_gem: TOAD.gems }, {}]);
     step(TOAD.beaten * 20 + 1);
     expect(toadOf(adventure)).toBeNull();
     expect(news('gone')).toHaveLength(1);
@@ -238,7 +239,7 @@ describe.each(LIVES)('the Wartlock at home on %s', name => {
   it('is back five minutes after it was beaten, also after a restart, but not under anyone', () => {
     const { adventure, step, ada, notes, skip, now } = visit(4);
     step(1); hitToad(adventure, ada, 10_000, 0); step(100);
-    expect(toadOf(adventure)).toBeNull(); expect(adventure.bag(ada).spark).toBe(1);
+    expect(toadOf(adventure)).toBeNull(); expect(adventure.bag(ada).fire_pendant).toBe(1);
     const later = visit(12, { ...NEW_ADVENTURE, notes: [...notes] as never }, now + 60_000); later.step(5);
     expect(toadOf(later.adventure)).toBeNull();
     skip(TOAD.home.returns * 60_000); adventure.moveTo(ada, HOME.x, HOME.z + 1); step(5);

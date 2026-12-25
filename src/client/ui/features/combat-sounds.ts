@@ -52,6 +52,8 @@ export class FightSounds {
         else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.34, 0.2, 400 * p, 1900 * p, 0.65, 0.12); tone(t + 0.48, 0.24, 130, 38, 0.8); hiss(t + 0.48, 0.16, 900, 200, 0.4, 0.004); }
         else hiss(t + 0.06, 0.18, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.06);
         break;
+      case 'cast': hiss(t, 0.3, 300 * p, 2200 * p, 0.55, 0.04); tone(t, 0.18, 240 * p, 620 * p, 0.12, 'triangle'); break;
+      case 'boom': tone(t, 0.32, 130 * p, 40, 0.8); hiss(t, 0.34, 1500, 220, 0.8, 0.004); break;
       case 'dash': hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
       case 'thud': case 'hit':

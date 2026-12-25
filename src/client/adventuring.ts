@@ -112,6 +112,7 @@ export class Adventuring implements App {
     if (this.aimed || this.usable(x, z)) return 'tap';
     return this.screens.some(([, screen]) => screen.press?.(x, z) ?? false) ? 'done' : 'tap';
   }
+  second(x: number, z: number) { this.screens.some(([, screen]) => screen.second?.(x, z) ?? false); }
   /** What a tap here would use. */
   private usable(x: number, z: number): Thing | null {
     // The top of something points at the ground behind it, so look a little nearer to the camera too.

@@ -14,6 +14,8 @@ interface Options {
   zoom(factor: number): void;
   /** The left mouse button went down. 'done': that was all of it. 'tap': wait for tap() on release. 'walk': as with a finger, where a tap or hold also walks. */
   press(x: number, z: number): 'done' | 'tap' | 'walk';
+  /** The right mouse button went down on the ground. */
+  second(x: number, z: number): void;
   /** A tap or click on the ground. Return true if a tool used it, and it won't also mean "walk here". */
   tap(x: number, z: number): boolean;
   hover(x: number, z: number): void;
@@ -49,6 +51,8 @@ export class Input {
         this.goal = null;
       } else if (this.press) this.press.pinched = true;
     });
+    // Unlike pointerdown, this also comes while the left button is down.
+    canvas.addEventListener('mousedown', e => { if (e.button === 2) { const at = o.ground(e.clientX, e.clientY); o.second(at.x, at.z); } });
     canvas.addEventListener('pointermove', e => {
       const at = o.ground(e.clientX, e.clientY);
       o.hover(at.x, at.z);

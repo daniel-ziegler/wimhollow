@@ -111,6 +111,7 @@ const input = new Input({
     if (!adventuring) return 'walk';
     return online && !hud.tool ? adventuring.press(x, z) : 'tap';
   },
+  second(x, z) { if (online) adventuring?.second(x, z); },
   tap(x, z) {
     if (!online) return false;
     if (!hud.tool) return adventuring?.tap(x, z) ?? false;

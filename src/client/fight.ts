@@ -39,6 +39,9 @@ export type Happening =
   | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
+  | { t: 'cast'; who: number }
+  /** A fireball that someone threw goes off. */
+  | { t: 'boom'; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number }
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash'); kind: ImpKind; x: number; z: number };
 
@@ -101,7 +104,7 @@ export class Fight {
     else if ('hit' in m) {
       const imp = this.imps.get(num(m.hit)), mine = m.by === you ? this.swings.get(you) : undefined;
       if (!imp) return;
-      if (mine && !mine.checked) { this.answers.push(m); return; }
+      if (mine && !mine.checked && m.far !== true) { this.answers.push(m); return; }
       imp.hp = num(m.hp);
       if (m.by !== you || now - imp.hitAt > 500) this.mark(imp, num(m.dir), num(m.by), now);
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
@@ -224,6 +227,9 @@ export class Fight {
     if (who === this.game.you) { const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
     this.news_.push({ t: 'dash', who });
   }
+
+  /** For whatever else belongs to a fight. */
+  note(happening: Happening) { this.news_.push(happening); }
 
   /** Asks for a punch. */
   want(now: number) { this.wish = now; }

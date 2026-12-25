@@ -444,7 +444,7 @@ class CombatScene implements Scene {
         break;
       }
       case 'rush': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t === 'rush'); break;
-      case 'swing': case 'wind': case 'peek': case 'slash': break;
+      case 'cast': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': break;
     }
   }
 }

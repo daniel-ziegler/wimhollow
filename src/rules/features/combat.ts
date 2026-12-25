@@ -78,6 +78,11 @@ interface Hero {
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
 export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number): void }
 
+interface Blow { damage: number; stagger: number; push: number }
+/** An explosion. `damage` is for what it hit first, and `near` for whatever else is within `blast` tiles. */
+export interface Blast extends Blow { near: number; blast: number }
+interface Target { who: Imp | Foe; x: number; z: number; radius: number; hit(dir: number, blow: Blow): void }
+
 class Fight {
   readonly imps: Imps;
   readonly foes = new Set<Foe>();
@@ -217,12 +222,34 @@ class Fight {
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
   }
 
-  private hit(player: Player, imp: Imp, dir: number, move: Weapon['moves'][number]) {
+  /** Everything that can be hit, where it is now. */
+  private targets(player: Player): Target[] {
+    return [
+      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').map(imp => ({ who: imp, x: imp.x, z: imp.z, radius: kindOf(imp).target, hit: (dir: number, blow: Blow) => this.hit(player, imp, dir, blow, true) })),
+      ...[...this.foes].map(foe => ({ who: foe, x: foe.x, z: foe.z, radius: foe.radius, hit: (dir: number, blow: Blow) => foe.hit(player, blow.damage, dir, blow.stagger) })),
+    ];
+  }
+  /** The closest enemy that something this wide touches here. */
+  touched(at: { x: number; z: number }, radius: number): Imp | Foe | null {
+    const all = [...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').map(imp => ({ who: imp as Imp | Foe, gap: Math.hypot(imp.x - at.x, imp.z - at.z) - kindOf(imp).target }));
+    for (const foe of this.foes) all.push({ who: foe, gap: Math.hypot(foe.x - at.x, foe.z - at.z) - foe.radius });
+    return all.filter(o => o.gap < radius).sort((a, b) => a.gap - b.gap)[0]?.who ?? null;
+  }
+  blast(player: Player, at: { x: number; z: number }, way: number, first: Imp | Foe | null, { damage, near, blast, stagger, push }: Blast) {
+    for (const o of this.targets(player)) {
+      if (o.who === first) o.hit(way, { damage, stagger, push });
+      else if (Math.hypot(o.x - at.x, o.z - at.z) - o.radius < blast) o.hit(Math.atan2(o.x - at.x, o.z - at.z), { damage: near, stagger: stagger / 2, push });
+    }
+    this.hero(player).healAt = Math.max(this.hero(player).healAt, this.adventure.now + HERO.rest);
+  }
+
+  /** far: with something thrown and not with what they hold. */
+  private hit(player: Player, imp: Imp, dir: number, move: Blow, far = false) {
     const { adventure } = this;
     imp.hitBy.add(adventure.key(player));
     imp.target = player.id;
     this.imps.strike(imp, dir, move);
-    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: tidy(dir) });
+    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: tidy(dir), ...(far && { far }) });
     if (imp.hp > 0) return;
     if (this.wild.delete(imp)) this.due.get(imp.kind)!.push(adventure.now + BACK);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) this.reward(p, imp);
@@ -298,6 +325,11 @@ export const isDown = (adventure: Adventure, player: Player): boolean => fightIn
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };
+
+/** The closest enemy that something this wide touches here, for whatever flies. */
+export const touched = (adventure: Adventure, at: { x: number; z: number }, radius: number) => fightIn(adventure).touched(at, radius);
+/** An explosion that someone made. It never hurts people. first: what it hit, from touched(). */
+export const blast = (adventure: Adventure, player: Player, at: { x: number; z: number }, way: number, first: ReturnType<typeof touched>, power: Blast) => { fightIn(adventure).blast(player, at, way, first, power); };
 
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },
