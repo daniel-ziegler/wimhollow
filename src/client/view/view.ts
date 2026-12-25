@@ -4,7 +4,7 @@ import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import type { Game } from '../game';
 import { ForestView } from './forest/forest';
-import { lightFrom, setLine } from './ink';
+import { cullBatches, lightFrom, setLine } from './ink';
 import { ValleyView, type LandView } from './land';
 import { ObjectsView } from './objects';
 import { COLORS } from './palette';
@@ -55,6 +55,7 @@ export class View {
     this.scene.background = new THREE.Color(COLORS.sky);
     this.people = new PeopleView(labels);
     this.sun.castShadow = true;
+    this.scene.matrixWorldAutoUpdate = false; // `draw` does it itself, before it leaves out what is off the picture
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.normalBias = 0.04;
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
@@ -182,6 +183,8 @@ export class View {
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
     this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.scene.updateMatrixWorld();
+    cullBatches(this.scene, this.camera);
     this.renderer.render(this.scene, this.camera);
     this.tall = tall;
   }

@@ -108,28 +108,70 @@ export const underneath = make(/* glsl */`void main() { gl_Position = projection
   stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
 const solid = marks(SOLID), fill = inkFill(solid), line = inkLine(solid), glow = inkGlow(solid);
 
-/** Many copies of one shape, each with its line and shadow. */
+/** What one picture shows, for leaving out copies that are off it. See `cullBatches`. */
+interface Frame { /** From a place in the world to the picture, whose edges are at -1 and 1. */ readonly toScreen: THREE.Matrix4; /** How many tiles it reaches from its middle, across and up. */ readonly across: number; readonly up: number; /** How far shadows fall for each tile of height. */ readonly shadeX: number; readonly shadeZ: number }
+const SPARE = 0.15; // tiles past a shape where its ink line and its shadow's edge still show
+
+/** The group that a Batch draws in. */
+class Copies extends THREE.Group { constructor(readonly batch: Batch) { super(); } }
+
+/** Many copies of one shape, each with its line and shadow. Only the copies that show in the picture are drawn. */
 export class Batch {
-  readonly group = new THREE.Group();
+  readonly group: THREE.Group = new Copies(this);
   private meshes: THREE.InstancedMesh[] = [];
+  /** The place of every copy, also of those that are off the picture now. */
+  private all = new Float32Array(0);
+  private count = 0;
+  /** Which copies were drawn last, by their number. */
+  private shown: number[] = [];
+  private moved = false;
   constructor(private readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false) {}
 
   place(places: readonly THREE.Matrix4[]) {
-    if (!this.meshes[0] || this.meshes[0].instanceMatrix.count < places.length) this.grow(Math.max(16, places.length * 2));
-    const [first] = this.meshes;
-    places.forEach((m, i) => first!.setMatrixAt(i, m));
-    first!.instanceMatrix.needsUpdate = true;
-    for (const mesh of this.meshes) mesh.count = places.length;
+    if (this.all.length < places.length * 16) this.grow(Math.max(16, places.length * 2));
+    places.forEach((m, i) => m.toArray(this.all, i * 16));
+    this.count = places.length;
+    this.moved = true;
   }
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
+    this.all = new Float32Array(room * 16);
     this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, line, shadow].map(paint => {
       const mesh = new THREE.InstancedMesh(this.shape, paint, room);
-      mesh.frustumCulled = false;
+      mesh.frustumCulled = false; mesh.count = 0;
       this.group.add(mesh);
       return mesh;
     });
     for (const mesh of this.meshes) mesh.instanceMatrix = this.meshes[0]!.instanceMatrix;
     this.meshes[0]!.castShadow = !this.bright;
   }
+
+  /** Puts the copies that this picture shows, or whose shadow it shows, at the front of what is drawn. */
+  cull({ toScreen, across, up, shadeX, shadeZ }: Frame) {
+    const [first] = this.meshes;
+    if (!first) return;
+    if (!this.shape.boundingSphere) this.shape.computeBoundingSphere();
+    const { center, radius } = this.shape.boundingSphere!, spread = 1 + Math.hypot(shadeX, shadeZ), shown: number[] = [];
+    for (let i = 0; i < this.count; i++) {
+      const place = PLACE.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld), wide = radius * place.getMaxScaleOnAxis(), { x, y, z } = SPOT.copy(center).applyMatrix4(place);
+      const seen = (r: number) => { const at = SPOT.applyMatrix4(toScreen); return Math.abs(at.x) < 1 + (r + SPARE) / across && Math.abs(at.y) < 1 + (r + SPARE) / up; };
+      if (seen(wide)) { shown.push(i); continue; }
+      SPOT.set(x - shadeX * y, 0, z - shadeZ * y);
+      if (seen(wide * spread)) shown.push(i);
+    }
+    if (!this.moved && shown.length === this.shown.length && shown.every((n, i) => n === this.shown[i])) return;
+    this.moved = false; this.shown = shown;
+    const { instanceMatrix } = first;
+    shown.forEach((n, i) => (instanceMatrix.array as Float32Array).set(this.all.subarray(n * 16, n * 16 + 16), i * 16));
+    instanceMatrix.clearUpdateRanges(); instanceMatrix.addUpdateRange(0, shown.length * 16);
+    instanceMatrix.needsUpdate = shown.length > 0;
+    for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0; }
+  }
+}
+const PLACE = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();
+/** Call before each picture, once everything is in its place. */
+export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera) {
+  const { x, y, z } = SKY.uToSun.value;
+  const frame: Frame = { toScreen: TO_SCREEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), across: (camera.right - camera.left) / 2, up: (camera.top - camera.bottom) / 2, shadeX: x / y, shadeZ: z / y };
+  scene.traverseVisible(o => { if (o instanceof Copies) o.batch.cull(frame); });
 }
