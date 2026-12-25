@@ -1,6 +1,7 @@
 // A world that runs in this page only: no server, no family code, nothing saved. For trying things quickly.
 import { Adventure, NEW_ADVENTURE } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
+import { bringHog } from '../rules/features/hogs';
 import { tryRaid } from '../rules/features/raid-try';
 import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
@@ -32,6 +33,7 @@ export class Alone {
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
     this.adventure?.joined(this.you);
+    if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
     window.setInterval(() => this.step(), STEP_MS);
   }
 
