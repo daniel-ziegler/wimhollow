@@ -1,25 +1,26 @@
 /* What the workbench adds to the bag's look, after Becca's concept art. The frame, the strap and the pockets are in bag.css. */
 #bench { outline: none; }
 #bench .tabs button { width: calc(330 * var(--p)); cursor: default; }
-#bench .belt { flex: none; }
-#bench .page { container-type: size; --all: calc(424 + 57 * var(--rows, 4)); --art: var(--p); gap: calc(40 * var(--p)); padding-right: calc(58 * var(--p)); padding-bottom: calc(26 * var(--p)); }
-#bench section { position: relative; min-height: 0; container-type: inline-size; }
+#bench .lining { background: var(--t0); }
+#bench .page { margin-top: calc(104 * var(--p)); container-type: size; --all: calc(424 + 57 * var(--rows, 4)); --art: var(--p); gap: calc(40 * var(--p)); padding-right: calc(58 * var(--p)); padding-bottom: calc(26 * var(--p)); }
+#bench section { position: relative; min-height: 0; justify-content: center; }
+#bench section h2, #bench .unknown { text-align: center; }
+#bench .unknown { margin-top: calc(8 * var(--p)); font-size: max(26 * var(--p), .95rem); color: var(--t3); }
 /* As small as the bag's item pockets, and as close together. */
-#bench .recipes .pockets { --size: max(184 * var(--p), 84px); grid-template-columns: repeat(auto-fill, var(--size)); gap: calc(18 * var(--p)); padding-top: calc(18 * var(--p)); }
+#bench .recipes .pockets { --size: max(184 * var(--p), 84px); grid-template-columns: repeat(auto-fill, var(--size)); justify-content: center; flex: 0 1 auto; width: 100%; max-width: calc(5 * var(--size) + 100 * var(--p)); margin: 0 auto; padding-inline: calc(8 * var(--p)); gap: calc(18 * var(--p)); padding-top: calc(18 * var(--p)); }
 #bench .recipes .pocket { height: var(--size); border-radius: calc(26 * var(--p)) calc(26 * var(--p)) calc(46 * var(--p)) calc(46 * var(--p)); }
 #bench .recipes .pocket::after { border-radius: calc(4 * var(--p)) calc(4 * var(--p)) calc(36 * var(--p)) calc(36 * var(--p)); }
 #bench .recipes .pocket > :is(img, .no-picture) { top: calc(24 * var(--p)); width: max(112 * var(--p), 46px); height: max(112 * var(--p), 46px); }
 #bench .recipes .pocket > span:not(.no-picture) { bottom: calc(16 * var(--p)); font-size: max(19 * var(--p), .66rem); }
-#bench .recipes .pockets > p { grid-column: 1 / -1; font-size: max(26 * var(--p), .95rem); color: var(--t3); }
 /* Recipes you have enough for are lit. The others stay as in the bag. */
 #bench .recipes .pocket.ready { background: var(--t1); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--t2), inset 0 calc(20 * var(--p)) 0 var(--ink); }
 #bench .recipes .pocket.chosen { background: var(--strap); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--gold), inset 0 calc(20 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--gold2); }
-#bench .made { position: absolute; z-index: 3; right: calc(20 * var(--p)); top: calc(-10 * var(--p)); display: flex; align-items: center; gap: calc(12 * var(--p)); padding: calc(3 * var(--p)) max(24 * var(--p), .7rem) calc(3 * var(--p)) max(12 * var(--p), .4rem); border: max(4 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--gold2); color: var(--ink); font: 600 max(29 * var(--p), .85rem)/1.1 Fredoka, sans-serif; box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .42); }
+#bench .made { position: absolute; z-index: 3; left: 50%; top: 0; translate: -50% 0; width: max-content; max-width: 100%; display: flex; align-items: center; gap: calc(12 * var(--p)); padding: calc(3 * var(--p)) max(24 * var(--p), .7rem) calc(3 * var(--p)) max(12 * var(--p), .4rem); border: max(4 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--gold2); color: var(--ink); font: 600 max(29 * var(--p), .85rem)/1.1 Fredoka, sans-serif; box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .42); }
 #bench .made:empty { display: none; }
 #bench .made > :is(img, .no-picture) { flex: none; width: max(58 * var(--p), 1.7rem); height: max(58 * var(--p), 1.7rem); }
 
 /* ---- the card. --c is its own scale, so that it stays readable where the rest gets small ---- */
-#bench article { --c: min(max(var(--art), .6px), (100cqh - 14px) / var(--all)); flex: none; align-self: flex-start; display: flex; flex-direction: column; width: calc(676 * var(--c)); max-height: 100%; overflow: auto; scrollbar-width: none; padding: calc(16 * var(--c)) calc(36 * var(--c)) calc(28 * var(--c)); border: max(4 * var(--c), 2px) solid var(--ink); border-radius: calc(40 * var(--c)); background: var(--paper); color: var(--ink); box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .38); }
+#bench article { --c: min(max(var(--art), .6px), (100cqh - 14px) / var(--all)); flex: none; align-self: center; display: flex; flex-direction: column; width: calc(676 * var(--c)); max-height: 100%; overflow: auto; scrollbar-width: none; padding: calc(16 * var(--c)) calc(36 * var(--c)) calc(28 * var(--c)); border: max(4 * var(--c), 2px) solid var(--ink); border-radius: calc(40 * var(--c)); background: var(--paper); color: var(--ink); box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .38); }
 #bench article[hidden] { display: none; }
 #bench header { display: flex; align-items: center; gap: calc(22 * var(--c)); height: calc(134 * var(--c)); }
 #bench header > :is(img, .no-picture) { flex: none; width: calc(130 * var(--c)); height: calc(130 * var(--c)); }
@@ -55,9 +56,8 @@
 
 /* A tall window: the recipes above, the card below. */
 @media (max-aspect-ratio: 6/5) {
-  #bench .page { flex-direction: column; gap: calc(18 * var(--p)); padding: calc(24 * var(--p)) calc(34 * var(--p)) calc(30 * var(--p)); }
-  #bench .recipes { padding-left: 0; }
-  #bench .recipes .pockets { padding-inline: 8px; margin-inline: -8px; }
+  #bench .page { margin-top: 56px; flex-direction: column; gap: calc(18 * var(--p)); padding: calc(24 * var(--p)) calc(34 * var(--p)) calc(30 * var(--p)); }
+  #bench .recipes { padding-left: 0; align-self: stretch; }
   #bench article { --c: min(1px, 100cqw / 676, 62cqh / var(--all)); align-self: center; }
 }
 /* A low window, such as a phone on its side: what it takes on the left of the card, how many on the right. */

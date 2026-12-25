@@ -10,8 +10,8 @@ import type { StartScreen } from './screen';
 const line = (paths: string, width: number) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const CROSS = line('<path d="m9 9 30 30M39 9 9 39"/>', 7), TICK = line('<path d="m8 26 11 11L40 11"/>', 8);
 const HAMMER = line('<path d="M10 8h20l8 7v5H10Z" fill="#7d748f"/><path d="M20 21h8v22h-8Z" fill="#dba468"/>', 4);
-/** Empty pockets are drawn up to this many. */
-const POCKETS = 15;
+/** Empty pockets are drawn up to this many rows. */
+const MOST_ROWS = 3;
 /** The slider marks each amount with a dot, up to this many. */
 const MOST_DOTS = 12;
 const TOAST_MS = 2600, ANSWER_MS = 4000;
@@ -22,8 +22,8 @@ export const crafting: StartScreen = app => {
   bench.setAttribute('role', 'dialog'); bench.setAttribute('aria-label', 'Workbench');
   bench.innerHTML = `<div class="tabs"><button type="button" tabindex="-1" aria-selected="true">Workbench</button></div>
     <button type="button" class="shut" aria-label="Leave the workbench">${CROSS}</button>
-    <div class="lining"><div class="belt" inert></div><div class="page">
-      <section class="recipes"><h2>Recipes</h2><div class="pockets"></div><p class="made" role="status"></p></section>
+    <div class="lining"><div class="page">
+      <section class="recipes"><h2>Recipes</h2><p class="unknown">You don’t know any recipes yet.</p><div class="pockets"></div><p class="made" role="status"></p></section>
       <article><header></header><ul></ul>
         <div class="amount"><p><span>How many?</span><b></b></p>
           <button type="button" class="less" aria-label="One less">−</button>
@@ -33,7 +33,7 @@ export const crafting: StartScreen = app => {
     </div></div>`;
   hud.append(bench);
   const get = <T extends HTMLElement = HTMLElement>(what: string) => bench.querySelector<T>(what)!;
-  const pockets = get('.pockets'), card = get('article'), rail = get('.rail'), made = get('.made'), belt = get('.belt');
+  const pockets = get('.pockets'), card = get('article'), rail = get('.rail'), made = get('.made'), section = get('section');
   const less = get<HTMLButtonElement>('.less'), more = get<HTMLButtonElement>('.more'), go = get<HTMLButtonElement>('.go');
 
   /** The workbench you are at, while its screen is open. */
@@ -51,14 +51,18 @@ export const crafting: StartScreen = app => {
     if (at === null) return;
     const known = [...game.recipes];
     if (!shown || !game.recipes.has(shown)) shown = known.find(id => enoughFor(game.bag, id) > 0) ?? known[0] ?? null;
+    get<HTMLElement>('.unknown').hidden = known.length > 0;
+    card.hidden = !shown;
+    if (shown) drawCard(shown);
+    // After the card, because it takes its room first.
     const focused = pockets.contains(document.activeElement);
-    put(pockets, (known.length ? '' : '<p>You don’t know any recipes yet.</p>') + known.map(id => {
+    put(pockets, known.map(id => {
       const { makes } = RECIPES[id], enough = enoughFor(game.bag, id) > 0;
       return `<button type="button" class="pocket ${enough ? 'ready' : ''} ${id === shown ? 'chosen' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${picture(makes, !enough)}<span>${ITEMS[makes].name}</span></button>`;
-    }).join('') + '<div class="pocket none"></div>'.repeat(Math.max(0, POCKETS - known.length)));
+    }).join('') + '<div class="pocket none"></div>'.repeat(room(known.length) - known.length));
     if (focused) pockets.querySelector<HTMLElement>('.chosen')?.focus({ preventScroll: true });
-    card.hidden = !shown;
-    if (!shown) return;
+  }
+  function drawCard(shown: RecipeId) {
     const max = most(), { makes } = RECIPES[shown];
     count = Math.max(1, Math.min(max, count));
     const needs = listItems(needsFor(shown, count)), short = needs.filter(([item, wanted]) => (game.bag[item] ?? 0) < wanted);
@@ -99,14 +103,19 @@ export const crafting: StartScreen = app => {
     // Nothing behind the workbench can be reached with the Tab key.
     for (const other of hud.children) if (other !== bench) (other as HTMLElement).inert = at !== null;
     if (at === null) { (document.activeElement as HTMLElement | null)?.blur(); return; }
-    copyBar(); draw();
+    draw();
     bench.focus({ preventScroll: true });
   }
 
-  // The strap shows the item bar as bag.ts draws it, only to look at.
-  const bar = document.getElementById('hotbar');
-  const copyBar = () => { if (at !== null && bar) belt.replaceChildren(...[...bar.children].map(c => c.cloneNode(true))); };
-  if (bar) new MutationObserver(copyBar).observe(bar, { childList: true });
+  /** How many pockets to draw: full rows only, and as many as there is room for, so that no empty one is cut off. */
+  function room(known: number) {
+    const { columnGap, gridTemplateColumns, paddingTop, paddingBottom } = getComputedStyle(pockets), columns = gridTemplateColumns.split(' ').length;
+    const gap = parseFloat(columnGap), size = parseFloat(gridTemplateColumns);
+    const above = [...section.children].reduce((sum, e) => sum + (e === pockets || e === made ? 0 : (e as HTMLElement).offsetHeight), parseFloat(paddingTop) + parseFloat(paddingBottom));
+    const fit = Math.floor((section.clientHeight - above + gap) / (size + gap));
+    return columns * Math.max(Math.ceil(known / columns), Math.min(MOST_ROWS, fit), 1);
+  }
+  new ResizeObserver(draw).observe(section);
 
   // ---- doing ----
   get('.shut').addEventListener('click', () => show(null));
