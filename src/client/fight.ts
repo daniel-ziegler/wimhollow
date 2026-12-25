@@ -42,13 +42,16 @@ export interface Swing { weapon: WeaponName; dir: number; move: number; at: numb
 export type Happening =
   | { t: 'swing'; who: number; move: number; weapon: WeaponName }
   | { t: 'dash'; who: number }
-  | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName }
+  | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. */
   | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
   /** Something heavy comes down on the ground. weight: 1 for the whole boss. */
   | { t: 'drop'; x: number; z: number; weight: number }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
+  | { t: 'cast'; who: number }
+  /** A fireball that someone threw goes off. */
+  | { t: 'boom'; x: number; z: number }
   /** Something heavy comes down. */
   | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
@@ -118,9 +121,9 @@ export class Fight {
     else if ('hit' in m) {
       const imp = this.imps.get(num(m.hit)), mine = m.by === you ? this.swings.get(you) : undefined;
       if (!imp) return;
-      if (mine && !mine.checked) { this.answers.push(m); return; }
+      if (mine && !mine.checked && m.far !== true) { this.answers.push(m); return; }
       imp.hp = num(m.hp);
-      if (m.by !== you || now - imp.hitAt > 500) this.mark(imp, num(m.dir), num(m.by), now);
+      if (m.by !== you || now - imp.hitAt > 500) this.mark(imp, num(m.dir), num(m.by), now, m.far === true);
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
     } else if ('bit' in m) {
       const who = num(m.bit), health = num(m.health);
@@ -156,9 +159,9 @@ export class Fight {
     for (const id of this.imps.keys()) if (!here.has(id)) this.imps.delete(id);
   }
 
-  private mark(imp: SeenImp, dir: number, by: number, now: number) {
+  private mark(imp: SeenImp, dir: number, by: number, now: number, far = false) {
     imp.hitAt = now; imp.hitDir = dir;
-    this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by) });
+    this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by), far });
   }
 
   /** Call once per drawn frame, before drawing. */

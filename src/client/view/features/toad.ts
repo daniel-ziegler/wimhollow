@@ -6,20 +6,21 @@ import type { Game } from '../../game';
 import { Fire } from '../fire';
 import { Batch, SOLID } from '../ink';
 import { COLORS } from '../palette';
+import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
 import { ember, ToadFigure } from './toad-figure';
 
 const { corals, golds, stones, woods } = COLORS;
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; kind: 'ember' | 'dust' | 'shard' }
-interface Ball { x: number; y: number; z: number; way: number; age: number; marks: THREE.Mesh[] }
+interface Ball { x: number; y: number; z: number; way: number; age: number; marks: THREE.Mesh[]; flat: FlatBall }
 /** Burning ground, with the black patch under it. */
 interface Burn { x: number; z: number; age: number; lasts: number; radius: number; marks: THREE.Mesh[] }
-/** How much bigger the fireball is than the flame it is made of. */
-const BIG = 2.5, STAFF = 0.72;
+/** How much bigger its fireballs are than the ones that people throw, and those of the rain. */
+const BIG = 2.7, SMALL = 1.5, STAFF = 0.72;
 /** The ring that a smash sends out along the ground. */
 interface Shock { x: number; z: number; radius: number; marks: THREE.Mesh[] }
-interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: THREE.Mesh[] }
+interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: THREE.Mesh[]; flat: FlatBall }
 /** One thin spark. `a` is where it flies on the screen, from straight up. One that isn't `fast` is a ray of the flash. */
 interface Spark { at: THREE.Vector3; a: number; fast: number; falls: number; age: number; life: number; wide: number; colors: readonly THREE.Color[] }
 /** How high it flies. */
@@ -34,9 +35,12 @@ const SEEN = 40;
 function live(game: Game): Scene {
   const group = new THREE.Group();
   let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
-  const fire = new Fire(), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
+  const fire = new Fire(), splinters = new Sparks(), parts = pieces().map(shape => new Batch(shape, true)), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
   const staffAt = new THREE.Vector3();
-  group.add(fire.mesh);
+  group.add(fire.mesh, ...parts.map(p => p.group));
+  let splintering = false;
+  const throwOne = (x: number, y: number, z: number, way: number, size: number) => { const flat = new FlatBall(way, size); flat.show(x, y, z, 0); group.add(flat.mesh); return flat; };
+  const douse = (flat: FlatBall | undefined) => { if (flat) { group.remove(flat.mesh); flat.dispose(); } };
   let embers: Batch | null = null, dust: Batch | null = null, shards: Batch | null = null;
   /** Whether it has hit the ground yet, once it is beaten. */
   let landed = false, plopped = 0;
@@ -64,8 +68,8 @@ function live(game: Game): Scene {
     const m = under(shape, flat(color, opacity), i - 6); m.userData.opacity = opacity; m.position.set(x, 0.05, z); m.scale.setScalar(size); m.visible = true; return m;
   });
   const lift = (marks: THREE.Mesh[]) => { for (const m of marks) { group.remove(m); (m.material as THREE.Material).dispose(); } };
-  const dropBall = (id: number) => { lift(balls.get(id)?.marks ?? []); balls.delete(id); };
-  const dropRain = () => { for (const d of drops) lift(d.marks); drops.length = 0; };
+  const dropBall = (id: number) => { lift(balls.get(id)?.marks ?? []); douse(balls.get(id)?.flat); balls.delete(id); };
+  const dropRain = () => { for (const d of drops) { lift(d.marks); douse(d.flat); } drops.length = 0; };
   /** The small fires of the rain, which count down so that they never share a number with a big one. */
   let small = 0;
   const light = (id: number, x: number, z: number, age: number, r: number = TOAD.burn.radius, lasts: number = TOAD.burn.lasts) => {
@@ -106,12 +110,13 @@ function live(game: Game): Scene {
     const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
-    if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); sparkle(x, 1.05, z, way, 7, 0.6, PALE); return; }
+    if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) sparkle(x, 1.05, z, way, 7, 0.6, PALE); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
     toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 1 : 0.25); shove = { x: -Math.sin(way), z: -Math.cos(way), size: heavy ? 0.5 : 0.32 };
     burst('ember', x, 1.1, z, heavy ? 12 : 6, 3.6, 1.1); burst('dust', x, 0.8, z, heavy ? 10 : 5, 3, 1.1);
     const mine = m.by === game.you;
-    sparkle(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT);
+    // A fireball brings its own sparks.
+    if (!m.far) sparkle(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT);
   };
   /** What it mumbles in its shell, written in the air above it. */
   const words = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
@@ -140,14 +145,14 @@ function live(game: Game): Scene {
           news = m; heard = performance.now();
           break;
         case 'gone': if (news && actName(news.act) !== 'beaten') { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
-        case 'ball': balls.set(m.id, { x: m.x, y: FLIES + 1, z: m.z, way: m.way, age: 0, marks: lay(...m.to, [[disc, corals[2], 0.3, TOAD.fire.blast], [rim, golds[3], 0.95, TOAD.fire.blast]]) }); break;
-        case 'burst': dropBall(m.id); light(m.id, m.x, m.z, 0); fire.burst({ x: m.x, y: 0.6, z: m.z }, 1.45 * 1.4); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5); wave(ringShape, golds[3], m.x, 0.1, m.z, TOAD.fire.blast * 1.2);
+        case 'ball': balls.set(m.id, { x: m.x, y: FLIES + 1, z: m.z, way: m.way, age: 0, flat: throwOne(m.x, FLIES + 1, m.z, m.way, BIG), marks: lay(...m.to, [[disc, corals[2], 0.3, TOAD.fire.blast], [rim, golds[3], 0.95, TOAD.fire.blast]]) }); break;
+        case 'burst': splinters.burst(m.x, 0.7, m.z, balls.get(m.id)?.way ?? 0, BIG); dropBall(m.id); light(m.id, m.x, m.z, 0); fire.wink({ x: m.x, y: 0.6, z: m.z }, 2.2); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5);
           if (m.hit) fire.wrap(() => game.people.get(m.hit)?.shown ?? null);
           break;
         case 'burn': light(m.id, m.x, m.z, TOAD.burn.lasts - m.left); break;
         case 'drop': {
           const from = toad ? { ...toad.flameAt(staffAt) } : { x: m.x, y: 3, z: m.z }, r = TOAD.rain.radius;
-          drops.push({ x: from.x, y: from.y, z: from.z, from: { x: from.x, y: from.y, z: from.z }, to: [m.x, m.z], age: 0, marks: lay(m.x, m.z, [[disc, corals[2], 0.3, r], [rim, golds[3], 0.9, r]]) });
+          drops.push({ x: from.x, y: from.y, z: from.z, from: { x: from.x, y: from.y, z: from.z }, to: [m.x, m.z], age: 0, flat: throwOne(from.x, from.y, from.z, 0, SMALL), marks: lay(m.x, m.z, [[disc, corals[2], 0.3, r], [rim, golds[3], 0.9, r]]) });
           break;
         }
         case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
@@ -234,14 +239,20 @@ function live(game: Game): Scene {
         if (ball.age > 3) { dropBall(id); continue; }
         // It leaves the staff up high and comes down to where people are.
         ball.y = FLIES + Math.max(0, 1 - ball.age * 2.4) ** 2;
-        fire.ball(from, ball, seconds, BIG);
+        const dir = new THREE.Vector3(ball.x - from.x, ball.y - from.y, ball.z - from.z).normalize();
+        ball.flat.show(ball.x, ball.y, ball.z, ball.age, dir.lengthSq() ? dir : undefined); fire.glow(ball, 1.8); shed(fire, ball, dir, TOAD.fire.speed, seconds, BIG);
       }
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i]!, t = (d.age += seconds) / TOAD.rain.falls, was = { x: d.x, y: d.y, z: d.z };
         // Up out of the staff and down on its spot.
         d.x = d.from.x + (d.to[0] - d.from.x) * t; d.z = d.from.z + (d.to[1] - d.from.z) * t; d.y = d.from.y * (1 - t) + 0.2 * t + 7 * t * (1 - t);
-        if (t < 1) { fire.ball(was, d, seconds, 1.4); continue; }
-        fire.burst({ x: d.to[0], y: 0.3, z: d.to[1] }, 0.85 * 1.4); light(--small, d.to[0], d.to[1], 0, TOAD.rain.radius * 0.8, TOAD.rain.burns); wave(ringShape, golds[3], d.to[0], 0.1, d.to[1], TOAD.rain.radius * 1.15);
+        if (t < 1) {
+          const dir = new THREE.Vector3(d.x - was.x, d.y - was.y, d.z - was.z), long = dir.length(); dir.normalize();
+          d.flat.show(d.x, d.y, d.z, d.age, long ? dir : undefined); fire.glow(d, 0.9); shed(fire, d, dir, long / Math.max(seconds, 0.001), seconds * 0.5, SMALL);
+          continue;
+        }
+        splinters.burst(d.to[0], 0.3, d.to[1], 0, SMALL); douse(d.flat);
+        fire.wink({ x: d.to[0], y: 0.3, z: d.to[1] }, 1.4); light(--small, d.to[0], d.to[1], 0, TOAD.rain.radius * 0.8, TOAD.rain.burns);
         lift(d.marks); drops.splice(i, 1);
       }
       for (let i = shocks.length - 1; i >= 0; i--) {
@@ -258,6 +269,9 @@ function live(game: Game): Scene {
         for (const m of b.marks) (m.material as THREE.MeshBasicMaterial).opacity = m.userData.opacity * Math.min(1, left * 6);
       }
       fire.update(seconds);
+      const flown = splinters.step(seconds), some = flown.some(p => p.length > 0);
+      if (some || splintering) parts.forEach((p, i) => { p.place(flown[i]!); p.group.children[1]!.visible = p.group.children[2]!.visible = false; }); // They shine, so they have no line and cast no shadow.
+      splintering = some;
 
       const loose: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [], shard: [] };
       for (let i = bits.length - 1; i >= 0; i--) {

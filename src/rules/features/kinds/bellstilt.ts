@@ -36,7 +36,7 @@ export const BELLSTILT_KIND: Kind = {
           memory.shot ??= now + petal.first;
           // A hit while it aimed made it miss its moment, so it aims again.
           if (memory.aims && now > memory.shot + 100) { memory.aims = 0; memory.shot = now + petal.aims; }
-          if (!memory.aims && now >= memory.shot - petal.aims && gap < petal.range && sees(who)) {
+          if (!memory.aims && now >= memory.shot - petal.aims && gap < petal.range && adventure.land.canShoot(imp, who, 0.05)) {
             memory.aims = 1; memory.aimX = who.x; memory.aimZ = who.z; memory.shot = Math.max(memory.shot, now + petal.aims);
             tell(adventure, { t: 'aims', by: imp.id });
           }

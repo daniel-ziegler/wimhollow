@@ -456,7 +456,8 @@ class CombatScene implements Scene {
       case 'hit': {
         const sword = h.weapon === 'thorn_sword';
         if (h.by === this.game.you) this.jolt(h.dir, 0.11, now);
-        this.star(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4, sword ? 0.6 : 0.54, now);
+        // A fireball brings its own sparks.
+        if (!h.far) this.star(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4, sword ? 0.6 : 0.54, now);
         bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FIGURES[h.kind].fluff); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
         break;
       }
@@ -489,7 +490,7 @@ class CombatScene implements Scene {
         break;
       }
       case 'rush': case 'scoot': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t !== 'lurk'); break;
-      case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': break;
+      case 'cast': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': break;
     }
   }
 }

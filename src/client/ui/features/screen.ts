@@ -61,6 +61,8 @@ export interface Screen {
   steer?(move: Move | null): Move | null;
   /** The left mouse button went down on the ground, with no tool or item in hand and nothing usable there. Return true if you used it. A mouse click never walks here. */
   press?(x: number, z: number): boolean;
+  /** The right mouse button went down on the ground, whatever is in hand. Return true if you used it. */
+  second?(x: number, z: number): boolean;
   /** A tap on the ground, with no tool or item in hand. Return true if you used it, and it won't also mean "walk here". */
   tap?(x: number, z: number): boolean;
 }
