@@ -85,7 +85,7 @@ class Marks {
     this.pips.forEach((pip, i) => { pip.visible = i < count; pip.position.x = (i + 0.5) * this.each - wide / 2; });
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', coming = imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush';
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', coming = imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell';
     const { tall, hp } = FIGURES[this.kind].size?.(imp) ?? { tall: FIGURES[this.kind].tall, hp: this.most };
     this.lay(hp);
     this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && imp.state !== 'peek');
@@ -96,7 +96,7 @@ class Marks {
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
     this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
     // The "!" pops up each time it changes color, and trembles when it is red.
-    if ((this.was === 'lurk') !== ready || (this.was === 'peek' || this.was === 'rush' || this.was === 'wind' || this.was === 'bounce') !== coming) this.since = now;
+    if ((this.was === 'lurk') !== ready || (this.was === 'peek' || this.was === 'rush' || this.was === 'wind' || this.was === 'bounce' || this.was === 'swell') !== coming) this.since = now;
     this.was = imp.state;
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = ready || coming;
@@ -463,8 +463,8 @@ class CombatScene implements Scene {
         if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
         break;
       }
-      case 'rush': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t === 'rush'); break;
-      case 'swing': case 'wind': case 'peek': case 'slash': break;
+      case 'rush': case 'scoot': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t !== 'lurk'); break;
+      case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': break;
     }
   }
 }

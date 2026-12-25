@@ -12,7 +12,7 @@ import { GARDENS, reachOf } from './puzzle-board';
 export { IMP } from './kinds/imp';
 
 /** The browser gets the place in this list, so add new ones at the end. */
-export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble'] as const;
+export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
 
 /** What a feature can tell an imp to do. */
@@ -143,7 +143,7 @@ export class Imps {
     imp.hp = Math.max(0, imp.hp - hit.damage);
     imp.row++;
     const dead = imp.hp === 0, maddened = imp.row >= own.temper;
-    const tough = !dead && (own.steady?.(imp) || imp.mad && (imp.state === 'hurt' || imp.state === 'wind' || imp.state === 'pounce'));
+    const tough = !dead && (own.steady?.(imp) || imp.mad && (imp.state === 'hurt' || imp.state === 'wind' || imp.state === 'pounce' || imp.state === 'swell' || imp.state === 'scoot'));
     const push = dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
     if (tough) return;
@@ -162,7 +162,7 @@ export class Imps {
     for (const imp of this.all.values()) {
       this.think(imp);
       this.move(imp, imp.vx * STEP, imp.vz * STEP);
-      if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'sprout') this.giveWay(imp);
+      if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout') this.giveWay(imp);
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();
@@ -181,7 +181,7 @@ export class Imps {
       imp.target = this.prey(imp, own.sight)?.id ?? null;
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
     }
-    if (own.think && imp.state !== 'sprout' && imp.state !== 'hurt' && imp.state !== 'dead') {
+    if (own.think && imp.state !== 'sprout' && (imp.state !== 'hurt' || own.thinksHurt) && imp.state !== 'dead') {
       const { adventure } = this, seen = this.target(imp), who = seen && far(imp, seen) <= own.lose ? seen : null;
       if (own.think(imp, {
         adventure, t, who, goal, go, slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
