@@ -292,6 +292,11 @@ class CombatScene implements Scene {
         this.tufts.push({ spot: new THREE.Object3D(), who: h.who, x: h.x, z: h.z, at: now });
         break;
       }
+      case 'dash': {
+        const at = this.game.people.get(h.who)?.shown;
+        if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
+        break;
+      }
       case 'swing': case 'wind': break;
     }
   }

@@ -39,7 +39,8 @@ export const combat: StartScreen = app => {
     still: () => fight.isDown,
     pace: () => fight.pace,
     key(code) {
-      if (code !== 'Space' && code !== 'KeyJ') return false;
+      if (code === 'Space') sounds.wake();
+      if (code !== 'KeyJ') return false;
       press(code, null);
       return true;
     },

@@ -92,7 +92,8 @@ export class Adventuring implements App {
   /** The step you asked for, slower while a screen slows you down. */
   pace(move: Move | null): Move | null {
     const pace = Math.min(1, ...this.screens.map(([, screen]) => screen.pace?.() ?? 1));
-    return move && pace < 1 ? { dx: Math.round(move.dx * pace * 1000) / 1000, dz: Math.round(move.dz * pace * 1000) / 1000 } : move;
+    const paced = move && pace < 1 ? { dx: Math.round(move.dx * pace * 1000) / 1000, dz: Math.round(move.dz * pace * 1000) / 1000 } : move;
+    return this.still ? paced : this.screens.reduce((step, [, screen]) => (screen.steer ? screen.steer(step) : step), paced);
   }
   /** Whether something keeps you from walking right now. */
   get still(): boolean { return this.screens.some(([, screen]) => screen.still?.() ?? false); }
