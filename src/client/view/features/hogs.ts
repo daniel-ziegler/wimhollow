@@ -34,7 +34,7 @@ function spines(count: number, size: readonly [number, number, number], raised: 
   }
   return out;
 }
-const coat = (raised: boolean) => join([piece(ball(24, 16), BLUES.coat, FLAT, FLAT, [0.27, 0.235, 0.31]), ...spines(150, [0.25, 0.22, 0.3], raised)]);
+const coat = (raised: boolean) => join([piece(ball(24, 16), BLUES.coat, FLAT, FLAT, [0.27, 0.235, 0.31]), ...spines(150, [0.25, 0.22, 0.3], raised)], false); // both coats need the same corners
 function shapes() {
   const sides = [-1, 1], egg = HEAD;
   const head = [

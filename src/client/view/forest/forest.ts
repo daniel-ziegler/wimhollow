@@ -13,6 +13,8 @@ import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, type Bed, type Solid } from './plants';
 import { HollowThings } from './hollow-things';
 import { Ripples } from './ripples';
+import { ahead } from '../ahead';
+import { Masks } from './hidden';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
 import { stanceOf, trunkCovers } from './trunks';
 import { Unseen } from './unseen';
@@ -63,7 +65,8 @@ export class ForestView implements LandView {
   private readonly sun = new THREE.Vector3(...LIGHT.from).normalize();
   private readonly chunks = new Map<number, Chunk>();
   private readonly shapes: Record<Shape, THREE.BufferGeometry[]>;
-  private readonly stands: { shape: Shape; version: number; mesh: THREE.InstancedMesh }[] = [];
+  /** Treetops and bushes come twice: `whole`, and soon after the start also without what their leaves always hide. What opens, falls or has leaves of another size is whole. */
+  private readonly stands: { shape: Shape; version: number; whole: boolean; mesh: THREE.InstancedMesh; first: THREE.InstancedMesh }[] = [];
   private readonly falling = new Map<number, { item: Scenery; seconds: number }>();
   private canopy: readonly Scenery[] = [];
   private readonly crowns: Record<'oak' | 'hollowtree', Blob[][]>;
@@ -74,6 +77,10 @@ export class ForestView implements LandView {
   private readonly unseen: Unseen;
   /** How far the treetops are open around you, from 0 to 1, and whether they are opening. */
   private open = 0;
+  private opened = false;
+  /** The shapes that also come without what is hidden. */
+  private readonly closed = new Set<THREE.BufferGeometry>();
+  private gone = false;
   private hidden = false;
   private stale = true;
   private last: Look | null = null;
@@ -110,10 +117,18 @@ export class ForestView implements LandView {
     this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
     ({ shapes: this.shapes, crowns: this.crowns } = growShapes(this.sun, this.away));
+    const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
-      const mesh = new THREE.InstancedMesh(g, this.paint.trees, 256);
-      mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
-      this.stands.push({ shape, version, mesh }); this.group.add(mesh);
+      const stand = (form: THREE.BufferGeometry, whole: boolean) => {
+        const mesh = new THREE.InstancedMesh(form, this.paint.trees, 256), first = new THREE.InstancedMesh(form, this.paint.treesFirst, 0);
+        first.instanceMatrix = mesh.instanceMatrix;
+        mesh.renderOrder = -2; first.renderOrder = -3; // before everything else, so what they hide can be skipped
+        for (const m of [first, mesh]) { m.count = 0; m.frustumCulled = false; this.group.add(m); }
+        this.stands.push({ shape, version, whole, mesh, first });
+      };
+      stand(g, true);
+      const seen = g.userData.seen as ((masks: Masks) => THREE.BufferGeometry) | undefined;
+      if (seen) ahead(() => { if (this.gone) return; stand(seen(masks), false); delete g.userData.seen; this.closed.add(g); this.stale = true; });
     });
     this.unseen = new Unseen(item => {
       const kind = shapeOf(item), shape = kind === 'oak' ? 'trunk' : kind === 'rock' || kind === 'hollowrock' ? kind : null;
@@ -323,6 +338,7 @@ export class ForestView implements LandView {
     this.hidden = this.settings.fade && me !== null && this.covered(me) > (this.hidden ? 0 : 1);
     this.open = Math.min(1, Math.max(0, this.open + (this.hidden ? look.elapsed / OPEN_SECONDS : -look.elapsed / CLOSE_SECONDS)));
     v.uOpen.value = this.settings.open * this.open * this.open * (3 - 2 * this.open);
+    if (this.opened !== this.open > 0) { this.opened = this.open > 0; this.stale = true; }
     const d = this.drawnAt;
     if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
   }
@@ -368,8 +384,16 @@ export class ForestView implements LandView {
     this.drawnAt = { x: look.focus.x, z: look.focus.z, wide: look.wide, tall: look.tall };
     const spot = new THREE.Matrix4();
     const lists = new Map<string, { item: Scenery; tilt: number }[]>();
+    const { me } = look, all = this.settings.leafSize !== 1;
+    /** Whether a tree can open now, with room for the steps until all this is worked out again. */
+    const opens = (s: Scenery) => {
+      if (!this.opened || !me) return false;
+      const dx = s.x - me.x, dz = s.z - me.z, across = dx * this.right.x + dz * this.right.z, upward = dx * this.up.x + dz * this.up.z + (CROWN * s.size - 0.5) * this.up.y;
+      return Math.hypot(across, upward) < this.settings.open * 1.2 + 4.5 * s.size + 2;
+    };
     const add = (shape: Shape, item: Scenery, tilt = 0) => {
-      const key = shape + this.version(item, shape), list = lists.get(key);
+      const version = this.version(item, shape), whole = !this.closed.has(this.shapes[shape][version]!) || all || tilt > 0 || (shape !== 'bush' && shape !== 'hollowbush' && opens(item));
+      const key = shape + version + whole, list = lists.get(key);
       if (list) list.push({ item, tilt }); else lists.set(key, [{ item, tilt }]);
     };
     for (const chunk of this.chunks.values()) for (const item of chunk.scenery) {
@@ -381,25 +405,25 @@ export class ForestView implements LandView {
       if (isTree(item)) add(kind === 'oak' ? 'stump' : 'hollowstump', item);
     }
     for (const tree of this.canopy) if (this.onScreen(tree.x, tree.z, 3.5, look) <= 1) add('oak', tree);
-    for (const { shape, version, mesh } of this.stands) {
-      const list = lists.get(shape + version) ?? [];
+    for (const { shape, version, whole, mesh, first } of this.stands) {
+      const list = lists.get(shape + version + whole) ?? [];
       // Nearest first, for the same reason as the leaves.
       list.sort((a, b) => b.item.x + b.item.z - a.item.x - a.item.z);
-      mesh.count = Math.min(list.length, mesh.instanceMatrix.count);
+      mesh.count = first.count = Math.min(list.length, mesh.instanceMatrix.count);
       for (let i = 0; i < mesh.count; i++) {
         const { item, tilt } = list[i]!;
         mesh.setMatrixAt(i, this.put(spot, shape, item, tilt));
       }
-      mesh.visible = mesh.count > 0;
+      mesh.visible = first.visible = mesh.count > 0;
       mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
 
   /** Leaves out one of the big parts of the picture, for the speed test. */
-  show(part: 'ground' | 'plants' | 'trees', shown: boolean) { this.paint[part].visible = shown; }
+  show(part: 'ground' | 'plants' | 'trees', shown: boolean) { this.paint[part].visible = shown; if (part === 'trees') this.paint.treesFirst.visible = shown; }
 
-  apply(change: Partial<ForestSettings>) { Object.assign(this.settings, change); for (const chunk of this.chunks.values()) { if (chunk.bed.upTo.length <= Math.round(this.settings.plants)) this.plant(chunk); else this.thin(chunk); } }
+  apply(change: Partial<ForestSettings>) { Object.assign(this.settings, change); this.stale = true; for (const chunk of this.chunks.values()) { if (chunk.bed.upTo.length <= Math.round(this.settings.plants)) this.plant(chunk); else this.thin(chunk); } }
 
   /** The tree or bush under a point of the screen, given the ground under that point. */
   pick(ground: { x: number; z: number }): Scenery | null {
@@ -425,12 +449,13 @@ export class ForestView implements LandView {
   point(item: Scenery | null) { this.paint.values.uPick.value.set(item?.x ?? 1e6, item?.z ?? 1e6); }
 
   dispose() {
+    this.gone = true;
     this.forget();
-    for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
+    for (const { mesh, first } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); first.dispose(); }
     this.hollow?.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose();
-    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.groundShape.dispose(); this.card.dispose();
+    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.treesFirst.dispose(); this.groundShape.dispose(); this.card.dispose();
   }
 }
 
