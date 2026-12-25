@@ -12,6 +12,8 @@ export const DASH = {
   /** For this many steps nothing can hurt you. None for now: it may become an upgrade. */
   dodge: 0,
 } as const;
+/** What the server allows of the pull that comes with an attack: tiles in one step, tiles saved up, and tiles back per second. How far each attack pulls is in WEAPONS. */
+export const PULL = { step: 1.2, most: 3, back: 3 } as const;
 export const PLAYER_RADIUS = 0.28; // tiles
 
 /** How far from the edge people can wade into water, in tiles, and how much slower they walk that far in. */

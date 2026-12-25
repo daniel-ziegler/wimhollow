@@ -1,0 +1,9 @@
+/* At the cairns there is nothing to read: only the stones, and two buttons with a picture each. at-garden hides the rest, see puzzle.css. */
+#cairn-buttons { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: .8rem; opacity: 0; visibility: hidden; transition: opacity .3s; }
+body.at-cairns #cairn-buttons { opacity: 1; visibility: visible; pointer-events: auto; }
+#cairn-buttons button { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; padding: 0; border: 2px solid #1d1830; border-radius: 50%; background: #e6d9ba; color: #1d1830; transition: opacity .2s; }
+#cairn-buttons button:disabled { opacity: .35; }
+#cairn-buttons button.look { background: #f2b63d; animation: cairn-look 1s infinite; }
+@keyframes cairn-look { 50% { scale: 1.14; } }
+@media (prefers-reduced-motion: reduce) { #cairn-buttons button.look { animation: none; } }
+#cairn-buttons svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }

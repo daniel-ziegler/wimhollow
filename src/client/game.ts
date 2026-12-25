@@ -49,6 +49,10 @@ export class Game {
   private spare = 0;
   /** Which way your mouse makes you look, whichever way you walk. Null without a mouse: then you look where you walk. */
   face: number | null = null;
+  /** The way you last wanted to walk, or null when standing. */
+  way: Move | null = null;
+  /** The steps that an attack still pulls you. */
+  private pulls: (readonly [number, number])[] = [];
   /** What the others last heard of it. */
   private told: { face: number | null; at: number } = { face: null, at: 0 };
   private clock: number | null = null; // server tick minus local time in steps
@@ -78,7 +82,7 @@ export class Game {
         this.people.clear();
         this.you = m.you;
         this.clock = m.tick - now / STEP_MS;
-        this.pending = []; this.outbox = []; this.seq = 0; this.spare = 0; this.slip = { x: 0, z: 0 }; this.told = { face: null, at: 0 };
+        this.pending = []; this.outbox = []; this.seq = 0; this.spare = 0; this.slip = { x: 0, z: 0 }; this.told = { face: null, at: 0 }; this.pulls = [];
         for (const p of m.players) this.meet(p, m.tick);
         this.body = { ...this.me!.shown };
         this.before = { ...this.body };
@@ -144,7 +148,10 @@ export class Game {
     while (this.spare >= STEP_MS) {
       this.spare -= STEP_MS;
       this.before = { ...this.body };
-      const move = steer();
+      const way = steer(), pull = this.pulls.shift(), pulled = pull && (pull[0] || pull[1]) && !way?.dash;
+      this.way = way;
+      if (way?.dash) this.pulls = [];
+      const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull } : way;
       if (move) {
         this.land.walk(this.body, move);
         this.pending.push({ seq: ++this.seq, move });
@@ -152,7 +159,7 @@ export class Game {
       }
       if (this.face !== null && !move?.dash) this.body.facing = this.face;
       if (this.outbox.length >= STEPS_PER_MESSAGE || (!move && this.outbox.length)) this.flush();
-      me.walking = move !== null;
+      me.walking = way !== null;
     }
     if (this.face !== null && !me.walking && now - this.told.at > TELL_TURN.every && (this.told.face === null || Math.abs(turn(this.told.face, this.face, 1) - this.told.face) > TELL_TURN.from)) {
       this.told = { face: tidy(this.face), at: now };
@@ -169,6 +176,19 @@ export class Game {
     for (const person of this.people.values()) if (person !== me) show(person, at, elapsedMs);
   }
 
+  /** An attack pulls you this far, in tiles, so that you arrive after `ms`. Fast at first, and walls stop it. Returns how far along x and z. */
+  pullTo(dir: number, far: number, ms: number): readonly [number, number] {
+    const last = Math.max(PULLS.length, Math.floor(ms / STEP_MS)), sum = [0, 0] as [number, number];
+    this.pulls = Array.from({ length: last }, (_, i) => {
+      const part = far * (PULLS[i - last + PULLS.length] ?? 0), step = [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const;
+      sum[0] += step[0]; sum[1] += step[1];
+      return step;
+    });
+    return [fine(sum[0]), fine(sum[1])];
+  }
+  /** Ends a pull early. */
+  stopPull() { this.pulls = []; }
+
   private flush() {
     if (this.face !== null) this.told = { face: tidy(this.face), at: this.told.at };
     this.send({ t: 'walk', seq: this.seq, moves: this.outbox, ...(this.face !== null && { face: tidy(this.face) }) });
@@ -176,6 +196,9 @@ export class Game {
   }
 }
 
+/** What share of a pull each of its steps takes. */
+const PULLS = [0.5, 0.3, 0.2] as const;
+const fine = (n: number) => Math.round(n * 1000) / 1000;
 const tidy = (n: number) => Math.round(n * 100) / 100;
 
 function show(person: Person, tick: number, elapsedMs: number) {

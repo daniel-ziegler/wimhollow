@@ -213,7 +213,7 @@ export class PeopleView {
       // The arm always starts at the shoulder. It stretches to throw a fist, which goes straight ahead however far the body has turned, and swings down and back to draw one.
       arm.rotation.set(side * swing * ahead * 0.4 * (1 - raised) - (1.75 - far * 0.25) * (1 - back * 1.1) * raised, side * -0.35 * raised * (1 - far) - twist * Math.min(1, far), 0, 'YXZ');
       arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7);
-      arm.scale.set(1 + far * 0.2, 1 + far * 0.95, 1 + far * 0.2);
+      arm.scale.set(1 + far * 0.2, 1 + far * 0.4, 1 + far * 0.2);
     });
     if (thing && drawn <= 0) { thing.joint.position.copy(WORN.at); thing.joint.quaternion.copy(WORN.turn); thing.shine.visible = false; }
     if (thing && drawn > 0) {

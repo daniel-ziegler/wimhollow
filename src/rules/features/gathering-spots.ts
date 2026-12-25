@@ -1,6 +1,7 @@
 // Where branches and stones lie. Worked out from the land, so any wild land has them, and always in the same places.
 import { chance } from '../forest';
 import type { Land } from '../land';
+import type { Scenery } from '../map';
 
 export interface Spot { x: number; z: number }
 /** Ground to stay out of. */
@@ -33,18 +34,21 @@ function choose(land: Land, gardens: readonly Garden[], spots: Spot[], most: num
   return kept;
 }
 
-/** One or two under each tree, on the side that you look from, where the trunk doesn't hide them. */
+/** Where branches can lie under a tree: one or two on the side that you look from, where the trunk doesn't hide them. The tree's roots keep off them. */
+export function branchesUnder(tree: Scenery): Spot[] {
+  const roll = (salt: number) => chance(tree.id, 7, salt);
+  return Array.from({ length: roll(1) < 0.5 ? 2 : 1 }, (_, i) => {
+    const angle = Math.PI / 4 + (i ? -1 : 1) * (0.25 + roll(2 + i) * 0.6), away = tree.radius + 0.65 + roll(4 + i) * 0.5;
+    return { x: tree.x + Math.cos(angle) * away, z: tree.z + Math.sin(angle) * away };
+  });
+}
 export function branchSpots(land: Land, gardens: readonly Garden[]): Spot[] {
   const { scenery, spawn } = land.map, oaks = scenery.filter(s => s.kind === 'oak'), spots: Spot[] = [];
   for (const tree of oaks) {
     if (far(tree, spawn) > FAR) continue;
     // Another treetop would cover the ground here.
     if (oaks.some(o => o !== tree && inFront(o, tree, 6, 2))) continue;
-    const roll = (salt: number) => chance(tree.id, 7, salt);
-    for (let i = 0; i < (roll(1) < 0.5 ? 2 : 1); i++) {
-      const angle = Math.PI / 4 + (i ? -1 : 1) * (0.25 + roll(2 + i) * 0.6), away = tree.radius + 0.65 + roll(4 + i) * 0.5;
-      spots.push({ x: tree.x + Math.cos(angle) * away, z: tree.z + Math.sin(angle) * away });
-    }
+    spots.push(...branchesUnder(tree));
   }
   return choose(land, gardens, spots, BRANCHES, BRANCH_GAP);
 }

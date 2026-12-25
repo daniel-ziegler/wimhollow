@@ -1,4 +1,4 @@
-import { DASH, MAX_OBJECTS, PLAYER_RADIUS, REACH, STEP_MS, STEPS_PER_MESSAGE } from './config';
+import { DASH, MAX_OBJECTS, PLAYER_RADIUS, PULL, REACH, STEP_MS, STEPS_PER_MESSAGE } from './config';
 import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
@@ -26,6 +26,8 @@ export interface Player extends Body {
   dashes: number;
   /** Which way their mouse makes them look, whichever way they walk. Null without a mouse. In a dash they look where it goes. */
   face: number | null;
+  /** How far attacks may still pull them now, in tiles. */
+  pull: number;
 }
 
 const MAX_CREDIT = 10; // half a second of catching up after a network hiccup
@@ -71,7 +73,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
     const spot = this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, charge: DASH.charges, dash: 0, dodge: 0, dashes: 0, face: null };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, charge: DASH.charges, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most };
     this.players.set(player.id, player);
     return player;
   }
@@ -106,12 +108,15 @@ export class World {
   }
 
   /** The step itself, or a plain one where it asks for a dash that isn't ready. */
-  private allowed(player: Player, move: Move): Move {
-    const { dash = 0, dx, dz } = move, starts = dash === 1 && player.charge >= 1 - EARLY;
+  private allowed(player: Player, asked: Move): Move {
+    const { pull, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && player.charge >= 1 - EARLY;
     if (starts) { player.charge--; player.dodge = DASH.dodge; player.dashes++; }
     if (starts || (dash > 1 && dash === player.dash + 1)) { player.dash = dash; return move; }
     player.dash = 0;
-    return { dx, dz };
+    const far = pull ? Math.hypot(...pull) : 0;
+    if (!pull || dash || far > player.pull) return { dx, dz };
+    player.pull -= far;
+    return { dx, dz, pull };
   }
 
   /** Moves time on by one step. elapsedMs is the real time since the last one. Returns who moved. */
@@ -121,6 +126,7 @@ export class World {
     for (const player of this.players.values()) {
       player.credit = Math.min(MAX_CREDIT, player.credit + elapsedMs / STEP_MS);
       player.charge = Math.min(DASH.charges, player.charge + elapsedMs / DASH.recharge);
+      player.pull = Math.min(PULL.most, player.pull + elapsedMs / 1000 * PULL.back);
       player.dodge = Math.max(0, player.dodge - 1);
       // One step per tick looks smooth to everyone else. Take more only to catch up.
       const wanted = player.queue.length > 6 ? 3 : player.queue.length > STEPS_PER_MESSAGE ? 2 : 1;
