@@ -43,7 +43,7 @@ describe('the chest that needs the key', () => {
     start(); start();
     expect(db.run("SELECT id FROM adventure_things WHERE kind = 'chest' AND state LIKE '%thorn_sword%'").length).toBe(1);
     sqlite = new DatabaseSync(':memory:');
-    const wild = new WildSave(db, WORLDS.prototype);
+    const wild = new WildSave(db, 'forest-1');
     room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
     expect(join('Ada').chest()).toBeUndefined();
   });
