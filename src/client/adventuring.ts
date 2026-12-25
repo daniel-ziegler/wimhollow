@@ -51,6 +51,7 @@ export class Adventuring implements App {
   get pointer() { return this.links.pointer(); }
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
+  screen(x: number, y: number, z: number) { return this.view.screen(x, y, z); }
   look(at: Look | null) { this.view.look = at; }
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }

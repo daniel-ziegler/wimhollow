@@ -27,6 +27,8 @@ const MENHIR: Outline = [[-0.5, 0], [0.5, 0], [0.53, 0.34], [0.47, 0.7], [0.5, 0
 
 /** How the tablet leans back, and where its front begins. The view and the click on it use these too. */
 export const FRONT = { lean: -0.16, y: 0.46, z: 0, wide: 1.6, tall: 1.88 } as const;
+/** The text on it: the size of an em, how high its first line stands above the bottom of the front, how far apart the lines are, and how far the stone reaches out in front of FRONT.z. */
+export const WORDS = { size: 0.142, first: 1.06, apart: 0.29, out: 0.057 } as const;
 
 export interface RuinShapes {
   solid: THREE.BufferGeometry; glow: THREE.BufferGeometry;
@@ -170,7 +172,7 @@ function tablet(b: Builder, glow: THREE.BufferGeometry[]) {
   for (const size of [0.07, 0.04, 0.05]) marks.blot(side, dice, size, new THREE.Color(0xd3d3a8));
   const scars = marks.finish();
   if (scars) b.marks.push(place(scars));
-  const lift = side.flat + 0.007, size = 0.142, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: 1.06 - i * 0.29 }));
+  const lift = side.flat + 0.007, { size } = WORDS, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: WORDS.first - i * WORDS.apart }));
   const words = place(carved(lines, size * 0.075), 0, lift), scribbles = place(scribbled(new Dice(seeded(77)), lines.map(({ shapes, up }) => {
     const across = new THREE.Box2().setFromPoints(shapes.flatMap(s => s.getPoints(2)));
     return { from: across.min.x, to: across.max.x, up };

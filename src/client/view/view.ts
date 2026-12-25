@@ -137,6 +137,12 @@ export class View {
     }
   }
 
+  /** Where a point of the world is on the screen in the last picture drawn, in pixels. */
+  screen(x: number, y: number, z: number) {
+    const at = new THREE.Vector3(x, y, z).project(this.camera);
+    return { x: (at.x + 1) / 2 * this.width, y: (1 - at.y) / 2 * this.height };
+  }
+
   /** Which way right and down on the screen point along the ground. */
   get axes() {
     const { x, z } = this.land.lookFrom, l = Math.hypot(x, z);

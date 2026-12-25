@@ -27,6 +27,8 @@ export interface App {
   restMouse(): void;
   /** The point on the ground under a point on the screen. */
   ground(clientX: number, clientY: number): { x: number; z: number };
+  /** Where a point of the world is on the screen right now, in pixels. y is its height above the ground. */
+  screen(x: number, y: number, z: number): { x: number; y: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
