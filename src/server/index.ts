@@ -1,5 +1,6 @@
 // The front door. Pages and scripts are served by Cloudflare before this runs, so only /api/ requests get here.
 import { codeIsSet, codeMatches, hasPass, makePassCookie } from './door';
+import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isWorldName } from '../rules/lands';
 import type { WorldHost } from './host-cloudflare';
 
@@ -27,6 +28,13 @@ export default {
 
     if (url.pathname === '/api/status' && request.method === 'GET')
       return answer(200, { state: (await inside()) ? 'inside' : 'outside' });
+
+    // Everyone's attempts at the puzzles, for whoever has been let in. Only reads, so opening the address by itself works too.
+    if (url.pathname === ATTEMPTS_PATH && request.method === 'GET') {
+      if (!(await inside())) return answer(401, { state: 'outside' });
+      const name = url.searchParams.get('name') ?? HOME;
+      return isWorldName(name) ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
+    }
 
     // Everything below changes something, so it must come from our own page and not another website.
     if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });

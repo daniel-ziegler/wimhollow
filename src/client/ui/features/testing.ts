@@ -5,6 +5,7 @@ import { isThingKind, THINGS } from '../../../rules/things';
 import { middleOf, PHASES } from '../../../rules/daytime';
 import { keepTime } from '../../view/sky';
 import { RESET_WORD } from '../../../rules/features/testing';
+import { attemptsList } from './attempts';
 import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
@@ -67,6 +68,7 @@ export const testing: StartScreen = app => {
   panel.append(
     reset('Reset the fence puzzle', 'gardens', 'The gardens, the path and the chest are closed again.'),
     reset('Reset the cairn puzzle', 'cairns', 'The cairns have toppled again.'),
+    ...(ALONE ? [] : [button('Puzzle attempts', attemptsList())]),
     button('Reset the whole world', resetQuestion(app)),
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
     button('Some of everything', () => app.ask('testing', { all: true })),

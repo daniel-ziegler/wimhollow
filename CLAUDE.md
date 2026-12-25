@@ -132,6 +132,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Thistlehogs, which are friendly and can be petted | `hogs.ts` | `hogs.ts` | `hogs.ts` |
 | Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
+| Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 
@@ -212,6 +213,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - Shapes made with `Batch` or `inkFill` follow the light by themselves. A shader of your own can add `SKY_GLSL` and `...SKY`, and end with `inMist(inLight(color, lightOn(place)), mistOn(place))`. Marks that people must see in a fight stay bright: use `MeshBasicMaterial` or a bright `Batch`.
 - Something that shines at night is a `Lamp`: a line in `lampOf` in `view/things.ts` for a thing, in `LAMPS` in `hollow-things.ts` for the Hollow. The flowers that shine, the moon in the pools and the fireflies, with their colors (`TINTS`), are in `forest/night.ts`. Lights fade out evenly, without the clean steps that solid things have, because Becca asked for that. At most 28 lamps show at once, and none cost anything by day.
 - Tree shadows are worked out twice on the ground map, for the sun on the left and for the evening sun and moon on the right (`LATE`), and one fades into the other.
+
+**Attempts at puzzles** are written down on the server, every move with its time and who made it, to tune how hard they are. The game never reads them back, and an error there never stops a puzzle. With `?dev`, **Puzzle attempts** in the test tools lists everyone's and downloads them, and `/api/attempts` gives the same file to any browser that has entered the family code. Another puzzle takes part with `boards` in its feature, and then calls `adventure.attempts.now(player, puzzle, board, moves)` with all the moves that stand, before it changes anything. Added and undone moves are found by themselves. `wrong`, `no`, `hint` and `over` are for the rest. What each word in the file means is at `AttemptEvent` in `rules/attempts.ts`. Resets leave the record alone, and above 8 million letters the oldest attempts go.
 
 **Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from everything that walks in `hollow-things.ts`.
 
