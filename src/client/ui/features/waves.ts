@@ -11,7 +11,7 @@ export const waves: StartScreen = app => {
   panel.id = 'waves'; panel.hidden = true; panel.setAttribute('role', 'status');
   bar.setAttribute('role', 'img');
   const swingButton = document.createElement('button');
-  swingButton.type = 'button'; swingButton.id = 'waves-swing'; swingButton.textContent = 'Swing'; swingButton.hidden = true;
+  swingButton.type = 'button'; swingButton.id = 'waves-swing'; swingButton.textContent = 'Punch'; swingButton.hidden = true;
   document.getElementById('hud')!.append(panel, swingButton);
 
   let attack: Extract<WaveNews, { t: 'attack' }> | null = null, comes = 0, imps: { x: number; z: number }[] = [], hide = 0, shown = '';
