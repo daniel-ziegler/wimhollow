@@ -23,9 +23,9 @@ export const TOAD = {
   radius: 1.1,
   speed: 2, sees: 9, forgets: 15,
   /** The claw comes down on one spot. You have until `lands` to leave the circle, and it stops following you at `aims`. */
-  smash: { aims: 0.45, lands: 0.9, lasts: 1.65, ahead: 1.9, radius: 1.55, hearts: 2 },
+  smash: { aims: 0.35, lands: 0.95, lasts: 1.7, ahead: 1.9, radius: 2.17, hearts: 2 },
   /** What a smash sends out along the ground, all around, from the edge of its circle until it is `reach` from the middle. It hurts as it passes. */
-  shock: { speed: 5, reach: 3.1, hearts: 1 },
+  shock: { speed: 4.5, reach: 4.34, hearts: 1 },
   /** A wide sweep in front of it, for whoever stays close. `arc` is to each side. */
   slash: { aims: 0.33, lands: 0.58, lasts: 1.2, radius: 3, arc: 1.3, hearts: 1 },
   /** It crouches until `aims`, rushes at you until it is `near` or `lasts` is over, and goes straight on to `double`.
@@ -35,12 +35,12 @@ export const TOAD = {
   double: { lands: [0.4, 0.88], locks: 0.2, lasts: 1.5, step: 0.5, hearts: 1 },
   /** One ball at first, and three when it is down to half its health. It explodes where you stood, or on whoever it hits first.
    * `hearts` is for a direct hit, and `blast` is how far the explosion reaches, for 1 heart. */
-  fire: { aims: 0.6, lands: 0.85, lasts: 1.6, speed: 7.8, radius: 0.75, range: 12, spread: 0.36, hearts: 2, blast: 1.6 },
+  fire: { aims: 0.45, lands: 0.85, lasts: 1.6, speed: 9.6, radius: 0.75, range: 12, spread: 0.7, hearts: 2, blast: 2.24 },
   /** The ground a fireball leaves burning. Standing in it costs a heart, again and again. */
-  burn: { lasts: 4, radius: 1.35, hearts: 1 },
+  burn: { lasts: 4, radius: 1.89, hearts: 1 },
   /** Small fireballs out of the staff, one `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
    * Each leaves a small fire that `burns` for a second. It waits `again` before the next rain. */
-  rain: { starts: 0.6, pours: 4, every: 0.2, ends: 0.6, falls: 0.95, nearest: 1.6, farthest: 6.5, radius: 1.05, burns: 1, hearts: 1, again: 14 },
+  rain: { starts: 0.6, pours: 4, every: 0.2, ends: 0.6, falls: 0.78, nearest: 1.6, farthest: 6.5, radius: 1.47, burns: 1, hearts: 1, again: 14 },
   /** How long it is stunned, with nothing to protect it. */
   dizzy: 3, rest: [0.5, 1.05], beaten: 2.6,
 } as const;

@@ -33,7 +33,7 @@ describe('the Wartlock', () => {
     expect(stays.hurts[0]).toBe(5 - TOAD.smash.hearts);
     const walks = start(2.2);
     walks.until('smash'); walks.step(TOAD.smash.aims * 20 + 1);
-    walks.step(12, { dx: 1, dz: 0 });
+    walks.step(24, { dx: 1, dz: 0 });
     expect(walks.news('land')).toHaveLength(1);
     expect(walks.hurts).toEqual([]);
   });
@@ -50,7 +50,7 @@ describe('the Wartlock', () => {
     expect(stays.news('ball')).toHaveLength(1);
     expect(stays.hurts[0]).toBe(5 - TOAD.fire.hearts);
     const walks = start(8, 0.9);
-    walks.until('fire'); walks.step(Math.round(TOAD.fire.lands * 20)); walks.step(30, { dx: 1, dz: 0 });
+    walks.until('fire'); walks.step(Math.round(TOAD.fire.aims * 20) + 3); walks.step(38, { dx: 1, dz: 0 });
     expect(walks.news('ball')).toHaveLength(1);
     expect(walks.hurts).toEqual([]);
     const weak = start(8, 0.9);
@@ -60,7 +60,7 @@ describe('the Wartlock', () => {
   });
   it('leaves burning ground where the fireball lands, which hurts until it burns out', () => {
     const { world, adventure, ada, step, until, news, hurts } = start(8, 0.9);
-    until('fire'); step(TOAD.fire.lands * 20); step(30, { dx: 1, dz: 0 });
+    until('fire'); step(Math.round(TOAD.fire.aims * 20)); step(38, { dx: 1, dz: 0 });
     const [x, z] = news('ball')[0]!.to;
     expect(news('burst')).toMatchObject([{ x, z, hit: 0 }]);
     const eve = world.join('Eve', 0, { x: 2, z: 2, facing: 0 });
@@ -113,7 +113,7 @@ describe('the Wartlock', () => {
     const { world, until, step, adventure } = start(1.4), { hurts } = start(1.4);
     until('smash'); step(TOAD.smash.lands * 20 - 1);
     const { aim } = toadOf(adventure)!, by = (away: number) => world.join(`P${away}`, 0, { x: aim.x - away, z: aim.z, facing: 0 });
-    const near = by(2.6), safe = by(TOAD.shock.reach + 0.4), before = { near: near.x, safe: safe.x };
+    const near = by(3), safe = by(TOAD.shock.reach + 0.4), before = { near: near.x, safe: safe.x };
     step(12);
     expect(near.x).toBeLessThan(before.near - 0.3);
     expect(safe.x).toBeCloseTo(before.safe);

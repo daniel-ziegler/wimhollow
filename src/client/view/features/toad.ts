@@ -96,7 +96,7 @@ function live(game: Game): Scene {
           break;
         case 'gone': if (news) { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
         case 'ball': balls.set(m.id, { x: m.x, y: FLIES + 1, z: m.z, way: m.way, age: 0, marks: lay(...m.to, [[disc, corals[2], 0.3, TOAD.fire.blast], [rim, golds[3], 0.95, TOAD.fire.blast]]) }); break;
-        case 'burst': dropBall(m.id); light(m.id, m.x, m.z, 0); fire.burst({ x: m.x, y: 0.6, z: m.z }, 1.45); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5); wave(ringShape, golds[3], m.x, 0.1, m.z, TOAD.fire.blast * 1.2);
+        case 'burst': dropBall(m.id); light(m.id, m.x, m.z, 0); fire.burst({ x: m.x, y: 0.6, z: m.z }, 1.45 * 1.4); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5); wave(ringShape, golds[3], m.x, 0.1, m.z, TOAD.fire.blast * 1.2);
           if (m.hit) fire.wrap(() => game.people.get(m.hit)?.shown ?? null);
           break;
         case 'burn': light(m.id, m.x, m.z, TOAD.burn.lasts - m.left); break;
@@ -155,7 +155,7 @@ function live(game: Game): Scene {
         // Up out of the staff and down on its spot.
         d.x = d.from.x + (d.to[0] - d.from.x) * t; d.z = d.from.z + (d.to[1] - d.from.z) * t; d.y = d.from.y * (1 - t) + 0.2 * t + 7 * t * (1 - t);
         if (t < 1) { fire.ball(was, d, seconds, 1.4); continue; }
-        fire.burst({ x: d.to[0], y: 0.3, z: d.to[1] }, 0.85); light(--small, d.to[0], d.to[1], 0, TOAD.rain.radius * 0.8, TOAD.rain.burns); wave(ringShape, golds[3], d.to[0], 0.1, d.to[1], TOAD.rain.radius * 1.15);
+        fire.burst({ x: d.to[0], y: 0.3, z: d.to[1] }, 0.85 * 1.4); light(--small, d.to[0], d.to[1], 0, TOAD.rain.radius * 0.8, TOAD.rain.burns); wave(ringShape, golds[3], d.to[0], 0.1, d.to[1], TOAD.rain.radius * 1.15);
         lift(d.marks); drops.splice(i, 1);
       }
       for (let i = shocks.length - 1; i >= 0; i--) {
