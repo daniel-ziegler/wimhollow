@@ -4,7 +4,9 @@
 .waves-base { width: 100%; height: .6rem; margin-top: .35rem; border-radius: .3rem; background: #4b3560; overflow: hidden; }
 .waves-base i { display: block; height: 100%; border-radius: inherit; background: #ffdf86; transition: width .2s; }
 .waves-base.low i { background: #f0634a; }
+/* Both at once: the raid goes under the Wartlock's health. */
+#hud:has(#toad-bar:not([hidden])) #waves { margin-top: 3.9rem; }
 /* Room for the banner above short messages. */
 #hud:has(#waves:not([hidden])) #notice { top: max(6.4rem, calc(env(safe-area-inset-top) + 6rem)); }
 /* Below the hearts. */
-@media (max-width: 640px) { #waves { top: max(4.3rem, calc(env(safe-area-inset-top) + 3.9rem)); left: auto; right: max(.8rem, env(safe-area-inset-right)); transform: none; min-width: 10.5rem; max-width: 12.5rem; } #hud:has(#waves:not([hidden])) #notice { top: max(11.8rem, calc(env(safe-area-inset-top) + 11.3rem)); } }
+@media (max-width: 640px) { #waves { top: calc(max(.6rem, env(safe-area-inset-top)) + 5.1rem); left: auto; right: max(.8rem, env(safe-area-inset-right)); transform: none; min-width: 10.5rem; max-width: 12.5rem; } #hud:has(#waves:not([hidden])) #notice { top: calc(max(.6rem, env(safe-area-inset-top)) + 12.4rem); } }

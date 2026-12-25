@@ -1,4 +1,4 @@
-// The first thing on a page made with "npm run try": one button that builds a small base and brings the imps.
+// The first thing on a page made with "SHOW=raid npm run try": one button that builds a small base and brings the imps.
 import './raid-try.css';
 import type { App } from './screen';
 
@@ -15,7 +15,7 @@ export function raidButton(app: App): (why: keyof typeof TEXT) => void {
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => { const e = document.createElement(tag); e.textContent = text; return e; };
   const card = make('div'), title = make('strong'), text = make('p'), start = make('button'), keys = make('small'), skip = make('button', 'Just look around');
   card.id = 'raid-try'; card.hidden = true;
-  keys.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Tap an imp or press Punch to hit it.' : 'Walk with W, A, S and D. Punch with Space, or click toward an imp.';
+  keys.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Tap an imp or hold Punch to hit it. Dash gets you out of the way.' : 'Walk with W, A, S and D. Hold the mouse button to punch. Space dashes.';
   start.type = skip.type = 'button'; start.className = 'go';
   start.addEventListener('click', () => { card.hidden = true; app.ask('testing', { raid: true }); start.blur(); });
   skip.addEventListener('click', () => { card.hidden = true; skip.blur(); });

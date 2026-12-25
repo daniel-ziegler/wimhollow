@@ -73,13 +73,13 @@ describe('the attack on the base', () => {
     m.put('gem_plant', MID, MID); m.put('floor', MID + 2.5, MID + 0.5); m.run(5);
     expect(m.news).toEqual([]);
     m.put('wall', MID + 1.5, MID + 0.5); m.run(0.1);
-    expect(m.last('attack')).toMatchObject({ wave: 1, waves: 3, left: 3, seconds: 60 });
+    expect(m.last('attack')).toMatchObject({ wave: 1, waves: 3, left: { imp: 3 }, seconds: 60 });
     const ben = m.join('Ben');
     expect(m.news.at(-1)).toMatchObject({ to: ben, m: { t: 'attack', wave: 1 } });
     m.run(59.5);
     expect(m.last('attack')!.seconds).toBeGreaterThan(0);
     m.run(1);
-    expect(m.last('attack')).toMatchObject({ seconds: 0, left: WAVES[0] + EACH_MORE, whole: 1 });
+    expect(m.last('attack')).toMatchObject({ seconds: 0, left: { imp: WAVES[0]!.imp! + EACH_MORE }, whole: 1 });
   });
 
   it('is called off if everything is taken down before they come', () => {
@@ -132,9 +132,9 @@ describe('the attack on the base', () => {
 
   it('sends more imps for more people nearby, and not for those far away', () => {
     const m = meadow(); m.join('Ada'); m.join('Ben'); m.join('Cas', 2, 2); m.put('wall', MID + 0.5, MID + 0.5); m.run(1);
-    expect(m.last('attack')).toMatchObject({ left: WAVES[0] + EACH_MORE });
+    expect(m.last('attack')).toMatchObject({ left: { imp: WAVES[0]!.imp! + EACH_MORE } });
     countAs(m.adventure, 4); m.run(61);
-    expect(m.last('attack')).toMatchObject({ seconds: 0, left: WAVES[0] + EACH_MORE * 3 });
+    expect(m.last('attack')).toMatchObject({ seconds: 0, left: { imp: WAVES[0]!.imp! + EACH_MORE * 3 } });
   });
 
   /** A chest with walls next to it, and a thief on the run. */
@@ -329,7 +329,7 @@ describe('the base for trying it alone', () => {
   it('is built at once, brings the imps in seconds, and can be played again after a win', () => {
     const m = meadow(), ada = m.join('Ada');
     tryRaid(m.adventure, ada); m.run(0.2);
-    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8, left: 3 });
+    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8, left: { imp: 3 } });
     expect(m.adventure.thingsOf('wall')).toHaveLength(11);
     m.run(7);
     const wild = new Set(m.seenBy('Ada').map(i => i.id));

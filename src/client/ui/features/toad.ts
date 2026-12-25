@@ -3,6 +3,9 @@ import './toad.css';
 import { actName, type ToadNews } from '../../../rules/features/toad';
 import { side, type StartScreen } from './screen';
 
+/** On a page made for trying things, unless that page shows something else. */
+const TRYING = __TRY__ !== '' && !__TRY__.includes('show=');
+
 export const toad: StartScreen = app => {
   const bar = document.createElement('div');
   bar.id = 'toad-bar'; bar.hidden = true; bar.innerHTML = '<strong>The Wartlock</strong><div class="health"><b></b><i></i></div><div class="stagger"><i></i></div>';
@@ -13,16 +16,16 @@ export const toad: StartScreen = app => {
   const lost = bar.querySelector('b')!;
   let before = 0, calming = false;
   const button = (text: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', () => { act(); b.blur(); }); side().append(b); return b; };
-  const wake = () => app.ask('testing', { boss: true }), call = __TRY__ ? button('Call the Wartlock', wake) : null;
+  const wake = () => app.ask('testing', { boss: true }), call = TRYING ? button('Call the Wartlock', wake) : null;
 
   // Only on a page made for trying things: it comes by itself, you can change weapons, and it says how long you took.
   let started = false, since = 0;
   const sword = () => (app.game.bag.thorn_sword ?? 0) > 0;
-  const arm = __TRY__ ? button('', () => app.ask('testing', sword() ? { empty: true } : { give: 'thorn_sword' })) : null;
+  const arm = TRYING ? button('', () => app.ask('testing', sword() ? { empty: true } : { give: 'thorn_sword' })) : null;
   let players = 1;
-  const crowd = __TRY__ ? button('Players: 1', () => { players = players % 3 + 1; crowd!.textContent = `Players: ${players}`; app.ask('testing', { helpers: players - 1 }); }) : null;
+  const crowd = TRYING ? button('Players: 1', () => { players = players % 3 + 1; crowd!.textContent = `Players: ${players}`; app.ask('testing', { helpers: players - 1 }); }) : null;
   const begin = () => {
-    if (!__TRY__ || started) return;
+    if (!TRYING || started) return;
     started = true;
     app.ask('testing', { give: 'thorn_sword' }); wake();
     app.say(matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash through attacks!' : 'Walk with WASD. Hold the mouse to hit. Space dashes through attacks!');
@@ -48,7 +51,7 @@ export const toad: StartScreen = app => {
         since ||= performance.now();
         if (!m.blocked) bar.firstElementChild!.nextElementSibling!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
       }
-      else if (m.t === 'beaten' && __TRY__) app.say(`You beat the Wartlock in ${Math.round((performance.now() - since) / 1000)} seconds!`);
+      else if (m.t === 'beaten' && TRYING) app.say(`You beat the Wartlock in ${Math.round((performance.now() - since) / 1000)} seconds!`);
       else if (m.t === 'gone') { show(false); since = 0; }
     },
   };

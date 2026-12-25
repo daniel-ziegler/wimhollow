@@ -1,6 +1,6 @@
 // How the defense is going: the warning, the wave and how much of the base stands.
 import './waves.css';
-import type { WaveNews } from '../../../rules/features/waves';
+import { countOf, type WaveNews } from '../../../rules/features/waves';
 import { raidButton } from './raid-try';
 import type { StartScreen } from './screen';
 
@@ -11,7 +11,7 @@ export const waves: StartScreen = app => {
   bar.setAttribute('role', 'img');
   document.getElementById('hud')!.append(panel);
 
-  const again = __TRY__ ? raidButton(app) : null;
+  const again = __TRY__.includes('show=raid') ? raidButton(app) : null;
   let attack: Extract<WaveNews, { t: 'attack' }> | null = null, comes = 0, hide = 0, shown = '';
   const show = (head: string, line: string) => {
     if (shown === head + line) return;
@@ -40,7 +40,7 @@ export const waves: StartScreen = app => {
     },
     frame(now) {
       if (!attack) return;
-      const wait = Math.max(0, Math.ceil((comes - now) / 1000)), count = `${attack.left} ${attack.left === 1 ? 'imp' : 'imps'}`, when = wait ? `in ${wait}\u00a0s` : 'any moment';
+      const wait = Math.max(0, Math.ceil((comes - now) / 1000)), count = countOf(attack.left), when = wait ? `in ${wait}\u00a0s` : 'any moment';
       if (!attack.seconds) show(`Wave ${attack.wave} of ${attack.waves}`, `${count} left`);
       else if (attack.wave === 1) show('Imps are coming!', `They’re after your plants and chests. ${count} ${when}.`);
       else show(`Wave ${attack.wave} of ${attack.waves}`, `${count} ${when}`);
