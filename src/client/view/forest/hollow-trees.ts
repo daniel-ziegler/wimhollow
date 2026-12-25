@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { TREE_LOOKS } from '../../../rules/hollow';
 import { seeded } from '../../../rules/map';
-import { Builder, LEAF, toned, WOOD, type Blob } from './shapes';
+import { Builder, LEAF, toned, withSeen, WOOD, type Blob } from './shapes';
 import { STYLE } from './style';
 
 type Point = readonly [right: number, up: number, near: number];
@@ -90,7 +90,7 @@ export function growHollowTrees(sun: THREE.Vector3, away: THREE.Vector3): { shap
     // Nearest first, so the leaves behind them can be skipped.
     leaves.sort((p, q) => p.far - q.far);
     for (const { at, turn, size, color } of leaves) b.card(at, LEAF, size, turn, color, 'platter');
-    return b.build();
+    return withSeen(b, away);
   });
   return { shapes, crowns };
 }

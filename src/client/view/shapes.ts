@@ -57,9 +57,9 @@ export function join(parts: THREE.BufferGeometry[], share = true): THREE.BufferG
   return share ? shareCorners(whole) : whole;
 }
 /** Triangles that meet at a corner and agree on everything about it share it, so the graphics chip works it out once. The shape looks exactly the same. */
-function shareCorners(shape: THREE.BufferGeometry): THREE.BufferGeometry {
+export function shareCorners(shape: THREE.BufferGeometry): THREE.BufferGeometry {
   const lists = Object.values(shape.attributes).map(a => ({ size: a.itemSize, bits: new Int32Array((a.array as Float32Array).buffer, (a.array as Float32Array).byteOffset, a.array.length) }));
-  const count = shape.getAttribute('position').count, index = new Uint32Array(count), firsts = new Int32Array(count);
+  const count = shape.getAttribute('position').count, now = new Uint32Array(count), firsts = new Int32Array(count);
   let room = 1, found = 0;
   while (room < count * 2) room *= 2;
   const table = new Int32Array(room);
@@ -70,7 +70,7 @@ function shareCorners(shape: THREE.BufferGeometry): THREE.BufferGeometry {
     let slot = hash & (room - 1);
     while (table[slot] && !same(i, firsts[table[slot]! - 1]!)) slot = (slot + 1) & (room - 1);
     if (!table[slot]) { firsts[found++] = i; table[slot] = found; }
-    index[i] = table[slot]! - 1;
+    now[i] = table[slot]! - 1;
   }
   const out = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(shape.attributes)) {
@@ -78,6 +78,7 @@ function shareCorners(shape: THREE.BufferGeometry): THREE.BufferGeometry {
     for (let i = 0; i < found; i++) for (let k = 0; k < a.itemSize; k++) to[i * a.itemSize + k] = from[firsts[i]! * a.itemSize + k]!;
     out.setAttribute(name, new THREE.BufferAttribute(to, a.itemSize));
   }
+  const index = shape.index ? Uint32Array.from(shape.index.array, i => now[i]!) : now;
   out.setIndex(new THREE.BufferAttribute(found < 65536 ? new Uint16Array(index) : index, 1));
   return out;
 }

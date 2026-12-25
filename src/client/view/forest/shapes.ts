@@ -1,7 +1,8 @@
 // Trees, bushes and rocks. The camera never turns, so a treetop is a set of flat leaf drawings that already face it.
 import * as THREE from 'three';
 import { seeded } from '../../../rules/map';
-import { boulder } from '../shapes';
+import { boulder, shareCorners } from '../shapes';
+import { seenIndex, type Heart, type Masks } from './hidden';
 import { ACROSS, DOWN, STAMPS, type Stamp } from './stamps';
 import { STYLE } from './style';
 import { growHollowTrees } from './hollow-trees';
@@ -16,11 +17,13 @@ export const LEAF = 0, WOOD = 2;
 const cell = (name: Stamp) => { const i = STAMPS.indexOf(name); return [i % ACROSS, Math.floor(i / ACROSS)] as const; };
 
 export class Builder {
-  private readonly offset: number[] = [];
-  private readonly at: number[] = [];
-  private readonly uv: number[] = [];
+  readonly offset: number[] = [];
+  readonly at: number[] = [];
+  readonly uv: number[] = [];
   private readonly color: number[] = [];
-  private readonly index: number[] = [];
+  readonly index: number[] = [];
+  /** The solid round parts behind the leaves. */
+  readonly hearts: Heart[] = [];
 
   corner(at: THREE.Vector3, part: number, color: THREE.Color, dx = 0, dy = 0, u = 0.5, v = 0.5, dz = 0, stamp?: Stamp) {
     const [cx, cy] = cell(stamp ?? (part === BLOSSOM ? 'dots' : part <= LEAF ? 'leaves' : 'solid'));
@@ -62,7 +65,16 @@ export class Builder {
     g.setIndex(this.index);
     return g;
   }
+  /** The same shape without what nobody can ever see behind its leaves. Only for one that stands still, with its leaves closed. */
+  buildSeen(away: THREE.Vector3, masks: Masks) {
+    const right = new THREE.Vector3().crossVectors(away, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, away), g = this.build();
+    g.setIndex(seenIndex(this, this.hearts, masks, { right, up, away }, { leaf: LEAF, heart: HEART, core: CORE, line: LINE }));
+    return shareCorners(g);
+  }
 }
+
+/** Working out what can be seen takes a few milliseconds for each shape, so that comes later, see forest.ts. */
+export const withSeen = (b: Builder, away: THREE.Vector3) => { const g = b.build(); g.userData.seen = (masks: Masks) => b.buildSeen(away, masks); return g; };
 
 const colors = (list: readonly number[]) => list.map(c => new THREE.Color(c));
 /** Lit from one side in three flat tones, like the rest of the picture. */
@@ -92,6 +104,7 @@ function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perArea: numb
       }
       if (blossom && out.y > -0.3 && random() < 0.8) { const at = middle.clone().addScaledVector(away, -0.4); cards.push({ at, color: blossom, far: at.dot(away), part: BLOSSOM }); }
     }
+    b.hearts.push([x, y, z, r * 0.8]);
     b.solid(new THREE.IcosahedronGeometry(r * 0.8, 2).translate(x, y, z), opens ? HEART : CORE, () => heart);
   }
   // Nearest first, so the leaves behind them can be skipped.
@@ -126,7 +139,7 @@ export type Shape = 'oak' | 'trunk' | 'bush' | 'rock' | 'stump' | 'hollowtree' |
 /** A few versions of each shape, so neighbors differ. */
 export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each version's treetop. */ crowns: { oak: Blob[][]; hollowtree: Blob[][] } } {
   const random = seeded(12), wobble = (n: number) => (random() - 0.5) * n;
-  const make = (count: number, draw: (b: Builder, i: number) => void) => Array.from({ length: count }, (_, i) => { const b = new Builder(); draw(b, i); return b.build(); });
+  const make = (count: number, draw: (b: Builder, i: number) => void, leafy = false) => Array.from({ length: count }, (_, i) => { const b = new Builder(); draw(b, i); return leafy ? withSeen(b, away) : b.build(); });
   const wood = toned(STYLE.bark, sun), stone = toned(STYLE.rock, sun), moss = toned([STYLE.moss[0], STYLE.moss[0], STYLE.moss[1]], sun);
   const crowns: Blob[][] = [];
   const hollow = growHollowTrees(sun, away), duskWood = toned(STYLE.hollow.bark, sun), [duskLight, duskDark] = STYLE.hollow.moss, duskMoss = toned([duskLight, duskLight, duskDark], sun);
@@ -147,12 +160,12 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: R
       crowns.push(blobs);
       branches(b, blobs, seeded(crowns.length), wood);
       crown(b, blobs, true, 22, 0.7, random, sun, away);
-    }),
-    bush: make(5, (b, i) => crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, i > 1 ? new THREE.Color(STYLE.blossoms[i - 2]) : undefined)),
+    }, true),
+    bush: make(5, (b, i) => crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, i > 1 ? new THREE.Color(STYLE.blossoms[i - 2]) : undefined), true),
     rock: make(3, rocks(moss)), trunk: make(TRUNK_LOOKS, (b, i) => b.bark(growTrunk(i))),
     stump: make(TRUNK_LOOKS, (b, i) => { const { bark, cut, inner } = growStump(i), rim = new THREE.Color(STYLE.cutRim), middle = new THREE.Color(STYLE.cut); b.bark(bark); b.solid(cut, CORE, () => rim); b.solid(inner, CORE, () => middle); }),
     hollowtree: hollow.shapes, hollowrock: make(2, rocks(duskMoss)), hollowstump: make(1, cutTrunk(duskWood, STYLE.hollow.cut)),
-    hollowbush: make(STYLE.hollow.bushes.length, (b, i) => { const shades = STYLE.hollow.bushes[i]!; crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, undefined, shades, shades[5]); }),
+    hollowbush: make(STYLE.hollow.bushes.length, (b, i) => { const shades = STYLE.hollow.bushes[i]!; crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, undefined, shades, shades[5]); }, true),
   };
   return { shapes, crowns: { oak: crowns, hollowtree: hollow.crowns } };
 }
