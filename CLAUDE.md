@@ -86,8 +86,8 @@ The project's prototype plan says what each step does, and the task board says w
 
 | Feature | Needs | Gives |
 | --- | --- | --- |
-| Puzzle | | Opens the first chest |
-| Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('builders_wand')`, later `learn('thorn_sword')` |
+| Puzzle | | Opens the first chest, and `learn('thorn_sword')` |
+| Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('builders_wand')`. The one in the Hollow has `thorn_sword`, which the puzzle now teaches first |
 | Gathering | | `gem_seed`, `branch`, `stone`, `glowcap` |
 | Plants | `gem_seed` | `glow_gem` |
 | Combat | | `thistle_tuft`, and imps for the attack |
@@ -97,7 +97,7 @@ The project's prototype plan says what each step does, and the task board says w
 
 The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings.
 
-**Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. For the bag, add a picture as `client/ui/items/<id>.webp` (256 pixels, clear background), and `<id>-line.webp` with its white outline if there is a recipe for it. Until then the bag shows its name. Any feature can add its own CSS file and import it.
+**Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. `GRIPS` in the same file says where a long item is held: in hand it stays in the fist, which `client/view/people.ts` does for every item. For the bag, add a picture as `client/ui/items/<id>.webp` (256 pixels, clear background), and `<id>-line.webp` with its white outline if there is a recipe for it. Until then the bag shows its name. Any feature can add its own CSS file and import it.
 
 **The wand** (`client/building.ts`) is out while someone holds it from the item bar (`app.held`), and then it takes the ground's taps: `wand.out`. A mouse press never reaches `input.ts` then, except out of reach. What may stand where is `planFor` in `rules/features/building-plan.ts`, on both sides. Walls get their corner posts by themselves: a shape's `look` in `view/features/` gets `beside(dx, dz)`, which says what stands next to it, so nothing about corners is saved.
 
