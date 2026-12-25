@@ -14,7 +14,13 @@ import { ThingsView } from './things';
 const DISTANCE = 60, SHADOW_REACH = 17;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
+/** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
+export interface Look { x: number; z: number; wide: number; deep: number }
+
 export class View {
+  look: Look | null = null;
+  /** The height in view while it moves toward `look` or back. */
+  private easing: number | null = null;
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
   readonly things = new ThingsView();
@@ -103,12 +109,19 @@ export class View {
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
     if (me) {
-      const far = Math.hypot(me.shown.x - this.focus.x, me.shown.z - this.focus.z) > 8;
-      const share = far ? 1 : 1 - Math.exp(-elapsedMs / 110);
-      this.focus.x += (me.shown.x - this.focus.x) * share;
-      this.focus.z += (me.shown.z - this.focus.z) * share;
+      const to = this.look ?? me.shown, slow = this.look || this.easing !== null ? 260 : 110;
+      const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > 8;
+      const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
+      this.focus.x += (to.x - this.focus.x) * share;
+      this.focus.z += (to.z - this.focus.z) * share;
     }
-    const { tall } = this;
+    const { tall } = this, { look } = this;
+    if (look || this.easing !== null) {
+      const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : tall;
+      this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / 260);
+      this.tall = this.easing;
+      if (!look && Math.abs(this.easing - tall) < 0.02) this.easing = null;
+    }
     if (tour) { this.focus.set(tour.x, 0, tour.z); this.tall = tour.tall; }
     this.aim();
     setLine(this.tall / this.height);
