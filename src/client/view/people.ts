@@ -114,8 +114,8 @@ export class PeopleView {
   private readonly at = new THREE.Vector3();
   private time = 0;
 
-  /** Whether this land has the low arch that people duck under. */
-  hollow = false;
+  /** The middle of the Hollow, on land with its low arch that people duck under. */
+  hollowAt: { readonly x: number; readonly z: number } | undefined;
   /** How deep someone stands in water here, from 0 to 1. */
   wading: (x: number, z: number) => number = () => 0;
 
@@ -185,7 +185,7 @@ export class PeopleView {
       if (person.walking && gone > 1e-4) { way.x += (dx / gone - way.x) * soon; way.z += (dz / gone - way.z) * soon; }
       was.x = x; was.z = z;
       const go = way.x || way.z ? Math.atan2(way.x, way.z) - turn : 0;
-      figure.duck += ((this.hollow ? ducking(x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
+      figure.duck += ((this.hollowAt ? ducking(this.hollowAt, x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       figure.flash.uniforms.uFlash!.value = person.flash;
       for (const over of figure.flashes) over.visible = person.flash > 0.01;
       this.hold(figure, person.holds);

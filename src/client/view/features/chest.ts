@@ -36,7 +36,7 @@ function draw(look: string) {
   };
 }
 
-const RATTLE_MS = 600, HINT_MS = 2400, FOUND_MS = 2600, PRIZE_MS = 5000;
+const RATTLE_MS = 600, HINT_MS = 2400, FOUND_MS = 2600, PRIZE_MS = 1700; // The card on the screen comes up out of the recipe then.
 const FACING_YOU = 0.733, LEAN_BACK = 0.45; // the way to the camera, and up to it a little
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 /** From 0 to 1, a little past it and back. */

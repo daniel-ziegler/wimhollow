@@ -48,8 +48,9 @@ describe('punches', () => {
     expect(foes.map(foe => foe.hp)).toEqual([IMP.hp - SWORD, IMP.hp - SWORD]);
     expect(m.news('swing')).toMatchObject([{ weapon: 'thorn_sword' }]);
   });
-  it('beat an imp with nine punches or three swings of the sword', () => {
-    expect([IMP.hp / FIST, 2 * SWORD < IMP.hp, WEAPONS.thorn_sword.moves.reduce((sum, move) => sum + move.damage, 0) >= IMP.hp]).toEqual([9, true, true]);
+  it('beat an imp with fourteen punches or four swings of the sword', () => {
+    const combo = WEAPONS.thorn_sword.moves.reduce((sum, move) => sum + move.damage, 0);
+    expect([Math.ceil(IMP.hp / FIST), combo < IMP.hp, combo + SWORD >= IMP.hp]).toEqual([14, true, true]);
     expect(WEAPONS.fists.moves.map(move => move.damage)).toEqual([FIST, FIST, FIST]);
   });
   it('hit an imp that they only just miss, but not one farther off', () => {

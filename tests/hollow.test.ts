@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { glowcapSpots, hollowness, PLACES, spotAt } from '../src/rules/hollow';
+import { FAR, glowcapSpots, HOLLOW_FIRST, hollowness as anyHollowness, NEAR, placesIn, spotAt as anySpot } from '../src/rules/hollow';
 import { Land } from '../src/rules/land';
 import { LANDS } from '../src/rules/lands';
 
 const map = LANDS['forest-2'](), old = LANDS['forest-1'](), land = new Land(map);
+const PLACES = placesIn(NEAR), spotAt = (right: number, up: number) => anySpot(NEAR, right, up), hollowness = (x: number, z: number) => anyHollowness(NEAR, x, z);
 
 /** Every half tile that can be reached on foot from the start. */
 function reached(from: Land) {
@@ -59,9 +60,36 @@ describe('the Mushroom Hollow', () => {
     for (let r = -cairns.wide / 2 + 0.3; r < cairns.wide / 2; r += 0.5) for (let u = -cairns.deep / 2 + 0.3; u < cairns.deep / 2; u += 0.5) { const { x, z } = spotAt(12 + r, -8 + u); expect(open(x, z)).toBe(true); }
   });
   it('has glowcaps that anyone can get to, and only here', () => {
-    const spots = glowcapSpots((x, z) => land.isFree(x, z, 0.35));
+    const spots = glowcapSpots(NEAR, (x, z) => land.isFree(x, z, 0.35));
     expect(spots.length).toBeGreaterThan(8);
     for (const { x, z } of spots) { expect(hollowness(x, z)).toBeGreaterThan(0.5); expect([-0.5, 0, 0.5].some(a => [-0.5, 0, 0.5].some(b => canReach(x + a, z + b)))).toBe(true); }
     expect(old.wild!.hollow).toBeUndefined();
+  });
+});
+
+describe('the Hollow a walk away', () => {
+  const wide = LANDS['forest-4'](), there = new Land(wide), places = placesIn(FAR), before = LANDS['forest-3']();
+  it('keeps the old forest and its numbers, and gives everything new its own', () => {
+    const known = new Map([...old.scenery, ...before.scenery.filter(s => s.id < HOLLOW_FIRST)].map(s => [s.id, s]));
+    for (const s of wide.scenery) if (s.x < old.size && s.z < old.size && s.id < HOLLOW_FIRST) expect(s).toEqual(known.get(s.id));
+    expect(new Set(wide.scenery.map(s => s.id)).size).toBe(wide.scenery.length);
+    old.tiles.forEach((tile, i) => { const x = i % old.size, z = Math.floor(i / old.size); if (anyHollowness(FAR, x + 0.5, z + 0.5) === 0) expect(wide.tiles[z * wide.size + x]).toBe(tile); });
+    expect(wide.spawn).toEqual(old.spawn);
+  });
+  it('is a good walk from the start, whole, and with every place in reach', () => {
+    const canReach = reached(there);
+    expect(Math.hypot(FAR.x - wide.spawn.x, FAR.z - wide.spawn.z)).toBeGreaterThan(90);
+    for (const s of wide.scenery) if (s.id >= HOLLOW_FIRST) expect(Math.max(s.x, s.z)).toBeLessThan(wide.size - 16);
+    for (const { x, z } of [places.boss, places.cairns, places.chest, anySpot(FAR, 0.3, 3.8), anySpot(FAR, -11, 6.4)]) expect(canReach(x, z)).toBe(true);
+    expect(glowcapSpots(FAR, (x, z) => there.isFree(x, z, 0.35)).length).toBeGreaterThan(8);
+  });
+  it('looks the same as before: both pools have the same shore', () => {
+    for (let r = -14; r < 6; r += 0.7) for (let u = -9; u < 3; u += 0.7) { const a = anySpot(NEAR, r, u), b = anySpot(FAR, r, u); expect(wide.wild!.shore(b.x, b.z)).toBeCloseTo(map.wild!.shore(a.x, a.z), 6); }
+  });
+  it('never changes what it grows, because saved worlds will stand on it', () => {
+    let sum = 0;
+    for (const s of wide.scenery) sum = (Math.imul(sum, 31) + s.id * 7 + Math.round(s.x * 1000) + Math.round(s.z * 1000) * 3 + s.kind.length + Math.round(s.radius * 1000)) | 0;
+    for (const t of wide.tiles) sum = (Math.imul(sum, 31) + t.charCodeAt(0)) | 0;
+    expect(sum).toBe(1250221607);
   });
 });

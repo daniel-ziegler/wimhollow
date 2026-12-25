@@ -1,10 +1,11 @@
 // Every kind of enemy that imps.ts runs. Add new ones at the end, because the browser gets the place in this list.
 import { CUB } from './cub';
+import { HIVE } from './hive';
 import { IMP } from './imp';
 import type { Kind } from './kind';
 
 export type { Kind, KindStep } from './kind';
-export const IMP_KINDS = { imp: IMP, cub: CUB } as const satisfies Record<string, Kind>;
+export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
 export const kindOf = (imp: { readonly kind: ImpKind }): Kind => IMP_KINDS[imp.kind];

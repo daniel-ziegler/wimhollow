@@ -52,4 +52,15 @@ describe('looking at the mouse', () => {
     expect(sent.every(m => m.t === 'walk' && typeof m.face === 'number')).toBe(true);
     expect(sent.length).toBeLessThanOrEqual(11);
   });
+  it('turns softly between the mouse and the way you walk', () => {
+    const game = new Game('forest-1', () => true), { spawn } = LANDS['forest-1']();
+    game.receive({ t: 'welcome', you: 1, tick: 0, players: [{ id: 1, name: 'Ada', look: 0, ...spawn, facing: 0 }], objects: [], wild: { land: 'forest-1', felled: [], cleared: [] } }, 0);
+    let now = 1000, most = 0;
+    const run = (ms: number) => { for (let t = 0; t < ms; t += 16) { const was = game.me!.shown.facing; now += 16; game.advance(now, 16, () => EAST); most = Math.max(most, Math.abs(game.me!.shown.facing - was)); } };
+    game.face = 0; run(1500); most = 0;
+    game.face = null; run(1200);
+    expect(game.me!.shown.facing).toBeCloseTo(Math.PI / 2, 1); expect(most).toBeLessThan(0.13);
+    most = 0; game.face = 0; run(1200);
+    expect(game.me!.shown.facing).toBeCloseTo(0, 1); expect(most).toBeLessThan(0.13);
+  });
 });

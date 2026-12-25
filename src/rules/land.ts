@@ -1,4 +1,4 @@
-import { DASH, PLAYER_RADIUS, STEP_MS, WADE, WADE_SLOW, WALK_SPEED } from './config';
+import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK } from './forest';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
@@ -15,7 +15,12 @@ export interface Changes { felled: number[]; cleared: Cleared[] }
 /** tip: it is the end of a wall. */
 interface Circle { x: number; z: number; radius: number; tip?: boolean }
 
-const chunkAt = (map: WorldMap, tx: number, tz: number) => Math.floor(tz / CHUNK) * (map.size / CHUNK) + Math.floor(tx / CHUNK);
+const ACROSS = 16, OUTSIDE = 1000; // chunks along the first forest, whose numbers are in saves
+/** The number of a chunk in `Cleared`. It stays the same when a land gets wider. */
+export const chunkNumber = (cx: number, cz: number) => (cx < ACROSS && cz < ACROSS ? cz * ACROSS + cx : OUTSIDE * (cz + 1) + cx);
+export const chunkOf = (number: number): readonly [cx: number, cz: number] =>
+  number < OUTSIDE ? [number % ACROSS, Math.floor(number / ACROSS)] : [number % OUTSIDE, Math.floor(number / OUTSIDE) - 1];
+const chunkAt = (tx: number, tz: number) => chunkNumber(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK));
 const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 
 /**
@@ -30,6 +35,9 @@ export class Land {
   readonly things = new Map<number, Thing>();
   private readonly thingsByTile = new Map<number, Thing[]>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
+
+  /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
+  readonly puddles = new Map<number, { x: number; z: number; radius: number }>();
 
   readonly felled = new Set<number>();
   /** By chunk. */
@@ -93,7 +101,7 @@ export class Land {
   }
 
   isCleared(tx: number, tz: number) {
-    const [, low, high] = this.cleared.get(chunkAt(this.map, tx, tz)) ?? [0, 0, 0], bit = bitAt(tx, tz);
+    const [, low, high] = this.cleared.get(chunkAt(tx, tz)) ?? [0, 0, 0], bit = bitAt(tx, tz);
     return ((bit < 32 ? low : high) >>> (bit % 32) & 1) === 1;
   }
 
@@ -102,7 +110,7 @@ export class Land {
     const changed = new Set<Cleared>(), { size } = this.map;
     for (let z = Math.max(0, tz - 1); z <= Math.min(size - 1, tz + 1); z++) for (let x = Math.max(0, tx - 1); x <= Math.min(size - 1, tx + 1); x++) {
       if (this.isCleared(x, z) || this.map.tiles[this.key(x, z)] !== 'grass') continue;
-      const chunk = chunkAt(this.map, x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
+      const chunk = chunkAt(x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
       const half = bit < 32 ? 1 : 2;
       bits[half] = (bits[half] | (1 << (bit % 32))) >>> 0;
       this.cleared.set(chunk, bits);
@@ -173,6 +181,17 @@ export class Land {
         if (this.isFree(tx + dx + 0.5, tz + dz + 0.5)) return { x: tx + dx + 0.5, z: tz + dz + 0.5 };
       }
     return { ...this.map.spawn };
+  }
+
+  isSticky(at: { x: number; z: number }) {
+    for (const p of this.puddles.values()) if (Math.hypot(p.x - at.x, p.z - at.z) < p.radius) return true;
+    return false;
+  }
+
+  /** One step of a person, who honey slows down. Enemies use walk() and don't mind it. */
+  stride(body: Body, move: Move) {
+    const pace = !move.dash && this.isSticky(body) ? STICKY / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace });
   }
 
   /** One step of walking. Changes the body. */

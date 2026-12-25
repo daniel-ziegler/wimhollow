@@ -19,7 +19,7 @@ export const cairns: StartScreen = app => {
   const slabs = () => stacking.board.spots.length;
 
   /** Where on the piles a finger is: tiles across, and tiles up from the slabs. */
-  const on = (e: PointerEvent) => { const { x, z } = app.ground(e.clientX, e.clientY), { across, down } = fromMiddle(x, z); return { across, up: -down * UP }; };
+  const on = (e: PointerEvent) => { const { x, z } = app.ground(e.clientX, e.clientY), { across, down } = fromMiddle(thing() ?? { x: 0, z: 0 }, x, z); return { across, up: -down * UP }; };
   const slabAt = (across: number) => Math.max(0, Math.min(slabs() - 1, Math.round(across / CAIRNS.apart + 1.5)));
   const within = ({ across, up }: { across: number; up: number }) => across > slabAcross(0) - 0.8 && across < slabAcross(slabs() - 1) + 0.8 && up > -0.7 && up < 3.4;
   /** What a touch lifts: from that stone up, or as much of that as holds together. */
@@ -105,15 +105,15 @@ export const cairns: StartScreen = app => {
       return true;
     },
     frame(now) {
-      const { x, z } = app.game.position, far = Math.hypot(x - CAIRNS.x, z - CAIRNS.z);
-      if (stacking.solved && !wasSolved) leaveAt = now + LINGER_MS;
+      const { x, z } = app.game.position, cairns = thing(), far = cairns ? Math.hypot(x - cairns.x, z - cairns.z) : Infinity;
+      if (stacking.solved && !wasSolved) { leaveAt = now + LINGER_MS; if (stacking.near) app.restMouse(); }
       wasSolved = stacking.solved;
       const was = stacking.near;
-      stacking.near = thing() !== undefined && app.game.me !== undefined && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);
+      stacking.near = app.game.me !== undefined && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);
       stacking.frame(now);
       if (stacking.near !== was) for (const name of ['at-garden', 'at-cairns']) document.body.classList.toggle(name, stacking.near);
-      if (stacking.near) {
-        const n = slabs(), middle = beside((slabAcross(0) + slabAcross(n - 1)) / 2, -1.05);
+      if (stacking.near && cairns) {
+        const n = slabs(), middle = beside(cairns, (slabAcross(0) + slabAcross(n - 1)) / 2, -1.05);
         app.look({ ...middle, wide: n * CAIRNS.apart + 0.5, deep: STEPS.length === stacking.step + 1 ? 7.4 : 6.6 });
       } else if (was) app.look(null);
       buttons.forEach(b => { b.disabled = !stacking.ready || !stacking.count; });

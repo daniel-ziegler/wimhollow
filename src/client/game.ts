@@ -49,6 +49,9 @@ export class Game {
   private spare = 0;
   /** Which way your mouse makes you look, whichever way you walk. Null without a mouse: then you look where you walk. */
   face: number | null = null;
+  /** Just after you begin or stop looking at the mouse this is 1 and falls to 0. You turn slower then, so that you don't snap from one to the other. */
+  private settling = 0;
+  private aimed = false;
   /** The way you last wanted to walk, or null when standing. */
   way: Move | null = null;
   /** The steps that an attack still pulls you. */
@@ -131,7 +134,7 @@ export class Game {
     this.pending = this.pending.filter(p => p.seq > ack);
     const old = { ...this.body };
     this.body.x = x; this.body.z = z;
-    for (const p of this.pending) this.land.walk(this.body, p.move);
+    for (const p of this.pending) this.land.stride(this.body, p.move);
     this.body.facing = old.facing;
     const dx = old.x - this.body.x, dz = old.z - this.body.z, gap = Math.hypot(dx, dz);
     if (gap < 1e-4) return;
@@ -153,7 +156,7 @@ export class Game {
       if (way?.dash) this.pulls = [];
       const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull } : way;
       if (move) {
-        this.land.walk(this.body, move);
+        this.land.stride(this.body, move);
         this.pending.push({ seq: ++this.seq, move });
         this.outbox.push(move);
       }
@@ -165,13 +168,16 @@ export class Game {
       this.told = { face: tidy(this.face), at: now };
       this.send({ t: 'face', face: this.told.face! });
     }
+    const aims = this.face !== null;
+    if (aims !== this.aimed) { this.aimed = aims; this.settling = 1; }
     const share = this.spare / STEP_MS, fade = Math.exp(-elapsedMs / 90);
     this.slip.x *= fade; this.slip.z *= fade;
     me.shown = {
       x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
       z: this.before.z + (this.body.z - this.before.z) * share + this.slip.z,
-      facing: turn(me.shown.facing, this.body.facing, 1 - Math.exp(-elapsedMs / 60)),
+      facing: turn(me.shown.facing, this.body.facing, 1 - Math.exp(-elapsedMs / (TURNS.usual + TURNS.settling * this.settling))),
     };
+    this.settling = Math.max(0, this.settling - elapsedMs / TURNS.lasts);
     const at = this.tickNow(now) - BEHIND;
     for (const person of this.people.values()) if (person !== me) show(person, at, elapsedMs);
   }
@@ -196,6 +202,8 @@ export class Game {
   }
 }
 
+/** How long most of a turn takes you, in milliseconds. settling: how much longer at first when you begin or stop looking at the mouse, and lasts: until that is over. */
+const TURNS = { usual: 60, settling: 200, lasts: 700 } as const;
 /** What share of a pull each of its steps takes. */
 const PULLS = [0.5, 0.3, 0.2] as const;
 const fine = (n: number) => Math.round(n * 1000) / 1000;
