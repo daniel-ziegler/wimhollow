@@ -2,7 +2,7 @@
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
 import { INK, LIGHT } from './palette';
-import { SKY, SKY_GLSL } from './sky';
+import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
 /** The width of an ink line, in points of the screen. It stays the same however far you zoom. */
 const LINE = 1.25;
@@ -32,7 +32,7 @@ export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, 
 
 const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uSun, uShade, uInk; uniform float uLine;${SKY_GLSL}
 float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return sunOn(at, texture(uMap, at).r, 0., .36, .5); }
-vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }`;
+vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }`;
 const VERTEX = /* glsl */`${START}
 #ifdef USE_INSTANCING
 #define PLACE (modelMatrix*instanceMatrix)
@@ -41,7 +41,7 @@ const VERTEX = /* glsl */`${START}
 #endif
 `;
 const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${START}out vec4 o;${fragment}`, ...extra });
+  glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${GRAIN_GLSL}${START}out vec4 o;${fragment}`, ...extra });
 
 const FILL = /* glsl */`in vec3 color; out vec3 vColor, vNormal, vAt; flat out float vSun;
 void main() { mat4 place = PLACE; vColor = color; vNormal = mat3(place)*normal; vSun = sunAt(place[3].xz); vec4 w = place*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
