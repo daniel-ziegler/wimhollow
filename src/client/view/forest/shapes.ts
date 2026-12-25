@@ -6,6 +6,7 @@ import { seenIndex, type Heart, type Masks } from './hidden';
 import { ACROSS, DOWN, STAMPS, type Stamp } from './stamps';
 import { STYLE } from './style';
 import { growHollowTrees } from './hollow-trees';
+import { growWhole } from '../../concept/whole';
 import { crownOf, growOak, growVines, OAKS } from '../../concept/oaks';
 import { growStump, growTrunk, TRUNK_LOOKS } from './trunks';
 
@@ -174,9 +175,9 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: R
   // The concept trees come after the game's own.
   OAKS.forEach((o, i) => {
     const b = new Builder(), blobs = crownOf(o, CROWN); crowns.push(blobs);
-    branches(b, blobs, seeded(40 + i), wood, new THREE.Vector3(blobs[0]![0], o.up, blobs[0]![2]));
+    if (!o.whole) branches(b, blobs, seeded(40 + i), wood, new THREE.Vector3(blobs[0]![0], o.up, blobs[0]![2]));
     crown(b, blobs, true, 22, 0.7, seeded(60 + i), sun, away); shapes.oak.push(withSeen(b, away));
-    const t = new Builder(), { stems, leaves } = growVines(o); t.bark(growOak(o), i + 1);
+    const t = new Builder(), { stems, leaves } = growVines(o); t.bark(o.whole ? growWhole(o, blobs) : growOak(o), i + 1);
     for (const stem of stems) for (let k = 1; k < stem.length; k++) t.solid(limb(stem[k - 1]!, stem[k]!, 0.018, 0.016, 5), WOOD, vine);
     leaves.sort((p, q) => p.at.dot(away) - q.at.dot(away));
     leaves.forEach((leaf, k) => { const light = leaf.out.dot(sun) + ((k * 0.618) % 1) * 0.7 - 0.2 + leaf.at.y * 0.05, tone = light > 0.75 ? 0 : light > 0.45 ? 1 : light > 0.05 ? 2 : light > -0.3 ? 3 : 4; t.card(leaf.at, LOW_LEAF, leaf.size, leaf.turn, vineLeaves[tone]!); });
