@@ -1,0 +1,103 @@
+// The card for a recipe that the group just learned, after Becca's concept art: it pops up in a burst of leaves, and flies into the bag when you go on.
+import { ITEMS, listItems, RECIPES, type RecipeId } from '../../rules/items';
+import { LEAF, leaf, star, type Leaves } from './leaves';
+import { picture } from './pictures';
+import './recipe-card.css';
+
+/** Leaves tucked behind the card, in its own units: it is 410 by 560, with 90 more on each side. */
+function tucked(): string {
+  const colors = [LEAF.rose, LEAF.grass, LEAF.blush, LEAF.lime, LEAF.violet, LEAF.berry, LEAF.mint], all: { size: number; svg: string }[] = [];
+  const fan = (x: number, y: number, way: number, count: number, wide: number, big: number) => {
+    for (let i = 0; i < count; i++) {
+      const t = (i / (count - 1)) * 2 - 1, size = big * (1 - 0.28 * Math.abs(t));
+      all.push({ size, svg: leaf(x + t * 8, y, way + t * wide, size, colors[all.length % colors.length]!) });
+    }
+  };
+  for (const [x, side] of [[108, -1], [482, 1]] as const) { fan(x, 132, 52 * side, 5, 62, 1.75); fan(x, 606, 128 * side, 5, 62, 1.75); fan(x + side * 8, 372, 90 * side, 3, 46, 1.25); }
+  return all.sort((a, b) => a.size - b.size).map(l => l.svg).join('');
+}
+const RIBBON = `<svg viewBox="0 0 366 92" aria-hidden="true"><g stroke="#1d1830" stroke-width="4" stroke-linejoin="round"><path d="M46 26H4l18 31L4 88h62V62Z" fill="#5c58c4"/><path d="M320 26h42l-18 31 18 31h-62V62Z" fill="#5c58c4"/><path d="M46 75h20v13ZM320 75h-20v13Z" fill="#35317f"/><rect x="42" y="3" width="282" height="72" rx="8" fill="#a5a4f2"/></g><path d="M52 13h262M52 65h262" stroke="#dcdcff" stroke-width="3" stroke-dasharray="9 7"/></svg>`;
+/** A round sign with leaves that says how many recipes are new. */
+export const sign = (count: number) => `<span class="sign"><svg viewBox="0 0 100 100" aria-hidden="true">${leaf(30, 34, -58, 0.95, LEAF.grass)}${leaf(70, 34, 58, 0.95, LEAF.lime)}${leaf(50, 24, 0, 0.8, LEAF.mint)}<circle cx="50" cy="56" r="32" fill="#7a77e0" stroke="#1d1830" stroke-width="6"/><path d="M24 50a27 27 0 0 1 52 0 40 40 0 0 0-52 0Z" fill="#b9b8f7"/><text x="50" y="72" text-anchor="middle">${count}</text></svg></span>`;
+/** Leaves for a corner, pointing up and left. */
+export const spray = (where: string) => `<svg class="spray ${where}" viewBox="0 0 100 100" aria-hidden="true">${leaf(58, 64, -92, 1.15, LEAF.lime)}${leaf(60, 58, 4, 1.15, LEAF.mint)}${leaf(58, 62, -66, 1.5, LEAF.iris)}${leaf(62, 58, -22, 1.5, LEAF.grass)}${leaf(60, 60, -44, 1.75, LEAF.lilac)}</svg>`;
+
+export const clamp = (t: number) => Math.max(0, Math.min(1, t)), ease = (t: number) => 1 - (1 - t) ** 3;
+/** From 0 to 1, past it and back. */
+export const pop = (t: number) => 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2;
+/** Seconds: how long it can't be closed, so that a press meant for the chest doesn't, and how long it flies. */
+const STAYS = 0.7, FLIES = 0.6;
+const WALKING = /^(Key[WASD]|Arrow\w+|Space)$/;
+
+export class RecipeCard {
+  private readonly all = document.createElement('div');
+  private readonly card: HTMLElement;
+  private readonly dim: HTMLElement;
+  private readonly more: HTMLElement;
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private age = 0;
+  private bursts = 0;
+  /** When it began to fly, or null while it is being read. */
+  private left: number | null = null;
+
+  /** into: what it flies into. landed: called once it is there. */
+  constructor(private readonly leaves: Leaves, private readonly into: HTMLElement, private readonly landed: () => void) {
+    this.all.id = 'unlocked'; this.all.hidden = true;
+    this.all.innerHTML = '<div class="dim"></div><button type="button" class="card"></button><p class="more"></p>';
+    [this.dim, this.card, this.more] = [...this.all.children] as [HTMLElement, HTMLElement, HTMLElement];
+    this.all.insertBefore(leaves.behind, this.card);
+    this.all.addEventListener('click', () => this.close());
+    // Anything you press puts it away. Keys for walking still walk, in case you are in a hurry.
+    addEventListener('keydown', e => {
+      if (!this.open || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!e.repeat) this.close();
+      if (!WALKING.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  }
+  get element() { return this.all; }
+  get open() { return !this.all.hidden; }
+
+  show(recipe: RecipeId) {
+    const { makes, needs } = RECIPES[recipe], { name } = ITEMS[makes];
+    this.card.setAttribute('aria-label', `New recipe: ${name}. Put it in your bag.`);
+    this.card.innerHTML = `<svg class="tucked" viewBox="0 0 590 740" aria-hidden="true">${tucked()}</svg><i class="sheet"></i><i class="roll"></i><i class="roll low"></i><span class="ribbon">${RIBBON}<b>New recipe!</b></span>
+      <span class="in"><span class="hero"><svg class="star" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture(makes)}</span><strong>${name}</strong>
+      <span class="needs">${listItems(needs).map(([item, count]) => `<span>${picture(item)}<b>${count}</b>${ITEMS[item].name}</span>`).join('')}</span></span>`;
+    this.more.textContent = `${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} anywhere to put it in your bag`;
+    this.age = 0; this.bursts = 0; this.left = null;
+    this.all.hidden = false;
+    this.frame(0);
+  }
+  close() { if (this.open && this.left === null && this.age > STAYS) this.left = this.age; }
+  /** Takes it away at once. */
+  hide() { this.all.hidden = true; this.leaves.clear(); }
+
+  frame(seconds: number) {
+    if (!this.open) return;
+    this.age += seconds;
+    const calm = this.calm.matches, t = this.age, x = innerWidth / 2, y = innerHeight / 2, unit = Math.min(1.12, innerWidth / 500, innerHeight / 900);
+    if (this.left === null) {
+      const p = calm ? 1 : clamp((t - 0.18) / 0.5);
+      if (this.bursts === 0) { this.bursts = 1; this.leaves.burst(x, y, { count: 16, speed: 560, unit, size: 0.75, seconds: 1.1, front: 0.35 }); }
+      if (this.bursts === 1 && t > 0.3) {
+        this.bursts = 2;
+        this.leaves.burst(x, y, { count: 84, speed: 1750, unit, size: 1.25, from: 90, front: 0.05 });
+        this.leaves.burst(x, y, { count: 34, speed: 950, unit, from: 235, front: 0.8, seconds: 3 });
+      }
+      this.at(0, (1 - ease(p)) * 24, (1 - ease(p)) * -14 + (calm ? 0 : Math.sin(t * 1.3) * 0.7), p > 0 ? Math.max(0.02, pop(p)) : 0);
+      this.dim.style.opacity = String(0.46 * clamp(t / 0.35));
+      this.more.style.opacity = String(clamp((t - STAYS) / 0.4));
+      this.card.querySelector<SVGElement>('.star')!.style.rotate = `${calm ? 0 : t * 9}deg`;
+      return;
+    }
+    const p = calm ? 1 : clamp((t - this.left) / FLIES), e = p * p * (3 - 2 * p), to = this.into.getBoundingClientRect(), toX = to.left + to.width / 2, toY = to.top + to.height / 2;
+    this.at((toX - x) * e, (toY - y) * e - Math.sin(e * Math.PI) * 90, e * 28, 1 - 0.93 * e);
+    this.dim.style.opacity = String(0.46 * (1 - p));
+    this.more.style.opacity = '0';
+    if (p < 1) return;
+    this.all.hidden = true;
+    this.leaves.burst(toX, toY, { count: 18, speed: 420, unit: Math.max(0.6, unit * 0.8), size: 0.62, seconds: 1.3, lift: 160 });
+    this.landed();
+  }
+  private at(x: number, y: number, turn: number, size: number) { this.card.style.transform = `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${size})`; }
+}

@@ -42,7 +42,7 @@ function joinBeside(name: string, { x, z }: { x: number; z: number }) {
 
 describe('gem seeds', () => {
   it('lie around the first chest and along the path to it, on open grass and out of the gardens', () => {
-    const ada = join('Ada'), seeds = ada.lying('gem_seed'), chest = ada.things.find(t => t.kind === 'chest')!, map = LANDS['forest-1']();
+    const ada = join('Ada'), seeds = ada.lying('gem_seed'), chest = ada.things.find(t => t.kind === 'chest' && t.state.recipe === 'builders_wand')!, map = LANDS[WORLDS.prototype]();
     expect(seeds.length).toBeGreaterThanOrEqual(8);
     expect(seeds.filter(s => Math.hypot(s.x - chest.x, s.z - chest.z) < 7).length).toBeGreaterThanOrEqual(3);
     for (const s of seeds) {
@@ -89,7 +89,7 @@ it('something that has no time to come back is gone for good once taken', () => 
 
 describe('branches and stones', () => {
   it('lie near the start: branches beside trees, stones by the water, all with room to stand', () => {
-    const ada = join('Ada'), land = new Land(LANDS['forest-1']()), { map } = land, near = (s: { x: number; z: number }, far: number) => Math.hypot(s.x - map.spawn.x, s.z - map.spawn.z) < far;
+    const ada = join('Ada'), land = new Land(LANDS[WORLDS.prototype]()), { map } = land, near = (s: { x: number; z: number }, far: number) => Math.hypot(s.x - map.spawn.x, s.z - map.spawn.z) < far;
     const branches = ada.lying('branch'), stones = ada.lying('stone');
     // The first recipe needs 4 and 2.
     expect(branches.filter(s => near(s, 12)).length).toBeGreaterThanOrEqual(4);

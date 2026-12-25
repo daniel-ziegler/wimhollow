@@ -7,7 +7,6 @@ import { Batch, inkFill, inkLine } from '../ink';
 import { COLORS } from '../palette';
 import { bare, join, leaf, part, put } from '../shapes';
 import { brambleShape, gates } from './brambles';
-import { recipePaper } from './chest';
 import type { FeatureView, Scene } from './scene';
 
 const { woods, golds, corals, pinks, leaves } = COLORS, CREAM = 0xfbf3e2;
@@ -45,10 +44,26 @@ function edge(board: Garden['board']): number[] {
 }
 const mixed = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5; return v - Math.floor(v); };
 
+/** Stakes all around, so nobody thinks that mice could walk around the outside. The chest fills the gap in it. */
+function palisade(line: THREE.Vector2[], garden: Garden) {
+  const parts: THREE.BufferGeometry[] = [], [endX, endY] = garden.board.at[garden.board.end]!, chest = hereIn(garden)([endX + 62, endY]);
+  let left = 0, count = 0;
+  line.forEach((a, i) => {
+    const b = line[(i + 1) % line.length]!, long = a.distanceTo(b);
+    for (; left < long; left += 0.19) {
+      const p = a.clone().lerp(b, left / long), tall = 0.27 + mixed(count) * 0.07, color = woods[count % 3 ? 0 : 1];
+      count++;
+      if (garden.chest && p.distanceTo(chest) < 0.55) continue;
+      parts.push(part(new THREE.CylinderGeometry(0.052, 0.058, tall, 6), color, p.x, tall / 2, p.y), part(new THREE.ConeGeometry(0.056, 0.09, 6), woods[2], p.x, tall + 0.04, p.y));
+    }
+    left -= long;
+  });
+  return parts;
+}
 function ground(garden: Garden) {
   const { board } = garden, here = hereIn(garden);
   const around = (corners: readonly number[]) => corners.flatMap((c, i) => furrow(board, c, corners[(i + 1) % corners.length]!).slice(0, -1)).map(here);
-  const rim = around(edge(board)), parts = [part(plate(inset(rim, -0.27), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.2), 0.036), SOIL)];
+  const rim = around(edge(board)), parts = [part(plate(inset(rim, -0.5), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.44), 0.036), SOIL), ...palisade(inset(rim, -0.36), garden)];
   board.beds.forEach(({ loop }, i) => {
     const turf = inset(around(loop), 0.155), heart = here([...board.beds[i]!.middle]), taken = board.seeds.includes(i) || board.mice.includes(i);
     parts.push(part(plate(turf, BED), TURF[(i * 7) % 4]!));
@@ -132,7 +147,7 @@ const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1
 
 type Things = Parameters<typeof gates>[0];
 /** Shapes that every garden shares. */
-const shared = () => ({ mouse: mouse(), seed: seed(), sunflower: sunflower(), flag: flag(), prize: recipePaper('builders_wand') });
+const shared = () => ({ mouse: mouse(), seed: seed(), sunflower: sunflower(), flag: flag() });
 
 /** One garden. `before` is the one that the flag comes from. */
 function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>): Scene {
@@ -140,11 +155,10 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
   const group = new THREE.Group(), base = ground(garden), still = new THREE.Group();
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
   for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(base, paint); mesh.position.set(garden.x, 0, garden.z); still.add(mesh); }
-  const mice = new Batch(shapes.mouse), seeds = new Batch(shapes.seed), flowers = new Batch(shapes.sunflower), ends = new Batch(shapes.flag, true), { prize } = shapes;
-  const prizes = !garden.chest ? [] : [new Batch(prize, true)];
+  const mice = new Batch(shapes.mouse), seeds = new Batch(shapes.seed), flowers = new Batch(shapes.sunflower), ends = new Batch(shapes.flag, true);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[3], transparent: true, depthWrite: false }));
-  group.add(still, mice.group, seeds.group, flowers.group, ends.group, ring, ...prizes.map(b => b.group));
-  const woven = new Map<string, Batch>(), homes = board.mice.map(middle), beds = board.seeds.map(middle), end = here([...board.at[board.end]!]);
+  group.add(still, mice.group, seeds.group, flowers.group, ends.group, ring);
+  const woven = new Map<string, Batch>(), homes = board.mice.map(middle), beds = board.seeds.map(middle);
   const facing = homes.map((_, i) => FACING_YOU + [-0.45, 0.35, 0.6][i % 3]!);
   // The flag comes from the last post of the garden before, along the path.
   const way = before ? flagWay(before.garden, garden) : [], hops = Math.ceil(tilesOf(way) / FLAG.far);
@@ -228,9 +242,6 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
       mice.place(at.map(m => place(m.x, m.y, m.z, m.turn, [m.wide, m.tall, m.wide])));
       seeds.place(solved && since > 900 ? [] : beds.map((b, i) => place(b.x, BED - 0.02, b.y, FACING_YOU + 0.2 * (i - 1), Math.max(0.001, (eaten.get(i) ?? 1) * (solved ? 1 - pop((since - 500) / 400) : 1)))));
       flowers.place(solved ? beds.map((b, i) => place(b.x, BED, b.y, FACING_YOU + Math.sin(now / 900 + i) * 0.06, Math.max(0.001, 1.15 * pop((since - 700 - i * 220) / 700)))) : []);
-      // The recipe that the chest taught floats up out of it, for a moment.
-      const rise = (since - 700) / 900, gone = (since - 4200) / 400;
-      for (const b of prizes) b.place(solved && rise > 0 && gone < 1 ? [place(end.x + 0.32, 0.95 + Math.min(1, rise) * 0.55 + Math.sin(now / 500) * 0.03, end.y - 0.29, FACING_YOU + Math.sin(now / 700) * 0.12, 1.2 * pop(rise) * (1 - Math.max(0, gone)))] : []);
     },
   };
 }

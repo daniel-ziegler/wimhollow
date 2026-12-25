@@ -38,14 +38,23 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, 
     this.mesh.renderOrder = 3; this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   show(imp: SeenImp) {
-    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms;
-    this.mesh.visible = FIGURES[this.kind].lane && (wind || jump);
+    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms, { lane } = FIGURES[this.kind];
+    if (typeof lane === 'function') {
+      const strip = lane(imp);
+      this.mesh.visible = strip !== null;
+      if (!strip) return;
+      if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
+      u.uLong!.value = strip.long; u.uFill!.value = strip.fill; u.uShow!.value = strip.show;
+      return;
+    }
+    this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
     u.uFill!.value = jump ? 1 : imp.t / kindOf(imp).wind;
     u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
   }
 }
 
+const YELLOW = 0xffd23f;
 const PIP = new THREE.PlaneGeometry(0.075, 0.1), BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
 /** One mark on an imp's health bar is what a fist takes away. */
 const EACH = WEAPONS.fists.moves[0].damage;
@@ -54,22 +63,45 @@ class Marks {
   private readonly pips: THREE.Mesh[] = [];
   private readonly bang = new THREE.Group();
   private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6); private readonly lost = mark(CREAM, 6);
+  /** The "!": yellow while a cub waits for you to turn your back, red when something comes at you. */
+  private readonly alarm = { ready: mark(YELLOW, 6), now: mark(HEART, 6) };
+  private readonly bar = new THREE.Group();
+  private was: SeenImp['state'] = 'idle'; private since = 0;
+  private readonly back; private readonly each; private most = 0;
   constructor(private readonly kind: SeenImp['kind']) {
-    const count = Math.ceil(kindOf({ kind }).hp / EACH), wide = count * 0.095, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
-    back.renderOrder = 5; this.group.add(back);
-    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * 0.095 - wide / 2; pip.renderOrder = 6; this.pips.push(pip); this.group.add(pip); }
-    for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.full); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
-    this.bang.position.y = 0.22; this.group.add(this.bang);
+    const count = Math.ceil(kindOf({ kind }).hp / EACH), each = this.each = Math.min(0.095, 1.05 / count), back = this.back = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.17), mark(INK, 5));
+    back.renderOrder = 5; this.bar.add(back); this.group.add(this.bar);
+    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.scale.x = each / 0.095; pip.renderOrder = 6; this.pips.push(pip); this.bar.add(pip); }
+    for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.alarm.now); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
+    this.group.add(this.bang);
+    this.lay(kindOf({ kind }).hp);
+  }
+  /** Makes the bar as long as this much health. */
+  private lay(most: number) {
+    if (most === this.most) return;
+    this.most = most;
+    const count = Math.ceil(most / EACH), wide = count * this.each;
+    this.back.scale.x = wide + 0.07;
+    this.pips.forEach((pip, i) => { pip.visible = i < count; pip.position.x = (i + 0.5) * this.each - wide / 2; });
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', awake = imp.hp < kindOf(imp).hp || imp.state !== 'idle';
-    this.group.visible = alive && awake;
-    this.group.position.set(imp.x, FIGURES[this.kind].tall, imp.z); this.group.quaternion.copy(FACING);
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', coming = imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell';
+    const { tall, hp } = FIGURES[this.kind].size?.(imp) ?? { tall: FIGURES[this.kind].tall, hp: this.most };
+    this.lay(hp);
+    this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && imp.state !== 'peek');
+    this.group.visible = alive;
+    this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
     // A lost mark lights up before it goes dark, and the whole bar jumps.
     const since = now - imp.hitAt, lit = since < 170;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
     this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
-    this.bang.visible = imp.state === 'wind';
+    // The "!" pops up each time it changes color, and trembles when it is red.
+    if ((this.was === 'lurk') !== ready || (this.was === 'peek' || this.was === 'rush' || this.was === 'wind' || this.was === 'bounce' || this.was === 'swell') !== coming) this.since = now;
+    this.was = imp.state;
+    const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
+    this.bang.visible = ready || coming;
+    for (const m of this.bang.children as THREE.Mesh[]) if (m.renderOrder === 6) m.material = ready ? this.alarm.ready : this.alarm.now;
+    this.bang.position.y = this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
 }
 
@@ -255,7 +287,7 @@ function star(): THREE.Group {
   return group;
 }
 
-const FLUFF = [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
+const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
 /** How long after the last swing began the sword goes back into its sheath, in milliseconds. */
 const AWAY = 1700;
@@ -407,10 +439,10 @@ class CombatScene implements Scene {
         const sword = h.weapon === 'thorn_sword';
         if (h.by === this.game.you) this.jolt(h.dir, 0.11, now);
         this.star(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4, sword ? 0.6 : 0.54, now);
-        bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FLUFF); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
+        bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FIGURES[h.kind].fluff); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
         break;
       }
-      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FLUFF, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
+      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FIGURES[h.kind].fluff, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
       case 'slam': {
         // The ground shakes for whoever is near.
         const { x, z } = this.game.position, far = Math.hypot(x - h.x, z - h.z);
@@ -438,7 +470,8 @@ class CombatScene implements Scene {
         if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
         break;
       }
-      case 'swing': case 'wind': break;
+      case 'rush': case 'scoot': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t !== 'lurk'); break;
+      case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': break;
     }
   }
 }

@@ -20,8 +20,12 @@ const OUCH = 90, HEAVY = 1.4;
 const SLOW = 0.6;
 /** How far from you an imp has to be for a tap or key to aim at it. */
 const HELP = 2.6;
+/** An attack pulls you only to enemies this near to your aim, in radians, and stops this far from their edge, in tiles. */
+const PULLED = 0.9, APART = 0.55;
+/** The pull is over this many milliseconds before a slow blow lands, so that the server has heard of it by then. */
+const EARLIER = 100;
 
-interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean }
+interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean; form: number }
 export interface SeenImp extends Omit<Sample, 'at'> {
   id: number; kind: ImpKind; samples: Sample[];
   /** Milliseconds since it entered its state, as shown. */
@@ -36,15 +40,17 @@ export interface Swing { weapon: WeaponName; dir: number; move: number; at: numb
 export type Happening =
   | { t: 'swing'; who: number; move: number; weapon: WeaponName }
   | { t: 'dash'; who: number }
-  | { t: 'hit' | 'beaten'; by: number; imp: number; x: number; z: number; dir: number; weapon: WeaponName }
+  | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName }
   /** A blow on the boss: one that went in, and one that its armor stopped. */
   | { t: 'thud' | 'clink'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   /** Something heavy comes down. */
   | { t: 'slam'; x: number; z: number }
+  /** The Wartlock grumbles in its shell, or bursts out of it. */
+  | { t: 'grumble' | 'roar'; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number }
-  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout'); kind: ImpKind; x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot'); kind: ImpKind; x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const weaponIn = (m: Record<string, unknown>): WeaponName => (m.weapon === 'thorn_sword' ? 'thorn_sword' : 'fists');
@@ -54,7 +60,7 @@ export class Fight {
   readonly swings = new Map<number, Swing>();
   readonly down = new Set<number>();
   private readonly armed = new Map<number, WeaponName>();
-  /** The way each person last punched. They go on facing it until they walk. */
+  /** The way each person last punched. They go on facing it until they walk, or with a mouse until the blow is over. */
   readonly looks = new Map<number, number>();
   health: number = HERO.health;
   /** The most health you can have. */
@@ -76,11 +82,14 @@ export class Fight {
 
   constructor(private readonly game: Game) {}
 
+  /** How much of its usual pull each weapon has, and from how far. Sliders in dev mode change it, for this browser only. */
+  readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
+
   /** The boss, while there is one. Its own drawing keeps this up to date. */
   boss: { x: number; z: number; radius: number } | null = null;
 
   /** What you fight with. */
-  get weapon(): WeaponName { return weaponOf(this.game.bag); }
+  get weapon(): WeaponName { return weaponOf(this.game.worn); }
   /** What someone holds. Yours changes with your bag at once. */
   weaponOf(who: number): WeaponName { return who === this.game.you ? this.weapon : this.armed.get(who) ?? 'fists'; }
   private moveOf(swing: Swing) { return (WEAPONS[swing.weapon] as Weapon).moves[swing.move]!; }
@@ -108,7 +117,7 @@ export class Fight {
       if (mine && !mine.checked) { this.answers.push(m); return; }
       imp.hp = num(m.hp);
       if (m.by !== you || now - imp.hitAt > 500) this.mark(imp, num(m.dir), num(m.by), now);
-      if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
+      if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
     } else if ('bit' in m) {
       const who = num(m.bit), health = num(m.health);
       this.hurts.set(who, { at: now, dir: num(m.dir) });
@@ -134,10 +143,10 @@ export class Fight {
     // Follow late news slowly and early news quickly.
     this.offset += (guess - this.offset) * (guess > this.offset ? 0.3 : 0.02);
     const here = new Set<number>();
-    for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0] of list) {
+    for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0, form = 0] of list) {
       here.add(id);
-      const sample: Sample = { at, x, z, facing, state: IMP_STATES[state] ?? 'idle', since: at - age, hp, mad: mad === 1 }, imp = this.imps.get(id);
-      if (imp) { imp.samples.push(sample); if (imp.samples.length > 20) imp.samples.shift(); if (hp < imp.hp && !this.answers.some(m => m.hit === id)) imp.hp = hp; }
+      const sample: Sample = { at, x, z, facing, state: IMP_STATES[state] ?? 'idle', since: at - age, hp, mad: mad === 1, form }, imp = this.imps.get(id);
+      if (imp) { imp.samples.push(sample); if (imp.samples.length > 20) imp.samples.shift(); if (form !== imp.samples.at(-2)?.form || hp < imp.hp && !this.answers.some(m => m.hit === id)) imp.hp = hp; }
       else this.imps.set(id, { ...sample, id, kind: IMP_KIND_IDS[kind] ?? 'imp', samples: [sample], t: age, speed: 0, hitAt: -1e9, hitDir: 0 });
     }
     for (const id of this.imps.keys()) if (!here.has(id)) this.imps.delete(id);
@@ -145,7 +154,7 @@ export class Fight {
 
   private mark(imp: SeenImp, dir: number, by: number, now: number) {
     imp.hitAt = now; imp.hitDir = dir;
-    this.news_.push({ t: 'hit', by, imp: imp.id, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by) });
+    this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by) });
   }
 
   /** Call once per drawn frame, before drawing. */
@@ -172,7 +181,10 @@ export class Fight {
       }
       if (now - swing.at > move.time + 500) this.swings.delete(who);
     }
-    for (const [id, person] of this.game.people) if (person.walking && !this.busy(id, now)) this.looks.delete(id);
+    for (const [id, person] of this.game.people) {
+      if (!this.looks.has(id) || this.busy(id, now)) continue;
+      if (person.walking || (id === this.game.you ? this.game.face !== null : person.aims)) this.looks.delete(id);
+    }
     this.happened = this.news_; this.news_ = [];
   }
 
@@ -186,9 +198,9 @@ export class Fight {
     imp.facing = from.facing + wrap((to?.facing ?? from.facing) - from.facing) * share;
     // A new state begins at its own moment, between two pieces of news.
     const state = to && to.since <= at ? to : from;
-    imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.t = Math.max(0, at - state.since);
+    imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.form = state.form; imp.t = Math.max(0, at - state.since);
     imp.speed += (Math.hypot(imp.x - x, imp.z - z) / Math.max(1, elapsedMs) * 1000 - imp.speed) * Math.min(1, elapsedMs / 80);
-    if (imp.state !== was && (imp.state === 'wind' || imp.state === 'pounce' || imp.state === 'tired')) this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z });
+    if (imp.state !== was && imp.state !== 'sprout' && imp.state !== 'idle' && imp.state !== 'chase' && imp.state !== 'hurt' && imp.state !== 'dead') this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z });
   }
 
   /** One that is wider than people steps out of their way at once on this screen, a moment before the server's answer, so that nobody is drawn between its legs. */
@@ -201,6 +213,18 @@ export class Fight {
       const parts = Math.ceil(short / 0.1);
       for (let i = 0; i < parts; i++) roam(this.game.land, imp, dx / gap * short / parts, dz / gap * short / parts, room);
     }
+  }
+
+  /** The enemy that an attack this way pulls you to: the closest to where you aim, counting both the angle and how far it is. */
+  private pullTarget(dir: number, from: number): { x: number; z: number; radius: number } | null {
+    const { position } = this.game, foes = [...this.imps.values()].filter(imp => this.standing(imp)).map(imp => ({ x: imp.x, z: imp.z, radius: kindOf(imp).radius }));
+    let best = null, least = Infinity;
+    for (const foe of this.boss ? [...foes, this.boss] : foes) {
+      const dx = foe.x - position.x, dz = foe.z - position.z, gap = Math.hypot(dx, dz) - foe.radius, off = Math.abs(wrap(Math.atan2(dx, dz) - dir));
+      if (gap > from || off > PULLED || gap + off * 2 >= least) continue;
+      least = gap + off * 2; best = { x: foe.x, z: foe.z, radius: foe.radius };
+    }
+    return best;
   }
 
   /** For the boss's drawing: how long until a blow of this person lands, in milliseconds. */
@@ -224,10 +248,10 @@ export class Fight {
     }
     return found.sort((a, b) => a.gap - b.gap).slice(0, most).map(f => f.imp);
   }
-  /** The closest standing enemy to a point. angry: only one that isn't wandering peacefully. */
+  /** The closest standing enemy to a point. angry: only one that isn't wandering peacefully or lying in wait. */
   nearest(x: number, z: number, within: number, angry = false): SeenImp | Fight['boss'] {
     let best: SeenImp | Fight['boss'] = null;
-    for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within && !(angry && imp.state === 'idle')) { best = imp; within = gap; } }
+    for (const imp of this.imps.values()) { const gap = Math.hypot(imp.x - x, imp.z - z); if (this.standing(imp) && gap < within && !(angry && (imp.state === 'idle' || imp.state === 'lurk'))) { best = imp; within = gap; } }
     if (this.boss && Math.hypot(this.boss.x - x, this.boss.z - z) - this.boss.radius < within) best = this.boss;
     return best;
   }
@@ -254,7 +278,7 @@ export class Fight {
 
   /** Starts the punch you asked for, as soon as you are free to. at: where the mouse points, or null to go for whatever is near.
    * Returns what to send to the server. */
-  punch(now: number, at: { x: number; z: number } | null): { punch: number; seen: number } | null {
+  punch(now: number, at: { x: number; z: number } | null): { punch: number; seen: number; pull?: readonly [number, number] } | null {
     const { wish } = this, { you, position } = this.game, last = this.swings.get(you);
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
@@ -270,7 +294,12 @@ export class Fight {
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND) };
+    // It pulls you to the enemy you aim at, but never into it. With nobody there you stay where you are, and it doesn't hold back anyone walking away.
+    const { from } = WEAPONS[this.weapon], { pull, contact } = WEAPONS[this.weapon].moves[move]!, foe = this.pullTarget(dir, from * this.pull.from);
+    const gap = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius - APART : 0, far = Math.min(pull * this.pull[this.weapon], gap);
+    const { way } = this.game, leaving = foe && way && way.dx * (foe.x - position.x) + way.dz * (foe.z - position.z) < 0;
+    const pulled = foe && !leaving && far > 0.03 ? this.game.pullTo(Math.atan2(foe.x - position.x, foe.z - position.z), far, contact - EARLIER) : (this.game.stopPull(), undefined);
+    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND), ...(pulled && { pull: pulled }) };
   }
 }
 

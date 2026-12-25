@@ -2,9 +2,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { allowed, fresh, isWon, liftable, move, movesText, readMoves, showing, solve, STEPS, type Move } from '../src/rules/features/cairn-stones';
+import { allowed, fresh, isWon, liftable, move, movesText, perched, readMoves, showing, solve, STEPS, type Move } from '../src/rules/features/cairn-stones';
 import { planFor } from '../src/rules/features/building-plan';
-import { beside, CAIRNS, fromMiddle, slabAcross } from '../src/rules/features/cairns';
+import { beside, CAIRNS, cairnsSpot, fromMiddle, slabAcross } from '../src/rules/features/cairns';
 import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -16,9 +16,9 @@ import { WildSave } from '../src/server/wild-save';
 const ways = STEPS.map(step => solve(step, fresh(step))!);
 
 describe('the stones', () => {
-  it('has every stone once in each step, and can be won in 3, 6 and 12 moves', () => {
+  it('has every stone once in each step, and can be won in 3, 7 and 14 moves', () => {
     for (const { marks, sizes, spots } of STEPS) expect(spots.flat().sort((a, b) => a - b)).toEqual(Array.from({ length: marks * sizes }, (_, i) => Math.floor(i / sizes) * 10 + (i % sizes) + 1));
-    expect(ways.map(w => w.length)).toEqual([3, 6, 12]);
+    expect(ways.map(w => w.length)).toEqual([3, 7, 14]);
     ways.forEach((way, i) => expect(isWon(way.reduce((s, by) => move(STEPS[i]!, s, by), fresh(STEPS[i]!)))).toBe(true));
   });
   it('lets a stone rest on any bigger one, and lifts only stones that lock', () => {
@@ -30,6 +30,13 @@ describe('the stones', () => {
     expect(allowed(stones, [1, 2, 3])).toBe(false); // two marks don't lock
     expect(allowed(stones, [0, 3, 3])).toBe(true);
     for (const wrong of [[0, 0, 3], [0, 4, 3], [0, 1, 0], [3, 1, 0], [9, 1, 0], [0, 1, 9]] as Move[]) expect(allowed(stones, wrong)).toBe(false);
+  });
+  it('finishes a cairn only on a slab of its own', () => {
+    const step = STEPS[1]!, stones = { spots: [[1, 13, 12], [11], []], gone: [] };
+    const whole = move(step, stones, [1, 1, 0]);
+    expect(whole).toEqual({ spots: [[1, 13, 12, 11], [], []], gone: [] });
+    expect(whole.spots.map(pile => perched(step, pile))).toEqual([true, false, false]);
+    expect(move(step, whole, [0, 3, 2])).toEqual({ spots: [[1], [], []], gone: [1] });
   });
   it('shows itself without finishing a cairn, and ends with stones that move as one', () => {
     for (const step of STEPS.slice(0, 2)) {
@@ -44,10 +51,10 @@ describe('the stones', () => {
     expect(readMoves(STEPS[0]!, '')).toEqual([]);
   });
   it('lies on dry open ground', () => {
-    const { scenery, tiles, size } = LANDS[WORLDS.prototype]();
+    const map = LANDS[WORLDS.prototype](), { scenery, tiles, size } = map, middle = cairnsSpot(map)!;
     for (let slab = 0; slab < 4; slab++) for (const down of [0, -CAIRNS.back]) {
-      const { x, z } = beside(slabAcross(slab), down);
-      expect(fromMiddle(x, z).across).toBeCloseTo(slabAcross(slab), 3);
+      const { x, z } = beside(middle, slabAcross(slab), down);
+      expect(fromMiddle(middle, x, z).across).toBeCloseTo(slabAcross(slab), 3);
       expect(tiles[Math.floor(z) * size + Math.floor(x)]).toBe('grass');
       expect(Math.min(...scenery.map(s => Math.hypot(s.x - x, s.z - z) - s.radius))).toBeGreaterThan(0.6);
     }
@@ -61,7 +68,7 @@ describe('playing it together', () => {
     const wild = new WildSave(db, WORLDS.prototype);
     // Everyone arrives beside the stones.
     const land = LANDS[wild.land]();
-    room = new Room({ ...land, spawn: beside(0, 3) }, new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
+    room = new Room({ ...land, spawn: beside(cairnsSpot(land)!, 0, 3) }, new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
   };
   beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
   function join(name: string) {
@@ -98,7 +105,7 @@ describe('playing it together', () => {
     expect([ada.slabs(), ada.seen().step]).toEqual([4, 2]);
     play(ada, 2);
     expect(ben.seen()).toEqual({ step: 2, moves: movesText(ways[2]!), solved: true });
-    ben.ask({ step: 2, at: 12, again: true });
+    ben.ask({ step: 2, at: 14, again: true });
     ada.hangUp(); ben.hangUp(); start();
     expect(join('Cy').seen().solved).toBe(true);
     expect(join('Di').slabs()).toBe(4);
@@ -107,9 +114,18 @@ describe('playing it together', () => {
     expect(eve.seen()).toEqual({ step: 0, moves: '', solved: false });
     expect(join('Flo').slabs()).toBe(3);
   });
+  it('teaches everyone the Thorn Sword once it is finished, also where that happened before it did', () => {
+    const ada = join('Ada'), ben = join('Ben'), learned = (who: typeof ada) => who.heard.flatMap(m => (m.t === 'learned' ? [m.recipe] : [])), known = (who: typeof ada) => who.heard.flatMap(m => (m.t === 'welcome' ? m.adventure!.recipes : []));
+    play(ada, 0); play(ben, 1);
+    expect(learned(ada)).toEqual([]);
+    play(ada, 2);
+    expect([learned(ada), learned(ben)]).toEqual([['thorn_sword'], ['thorn_sword']]);
+    ada.hangUp(); ben.hangUp(); db.run('DELETE FROM adventure_recipes'); start();
+    expect(known(join('Cy'))).toEqual(['thorn_sword']);
+  });
   it('keeps enemies and walls away from the stones and whoever stands in front of them', () => {
     join('Ada');
-    const { land } = room['world'], front = beside(0, 3), away = beside(0, 12);
+    const { land } = room['world'], middle = cairnsSpot(land.map)!, front = beside(middle, 0, 3), away = beside(middle, 0, 12);
     expect(gardenAt(gardensIn(land.things.values()), front)).toBe('in');
     expect(gardenAt(gardensIn(land.things.values()), away)).toBeNull();
     expect(planFor(land, [], 'floor', front.x, front.z)).toBeNull();

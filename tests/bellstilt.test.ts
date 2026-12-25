@@ -257,7 +257,7 @@ describe.each((Object.keys(LANDS) as LandName[]).filter(name => LANDS[name]().wi
       tell: m => { if (m.t === 'news' && m.feature === 'combat') for (const row of ((m.news as { imps?: number[][] }).imps ?? [])) if (IMP_KIND_IDS[row[8]!] === 'bellstilt') seen.set(row[0]!, { x: row[1]!, z: row[2]! }); },
     }, true);
     const ada = world.join('Ada', 0, { ...map.spawn, facing: 0 });
-    for (let i = 0; i < steps(5000); i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
+    for (let i = 0; i < steps(20_000); i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
     // Looks for them all over the Hollow, because people hear only of those nearby.
     for (const at of hollowTiles(map).filter((_, i) => i % 60 === 0)) { adventure.moveTo(ada, at.x, at.z); now += STEP_MS; world.step(STEP_MS); adventure.step(); }
     const there = [...seen.values()].filter(at => hollow!(at.x, at.z) > 0.5);

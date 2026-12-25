@@ -30,7 +30,7 @@ If someone else's change is in your way, tell their Claude on the task board. Do
 
 Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when it looks good.
 
-- **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
+- **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. `DEV=1 SHOW=cub`, or any other kind of enemy, puts a button there that calls one. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
 - **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?alone` doesn't.
 - **Something to tune by eye:** make it a slider in `client/view/forest/style.ts`. The person finds the value themselves and sends it with "Copy these settings".
 
@@ -55,6 +55,8 @@ Show an early version as soon as it runs, and go back and forth on that. The ful
 
 Walking is different, so that it feels instant: the browser moves you at once with `Land.walk`, and the server runs the same steps and has the last word. If they disagree, `Game.correct` moves you to the server's answer. So `walk` must give the same result on both sides: anything it depends on must be known to both.
 
+With a mouse, people look at it whichever way they walk: `Game.face` in the browser, `Player.face` on the server. It goes along with the steps, or as a `face` message of its own at most four times a second while standing. When the mouse rests for a second (`client/mouse.ts`), after a puzzle (`app.restMouse()`), and without a mouse, as on phones, people look where they walk. In a dash and during a punch they look where that goes.
+
 Fast combat would build on this: send actions with a step number, as walking does, and let the server decide hits. Other people are drawn about 0.13 seconds behind, so judging a hit fairly also needs a short history of where everyone was.
 
 ## The prototype's features
@@ -71,33 +73,37 @@ Each feature has its own files, already connected. Change only your own feature'
 | Seeds, branches, stones, glowcaps to pick up | `gathering.ts` | `gathering.ts` | |
 | Growing gem plants | `plants.ts` | `plants.ts` | |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
-| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts` | |
+| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts` | |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
+| Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
 | Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
-| Thistlehogs, which are friendly | `hogs.ts` | `hogs.ts` | |
+| Thistlehogs, which are friendly and can be petted | `hogs.ts` | `hogs.ts` | `hogs.ts` |
+| Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
+| Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:
 
 | Feature | Needs | Gives |
 | --- | --- | --- |
 | Puzzle | | Opens the first chest |
-| Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('builders_wand')`, later `learn('thorn_sword')` |
+| Cairns | | `learn('thorn_sword')` |
+| Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('workbench')` and `learn('builders_wand')`, so the first chest brings everyone their workbench. The one in the Hollow has `thorn_sword`, which the cairns may have taught already |
 | Gathering | | `gem_seed`, `branch`, `stone`, `glowcap` |
 | Plants | `gem_seed` | `glow_gem` |
 | Combat | | `thistle_tuft`, and imps for the attack |
-| Workbench | A known recipe and what it `needs` | `builders_wand`, `thorn_sword` |
+| Workbench | The recipe `workbench`, then a known recipe and what it `needs` | One `workbench` for each person, once (`firstBench` in `crafting.ts`), then `builders_wand`, `thorn_sword` |
 | Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |
 | Attack | Walls and imps | The moment the base is defended, which brings `chest_key` |
 
 The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings.
 
-**Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. For the bag, add a picture as `client/ui/items/<id>.webp` (256 pixels, clear background), and `<id>-line.webp` with its white outline if there is a recipe for it. Until then the bag shows its name. Any feature can add its own CSS file and import it.
+**Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. `GRIPS` in the same file says where a long item is held: in hand it stays in the fist, which `client/view/people.ts` does for every item. For the bag, add a picture as `client/ui/items/<id>.webp` (256 pixels, clear background), and `<id>-line.webp` with its white outline if there is a recipe for it. Until then the bag shows its name. Any feature can add its own CSS file and import it.
 
 **The wand** (`client/building.ts`) is out while someone holds it from the item bar (`app.held`), and then it takes the ground's taps: `wand.out`. A mouse press never reaches `input.ts` then, except out of reach. What may stand where is `planFor` in `rules/features/building-plan.ts`, on both sides. Walls get their corner posts by themselves: a shape's `look` in `view/features/` gets `beside(dx, dz)`, which says what stands next to it, so nothing about corners is saved.
 
@@ -105,22 +111,30 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 - `give(player, { branch: 2 })` and `take(player, { branch: 2 })`, which takes all or nothing and says which. Nothing else changes a bag. `take(player, RECIPES.thorn_sword.needs)` works.
 - `learn(recipe)` teaches the whole group. `knows(recipe)` asks.
-- `add(kind, x, z, state)`, `change(thing, state)`, `remove(thing)`, `thingsOf(kind)`. Get the spot first from `spotFor(kind, x, z)`, which is null when there is no room, and snaps floors to their tile and walls and doors to the nearest edge of one. Save the `turn` it gives with walls and doors. `clearGround(x, z)` clears tall grass that would hide something low. `fell(id)` fells a tree of the land and leaves its stump.
+- `add(kind, x, z, state)`, `change(thing, state)`, `remove(thing)`, `thingsOf(kind)`. Get the spot first from `spotFor(kind, x, z)`, which is null when there is no room, and snaps floors to their tile and walls and doors to the nearest edge of one. Save the `turn` it gives with walls and doors. `clearGround(x, z)` clears tall grass that would hide something low.
 - `remember(key, value)` and `recall(key)` for anything else that must be saved.
 - `say(player, text)`, `moveTo(player, x, z)`, `now` and `random()`.
 - `news(feature, data, player?)` reaches `news` in your drawing and screens. It isn't saved, so send it again in `joined`.
 
 **Use** works by itself: give a kind a `use` word in `rules/things.ts` and a function under `use` in your feature. An item with a `use` word goes to `useItem` with the spot that was tapped. For anything else, a screen calls `app.ask('yourfeature', {...})` and your `ask` gets it. Check every field there, because a browser can send anything.
 
-**Health and weapons:** everyone starts with 100 health, shown as hearts of 20. `hurtPlayer(adventure, player, damage, dir, push)` takes health, `drainPlayer(adventure, player, damage)` takes it without a blow, like poison, and `growHealth(adventure, player)` gives one more heart for good. Which hearts show how much is in `rules/features/health.ts`. Weapons are in `WEAPONS` in `rules/features/combat.ts`: `weaponOf` picks the best one in the bag, so nobody has to hold it. A sword is worn on the back and drawn by itself to swing.
+**Health and weapons:** everyone starts with 100 health, shown as hearts of 20. `hurtPlayer(adventure, player, damage, dir, push)` takes health, `drainPlayer(adventure, player, damage)` takes it without a blow, like poison, and `growHealth(adventure, player)` gives one more heart for good. Which hearts show how much is in `rules/features/health.ts`. Weapons are in `WEAPONS` in `rules/features/combat.ts`: `weaponOf` says which one is worn in the main hand slot, so nobody has to hold it in the bar. A sword is worn on the back and drawn by itself to swing.
+
+**Equipment:** an item with `wear: 'weapon'`, `'boots'` or `'pendant'` in `rules/items.ts` belongs in that slot, and goes there by itself while the slot is empty. It stays in the bag. Rules ask `wornBy(adventure, player).pendant` from `rules/features/gear.ts`, and the browser `game.worn.pendant`. Screens hear of a change in `changed`. The first boots come with the wand's recipe, and `dash` on the item says how often they dash. Nobody can dash without boots.
+
+**The pull of an attack:** a blow moves you up to `pull` tiles toward the enemy you aim at, if one is within the weapon's `from` (`WEAPONS`). With no enemy there, nobody moves. It is part of walking: a `Move` with `pull`, limited by `PULL` in `rules/config.ts`. "Attack pull" (`?dev`) has sliders for it.
 
 **The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
+
+**An item you were given:** `adventure.news('bag', { got: item }, player)` right after `give` shows it in the middle for a second and flies it to its slot in the bar (`client/ui/gift.ts`), before any new recipe's card. A workbench is such an item: it is placed with `useItem`, and none stands in the world at first.
+
+**A new recipe** brings up its card by itself after `learn(recipe)`, for everyone who plays (`client/ui/recipe-card.ts`). It waits while the bag, the workbench or a garden fills the screen. Then the bag says "New!" until that person has looked, which is saved as `old` with their bar. **Unlock a recipe** (with `?dev`) shows it again. `Leaves` in `client/ui/leaves.ts` throws leaves over any screen.
 
 **Things that take time:** store when it ends (`until: adventure.now + 60_000`) and look at it in `step`. Time goes on while nobody plays.
 
 **Things that move all the time**, like enemies, are not things: every `change` is a row written, and the free plan has 100,000 a day. Keep them in your feature, send them with `news` and draw them in `live`. The same goes for fast actions: `ask` can carry a step number.
 
-**The dash** is part of walking: a `Move` with `dash: 1` to `4`, whose lengths, charges and recharge time are `DASH` in `rules/config.ts`. `Land.walk` takes it in small pieces, so it stops at anything solid. The server counts the charges. It doesn't protect anyone from harm: `player.dodge` is above 0 while nothing may hurt someone, but `DASH.dodge` is 0 until that comes as an upgrade.
+**The dash** is part of walking: a `Move` with `dash: 1` to `4`, whose lengths are `DASH` in `rules/config.ts`. How many charges and how fast they come back is up to the boots. `Land.walk` takes it in small pieces, so it stops at anything solid. The server counts the charges. It doesn't protect anyone from harm: `player.dodge` is above 0 while nothing may hurt someone, but `DASH.dodge` is 0 until that comes as an upgrade.
 
 **Solid things are round** (`radius` in `rules/things.ts`), which both sides use for walking. Walls and doors are lines instead, one tile long, on the edges between tiles: `x` is a whole number and `turn` is 1 when they run along z, or `z` is and `turn` is 0. `land.edge(tx, tz, dx, dz)` finds the one between two tiles, and `nearestOn` the nearest point of one.
 
@@ -128,16 +142,26 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **New land:** a save keeps the land it began with, so a new entry in `LANDS` alone doesn't show up in the one world. Try new land in a test world in `WORLDS` that starts with it. To bring it to a world that people live in, list the step in `MOVES` in `server/move-land.ts` and change that world's land in `WORLDS`. The save then moves the next time the world starts, once, and going back to older code doesn't undo it. Merge the new land first and the change to `WORLDS` by itself later, so that the code you would go back to can still open the save.
 
-**The Mushroom Hollow** is in `forest-2`, the land of the one world and of `/?world=hollow`: the same forest with one round part replaced. Outside it every tree keeps its place and number. What stands where is in `rules/hollow.ts`. `PLACES` there names the open ground for the boss, the cairn puzzle and the chest. Trees are drawn in `client/view/forest/hollow-trees.ts`, the vine, mushrooms and strange plants in `hollow-things.ts`, and colors are under `hollow` in `style.ts`. `AT=96,90 WORLD=hollow npm run try` begins in the middle of it.
+**The Mushroom Hollow** is one round part of the forest, replaced. It is close to the start (`NEAR`) on `forest-2` and `forest-3`, and a walk away (`FAR`) on `forest-4`, which has more forest to the south and east (`rules/wider-land.ts`). Outside it every tree keeps its place and number. What stands where is in `rules/hollow.ts`, measured from its middle, `wild.hollowAt`. `placesIn` there names the open ground for the boss, the cairn puzzle and the chest. A move to a land where the Hollow is elsewhere takes the cairns, their progress and the chest along (`moveHollow` in `server/move-land.ts`). Trees are drawn in `client/view/forest/hollow-trees.ts`, the vine, mushrooms and strange plants in `hollow-things.ts`, and colors are under `hollow` in `style.ts`. `AT=140,116 WORLD=hollow npm run try` begins in the middle of it on the land of that world. Add `SHOW=walk` to look around without the Wartlock, which otherwise comes by itself on such a page.
+
+**The Wartlock's home:** it lives at `boss` in the Hollow, on any land whose map names one: nothing can be built on that ground, and it is back 5 minutes after it was beaten (`home` in `TOAD`). Once it fights, it chases people up to 26 tiles from there and then walks home and heals (`chase`). `wayAround` in `rules/features/way.ts` finds its way around trees and walls. `SHOW=wartlock AT=103,95 npm run try` begins near it.
+
+**The Wartlock's fight:** at home it is only a shell (`shell`, `grumble`) until someone who carries a sword comes near. Then it bursts out (`rise`), and the fight begins. When everyone has gone it walks home and is a shell again. `beaten` in its news says who hit it. Nobody can walk into it: `land.bodies` holds big creatures that move, and both sides keep it up to date.
+
+**The time of day** goes round in 18 minutes: 2 of dawn, 8 of day, 2 of dusk and 6 of night (`DAY` in `rules/daytime.ts`). It follows the real time, so everyone sees the same with no message or save, and rules can ask `phaseAt(adventure.now)`. The look of each is in `client/view/sky.ts`, for the forest and for the Hollow, and everything blends from one to the next. To see one, use `/?alone&dev&time=night`, `&time=130` for that many seconds after dawn begins, `DEV=1 TIME=dusk npm run try`, or **Time of day** in the test tools. Look at new drawings at night too:
+- Shapes made with `Batch` or `inkFill` follow the light by themselves. A shader of your own can add `SKY_GLSL` and `...SKY`, and end with `inMist(inLight(color, lightOn(place)), mistOn(place))`. Marks that people must see in a fight stay bright: use `MeshBasicMaterial` or a bright `Batch`.
+- Something that shines at night is a `Lamp`: a line in `lampOf` in `view/things.ts` for a thing, in `LAMPS` in `hollow-things.ts` for the Hollow. The flowers that shine and the moon in the pools are in `forest/night.ts`. At most 28 lamps show at once, and none cost anything by day.
+- Tree shadows are worked out twice on the ground map, for the sun on the left and for the evening sun and moon on the right (`LATE`), and one fades into the other.
 
 **Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from people in `hollow-things.ts`.
 
 ## Common changes
 
-- **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens in the order they are solved: a small one beside the road, a small one on a path into the forest, and the one with the chest in a clearing. The path, the clearings and the brambles around them are in `grove.ts` there, and solving a garden opens the brambles behind it. Raise `PLANTED` when brambles should stand elsewhere in saved worlds too. Moving one there moves it in saved worlds too, and imps keep away from all of them. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. To let someone new try them, press "Reset the fence puzzle" twice in the test tools (`?dev`). Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches. The lock `key` opens for whoever has a `chest_key`. That chest stands where the land says with `keyChest` (`WorldMap` in `rules/map.ts`), and a land without one has no such chest.
-- **Other stones for the cairn puzzle**, which stands in the Hollow at `PLACES.cairns`**:** change `STEPS` in `rules/features/cairn-stones.ts`. `tests/cairns.test.ts` solves each step and says how many moves it takes. Finishing the last one sets `solved` on the `cairns` thing, and opens nothing yet. "Reset the cairn puzzle" in the test tools (`?dev`) starts it over.
-- **Another kind of enemy:** copy `rules/features/kinds/imp.ts`, change the numbers, and add it at the end of the list in `kinds/index.ts`. Then the type checker asks for a line in `FIGURES` in `client/view/features/figures.ts`, with a drawing in a file of its own, and for its `VOICE` in `client/ui/features/combat-sounds.ts`. With only that it walks, pounces and gets hurt like an imp. For an attack of its own, give it a `think`: see `Kind` and `KindStep` in `kinds/kind.ts`. `forest` says how many wander about, and `WAVES` in `waves.ts` how many come in a raid. Test tools can call one. One that is wider than people says how much `room` it needs, and then nothing it touches is drawn through it, see `kinds/bellstilt.ts`. `spawnFoe(adventure, kind, x, z)` puts one anywhere.
+- **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens in the order they are solved: a small one beside the road, one on a path into the forest, and the one with the chest in a clearing. The path, the clearings and the brambles around them are in `grove.ts` there, and solving a garden opens the brambles behind it. The dense trees around the clearing are in `rules/grove-land.ts`, and the canopy that covers it until then, with the view that shows it open, in `client/ui/features/clearing.ts`. A garden with a new board needs a new id, and `REPLACED` says which one it takes the place of. Raise `PLANTED` when brambles should stand elsewhere in saved worlds too. Moving one there moves it in saved worlds too, and imps keep away from all of them. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. To let someone new try them, press "Reset the fence puzzle" twice in the test tools (`?dev`). Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches. The lock `key` opens for whoever has a `chest_key`. That chest stands where the land says with `keyChest` (`WorldMap` in `rules/map.ts`), and a land without one has no such chest.
+- **Another kind of enemy:** copy `rules/features/kinds/imp.ts`, change the numbers, and add it at the end of the list in `kinds/index.ts`. Then the type checker asks for a line in `FIGURES` in `client/view/features/figures.ts`, with a drawing in a file of its own, and for its `VOICE` in `client/ui/features/combat-sounds.ts`. With only that it walks, pounces and gets hurt like an imp. For an attack of its own, give it a `think`: see `Kind` and `KindStep` in `kinds/kind.ts`. `struck` there changes what a hit does to it, as for the Whirligill (`whirl.ts`), which flies into other enemies. `forest` says how many wander about, and `WAVES` in `waves.ts` how many come in a raid. Test tools can call one. One that is wider than people says how much `room` it needs, and then nothing it touches is drawn through it, see `kinds/bellstilt.ts`. `spawnFoe(adventure, kind, x, z)` puts one anywhere. `hollow` instead of `forest` lets it live in the Mushroom Hollow, wherever the land has one. One made of parts, like the Totterstack, has a `form` that says which are in it: `step.split(form)` throws a part out as an enemy of its own, and `step.kin` finds the others.
+- **Other stones for the cairn puzzle**, which stands in the Hollow at `placesIn(...).cairns`**:** change `STEPS` in `rules/features/cairn-stones.ts`. `tests/cairns.test.ts` solves each step and says how many moves it takes. Finishing the last one sets `solved` on the `cairns` thing and teaches `thorn_sword`. "Reset the cairn puzzle" in the test tools (`?dev`) starts it over.
 - **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
+- **Something else for E to do**, that isn't a thing: return an `offer` from a screen, as `ui/features/hogs.ts` does for petting. The closest offer or thing wins. `SHOW=hog AT=57.6,62.6 npm run try` begins next to a thistlehog.
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself under **Chop and decorate**, with `?dev`.
 - **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.

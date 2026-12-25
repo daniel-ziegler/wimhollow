@@ -1,6 +1,7 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and holds the Use button.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { USE_REACH } from '../rules/config';
+import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
 import type { FeatureName } from '../rules/features';
 import { ITEMS, itemInfo, type ItemId } from '../rules/items';
@@ -8,19 +9,21 @@ import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { useWord, type Thing } from '../rules/things';
 import type { Game } from './game';
 import { FEATURE_SCREENS } from './ui/features';
-import type { App, Screen } from './ui/features/screen';
-import { UseButton } from './ui/use';
+import type { App, Offer, Screen } from './ui/features/screen';
+import { UseButton, useText } from './ui/use';
 import { FEATURE_VIEWS } from './view/features';
 import type { Scene } from './view/features/scene';
 import type { Look, View } from './view/view';
 
-interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; say(text: string): void; dropTool(): void }
+interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
   private readonly scenes: [FeatureName, Scene][] = [];
   private readonly button = new UseButton(() => this.use());
   private target: Thing | null = null;
+  /** What E does instead, because it is closer than any thing. */
+  private offer: Offer | null = null;
   /** An item from the bag that the next tap on the ground uses. */
   aimed: ItemId | null = null;
   held: ItemId | null = null;
@@ -42,8 +45,10 @@ export class Adventuring implements App {
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   get pointer() { return this.links.pointer(); }
+  restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
+  shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
@@ -65,6 +70,7 @@ export class Adventuring implements App {
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
         for (const [name, part] of [...this.scenes, ...this.screens]) if (name === message.feature) part.news?.(message.news);
+        if (message.feature === 'gear') this.changed();
         break;
     }
   }
@@ -75,7 +81,12 @@ export class Adventuring implements App {
 
   frame(now: number, elapsed: number, online: boolean) {
     this.target = online ? this.nearest(this.game.position, USE_REACH) : null;
-    this.button.show(this.target);
+    this.offer = null;
+    const { x, z } = this.game.position;
+    let far = this.target ? Math.hypot(this.target.x - x, this.target.z - z) : Infinity;
+    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
+    if (this.offer) this.target = null;
+    this.button.show(this.offer?.text ?? (this.target && useText(this.target)));
     this.view.things.point(this.target);
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
     this.view.nudge.x = this.view.nudge.z = 0;
@@ -90,7 +101,7 @@ export class Adventuring implements App {
     }
     return best;
   }
-  private use() { if (this.target) this.links.send({ t: 'use', id: this.target.id }); }
+  private use() { if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id }); }
 
   /** The step you asked for, slower while a screen slows you down. */
   pace(move: Move | null): Move | null {

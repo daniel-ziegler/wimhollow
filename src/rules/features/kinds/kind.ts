@@ -39,11 +39,19 @@ export interface Kind {
   forest: { wild: number; more: number; nearest: number; farthest: number; fromPeople: number } | null;
   /** The same for the Mushroom Hollow, wherever the land has one. */
   hollow?: { wild: number; more: number; fromPeople: number };
+  /** For one that is made of parts: what it begins with. Its drawing gets this number, and it may change. */
+  form?: number;
+  /** Whether hits don't stop it just now. */
+  steady?(imp: Imp): boolean;
   /**
    * Behavior of its own. Called on every step while it isn't growing, hurt or dead. Return true when it has done its step,
    * or false to let it do what every kind does in this state. So a kind can change one state and leave the rest.
    */
   think?(imp: Imp, step: KindStep): boolean;
+  /** Calls think() while it is hurt too, for one that can do something about being hit again and again. */
+  thinksHurt?: boolean;
+  /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. */
+  struck?(imp: Imp, angle: number, was: ImpState): ImpState | true | null;
 }
 
 /** What a kind's think() can see and do. */
@@ -55,7 +63,9 @@ export interface KindStep {
   readonly who: Player | null;
   /** What it was sent to, such as a plant in a raid. */
   readonly goal: Spot | null;
-  /** The browsers draw it by its state, so use the ones there are: `wind` before an attack, `pounce` for the attack, `tired` after it. */
+  /** Whether someone looks its way: where they walk, or where they just punched. */
+  faces(player: Player): boolean;
+  /** The browsers draw it by its state, so use the ones there are: `wind` before an attack, `pounce` for the attack, `tired` after it. A new one goes at the end of IMP_STATES. */
   set(state: ImpState): void;
   /** Speeds up towards an angle, or slows down. It is moved after think(). */
   go(speed: number, angle: number): void;
@@ -69,4 +79,16 @@ export interface KindStep {
   sees(at: Spot): boolean;
   /** Takes health from someone and pushes them away from it. Returns false if they are safe just now. */
   hurt(player: Player, damage: number, push?: number): boolean;
+  /** The other living parts of this one, see split(). */
+  readonly kin: readonly Imp[];
+  /** Makes a part of it an enemy of its own, thrown out where it stands: it begins in `tumble`. Counts as the same one when a new one may grow. */
+  split(form: number): Imp | null;
+  /** Takes this one away without a drop, because another part took it in. */
+  leave(): void;
+  /** Every other enemy, also dead ones. */
+  readonly others: Iterable<Imp>;
+  /** How wide another one is for weapons. */
+  wide(other: Imp): number;
+  /** Hits another enemy, as a blow from whoever it goes for. Nothing happens when nobody is there to have done it. */
+  bowl(other: Imp, damage: number, push: number, angle: number): void;
 }

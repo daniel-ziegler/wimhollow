@@ -1,6 +1,7 @@
 import type { FeatureName } from '../../../rules/features';
 import type { ItemId } from '../../../rules/items';
 import type { Move } from '../../../rules/land';
+import type { Scenery } from '../../../rules/map';
 import type { Game } from '../../game';
 import type { Look } from '../../view/view';
 
@@ -22,11 +23,18 @@ export interface App {
   dropTool(): void;
   /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */
   readonly pointer: { x: number; z: number } | null;
+  /** Lets go of the mouse, such as after a puzzle: people look where they walk until they use it again. */
+  restMouse(): void;
   /** The point on the ground under a point on the screen. */
   ground(clientX: number, clientY: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
+  /** Draws these oaks too, in place of the last ones. Nobody bumps into them. */
+  shelter(trees: readonly Scenery[]): void;
 }
+
+/** Something that E and the Use button can do and that isn't a thing, such as petting an animal. far: how many tiles away it is. */
+export interface Offer { text: string; far: number; use(): void }
 
 /** One feature's buttons and panels. Leave out what you don't need. */
 export interface Screen {
@@ -40,6 +48,8 @@ export interface Screen {
   frame?(now: number, elapsedMs: number): void;
   /** A key was pressed. Return true if you used it. The letters W, A, S, D and E are taken. */
   key?(code: string): boolean;
+  /** What E would do here right now. The closest offer or thing wins. */
+  offer?(): Offer | null;
   /** Return true to keep the person from walking, such as while they are knocked out. */
   still?(): boolean;
   /** How fast you may walk right now, from 0 to 1. Leave it out for full speed. */

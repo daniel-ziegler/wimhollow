@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
-import { STEP_MS } from '../src/rules/config';
+import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { heartsFor, nextHealth } from '../src/rules/features/health';
-import { addFoe, growHealth, HERO, hurtPlayer, removeFoe, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
+import { addFoe, growHealth, HERO, hurtPlayer, removeFoe, removeImp, spawnFoe, spawnImp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
+import { AMBUSH, CUB } from '../src/rules/features/kinds/cub';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import type { WorldMap } from '../src/rules/map';
@@ -47,8 +48,9 @@ describe('punches', () => {
     expect(foes.map(foe => foe.hp)).toEqual([IMP.hp - SWORD, IMP.hp - SWORD]);
     expect(m.news('swing')).toMatchObject([{ weapon: 'thorn_sword' }]);
   });
-  it('beat an imp with nine punches or three swings of the sword', () => {
-    expect([IMP.hp / FIST, 2 * SWORD < IMP.hp, WEAPONS.thorn_sword.moves.reduce((sum, move) => sum + move.damage, 0) >= IMP.hp]).toEqual([9, true, true]);
+  it('beat an imp with fourteen punches or four swings of the sword', () => {
+    const combo = WEAPONS.thorn_sword.moves.reduce((sum, move) => sum + move.damage, 0);
+    expect([Math.ceil(IMP.hp / FIST), combo < IMP.hp, combo + SWORD >= IMP.hp]).toEqual([14, true, true]);
     expect(WEAPONS.fists.moves.map(move => move.damage)).toEqual([FIST, FIST, FIST]);
   });
   it('hit an imp that they only just miss, but not one farther off', () => {
@@ -259,7 +261,7 @@ describe('imps', () => {
     m.join('Ada');
     m.run(3000);
     const { imps } = m.news('imps').at(-1)!, kinds = (imps as number[][]).map(row => IMP_KIND_IDS[row[8]!]);
-    expect(kinds.filter(k => k === 'imp').length).toBe(5);
+    expect([kinds.filter(k => k === 'imp').length, kinds.filter(k => k === 'cub').length]).toEqual([5, 2]);
   });
 });
 
@@ -307,6 +309,94 @@ describe('a kind of enemy', () => {
     expect(cross()).toBeGreaterThan(MID);
     IMP.overWalls = true;
     expect(cross()).toBeCloseTo(MID - 5, 0);
+  });
+});
+
+describe('thistle cubs', () => {
+  const cub = (m: ReturnType<typeof meadow>, x: number, z: number, orders?: ImpOrders) => { const made = spawnFoe(m.adventure, 'cub', x, z, orders)!; m.run(CUB.sprout + 100); return made; };
+  /** Turns someone to a place or away from it. */
+  const face = (p: Player, at: { x: number; z: number }, away = false) => { p.facing = Math.atan2(at.x - p.x, at.z - p.z) + (away ? Math.PI : 0); };
+
+  it('lurk for as long as you look at them, always turned to you', () => {
+    const m = meadow(), ada = m.join('Ada'); ada.facing = Math.PI / 2;
+    const foe = cub(m, MID + 5, MID);
+    m.run(10_000, () => { expect(['idle', 'lurk']).toContain(foe.state); });
+    expect(foe.state).toBe('lurk');
+    expect(m.news('bit')).toEqual([]);
+  });
+
+  it('peek and run at you when you turn away, faster than a walk, and slash', () => {
+    const m = meadow(), ada = m.join('Ada'); ada.facing = Math.PI / 2;
+    const foe = cub(m, MID + 5, MID), seen = new Set<string>();
+    face(ada, foe, true);
+    // She walks on, away from it.
+    m.run(6000, () => { seen.add(foe.state); m.adventure.land.walk(ada, { dx: -1, dz: 0 }); });
+    expect([...seen].slice(0, 5)).toEqual(['lurk', 'peek', 'rush', 'slash', 'tired']);
+    expect(AMBUSH.speed).toBeGreaterThan(WALK_SPEED);
+    expect(m.news('bit')[0]).toMatchObject({ bit: ada.id, health: HERO.health - CUB.damage });
+  });
+
+  it('lurk again when you look while they peek, but not once they run', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 6, MID), until = (state: string) => { for (let i = 0; i < 200 && foe.state !== state; i++) m.run(STEP_MS); expect(foe.state).toBe(state); };
+    face(ada, foe, true); until('peek');
+    face(ada, foe); m.run(100);
+    expect(foe.state).toBe('lurk');
+    face(ada, foe, true); until('rush');
+    face(ada, foe); m.run(100);
+    expect(foe.state).toBe('rush');
+  });
+
+  it('are held back by anyone who looks at them, and by the way a punch went', () => {
+    const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID, MID + 2), foe = cub(m, MID + 5, MID);
+    face(ada, foe, true); face(ben, foe); m.run(3000);
+    expect(foe.state).toBe('lurk');
+    face(ben, foe, true); m.punch(ada, foe); m.run(3000);
+    expect(foe.state).toBe('lurk');
+  });
+
+  it('are held back by someone who walks away but looks back with the mouse', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 5, MID);
+    let seq = 0;
+    const back = (face?: number) => m.run(1000, () => { m.world.receive(ada, ++seq, [{ dx: -0.3, dz: 0 }], face); });
+    back(Math.PI / 2);
+    expect([foe.state, ada.x < MID - 1]).toEqual(['lurk', true]);
+    back();
+    expect(['peek', 'rush', 'slash']).toContain(foe.state);
+  });
+
+  it('leave someone alone who is far away or knocked out', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + AMBUSH.near + 4, MID);
+    expect([foe.target, foe.state]).toEqual([null, 'idle']);
+    foe.x = MID + 3; face(ada, foe, true);
+    while (m.news('bit').at(-1)?.health !== 0) m.run(500);
+    m.run(1500);
+    expect(foe.state).toBe('idle');
+  });
+
+  it('scamper off after three hits in a row, and have as much health as imps used to', () => {
+    const m = meadow(), ada = m.join('Ada'), foe = cub(m, MID + 1, MID);
+    face(ada, foe);
+    for (let i = 0; i < 3; i++) { foe.x = MID + 1; foe.z = MID; m.punch(ada, foe); m.run(450); }
+    expect(foe.hp).toBe(12);
+    m.run(1200);
+    expect(foe.x - MID).toBeGreaterThan(4);
+    m.run(500);
+    expect(foe.state).toBe('lurk');
+    m.beat(ada, foe);
+    expect(m.news('hit').length).toBe(9);
+  });
+
+  it('go for walls and plants in a raid, and for people who turn their backs', () => {
+    let bites = 0;
+    const m = meadow(), goal = { x: MID, z: MID }, foe = cub(m, MID - 8, MID, { goal, bite: () => { bites++; } });
+    const ada = m.join('Ada', MID, MID + 3); face(ada, goal);
+    m.run(8000);
+    expect(bites).toBeGreaterThan(1);
+    expect(m.news('bit')).toEqual([]);
+    face(ada, goal, true); m.run(4000);
+    expect(m.news('bit').length).toBeGreaterThan(0);
+    face(ada, goal); foe.x = MID + 1; const before = bites; m.run(8000);
+    expect(bites).toBeGreaterThan(before);
   });
 });
 

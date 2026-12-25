@@ -2,15 +2,19 @@ import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
+import { middleOf, PHASES } from '../rules/daytime';
 import { Alone } from './alone';
 import { Connection, type Ending } from './connection';
 import { Game } from './game';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
 import { Door } from './ui/door';
+import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
+import { Mouse } from './mouse';
 import { Lab } from './ui/lab';
 import type { ForestSettings } from './view/forest/style';
+import { keepTime } from './view/sky';
 import { View } from './view/view';
 
 const REFUSALS: Record<Refusal, string> = {
@@ -27,13 +31,16 @@ const ENDINGS: Record<Ending, string> = {
 // The one world, unless the address asks for another: ?world=forest. With ?alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
 const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
-/** Where to begin in a world that runs alone: &at=96,90. */
+/** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
+
+// With ?dev, &time=night keeps that time of day on this screen, and &time=130 the moment that many seconds after dawn begins.
+const time = DEV ? query.get('time') : null, phase = PHASES.find(p => p === time);
+if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
-/** Where the mouse is on the screen. */
-let mouse: { x: number; y: number } | null = null;
+const mouse = new Mouse();
 let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: number } | null = null;
 
 const game = new Game(WORLDS[world], message => connection?.send(message) ?? false);
@@ -42,7 +49,8 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
   say: text => hud.notice(text),
   dropTool: () => hud.choose(null),
-  pointer: () => (mouse ? view.ground(mouse.x, mouse.y) : null),
+  pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
+  restMouse: () => mouse.rest(),
 }) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
@@ -129,7 +137,9 @@ const input = new Input({
     return true;
   },
 });
-for (const type of ['pointermove', 'pointerdown'] as const) canvas.addEventListener(type, e => { mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
+canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') mouse.move(e.clientX, e.clientY, performance.now()); else mouse.gone(); });
+canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') mouse.press(e.clientX, e.clientY, performance.now()); else mouse.gone(); });
+for (const type of ['pointerup', 'pointercancel', 'blur'] as const) window.addEventListener(type, () => mouse.release(performance.now()));
 canvas.addEventListener('pointerleave', () => { pointed = pointedAt = null; });
 canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pointed = pointedAt = null; });
 
@@ -150,6 +160,12 @@ let last = performance.now(), frames = 0, counted = last, worst = 0;
 view.renderer.setAnimationLoop(() => {
   const now = performance.now(), elapsed = now - last;
   last = now;
+  // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.
+  if (!online || !mouse.at || !mouse.follows(now)) game.face = null;
+  else if (!adventuring?.still) {
+    const to = view.ground(mouse.at.x, mouse.at.y), { shown } = game.me ?? { shown: game.position }, dx = to.x - shown.x, dz = to.z - shown.z;
+    if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
+  }
   game.advance(now, elapsed, () => {
     const move = online && !adventuring?.still ? input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;

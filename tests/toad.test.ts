@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { HERO, hurtPlayer } from '../src/rules/features/combat';
+import { growHealth, HERO, hurtPlayer } from '../src/rules/features/combat';
 import { actName, endToad, hitToad, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
-import { LANDS } from '../src/rules/lands';
+import { LANDS, type LandName } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
+import { planFor } from '../src/rules/features/building-plan';
 import { World, type Player } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
@@ -19,6 +20,7 @@ function start(away: number, luck = 0.5) {
     tell: (m: ServerMessage, to) => { if (m.t === 'news' && m.feature === 'toad') heard.push([m.news as unknown as ToadNews, to]); if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) hurts.push((m.news as { health: number }).health); if (m.t === 'say') said.push(m.text); },
   }, true);
   const at = OPEN.spawn, ada = world.join('Ada', 0, { x: at.x, z: at.z + away, facing: 0 });
+  adventure.give(ada, { leather_boots: 1 });
   wakeToad(adventure, at, true);
   let seq = 0;
   const step = (count = 1, move?: { dx: number; dz: number; dash?: number }) => { for (let i = 0; i < count; i++) { now += STEP_MS; if (move) world.receive(ada, ++seq, [move]); world.step(STEP_MS); adventure.step(); } };
@@ -32,9 +34,11 @@ describe('the Wartlock', () => {
     const stays = start(2.2);
     stays.until('smash'); stays.step(TOAD.smash.lands * 20 + 1);
     expect(stays.hurts[0]).toBe(HERO.health - TOAD.smash.damage);
-    const walks = start(2.2);
-    walks.until('smash'); walks.step(TOAD.smash.aims * 20 + 1);
-    walks.step(24, { dx: 1, dz: 0 });
+    stays.step(20); expect(stays.hurts).toHaveLength(1);
+    // Up close only a dash gets you out in time. From further away walking does, but not away from the wave.
+    const walks = start(3.3);
+    Object.assign(toadOf(walks.adventure)!, { act: 'smash', age: 0, target: walks.ada.id }); walks.step(TOAD.smash.aims * 20 + 1);
+    walks.step(24, { dx: 0, dz: 1 });
     expect(walks.news('land')).toHaveLength(1);
     expect(walks.hurts).toEqual([HERO.health - TOAD.shock.damage]);
     const dashes = start(2.2);
@@ -43,6 +47,13 @@ describe('the Wartlock', () => {
     dashes.step(20, { dx: 1, dz: 0 });
     expect(dashes.news('land')).toHaveLength(1);
     expect(dashes.hurts).toEqual([]);
+  });
+  it('lets nobody walk into it, and shoves along whoever it comes at', () => {
+    const { adventure, ada, step } = start(4), b = toadOf(adventure)!, away = () => Math.hypot(ada.x - b.x, ada.z - b.z);
+    for (let i = 0; i < 30; i++) { Object.assign(b, { act: 'wait', rest: 99, bored: 0 }); step(1, { dx: 0, dz: -1 }); expect(away()).toBeGreaterThan(TOAD.body + 0.2); }
+    expect(away()).toBeLessThan(TOAD.body + 0.6);
+    Object.assign(b, { x: ada.x, z: ada.z - 0.5 }); step(); expect(away()).toBeGreaterThan(TOAD.body + 0.2);
+    endToad(adventure); expect(adventure.land.bodies).toEqual([]);
   });
   it('sweeps at whoever is close, but not behind it', () => {
     const { world, until, step, news, hurts } = start(1.4, 0.1), at = OPEN.spawn;
@@ -121,12 +132,35 @@ describe('the Wartlock', () => {
     step(TOAD.double.lasts * 20);
     expect(news('land').map(l => actName(l.act))).toEqual(['double', 'double']);
   });
+  it('knocks you back only with the second sweep after its dash, and both hit whoever stays', () => {
+    const { adventure, ada, step, hurts } = start(2.2), { lands, damage } = TOAD.double, from = { x: ada.x, z: ada.z }, away = () => Math.hypot(ada.x - from.x, ada.z - from.z);
+    Object.assign(toadOf(adventure)!, { act: 'double', age: 0, target: ada.id });
+    step(lands[0] * 20 + 1); expect(hurts).toEqual([HERO.health - damage]); expect(away()).toBeLessThan(0.6);
+    const before = away();
+    step(Math.round((lands[1] - lands[0]) * 20)); expect(hurts).toEqual([HERO.health - damage, HERO.health - damage * 2]); expect(away() - before).toBeGreaterThan(1);
+  });
+  it('throws no fire at whoever fights it up close', () => {
+    for (const roll of [0.05, 0.3, 0.5, 0.7, 0.95]) {
+      const { adventure, ada, step, news } = start(2.5, roll);
+      for (let i = 0; i < 600; i++) { const b = toadOf(adventure)!; adventure.moveTo(ada, b.x, b.z + 2.5); growHealth(adventure, ada, 1); step(); }
+      expect([...news('ball'), ...news('drop')]).toHaveLength(0);
+    }
+  });
   it('rains two small fireballs every 0.2 seconds for 4 seconds, and each leaves fire for a second', () => {
-    const { adventure, until, step, news } = start(1.4, 0.9);
-    until('rain'); step((TOAD.rain.starts + TOAD.rain.pours) * 20);
+    const { adventure, step, news } = start(8);
+    Object.assign(toadOf(adventure)!, { act: 'rain', age: 0 }); step((TOAD.rain.starts + TOAD.rain.pours) * 20);
     const drops = news('drop');
     expect(drops).toHaveLength(40);
-    for (const d of drops) expect(Math.hypot(d.x - toadOf(adventure)!.x, d.z - toadOf(adventure)!.z)).toBeLessThanOrEqual(TOAD.rain.farthest + 0.02);
+    for (const d of drops) expect(Math.hypot(d.x - toadOf(adventure)!.x, d.z - toadOf(adventure)!.z)).toBeLessThan(TOAD.rain.farthest + 1);
+  });
+  it('drops some of the rain right on someone who stands near, and the rest anywhere', () => {
+    const { adventure, step, news, ada } = start(6);
+    Object.assign(toadOf(adventure)!, { act: 'rain', age: 0 });
+    const near: number[] = [];
+    for (let i = 0, seen = 0; i < (TOAD.rain.starts + TOAD.rain.pours) * 20; i++) { const { x, z } = ada; step(1); for (const d of news('drop').slice(seen)) near.push(Math.hypot(d.x - x, d.z - z)); seen = news('drop').length; }
+    const aimed = near.filter(d => d < 0.6).length;
+    expect(aimed).toBeGreaterThanOrEqual(3);
+    expect(aimed).toBeLessThan(near.length / 2);
   });
   it('sends a shockwave all around from a smash, which misses whoever is out of its reach', () => {
     const { world, until, step, adventure } = start(1.4), { hurts } = start(1.4);
@@ -192,5 +226,101 @@ describe('the Wartlock', () => {
     adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: Math.PI, seen: now() } });
     expect(toadOf(adventure)!.health).toBe(TOAD.health - 6);
     expect(news('hit')).toHaveLength(2);
+  });
+});
+
+// On every land that has a place for it, wherever that is.
+const LIVES = (Object.keys(LANDS) as LandName[]).filter(name => LANDS[name]().boss);
+it('has a place on the land with the Hollow', () => { expect(LIVES).toContain('forest-2'); });
+/** Ada takes a sword to it, and it is out of its shell. */
+function fight(adventure: Adventure, ada: Player, step: (count: number) => void) { adventure.give(ada, { thorn_sword: 1 }); step(TOAD.rise.lasts * 20 + 3); }
+describe.each(LIVES)('the Wartlock at home on %s', name => {
+  const land = LANDS[name](), HOME = land.boss!, far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+  /** Ada stands this far from the middle of its ground, toward the way in. */
+  function visit(away: number, saved = NEW_ADVENTURE, start = 1e12) {
+    const world = new World(land), heard: ToadNews[] = [], hurts: number[] = [], notes = new Map<string, unknown>(), skip = () => {};
+    let now = start, seq = 0;
+    const adventure = new Adventure(world, saved, {
+      now: () => now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (k, v) => { notes.set(k, v); } },
+      tell: m => { if (m.t === 'news' && m.feature === 'toad') heard.push(m.news as unknown as ToadNews); if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) hurts.push((m.news as { health: number }).health); },
+    }, true);
+    const ada = world.join('Ada', 0, { x: HOME.x, z: HOME.z - away, facing: 0 });
+    const step = (count = 1, move?: { dx: number; dz: number }) => { for (let i = 0; i < count; i++) { now += STEP_MS; if (move) world.receive(ada, ++seq, [move]); world.step(STEP_MS); adventure.step(); } };
+    return { world, adventure, ada, step, heard, hurts, notes, skip: (ms: number) => { now += ms; }, get now() { return now; } };
+  }
+  it('is only a shell for people without a sword, which grumbles when they come near or hit it', () => {
+    const { adventure, step, ada, heard } = visit(12), acts = () => heard.flatMap(m => (m.t === 'toad' ? [actName(m.act)] : []));
+    step(200);
+    expect(toadOf(adventure)).toMatchObject({ x: HOME.x, z: HOME.z, act: 'shell' });
+    // Nobody is with it, so it sends little.
+    expect(heard.length).toBeLessThan(20);
+    adventure.moveTo(ada, HOME.x, HOME.z - 2.5); step(5);
+    expect(toadOf(adventure)!.act).toBe('grumble');
+    step(TOAD.grumble.lasts * 20 + 2); expect(toadOf(adventure)!.act).toBe('shell');
+    hitToad(adventure, ada, 5, 5); expect(toadOf(adventure)).toMatchObject({ act: 'grumble', health: TOAD.health, stagger: 0 });
+    step(600);
+    expect(new Set(acts())).toEqual(new Set(['shell', 'grumble']));
+  });
+  it('bursts out for someone with a sword, pushes them back without harm, and then fights', () => {
+    const { adventure, step, ada, hurts } = visit(12), { near, bursts, lasts } = TOAD.rise;
+    adventure.give(ada, { thorn_sword: 1 }); step(20);
+    expect(toadOf(adventure)!.act).toBe('shell');
+    adventure.moveTo(ada, HOME.x, HOME.z - near + 0.3); step(1);
+    expect(toadOf(adventure)!.act).toBe('rise');
+    adventure.moveTo(ada, HOME.x, HOME.z - 1.5); step(bursts * 20 + 1);
+    expect(far(ada, toadOf(adventure)!)).toBeGreaterThan(2.5); expect(hurts).toEqual([]);
+    hitToad(adventure, ada, 50, 50); expect(toadOf(adventure)).toMatchObject({ act: 'rise', health: TOAD.health, stagger: 0 });
+    step(Math.ceil((lasts - bursts) * 20) + 1); expect(toadOf(adventure)).toMatchObject({ angry: true });
+    hitToad(adventure, ada, 11, 1); expect(toadOf(adventure)!.health).toBe(TOAD.health - 10);
+  });
+  it('chases whoever it fights far from home, but not without end', () => {
+    const { adventure, step, ada } = visit(4), { reach } = TOAD.chase, last = { x: ada.x, z: ada.z };
+    fight(adventure, ada, step);
+    let furthest = 0;
+    // Ada backs off toward the way in, only as fast as it follows.
+    for (let i = 0; i < 1200; i++) {
+      const boss = toadOf(adventure)!;
+      if (far(ada, boss) < 6) { const free = adventure.land.nearestFree(HOME.x, ada.z - 0.5); if (free.z < last.z) { last.z = free.z; adventure.moveTo(ada, free.x, free.z); } }
+      growHealth(adventure, ada, 1); step();
+      furthest = Math.max(furthest, far(toadOf(adventure)!, HOME));
+    }
+    expect(furthest).toBeGreaterThan(15); expect(furthest).toBeLessThanOrEqual(reach + 0.01);
+    adventure.moveTo(ada, HOME.x, HOME.z - reach - 20); step(20 * 40);
+    expect(toadOf(adventure)).toMatchObject({ act: 'shell', angry: false }); expect(far(toadOf(adventure)!, HOME)).toBeLessThan(0.2);
+  });
+  it('looks around, walks home and heals bit by bit when they are gone, and turns on whoever hits it on the way', () => {
+    const { adventure, step, ada } = visit(4), boss = () => toadOf(adventure)!, { looks, heals } = TOAD.chase;
+    fight(adventure, ada, step); hitToad(adventure, ada, 241, 1);
+    adventure.moveTo(ada, HOME.x, HOME.z - TOAD.chase.reach - 10);
+    while (!boss().bored) step();
+    step(looks * 20 - 5); expect(boss().health).toBe(240);
+    step(5 + heals * 5); expect(boss().health).toBeGreaterThan(320); expect(boss().health).toBeLessThan(400);
+    hitToad(adventure, ada, 11, 1); expect(boss().angry).toBe(true);
+    step((looks + heals + 8) * 20);
+    expect(boss()).toMatchObject({ act: 'shell', health: TOAD.health, angry: false }); expect(boss().hitBy.size).toBe(0);
+  });
+  it('is back five minutes after it was beaten, also after a restart, but not under anyone', () => {
+    const { adventure, step, ada, notes, skip, now } = visit(4);
+    fight(adventure, ada, step); hitToad(adventure, ada, 10_000, 0); step(100);
+    expect(toadOf(adventure)).toBeNull(); expect(adventure.bag(ada).spark).toBe(1);
+    const later = visit(12, { ...NEW_ADVENTURE, notes: [...notes] as never }, now + 60_000); later.step(5);
+    expect(toadOf(later.adventure)).toBeNull();
+    skip(TOAD.home.returns * 60_000); adventure.moveTo(ada, HOME.x, HOME.z + 1); step(5);
+    expect(toadOf(adventure)).toBeNull();
+    adventure.moveTo(ada, HOME.x, HOME.z - 12); step(5);
+    expect(toadOf(adventure)?.home).toBeTruthy();
+  });
+  it('comes when it is called and goes home afterwards, but not out of a fight', () => {
+    const { adventure, step, ada } = visit(30);
+    step(5); expect(wakeToad(adventure, ada)).toBe(true);
+    expect(toadOf(adventure)!.home).toBeNull(); expect(far(toadOf(adventure)!, HOME)).toBeGreaterThan(8);
+    expect(wakeToad(adventure, ada)).toBe(false);
+    endToad(adventure); step(2); expect(far(toadOf(adventure)!, HOME)).toBeLessThan(0.1);
+    adventure.moveTo(ada, HOME.x, HOME.z - 5); fight(adventure, ada, step); expect(wakeToad(adventure, ada)).toBe(false);
+  });
+  it('has nothing built on its ground', () => {
+    const { adventure } = visit(12);
+    expect(planFor(adventure.land, [], 'wall', HOME.x + 2, HOME.z)).toBeNull();
+    expect(planFor(adventure.land, [], 'floor', HOME.x - 3, HOME.z + 1)).toBeNull();
   });
 });

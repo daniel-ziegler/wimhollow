@@ -1,8 +1,9 @@
 // Players that the computer plays, to try a fight for several people alone. Only for a world that runs in this page (alone.ts).
 import type { Adventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
+import { wornBy } from '../rules/features/gear';
 import { HERO, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
-import { TOAD, toadOf, type ToadNews } from '../rules/features/toad';
+import { isTucked, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
 import type { ServerMessage } from '../rules/protocol';
 import type { Player, World } from '../rules/world';
 
@@ -58,7 +59,7 @@ export class Helpers {
   private play(h: Helper, i: number, now: number) {
     const { adventure, leader } = this, me = h.player, boss = toadOf(adventure);
     if (isDown(adventure, me)) return;
-    const mine = weaponOf(adventure.bag(me)), wanted = weaponOf(adventure.bag(leader));
+    const mine = weaponOf(wornBy(adventure, me)), wanted = weaponOf(wornBy(adventure, leader));
     if (mine !== wanted) { if (wanted === 'thorn_sword') adventure.give(me, { thorn_sword: 1 }); else adventure.take(me, { thorn_sword: 1 }); }
     if (Math.hypot(me.x - leader.x, me.z - leader.z) > FAR) { adventure.moveTo(me, leader.x + 1.5, leader.z + 0.5); return; }
 
@@ -67,7 +68,7 @@ export class Helpers {
     const near = (at: { x: number; z: number }, radius: number) => Math.hypot(me.x - at.x, me.z - at.z) < radius + 0.2;
     for (const d of this.dangers) if (now >= d.seen && near(d, d.radius)) flee(d, 2);
 
-    const alive = boss && boss.act !== 'beaten' ? boss : null, weapon = WEAPONS[wanted];
+    const alive = boss && boss.act !== 'beaten' && boss.act !== 'rise' && !isTucked(boss.act) ? boss : null, weapon = WEAPONS[wanted];
     if (alive) {
       const age = alive.age * STEP_MS, sweeps = alive.act === 'slash' ? TOAD.slash.lands : TOAD.double.lands[1];
       if (alive.act === 'smash' && age > NOTICES && age < TOAD.smash.lands * 1000 + 250 && near(alive.aim, TOAD.shock.reach)) { flee(alive.aim); flee(alive, 0.5); }
