@@ -3,6 +3,7 @@ import { isItemId, isRecipeId, ITEM_IDS, RECIPE_IDS } from '../items';
 import { isThingKind } from '../things';
 import { growHealth } from './combat';
 import type { Feature } from './feature';
+import { startOver } from './puzzle';
 import { wakeToad } from './toad';
 import { countAs } from './waves';
 
@@ -25,7 +26,7 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, kit, learn, empty, all, put, remove, players, grow, boss }) {
+  ask(adventure, player, { give, kit, learn, empty, all, put, remove, players, grow, boss, gardens }) {
     if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
     if (isItemId(give)) adventure.give(player, { [give]: 1 });
     if (kit === true) adventure.give(player, adventure.bag(player).builders_wand ? { branch: 40 } : { builders_wand: 1, branch: 40 });
@@ -37,6 +38,7 @@ export const testing: Feature = {
     if (empty === true) adventure.take(player, adventure.bag(player));
     if (grow === 1 || grow === 10 || grow === -1 || grow === -10) growHealth(adventure, player, grow);
     if (boss === true) wakeToad(adventure, player);
+    if (gardens === true) startOver(adventure);
     if (isThingKind(put)) {
       const x = player.x + Math.sin(player.facing) * 1.3, z = player.z + Math.cos(player.facing) * 1.3, spot = adventure.spotFor(put, x, z);
       if (spot && adventure.things.size < MOST_THINGS) {
