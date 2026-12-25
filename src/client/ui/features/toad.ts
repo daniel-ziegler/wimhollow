@@ -40,7 +40,7 @@ export const toad: StartScreen = app => {
     started = true;
     app.ask('testing', { give: 'leather_boots' });
     if (!HOME) { app.ask('testing', { give: 'thorn_sword' }); wake(); }
-    app.say(HOME ? 'There’s a big shell nearby. Take a look, and then take the sword with the button on the left.' : (matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash out of the way!' : 'Walk with WASD. Hold the mouse to hit. Space dashes out of the way!'));
+    app.say(__TRY__.includes('show=pendant') ? (matchMedia('(pointer: coarse)').matches ? 'Press Fireball to throw one!' : 'Right click throws a fireball!') + ' Call an imp with the button on the left, or take the sword to the big shell nearby.' : HOME ? 'There’s a big shell nearby. Take a look, and then take the sword with the button on the left.' : (matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash out of the way!' : 'Walk with WASD. Hold the mouse to hit. Space dashes out of the way!'));
   };
   const show = (on: boolean) => { bar.hidden = !on; if (call) call.hidden = on; };
   return {
