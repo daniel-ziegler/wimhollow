@@ -9,6 +9,8 @@ interface Options {
   canvas: HTMLCanvasElement;
   /** The point on the ground under a point on the screen. */
   ground(clientX: number, clientY: number): { x: number; z: number };
+  /** Which way right and down on the screen point along the ground. */
+  axes(): { right: { x: number; z: number }; down: { x: number; z: number } };
   zoom(factor: number): void;
   /** A tap or click on the ground. Return true if a tool used it, and it won't also mean "walk here". */
   tap(x: number, z: number): boolean;
@@ -78,7 +80,8 @@ export class Input {
     for (const code of this.held) { right += KEYS[code]![0]; down += KEYS[code]![1]; }
     if (right || down) {
       // The camera looks at the land corner-on, so "up" on the screen is diagonal in the world.
-      return unit(right + down, down - right);
+      const on = this.o.axes();
+      return unit(on.right.x * right + on.down.x * down, on.right.z * right + on.down.z * down);
     }
     if (this.press && !this.press.pinched && performance.now() - this.press.since > HOLD_MS) {
       const pointer = this.pointers.get(this.press.id);

@@ -1,11 +1,11 @@
-// Plant drawings, made with code when the page loads. They come from the cottage world demo.
+// Plant drawings, made with code when the page loads. They come from the cottage world that set the art style.
 // In each drawing red is light and dark, green is where the petal color goes, blue is outline, and alpha is the shape.
 import { seeded } from '../../../rules/map';
 
-export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid'] as const;
+export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'boulder'] as const;
 export type Stamp = (typeof STAMPS)[number];
 export const ACROSS = 4; // stamps along each side of the sheet
-const CELL = 256, S = 512; // each is drawn on a 512 grid and stored at 256
+const CELL = 512, S = 512; // each is drawn on a 512 grid
 type Point = readonly [x: number, y: number];
 
 const canvas = (size: number) => {
@@ -60,7 +60,7 @@ export function drawStamps(): HTMLCanvasElement {
   const draw: Record<Stamp, () => void> = {
     leaves() {
       pen(8, 0.9);
-      for (let i = 0; i < 13; i++) { const a = i * 2.4, d = i < 8 ? 105 : 35; leaf(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, a + between(-0.5, 0.5), between(112, 135), between(74, 90), i % 3 ? 1 : 0.8); }
+      for (let i = 0; i < 13; i++) { const a = i * 2.4, d = i < 8 ? 105 : 35; leaf(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, a + between(-0.5, 0.5), between(112, 135), between(74, 90), 1); }
     },
     grass() { pen(5, 0.6); for (let i = 0; i < 17; i++) { const x = between(150, 362); blade(x, 508, (x - 256) * between(0.5, 1.2) + between(-60, 60), between(220, 470), between(18, 30), 0.82 + (i / 17) * 0.35); } },
     fern() {
@@ -115,6 +115,9 @@ export function drawStamps(): HTMLCanvasElement {
       for (const [i, [a, long]] of ([[-1.2, 400], [-1.95, 400], [-0.35, 250], [-2.8, 250], [-0.8, 330], [-2.35, 330], [-1.57, 440]] as const).entries()) {
         leaf(256, 500, a, long, long * 0.5, 0.74 + i * 0.07);
         g.strokeStyle = 'rgb(165,0,0)'; g.lineWidth = 5; g.beginPath(); g.moveTo(256, 500); g.lineTo(256 + Math.cos(a) * long * 0.93, 500 + Math.sin(a) * long * 0.93); g.stroke();
+        g.save(); g.translate(256, 500); g.rotate(a); g.lineWidth = 2.5;
+        for (let j = 1; j < 8; j++) for (const side of [-1, 1]) { g.beginPath(); g.moveTo((long * j) / 9, 0); g.lineTo(long * (j / 9 + 0.12), side * long * 0.16 * Math.sin(Math.PI * ((j / 9) * 0.8 + 0.15))); g.stroke(); }
+        g.restore();
       }
     },
     wild() {
@@ -129,6 +132,44 @@ export function drawStamps(): HTMLCanvasElement {
       pen(3.8, 0.9);
       for (let i = 0; i < 15; i++) { const x = between(170, 342); blade(x, 508, (x - 256) * 0.8 + between(-40, 40), between(280, 490), between(14, 22), 0.75 + (i / 15) * 0.4); }
       for (const [x, tall] of [[190, 400], [270, 470], [335, 380]] as const) { blade(x, 508, 4, tall, 8, 0.9); fill(0.95, 1); g.beginPath(); g.roundRect(x - 9, 502 - tall, 22, 82, 11); outline(1); g.fill(); }
+    },
+    poppy() {
+      pen(4.8, 0.95);
+      for (let i = 0; i < 7; i++) leaf(256 + between(-50, 50), 505, between(-2.6, -0.5), 150, 30, between(0.75, 1.05));
+      for (const [x, y, size] of [[140, 190, 62], [290, 90, 72], [390, 240, 60]] as const) {
+        blade(256, 508, x - 256, 508 - y, 8, 0.85);
+        leaf(x, y + size * 0.5, -2.25, size * 1.15, size * 0.8, 0.9, 1); leaf(x, y + size * 0.5, -0.9, size * 1.15, size * 0.8, 0.84, 1); leaf(x, y + size * 0.55, -1.57, size * 1.2, size, 1.14, 1);
+      }
+    },
+    iris() {
+      pen(4.6, 1);
+      for (let i = 0; i < 11; i++) { const x = between(200, 312); blade(x, 508, (x - 256) * 1.6 + between(-30, 30), between(260, 400), 24, 0.75 + (i / 11) * 0.35); }
+      for (const [x, y] of [[165, 170], [285, 85], [375, 190]] as const) {
+        blade(256 + (x - 256) * 0.3, 508, (x - 256) * 0.7, 508 - y, 9, 0.85);
+        for (const [up, turn, long, wide, light] of [[20, -1.57, 75, 46, 1.15], [16, -2.5, 70, 44, 1.05], [16, -0.64, 70, 44, 0.92], [14, 2.3, 66, 40, 0.96], [14, 0.84, 66, 40, 0.82]] as const) leaf(x, y + up, turn, long, wide, light, 1);
+        leaf(x, y + 14, 1.57, 34, 16, 1.1, 0.5);
+      }
+    },
+    dots() { for (let i = 0; i < 26; i++) { const a = between(0, 6.28), d = Math.sqrt(random()) * 200; grouped(6, 0.95, () => flower(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, between(20, 32), 5, 0.9)); } },
+    pad() {
+      pen(9, 1); fill(1); g.beginPath(); g.moveTo(256, 256); g.arc(256, 256, 228, 0.3, 6); g.closePath(); outline(0); g.fill();
+      g.strokeStyle = 'rgb(105,0,0)'; g.lineWidth = 7;
+      for (let i = 0; i < 9; i++) { const a = 0.6 + i * 0.64; g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + Math.cos(a) * 215, 256 + Math.sin(a) * 215); g.stroke(); }
+    },
+    lily() {
+      grouped(9, 0.9, () => {
+        for (const [count, long, wide, light, y] of [[7, 190, 110, 0.86, 330], [6, 160, 100, 1.1, 320], [4, 110, 76, 1.2, 310]] as const) for (let i = 0; i < count; i++) leaf(256, y + 60, -0.15 - (i / (count - 1)) * 2.84, long, wide, light, 1);
+      });
+      fill(1.15, 0.5); dot(256, 345, 34, 26); g.fill();
+    },
+    // Three clear facets of stone, with moss on top.
+    boulder() {
+      const shape = (points: readonly Point[], light: number, petal: number) => { g.fillStyle = `rgb(${light * 128},${petal * 255},0)`; g.beginPath(); for (const [x, y] of points) g.lineTo(x, y); g.closePath(); g.fill(); };
+      grouped(7, 0.75, () => {
+        shape([[40, 380], [85, 210], [220, 110], [370, 135], [460, 260], [475, 400], [390, 480], [130, 485]], 1, 1);
+        shape([[330, 290], [460, 260], [475, 400], [390, 480], [300, 484]], 0.62, 1); shape([[130, 485], [180, 390], [330, 290], [300, 484]], 0.82, 1);
+        shape([[60, 310], [85, 210], [220, 110], [370, 135], [460, 260], [330, 290], [265, 250], [215, 335], [150, 280], [110, 345]], 1.05, 0); shape([[370, 135], [460, 260], [330, 290], [265, 250]], 0.78, 0);
+      });
     },
     solid() { g.fillStyle = 'rgb(128,0,0)'; g.fillRect(-9, -9, S + 18, S + 18); },
   };

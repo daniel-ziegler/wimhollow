@@ -1,0 +1,99 @@
+// The official look for anything solid: flat color in clean steps, a thin ink line around each part, and a crisp shadow.
+// Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
+import * as THREE from 'three';
+import { INK, LIGHT } from './palette';
+
+/** The width of an ink line, in points of the screen. It stays the same however far you zoom. */
+const LINE = 1.25;
+const SUN = new THREE.Vector3(...LIGHT.from).normalize();
+const triple = (a: readonly [number, number, number]) => new THREE.Vector3(...a);
+
+const sunny = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1);
+sunny.needsUpdate = true;
+
+/** Shared by everything that is drawn. uMap says where the sun reaches the ground, see forest.ts. */
+export const INK_VALUES = {
+  uMap: { value: sunny as THREE.Texture }, uMapBox: { value: new THREE.Vector4(0, 0, 0, 0) }, uToSun: { value: SUN },
+  uSun: { value: triple(LIGHT.sun) }, uShade: { value: triple(LIGHT.shade) }, uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
+};
+/** Call when a land appears. Without a ground map the sun shines everywhere, and Three.js draws the shadows. */
+export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4 } | null) {
+  INK_VALUES.uMap.value = map?.texture ?? sunny;
+  if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
+  shadow.visible = map !== null;
+}
+/** Call for each picture: how many tiles one point of the screen covers. */
+export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * LINE; };
+
+/** Marks left on each point of the picture. A person's mark keeps their see-through version off themselves. */
+export const PERSON = 1, SOLID = 4;
+const SHADED = 2;
+export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, stencilWriteMask: what, stencilZPass: THREE.ReplaceStencilOp }) as const;
+
+const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uSun, uShade, uInk; uniform float uLine;
+float sunAt(vec2 p) { return smoothstep(.36, .5, texture(uMap, (p - uMapBox.xy)*uMapBox.zw).r); }
+vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }`;
+const VERTEX = /* glsl */`${START}
+#ifdef USE_INSTANCING
+#define PLACE (modelMatrix*instanceMatrix)
+#else
+#define PLACE modelMatrix
+#endif
+`;
+const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${START}out vec4 o;${fragment}`, ...extra });
+
+const FILL = /* glsl */`in vec3 color; out vec3 vColor, vNormal; flat out float vSun;
+void main() { mat4 place = PLACE; vColor = color; vNormal = mat3(place)*normal; vSun = sunAt(place[3].xz); gl_Position = projectionMatrix*viewMatrix*place*vec4(position, 1.); }`;
+/** Two clean steps of light: turned to the sun, and facing it. */
+export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun;
+void main() { vec3 n = normalize(vNormal); float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
+  o = vec4(screen(vColor*mix(vec3(.46, .5, .68)*(.85 + .35*n.y), vec3(1.2, 1.1, .92), b)), 1.); }`, extra);
+/** For gems and flames: as bright in the shade as in the sun. */
+const glow = make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun;
+void main() { float d = dot(normalize(vNormal), uToSun); o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, marks(SOLID));
+/** The back of each part, a little bigger, in its own color darkened toward ink. */
+export const inkLine = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`in vec3 color, aOut; out vec3 vColor;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*step(.1, dot(aOut, aOut)); gl_Position = projectionMatrix*viewMatrix*w; }`,
+/* glsl */`in vec3 vColor; void main() { o = vec4(screen(mix(uInk, vColor*.22, .45)), 1.); }`, { side: THREE.BackSide, ...extra });
+/** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
+export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters) => {
+  const paint = make(/* glsl */`out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    /* glsl */`in float vUp; uniform vec3 uColor; void main() { if (vUp < .3) discard; o = vec4(screen(uColor), .35); }`, { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, ...extra });
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) } };
+  return paint;
+};
+/** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
+ * It also falls on grass that stands in it, but not on other solid things. */
+export const shadow = make(/* glsl */`out vec2 vAt;
+void main() { vec4 w = PLACE*vec4(position, 1.); w.xz -= uToSun.xz/uToSun.y*max(w.y, 0.); w.y = .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
+/* glsl */`in vec2 vAt; void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
+const solid = marks(SOLID), fill = inkFill(solid), line = inkLine(solid);
+
+/** Many copies of one shape, each with its line and shadow. */
+export class Batch {
+  readonly group = new THREE.Group();
+  private meshes: THREE.InstancedMesh[] = [];
+  constructor(private readonly shape: THREE.BufferGeometry, private readonly bright = false) {}
+
+  place(places: readonly THREE.Matrix4[]) {
+    if (!this.meshes[0] || this.meshes[0].instanceMatrix.count < places.length) this.grow(Math.max(16, places.length * 2));
+    const [first] = this.meshes;
+    places.forEach((m, i) => first!.setMatrixAt(i, m));
+    first!.instanceMatrix.needsUpdate = true;
+    for (const mesh of this.meshes) mesh.count = places.length;
+  }
+  private grow(room: number) {
+    for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
+    this.meshes = [this.bright ? glow : fill, line, shadow].map(paint => {
+      const mesh = new THREE.InstancedMesh(this.shape, paint, room);
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      return mesh;
+    });
+    for (const mesh of this.meshes) mesh.instanceMatrix = this.meshes[0]!.instanceMatrix;
+    this.meshes[0]!.castShadow = !this.bright;
+  }
+}

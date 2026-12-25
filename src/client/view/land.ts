@@ -52,6 +52,7 @@ const SHAPES: Partial<Record<SceneryKind, () => THREE.BufferGeometry>> = {
 
 /** Many copies of one shape, drawn in one go. */
 function copies(shape: THREE.BufferGeometry, places: { x: number; z: number; size: number; turn: number }[], shadow: boolean) {
+  shape.computeVertexNormals(); // every face flat
   const mesh = new THREE.InstancedMesh(shape, painted(), places.length);
   const helper = new THREE.Object3D();
   places.forEach((p, i) => {
