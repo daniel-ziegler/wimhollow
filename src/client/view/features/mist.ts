@@ -65,7 +65,9 @@ export class MistScene implements Scene {
     fragmentShader: /* glsl */`${SHARED} uniform float uCover, uWide; in vec2 vAt; out vec4 o;
       void main() {
         float near = 1. - min(1., length(vAt)*.8), c = uCover*1.75 - near*.95 - billow(vAt*vec2(uWide, 1.)*5.)*.75, e = fwidth(c) + 1e-4;
-        float a = smoothstep(-e, e, c)*.55 + smoothstep(.13 - e, .13 + e, c)*.3; a = mix(a, 1., smoothstep(.93, 1., uCover)); if (a < .01) discard;
+        float a = smoothstep(-e, e, c)*.55 + smoothstep(.13 - e, .13 + e, c)*.3; if (a < .01) discard;
+        // A trace of the world stays to the last, so that all white always means asleep.
+        a = uCover >= 1. ? 1. : mix(a, 1., smoothstep(.93, 1., uCover)*.4);
         o = vec4(screen(mix(uMist[1], uMist[2], smoothstep(.13 - e, .13 + e, c)*.6)), a); }`,
   }));
 

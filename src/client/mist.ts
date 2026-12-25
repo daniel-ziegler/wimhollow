@@ -3,8 +3,10 @@ import { MIST, mistAt } from '../rules/features/mist';
 import { STEP_MS } from '../rules/config';
 import type { Game } from './game';
 
-/** The mist hides everything a little before it takes you out, so that nobody sees the jump. */
-const CLOSES = 0.72, CLOSED = 0.94;
+/** How thick the mist is when it begins to close around you. It is shut at 1, which is just where the rules take you out. */
+const CLOSES = 0.76;
+/** In milliseconds: how long you wait in the white for the server to say that you fell asleep, before you may walk again. */
+const PATIENCE = 1500;
 /** In milliseconds. Outside it stays shut for a moment and then opens slowly, like eyes. */
 const HOLD = 1600, OPEN = 1900;
 /** Others are drawn a moment behind the news. */
@@ -15,16 +17,24 @@ export class MistAround {
   cover = 0;
   /** When each person fell asleep. */
   readonly asleep = new Map<number, number>();
+  /** When it shut around you, until the server says that you sleep. */
+  private shut: number | null = null;
   constructor(private readonly game: Game) {}
 
-  fell(who: number, now: number) { this.asleep.set(who, who === this.game.you ? now : now + LATER); }
-  clear() { this.asleep.clear(); }
-  /** Whether you are still asleep, or not quite up yet. */
-  still(now: number) { return now - (this.asleep.get(this.game.you) ?? -Infinity) < MIST.sleep; }
+  fell(who: number, now: number) { this.asleep.set(who, who === this.game.you ? now : now + LATER); if (who === this.game.you) this.shut = null; }
+  clear() { this.asleep.clear(); this.shut = null; }
+  /** Whether there is nothing to see but white. */
+  get white() { return this.cover >= 1; }
+  /** Whether you sleep, or are not quite up yet. It begins the moment everything is white, so nobody turns around in there. */
+  still(now: number) { return (this.shut !== null && now - this.shut < PATIENCE) || this.sleeps(now); }
+  private sleeps(now: number) { return now - (this.asleep.get(this.game.you) ?? -Infinity) < MIST.sleep; }
   frame(now: number) {
-    const { position, land, me, you } = this.game, k = me ? (mistAt(land.map, position.x, position.z) - CLOSES) / (CLOSED - CLOSES) : 0;
+    const { position, land, me, you } = this.game, k = me ? (mistAt(land.map, position.x, position.z) - CLOSES) / (1 - CLOSES) : 0;
     const opening = 1 - (now - (this.asleep.get(you) ?? -Infinity) - HOLD) / OPEN;
-    this.cover = Math.min(1, Math.max(0, k, opening));
+    if (k >= 1 && !this.sleeps(now)) this.shut ??= now;
+    else if (this.shut !== null && now - this.shut > PATIENCE) this.shut = null;
+    // You may be put down outside a moment before you hear that you sleep: it stays white until then.
+    this.cover = this.shut !== null ? 1 : Math.min(1, Math.max(0, k, opening));
   }
 }
 

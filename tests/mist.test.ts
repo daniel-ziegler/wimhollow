@@ -1,6 +1,8 @@
 // The mist along the edge of the world: thin at first, thicker farther out, and too deep in it you wake up outside, where you went in.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
+import type { Game } from '../src/client/game';
+import { mistOf } from '../src/client/mist';
 import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
 import { hurtPlayer, isDown } from '../src/rules/features/combat';
@@ -88,5 +90,22 @@ describe('the mist', () => {
     expect(isDown(w.adventure, ada)).toBe(true);
     w.step();
     expect(w.led()).toEqual([]);
+  });
+  it('keeps you still from the moment all is white, and white until the server says that you sleep', () => {
+    const at = { x: 61, z: map.size - 5 }, game = { position: at, land: { map }, me: {}, you: 7 } as unknown as Game, mine = mistOf(game);
+    const look = (now: number) => { mine.frame(now); return { white: mine.white, still: mine.still(now) }; };
+    for (let now = 0; mistAt(map, at.x, at.z) < 1; now += 50) { expect(look(now)).toEqual({ white: false, still: false }); at.z += 0.1; }
+    expect(look(5000)).toEqual({ white: true, still: true });
+    at.z = map.size - 25; // put down outside, before the news of it
+    expect(look(5200)).toEqual({ white: true, still: true });
+    mine.fell(7, 5300);
+    expect(look(5300)).toEqual({ white: true, still: true });
+    expect(look(5300 + MIST.sleep - 1)).toEqual({ white: false, still: true });
+    expect(look(5300 + MIST.sleep)).toEqual({ white: false, still: false });
+  });
+  it('lets you walk again if the server never says so', () => {
+    const at = { x: 61, z: map.size - 1 }, mine = mistOf({ position: at, land: { map }, me: {}, you: 7 } as unknown as Game);
+    mine.frame(1000); at.z = map.size - 25; mine.frame(4000);
+    expect([mine.white, mine.still(4000)]).toEqual([false, false]);
   });
 });
