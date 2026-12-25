@@ -73,7 +73,7 @@ describe('the Hollow a walk away', () => {
     const known = new Map([...old.scenery, ...before.scenery.filter(s => s.id < HOLLOW_FIRST)].map(s => [s.id, s]));
     for (const s of wide.scenery) if (s.x < old.size && s.z < old.size && s.id < HOLLOW_FIRST) expect(s).toEqual(known.get(s.id));
     expect(new Set(wide.scenery.map(s => s.id)).size).toBe(wide.scenery.length);
-    old.tiles.forEach((tile, i) => { const x = i % old.size, z = Math.floor(i / old.size); if (anyHollowness(FAR, x + 0.5, z + 0.5) === 0) expect(wide.tiles[z * wide.size + x]).toBe(tile); });
+    old.tiles.forEach((tile, i) => { const x = i % old.size, z = Math.floor(i / old.size); if (anyHollowness(FAR, x + 0.5, z + 0.5) === 0) expect(wide.tiles[z * wide.size + x]).toBe(tile === 'water' && Math.hypot(x - NEAR.x, z - NEAR.z) < 20 ? 'grass' : tile); });
     expect(wide.spawn).toEqual(old.spawn);
   });
   it('is a good walk from the start, whole, and with every place in reach', () => {
@@ -90,6 +90,6 @@ describe('the Hollow a walk away', () => {
     let sum = 0;
     for (const s of wide.scenery) sum = (Math.imul(sum, 31) + s.id * 7 + Math.round(s.x * 1000) + Math.round(s.z * 1000) * 3 + s.kind.length + Math.round(s.radius * 1000)) | 0;
     for (const t of wide.tiles) sum = (Math.imul(sum, 31) + t.charCodeAt(0)) | 0;
-    expect(sum).toBe(1250221607);
+    expect(sum).toBe(1943659495);
   });
 });

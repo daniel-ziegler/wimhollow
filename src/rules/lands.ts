@@ -3,7 +3,7 @@ import { forest } from './forest';
 import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
 import { valley, type WorldMap } from './map';
-import { wider } from './wider-land';
+import { wider, withoutLake } from './wider-land';
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -13,8 +13,8 @@ export const LANDS = {
   'forest-2': () => withHollow(forest(20261225), NEAR),
   /** That forest with a clearing among dense trees, where the last fence garden lies. */
   'forest-3': () => withClearing(withHollow(forest(20261225), NEAR)),
-  /** More forest to the south and east, with the Mushroom Hollow out there, a walk from the start and well inside the edges. */
-  'forest-4': () => withHollow(wider(withClearing(forest(20261225)), 184), FAR),
+  /** More forest to the south and east, with the Mushroom Hollow out there, a walk from the start and well inside the edges. People had built where it was before, so the lake that it hid there is gone. */
+  'forest-4': () => withHollow(wider(withoutLake(withClearing(forest(20261225)), NEAR), 184), FAR),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);

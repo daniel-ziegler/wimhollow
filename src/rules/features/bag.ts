@@ -1,6 +1,6 @@
 // The nine items in each person's bar, and the recipes they gather for. What is in the bag itself is in adventure.ts.
 import type { Adventure } from '../adventure';
-import { holds, isItemId, isRecipeId, listItems, RECIPE_IDS, type ItemId, type Items, type RecipeId } from '../items';
+import { holds, isItemId, isRecipeId, itemInfo, listItems, RECIPE_IDS, type ItemId, type Items, type RecipeId } from '../items';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 
@@ -38,12 +38,12 @@ function write(adventure: Adventure, player: Player, { bar, chosen, old }: Packe
   adventure.remember(noteOf(adventure, player), kept);
   adventure.news('bag', kept, player);
 }
-/** Gives items their first place in the bar, as long as there are empty slots. */
+/** Gives items their first place in the bar, as long as there are empty slots. What people wear has slots of its own, see gear.ts. */
 function fill(bar: Bar, items: readonly ItemId[]): Bar {
   for (const item of items) {
     const slot = bar.indexOf(null);
     if (slot < 0) break;
-    if (!bar.includes(item)) bar = arrange(bar, item, slot);
+    if (!bar.includes(item) && !itemInfo(item).wear) bar = arrange(bar, item, slot);
   }
   return bar;
 }

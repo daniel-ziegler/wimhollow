@@ -8,8 +8,8 @@ import type { Player } from '../world';
 import type { Feature } from './feature';
 import { DEFENDED } from './waves';
 
-/** What the browser hears. `shut`: someone without a key tried this chest. `opened`: this chest was just opened. `found`: these people now have a key. */
-export type ChestNews = { shut: number } | { opened: number } | { found: number[] };
+/** What the browser hears. `shut`: someone without a key tried this chest. `found`: these people now have a key. */
+export type ChestNews = { shut: number } | { found: number[] };
 const tell = (adventure: Adventure, news: ChestNews, to?: Player) => adventure.news('chest', news as Note, to);
 
 /** The `lock` of a chest that needs the key. */
@@ -78,7 +78,6 @@ export const chest: Feature = {
       adventure.remember(KEY, 'used');
       for (const lying of adventure.thingsOf('pickup')) if (lying.state.item === 'chest_key') adventure.remove(lying);
       for (const p of adventure.players.values()) if (hasKey(adventure, p)) putAway(adventure, p);
-      tell(adventure, { opened: thing.id });
     },
   },
 };

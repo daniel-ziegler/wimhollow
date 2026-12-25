@@ -1,6 +1,7 @@
 // Players that the computer plays, to try a fight for several people alone. Only for a world that runs in this page (alone.ts).
 import type { Adventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
+import { wornBy } from '../rules/features/gear';
 import { HERO, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
 import { TOAD, toadOf, type ToadNews } from '../rules/features/toad';
 import type { ServerMessage } from '../rules/protocol';
@@ -58,7 +59,7 @@ export class Helpers {
   private play(h: Helper, i: number, now: number) {
     const { adventure, leader } = this, me = h.player, boss = toadOf(adventure);
     if (isDown(adventure, me)) return;
-    const mine = weaponOf(adventure.bag(me)), wanted = weaponOf(adventure.bag(leader));
+    const mine = weaponOf(wornBy(adventure, me)), wanted = weaponOf(wornBy(adventure, leader));
     if (mine !== wanted) { if (wanted === 'thorn_sword') adventure.give(me, { thorn_sword: 1 }); else adventure.take(me, { thorn_sword: 1 }); }
     if (Math.hypot(me.x - leader.x, me.z - leader.z) > FAR) { adventure.moveTo(me, leader.x + 1.5, leader.z + 0.5); return; }
 

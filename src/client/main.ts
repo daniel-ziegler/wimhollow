@@ -2,15 +2,18 @@ import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
+import { middleOf, PHASES } from '../rules/daytime';
 import { Alone } from './alone';
 import { Connection, type Ending } from './connection';
 import { Game } from './game';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
 import { Door } from './ui/door';
+import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Lab } from './ui/lab';
 import type { ForestSettings } from './view/forest/style';
+import { keepTime } from './view/sky';
 import { View } from './view/view';
 
 const REFUSALS: Record<Refusal, string> = {
@@ -29,6 +32,10 @@ const query = new URLSearchParams(__TRY__ || location.search), asked = query.get
 const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
+
+// With ?dev, &time=night keeps that time of day on this screen, and &time=130 the moment that many seconds after dawn begins.
+const time = DEV ? query.get('time') : null, phase = PHASES.find(p => p === time);
+if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;

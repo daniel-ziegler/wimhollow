@@ -1,5 +1,5 @@
 // The fence puzzles: draw a fence through a garden beside the road, so that no mouse can reach a seed.
-// Two small gardens teach it, one after the other. Finishing the third opens the chest.
+// Two small gardens teach it, one after the other. Finishing the third opens the chest, which teaches the builder's wand.
 // Everyone sees the same fences. See puzzle-board.ts for the rules of a fence.
 import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
