@@ -118,6 +118,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **The Mushroom Hollow** is in `forest-2`, which `/?world=hollow` starts with: the same forest with one round part replaced. Outside it every tree keeps its place and number. What stands where is in `rules/hollow.ts`. `PLACES` there names the open ground for the boss, the cairn puzzle and the chest. Trees are drawn in `client/view/forest/hollow-trees.ts`, the vine, mushrooms and strange plants in `hollow-things.ts`, and colors are under `hollow` in `style.ts`. `AT=96,90 WORLD=hollow npm run try` begins in the middle of it.
 
+**Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from people in `hollow-things.ts`.
+
 ## Common changes
 
 - **Another fence puzzle:** `GARDENS` in `rules/features/puzzle-board.ts` lists the gardens near the start of `/?world=prototype` in the order they are solved: two small ones, then the one with the chest. Add one there with its board, and `tests/puzzle.test.ts` checks its shape and its spot. Leafy trees hide anything up to about 9 tiles behind them, so look at the spot too. A chest with a `lock` in its state stays shut until something calls `openChest`, and `recipe` is what it teaches.

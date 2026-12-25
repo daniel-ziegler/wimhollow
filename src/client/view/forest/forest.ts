@@ -10,6 +10,7 @@ import type { LandView, Look } from '../land';
 import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, type Bed, type Solid } from './plants';
 import { HollowThings } from './hollow-things';
+import { Ripples } from './ripples';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
 import { STYLE, usualSettings, type ForestSettings } from './style';
 
@@ -54,6 +55,7 @@ export class ForestView implements LandView {
   /** Where the Mushroom Hollow is, one point for each tile. */
   private readonly place: THREE.DataTexture;
   private readonly hollow: HollowThings | null;
+  private readonly ripples: Ripples;
   /** How far the treetops are open around you, from 0 to 1, and whether they are opening. */
   private open = 0;
   private hidden = false;
@@ -81,6 +83,7 @@ export class ForestView implements LandView {
     this.place.needsUpdate = true;
     this.hollow = hollow ? new HollowThings(land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
+    this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
     ({ shapes: this.shapes, crowns: this.crowns } = growShapes(this.sun, this.away));
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
@@ -170,12 +173,18 @@ export class ForestView implements LandView {
     for (const chunk of this.chunks.values()) if (JSON.stringify(this.placedIn(chunk.cx, chunk.cz)) !== chunk.placed) this.plant(chunk);
   }
 
+  /** Where the ground is bare: what people cleared, and what the land wears bare by itself. */
+  private bareness(cx: number, cz: number, cleared: Uint8Array) {
+    const made = clearing(cx, cz, cleared), { bare } = this.wild;
+    return bare ? (x: number, z: number) => Math.max(made(x, z), bare(x, z)) : made;
+  }
+
   private plant(chunk: Chunk) {
     const placed = this.placedIn(chunk.cx, chunk.cz), solids = [...placed];
     chunk.placed = JSON.stringify(placed);
     for (let b = chunk.cz - 1; b <= chunk.cz + 1; b++) for (let a = chunk.cx - 1; a <= chunk.cx + 1; a++)
       for (const s of this.wild.scenery(a, b)) if (isTree(s) || this.isStanding(a, b, s)) solids.push(...solidsUnder(s));
-    chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, clearing(chunk.cx, chunk.cz, chunk.cleared), solids);
+    chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids);
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
     shape.setAttribute('aPlant', new THREE.InstancedBufferAttribute(chunk.bed.data, NUMBERS));
@@ -201,7 +210,7 @@ export class ForestView implements LandView {
       const tall = (s.kind === 'oak' ? CROWN : 0.45) * s.size, r = (s.kind === 'oak' ? 2.35 : s.kind === 'bush' ? 0.95 : 0.6) * s.size;
       near.push({ x: s.x - (this.sun.x / this.sun.y) * tall, z: s.z - (this.sun.z / this.sun.y) * tall, r });
     }
-    const bareness = clearing(cx, cz, clearedAround(cx, cz, this.isCleared));
+    const bareness = this.bareness(cx, cz, clearedAround(cx, cz, this.isCleared));
     const wide = this.around * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS;
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
@@ -229,6 +238,8 @@ export class ForestView implements LandView {
     v.uShade.value.fromArray(STYLE.shade).lerp(v.uSun.value, 1 - this.settings.shade).clampScalar(0, 2);
     if (me) v.uMe.value.set(me.x, 0, me.z);
     v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p) spot.set(p.x, p.z); else spot.set(1e6, 1e6); });
+
+    this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
 
     const { x, z } = look.focus;
     this.hollow?.frame(look);

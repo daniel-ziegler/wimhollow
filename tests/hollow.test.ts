@@ -36,10 +36,21 @@ describe('the Mushroom Hollow', () => {
     let sum = 0;
     for (const s of map.scenery) sum = (Math.imul(sum, 31) + s.id * 7 + Math.round(s.x * 1000) + Math.round(s.z * 1000) * 3 + s.kind.length + Math.round(s.radius * 1000)) | 0;
     for (const t of map.tiles) sum = (Math.imul(sum, 31) + t.charCodeAt(0)) | 0;
-    expect(sum).toBe(-2122338426);
+    expect(sum).toBe(1886184777);
   });
   it('can be walked to from the start, and through under both arches', () => {
     for (const { x, z } of [PLACES.boss, PLACES.cairns, PLACES.chest, spotAt(0.3, 3.8), spotAt(-11, 6.4), spotAt(0, 18)]) expect(canReach(x, z)).toBe(true);
+  });
+  it('lets people wade a little way into a pool, slower, and out again', () => {
+    const { x, z } = spotAt(-8.6, 3), to = spotAt(-8.6, -2), far = Math.hypot(to.x - x, to.z - z), body = { x, z, facing: 0 }, dx = (to.x - x) / far, dz = (to.z - z) / far;
+    const steps: number[] = [];
+    for (let i = 0; i < 60; i++) { const before = { ...body }; land.walk(body, { dx, dz }); steps.push(Math.hypot(body.x - before.x, body.z - before.z)); }
+    expect(land.wading(body.x, body.z)).toBeGreaterThan(0.6);
+    expect(land.wading(body.x, body.z)).toBeLessThan(1);
+    expect(land.isFree(body.x, body.z)).toBe(false); // nothing can be put there
+    expect(steps.find(s => s > 0 && s < steps[0]! * 0.7)).toBeDefined();
+    for (let i = 0; i < 40; i++) land.walk(body, { dx: -dx, dz: -dz });
+    expect(land.wading(body.x, body.z)).toBe(0);
   });
   it('is blocked by the vine where it lies on the ground', () => expect(land.isFree(spotAt(4.4, 3.8).x, spotAt(4.4, 3.8).z)).toBe(false));
   it('keeps the open places open', () => {

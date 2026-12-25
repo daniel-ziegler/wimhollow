@@ -41,13 +41,13 @@ function pools(x: number, z: number) {
 /** Where the middle of the vine runs, and how high. It has a tall arch, a low one to duck under, and a loop. */
 export const VINE: readonly (readonly [right: number, up: number, high: number])[] = [
   [-21.5, 10, -0.6], [-20, 9.2, 0.35], [-17, 8.4, 0.5], [-14.6, 7.4, 1.7], [-12.4, 6.6, 3.3], [-9.8, 6.1, 3.6], [-7.9, 5.2, 2.2], [-6.7, 4.4, 0.55], [-5.2, 3.6, 0.35], [-3.8, 4, 0.5], [-2.7, 4.3, 0.8],
-  [-1.4, 4, 1.7], [0.3, 3.7, 1.85], [1.8, 4, 1.7], [3, 4.3, 0.7], [4.4, 3.8, 0.35], [6, 3.1, 0.8], [8, 2.8, 2], [8.6, 2.7, 3.7], [7.1, 2.9, 4.9], [5.4, 3.3, 4], [5.8, 3.9, 2.4], [8, 3.8, 1.35],
+  [-1.6, 4, 2], [0.3, 3.7, 2.2], [2, 4, 2], [3.1, 4.3, 0.7], [4.4, 3.8, 0.35], [6, 3.1, 0.8], [8, 2.8, 2], [8.6, 2.7, 3.7], [7.1, 2.9, 4.9], [5.4, 3.3, 4], [5.8, 3.9, 2.4], [8, 3.8, 1.35],
   [10, 2.5, 0.5], [11.6, 0.9, 0.35], [13, -0.6, 0.6], [15.2, -1.4, 0.9], [17.4, -2.6, 0.4], [20, -4, 0.35], [21.6, -5, -0.6],
 ];
 /** A thin shoot that leaves the vine and curls up by itself. */
 export const SHOOT: typeof VINE = [[-5.6, 3.9, 0.3], [-5.3, 2.7, 0.2], [-4.6, 1.5, 0.22], [-3.4, 0.9, 0.35], [-2.2, 1.1, 0.9], [-1.9, 1.3, 1.6], [-2.5, 1.4, 1.95], [-2.9, 1.3, 1.6], [-2.6, 1.3, 1.35]];
 export const VINE_WIDE = 0.45;
-const HEADROOM = 1.1; // an arch lower than this can't be walked under
+export const HEADROOM = 1.1; // an arch lower than this can't be walked under
 
 /** A smooth curve through all the points, at 0 to 1 along it. */
 export function along(points: typeof VINE, t: number): [x: number, y: number, z: number] {
@@ -58,8 +58,16 @@ export function along(points: typeof VINE, t: number): [x: number, y: number, z:
   return [x, mix(2), z];
 }
 
-/** The arch that people have to duck under, which runs from side to side as you see it. */
-const LOW_ARCH = { ...spotAt(0.3, 3.8), wide: 3.4 };
+/** The arch that people have to duck under, which runs from side to side as you see it, and the one they walk under upright. */
+const LOW_ARCH = { ...spotAt(0.3, 3.8), wide: 3.4 }, TALL_ARCH = { ...spotAt(-11.2, 6.3), wide: 5 };
+/** The ground under both arches is worn bare, which shows that people can go through. */
+function worn(x: number, z: number): number {
+  const ragged = (noise(x * 1.3, z * 1.3, 931) - 0.5) * 0.5;
+  return Math.min(1, Math.max(0, ...[LOW_ARCH, TALL_ARCH].map(a => {
+    const dx = x - a.x, dz = z - a.z;
+    return 1.5 - length((dx * COS - dz * SIN) / (a.wide * 0.42), (dx * SIN + dz * COS) / 2.5) + ragged;
+  })));
+}
 /** From 0 to 1: how far someone here has to duck. Only for looks. */
 export function ducking(x: number, z: number): number {
   const dx = x - LOW_ARCH.x, dz = z - LOW_ARCH.z, right = Math.abs(dx * COS - dz * SIN), up = Math.abs(dx * SIN + dz * COS);
@@ -157,7 +165,7 @@ export function withHollow(forest: WorldMap): WorldMap {
   const byChunk = new Map<number, Scenery[]>(), key = (cx: number, cz: number) => cz * 1000 + cx;
   for (const s of inside) { const k = key(Math.floor(s.x / CHUNK), Math.floor(s.z / CHUNK)), list = byChunk.get(k); if (list) list.push(s); else byChunk.set(k, [s]); }
   const wild: Wild = {
-    path: old.path, hollow: hollowness,
+    path: old.path, hollow: hollowness, bare: worn,
     shore: (x, z) => (hollowness(x, z) > 0 ? pools(x, z) : old.shore(x, z)),
     woods: (x, z) => { const h = hollowness(x, z); return h > 0 ? old.woods(x, z) * (1 - h) + 0.8 * h : old.woods(x, z); },
     scenery: (cx, cz) => [...old.scenery(cx, cz).filter(s => hollowness(s.x, s.z) < 0.3 && (s.kind !== 'oak' || hollowness(s.x - SIN * GREEN_TOP, s.z - COS * GREEN_TOP) < 0.3)), ...(byChunk.get(key(cx, cz)) ?? [])],

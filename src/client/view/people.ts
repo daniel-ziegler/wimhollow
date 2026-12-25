@@ -11,6 +11,7 @@ type Part = (typeof PARTS)[number];
 const JOINTS: Record<Part, [number, number, number]> = { left: [-3.2, 0, 0], right: [3.2, 0, 0], body: [0, 0, 0], tail: [2.4, 25.5, -4.6], armL: [-7, 21, 1.5], armR: [7, 21, 1.5], head: [0, 34, 0] };
 const REST = { up: 0, out: 0 };
 const SIZE = 0.03; // makes the explorer 1.26 tall
+const DEEP = 0.24; // how far the water comes up at its deepest
 
 interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** How far they duck, from 0 to 1. */ duck: number }
 
@@ -63,6 +64,8 @@ export class PeopleView {
 
   /** Whether this land has the low arch that people duck under. */
   hollow = false;
+  /** How deep someone stands in water here, from 0 to 1. */
+  wading: (x: number, z: number) => number = () => 0;
 
   constructor(private readonly labels: HTMLElement) {}
 
@@ -97,7 +100,7 @@ export class PeopleView {
       let figure = this.figures.get(person.id);
       if (!figure) this.figures.set(person.id, figure = this.create(person));
       const { x, z, facing } = person.shown;
-      figure.group.position.set(x, 0, z);
+      figure.group.position.set(x, -DEEP * this.wading(x, z), z);
       const { turn = facing, lie = 0 } = person.pose ?? {};
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);

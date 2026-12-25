@@ -1,9 +1,9 @@
 // What stands in the Mushroom Hollow besides its trees: spotted mushrooms, strange plants, the giant vine and fireflies.
 // They are solid shapes with ink lines, so the world's light and shadows fall on them as on everything else.
 import * as THREE from 'three';
-import { ODD, SHOOT, spotAt, VINE, VINE_WIDE, along } from '../../../rules/hollow';
+import { HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along } from '../../../rules/hollow';
 import { seeded, type Scenery } from '../../../rules/map';
-import { Batch } from '../ink';
+import { Batch, underneath } from '../ink';
 import type { Look } from '../land';
 import { bare, boulder, join, part } from '../shapes';
 
@@ -205,6 +205,23 @@ function vine(from: { x: number; z: number }, points: typeof VINE, wide: number,
   return s.batches();
 }
 
+/** The shadow straight under the parts of the vine that people can walk below. It shows how high the vine is there. */
+function shadeUnder() {
+  const at: number[] = [], index: number[] = [], STEPS = 260;
+  for (let i = 0; i <= STEPS; i++) {
+    const [x, y, z] = along(VINE, i / STEPS), [a, , b] = along(VINE, (i - 0.5) / STEPS), [c, , d] = along(VINE, (i + 0.5) / STEPS), long = Math.hypot(c - a, d - b) || 1;
+    // Thins out to nothing where the vine comes down.
+    const wide = VINE_WIDE * 1.05 * Math.min(1, Math.max(0, (y - VINE_WIDE - HEADROOM + 0.5) / 0.6)) * (1 + 0.12 * Math.sin(i * 0.9) + 0.08 * Math.sin(i * 2.3));
+    for (const side of [-1, 1]) at.push(x - ((d - b) / long) * wide * side, 0, z + ((c - a) / long) * wide * side);
+    if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setIndex(index);
+  const mesh = new THREE.Mesh(shape, underneath);
+  mesh.frustumCulled = false; mesh.renderOrder = -0.5; // on the grass, and before everything solid
+  return mesh;
+}
+
 // ---- fireflies ----
 /** Loose groups: middle, how many, and how far apart. */
 const SWARMS: readonly (readonly [right: number, up: number, count: number, spread: number])[] = [[-8.6, -2, 7, 2.6], [0.4, 4.4, 5, 1.7], [9.6, -1.6, 4, 1.8], [-8, 13, 5, 2.4], [6.5, 12, 5, 2.4], [-3, -14.5, 5, 4], [14.5, 5.5, 3, 1.4], [-13, -11, 3, 1.8]];
@@ -235,30 +252,72 @@ function lights(right: THREE.Vector3, up: THREE.Vector3) {
   return { mesh, time };
 }
 
+// ---- brushing past ----
+const TOUCH = 0.7; // tiles from its solid middle where a plant feels someone
+const SPRING = 70, SLOWS = 5; // how fast it swings, and how soon that dies down
+/** One plant or mushroom that leans away from people and swings back. */
+interface Swaying { x: number; z: number; reach: number; most: number; base: THREE.Matrix4; leanX: number; leanZ: number; speedX: number; speedZ: number; still: boolean }
+const swaying = (s: Scenery, base: THREE.Matrix4): Swaying => {
+  const big = s.kind === 'mushroom' && s.size > 0.9;
+  return { x: s.x, z: s.z, reach: Math.max(s.radius + TOUCH, big ? s.size * 0.75 : 0), most: big ? 0.13 : s.kind === 'mushroom' ? 0.34 : 0.24, base, leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
+};
+/** Moves one on by a moment. Returns whether it has to be drawn in a new place. */
+function sway(s: Swaying, people: Look['people'], elapsed: number): boolean {
+  let toX = 0, toZ = 0;
+  for (const p of people) {
+    const dx = s.x - p.x, dz = s.z - p.z, far = Math.hypot(dx, dz);
+    if (far > s.reach || far < 0.01) continue;
+    const push = s.most * Math.min(1, (s.reach - far) / 0.45) / far;
+    toX += dx * push; toZ += dz * push;
+  }
+  if (s.still && !toX && !toZ) return false;
+  // In short steps, so that a slow picture can't make it swing wildly.
+  for (let left = Math.min(elapsed, 0.1); left > 0; left -= 0.016) {
+    const t = Math.min(left, 0.016);
+    s.speedX += ((toX - s.leanX) * SPRING - s.speedX * SLOWS) * t; s.speedZ += ((toZ - s.leanZ) * SPRING - s.speedZ * SLOWS) * t;
+    s.leanX += s.speedX * t; s.leanZ += s.speedZ * t;
+  }
+  s.still = !toX && !toZ && Math.hypot(s.leanX, s.leanZ) < 0.002 && Math.hypot(s.speedX, s.speedZ) < 0.01;
+  if (s.still) s.leanX = s.leanZ = s.speedX = s.speedZ = 0;
+  return true;
+}
+const axis = new THREE.Vector3(), lean = new THREE.Matrix4(), spot = new THREE.Vector3();
+/** Its place, tipped over at the foot. A quick swing also squeezes it a little. */
+function leaning(s: Swaying, out: THREE.Matrix4) {
+  const far = Math.hypot(s.leanX, s.leanZ), squeeze = 1 - Math.min(0.07, Math.hypot(s.speedX, s.speedZ) * 0.035);
+  out.copy(s.base);
+  if (far < 1e-5) return;
+  spot.setFromMatrixPosition(s.base);
+  out.setPosition(0, 0, 0).premultiply(lean.makeRotationAxis(axis.set(s.leanZ / far, 0, -s.leanX / far), far)).premultiply(lean.makeScale(2 - squeeze, squeeze, 2 - squeeze)).setPosition(spot);
+}
+
 const NEAR = 24; // tiles around the picture where these are made ready
 
 /** Everything here, each made when you first come near it, one for each picture drawn so that walking stays smooth. */
 export class HollowThings {
   readonly group = new THREE.Group();
-  private readonly kinds: { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; make: () => Batch[]; batches: Batch[] | null }[] = [];
+  private readonly kinds: { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; swaying: Swaying[]; make: () => Batch[]; batches: Batch[] | null }[] = [];
   private readonly glow;
+  private readonly under;
 
   constructor(scenery: readonly Scenery[], { right, up }: { right: THREE.Vector3; up: THREE.Vector3 }) {
     const kind = (items: readonly Scenery[], make: () => Batch[]) => {
-      if (items.length) this.kinds.push({ at: items.map(s => ({ x: s.x, z: s.z, r: 4 })), places: items.map(s => place([s.x, 0, s.z], [0, s.kind === 'mushroom' ? (s.id * 2.4) % 6.283 : 0, 0], s.size)), make, batches: null });
+      const places = items.map(s => place([s.x, 0, s.z], [0, s.kind === 'mushroom' ? (s.id * 2.4) % 6.283 : 0, 0], s.size));
+      if (items.length) this.kinds.push({ at: items.map(s => ({ x: s.x, z: s.z, r: 4 })), places, swaying: items.map((s, i) => swaying(s, places[i]!.clone())), make, batches: null });
     };
     for (const [look, tall, big] of [[0, 1.75, true], [1, 1.5, false], [2, 1.2, false], [3, 0.95, false]] as const) kind(scenery.filter(s => s.kind === 'mushroom' && s.look === look), () => mushroom(look, tall, big));
     ODD.forEach((name, look) => kind(scenery.filter(s => s.kind === 'odd' && s.look === look), strange[name]));
     for (const [points, wide, taper, detail] of [[VINE, VINE_WIDE, [1.2, 0.75], 3.4], [SHOOT, 0.22, [1.1, 0.45], 6]] as const) {
       // In a sunny spot, because the light on all of it is that of the place it stands.
       const from = spotAt(0.3, 3.8);
-      this.kinds.push({ at: points.map(p => ({ ...spotAt(p[0], p[1]), r: 6 })), places: [place([from.x, 0, from.z])], make: () => vine(from, points, wide, taper, detail), batches: null });
+      this.kinds.push({ at: points.map(p => ({ ...spotAt(p[0], p[1]), r: 6 })), places: [place([from.x, 0, from.z])], swaying: [], make: () => vine(from, points, wide, taper, detail), batches: null });
     }
     this.glow = lights(right, up);
-    this.group.add(this.glow.mesh);
+    this.under = shadeUnder();
+    this.group.add(this.glow.mesh, this.under);
   }
 
-  frame({ focus, wide, tall, seconds }: Look) {
+  frame({ focus, wide, tall, seconds, people, elapsed }: Look) {
     this.glow.time.value = seconds % 1000;
     let made = false;
     for (const kind of this.kinds) {
@@ -269,8 +328,12 @@ export class HollowThings {
         for (const b of kind.batches) { b.place(kind.places); this.group.add(b.group); }
       }
       for (const b of kind.batches ?? []) b.group.visible = far < reach;
+      if (!kind.batches || far >= reach) continue;
+      let moved = false;
+      kind.swaying.forEach((s, i) => { if (sway(s, people, elapsed)) { leaning(s, kind.places[i]!); moved = true; } });
+      if (moved) for (const b of kind.batches) b.place(kind.places);
     }
   }
 
-  dispose() { this.group.clear(); this.glow.mesh.geometry.dispose(); this.glow.mesh.material.dispose(); }
+  dispose() { this.group.clear(); this.under.geometry.dispose(); this.glow.mesh.geometry.dispose(); this.glow.mesh.material.dispose(); }
 }
