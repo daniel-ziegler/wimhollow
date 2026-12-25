@@ -60,11 +60,11 @@ describe('bags and recipes', () => {
   it('opens a save from before the wand took the place of the lantern, and keeps the rest of it', () => {
     db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'ember_lantern', 2), ('ada', 'branch', 3)");
     db.run("INSERT INTO adventure_recipes (recipe) VALUES ('ember_lantern'), ('thorn_sword')");
-    db.run("INSERT INTO adventure_things (id, kind, x, z, state) VALUES (90, 'ember_lantern', 20.5, 20.5, '{\"lit\":true}')");
+    db.run("INSERT INTO adventure_things (id, kind, x, z, state) VALUES (9000, 'ember_lantern', 20.5, 20.5, '{\"lit\":true}')");
     start();
     const { bag, recipes, things } = join('Ada').last('welcome')!.adventure!;
     expect([bag, recipes]).toEqual([{ branch: 3 }, ['thorn_sword']]);
-    expect(things.find(t => t.id === 90)).toMatchObject({ kind: 'ember_lantern', state: { lit: true } });
+    expect(things.find(t => t.id === 9000)).toMatchObject({ kind: 'ember_lantern', state: { lit: true } });
   });
   it('takes everything or nothing', () => {
     let result: unknown[] = [];
@@ -112,15 +112,15 @@ describe('things and Use', () => {
     const { thing } = ada.last('thing')!;
     expect(thing).toMatchObject({ kind: 'chest', state: { open: false } });
     sqlite.prepare("UPDATE adventure_things SET state = '{}' WHERE id = ?").run(thing.id);
-    sqlite.prepare("INSERT INTO adventure_things VALUES (90, 'from_the_future', 1, 1, '{}')").run();
+    sqlite.prepare("INSERT INTO adventure_things VALUES (9000, 'from_the_future', 1, 1, '{}')").run();
     start();
     const ben = join('Ada'), { things } = ben.last('welcome')!.adventure!;
     expect(things.find(t => t.id === thing.id)).toEqual(thing);
-    expect(things.some(t => t.id === 90)).toBe(false);
+    expect(things.some(t => t.id === 9000)).toBe(false);
     ben.ask({ put: 'floor' });
     ben.ask({ remove: true });
     expect(ben.last('thingGone')).toBeDefined();
-    expect(sqlite.prepare('SELECT count(*) AS n FROM adventure_things WHERE id = 90').get()).toEqual({ n: 1 });
+    expect(sqlite.prepare('SELECT count(*) AS n FROM adventure_things WHERE id = 9000').get()).toEqual({ n: 1 });
   });
   it('lets solid things stop people, and open doors let them through', () => {
     const map = { size: 20, scenery: [], spawn: { x: 10, z: 10 }, tiles: Array(400).fill('grass') }, land = new Land(map);
