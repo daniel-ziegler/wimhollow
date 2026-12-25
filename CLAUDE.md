@@ -94,7 +94,7 @@ The project's prototype plan says what each step does, and the task board says w
 | Cairns | | `learn('thorn_sword')` |
 | Chests | The solved puzzle, or `chest_key` for the one in the Hollow, and the spot in `DEFENDED` where the key falls | `learn('workbench')` and `learn('builders_wand')`, so the first chest brings everyone their workbench. The one in the Hollow has `thorn_sword`, which the cairns may have taught already |
 | Gathering | | `gem_seed`, `branch`, `stone`, `glowcap` |
-| Plants | `gem_seed` | `glow_gem` |
+| Plants | `gem_seed` | `glow_gem`, which players see as "Gem fruit" |
 | Combat | | `thistle_tuft`, and imps for the attack |
 | Workbench | The recipe `workbench`, then a known recipe and what it `needs` | One `workbench` for each person, once (`firstBench` in `crafting.ts`), then `builders_wand`, `thorn_sword` |
 | Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |

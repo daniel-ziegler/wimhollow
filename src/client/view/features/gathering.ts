@@ -1,5 +1,5 @@
 // Items lying in the world. They use the item shapes in view/items.ts.
-// Bright ones float a little and sparkle, so that you notice them. A taken one hops to whoever stands closest.
+// Bright ones float a little and sparkle, so that you notice them. Seeds sparkle too, because they are small and brown. A taken one hops to whoever stands closest.
 import * as THREE from 'three';
 import { isItemId, type ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
@@ -60,7 +60,7 @@ function live(game: Game): Scene {
         }
         const wave = bright ? Math.sin(now / 520 + id) : 0;
         places.push(place(x, bright ? 0.07 + wave * 0.045 : 0, z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * pop(t / GROW_MS)));
-        if (!bright || t < GROW_MS) continue;
+        if (!(bright || state.item === 'gem_seed') || t < GROW_MS) continue;
         for (let i = 0; i < SPARKLES; i++) {
           const clock = now / SPARKLE_MS + i / SPARKLES + id * 0.37, round = Math.floor(clock), k = clock - round, a = (round * 2.4 + i * 2.1 + id) % 6.283;
           shining.push(place(x + Math.sin(a) * 0.36 * size, 0.2 + k * 0.62 * size, z + Math.cos(a) * 0.36 * size, now / 900, Math.sin(k * Math.PI) * 0.95));

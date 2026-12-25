@@ -1,4 +1,4 @@
-// Planting gem seeds, waiting, and picking the gems.
+// Planting gem seeds, waiting, and picking the gem fruit.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
@@ -49,7 +49,7 @@ function joinOnLawn(name: string, x = LAWN.x + 0.8, z = LAWN.z) {
 }
 const plant = (x: number, z: number) => ({ t: 'useItem', item: 'gem_seed', x, z }) as const;
 
-it('a seed grows in three stages over 2 minutes, for everyone, and gives 3 glow gems once', () => {
+it('a seed grows in three stages over 2 minutes, for everyone, and gives 3 gem fruits once', () => {
   const ada = joinOnLawn('Ada'), ben = join('Ben');
   ada.seeds(2);
   ada.say(plant(LAWN.x, LAWN.z));

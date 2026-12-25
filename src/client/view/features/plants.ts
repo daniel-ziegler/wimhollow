@@ -1,4 +1,4 @@
-// A gem plant in each stage: the buried seed, a sprout, three buds, and three golden flowers that each hold a gem.
+// A gem plant in each stage: the buried seed, a sprout, three buds, and three golden flowers that each hold a gem fruit.
 import * as THREE from 'three';
 import type { Game } from '../../game';
 import { gemSeed, roseGem, shell } from '../gem';
@@ -10,7 +10,7 @@ import type { FeatureView, Scene } from './scene';
 
 const { woods, teals, golds } = COLORS;
 type Three = readonly [number, number, number];
-type Shape = { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry };
+type Shape = { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry };
 const STEM = 0x3a8d92, DARK = 0x256a78;
 
 const stem = (points: Three[], thick: number, steps = 12) =>
@@ -27,16 +27,13 @@ const soil = (wide: number, seed: number) => [
 const leaves = (count: number, long: number, wide: number, y: number, turn: number, lean: number, colors: readonly number[]) =>
   Array.from({ length: count }, (_, i) => part(put(leaf(long * (i % 2 ? 0.9 : 1), wide, 0.42).rotateX(lean), [0, y, 0], [0, turn + (i * 6.2832) / count, 0]), colors[i % colors.length]!));
 
-const planted = (): Shape => {
-  const seed = gemSeed(1, [0, -0.15, 0], [0.1, 0, -0.08], 0.3);
-  return { solid: join([...soil(0.33, 3), seed.solid]), glow: seed.glow };
-};
+const planted = (): Shape => ({ solid: join([...soil(0.33, 3), gemSeed(1, [0, -0.07, 0], [0.1, 0, -0.12])]) });
 const sprout = (): Shape => {
   const seed = planted(), curl: Three[] = Array.from({ length: 9 }, (_, i) => { const a = Math.PI - i * 0.75, r = 0.062 * (1 - i * 0.07); return [0.072 + Math.cos(a) * r, 0.56 + Math.sin(a) * r, 0]; });
   return {
     solid: join([seed.solid, stem([[0.02, 0.21, 0.02], [-0.02, 0.32, 0.02], [0.01, 0.44, 0], ...curl], 0.021, 26),
       part(put(leaf(0.31, 0.21, 0.5).rotateX(1.0), [-0.005, 0.38, 0.01], [0, -1.15, 0]), teals[3]), part(put(leaf(0.28, 0.19, 0.5).rotateX(1.0), [0.005, 0.4, 0.01], [0, 1.2, 0]), teals[2])]),
-    glow: join([seed.glow, roseGem(0.12, [0.09, 0.53, 0.012])]),
+    glow: roseGem(0.12, [0.09, 0.53, 0.012]),
   };
 };
 
@@ -88,7 +85,7 @@ function live(game: Game): Scene {
   let seen = new Map<number, Seen>(), leaving: (Seen & { id: number })[] = [], arrived = true;
   group.add(stars.group);
   const batchesOf = (stage: number) => {
-    if (!stages[stage]) { const { solid, glow } = STAGES[stage]!(); stages[stage] = [new Batch(solid), new Batch(glow, true)]; group.add(...stages[stage].map(b => b.group)); }
+    if (!stages[stage]) { const { solid, glow } = STAGES[stage]!(); stages[stage] = [new Batch(solid), ...(glow ? [new Batch(glow, true)] : [])]; group.add(...stages[stage].map(b => b.group)); }
     return stages[stage];
   };
   const place = (id: number, { x, z }: Seen, size: number) =>
