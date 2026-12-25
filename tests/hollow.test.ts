@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FAR, glowcapSpots, HOLLOW_FIRST, hollowness as anyHollowness, NEAR, placesIn, spotAt as anySpot } from '../src/rules/hollow';
 import { Land } from '../src/rules/land';
 import { LANDS } from '../src/rules/lands';
+import { BEYOND_FIRST, FAMILIES_BEYOND } from '../src/rules/hollow-beyond';
 import { TO_HOLLOW } from '../src/rules/trail';
 
 const map = LANDS['forest-2'](), old = LANDS['forest-1'](), land = new Land(map);
@@ -119,5 +120,37 @@ describe('the path to the Hollow', () => {
     for (const s of after.scenery) sum = (Math.imul(sum, 31) + s.id) | 0;
     for (const t of after.tiles) sum = (Math.imul(sum, 31) + t.charCodeAt(0)) | 0;
     expect(sum).toBe(-1149125052);
+  });
+});
+
+describe('the bigger Hollow', () => {
+  const before = LANDS['forest-5'](), after = LANDS['forest-6'](), there = new Land(after), places = placesIn(FAR);
+  const tileOf = (land: typeof after, x: number, z: number) => land.tiles[z * land.size + x];
+  it('leaves the first part and the forest around it as they were', () => {
+    const known = new Map(before.scenery.map(s => [s.id, s])), now = new Map(after.scenery.map(s => [s.id, s]));
+    expect(now.size).toBe(after.scenery.length);
+    for (const s of after.scenery) if (s.x < before.size && s.z < before.size && s.id < BEYOND_FIRST) expect(s).toEqual(known.get(s.id));
+    for (const s of before.scenery) if (s.id >= HOLLOW_FIRST) expect(now.get(s.id)).toEqual(s);
+    for (let z = 0; z < before.size; z++) for (let x = 0; x < before.size; x++) if (after.wild!.hollow!(x + 0.5, z + 0.5) === 0 || anyHollowness(FAR, x + 0.5, z + 0.5) > 0) expect(tileOf(after, x, z)).toBe(tileOf(before, x, z));
+    expect(after).toMatchObject({ spawn: before.spawn, keyChest: before.keyChest, boss: before.boss });
+    expect(after.wild!.hollowAt).toEqual(before.wild!.hollowAt);
+  });
+  it('is about four times as big, just as far from the start, and clear of the mist', () => {
+    const area = (land: typeof after) => { let tiles = 0, near = 999, edge = 999; for (let z = 0; z < land.size; z++) for (let x = 0; x < land.size; x++) if (land.wild!.hollow!(x + 0.5, z + 0.5) > 0.5) { tiles++; near = Math.min(near, Math.hypot(x - land.spawn.x, z - land.spawn.z)); edge = Math.min(edge, land.size - x, land.size - z); } return { tiles, near, edge }; };
+    const was = area(before), is = area(after);
+    expect(is.tiles / was.tiles).toBeGreaterThan(3.5); expect(is.tiles / was.tiles).toBeLessThan(4.5);
+    expect(is.near).toBeGreaterThan(was.near - 4);
+    expect(is.edge).toBeGreaterThan(14);
+  });
+  it('can be walked everywhere, with glowcaps in the new part', () => {
+    const canReach = reached(there), middle = after.wild!.hollowBeyond!;
+    for (const { x, z } of [places.boss, places.cairns, places.chest, middle, anySpot(middle, 1.5, -11.1), anySpot(middle, 18, -7.4), anySpot(middle, -22, -22), anySpot(middle, 30, -14)]) expect(canReach(x, z)).toBe(true);
+    expect(glowcapSpots(middle, (x, z) => there.isFree(x, z, 0.35), FAMILIES_BEYOND).length).toBeGreaterThan(8);
+  });
+  it('never changes, because saved worlds will stand on it', () => {
+    let sum = 0;
+    for (const s of after.scenery) sum = (Math.imul(sum, 31) + s.id * 7 + Math.round(s.x * 1000) + Math.round(s.z * 1000) * 3) | 0;
+    for (const t of after.tiles) sum = (Math.imul(sum, 31) + t.charCodeAt(0)) | 0;
+    expect(sum).toBe(894686335);
   });
 });

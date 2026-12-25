@@ -1,6 +1,7 @@
 // Items lying in the world that come back after a while: gem seeds, branches, stones, glowcaps.
 import type { Adventure } from '../adventure';
 import { glowcapSpots } from '../hollow';
+import { FAMILIES_BEYOND } from '../hollow-beyond';
 import { isItemId, type ItemId } from '../items';
 import { tileAt, type Scenery } from '../map';
 import { keyTaken } from './chest';
@@ -18,7 +19,10 @@ const LOW: readonly string[] = ['branch', 'stone', 'glowcap'] satisfies ItemId[]
 /** Where each item lies in a new world. An older world gets the items that it never had. */
 const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
   gem_seed: seedSpots, branch: a => branchSpots(a.land, keepOut(a)), stone: a => stoneSpots(a.land, keepOut(a)),
-  glowcap: ({ land }) => (land.map.wild?.hollowAt ? glowcapSpots(land.map.wild.hollowAt, (x, z) => land.isFree(x, z, 0.35)) : []),
+  glowcap: ({ land }) => {
+    const { hollowAt, hollowBeyond } = land.map.wild ?? {}, isFree = (x: number, z: number) => land.isFree(x, z, 0.35);
+    return [...(hollowAt ? glowcapSpots(hollowAt, isFree) : []), ...(hollowBeyond ? glowcapSpots(hollowBeyond, isFree, FAMILIES_BEYOND) : [])];
+  },
 };
 
 /** Whether a treetop or bush stands between a spot and the camera, which looks at the land turned by 42 degrees. */
