@@ -1,6 +1,7 @@
 // The shape of every item, for when it lies in the world. They follow the official art style: chunky, a few big forms, clear facets on gems.
 import * as THREE from 'three';
 import type { ItemId } from '../../rules/items';
+import { workbench } from './features/crafting';
 import { gemSeed, roseGem } from './gem';
 import { COLORS } from './palette';
 import { bare, block, boulder, join, leaf, part, put } from './shapes';
@@ -80,6 +81,8 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
   }),
   thorn_sword: () => ({ solid: thornSword() }),
   leather_boots: () => ({ solid: leatherBoots() }),
+  // The one that stands in the world, small enough to carry.
+  workbench: () => { const { solid, glow } = workbench(); return { solid: solid.scale(0.4, 0.4, 0.4), glow: glow.scale(0.4, 0.4, 0.4) }; },
 };
 
 /** How an item is held. at: the point of it that is in the middle of the fist. turn: its own turn there, for one that lies on its side in the world. */

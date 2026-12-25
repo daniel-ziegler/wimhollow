@@ -106,7 +106,7 @@ export const cairns: StartScreen = app => {
     },
     frame(now) {
       const { x, z } = app.game.position, cairns = thing(), far = cairns ? Math.hypot(x - cairns.x, z - cairns.z) : Infinity;
-      if (stacking.solved && !wasSolved) leaveAt = now + LINGER_MS;
+      if (stacking.solved && !wasSolved) { leaveAt = now + LINGER_MS; if (stacking.near) app.restMouse(); }
       wasSolved = stacking.solved;
       const was = stacking.near;
       stacking.near = app.game.me !== undefined && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);

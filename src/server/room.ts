@@ -128,7 +128,11 @@ export class Room {
   private act(guest: Guest, player: Player, message: Exclude<ClientMessage, { t: 'hello' }>) {
     switch (message.t) {
       case 'walk':
-        this.world.receive(player, message.seq, message.moves);
+        this.world.receive(player, message.seq, message.moves, message.face);
+        break;
+      case 'face':
+        this.world.look(player, message.face);
+        guest.unsaved = true;
         break;
       case 'place': {
         const result = this.world.place(player, message.kind, message.x, message.z);

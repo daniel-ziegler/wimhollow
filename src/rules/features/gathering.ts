@@ -22,7 +22,7 @@ const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
 };
 
 /** Whether a treetop or bush stands between a spot and the camera, which looks at the land turned by 42 degrees. */
-function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: number) {
+export function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: number) {
   const dx = x - spotX, dz = z - spotZ, nearer = dx * 0.669 + dz * 0.743, aside = Math.abs(dx * 0.743 - dz * 0.669);
   return kind === 'oak' ? nearer > -1 && nearer < 6.5 * size && aside < 2.6 * size : nearer > 0 && nearer < 2 * size && aside < 1.3 * size;
 }
@@ -31,7 +31,7 @@ const SEEDS = 10, SEED_GAP = 1.6;
 /** The gardens, with some room around them. */
 export const KEEP_OUT = GARDENS.map(g => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 }));
 /** Also out of the brambles, and off the path between them. */
-const keepOut = ({ land }: Adventure) => [...KEEP_OUT, ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(trailFrom).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
+export const keepOut = ({ land }: Adventure) => [...KEEP_OUT, ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(trailFrom).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
 const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
 /** In a world saved before the first chest moved, the seeds still lie round its old place. */
 function seedsLeftBehind(adventure: Adventure) {

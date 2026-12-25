@@ -28,20 +28,16 @@ const hammer = () => [
   part(rod(0.024, 0.36).rotateZ(Math.PI / 2), woods[1]), part(put(block(0.1, 0.09, 0.2, 0.02), [-0.18, 0.01, 0]), stones[1]),
 ].map(g => g.rotateY(-0.9).translate(0.48, 0.735, 0.08));
 
-export const crafting = {
-  shapes: {
-    workbench: {
-      draw: () => ({
-        solid: join([
-          ...table(), ...plan(), ...hammer(),
-          part(new THREE.CylinderGeometry(0.085, 0.07, 0.03, 12), golds[0], -0.6, 0.705, -0.2), part(rod(0.045, 0.15), stones[4], -0.6, 0.79, -0.2),
-          part(put(leaf(0.16, 0.09, 0.5), [0.57, 0.69, -0.24], [1.1, 0.7, 0]), COLORS.leaves[2]),
-        ]),
-        glow: join([
-          part(put(new THREE.OctahedronGeometry(0.035, 1), [-0.6, 0.915, -0.2], [0, 0, 0], [0.9, 1.7, 0.9]), golds[2]),
-          part(put(new THREE.OctahedronGeometry(0.085), [-0.58, 0.775, 0.17], [0.3, 0.5, 0.2], [0.9, 1.15, 0.9]), pinks[2]),
-        ]),
-      }),
-    },
-  },
-} satisfies FeatureView;
+export const workbench = () => ({
+  solid: join([
+    ...table(), ...plan(), ...hammer(),
+    part(new THREE.CylinderGeometry(0.085, 0.07, 0.03, 12), golds[0], -0.6, 0.705, -0.2), part(rod(0.045, 0.15), stones[4], -0.6, 0.79, -0.2),
+    part(put(leaf(0.16, 0.09, 0.5), [0.57, 0.69, -0.24], [1.1, 0.7, 0]), COLORS.leaves[2]),
+  ]),
+  glow: join([
+    part(put(new THREE.OctahedronGeometry(0.035, 1), [-0.6, 0.915, -0.2], [0, 0, 0], [0.9, 1.7, 0.9]), golds[2]),
+    part(put(new THREE.OctahedronGeometry(0.085), [-0.58, 0.775, 0.17], [0.3, 0.5, 0.2], [0.9, 1.15, 0.9]), pinks[2]),
+  ]),
+});
+
+export const crafting = { shapes: { workbench: { draw: workbench } } } satisfies FeatureView;
