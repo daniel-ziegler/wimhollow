@@ -93,7 +93,7 @@ export class ForestView implements LandView {
     this.lateMap.needsUpdate = true;
     lateShadows(this.lateMap);
     this.moons = moonsIn(land.map);
-    this.fireflies = new Fireflies(this.right, this.up);
+    this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh);
     const place = new Uint8Array(tiles * tiles * 2), { hollow, hollowAt, hollowBeyond, stony } = this.wild;
     for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 2] = (hollow?.(x, z) ?? 0) * 255; place[i * 2 + 1] = (stony?.(x, z) ?? 0) * 255; }
