@@ -1,5 +1,5 @@
-// What people changed about wild land. Only worlds with wild land have these tables, so the family's world and its
-// save version stay as they are while this is an experiment.
+// What people changed about wild land. Only worlds with wild land have these tables, so the first valley and its
+// save version stay as they are.
 import type { Changes, Cleared } from '../rules/land';
 import { isLandName, type LandName } from '../rules/lands';
 import type { Database } from './save';

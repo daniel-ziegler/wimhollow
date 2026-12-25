@@ -124,24 +124,28 @@ describe('things and Use', () => {
   });
   it('lets solid things stop people, and open doors let them through', () => {
     const map = { size: 20, scenery: [], spawn: { x: 10, z: 10 }, tiles: Array(400).fill('grass') }, land = new Land(map);
-    const door: Thing = { id: 1, kind: 'door', x: 12.5, z: 10.5, state: { open: false } };
+    const door: Thing = { id: 1, kind: 'door', x: 12, z: 10.5, state: { turn: 1, open: false } };
     land.putThing(door);
-    for (const z of [8.5, 9.5, 11.5, 12.5]) land.putThing({ id: z * 10, kind: 'wall', x: 12.5, z, state: {} });
+    for (const z of [8.5, 9.5, 11.5, 12.5]) land.putThing({ id: z * 10, kind: 'wall', x: 12, z, state: { turn: 1 } });
     const walk = () => { const body = { x: 10.5, z: 10.5, facing: 0 }; for (let i = 0; i < 30; i++) land.walk(body, { dx: 1, dz: 0 }); return body.x; };
     expect(walk()).toBeLessThan(12);
-    expect(whyNotPlace(land, { x: 11, z: 10, facing: 0 }, 'crate', 12, 10, [])).toBe('taken');
+    expect(whyNotPlace(land, { x: 11, z: 10, facing: 0 }, 'crate', 12, 10, [])).toBeNull();
+    land.putThing({ id: 500, kind: 'wall', x: 13.5, z: 12.5, state: { turn: 0 } });
+    expect(whyNotPlace(land, { x: 11, z: 12, facing: 0 }, 'crate', 13, 12, [])).toBe('taken');
     land.putThing({ ...door, state: { open: true } });
     expect(walk()).toBeGreaterThan(14);
     land.putThing(door); land.deleteThing(1);
     expect(walk()).toBeGreaterThan(14);
   });
-  it('keeps floors, walls and doors on the grid, one of each to a tile', () => {
+  it('keeps floors on the tiles and walls and doors on their edges, one to a place', () => {
     const ada = join('Ada'), put = (kind: string) => { ada.ask({ put: kind }); };
     for (let i = 0; i < 3; i++) for (const kind of ['floor', 'wall', 'door']) put(kind);
     const built = ada.heard.filter(m => m.t === 'thing').map(m => m.thing);
     expect(built.map(t => t.kind)).toEqual(['floor', 'wall']);
-    for (const { x, z } of built) expect([x % 1, z % 1]).toEqual([0.5, 0.5]);
-    expect(built[0]).toMatchObject({ x: built[1]!.x, z: built[1]!.z });
+    const [floor, wall] = built as [Thing, Thing];
+    expect([floor.x % 1, floor.z % 1]).toEqual([0.5, 0.5]);
+    expect([wall.x % 1, wall.z % 1]).toEqual(wall.state.turn ? [0, 0.5] : [0.5, 0]);
+    expect(Math.hypot(wall.x - floor.x, wall.z - floor.z)).toBe(0.5);
     // A step to the side is still the same tile or the next one, never a bit of both.
     ada.say({ t: 'walk', seq: 1, moves: [{ dx: 1, dz: 0 }] }); steps(1);
     put('floor'); put('floor');
@@ -191,7 +195,7 @@ describe('features', () => {
     ada.ask({ give: 'branch' });
     expect(ada.last('bag')).toBeUndefined();
   });
-  it('is not in the family world, which gets no new tables and ignores its messages', () => {
+  it('is not in the first valley, which gets no new tables and ignores its messages', () => {
     expect(ADVENTURES).not.toHaveProperty('main');
     sqlite = new DatabaseSync(':memory:');
     room = new Room(LANDS['valley-1'](), new Save(db), () => now);

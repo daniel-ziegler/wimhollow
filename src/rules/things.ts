@@ -10,8 +10,11 @@ export interface ThingInfo {
   name: string;
   /** How far from its middle it stops people, in tiles, at most 1. 0 lets them walk through. */
   radius: number | ((state: ThingState) => number);
-  /** Set this to keep it on the grid, in the middle of a tile. Each tile holds one floor, and one wall or door on top. */
-  grid?: 'floor' | 'wall';
+  /**
+   * Set this to keep it on the grid. A 'floor' fills a tile. An 'edge' is a wall or door on the line between two tiles,
+   * one tile long: along x, or along z when its `turn` is 1. Its radius is half its thickness.
+   */
+  grid?: 'floor' | 'edge';
   /** What a new one starts with. Older saved things also get any field added here later. */
   state: ThingState;
   /** The word on the Use button, or null when it can't be used right now. Leave it out if it never can. */
@@ -33,9 +36,9 @@ export const THINGS = {
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
   ember_lantern: { name: 'Ember Lantern', radius: 0.3, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
-  wall: { name: 'Wall', radius: 0.5, grid: 'wall', state: { turn: 0 } },
+  wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
-  door: { name: 'Door', radius: s => (s.open ? 0 : 0.5), grid: 'wall', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;
@@ -44,5 +47,11 @@ export type ThingKind = keyof typeof THINGS;
 export const isThingKind = (value: unknown): value is ThingKind => typeof value === 'string' && Object.hasOwn(THINGS, value);
 export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
 export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
+/** The point of a thing that is nearest to a spot: its middle, or for a wall or door anywhere along it. */
+export function nearestOn({ kind, x, z, state }: Thing, to: { x: number; z: number }): { x: number; z: number } {
+  if (thingInfo(kind).grid !== 'edge') return { x, z };
+  const along = (middle: number, at: number) => Math.max(middle - 0.5, Math.min(middle + 0.5, at));
+  return Number(state.turn) % 2 ? { x, z: along(z, to.z) } : { x: along(x, to.x), z };
+}
 /** The word for using it now, or null. */
 export const useWord = ({ kind, state }: Thing) => thingInfo(kind).use?.(state) ?? null;
