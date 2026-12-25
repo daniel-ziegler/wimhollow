@@ -7,6 +7,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { kindOf, type ImpKind } from './kinds';
+import { roam, roomAt } from './kinds/roomy';
 import { GARDENS, reachOf } from './puzzle-board';
 
 export { IMP } from './kinds/imp';
@@ -110,7 +111,8 @@ export class Imps {
 
   spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp'): Imp | null {
     const { land, now } = this.adventure;
-    if (!land.isFree(x, z)) return null;
+    const { room } = kindOf({ kind });
+    if (!land.isFree(x, z) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
       id: this.next++, kind, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: kindOf({ kind }).hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
       home: { x, z }, stroll: { x, z, until: 0 }, orders, form: kindOf({ kind }).form ?? 0, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
@@ -283,8 +285,9 @@ export class Imps {
   /** Moves by the same rules as people, so trees, water and walls stop it. */
   private move(imp: Imp, dx: number, dz: number) {
     const parts = Math.ceil(Math.hypot(dx, dz) / STRIDE - 1e-9), body = { x: imp.x, z: imp.z, facing: 0 };
-    const { land } = this.adventure, over = kindOf(imp).overWalls;
+    const { land } = this.adventure, { overWalls: over, room } = kindOf(imp);
     const step = (sx: number, sz: number) => {
+      if (room) { roam(land, body, sx, sz, room); return; }
       if (!over) { land.walk(body, { dx: sx / STRIDE, dz: sz / STRIDE }); return; }
       const free = (x: number, z: number) => land.isFree(x, z, PLAYER_RADIUS, false), { x, z } = body;
       if (free(x + sx, z + sz)) { body.x += sx; body.z += sz; } else if (free(x + sx, z)) body.x += sx; else if (free(x, z + sz)) body.z += sz;
