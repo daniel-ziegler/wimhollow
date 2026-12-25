@@ -17,12 +17,13 @@ import type { Look, View } from './view/view';
 interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
-  private readonly screens: [FeatureName | 'bag', Screen][] = [];
+  private readonly screens: [FeatureName, Screen][] = [];
   private readonly scenes: [FeatureName, Scene][] = [];
   private readonly button = new UseButton(() => this.use());
   private target: Thing | null = null;
   /** An item from the bag that the next tap on the ground uses. */
   aimed: ItemId | null = null;
+  held: ItemId | null = null;
 
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
@@ -33,7 +34,7 @@ export class Adventuring implements App {
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
-      if (screen) this.screens.push([name as FeatureName | 'bag', screen]);
+      if (screen) this.screens.push([name as FeatureName, screen]);
     }
   }
 
@@ -43,6 +44,7 @@ export class Adventuring implements App {
   get pointer() { return this.links.pointer(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
+  hold(item: ItemId | null) { this.held = item; }
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;

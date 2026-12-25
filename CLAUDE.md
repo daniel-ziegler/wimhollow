@@ -70,7 +70,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
-| Bag and recipe card | (in the base) | | `bag.ts` |
+| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:
 
@@ -87,9 +87,9 @@ The project's prototype plan says what each step does, and the task board says w
 
 The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings. It took the place of the Ember Lantern. The placed `ember_lantern` in `rules/things.ts` is left over from that: don't build anything new on it.
 
-**Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. Any feature can add its own CSS file and import it.
+**Shared lists:** items and recipes are in `rules/items.ts`, things in `rules/things.ts`, item shapes in `client/view/items.ts`. A missing shape is a type error. For the bag, add a picture as `client/ui/items/<id>.webp` (256 pixels, clear background), and `<id>-line.webp` with its white outline if there is a recipe for it. Until then the bag shows its name. Any feature can add its own CSS file and import it.
 
-**The wand** (`client/building.ts`) takes the ground's taps while it is out: `wand.out`. A mouse press never reaches `input.ts` then, except out of reach. What may stand where is `planFor` in `rules/features/building-plan.ts`, on both sides. Walls get their corner posts by themselves: a shape's `look` in `view/features/` gets `beside(dx, dz)`, which says what stands next to it, so nothing about corners is saved.
+**The wand** (`client/building.ts`) is out while someone holds it from the item bar (`app.held`), and then it takes the ground's taps: `wand.out`. A mouse press never reaches `input.ts` then, except out of reach. What may stand where is `planFor` in `rules/features/building-plan.ts`, on both sides. Walls get their corner posts by themselves: a shape's `look` in `view/features/` gets `beside(dx, dz)`, which says what stands next to it, so nothing about corners is saved.
 
 **Rules** are a `Feature` (`rules/features/feature.ts`): `open`, `step`, `joined`, `left`, `use`, `useItem` and `ask`, all optional. They run on the server and change the world only through the `Adventure` they are given (`rules/adventure.ts`), which saves and tells everyone by itself:
 
@@ -101,6 +101,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - `news(feature, data, player?)` reaches `news` in your drawing and screens. It isn't saved, so send it again in `joined`.
 
 **Use** works by itself: give a kind a `use` word in `rules/things.ts` and a function under `use` in your feature. An item with a `use` word goes to `useItem` with the spot that was tapped. For anything else, a screen calls `app.ask('yourfeature', {...})` and your `ask` gets it. Check every field there, because a browser can send anything.
+
+**The item bar:** keys 1 to 9 take an item in hand, and `I` opens the bag. An item with a `use` word is then aimed by itself. For one without, like a sword, the rules can call `inHand(player)` from `features/bag.ts`. New items fill empty slots by themselves. While the bag is open, no other key reaches the world. `picture(item)` in `client/ui/pictures.ts` is for other screens too, such as the workbench.
 
 **Things that take time:** store when it ends (`until: adventure.now + 60_000`) and look at it in `step`. Time goes on while nobody plays.
 

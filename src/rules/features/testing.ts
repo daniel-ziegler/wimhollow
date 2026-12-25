@@ -1,5 +1,5 @@
 // Tools for trying things out, and a lamp that shows how a feature is made: it is added once, has a state, and changes with time.
-import { isItemId, isRecipeId } from '../items';
+import { isItemId, isRecipeId, ITEM_IDS, RECIPE_IDS } from '../items';
 import { isThingKind } from '../things';
 import type { Feature } from './feature';
 
@@ -22,10 +22,14 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, kit, learn, empty, put, remove }) {
+  ask(adventure, player, { give, kit, learn, empty, all, put, remove }) {
     if (isItemId(give)) adventure.give(player, { [give]: 1 });
     if (kit === true) adventure.give(player, adventure.bag(player).builders_wand ? { branch: 40 } : { builders_wand: 1, branch: 40 });
     if (isRecipeId(learn)) adventure.learn(learn);
+    if (all === true) {
+      adventure.give(player, Object.fromEntries(ITEM_IDS.map((id, i) => [id, 1 + (i % 3)])));
+      for (const id of RECIPE_IDS) adventure.learn(id);
+    }
     if (empty === true) adventure.take(player, adventure.bag(player));
     if (isThingKind(put)) {
       const x = player.x + Math.sin(player.facing) * 1.3, z = player.z + Math.cos(player.facing) * 1.3, spot = adventure.spotFor(put, x, z);

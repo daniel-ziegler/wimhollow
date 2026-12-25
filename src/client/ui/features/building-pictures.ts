@@ -6,11 +6,6 @@ const shape = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
 const wood = { dark: '#5f3943', shade: '#8a5240', mid: '#b0714a', light: '#dba468' }, stone = { dark: '#7d748f', mid: '#a59aa0', light: '#c9bda6' }, teal = { dark: '#1f5768', mid: '#2f7f83', light: '#59b3a4' };
 
 export const PICTURES = {
-  wand: svg([
-    shape('M13 43 L10 40 Q19 31 24 20 L28.5 22.5 Q22 34 13 43Z', wood.mid), shape('M24 21 Q19 13 25 8 Q22.5 14 28 18Z', wood.light), shape('M28 23 Q37 24 39 16 Q35 20 29.5 18Z', wood.light),
-    shape('M33 5 L38 11 L32.5 18.5 L27.5 11.500Z', '#6fc8dc'), shape('M33 5 L33.5 11.5 L27.5 11.500Z', '#b9f0ee'), shape('M33.5 11.5 L38 11 L32.5 18.500Z', '#4aa3c0'),
-    shape('M18 30 Q11 29 9 23 Q17 22 20 27Z', '#67a457'), `<path d="M41 24v5M38.5 26.500h5M20 4v4M18 6h4" stroke="#fff3c0"/>`,
-  ].join('')),
   // Each piece is seen from above at a slant, like the world.
   wall: svg([
     shape('M5 33 L43 33 L43 42 L5 42Z', stone.mid), shape('M5 33h13v4.500H5Z', stone.light), shape('M18 33h14v4.500H18Z', stone.dark), shape('M11 37.500h15V42H11Z', stone.light), shape('M26 37.500h17V42H26Z', stone.mid),
