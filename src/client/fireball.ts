@@ -12,6 +12,8 @@ const HELP = 1;
 export class Fireballs {
   /** When each person last threw one, and which way. */
   readonly casts = new Map<number, { at: number; dir: number }>();
+  /** Which of LOOKS in view/features/fireball-looks.ts they have. */
+  look = 0;
   private readyAt = 0;
   private wish: { at: number; to: { x: number; z: number } | null } | null = null;
 

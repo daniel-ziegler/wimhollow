@@ -98,6 +98,8 @@ export class Fire {
     this.cores.push({ x: to.x, y: to.y, z: to.z, size });
     this.lights.push({ ...to, power: 0.95 * size });
   }
+  /** Only the light of something that burns, without flames. */
+  glow(at: At, power: number) { this.lights.push({ ...at, power }); }
   /** A flame that stays in one place, like the one on a staff. */
   hold(at: At, seconds: number, size: number) {
     if (size < 0.05) return;
