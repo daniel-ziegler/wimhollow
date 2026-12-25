@@ -36,7 +36,7 @@ function draw(look: string) {
   };
 }
 
-const RATTLE_MS = 450, HINT_MS = 2000, FOUND_MS = 2300, PRIZE_MS = 4400;
+const RATTLE_MS = 450, HINT_MS = 2400, FOUND_MS = 2600, PRIZE_MS = 4400;
 const FACING_YOU = 0.733; // the way to the camera
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 /** From 0 to 1, a little past it and back. */
@@ -73,10 +73,11 @@ function live(game: Game): Scene {
         boxes.push(place(x + shake * 0.035, Math.abs(shake) * 0.03, z, Number(state.turn ?? 0) * Math.PI / 2, 1, shake * 0.05));
         if (t < HINT_MS) floating.push(place(x, 1.05 + Math.sin(now / 260) * 0.04, z, FACING_YOU + Math.sin(now / 420) * 0.3, 1.15 * shown(t, HINT_MS)));
       }
+      // Above the name.
       for (const [id, since] of found) {
         const t = now - since, at = game.people.get(id)?.shown;
         if (t >= FOUND_MS || !at) { found.delete(id); continue; }
-        floating.push(place(at.x, 1.45 + pop(t / 500) * 0.25 + Math.sin(now / 300) * 0.03, at.z, FACING_YOU + Math.PI * 2 * (1 - clamp(t / 900)) ** 2, 1.1 * shown(t, FOUND_MS)));
+        floating.push(place(at.x, 1.85 + pop(t / 500) * 0.25 + Math.sin(now / 300) * 0.03, at.z, FACING_YOU + Math.PI * 2 * (1 - clamp(t / 900)) ** 2, 1.1 * shown(t, FOUND_MS)));
       }
       for (const b of locked) b.place(boxes);
       for (const b of keys) b.place(floating);

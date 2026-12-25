@@ -9,6 +9,8 @@ import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
 
+/** The key is flat, so it always shows its side to the camera. */
+const FACING_YOU = 0.733;
 const HOP_MS = 380, GROW_MS = 450, SPARKLES = 3, SPARKLE_MS = 1700;
 /** How big an item lies in the world. The rest are 1. */
 const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5 };
@@ -49,7 +51,7 @@ function live(game: Game): Scene {
         still.set(id, mine);
         const { bright } = batchesOf(state.item), size = SIZE[state.item] ?? 1, places = lying.get(state.item) ?? [];
         lying.set(state.item, places);
-        const t = now - mine.since, turn = id * 2.4;
+        const t = now - mine.since, turn = state.item === 'chest_key' ? FACING_YOU : id * 2.4;
         if (gone) {
           if (t >= HOP_MS) continue;
           const s = t / HOP_MS, to = closest(game, x, z);
