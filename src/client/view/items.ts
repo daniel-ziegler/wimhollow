@@ -5,7 +5,7 @@ import { COLORS } from './palette';
 import { bare, block, boulder, crystal, join, leaf, part, put } from './shapes';
 
 interface Shape { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }
-const { golds, teals, violets, plums, leaves, stones, woods, corals, iron } = COLORS;
+const { golds, teals, violets, plums, leaves, stones, woods, corals, pinks, iron } = COLORS;
 const round = (r: number) => new THREE.SphereGeometry(r, 14, 10);
 
 /** Glow gems, here and on a grown plant: a tall one with smaller ones leaning away from it. */
@@ -32,10 +32,21 @@ const mushroom = (x: number, z: number, tall: number, wide: number, lean: number
 
 /** TypeScript complains if a new item has none. */
 export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
-  gem_seed: () => ({
-    glow: part(put(new THREE.OctahedronGeometry(0.16), [0, 0.23, 0], [0.15, 0.4, 0.2], [0.85, 1.25, 0.85]), COLORS.gem),
-    solid: join([0, 1, 2, 3, 4].map(i => part(put(leaf(0.24, 0.14, 0.6).rotateX(0.75), [0, 0.02, 0], [0, i * 1.257, 0]), leaves[2 + (i % 2)]!))),
-  }),
+  // A rose gem held by a brown husk, with a teal sprout that curls at its tip. Not green, so that it shows against the grass.
+  gem_seed: () => {
+    const sprout = Array.from({ length: 15 }, (_, i) => {
+      const t = i / 14, a = 2.9 - t * 7.2, r = 0.095 * (1 - t * 0.62);
+      return i < 3 ? new THREE.Vector3(-0.1 - i * 0.012, 0.3 + i * 0.1, -0.05) : new THREE.Vector3(-0.03 + Math.cos(a) * r, 0.6 + Math.sin(a) * r, -0.05);
+    });
+    return {
+      glow: part(put(new THREE.OctahedronGeometry(0.17), [0, 0.39, 0], [0.12, 0.4, 0.1], [1.05, 1.45, 1.05]), pinks[1]),
+      solid: join([
+        part(put(round(0.15), [0, 0.13, 0], [0, 0, 0], [1.05, 0.85, 1.05]), woods[1]),
+        ...[0, 1, 2, 3, 4].map(i => part(put(leaf(0.27, 0.22, 0.1).rotateX(0.42).translate(0, 0, 0.09), [0, 0.06, 0], [0, i * 1.257 + 0.3, 0]), woods[1 + (i % 2)]!)),
+        part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sprout), 30, 0.021, 6), teals[2]),
+      ]),
+    };
+  },
   glow_gem: () => ({ glow: join(gems(1)) }),
   thistle_tuft: () => ({ solid: join([
     part(put(round(0.12), [0, 0.13, 0], [0, 0, 0], [1, 1.05, 1]), leaves[2]), ...[0, 1, 2, 3, 4, 5].map(i => part(put(new THREE.ConeGeometry(0.03, 0.1, 5).translate(0, 0.16, 0), [0, 0.13, 0], [1.35, i * 1.05, 0]), leaves[1])),
