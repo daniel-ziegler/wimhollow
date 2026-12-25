@@ -443,6 +443,13 @@ class CombatScene implements Scene {
         break;
       }
       case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FIGURES[h.kind].fluff, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
+      case 'slam': {
+        // The ground shakes for whoever is near.
+        const { x, z } = this.game.position, far = Math.hypot(x - h.x, z - h.z);
+        if (far < 8) this.jolt(Math.atan2(x - h.x, z - h.z), 0.3 * (1 - far / 8), now);
+        bits.throw(16, h.x, h.z, 0, Math.PI, 3.4, DUST, true);
+        break;
+      }
       case 'pounce': bits.throw(4, h.x, h.z, 0, Math.PI, 1.6, DUST, true); break;
       case 'tired': case 'sprout': bits.throw(6, h.x, h.z, 0, Math.PI, 1.9, DUST, true); break;
       case 'bit': case 'fell': case 'woke': {
