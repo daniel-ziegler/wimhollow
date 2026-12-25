@@ -6,8 +6,8 @@ import './puzzle.css';
 import type { StartScreen } from './screen';
 
 const SEND_MS = 120;
-/** How long the view stays once it's solved. The small ones let go soon enough to see the flag hop on to the next garden. */
-const lingerMs = (garden: Garden) => (garden.chest ? 4500 : 1900);
+/** How long the view stays once it's solved. The small ones let go soon enough to see the flag hop on to the next garden, and the last one once you saw its chest open: then the recipe's card comes. */
+const lingerMs = (garden: Garden) => (garden.chest ? 650 : 1900);
 /** The garden, with the chest that stands on its right. */
 const viewOf = (g: Garden) => (g.chest ? { ...toLand(g, [555, 500]), wide: g.wide + 1.9, deep: g.deep + 0.9 } : { ...toLand(g, [500, 480]), wide: g.wide + 1.2, deep: g.deep + 1.8 });
 
