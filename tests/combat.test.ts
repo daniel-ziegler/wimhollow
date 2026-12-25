@@ -6,6 +6,7 @@ import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { addFoe, HERO, hurtPlayer, removeFoe, removeImp, spawnImp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
+import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import type { WorldMap } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
@@ -249,5 +250,50 @@ describe('your own punches in the browser', () => {
     expect(fight.pace).toBeLessThan(1);
     fight.frame(1400, 16);
     expect(fight.pace).toBe(1);
+  });
+});
+
+describe('near a fence puzzle', () => {
+  const second = GARDENS[1]!, edge = reachOf(second);
+  /** The second garden stands in the middle, and everyone starts beside it. */
+  const beside = () => { const m = meadow(); m.adventure.add('garden', MID, MID, { board: second.id }); m.run(STEP_MS); return m; };
+  const gap = (at: { x: number; z: number }) => Math.hypot(at.x - MID, at.z - MID) - edge;
+
+  it('imps let go of whoever walks up to it, and never set foot in it', () => {
+    const m = beside(), ada = m.join('Ada', MID, MID + edge + 0.5), foe = m.imp(MID, MID + edge + 4);
+    m.anger(foe, ada);
+    let nearest = Infinity;
+    m.run(20_000, () => { nearest = Math.min(nearest, gap(foe)); });
+    expect(foe.state).toBe('idle');
+    expect(nearest).toBeGreaterThan(2.3);
+    expect(m.news('bit')).toEqual([]);
+  });
+  it('a punch does not throw an imp into it', () => {
+    const m = beside(), foe = m.imp(MID, MID + edge + 2.7);
+    let nearest = Infinity;
+    for (let i = 0; i < 6; i++) { foe.vz = -9; foe.state = 'hurt'; foe.since = m.now; m.run(400, () => { nearest = Math.min(nearest, gap(foe)); }); }
+    expect(nearest).toBeGreaterThan(2.3);
+  });
+  it('imps with somewhere to be go round it', () => {
+    const m = beside(), goal = { x: MID, z: MID - edge - 7 }, foe = m.imp(MID, MID + edge + 5, { goal, reach: 0 });
+    let nearest = Infinity;
+    m.run(20_000, () => { nearest = Math.min(nearest, gap(foe)); });
+    expect(Math.hypot(foe.x - goal.x, foe.z - goal.z)).toBeLessThan(0.5);
+    expect(nearest).toBeGreaterThan(2.3);
+  });
+  it('they still reach something built right beside it', () => {
+    const m = beside(), goal = { x: MID, z: MID - edge - 1.2 }, foe = m.imp(MID, MID + edge + 5, { goal, reach: 0 });
+    m.run(20_000);
+    expect(Math.hypot(foe.x - goal.x, foe.z - goal.z)).toBeLessThan(0.5);
+  });
+  it('they get round all three where they lie', () => {
+    const m = meadow(), at = (g: { x: number; z: number }) => ({ x: MID + g.x - 74.9, z: MID + g.z - 46.7 });
+    for (const g of GARDENS) m.adventure.add('garden', at(g).x, at(g).z, { board: g.id });
+    for (let turn = 0; turn < 12; turn++) {
+      const a = turn / 12 * Math.PI * 2, goal = { x: MID + Math.sin(a) * 14, z: MID + Math.cos(a) * 14 }, foe = m.imp(MID - Math.sin(a) * 14, MID - Math.cos(a) * 14, { goal, reach: 0 });
+      m.run(30_000);
+      expect(Math.hypot(foe.x - goal.x, foe.z - goal.z)).toBeLessThan(0.5);
+      removeImp(m.adventure, foe);
+    }
   });
 });
