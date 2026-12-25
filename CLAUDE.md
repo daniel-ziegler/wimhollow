@@ -140,6 +140,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - Something that shines at night is a `Lamp`: a line in `lampOf` in `view/things.ts` for a thing, in `LAMPS` in `hollow-things.ts` for the Hollow. The flowers that shine and the moon in the pools are in `forest/night.ts`. At most 28 lamps show at once, and none cost anything by day.
 - Tree shadows are worked out twice on the ground map, for the sun on the left and for the evening sun and moon on the right (`LATE`), and one fades into the other.
 
+**The Wartlock's fight:** at home it is only a shell (`shell`, `grumble`) until someone who carries a sword comes near. Then it bursts out (`rise`), and the fight begins. When everyone has gone it walks home and is a shell again. `beaten` in its news says who hit it. Nobody can walk into it: `land.bodies` holds big creatures that move, and both sides keep it up to date.
+
 **Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from people in `hollow-things.ts`.
 
 ## Common changes

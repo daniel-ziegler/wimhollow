@@ -188,10 +188,30 @@ export class Land {
     return false;
   }
 
-  /** One step of a person, who honey slows down. Enemies use walk() and don't mind it. */
+  /** Big creatures that nobody can walk into. They move, so whoever runs them keeps this up to date, on both sides. */
+  bodies: readonly Circle[] = [];
+
+  /** One step of a person, who honey slows down and who big creatures stop. Enemies use walk() and mind neither. */
   stride(body: Body, move: Move) {
     const pace = !move.dash && this.isSticky(body) ? STICKY / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     this.walk(body, pace === 1 ? move : { dx: move.dx * pace, dz: move.dz * pace });
+    this.keepOut(body);
+  }
+
+  /** Moves someone to the edge of any big creature they are in, if there is ground there. Says whether it did. */
+  keepOut(body: { x: number; z: number }): boolean {
+    let moved = false;
+    for (const s of this.bodies) {
+      const dx = body.x - s.x, dz = body.z - s.z, gap = Math.hypot(dx, dz), need = s.radius + PLAYER_RADIUS;
+      if (gap >= need - 1e-6) continue;
+      const way = gap > 0.05 ? Math.atan2(dx, dz) : 0;
+      // Against a tree or a wall it lets them slip past instead of holding them.
+      for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) {
+        const x = s.x + Math.sin(way + turn) * need, z = s.z + Math.cos(way + turn) * need;
+        if (Math.hypot(x - body.x, z - body.z) < need && this.isFree(x, z)) { body.x = x; body.z = z; moved = true; break; }
+      }
+    }
+    return moved;
   }
 
   /** One step of walking. Changes the body. */

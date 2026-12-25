@@ -42,6 +42,8 @@ export type Happening =
   | { t: 'cast'; who: number }
   /** A fireball that someone threw goes off. */
   | { t: 'boom'; x: number; z: number }
+  /** The Wartlock grumbles in its shell, or bursts out of it. */
+  | { t: 'grumble' | 'roar'; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number }
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash'); kind: ImpKind; x: number; z: number };
 
