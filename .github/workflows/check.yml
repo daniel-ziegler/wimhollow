@@ -1,6 +1,6 @@
 name: Check
+# Runs after a merge, so nobody waits for it. If it fails, fix or undo the merge.
 on:
-  pull_request:
   push:
     branches: [main]
 permissions:
@@ -14,4 +14,4 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
-      - run: npm run check
+      - run: npm run check -- --saves

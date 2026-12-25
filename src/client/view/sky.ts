@@ -60,6 +60,8 @@ export const lateShadows = (map: THREE.Texture | null) => { SKY.uLateMap.value =
 /** A moment to keep showing, for looking at it. Only this browser sees it. */
 let kept: number | null = null;
 export const keepTime = (moment: number | null) => { kept = moment; };
+/** The moment that this browser shows. */
+export const moment = () => kept ?? Date.now();
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 function blend(a: Light, b: Light, t: number): Light {

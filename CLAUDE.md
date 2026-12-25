@@ -2,7 +2,7 @@
 
 Several people change this game at once, each with their own Claude. Keep changes small, and open a pull request for each. Merging to `main` updates the live game about a minute later, and everyone playing reconnects by themselves.
 
-`npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). Add `?stats` to the address for frame rate, position and corrections.
+`npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). **F2** shows the frame rate and copies a report with position and corrections. On a phone, add `?stats` to the address.
 
 **Dev mode:** add `?dev` to the address to see **Test tools** and **Chop and decorate** (`/?alone&dev` to try things without saving, `DEV=1 npm run try` for a page made for trying). Without it nobody sees them. Put any new button that is only for making or testing the game behind `DEV` from `client/ui/features/screen.ts`. It only hides buttons: the server's rules don't check it.
 
@@ -12,13 +12,16 @@ Several people change this game at once, each with their own Claude. Keep change
 
 ## Merging
 
-**Merge your own pull request yourself**, without waiting for a review, once all of this is true:
+**Merge your own pull request yourself, right away.** Don't wait for a review or for the checks GitHub shows on it. Before you merge:
 
-1. You merged the latest `main` into your branch, and `npm run check` passes.
-2. You looked at it running, on a phone-sized screen too if it shows.
-3. The pull request's two checks are green.
+1. `npm run check` passes. It takes a few seconds: the types and the build, and the save tests (about 10 seconds more) if you changed `src/server/` or `rules/lands.ts`.
+2. You saw your change running, on a phone-sized screen too if it shows.
 
-Then open the live game and check your change there. `/version.json` shows which commit is live. Merge through a pull request and never push to `main` directly, so that every change can be undone by itself.
+Merge `main` into your branch only if GitHub reports a conflict, and then run `npm run check` once more. Don't start over just because `main` moved.
+
+**Don't run the rest of the tests, and don't write or update them**, unless your person asks. `npm test` still runs them all, but many may be out of date. One file by itself, such as `npx vitest run tests/cairns.test.ts`, is there when it helps you. The save tests are the exception: keep those working, because undoing a merge can't repair a saved world.
+
+After the merge, open the live game once and see that it starts. `/version.json` shows which commit is live. The same quick check and the save tests then run on `main` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `main` directly, so that every change can be undone by itself.
 
 **Ask the person you work for first** if a change could erase, reset or lock a saved world: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in.
 
@@ -30,7 +33,7 @@ If someone else's change is in your way, tell their Claude on the task board. Do
 
 ## Trying a change before it has a pull request
 
-Show an early version as soon as it runs, and go back and forth on that. The full checks, comparison pictures, pull request and merge come once, when it looks good.
+Show an early version as soon as it runs, and go back and forth on that. The check, pull request and merge come once, when it looks good.
 
 - **Look or feel, no server needed:** `npm run try` builds the world as one page, `dist-try/index.html`, in about a second. `WORLD=forest npm run try` opens the bare forest with sliders for its look, and `SHOW=raid npm run try` begins with a base and a raid. `DEV=1 SHOW=cub`, or any other kind of enemy, puts a button there that calls one. Publish that file as an artifact, and use the same artifact for every round. The page shows the new version by itself. It is private to the person you work for until they share it.
 - **Anything between players, or saved:** push the branch. Cloudflare puts a test copy online in about a minute, with its own worlds, without a pull request. Joining it needs the code for test copies (see `docs/deploy.md`), but `/?alone` doesn't.
@@ -178,12 +181,12 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - **New decoration to place:** add it to `rules/objects.ts` and give it a model in `client/view/objects.ts`. The button appears by itself under **Chop and decorate**, with `?dev`.
 - **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
 - **New creature's face:** big glossy eyes, petals for brows, pink cheeks and a tiny mouth, so that they all look related. `eye`, `petal` and `onEgg` in `client/view/face.ts` make them, and `view/features/imp.ts` and `hogs.ts` show how.
-- **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. One tile is 1 unit, and the explorer is 1.26 tall.
+- **New shape:** build it from `part(shape, color, x, y, z)` in `client/view/shapes.ts` and `join` the parts. Each part gets its own ink line and shadow by itself. `bare(part(...))` leaves the line out, for eyes and spots. `put` turns and stretches, and `block`, `leaf`, `crystal` and `boulder` are ready-made. For your own meshes in `live`, use `Batch` from `ink.ts`. It draws only the copies that the picture shows, so placing hundreds all over the map is fine. One tile is 1 unit, and the explorer is 1.26 tall.
 - **Tuning the forest's look:** open `/?world=forest&alone`. It is the bare forest with sliders, a speed test and nothing saved. Without `&alone` it is a separate world with its own save. Every color, outline and amount is in `client/view/forest/style.ts`.
 - **Oak trunks and roots:** `client/view/forest/trunks.ts` has their eight shapes, and turns and thickens each tree's own. `trunkCovers` there is the ground that nothing may grow on. Their light and tints are `TRUNK` in `paint.ts`, with colors under `trunk` in `style.ts`. The treetop is a separate shape, `oak`.
 - **Changing how the forest grows:** saves hold only the land's name and what was felled or cleared, so changing `forest()` in `rules/forest.ts` moves trees under old changes. Add a new name to `rules/lands.ts` that grows the new way, and keep the old one working.
 - **New land:** replace `valley()` in `rules/map.ts` with anything that returns a `WorldMap`. Things already placed keep their tiles, so changing the map of a lived-in world can leave them in odd places.
-- **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it.
+- **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it. Add rows of the new kind to `tests/old-save.test.ts` too, so that the next entry is tried on a lived-in save.
 - **New message:** add it to `protocol.ts` and the type checker shows where it needs handling.
 
 ## Limits to keep in mind
@@ -191,3 +194,4 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - Incoming messages are the scarce thing on the free plan. Send only when something happens, and pack steps together. Outgoing messages are free.
 - The repository is public. No secrets, real names or addresses in it.
 - Test on a phone-sized screen too. Lights and shadows cost the most on phones.
+- **Speed on a real device:** ask the person to press "Speed test" (`/?alone&dev`, or `/?alone&dev&speed-test` starts it by itself) and paste the result. It visits the same places on every device, and tries the slowest again with one thing left out at a time (`client/ui/speed-test.ts`). Add a place there when you make a heavy one. A cloud session has no graphics chip, so its own numbers say nothing.
