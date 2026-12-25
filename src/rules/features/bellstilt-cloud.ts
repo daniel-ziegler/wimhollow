@@ -25,8 +25,8 @@ export const BELLSTILT = {
   cloud: {
     /** The Bellstilt swells up this long before the poison is there, and only `rushed` for someone closer than `near`. */
     warns: 450, rushed: 250, near: 1.5,
-    /** It opens `small`, which is already wide. After one second it has spread `spreads` further, and it goes on, slower and slower (`eases`), until it is gone. */
-    small: 2, spreads: 1.2, eases: 0.6, lasts: 7000,
+    /** It opens `small`, and rolls out fast. After one second it has spread `spreads` further, and it goes on, slower and slower (`eases`), until it is gone. */
+    small: 1.5, spreads: 1.9, eases: 0.45, lasts: 7000,
     /** Whoever is in it loses half a heart, again and again. Two clouds at once hurt no more than one. */
     damage: 10, every: 800,
   },
@@ -46,9 +46,9 @@ export const BELLSTILT = {
 
 /** What the browser hears about clouds. `opens` and `ends` are milliseconds from now, and `opens` is below 0 once it is open. */
 export type BellstiltNews =
-  | { t: 'cloud'; id: number; x: number; z: number; opens: number; ends: number }
+  | { t: 'cloud'; id: number; /** The enemy that casts it, or 0. */ by: number; x: number; z: number; opens: number; ends: number }
   /** It never opened, because the Bellstilt was beaten first. */
-  | { t: 'stop'; id: number }
+  | { t: 'stop'; id: number; by: number }
   /** It is about to shoot a petal. */
   | { t: 'aims'; by: number }
   /** It flies this way at `BELLSTILT.petal.speed` until it is `gone`. `by` is the enemy that shot it. */
@@ -68,7 +68,7 @@ export function cloudsIn(adventure: Adventure): Clouds {
 }
 const tidy = (n: number) => Math.round(n * 100) / 100;
 export const tell = (adventure: Adventure, news: BellstiltNews, to?: Player) => adventure.news('bellstilt', news as unknown as Note, to);
-export const share = (adventure: Adventure, { id, x, z, opens, ends }: Cloud, to?: Player) => tell(adventure, { t: 'cloud', id, x: tidy(x), z: tidy(z), opens: opens - adventure.now, ends: ends - adventure.now }, to);
+export const share = (adventure: Adventure, { id, by, x, z, opens, ends }: Cloud, to?: Player) => tell(adventure, { t: 'cloud', id, by: by?.id ?? 0, x: tidy(x), z: tidy(z), opens: opens - adventure.now, ends: ends - adventure.now }, to);
 
 /** The warning starts now, and the poison follows. */
 export function dropCloud(adventure: Adventure, x: number, z: number, by: Imp | null = null, warns: number = BELLSTILT.cloud.warns): Cloud {
@@ -83,7 +83,7 @@ export function stopCloud(adventure: Adventure, cloud: Cloud) {
   const here = cloudsIn(adventure);
   if (cloud.opens <= adventure.now || !here.all.includes(cloud)) return;
   here.all = here.all.filter(c => c !== cloud);
-  tell(adventure, { t: 'stop', id: cloud.id });
+  tell(adventure, { t: 'stop', id: cloud.id, by: cloud.by?.id ?? 0 });
 }
 
 /** It leaves from outside the stilts, straight at that spot. */

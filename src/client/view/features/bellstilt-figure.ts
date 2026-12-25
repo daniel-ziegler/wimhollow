@@ -86,6 +86,22 @@ const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID
 
 /** When each Bellstilt last shot a petal, or is about to. The drawing of the petals fills this in. */
 export const shotAt = new Map<number, number>();
+/** Each Bellstilt that casts a cloud: when it began and when the cloud opens. The drawing of the clouds fills this in. */
+export const castAt = new Map<number, { from: number; opens: number }>();
+/** How much higher than usual the bell is, how much longer, how high its feet are, and how brightly it glows. */
+interface Hop { up: number; tall: number; feet: number; hot: number }
+/** Down a little, up into the air, and down with a plop just as the cloud opens. Then it bounces until it is calm. */
+function hopAt(now: number, { from, opens }: { from: number; opens: number }): Hop | null {
+  const v = (now - opens) / 1000;
+  if (v > 1.1) return null;
+  if (v >= 0) { const b = Math.exp(-v * 5.5) * Math.cos(v * 13); return { up: -0.3 * b, tall: -0.2 * b, feet: 0, hot: 0.4 * Math.exp(-v * 7) }; }
+  const u = clamp((now - from) / (opens - from)), mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  // Slow at the top, and fastest just before it lands.
+  if (u < 0.28) { const e = smooth(u / 0.28); return { up: -0.12 * e, tall: -0.1 * e, feet: 0, hot: 0.12 * e }; }
+  if (u < 0.68) { const t = (u - 0.28) / 0.4, e = smooth(t); return { up: mix(-0.12, 0.46, e), tall: mix(-0.1, 0.13, Math.sin(t * Math.PI / 2)), feet: 0.28 * smooth(clamp(t * 1.4 - 0.4)), hot: mix(0.12, 0.45, t) }; }
+  const t = (u - 0.68) / 0.32, e = t * t;
+  return { up: mix(0.46, -0.3, e), tall: mix(0.13, -0.2, t * e), feet: 0.28 * (1 - e), hot: mix(0.45, 0.4, t) };
+}
 interface Foot { x: number; z: number; y: number; /** 0 to 1 while it takes a step. */ step: number | null; fromX: number; fromZ: number }
 
 export class BellstiltFigure implements Figure {
@@ -96,7 +112,9 @@ export class BellstiltFigure implements Figure {
   private readonly moods: Record<Mood, THREE.Group>; private readonly clapper;
   private readonly legs: { thigh: THREE.Group; shin: THREE.Group; foot: THREE.Group }[];
   private feet: Foot[] | null = null; private id: number | null = null;
-  private last = { x: 0, z: 0 }; private speed = { x: 0, z: 0 }; private high = HIGH;
+  private last = { x: 0, z: 0 }; private speed = { x: 0, z: 0 }; 
+  /** How it stands, which follows every change of mind smoothly. The hop of a cast comes on top. */
+  private now_ = { high: HIGH, pitch: -0.1, roll: 0, tall: 1, wide: 1, hot: 0 }; private hop: Hop = { up: 0, tall: 0, feet: 0, hot: 0 }; private high = HIGH;
 
   constructor() {
     const s = made ??= shapes();
@@ -114,7 +132,7 @@ export class BellstiltFigure implements Figure {
     this.legs = WAYS.map(() => ({ thigh: add(s.thigh, this.frame), shin: add(s.shin, this.group), foot: add(s.foot, this.group) }));
     this.legs.forEach(l => { l.shin.rotation.order = 'YXZ'; });
   }
-  dispose() { this.flash.dispose(); if (this.id !== null) shotAt.delete(this.id); }
+  dispose() { this.flash.dispose(); if (this.id !== null) { shotAt.delete(this.id); castAt.delete(this.id); } }
   /** For the test that measures the gaps between them. */
   get parts() { return { bell: [...this.bell.children], legs: this.legs }; }
 
@@ -131,10 +149,9 @@ export class BellstiltFigure implements Figure {
         if (state === 'chase') mood = 'angry';
         break;
       }
-      // It sinks, and the bell fills up with poison.
-      case 'wind': { const q = clamp(t / BELLSTILT.cloud.warns), e = out3(q * 2); high -= 0.2 * e; pitch = -0.1 * (1 - e); tall = 1 - 0.06 * e; wide = 1 + 0.05 * q + Math.sin(t / 1000 * (14 + 16 * q)) * 0.015 * q; roll = Math.sin(time * 44) * 0.012 * q; hot = q * (0.25 + 0.2 * Math.sin(t / 1000 * 22)); mood = 'angry'; break; }
-      case 'pounce': { const q = clamp(t / 300); high += -0.28 + 0.38 * smooth(q); pitch = 0; tall = 0.86 + 0.22 * smooth(q); hot = 0.35 * (1 - q); mood = 'angry'; break; }
-      case 'tired': { const q = clamp(t / BELLSTILT.tired); high -= 0.12 * (1 - smooth(q)) - Math.sin(time * 9) * 0.015; roll = Math.sin(t / 130) * 0.05 * (1 - q); break; }
+      // The hop does the rest.
+      case 'wind': case 'pounce': pitch = 0; mood = 'angry'; break;
+      case 'tired': { const q = clamp(t / BELLSTILT.tired); high += Math.sin(time * 5) * 0.015; roll = Math.sin(t / 150) * 0.04 * Math.sin(Math.PI * q); break; }
       case 'hurt': { const e = 1 - smooth(clamp(sinceHit / 0.4)); high -= 0.1 * e; roll = Math.sin(sinceHit * 40) * 0.06 * e; tall = 1 - 0.1 * e; mood = 'sore'; break; }
       case 'dead': size = 1 - smooth(clamp(t / 320)); high -= 0.3 * clamp(t / 320); mood = 'sore'; break;
       case 'sprout': size = out3(t / 900); high -= 0.35 * (1 - smooth(clamp(t / 900))); break;
@@ -142,8 +159,15 @@ export class BellstiltFigure implements Figure {
     // Before it spits a petal the bell swells up and glows, and then it springs back.
     const shot = (now - (shotAt.get(imp.id) ?? -Infinity)) / 260, swell = 1 + (shot * 260) / BELLSTILT.petal.aims;
     if (shot < 0 && swell > 0 && state === 'chase') { const e = smooth(clamp(swell)); tall -= 0.1 * e; wide += 0.05 * e; high -= 0.05 * e; hot = Math.max(hot, 0.6 * e); mood = 'angry'; }
-    if (shot >= 0 && shot < 1 && state === 'chase') { const kick = Math.sin(shot * Math.PI * 2) * (1 - shot); tall -= 0.13 * kick; wide += 0.05 * kick; high += 0.05 * kick; hot = Math.max(hot, 0.35 * (1 - shot)); mood = 'angry'; }
-    this.high += (high - this.high) * (1 - Math.exp(-seconds * 22));
+    if (shot >= 0 && shot < 2 && state === 'chase') { const kick = Math.cos(shot * 5) * Math.exp(-shot * 2.2); tall -= 0.1 * kick; wide += 0.05 * kick; high -= 0.05 * kick; hot = Math.max(hot, 0.6 * (1 - shot / 2)); mood = 'angry'; }
+    const quick = 1 - Math.exp(-seconds * (state === 'hurt' ? 30 : 16)), at = this.now_, to = { high, pitch, roll, tall, wide, hot };
+    for (const key of Object.keys(to) as (keyof typeof to)[]) at[key] += (to[key] - at[key]) * quick;
+    // A cast that is stopped sinks back from wherever it was.
+    const cast = castAt.get(imp.id), hop = cast && state !== 'dead' ? hopAt(now, cast) : null;
+    if (hop) this.hop = hop; else { const k = Math.exp(-seconds * 14), h = this.hop; this.hop = { up: h.up * k, tall: h.tall * k, feet: h.feet * k, hot: h.hot * k }; if (cast) castAt.delete(imp.id); }
+    ({ pitch, roll, tall, wide } = at); this.high = at.high + this.hop.up;
+    // What it loses in height it gains in width.
+    tall += this.hop.tall; wide -= this.hop.tall * 0.55; hot = Math.max(at.hot, this.hop.hot);
     const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.03 : 0, x = imp.x + Math.cos(imp.hitDir) * shiver, z = imp.z - Math.sin(imp.hitDir) * shiver;
     this.group.visible = size > 0.02;
     this.group.position.set(x, 0, z); this.group.scale.setScalar(Math.max(0.02, size));
@@ -153,7 +177,7 @@ export class BellstiltFigure implements Figure {
     this.clapper.visible = mood !== 'angry'; this.clapper.rotation.set(Math.sin(time * 3.1) * 0.05, 0, Math.sin(time * 2.7) * 0.05);
     this.walk(imp, seconds);
     const blink = 1.6 - sinceHit * 11;
-    this.flash.color.set(blink > hot ? golds[3] : state === 'wind' || state === 'pounce' || state === 'chase' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
+    this.flash.color.set(blink > hot ? golds[3] : state === 'wind' || state === 'pounce' || state === 'chase' || state === 'tired' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }
 
@@ -177,9 +201,9 @@ export class BellstiltFigure implements Figure {
       // Whatever moves the body, a foot never leaves its own place around it.
       const dx = foot.x - x, dz = foot.z - z, r = clamp(Math.hypot(dx, dz), FOOT.near, FOOT.far), a = way + clamp(wrap(Math.atan2(dx, dz) - way), -FOOT.aside, FOOT.aside);
       foot.x = x + Math.sin(a) * r; foot.z = z + Math.cos(a) * r;
-      const leg = this.legs[i]!, up = this.high + ARCH - foot.y - 0.05, out = r - KNEE;
+      const leg = this.legs[i]!, y = foot.y + this.hop.feet, up = this.high + ARCH - y - 0.05, out = r - KNEE;
       leg.thigh.rotation.y = a;
-      leg.foot.position.set(Math.sin(a) * r, foot.y, Math.cos(a) * r);
+      leg.foot.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
       leg.shin.position.set(Math.sin(a) * KNEE, this.high + ARCH, Math.cos(a) * KNEE);
       leg.shin.rotation.set(-Math.atan2(out, up), a, 0); leg.shin.scale.set(1, Math.hypot(out, up), 1);
     });

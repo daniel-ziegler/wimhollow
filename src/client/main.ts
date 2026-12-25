@@ -55,7 +55,7 @@ if (alone) {
   const hot = window.claude?.hot, start = (kept: unknown) => {
     const { at, moved } = (kept ?? {}) as Kept;
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 82, z: 82 } : undefined));
+    connection = new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined));
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
   };

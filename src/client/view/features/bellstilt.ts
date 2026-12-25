@@ -7,21 +7,22 @@ import { petal, piece } from '../face';
 import { Batch, SOLID } from '../ink';
 import { COLORS } from '../palette';
 import { bare, join, part } from '../shapes';
-import { shotAt } from './bellstilt-figure';
+import { castAt, shotAt } from './bellstilt-figure';
 import type { FeatureView, Scene } from './scene';
 
 const { golds, pinks, } = COLORS, { speed: SPEED, flies: FLIES } = BELLSTILT.petal, TAU = Math.PI * 2, SIDES = 96;
+const PUFFS = 88;
 /** The poison is gone from the rules at its end, so it thins out a little before. */
-const OPENS = 160, FADES = 600, SPLASH = 380;
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
+const OPENS = 260, FADES = 900, SPLASH = 380;
+const clamp = (v: number) => Math.max(0, Math.min(1, v)), out3 = (t: number) => 1 - (1 - clamp(t)) ** 3, smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** One ball of the cloud. `away` is its place from the middle, as a share of how far the cloud gets that way. */
-interface Puff { way: number; away: number; size: number; beat: number; turn: number }
-interface Cloud { x: number; z: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; pool: THREE.Mesh }
+interface Puff { way: number; away: number; size: number; /** It thins out sooner or later than others, from 0 to 1. */ late: number; beat: number; turn: number }
+interface Cloud { x: number; z: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
 
 /** A heap of balls with a bright top, like a little thundercloud. They are drawn as one, so only the heap gets an ink line inside and out. */
 const LILAC = [0x9a72c4, 0xb48bd8, 0xcfaeea] as const, ACID = 0xc9ec6b;
-const puff = () => join([[0, 0.1, 0, 1, 1], [0.85, -0.2, 0.25, 0.72, 0], [-0.8, -0.18, 0.3, 0.7, 0], [0.1, -0.25, 0.85, 0.68, 0], [-0.15, -0.2, -0.8, 0.7, 0], [0.38, 0.62, 0.1, 0.62, 2], [-0.42, 0.5, 0.2, 0.5, 2]].map(([x, y, z, r, c]) => part(new THREE.IcosahedronGeometry(r!, 4), LILAC[c as 0], x!, y!, z!)));
+const puff = () => join([[0, 0.1, 0, 1, 1], [0.85, -0.2, 0.25, 0.72, 0], [-0.8, -0.18, 0.3, 0.7, 0], [0.1, -0.25, 0.85, 0.68, 0], [-0.15, -0.2, -0.8, 0.7, 0], [0.38, 0.62, 0.1, 0.62, 2], [-0.42, 0.5, 0.2, 0.5, 2]].map(([x, y, z, r, c]) => part(new THREE.IcosahedronGeometry(r!, 2), LILAC[c as 0], x!, y!, z!)));
 /** A curled petal of the bell, in pink, so that it stands out from the forest. It flies along +z with its tip first. */
 const dart = () => join([
   piece(petal(12, 8), pinks[1], [0, 0, -0.35], [Math.PI / 2, 0, 0], [0.23, 0.7, 0.07]),
@@ -33,43 +34,60 @@ const HEIGHT = 0.7;
 interface Dart { x: number; z: number; dir: number; at: number }
 const bubble = () => part(new THREE.IcosahedronGeometry(1, 2), ACID);
 
+/** Thin wisps that drift between the puffs, in flat color with a torn edge. They have no outline of their own. */
+const MIST = {
+  vertex: 'attribute float aShare; varying float vShare; varying vec2 vAt; void main() { vShare = aShare; vec4 at = modelMatrix*vec4(position, 1.); vAt = at.xz; gl_Position = projectionMatrix*viewMatrix*at; }',
+  fragment: /* glsl */`uniform float uTime, uShow; uniform vec3 uDark, uPale; varying float vShare; varying vec2 vAt;
+float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.3); }
+float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
+void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uTime*.19 + 7.)) - .5; float n = ns(p + bend*1.7)*.65 + ns(p*2.3 - bend + uTime*.12)*.35;
+  float m = n*1.15 - smoothstep(.45, 1., vShare)*.62, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*.2;
+  gl_FragColor = vec4(mix(uDark, uPale, smoothstep(.5, .54, m)), a*uShow);
+  #include <colorspace_fragment>
+}`,
+};
+
 function live(game: Game): Scene {
   const group = new THREE.Group(), clouds = new Map<number, Cloud>(), puffs = new Batch(puff(), true), bubbles = new Batch(bubble(), true), petals = new Batch(dart(), true), darts = new Map<number, Dart>(), sick = new Map<number, number>();
   let splashes: { x: number; z: number; at: number; size: number }[] = [];
   let shown = false;
 
-  // On the ground: over the plants, but not over people or anything else solid.
-  const flat = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: SOLID, stencilFuncMask: SOLID, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc });
-  /** Between two shares of the way out, so it has the cloud's own outline, with a straight side along a wall. */
-  const area = (reach: number[], from: number, to: number) => {
-    const at: number[] = [], index: number[] = [];
-    reach.forEach((far, i) => { const a = (i / SIDES) * TAU; for (const k of [from, to]) at.push(Math.sin(a) * far * k, 0, Math.cos(a) * far * k); });
-    for (let i = 0; i < SIDES; i++) { const a = i * 2, b = ((i + 1) % SIDES) * 2; index.push(a, a + 1, b, b, a + 1, b + 1); }
+  /** The cloud's own area, with a straight side along a wall. */
+  const area = () => {
+    const share: number[] = [], index: number[] = [];
+    for (let i = 0; i < SIDES; i++) { share.push(0, 1); const a = i * 2, b = ((i + 1) % SIDES) * 2; index.push(a, a + 1, b + 1); }
     const shape = new THREE.BufferGeometry();
-    shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setIndex(index);
+    shape.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SIDES * 6), 3)); shape.setAttribute('aShare', new THREE.Float32BufferAttribute(share, 1)); shape.setIndex(index);
     return shape;
   };
-  /** Fits an area to a cloud that has got `out` far. Walls still hold it back. */
-  const fit = (mesh: THREE.Mesh, reach: number[], out: number, from: number, to: number) => {
+  /** Fits it to a cloud that has got `out` far. Walls still hold it back. */
+  const fit = (mesh: THREE.Mesh, reach: number[], out: number) => {
     const at = mesh.geometry.getAttribute('position');
-    reach.forEach((far, i) => { const a = (i / SIDES) * TAU, r = Math.min(far, out); [from, to].forEach((k, j) => at.setXYZ(i * 2 + j, Math.sin(a) * r * k, 0, Math.cos(a) * r * k)); });
+    reach.forEach((far, i) => { const a = (i / SIDES) * TAU, r = Math.min(far, out); at.setXYZ(i * 2 + 1, Math.sin(a) * r, 0, Math.cos(a) * r); });
     at.needsUpdate = true;
   };
-  const lay = (cloud: { x: number; z: number }, shape: THREE.BufferGeometry, color: number, order: number) => { const m = new THREE.Mesh(shape, flat(color)); m.position.set(cloud.x, 0.05, cloud.z); m.renderOrder = order; group.add(m); return m; };
-  const show = (mesh: THREE.Mesh, opacity: number, size = 1) => { mesh.visible = opacity > 0.005; (mesh.material as THREE.MeshBasicMaterial).opacity = opacity; mesh.scale.setScalar(Math.max(0.001, size)); };
+  // Among the grass and behind trees, like the puffs, and never over people.
+  const wisps = () => new THREE.ShaderMaterial({
+    vertexShader: MIST.vertex, fragmentShader: MIST.fragment, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uDark: { value: new THREE.Color(LILAC[0]) }, uPale: { value: new THREE.Color(LILAC[1]) } },
+    transparent: true, side: THREE.DoubleSide, depthWrite: false, stencilWrite: true, stencilRef: SOLID, stencilFuncMask: SOLID, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc,
+  });
   const drop = (id: number) => {
     const c = clouds.get(id);
-    if (c) { group.remove(c.pool); c.pool.geometry.dispose(); (c.pool.material as THREE.Material).dispose(); }
+    if (c) { group.remove(c.mist); c.mist.geometry.dispose(); c.mist.material.dispose(); }
     clouds.delete(id);
   };
 
   function add({ id, x, z, opens, ends }: Extract<BellstiltNews, { t: 'cloud' }>) {
     drop(id);
     const at = { x, z }, now = performance.now(), reach = Array.from({ length: SIDES }, (_, i) => spread(game.land, at, (i / SIDES) * TAU)), list: Puff[] = [];
-    // The largest stand around the edge and show how far it goes. Those in the middle are small, so people in it stay in sight.
-    for (const [count, away, size] of [[28, 0.93, 0.28], [16, 0.68, 0.18], [10, 0.43, 0.15], [4, 0.2, 0.13]] as const) for (let i = 0; i < count; i++)
-      list.push({ way: ((i + Math.random() * 0.5) / count) * TAU, away: away - Math.random() * 0.1, size: size * (0.8 + Math.random() * 0.45), beat: Math.random() * TAU, turn: Math.random() * TAU });
-    clouds.set(id, { x, z, opens: now + opens, ends: now + ends, reach, puffs: list, pool: lay(at, area(reach, 0, 1), LILAC[0], -3) });
+    // Evenly all over it. The largest are near the edge and show how far it goes. Those in the middle are small, so people in it stay in sight.
+    for (let i = 0; i < PUFFS; i++) {
+      const away = Math.sqrt((i + 0.5) / PUFFS), size = 0.17 + 0.15 * away ** 2;
+      list.push({ way: (i * 2.39996 + Math.random() * 0.35) % TAU, away: away * 0.95 - Math.random() * 0.05, size: size * (0.75 + Math.random() * 0.5), late: Math.random(), beat: Math.random() * TAU, turn: Math.random() * TAU });
+    }
+    const mist = new THREE.Mesh(area(), wisps());
+    mist.position.set(x, 0.3, z); mist.frustumCulled = false; mist.visible = false; group.add(mist);
+    clouds.set(id, { x, z, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
   }
 
   const turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), spot = new THREE.Vector3(), scale = new THREE.Vector3();
@@ -80,8 +98,8 @@ function live(game: Game): Scene {
     welcome() { for (const id of [...clouds.keys()]) drop(id); darts.clear(); sick.clear(); splashes = []; },
     news(message) {
       const m = message as BellstiltNews, now = performance.now();
-      if (m.t === 'cloud') add(m);
-      else if (m.t === 'stop') drop(m.id);
+      if (m.t === 'cloud') { add(m); if (m.by && m.opens > 0) castAt.set(m.by, { from: now, opens: now + m.opens }); }
+      else if (m.t === 'stop') { drop(m.id); castAt.delete(m.by); }
       else if (m.t === 'aims') shotAt.set(m.by, now + BELLSTILT.petal.aims);
       else if (m.t === 'petal') { darts.set(m.id, { x: m.x, z: m.z, dir: m.dir, at: now }); shotAt.set(m.by, now); }
       else if (m.t === 'gone') { darts.delete(m.id); splashes.push({ x: m.x, z: m.z, at: now, size: m.hit ? 1.5 : 1 }); }
@@ -115,16 +133,19 @@ function live(game: Game): Scene {
       }
       for (const [id, c] of clouds) {
         if (now >= c.ends) { drop(id); continue; }
-        // Nothing on the ground warns of it: the Bellstilt itself swells up.
-        if (now < c.opens) { show(c.pool, 0); continue; }
-        const open = out3((now - c.opens) / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(now - c.opens);
-        fit(c.pool, c.reach, out, 0, 1); show(c.pool, 0.5 * open * left, open);
+        // Nothing on the ground warns of it: the Bellstilt itself hops.
+        if (now < c.opens) continue;
+        const age = now - c.opens, open = out3(age / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(age), grown = (out / 3.2) ** 0.95;
+        fit(c.mist, c.reach, out * open); c.mist.visible = true;
+        c.mist.material.uniforms.uTime!.value = (now / 1000) % 1000; c.mist.material.uniforms.uShow!.value = open * left;
         for (const p of c.puffs) {
-          const way = p.way + Math.sin(now / 1700 + p.beat) * 0.07, far = c.reach[((Math.round((way / TAU) * SIDES) % SIDES) + SIDES) % SIDES]!, size = p.size * (1.05 * (out / 3.2) ** 0.65) * (1 + 0.14 * Math.sin(now / 420 + p.beat)) * open * left;
+          // They swell up one after another, breathe, and shrink away one after another.
+          const swells = smooth(clamp((age - p.late * 160) / 340)), fades = smooth(clamp((c.ends - now) / FADES * 1.6 - p.late * 0.6));
+          const way = p.way + Math.sin(now / 2600 + p.beat) * 0.09 + age / 26_000, far = c.reach[((Math.round((way / TAU) * SIDES) % SIDES) + SIDES) % SIDES]!, size = p.size * 1.25 * grown * (1 + 0.1 * Math.sin(now / 700 + p.beat)) * swells * fades;
           // Its widest part stays on this side of a wall.
-          const away = Math.min(out * p.away, far - (far < WIDE ? p.size * 1.7 : 0)) * open;
+          const away = Math.min(out * p.away, far - (far < WIDE ? p.size * 1.7 * Math.max(1, grown) : 0)) * open;
           if (size < 0.01 || away < 0) continue;
-          lumps.push(matrix(c.x + Math.sin(way) * away, size * 0.8 + 0.05 + 0.05 * Math.sin(now / 520 + p.beat), c.z + Math.cos(way) * away, p.turn + now / 4000, size, size * 0.85));
+          lumps.push(matrix(c.x + Math.sin(way) * away, size * 0.55 + 0.24 + 0.06 * Math.sin(now / 900 + p.beat), c.z + Math.cos(way) * away, p.turn + now / 5000, size, size * 0.8));
         }
         // Small bubbles rise all over it and pop.
         for (let i = 0; i < 24; i++) {
