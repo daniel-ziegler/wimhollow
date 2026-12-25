@@ -1,7 +1,7 @@
 // Draws the fight: imps, fists, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
 import { IMP, wrap } from '../../../rules/features/imps';
-import { WEAPONS } from '../../../rules/features/combat';
+import { WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { fightOf, type SeenImp } from '../../fight';
 import type { Game } from '../../game';
 import { ITEM_SHAPES } from '../items';
@@ -89,8 +89,8 @@ const PUNCHES: readonly (readonly [Stance, Stance, Stance])[] = [
   [[-1, -0.16, 2.6, -0.3, 1, -0.75, 1, 0.3], [0.85, 0.36, 2.8, 1.3, 1, 1.5, 1, -0.5], [1.05, 0.4, 2.6, 1.3, 1, 1.35, 1, -0.55]],
 ];
 /** Where the body is `ms` into a punch that began from the stance `from`. It flows from one punch into the next without going back to rest. */
-function punching(move: number, ms: number, from: Stance): Stance {
-  const { contact, time } = WEAPONS.fists.moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.45, follow = contact * 1.9;
+function punching(weapon: WeaponName, move: number, ms: number, from: Stance): Stance {
+  const { contact, time } = WEAPONS[weapon].moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.45, follow = contact * 1.9;
   const [a, b, t] = ms < wind ? [from, back, out3(ms / wind)] as const
     : ms < contact ? [back, land, smooth((ms - wind) / (contact - wind))] as const
     : ms < follow ? [land, end, out3((ms - contact) / (follow - contact))] as const
@@ -241,8 +241,8 @@ class CombatScene implements Scene {
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
       if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.thrown = false; }
       if (busy) {
-        const ms = now - swing.at, { contact } = WEAPONS.fists.moves[swing.move]!;
-        held.stance = punching(swing.move, ms, held.from);
+        const ms = now - swing.at, { contact } = WEAPONS[swing.weapon].moves[swing.move]!;
+        held.stance = punching(swing.weapon, swing.move, ms, held.from);
         if (!held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
       } else {
         const bob = Math.sin(now / 170) * held.ready, rest = GUARD.map((v, i) => v * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));

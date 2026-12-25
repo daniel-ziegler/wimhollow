@@ -1,6 +1,7 @@
 // Fighting, hearts and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
+import type { Items } from '../items';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { IMP, IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
@@ -12,19 +13,27 @@ export interface Weapon {
   arc: number;
   /** The most enemies one hit can touch. */
   most: number;
+  /** The share of a foe's armor it ignores, from 0 to 1. */
+  pierce: number;
   /** The combo, one after another. time: until the next can begin. contact: when it lands. push: about 6.5 for each tile. */
   moves: readonly { time: number; contact: number; damage: number; push: number }[];
 }
-/** Every number about hitting. The Thorn Sword gets a line here and in weaponOf(). */
+/** Every number about hitting. How long the toad takes with each weapon rests on these. */
 export const WEAPONS = {
-  fists: { reach: 1, arc: 1.35, most: 1, moves: [
+  fists: { reach: 1, arc: 1.35, most: 1, pierce: 0, moves: [
     { time: 310, contact: 95, damage: 1, push: 0.9 },
     { time: 310, contact: 95, damage: 1, push: 0.9 },
     { time: 460, contact: 135, damage: 1, push: 2 },
   ] },
+  thorn_sword: { reach: 1.4, arc: 1.75, most: 8, pierce: 1, moves: [
+    { time: 270, contact: 160, damage: 2, push: 3.2 },
+    { time: 240, contact: 130, damage: 2, push: 3.4 },
+    { time: 570, contact: 275, damage: 4, push: 10.5 },
+  ] },
 } as const satisfies Record<string, Weapon>;
 export type WeaponName = keyof typeof WEAPONS;
-export const weaponOf = (): WeaponName => 'fists';
+/** The best weapon in a bag. */
+export const weaponOf = (bag: Readonly<Items>): WeaponName => (bag.thorn_sword ? 'thorn_sword' : 'fists');
 
 export const HERO = {
   hearts: 5,
@@ -56,7 +65,7 @@ interface Hero {
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
-export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number): void }
+export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, pierce: number): void }
 
 class Fight {
   readonly imps: Imps;
@@ -135,14 +144,14 @@ class Fight {
   }
 
   punch(player: Player, dir: number, seen: number) {
-    const { adventure } = this, { now } = adventure, hero = this.hero(player), weapon: Weapon = WEAPONS[weaponOf()];
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(adventure.bag(player)), weapon: Weapon = WEAPONS[name];
     // Presses can arrive unevenly, so one may come a little early.
     if (hero.downUntil || now < hero.free - 120) return;
     hero.move = now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
     const move = weapon.moves[hero.move]!;
     hero.free = Math.max(now, hero.free) + move.time;
     hero.healAt = Math.max(hero.healAt, now + HERO.rest);
-    adventure.news('combat', { swing: player.id, dir: tidy(dir), move: hero.move });
+    adventure.news('combat', { swing: player.id, dir: tidy(dir), move: hero.move, weapon: name });
 
     const when = Math.min(now, Math.max(now - LATE, seen));
     const reached = (at: { x: number; z: number }, radius: number, hit: () => void) => {
@@ -151,7 +160,7 @@ class Fight {
     };
     [
       ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), IMP.radius, () => this.hit(player, imp, dir, move))),
-      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => foe.hit(player, move.damage, dir))),
+      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => foe.hit(player, move.damage, dir, weapon.pierce))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
   }
 
