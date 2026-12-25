@@ -93,10 +93,12 @@ describe('branches and stones', () => {
     for (const s of branches) expect(map.scenery.some(t => t.kind === 'oak' && Math.hypot(t.x - s.x, t.z - s.z) < 2)).toBe(true);
     for (const s of stones) expect(map.wild!.shore(s.x, s.z)).toBeLessThan(1.5);
     // The two small gardens may come to a saved world after these do.
-    const gardens = [{ x: 73, z: 49.5, radius: 3.8 }, { x: 63.6, z: 58, radius: 1.9 }, { x: 75.2, z: 57.8, radius: 2.45 }];
+    const gardens = [{ x: 73, z: 49.5, radius: 3.8 }, { x: 58.5, z: 60.9, radius: 1.9 }, { x: 63.8, z: 57.7, radius: 2.1 }];
     for (const s of [...branches, ...stones]) {
       expect(land.isFree(s.x, s.z)).toBe(true);
       for (const g of gardens) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(g.radius + 0.7);
+      // Never two items on one spot, or Use would pick the wrong one.
+      for (const other of ada.things) if (other.kind === 'pickup' && other.id !== s.id) expect(Math.hypot(other.x - s.x, other.z - s.z)).toBeGreaterThan(0.8);
     }
   });
   it.each(['branch', 'stone'] as const)('a %s is gone for everyone once taken, and back after a minute', item => {
