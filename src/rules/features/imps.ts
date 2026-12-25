@@ -48,6 +48,7 @@ export interface Imp {
   target: number | null;
   /** Hits taken since it last got its breath back. */
   row: number;
+  /** Nothing stops it until it has attacked. See `temper` in kinds/kind.ts. */
   mad: boolean;
   bitten: boolean;
   /** What stands in its way to someone, while it pounces at that. */
@@ -69,6 +70,12 @@ export interface Imp {
   readonly trail: { at: number; x: number; z: number }[];
 }
 
+/** A mad one winds up in this part of its usual time. */
+const QUICK = 0.7;
+/** How long it winds up, in milliseconds. */
+export const windOf = (imp: { readonly kind: ImpKind; readonly mad: boolean }) => kindOf(imp).wind * (imp.mad ? QUICK : 1);
+/** How long a mad one shakes off the hit that made it mad, in milliseconds. See `temper` in kinds/kind.ts. */
+export const SHAKES = 400;
 /** Imps stay this far from the edge of a fence puzzle, and leave anyone there alone, so that nobody is bitten while they think. */
 const GARDEN_PEACE = 2.5;
 /** One sent to something that stands closer than that may go there, but still not into the garden. */
@@ -132,7 +139,11 @@ export class Imps {
     return part;
   }
 
-  set(imp: Imp, state: ImpState) { imp.state = state; imp.since = this.adventure.now; }
+  set(imp: Imp, state: ImpState) {
+    imp.state = state; imp.since = this.adventure.now;
+    // It has attacked, so hits can stop it again.
+    if (state === 'tired') { imp.row = 0; imp.mad = false; }
+  }
 
   /** Where it was at a moment, for someone who saw it late. */
   static at(imp: Imp, when: number): { x: number; z: number } {
@@ -147,7 +158,7 @@ export class Imps {
     imp.hp = Math.max(0, imp.hp - hit.damage);
     imp.row++;
     const dead = imp.hp === 0, maddened = imp.row >= own.temper;
-    const tough = !dead && (own.steady?.(imp) || imp.mad && (imp.state === 'hurt' || imp.state === 'wind' || imp.state === 'pounce' || imp.state === 'swell' || imp.state === 'scoot'));
+    const tough = !dead && (own.steady?.(imp) || imp.mad && imp.state !== 'tired');
     const push = dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
     if (tough) return;
@@ -230,9 +241,9 @@ export class Imps {
       case 'wind': {
         slow(12);
         const at = imp.barrier ?? this.target(imp) ?? goal;
-        if (at && t < own.wind - own.lock) imp.dir += wrap(to(at) - imp.dir) * Math.min(1, STEP * 10);
+        if (at && t < windOf(imp) - own.lock) imp.dir += wrap(to(at) - imp.dir) * Math.min(1, STEP * 10);
         imp.facing = imp.dir;
-        if (t >= own.wind) { imp.bitten = false; this.set(imp, 'pounce'); }
+        if (t >= windOf(imp)) { imp.bitten = false; this.set(imp, 'pounce'); }
         break;
       }
       case 'pounce': {
@@ -245,12 +256,12 @@ export class Imps {
         if (!imp.bitten && !imp.barrier && imp.target === null && goal && this.passes(imp, goal, 1)) { imp.bitten = true; imp.orders!.bite?.(imp); }
         break;
       }
-      case 'tired': slow(9); imp.row = 0; imp.mad = false; if (t >= own.tired) this.set(imp, 'chase'); break;
+      case 'tired': slow(9); if (t >= own.tired) this.set(imp, 'chase'); break;
       case 'hurt': {
         slow(6.5);
-        if (t < own.hurt) break;
+        if (t < (imp.mad ? SHAKES : own.hurt)) break;
         const at = this.target(imp);
-        if (imp.mad && at) { imp.dir = to(at); this.set(imp, 'wind'); } else this.set(imp, 'chase');
+        if (imp.mad && at) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
         break;
       }
       case 'dead': slow(5.5); break;

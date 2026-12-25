@@ -45,8 +45,9 @@ export const WHIRLIGILL: Kind = {
     if (was === 'rush' || was === 'slash') { imp.dir = angle; memory.met = 0; memory.sore = 0; return 'slash'; }
     memory.sore = (memory.sore ?? 0) + 1;
     if (was === 'tired' && memory.sore < WHIRL.sore) return true;
-    // Once it winds up nothing stops it, so step aside or wait and hit it as it comes.
-    if (was === 'wind') return true;
+    // Once it winds up nothing stops it, so step aside or wait and hit it as it comes. More hits don't keep it from
+    // winding up either, however many people hit it.
+    if (was === 'wind' || (was === 'hurt' && memory.angry)) return true;
     memory.sore = 0; memory.angry = 1;
     imp.vx = Math.sin(angle) * WHIRL.light; imp.vz = Math.cos(angle) * WHIRL.light;
     return 'hurt';

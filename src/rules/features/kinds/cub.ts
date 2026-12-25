@@ -2,7 +2,7 @@
 // While anyone near looks at it, it only lurks like that. Once every back is turned it wiggles, runs
 // up faster than you can walk, and slashes. If it misses, the game goes on.
 // Once it has hit someone or someone has hit it, the game is over: it is angry and goes on attacking them, watched or not,
-// until they are knocked out or far away. After three hits in a row it jumps back and comes again.
+// until they are knocked out or far away.
 // In a raid it goes for walls, plants and chests as imps do, and for people who turn their backs on it.
 import type { Player } from '../../world';
 import type { Kind } from './kind';
@@ -19,8 +19,6 @@ export const AMBUSH = {
   speed: 6.6, tire: 5000,
   /** It starts to slash this near, lands it after `swipe` and still reaches this far then. It keeps running meanwhile. */
   start: 1.6, swipe: 180, reach: 2.2, slash: 420,
-  /** Hits in a row until it runs off, and for how long. */
-  scare: 3, flee: 500,
   /** Angry, it follows a little slower than a walk, so that people can get away. This near it crouches for `aim`, and then it runs. */
   follow: 4.2, close: 3.2, aim: 380,
 } as const;
@@ -30,20 +28,21 @@ export const CUB: Kind = {
   hp: 18, radius: 0.32, target: 0.58, speed: 3.7, stroll: 1.3, sight: 0, lose: 10, sprout: 600,
   // What it does to walls and plants in a raid. For people it has the slash.
   range: 2.5, wind: 450, lock: 150, pounce: 250, leap: 2, tired: 900, bite: 0.55, damage: 15,
-  hurt: 420, dead: 600, temper: Infinity, madPush: 7, killPush: 8, together: 2, tufts: true,
+  hurt: 420, dead: 600, temper: 2, madPush: 3, strikesBack: 'peek', killPush: 8, together: 2, tufts: true,
   forest: { wild: 2, more: 0.5, nearest: 14, farthest: 24, fromPeople: 10 },
 
   think(imp, step) {
-    const { adventure, t, goal, who } = step, { now } = adventure;
+    const { adventure, t, goal, who } = step;
     const watched = () => [...adventure.players.values()].some(p => step.far(p) < AMBUSH.watch && step.faces(p) && step.sees(p));
     const prey = () => {
       let best: Player | null = null, near: number = AMBUSH.near;
       for (const p of adventure.players.values()) if (step.far(p) < near && step.may(p) && step.sees(p)) { best = p; near = step.far(p); }
       return best;
     };
+    if (imp.mad) imp.memory.angry = 1;
     const angry = () => imp.memory.angry === 1;
     /** Calm again, and back to its walk, or to what it was sent for. */
-    const leave = () => { imp.target = null; imp.memory.angry = 0; imp.row = 0; step.set(goal ? 'chase' : 'idle'); };
+    const leave = () => { imp.target = null; imp.memory.angry = 0; imp.row = 0; imp.mad = false; step.set(goal ? 'chase' : 'idle'); };
 
     switch (imp.state) {
       case 'idle': {
@@ -85,8 +84,6 @@ export const CUB: Kind = {
         // It comes here when it has rested or was hit, and stays here only on its way to something or someone.
         if (imp.row) imp.memory.angry = 1;
         if (angry() && !who) { leave(); if (!goal) return true; }
-        if (imp.row >= AMBUSH.scare) { imp.row = 0; imp.memory.flee = now + AMBUSH.flee; }
-        if (who && now < (imp.memory.flee ?? 0)) { const away = step.to(who) + Math.PI; step.turn(away, 14); step.go(AMBUSH.speed, away); return true; }
         if (angry() && who) {
           // Someone behind a wall: it breaks through, as imps do.
           if (!step.sees(who)) return false;
