@@ -259,7 +259,7 @@ function lights(at: Spot, right: THREE.Vector3, up: THREE.Vector3) {
         gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
     fragmentShader: /* glsl */`in vec2 vAt; in vec3 vTint; flat in float vFlat, vLit; out vec4 o;
       void main() { float d = length(vAt); if (d > 1.) discard; if (vFlat > .5) { o = vec4(vTint*.2*(1. - d*d)*(1. - d*d), 0.); return; }
-        float a = max(.5*(1. - d)*(1. - d), max(.6*step(d, .4), step(d, .2)))*vLit; o = vec4(mix(vTint, vec3(1., .97, .74), step(d, .2))*a, a); }`,
+        float heart = smoothstep(.42, .06, d), a = max(.6*(1. - d)*(1. - d), heart)*vLit; o = vec4(mix(vTint, vec3(1., .97, .74), heart)*a, a); }`,
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(shape, paint);
   mesh.frustumCulled = false; mesh.renderOrder = 3;
