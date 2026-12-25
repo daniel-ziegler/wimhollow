@@ -1,6 +1,7 @@
 // The screens of every feature that has some. A feature without any here can add a file and a line.
 import type { FeatureName } from '../../../rules/features';
 import { bag } from './bag';
+import { bellstilt } from './bellstilt';
 import { building } from './building';
 import { cairns } from './cairns';
 import { combat } from './combat';
@@ -20,4 +21,4 @@ import { toad } from './toad';
 import { waves } from './waves';
 
 /** In this order they hear of a press. The mist comes first, because someone asleep does nothing. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The ruin and the hogs come before combat, so that a click can read the tablet or pet one. */
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, cairns, bag, crafting, puzzle, ruin, building, hogs, combat, dash, storage, waves, honey, toad, ending, gear, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, cairns, bag, crafting, puzzle, ruin, building, hogs, combat, dash, storage, waves, honey, toad, ending, bellstilt, gear, testing };
