@@ -95,7 +95,7 @@ export const SCENES = [
     plants: [['fern', -4.7, -1.4], ['fern', 5.9, -1.7], ['broad', -3.4, -3.9], ['fern', 3.9, -4], ['fern', -2.1, -4.7], ['iris', -7.4, 3.2, 1], ['iris', -7.1, 3.8, 1], ['iris', -7.6, 4, 0], ['reed', 7.5, 3.2], ['reed', 7.7, 3.8], ['reed', 7.3, 4.2], ['broad', 7.9, .2], ['pad', -4, 3.6], ['pad', -3.5, 4.1], ['pad', -4.4, 4.2], ['lily', -3.9, 4], ['pad', .8, 5.6], ['pad', 1.4, 5.9], ['lily', 1.25, 5.6]],
     trees: [[-10.8, -5.2, 1], [-6, -10, 1.05], [-1.6, -10.4, .95], [6.8, -10, 1], [11.6, -5.4, 1.05], [12.5, -1.5, .95], [-12.5, -2, 1], [.4, -13.6, 1], [-11, -11, 1.1], [10.5, -11.5, 1]], bushes: [[-7.4, -4, .9], [7.7, -4, .95], [-3.2, -7, .8], [4.9, -6.6, .8]] },
 
-  // After Becca's photo of a river gorge: a huge pale boulder between two falls, a deep green pool, driftwood and a footbridge.
+  // After a photo of a river gorge: a huge pale boulder between two falls, a deep green pool, driftwood and a footbridge.
   { id: 'gorge', name: 'The River Gorge', middle: 47, view: [.6, -1.35, 15.4], me: [-.75, 4.35], up: .62, turn: .3, earth: [0x575e6c, 0x6b7380], white: .1, pull: 12,
     water: { shallow: 0x86c6a2, middle: 0x3b9c86, deep: 0x1c7470, glint: 0xb8e6d2, shoreLine: 0xe4f7e6 },
     /** The falls: where, half how wide the channel is, and from where to where it goes down. */
