@@ -25,7 +25,7 @@ export const AMBUSH = {
 
 export const CUB: Kind = {
   one: 'thistle cub', many: 'thistle cubs', some: 'A thistle cub',
-  hp: 18, radius: 0.32, target: 0.58, speed: 3.7, stroll: 1.3, sight: 0, lose: 9, roam: 14, sprout: 600,
+  hp: 18, radius: 0.32, target: 0.58, speed: 3.7, stroll: 1.3, sight: 0, lose: 11.5, roam: 18, sprout: 600,
   // What it does to walls and plants in a raid. For people it has the slash.
   range: 2.5, wind: 450, lock: 150, pounce: 250, leap: 2, tired: 900, bite: 0.55, damage: 15,
   hurt: 420, dead: 600, temper: 2, madPush: 3, strikesBack: 'peek', killPush: 8, together: 2, tufts: true,
