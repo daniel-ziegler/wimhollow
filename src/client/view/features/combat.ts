@@ -1,6 +1,7 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
-import { IMP, wrap } from '../../../rules/features/imps';
+import { wrap } from '../../../rules/features/imps';
+import { kindOf } from '../../../rules/features/kinds';
 import { HERO, WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { fightOf, type SeenImp } from '../../fight';
 import type { Blade, Game, Person, Pose } from '../../game';
@@ -8,7 +9,7 @@ import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, PERSON } from '../ink';
 import { BLADE, CARRY, onBlade } from '../people';
-import { ImpFigure } from './imp';
+import { FIGURES, type Figure } from './figures';
 import type { FeatureView, Scene } from './scene';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
@@ -21,11 +22,11 @@ const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ col
 /** The strip where a pounce will land. It fills up, and is drawn on the ground but never over people. */
 class Lane {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  constructor() {
-    const long = IMP.leap + 1;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06, long).rotateX(-Math.PI / 2).translate(0, 0.03, IMP.leap / 2), new THREE.ShaderMaterial({
+  constructor(private readonly kind: SeenImp['kind']) {
+    const { leap } = kindOf({ kind }), long = leap + 1;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06, long).rotateX(-Math.PI / 2).translate(0, 0.03, leap / 2), new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc, side: THREE.DoubleSide,
-      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: IMP.leap } },
+      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: leap } },
       vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
       fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uLong;
 void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, w = fwidth(d);
@@ -38,44 +39,59 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, 
   }
   show(imp: SeenImp) {
     const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms;
-    this.mesh.visible = wind || jump;
+    this.mesh.visible = FIGURES[this.kind].lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-    u.uFill!.value = jump ? 1 : imp.t / IMP.wind;
-    u.uShow!.value = jump ? 1 - clamp(imp.t / IMP.pounce) : clamp(imp.t / 110);
+    u.uFill!.value = jump ? 1 : imp.t / kindOf(imp).wind;
+    u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
   }
 }
 
+const YELLOW = 0xffd23f;
 const PIP = new THREE.PlaneGeometry(0.075, 0.1), BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
 /** One mark on an imp's health bar is what a fist takes away. */
-const EACH = WEAPONS.fists.moves[0].damage, PIPS = Math.ceil(IMP.hp / EACH);
+const EACH = WEAPONS.fists.moves[0].damage;
 class Marks {
   readonly group = new THREE.Group();
   private readonly pips: THREE.Mesh[] = [];
   private readonly bang = new THREE.Group();
   private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6); private readonly lost = mark(CREAM, 6);
-  constructor() {
-    const wide = PIPS * 0.095, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
-    back.renderOrder = 5; this.group.add(back);
-    for (let i = 0; i < PIPS; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * 0.095 - wide / 2; pip.renderOrder = 6; this.pips.push(pip); this.group.add(pip); }
-    for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.full); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
-    this.bang.position.y = 0.22; this.group.add(this.bang);
+  /** The "!": yellow while a cub waits for you to turn your back, red when something comes at you. */
+  private readonly alarm = { ready: mark(YELLOW, 6), now: mark(HEART, 6) };
+  private readonly bar = new THREE.Group();
+  private was: SeenImp['state'] = 'idle'; private since = 0;
+  constructor(private readonly kind: SeenImp['kind']) {
+    const count = Math.ceil(kindOf({ kind }).hp / EACH), each = Math.min(0.095, 1.05 / count), wide = count * each, back = new THREE.Mesh(new THREE.PlaneGeometry(wide + 0.07, 0.17), mark(INK, 5));
+    back.renderOrder = 5; this.bar.add(back); this.group.add(this.bar);
+    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.position.x = (i + 0.5) * each - wide / 2; pip.scale.x = each / 0.095; pip.renderOrder = 6; this.pips.push(pip); this.bar.add(pip); }
+    for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.alarm.now); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
+    this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', awake = imp.hp < IMP.hp || imp.state !== 'idle';
-    this.group.visible = alive && awake;
-    this.group.position.set(imp.x, 1.3, imp.z); this.group.quaternion.copy(FACING);
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', coming = imp.state === 'wind' || imp.state === 'peek' || imp.state === 'rush';
+    this.bar.visible = imp.hp < kindOf(imp).hp || (imp.state !== 'idle' && !ready && imp.state !== 'peek');
+    this.group.visible = alive;
+    this.group.position.set(imp.x, FIGURES[this.kind].tall, imp.z); this.group.quaternion.copy(FACING);
     // A lost mark lights up before it goes dark, and the whole bar jumps.
     const since = now - imp.hitAt, lit = since < 170;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
     this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
-    this.bang.visible = imp.state === 'wind';
+    // The "!" pops up each time it changes color, and trembles when it is red.
+    if ((this.was === 'lurk') !== ready || (this.was === 'peek' || this.was === 'rush' || this.was === 'wind') !== coming) this.since = now;
+    this.was = imp.state;
+    const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
+    this.bang.visible = ready || coming;
+    for (const m of this.bang.children as THREE.Mesh[]) if (m.renderOrder === 6) m.material = ready ? this.alarm.ready : this.alarm.now;
+    this.bang.position.y = this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
 }
 
 class Foe {
   readonly group = new THREE.Group();
-  private readonly figure = new ImpFigure(); private readonly lane = new Lane(); private readonly marks = new Marks();
-  constructor() { this.group.add(this.lane.mesh, this.figure.group, this.marks.group); }
+  private readonly figure: Figure; private readonly lane; private readonly marks;
+  constructor(kind: SeenImp['kind']) {
+    this.figure = FIGURES[kind].make(); this.lane = new Lane(kind); this.marks = new Marks(kind);
+    this.group.add(this.lane.mesh, this.figure.group, this.marks.group);
+  }
   frame(imp: SeenImp, now: number, seconds: number) {
     this.figure.pose(imp, now, seconds); this.lane.show(imp); this.marks.show(imp, now);
   }
@@ -251,7 +267,7 @@ function star(): THREE.Group {
   return group;
 }
 
-const FLUFF = [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
+const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
 /** How long after the last swing began the sword goes back into its sheath, in milliseconds. */
 const AWAY = 1700;
@@ -292,7 +308,7 @@ class CombatScene implements Scene {
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
-      if (!foe) { this.foes.set(imp.id, foe = new Foe()); this.group.add(foe.group); }
+      if (!foe) { this.foes.set(imp.id, foe = new Foe(imp.kind)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
     this.people(now, seconds);
@@ -403,10 +419,10 @@ class CombatScene implements Scene {
         const sword = h.weapon === 'thorn_sword';
         if (h.by === this.game.you) this.jolt(h.dir, 0.11, now);
         this.star(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4, sword ? 0.6 : 0.54, now);
-        bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FLUFF); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
+        bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FIGURES[h.kind].fluff); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
         break;
       }
-      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FLUFF, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
+      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FIGURES[h.kind].fluff, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
       case 'pounce': bits.throw(4, h.x, h.z, 0, Math.PI, 1.6, DUST, true); break;
       case 'tired': case 'sprout': bits.throw(6, h.x, h.z, 0, Math.PI, 1.9, DUST, true); break;
       case 'bit': case 'fell': case 'woke': {
@@ -427,7 +443,8 @@ class CombatScene implements Scene {
         if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
         break;
       }
-      case 'swing': case 'wind': break;
+      case 'rush': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t === 'rush'); break;
+      case 'swing': case 'wind': case 'peek': case 'slash': break;
     }
   }
 }
