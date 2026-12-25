@@ -111,7 +111,7 @@ describe('the Bellstilt', () => {
   const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
   it('comes to someone, drops a cloud where it stands, and backs off', () => {
     const { adventure, ada, at, step, heard } = start(), foe = spawnFoe(adventure, 'bellstilt', at.x + 4, at.z)!;
-    step(steps(6000));
+    step(steps(7000));
     const clouds = heard.filter(([n]) => n.t === 'cloud');
     expect(clouds.length).toBeGreaterThan(0);
     const first = clouds[0]![0] as { x: number; z: number };

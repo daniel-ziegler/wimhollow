@@ -88,22 +88,29 @@ const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID
 export const shotAt = new Map<number, number>();
 /** Each Bellstilt that casts a cloud: when it began and when the cloud opens. The drawing of the clouds fills this in. */
 export const castAt = new Map<number, { from: number; opens: number }>();
-/** How much higher than usual the bell is, how much longer, how high its feet are, how brightly it glows, and how purple that glow is. */
-interface Hop { up: number; tall: number; feet: number; hot: number; purple: number }
-/** It crouches, then fills with poison: it turns purple and stretches up on its toes, trembling. Then it slams down just as the cloud opens, and bounces until it is calm. */
+/** How much higher than usual the bell is, how much longer, how high its feet are, how brightly it glows, how purple that glow is, and how far it leans to the side. */
+interface Hop { up: number; tall: number; feet: number; hot: number; purple: number; lean: number }
+/** The top of its reach, and the bottom of its slam. */
+const TOP = { up: 1.02, tall: 0.52, feet: 0.3 }, LOW = { up: -0.5, tall: -0.42 };
+/** It crouches deep, then reaches up in two pulls, each higher than the last, and turns purple from pull to pull. At the top it is purple all over and shakes. Then it slams down just as the cloud opens, and bounces until it is calm. */
 function hopAt(now: number, { from, opens }: { from: number; opens: number }): Hop | null {
-  const v = (now - opens) / 1000;
+  const v = (now - opens) / 1000, mix = (a: number, b: number, t: number) => a + (b - a) * t;
   if (v > 1.1) return null;
-  if (v >= 0) { const b = Math.exp(-v * 5.5) * Math.cos(v * 13); return { up: -0.34 * b, tall: -0.26 * b, feet: 0, hot: 0.62 * Math.exp(-v * 4.5), purple: 1 }; }
-  const u = clamp((now - from) / (opens - from)), mix = (a: number, b: number, t: number) => a + (b - a) * t;
-  if (u < 0.16) { const e = smooth(u / 0.16); return { up: -0.14 * e, tall: -0.12 * e, feet: 0, hot: 0.1 * e, purple: 1 }; }
-  if (u < 0.76) {
-    const t = (u - 0.16) / 0.6, e = smooth(t), full = clamp((t - 0.45) / 0.55);
-    return { up: mix(-0.14, 0.72, e) + Math.sin(now * 0.075) * 0.014 * full, tall: mix(-0.12, 0.34, e), feet: 0.2 * smooth(clamp(t * 2 - 1)), hot: mix(0.1, 0.72, e), purple: 1 };
+  if (v >= 0) { const b = Math.exp(-v * 4.8) * Math.cos(v * 14); return { up: LOW.up * b, tall: LOW.tall * b, feet: 0, hot: Math.exp(-v * 4.5), purple: 1, lean: 0 }; }
+  const u = clamp((now - from) / (opens - from));
+  if (u < 0.15) { const e = smooth(u / 0.15); return { up: -0.24 * e, tall: -0.2 * e, feet: 0, hot: 0.12 * e, purple: 1, lean: 0 }; }
+  if (u < 0.62) {
+    // The first pull goes most of the way, then it strains and pulls again.
+    const t = (u - 0.15) / 0.47, e = 0.62 * smooth(clamp(t / 0.5)) + 0.38 * smooth(clamp((t - 0.42) / 0.58));
+    return { up: mix(-0.24, TOP.up, e), tall: mix(-0.2, TOP.tall, e), feet: TOP.feet * smooth(clamp(t * 1.8 - 0.8)), hot: mix(0.12, 1, e), purple: 1, lean: Math.sin(t * Math.PI * 2) * 0.09 };
+  }
+  if (u < 0.88) {
+    const t = (u - 0.62) / 0.26, strong = smooth(clamp(t * 3)) * (1 - smooth(clamp((t - 0.85) / 0.15)));
+    return { up: TOP.up + (0.05 * Math.sin(t * Math.PI) + Math.sin(now * 0.09) * 0.022 * strong), tall: TOP.tall + 0.04 * Math.sin(t * Math.PI), feet: TOP.feet, hot: 1, purple: 1, lean: Math.sin(now * 0.075) * 0.055 * strong };
   }
   // Slow at the top, and fastest just before it lands.
-  const t = (u - 0.76) / 0.24, e = t * t;
-  return { up: mix(0.72, -0.34, e), tall: mix(0.34, -0.26, t * e), feet: 0.2 * (1 - e), hot: mix(0.72, 0.62, t), purple: 1 };
+  const t = (u - 0.88) / 0.12, e = t * t;
+  return { up: mix(TOP.up, LOW.up, e), tall: mix(TOP.tall, LOW.tall, t * e), feet: TOP.feet * (1 - e), hot: 1, purple: 1, lean: 0 };
 }
 interface Foot { x: number; z: number; y: number; /** 0 to 1 while it takes a step. */ step: number | null; fromX: number; fromZ: number }
 
@@ -112,30 +119,32 @@ export class BellstiltFigure implements Figure {
   private readonly frame = new THREE.Group();
   private readonly bell = new THREE.Group();
   private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  /** The same glow on its face, but never so strong that the face is gone. */
+  private readonly blush = this.flash.clone();
   private readonly moods: Record<Mood, THREE.Group>; private readonly clapper;
   private readonly legs: { thigh: THREE.Group; shin: THREE.Group; foot: THREE.Group }[];
   private feet: Foot[] | null = null; private id: number | null = null;
   private last = { x: 0, z: 0 }; private speed = { x: 0, z: 0 }; 
   /** How it stands, which follows every change of mind smoothly. The hop of a cast comes on top. */
-  private now_ = { high: HIGH, pitch: -0.1, roll: 0, tall: 1, wide: 1, hot: 0 }; private hop: Hop = { up: 0, tall: 0, feet: 0, hot: 0, purple: 0 }; private high = HIGH;
+  private now_ = { high: HIGH, pitch: -0.1, roll: 0, tall: 1, wide: 1, hot: 0 }; private hop: Hop = { up: 0, tall: 0, feet: 0, hot: 0, purple: 0, lean: 0 }; private high = HIGH;
 
   constructor() {
     const s = made ??= shapes();
-    const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => {
+    const add = (shape: THREE.BufferGeometry, to: THREE.Object3D, glow = this.flash) => {
       const whole = new THREE.Group();
-      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [this.flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; whole.add(m); }
+      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [glow, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; whole.add(m); }
       to.add(whole);
       return whole;
     };
     this.group.add(this.frame); this.frame.add(this.bell);
     this.bell.rotation.order = 'YXZ';
     add(s.bell, this.bell); this.clapper = add(s.clapper, this.bell);
-    this.moods = { calm: add(s.calm, this.bell), angry: add(s.angry, this.bell), sore: add(s.sore, this.bell) };
+    this.moods = { calm: add(s.calm, this.bell, this.blush), angry: add(s.angry, this.bell, this.blush), sore: add(s.sore, this.bell, this.blush) };
     add(s.knot, this.frame);
     this.legs = WAYS.map(() => ({ thigh: add(s.thigh, this.frame), shin: add(s.shin, this.group), foot: add(s.foot, this.group) }));
     this.legs.forEach(l => { l.shin.rotation.order = 'YXZ'; });
   }
-  dispose() { this.flash.dispose(); if (this.id !== null) { shotAt.delete(this.id); castAt.delete(this.id); } }
+  dispose() { this.flash.dispose(); this.blush.dispose(); if (this.id !== null) { shotAt.delete(this.id); castAt.delete(this.id); } }
   /** For the test that measures the gaps between them. */
   get parts() { return { bell: [...this.bell.children], legs: this.legs }; }
 
@@ -167,10 +176,10 @@ export class BellstiltFigure implements Figure {
     for (const key of Object.keys(to) as (keyof typeof to)[]) at[key] += (to[key] - at[key]) * quick;
     // A cast that is stopped sinks back from wherever it was.
     const cast = castAt.get(imp.id), hop = cast && state !== 'dead' ? hopAt(now, cast) : null;
-    if (hop) this.hop = hop; else { const k = Math.exp(-seconds * 14), h = this.hop; this.hop = { up: h.up * k, tall: h.tall * k, feet: h.feet * k, hot: h.hot * k, purple: h.purple }; if (cast) castAt.delete(imp.id); }
+    if (hop) this.hop = hop; else { const k = Math.exp(-seconds * 14), h = this.hop; this.hop = { up: h.up * k, tall: h.tall * k, feet: h.feet * k, hot: h.hot * k, purple: h.purple, lean: h.lean * k }; if (cast) castAt.delete(imp.id); }
     ({ pitch, roll, tall, wide } = at); this.high = at.high + this.hop.up;
     // What it loses in height it gains in width.
-    tall += this.hop.tall; wide -= this.hop.tall * 0.55; hot = Math.max(at.hot, this.hop.hot);
+    roll += this.hop.lean; tall += this.hop.tall; wide -= this.hop.tall * 0.55; hot = Math.max(at.hot, this.hop.hot);
     const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.03 : 0, x = imp.x + Math.cos(imp.hitDir) * shiver, z = imp.z - Math.sin(imp.hitDir) * shiver;
     this.group.visible = size > 0.02;
     this.group.position.set(x, 0, z); this.group.scale.setScalar(Math.max(0.02, size));
@@ -181,7 +190,9 @@ export class BellstiltFigure implements Figure {
     this.walk(imp, seconds);
     const blink = 1.6 - sinceHit * 11;
     this.flash.color.set(blink > hot ? golds[3] : this.hop.purple && this.hop.hot >= at.hot ? POISON : state === 'wind' || state === 'pounce' || state === 'chase' || state === 'tired' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
-    this.flash.visible = this.flash.opacity > 0.01;
+    const purple = this.hop.purple > 0 && blink <= hot && this.hop.hot >= at.hot;
+    this.blush.color.copy(this.flash.color); this.blush.opacity = this.flash.opacity * (purple ? 0.25 : 1);
+    this.flash.visible = this.blush.visible = this.flash.opacity > 0.01;
   }
 
   /** Feet stay on their spot, and step on when the body has moved. */
