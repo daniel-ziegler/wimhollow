@@ -81,7 +81,7 @@ class Builder {
   }
 }
 /** One stone of an arch, standing upright around its own middle. */
-function wedge(near: number, thick: number, deep: number, angle: number) {
+export function wedge(near: number, thick: number, deep: number, angle: number) {
   const P = (a: number, r: number) => [Math.sin(a) * r, Math.cos(a) * r - near - thick / 2] as const, h = angle / 2 - 0.008;
   return slab([P(-h, near), P(h, near), P(h, near + thick), P(0, near + thick * 1.02), P(-h, near + thick)], deep).translate(0, 0, deep / 2);
 }
