@@ -88,8 +88,8 @@ export abstract class BossFigure {
     to.add(all);
     return all;
   }
-  /** Shows no red any more. */
-  protected calm() { for (const m of this.red) m.visible = false; }
+  /** Without any red: asleep, or beaten. */
+  protected calm(on: boolean) { for (const m of this.red) m.visible = !on; }
   /** A blow landed. strong: 1 for most. bright: how white it gets. */
   hurt(strong: number, bright: number) { this.jolt = this.strong = strong; this.bright = bright; this.since = 0; }
   /** Goes on while the picture holds still. */

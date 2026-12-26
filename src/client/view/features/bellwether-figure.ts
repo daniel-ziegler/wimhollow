@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { BOSS } from '../../../rules/features/bosses';
 import { RAM } from '../../../rules/features/bosses/bellwether';
-import { even, eye, MARK, onEgg, softBrow, spot, type Egg } from '../face';
+import { even, eye, MARK, onEgg, piece, softBrow, spot, type Egg } from '../face';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
 import { ball, bar, blob, BossFigure, over, Springy, stroke, tube, type P } from './boss-figure';
@@ -54,21 +54,23 @@ const bell = () => join([
   part(new THREE.LatheGeometry([[0, 0], [0.13, 0], [0.2, -0.06], [0.235, -0.2], [0.27, -0.36], [0.35, -0.46], [0.34, -0.5], [0.3, -0.49]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 26), golds[1], 0, -0.1), bare(part(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 24), 0x8a5240, 0, -0.565)),
   bare(part(new THREE.TorusGeometry(0.262, 0.016, 6, 28).rotateX(Math.PI / 2), golds[2], 0, -0.4)), part(new THREE.TorusGeometry(0.07, 0.025, 7, 16), golds[1], 0, -0.06), blob([0, -0.61, 0], [0.085, 0.085, 0.085], golds[0]),
 ]);
+/** Its closed eyes, over the open ones and their cross brows. */
+const lids = () => join([-1, 1].flatMap(s => onEgg(HEAD, s * 0.215, 0.07, -0.01, [bare(even(piece(ball(24, 16), CREAM, [0, 0.02, 0], [0, 0, 0], [0.17, 0.19, 0.075]))), stroke([[-0.09, -0.03, 0.062], [-0.05, -0.065, 0.074], [0, -0.078, 0.078], [0.05, -0.065, 0.074], [0.09, -0.03, 0.062]], 0.017, MARK)])));
 /** Where the legs begin: front left, front right, back left, back right. */
 const HIPS: readonly P[] = [[-0.62, 1, 0.62], [0.62, 1, 0.62], [-0.62, 1, -0.78], [0.62, 1, -0.78]];
 const leg = (s: number, back: boolean) => join([bar([0, 0.15, 0], [s * 0.05, -0.42, back ? -0.05 : 0.03], 0.27, 0.185, SHADED, 14), bar([s * 0.05, -0.4, back ? -0.05 : 0.03], [s * 0.07, -0.8, 0.03], 0.185, 0.19, CREAM, 14), part(new THREE.CylinderGeometry(0.2, 0.25, 0.24, 16), HOOF, s * 0.07, -0.88, 0.04)]);
 
 const NECK: P = [0, 1.62, 1.42], BODY: P = [0, 1.72, -0.15];
-let shapes: { fleece: THREE.BufferGeometry; storm: THREE.BufferGeometry; head: THREE.BufferGeometry; tuft: THREE.BufferGeometry; dark: THREE.BufferGeometry; collar: THREE.BufferGeometry; bell: THREE.BufferGeometry; legs: THREE.BufferGeometry[]; tail: THREE.BufferGeometry } | null = null;
+let shapes: { fleece: THREE.BufferGeometry; storm: THREE.BufferGeometry; head: THREE.BufferGeometry; lids: THREE.BufferGeometry; tuft: THREE.BufferGeometry; dark: THREE.BufferGeometry; collar: THREE.BufferGeometry; bell: THREE.BufferGeometry; legs: THREE.BufferGeometry[]; tail: THREE.BufferGeometry } | null = null;
 const make = () => shapes ??= {
-  fleece: fleece(CALM), storm: fleece(STORM), head: head(), tuft: tuft(CALM), dark: tuft(STORM), bell: bell(), tail: join([blob([0, 0, -0.1], [0.3, 0.3, 0.34], CALM[0])]),
+  fleece: fleece(CALM), storm: fleece(STORM), head: head(), lids: lids(), tuft: tuft(CALM), dark: tuft(STORM), bell: bell(), tail: join([blob([0, 0, -0.1], [0.3, 0.3, 0.34], CALM[0])]),
   collar: part(put(new THREE.TorusGeometry(0.44, 0.1, 10, 30), [0, -0.3, -0.06], [1.15, 0, 0], [1, 1, 1.2]), teals[1]), legs: HIPS.map((_, i) => leg(i % 2 ? 1 : -1, i > 1)),
 };
 
 export class BellwetherFigure extends BossFigure {
   private readonly tilt = this.joint(this.whole); private readonly wool = this.joint(this.tilt, BODY); private readonly head = this.joint(this.tilt, NECK); private readonly bell: THREE.Group;
   private readonly tail = this.joint(this.wool, [0, 0.35, -1.95]);
-  private readonly legs: THREE.Group[]; private readonly pale: THREE.Object3D[]; private readonly dark: THREE.Object3D[];
+  private readonly legs: THREE.Group[]; private readonly lids: THREE.Object3D; private readonly pale: THREE.Object3D[]; private readonly dark: THREE.Object3D[];
   private readonly bob = new Springy(0, 110, 7); private readonly nod = new Springy(0, 90, 6.5); private readonly sway = new Springy(0, 90, 6.5);
   private storm = 0; private ring = 0; private swing = 0; private speed = 0;
   constructor() {
@@ -77,7 +79,7 @@ export class BellwetherFigure extends BossFigure {
     this.head.scale.setScalar(1.16);
     this.pale = [this.add(this.wool, s.fleece), this.add(this.head, s.tuft)]; this.dark = [this.add(this.wool, s.storm), this.add(this.head, s.dark)];
     this.add(this.tail, s.tail);
-    this.add(this.head, s.head); this.add(this.head, s.collar);
+    this.add(this.head, s.head); this.lids = this.add(this.head, s.lids); this.add(this.head, s.collar);
     this.bell = this.joint(this.head, [0, -0.62, 0.3]); this.add(this.bell, s.bell);
     this.legs = HIPS.map((at, i) => { const l = this.joint(this.whole, at); this.add(l, s.legs[i]!); return l; });
   }
@@ -107,10 +109,12 @@ export class BellwetherFigure extends BossFigure {
       const t = time % 3.4, toss = over(t, 0.15, 0.5) * (1 - over(t, 0.55, 1.05)), paw = over(t, 1.6, 1.85) * (1 - over(t, 2.35, 2.6));
       neckX += -toss * 0.75 + paw * 0.25; neckZ = Math.sin(t * 9) * 0.16 * toss; y += toss * 0.12; pitch -= toss * 0.08; swing[0]! += Math.sin(t * 13) * 0.32 * paw; lift[0] = Math.max(0, Math.cos(t * 13)) * 0.16 * paw;
     }
+    this.lids.visible = act === 'home' || act === 'rise' && age < 0.2;
     if (act === 'home') {
       // Asleep: it lies with its chin down, and its fleece goes slowly up and down.
-      const slow = Math.sin(time * 1.1); low = 0.8; neckX = 0.2 + slow * 0.035; neckY = 0.25; neckZ = 0.1; puff = 1.02 + slow * 0.03; y = slow * 0.03; roll = 0; pitch = 0; quick = 7;
+      const slow = Math.sin(time * 1.1); low = 0.8; neckX = 0.2 + slow * 0.035; neckY = 0.25; neckZ = 0.1; puff = 1.02 + slow * 0.03; this.calm(true); y = slow * 0.03; roll = 0; pitch = 0; quick = 7;
     } else if (act === 'rise') {
+      this.calm(false);
       // It shakes the rain out of its fleece, rears and strikes its bell.
       const shake = over(age, 0.05, 0.35) * (1 - over(age, 0.8, 1.05)), rear = over(age, 0.95, 1.35) * (1 - over(age, 1.6, 1.82));
       roll += Math.sin(age * 30) * 0.12 * shake; neckY += Math.sin(age * 30 + 1.4) * 0.3 * shake; puff += 0.09 * shake; rears = rear * 0.72; neckX -= rear * 0.35; lift[0] = lift[1] = rear;
@@ -165,7 +169,7 @@ export class BellwetherFigure extends BossFigure {
     } else if (act === 'beaten') {
       // Its knees give way, it lies down, and the cloud drifts off.
       const down = over(age, 0.15, BOSS.falls), sways = Math.sin(age * 6) * 0.16 * (1 - down); low = down * 1.15; roll += sways; neckZ = -sways * 1.4; neckX += down * 0.62 - Math.sin(over(age, 0, 0.5) * Math.PI) * 0.6; storm = 0; const thud = age > BOSS.falls ? Math.exp(-(age - BOSS.falls) * 6) : 0; y -= thud * 0.1; tall = -thud * 0.1; puff += thud * 0.08;
-      const gone = over(age, BOSS.beaten - 1.3, BOSS.beaten); this.whole.position.y = -3.4 * gone; this.calm();
+      const gone = over(age, BOSS.beaten - 1.3, BOSS.beaten); this.whole.position.y = -3.4 * gone; this.calm(true);
     }
     // Up on its hind legs: its hips stay where they are, and the rest goes up around them.
     pitch -= rears; y += 1 - Math.cos(rears) + 0.78 * Math.sin(rears); forward += Math.sin(rears) - 0.78 * (1 - Math.cos(rears));
