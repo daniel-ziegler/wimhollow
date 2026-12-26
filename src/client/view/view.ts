@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { Backdrop } from './backdrop';
 import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
@@ -22,6 +23,9 @@ import { ThingsView } from './things';
 const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
 const SOON = 20;
+const RIGHT = new THREE.Vector3(), UP = new THREE.Vector3(), TOWARD = new THREE.Vector3();
+/** The most points of the picture for each point of the page, across and down. Phones have more, but nobody tells them apart in motion, and each one costs. */
+const SHARPEST = 1.5;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
@@ -63,6 +67,7 @@ export class View {
   /** How far you are in the Mushroom Hollow, from 0 to 1. It follows slowly, so that the light doesn't jump at its edge. */
   private inHollow: number | null = null;
   private readonly edges = new Edges();
+  private readonly backdrop = new Backdrop();
   private sharpness = 1;
   private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
@@ -103,6 +108,7 @@ export class View {
     lightFrom(this.forest?.sunMap ?? null);
     this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
+    if (this.forest) this.scene.add(this.backdrop.group); else this.scene.remove(this.backdrop.group);
     this.paintEarth();
     if (this.forest) for (const call of this.followers) call(this.forest);
   }
@@ -136,6 +142,7 @@ export class View {
   /** Done once the graphics chip is ready to draw everything there is so far, or after `most` milliseconds. Browsers prepare that beside the page, so it goes on moving. */
   async ready(most: number) {
     this.prepare(this.scene);
+    if (this.forest) this.preparing.push(this.backdrop.prepare(this.renderer, this.forest.backdrop, this.camera));
     await Promise.race([Promise.allSettled(this.preparing), new Promise(done => setTimeout(done, most))]);
     this.preparing = [];
   }
@@ -156,7 +163,7 @@ export class View {
   private resize() {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.sharpness);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, SHARPEST) * this.sharpness);
     this.renderer.setSize(this.width, this.height, false);
     this.aim();
   }
@@ -180,6 +187,10 @@ export class View {
     const { x, y, z } = this.focus;
     this.camera.position.set(x + this.nudge.x, y, z + this.nudge.z).addScaledVector(this.land.lookFrom, DISTANCE);
     this.camera.lookAt(x + this.nudge.x, y, z + this.nudge.z);
+    // It moves by whole points of the screen, so that the backdrop, which does too, never shivers behind what stands on it.
+    const points = this.renderer.domElement.height / this.tall;
+    this.camera.updateMatrixWorld(); this.camera.matrixWorld.extractBasis(RIGHT, UP, TOWARD);
+    for (const way of [RIGHT, UP]) { const at = this.camera.position.dot(way) * points; this.camera.position.addScaledVector(way, (Math.round(at) - at) / points); }
     this.camera.near = near;
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
@@ -300,7 +311,11 @@ export class View {
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => this.outline.see(batch));
-    if (!this.blind) { this.renderer.render(this.scene, this.camera); this.edges.smooth(this.renderer); }
+    if (!this.blind) {
+      const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
+      if (this.forest) this.backdrop.frame(this.renderer, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
+      this.renderer.render(this.scene, this.camera); this.edges.smooth(this.renderer);
+    }
     this.tall = tall;
     this.focus.copy(usual);
   }

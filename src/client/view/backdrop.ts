@@ -1,0 +1,112 @@
+// Treetops, trunks, rocks, small plants and the ground, drawn ahead into a picture of their own that slides along as you walk.
+// They were most of what the graphics chip had to do, and hardly change from one picture to the next: the camera never turns, and leaves and grass only sway slowly.
+// So each picture draws just a share of them, for the next backdrop, while the last finished one is shown.
+import * as THREE from 'three';
+import { marks, TREE } from './ink';
+import { COLORS } from './palette';
+
+/** How long one backdrop takes to draw, in milliseconds, spread over the pictures shown meanwhile. */
+const TAKES = 90, MOST_SHARES = 6;
+/** How much it shows past the picture's edge, in tiles, so that it still covers the picture after a few steps. */
+const SPARE = 0.9;
+
+/** What it draws. Trees come first, so that nothing below them is painted, and then plants, for the same reason. `lively`: something in it moves faster than leaves in the wind. */
+export interface Behind { trees: readonly THREE.Object3D[]; plants: readonly THREE.Object3D[]; ground: readonly THREE.Object3D[]; lively: boolean; /** Another number each time that trees were put in other places. */ arranged: number }
+interface Drawn { target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number }
+
+export class Backdrop {
+  /** Lie behind everything: one has its colors and hides what is behind trees or below the ground, and one marks where trees are. */
+  readonly group = new THREE.Group();
+  private readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private shown: Drawn = this.empty();
+  private next: Drawn = this.empty();
+  private shares: THREE.Object3D[][] = [];
+  /** How many shares still have trees in them, and where trees stood for the first. */
+  private trees = 0; private arranged = 0;
+  private seconds = 0;
+  private fresh = false;
+  private pace = 16;
+  private readonly was = new THREE.Color();
+  private readonly stage = new THREE.Scene();
+  private readonly camera = new THREE.OrthographicCamera();
+  private readonly right = new THREE.Vector3(); private readonly up = new THREE.Vector3(); private readonly away = new THREE.Vector3(); private readonly step = new THREE.Vector3();
+  private readonly frustum = new THREE.Frustum(); private readonly toScreen = new THREE.Matrix4();
+
+  constructor() {
+    this.stage.matrixWorldAutoUpdate = false; // and no background, for which Three.js would wipe away the earlier shares
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3, uniforms: { uColor: { value: null }, uDepth: { value: null }, uFrom: { value: new THREE.Vector2() }, uCloser: { value: 0 } }, depthFunc: THREE.AlwaysDepth,
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: `precision highp float; precision highp sampler2D; uniform sampler2D uColor, uDepth; uniform vec2 uFrom; uniform float uCloser; out vec4 o;
+void main() { ivec2 at = ivec2(gl_FragCoord.xy + uFrom); float d = texelFetch(uDepth, at, 0).r; o = vec4(texelFetch(uColor, at, 0).rgb, 1.); gl_FragDepth = d >= 1. ? 1. : d + uCloser; }`,
+    }));
+    const trees = new THREE.Mesh(this.mesh.geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.mesh.material.uniforms, vertexShader: this.mesh.material.vertexShader, colorWrite: false, depthWrite: false, depthTest: false, ...marks(TREE),
+      fragmentShader: 'precision highp float; uniform sampler2D uColor; uniform vec2 uFrom; out vec4 o; void main() { if (texelFetch(uColor, ivec2(gl_FragCoord.xy + uFrom), 0).a > .75) discard; o = vec4(1.); }' }));
+    this.mesh.renderOrder = -100; trees.renderOrder = -99; this.mesh.frustumCulled = trees.frustumCulled = false;
+    this.group.add(this.mesh, trees);
+  }
+  private empty(): Drawn {
+    const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
+    return { target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0 };
+  }
+  /** Makes its shaders ready. They differ a little from those that draw to the page. */
+  prepare(renderer: THREE.WebGLRenderer, { trees, plants, ground }: Behind, camera: THREE.Camera) {
+    const was = renderer.getRenderTarget();
+    this.stage.children = [...trees, ...plants, ...ground]; renderer.setRenderTarget(this.next.target);
+    const ready = renderer.compileAsync(this.stage, camera);
+    renderer.setRenderTarget(was); this.stage.children = [];
+    return ready;
+  }
+
+  /** How far a finished one has moved, in points of the picture, or null where it doesn't cover the picture any more. */
+  private moved(of: Drawn, camera: THREE.OrthographicCamera, wide: number, high: number, tall: number) {
+    if (of.tall !== tall || of.near !== camera.near || of.wide !== wide || of.high !== high) return null;
+    const { step } = this, points = high / tall, spare = Math.ceil(SPARE * points);
+    step.copy(camera.position).sub(of.at);
+    const x = Math.round(step.dot(this.right) * points), y = Math.round(step.dot(this.up) * points);
+    return Math.abs(x) <= spare && Math.abs(y) <= spare ? { x: x + spare, y: y + spare, closer: -step.dot(this.away) / (camera.far - camera.near) } : null;
+  }
+
+  /** Draws a share and shows the last finished one. time: the seconds that its paint goes by. */
+  frame(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, land: Behind, time: { value: number }, elapsedMs: number) {
+    camera.matrixWorld.extractBasis(this.right, this.up, this.away); this.away.negate();
+    this.pace += (Math.min(100, Math.max(4, elapsedMs)) - this.pace) * 0.05;
+    const { width: wide, height: high } = renderer.domElement, tall = camera.top - camera.bottom;
+    const draw = () => {
+      const share = this.shares.shift(), now = time.value, clear = renderer.autoClear;
+      if (!share) return;
+      this.trees--;
+      this.stage.children = share; time.value = this.seconds;
+      renderer.setRenderTarget(this.next.target); renderer.autoClear = false;
+      if (this.fresh) { const alpha = renderer.getClearAlpha(); renderer.getClearColor(this.was); renderer.setClearColor(COLORS.sky, 1); renderer.clear(); renderer.setClearColor(this.was, alpha); this.fresh = false; }
+      renderer.render(this.stage, this.camera);
+      renderer.setRenderTarget(null); renderer.autoClear = clear; time.value = now; this.stage.children = [];
+      if (!this.shares.length) [this.shown, this.next] = [this.next, this.shown];
+    };
+    // While the picture grows, shrinks or jumps, there is nothing to reuse.
+    if (!this.moved(this.shown, camera, wide, high, tall)) { this.begin(camera, land, time.value, wide, high, tall, 1); draw(); }
+    else { if (!this.shares.length || (this.trees > 0 && this.arranged !== land.arranged) || !this.moved(this.next, camera, wide, high, tall)) this.begin(camera, land, time.value, wide, high, tall, Math.min(land.lively ? 3 : MOST_SHARES, Math.max(1, Math.round(TAKES / this.pace)))); draw(); }
+    const at = this.moved(this.shown, camera, wide, high, tall)!, u = this.mesh.material.uniforms;
+    u.uColor!.value = this.shown.target.texture; u.uDepth!.value = this.shown.target.depthTexture; (u.uFrom!.value as THREE.Vector2).set(at.x, at.y); u.uCloser!.value = at.closer;
+  }
+
+  private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
+    const { next } = this, points = high / tall, spare = Math.ceil(SPARE * points), w = wide + spare * 2, h = high + spare * 2;
+    if (next.target.width !== w || next.target.height !== h) next.target.setSize(w, h);
+    Object.assign(next, { tall, near: camera.near, wide, high }); next.at.copy(camera.position);
+    this.camera.copy(camera, false);
+    Object.assign(this.camera, { left: -w / 2 / points, right: w / 2 / points, top: h / 2 / points, bottom: -h / 2 / points });
+    this.camera.updateProjectionMatrix();
+    this.frustum.setFromProjectionMatrix(this.toScreen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    const shows = (o: THREE.Object3D) => o.visible && (!o.frustumCulled || this.frustum.intersectsObject(o)), copies = (o: THREE.Object3D) => (o as THREE.InstancedMesh).count ?? ((o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount ?? 1;
+    this.shares = [[]]; this.seconds = seconds; this.fresh = true; this.arranged = arranged; this.trees = 0;
+    // How much of the work each kind is, about. Every share gets as much of it as the others.
+    let done = 0;
+    for (const [kind, much] of [[trees, 0.35], [plants, 0.4], [ground, 0.25]] as const) {
+      const seen = kind.filter(shows), all = seen.reduce((n, o) => n + copies(o), 0);
+      for (const o of seen) { if (done > this.shares.length / parts - 0.02 && this.shares.length < parts) this.shares.push([]); this.shares.at(-1)!.push(o); done += much * copies(o) / all; }
+      if (kind === trees) this.trees = this.shares.length;
+    }
+  }
+  dispose() { for (const { target } of [this.shown, this.next]) { target.depthTexture?.dispose(); target.dispose(); } this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}

@@ -3,9 +3,23 @@
 // The figure still moves and hides its own parts as before. They stay in the scene, and only say where they are.
 import * as THREE from 'three';
 import { MOST_PARTS, paintForParts, shadow } from './ink';
+import { simpler } from './simpler';
+
+const simple = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
+/** A shape as fine as it has to be at this size. Parts that share one go on sharing it. */
+function simply(shape: THREE.BufferGeometry, size: number) {
+  let known = simple.get(shape);
+  if (!known) simple.set(shape, known = new Map());
+  const key = size.toPrecision(2);
+  let out = known.get(key);
+  if (!out) known.set(key, out = simpler(shape, STEP / Math.max(1e-4, Number(key))));
+  return out;
+}
 
 /** How far apart, in tiles, the corners of a shadow are at least. It is less than one point of the screen, and shadows are flat, so nobody sees the difference. */
-const SHADOW_STEP = 0.02;
+const SHADOW_STEP = 0.05;
+/** The same for the shapes themselves. */
+const STEP = 0.045;
 
 const canFuse = (o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> =>
   o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !(o instanceof Fused) && o.material instanceof THREE.ShaderMaterial && paintForParts(o.material) !== null;
@@ -117,7 +131,7 @@ export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeomet
     around.radius *= 1.8;
     around.applyMatrix4(toFigure);
     const steps = first!.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null;
-    figure.add(new Fused(figure, parts, first!.material, wholeOf(parts.map(p => p.geometry), steps), around));
+    figure.add(new Fused(figure, parts, first!.material, wholeOf(parts.map(p => (steps ? p.geometry : simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis()))), steps), around));
     for (const part of parts) part.layers.disableAll();
   }
 }
