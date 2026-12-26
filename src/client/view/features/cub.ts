@@ -159,6 +159,7 @@ export class CubFigure {
     this.front = s.front.map((shape, i) => add(shape, this.body, [i ? FRONT[0] : -FRONT[0], FRONT[1], FRONT[2]]));
     this.back = s.back.map((shape, i) => add(shape, this.body, [i ? BACK[0] : -BACK[0], BACK[1], BACK[2]]));
   }
+  get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); this.claws.geometry.dispose(); this.claws.material.dispose(); }
 
   /** Three curved lines in the air where it slashed. They run from one side to the other and fade. */
@@ -224,7 +225,7 @@ export class CubFigure {
     });
     legs(this.front, FRONT, false); legs(this.back, BACK, true);
     this.front[1]!.rotation.x -= paw * 1.5; this.front[1]!.rotation.z = paw * 0.7; this.slashed(imp.state === 'slash' ? imp.t : 0);
-    const sore = state === 'hurt' || state === 'dead';
+    const sore = state === 'hurt' || state === 'dead' || !!imp.wince;
     this.faces.ouch.visible = sore; for (const m of ['calm', 'fierce', 'shut'] as const) this.faces[m].visible = !sore && mood === m;
     const blink = 1.6 - sinceHit * 11;
     this.flash.color.set(blink > hot ? 0xffffff : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));

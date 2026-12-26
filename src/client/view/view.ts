@@ -4,8 +4,10 @@ import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
+import { arrivalOn } from '../../rules/waterfall';
 import type { Game } from '../game';
 import { footingAt } from './forest/soil';
+import { hasGround, heightAt } from './mountain/ground';
 import { ForestView } from './forest/forest';
 import { cullBatches, lightFrom, setLine, showLines } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
@@ -42,6 +44,8 @@ export class View {
   readonly outline = new Outline();
   /** Ground that features add, painted like the land. */
   readonly earth: THREE.Mesh[] = [];
+  /** Leafy shapes that features add, painted like the treetops. */
+  readonly leafy: THREE.Mesh[] = [];
   /** Elements that stay over a point of the world, see `App.pin`. */
   readonly pins = new Map<HTMLElement, { x: number; y: number; z: number }>();
   private readonly people: PeopleView;
@@ -74,7 +78,8 @@ export class View {
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
     this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group, this.outline.group);
     this.showLand(land);
-    this.focus.set(land.map.spawn.x, 0, land.map.spawn.z);
+    const start = arrivalOn(land.map);
+    this.focus.set(start.x, 0, start.z);
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -96,10 +101,19 @@ export class View {
     this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
     this.paintEarth();
+    if (this.forest) for (const call of this.followers) call(this.forest);
   }
 
-  /** Call when `earth` or the land changed. */
-  paintEarth() { if (this.forest) for (const mesh of this.earth) mesh.material = this.forest.groundPaint; }
+  /** Call when `earth`, `leafy` or the land changed. */
+  paintEarth() {
+    if (!this.forest) return;
+    for (const mesh of this.earth) mesh.material = this.forest.groundPaint;
+    for (const mesh of this.leafy) mesh.material = this.forest.treePaint;
+  }
+
+  /** Calls this with the forest there is, and again with each new one. */
+  follow(call: (land: ForestView) => void) { this.followers.push(call); if (this.forest) call(this.forest); }
+  private readonly followers: ((land: ForestView) => void)[] = [];
 
   /** 1 is as sharp as the game goes. Lower draws fewer points, which is faster. */
   sharpen(sharpness: number) { this.sharpness = sharpness; this.resize(); }
@@ -167,7 +181,7 @@ export class View {
   /** Puts the pins where their points are in this picture. */
   private movePins() {
     for (const [pin, { x, y, z }] of this.pins) {
-      const at = new THREE.Vector3(x, y, z).project(this.camera);
+      const at = new THREE.Vector3(x, y + heightAt(x, z), z).project(this.camera);
       pin.hidden = Math.abs(at.x) > 1 || Math.abs(at.y) > 1.1;
       if (!pin.hidden) pin.style.transform = `translate(${((at.x + 1) / 2 * this.width).toFixed(1)}px, ${Math.max(PIN_ROOM, (1 - at.y) / 2 * this.height).toFixed(1)}px) translate(-50%, -100%)`;
     }
@@ -175,9 +189,14 @@ export class View {
 
   /** Where a point of the world is on the screen, in points from the top left. */
   onScreen({ x, y, z }: { x: number; y: number; z: number }) {
-    const at = new THREE.Vector3(x, y, z).project(this.camera);
+    const at = new THREE.Vector3(x, y + heightAt(x, z), z).project(this.camera);
     return { x: (at.x + 1) / 2 * this.width, y: (1 - at.y) / 2 * this.height };
   }
+
+  /** How high the ground is that you stand on: 0 everywhere but on the mountain. What features draw is lifted as far, so that they need not know. */
+  lift = 0;
+  /** Whether it was known how high the mountain is when things were last put in their places. */
+  private known = false;
 
   /** Which way right and down on the screen point along the ground. */
   get axes() {
@@ -188,6 +207,7 @@ export class View {
   ground(clientX: number, clientY: number) {
     const box = this.canvas.getBoundingClientRect(), hit = new THREE.Vector3();
     this.ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera);
+    this.floor.constant = -this.lift;
     this.ray.ray.intersectPlane(this.floor, hit);
     return { x: hit.x, z: hit.z };
   }
@@ -200,7 +220,7 @@ export class View {
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
     const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
-    lightLamps([...people.map(p => ({ x: p.x, y: 0.5, z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
+    lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
 
@@ -213,6 +233,9 @@ export class View {
       const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
       this.focus.x += (to.x - this.focus.x) * share;
       this.focus.z += (to.z - this.focus.z) * share;
+      const high = me.shown, under = heightAt(high.x, high.z);
+      this.lift += (under - this.lift) * (far ? 1 : 1 - Math.exp(-elapsedMs / 70));
+      this.focus.y += ((this.look ? heightAt(to.x, to.z) : this.lift) - this.focus.y) * share;
     }
     const { tall } = this, { look } = this;
     if (look || this.easing !== null) {
@@ -228,7 +251,7 @@ export class View {
       const { x, y, tile, share } = this.portrait, { right, down } = this.axes;
       this.tall = tall * (this.height / tile / tall) ** share;
       const across = (x - this.width / 2) / this.height * this.tall * share, along = (y - this.height / 2) / this.height * this.tall * share / this.land.lookFrom.y;
-      this.focus.set(me.shown.x - right.x * across - down.x * along, 0, me.shown.z - right.z * across - down.z * along);
+      this.focus.set(me.shown.x - right.x * across - down.x * along, this.lift, me.shown.z - right.z * across - down.z * along);
       // Treetops and anything else in front of you are cut away: the picture begins where the ground does at its lower edge. Nobody else is in it.
       const { lookFrom } = this.land;
       near = 1 + share * (DISTANCE - 1 - (this.tall / 2 / lookFrom.y) * Math.hypot(lookFrom.x, lookFrom.z) - 0.5);
@@ -237,10 +260,13 @@ export class View {
     this.aim(near);
     setLine(this.tall / this.height);
     // Moves in whole tiles, so shadow edges don't shimmer as you walk.
+    // The place on the flat ground that shows in the middle, behind the mountain where you stand high up.
+    const { lookFrom } = this.land, middle = { x: this.focus.x - lookFrom.x / lookFrom.y * this.focus.y, z: this.focus.z - lookFrom.z / lookFrom.y * this.focus.y };
     this.sun.target.position.set(Math.round(this.focus.x), 0, Math.round(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
-    if (game) this.things.frame(game.land.things.values());
+    if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
+    if (game) { this.things.frame(game.land.things.values()); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
     this.movePins();
@@ -251,7 +277,7 @@ export class View {
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     this.scene.updateMatrixWorld();
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => this.outline.see(batch));

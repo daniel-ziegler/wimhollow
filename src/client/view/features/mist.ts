@@ -2,6 +2,7 @@
 // farther out than the one below, so the mist gets thicker and taller toward the edge, and trees stand in it up to their tops.
 import * as THREE from 'three';
 import { MIST } from '../../../rules/features/mist';
+import { GATE, onMountain } from '../../../rules/mountain';
 import type { Game, Person } from '../../game';
 import { mistOf } from '../../mist';
 import { Batch } from '../ink';
@@ -14,6 +15,8 @@ import type { FeatureView, Scene } from './scene';
 const SHEETS = 9, LOWEST = 0.25, HIGHEST = 8.5;
 /** Tiles that it reaches past the edge. The forest ends there too, see MARGIN in forest.ts. */
 const PAST = 34;
+/** The way to the mountain: from how far, in tiles, the mist begins to draw aside for you and when it is wide open, and how wide a gap shows by itself and then, to each side. */
+const PARTS = { from: 27, open: 10, narrow: 0.5, wide: 5.6 };
 /** Drawn after everything else in the world. */
 const LAST = 60;
 
@@ -39,14 +42,21 @@ export class MistScene implements Scene {
   private readonly values = {
     uTime: { value: 0 }, uTint: SKY.uTint, uPale: { value: COLORS.mist.map(c => new THREE.Color(c)) },
     uHalf: { value: 0 },
+    /** Half as wide as the gap in it, or below 0 on land without the mountain. */
+    uGap: { value: -1 },
   };
   private readonly sheets = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, uniforms: this.values, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: /* glsl */`out vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
-    fragmentShader: /* glsl */`${MIST_GLSL} uniform float uHalf; in vec3 vAt; out vec4 o;
+    fragmentShader: /* glsl */`${MIST_GLSL} uniform float uHalf, uGap; in vec3 vAt; out vec4 o;
       void main() {
         vec2 d = abs(vAt.xz - uHalf) - (uHalf - ${MIST.begins.toFixed(2)});
         float deep = (d.x > 0. && d.y > 0. ? length(d) : max(d.x, d.y))/${(MIST.begins - MIST.turns).toFixed(2)}, high = (vAt.y - ${LOWEST})/${(HIGHEST - LOWEST).toFixed(2)};
+        // It draws aside before the bridge to the mountain, and lies as a bank of clouds along the end of the forest there.
+        if (uGap >= 0.) {
+          vec2 g = vAt.xz - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = dot(g, vec2(.7431, -.6691)), v = dot(g, vec2(.6691, .7431)), wave = (ns(vec2(v*.35 + uTime*.12, uTime*.16 + step(0., u)*7.)) - .5)*2.6;
+          deep = mix(deep, -1., max((1. - smoothstep(0., 3.4, abs(u) - uGap + wave))*smoothstep(0., 1.4, uGap), 1. - smoothstep(-7.5, -1.5, v + wave*.6)));
+        }
         float c = deep + (billow(vAt.xz + high*17.) - .62)*.7 - high*1.7, e = fwidth(c) + 1e-4, a = smoothstep(-e, e, c);
         if (a < .01) discard;
         // A bright rim, then the body in two flat steps.
@@ -94,11 +104,21 @@ export class MistScene implements Scene {
     return true;
   }
 
+  /** How wide the way to the mountain is open for you. */
+  private gap() {
+    const { land: { map }, me } = this.game;
+    if (!map.mountain) return -1;
+    if (!me) return 0;
+    const { u, v } = onMountain(me.shown.x, me.shown.z), far = v < GATE.v ? 0 : Math.hypot((u - GATE.u) * 0.8, v - GATE.v);
+    return PARTS.narrow + (PARTS.wide - PARTS.narrow) * (1 - smooth(PARTS.open, PARTS.from, far));
+  }
+
   frame(now: number) {
     const { size } = this.game.land.map, mine = mistOf(this.game);
     if (size !== this.size) this.lay(size);
     mine.frame(now);
     this.values.uTime.value = now / 1000 % 5000;
+    this.values.uGap.value = this.gap();
     this.close.frame(this.values.uTime.value, mine.cover);
     const snores: THREE.Matrix4[] = [], questions: THREE.Matrix4[] = [];
     for (const [id, at] of mine.asleep) { const person = this.game.people.get(id); if (!person || !this.sleeper(person, now - at, snores, questions)) mine.asleep.delete(id); }
