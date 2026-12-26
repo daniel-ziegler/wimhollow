@@ -21,12 +21,16 @@ const fur = (n, r, y, wide, color) => fluff(around(n, a => [Math.sin(a) * wide, 
 /** Hair combed to one side over the forehead, as one soft shape. */
 const swoop = (color, s = 1) => solid(ball(1, 28, 20), color, [-s * 1.6, 4.3, 4.2], [-0.5, 0, s * 0.42], [5.6, 2.2, 3]);
 
+/** Leaves around the neck, `n` in front and `n` behind them in the gaps, each so broad that it lies a little over the next. */
+export const leafCollar = (c, y, n, long, wide, [front, back], out, lift = 0.4) => { const broad = w => t => w * (t < 0.5 ? 0.74 + 0.26 * Math.sin(Math.PI * t) : 1 - ((t - 0.5) / 0.5) ** 1.7);
+  return [0, 1].flatMap(k => row(c, y - k * 0.1, n, () => ({ shape: flat(long + k * 0.7, broad(wide), 0.7, 14), color: k ? back : front }), { shift: k / 2 + 0.25, out: out - k * 0.35, lift: lift - k * 0.06 })); };
+
 const make = {
   forest([moss, olive, bark]) {
     const c = coat(COAT, 5, 0.04), antler = s => rod([[s * 4, 5.6, -1], [s * 6.6, 9.4, -2], [s * 7.2, 13.6, -1.4]], [1, 0.8, 0.35], bark), twig = s => rod([[s * 6.4, 9.2, -1.9], [s * 9.4, 11.4, -1.2]], [0.65, 0.3], bark);
     const limb = s => rod([[0, 0, 0], [2.6, s * 5, 0], [0.8, s * 10.5, 0], [-4.4, s * 14.4, 0]], [1.05, 1, 0.8, 0.4], bark);
     return outfit({ c, color: moss, trim: bark, wide: 3.4, boots: UMBER,
-      body: [...row(c, 13, 9, i => ({ shape: flat(9.4, LEAF(7), 0.7), color: i % 2 ? moss : mixed(moss, olive, 0.4) })), ...row(c, 25, 8, () => ({ shape: flat(6.6, LEAF(5.4), 0.7), color: olive }), { shift: 0.5, out: 0.9, lift: 0.45 })],
+      body: [...leafCollar(c, 13, 5, 9.2, 8.6, [mixed(moss, olive, 0.4), moss], 0.6, 0.1), ...leafCollar(c, 25, 6, 7.4, 6.6, [olive, mixed(olive, moss, 0.3)], 0.9)],
       head: [HOOD(moss), RIM(bark), ...both(s => [antler(s), twig(s)])],
       ...sword('forest', 2, [moss, olive, bark]) });
   },

@@ -7,6 +7,7 @@ import { TOOLS } from './designs.js';
 import { KIT } from './outfits.js';
 import { HEADS } from './styles.js';
 import { sword } from './swords.js';
+import { leafCollar } from './library.js';
 import LOOKS from './library.json';
 
 const { ball, lathe, mixed, both } = TOOLS, { TAU, UP, toward, solid, rod, coat, COAT, flat, LEAF, FEATHER, SPIKE, FLAME, row, star, crescent, around, outfit, fluff, HOOD, RIM, helm, shoulder, mantle } = KIT, { patch, round, ringY } = HEADS;
@@ -36,14 +37,14 @@ const place = (parts, at, turn = [0, 0, 0]) => parts.map(p => put(p, at, turn));
 const make = {
   forest: [([moss, olive, bark]) => {
     const c = coat(COAT, 5, 0.04);
-    return outfit({ c, color: moss, trim: bark, wide: 3.4, boots: UMBER, body: [solid(c.band(3.5, 1.5, 0.3), bark), ...row(c, 25, 7, () => ({ shape: flat(4.6, LEAF(4.6), 0.7), color: olive }), { shift: 0.5, out: 0.9, lift: 0.4 })],
+    return outfit({ c, color: moss, trim: bark, wide: 3.4, boots: UMBER, body: [solid(c.band(3.5, 1.5, 0.3), bark), ...leafCollar(c, 25, 6, 6.2, 5.8, [olive, mixed(olive, moss, 0.3)], 0.9)],
       head: [HOOD(moss), RIM(bark), ...both(s => [rod([[s * 3.8, 5.4, -1], [s * 6.2, 8.4, -1.8], [s * 6.8, 12, -1.5]], [1.05, 0.85, 0.4], bark), rod([[s * 5.9, 8, -1.7], [s * 8.4, 9.8, -1.2]], [0.7, 0.35], bark)]).flat()],
       ...sword('forest', 1, [moss, olive, bark]) });
   }, ([moss, olive, bark]) => {
     const c = coat(COAT, 5, 0.04), light = 0xc9d68e, bright = mixed(olive, 0xa9b56a, 0.5), leaf = (x, y, z, turn, long = 4.4, color = olive) => solid(flat(long, LEAF(long * 0.6), 0.5), color, [x, y, z], turn);
     const branch = (s, points, radii) => rod(points.map(([x, y, z]) => [s * x, y, z]), radii, bark), antler = s => [branch(s, [[3.6, 5.2, -1], [7.8, 9.4, -2.4], [11, 14.6, -2.8], [11.4, 20, -2.2], [9.4, 24.6, -1.4]], [1.6, 1.45, 1.2, 0.9, 0.35]), branch(s, [[6.2, 7.8, -1.8], [10, 8.4, -0.6], [12.8, 11.4, 0.4]], [1.05, 0.85, 0.3]), branch(s, [[10, 12.8, -2.6], [14, 14.4, -2], [16, 18.4, -1.2]], [1.1, 0.9, 0.3]), branch(s, [[11.4, 18, -2.4], [14.4, 20, -2], [15, 23.4, -1.4]], [0.9, 0.7, 0.3]), branch(s, [[9.6, 12.2, -2.6], [6.6, 14.6, -2.4], [5.6, 18, -1.8]], [0.95, 0.75, 0.3])];
     return outfit({ c, color: moss, trim: bark, wide: 3.6, boots: UMBER,
-      body: [cape(mixed(moss, BLACK, 0.25), { to: 1.6, n: 6, deep: 2.6 }), ...row(c, 10.6, 10, i => ({ shape: flat(8.4, LEAF(6.4), 0.7), color: i % 2 ? moss : mixed(moss, BLACK, 0.18) }), { out: 0.3 }), ...row(c, 16.6, 9, i => ({ shape: flat(8.2, LEAF(6.2), 0.7), color: i % 2 ? olive : mixed(moss, olive, 0.5) }), { shift: 0.5, out: 0.5 }), ...row(c, 25.2, 9, i => ({ shape: flat(7, LEAF(5.4), 0.7), color: i % 2 ? bright : olive }), { out: 1.1, lift: 0.5 }),
+      body: [cape(mixed(moss, BLACK, 0.25), { to: 1.6, n: 6, deep: 2.6 }), ...row(c, 10.6, 10, i => ({ shape: flat(8.4, LEAF(6.4), 0.7), color: i % 2 ? moss : mixed(moss, BLACK, 0.18) }), { out: 0.3 }), ...row(c, 16.6, 9, i => ({ shape: flat(8.2, LEAF(6.2), 0.7), color: i % 2 ? olive : mixed(moss, olive, 0.5) }), { shift: 0.5, out: 0.5 }), ...leafCollar(c, 25.2, 7, 8.4, 6.8, [bright, olive], 1.1),
         ...both(s => [[8.6, 25, 1.05, 9], [8, 26, 0.7, 8]].map(([x, y, a, long], i) => solid(flat(long, LEAF(long * 0.68), 0.9), i ? bright : olive, [s * (x - 3.4), y, 0.6], [0, s * 0.4, s * a]))), solid(c.band(3.5, 1.3, 0.35), bark)],
       head: [HOOD(moss), solid(new THREE.TorusGeometry(6.4, 1.35, 10, 40), bark, [0, -0.6, 4.5]), ...both(antler), ...[-0.9, -0.45, 0, 0.45, 0.9].map(a => leaf(Math.sin(a) * 6.6, 5 + Math.cos(a) * 1.8, 5.2, [-0.3, 0, Math.PI - a * 0.9], 4.2, a % 0.9 ? olive : bright))],
       glow: { body: [solid(star(2, 4, 0.4, 0.8), light, c.on(0, 20.6, 1.9), [0, 0, 0])] },
@@ -58,7 +59,7 @@ const make = {
     const ruffle = (y, tall, out, color) => solid(patch(WIDER, -Math.PI, Math.PI, y, q => y - tall - 0.6 * Math.sin(q * TAU * 10), out, { rows: 6, cols: 120 }), color);
     return outfit({ c, color: cream, trim: earth, collar: earth, wide: 3.8, boots: UMBER,
       body: [ruffle(8.4, 4.4, 0.4, red), ruffle(12.6, 4.6, 0.1, cream), belt(c, 14, earth), ...both(s => [...place([solid(lathe([[0, -0.4], [4.8, -0.8], [5.3, 0], [4.4, 2.6], [2.4, 4.2], [0, 4.7]]), red)], [s * 7, 21.6, 0.6], [0, 0, -s * 0.5]), ...place(shroom(0.72, cream, deep), [s * 6.6, 25, -1.6], [0, 0, -s * 0.35])])],
-      head: [HOOD(cream, 0.2), RIM(earth), on(solid(shroomCap(K), red)), on(solid(lathe([[13.2, 3.9], [15.5, 4], [15.7, 4.6], [13.4, 4.7], [13.2, 3.9]], 64), cream)), ...place(shroom(1.15, cream, deep), [-4.6, 13.6, -5], [-0.35, 0, 0.35]), ...place(shroom(0.85, cream, red), [3.6, 14.4, -6], [-0.4, 0, -0.2]), ...place(shroom(0.65, cream, deep), [6.8, 12, -4], [-0.2, 0, -0.55])],
+      head: [HOOD(cream, 0.2), RIM(earth), on(solid(shroomCap(K), red)), on(solid(lathe([[13.2, 3.9], [15.5, 4], [15.7, 4.6], [13.4, 4.7], [13.2, 3.9]], 64), cream))],
       glow: { head: [spot(0.15, 9, 10.7, 2.6), spot(-0.95, 7.4, 11.7, 2.2), spot(1.3, 8, 11.4, 2.3), spot(2.7, 9, 10.7, 2.6), spot(-2.4, 8.4, 11.2, 2.3), spot(0.75, 6, 12.2, 1.3), spot(-0.4, 5.8, 12.3, 1.2)], body: both(s => put(solid(ball(1, 12, 8), light), [s * 9.4, 24, 3.2], [0, 0, -s * 0.8], [1.2, 0.4, 1.2])) },
       ...sword('mushroom', 3, [cream, red, earth]) });
   }],
@@ -107,11 +108,10 @@ const make = {
     return outfit({ c, color: sea, trim: foam, collar: shoal, boots: BLACK, body: [solid(round(c, q => 7 + 0.7 * Math.sin(q * TAU * 6), 3.6, 0.4), shoal)], head: [HOOD(sea, 0.7), RIM(foam)],
       ...sword('tide', 1, [sea, shoal, foam]) });
   }, ([sea, shoal, foam]) => {
-    const c = coat(COAT, 6, 0.04), light = 0xbfe6df, coral = 0xc98472, wave = (y, u) => q => y + 1.1 * Math.sin(q * TAU * 6 + u), tier = (y, u, color, out) => [solid(round(c, wave(y, u), wave(y - 5.4, u), out), color), solid(round(c, wave(y - 4.9, u), wave(y - 6.1, u), out + 0.35, 2), foam)];
-    const branch = (s, k) => [rod([[s * 3.4 * k, 6.4, 0.6], [s * 5 * k, 10, 0], [s * 5.4 * k, 14, -0.4]], [0.95, 0.8, 0.45], coral), rod([[s * 4.8 * k, 9.4, 0], [s * 7.4 * k, 11, 0], [s * 8 * k, 13.4, 0]], [0.7, 0.6, 0.4], coral), rod([[s * 5 * k, 11, 0], [s * 3.2 * k, 13, 0]], [0.6, 0.4], coral)];
+    const c = coat(COAT, 6, 0.04), light = 0xbfe6df, wave = (y, u) => q => y + 1.1 * Math.sin(q * TAU * 6 + u), tier = (y, u, color, out) => [solid(round(c, wave(y, u), wave(y - 5.4, u), out), color), solid(round(c, wave(y - 4.9, u), wave(y - 6.1, u), out + 0.35, 2), foam)];
     return outfit({ c, color: sea, trim: foam, collar: shoal, wide: 3.8, boots: BLACK,
-      body: [cape(shoal, { to: 1.4, n: 4, deep: 3 }), ...tier(10.4, 0, shoal, 0.4), ...tier(15.4, 2, mixed(sea, shoal, 0.4), 0.8), ...tier(20.4, 4, sea, 1), ...both(s => place(shell(5.4, foam, shoal), [s * 7.2, 20.6, 0.7], [0, 0, -s * 0.5]))],
-      head: [HOOD(sea, 0.7), solid(new THREE.TorusGeometry(6.4, 1.4, 10, 40), foam, [0, -0.6, 4.5]), ...both(s => branch(s, 1)).flat(), ...place(shell(3, foam, shoal), [0, 7, 4.2], [0.75, 0, 0]), ...both(s => [0, 1, 2].map(i => solid(flat(8 - i * 1.6, SPIKE(3.4), 0.5), shoal, [s * 7.2, 1.4 - i * 2.2, 0], [0, s * 0.4, Math.PI - s * (1.05 + i * 0.4)])))],
+      body: [cape(shoal, { to: 1.4, n: 4, deep: 3 }), ...tier(11.4, 0, shoal, 0.5), ...both(s => place(shell(5.4, foam, shoal), [s * 7.2, 20.6, 0.7], [0, 0, -s * 0.5]))],
+      head: [HOOD(sea, 0.7), solid(new THREE.TorusGeometry(6.4, 1.4, 10, 40), foam, [0, -0.6, 4.5]), ...place(shell(3.4, foam, shoal), [0, 7, 4.2], [0.75, 0, 0])],
       glow: { body: around(7, (a, i) => solid(ball(i ? 0.9 : 1.5, 12, 8), light, [Math.sin((i - 3) * 0.32) * 6.8, 22 - Math.cos((i - 3) * 0.5) * 1.6, Math.cos((i - 3) * 0.32) * 6.6 + 0.4])), head: [solid(ball(1.3, 14, 10), light, [0, 8.6, 6.4])] },
       ...sword('tide', 3, [sea, shoal, foam]) });
   }],
