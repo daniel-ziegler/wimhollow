@@ -6,6 +6,8 @@ import { LANDS, WORLDS, HOME } from '../src/rules/lands';
 import { View } from '../src/client/view/view';
 import { COLORS } from '../src/client/view/palette';
 import { DESIGNS, LINE } from './designs.js';
+import { OUTFITS } from './outfits.js';
+Object.assign(DESIGNS, OUTFITS);
 
 let seed = 7; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 THREE.MathUtils.generateUUID = () => `id-${seed = (seed * 16807) % 2147483647}`;
@@ -13,6 +15,9 @@ const noon = middleOf('day'); Date.now = () => noon;
 const land = new Land(LANDS[WORLDS[HOME]]());
 const view = new View(document.getElementById('view'), document.getElementById('labels'), land);
 const { right, down } = view.axes, line = view.people.line.fragmentShader;
+// An outfit can have parts that shine by themselves, such as a flame.
+const create = view.people.create;
+view.people.create = function (person) { const figure = create.call(this, person), { glow } = this.looks.get(person.look); for (const name in glow) this.paint(figure.parts[name], glow[name], true); return figure; };
 window.__c = {
   view, land,
   /** at: where the character stands. off: the middle of the picture, in tiles right and down from there. tall: tiles of height in view. turn: away from the camera. */

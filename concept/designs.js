@@ -6,7 +6,7 @@ import { bare, fine, join, part, put } from '../src/client/view/shapes';
 import { onEgg } from '../src/client/view/face';
 
 const ball = (r, a = 24, b = 18) => new THREE.SphereGeometry(r, a, b);
-const lathe = points => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 56);
+const lathe = (points, round = 56) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), round);
 const mixed = (a, b, share) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const along = (points, y) => { for (let i = 1; i < points.length; i++) { const [r0, y0] = points[i - 1], [r1, y1] = points[i]; if (y <= y1) return y1 === y0 ? r1 : r0 + (r1 - r0) * Math.max(0, (y - y0) / (y1 - y0)); } return 0; };
@@ -114,3 +114,6 @@ const design = (arms, face) => color => character({ arms, face }, color);
 export const DESIGNS = { sleeves: design('sleeves', 'dots'), cape: design('cape', 'smile'), tucked: design('tucked', 'happy'), bell: design('bell', 'nose') };
 /** Closed eyes for the `nose` face, over the open ones. */
 export const closedEyes = () => join(even(both(s => onEgg(FACE, s * 2.5, 0.5, 0.06, [mark(ball(1), COLORS.skin, [0, 0, 0], [1.05, 1.2, 0.3]), ...arc(0.85, 0.18, 0x5f3537, false).map(p => put(p, [0, 0.3, 0.3]))]))));
+
+/** For the outfits in outfits.js. */
+export const TOOLS = { ball, lathe, mixed, smooth, along, tube, lined, even, both, mark, ribbons, FACES, FACE, SHOULDER, melt };
