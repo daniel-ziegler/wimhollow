@@ -89,10 +89,10 @@ export interface Board { patch: Spot; spaces: Cell[]; pieces: Placed[] }
 export const PATCH = two;
 /** Two from the start, and one for each level after the first. */
 export const MOST_POCKETS = 11;
-/** The Small Patch is somebody's from the start. */
-export const NEW_BOARD: Board = { patch: { x: 3, y: 4, turn: 0 }, spaces: [], pieces: [] };
+/** The Small Patch is somebody's from the start. Its pockets touch the main hand, the off-hand and the boots in their HOMES, so the first patch in one works at once. */
+export const NEW_BOARD: Board = { patch: { x: 3, y: 2, turn: 0 }, spaces: [], pieces: [] };
 /** Where something goes when it is put on by itself. */
-const HOMES: Record<WearSlot, Spot> = { weapon: { x: 2, y: 1, turn: 0 }, offhand: { x: 3, y: 1, turn: 0 }, pendant: { x: 1, y: 2, turn: 0 }, boots: { x: 5, y: 5, turn: 0 } };
+const HOMES: Record<WearSlot, Spot> = { weapon: { x: 2, y: 1, turn: 0 }, offhand: { x: 3, y: 1, turn: 0 }, pendant: { x: 1, y: 2, turn: 0 }, boots: { x: 5, y: 2, turn: 0 } };
 
 export const keyOf = (x: number, y: number) => y * FIELD + x;
 const inField = ([x, y]: Cell) => x >= 0 && y >= 0 && x < FIELD && y < FIELD;
