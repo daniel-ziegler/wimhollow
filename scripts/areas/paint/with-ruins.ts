@@ -6,7 +6,24 @@ import { Piece, place, bloom, grow, tabletStones, block, drum, wedge } from './r
 const IVY = [0x3a8152, 0x4f9450, 0x67a457], DUSK = [0x7a3f86, 0xa14a8e, 0x5a4694], TEAL = [0x2c5170, 0x3f7a90, 0x5fa3ab], TEALS = [0x2f6f80, 0x3f9490, 0x64b8a4];
 const lean = (b, x, z, n, r, h, tilt = 0, way = 1) => { for (let i = 0; i < n; i++) b.lay(drum(r, h), [x + way * tilt * (i * h + h / 2), .16 + h / 2 + i * h, z], [0, b.dice.between(0, 6), -way * tilt], { half: i === n - 1 ? .9 : .15, split: .15, worn: .6 }); };
 
+const hump = x => 1.12 * (1 - (x / 4.4) ** 2);
+/** A little old bridge that still stands: a hump of slabs on one arch. Its sides are what is left of a low wall. */
+function bridge(turn, seed) { return (A, make) => {
+  const g = new Piece(0, 0, turn, seed, { ivy: .95, wet: true, hang: [[30, .2, [[-2.3, .75, 1.2], [-2.25, .4, 1.22], [-2.35, .1, 1.24]]], [22, .16, [[1.9, .8, 1.2], [2, .45, 1.22], [1.95, .15, 1.24]]]] });
+  for (const z of [-.92, .92]) { g.arch([1, 2, 3, 4, 5, 6, 7, 8, 9], 0, -1.42, z, 1.98, .5, 11, .42); for (const s of [-1, 1]) g.wall(s < 0 ? [-4, z] : [1.72, z], s < 0 ? [-1.72, z] : [4, z], t => hump(s < 0 ? -4 + t * 2.28 : 1.72 + t * 2.28) - .12, .44); }
+  for (let i = 0; i < 12; i++) { const x = -4.02 + i * .73; g.lay(block(.71, .2, g.dice.between(2.1, 2.34)), [x, hump(x) - .1, g.dice.either(0, .05)], [g.dice.either(0, .02), g.dice.either(0, .03), Math.atan(-2 * 1.12 * x / 19.36)], { half: 0, split: .35, worn: .8 }); }
+  for (let i = 0; i < 23; i++) { const x = -3.9 + i * .355; g.lay(block(.5, .16, 1.9), [x, hump(x) - .27, 0], [0, 0, Math.atan(-2 * 1.12 * x / 19.36)], { half: 0, split: 0 }); }
+  // What is left of its low walls: most of the far one, and only a few stones of the near one.
+  for (const [x, z, h] of [[-3.3, -1, .5], [-2.62, -1, .5], [-1.95, -1, .42], [-1.3, -1, .3], [1.5, -1, .34], [2.2, -1, .5], [2.9, -1, .5], [3.55, -1, .42], [-3.5, 1, .42], [-2.9, 1, .26], [3.3, 1, .3]]) g.lay(block(.66, h, .36), [x, hump(x) + h / 2 - .06, z], [0, g.dice.either(0, .05), Math.atan(-2 * 1.12 * x / 19.36)], { half: .55, split: .3, worn: .8 });
+  g.fallen([[-1.2, 1.75, .4], [2.5, 1.8, .34], [3.7, 1.5, .28]]);
+  return place(A, [g], make, { leaves: IVY, mossy: 1.4, dress: () => null, more: (A, [g]) => { grow(A, g, bloom(0xfaf4e6), g.tops(9, .4, 2, .6, .9).filter(p => true), .11); } }); }; }
+/** A flat stone to step on, sunk into the bed of the brook. */
+function stepping(n) { return (A, make) => {
+  const g = new Piece(0, 0, .733 + n * 2.1, 40 + n, { ivy: .001, wet: true }), q = g.dice, sides = 7 + n % 2, ring = Array.from({ length: sides }, (_, i) => { const a = (i + q.either(0, .28)) / sides * 6.283, r = q.between(.5, .62); return new THREE.Vector2(Math.cos(a) * r * 1.1, Math.sin(a) * r * .92); });
+  g.lay(new THREE.ExtrudeGeometry(new THREE.Shape(ring), { depth: .5, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.25, 0), [0, -.05, 0], [q.either(0, .03), 0, q.either(0, .03)], { half: 0, split: 0, worn: 1 });
+  return place(A, [g], make, { leaves: IVY, mossy: n === 2 ? 1.5 : 1, dress: () => null, more: () => {} }); }; }
 export const RUINS = {
+  bridges: bridge(.733, 6), bridges2: bridge(1.518, 12), step1: stepping(1), step2: stepping(2), step3: stepping(3), step4: stepping(4),
   // A gate that nobody goes through any more
   giants(A, make) {
     const g = new Piece(5.6, 5, .12, 3, { size: 1.3, ivy: 1.4, hang: [[46, .2, [[-1.2, 3.1, .42], [-1.1, 2.6, .42], [-1.2, 2, .42], [-1.05, 1.5, .42]]], [34, .16, [[.5, 3.5, .42], [.6, 3, .42], [.5, 2.55, .42]]]] });

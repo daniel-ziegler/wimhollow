@@ -10,4 +10,6 @@ node /tmp/paint/gallery/bake.cjs /tmp/painted giants birches flowers brook caps 
 python3 scripts/areas/pack.py /tmp/painted
 ```
 
+The brook's bridges and stepping stones are a sheet of their own: `bake.cjs /tmp/painted crossings`, then `python3 scripts/areas/crossings.py /tmp/painted` after `pack.py`.
+
 An area takes a few minutes without a graphics chip. `areas.ts` has the shapes, `ruins.ts` and `with-ruins.ts` the ruins, `bake.ts` paints them. The circles of the ruins in `rules/area-feet.json` are part of the land, so leave that file as it was unless you make a new land.
