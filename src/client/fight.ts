@@ -347,6 +347,11 @@ export class Fight {
     const swing = this.swings.get(who);
     return swing !== undefined && now < swing.at + this.moveOf(swing).time;
   }
+  /** How long until you are done with your swing, and how long all of it takes, in milliseconds. */
+  swingLeft(now: number): { left: number; every: number } {
+    const swing = this.swings.get(this.game.you), every = swing ? this.moveOf(swing).time : 0;
+    return { left: swing ? Math.max(0, swing.at + every - now) : 0, every };
+  }
   get pace() { return this.busy(this.game.you, this.now) ? SLOW : this.isUp(this.game.you) ? GUARD.pace : 1; }
 
   /** Someone dashes, which cuts their punch short. */

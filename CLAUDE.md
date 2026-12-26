@@ -151,7 +151,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons, lantern | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
-| Farming, only in the world `gear`: planters, garden plots, the pail and crops | `farming.ts`, `../crops.ts` | `farming.ts`, `../planter.ts` | `farming.ts` |
+| Farming, only in the world `gear`: planters, garden plots, the pail, crops and where they grow wild | `farming.ts`, `wild-crops.ts`, `../crops.ts` | `farming.ts`, `../planter.ts`, `../crops.ts` | `farming.ts` |
 | Alpha 1.0, only in the world `gear`: off-hand and pendant buttons, the board, levels and shrines | `abilities.ts`, `build.ts`, `levels.ts`, `shrine-spots.ts` | `levels.ts` | `abilities.ts`, `levels.ts`, `ui/tip.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:

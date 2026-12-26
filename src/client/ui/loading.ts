@@ -24,6 +24,8 @@ export class Loading {
     fill.style.transition = `translate ${seconds}s cubic-bezier(.2, .6, .4, 1)`; fill.style.translate = `${Math.round((share - 1) * 100)}% 0`;
     this.bar.setAttribute('aria-valuenow', String(Math.round(share * 100)));
   }
+  /** All is loaded and the next step is yours: the bar and its words go, so that only the first screen is left to look at. */
+  rest() { this.fill(1); this.say(''); this.bar.classList.add('full'); }
   /** Takes it away, at once if something else covers the change. */
   lift(atOnce = false) {
     this.element.classList.add('gone');

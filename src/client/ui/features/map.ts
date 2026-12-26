@@ -162,14 +162,11 @@ export const map: StartScreen = app => {
     const at = me.shown, shown: { place: MapPlace; x: number; y: number; wide: number }[] = [];
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
-      let p = inside(spot(place), place.boss ? 14 : 11);
-      const size = (place.boss ? 1.1 : 0.85) * (big ? 1.15 : p.out ? 0.8 : 0.9);
-      if (p.out && !big && !place.boss) continue;
-      const wide = 24 * size * small;
-      const taken = () => shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (p.out ? 0.52 : 0.42));
-      // Two bosses the same way: the second one moves along the edge until it has room.
-      if (p.out && !big) for (let i = 1, { x, y } = p; i < 13 && taken(); i++) { const turn = Math.ceil(i / 2) * (i % 2 ? 0.15 : -0.15), c = Math.cos(turn), s = Math.sin(turn); p = { x: x * c - y * s, y: x * s + y * c, out: true }; }
-      if (taken()) continue;
+      const p = inside(spot(place), place.boss ? 14 : 11);
+      // The small map shows only what is in its range, bosses too. The big one shows them all.
+      if (p.out && !big) continue;
+      const wide = 24 * (place.boss ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small;
+      if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * 0.42)) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
     // The first ones last, so that they lie on top.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cropOf, isRipe, wildCrop, type CropId } from '../../rules/crops';
 import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
 import type { Beside } from './features/scene';
@@ -24,6 +25,9 @@ function lampOf(thing: Thing): Lamp[] {
   // Dark for whoever has used it.
   if (kind === 'shrine') return [{ x, y: 0.9 + heightAt(x, z), z, wide: 3, color: shrineLight(thing.id) }];
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];
+  // What shines by itself lights the ground around it once it is ripe.
+  const crop = wildCrop(thing) ?? (isRipe(thing) ? cropOf(thing) : null), color = crop && ({ gem: 'pink', moonmorel: 'pale', cloudberry: 'gold' } as Partial<Record<CropId, keyof typeof LAMPLIGHT>>)[crop];
+  if (color && !state.gone) return lamp(0.6 + heightAt(x, z), 1.7, color);
   if (kind === 'gem_plant') return Number(state.stage) >= 3 ? lamp(0.5, 1.7, 'pink') : [];
   return (kind === 'pickup' || kind === 'loot') && state.item === 'glowcap' && !state.gone ? lamp(0.3, 1.2, 'mint') : [];
 }

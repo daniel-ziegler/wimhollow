@@ -1,10 +1,7 @@
-/* The buttons of the off-hand and the pendant, in worlds with gear. Both are made like the Fireball's: the pendant's stands in its place, and the off-hand's beside it, or above it on narrow screens. */
-.ability { --full: 1; --wide: max(150 * var(--bar), 3.5rem); position: absolute; left: calc(50% + 849 * var(--bar)); bottom: calc(var(--floor) + 8 * var(--bar) + var(--wide) + .8rem); width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: .05rem; color: #1d1830; background: #f6e3b0; box-shadow: 0 calc(7 * var(--bar)) 0 rgb(29 24 48 / .42); font: 600 max(28 * var(--bar), .8rem)/1.1 Fredoka, sans-serif; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* The buttons of the off-hand and the pendant, in worlds with gear, for fingers only. What waits shows in the slots, see ui/slot-waits.css. Both are made like the Fireball's: the pendant's stands in its place, and the off-hand's beside it, or above it on narrow screens. */
+.ability { --wide: max(150 * var(--bar), 3.5rem); position: absolute; left: calc(50% + 849 * var(--bar)); bottom: calc(var(--floor) + 8 * var(--bar) + var(--wide) + .8rem); width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; display: grid; place-content: center; justify-items: center; gap: .05rem; color: #1d1830; background: #f6e3b0; box-shadow: 0 calc(7 * var(--bar)) 0 rgb(29 24 48 / .42); font: 600 max(28 * var(--bar), .8rem)/1.1 Fredoka, sans-serif; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ability[hidden] { display: none; }
 .ability:active { transform: scale(.94); }
-.ability.waiting { color: #fff3c0; background: conic-gradient(#8a7f5a calc(var(--full) * 1turn), #2a2745 0); }
-.ability kbd { font: 800 max(17 * var(--bar), .56rem)/1.1 Nunito, sans-serif; opacity: .8; }
-@media (pointer: coarse) { .ability kbd { display: none; } }
 @media (max-width: 660px) { .ability { --wide: 4.4rem; left: auto; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 17.8rem); } }
 .ability > :first-child { width: 58%; height: auto; max-height: calc(var(--wide) * .5); object-fit: contain; }
 #offhand { left: calc(50% + 849 * var(--bar) + var(--wide) + .8rem); }
@@ -12,6 +9,5 @@
 @media (max-width: 660px) { #offhand { left: auto; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 23rem); } }
 /* Until an item has a picture. */
 .ability .no-picture { width: auto; font-size: max(17 * var(--bar), .62rem); line-height: 1.1; }
-/* A shield that is up looks pressed in. The small dot says that raising it will taunt. */
+/* A shield that is up looks pressed in. */
 .ability.up { background: #ffe28a; box-shadow: inset 0 0 0 max(4 * var(--bar), 3px) #f0a63c; }
-.ability.taunts::after { content: ''; position: absolute; top: 6%; right: 6%; width: 17%; height: 17%; border-radius: 50%; background: #f0634a; border: max(2 * var(--bar), 2px) solid #1d1830; }

@@ -1,21 +1,22 @@
-// The mountain past the first corner of the forest. Its land is painted ahead as the camera sees it (`concept/`, see docs/guide/land.md): 16 pictures, each with its trees and flowers
-// apart from the ground so that the wind can bend them, and with how near every spot is, so that people walk behind trees and in front of cliffs. Only the pictures near you are kept.
+// The mountain past the first corner of the forest. Its land is painted ahead as the camera sees it (`concept/`, see docs/guide/land.md): 16 pictures, each with how near
+// every spot is, so that people walk in front of cliffs and behind them. Its trees (trees.ts) and flowers (flowers.ts) stand on it one by one. Only the pictures near you are kept.
 import * as THREE from 'three';
 import { fromMountain, GATE, isBeyond, onMountain } from '../../../rules/mountain';
 import { custom } from '../ink';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
-import { Breeze, BREEZE_GLSL } from './breeze';
+import { Breeze } from './breeze';
 import { groundReady, hasGround } from './ground';
 import type { Tread } from '../forest/tread';
 import { Flowers } from './flowers';
 import { Kitelets } from './kitelets';
-import { PICTURE, SIN, SNOWLIGHT_GLSL, SWAY, type Seen } from './picture';
+import { PICTURE, SIN, SNOWLIGHT_GLSL, type Seen } from './picture';
 import { Footprints } from './prints';
 import { Snow } from './snow';
+import { Trees } from './trees';
 
 const FILES = import.meta.glob('./pictures/*.webp', { eager: true, query: '?url', import: 'default' });
-const KINDS = ['color', 'depth', 'plant', 'move'] as const;
+const KINDS = ['color', 'depth'] as const;
 const { left, top, right, bottom, px, cols, rows, pad } = PICTURE, WIDE = (right - left) / cols, TALL = (top - bottom) / rows;
 /** In tiles from the edge of the screen: when a picture is loaded, and when it is given back. */
 const LOAD = 12, DROP = 18;
@@ -57,12 +58,13 @@ export class Mountain {
   private gone = false;
 
   private readonly flowers: Flowers;
+  private readonly trees = new Trees(this.wind, LAND);
 
   constructor(tread: Tread) {
     this.flowers = new Flowers(tread, this.wind, this.plot, LAND);
     this.back = new THREE.Mesh(this.quad(-AROUND, AROUND, -(GATE.v + 2) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
       /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { if (vAt.y > brink(vAt.x)) discard; o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
-    this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.flowers.mesh, this.snow.group);
+    this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.flowers.mesh, this.trees.group, this.snow.group);
     this.tiles = Array.from({ length: cols * rows }, (_, i) => this.tile(i));
     void groundReady().then(() => { if (!this.gone && hasGround()) { this.kitelets = new Kitelets(this.breeze); this.group.add(this.kitelets.group); } });
     this.group.visible = false;
@@ -81,28 +83,21 @@ export class Mountain {
   }
 
   private tile(i: number): Tile {
-    const x = left + (i % cols) * WIDE, y = top - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uWind: this.wind, uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uPlant: { value: null }, uMove: { value: null } };
+    const x = left + (i % cols) * WIDE, y = top - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null } };
     const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;
 void main() { vUv = uv; vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
-    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth, uPlant, uMove; uniform vec3 uFrom, uPlot; uniform float uShown; ${BREEZE_GLSL} ${LAND} ${COOL}
+    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth; uniform vec3 uFrom, uPlot; uniform float uShown; ${LAND} ${COOL}
 void main() {
-  // How finely to read the pictures is worked out before the wind moves anything. Where only some of a few neighboring points move, it would come out wrong and draw dotted lines around plants.
-  vec2 along = dFdx(vUv), up = dFdy(vUv); vec3 m = texture(uMove, vUv).rgb; vec4 leaf = vec4(0.); vec2 d = texture(uDepth, vUv).rg;
-  if (m.r + m.g > 0.) { // this spot shows the part of the trees that the wind has carried here
-    float t = uWind.x, gust = breezeAt(vAt.x), high = -vAt.y*${n(SIN)}, far = m.b*${SWAY}; far *= 1.7 - 1.4*far;
-    float to = far*(gust + .07*sin(t*1.1 + vAt.x*.7 + high*.2)) + min(far, .1)*(gust*.9 + .06)*.45*sin(t*7. + vAt.x*4.1 + high*6.3);
-    vec2 from = vUv - vec2(to*uWind.w*${px}./${n(WIDE * px + pad * 2)}, 0.); leaf = textureGrad(uPlant, from, along, up);
-    if (leaf.a > .5) { vec2 q = texture(uMove, from).rg; if (q.r + q.g > 0.) d = q; }
-  }
+  vec2 d = texture(uDepth, vUv).rg;
   d = floor(d*255. + .5); float near = (d.x*256. + d.y - 2000.)/100.;
   if (uPlot.z > 0.) { // a garden's ground shows instead of the grass and flowers here, up to a ragged edge, and nothing of it past that
     float past = distance(vAt, uPlot.xy) - uPlot.z + (ns(vAt*vec2(9., 5.)) - .5)*.22;
-    if (past < 0. && near < 1.4) { near = -.5; leaf = vec4(0.); } else if (past < 2.5) near = max(near, .05);
+    if (past < 0. && near < 1.4) near = -.5; else if (past < 2.5) near = max(near, .05);
   }
-  if (vAt.y > brink(vAt.x) && near < .06 && leaf.a < .5) discard;
+  if (vAt.y > brink(vAt.x) && near < .06) discard;
   // Around the end of the forest the clouds lie over what is left of its ground.
   if (vAt.y > ${n(CUT - 0.4)}) near = max(near, .03);
-  vec3 c = leaf.rgb + cool(textureGrad(uColor, vUv, along, up).rgb)*(1. - leaf.a); float edge = min(vAt.x - ${n(left)}, ${n(right)} - vAt.x), high = ${n(top)} + vAt.y*${n(SIN)};
+  vec3 c = cool(texture(uColor, vUv).rgb); float edge = min(vAt.x - ${n(left)}, ${n(right)} - vAt.x), high = ${n(top)} + vAt.y*${n(SIN)};
   float thick = max(1. - uShown, 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55)); if (thick > 0.) c = mix(c, clouds(vAt), thick);
   o = vec4(lit(c, vWorld + uFrom*near), 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, uniforms, { stencilWrite: false });
     const mesh = new THREE.Mesh(this.quad(x, x + WIDE, y - TALL, y), paint);
@@ -111,10 +106,10 @@ void main() {
   }
 
   private async load(tile: Tile, i: number) {
-    const images = await Promise.all(KINDS.map(async kind => createImageBitmap(await (await fetch(FILES[`./pictures/${kind}-${i}.webp`]!)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: kind === 'plant' ? 'premultiply' : 'none' })));
+    const images = await Promise.all(KINDS.map(async kind => createImageBitmap(await (await fetch(FILES[`./pictures/${kind}-${i}.webp`]!)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })));
     if (this.gone) { for (const image of images) image.close(); return; }
     KINDS.forEach((kind, k) => {
-      const texture = new THREE.Texture(images[k]!), painted = kind === 'color' || kind === 'plant';
+      const texture = new THREE.Texture(images[k]!), painted = kind === 'color';
       Object.assign(texture, { flipY: false, colorSpace: THREE.NoColorSpace, unpackAlignment: 1, generateMipmaps: painted, minFilter: painted ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter, magFilter: painted ? THREE.LinearFilter : THREE.NearestFilter });
       texture.needsUpdate = true;
       texture.onUpdate = () => { images[k]!.close(); texture.onUpdate = null; };
@@ -123,7 +118,7 @@ void main() {
     tile.ready = true;
   }
   private drop(tile: Tile) {
-    for (const name of ['uColor', 'uDepth', 'uPlant', 'uMove']) { const u = tile.mesh.material.uniforms[name]!; (u.value as THREE.Texture | null)?.dispose(); u.value = null; }
+    for (const name of ['uColor', 'uDepth']) { const u = tile.mesh.material.uniforms[name]!; (u.value as THREE.Texture | null)?.dispose(); u.value = null; }
     tile.ready = false; tile.loading = null; tile.shown = 0;
   }
 
@@ -144,6 +139,7 @@ void main() {
       tile.mesh.material.uniforms.uShown!.value = this.flowers.shown.value[i] = tile.shown;
       tile.mesh.visible = tile.ready && far < 0;
     });
+    this.trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += this.trees.missing;
     this.group.visible = s + tall / 2 > -(GATE.v + 2) * SIN;
     if (!this.group.visible) return;
     this.breeze.frame(elapsed, u - wide / 2);
@@ -157,7 +153,7 @@ void main() {
   dispose() {
     this.gone = true;
     for (const tile of this.tiles) { this.drop(tile); tile.mesh.geometry.dispose(); tile.mesh.material.dispose(); }
-    this.back.geometry.dispose(); this.back.material.dispose(); this.snow.dispose(); this.flowers.dispose(); this.prints.dispose(); this.kitelets?.dispose();
+    this.back.geometry.dispose(); this.back.material.dispose(); this.snow.dispose(); this.flowers.dispose(); this.trees.dispose(); this.prints.dispose(); this.kitelets?.dispose();
   }
 }
 

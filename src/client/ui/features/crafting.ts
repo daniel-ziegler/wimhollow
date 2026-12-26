@@ -2,6 +2,7 @@
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { ITEMS, listItems, RECIPES, type RecipeId } from '../../../rules/items';
+import { byKind } from '../recipe-list';
 import { picture } from '../pictures';
 import './bag.css';
 import './crafting.css';
@@ -56,10 +57,11 @@ export const crafting: StartScreen = app => {
     if (shown) drawCard(shown);
     // After the card, because it takes its room first.
     const focused = pockets.contains(document.activeElement);
-    put(pockets, known.map(id => {
+    const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], enough = enoughFor(game.bag, id) > 0;
       return `<button type="button" class="pocket ${enough ? 'ready' : ''} ${id === shown ? 'chosen' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${picture(makes, !enough)}<span>${ITEMS[makes].name}</span></button>`;
-    }).join('') + '<div class="pocket none"></div>'.repeat(room(known.length) - known.length));
+    };
+    put(pockets, game.gear ? byKind(known, pocket) : known.map(pocket).join('') + '<div class="pocket none"></div>'.repeat(room(known.length) - known.length));
     if (focused) pockets.querySelector<HTMLElement>('.chosen')?.focus({ preventScroll: true });
   }
   function drawCard(shown: RecipeId) {
