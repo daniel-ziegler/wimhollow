@@ -91,7 +91,7 @@ export interface Recipe { makes: ItemId; needs: Items }
 /** The whole group learns recipes together. Never rename an id, because saves hold it. */
 export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
-  thorn_sword: { makes: 'thorn_sword', needs: { glow_gem: 3, branch: 2, thistle_tuft: 1, glowcap: 1 } },
+  thorn_sword: { makes: 'thorn_sword', needs: { glow_gem: 3, branch: 2, thistle_tuft: 1 } },
   workbench: { makes: 'workbench', needs: { branch: 6, stone: 3 } },
   ...GEAR_RECIPES,
 } as const satisfies Record<string, Recipe>;
