@@ -1,6 +1,7 @@
-/* The page "Board" in the bag. Wide: the pieces on the left, the board, and what it does on the right. Tall: one below the other. */
+/* The page "Patchwork" in the bag. Wide: the pieces on the left, the board, and what it does on the right. Tall: one below the other. */
 #bag .tabs.four { gap: calc(14 * var(--p)); }
-#bag .tabs.four button { width: calc(228 * var(--p)); }
+#bag .tabs.four button { width: calc(218 * var(--p)); }
+#bag .tabs.four [data-page=board] { width: calc(258 * var(--p)); }
 #bag .lining.has-board { background: var(--t0); }
 #bag .has-board .page { display: block; padding: calc(124 * var(--p)) calc(40 * var(--p)) calc(28 * var(--p)); }
 #bag .has-board .hint { display: none; }
@@ -71,7 +72,8 @@
 
 @media (max-aspect-ratio: 6/5) {
   #bag .tabs.four { left: calc(26 * var(--p)); gap: calc(5 * var(--p)); }
-  #bag .tabs.four button { width: calc(160 * var(--p)); font-size: max(30 * var(--p), .88rem); }
+  #bag .tabs.four button { width: calc(150 * var(--p)); font-size: max(30 * var(--p), .88rem); }
+  #bag .tabs.four [data-page=board] { width: calc(190 * var(--p)); }
   #bag .has-board .page { padding: 70px 10px 10px; }
   .patchwork { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; }
   .patchwork .field { height: auto; width: min(100%, 52dvh); }

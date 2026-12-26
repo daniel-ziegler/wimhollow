@@ -66,7 +66,7 @@ function missingKey() {
   }
   // The hole in each lobe, so that it still reads as a key.
   for (const a of [0, 2.094, 4.189]) dashes.push(new THREE.TorusGeometry(0.033, 0.008, 6, 14).translate(Math.sin(a) * 0.075, 0.52 + Math.cos(a) * 0.075, 0.004));
-  const paint = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const paint = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const inside = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(outline)), paint(INK, 0.4)), edge = new THREE.Mesh(join(dashes.map(d => bare(part(d, PALE)))), paint(PALE, 1)), group = new THREE.Group();
   inside.renderOrder = 1; edge.renderOrder = 2;
   group.add(inside, edge); group.visible = false;

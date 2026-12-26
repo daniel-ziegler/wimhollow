@@ -23,7 +23,7 @@ export const INK_VALUES = {
 export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4 } | null) {
   INK_VALUES.uMap.value = map?.texture ?? sunny;
   if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
-  shadow.visible = map !== null;
+  shadow.visible = shadows.visible = map !== null;
 }
 /** Call for each picture: how many tiles one point of the screen covers. */
 export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * INK_LINE; };
@@ -35,6 +35,7 @@ export const TREE = 16;
 /** The soil heaped up around a trunk. Shadows leave it out: they lie flat and can't climb a trunk, so they would come out below it as a dark step. */
 export const HEAP = 128;
 const SHADED = 2;
+/** `forceSinglePass` belongs to every see-through paint in one color with two sides: without it Three.js draws each side by itself, and looks up its shader twice in every picture. */
 export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, stencilWriteMask: what, stencilZPass: THREE.ReplaceStencilOp }) as const;
 /** For flat marks that lie on the ground: over the grass, but never over people, trees or anything else solid. Draw them after those. */
 export const ON_GROUND = { depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | TREE, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc } as const;
@@ -167,11 +168,14 @@ export const inkFlash = (color: number) => {
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-export const shadow = make(/* glsl */`${HEIGHTS_GLSL} out vec2 vAt;
+const pressed = () => make(/* glsl */`${HEIGHTS_GLSL} out vec2 vAt;
 void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz); w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.); w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`in vec2 vAt; void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
+export const shadow = pressed();
+/** The same for a Batch. Three.js looks up its shader again each time that one paint goes from a single shape to many copies or back, which takes longer than drawing it. */
+const shadows = pressed();
 /** For a flat shape on the ground right below something high up: dark in the sun and in the shade, so you can tell that it is off the ground. */
 export const underneath = make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*(PLACE*vec4(position, 1.) + vec4(0., .012, 0., 0.)); gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`void main() { o = vec4(.5, .46, .66, 1.); }`, {
@@ -199,6 +203,10 @@ export class Batch {
   /** Which copies were drawn last, by their number. */
   private shown: number[] = [];
   private moved = false;
+  /** Of every copy: the middle of its shape in the world, and how far it reaches from there. They hold for as long as the group is where `at` says. */
+  private spots = new Float64Array(0);
+  private readonly at = new THREE.Matrix4();
+  private measured = false;
   /** Which thing each copy is, if they are things. */
   private ids: readonly number[] = [];
   constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line) {}
@@ -209,7 +217,7 @@ export class Batch {
     if (this.all.length < places.length * 16) this.grow(Math.max(16, places.length * 2));
     places.forEach((m, i) => m.toArray(this.all, i * 16));
     this.count = places.length;
-    this.moved = true;
+    this.moved = true; this.measured = false;
   }
   /** Where the copy that is this thing stands, or null. It is only good until the next call. */
   placeOf(thing: number): THREE.Matrix4 | null {
@@ -218,8 +226,8 @@ export class Batch {
   }
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
-    this.all = new Float32Array(room * 16);
-    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, this.outline, shadow].map(paint => {
+    this.all = new Float32Array(room * 16); this.spots = new Float64Array(room * 4);
+    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, this.outline, shadows].map(paint => {
       const mesh = new THREE.InstancedMesh(this.shape, paint, room);
       mesh.frustumCulled = false; mesh.count = 0;
       this.group.add(mesh);
@@ -229,18 +237,26 @@ export class Batch {
     this.meshes[0]!.castShadow = !this.bright;
   }
 
+  private measure() {
+    if (!this.shape.boundingSphere) this.shape.computeBoundingSphere();
+    const { center, radius } = this.shape.boundingSphere!;
+    for (let i = 0; i < this.count; i++) {
+      const place = PLACE.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld), { x, y, z } = SPOT.copy(center).applyMatrix4(place);
+      this.spots[i * 4] = x; this.spots[i * 4 + 1] = y; this.spots[i * 4 + 2] = z; this.spots[i * 4 + 3] = radius * place.getMaxScaleOnAxis();
+    }
+    this.at.copy(this.group.matrixWorld); this.measured = true;
+  }
   /** Puts the copies that this picture shows, or whose shadow it shows, at the front of what is drawn. */
   cull({ toScreen, across, up, shadeX, shadeZ }: Frame) {
     const [first] = this.meshes;
     if (!first) return;
-    if (!this.shape.boundingSphere) this.shape.computeBoundingSphere();
-    const { center, radius } = this.shape.boundingSphere!, spread = 1 + Math.hypot(shadeX, shadeZ), shown: number[] = [];
+    if (!this.measured || !this.at.equals(this.group.matrixWorld)) this.measure();
+    // The camera sees everything from the same side, so a place needs no division.
+    const { spots } = this, m = toScreen.elements, spread = 1 + Math.hypot(shadeX, shadeZ), shown: number[] = [];
+    const seen = (x: number, y: number, z: number, r: number) => Math.abs(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) < 1 + (r + SPARE) / across && Math.abs(m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) < 1 + (r + SPARE) / up;
     for (let i = 0; i < this.count; i++) {
-      const place = PLACE.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld), wide = radius * place.getMaxScaleOnAxis(), { x, y, z } = SPOT.copy(center).applyMatrix4(place);
-      const seen = (r: number) => { const at = SPOT.applyMatrix4(toScreen); return Math.abs(at.x) < 1 + (r + SPARE) / across && Math.abs(at.y) < 1 + (r + SPARE) / up; };
-      if (seen(wide)) { shown.push(i); continue; }
-      SPOT.set(x - shadeX * y, 0, z - shadeZ * y);
-      if (seen(wide * spread)) shown.push(i);
+      const x = spots[i * 4]!, y = spots[i * 4 + 1]!, z = spots[i * 4 + 2]!, wide = spots[i * 4 + 3]!;
+      if (seen(x, y, z, wide) || seen(x - shadeX * y, 0, z - shadeZ * y, wide * spread)) shown.push(i);
     }
     if (!this.moved && shown.length === this.shown.length && shown.every((n, i) => n === this.shown[i])) return;
     this.moved = false; this.shown = shown;

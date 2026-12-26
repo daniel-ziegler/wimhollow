@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { GoalsNews } from '../../../rules/features/goals';
 import type { Game } from '../../game';
 import { goalsOf, type Place } from '../../goals';
+import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import type { FeatureView, Scene } from './scene';
 
@@ -47,13 +48,13 @@ function live(game: Game): Scene {
   function born({ x, z, wide, deep, tall, front = 0.3 }: Place): Star {
     const a = Math.random() * Math.PI * 2, far = 0.72 + Math.random() * 0.36, across = Math.sin(a) * far * wide / 2, down = Math.cos(a) * far * deep / 2;
     return {
-      x: x + across * RIGHT.x + down * DOWN.x + ahead.x * front, y: 0.25 + Math.random() * tall + ahead.y * front, z: z + across * RIGHT.z + down * DOWN.z + ahead.z * front,
+      x: x + across * RIGHT.x + down * DOWN.x + ahead.x * front, y: heightAt(x, z) + 0.25 + Math.random() * tall + ahead.y * front, z: z + across * RIGHT.z + down * DOWN.z + ahead.z * front,
       age: 0, life: between(LIFE), size: between(SIZE), turn: (Math.random() - 0.5) * 0.5,
     };
   }
 
   return {
-    group, early: true,
+    group, grounded: true, early: true,
     welcome() { told = { read: false, won: false }; places = []; shining.clear(); lookedAt = -Infinity; },
     news(news) { told = news as GoalsNews; lookedAt = -Infinity; },
     frame(now, elapsed) {

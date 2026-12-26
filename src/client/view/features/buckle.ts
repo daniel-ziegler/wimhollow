@@ -21,7 +21,7 @@ function live(game: Game): Scene {
       const m = news as unknown as BuckleNews, colors = COLORS[m.element ?? (m.heals ? 'heals' : 'none')];
       const meshes = ([[0.88, colors[0]], [0.68, colors[1]]] as const).map(([inner, color], i) => {
         // The ring is made flat, where angles run from +x toward -z. dir runs from +z toward +x.
-        const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, i ? 0.88 : 1, 64, 1, m.dir - Math.PI / 2 - m.arc, m.arc * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+        const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, i ? 0.88 : 1, 64, 1, m.dir - Math.PI / 2 - m.arc, m.arc * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
         mesh.position.set(m.x, 0.09, m.z); mesh.renderOrder = 3; mesh.scale.setScalar(0.2); group.add(mesh);
         return mesh;
       });
