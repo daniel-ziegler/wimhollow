@@ -6,6 +6,7 @@ import { CROP_STAGES } from '../crops';
 import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { earth, planterBox, plotCorner, SOIL } from '../planter';
+import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
 import { growing, type Growing } from './plants';
 import type { FeatureView, Scene } from './scene';
@@ -13,7 +14,7 @@ import type { FeatureView, Scene } from './scene';
 const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), plants = growing<CropId>(group, crop => CROP_STAGES[crop]);
+  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, crop => CROP_STAGES[crop], rattle);
   const soils = new Map([[false, true], [false, false], [true, true], [true, false]].map(([wet, whole]) => { const batch = new Batch(earth(wet!, whole!)); group.add(batch.group); return [`${wet}/${whole}`, batch]; }));
   const drops = new Batch(bare(part(new THREE.SphereGeometry(0.035, 7, 6).scale(1, 1.7, 1), 0xa8e4ee)), true);
   /** When each planter's soil dries, and when someone poured. */
@@ -33,7 +34,7 @@ function live(game: Game): Scene {
         still.set(id, wet);
         const since = now - (poured.get(id) ?? -Infinity);
         // It turns dark when the first drops are down.
-        lists.get(`${isWet(thing, clock) && since > FALL_MS}/${!state.bed}`)!.push(new THREE.Matrix4().makeTranslation(x, y, z));
+        lists.get(`${isWet(thing, clock) && since > FALL_MS}/${!state.bed}`)!.push(rattle.apply(new THREE.Matrix4().makeTranslation(x, y, z), id, 'stiff'));
         if (crop) here.push({ id, crop, stage: Number(state.stage), x, y: y + SOIL - 0.03, z });
         if (since < POUR_MS + FALL_MS) for (let i = 0; i < DROPS * 2; i++) {
           const t = (since - i / (DROPS * 2) * POUR_MS) / FALL_MS, a = i * 2.4 + id, r = 0.38 * Math.sqrt((i * 0.618) % 1);

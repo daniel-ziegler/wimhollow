@@ -18,6 +18,7 @@ import { PeopleView } from './people';
 import { FADE, LAMPLIGHT, lightLamps, moment, shine, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
 import { ThingsView } from './things';
+import { rattleOf } from './rattle';
 
 const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
@@ -294,7 +295,7 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { this.things.frame(game.land.things.values()); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
     this.movePins();
