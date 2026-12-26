@@ -3,14 +3,17 @@ import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
 import { NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
 import type { GearNews } from '../rules/features/gear';
+import type { LookNews, Picks } from '../rules/features/look';
 import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
+import type { Outfit } from './view/explorer';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
+import { outfitFrom } from './wardrobe';
 
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 /** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
-export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; hand: ItemId | null; holds: ItemId | null; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean }
+export interface Person { id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; hand: ItemId | null; holds: ItemId | null; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
@@ -122,7 +125,9 @@ export class Game {
       case 'thingGone': this.land.deleteThing(m.id); break;
       case 'bag': this.bag = m.bag; break;
       case 'learned': this.recipes.add(m.recipe); break;
-      case 'news': if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; } break;
+      case 'news': if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; }
+        if (m.feature === 'look') for (const [id, picks] of (m.news as unknown as LookNews).looks) { const person = this.people.get(id); if (person) { person.picks = picks; person.outfit = outfitFrom(picks); } }
+        break;
       case 'refused': case 'say': break;
     }
   }
