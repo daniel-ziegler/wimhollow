@@ -27,6 +27,8 @@ export interface SlotBuild {
   readonly twice: boolean;
   /** It also heals, see the Balm Leaf. */
   readonly mends: boolean;
+  /** Fully melded with a Life Pendant: a blade that does little damage and heals the friends it touches, see ETHEREAL in healing.ts. Only a test tool gives it so far. */
+  readonly ethereal?: true;
 }
 export interface Build {
   readonly slots: Readonly<Record<WearSlot, SlotBuild | null>>;
@@ -82,22 +84,27 @@ export function buildFrom(board: Board, worn: Worn): Build {
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, grudge, buckled };
 }
-const made = new WeakMap<Player, { board: Board; worn: Worn; build: Build }>();
+/** Whose Life Pendant is melded into their main hand, to try that. */
+const melded = new WeakSet<Player>();
+const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'harvest_sickle', 'acorn_maul']);
+const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; build: Build }>();
 /** What someone's gear and board do right now. */
 export function buildOf(adventure: Adventure, player: Player): Build {
-  const worn = wornBy(adventure, player), board = boardOf(adventure, player), last = made.get(player);
-  if (last && last.board === board && last.worn === worn) return last.build;
-  const build = buildFrom(board, worn);
-  made.set(player, { board, worn, build });
+  const worn = wornBy(adventure, player), board = boardOf(adventure, player), meld = melded.has(player), last = made.get(player);
+  if (last && last.board === board && last.worn === worn && last.meld === meld) return last.build;
+  const plain = buildFrom(board, worn), { weapon } = plain.slots;
+  const build = meld && weapon?.element === 'life' && BLADES.has(weapon.item) ? { ...plain, slots: { ...plain.slots, weapon: { ...weapon, ethereal: true as const } } } : plain;
+  made.set(player, { board, worn, meld, build });
   return build;
 }
 
 /** Test tools. */
 export const build: Feature = {
   gear: true,
-  /** board: a ready-made one, with everything on it. null: only what they wear. all: one of every piece, and every pocket. */
-  ask(adventure, player, { board, all }) {
+  /** board: a ready-made one, with everything on it. meld: its Life Pendant is melded into the main hand. null: only what they wear. all: one of every piece, and every pocket. */
+  ask(adventure, player, { board, all, meld }) {
     if (!adventure.testing) return;
+    if (meld === true) melded.add(player); else melded.delete(player);
     const bag = adventure.bag(player);
     if (all === true) {
       liftPockets(adventure, player, MOST_POCKETS);
@@ -113,6 +120,6 @@ export const build: Feature = {
     if (Object.keys(missing).length) adventure.give(player, missing);
     liftPockets(adventure, player, PATCH.length + laid.spaces.length);
     lay(adventure, player, laid);
-    adventure.say(player, `Your patchwork: ${BOARDS[board].name}.`);
+    adventure.say(player, meld === true ? 'Your sword is ethereal. Swing it at your friends to heal them.' : `Your patchwork: ${BOARDS[board].name}.`);
   },
 };

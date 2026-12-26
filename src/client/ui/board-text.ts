@@ -1,14 +1,13 @@
-// What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7, 7, 14 damage"), and what every attached patch does to it
+// What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7.2, 7.2, 19.4 damage", with everything attached), and what every attached patch does to it
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
-import { CLOVER, TRAIL } from '../../rules/features/boots';
-import { buildFrom, ELEMENTS, type Element, type SlotBuild } from '../../rules/features/build';
+import { buildFrom, ELEMENTS, type Build, type Element, type SlotBuild } from '../../rules/features/build';
 import { BORROW } from '../../rules/features/buckle';
-import { isWeapon, WEAPONS } from '../../rules/features/combat';
-import { FIRE, LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
-import { BALM, LANTERN, SICKLE, STAFF } from '../../rules/features/healing';
-import { GUARD } from '../../rules/features/shield';
+import { isWeapon } from '../../rules/features/combat';
+import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
+import { BALM } from '../../rules/features/healing';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { pieceOf, work, wornIn, wornOn, type Added, type Board, type Working } from '../../rules/patchwork';
+import { aroundFriend, LAST, lentBy, numbersOf, plain } from './numbers';
 import { percent as part, seconds } from './stats';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
@@ -16,60 +15,61 @@ const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acor
 /** "Dash (Space)". On a phone there are no keys. */
 export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
-/** The numbers of a piece that patches change, and its cooldown in milliseconds. */
-function numbersOf(item: ItemId, element: Element | null): { deals?: readonly number[]; heals?: readonly number[]; wait?: number } {
-  const wait = itemInfo(item).dash?.recharge;
-  switch (item) {
-    case 'bloom_staff': return { heals: STAFF.pulses.map(p => p.heals) };
-    case 'harvest_sickle': return { deals: WEAPONS[item].moves.map(m => m.damage), heals: [SICKLE.heals] };
-    case 'acorn_shield': return { deals: [GUARD.damage], wait: GUARD.wait };
-    case 'glow_lantern': return { heals: [LANTERN.heals], wait: LANTERN.wait, ...(element && element !== 'life' && { deals: [LANTERN.damage] }) };
-    case 'leather_boots': return { wait: wait!, ...(element && { deals: [TRAIL.damage] }) };
-    case 'clover_boots': return { heals: [CLOVER.heals], wait: wait!, ...(element && { deals: [CLOVER.damage] }) };
-    case 'fire_pendant': case 'lightning_pendant': case 'life_pendant': return { deals: [THROW.damage], wait: THROW.every };
-  }
-  return isWeapon(item) ? { deals: WEAPONS[item].moves.map(m => m.damage) } : {};
-}
-
 /** One thing to know. sort: what is compared before and after. word: comes after the value. */
 export interface Fact { sort: string; value: string; word: string; /** It isn't as the piece is by itself. */ changed: boolean }
+const tenth = (n: number) => Math.round(n * 10) / 10;
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${part(Math.abs(n))}`;
 
 function factsOf(piece: SlotBuild): Fact[] {
-  const { deals, heals, wait } = numbersOf(piece.item, piece.element), { quicker, bigger, grudge } = piece, facts: Fact[] = [];
-  // A weapon that does everything twice just hits harder.
-  const stronger = piece.stronger * (piece.twice && (isWeapon(piece.item) || piece.item === 'acorn_shield') ? 1.5 : 1), by = (all: readonly number[]) => all.map(n => Math.round(n * stronger * 10) / 10).join(', ');
-  if (deals) facts.push({ sort: 'damage', value: by(deals), word: 'damage', changed: stronger !== 1 });
-  if (heals) facts.push({ sort: 'healing', value: by(heals), word: 'healing', changed: stronger !== 1 });
-  if (wait) facts.push({ sort: 'wait', value: seconds(wait / quicker), word: 'cooldown', changed: quicker !== 1 });
-  else if (quicker !== 1) facts.push({ sort: 'speed', value: signed(quicker - 1), word: 'speed', changed: true });
-  if (bigger !== 1) facts.push({ sort: 'range', value: signed(bigger - 1), word: 'range', changed: true });
-  if (grudge !== 1) facts.push({ sort: 'grudge', value: signed(grudge - 1), word: 'grudge', changed: true });
+  const n = numbersOf(piece), was = numbersOf(plain(piece.item)), { quicker, grudge } = piece, facts: Fact[] = [], of = (all: readonly number[] = []) => all.join(', ');
+  const add = (sort: string, now: string, before: string, word: string) => { if (now) facts.push({ sort, value: now, word, changed: now !== before }); };
+  add('damage', of(n.deals), of(was.deals), 'damage');
+  add('jumps', of(n.jumps), '', `to ${LIGHTNING.jumps} more enemies`);
+  // Only the last hit of most combos heals.
+  const heals = (all: readonly number[] = []) => of(all.slice(0, -1).some(h => h) ? all : all.slice(-1));
+  add('healing', heals(n.heals), heals(was.heals), 'healing');
+  if (n.wait) add('wait', seconds(n.wait), seconds(was.wait!), 'cooldown'); else if (quicker !== 1) add('speed', signed(quicker - 1), '', 'speed');
+  if (n.bigger !== 1) add('range', signed(n.bigger - 1), '', 'range');
+  if (grudge !== 1) add('grudge', signed(grudge - 1), '', 'grudge');
   return facts;
 }
 
-/** What a pendant does to the piece it is attached to. Its damage is among the piece's numbers. */
-function elementOn(item: ItemId, element: Element): string {
-  const friend = `heals you and a friend for ${LIFE.health}`, blocks = 'when it stops a whole blow';
-  if (item === 'bloom_staff') return element === 'life' ? `heals for ${LIFE.health} more with its last pulse` : `${element === 'fire' ? 'burns' : 'strikes'} enemies around whoever it heals, with its last pulse`;
-  if (item === 'acorn_shield') return element === 'life' ? `${friend} ${blocks}` : `${element === 'fire' ? 'burns' : 'strikes'} enemies close by ${blocks}`;
-  if (item === 'glow_lantern') return element === 'life' ? 'heals one more friend, or you for half more if you are alone' : `deals ${LANTERN.damage} damage to each enemy who touches the light`;
-  if (item === 'leather_boots') return `leaves a trail that deals ${TRAIL.damage} damage`;
-  if (item === 'clover_boots') return `ends in a burst that deals ${CLOVER.damage} damage${element === 'fire' ? ' and burns enemies' : element === 'lightning' ? ' and jumps on to more enemies' : `. If it hits, it ${friend}`}`;
-  if (element === 'fire') return `burns enemies for ${part(FIRE.part)} more damage. The last hit of a combo deals ${FIRE.third} more and sends fire along the ground`;
-  if (element === 'lightning') return `also hits ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage. The last hit of a combo deals ${LIGHTNING.bolt} more and stuns`;
-  return `${friend} with the last hit of a combo, which deals ${LIFE.bloom} more`;
+/** What a pendant does to the piece it is attached to. Its damage and healing are among the piece's numbers already, so this says how much of them is the pendant's. */
+function elementOn(piece: SlotBuild, element: Element): string {
+  const { item } = piece, n = numbersOf(piece), friend = `heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}`, whole = 'a whole block also', jump = (much: number | undefined) => `jumps on to ${LIGHTNING.jumps} more enemies for ${much}`;
+  const last = element === 'life' ? '' : `${item === 'bloom_staff' ? 'the last pulse' : 'the last hit'} does ${LAST[element]} more to the nearest enemy`, steals = `heals you${item === 'harvest_sickle' ? ' and a friend' : ''} for ${part(LIFE.steal.part)} of all its damage, up to ${LIFE.steal.most} a second`;
+  if (item === 'bloom_staff') {
+    const around = aroundFriend(piece);
+    if (element === 'life') return `: the last pulse heals ${LIFE.health} more over ${seconds(LIFE.health * LIFE.every)}. On an enemy, it ${steals}`;
+    return element === 'fire' ? `: burns an enemy for ${part(FIRE.part)} more damage, and ${last}. On a friend, it burns enemies around them for ${around}` : `: ${last} and stuns. On a friend, lightning from the enemies around them ${jump(around)}`;
+  }
+  if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
+  if (item === 'glow_lantern') return element === 'life' ? 'heals one more friend, or you for half more if you are alone' : `does ${n.deals![0]} damage to each enemy who touches the light`;
+  if (item === 'leather_boots') return `leaves a trail that does ${n.deals![0]} damage`;
+  if (item === 'clover_boots') return `ends in a burst that does ${n.deals![0]} damage${element === 'fire' ? ', burning included' : element === 'lightning' ? ` and ${jump(n.jumps![0])}` : `. If it hits, it ${friend}`}`;
+  if (element === 'fire') return `: burns for ${part(FIRE.part)} more damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and sends fire along the ground`;
+  if (element === 'lightning') return `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and stuns`;
+  return `: steals life. It ${steals}`;
+}
+/** The small move that a Buckle adds, with its numbers. other: the piece that lends it. to: whose move ends with it. */
+function lentText(other: SlotBuild, to: WearSlot): string {
+  const { deals, jumps, heals, grows } = lentBy(other), name = ITEMS[other.item].name, often = `once every ${seconds(BORROW)}`;
+  if (wornIn(other.item) === 'boots') return `${to === 'weapon' ? 'ends with a leap at an enemy' : 'makes your dash ready again'}, ${often}, from the ${name}`;
+  if (other.item === 'glow_lantern') return `sets a small light that heals ${heals![0]}, ${often}, from the ${name}`;
+  const does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
+  return `ends with a small move of the ${name}, ${often}. It ${does.join(' and ')}`;
 }
 /** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
-function addedTo(item: ItemId, added: Added, board: Board, element: Element | null): string {
-  const { change = {}, room, joins } = added, { deals, heals } = numbersOf(item, element), worn = wornOn(board), said: string[] = [], both = deals && heals ? 'damage and healing' : heals ? 'healing' : 'damage';
-  if (added.element) return elementOn(item, ELEMENTS[added.does]!);
-  if (joins) return `ends with a small move of the ${ITEMS[worn[joins]!].name}, once every ${seconds(BORROW)}`;
+function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
+  // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
+  const { item, element } = piece, { change = {}, room, joins } = added, { deals, heals = [], grows = 0 } = numbersOf(piece), said: string[] = [], both = heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
+  if (added.element) return elementOn(piece, ELEMENTS[added.does]!);
+  if (joins) return lentText(slots[joins]!, wornIn(item)!);
   if (room) return `: ${room} more patches can be attached${wornIn(item) === 'pendant' ? ', and it has arrows on all four sides' : ''}`;
   if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : item === 'acorn_shield' ? 'when it stops a whole blow' : 'on use'}`;
   if (change.twice) {
-    if (isWeapon(item) || item === 'acorn_shield') return `: ${signed(0.5)} ${both}`;
-    return itemInfo(item).dash ? 'has one more charge' : item === 'glow_lantern' ? 'sets a second light with half the healing' : 'throws a second time, at half strength';
+    if (isWeapon(item) || item === 'acorn_shield') return `: ×${1 + TWICE.part} ${both}`;
+    return itemInfo(item).dash ? 'can be used twice in a row' : item === 'glow_lantern' ? 'sets a second light with half the healing' : 'throws a second time, at half strength';
   }
   // Leather Boots without a pendant have only their speed.
   const all = item !== 'leather_boots' || element;
@@ -87,7 +87,7 @@ export function attachedOn(board: Board, does: Working = work(board)): Attached[
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map(added => { const text = addedTo(core.item, added, board, slots[slot]?.element ?? null), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1) }; }) : [];
+    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1) }; }) : [];
   });
 }
 /** Why a patch does nothing. Null if it does something, or if it needs no piece, such as a heart. */

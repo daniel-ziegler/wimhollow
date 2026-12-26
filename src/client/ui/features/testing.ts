@@ -62,6 +62,13 @@ export const testing: StartScreen = app => {
   const call = (foe: ImpKind) => button(`Call ${IMP_KINDS[foe].some.toLowerCase()}`, () => app.ask('testing', { foe }));
   const open = button('Test tools', () => { panel.hidden = !panel.hidden; open.setAttribute('aria-expanded', String(!panel.hidden)); });
   open.setAttribute('aria-expanded', 'false');
+  // A Life Pendant fully melded into the sword, with two hurt friends to swing it at. Not in the game yet.
+  let practicing = false;
+  const meld = button('Try the ethereal sword', () => {
+    practicing = !practicing;
+    meld.textContent = practicing ? 'Stop the ethereal sword' : 'Try the ethereal sword';
+    app.ask('testing', { practice: practicing }); app.ask('build', { board: 'alone', ...(practicing && { meld: true }) });
+  });
   // It is for everyone who plays, so it takes a second press.
   const reset = (text: string, what: 'gardens' | 'cairns', done: string) => {
     let sure = 0;
@@ -104,6 +111,6 @@ export const testing: StartScreen = app => {
     button('Remove the nearest', () => app.ask('testing', { remove: true })));
   // A page made with SHOW=cub has that button outside too, and one with SHOW=imp,cub has both.
   const outside = /show=([\w,]+)/.exec(__TRY__)?.[1]?.split(',') ?? [];
-  side().append(...IMP_KIND_IDS.filter(foe => outside.includes(foe)).map(call), open, panel);
+  side().append(...IMP_KIND_IDS.filter(foe => outside.includes(foe)).map(call), ...(ALONE && app.game.gear ? [meld] : []), open, panel);
   return {};
 };

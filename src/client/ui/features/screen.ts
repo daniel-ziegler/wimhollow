@@ -31,8 +31,8 @@ export interface App {
   readonly pointer: { x: number; z: number } | null;
   /** Lets go of the mouse, such as after a puzzle: people look where they walk until they use it again. */
   restMouse(): void;
-  /** The point on the ground under a point on the screen. */
-  ground(clientX: number, clientY: number): { x: number; z: number };
+  /** The point on the ground under a point on the screen. high: how high the ground is there, if not as high as where you stand. */
+  ground(clientX: number, clientY: number, high?: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
