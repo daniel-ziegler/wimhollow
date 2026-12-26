@@ -31,8 +31,8 @@ export const edelweiss = () => {
 };
 /** One petal of a Bellstilt, with a pale edge and a few veins. */
 export const bellPetal = () => {
-  const pale = color(0xf0e4ff), deep = color(0x6d4fc0);
-  return one(put(soft(petal({ long: 0.52, wide: 0.36, thick: 0.03, bend: -0.3, cup: 0.25, belly: 0.62, tip: 1.05, curl: 0.5, rows: 24, sides: 24 }), [0x7a5cc4, 0xb79af0, 0xdcc8ff], c => {
+  const pale = color(0xf2fbff), deep = color(0x3f86ba);
+  return one(put(soft(petal({ long: 0.52, wide: 0.36, thick: 0.03, bend: -0.3, cup: 0.25, belly: 0.62, tip: 1.05, curl: 0.5, rows: 24, sides: 24 }), [0x4f9ccb, 0x8fd0ec, 0xe4f6fb], c => {
     toward(c, pale, 0.85 * Math.max(0, Math.abs(c.l.x) - 0.72) / 0.28); toward(c, deep, 0.7 * Math.max(0, 0.4 - c.l.y));
     if (c.l.y < 0.86) toward(c, deep, 0.5 * Math.max(...[0, 0.36, -0.36].map(v => Math.max(0, 1 - Math.abs(c.l.x - v) / 0.1))));
   }), [0.07, 0.03, 0], [0.2, 0.1, 0.3]));
