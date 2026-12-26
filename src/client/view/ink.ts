@@ -51,19 +51,24 @@ const VERTEX = /* glsl */`${START}
 const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${GRAIN_GLSL}${START}out vec4 o;${fragment}`, ...extra });
 
-const FILL = /* glsl */`in vec3 color; out vec3 vColor, vNormal, vAt; flat out float vSun;
-void main() { mat4 place = PLACE; vColor = color; vNormal = mat3(place)*normal; vSun = sunAt(place[3].xz); vec4 w = place*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
+const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; flat out float vSun;
+void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vSun = sunAt(place[3].xz); vec4 w = place*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
 /** What the light by day is for solid things, whatever the time is. */
 const per = (a: readonly number[], day: readonly number[]) => `vec3(${a.map((n, i) => (n / day[i]!).toFixed(5)).join(', ')})`;
+/** For parts from soft.ts, whose own tones blend into each other. A part without them has zeros there, also where its shape doesn't have the attribute at all. */
+const SOFT = /* glsl */`in vec3 vDeep, vPale;
+vec3 toned(float t) { return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), vPale, smoothstep(.55, .9, t)); }`;
 /** Two clean steps of light: turned to the sun, and facing it. */
-const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; flat in float vSun;
-vec3 stepped(vec3 n) { float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
+const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; flat in float vSun; ${SOFT}
+vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, .12*t - .08), t, vSun);
+    return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), lightOn(vAt)); }
+  float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
   return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)); }`;
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
 /** For gems and flames: as bright in the shade as in the sun. */
-export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun;
-void main() { float d = dot(normalize(vNormal), uToSun); o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, extra);
+export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun; ${SOFT}
+void main() { float d = dot(normalize(vNormal), uToSun); if (vDeep.r > 0.) { o = vec4(screen(toned(max(d, d*.4))), 1.); return; } o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, extra);
 /** Solid by day, and shining by itself at night. */
 const nightGlow = make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(mix(stepped(normalize(vNormal)), vColor*1.1, uDark*uDark), mistOn(vAt))), 1.); }`, marks(SOLID));
@@ -93,11 +98,12 @@ const lines: THREE.Material[] = [];
 /** Leaves out every ink line, for the speed test. */
 export const showLines = (shown: boolean) => { for (const paint of lines) paint.visible = shown; };
 /** The back of each part, a little bigger, in its own color darkened toward ink. `fine` in shapes.ts makes it finer and paler.
+ * Parts with tones of their own (soft.ts) get a line between their deep tone and their main one.
  * `soft` is the line of all creatures: finer than the world's, and only a shade darker than the part itself, except where `dark` marked it. */
 export const inkLine = (extra?: THREE.ShaderMaterialParameters, soft = false) => {
-  const paint = make(/* glsl */`in vec3 color, aOut; out vec3 vColor; out float vFine, vDark;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vDark = step(1.5, length(aOut)); vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide${soft ? '*mix(.62, 1.15, vDark)' : ''}; gl_Position = projectionMatrix*viewMatrix*w; }`,
-  /* glsl */`in vec3 vColor; in float vFine, vDark; ${LINE_GLSL} void main() { o = vec4(screen(${soft ? 'vColor*mix(.66, .34, vDark)' : 'mix(lineOf(uInk, vColor), vColor*.42, vFine)'}*uTint), 1.); }`, { side: THREE.BackSide, ...extra });
+  const paint = make(/* glsl */`in vec3 color, aOut, aDeep; out vec3 vColor, vEdge; out float vFine, vDark;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vDark = step(1.5, length(aOut)); vColor = color; vEdge = aDeep.r > 0. ? mix(aDeep, color, mix(.12, .45, smoothstep(-.2, .7, dot(normalize(n + 1e-5), uToSun)))) : vec3(0.); if (aDeep.r > 0.) wide *= .8; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide${soft ? '*mix(.62, 1.15, vDark)' : ''}; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  /* glsl */`in vec3 vColor, vEdge; in float vFine, vDark; ${LINE_GLSL} void main() { if (vEdge.r > 0.) { o = vec4(screen(vEdge*uTint), 1.); return; } o = vec4(screen(${soft ? 'vColor*mix(.66, .34, vDark)' : 'mix(lineOf(uInk, vColor), vColor*.42, vFine)'}*uTint), 1.); }`, { side: THREE.BackSide, ...extra });
   lines.push(paint);
   return paint;
 };
