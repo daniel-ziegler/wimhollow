@@ -4,7 +4,7 @@
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, itemInfo, type ItemId, type Items } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { hasTaken } from './bag';
@@ -74,7 +74,7 @@ export function putDown(adventure: Adventure, player: Player, item: ItemId, x: n
   return true;
 }
 /** Everyone has their own key, and gets a new one if it is gone, so theirs stay with them. */
-export const canPutDown = (item: ItemId) => item !== 'chest_key';
+export const canPutDown = (item: ItemId) => !itemInfo(item).own;
 
 export const storage: Feature = {
   use: {

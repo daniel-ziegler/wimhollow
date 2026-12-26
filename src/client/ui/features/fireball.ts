@@ -1,6 +1,7 @@
 // The Fireball button, which fills up again after each one. The right mouse button and the comma key do the same.
 import { fireballsOf } from '../../fireball';
 import './fireball.css';
+import { isPendantKey } from './abilities';
 import { clickless, keyAim, side, type StartScreen } from './screen';
 
 /** On a page made for trying the pendant. */
@@ -15,6 +16,9 @@ export const fireball: StartScreen = app => {
   button.addEventListener('click', e => { if (e.detail === 0) press(null); button.blur(); });
   button.addEventListener('contextmenu', e => e.preventDefault());
   document.getElementById('hud')!.append(button);
+  // With gear, the right mouse button and the comma key are for the off-hand, and a pendant has Shift. F is there because Windows asks about Sticky Keys after five times Shift.
+  const { gear } = app.game;
+  if (gear) button.querySelectorAll('kbd').forEach((key, i) => { key.textContent = ['Shift', 'or F'][i]!; });
 
   let wear: HTMLButtonElement | null = null, given = false;
   if (TRYING) {
@@ -27,8 +31,8 @@ export const fireball: StartScreen = app => {
   return {
     welcome() { mine.welcome(); if (TRYING && !given) { given = true; setTimeout(() => app.ask('testing', { give: 'fire_pendant' }), 700); } },
     changed() { button.hidden = !mine.has; if (wear) wear.textContent = mine.has ? 'Fire Pendant: on' : 'Fire Pendant: off'; },
-    key(code) { if (code !== 'Comma' || !mine.has || clickless()) return false; press(keyAim(app)); return true; },
-    second(x, z) { if (!mine.has) return false; press({ x, z }); return true; },
+    key(code) { if (!(gear ? isPendantKey(code) : code === 'Comma') || !mine.has || clickless()) return false; press(keyAim(app)); return true; },
+    second(x, z) { if (gear || !mine.has) return false; press({ x, z }); return true; },
     frame(now) {
       go(now);
       const charge = mine.charge(now), is = charge >= 1;

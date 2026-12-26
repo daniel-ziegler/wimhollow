@@ -26,4 +26,6 @@ export interface Feature {
   boards?(adventure: Adventure): PuzzleBoard[];
   /** Only in test worlds. */
   testing?: true;
+  /** Only in worlds with gear, see ADVENTURES in lands.ts. */
+  gear?: true;
 }

@@ -79,7 +79,7 @@ void door?.open();
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
 
 await loading.step('Growing the forest…', 0.3, 1);
-const game = new Game(WORLDS[world], message => connection?.send(message) ?? false);
+const game = new Game(WORLDS[world], message => connection?.send(message) ?? false, ADVENTURES[world]?.gear);
 await loading.step('Growing the forest…', 0.55, 1.5);
 const view = new View(canvas, document.getElementById('labels')!, game.land);
 await loading.step('Waking the creatures…', 0.65, 0.8);
