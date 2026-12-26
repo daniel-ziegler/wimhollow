@@ -46,8 +46,9 @@ export interface App {
 
 /** Something that E can do and that isn't a thing, such as petting an animal. far: how many tiles away it is. at: where the button over it goes.
  * figure: how it is drawn, which gets the faint white line. Things get both by themselves.
+ * thing: the number of a thing that it belongs to, which then gets the line.
  * sign: a button of your own that shows instead of the usual one. It has the class `now` while E does this. */
-export interface Offer extends Use { far: number; at: { x: number; y: number; z: number }; figure?: Object3D | null; use(): void; sign?: HTMLElement }
+export interface Offer extends Use { far: number; at: { x: number; y: number; z: number }; figure?: Object3D | null; thing?: number; use(): void; sign?: HTMLElement }
 
 /** One feature's buttons and panels. Leave out what you don't need. */
 export interface Screen {

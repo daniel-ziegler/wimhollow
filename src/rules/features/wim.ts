@@ -7,6 +7,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { hasWon } from './ending';
 import type { Feature } from './feature';
+import { canLevelUp } from './levels';
 import { fromRuin, ruinOf, type Spot } from './ruin';
 import { lampSpot } from './testing';
 
@@ -58,6 +59,7 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
 /** The first step that this person hasn't done. The group shares its puzzles, recipes and workbenches, and the rest is their own. How to solve a puzzle is never said here. */
 export function nextStep(adventure: Adventure, player: Player): WimSays {
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
+  if (canLevelUp(adventure, player)) return says('You can level up! Find a shrine, an old stone with a shining flower. Each one works once for you.');
   if (hasWon(adventure, player)) return says('You did it all! The forest is safe. Stay and play as long as you like.');
   if (!adventure.knows('builders_wand')) {
     const gardens = adventure.thingsOf('garden'), solved = gardens.filter(g => g.state.solved === true).length;
