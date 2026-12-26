@@ -43,8 +43,9 @@ function shapes() {
   horn.add(tube(way, t => 0.036 + 0.062 * t ** 1.3, 20, 14), WOOD[0]);
   for (const t of [0.04, 0.36, 0.66, 0.92]) { const at = new THREE.CatmullRomCurve3(way.map(p => new THREE.Vector3(...p))), p = at.getPointAt(t), d = at.getTangentAt(t); horn.add(new THREE.TorusGeometry(0.04 + 0.066 * t ** 1.3, 0.016, 6, 20), WOOD[2], [p.x, p.y, p.z], [Math.asin(-d.y), 0, 0]); }
   const bell = new Model();
-  bell.add(lathe([[0.1, -0.02], [0.115, 0.08], [0.15, 0.17], [0.215, 0.25], [0.3, 0.3], [0.31, 0.32], [0.285, 0.325], [0.2, 0.27], [0.12, 0.17], [0, 0.12]], 30), WOOD[0], O, [1.28, 0, 0]);
-  bell.mark(lathe([[0.275, 0.318], [0.19, 0.255], [0.11, 0.16], [0, 0.13]], 26), 0x5c3436, [0, 0.004, 0.004], [1.28, 0, 0]);
+  bell.add(lathe([[0.1, -0.02], [0.115, 0.08], [0.15, 0.17], [0.215, 0.25], [0.3, 0.3], [0.31, 0.32], [0.285, 0.325]], 30), WOOD[0], O, [1.28, 0, 0]);
+  // Only the lining is inside. Wood right behind it would show through in places.
+  bell.mark(lathe([[0.284, 0.304], [0.2, 0.26], [0.12, 0.165], [0, 0.13]], 26), 0x5c3436, O, [1.28, 0, 0]);
   bell.add(new THREE.TorusGeometry(0.3, 0.02, 8, 32), WOOD[1], [0, 0.32 * Math.cos(1.28), 0.32 * Math.sin(1.28)], [1.28 - Math.PI / 2, 0, 0]);
   const sled = new Model();
   for (const k of [-1, 1]) {

@@ -196,7 +196,7 @@ ${HIGH_GLSL}${SLOPE}
       float shining(vec3 p) { if (uDark <= 0.) return 0.; for (int i = 0; i < uLampCount; i++) { if (uLampColors[i].w > .5 && length(p.xz - uLamps[i].xz) < uLamps[i].w*.65) return uDark*uDark; } return 0.; }
       void main() {
         vec3 at = (modelMatrix*vec4(aPlant.x/65535.*${CHUNK}., 0., aPlant.y/65535.*${CHUNK}., 1.)).xyz; int k = int(aPlant.z)/4, petal = int(aPlant.z) - k*4; float r = aPlant.w/65535., r2 = fract(r*37.);
-        bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 on = position.xy; if (k == 0) on.x *= mix(.32, 1., up); vec2 size = uSize[k]*(k == SHORE ? ${STONE.least} + ${STONE.more}*r*r : .78 + .44*r); vTip = k > 0 ? 1. : r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.; vLeaf = k == 0 ? turf(at.xz, 0.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal]; float base = 0.;
+        bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(k == SHORE ? ${STONE.least} + ${STONE.more}*r*r : .78 + .44*r); vTip = k > 0 ? 1. : r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.; vLeaf = k == 0 ? turf(at.xz, 0.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal]; float base = 0.;
 #ifdef HILL
         base = high(at.xz); at.y = base; if (k == 0) vLeaf *= sloping(at.xz);
 #endif
@@ -211,12 +211,12 @@ ${HIGH_GLSL}${SLOPE}
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         // Bodies push plants aside, and a little down. Each part of the drawing feels what is right beside it, so a clump opens around a leg instead of moving as one flat card.
-        float side = on.x*size.x*(r2 < .5 ? -1. : 1.); vec4 tread = texture(uTread, at.xz*${tread.across}); float clear = 1. - tread.a; size.y *= 1. - .4*tread.b;
+        float side = position.x*size.x*(r2 < .5 ? -1. : 1.); vec4 tread = texture(uTread, at.xz*${tread.across}); float clear = 1. - tread.a; size.y *= 1. - .4*tread.b;
         vec2 push = (texture(uTread, (at.xz + uRight.xz*side*.8)*${tread.across}).xy*255. - 128.)/${BEND_UNIT}.*(.8 + .4*fract(r*91.)), lean = WIND*(.02 + gust(at.xz)*.07 + .02*sin(uTime*2.3 + r*6.3 + at.x))*(1. - tread.b);
         // A stem bends in a curve and keeps its length: its foot stays, and its tip goes furthest.
         float bend = min(length(push), 1.2), tall = up; vec2 aside = vec2(0.); if (bend > .02) { tall = sin(bend*up)/bend; aside = normalize(push)*(1. - cos(bend*up))/bend; }
         vec3 w = at + uRight*side + normalize(vec3(0., 1., 0.) + uUp*.35)*tall*size.y + vec3(lean.x*up + aside.x, 0., lean.y*up + aside.y)*size.y;
-        if (k == SHORE) { vec2 card = position.xy + .5; vUv = vec2((floor(r2*SHORES) + card.x)/SHORES, card.y); w += uRight*position.x*size.x*(r2 < .5 ? 2. : 0.); } else vUv = (uCell[k] + vec2(on.x + .5, 1. - up)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.); vCard = vec2(on.x, up); vTuft = k == 0 ? 1. : k == SHORE ? -1. : 0.; vSun = sunOn((at.xz - uMapBox.xy)*uMapBox.zw, ground(at.xz).r, (r2 - .5)*.1, .4, .46); vLight = lightOn(at + vec3(0., .3, 0.)); vMist = mistOn(at + vec3(0., .2, 0.)); vShine = k == ${PLANTS.indexOf('lily')} ? uDark*uDark : shining(at);
+        if (k == SHORE) { vec2 card = position.xy + .5; vUv = vec2((floor(r2*SHORES) + card.x)/SHORES, card.y); w += uRight*position.x*size.x*(r2 < .5 ? 2. : 0.); } else vUv = (uCell[k] + vec2(position.x + .5, 1. - up)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.); vCard = vec2(position.x, up); vTuft = k == 0 ? 1. : k == SHORE ? -1. : 0.; vSun = sunOn((at.xz - uMapBox.xy)*uMapBox.zw, ground(at.xz).r, (r2 - .5)*.1, .4, .46); vLight = lightOn(at + vec3(0., .3, 0.)); vMist = mistOn(at + vec3(0., .2, 0.)); vShine = k == ${PLANTS.indexOf('lily')} ? uDark*uDark : shining(at);
         if (lying) { if (hollow(at.xz) > .5) vLeaf *= vec3(.62, .8, 1.); float t = r*6.3; vec2 d = mat2(cos(t), sin(t), -sin(t), cos(t))*position.xy*size.x; w = at + vec3(d.x + .02*sin(uTime*.8 + r*9.), .01, d.y); at.y = base + .01; }
         // Its foot, and the spot of ground behind each point of it on the screen.
         vec4 g = ground(at.xz); bool earth = g.b > .45 || g.g > .42; vFoot = vec3(position.x*uFoot[k].x*(r2 < .5 ? 1. : -1.) + .5, up*uFoot[k].y, up*size.y); vFootCell = uFootCell[earth ? 2 : int(uFoot[k].z)]; if (uFoot[k].x <= 0.) vFootCell.x = -1.;

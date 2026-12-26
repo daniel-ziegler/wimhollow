@@ -6,7 +6,7 @@ import type { PlantKind } from './style';
 export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'duskfern', 'dusktuft', 'spire', 'snowbell', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
 /** Usual width and height of the whole drawing, in tiles. */
 export const SIZES: Record<PlantKind, [number, number]> = {
-  grass: [0.8, 0.6], fern: [1.55, 1.2], broad: [1.25, 1.05], lupin: [1.05, 1.15], foxglove: [1, 1.3], daisy: [0.8, 0.74], wild: [0.9, 0.8], reed: [0.95, 1.4],
+  grass: [0.75, 0.58], fern: [1.55, 1.2], broad: [1.25, 1.05], lupin: [1.05, 1.15], foxglove: [1, 1.3], daisy: [0.8, 0.74], wild: [0.9, 0.8], reed: [0.95, 1.4],
   poppy: [0.8, 0.8], iris: [0.85, 0.95], duskfern: [1.5, 1.1], dusktuft: [1.1, 0.85], spire: [0.95, 1.05], snowbell: [0.8, 0.75], lily: [0.42, 0.42], boulder: [0.6, 0.55], pad: [0.55, 0.55],
 };
 /** How wide the grass or soil around each plant's foot is, in tiles. What isn't here needs none. */
