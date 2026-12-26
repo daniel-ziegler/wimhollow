@@ -1,4 +1,4 @@
-// The crow that gives hints: dark violet, with a teal scarf, big eyes and petals for brows, so that nobody takes it for an enemy.
+// The crow that gives hints: dark violet, with a teal scarf and no brows, so that nobody takes it for an enemy.
 import * as THREE from 'three';
 import { ball, eye, onEgg, petal, piece, spot } from '../face';
 import { inkFill, inkLine, marks, shadow, SOLID } from '../ink';
@@ -25,7 +25,7 @@ function shapes() {
       piece(ball(20, 14), COAT, HEAD.at, [0, 0, 0], HEAD.size),
       ...[-0.45, 0, 0.4].map((lean, i) => feather(0.13 + (i === 1 ? 0.04 : 0), 0.028, i === 1 ? SHEEN : COAT, [-0.5, 0, lean], [0, 0.24, -0.01])),
       part(put(new THREE.ConeGeometry(0.058, 0.2, 10).rotateX(Math.PI / 2), [0, 0.075, 0.245], [0.12, 0, 0], [1, 0.85, 1]), golds[1]), spot(golds[0], [0, 0.052, 0.225], [0.044, 0.01, 0.08]),
-      ...sides.flatMap(s => [...onEgg(HEAD, s * 0.085, 0.035, -0.004, eye(0.052, 0.062, 0x7a5a2e, golds[1], 0.64)), ...onEgg(HEAD, s * 0.082, 0.112, 0.008, [piece(petal(), SHEEN, [s * 0.028, 0, 0], [0, 0, s * 1.4], [0.014, 0.062, 0.014])]),
+      ...sides.flatMap(s => [...onEgg(HEAD, s * 0.085, 0.035, -0.004, eye(0.05, 0.059)),
         ...onEgg(HEAD, s * 0.13, -0.03, 0, [spot(0xec86aa, [0, 0, 0], [0.026, 0.017, 0.008])])]),
     ]),
     /** The left wing, around its shoulder, spread out to the side. The other one is turned over. */
@@ -42,7 +42,7 @@ function shapes() {
   };
 }
 let made: ReturnType<typeof shapes> | null = null;
-const PAINTS = [[shadow, 0], [inkFill(marks(SOLID)), 1], [inkLine(marks(SOLID)), 1]] as const;
+const PAINTS = [[shadow, 0], [inkFill(marks(SOLID)), 1], [inkLine(marks(SOLID), true), 1]] as const;
 const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => { const whole = new THREE.Group(); for (const [paint, order] of PAINTS) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); } to.add(whole); return whole; };
 /** How high it sits on its stump. */
 export const PERCH = 0.37;

@@ -6,14 +6,14 @@ import { wrap } from '../../../rules/features/imps';
 import { fightOf } from '../../fight';
 import type { Game, Person } from '../../game';
 import { pettingIn, stroke } from '../../petting';
-import { ball, eye, onEgg, petal, piece, spot } from '../face';
+import { ball, even, eye, MARK, onEgg, petal, piece, spot } from '../face';
 import { Batch, inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { COLORS } from '../palette';
 import { bare, join } from '../shapes';
 import type { FeatureView, Scene } from './scene';
 
 /** Blue like a globe thistle, so that nobody takes one for an imp or a cub, which are pink. The petals go from tail to head. */
-const BLUES = { under: 0x4d7fb8, petals: [COLORS.violets[0], 0x7f83dc, 0xa3aef0, 0xd6defc], coat: 0x4b4a80, soft: 0x8b8fe0, eye: 0x3f4a90, glint: 0x8fa8f0 } as const;
+const BLUES = { under: 0x4d7fb8, petals: [COLORS.violets[0], 0x7f83dc, 0xa3aef0, 0xd6defc], coat: 0x4b4a80, soft: 0x8b8fe0, rim: 0x2a2850 } as const;
 const { woods } = COLORS, FUR = 0xfbeed2, NOSE = 0x5a2a4d;
 const FLAT = [0, 0, 0] as const;
 /** The parts are in tiles. The head and the feet stand around their own joints. */
@@ -38,24 +38,28 @@ const coat = (raised: boolean) => join([piece(ball(24, 16), BLUES.coat, FLAT, FL
 function shapes() {
   const sides = [-1, 1], egg = HEAD;
   const head = [
-    ...sides.flatMap(s => [piece(ball(), BLUES.coat, [s * 0.18, 0.13, 0.08], FLAT, [0.07, 0.075, 0.04]), spot(BLUES.soft, [s * 0.18, 0.13, 0.115], [0.042, 0.047, 0.025])]),
-    piece(ball(24, 16), FUR, egg.at, FLAT, egg.size),
-    piece(new THREE.LatheGeometry([[0, 0], [0.1, 0], [0.08, 0.05], [0.045, 0.095], [0, 0.11]].map(([x, y]) => new THREE.Vector2(x, y)), 16).rotateX(Math.PI / 2), FUR, [0, -0.055, 0.255], [0.05, 0, 0]),
+    ...sides.flatMap(ear),
+    even(piece(ball(24, 16), FUR, egg.at, FLAT, egg.size)),
+    even(piece(new THREE.LatheGeometry([[0, 0], [0.1, 0], [0.08, 0.05], [0.045, 0.095], [0, 0.11]].map(([x, y]) => new THREE.Vector2(x, y)), 16).rotateX(Math.PI / 2), FUR, [0, -0.055, 0.255], [0.05, 0, 0]), 0.6),
     piece(ball(), NOSE, [0, -0.045, 0.37], FLAT, [0.034, 0.028, 0.026]), spot(0xffffff, [-0.01, -0.032, 0.392], [0.009, 0.007, 0.004]),
     ...sides.flatMap(s => onEgg(egg, s * 0.17, -0.035, 0, [spot(0xec86aa, FLAT, [0.036, 0.021, 0.008])])),
   ];
-  const brows = sides.flatMap(s => onEgg(egg, s * 0.108, 0.142, 0.012, [piece(petal(), BLUES.soft, [s * 0.034, 0, 0], [0, 0, s * 1.4], [0.017, 0.074, 0.016])]));
-  const open = [...sides.flatMap(s => onEgg(egg, s * 0.112, 0.039, -0.003, eye(0.062, 0.074, BLUES.eye, BLUES.glint, 0.66))), ...brows];
-  const shut = [...sides.flatMap(s => onEgg(egg, s * 0.112, 0.035, 0.004, [bare(piece(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), NOSE))])), ...brows];
+  const open = sides.flatMap(s => onEgg(egg, s * 0.104, 0.03, 0, eye(0.066, 0.073)));
+  const shut = sides.flatMap(s => onEgg(egg, s * 0.112, 0.035, 0.004, [bare(piece(new THREE.TorusGeometry(0.034, 0.008, 6, 14, Math.PI), MARK))]));
   return {
     down: coat(false), up: coat(true),
     head: join(head), open: join(open), shut: join(shut),
     foot: piece(ball(12, 8), woods[0], FLAT, FLAT, [0.07, 0.048, 0.1]), paw: piece(ball(12, 8), FUR, FLAT, FLAT, [0.056, 0.056, 0.07]),
   };
 }
+/** One ear. Its dark border is the ear itself: the lighter front is a smaller, smooth egg that comes out of it, so that no gap can show between the two. */
+function ear(side: number): THREE.BufferGeometry[] {
+  const egg = (color: number, y: number, z: number, size: readonly [number, number, number]) => bare(piece(ball(40, 28), color, [side * 0.18, y, z], FLAT, size));
+  return [egg(BLUES.rim, 0.13, 0.08, [0.074, 0.079, 0.042]), egg(BLUES.coat, 0.142, 0.092, [0.0666, 0.0711, 0.0378]), egg(BLUES.soft, 0.13, 0.119, [0.042, 0.047, 0.025])];
+}
 let made: ReturnType<typeof shapes> | null = null;
 // Marked like people, so that nobody's see-through version shows on top of one.
-const PAINTS = [[shadow, 0], [inkFill(marks(PERSON | SOLID)), 1], [inkLine(marks(PERSON | SOLID)), 1]] as const;
+const PAINTS = [[shadow, 0], [inkFill(marks(PERSON | SOLID)), 1], [inkLine(marks(PERSON | SOLID), true), 1]] as const;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t);
 /** From 0 to 1 while `v` goes from `a` to `b`. */

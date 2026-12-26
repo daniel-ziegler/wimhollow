@@ -1,14 +1,14 @@
 // How the Whirligill looks and moves: a little chanterelle that hops on its one point and spins like a top. From the concept art.
 import * as THREE from 'three';
 import { WHIRL, WHIRLIGILL } from '../../../rules/features/kinds/whirl';
-import { ball, onEgg, petal, piece, spot, type Egg } from '../face';
+import { softBrow, even, eye, MARK, onEgg, piece, spot, type Egg } from '../face';
 import type { SeenImp } from '../../fight';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
-import { COLORS, INK } from '../palette';
+import { COLORS } from '../palette';
 import { bare, join, put } from '../shapes';
 import { Model, tube } from './hive-figure';
 
-const TAU = Math.PI * 2, FLESH = 0xe8a868, GILL = 0xc9834e, PALE = 0xf7d9a4, BROW = 0x9c5a34, IRIS = 0x7a4a2c;
+const TAU = Math.PI * 2, FLESH = 0xe8a868, GILL = 0xc9834e, PALE = 0xf7d9a4, BROW = 0x9c5a34;
 type P = readonly [number, number, number];
 const O: P = [0, 0, 0];
 /** The wavy rim: a sheet from the neck out, seen from above or, `under`, from below. `open` from 0 to 1 stretches its waves into blades. */
@@ -30,24 +30,22 @@ type Look = 'calm' | 'angry' | 'dizzy';
 function face(look: Look) {
   const egg: Egg = { at: [0, 0.33, 0], size: [0.226, 0.2, 0.226] }, w = 0.057, h = 0.068, dizzy = look === 'dizzy';
   const both = (fn: (s: number) => THREE.BufferGeometry[]) => [-1, 1].flatMap(fn);
-  // One light and only a thin rim of color, calmer than the forest creatures' eyes.
-  const open = [piece(ball(20, 14), INK, O, O, [w, h, w * 0.4]), spot(IRIS, [0, -h * 0.12, w * 0.14], [w * 0.8, h * 0.76, w * 0.33]), spot(INK, [0, h * 0.1, w * 0.26], [w * 0.62, h * 0.62, w * 0.29]), spot(0xfff6e6, [-w * 0.26, h * 0.36, w * 0.46], [w * 0.25, h * 0.23, w * 0.1])];
-  const line = (turn: number, at: P = O) => bare(piece(new THREE.CapsuleGeometry(0.011, 0.075, 3, 6), INK, at, [0, 0, turn]));
-  const brow = (s: number) => piece(petal(), BROW, [s * w * 0.78, h * (look === 'angry' ? 1.16 : 1.36), w * 0.42], [-0.12, 0, s * (look === 'angry' ? 2.05 : 1.8)], [w * 0.31, w * 1.5, w * 0.3]);
-  const mouth = look === 'calm' ? both(s => onEgg(egg, s * 0.013, -0.066, 0.003, [bare(piece(new THREE.CapsuleGeometry(0.007, 0.026, 3, 6), INK, O, [0, 0, -s * 1.1]))]))
+  const open = eye(w * 1.08, h * 1.08);
+  const line = (turn: number, at: P = O) => bare(piece(new THREE.CapsuleGeometry(0.011, 0.075, 3, 6), MARK, at, [0, 0, turn]));
+  const mouth = look === 'calm' ? both(s => onEgg(egg, s * 0.013, -0.066, 0.003, [bare(piece(new THREE.CapsuleGeometry(0.007, 0.026, 3, 6), MARK, O, [0, 0, -s * 1.1]))]))
     : onEgg(egg, 0, -0.07, 0, [spot(0x5a1f48, O, [0.042, dizzy ? 0.026 : 0.034, 0.012]), spot(COLORS.pinks[2], [0, -0.014, 0.005], [0.025, 0.013, 0.01])]);
   return join([
     ...mouth,
     ...both(s => [
       ...onEgg(egg, s * 0.095, 0.004, dizzy ? 0.006 : -0.003, dizzy ? [line(0.8), line(-0.8)] : open.map(g => g.clone())),
-      ...onEgg(egg, s * 0.095, 0.004, 0, [brow(s)]),
+      ...onEgg(egg, s * 0.095, 0.004, 0, [softBrow(w * 1.08, h * 1.08, s, BROW, look === 'angry')]),
       ...onEgg(egg, s * 0.158, -0.055, 0, [spot(0xf08a94, O, [0.032, 0.018, 0.006])]),
     ]),
   ]);
 }
 function shapes() {
   const body = new Model();
-  body.add(new THREE.LatheGeometry(([[0, 0], [0.035, 0.02], [0.075, 0.09], [0.16, 0.18], [0.215, 0.29], [0.225, 0.38], [0.21, 0.46], [0.2, 0.5]] as const).map(p => new THREE.Vector2(...p)), 28), FLESH);
+  body.add(new THREE.LatheGeometry(([[0, 0], [0.035, 0.02], [0.075, 0.09], [0.16, 0.18], [0.215, 0.29], [0.225, 0.38], [0.21, 0.46], [0.2, 0.5]] as const).map(p => new THREE.Vector2(...p)), 40), FLESH); even(body.parts[0]!, 0.4);
   const rims = OPEN.map(open => join(new Model().mark(rim(true, open), FLESH).mark(rim(false, open), PALE).parts));
   body.mark(new THREE.SphereGeometry(1, 22, 6, 0, TAU, 0, Math.PI / 2), PALE, [0, 0.5, 0], O, [0.215, 0.035, 0.215]);
   // Gills run down its sides, but not over the face.
@@ -64,7 +62,7 @@ let made: ReturnType<typeof shapes> | null = null;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3;
 /** Marked like people, so that nobody's see-through version shows on top of it. */
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID));
+const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 /** It is drawn a little larger than the concept, and looks up at the camera. */
 const SIZE = 1.2, UP = -0.26;
 /** How fast it goes round, in radians a second. Slower than a real top, so that the eye can follow the face. */
