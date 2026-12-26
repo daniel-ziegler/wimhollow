@@ -11,11 +11,13 @@ export interface Paint {
   deep: string; middle: string; bright: string; core: string; glow: string; numbers: string; ground: string; rim: string;
   size: number; thick: number; coreSize: number; light: number; flat: number; opacity: number;
   rough: number; grain: number; speed: number; /** How restless the fire is: 1 is the game's own, 0 burns evenly. */ flicker: number; rise: number; swirl: number; amount: number;
+  /** How big it is in one move, which `size` doesn't change: the flying slash, the Dandelion Ring's seeds, the acorns, and the jumps from one enemy to the next. */
+  slash: number; seeds: number; rain: number; jump: number;
   embers: number; slivers: number; left: number; tall: number; last: number; pool: number;
 }
 export interface Moves {
   slashFast: number; slashArc: number; ballFast: number; ballTail: number; ringFast: number; lineFast: number; breathLast: number; breathWide: number;
-  rainHigh: number; rainFall: number; rainGap: number; orbitFast: number; seedSize: number; third: number;
+  rainHigh: number; rainFall: number; rainGap: number; orbitFast: number; third: number;
   star: number; number: number; push: number; shake: number; stop: number; react: number;
 }
 /** What an effect can be made of: an element, or the plain energy of a shield that no pendant reaches. */
@@ -24,13 +26,15 @@ export type Look = Record<Stuff, Paint> & { moves: Moves };
 
 const same = { size: 1, thick: 1, coreSize: 1, light: 0.8, flat: 0.8, opacity: 1, rough: 1, grain: 1, speed: 1, flicker: 1, rise: 1, swirl: 1, amount: 1, embers: 0.5, slivers: 6, left: 1, tall: 1, last: 1, pool: 1 };
 type Colors = readonly [deep: string, middle: string, bright: string, core: string, glow: string, numbers: string, ground: string, rim: string];
+/** Each move is as big as all others, unless it says otherwise. */
+const inMoves = (size: number) => ({ slash: size, seeds: size, rain: size, jump: size });
 export interface Variation { name: string; says: string; paint: Paint }
-const FIRE: Colors = ['#e74827', '#ff8722', '#ffc846', '#fff7c3', '#ff6614', '#ffa53c', '#7d4a2a', '#f0634a'], VIOLET: Colors = ['#aa84f4', '#baaaff', '#d4d3ff', '#ffffff', '#8b55ff', '#d0c2ff', '#3a2560', '#a17bff'];
+const FIRE: Colors = ['#e74827', '#ff8722', '#ffc846', '#fff7c3', '#ff6614', '#ffa53c', '#7d4a2a', '#f0634a'], BOLT: Colors = ['#86b5f4', '#a8f9ff', '#d1ffed', '#ffffff', '#85fdff', '#ebfff9', '#3a2560', '#a17bff'];
 const ICE: Colors = ['#3f7cd0', '#7fbef0', '#c8eafb', '#ffffff', '#6fbdff', '#b5e2ff', '#b9e0f6', '#ffffff'];
 const DARK: Colors = ['#c14fe0', '#6a2a9c', '#2f1450', '#0c0618', '#7a2fc0', '#dc9cff', '#120a22', '#a63fd0'], LIGHT: Colors = ['#f2a531', '#ffd257', '#fff0a6', '#ffffff', '#ffd980', '#ffe694', '#ffe08a', '#fffbe0'];
 /** The last two are the colors of a grudge. */
 const ENERGY: Colors = ['#17697c', '#3dbcc4', '#a6f3e8', '#ffffff', '#5fe0dc', '#a6f3e8', '#1d1830', '#f0634a'];
-const make = (list: readonly (readonly [name: string, says: string, kind: number, colors: Colors, more: Partial<Paint>])[]): Variation[] => list.map(([name, says, kind, c, more], style) => ({ name, says, paint: { kind, style, deep: c[0], middle: c[1], bright: c[2], core: c[3], glow: c[4], numbers: c[5], ground: c[6], rim: c[7], ...same, ...more } }));
+const make = (list: readonly (readonly [name: string, says: string, kind: number, colors: Colors, more: Partial<Paint>])[]): Variation[] => list.map(([name, says, kind, c, more], style) => ({ name, says, paint: { kind, style, deep: c[0], middle: c[1], bright: c[2], core: c[3], glow: c[4], numbers: c[5], ground: c[6], rim: c[7], ...same, ...inMoves(more.size ?? 1), ...more } }));
 /** The drawings that life can use. */
 export const LIFE = [46, 24, 40, 41, 42, 43, 44, 45] as const;
 /** Different directions for each element. The first one is what the build pack shows. */
@@ -39,7 +43,7 @@ export const VARIATIONS: Record<Stuff, Variation[]> = {
     ['Wildfire', 'The game’s own flames.', 0, FIRE, { size: 0.8, thick: 2.5, coreSize: 0.6, light: 1, flat: 0.9, opacity: 0.9, flicker: 0.15 }],
   ]),
   lightning: make([
-    ['One bolt', 'A single clean bolt at a time.', 1, VIOLET, { size: 0.85, thick: 0.9, light: 0.9, rough: 0.65, grain: 1.5, speed: 1.75, flicker: 0.6, rise: 0.85, swirl: 0.8, amount: 0.7, tall: 1.25, last: 1.35, pool: 0.65, slivers: 4, embers: 0.2 }],
+    ['One bolt', 'A single clean bolt at a time.', 1, BOLT, { size: 0.4, slash: 1.1, seeds: 0.85, rain: 0.85, thick: 2.5, coreSize: 2, light: 0.45, flat: 1, rough: 0.65, grain: 1.5, speed: 1.75, flicker: 0.6, rise: 0.85, swirl: 0.8, amount: 0.7, tall: 1.25, last: 1.35, pool: 0.65, slivers: 4, embers: 0.2 }],
   ]),
   frost: make([
     ['Hard frost', 'Solid ice that grows out of the ground, in cold white powder.', 23, ICE, { size: 0.7, thick: 1.65, coreSize: 0.85, light: 0.45, opacity: 0.7, rough: 0.6, grain: 1.3, speed: 1.6, rise: 1.4, swirl: 0.75, amount: 1.65, left: 1.1, tall: 0.7, last: 0.85, pool: 1.2, slivers: 5, embers: 0 }],
@@ -71,7 +75,7 @@ export const VARIATIONS: Record<Stuff, Variation[]> = {
     ['Clear bubble', 'Only a bright rim and a glint.', 32, ENERGY, { light: 0.5, slivers: 6, embers: 0.2 }],
   ]),
 };
-const moves: Moves = { slashFast: 1, slashArc: 1, ballFast: 1, ballTail: 1, ringFast: 1, lineFast: 1, breathLast: 1, breathWide: 1, rainHigh: 1, rainFall: 1, rainGap: 1, orbitFast: 1, seedSize: 1, third: 1, star: 0.8, number: 1, push: 1, shake: 0, stop: 0, react: 1 };
+const moves: Moves = { slashFast: 1, slashArc: 1, ballFast: 1, ballTail: 1, ringFast: 1, lineFast: 1, breathLast: 1, breathWide: 1, rainHigh: 1, rainFall: 1, rainGap: 1, orbitFast: 1, third: 1, star: 0.8, number: 1, push: 1, shake: 0, stop: 0, react: 1 };
 export const ORIGINAL = { ...Object.fromEntries((Object.keys(VARIATIONS) as Stuff[]).map(e => [e, VARIATIONS[e][0]!.paint])), moves } as Look;
 export const copy = (l: Look): Look => JSON.parse(JSON.stringify(l)) as Look;
 /** What is drawn now. */

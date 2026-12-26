@@ -84,7 +84,7 @@ class ElementScene implements Scene {
   private leap(path: readonly Mark[], wait: number) {
     path.slice(1).forEach((to, i) => {
       const from = path[i]!;
-      this.in(wait + i * LIGHTNING.gap, () => this.use('lightning', 190).arcTo('lightning', this.chest(from), this.chest(to), 190));
+      this.in(wait + i * LIGHTNING.gap, () => this.use('lightning', 190).arcTo('lightning', this.chest(from), this.chest(to), 190, 1, undefined, { jump: true }));
       this.in(wait + i * LIGHTNING.gap + 16, () => this.zap(to));
     });
   }
