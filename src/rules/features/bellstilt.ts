@@ -6,6 +6,7 @@ import type { Player } from '../world';
 import { BELLSTILT, cloudsIn, inCloud, share, stopCloud, tell } from './bellstilt-cloud';
 import { canBeHurt, drainPlayer, hurtPlayer, isDown } from './combat';
 import type { Feature } from './feature';
+import { IMP_KINDS, strengthOf } from './kinds';
 
 const { cloud: CLOUD, petal: PETAL, poison: POISON } = BELLSTILT, tidy = (n: number) => Math.round(n * 100) / 100;
 /** A petal is moved in pieces this long, so that it can't jump over a wall or a person. */
@@ -16,6 +17,7 @@ function poison(adventure: Adventure, player: Player) {
   sick.set(player, { parts: POISON.times, at: sick.get(player)?.at ?? adventure.now + POISON.every });
   tell(adventure, { t: 'sick', who: player.id, left: leftOf(adventure, player) });
 }
+const mightOf = (adventure: Adventure) => strengthOf(IMP_KINDS.bellstilt, adventure.gear).damage;
 const leftOf = (adventure: Adventure, player: Player) => { const s = cloudsIn(adventure).sick.get(player); return s ? s.at - adventure.now + (s.parts - 1) * POISON.every : 0; };
 
 function fly(adventure: Adventure) {
@@ -45,7 +47,7 @@ export const bellstilt: Feature = {
     const here = cloudsIn(adventure), { now } = adventure;
     if (here.petals.length) fly(adventure);
     for (const [player, s] of here.sick) {
-      if (!isDown(adventure, player) && now >= s.at) { drainPlayer(adventure, player, POISON.damage / POISON.times); s.parts--; s.at += POISON.every; }
+      if (!isDown(adventure, player) && now >= s.at) { drainPlayer(adventure, player, POISON.damage / POISON.times * mightOf(adventure)); s.parts--; s.at += POISON.every; }
       if (s.parts > 0 && !isDown(adventure, player)) continue;
       here.sick.delete(player); tell(adventure, { t: 'sick', who: player.id, left: 0 });
     }
@@ -57,7 +59,7 @@ export const bellstilt: Feature = {
     for (const player of open.length ? adventure.players.values() : []) {
       if (now < (here.again.get(player) ?? 0) || isDown(adventure, player) || !open.some(c => inCloud(adventure.land, c, player, now - c.opens))) continue;
       // Someone who was hurt a moment ago is safe, so the poison gets them on the next step.
-      if (hurtPlayer(adventure, player, CLOUD.damage, player.facing, 0)) here.again.set(player, now + CLOUD.every);
+      if (hurtPlayer(adventure, player, CLOUD.damage * mightOf(adventure), player.facing, 0)) here.again.set(player, now + CLOUD.every);
     }
   },
 };
