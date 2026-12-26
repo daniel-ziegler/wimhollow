@@ -8,6 +8,7 @@ import { buildOf, type Element } from './build';
 import { enemiesNear, harm, heal, isDown, STRUCK, stun, SWUNG, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
+import { glowOf } from './glow';
 import type { Imp } from './imps';
 
 /** Distances in tiles, times in milliseconds. */
@@ -191,6 +192,7 @@ function strike(adventure: Adventure, player: Player, who: Enemy, damage: number
 }
 /** One throw of a pendant, for this part of its damage. */
 function cast(adventure: Adventure, player: Player, element: Element, dir: number, part: number, bigger: number) {
+  part *= glowOf(adventure, player);
   const first = along(adventure, player, dir, THROW.range * bigger, THROW.radius * bigger), { who } = first, to: Player[] = [];
   const others = !who ? [] : element === 'lightning' ? chain(adventure, who, new Set()) : enemiesNear(adventure, who, THROW.blast * bigger).filter(o => o !== who);
   if (who) strike(adventure, player, who, THROW.damage * part, dir, THROW.stagger * part);
@@ -201,8 +203,9 @@ function cast(adventure: Adventure, player: Player, element: Element, dir: numbe
 /** What the Fire Pendant's ball does where it bursts, in worlds with gear. It burns, and throws nobody back. first: what it hit. */
 export function scorch(adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number, first: Enemy | null) {
   const { stronger = 1, bigger = 1 } = buildOf(adventure, player).slots.pendant ?? {}, others = enemiesNear(adventure, at, THROW.blast * bigger).filter(o => o !== first);
-  if (first) strike(adventure, player, first, THROW.damage * stronger, dir, THROW.stagger);
-  for (const who of others) strike(adventure, player, who, THROW.near * stronger, dir);
+  const much = stronger * glowOf(adventure, player);
+  if (first) strike(adventure, player, first, THROW.damage * much, dir, THROW.stagger);
+  for (const who of others) strike(adventure, player, who, THROW.near * much, dir);
   const all = first ? [first, ...others] : others;
   if (all.length) tell(adventure, { t: 'burn', by: player.id, who: all.map(markOf), big: false });
 }
