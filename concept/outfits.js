@@ -65,18 +65,18 @@ const face = () => even([bare(part(put(ball(1, 32, 24), FACE.at, [0, 0, 0], FACE
 
 /** Where the hand with the weapon is, and the free one. Seen from the shoulder. */
 const HOLD = [4.6, -6.4, 5.2], FREE = [-0.6, -9, 3.4];
-function arm(s, c, color, trim, { hand = s > 0 ? HOLD : FREE, wide = 3.7, extra = [] } = {}) {
+function arm(s, c, color, trim, { hand = s > 0 ? HOLD : FREE, wide = 3.7, extra = [], glove = skin } = {}) {
   const [hx, hy, hz] = hand, start = [-s * 3.8, 2.6, -1.4], mid = [hx * 0.42 - s * 0.4, hy * 0.42 + 1.3, hz * 0.3], way = new THREE.Vector3(hx, hy, hz).sub(new THREE.Vector3(...mid)).normalize();
   const end = [hx - way.x * 0.9, hy - way.y * 0.9, hz - way.z * 0.9];
-  return join([melt(rod([start, [-s * 1.2, 1.2, -0.7], mid, end], [2, 2.7, 3, wide], color), s, c.points, 3.4), solid(new THREE.TorusGeometry(wide - 0.3, 0.8, 8, 26), trim, end, toward(AHEAD, way.toArray())), solid(ball(1.7), skin, [hx + way.x * 0.3, hy + way.y * 0.3, hz + way.z * 0.3]), ...extra]);
+  return join([melt(rod([start, [-s * 1.2, 1.2, -0.7], mid, end], [2, 2.7, 3, wide], color), s, c.points, 3.4), solid(new THREE.TorusGeometry(wide - 0.3, 0.8, 8, 26), trim, end, toward(AHEAD, way.toArray())), solid(ball(1.7), glove, [hx + way.x * 0.3, hy + way.y * 0.3, hz + way.z * 0.3]), ...extra]);
 }
 /** Puts a weapon, made with its grip at 0, into the hand. */
 const grip = (parts, turn = [0, 0, -0.08]) => parts.map(p => put(p, [HOLD[0], HOLD[1], HOLD[2] + 0.6], turn));
 
-const outfit = ({ c, color, trim, body = [], head, tail, sleeve = color, cuff = trim, weapon = [], shine = [], lean, wide, glow = {}, collar }) => ({
-  left: boot(), right: boot(), tail: tail ? ribbons(tail) : join([bare(part(ball(0.1, 4, 3), color))]),
+const outfit = ({ c, color, trim, body = [], head, tail, sleeve = color, cuff = trim, weapon = [], shine = [], lean, wide, glow = {}, collar, glove, offhand = [], free }) => ({
+  left: boot(), right: boot(), tail: tail ? ribbons(tail) : join([bare(part(ball(0.1, 4, 3), color, -2.4, -4, 4.6))]),
   body: join([lined(part(c.shape, color)), ...(collar ? [solid(new THREE.TorusGeometry(4.4, 2, 12, 32), collar, [0, 25.4, 0.4], [Math.PI / 2 - 0.12, 0, 0], [1, 1, 0.95])] : []), ...body]),
-  armL: arm(-1, c, sleeve, cuff, { wide }), armR: arm(1, c, sleeve, cuff, { wide, extra: grip(weapon, lean) }), head: join([...head, ...face()]),
+  armL: arm(-1, c, sleeve, cuff, { wide, glove, extra: offhand, ...(free ? { hand: free } : {}) }), armR: arm(1, c, sleeve, cuff, { wide, glove, extra: grip(weapon, lean) }), head: join([...head, ...face()]),
   glow: { ...(shine.length ? { armR: join(grip(shine, lean)) } : {}), ...Object.fromEntries(Object.entries(glow).map(([k, v]) => [k, join(v)])) },
 });
 const boot = () => join([solid(ball(1), iron, [0, 1.9, 1.2], [0, 0, 0], [2.9, 2.4, 4])]);
@@ -196,4 +196,66 @@ function sun() {
   });
 }
 
-export const OUTFITS = { forest, wizard, mushroom, ember, frost, moth, tide, crow, sun };
+// Warriors: metal over the same wide coats.
+const STEEL = [0x6f7ba0, 0x9aa8c6, 0xc6d1e2, 0xe9eff6], IRON = [0x3d3f5c, 0x575b7d, 0x7d83a4], BRONZE = [0x8f5a35, 0xc48a45, 0xe6b665];
+const PLATE = (w, end = 1.12, round = 0.12) => t => w * (1 + (end - 1) * t) * (t < 1 - round ? 1 : 0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - ((t - 1 + round) / round) ** 2)));
+/** A round helmet, open for the face, with a ridge over the top. */
+const helm = (color, edge, ridge = edge) => [HOOD(color, 0.12), solid(new THREE.TorusGeometry(6.4, 1.35, 10, 40), edge, [0, -0.6, 4.5]), solid(new THREE.TorusGeometry(8.4, 0.75, 8, 30, Math.PI * 0.7), ridge, [0, 0.2, -0.6], [0, Math.PI / 2, 0.35])];
+/** Plates that lie over each other on a shoulder. */
+const shoulder = (s, color, edge, size = 1) => [[0.3, -0.4, 1.12], [-0.5, 2, 0.98], [-1.2, 4.1, 0.8]].flatMap(([x, y, k]) => { const dome = new THREE.SphereGeometry(1, 26, 10, 0, TAU, 0, Math.PI * 0.5), rim = new THREE.TorusGeometry(1, 0.09, 8, 30), at = [s * (7.9 + x), 19.4 + y, 0.9], turn = [0, 0, -s * 0.42], q = size * k; return [put(solid(dome, color, [0, 0, 0], [0, 0, 0], [5.1 * q, 4.4 * q, 5.4 * q]), at, turn), put(solid(rim, edge, [0, 0, 0], [Math.PI / 2, 0, 0], [5.1 * q, 5.4 * q, 5]), at, turn)]; });
+/** A wide metal collar that rests on the shoulders, so that nothing under it shows. */
+const mantle = (color, edge) => [solid(lathe([[8.2, 18.6], [8.5, 18.9], [7.6, 21.6], [6.4, 24], [5.6, 25.6], [4.6, 26]]).scale(0.86, 1, 0.98), color, [0, 0, 0.4]), solid(new THREE.TorusGeometry(8.35, 0.5, 8, 44), edge, [0, 18.8, 0.4], [Math.PI / 2, 0, 0], [0.86, 0.98, 1])];
+/** A blade standing up from its foot. bend: how far its tip leans to one side. */
+const blade = (long, w, thick = 1, bend = 0, point = 0.16) => { const g = flat(long, t => w * (t < 1 - point ? 1 : (1 - t) / point), thick, 24), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + bend * (p.getY(i) / long) ** 2); return put(g, [0, 0, 0], [0, 0, Math.PI]); };
+
+function knight() {
+  const red = 0xb8433f, c = coat(COAT, 7, 0.06), [low, mid, high, light] = STEEL;
+  const kite = w => flat(w * 1.45, t => w * (t < 0.36 ? 0.94 + t * 0.17 : Math.sqrt(Math.max(0, 1 - ((t - 0.36) / 0.64) ** 2)) ** 1.1), 1.6, 26), hang = [-4.9, 0.6, 7.6], turn = [-0.12, -0.28, 0.04];
+  return outfit({ c, color: red, trim: golds[1], sleeve: mid, cuff: high, glove: low, wide: 3.5, free: [-3.4, -8.2, 4.6],
+    body: [solid(c.band(3.5, 1.8, 0.35), golds[1]), ...row(c, 13.6, 13, () => ({ shape: flat(7.6, PLATE(4.4, 1.2), 0.8), color: mid }), { out: 0.5, shift: 0.5 }), ...row(c, 18.6, 11, () => ({ shape: flat(7, PLATE(4.3, 1.2), 0.8), color: high }), { out: 0.6 }), ...mantle(high, golds[1]), ...both(s => shoulder(s, high, golds[1]))],
+    head: [...helm(high, mid, golds[1]), ...[[0, 9.4, 5.2, 0.5], [0, 10.8, 2, 0.1], [0, 11, -1.8, -0.4], [0, 9.8, -5.4, -0.9], [0, 7, -8.6, -1.35], [0, 3.4, -10.4, -1.7]].map(([x, y, z, a], i) => solid(ball(1, 14, 10), i % 2 ? corals[2] : corals[1], [x, y, z], [a, 0, 0], [1.6, 2.7, 2.9])), ...both(s => solid(ball(0.8, 12, 8), golds[1], [s * 7.5, 0, 3]))],
+    weapon: [solid(blade(22, 3.2, 0.9), light, [0, 3.2, 0]), solid(blade(15, 0.9, 1.15), high, [0, 3.2, 0]), solid(new THREE.CapsuleGeometry(0.85, 8, 6, 12), golds[1], [0, 2.7, 0], [0, 0, Math.PI / 2]), solid(new THREE.CylinderGeometry(0.75, 0.75, 5, 12), woods[0], [0, -0.4, 0]), solid(ball(1.35), golds[1], [0, -3.6, 0])], lean: [0.1, -0.15, -0.26],
+    offhand: [solid(kite(11.8), golds[1], hang, turn), solid(kite(10), red, [hang[0], hang[1] - 1, hang[2] + 0.55], turn), solid(star(3, 4, 0.36, 0.9), golds[2], [hang[0] - 0.55, hang[1] - 7.4, hang[2] + 2.9], turn)],
+  });
+}
+
+function valkyrie() {
+  const c = coat(COAT, 6, 0.035), [low, mid, high] = BRONZE, cream = 0xf6ead0, blue = 0x35608f;
+  const wing = s => [0, 1, 2, 3].map(i => solid(flat(13.5 - i * 2.4, FEATHER(3.4), 0.6), i % 2 ? 0xe3d3b4 : cream, [s * 7.6, 1.6 - i * 1.3, 0.8 - i * 0.3], [-0.55, 0, Math.PI - s * (0.32 + i * 0.3)]));
+  const axe = s => { const h = new THREE.Shape(); h.moveTo(0, 1.7); h.quadraticCurveTo(3, 2.2, 5.2, 5.6); h.quadraticCurveTo(8.2, 0, 5.2, -5.6); h.quadraticCurveTo(3, -2.2, 0, -1.7); const edge = new THREE.Shape(); edge.moveTo(5.2, 5.6); edge.quadraticCurveTo(8.2, 0, 5.2, -5.6); edge.quadraticCurveTo(6.6, 0, 5.2, 5.6);
+    const cut = (shape, d) => new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -d / 2), at = [s * 0.5, 14.6, 0], turn = [0, s > 0 ? 0 : Math.PI, 0]; return [solid(cut(h, 0.9), high, at, turn), solid(cut(edge, 1.2), 0xf3f0e6, at, turn)]; };
+  return outfit({ c, color: low, trim: cream, sleeve: blue, cuff: high, glove: low, wide: 3.5,
+    body: [...[7.2, 10.2, 13.2, 16.2, 19.2, 22].flatMap((y, k) => row(c, y, 22 - k * 2, i => ({ shape: flat(4.6, FEATHER(3.35), 0.7, 8), color: (i + k) % 5 === 0 ? high : k % 2 ? mid : mixed(mid, high, 0.4) }), { shift: (k % 2) / 2, out: 0.3, lift: 0.16 })), solid(c.band(3.4, 1.2, 0.4), blue), ...mantle(high, cream).map(p => p), ...both(s => shoulder(s, high, cream, 0.92)), solid(new THREE.OctahedronGeometry(1.5), teals[3], [0, 21.4, 8.2], [0, 0, 0], [1, 1.3, 0.6])],
+    head: [...helm(high, mid, cream), ...both(wing), solid(new THREE.OctahedronGeometry(1.5), teals[3], [0, 6.6, 6.6], [-0.4, 0, 0], [0.9, 1.3, 0.6])],
+    weapon: [solid(new THREE.CylinderGeometry(0.85, 0.85, 34, 12), woods[1], [0, 2.4, 0]), ...both(axe), solid(new THREE.CylinderGeometry(1.35, 1.35, 4.4, 12), low, [0, 14.6, 0]), solid(new THREE.ConeGeometry(1.1, 4, 10), high, [0, 20.6, 0]), solid(ball(1.2), high, [0, -14.6, 0])], lean: [0, -0.1, -0.08],
+  });
+}
+
+function crescentGuard() {
+  const c = coat(COAT, 5, 0.025), navy = 0x2f3a66, cord = 0xc8483f, silver = STEEL[2];
+  const guard = (r, y) => solid(new THREE.LatheGeometry([[r - 0.4, y], [r + 2.2, y - 2.6], [r + 2.4, y - 2.1], [r, y + 0.5], [r - 0.4, y]].map(p => new THREE.Vector2(...p)), 40, 1.15, TAU - 2.3), y > -2 ? navy : IRON[1]);
+  return outfit({ c, color: 0x232a4a, trim: cord, sleeve: 0x44507f, cuff: cord, glove: IRON[0], wide: 3.6,
+    body: [...[[9.4, 17], [13.8, 15], [18.2, 13], [22.4, 11]].flatMap(([y, n], k) => [...row(c, y, n, () => ({ shape: flat(5.6, PLATE(3.7, 1.1), 0.7, 8), color: k % 2 ? IRON[1] : navy }), { shift: (k % 2) / 2, out: 0.5, lift: 0.12 }), solid(c.band(y - 1.4, 0.8, 1.55), cord)]), solid(c.band(3.4, 1.3, 0.3), cord),
+      ...both(s => [solid(flat(10, PLATE(9, 1.06, 0.06), 0.7, 14), navy), ...[-1, -3.8, -6.6].map(y => solid(new THREE.CapsuleGeometry(0.42, 7.6, 4, 8), cord, [0, y, 0.45], [0, 0, Math.PI / 2])), ...[-2.4, -5.2, -8].map(y => solid(new THREE.BoxGeometry(8.4, 1.5, 0.5), IRON[1], [0, y, 0.45]))].map(p => put(p, [s * 8.6, 24, 1.2], [-0.42, s * 1.45, 0]))), solid(new THREE.TorusGeometry(4.6, 1.5, 12, 32), cord, [0, 25.4, 0.4], [Math.PI / 2 - 0.12, 0, 0])],
+    head: [guard(8, 0.5), guard(8.8, -2.6), HOOD(navy, 0.1), solid(new THREE.TorusGeometry(6.4, 1.3, 10, 40), cord, [0, -0.6, 4.5]), rod([[0, 5.6, 1], [0, 6.6, 3], [0, 6.2, 4.6]], [1, 1, 1], golds[1]), solid(lathe([[0, 0], [1.7, 0], [1.2, 0.9], [0, 1.4]], 20), golds[1], [0, 8, -1]), ...around(8, a => solid(ball(0.45, 8, 6), golds[1], [Math.sin(a) * 6, 6, Math.cos(a) * 5.4 - 0.8]))],
+    glow: { head: [solid(crescent(6, 0.34, 0.5), golds[2], [0, 11, 4.4], [-0.32, 0, Math.PI / 2])] },
+    weapon: [solid(blade(25, 1.9, 0.7, 3.2, 0.1), STEEL[3], [0, 3.4, 0]), solid(new THREE.CylinderGeometry(1.9, 1.9, 0.6, 20), golds[1], [0, 3, 0]), solid(new THREE.CylinderGeometry(0.75, 0.8, 7.4, 12), 0x232a4a, [0, -0.8, 0]), ...[-3, -1.4, 1.4].map(y => solid(new THREE.TorusGeometry(0.8, 0.22, 6, 16), cord, [0, y, 0], [Math.PI / 2, 0, 0])), solid(ball(0.95), golds[1], [0, -4.5, 0])], lean: [0.1, 0, -0.34],
+  });
+}
+
+function briar() {
+  const c = coat(COAT, 7, 0.05), [dark, iron_, light] = IRON, wine = 0x6d2347, vine = leaves[1];
+  const rose = (x, y, z, r, turn = [0, 0, 0]) => [...around(5, a => solid(ball(1, 12, 8), roses[2], [Math.sin(a) * r * 0.62, Math.cos(a) * r * 0.62, 0], [0, 0, 0], [r * 0.62, r * 0.62, r * 0.42])), ...around(3, a => solid(ball(1, 10, 8), roses[3], [Math.sin(a + 0.5) * r * 0.27, Math.cos(a + 0.5) * r * 0.27, r * 0.3], [0, 0, 0], [r * 0.38, r * 0.38, r * 0.3])), solid(ball(r * 0.2, 8, 6), roses[1], [0, 0, r * 0.62]), solid(flat(r * 1.9, LEAF(r * 1.1), 0.4), leaves[2], [r * 0.6, -r * 0.4, -0.2], [0, 0, 0.9]), solid(flat(r * 1.7, LEAF(r), 0.4), leaves[1], [-r * 0.6, -r * 0.3, -0.2], [0, 0, -0.9])].map(p => put(p, [x, y, z], turn));
+  const spike = (at, way, size = 1, color = light) => solid(new THREE.ConeGeometry(0.75 * size, 3.2 * size, 8), color, at, toward(UP, way));
+  // A briar that winds up around the coat, with thorns.
+  const wind = t => c.on(0.6 + t * 7.4, 6 + t * 13, 2.7), steps = Array.from({ length: 23 }, (_, i) => wind(i / 22)), curve = new THREE.CatmullRomCurve3(steps.map(p => new THREE.Vector3(...p)));
+  const cane = new THREE.TubeGeometry(curve, 110, 0.55, 8); const thorns = Array.from({ length: 24 }, (_, i) => { const t = (i + 0.5) / 24, p = curve.getPoint(t), a = Math.atan2(p.x, p.z); return solid(new THREE.ConeGeometry(0.42, 1.7, 6), vine, [p.x + Math.sin(a) * 0.8, p.y + 0.3, p.z + Math.cos(a) * 0.8], toward(UP, [Math.sin(a), 0.5, Math.cos(a)])); });
+  const ballAt = [8.4, 3.4, 0], links = new THREE.CatmullRomCurve3([[0, 11.6, 0], [2.4, 13.4, 0], [5.6, 12.4, 0], [7.8, 9.4, 0], [8.4, 6.6, 0]].map(p => new THREE.Vector3(...p)));
+  return outfit({ c, color: wine, trim: light, sleeve: dark, cuff: light, glove: dark, wide: 3.5,
+    body: [solid(c.band(3.4, 1.5, 0.35), dark), ...row(c, 12.6, 12, i => ({ shape: flat(8.4, t => 4.8 * (t < 0.55 ? 1 + t * 0.15 : 1.08 * (1 - t) / 0.45), 0.9), color: i % 2 ? iron_ : mixed(dark, iron_, 0.5) }), { out: 0.4 }), solid(c.band(11.8, 1.2, 0.8), light), solid(cane, vine), ...thorns, ...mantle(iron_, light), ...both(s => [...shoulder(s, iron_, light), spike([s * 11.6, 23.4, 0.9], [s * 0.8, 1, 0], 1.15), spike([s * 8.4, 25.6, 0.9], [s * 0.35, 1, 0], 1)]), ...rose(3.6, 20.6, 8.2, 2.5, [-0.3, 0.3, 0])],
+    head: [...helm(iron_, light, light), ...[-2, -1, 0, 1, 2].map(i => spike([Math.sin(i * 0.4) * 7.6, Math.cos(i * 0.4) * 7.6 + 0.6, 2.4], [Math.sin(i * 0.4), Math.cos(i * 0.4) * 1.1, 0.1], i ? 1.15 : 1.5)), ...rose(-6, 4.6, 5.8, 2.1, [-0.2, -0.3, 0]), ...rose(-7.6, 1, 4.8, 1.4, [-0.1, -0.6, 0])],
+    weapon: [solid(new THREE.CylinderGeometry(0.8, 0.9, 15, 12), woods[0], [0, 3.6, 0]), solid(new THREE.CylinderGeometry(1.2, 1.2, 1.8, 12), light, [0, 11, 0]), solid(ball(1.2), light, [0, -4.2, 0]), ...Array.from({ length: 8 }, (_, i) => { const p = links.getPoint((i + 0.5) / 8), way = links.getTangent((i + 0.5) / 8); return solid(new THREE.TorusGeometry(0.85, 0.27, 6, 14), light, [p.x, p.y, p.z], [i % 2 ? Math.PI / 2 : 0, 0, Math.atan2(way.y, way.x)], [1.2, 0.8, 1]); }), solid(ball(3.1, 20, 16), iron_, ballAt), ...[[1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.7, 0.3], [-0.7, 0.7, 0.3], [0.7, -0.7, 0.4], [-0.7, -0.7, 0.4], [0.5, 0.2, 0.9], [-0.5, 0.2, 0.9]].map(v => { const n = new THREE.Vector3(...v).normalize(); return spike([ballAt[0] + n.x * 3.9, ballAt[1] + n.y * 3.9, n.z * 3.9], [n.x, n.y, n.z], 0.85, roses[2]); })], lean: [0.05, -0.1, -0.12],
+  });
+}
+
+export const OUTFITS = { forest, wizard, mushroom, ember, frost, moth, tide, crow, sun, knight, valkyrie, crescent: crescentGuard, briar };
