@@ -84,7 +84,7 @@ export function slamStrip(imp: SeenImp): Strip | null {
 
 class Mushroom {
   readonly group = new THREE.Group();
-  private readonly faces; private readonly arms; private readonly feet;
+  readonly faces; private readonly arms; private readonly feet;
   /** When it climbed on, for one that came back. */
   joined = -1e9;
   constructor(private readonly i: number, flash: THREE.Material) {
@@ -118,6 +118,7 @@ export class TotterFigure {
   private stride = 0; private form = 0;
 
   constructor() { this.group.add(...this.all.map(m => m.group)); }
+  get bare() { return this.all.flatMap(m => Object.values(m.faces)); }
   dispose() { this.flash.dispose(); }
 
   pose(imp: SeenImp, now: number, seconds: number) {
@@ -143,7 +144,7 @@ export class TotterFigure {
       case 'hurt': { const e = 1 - smooth(clamp(t / TOTTER.hurt)); lean = -0.7 * e; shake = Math.sin(t / 45) * 0.12 * e; mood = 'sore'; break; }
     }
     const apart = state === 'idle' || state === 'sprout', dead = state === 'dead', gone = clamp(t / 420), grown = state === 'sprout' ? out3(clamp(t / TOTTER.sprout)) : 1;
-    if (sinceHit < 0.25 && state !== 'pounce' && state !== 'wind' && state !== 'bounce') mood = 'sore';
+    if ((sinceHit < 0.25 || imp.wince) && state !== 'pounce' && state !== 'wind' && state !== 'bounce') mood = 'sore';
     const nudge = 0.1 * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     if (sinceHit < 0.4) tall *= 1 - 0.16 * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 26);
 

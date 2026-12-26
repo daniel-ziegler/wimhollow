@@ -20,7 +20,7 @@ const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 
 export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipText } = {
   // Main hand
-  thorn_sword: { does: ['Slash, slash, smash: 6, 6 and 12 damage.', 'With a pendant, the smash sends its element ahead.'] },
+  thorn_sword: { does: ['Slash, slash, smash: 6, 6 and 12 damage.', 'With a pendant, its hits take on that element.'] },
   bloom_staff: { does: ['Hold to heal the friend you aim at: 4, 4 and 8 health.', 'Aimed at nobody, it heals you for half.', 'Only 2 damage to enemies.'] },
   harvest_sickle: { does: ['Cut, cut, sweep: 4, 4 and 8 damage.', 'A sweep that hits gives you and a friend 2 health.'] },
   acorn_maul: { does: ['Two slow stamps: 14 damage each to everyone close by.'] },
@@ -31,9 +31,9 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   leather_boots: { does: ['A quick dash.', 'With a pendant, it leaves a trail that deals 6 damage.'], wait: '4 s' },
   clover_boots: { does: ['A quick dash that ends in a burst: 4 health for everyone near you.', 'With a pendant, the burst deals 6 damage.'], wait: '5 s' },
   // Pendants
-  fire_pendant: { does: ['Throws fire: 14 damage.', 'What it touches burns enemies. Every third hit deals 6 more.'], wait: '4 s' },
+  fire_pendant: { does: ['Throws fire: 14 damage.', 'What it touches burns enemies. Every third hit deals 6 more and sends fire along the ground.'], wait: '4 s' },
   lightning_pendant: { does: ['Throws lightning: 14 damage.', 'What it touches jumps to 2 more enemies. Every third hit stuns.'], wait: '4 s' },
-  life_pendant: { does: ['A beam: 14 damage, and it heals a friend.', 'With what it touches, every third hit heals you and a friend for 4.'], wait: '4 s' },
+  life_pendant: { does: ['A beam: 14 damage, and it heals a friend for 4.', 'With what it touches, every third hit heals you and a friend for 4.'], wait: '4 s' },
   // Connectors
   buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', 'Each one ends with a small move of the other, every 3 s.'),
   forked_twig: joins(4, 'Passes one arrow on to two pieces, at full strength.'),
