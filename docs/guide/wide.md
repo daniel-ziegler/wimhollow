@@ -4,8 +4,9 @@ Read this before you change anything in the world `wide`: `/?world=wide`, or `/?
 
 **The land** is made in `rules/wide-land.ts` from the lists in `rules/wide-map.ts`: ponds, dirt paths, the puzzles, the hedge around the first trail, and `REGIONS`. Once people play there, never change `wide-1`: a newer map needs new lists and a new name in `rules/lands.ts`. A world that is already open keeps the land it was opened with, so a new layout doesn't move it (`land.md`). `map.places` is what tells the rules that a land has a trail and areas. Without it, everything below is off.
 
-**The first trail** (`features/guide.ts`, its steps in `guide-steps.ts`) teaches one thing after the other: Wim's lantern, gathering and a workbench, a fence puzzle, planting a seed, an imp, the Thorn Sword, and roses that only a sword cuts. The hedge closes it in, and a gate opens after each step.
-- Making comes before the first puzzle, because the puzzle teaches a recipe, and that means more to someone who has made something.
+**The first trail** (`features/guide.ts`, its steps in `guide-steps.ts`) teaches one thing after the other: Wim's lantern, a fence puzzle, putting down the workbench that comes with its recipe, planting a seed, an imp, and the Thorn Sword. A hedge of roses closes the start in. Once Wim is out of its lantern, the roses in front of the puzzle shake and clear away, and solving the puzzle clears the whole hedge.
+- The puzzle comes before gathering, because nobody knows what to gather for until they have a recipe.
+- The gates in `rules/wide-map.ts` other than `bench` don't open by themselves any more, and go with the rest.
 - The group goes through it once, together. The step is saved as the note `guide:step`, so never rename one.
 - What a step needs lies inside the hedge from the start (`lay` in `guide.ts`, `WIDE_LYING` in `gathering-wide.ts`), so nobody is stuck for want of luck. Keep it so.
 - What Wim and the goals say is in `HOW_ON_TRAIL` (`wim.ts`) and `client/goals.ts`.
