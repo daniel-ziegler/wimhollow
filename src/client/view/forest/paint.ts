@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CHUNK } from '../../../rules/forest';
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
 import { clouds, EARTH } from './earth';
-import { INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
+import { HEAP, INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
 import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
 import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES, STONE } from './plants';
 import { BARK } from './bark';
@@ -268,7 +268,7 @@ ${HIGH_GLSL}${SLOPE}
         leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, 0.); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
 
     /** Marks on the ground show on it as they do on the ground itself. */
-    soil: make(SOIL_VERTEX, SOIL_FRAGMENT, true, UNMARKED),
+    soil: make(SOIL_VERTEX, SOIL_FRAGMENT, true, { ...UNMARKED, stencilRef: HEAP, stencilWriteMask: TREE | HEAP }),
   };
 }
 export type Paint = ReturnType<typeof makePaint>;

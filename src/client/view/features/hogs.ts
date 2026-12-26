@@ -8,6 +8,7 @@ import type { Game, Person } from '../../game';
 import { pettingIn, stroke } from '../../petting';
 import { ball, eye, onEgg, petal, piece, spot } from '../face';
 import { Batch, inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { footingAt } from '../forest/soil';
 import { COLORS } from '../palette';
 import { bare, join } from '../shapes';
 import type { FeatureView, Scene } from './scene';
@@ -94,7 +95,7 @@ interface Sample { at: number; x: number; z: number; facing: number; state: HogS
 export class HogFigure {
   readonly group = new THREE.Group();
   readonly samples: Sample[] = [];
-  x = 0; z = 0; by: readonly number[] = [];
+  x = 0; z = 0; /** How high the ground is under it. */ ground = 0; by: readonly number[] = [];
   /** Where the top of its head is. */
   readonly crown = new THREE.Vector3();
   private readonly trunk = new THREE.Group(); private readonly head = new THREE.Group(); private readonly coat: Coat;
@@ -140,7 +141,7 @@ export class HogFigure {
     const start = frightened ? Math.sin(Math.PI * clamp((at - now.since) / 260)) : 0;
     // Once the hand is gone it hops for joy, twice.
     const joy = this.over < 0.64 && happy > 0.02 ? Math.abs(Math.sin((this.over / 0.32) * Math.PI)) : 0;
-    this.group.position.set(x, start * 0.07 + joy * 0.1, z); this.group.rotation.y = facing;
+    this.group.position.set(x, this.ground + start * 0.07 + joy * 0.1, z); this.group.rotation.y = facing;
 
     const bob = Math.abs(Math.sin(this.stride)) * 0.03 * walk * (1 - tuck), breath = Math.sin(t * 2.6) * 0.012, shiver = tuck * Math.sin(t * 46) * 0.006, press = happy * hand * 0.05;
     this.trunk.position.set(shiver, 0.29 + bob + up * 0.05 - press * 0.5 - tuck * 0.02, -0.1 + up * 0.02 + tuck * 0.07);
@@ -252,6 +253,7 @@ class HogScene implements Scene {
     const { petting, game } = this, seconds = Math.min(100, elapsedMs) / 1000, hand = stroke(now), touched = new Set<number>();
     for (const [id, b] of this.bent) if (b.k > 0.7) { const hog = petting.petted(id, now); if (hog) touched.add(hog.id); }
     for (const [id, figure] of this.figures) {
+      figure.ground = footingAt(game.land.map, figure.x, figure.z);
       figure.frame(now + this.offset - BEHIND, seconds, touched.has(id), hand);
       petting.hogs.set(id, { id, x: figure.x, z: figure.z, by: figure.by, figure: figure.group });
       if (touched.has(id) && now - (this.rose.get(id) ?? 0) > HEART_EVERY) { this.rose.set(id, now); this.hearts.add(figure.crown, now); }

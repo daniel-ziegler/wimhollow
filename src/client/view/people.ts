@@ -136,6 +136,8 @@ export class PeopleView {
   hollowAt: { readonly x: number; readonly z: number } | undefined;
   /** How deep someone stands in water here, from 0 to 1. */
   wading: (x: number, z: number) => number = () => 0;
+  /** How high the ground is that someone stands on. */
+  footing: (x: number, z: number) => number = () => 0;
 
   constructor(private readonly labels: HTMLElement) {}
 
@@ -215,7 +217,8 @@ export class PeopleView {
       let figure = this.figures.get(person.id);
       if (!figure) this.figures.set(person.id, figure = this.create(person));
       const { x, z, facing } = person.shown;
-      figure.group.position.set(x, -DEEP * this.wading(x, z), z);
+      const ground = this.footing(x, z);
+      figure.group.position.set(x, ground - DEEP * this.wading(x, z), z);
       const { turn = facing, lie = 0 } = person.pose ?? {};
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
@@ -231,7 +234,7 @@ export class PeopleView {
       this.hold(figure, person.holds);
       this.carry(figure, person.hand === person.holds ? null : person.hand);
       this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn, Math.cos(go), Math.sin(go));
-      this.at.set(x, 1.5, z).project(camera);
+      this.at.set(x, 1.5 + ground, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
       figure.label.classList.toggle('you', person.id === you);
