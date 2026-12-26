@@ -303,6 +303,8 @@ canvas.addEventListener('webglcontextrestored', () => meter.renew());
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
 let last = performance.now();
+/** What fills the whole window while it is open. */
+const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
   const now = performance.now(), elapsed = now - last;
@@ -329,6 +331,8 @@ view.renderer.setAnimationLoop(() => {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
   }
+  // A picture for a reload needs the world, even then.
+  view.covered = !reloading && covers.some(c => c && !c.hidden);
   view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed));
   if (!loaded && online) settle(elapsed);
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }

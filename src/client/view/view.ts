@@ -38,6 +38,8 @@ export class View {
   look: Look | null = null;
   /** Works out each picture but doesn't draw it, for while something covers it and the ground still grows. */
   blind = false;
+  /** Something covers the whole world, such as the open bag. Everything goes on, but the graphics chip doesn't draw what nobody sees. */
+  covered = false;
   /** The height in view while it moves toward `look` or back. */
   private easing: number | null = null;
   /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. */
@@ -310,7 +312,7 @@ export class View {
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
-    if (!this.blind) { this.renderer.render(this.scene, this.camera); this.over?.draw(this.renderer, this.camera, this.width, this.height); this.edges.smooth(this.renderer); }
+    if (!this.blind && !this.covered) { this.renderer.render(this.scene, this.camera); this.over?.draw(this.renderer, this.camera, this.width, this.height); this.edges.smooth(this.renderer); }
     this.tall = tall;
     this.focus.copy(usual);
   }

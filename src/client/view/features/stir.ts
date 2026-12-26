@@ -12,6 +12,7 @@ import { COLORS } from '../palette';
 import { rattleOf } from '../rattle';
 import type { Bits } from './bits';
 import { type BlowSparks, HOT } from './blow-sparks';
+import { LASTS } from './dash';
 
 /** What things are made of, as far as a blow can tell. */
 export const MADE_OF: Record<SceneryKind, Matter | null> = { oak: 'wood', hollowtree: 'wood', pine: 'wood', vine: null, bush: 'leaves', rock: 'stone', boulder: 'stone', well: 'stone', mushroom: 'mushroom', odd: 'mushroom' };
@@ -32,6 +33,9 @@ const FORCE: Record<WeaponName, { hard: number; wind: number; halt: number }> = 
 const SMASH = 1.6; // how much harder the sword's last cut strikes
 /** How fast a full gust bends stems, in the units of `Tread`. They come to about a fourteenth of it. */
 const GUST = 14;
+/** The wind of a dash, milder than a blade's: how strong next to a full gust, how far to each side, and how near something has to be to sway, both in tiles. hard: next to a cut of the sword.
+ * petals and blades: the share of flowers and of grass that lose one, and the most of both in one dash. */
+const DASHES = { wind: 0.9, wide: 1.35, near: 0.6, hard: 0.4, petals: 0.35, blades: 0.05, most: 12 };
 /** How long a ring of wind runs, in milliseconds. */
 const RING = 260;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -46,6 +50,9 @@ export class Stir {
   private rings: Ring[] = [];
   /** What each person's swing has struck already. */
   private readonly done = new Map<number, { swing: Swing; struck: Set<string>; hard: boolean }>();
+
+  /** Who is dashing: since when, where they were a picture ago, and what they brushed past already. */
+  private readonly dashes = new Map<number, { at: number; was: At | null; struck: Set<string>; lost: number }>();
 
   constructor(private readonly game: Game, private readonly fight: Fight, private readonly bits: Bits, private readonly sparks: BlowSparks, private readonly jolt: (dir: number, tiles: number, now: number) => void) {}
 
@@ -86,7 +93,46 @@ export class Stir {
     this.rings.push({ x, z, at: now, far, power, was: 0, bushes: this.around({ x, z }, far).filter(s => s.what !== 'stone') });
   }
 
+  /** Someone dashes, from this moment on. */
+  dashed(who: number, at: number) { this.dashes.set(who, { at, was: null, struck: new Set(), lost: 0 }); }
+
+  /** The wind of a dash between two pictures: along with the body, and aside. What it passes sways, and only that. */
+  private wake(was: At, to: At, run: { struck: Set<string>; lost: number }) {
+    const dx = to.x - was.x, dz = to.z - was.z, long = Math.hypot(dx, dz);
+    // Further than any dash goes in one picture: they were put somewhere else.
+    if (long < 1e-3 || long > 2) return;
+    const { struck } = run, x = dx / long, z = dz / long, { wind, wide, near, hard, petals, blades, most } = DASHES, middle = { x: (was.x + to.x) / 2, z: (was.z + to.z) / 2 }, way = Math.atan2(x, z);
+    this.land?.gust(middle.x, middle.z, long / 2 + wide, (gx, gz) => {
+      const ahead = gx * x + gz * z, aside = gx * z - gz * x, k = GUST * wind * clamp((1 - Math.abs(aside) / wide) * 1.8);
+      // Each spot feels it once, as they come past.
+      return k > 0 && ahead > -long / 2 && ahead <= long / 2 ? [(x * 0.8 + z * Math.sign(aside) * 0.5) * k, (z * 0.8 - x * Math.sign(aside) * 0.5) * k] : null;
+    });
+    for (const { x: px, z: pz, petal } of this.land?.passed(was, to, 0.6) ?? []) if (run.lost < most && Math.random() < (petal === null ? blades : petals)) {
+      run.lost++;
+      this.bits.throw('leaf', 1, px, pz, way, 0.7, 2.4, petal === null ? FRESH : [petal], 0.75);
+    }
+    for (const s of this.around(middle, long / 2 + near)) {
+      const t = clamp(((s.x - was.x) * dx + (s.z - was.z) * dz) / long ** 2), by = { x: was.x + dx * t, z: was.z + dz * t };
+      if (struck.has(s.id) || s.what === 'stone' || gapTo(s, by) > near) continue;
+      struck.add(s.id);
+      this.shake(s, way, hard);
+      const kind = s.item?.kind, green = greenOf(s);
+      if (s.what === 'leaves') this.bits.throw('leaf', 5, s.x, s.z, way, 1, 2.2, green, 0.6 * s.size, 0.35);
+      else if (s.what === 'mushroom') this.bits.throw('spore', 5, s.x + 0.5 * s.size, s.z + 0.55 * s.size, way, 1.4, 1.2, SPORES, 0.95 * s.size, 0.5 * s.size);
+      else if (kind === 'pine') this.bits.throw('wool', 4, s.x + 0.45, s.z + 0.5, 0, Math.PI, 0.9, SNOW, 1.5, 0.7);
+      else if (s.item) this.bits.throw('leaf', 3, s.x + 1.2 * s.size, s.z + 1.35 * s.size, 0, Math.PI, 0.8, green, 2.2 * s.size, 1.3 * s.size);
+      else if (s.thing?.state.crop) this.bits.throw('leaf', 3, s.x, s.z, way, 1.2, 1.8, FRESH, 0.8, 0.3);
+    }
+  }
+
   frame(now: number) {
+    for (const [who, run] of this.dashes) {
+      const at = this.game.people.get(who)?.shown;
+      if (!at || now > run.at + LASTS + 50) { this.dashes.delete(who); continue; }
+      if (now < run.at) continue;
+      if (run.was) this.wake(run.was, at, run);
+      run.was = { x: at.x, z: at.z };
+    }
     for (const who of this.done.keys()) if (!this.fight.swings.has(who)) this.done.delete(who);
     this.rings = this.rings.filter(r => r.was < r.far);
     for (const r of this.rings) {
@@ -138,7 +184,7 @@ export class Stir {
     this.shake(s, way, hard);
     this.fight.note({ t: 'struck', by: who, what, x: s.x, z: s.z, weapon });
     if (who === this.game.you && what === 'wood' && !this.fighting(from)) this.jolt(back, 0.05 + 0.04 * hard, now);
-    const green = kind === 'hollowtree' ? [...hollow.pink.slice(0, 3), ...hollow.violet.slice(0, 2)] : kind === 'bush' && item?.look !== undefined ? hollow.bushes[item.look % hollow.bushes.length]!.slice(0, 3) : FRESH;
+    const green = greenOf(s);
     switch (what) {
       case 'wood': {
         const chips = kind === 'hollowtree' ? DARK_CHIPS : CHIPS;
@@ -167,6 +213,8 @@ export class Stir {
   }
 }
 
+/** The colors of the leaves that come off it. */
+const greenOf = ({ item }: Target) => (item?.kind === 'hollowtree' ? [...hollow.pink.slice(0, 3), ...hollow.violet.slice(0, 2)] : item?.kind === 'bush' && item.look !== undefined ? hollow.bushes[item.look % hollow.bushes.length]!.slice(0, 3) : FRESH);
 const gapTo = (s: At & { radius: number }, at: At) => Math.hypot(s.x - at.x, s.z - at.z) - s.radius;
 /** Whether something that turned from one angle to another went past this one. */
 function passed(way: number, from: number, to: number) {
