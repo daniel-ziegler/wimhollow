@@ -10,7 +10,7 @@ import { GRUDGE, TAUNT } from '../../rules/features/grudges';
 import { LANTERN, SICKLE, STAFF } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { GUARD } from '../../rules/features/shield';
-import { itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId, type Worn } from '../../rules/items';
+import { itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
@@ -61,8 +61,10 @@ function seed(item: ItemId): Stat[] {
 export const statsOf = (item: ItemId): Stat[] => (isWeapon(item) ? weapon(item) : OTHERS[item]?.() ?? seed(item));
 
 // ---- what this person has ----
-let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId> } | null = () => null;
+let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId>; bag: Readonly<Items> } | null = () => null;
 export const statsFor = (person: typeof who) => { who = person; };
+/** Whether you have a needle. Without one, nothing says a word about the board. */
+export const sews = () => (who()?.bag.needle ?? 0) > 0;
 
 const ORDER = [DAMAGE, HEALING, REACH, GLOWS, HEALTH];
 /** The table as HTML. Beside a number: how much more or less than what is worn in the same place. */

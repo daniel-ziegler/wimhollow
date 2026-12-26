@@ -6,6 +6,7 @@ import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
 import { gainXp } from '../levels';
+import { giveNeedle } from '../patchwork';
 import { ITEMS, type ItemId } from '../../items';
 import { easeOut } from '../kinds/roomy';
 import { wayAround } from '../way';
@@ -205,6 +206,7 @@ export abstract class Boss {
     const { adventure } = this, { item, makes, says } = this.gift, bag = adventure.bag(p), has = (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0, beat = `You beat ${this.name.replace('The', 'the')}!`;
     adventure.give(p, has ? { glow_gem: BOSS.gems } : { [item]: 1 });
     if (!has) adventure.news('bag', { got: item }, p);
+    if (this.kind === 'seamantis') giveNeedle(adventure, p);
     adventure.say(p, has ? `${beat} You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` : `${beat} ${says}`);
   }
   private near(within: number) { return [...this.adventure.players.values()].filter(p => far(p, this) < within).length; }

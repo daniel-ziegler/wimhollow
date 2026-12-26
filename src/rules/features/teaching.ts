@@ -2,7 +2,8 @@
 // Which recipes come first and what else there is stands in rules/teaches.ts.
 import type { Adventure } from '../adventure';
 import { isRecipeId, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
-import { FIRST, FROM_BOSSES, KNOWN, LATE, TEACHES } from '../teaches';
+import { isPatch } from '../patchwork';
+import { FIRST, FROM_BOSSES, KNOWN, LATE, TEACHES, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
@@ -29,8 +30,23 @@ function handOut(adventure: Adventure, player: Player) {
 /** The recipes that are left for puzzles, without those that one certain puzzle or a boss teaches. */
 const leftFor = (adventure: Adventure): RecipeId[] => {
   const own: (RecipeId | undefined)[] = [...Object.values(TEACHES).map(t => t.recipe), ...Object.values(FROM_BOSSES)];
-  return recipesOf(true).filter(id => !adventure.knows(id) && !own.includes(id));
+  return recipesOf(true).filter(id => !adventure.knows(id) && !own.includes(id) && (sews(adventure) || !isPatch(RECIPES[id].makes)));
 };
+/** Whether anyone in the group has ever had a needle. Before that, puzzles teach no patches. */
+const SEWS = 'teaches:needle';
+const sews = (adventure: Adventure) => adventure.recall(SEWS) === true;
+/** How many puzzles had no recipe left to teach because the rest are patches. The needle makes up for them. */
+const OWED = 'teaches:owed';
+/** How many puzzles are left that teach whatever comes next. */
+const puzzlesLeft = (adventure: Adventure, but = '') => puzzlesIn(adventure).filter(p => p !== but && !isTaught(adventure, p) && !TEACHES[p]?.recipe).length;
+/** The first needle: the first patches, one more for each puzzle that had nothing to teach, and all of them if no puzzle is left. */
+function startSewing(adventure: Adventure) {
+  adventure.remember(SEWS, true);
+  for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
+  const owed = Number(adventure.recall(OWED) ?? 0), count = puzzlesLeft(adventure) ? owed : Infinity;
+  for (let i = 0; i < count; i++) { const recipe = pick(adventure); if (!recipe) break; adventure.learn(recipe); }
+  if (owed) adventure.remember(OWED, 0);
+}
 /** The next recipe: the first of FIRST, and then any that people can gather for by now. One that takes something you craft waits until you know that. */
 function pick(adventure: Adventure): RecipeId | undefined {
   const left = leftFor(adventure), first = FIRST.find(id => left.includes(id));
@@ -42,7 +58,7 @@ function pick(adventure: Adventure): RecipeId | undefined {
 /** Call this when a puzzle is solved, in a world with gear. */
 export function teach(adventure: Adventure, puzzle: string) {
   if (isTaught(adventure, puzzle)) return;
-  const own = TEACHES[puzzle]?.recipe, others = puzzlesIn(adventure).filter(p => p !== puzzle && !isTaught(adventure, p) && !TEACHES[p]?.recipe).length;
+  const own = TEACHES[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle);
   adventure.remember(note(puzzle), true);
   if (own && !adventure.knows(own)) adventure.learn(own);
   else {
@@ -50,7 +66,8 @@ export function teach(adventure: Adventure, puzzle: string) {
     const count = Math.max(1, Math.ceil(leftFor(adventure).length / (others + 1)));
     let learned = 0;
     for (let i = 0; i < count; i++) { const recipe = pick(adventure); if (recipe && adventure.learn(recipe)) learned++; }
-    // Nothing left to learn.
+    // Nothing left to learn, or only patches.
+    if (!learned && !sews(adventure)) adventure.remember(OWED, Number(adventure.recall(OWED) ?? 0) + 1);
     if (!learned) for (const player of adventure.players.values()) { adventure.give(player, { golden_acorn: 1 }); adventure.news('bag', { got: 'golden_acorn' }, player); }
   }
   for (const player of adventure.players.values()) handOut(adventure, player);
@@ -66,6 +83,7 @@ export const teaching: Feature = {
   },
   joined: handOut,
   step(adventure) {
+    if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);
     for (const [part, recipe] of PARTS) {
       if (!adventure.knows(recipe) && [...adventure.players.values()].some(p => adventure.bag(p)[part])) adventure.learn(recipe);
     }

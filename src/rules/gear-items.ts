@@ -42,6 +42,8 @@ export const GEAR_ITEMS = {
   living_thread: { name: 'Living Thread', group: 'tools', own: true },
   ember: { name: 'Ember', group: 'tools', own: true },
   storm_pearl: { name: 'Storm Pearl', group: 'tools', own: true },
+  /** From the Seamantis. With it people have a patchwork board, see features/patchwork.ts. */
+  needle: { name: 'Needle', group: 'tools', own: true },
   // For the garden, see features/farming.ts.
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },

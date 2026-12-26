@@ -71,6 +71,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
   // Bosses
   golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether', 'Your map shows where it is.'),
+  needle: { is: 'Tool', does: ['Sews patches onto your gear. Open Board in your bag.', 'You keep it.'] },
   living_thread: partOf('the Seamantis'), ember: partOf('the Wartlock'), storm_pearl: partOf('the Bellwether'),
   // Tools
   chest_key: { is: 'Key', does: ['Opens the chest in the Mushroom Hollow.'] },

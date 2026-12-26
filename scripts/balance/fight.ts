@@ -14,7 +14,7 @@ import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
 import { TOAD, toadOf, wakeToad } from '../../src/rules/features/toad';
 import type { ItemId } from '../../src/rules/items';
 import { LANDS } from '../../src/rules/lands';
-import { cellsOf, MOST_POCKETS, pieceOf, unpack } from '../../src/rules/patchwork';
+import { cellsOf, isPatch, MOST_POCKETS, pieceOf, unpack } from '../../src/rules/patchwork';
 import { World, type Player } from '../../src/rules/world';
 
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
@@ -29,6 +29,8 @@ export function equip(adventure: Adventure, player: Player, pieces: Pieces): str
   const board = unpack({ patch: [0, 0, 0], spaces: [], pieces })!, count: Partial<Record<ItemId, number>> = {}, bag = adventure.bag(player);
   for (const { item } of board.pieces) count[item] = (count[item] ?? 0) + 1;
   for (const [item, n] of Object.entries(count) as [ItemId, number][]) if ((bag[item] ?? 0) < n) adventure.give(player, { [item]: n - (bag[item] ?? 0) });
+  // Without a patch they have no needle either, so nothing is attached to anything.
+  if (board.pieces.some(p => isPatch(p.item))) adventure.give(player, { needle: 1 });
   liftPockets(adventure, player, MOST_POCKETS);
   const cells = board.pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), next = (a: readonly number[], b: readonly number[]) => Math.abs(a[0]! - b[0]!) + Math.abs(a[1]! - b[1]!) === 1;
   let patch = { x: 0, y: 0, turn: 0 }, under: (readonly number[])[] = [];

@@ -7,6 +7,7 @@ import { CAIRNS } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
+import { canSew, hasSewn } from './sewing';
 
 /** Somewhere that sparkles: its middle, how far the sparkles reach across and down the screen and up, in tiles, and how many show at once. */
 export interface Place { x: number; z: number; wide: number; deep: number; tall: number; count: number; /** How far they stay in front of its middle, so that nothing round hides them. */ front?: number }
@@ -55,6 +56,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
       },
     },
     ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'life_pendant'),
+    ...(game.gear && canSew(game) ? [{ text: 'Sew a patch onto your board', done: hasSewn(game), places: () => [] }] : []),
     {
       text: 'Defeat the crusty one', done: told.won,
       // Not in a fight, where people have to see what it does.
