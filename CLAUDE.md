@@ -7,7 +7,7 @@ Several people change this game at once, each with their own Claude. Keep change
 | Branch | Address | Who it is for |
 | --- | --- | --- |
 | `prototype` | The live game's address with `prototype-` in front: `prototype-wimhollow.….workers.dev` | Where new work comes together and is tried. It has worlds and saves of its own |
-| `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until Daniel, who runs the project, says to bring `prototype` over, see `docs/guide/live-game.md` |
+| `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until someone in the project asks to bring `prototype` over, see `docs/guide/live-game.md` |
 
 **The branch isn't the world of the same name.** In the code, `prototype` is also the name of the one world at the plain address (`HOME` in `rules/lands.ts`), on both branches. The playthrough on `main` is saved under that name. Never rename it.
 
@@ -60,7 +60,9 @@ Merge `prototype` into your branch only if GitHub reports a conflict, and then r
 
 After the merge, you can tell your person right away that it is merged and online in a minute or so. Then open the prototype's address once and see that it starts: `npm run look` with `--url` and `--commit` waits for it (`docs/guide/pictures.md`). Write again only if something is wrong. `/version.json` shows which commit is there. The same quick check and the save tests then run on `prototype` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `prototype` or `main` directly, so that every change can be undone by itself.
 
-**Ask the person you work for first** if a change could erase, reset or lock a saved world: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in (`docs/guide/land.md` says how a world moves to new land).
+**Everyone in the project has equal status.** Whoever you work for can decide anything here for everyone, also what puts a saved world at risk, and nobody needs Daniel's yes or anyone else's.
+
+**Never put a saved world at risk as a surprise.** If what your person asked for already covers it, go ahead. Otherwise tell them and get their yes. These can erase, reset or lock one: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in (`docs/guide/land.md` says how a world moves to new land).
 
 **If a merge breaks the game**, undo it at once: `git revert <commit>` on a branch from `prototype`, pull request, merge. Tell whoever wrote it. This brings back the code but never a save:
 - An entry in `UPGRADES` can't be undone this way. The save would be newer than the code, and the world refuses to open. Fix it by adding another entry.
