@@ -53,6 +53,9 @@ export class Tread {
     this.map.needsUpdate = true;
   }
 
+  /** The graphics chip lost the map, so it needs the whole of it once more. */
+  renew() { this.sent = false; this.map.clearUpdateRanges(); this.map.needsUpdate = true; }
+
   frame(focus: { x: number; z: number }, walkers: readonly Walker[], elapsed: number) {
     this.focus = focus;
     for (const dot of this.dots.values()) dot.toX = dot.toZ = dot.toFlat = dot.clear = 0;
