@@ -20,8 +20,8 @@ const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 export const TOAD = {
   /** For someone alone. */
   health: 256,
-  /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there. Fights are longer there, so its fire comes less often up close: `most` and `early` as in `casts`. */
-  gear: { health: 850, stunned: 1.25, pace: 0.55, most: 3, early: 0.35 },
+  /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there, which is full because people come with a healer and better gear. Fights are longer there, so its fire comes less often up close: `most` and `early` as in `casts`. */
+  gear: { health: 850, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
   /** Each further person near adds `more` of that, 0.8 for 80%. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
   group: { more: 0.8, gone: 30 },
