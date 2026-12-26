@@ -52,6 +52,13 @@ export function noise(x: number, z: number, salt: number): number {
 }
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 
+/** How thick an oak's trunk is for its size. */
+export const oakThick = (id: number) => 0.88 + 0.26 * chance(id, 3, 62);
+const MOST_FOOT = 0.72; // someone who touches it is then never more than one tile over, where Land looks
+/** How far from the middle an oak stops people: at the foot of its trunk, as trunks.ts draws it. Its roots can be walked over.
+ * `radius` on the map is smaller. What grows and lies around trees is worked out with that, so it has to stay. */
+export const oakFoot = ({ id, size }: Scenery) => Math.min(MOST_FOOT, 0.58 * size * oakThick(id));
+
 export function forest(seed: number, size = 128): WorldMap {
   const random = seeded(seed), salt = () => Math.floor(random() * 1e9);
   const [bendA, bendB, edge, lake, wood, stand] = [salt(), salt(), salt(), salt(), salt(), salt()] as const;
