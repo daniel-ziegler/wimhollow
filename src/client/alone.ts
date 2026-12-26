@@ -1,5 +1,5 @@
-// A world that runs in this page only: no server, no family code, nothing saved. For trying things quickly.
-import { Adventure, NEW_ADVENTURE } from '../rules/adventure';
+// A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
+import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
@@ -7,11 +7,21 @@ import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryRaid } from '../rules/features/raid-try';
+import { isLook } from '../rules/features/look';
 import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
+
+/** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
+const LOOK = 'look-alone';
+type Notes = SavedAdventure['notes'];
+function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
+function keepLook(notes: Notes | null) {
+  if (__TRY__) return;
+  try { if (notes) localStorage.setItem(LOOK, JSON.stringify(notes)); else localStorage.removeItem(LOOK); } catch { /* private browsing */ }
+}
 
 export class Alone {
   private world!: World;
@@ -31,8 +41,8 @@ export class Alone {
     this.world = new World(LANDS[WORLDS[name]]());
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
-    this.adventure = extra ? new Adventure(this.world, NEW_ADVENTURE, {
-      now: () => Date.now(), random: Math.random, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
+    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
+      now: () => Date.now(), random: Math.random, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
@@ -90,7 +100,7 @@ export class Alone {
       case 'clear': { const c = world.clear(you, m.x, m.z); this.tell(typeof c === 'string' ? { t: 'refused', why: c } : { t: 'cleared', chunks: c }); break; }
       case 'use': case 'useItem': case 'ask':
         // Helpers and raids are only here, because on a server they would happen in everyone's world.
-        if (m.t === 'ask' && asksReset(m.feature, m.ask)) { this.begin(); this.tell({ t: 'say', text: WAS_RESET }); }
+        if (m.t === 'ask' && asksReset(m.feature, m.ask)) { keepLook(null); this.begin(); this.tell({ t: 'say', text: WAS_RESET }); }
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.helpers === 'number') this.bring(m.ask.helpers);
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }

@@ -73,8 +73,8 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 }) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
-/** The screen for your own look. In a world that runs alone it only opens with SHOW=colors, because that one forgets what you picked. */
-const picksLook = adventuring !== null && (!alone || query.get('show') === 'colors');
+/** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
+const picksLook = adventuring !== null && (__TRY__ ? query.get('show') === 'colors' : !query.has('speed-test'));
 let colors: Colors | null = null;
 const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
   opened: () => { connection?.send({ t: 'ask', feature: 'look', ask: { open: true } }); },

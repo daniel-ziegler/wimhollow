@@ -19,7 +19,10 @@ const pickers = (adventure: Adventure) => {
   if (!all) picking.set(adventure, all = new Set());
   return all;
 };
-const note = (adventure: Adventure, player: Player) => `look:${adventure.key(player)}`;
+const NOTE = 'look:';
+const note = (adventure: Adventure, player: Player) => `${NOTE}${adventure.key(player)}`;
+/** Whether a note of the adventure is someone's look. */
+export const isLook = (key: string) => key.startsWith(NOTE);
 /** Tidy picks, or null if they can't be any. */
 function tidy(value: unknown): Picks | null {
   if (typeof value !== 'object' || value === null) return null;
