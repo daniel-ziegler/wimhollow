@@ -2,6 +2,7 @@
 // Bright ones float a little and sparkle, so that you notice them. Seeds sparkle too, because they are small and brown. A taken one hops to whoever stands closest,
 // and one that someone drops hops out of their hands.
 import * as THREE from 'three';
+import { chance } from '../../../rules/forest';
 import { isItemId, type ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
 import { pieceAt } from '../../../rules/spots';
@@ -18,12 +19,17 @@ const HOP_MS = 380, GROW_MS = 450, SPARKLES = 3, SPARKLE_MS = 1700;
 /** How big an item lies in the world. The rest are 1. */
 const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5, golden_acorn: 1.3, rose_truffle: 1.3 };
 /** How they lie: leaning back, so that you see them from the front and not from above, and rolled to one side. */
-const LIES: { readonly [I in ItemId]?: readonly [back: number, roll: number] } = { branch: [-0.15, 0], gem_seed: [-0.25, 0], glow_gem: [-0.25, 0], thistle_tuft: [-0.3, 0], glowcap: [-0.22, 0], golden_acorn: [-0.35, 0], rose_truffle: [-0.35, 0], chest_key: [-0.35, -0.45] };
+const LIES: { readonly [I in ItemId]?: readonly [back: number, roll: number] } = { gem_seed: [-0.25, 0], glow_gem: [-0.25, 0], thistle_tuft: [-0.3, 0], glowcap: [-0.22, 0], golden_acorn: [-0.35, 0], rose_truffle: [-0.35, 0], chest_key: [-0.35, -0.45] };
+/** Branches lie flat on the ground, so that they can point any way and still look right. The shape stands around a middle at this height. */
+const FLAT = -1.3, MIDDLE = 0.21, THICK = 0.09;
 /** These sparkle although nothing about them shines. */
 const SPARKLING: readonly ItemId[] = ['gem_seed', 'golden_acorn', 'rose_truffle'];
 const place = (x: number, y: number, z: number, turn: number, size: number, [back, roll]: readonly [number, number] = [0, 0]) =>
   new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(back, turn, roll, 'YXZ')).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z);
-const turnOf = (item: ItemId, id: number) => (LIES[item] ? FACING_YOU + Math.sin(id * 2.4) * 0.28 : id * 2.4);
+/** The number of a thing is saved, so everyone sees it turned the same way, every time. Branches near each other have numbers in a row, which this turns far apart. */
+const turnOf = (item: ItemId, id: number) => (item === 'branch' ? id * 2.4 + chance(id, 5, 23) * 0.5 : LIES[item] ? FACING_YOU + Math.sin(id * 2.4) * 0.28 : id * 2.4);
+/** Lays a branch down around its middle, where it is picked up. */
+const layDown = new THREE.Matrix4().makeTranslation(0, THICK, 0).multiply(new THREE.Matrix4().makeRotationX(FLAT)).multiply(new THREE.Matrix4().makeTranslation(0, -MIDDLE, 0));
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 /** A star with four long points, which looks the same from the camera's side at any turn. */
@@ -83,6 +89,7 @@ function live(game: Game): Scene {
       piles = lie;
       taken = taken.filter(({ since }) => now - since < HOP_MS);
       for (const { id, item, x, z, since } of taken) placesOf(item).push(hop(game, x, z, (now - since) / HOP_MS, turnOf(item, id), SIZE[item] ?? 1, LIES[item]));
+      for (const branch of lying.get('branch') ?? []) branch.multiply(layDown);
       for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? [], ids.get(item));
       stars.place(shining);
     },
