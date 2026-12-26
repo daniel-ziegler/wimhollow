@@ -21,7 +21,7 @@ p { margin: 0; }
 label { display: grid; gap: .3rem; font-weight: 700; }
 button, input { min-height: 2.9rem; padding: .4rem 1.1rem; border: 2.5px solid #1d1830; border-radius: .9rem; font: inherit; color: inherit; }
 input { min-width: 0; width: 100%; background: #fff; }
-button { background: #f2b63d; font: 800 1rem/1.2 Nunito, sans-serif; cursor: pointer; }
+button { background: #e5cea8; font: 800 1rem/1.2 Nunito, sans-serif; cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid #2f7f83; outline-offset: 2px; }
 #mark { min-height: 4rem; background: #8fd8c4; font-size: 1.2rem; }

@@ -5,6 +5,7 @@ import type { Land } from '../land';
 import { solidRadius, thingInfo } from '../things';
 import type { Player } from '../world';
 import type { Imp } from './imps';
+import { round as tidy } from '../numbers';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const BELLSTILT = {
@@ -69,7 +70,6 @@ export function cloudsIn(adventure: Adventure): Clouds {
   if (!found) clouds.set(adventure, found = { all: [], petals: [], sick: new Map(), next: 1, again: new WeakMap() });
   return found;
 }
-const tidy = (n: number) => Math.round(n * 100) / 100;
 export const tell = (adventure: Adventure, news: BellstiltNews, to?: Player) => adventure.news('bellstilt', news as unknown as Note, to);
 export const share = (adventure: Adventure, { id, by, x, z, opens, ends }: Cloud, to?: Player) => tell(adventure, { t: 'cloud', id, by: by?.id ?? 0, x: tidy(x), z: tidy(z), opens: opens - adventure.now, ends: ends - adventure.now }, to);
 

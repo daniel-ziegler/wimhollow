@@ -1,0 +1,9 @@
+/* It looks like a boss's name at the start of its fight (.boss-title), only happier. Nothing in it takes a tap. */
+.victory, .victory * { pointer-events: none; }
+.victory { position: absolute; inset: 0; }
+.victory .band { position: absolute; inset: auto 0 22%; padding: .8rem 1rem 1.1rem; text-align: center; background: linear-gradient(90deg, transparent, rgb(24 28 52 / .86) 22%, rgb(24 28 52 / .86) 78%, transparent); animation: victory-in var(--lasts) both; }
+.victory span { display: block; color: #cfe07c; font-size: clamp(1.1rem, 4.4vw, 1.7rem); font-weight: 800; }
+.victory strong { display: block; color: #ffdf86; font-size: clamp(2.2rem, 9vw, 4.4rem); font-weight: 800; line-height: 1; text-shadow: 0 .06em 0 #7a2f4c; animation: victory-pop .5s .1s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+@keyframes victory-in { 0% { opacity: 0; } 6% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes victory-pop { from { scale: .4; } }
+@media (prefers-reduced-motion: reduce) { .victory .band, .victory strong { animation: none; } }

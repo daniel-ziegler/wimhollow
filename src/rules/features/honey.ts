@@ -6,10 +6,11 @@ import type { Player } from '../world';
 import { hurtPlayer, isDown } from './combat';
 import type { Feature } from './feature';
 import { gardenAt, gardensIn } from './imps';
+import { far, round } from '../numbers';
 
 /** Distances are in tiles, times in milliseconds. A plain heart is 20. */
 export const HONEY = {
-  /** It throws at people between these two. Closer than that it can't. */
+  /** It throws at people between these two. Closer than that only at whoever hits it, see CROWDED in kinds/hive.ts. */
   nearest: 2.2, farthest: 8,
   /** In the air. The spot is marked all that time, and it doesn't follow you. */
   flies: 400,
@@ -40,8 +41,6 @@ interface Pots { next: number; flying: Coming[]; ends: Map<number, number> }
 const pots = new WeakMap<Adventure, Pots>();
 const potsIn = (adventure: Adventure) => pots.get(adventure) ?? pots.set(adventure, { next: 1, flying: [], ends: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: HoneyNews, to?: Player) => adventure.news('honey', news as unknown as Note, to);
-const round = (n: number) => Math.round(n * 100) / 100;
-const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The closest person that honey can reach from here, also behind walls. Nobody who thinks at a puzzle, or is knocked out. */
 export function honeyTarget(adventure: Adventure, from: Spot): Player | null {

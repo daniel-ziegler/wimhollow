@@ -4,14 +4,20 @@ import { join, put } from './shapes';
 import { board, hoop, petal, rings, soft, strip, times, TONES, toward, tube, turned, veined, type Three, type Tones } from './soft';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const IRON: Tones = TONES.iron, GLASS: Tones = [0xe08a2c, 0xffc35c, 0xffe08c], OUT: Tones = [0x5d5878, 0x8d8aa6, 0xc4c3d4];
+const IRON: Tones = TONES.iron, OUT: Tones = [0x5d5878, 0x8d8aa6, 0xc4c3d4];
+
+/** What burns in a lantern: its glass, the flame's outside and inside, the middle of the glass, and what shines up on the roof. */
+const FIRES = {
+  gold: { glass: [0xe08a2c, 0xffc35c, 0xffe08c], outer: [0xffe9a0, 0xfff0b0, 0xfff6cc], inner: [0xffffee, 0xffffff, 0xffffff], middle: 0xfff2b8, roof: 0xf29a55 },
+  blue: { glass: [0x4f8fdc, 0x7dbcf6, 0xa9d8ff], outer: [0xaedcff, 0xc3e7ff, 0xd8f0ff], inner: [0xe2f4ff, 0xeef9ff, 0xf6fcff], middle: 0xc4e6ff, roof: 0x7cb4f0 },
+} as const satisfies Record<string, { glass: Tones; outer: Tones; inner: Tones; middle: number; roof: number }>;
 
 /** A lantern to carry, with a ring on top and a bit of vine around it. It faces +z, where its flame shows best. */
-export function handLantern(lit: boolean): { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } {
-  const warm = new THREE.Color(0xf29a55), white = new THREE.Color(0xfff2b8);
-  const glass = soft(turned([[0, -0.38], [0.2, -0.38], [0.262, -0.28], [0.282, -0.1], [0.265, 0.08], [0.21, 0.21], [0, 0.22]], 12, 24), lit ? GLASS : OUT, c => { if (lit) toward(c, white, 0.6 * Math.max(0, 1 - Math.hypot(c.p.x, c.p.y + 0.13) / 0.32)); });
+export function handLantern(lit: boolean, fire: keyof typeof FIRES = 'gold'): { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } {
+  const burns = FIRES[fire], warm = new THREE.Color(burns.roof), white = new THREE.Color(burns.middle);
+  const glass = soft(turned([[0, -0.38], [0.2, -0.38], [0.262, -0.28], [0.282, -0.1], [0.265, 0.08], [0.21, 0.21], [0, 0.22]], 12, 24), lit ? burns.glass : OUT, c => { if (lit) toward(c, white, 0.6 * Math.max(0, 1 - Math.hypot(c.p.x, c.p.y + 0.13) / 0.32)); });
   const drop = (wide: number, tall: number, low: number, z: number, tones: Tones) => soft(rings(10, 12, (t, a) => { const r = wide * Math.sin(Math.PI * t ** 0.62) ** 0.85; return V(Math.cos(a) * r + 0.02 * Math.sin(t * 5) * t, low + tall * t, z + Math.sin(a) * r * 0.25); }), tones);
-  const flame = [drop(0.095, 0.36, -0.3, 0.288, [0xffe9a0, 0xfff0b0, 0xfff6cc]), drop(0.052, 0.2, -0.28, 0.315, [0xffffee, 0xffffff, 0xffffff])];
+  const flame = [drop(0.095, 0.36, -0.3, 0.288, burns.outer), drop(0.052, 0.2, -0.28, 0.315, burns.inner)];
   for (const shape of flame) (shape.getAttribute('aOut').array as Float32Array).fill(0);
   const leaf = ([[0.3, 0.24, 0.16, 1.9, 0.25], [0.2, 0.3, 0.21, 0.55, 0.22], [0.35, 0.13, 0.13, 2.6, 0.19]] as const).map(([x, y, z, a, long]) => soft(put(petal({ long, wide: long * 0.56, thick: 0.015, bend: -0.4, cup: 0.18, tip: 1.7, sides: 8 }), [x, y, z], [0.25, 0.5, -a]), TONES.leaf, veined));
   const frame = [

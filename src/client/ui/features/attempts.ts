@@ -1,11 +1,11 @@
 // Test tools: how everyone went about the puzzles, in a few numbers for each attempt, and a file with every move.
 import { ATTEMPTS_PATH, type AttemptExport } from '../../../rules/attempts';
-import { GARDENS } from '../../../rules/features/puzzle-board';
+import { ALL_GARDENS } from '../../../rules/features/puzzle-places';
 import { HOME } from '../../../rules/lands';
 import './attempts.css';
 
 /** Gardens go by their order, like the steps of the cairns. An older one keeps its own name. */
-const nameOf = (puzzle: string, board: string) => (puzzle === 'fence' ? `Fence ${GARDENS.findIndex(g => g.id === board) + 1 || board}` : puzzle === 'cairns' ? `Cairns ${board}` : `${puzzle} ${board}`);
+const nameOf = (puzzle: string, board: string) => (puzzle === 'fence' ? `Fence ${ALL_GARDENS.findIndex(g => g.id === board) + 1 || board}` : puzzle === 'cairns' ? (/^cairns/.test(board) ? board.replace('cairns', 'Cairns ') : `Cairns ${board}`) : `${puzzle} ${board}`);
 const ENDINGS = { solved: 'Solved', left: 'Walked away', reset: 'Was reset' };
 const HEADS = ['Puzzle', 'Who', 'When', 'How it ended', 'Time', 'First move', 'Longest pause', 'Moves', 'Undos', 'Starts over', 'Wrong', 'Not allowed', 'Hints', 'Same again'];
 const MOST = 200;

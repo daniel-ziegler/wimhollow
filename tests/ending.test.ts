@@ -14,12 +14,12 @@ function start(notes: [string, Note][] = []) {
   let now = 1e12;
   const adventure = new Adventure(world, { ...NEW_ADVENTURE, notes }, {
     now: () => now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { kept.set(key, value); } },
-    tell: (m: ServerMessage, to) => { if (m.t === 'news' && m.feature === 'ending') shown.push(to); },
+    tell: (m: ServerMessage, to) => { if (m.t === 'news' && m.feature === 'ending' && (m.news as { t: string }).t === 'won') shown.push(to); },
   }, true);
   const step = (count: number) => { for (let i = 0; i < count; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); } };
   const join = (name: string) => { const player = world.join(name, 0, { ...OPEN.spawn, facing: 0 }); adventure.joined(player); return player; };
   const win = (...players: Player[]) => { endToad(adventure); wakeToad(adventure, { x: OPEN.spawn.x, z: OPEN.spawn.z + 6 }, true); for (const p of players) hitToad(adventure, p, 1, 0); hitToad(adventure, players[0]!, 1e5, 0); step(TOAD.beaten * 20 + 1); };
-  const goOn = (player: Player) => adventure.receive(player, { t: 'ask', feature: 'ending', ask: { seen: true } });
+  const goOn = (player: Player) => adventure.receive(player, { t: 'ask', feature: 'outfits', ask: { choose: 'moonmoth' } });
   return { world, adventure, shown, kept, step, join, win, goOn };
 }
 

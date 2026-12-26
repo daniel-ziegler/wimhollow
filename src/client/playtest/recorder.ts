@@ -7,6 +7,7 @@ import { DEV, side } from '../ui/features/screen';
 import { chirp } from './chirp';
 import { askState, ServerClock } from './clock';
 import './recorder.css';
+import { round } from '../../rules/numbers';
 
 const ASK_EVERY = 45_000, SEND_EVERY = 10_000, LOOK_EVERY = 250, OTHERS_EVERY = 1000, SCREEN_EVERY = 500, PACE_EVERY = 10_000;
 /** A picture that took longer than this is written down by itself. */
@@ -32,7 +33,6 @@ export interface Watched {
   say(text: string): void;
 }
 
-const round = (n: number) => Math.round(n * 100) / 100;
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 /** The same after the page loaded itself again. */
 function deviceId(): string {

@@ -7,6 +7,7 @@ import { ACROSS, DOWN, STAMPS, type Stamp } from './stamps';
 import { CLUMPS, HOLLOW_CLUMPS, onSheet, rockShape, type Rock } from './rocks';
 import { STYLE } from './style';
 import { growHollowTrees } from './hollow-trees';
+import type { Wood } from './hollow-wood';
 import { growSoil } from './soil';
 import { growCut, TRUNK_LOOKS } from './trunks';
 import { growFoot, growWood, RING } from './wood';
@@ -15,7 +16,8 @@ import { growFoot, growWood, RING } from './wood';
 export const CROWN = 5;
 export type Blob = readonly [x: number, y: number, z: number, radius: number];
 /** What a corner belongs to. A treetop's leaves, and the heart behind them, open up when they hide you. The rest never does. */
-const BLOSSOM = -2, LOW_LEAF = -1, HEART = 1, CORE = 1.9, BARK = 2.2, LINE = 3, BARK_LINE = 3.1, STONE = 1.7, STONE_LINE = 3.5;
+export const LOW_LEAF = -1, CORE = 1.9;
+const BLOSSOM = -2, HEART = 1, BARK = 2.2, LINE = 3, BARK_LINE = 3.1, STONE = 1.7, STONE_LINE = 3.5;
 export const LEAF = 0, WOOD = 2;
 const cell = (name: Stamp) => { const i = STAMPS.indexOf(name); return [i % ACROSS, Math.floor(i / ACROSS)] as const; };
 
@@ -78,6 +80,15 @@ export class Builder {
     }
     for (const from of [first, first + p.count]) for (let i = 0; i < index.count; i++) this.index.push(from + index.getX(i));
   }
+  /** A Hollow tree's wood from hollow-wood.ts. */
+  dusk({ at, normal, around, color, index }: Wood) {
+    const first = this.offset.length / 3;
+    for (const part of [BARK, BARK_LINE]) for (let i = 0; i < at.count; i++) {
+      const c = this.corner(new THREE.Vector3().fromBufferAttribute(at, i), part, new THREE.Color(color[i * 3]!, color[i * 3 + 1]!, color[i * 3 + 2]!), normal.getX(i), normal.getY(i), 0.5, 0.5, normal.getZ(i));
+      this.uv[c * 2] = around[i * 2]!; this.uv[c * 2 + 1] = around[i * 2 + 1]!;
+    }
+    for (const from of [first, first + at.count]) for (let i = 0; i < index.count; i++) this.index.push(from + index.getX(i));
+  }
   build() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.offset, 3)); g.setAttribute('aAt', new THREE.Float32BufferAttribute(this.at, 4));
@@ -114,7 +125,7 @@ const colors = (list: readonly number[]) => list.map(c => new THREE.Color(c));
 export const toned = (list: readonly number[], sun: THREE.Vector3) => { const [a, b, c] = colors(list); return (n: THREE.Vector3) => { const light = n.dot(sun); return light > 0.62 ? a! : light > 0.05 ? b! : c!; }; };
 
 /** Leaves in small rosettes. Neighbors share a tone and each has a brighter middle on top, so a treetop reads as many soft tufts. */
-function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perArea: number, size: number, random: () => number, sun: THREE.Vector3, away: THREE.Vector3, blossom?: THREE.Color, shades: readonly number[] = STYLE.leaves, middleColor: number = STYLE.heart) {
+export function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perArea: number, size: number, random: () => number, sun: THREE.Vector3, away: THREE.Vector3, blossom?: THREE.Color, shades: readonly number[] = STYLE.leaves, middleColor: number = STYLE.heart) {
   const tones = colors(shades), heart = new THREE.Color(middleColor);
   const right = new THREE.Vector3().crossVectors(away, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, away);
   const top = Math.max(...blobs.map(o => o[1] + o[3])), bottom = Math.min(...blobs.map(o => o[1] - o[3]));

@@ -46,20 +46,27 @@ const versionFile: Plugin = {
 // It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock,
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
 // SHOW=planting begins beside a seed, two plants and a workbench.
+// SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
+// WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
+// WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
 // SHOW=worn begins with a sword, boots and the wand.
 // SHOW=uses begins with one of everything that E can use.
+// SHOW=shrine with WORLD=gear begins next to a shrine, and DEV=1 adds a button for XP.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
-// SHOW=goals sends the tablet's words to the list of goals every time you read it. With AT=56.3,62.4 you begin next to it.
-// SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=151,133 the Wartlock.
-// AT says where you begin, such as AT=140,116.
+// SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.
+// SHOW=goals makes the list of goals pop up every time you have read the tablet. With AT=56.3,62.4 you begin next to it.
+// SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=187,168 the Wartlock.
+// SHOW=colors begins with the screen for your own look, which everyone else sees once, when they first come.
+// AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.
-// With DEV=1, TIME=night keeps that time of day.
+// SHOW=folk leaves the Wartlock at home, for the moth and the heron by the ponds (AT=59,71 begins by the heron, AT=75.5,91.5 by the moth).
+// TIME=night keeps that time of day. FROM=560 begins that many seconds after dawn and goes on from there.
 // With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
-    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
+    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : 4096, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };

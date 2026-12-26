@@ -16,7 +16,8 @@ export const combat: StartScreen = app => {
   const hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), knocked = make('knocked'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
   knocked.textContent = 'You were knocked out. You still have all your things.';
   punch.type = sound.type = 'button'; punch.textContent = 'Punch';
-  punch.hidden = !matchMedia('(pointer: coarse)').matches;
+  // With gear, slot-waits.css shows it to whoever plays with their fingers.
+  punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
   punch.addEventListener('pointerdown', e => { e.preventDefault(); press('button', null); });
   punch.addEventListener('click', e => { if (e.detail === 0) { press('button', null); held.clear(); } punch.blur(); });
@@ -62,7 +63,7 @@ export const combat: StartScreen = app => {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       if (held.size && !fight.busy(app.game.you, now)) fight.want(now);
       go(now, aim());
-      const word = fight.weapon === 'fists' ? 'Punch' : 'Swing';
+      const word = fight.weapon === 'fists' ? 'Punch' : fight.weapon === 'bloom_staff' ? 'Heal' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         sounds.play(h, app.game);

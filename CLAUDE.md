@@ -23,6 +23,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `land.md` | The map, the Mushroom Hollow, water, trees, plants, paths, rocks |
 | `puzzles.md` | Fence gardens, cairns, hints, the ruin and its tablet, goals, Wim |
 | `fighting.md` | Enemies, the Wartlock, weapons, health, the dash, the ending |
+| `gear.md` | Anything of Alpha 1.0, in the world `gear`: roles through gear, the board, elements, levels, tooltips |
 | `items.md` | Items, recipes, the bag and bar, equipment, placing, building, the small map, what E does |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
 | `live-game.md` | Anything on `main` |
@@ -43,7 +44,7 @@ New lines about one part go into its page, not here. If your branch is older tha
 
 **There is one world** at each branch's plain address. In the code it is called `prototype` (`HOME` in `rules/lands.ts`), because it began as the prototype's test world, and `/?world=prototype` leads to the same place. The two branches never share a save. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
 
-**Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. It asks for a typed word, and is never to be tried in the one world: use `/?alone&dev` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. Nothing brings a copy back yet: that takes code that puts the rows of one `world` there back into the tables named in `name`.
+**Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. It asks for a typed word, and is never to be tried in the one world: use `/?alone&dev` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. **Bring back the last world** beside it puts the newest copy back for everyone, and copies the world that was there, so doing it again swaps them.
 
 ## Merging
 
@@ -56,9 +57,9 @@ New lines about one part go into its page, not here. If your branch is older tha
 
 Merge `prototype` into your branch only if GitHub reports a conflict, and then run `npm run check` once more. Don't start over just because `prototype` moved.
 
-**Don't run the rest of the tests, and don't write or update them**, unless your person asks. `npm test` still runs them all, but many may be out of date. One file by itself, such as `npx vitest run tests/cairns.test.ts`, is there when it helps you. The save tests are the exception: keep those working, because undoing a merge can't repair a saved world.
+**Don't wait for the rest of the tests before you merge.** GitHub runs all of them on `prototype` after each merge, in a few minutes. If one fails after yours, look at which is wrong: fix the game, or change the test if the game is meant to be so now. You don't need to write new ones unless your person asks, except for a save. One file by itself, such as `npx vitest run tests/cairns.test.ts`, is there when it helps you. `tests/roles.test.ts` has the rules of Alpha 1.0, and `tests/anything.test.ts` sends random messages to both worlds and tries what any new feature listens to by itself. Keep the save tests working above all, because undoing a merge can't repair a saved world.
 
-After the merge, you can tell your person right away that it is merged and online in a minute or so. Then open the prototype's address once and see that it starts: `npm run look` with `--url` and `--commit` waits for it (`docs/guide/pictures.md`). Write again only if something is wrong. `/version.json` shows which commit is there. The same quick check and the save tests then run on `prototype` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `prototype` or `main` directly, so that every change can be undone by itself.
+After the merge, you can tell your person right away that it is merged and online in a minute or so. Then open the prototype's address once and see that it starts: `npm run look` with `--url` and `--commit` waits for it (`docs/guide/pictures.md`). Write again only if something is wrong. `/version.json` shows which commit is there. The same check and every test then run on `prototype` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `prototype` or `main` directly, so that every change can be undone by itself.
 
 **Ask the person you work for first** if a change could erase, reset or lock a saved world: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in (`docs/guide/land.md` says how a world moves to new land).
 
@@ -86,7 +87,7 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 
 | Folder | What it does | May use |
 | --- | --- | --- |
-| `src/rules/` | The game itself: map, walking, objects, messages, `World` | Nothing else. No browser, Three.js, Cloudflare, clock or `Math.random` |
+| `src/rules/` | The game itself: map, walking, objects, messages, `World`. Small number helpers (`far`, `round`, `clamp`) are in `numbers.ts`, for the client too | Nothing else. No browser, Three.js, Cloudflare, clock or `Math.random` |
 | `src/rules/features/`, `client/view/features/`, `client/ui/features/` | One file for each feature of the prototype, see below | as their folder |
 | `src/server/` | Who gets in (`door.ts`), one running world (`room.ts`), saves (`save.ts`) | `rules` |
 | `src/server/host-cloudflare.ts`, `index.ts` | The only server files that know about Cloudflare | |
@@ -123,7 +124,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Growing gem plants | `plants.ts` | `plants.ts` | |
 | Putting a seed or workbench on the ground, and taking it back | `placing.ts` | `placing.ts` | `placing.ts` |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
-| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts` | |
+| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts`. How they and the bosses are drawn and light up is in `lit.ts` | |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
 | Where wild enemies live | `dens.ts` | | |
 | Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
@@ -131,12 +132,14 @@ Each feature has its own files, already connected. Change only your own feature'
 | Building with the wand: walls, floors, doors, storage chests | `building.ts` | `building.ts` | `building.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
-| The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
+| The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `view/fire.ts` for its flames, whose base `view/flames.ts` is shared with `pack/field.ts` | `toad.ts` |
+| The Seamantis and the Bellwether, the bosses of Alpha 1.0, only in the world `gear` | `bosses/`, what they share in `boss.ts` and `marks.ts`, and with the Wartlock in `alike.ts`. Her glade is in `rules/mantis-glade.ts`, its clearing in `rules/mountain.ts` | `bosses.ts`, `seamantis-figure.ts`, `seamantis-silk.ts`, `bellwether-figure.ts`, `boss-lightning.ts`, `boss-figure.ts`, `boss-marks.ts` | `bosses.ts`, `boss-sounds.ts` |
 | The Fire Pendant's fireball | `fireball.ts` | `fireball.ts` | `fireball.ts` |
-| The ending, once the Wartlock is beaten | `ending.ts` | | `ending.ts` |
+| Once the Wartlock is beaten: an outfit to choose and the path to the mountain. "Boss defeated!" for every boss is `client/ui/victory.ts` | `ending.ts` | | `ending.ts` |
 | Outfits, one of which people choose after the Wartlock | `outfits.ts` | `client/view/outfits/`, `wear.ts` | `reward.ts` for the choice, `bag.ts` for the Outfits page |
 | The stone ruin near the start, with a tablet to read | `ruin.ts` | `ruin.ts`, shapes in `client/view/ruin/` | `ruin.ts` |
 | Wim, the light blue spirit beside the ruin. It comes out of a lantern once someone lights it, and then says your next step when you talk to it (`AT=59.1,63.7 npm run try` begins beside the lantern) | `wim.ts` | `wim.ts` | `wim.ts` |
+| The moth and the heron by the ponds, who answer what people type, only in the world `gear` (`WORLD=gear SHOW=folk AT=59,71 FROM=560 npm run try` begins beside the heron shortly before dusk) | `folk.ts`, what they say and know in `rules/folk/` | `folk.ts` | `folk.ts`, `ui/reunion.ts` |
 | The goals at the top right, for whoever has read the tablet. The first time, the box pops up once the tablet is closed (`SHOW=goals AT=56.3,62.4 npm run try` to see it after every reading) | `goals.ts` | `goals.ts`, the stars around what a goal is about | `goals.ts` |
 | The small map, and arrows to friends who are close | `map.ts` | | `map.ts`, its picture of the land in `map-picture.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
@@ -146,6 +149,11 @@ Each feature has its own files, already connected. Change only your own feature'
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
+| The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
+| Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons, lantern | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
+| Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
+| Farming, only in the world `gear`: planters, garden plots, the pail, crops and where they grow wild | `farming.ts`, `wild-crops.ts`, `../crops.ts` | `farming.ts`, `../planter.ts`, `../crops.ts` | `farming.ts` |
+| Alpha 1.0, only in the world `gear`: off-hand and pendant buttons, the board, levels and shrines | `abilities.ts`, `build.ts`, `levels.ts`, `shrine-spots.ts` | `levels.ts` | `abilities.ts`, `levels.ts`, `ui/tip.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:
 
@@ -171,6 +179,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - `remember(key, value)` and `recall(key)` for anything else that must be saved.
 - `say(player, text)`, `moveTo(player, x, z)`, `now` and `random()`.
 - `news(feature, data, player?)` reaches `news` in your drawing and screens. It isn't saved, so send it again in `joined`.
+
+**An error in your feature** stops only what it was doing: the server writes `Error in combat: step` in its log, the other features go on, and your `step` rests for a while (`guarded` in `rules/adventure.ts`). Tests don't have that net, so errors show there. Change bags and things last, after everything that can go wrong.
 
 **Things that take time:** store when it ends (`until: adventure.now + 60_000`) and look at it in `step`. Time goes on while nobody plays.
 

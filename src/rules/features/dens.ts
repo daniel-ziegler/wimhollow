@@ -2,20 +2,22 @@
 // (`forest` and `hollow` in kinds/). Nothing here is saved: after a restart the homes are somewhere else.
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
 import type { Adventure } from '../adventure';
-import { placesIn } from '../hollow';
+import { fromMountain, hasRoom, onMountain } from '../mountain';
 import type { ThingKind } from '../things';
+import { arrivalOn } from '../waterfall';
 import { toGrove } from './grove';
 import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
 import { mistAt } from './mist';
+import { far } from '../numbers';
 
 interface Spot { x: number; z: number }
 /** Distances are in tiles, times in milliseconds. */
 export const DENS = {
-  /** From one home to the next in the forest and in the Hollow. */
-  apart: 16.5, inHollow: 14,
+  /** From one home to the next in the forest and in the Hollow. When the Hollow got three times the ground, Becca asked for no more enemies there, only more room between them. The forest that grew around it got no more either. */
+  apart: 21.5, inHollow: 26,
   /** No home is closer to the start, to the ruin, to the way to the fence gardens, to the boss or to the chest in the Hollow. `arena` is from the edge of the open ground beside the boss. */
   start: 9, ruin: 8, grove: 3, boss: 10, arena: 3, chest: 6,
   /** Only where there is less mist than this. */
@@ -35,12 +37,24 @@ export const DENS = {
   /** How far those who live together are from the middle. */
   beside: 1.4,
 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant'];
-/** THICK: darts for each tile of the Hollow. */
-const TRIES = 9000, THICK = 1.2, MEADOW = 0.35;
+/** On the mountain, in its own tiles (`u` and `v` in rules/mountain.ts). Few live there, so that there is quiet ground between them. */
+const MOUNTAIN = {
+  homes: 6, apart: 11,
+  /** Where people can walk, short of the last bridge. */
+  from: { u: -21, v: -26 }, to: { u: 21, v: 17 },
+  /** The clearing for a boss, the three open spots for shrines, and where the last bridge arrives. */
+  quiet: [{ u: 4, v: 19, far: 9 }, { u: 3, v: -13, far: 14 }, { u: -9, v: -13, far: 7 }, { u: 13.5, v: -12.5, far: 7 }, { u: 0, v: 4, far: 7 }],
+  /** From the middle of a stone puzzle. */
+  cairns: 9,
+  /** So much of the ground this far around has to be free, or a fight there is all corners. */
+  around: 2.6, free: 0.75,
+} as const;
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine'];
+/** THICK: darts for each home that would fit in the Hollow side by side. */
+const TRIES = 9000, THICK = 235, MEADOW = 0.35;
 
 export interface Den extends Spot {
-  readonly kind: ImpKind; readonly inHollow: boolean;
+  readonly kind: ImpKind; readonly inHollow: boolean; readonly onMountain?: true;
   /** How many live there now, or will when people come. */
   left: number;
   /** When it is full again. */
@@ -49,7 +63,6 @@ export interface Den extends Spot {
   used: boolean;
 }
 
-const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Dens {
   readonly all: Den[] = [];
@@ -65,16 +78,31 @@ export class Dens {
     this.plan();
   }
 
+  /** How far this is from the start: from its middle, or from where people arrive if that is closer. */
+  private fromStart(at: Spot) { const { map } = this.adventure.land; return Math.min(far(at, map.spawn), far(at, arrivalOn(map))); }
+
+  /** The same on the mountain, which has rules of its own for where there is ground. */
+  private isGoodUp(at: Spot): boolean {
+    const { u, v } = onMountain(at.x, at.z), { from, to, quiet, around, free } = MOUNTAIN;
+    if (u < from.u || u > to.u || v < from.v || v > to.v || !this.adventure.land.isFree(at.x, at.z, 0.85) || quiet.some(q => Math.hypot(u - q.u, v - q.v) < q.far)) return false;
+    const things = [...this.adventure.things.values()];
+    if (gardenAt(gardensIn(things), at) !== null || things.some(t => t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns)) return false;
+    let open = 0;
+    for (let i = 0; i < 12; i++) { const a = i / 6 * Math.PI; if (hasRoom(at.x + Math.sin(a) * around, at.z + Math.cos(a) * around, 0.5)) open++; }
+    return open >= 12 * free;
+  }
   /** Whether something could live here. */
   private isGood(at: Spot, inHollow: boolean): boolean {
-    const { land } = this.adventure, { map } = land, { wild, spawn, keyChest } = map;
-    if (!land.isFree(at.x, at.z, 0.6) || far(at, spawn) < DENS.start) return false;
+    const { land } = this.adventure, { map } = land, { wild, keyChest } = map;
+    if (!land.isFree(at.x, at.z, 0.6) || this.fromStart(at) < DENS.start) return false;
     if (wild) {
       const share = wild.hollow?.(at.x, at.z) ?? 0;
-      if (mistAt(map, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
-      if (wild.hollowAt && far(at, placesIn(wild.hollowAt).boss) < DENS.boss) return false;
+      // As if the mist never parted, so that nothing lives by the bridge or on the mountain.
+      if (mistAt({ size: map.size }, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
     }
+    if (map.boss && far(at, map.boss) < DENS.boss) return false;
     if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;
+    if (map.mantis && far(at, map.mantis) < map.mantis.radius + DENS.arena) return false;
     if (keyChest && far(at, keyChest) < DENS.chest) return false;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
     const cx = at.x >> 3, cz = at.z >> 3;
@@ -104,7 +132,7 @@ export class Dens {
       const reach = this.reach(middle), dart = () => ({ x: middle.x + (random() * 2 - 1) * reach, z: middle.z + (random() * 2 - 1) * reach });
       // The first one there has room for the widest kind, and is near the rim, so that one that shuns others leaves them the rest.
       for (let i = 0; i < 2 * TRIES && !spots.length; i++) { const at = dart(); if (far(at, middle) > reach * DENS.rim && fits(at, true) && roomAt(adventure.land, at.x, at.z) >= widest) spots.push({ ...at, inHollow: true }); }
-      for (let i = reach * reach * 4 * THICK; i > 0; i--) { const at = dart(); if (fits(at, true)) spots.push({ ...at, inHollow: true }); }
+      for (let i = (reach * 2 / DENS.inHollow) ** 2 * THICK; i > 0; i--) { const at = dart(); if (fits(at, true)) spots.push({ ...at, inHollow: true }); }
     }
     for (let i = 0; i < TRIES; i++) { const at = { x: random() * map.size, z: random() * map.size }; if (fits(at, false)) spots.push({ ...at, inHollow: false }); }
     const settle = (at: Spot & { inHollow: boolean }, kind: ImpKind) => { this.all.push({ ...at, kind, left: 0, due: 0, used: false }); };
@@ -118,13 +146,24 @@ export class Dens {
       if (at) { settle(at, kind); rest.delete(at); }
     }
     for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); }
+    if (map.mountain && adventure.gear) this.planUp();
   }
-  private habit(den: Pick<Den, 'kind' | 'inHollow'>): Habit { const own = kindOf(den); return (den.inHollow ? own.hollow : own.forest)!; }
+  /** The mountain's own kinds take turns, so that there are as many of each. */
+  private planUp() {
+    const { adventure } = this, { from, to, homes, apart } = MOUNTAIN, kinds = IMP_KIND_IDS.filter(kind => kindOf({ kind }).mountain), up: Spot[] = [], first = Math.floor(adventure.random() * kinds.length);
+    for (let i = 0; i < TRIES && up.length < homes; i++) {
+      const at = fromMountain(from.u + adventure.random() * (to.u - from.u), from.v + adventure.random() * (to.v - from.v));
+      if (up.some(o => far(o, at) < apart) || !this.isGoodUp(at)) continue;
+      this.all.push({ ...at, kind: kinds[(first + up.length) % kinds.length]!, inHollow: false, onMountain: true, left: 0, due: 0, used: false });
+      up.push(at);
+    }
+  }
+  private habit(den: Pick<Den, 'kind' | 'inHollow' | 'onMountain'>): Habit { const own = kindOf(den); return (den.onMountain ? own.mountain : den.inHollow ? own.hollow : own.forest)!; }
 
   /** Whether a kind could have a home here, next to those that are there already. */
   private suits(kind: ImpKind, at: Spot, inHollow: boolean): boolean {
     const { land } = this.adventure, { map } = land, own = kindOf({ kind }), habit = inHollow ? own.hollow : own.forest;
-    if (!habit || far(at, map.spawn) < habit.nearest || (own.room && roomAt(land, at.x, at.z) < own.room)) return false;
+    if (!habit || this.fromStart(at) < habit.nearest || (own.room && roomAt(land, at.x, at.z) < own.room)) return false;
     if (habit.glade && (map.wild?.woods(at.x, at.z) ?? 0) > MEADOW) return false;
     if (habit.shore && (map.wild?.shore(at.x, at.z) ?? Infinity) > DENS.shore) return false;
     return !this.all.some(d => (d.kind === kind && far(d, at) < (habit.alone ?? 0)) || (far(d, at) < DENS.shuns && (habit.shuns?.includes(d.kind) || this.habit(d).shuns?.includes(kind))));
@@ -138,10 +177,10 @@ export class Dens {
 
   /** How many live together there this time. With friends around it is the bigger of two rolls. */
   private size(den: Den): number {
-    const { players, land } = this.adventure, { group, few } = this.habit(den), sum = group.reduce((a, b) => a + b, 0);
+    const { players } = this.adventure, { group, few } = this.habit(den), sum = group.reduce((a, b) => a + b, 0);
     const roll = () => { let left = this.adventure.random() * sum; const i = group.findIndex(share => (left -= share) < 0); return i < 0 ? group.length : i + 1; };
     const many = players.size > 1 ? Math.max(roll(), roll()) : roll();
-    return far(den, land.map.spawn) < (few ?? 0) ? Math.min(2, many) : many;
+    return this.fromStart(den) < (few ?? 0) ? Math.min(2, many) : many;
   }
 
   /** One of its enemies was beaten. */
@@ -163,7 +202,7 @@ export class Dens {
     const { adventure } = this, { random } = { random: () => adventure.random() };
     let at: Spot | null = den.used ? null : den;
     for (let i = 0; i < 12; i++) {
-      if (at && this.isGood(at, den.inHollow) && this.isLonely(at)) break;
+      if (at && (den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) && this.isLonely(at)) break;
       const angle = random() * Math.PI * 2, r = random() * DENS.strays;
       at = i < 11 ? { x: den.x + Math.sin(angle) * r, z: den.z + Math.cos(angle) * r } : null;
     }
@@ -184,7 +223,7 @@ export class Dens {
     const { adventure } = this, { map } = adventure.land, found: Spot[] = [];
     for (let i = 0; i < TRIES && found.length < count; i++) {
       const at = { x: adventure.random() * map.size, z: adventure.random() * map.size };
-      if (far(at, map.spawn) < fromStart || found.some(f => far(f, at) < apart) || this.all.some(d => far(d, at) < fromDens)) continue;
+      if (this.fromStart(at) < fromStart || found.some(f => far(f, at) < apart) || this.all.some(d => far(d, at) < fromDens)) continue;
       if (this.isGood(at, false) && this.isLonely(at)) found.push(at);
     }
     return found;

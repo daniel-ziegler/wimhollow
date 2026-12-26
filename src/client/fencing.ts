@@ -1,6 +1,8 @@
 // The fence puzzles in this browser: each fence as you draw it, ahead of the server, or as someone else does.
 // The screen (ui/features/puzzle.ts) moves it, and the drawing (view/features/puzzle.ts) shows it.
-import { GARDENS, isFinished, lineBetween, nextCorners, pulledBack, raids, readFence, type Board, type Garden, type Raid } from '../rules/features/puzzle-board';
+import { hogWay, isFinished, lineBetween, nextCorners, pulledBack, raids, readFence, type Board, type Garden, type Raid, type Stride } from '../rules/features/puzzle-board';
+
+import { ALL_GARDENS } from '../rules/features/puzzle-places';
 
 export type Spot = [x: number, y: number];
 const far = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -16,10 +18,15 @@ function smooth(through: Spot[]): Spot[] {
   return [...out, through.at(-1)!];
 }
 const corner = (board: Board, c: number): Spot => [...board.at[c]!];
-const CURVES = new Map(GARDENS.map(({ board }) => [board, board.lines.map(l => smooth([corner(board, l.a), ...l.via.map(([x, y]): Spot => [x, y]), corner(board, l.b)]))]));
+const CURVES = new WeakMap<Board, Spot[][]>();
+function curvesOf(board: Board) {
+  let curves = CURVES.get(board);
+  if (!curves) CURVES.set(board, curves = board.lines.map(l => smooth([corner(board, l.a), ...l.via.map(([x, y]): Spot => [x, y]), corner(board, l.b)])));
+  return curves;
+}
 /** The furrow from one corner to a neighbor. */
 export function furrow(board: Board, from: number, to: number): Spot[] {
-  const i = lineBetween(board, from, to), curve = CURVES.get(board)![i]!;
+  const i = lineBetween(board, from, to), curve = curvesOf(board)[i]!;
   return board.lines[i]!.a === from ? curve : [...curve].reverse();
 }
 /** The point a share of the way along a curve. */
@@ -47,25 +54,38 @@ function nearest(curve: Spot[], p: Spot) {
 /** The unfinished end: on its way to a corner, or being pulled back toward the one before. */
 export interface Part { to: number; share: number; back: boolean; stuck: boolean }
 const GRAB = 74; // how near you must press, in the board's measure
+/** How far along a furrow the flag counts as at its corner, so that a hand can cut the corner, and from where letting go still takes it there. */
+const ARRIVES = 0.8, LANDS = 0.4;
+/** How far the flag stands above the ground on the start post, in tiles. */
+const ON_POST = 0.3;
 const PULL_MS = 900, HELD_MS = 2500;
 
 /** How long mice wait before they run, take for half a bed, and eat. */
 export const MICE_MS = { wait: 350, hop: 260, eat: 1100 };
 /** From the moment the last seed is gone, the fence is pulled back. */
 const eatenAfter = (found: readonly Raid[]) => MICE_MS.wait + Math.max(...found.map(r => r.way.length)) * 2 * MICE_MS.hop + 700;
+/** How long the thistlehog takes for half a bed, and stands at the fence that keeps it from its little one. */
+export const HOG_MS = { wait: 350, hop: 330, stands: 1500 };
+const stoodAfter = (free: number) => HOG_MS.wait + (free * 2 + 1) * HOG_MS.hop + HOG_MS.stands;
+/** How long the thistlehogs take to meet once the garden is solved, and to be happy about it. */
+export const meetsAfter = (board: Board, fence: readonly number[]) => { const hogs = hogWay(board, fence); return hogs ? 500 + hogs.way.length * 2 * HOG_MS.hop + 1300 : 0; };
+/** When the fence is pulled back. */
+const backAfter = ({ raids, hog }: { raids: Raid[]; hog: { free: number } | null }) => Math.max(raids.length ? eatenAfter(raids) : 0, hog ? stoodAfter(hog.free) : 0);
 
 export class Fencing {
-  private readonly board: Board;
-  constructor(readonly garden: Garden) { this.board = garden.board; this.fence = [garden.board.start]; }
+  /** Not kept, because a page for trying other boards changes it. */
+  private get board(): Board { return this.garden.board; }
+  constructor(readonly garden: Garden) { this.fence = [garden.board.start]; }
   fence: number[];
   part: Part | null = null;
   solved = false;
-  /** Whether the gardens before it are solved, so that the flag is here. */
+  /** Whether the gardens before it are solved, so that the flag is here. One that stands alone is open wherever it exists. */
   open = false;
-  /** pulled: whether the fence went back already. The mice may still be on their way home. */
-  raid: { began: number; raids: Raid[]; pulled: boolean } | null = null;
+  /** What a finished fence that doesn't hold leads to. hog: the way that the fence stops the thistlehog on, if it does. pulled: whether the fence went back already. The mice may still be on their way home. */
+  raid: { began: number; raids: Raid[]; hog: { way: Stride[]; free: number } | null; pulled: boolean } | null = null;
   private drag: { was: string; at: Spot; moved: boolean } | null = null;
   private saved = '';
+  private savedOn: Board | null = null;
   private heldUntil = 0;
 
   get drawing() { return this.drag !== null; }
@@ -75,6 +95,7 @@ export class Fencing {
   /** What the world says. */
   sync(state: { fence?: unknown; solved?: unknown } | undefined) {
     const text = String(state?.fence ?? ''), solved = state?.solved === true;
+    if (this.savedOn !== this.board) { this.forget(); this.savedOn = this.board; }
     if (text === this.saved && solved === this.solved) return;
     this.saved = text; this.solved = solved;
     if (solved) this.drag = null;
@@ -85,40 +106,54 @@ export class Fencing {
     this.put(fence);
   }
   private put(fence: number[]) { this.fence = fence; this.part = null; if (!this.raid?.pulled) this.raid = null; }
-  /** Call for every picture. It pulls a wrong fence back by one stretch, once the mice have eaten. */
+  /** Call for every picture. It pulls a wrong fence back by one stretch, once the mice have eaten and the thistlehog has stood at it. */
   tick(now: number) {
     const { raid } = this;
     if (!raid || raid.pulled || this.drag) return;
-    const t = (now - raid.began - eatenAfter(raid.raids)) / PULL_MS;
+    const t = (now - raid.began - backAfter(raid)) / PULL_MS;
     if (t >= 1) this.pullBack();
     else if (t > 0) this.part = { to: this.fence.at(-2)!, share: t * t * (3 - 2 * t), back: true, stuck: false };
   }
   private pullBack() { this.raid!.pulled = true; this.fence = pulledBack(this.fence); this.part = null; }
   /** What someone else is drawing. */
   watch(fence: number[], by: number) { this.heldUntil = by ? performance.now() + HELD_MS : 0; if (!this.drag) this.put(fence); }
-  startRaid(fence: number[]) { if (!this.drag) { this.fence = fence; this.part = null; this.heldUntil = 0; this.raid = { began: performance.now(), raids: raids(this.board, fence), pulled: false }; } }
+  startRaid(fence: number[]) { if (!this.drag) { this.fence = fence; this.part = null; this.heldUntil = 0; const hog = hogWay(this.board, fence); this.raid = { began: performance.now(), raids: raids(this.board, fence), hog: hog && hog.free < hog.way.length ? hog : null, pulled: false }; } }
   forget() { this.drag = null; this.part = null; this.raid = null; this.saved = ''; this.solved = false; this.heldUntil = 0; this.fence = [this.board.start]; }
 
   // ---- your hand ----
-  /** Takes hold of the end, of a corner to cut back to, or of the next corner. Returns false if nothing is there. */
-  grab(p: Spot): boolean {
-    if (this.solved || !this.open || this.drag) return false;
+  /** Where the flag stands, and how high. null while there is none, as on a finished fence. */
+  get flag(): { at: Spot; lift: number } | null {
+    const { fence, part, board } = this, tip = fence.at(-1)!;
+    if (!this.open || this.solved || (tip === board.end && !part)) return null;
+    return { at: part ? along(furrow(board, tip, part.to), part.share) : corner(board, tip), lift: fence.length === 1 && !part ? ON_POST : 0 };
+  }
+  /** What a press here would take hold of: the flag where it stands, or a corner of the fence or next to it. `flagOff`: how far the press is from any part of the flag, and `reach`: how far that may be. */
+  under(p: Spot, flagOff: number, reach: number): { flag: true } | { flag: false; corner: number } | null {
+    if (this.solved || !this.open || this.drag) return null;
+    const flag = this.flag, tip = this.fence.at(-1)!, onFlag = flag && (flagOff < reach || far(flag.at, p) < GRAB);
     // While the fence goes back by itself, you can take the flag wherever it is.
+    if (this.part?.back && this.raid && !this.raid.pulled) return onFlag ? { flag: true } : null;
+    const near = [...this.fence, ...nextCorners(this.board, this.fence)].map(c => ({ c, off: far(corner(this.board, c), p) })).filter(o => o.off < GRAB && !(flag && o.c === tip)).sort((a, b) => a.off - b.off)[0];
+    // Between the two it is the flag, so that a near miss doesn't cut the fence.
+    if (onFlag && (!near || near.off > Math.min(flagOff, far(flag.at, p)) * 0.7)) return { flag: true };
+    return near ? { flag: false, corner: near.c } : null;
+  }
+  /** Takes hold of what `under` found, and returns where that stands on the board. The hand's moves are measured from there. */
+  grab(found: NonNullable<ReturnType<Fencing['under']>>): Spot {
+    const { board } = this, was = this.fence.join(), at = found.flag ? this.flag!.at : corner(board, found.corner);
     if (this.part?.back && this.raid && !this.raid.pulled) {
-      if (far(along(furrow(this.board, this.fence.at(-1)!, this.part.to), this.part.share), p) > GRAB) return false;
       this.pullBack();
-      this.drag = { was: this.fence.join(), at: p, moved: false };
-      return true;
+      this.drag = { was: this.fence.join(), at, moved: false };
+      return at;
     }
-    const closest = (corners: number[]) => corners.map(c => ({ c, off: far(corner(this.board, c), p) })).filter(o => o.off < GRAB).sort((a, b) => a.off - b.off)[0];
-    const on = closest(this.fence), next = closest(nextCorners(this.board, this.fence)), was = this.fence.join();
-    if (!on && !next) return false;
     if (!this.raid?.pulled) this.raid = null;
     this.part = null;
-    this.drag = { was, at: p, moved: false };
-    if (next && (!on || next.off < on.off)) this.fence = [...this.fence, next.c];
-    else if (on!.c !== this.fence.at(-1)) this.fence = this.fence.slice(0, this.fence.indexOf(on!.c) + 1);
-    return true;
+    this.drag = { was, at, moved: false };
+    if (!found.flag) {
+      const i = this.fence.indexOf(found.corner);
+      this.fence = i < 0 ? [...this.fence, found.corner] : this.fence.slice(0, i + 1);
+    }
+    return at;
   }
   move(p: Spot) {
     const { drag } = this;
@@ -133,7 +168,7 @@ export class Fencing {
   drop(): boolean {
     const { drag, part } = this;
     if (!drag) return false;
-    if (part && !part.back && !part.stuck && part.share > 0.5) this.fence = [...this.fence, part.to];
+    if (part && !part.back && !part.stuck && part.share > LANDS) this.fence = [...this.fence, part.to];
     this.part = null; this.drag = null;
     return this.fence.join() !== drag.was || isFinished(this.board, this.fence);
   }
@@ -154,11 +189,11 @@ export class Fencing {
         if (share > 0.55) { this.fence = this.fence.slice(0, -1); continue; }
         this.part = { to, share, back: true, stuck: false };
       } else if (!legal.includes(to)) this.part = { to, share: Math.min(share, 0.8), back: false, stuck: true }; // it would touch itself
-      else if (share > 0.9) { this.fence = [...this.fence, to]; continue; }
+      else if (share > ARRIVES) { this.fence = [...this.fence, to]; continue; }
       else this.part = { to, share, back: false, stuck: false };
       return;
     }
   }
 }
-/** One for each garden, in the order they are solved. */
-export const FENCINGS = GARDENS.map(garden => new Fencing(garden));
+/** One for each garden, in the order they are solved, and then those that stand alone and that only some worlds have. */
+export const FENCINGS = ALL_GARDENS.map(garden => new Fencing(garden));

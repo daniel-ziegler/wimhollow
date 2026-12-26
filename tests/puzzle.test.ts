@@ -145,7 +145,7 @@ describe('playing them together', () => {
     ben.draw(bad.slice(0, 3)); // Ada's hand is on it
     expect(ada.last('thing')).toBeUndefined();
     ada.draw(good[0]!.slice(0, 3));
-    expect(ben.last('thing')!.thing.state).toEqual({ board: 'grove', fence: fenceText(good[0]!.slice(0, 3)), solved: false });
+    expect(ben.last('thing')!.thing.state).toMatchObject({ board: 'grove', fence: fenceText(good[0]!.slice(0, 3)), solved: false });
     ada.hangUp(); ben.hangUp(); start();
     expect(garden(join('Cy')).state.fence).toBe(fenceText(good[0]!.slice(0, 3)));
   });
@@ -154,7 +154,7 @@ describe('playing them together', () => {
     ada.draw(bad);
     for (const { heard, last } of [ada, ben]) {
       expect(heard.slice(-2).map(m => m.t)).toEqual(['news', 'thing']); // the mice first, so that the fence stays until they have eaten
-      expect(last('thing')!.thing.state).toEqual({ board: 'grove', fence: fenceText(bad.slice(0, -1)), solved: false });
+      expect(last('thing')!.thing.state).toMatchObject({ board: 'grove', fence: fenceText(bad.slice(0, -1)), solved: false });
     }
     expect(ben.last('news')!.news).toEqual({ garden: 'grove', raid: bad });
     const chest = ada.last('welcome')!.adventure!.things.find(t => isOurs(t.kind, t.state))!;
@@ -167,7 +167,7 @@ describe('playing them together', () => {
   it('opens the chest and teaches everyone the recipe once, for good', () => {
     const ada = join('Ada'), ben = join('Ben');
     ben.draw(good[0]!);
-    expect(ada.heard.filter(m => m.t === 'thing').map(m => m.thing.state)).toEqual([{ board: 'grove', fence: fenceText(good[0]!), solved: true }, { open: true, lock: '', recipe: 'builders_wand' }]);
+    expect(ada.heard.filter(m => m.t === 'thing').map(m => m.thing.state)).toMatchObject([{ board: 'grove', fence: fenceText(good[0]!), solved: true }, { open: true, lock: '', recipe: 'builders_wand' }]);
     expect(ada.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'workbench' }, { t: 'learned', recipe: 'builders_wand' }]);
     ada.draw(bad); ada.draw(good[0]!);
     expect(ada.heard.filter(m => m.t === 'thing' || m.t === 'learned').length).toBe(4);

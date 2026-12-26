@@ -1,0 +1,21 @@
+// The painted pictures that the world is drawn with: rocks, the path, the ruin, the waterfall.
+import * as THREE from 'three';
+
+const all: Record<string, string> = import.meta.glob(['./**/*.{webp,png}', '!./mountain/**'], { eager: true, import: 'default' });
+/** Asks for them before anything needs them, so that they arrive while the page is busy with the rest. A page made for trying has them in it. */
+export function fetchPictures() { if (!__TRY__) for (const url of Object.values(all)) new Image().src = url; }
+
+const mountain: Record<string, string> = import.meta.glob('./mountain/pictures/*.webp', { eager: true, import: 'default' });
+let asked = false;
+/** The same for the mountain's, which are four times as much as all others together. For someone who is on the way there. What is close to the picture loads itself, before these. */
+export function fetchMountain() {
+  if (asked || __TRY__) return;
+  asked = true;
+  for (const url of Object.values(mountain)) { const image = new Image(); image.fetchPriority = 'low'; image.src = url; }
+}
+
+let loading = false;
+THREE.DefaultLoadingManager.onStart = () => { loading = true; };
+THREE.DefaultLoadingManager.onLoad = () => { loading = false; };
+/** Whether some that the world asked for aren't here yet. One that can't be loaded doesn't count. */
+export const awaitingPictures = () => loading;

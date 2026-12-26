@@ -3,7 +3,7 @@
 // The last three are what grows around a plant's foot. There, green is where bare soil goes instead of grass.
 import { seeded } from '../../../rules/map';
 
-export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'platter', 'foot', 'widefoot', 'mound'] as const;
+export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'platter', 'rose', 'foot', 'widefoot', 'mound'] as const;
 export type Stamp = (typeof STAMPS)[number];
 export const ACROSS = 4, DOWN = 5; // stamps along the sheet's sides
 const CELL = 512, S = 512; // each is drawn on a 512 grid
@@ -211,10 +211,15 @@ export function drawStamps(): HTMLCanvasElement {
       }
     },
     dots() { for (let i = 0; i < 26; i++) { const a = between(0, 6.28), d = Math.sqrt(random()) * 200; grouped(6, 0.95, () => flower(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, between(20, 32), 5, 0.9)); } },
+    // It dips toward the middle, and every part between two veins is a shallow fold. All of it is faint, and the same from every side, because each pad is turned its own way.
     pad() {
-      pen(9, 1); fill(1); g.beginPath(); g.moveTo(256, 256); g.arc(256, 256, 228, 0.3, 6); g.closePath(); outline(0); g.fill();
-      g.strokeStyle = 'rgb(105,0,0)'; g.lineWidth = 7;
-      for (let i = 0; i < 9; i++) { const a = 0.6 + i * 0.64; g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + Math.cos(a) * 215, 256 + Math.sin(a) * 215); g.stroke(); }
+      const veins = 9, from = 0.3, to = 6, part = (to - from) / veins, dip = g.createRadialGradient(256, 256, 0, 256, 256, 228);
+      const wedge = (a: number, b: number) => { g.beginPath(); g.moveTo(256, 256); g.arc(256, 256, 224, a, b); g.closePath(); g.fill(); };
+      pen(7, 1); g.beginPath(); g.moveTo(256, 256); g.arc(256, 256, 228, from, to); g.closePath(); outline(0);
+      g.fillStyle = shades(dip, 0, [0, 0.74], [0.3, 0.86], [0.7, 0.99], [0.92, 1.07], [1, 1.14]); g.fill();
+      for (let i = 0; i < veins; i++) for (const k of [0.5, 0.34, 0.18]) { const a = from + i * part; g.fillStyle = 'rgba(84,0,0,.11)'; wedge(a, a + part * k); g.fillStyle = 'rgba(160,0,0,.1)'; wedge(a + part * (1 - k), a + part); }
+      g.strokeStyle = 'rgba(92,0,0,.6)'; g.lineWidth = 4; g.lineCap = 'round';
+      for (let i = 1; i < veins; i++) { const a = from + i * part; g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200); g.stroke(); }
     },
     lily() {
       grouped(9, 0.9, () => {
@@ -222,20 +227,37 @@ export function drawStamps(): HTMLCanvasElement {
       });
       fill(1.15, 0.5); dot(256, 345, 34, 26); g.fill();
     },
-    /** One broad, pointed leaf with veins, growing down from the middle of the top. The Hollow's trees are made of these. */
+    /** One broad, pointed leaf, growing down from the middle of the top. The Hollow's trees are made of these. */
     platter() {
       const long = 484, wide = 330, shape = () => {
         g.beginPath(); g.moveTo(0, 0);
         for (const [a, b, c, d, e, f] of [[0.08, -0.4, 0.3, -0.56, 0.5, -0.48], [0.72, -0.4, 0.82, -0.14, 1, 0], [0.82, 0.14, 0.72, 0.4, 0.5, 0.48], [0.3, 0.56, 0.08, 0.4, 0, 0]] as const) g.bezierCurveTo(a * long, b * wide, c * long, d * wide, e * long, f * wide);
       };
-      g.translate(256, 14); g.rotate(Math.PI / 2); pen(5.5, 0.95);
-      fill(1); shape(); outline(0); g.fill();
-      g.save(); shape(); g.clip(); fill(0.8); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(long * 0.5, wide * 0.07, long, 0); g.lineTo(long, wide); g.lineTo(0, wide); g.fill();
-      g.strokeStyle = `rgb(120,0,${0.95 * 255})`; g.lineCap = 'round'; g.lineWidth = 4 * LINES;
-      const vein = (a: number, b: number, c: number, d: number) => { g.beginPath(); g.moveTo(a * long, b * wide); g.lineTo(c * long, d * wide); g.stroke(); };
-      vein(0.06, 0, 0.86, 0);
-      for (let i = 1; i <= 6; i++) { const t = (i / 7) * 0.72 + 0.04; for (const side of [-1, 1]) vein(t, 0, t + 0.17, side * 0.33 * Math.sin(Math.PI * (t * 0.9 + 0.12))); }
-      g.restore();
+      g.translate(256, 14); g.rotate(Math.PI / 2);
+      // Soft light instead of veins: dark where it leaves the middle, one shaded half, and folds so faint that they only show as light and dark.
+      g.strokeStyle = `rgb(112,0,${0.8 * 255})`; g.lineWidth = 4.2; g.lineJoin = 'round'; shape(); g.stroke();
+      const up = g.createLinearGradient(0, 0, long, 0);
+      g.fillStyle = shades(up, 0, [0, 0.46], [0.3, 0.74], [0.6, 1.04], [0.88, 1.28], [1, 1.36]); shape(); g.fill();
+      g.save(); shape(); g.clip();
+      const across = g.createLinearGradient(0, -wide * 0.5, 0, wide * 0.5);
+      for (const [at, c] of [[0, 'rgba(56,0,0,.34)'], [0.2, 'rgba(70,0,0,.04)'], [0.4, 'rgba(160,0,0,.16)'], [0.5, 'rgba(110,0,0,.05)'], [0.56, 'rgba(52,0,0,.4)'], [0.78, 'rgba(60,0,0,.2)'], [1, 'rgba(46,0,0,.46)']] as const) across.addColorStop(at, c);
+      g.fillStyle = across; g.fillRect(0, -wide, long, wide * 2);
+      g.filter = 'blur(20px)';
+      for (const t of [0.16, 0.36, 0.56]) for (const side of [-1, 1]) for (const [slip, c] of [[0, 'rgba(48,0,0,.2)'], [0.1, 'rgba(176,0,0,.14)']] as const) {
+        const w = 0.44; g.strokeStyle = c; g.lineWidth = 34; g.lineCap = 'round'; g.beginPath(); g.moveTo((t + slip) * long, side * 20); g.quadraticCurveTo((t + slip + 0.06) * long, side * w * wide * 0.5, (t + slip + 0.2) * long, side * w * wide); g.stroke(); }
+      g.filter = 'none'; g.restore();
+    },
+    /** An open wild rose of five notched petals. What is drawn on top makes its middle. */
+    rose() {
+      grouped(8, 0.8, () => {
+        for (let i = 0; i < 5; i++) {
+          const turn = i * 1.2566 - 1.57 + (i % 2) * 0.09, light = Math.cos(turn) * -0.5 + Math.sin(turn) * -0.6 > 0 ? 1.1 : 0.9, wide = 1 - (i % 3) * 0.06;
+          g.save(); g.translate(256, 256); g.rotate(turn); g.scale(1, wide);
+          g.fillStyle = shades(g.createLinearGradient(20, 0, 226, 0), 1, [0, light * 0.8], [0.55, light], [1, light * 1.07]);
+          g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(70, -130, 190, -150, 226, -62); g.quadraticCurveTo(228, -14, 200, 0); g.quadraticCurveTo(228, 14, 226, 62); g.bezierCurveTo(190, 150, 70, 130, 0, 0); g.fill();
+          g.restore();
+        }
+      });
     },
     foot() { foot(24, 40); },
     widefoot() { foot(40, 25); },

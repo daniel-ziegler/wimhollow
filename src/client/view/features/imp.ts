@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import { IMP, windOf } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
 import { ball, even, eye, onEgg, petal, piece, softBrow, spot } from '../face';
-import { dark, inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { dark } from '../ink';
+import { flashOf, litPart } from './lit';
 import { COLORS, INK } from '../palette';
 import { bare, join } from '../shapes';
+import { clamp, out3, smooth } from '../../../rules/numbers';
 
 const { plums, violets, pinks, woods } = COLORS;
 const TUFT = [violets[2], pinks[0], pinks[2], 0xf58fbd, 0xffc4dc];
@@ -65,25 +67,22 @@ function shapes() {
 }
 let made: ReturnType<typeof shapes> | null = null;
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3;
 
 // Marked like people, so that nobody's see-through version shows on top of an imp.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 export class ImpFigure {
   readonly group = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly hair = new THREE.Group();
   /** Drawn over the imp when it is hit, and while it is about to jump. */
-  private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  private readonly flash = flashOf();
   private readonly calm; private readonly angry; private readonly ouch; private readonly feet; private readonly arms;
   private stride = 0;
 
   constructor() {
     const s = made ??= shapes();
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => {
-      const whole = new THREE.Group();
-      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [this.flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+      const whole = litPart(shape, this.flash);
       to.add(whole);
       return whole;
     };
@@ -97,6 +96,7 @@ export class ImpFigure {
     this.body.rotation.order = 'YXZ';
     this.group.scale.setScalar(UNIT);
   }
+  get bare() { return [this.calm, this.angry, this.ouch]; }
   dispose() { this.flash.dispose(); }
 
   /** The poses follow the prototype, state by state. Heights are in the model's units. */
@@ -141,7 +141,7 @@ export class ImpFigure {
     const w = Math.sin(this.stride) * walk, air = y > 1 ? y * 0.8 : 0, under = state === 'sprout' ? y : 0;
     this.feet[0]!.position.set(4.4, Math.max(0, w) * 3 + air + under, w * 5); this.feet[1]!.position.set(-4.4, Math.max(0, -w) * 3 + air + under, -w * 5);
     // Also when it is too mad to stop, or those hits would seem to do nothing.
-    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25;
+    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!imp.wince;
     const angry = !sore && (state === 'wind' || state === 'pounce');
     this.ouch.visible = sore; this.angry.visible = angry; this.calm.visible = !sore && !angry;
     const blink = 1.6 - sinceHit * 11;

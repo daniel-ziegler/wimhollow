@@ -1,12 +1,16 @@
 // The picture of the whole land for the map: flat colors, drawn once. Only the parts that you have seen are copied to the picture that shows.
-import { middleOfSquare, SQUARE } from '../../../rules/features/map';
+import { middleOfSquare, PAST, SQUARE } from '../../../rules/features/map';
 import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
 import { MIST } from '../../../rules/features/mist';
+import { isBeyond, onMountain, roomIn } from '../../../rules/mountain';
+import { MOUNTAIN_PATH } from '../../../rules/mountain-path';
+import { highIn, snowIn } from '../../view/mountain/ground';
 
 /** Points for each tile. */
 export const FINE = 3;
 const COLORS = {
   grass: '#4c9854', hollow: '#7656a6', path: '#debc8a', shore: '#e2f6e8', water: '#3e9c9c', mist: '#b4c6de',
+  cloud: '#dfe6f0', cliff: '#7f8bab', meadow: '#5cab74', snow: '#ffffff',
   oak: ['#22624c', '#3a8152'], hollowtree: ['#70307c', '#b566ae'], mushroom: ['#5a58bd', '#8b78d8'],
 } as const;
 /** What stands out from above. Bushes, rocks and the like are too small to see. Each has the size of its top, in tiles. */
@@ -27,9 +31,24 @@ function spots(pen: CanvasRenderingContext2D, color: string, all: readonly (read
   pen.fill();
 }
 
-function paint(map: WorldMap): HTMLCanvasElement {
-  const { size, wild } = map, picture = canvas(size * FINE), pen = picture.getContext('2d')!;
+/** Snow, meadows, cliffs and the clouds below, from what the mountain's ground is like. */
+function paintMountain(pen: CanvasRenderingContext2D) {
+  const fine = 0.5;
+  for (let z = -PAST; z < 40; z += fine) for (let x = -PAST; x < 40; x += fine) {
+    if (!isBeyond(x, z)) continue;
+    const { u, v } = onMountain(x, z), high = highIn(u, v);
+    pen.fillStyle = COLORS[high < -1.5 || Math.abs(u) > 29 ? 'cloud' : roomIn(u, v) <= 0 ? 'cliff' : snowIn(u, v) ? 'snow' : 'meadow'];
+    pen.fillRect(x, z, fine * 1.5, fine * 1.5);
+  }
+}
+
+/** On land with the mountain the picture begins this many tiles before the land. */
+const before = (map: WorldMap) => (map.mountain ? PAST : 0);
+
+function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
+  const { size, wild } = map, picture = canvas((size + before(map)) * FINE), pen = picture.getContext('2d')!;
   pen.scale(FINE, FINE);
+  pen.translate(before(map), before(map));
   pen.fillStyle = COLORS.grass;
   pen.fillRect(0, 0, size, size);
   if (wild?.hollow) {
@@ -39,22 +58,26 @@ function paint(map: WorldMap): HTMLCanvasElement {
   }
   const tiles = (wanted: readonly Tile[], radius: number) => map.tiles.flatMap((tile, i) => (wanted.includes(tile) ? [[i % size + 0.5, Math.floor(i / size) + 0.5, radius] as const] : []));
   spots(pen, COLORS.path, tiles(['path', 'bridge'], 0.95));
+  if (pathed) spots(pen, COLORS.path, MOUNTAIN_PATH.map(([x, z]) => [x, z, 1.15]));
   spots(pen, COLORS.shore, tiles(['water'], 1.3));
   spots(pen, COLORS.water, tiles(['water'], 0.8));
   // The light comes from the left of the screen, which is this way on the land.
   for (const layer of [0, 1] as const) for (const [kind, top] of Object.entries(TOPS))
     spots(pen, top.colors[layer], map.scenery.filter(s => s.kind === kind).map(s => [s.x - layer * 0.35, s.z + layer * 0.1, top.wide * s.size * (layer ? 0.62 : 1)]));
   if (wild) { pen.strokeStyle = COLORS.mist; pen.lineWidth = MIST.begins; pen.strokeRect(0, 0, size, size); }
+  if (map.mountain) paintMountain(pen);
   return picture;
 }
 
 /** The land as far as you have seen it. The rest is clear. */
 export class MapPicture {
   readonly shown: HTMLCanvasElement;
+  /** In tiles: where it begins, along both sides. */
+  readonly start: number;
   private readonly whole: HTMLCanvasElement;
 
-  constructor(readonly map: WorldMap) {
-    this.whole = paint(map);
+  constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed = false) {
+    this.whole = paint(map, pathed); this.start = -before(map);
     this.shown = canvas(this.whole.width);
   }
 
@@ -65,7 +88,7 @@ export class MapPicture {
     pen.save();
     pen.beginPath();
     for (const square of squares) {
-      const { x, z } = middleOfSquare(square), radius = SQUARE * 0.78 * FINE;
+      const at = middleOfSquare(square), x = at.x - this.start, z = at.z - this.start, radius = SQUARE * 0.78 * FINE;
       pen.moveTo(x * FINE + radius, z * FINE);
       pen.arc(x * FINE, z * FINE, radius, 0, 7);
     }

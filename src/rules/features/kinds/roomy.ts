@@ -3,6 +3,7 @@
 import { STEP_MS, WALK_SPEED } from '../../config';
 import type { Land } from '../../land';
 import { tileAt, type SceneryKind } from '../../map';
+import { hasRoom, roomAt as roomUpThere } from '../../mountain';
 import { OBJECTS } from '../../objects';
 import { nearestOn, thingInfo, solidRadius, type Thing } from '../../things';
 
@@ -22,7 +23,8 @@ function* standingNear(land: Land, x: number, z: number, far: number): Generator
   const cx = Math.floor(x), cz = Math.floor(z);
   for (let tz = cz - far; tz <= cz + far; tz++) for (let tx = cx - far; tx <= cx + far; tx++) {
     const tile = tileAt(land.map, tx + 0.5, tz + 0.5);
-    if (tile === undefined || tile === 'water') { yield { x: Math.max(tx, Math.min(tx + 1, x)), z: Math.max(tz, Math.min(tz + 1, z)), radius: 0 }; continue; }
+    // The mountain has no tiles. roomAt() asks how much room there is.
+    if (tile === 'water' || (tile === undefined && !land.beyond(tx + 0.5, tz + 0.5))) { yield { x: Math.max(tx, Math.min(tx + 1, x)), z: Math.max(tz, Math.min(tz + 1, z)), radius: 0 }; continue; }
     for (const s of land.standing(tx, tz)) yield { x: s.x, z: s.z, radius: Math.max(s.radius, DRAWN[s.kind] * s.size) };
     const object = land.objectAt(tx, tz);
     if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
@@ -34,7 +36,7 @@ function* standingNear(land: Land, x: number, z: number, far: number): Generator
 }
 /** How far it is from a spot to the edge of the nearest thing, looking no further than about 1.5 tiles. Below 0 inside one. */
 export function roomAt(land: Land, x: number, z: number): number {
-  let room = 1.5;
+  let room = !land.beyond(x, z) || hasRoom(x, z, 1.5) ? 1.5 : roomUpThere(x, z);
   for (const s of standingNear(land, x, z, 3)) room = Math.min(room, Math.hypot(s.x - x, s.z - z) - s.radius);
   return room;
 }

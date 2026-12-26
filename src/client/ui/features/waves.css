@@ -5,7 +5,7 @@
 .waves-base i { display: block; height: 100%; border-radius: inherit; background: #ffdf86; transition: width .2s; }
 .waves-base.low i { background: #f0634a; }
 /* Both at once: the raid goes under the Wartlock's health. */
-#hud:has(#toad-bar:not([hidden])) #waves { margin-top: 3.9rem; }
+#hud:has(:is(#toad-bar, #boss-bar):not([hidden])) #waves { margin-top: 3.9rem; }
 /* Room for the banner above short messages. */
 #hud:has(#waves:not([hidden])) #notice { top: max(6.4rem, calc(env(safe-area-inset-top) + 6rem)); }
 /* Below the hearts. */

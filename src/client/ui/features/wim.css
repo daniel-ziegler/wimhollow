@@ -1,0 +1,11 @@
+/* What Wim says, in a bubble over it with a tip that points down. Pinned to the world like the buttons over things. */
+#wim-says { position: absolute; z-index: 1; left: 0; top: 0; width: max-content; max-width: min(19rem, calc(100vw - 1.6rem)); min-height: 0; margin: 0; padding: .75rem 1rem; border: 2.5px solid #5f9fd8; border-radius: 1.3rem; background: #f4fbff; color: #1d2a48; font-size: .98rem; font-weight: 600; line-height: 1.35; text-align: left; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .28); pointer-events: auto; animation: over-in .16s; }
+#wim-says::after { content: ''; position: absolute; left: clamp(1.4rem, calc(50% + var(--tip, 0px)), calc(100% - 1.4rem)); bottom: -.62rem; width: .95rem; height: .95rem; border: solid #5f9fd8; border-width: 0 2.5px 2.5px 0; background: inherit; transform: translateX(-50%) rotate(45deg); }
+#wim-says p { margin: 0; }
+#wim-says ul { display: grid; gap: .4rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+#wim-says li { display: flex; align-items: center; gap: .6rem; font-size: .84rem; font-weight: 500; line-height: 1.25; }
+#wim-says li img, #wim-says li .no-picture { flex: none; width: 2.1rem; height: 2.1rem; object-fit: contain; }
+#wim-says li b { display: block; font-size: .92rem; }
+#wim-says li i { font-style: normal; color: #2f78b8; }
+body.reading #wim-says, body.at-garden #wim-says { display: none; }
+@media (max-height: 460px) { #wim-says { font-size: .88rem; padding: .5rem .8rem; } #wim-says ul { grid-template-columns: 1fr 1fr; } #wim-says:has(ul) { max-width: min(30rem, 80vw); } }

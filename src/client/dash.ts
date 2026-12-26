@@ -14,12 +14,15 @@ export class Dash {
   private next = 0;
   private way: Move = { dx: 0, dz: 1 };
 
+  /** What the board makes of the boots, in worlds with gear, from the server. */
+  given: Dashing | null = null;
+
   constructor(private readonly game: Pick<Game, 'worn'>) {}
 
   /** What your boots let you do, or null without any. */
-  get boots(): Dashing | null { const { boots } = this.game.worn; return boots ? itemInfo(boots).dash ?? null : null; }
+  get boots(): Dashing | null { const { boots } = this.game.worn; return boots ? this.given ?? itemInfo(boots).dash ?? null : null; }
   get active() { return this.next > 0; }
-  welcome() { this.charge = Infinity; this.next = 0; this.wish = -1e9; }
+  welcome() { this.charge = Infinity; this.given = null; this.next = 0; this.wish = -1e9; }
   want(now: number) { this.wish = now; }
   frame(elapsedMs: number) { const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
 
