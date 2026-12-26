@@ -14,6 +14,7 @@ import { fromPath } from './earth';
 import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
 import { HollowThings } from './hollow-things';
+import { layOut, type Plot } from './plot';
 import { Ripples } from './ripples';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
@@ -162,6 +163,23 @@ export class ForestView implements LandView {
 
   /** For ground that isn't flat. */
   get groundPaint(): THREE.Material { return this.paint.ground; }
+  get treePaint(): THREE.Material { return this.paint.trees; }
+
+  /** The ground of a fence garden, in the paint of this land. */
+  plot(plot: Plot) {
+    const { picture, box, wide, grass, corner, count } = layOut(plot), paint = this.paint.plot(picture, box), group = new THREE.Group(), blades = new THREE.InstancedBufferGeometry();
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), paint.ground);
+    ground.position.set(plot.x, 0.012, plot.z);
+    blades.index = this.card.index; blades.setAttribute('position', this.card.getAttribute('position'));
+    blades.setAttribute('aPlant', new THREE.InstancedBufferAttribute(grass, NUMBERS));
+    blades.instanceCount = count; blades.boundingSphere = new THREE.Sphere(new THREE.Vector3(CHUNK / 2, 0.3, CHUNK / 2), CHUNK * 0.71 + 0.5);
+    const plants = new THREE.Mesh(blades, paint.plants);
+    plants.position.copy(corner);
+    // Before whatever stands on it, so that shadows fall on both.
+    ground.renderOrder = plants.renderOrder = -1;
+    group.add(ground, plants);
+    return { group, dispose: () => { ground.geometry.dispose(); this.release(blades); picture.dispose(); paint.ground.dispose(); paint.plants.dispose(); } };
+  }
 
   // ---- changes ----
   reset(land: Land) { this.land = land; this.falling.clear(); this.forget(); }

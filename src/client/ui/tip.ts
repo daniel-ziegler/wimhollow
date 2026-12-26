@@ -13,6 +13,9 @@ export function tipText(item: ItemId): string {
   return `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${kind || wait ? `<p class="kind"><span>${kind ?? ''}</span>${wait ? `<b>Every ${wait}</b>` : ''}</p>` : ''}${does.map(line => `<p>${line}</p>`).join('')}</div>`;
 }
 
+/** Tooltips for what isn't an item, by the word in its data-tip. */
+export const MORE_TIPS = new Map<string, () => string>();
+
 const GAP = 12;
 export class Tip {
   private readonly card = document.createElement('div');
@@ -36,9 +39,9 @@ export class Tip {
     const item = (on as HTMLElement | null)?.dataset.tip;
     if (on === this.on) return;
     this.on = on;
-    this.card.hidden = !on || !isItemId(item) || !TIPS[item];
+    this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || (isItemId(item) && TIPS[item]));
     if (this.card.hidden || !on) return;
-    this.card.innerHTML = tipText(item as ItemId);
+    this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? tipText(item as ItemId);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it, or where it is narrow above it, so that a finger doesn't cover it.
     const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && (right || left);
