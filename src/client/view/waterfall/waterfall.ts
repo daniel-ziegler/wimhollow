@@ -14,7 +14,7 @@ import { FRAMES, REACH } from './picture';
 import spring from './spring.webp';
 import springDepth from './springDepth.webp';
 import type { Shift } from './bank';
-import { FEET, LANDED, moved, splash, stream, surface } from './water';
+import { FEET, LANDED, moved, runsOff, splash, stream, surface } from './water';
 
 const spring_ = (u: number, v: number): readonly [number, number] => [u + SPRING.u, v + SPRING.v - 0.2];
 /** Lily pads whose middles are closer than this lie on top of each other. The pond had too many of those, so only the first of them stays. */
@@ -36,7 +36,7 @@ export class Waterfall {
   private readonly by: Shift;
   constructor(private readonly wild: Wild, uTime: THREE.IUniform, uPeople: THREE.IUniform) {
     const by = this.by = wild.falls!;
-    this.group.add(stream(uTime, uPeople, by), surface(uTime, this.at(0.6, 0.6), moved(FEET.falls, by), moved(LANDED, by), true), surface(uTime, this.at(SPRING.u, SPRING.v), moved(FEET.spring, by), [spring_(0, 0.2), spring_(0.3, 0.35)].map(([u, v]) => ({ ...this.at(u, v), hard: 0.6 })), false), splash(uTime, by));
+    this.group.add(stream(uTime, uPeople, by), surface(uTime, this.at(0.6, 0.6), moved(FEET.falls, by), moved(LANDED, by), true), surface(uTime, this.at(SPRING.u, SPRING.v), moved(FEET.spring, by), [spring_(0, 0.2), spring_(0.3, 0.35)].map(([u, v]) => ({ ...this.at(u, v), hard: 0.6 })), false, (x, z) => runsOff(x, z, by)), splash(uTime, by));
     void this.rocks('falls', falls, fallsDepth); void this.rocks('spring', spring, springDepth);
     this.group.visible = false;
   }
