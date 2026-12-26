@@ -2,6 +2,7 @@
 import type { Adventure } from '../adventure';
 import { PULL, STEP_MS, WALK_SPEED } from '../config';
 import type { Worn } from '../items';
+import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { Dens } from './dens';
 import type { Feature } from './feature';
@@ -168,9 +169,9 @@ class Fight {
     if (hero.downUntil) {
       hero.blow = null;
       if (now < hero.downUntil) return;
-      const { spawn } = adventure.land.map;
+      const start = arrivalOn(adventure.land.map);
       hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.bites = [];
-      adventure.moveTo(player, spawn.x, spawn.z);
+      adventure.moveTo(player, start.x, start.z);
       adventure.news('combat', { woke: player.id, health: hero.health });
       return;
     }
@@ -350,6 +351,8 @@ export const keepSafe = (adventure: Adventure, player: Player, ms: number) => { 
 export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
 /** Whether someone is knocked out, so that enemies leave them alone. */
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
+/** When someone starts to heal. Every blow, given or taken, puts it off by HERO.rest. */
+export const healsAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).healAt;
 /** When the punch that someone is in ends. It moves on with every new one. */
 export const freeAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).free;
 /** Someone falls asleep on the ground, and enemies leave them alone. */
