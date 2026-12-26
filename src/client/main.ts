@@ -15,6 +15,8 @@ import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
 import { Recorder } from './playtest/recorder';
 import { Colors, type Picks } from './ui/colors';
+import { wardrobe } from './wardrobe';
+import { clothes, WEAR_IDS } from './view/wear';
 import { Lab } from './ui/lab';
 import { SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
@@ -74,7 +76,7 @@ const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, 
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for a player's own colors, so far only to try with SHOW=colors. It stays day there, to judge them by. */
 let colors: Colors | null = null;
-if (alone && query.get('show') === 'colors') keepTime(middleOf('day'));
+if (alone && ['colors', 'reward'].includes(query.get('show')!)) keepTime(middleOf('day'));
 /** Only listens, and only while someone has turned a playtest's recording on. */
 const recorder = new Recorder({
   game, alone, world, zoomed: () => view.zoomed, say: text => hud.notice(text),
@@ -98,6 +100,11 @@ if (alone) {
   const hot = window.claude?.hot, start = (kept: unknown) => {
     const { at, moved, colors: picks } = (kept ?? {}) as Kept;
     if (query.get('show') === 'colors') colors = new Colors(game, view, picks);
+    if (query.get('show') === 'reward') {
+      colors = new Colors(game, view, { ...picks, open: false });
+      // Ahead of time, one after the other, so that the cards come up without a pause.
+      WEAR_IDS.forEach((id, i) => setTimeout(() => { if (game.me?.outfit) { const t = performance.now(); clothes(id, game.me.outfit); console.log('made', id, Math.round(performance.now() - t)); } }, 1500 + i * 700));
+    }
     // A Bellstilt is tall, so trying one begins in a clearing.
     connection = heard(new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
@@ -223,6 +230,7 @@ view.renderer.setAnimationLoop(() => {
     if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
   }
   colors?.frame(elapsed);
+  if (game.me) game.me.wearing = colors?.isOpen ? null : wardrobe.worn;
   game.advance(now, elapsed, () => {
     const move = online && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;

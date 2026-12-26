@@ -5,6 +5,8 @@ import { fightOf } from '../../fight';
 import { LEAF, leaf, Leaves, star } from '../leaves';
 import beaten from './ending.webp';
 import './ending.css';
+import { Reward } from './reward';
+import { wardrobe } from '../../wardrobe';
 import { side, type StartScreen } from './screen';
 
 /** Seconds: how long the Wartlock lies there before it comes, how long it can't be closed, so that a last blow doesn't, and how long it takes to go. */
@@ -33,6 +35,11 @@ export const ending: StartScreen = app => {
   all.insertBefore(leaves.behind, all.children[1]!); all.append(leaves.front);
   hud.append(all);
   const button = all.querySelector('button')!;
+  /** The outfits come first, once. */
+  let chosen = false;
+  const reward = new Reward(app, leaves, () => { chosen = true; due = performance.now(); });
+  hud.append(reward.element);
+  all.after(leaves.front);
 
   /** When it may come up, in the clock of frame. */
   let due: number | null = null, age = 0, bursts = 0, left: number | null = null;
@@ -66,6 +73,20 @@ export const ending: StartScreen = app => {
   }, true);
 
   // On a page made for trying it: a Wartlock that two hits beat, and the screen by itself.
+  const mock = __TRY__.includes('show=reward'), begin = document.createElement('button');
+  let falling = 0;
+  if (mock) {
+    begin.id = 'begin'; begin.type = 'button'; begin.textContent = 'Beat the Wartlock'; hud.append(begin);
+    begin.addEventListener('click', () => {
+      begin.hidden = true; begin.blur(); chosen = false; wardrobe.reset(app);
+      if (!app.game.bag.thorn_sword) app.ask('testing', { give: 'thorn_sword' });
+      falling = window.setInterval(() => app.ask('testing', { boss: 'beat' }), 250);
+    });
+    const again = document.createElement('button');
+    again.type = 'button'; again.textContent = 'Start over';
+    again.addEventListener('click', () => { again.blur(); if (all.hidden && !reward.isOpen && due === null) { wardrobe.reset(app); begin.hidden = false; } });
+    side().append(again);
+  }
   const trying = __TRY__.includes('show=ending'), fight = () => app.ask('testing', { boss: 'weak' });
   if (trying) for (const [text, act] of [['Call a weak Wartlock', fight], ['Show the ending', () => app.ask('testing', { ending: true })]] as const) {
     const b = document.createElement('button');
@@ -76,14 +97,15 @@ export const ending: StartScreen = app => {
 
   return {
     welcome() {
-      due = null; hide();
+      due = null; hide(); reward.hide();
       if (trying) setTimeout(() => { app.ask('testing', { give: 'thorn_sword' }); fight(); app.say(`The Wartlock is almost beaten. ${matchMedia('(pointer: coarse)').matches ? 'Tap to walk, and hold Punch to hit it.' : 'Walk with WASD, and hold the mouse to hit it.'}`); }, 600);
     },
-    news(news) { due = performance.now() + ((news as EndingNews).late ? 300 : (TOAD.falls + BEAT) * 1000); },
-    still: () => !all.hidden && left === null,
+    news(news) { clearInterval(falling); due = performance.now() + ((news as EndingNews).late ? 300 : (TOAD.falls + BEAT) * 1000); },
+    still: () => reward.still || (!all.hidden && left === null),
     frame(now, elapsed) {
-      if (due !== null && all.hidden && now >= due && !busy()) show();
-      if (all.hidden) return;
+      reward.frame(elapsed / 1000);
+      if (due !== null && all.hidden && now >= due && !reward.isOpen && !busy()) { if (chosen || !mock) show(); else reward.open(); }
+      if (all.hidden) { leaves.frame(Math.min(0.05, elapsed / 1000)); return; }
       age += Math.min(0.25, elapsed / 1000);
       if (bursts === 0 && age > 0.25) { bursts = 1; burst(70, 1650, 120, 0.05); }
       if (bursts === 1 && age > 0.4) { bursts = 2; burst(26, 900, 200, 0.8, 1); }

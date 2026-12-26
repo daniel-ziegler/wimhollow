@@ -53,6 +53,12 @@ export const testing: Feature = {
       forgetEnding(adventure, player);
       hitToad(adventure, player, (toadOf(adventure)?.health ?? 0) - 10 + TOAD.armor, 0);
     }
+    if (boss === 'beat') {
+      // One in its shell bursts out first, so call it again until it falls.
+      forgetEnding(adventure, player);
+      if (!toadOf(adventure)) wakeToad(adventure, player);
+      hitToad(adventure, player, 9999, 0);
+    }
     if (ending === true) finish(adventure, player, true);
     if (boss === 'home') hurryToad(adventure);
     const kind = IMP_KIND_IDS.find(id => id === foe);
