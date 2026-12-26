@@ -303,7 +303,7 @@ export const wisplets = { melt: 600, soft: .007, line: 0, strands(from, now) { c
 // ---- Sixth round: no thin lines. Pieces of the back (and a few of the wings) pinch off, float away, keep changing shape and melt into the air ----
 const PIECES = 14, LOOSE = /* glsl */`uniform vec4 uPos[${PIECES}], uForm[${PIECES}]; uniform float uPieces;
   // where: x, y, turn, clear. form: half its length, how thick, how bent, its own number
-  float loose(float d, inout float gone, inout float far) { for (int i = 0; i < int(uPieces); i++) { vec4 P = uPos[i], F = uForm[i]; vec2 q = vAt - P.xy; if (dot(q, q) > .09) continue; float s = sin(P.z), c = cos(P.z); q = mat2(c, s, -s, c)*q;
+  float loose(float d, inout float gone, inout float far) { for (int i = 0; i < int(uPieces); i++) { vec4 P = uPos[i], F = uForm[i]; vec2 q = vAt - P.xy; if (dot(q, q) > .2) continue; float s = sin(P.z), c = cos(P.z); q = mat2(c, s, -s, c)*q;
       float k = clamp(q.y/max(F.x + F.y, .02), -1.3, 1.3); q.x -= F.z*(k*k - .35) + .45*F.y*sin(k*2.4 + F.w*2. + uT*6.2832*3.); float n = climb((vAt - P.xy)*vec2(11., 7.) + F.w*3.7, 6., F.w + 60.);
       float e = length(vec2(q.x, q.y - clamp(q.y, -F.x, F.x))) - F.y*(1. - .75*smoothstep(-.3, 1.05, k))*(1. - .3*smoothstep(.2, 1.1, -k)) - .026*n*smoothstep(0., .03, F.y);
       float r = .03, m = clamp(.5 + .5*(d - e)/r, 0., 1.); gone = mix(gone, max(P.w, gone*smoothstep(.004, -.004, d)), m); d = mix(d, e, m) - r*m*(1. - m)*smoothstep(.35, .8, P.w); far = mix(far, max(far, .72), m); } return d; }`;
@@ -312,11 +312,13 @@ const BODY6 = withLoose(BODY.replace('.006 - (h - 1.)*.09', '.004 - (h - 1.)*.16
 // the two thin ends of the wing become one soft fork
 const WINGS6 = withLoose(WINGS.replace('q < 2.; q += 1.', 'q < 1.; q += 1.').replace('.021*pow(1. - k, .8)', '.042*pow(1. - k, .6)').replace('(q < 1. ? .5 : .42)', '.42').replace('+ .002 : .002 - (k - 1.)*.05', ': -(k - 1.)*.2').replace('.004 - (u - 1.)*.06', '.002 - (u - 1.)*.12'));
 /** The pieces that are loose now. from(t): how far from where it is now Wim was at t, on the screen. */
+/** Eighth round: how big each piece is, one after the other: big ones, small ones and some in between, never two alike in a row. */
+const SIZES = [1.3, .55, .9, .42, 1.2, .65, 1.4, .48, .8, 1, .4, 1.25, .6, 1.35, .5];
 function pieces(now, many, life, from, wing, firm) {
   const out = [], each = SLOW / many; for (let n = Math.floor(now / each); n * each > now - life && out.length < PIECES; n--) { const i = ((n % many) + many) % many, age = now - n * each, k = age / life, o1 = own(i + wing * 40, 1), o2 = own(i + wing * 40, 2), o3 = own(i + wing * 40, 3), side = wing ? (i % 2 ? 1 : -1) : [-1, 0, 1][i % 3], [bx, by] = from(n * each);
     // it stretches out of an end, lets go, then rises slower and slower and strolls from side to side
-    const up = 1 - (1 - k) ** 1.7, drift = smooth(.1, .7, k), x = wing ? side * (.36 + .1 * up + .05 * o1) : side * (.1 + .06 * up) + (o1 - .5) * .22 * drift, y = wing ? .06 + (.3 + .14 * o2) * up : (side ? .27 : .4) + (.42 + .16 * o2) * up;
-    const size = smooth(0, .16, k) * (1 - (firm ? .72 : .45) * smooth(.6, 1, k)) * (wing ? .66 : side ? .85 : 1), breath = sin(age * 2.6 + i * 2);
+    const up = 1 - (1 - k) ** 1.7, drift = smooth(.1, .7, k), x = wing ? side * (.36 + .1 * up + .05 * o1) : side * (.1 + .06 * up) + (o1 - .5) * (firm === 'varied' ? .46 : .22) * drift, y = wing ? .06 + (.3 + .14 * o2) * up : (side ? .27 : .4) + (.42 + .16 * o2) * up;
+    const size = smooth(0, .16, k) * (1 - (firm ? .72 : .45) * smooth(.6, 1, k)) * (wing ? .66 : side ? .85 : 1) * (firm === 'varied' ? SIZES[(i + wing * 4) % SIZES.length] : 1), breath = sin(age * 2.6 + i * 2);
     out.push([[x + bx * drift + sin(age * 1.5 + i * 2.1) * .055 * drift, y + by * drift + sin(age * 2.1 + i) * .014, (wing ? -side * .5 * (1 - drift) : -side * .15) + sin(age * 1.3 + i * 1.7) * .55 * drift, smooth(0, .1, k) * (1 - smooth(firm ? .74 : .55, 1, k)) * (firm ? 1 : .95)], [(wing ? .05 + .03 * o3 : .07 + .06 * o3) * (1 + .35 * breath) * size + .004, (wing ? .046 + .012 * o1 : .036 + .014 * o1) * (1 - .15 * breath) * size, sin(age * 1.5 + i * 2.7) * (wing ? .03 : .052) * size, i + wing * 40]]); }
   return out;
 }
