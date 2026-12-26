@@ -14,6 +14,9 @@ Read this before you change anything in the world `wide`: `/?world=wide`, or `/?
 - The mist at the edge is to become a shore later.
 
 **The first trail** (`features/guide.ts`, its steps in `guide-steps.ts`) teaches one thing after the other: Wim's lantern, the three fence puzzles, putting down the workbench that comes with the first recipe, planting a seed, an imp, and the Thorn Sword. A hedge of roses closes in the start and the puzzles. Once Wim is out of its lantern, the roses in front of the first puzzle shake and clear away. Each puzzle opens the way to the next, and the last one clears the whole hedge.
+- The ruin stands off the dirt path to the south-east (`RUIN` in `rules/wide-map.ts`), and not beside the waterfall as elsewhere, so that people have to look for Wim. The map shows it once they have been there.
+- Wim stays vague: it says to solve a puzzle and never what that gives. The goals at the top right say plainly what is next.
+- The hedge is `HEDGE`. `FIRST_TRAIL` is what the trees made room for, and part of the land, so it never changes.
 - The puzzles come before gathering, because nobody knows what to gather for until they have a recipe.
 - The three lie where they do in every other world, so they aren't in `WIDE_GARDENS`. The gates at the `doors` in `rules/wide-map.ts` don't open by themselves, and go with the rest.
 - The heron and his lanterns live by the next pond to the south here, not by the waterfall (`folkPlaces` in `features/folk.ts`), because the start should stay calm.

@@ -15,7 +15,7 @@ import { GUIDE_NOTE as NOTE, GUIDE_STEPS, guideStep, solvedOf, type GuideStep } 
 import { READY } from './plants';
 import { GARDENS, reachOf } from './puzzle-board';
 
-/** The gate between the ruin and the first puzzle. It opens this long after the lantern was lit, once Wim is out (OUT_AFTER in client/wim.ts). */
+/** The gate between the start and the first puzzle. It opens this long after the lantern was lit, once Wim is out (OUT_AFTER in client/wim.ts). */
 const TO_PUZZLE = 'bench', WIM_IS_OUT = 4700;
 /** How fast the hedge goes once the last puzzle is solved, outward from there, in tiles a second. */
 const GOES = 13;

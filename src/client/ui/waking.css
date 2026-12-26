@@ -1,9 +1,7 @@
-/* How the game begins: the dark that Wim calls out of, and the gray over all that sleeps. waking.ts moves both along. */
+/* How the game begins: the dark that Wim calls out of. waking.ts moves it along. */
 #waking { position: fixed; inset: 0; z-index: 8; overflow: hidden; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 #waking.called { pointer-events: none; }
 #waking .dark { position: absolute; inset: 0; }
-#asleep { position: fixed; inset: 0; pointer-events: none; -webkit-backdrop-filter: grayscale(.85) brightness(.82); backdrop-filter: grayscale(.85) brightness(.82); -webkit-mask-image: radial-gradient(circle at var(--x) var(--y), transparent var(--awake), #000 calc(var(--awake) * 1.7)); mask-image: radial-gradient(circle at var(--x) var(--y), transparent var(--awake), #000 calc(var(--awake) * 1.7)); }
-#asleep[hidden] { display: none; }
 #waking .dark { opacity: var(--dark); background: radial-gradient(circle at var(--wx) var(--wy), rgb(8 14 34 / .12), rgb(8 13 32 / .45) calc(var(--light) * .45), rgb(7 11 27 / .9) var(--light), #060a18 calc(var(--light) * 1.6)); }
 #waking p { position: absolute; left: 50%; top: 68%; translate: -50% 0; width: min(38rem, calc(100vw - 3rem)); margin: 0; text-align: center; text-wrap: balance; font: 600 clamp(1.35rem, 3.4vh, 1.9rem)/1.4 Fredoka, ui-rounded, system-ui, sans-serif; color: #e2f3ff; text-shadow: 0 0 1.1rem rgb(134 196 251 / .75), 0 1px 3px rgb(6 10 24 / .9); }
 #waking.called p { top: 16%; text-shadow: 0 0 .5rem rgb(8 14 34 / .95), 0 0 1.4rem rgb(8 14 34 / .8), 0 1px 3px rgb(6 10 24); }
