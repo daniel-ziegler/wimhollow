@@ -2,6 +2,7 @@
 // Placeholder valley. World generation isn't decided yet: anything that returns a WorldMap can replace valley().
 
 import type { Wild } from './forest';
+import type { Places } from './wide-map';
 
 export type Tile = 'grass' | 'path' | 'water' | 'bridge';
 export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtree' | 'mushroom' | 'odd' | 'vine' | 'boulder';
@@ -27,6 +28,8 @@ export interface WorldMap {
   mantis?: { x: number; z: number; radius: number };
   /** The same for the Bellwether, up on the mountain. */
   ram?: { x: number; z: number; radius: number };
+  /** Where the first trail, the puzzles and the areas are, on land that has places of its own for them. See wide-map.ts. */
+  places?: Places;
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

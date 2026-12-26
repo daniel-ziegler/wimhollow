@@ -10,6 +10,8 @@ import { clickless, DEV, keyAim, side, type StartScreen } from './screen';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
+/** Whoever still presses after so many milliseconds is holding, and not just clicking. */
+const HOLD = 250;
 
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
@@ -27,9 +29,11 @@ export const combat: StartScreen = app => {
   window.addEventListener('blur', () => held.clear());
   /** What is held down to punch: keys by their code, the button or the mouse. Holding goes on punching. */
   const held = new Set<string>();
+  /** When the last of them went down. */
+  let since = 0;
   /** Punches at once if you are free to, and otherwise as soon as you are. */
   const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at); if (ask) app.ask('combat', ask); };
-  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); using = by; fight.want(now); go(now, at); };
+  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); since = now; using = by; fight.want(now); go(now, at); };
   /** What you punched with last, which says where the next punch aims. */
   let using = '';
   const aim = () => (using === 'mouse' ? app.pointer : using === 'Period' ? keyAim(app) : null);
@@ -71,7 +75,7 @@ export const combat: StartScreen = app => {
     },
     frame(now) {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
-      if (held.size && !fight.busy(app.game.you, now)) fight.want(now);
+      if (held.size && now - since > HOLD && !fight.busy(app.game.you, now)) fight.want(now, true);
       go(now, aim());
       const word = fight.weapon === 'fists' ? 'Punch' : fight.weapon === 'bloom_staff' ? 'Heal' : fight.weapon === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;

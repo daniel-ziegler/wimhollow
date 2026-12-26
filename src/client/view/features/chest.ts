@@ -23,7 +23,7 @@ const keyLock = () => [
   bare(part(new THREE.CylinderGeometry(0.038, 0.038, 0.02, 12).rotateX(Math.PI / 2), iron, 0, 0.36, 0.352)), bare(part(block(0.036, 0.12, 0.02, 0.004), iron, 0, 0.29, 0.352)),
 ];
 
-function draw(look: string) {
+export function chestShape(look: string) {
   const lid = join([half(0.29, 0.84, woods[2]), half(0.31, 0.1, iron, -0.27), half(0.31, 0.1, iron, 0.27)]);
   lid.rotateX(look === 'open' ? -1.75 : 0).translate(0, 0.44, -0.29);
   return {
@@ -79,7 +79,7 @@ function live(game: Game): Scene {
     group.add(...made.map(b => b.group));
     return made;
   };
-  const locked = batches(draw('key')), keys = batches(ITEM_SHAPES.chest_key()), missing = missingKey();
+  const locked = batches(chestShape('key')), keys = batches(ITEM_SHAPES.chest_key()), missing = missingKey();
   group.add(missing.group);
   /** When someone last tried a chest, by its number, and when a person got a key. */
   const tried = new Map<number, number>(), found = new Map<number, number>();
@@ -120,6 +120,6 @@ function live(game: Game): Scene {
 
 export const chest = {
   // One that needs the key is drawn below instead, because it rattles.
-  shapes: { chest: { look: s => (s.open ? 'open' : s.lock === 'key' ? null : 'shut'), draw } },
+  shapes: { chest: { look: s => (s.open ? 'open' : s.lock === 'key' ? null : 'shut'), draw: chestShape } },
   live,
 } satisfies FeatureView;

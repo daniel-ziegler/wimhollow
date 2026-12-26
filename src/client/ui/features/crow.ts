@@ -2,7 +2,8 @@
 import { cairnsIn } from '../../../rules/features/cairns';
 import { CLUES, FOOD, hintFor, type CrowNews } from '../../../rules/features/crow';
 import { HINT_PLACES } from '../../../rules/features/hints-try';
-import { GARDENS, reachOf } from '../../../rules/features/puzzle-board';
+import { FENCINGS } from '../../fencing';
+import { reachOf } from '../../../rules/features/puzzle-board';
 import { solve } from '../../../rules/features/cairn-stones';
 import { itemInfo, type ItemId } from '../../../rules/items';
 import { stacking } from '../../stacking';
@@ -43,7 +44,7 @@ export const crow: StartScreen = app => {
     if (stacking.near && stacking.place === 'cairns1' && crows.has('cairns')) return stacking.hasHints && stacking.ready && !stacking.tip && !stuck ? 'cairns' : null;
     // Only in the closer view.
     if (!document.body.classList.contains('at-garden')) return null;
-    return GARDENS.find(g => crows.has(g.id) && Math.hypot(x - g.x, z - g.z) < reachOf(g) + NEAR && Number(garden(g.id)?.state.clues) < CLUES[g.id]!.order.length)?.id ?? null;
+    return FENCINGS.map(f => f.garden).find(g => crows.has(g.id) && Math.hypot(x - g.x, z - g.z) < reachOf(g) + NEAR && Number(garden(g.id)?.state.clues) < CLUES[g.id]!.order.length)?.id ?? null;
   }
   const isStuck = () => stacking.hasHints && !stacking.solved && solve(stacking.board, stacking.stones) === null;
 

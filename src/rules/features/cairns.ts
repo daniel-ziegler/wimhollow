@@ -7,7 +7,7 @@ import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
 import { after, allowed, DEAL, isWon, movesText, readMoves, withMove, type Move } from './cairn-stones';
 import type { Feature } from './feature';
-import { CAIRN_PLACE_IDS, CAIRN_PLACES, clearFinds, isBuiltOn, isCairnPlace, puzzleOfStep, shrinesAside, stepsAt, type CairnPlace } from './puzzle-places';
+import { CAIRN_PLACE_IDS, cairnsPlace, clearFinds, isBuiltOn, isCairnPlace, puzzleOfStep, shrinesAside, stepsAt, type CairnPlace } from './puzzle-places';
 import { teach } from './teaching';
 
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
@@ -69,7 +69,7 @@ function build(adventure: Adventure, place: CairnPlace, middle: Spot) {
 function openMore(adventure: Adventure) {
   if (!adventure.land.map.wild?.hollowWider) return;
   for (const place of CAIRN_PLACE_IDS) {
-    const { at } = CAIRN_PLACES[place], built = cairnsIn(adventure.thingsOf('cairns'), place), deal = dealOf(place);
+    const at = cairnsPlace(adventure.land.map, place), built = cairnsIn(adventure.thingsOf('cairns'), place), deal = dealOf(place);
     if (!at) continue;
     if (!built) {
       if (isBuiltOn(adventure, at, CAIRNS_REACH)) continue;

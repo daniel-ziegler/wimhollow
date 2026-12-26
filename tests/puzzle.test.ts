@@ -177,7 +177,7 @@ describe('playing them together', () => {
     db.run('UPDATE players SET x = ?, z = ? WHERE name = ?', GARDEN.x, GARDEN.z, 'Ada');
     start();
     const ada = join('Ada', false), { players } = join('Ben', false).last('welcome')!, me = players.find(p => p.id === ada.last('welcome')!.you)!;
-    expect(toGrove(me)).toBeGreaterThan(0.2);
+    expect(toGrove(LANDS[WORLDS.prototype](), me)).toBeGreaterThan(0.2);
     expect(Math.hypot(me.x - first.x, me.z - first.z)).toBeLessThan(5);
   });
   it('moves gardens that were saved somewhere else, with their fences, the chest and the seeds', () => {
@@ -198,7 +198,7 @@ describe('playing them together', () => {
       expect(Math.hypot(chests[0]!.x - now.x, chests[0]!.z - now.z)).toBeLessThan(0.01);
       const lying = of('pickup').filter(t => t.state.item === 'gem_seed');
       expect(lying.length).toBe(seeds);
-      for (const s of lying) expect(toGrove(s)).toBeLessThan(-0.5);
+      const map = LANDS[WORLDS.prototype](); for (const s of lying) expect(toGrove(map, s)).toBeLessThan(-0.5);
     }
   });
 });

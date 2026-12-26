@@ -21,6 +21,12 @@ export interface ThingInfo {
   use?(state: ThingState): string | null;
 }
 
+/** How each landmark looks, and how far from its middle it stops people. Saved by name, so never rename one. */
+export const LANDMARK_RADIUS = {
+  tent: 0.95, fire: 0.5, stakes: 0.42, banner: 0.15, thistle: 0.3, thistles: 0.5, honeypot: 0.42, skep: 0.5, caps: 0.55, smallcaps: 0.35, whorl: 0, pinwheel: 0.2, bellflower: 0.25,
+} as const;
+export type LandmarkLook = keyof typeof LANDMARK_RADIUS;
+
 /**
  * To add one: add it here, then give it a shape in its feature's file in src/client/view/features/.
  * A `turn` in the state turns it by that many quarter turns. Never rename a kind, because saves hold it.
@@ -61,6 +67,10 @@ export const THINGS = {
   wim_lantern: { name: 'Lantern', radius: 0.25, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
   /** Where people level up, each person once at each, in worlds with gear. name says which it is. Who has used it isn't in here, because that is different for everyone: see features/levels.ts. */
   shrine: { name: 'Shrine', radius: 0.62, state: { name: '' } },
+  /** What gives an area of the wide land its character: tents, thistles and so on. See features/regions.ts. */
+  landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0 } },
+  /** The chest that a camp of imps guards. It fills up again: until says when. */
+  camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0 }, use: s => (s.open ? null : 'Open') },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;

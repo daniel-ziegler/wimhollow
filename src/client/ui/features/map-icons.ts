@@ -27,6 +27,8 @@ const WOOL = 'M-10 0Q-11 -5 -6.5 -6Q-4 -9.6 0 -8.4Q4 -9.6 6.5 -6Q11 -5 10 0Q10.5
 const WINGS = 'M-1 -1Q-4 -9.5 -9 -8Q-12 -6 -9.5 -1Q-8 1 -5.5 1.2Q-9 3.5 -7 7Q-4 9.5 -1 3ZM1 -1Q4 -9.5 9 -8Q12 -6 9.5 -1Q8 1 5.5 1.2Q9 3.5 7 7Q4 9.5 1 3Z', FUZZ = 'M-2.2 -3Q-2.2 -6 0 -6Q2.2 -6 2.2 -3L1.6 6Q0 8.5 -1.6 6Z';
 const HERON = 'M-8.5 6.5Q-9.5 1 -4 0.5Q0.5 0 0.5 -4Q0.5 -9.5 4.5 -9.5Q7.5 -9.5 7.8 -6.8Q7.5 -4.5 5.5 -3.5Q6 3 3 6.5Q-1 10 -8.5 6.5Z', BEAK = 'M7.4 -8L13 -5.6L7 -5Z';
 
+const TENT = 'M-10 8.5L-1 -7.5H1L10 8.5Z', TUFT = 'M-7 -8L-3.5 -7L-2.4 -10.5L0 -7.6L2.4 -10.5L3.5 -7L7 -8L4 0H-4Z', POT = 'M-6 -5H6Q9.5 0 7.5 5Q6 8.6 3.5 8.6H-3.5Q-6 8.6 -7.5 5Q-9.5 0 -6 -5Z';
+const TOWER = 'M-8.5 3.5Q-8 -1.5 -4.5 -2.4Q-6.5 -2.8 -6 -4Q-4.6 -9.5 0 -9.5Q4.6 -9.5 6 -4Q6.5 -2.8 4.5 -2.4Q8 -1.5 8.5 3.5Z', BELL = 'M0 -9.5Q5.5 -9 6 -2Q6.4 3 9 6H-9Q-6.4 3 -6 -2Q-5.5 -9 0 -9.5Z';
 const ICONS = {
   wartlock: icon(`${HAT}${TOAD}`,
     [HAT, '#2f7f83', 1.2], [TOAD, '#8a65a0', 1.2], ['M-10 5.6Q0 9 10 5.6Q8 10.2 0 10.2Q-8 10.2 -10 5.6Z', '#e6d9ba'], [dot(0, -7, 1.7), '#ffdf86'],
@@ -43,6 +45,13 @@ const ICONS = {
   ruin: icon(TABLET, [TABLET, '#c9bda6'], [dot(0, -4.2, 1.8), '#59b3a4', 0.8], ['M-3.8 0.4H3.8M-3.8 3.2H3.8M-3.8 6H1.2', null, 1.3]),
   waterfall: icon(`${FALL}${FOAM}`, [FALL, '#3e9c9c', 1], ['M-5.6 -7V2H-3.8V-7ZM-1 -8.4V0H0.8V-8.4ZM3.8 -7V2H5.6V-7Z', '#a8e0d4'], [FOAM, '#f2fbf2', 1.2]),
   mountain: icon(PEAKS, [PEAKS, '#7f8bab', 1], [SNOW, '#ffffff', 0.8]),
+  // The areas of the wide land.
+  camp: icon(TENT, [TENT, '#c4524a', 1.2], ['M-3.4 8L0 -1L3.4 8Z', INK], ['M-2.4 -10.5L0 -6.5L2.4 -10.5', null, 1.6]),
+  thistle: icon(`${TUFT}${dot(0, 1, 4.6)}M-1.2 5H1.2V10H-1.2Z`, [TUFT, '#d9618f', 1.1], ['M-1.2 5H1.2V10H-1.2Z', '#3a8152', 0.8], [dot(0, 1, 4.6), '#3a8152', 1.2]),
+  honey: icon(`${POT}${dot(0, -5.2, 6, 2.2)}`, [POT, '#b0714a', 1.2], ['M-6 -5.2Q-6 -7.4 0 -7.4Q6 -7.4 6 -5.2V-1Q4.6 1 3.2 -1V-3Q1.4 -1.4 0.4 -3V2Q-1.4 4.2 -2.6 2V-3Q-4.4 -1.6 -6 -3Z', '#f2b63d', 0.9]),
+  caps: icon(`${TOWER}M-2 2H2V9H-2Z`, ['M-2 2H2V9H-2Z', '#e6d9ba', 1], [TOWER, '#8a65a0', 1.2]),
+  spin: icon(dot(0, 0, 9), [dot(0, 0, 9), '#59b3a4', 1.2], ['M0.5 0Q3 -2.6 4.6 0.6Q5 5 0 5.4Q-6 5 -5.8 -0.6Q-5 -6.4 1.2 -6.4', null, 1.8]),
+  bell: icon(BELL, [BELL, '#6d63c6', 1.2], [dot(0, 7.6, 1.9), '#ffdf86', 0.8]),
   shrine: icon(`${dot(0, 0, 8)}${RING}`, [dot(0, 0, 7), '#3fc7b4'], [WHIRL, '#e4fff7'], [RING, '#e6d9ba', 1.2]),
 } satisfies Record<string, Icon>;
 export type IconName = keyof typeof ICONS;

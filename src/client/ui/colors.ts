@@ -142,13 +142,14 @@ export class Colors {
     const room = upright ? { w: wide, h: high - panel.offsetHeight - 8 } : { w: panel.offsetLeft, h: high }, start = landingOn(game.land.map), me = game.me?.shown;
     const scenic = !!game.land.map.wild?.falls && !!me && Math.hypot(me.x - start.x, me.z - start.z) < NEAR;
     const tile = scenic ? Math.min(room.w / SCENE.across, room.h / SCENE.up, room.h * SCENE.most) : Math.min(room.h * (upright ? 0.76 : 0.6) / TALL, room.w * 0.62);
-    const x = room.w / 2, y = room.h / 2 + tile * TALL * 0.45, k = this.close;
+    // In the middle of the whole screen where the panel leaves room for you and both arrows, or else as close to it as they fit.
+    const span = tile * 1.55 + 60, x = Math.max(room.w / 2, Math.min(wide / 2, room.w - span / 2 - 40)), y = room.h / 2 + tile * TALL * 0.45, k = this.close;
     view.portrait = { x, y, tile, share: k * k * (3 - 2 * k) };
     // It is day here, to judge colors by. On the way out the hours since then pass in a moment.
     if (!this.links.steady) { const now = Date.now(), day = now - (now - middleOf('day')) % ROUND_MS; keepTime(now - (now - day) * view.portrait.share); }
     const at = this.turner.style;
     // The two arrows stand beside you.
-    at.setProperty('--x', `${x}px`); at.setProperty('--y', `${y - tile * 0.42}px`); at.setProperty('--w', `${Math.min(tile * 1.55 + 60, x * 2 - 24)}px`);
+    at.setProperty('--x', `${x}px`); at.setProperty('--y', `${y - tile * 0.42}px`); at.setProperty('--w', `${Math.min(span, x * 2 - 24)}px`);
     if (!open) return;
     this.turn += (this.turnTo - this.turn) * (1 - Math.exp(-elapsedMs / 100));
     const { down } = view.axes;

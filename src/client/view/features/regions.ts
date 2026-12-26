@@ -1,0 +1,147 @@
+// What stands in the areas of the wide land: the tents, palisades and fire of an imp camp, thistles, pots of honey, stacks of caps, whorls and bellflowers. See rules/features/regions.ts.
+import * as THREE from 'three';
+import type { LandmarkLook } from '../../../rules/things';
+import type { Game } from '../../game';
+import { heightAt } from '../mountain/ground';
+import { Batch } from '../ink';
+import { COLORS, INK } from '../palette';
+import { bare, block, boulder, fine, join, leaf, part, put } from '../shapes';
+import { chestShape } from './chest';
+import type { FeatureView, Scene } from './scene';
+
+const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals, iron } = COLORS;
+type Shape = THREE.BufferGeometry;
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const tube = (points: readonly THREE.Vector3[], thick: number, rows = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...points]), rows, thick, 7);
+/** A pole from one point to another. */
+const pole = (a: THREE.Vector3, b: THREE.Vector3, thick: number, color: number) => part(tube([a, a.clone().lerp(b, 0.5), b], thick, 2), color);
+const ball = (r: number, tall = 1) => new THREE.SphereGeometry(r, 16, 12).scale(1, tall, 1);
+
+/** Hides sewn together over poles, with an open flap toward +z. */
+function tent(): Shape[] {
+  const sides = 8, tall = 1.75, wide = 0.98, at = (i: number, y: number, out = 0) => { const a = (i + 0.5) / sides * Math.PI * 2, r = wide * (1 - y / tall) * (1 + 0.05 * Math.sin(i * 2.7)) + 0.05 + out; return V(Math.sin(a) * r, y, Math.cos(a) * r); };
+  const hides = [corals[1], corals[2], woods[3], corals[1], woods[2], corals[2], corals[1], woods[3]], all: Shape[] = [];
+  const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, d].flatMap(p => p.toArray()), 3)); g.computeVertexNormals(); return g; };
+  for (let i = 0; i < sides; i++) {
+    const seam = 0.72 + 0.16 * Math.sin(i * 1.9), next = i + 1, lower = 0.72 + 0.16 * Math.sin((next % sides) * 1.9);
+    // The front is open below, and dark inside.
+    if (i !== sides - 1) all.push(part(quad(at(i, 0), at(next, 0), at(next, lower), at(i, seam)), hides[i]!));
+    else all.push(bare(part(quad(at(i, 0, -0.12), at(next, 0, -0.12), at(next, lower, -0.06), at(i, seam, -0.06)), plums[0])));
+    all.push(part(quad(at(i, seam), at(next, lower), at(next, tall - 0.12), at(i, tall - 0.12)), hides[(i + 3) % sides]!));
+  }
+  for (const i of [0, 2, 4, 6]) { const foot = at(i, 0, 0.02), top = foot.clone().multiplyScalar(-0.16).setY(tall + 0.24); all.push(pole(foot.clone().lerp(top, 0.86), top, 0.035, woods[1])); }
+  all.push(part(new THREE.TorusGeometry(0.1, 0.035, 7, 14).rotateX(Math.PI / 2), golds[0], 0, tall - 0.1));
+  return all;
+}
+/** Three pointed posts tied together. They look the same from every side, because a palisade runs every way. */
+const stakes = (): Shape[] => {
+  const posts = [[-0.24, 0.1, 1.05], [0.24, 0.12, 0.92], [0, -0.2, 1.2]] as const;
+  return [
+    ...posts.flatMap(([x, z, tall], i) => [part(new THREE.CylinderGeometry(0.13, 0.15, tall, 9), woods[(i + 1) % 3 + 1]!, x, tall / 2, z), part(new THREE.ConeGeometry(0.13, 0.28, 9), woods[3], x, tall + 0.14, z)]),
+    part(new THREE.TorusGeometry(0.31, 0.03, 6, 20).rotateX(Math.PI / 2), golds[0], 0, 0.62, 0),
+  ];
+};
+/** A ragged pennant with a face on it, which leans a little. */
+function banner(): Shape[] {
+  const flag = new THREE.Shape([[0, 0], [0.78, -0.1], [0.56, -0.3], [0.84, -0.56], [0, -0.62]].map(([x, y]) => new THREE.Vector2(x, y))), dot = (x: number, y: number, wide: number, tall: number) => bare(part(new THREE.CircleGeometry(1, 14).scale(wide, tall, 1), INK, x, y, 0.045));
+  const cloth = [part(new THREE.ExtrudeGeometry(flag, { depth: 0.03, bevelEnabled: false }), corals[1], 0, 0, 0), dot(0.24, -0.26, 0.06, 0.08), dot(0.44, -0.27, 0.055, 0.075), dot(0.34, -0.43, 0.12, 0.028)];
+  return [pole(V(0, 0, 0), V(0.05, 2.1, 0), 0.05, woods[1]), part(ball(0.09), golds[1], 0.05, 2.14), ...cloth.map(c => put(c, [0.06, 2, 0.02], [0, 0.73, 0]))];
+}
+const fire = (): Shape[] => [
+  ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2; return part(boulder(0.13 + 0.03 * (i % 3), i + 3), stones[1 + i % 3]!, Math.sin(a) * 0.46, 0.06, Math.cos(a) * 0.46); }),
+  ...[0.3, 1.5, 2.6].map((a, i) => put(part(new THREE.CylinderGeometry(0.06, 0.075, 0.72, 8).rotateZ(Math.PI / 2), woods[i % 2]!), [0, 0.13 + i * 0.05, 0], [0, a, 0.16])),
+  bare(part(new THREE.CircleGeometry(0.4, 18).rotateX(-Math.PI / 2), plums[0], 0, 0.015)),
+];
+
+function thistle(x: number, z: number, tall: number, size: number, lean: number): Shape[] {
+  const top = V(x + lean, tall, z), head = size * 0.24;
+  return [
+    part(tube([V(x, 0, z), V(x + lean * 0.3, tall * 0.5, z), top], 0.04 * size), leaves[1]),
+    ...[0.18, 0.4, 0.62].flatMap((share, i) => [0, 1].map(side => put(fine(part(leaf(0.46 * size * (1.15 - share), 0.16 * size, 0.35), leaves[1 + (i + side) % 2]!)), [x + lean * share * 0.7, tall * share, z], [0.5, i * 1.1 + side * Math.PI + 0.7, 0]))),
+    part(ball(head, 0.92), leaves[0], top.x, top.y, top.z),
+    // The tuft: rays that open upward, the inner ones paler.
+    ...Array.from({ length: 13 }, (_, i) => { const a = i * 2.4, out = Math.sqrt(i / 13), way = V(Math.sin(a) * out * 0.75, 1, Math.cos(a) * out * 0.75).normalize(); return fine(part(new THREE.ConeGeometry(0.055 * size, 0.36 * size, 6).rotateX(Math.PI).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way)), pinks[1 + i % 3]!, top.x + way.x * head * 1.35, top.y + way.y * head * 1.35, top.z + way.z * head * 1.35)); }),
+  ];
+}
+const honeypot = (): Shape[] => {
+  const drips = [0.2, 1, 1.7, 2.5, 3.4, 4.3, 5.3];
+  return [
+    part(new THREE.LatheGeometry([[0, 0], [0.26, 0], [0.4, 0.16], [0.42, 0.36], [0.32, 0.56], [0.3, 0.62], [0.35, 0.68], [0.27, 0.68]].map(([x, y]) => new THREE.Vector2(x, y)), 22), woods[2]),
+    part(ball(0.3, 0.42), golds[1], 0, 0.67), part(new THREE.TorusGeometry(0.33, 0.055, 8, 24).rotateX(Math.PI / 2), golds[1], 0, 0.66),
+    ...drips.map((a, i) => { const long = 0.12 + 0.1 * ((i * 5) % 3); return part(new THREE.CapsuleGeometry(0.05, long, 4, 8), golds[1], Math.sin(a) * 0.385, 0.6 - long / 2, Math.cos(a) * 0.385); }),
+    bare(part(ball(0.08, 0.5), golds[3], 0.1, 0.77, 0.08)),
+  ];
+};
+/** A hive of coiled straw on a stump. */
+const skep = (): Shape[] => [
+  part(new THREE.CylinderGeometry(0.42, 0.48, 0.3, 14), woods[1], 0, 0.15), part(new THREE.CylinderGeometry(0.4, 0.4, 0.03, 14), woods[3], 0, 0.31),
+  ...[0.36, 0.37, 0.35, 0.3, 0.22, 0.11].map((r, i) => part(new THREE.TorusGeometry(r, 0.085, 8, 22).rotateX(Math.PI / 2), i % 2 ? golds[2] : golds[1], 0, 0.4 + i * 0.125)),
+  part(ball(0.32, 1.7), golds[0], 0, 0.55), part(ball(0.09), golds[1], 0, 1.1),
+  bare(part(new THREE.CircleGeometry(0.1, 16), plums[0], 0.3, 0.52, 0.34, 0.73)),
+];
+function caps(sizes: readonly number[]): Shape[] {
+  const all: Shape[] = [];
+  let y = 0, x = 0;
+  sizes.forEach((r, i) => {
+    const stem = r * 0.55 + 0.1, color = [plums[2], corals[2], violets[2], golds[1]][i % 4]!;
+    all.push(part(new THREE.CylinderGeometry(r * 0.42, r * 0.5, stem, 12), stones[4], x, y + stem / 2));
+    y += stem; x += (i % 2 ? -1 : 1) * r * 0.12;
+    all.push(part(new THREE.SphereGeometry(r, 20, 9, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1), color, x, y - 0.02), part(new THREE.CylinderGeometry(r, r * 0.6, 0.06, 20), stones[3], x, y - 0.04));
+    for (const [a, up] of [[0.4, 0.5], [1.5, 0.34], [2.4, 0.6], [5.6, 0.4]] as const) { const out = Math.cos(Math.asin(up)) * r; all.push(bare(part(ball(r * 0.13, 0.7), golds[3], x + Math.sin(a) * out, y + up * r * 0.62, Math.cos(a) * out))); }
+    y += r * 0.5;
+  });
+  return all;
+}
+/** A ring of pebbles that winds inward, which the whirls leave behind. Nobody bumps into it. */
+const whorl = (): Shape[] => Array.from({ length: 24 }, (_, i) => { const t = i / 24, a = t * Math.PI * 4.4, r = 0.95 * (1 - t) + 0.1; return part(boulder(0.15 * (1 - t * 0.5), i % 5 + 1), i % 3 ? stones[4] : golds[2], Math.sin(a) * r, 0.03, Math.cos(a) * r); });
+const pinwheel = (): Shape[] => [
+  part(tube([V(0, 0, 0), V(0.05, 0.6, 0), V(0, 1.15, 0)], 0.045), teals[1]),
+  // Petals that all lean the same way, tilted toward the camera.
+  ...Array.from({ length: 7 }, (_, i) => put(put(part(new THREE.SphereGeometry(1, 12, 8).scale(0.15, 0.04, 0.27).rotateZ(0.5), i % 2 ? teals[3] : golds[3], 0.06, 0, 0.3), [0, 0, 0], [0, i / 7 * Math.PI * 2, 0]), [0, 1.2, 0], [0.45, 0.73, 0])),
+  part(ball(0.12), golds[1], 0, 1.24, 0.03), ...[0.6, 3.4].map(a => put(part(leaf(0.4, 0.16, 0.3), teals[1]), [0, 0.15, 0], [0.5, a, 0])),
+];
+const BELLS = [[0.34, 1.32, 0.16], [0.56, 1.08, 0.12], [-0.02, 1.3, 0.12]] as const;
+const bellflower = (): Shape[] => [
+  part(tube([V(0, 0, 0), V(-0.12, 0.6, 0), V(-0.02, 1.35, 0), V(0.32, 1.58, 0), V(0.58, 1.3, 0)], 0.045, 16), teals[1]),
+  ...BELLS.map(([x, y, r]) => part(new THREE.LatheGeometry([[0, r * 1.5], [r * 0.55, r * 1.35], [r * 0.75, r * 0.7], [r * 0.85, r * 0.2], [r * 1.25, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 16), teals[3], x, y - r * 0.6)),
+  ...[0.2, 2.2, 4.1].map((a, i) => put(part(leaf(0.6, 0.2, 0.4), teals[i % 2 + 1]!), [0, 0.05, 0], [0.7, a, 0])),
+];
+
+const DRAWN: { readonly [L in LandmarkLook]: () => { solid: Shape[]; glow?: Shape[] } } = {
+  tent: () => ({ solid: tent() }), stakes: () => ({ solid: stakes() }), banner: () => ({ solid: banner() }), fire: () => ({ solid: fire() }),
+  thistle: () => ({ solid: thistle(0, 0, 1.25, 1.1, 0.08) }), thistles: () => ({ solid: [...thistle(-0.28, 0.05, 1.1, 0.95, -0.08), ...thistle(0.24, -0.16, 1.5, 1.15, 0.1), ...thistle(0.18, 0.3, 0.75, 0.75, 0.06)] }),
+  honeypot: () => ({ solid: honeypot() }), skep: () => ({ solid: skep() }), caps: () => ({ solid: caps([0.55, 0.47, 0.38, 0.27]) }), smallcaps: () => ({ solid: caps([0.36, 0.26]) }),
+  whorl: () => ({ solid: whorl() }), pinwheel: () => ({ solid: pinwheel() }),
+  bellflower: () => ({ solid: bellflower().map(s => put(s, [0, 0, 0], [0, 0.6, 0], 1.45)), glow: BELLS.map(([x, y, r]) => put(part(ball(r * 0.4), golds[2], x, y - r * 0.55), [0, 0, 0], [0, 0.6, 0], 1.45)) }),
+};
+
+/** One flame of the campfire, which the picture below stretches and sways. */
+const flame = (r: number, tall: number, color: number) => part(new THREE.LatheGeometry([[0, 0], [r * 0.7, tall * 0.08], [r, tall * 0.28], [r * 0.7, tall * 0.55], [r * 0.25, tall * 0.85], [0, tall]].map(([x, y]) => new THREE.Vector2(x, y)), 12), color);
+const TONGUES = [[0, 0, 1], [-0.17, 0.08, 0.72], [0.16, 0.05, 0.64], [0.02, -0.16, 0.8]] as const;
+function live(game: Game): Scene {
+  const group = new THREE.Group(), burns = [new Batch(join([bare(flame(0.2, 0.85, corals[2]))]), true), new Batch(join([bare(flame(0.13, 0.56, golds[1]))]), true), new Batch(join([bare(flame(0.07, 0.32, golds[3]))]), true)];
+  group.add(...burns.map(b => b.group));
+  let drawn = false;
+  return {
+    group, grounded: true,
+    frame(now, _elapsed, near) {
+      const fires = [...game.land.things.values()].filter(t => t.kind === 'landmark' && t.state.look === 'fire' && (!near || near(t.x, t.z, 2)));
+      if (!fires.length && !drawn) return;
+      drawn = fires.length > 0;
+      burns.forEach((batch, layer) => batch.place(fires.flatMap(({ x, z }) => TONGUES.map(([dx, dz, size], i) => {
+        const beat = now / 1000 * (5 + i) + i * 2 + x, tall = size * (1 + 0.16 * Math.sin(beat) + 0.09 * Math.sin(beat * 2.3)), sway = 0.12 * Math.sin(beat * 0.6);
+        // The paler ones stand a little nearer to the camera.
+        return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, 0, sway)).scale(V(size, tall, size)).setPosition(x + dx + layer * 0.07, heightAt(x, z) + 0.12, z + dz + layer * 0.08);
+      }))));
+    },
+  };
+}
+
+export const regions = {
+  shapes: {
+    landmark: { look: ({ look }) => (Object.hasOwn(DRAWN, String(look)) ? String(look) : null), draw: look => { const { solid, glow } = DRAWN[look as LandmarkLook](); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
+    // As other chests, with a band of the camp's red around it.
+    camp_chest: { look: ({ open }) => (open ? 'open' : 'shut'), draw: look => { const { solid, glow } = chestShape(look); return { solid: join([solid, part(block(0.9, 0.07, 0.62), corals[1], 0, 0.24), part(block(0.12, 0.09, 0.64), iron, 0, 0.24)]), glow }; } },
+  },
+  live,
+} satisfies FeatureView;

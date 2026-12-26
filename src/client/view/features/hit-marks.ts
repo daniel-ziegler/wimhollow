@@ -28,6 +28,9 @@ export function acrossOf(weapon: WeaponName, move: number): 1 | -1 | 0 | null {
   return 0;
 }
 
+/** Where such a blow drives whoever it hits: along with the blade, for a cut from side to side. */
+export const drivenBy = (dir: number, across: ReturnType<typeof acrossOf>) => dir + (across ?? 0) * 1.05;
+
 /** few: only a little, where the light of an element shows the rest. */
 export function throwOff(bits: Bits, h: Extract<Happening, { t: 'hit' | 'beaten' }>, move: number, few: boolean) {
   const across = h.far ? 0 : acrossOf(h.weapon, move), maul = h.weapon === 'acorn_maul', { fluff } = FIGURES[h.kind];

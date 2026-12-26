@@ -13,7 +13,7 @@ const SUMS: Record<LandName, number> = {
   'valley-1': -993111183, 'forest-1': -22391621, 'forest-2': 1886184777, 'forest-3': -797040537, 'forest-4': 1943659495,
   'forest-5': -2101689550, 'forest-6': -1532680866, 'forest-7': 514835898, 'forest-8': -1376090704, 'forest-9': -1542556806,
   'forest-10': -1117914804, 'forest-11': -355717183, 'forest-12': -1741614850, 'forest-13': -818362931, 'forest-14': 124314917,
-  'forest-15': 920195921, 'forest-16': 394701066, 'gear-1': -1965765154, 'gear-2': -946713914,
+  'forest-15': 920195921, 'forest-16': 394701066, 'gear-1': -1965765154, 'gear-2': -946713914, 'wide-1': 1411469803,
 };
 function sumOf({ scenery, tiles, solids = [] }: WorldMap) {
   let sum = 0;
@@ -44,10 +44,10 @@ function reached(land: Land) {
     return false;
   };
 }
-it.each(['prototype', 'gear'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
+it.each(['prototype', 'gear', 'wide'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
   const skip = () => {}, world = new World(LANDS[WORLDS[name]]()), { map } = world.land;
   let roll = 7;
-  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, name === 'gear');
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, name !== 'prototype');
   for (const bramble of adventure.thingsOf('bramble')) adventure.remove(bramble);
   const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone');
   expect(things.length).toBeGreaterThan(50);
