@@ -71,7 +71,7 @@ function heal(adventure: Adventure, healer: Player, to: Player, much: number, fr
   const grudges = grudgesOf(adventure), boss = toadOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
   const size = got * GRUDGE.heal * buildOf(adventure, healer).grudge * (piece?.grudge ?? 1);
   for (const imp of impsIn(adventure).values()) if (imp.state !== 'dead' && imp.state !== 'sprout' && !imp.returning && minds(imp.id, imp.target)) { grudges.add(healer, imp.id, size); imp.hitBy.add(adventure.key(healer)); }
-  if (boss && isFighting(boss.act) && minds(TOAD_ID, boss.target)) grudges.add(healer, TOAD_ID, size);
+  if (boss && isFighting(boss.act) && minds(TOAD_ID, boss.target)) { grudges.add(healer, TOAD_ID, size); boss.hitBy.add(healer.id); }
   return got;
 }
 /** Nobody makes themselves glow. */
