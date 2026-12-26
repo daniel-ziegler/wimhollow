@@ -26,8 +26,30 @@ const FLAT = -1.3, MIDDLE = 0.21, THICK = 0.09;
 const SPARKLING: readonly ItemId[] = ['gem_seed', 'golden_acorn', 'rose_truffle'];
 const place = (x: number, y: number, z: number, turn: number, size: number, [back, roll]: readonly [number, number] = [0, 0]) =>
   new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(back, turn, roll, 'YXZ')).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z);
-/** The number of a thing is saved, so everyone sees it turned the same way, every time. Branches near each other have numbers in a row, which this turns far apart. */
-const turnOf = (item: ItemId, id: number) => (item === 'branch' ? id * 2.4 + chance(id, 5, 23) * 0.5 : LIES[item] ? FACING_YOU + Math.sin(id * 2.4) * 0.28 : id * 2.4);
+const turnOf = (item: ItemId, id: number) => (LIES[item] ? FACING_YOU + Math.sin(id * 2.4) * 0.28 : id * 2.4);
+/** How a branch slants on the screen, where the ground is seen from above at a slant. Its wood runs at 0.585 through its shape. */
+const slant = (turn: number) => { const a = turn + 0.585 - FACING_YOU; return Math.atan2(Math.sin(a) * STEEP, Math.cos(a)); };
+const NEAR = 14, TRIES = 16, STEEP = 0.56;
+/** Turns each branch so that it slants differently from those near it. Each looks only at those with a lower number, which are always there, so everyone sees the same, every time. */
+export function turnBranches(things: Iterable<{ id: number; x: number; z: number }>, turns = new Map<number, number>()): Map<number, number> {
+  const done: { x: number; z: number; way: number }[] = [];
+  for (const { id, x, z } of [...things].sort((a, b) => a.id - b.id)) {
+    let turn = turns.get(id);
+    if (turn === undefined) {
+      let best = -1;
+      turn = 0;
+      for (let i = 0; i < TRIES; i++) {
+        const to = chance(id, i, 23) * Math.PI * 2, way = slant(to);
+        let apart = Math.PI;
+        for (const o of done) { const far = Math.hypot(o.x - x, o.z - z); if (far < NEAR) apart = Math.min(apart, Math.abs(Math.asin(Math.sin(way - o.way))) * (1 + far / NEAR)); }
+        if (apart > best) { best = apart; turn = to; }
+      }
+      turns.set(id, turn);
+    }
+    done.push({ x, z, way: slant(turn) });
+  }
+  return turns;
+}
 /** Lays a branch down around its middle, where it is picked up. */
 const layDown = new THREE.Matrix4().makeTranslation(0, THICK, 0).multiply(new THREE.Matrix4().makeRotationX(FLAT)).multiply(new THREE.Matrix4().makeTranslation(0, -MIDDLE, 0));
 /** From 0 to 1, a little past it and back. */
@@ -42,7 +64,14 @@ function live(game: Game): Scene {
   let seen = new Map<number, { gone: boolean; since: number }>();
   /** What people dropped, as it lay in the last picture, and what of it was just taken. null until you have seen the world once. */
   let piles: Map<number, Pile> | null = null, taken: (Pile & { since: number })[] = [];
+  let turns = new Map<number, number>();
   group.add(stars.group);
+  /** One that someone dropped comes and goes, so no other branch looks at it. */
+  const turned = (item: ItemId, id: number) => {
+    if (item !== 'branch') return turnOf(item, id);
+    if (!turns.has(id) && game.land.things.get(id)?.kind === 'pickup') turnBranches([...game.land.things.values()].filter(t => t.kind === 'pickup' && t.state.item === 'branch'), turns);
+    return turns.get(id) ?? chance(id, 0, 23) * Math.PI * 2;
+  };
 
   const batchesOf = (item: ItemId) => {
     let it = drawn.get(item);
@@ -57,7 +86,7 @@ function live(game: Game): Scene {
 
   return {
     group,
-    welcome() { seen = new Map(); piles = null; taken = []; },
+    welcome() { seen = new Map(); piles = null; taken = []; turns = new Map(); },
     frame(now) {
       const lying = new Map<ItemId, THREE.Matrix4[]>(), ids = new Map<ItemId, number[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>(), lie = new Map<number, Pile>();
       const placesOf = (item: ItemId) => { batchesOf(item); let places = lying.get(item); if (!places) { lying.set(item, places = []); ids.set(item, []); } return places; };
@@ -69,7 +98,7 @@ function live(game: Game): Scene {
         still.set(id, mine);
         const { bright } = batchesOf(state.item), size = SIZE[state.item] ?? 1, places = placesOf(state.item);
         ids.get(state.item)![places.length] = id; // each one here puts down one copy, or none
-        const t = now - mine.since, turn = turnOf(state.item, id), lies = LIES[state.item];
+        const t = now - mine.since, turn = turned(state.item, id), lies = LIES[state.item];
         if (gone) {
           if (t < HOP_MS) places.push(hop(game, x, z, t / HOP_MS, turn, size, lies));
           continue;
@@ -88,7 +117,7 @@ function live(game: Game): Scene {
       for (const [id, pile] of piles ?? []) if (!lie.has(id)) taken.push({ ...pile, since: now });
       piles = lie;
       taken = taken.filter(({ since }) => now - since < HOP_MS);
-      for (const { id, item, x, z, since } of taken) placesOf(item).push(hop(game, x, z, (now - since) / HOP_MS, turnOf(item, id), SIZE[item] ?? 1, LIES[item]));
+      for (const { id, item, x, z, since } of taken) placesOf(item).push(hop(game, x, z, (now - since) / HOP_MS, turned(item, id), SIZE[item] ?? 1, LIES[item]));
       for (const branch of lying.get('branch') ?? []) branch.multiply(layDown);
       for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? [], ids.get(item));
       stars.place(shining);
