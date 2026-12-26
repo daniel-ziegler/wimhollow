@@ -106,8 +106,7 @@ describe('the numbers shown for everything else', () => {
     }, -6);
     expect(lost).toBeCloseTo(total(shown.deals), 1);
   });
-  // Whoever is hurt gets some health back by themselves, so this looks at what weapons and dashes add to that.
-  const alone = (() => { const { got } = tried('leather_boots', null, false, m => { m.run(6500); }); return got(); })();
+  // This ends before 6 seconds are over, when health comes back by itself.
   for (const [item, pendant] of [['harvest_sickle', 'life_pendant'], ['bloom_staff', 'life_pendant'], ['clover_boots', 'life_pendant'], ['life_pendant', 'life_pendant']] as const)
     it(`health for a friend from ${item} with ${pendant}`, () => {
       const { shown, got } = tried(item, pendant, false, (m, ada, foe) => {
@@ -115,10 +114,10 @@ describe('the numbers shown for everything else', () => {
         if (item === 'clover_boots') m.dash(ada);
         else if (item === 'life_pendant') press(m, ada as never, 'pendant', 1);
         else for (const move of WEAPONS[item].moves) { m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: m.now(), ...(item === 'bloom_staff' && { at: [X, Z - 1] }) } } as never); m.run(move.time, stay); }
-        m.run(6500 - (m.now() - start), stay);
+        m.run(5900 - (m.now() - start), stay);
       }, item === 'clover_boots' ? 1 : -1);
       // The boots' own part of `heals` doesn't need a hit, and what grows does.
-      expect(got() - alone).toBeCloseTo(total(shown.heals) + (item === 'clover_boots' ? shown.grows ?? 0 : 0), 0);
+      expect(got()).toBeCloseTo(total(shown.heals) + (item === 'clover_boots' ? shown.grows ?? 0 : 0), 0);
     });
   it('life that acorn_maul steals with a Twin Cherry', () => {
     const mine = (pendant: ItemId | null) => {
