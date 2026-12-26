@@ -1,7 +1,7 @@
 // Draws the moth, her sister and the heron with his lanterns, who stroll around their own places by the water. Where they mean to go is in
 // rules/features/folk.ts. Here they walk or fly there, stop for whoever talks to them, and the sister follows a light at night.
 import * as THREE from 'three';
-import { burns, heronGoal, HOMES, isDark, mothGoal, POND, POSTS, Rounds, strolls, type Place } from '../../../rules/features/folk';
+import { burns, folkPlaces, heronGoal, isDark, mothGoal, Rounds, strolls, type FolkPlaces, type Place } from '../../../rules/features/folk';
 import { wrap } from '../../../rules/features/imps';
 import type { FolkNews } from '../../../rules/folk/talks';
 import { talkIn } from '../../folk';
@@ -164,12 +164,12 @@ function post(empty: boolean) {
 /** No two stand alike: how each turns away from the water's middle, leans, and how tall it is. */
 const GROWN: readonly (readonly [turn: number, lean: number, tall: number])[] = [[0.35, -0.05, 0.94], [-0.3, 0.06, 1.1], [0.15, -0.1, 0.98], [0.4, 0.04, 1.06], [-0.35, -0.06, 0.9], [0.2, 0.07, 1.04]];
 /** The arms reach out over the water. */
-const stands = POSTS.map(({ x, z }, i) => {
+const standsOf = ({ posts, pond }: FolkPlaces) => posts.map(({ x, z }, i) => {
   const [turn, lean, tall] = GROWN[i]!;
-  return new THREE.Matrix4().makeRotationY(Math.atan2(z - POND.z, POND.x - x) + turn).setPosition(x, 0, z).multiply(new THREE.Matrix4().makeRotationZ(lean)).scale(new THREE.Vector3(1, tall, 1));
+  return new THREE.Matrix4().makeRotationY(Math.atan2(z - pond.z, pond.x - x) + turn).setPosition(x, 0, z).multiply(new THREE.Matrix4().makeRotationZ(lean)).scale(new THREE.Vector3(1, tall, 1));
 });
 /** The lanterns hang straight down, however their post leans. */
-const hangs = stands.map((stand, i) => { const { x, y, z } = new THREE.Vector3(HANGS.x, HANGS.y + 0.59, 0).applyMatrix4(stand); return { x, z, matrix: new THREE.Matrix4().makeRotationY(i * 1.3).setPosition(x, y - 0.59, z) }; });
+const hangsOn = (stands: readonly THREE.Matrix4[]) => stands.map((stand, i) => { const { x, y, z } = new THREE.Vector3(HANGS.x, HANGS.y + 0.59, 0).applyMatrix4(stand); return { x, z, matrix: new THREE.Matrix4().makeRotationY(i * 1.3).setPosition(x, y - 0.59, z) }; });
 
 /** How close the sister has to be to a light to follow it, how close she stays, and how fast she flies. People walk faster. */
 const SEES = 5, BESIDE = 0.95, FLIES = 4.5;
@@ -186,11 +186,13 @@ const SHINES = 5000;
 class FolkScene implements Scene {
   readonly group = new THREE.Group(); readonly early = true;
   lamps: Lamp[] = [];
-  private readonly talk; private readonly moth = new Moth(ROSY, 1, 0.8); private readonly sister = new Moth(LILAC, 2, 0.7); private readonly heron = new Heron(); private readonly rounds = new Rounds();
+  private readonly talk; private readonly moth = new Moth(ROSY, 1, 0.8); private readonly sister = new Moth(LILAC, 2, 0.7); private readonly heron = new Heron(); private rounds = new Rounds();
   private readonly out = new Batch(put(handLantern(false).solid, FLAT, FLAT, LAMP)); private readonly lit; private readonly flames; private readonly glints = new Batch(bare(piece(ball(8, 6), 0xfff3c0, FLAT, FLAT, [0.028, 0.028, 0.028])), true);
   private readonly tears = new Batch(bare(piece(ball(10, 8), TEAR, FLAT, FLAT, [0.028, 0.042, 0.028])));
   private spots: Place[] = []; private land: unknown = null;
-  private readonly mothAt = { ...HOMES.moth } as { x: number; z: number }; private readonly sisterAt = { ...HOMES.sister } as { x: number; z: number };
+  private readonly mothAt = { x: 0, z: 0 }; private readonly sisterAt = { x: 0, z: 0 };
+  private at!: FolkPlaces; private hangs: ReturnType<typeof hangsOn> = [];
+  private readonly posts = new Batch(post(false)); private readonly bareOnes = new Batch(post(true));
   private lights = '';
   /** When the two found each other, on this screen. */
   private met = -Infinity;
@@ -199,10 +201,15 @@ class FolkScene implements Scene {
     this.talk = talkIn(game);
     const { solid, glow } = handLantern(true);
     this.lit = new Batch(put(solid, FLAT, FLAT, LAMP)); this.flames = new Batch(put(glow!, FLAT, FLAT, LAMP), true);
-    const posts = new Batch(post(false)), bareOnes = new Batch(post(true));
-    posts.place(stands.filter((_, i) => !POSTS[i]!.empty)); bareOnes.place(stands.filter((_, i) => POSTS[i]!.empty));
-    this.group.add(posts.group, bareOnes.group, this.out.group, this.lit.group, this.flames.group, this.glints.group, this.tears.group, this.moth.group, this.sister.group, this.heron.group);
-    this.heron.group.position.set(HOMES.heron.x, 0, HOMES.heron.z);
+    this.group.add(this.posts.group, this.bareOnes.group, this.out.group, this.lit.group, this.flames.group, this.glints.group, this.tears.group, this.moth.group, this.sister.group, this.heron.group);
+  }
+  /** Puts everyone and the posts where they are on this land. */
+  private settle({ land }: Game) {
+    const at = this.at = folkPlaces(land.map), stands = standsOf(at);
+    this.land = land; this.spots = strolls(land, at.homes.heron, 3.4); this.hangs = hangsOn(stands); this.lights = '';
+    this.posts.place(stands.filter((_, i) => !at.posts[i]!.empty)); this.bareOnes.place(stands.filter((_, i) => at.posts[i]!.empty));
+    Object.assign(this.mothAt, at.homes.moth); Object.assign(this.sisterAt, at.homes.sister); this.heron.group.position.set(at.homes.heron.x, 0, at.homes.heron.z);
+    this.rounds = new Rounds();
   }
   /** Only in worlds with gear, on land that has their ponds. */
   private get isHere() { const { gear, land: { map } } = this.game; return gear && map.wild?.falls !== undefined; }
@@ -214,16 +221,17 @@ class FolkScene implements Scene {
     this.group.visible = this.isHere;
     if (!this.isHere) { this.lamps = []; return; }
     const { game, talk, heron } = this, seconds = Math.min(100, elapsedMs) / 1000, time = moment(), dark = isDark(time), me = game.me?.shown ?? game.position;
-    if (this.land !== game.land) { this.land = game.land; this.spots = strolls(game.land, HOMES.heron, 3.4); }
+    if (this.land !== game.land) this.settle(game);
+    const { homes, posts, stands } = this.at;
     // Whoever talks to you turns a little towards the picture too, so that you see their face.
     const { with: who, stage } = talk, facing = { x: me.x + 2, z: me.z + 2.2 }, home = stage === 'home', lent = stage === 'lent';
 
-    const { to, post } = heronGoal(this.spots, time, Date.now()), way = this.rounds.next(heron.group.position, to, post), tends = post === null || way !== to ? null : POSTS[post]!;
+    const { to, post } = heronGoal(this.at, this.spots, time, Date.now()), way = this.rounds.next(stands, heron.group.position, to, post), tends = post === null || way !== to ? null : posts[post]!;
     heron.frame(way, now, seconds, who === 'heron' ? facing : null, tends, talk.isGlad('heron'));
 
     // When you come close she waits, so that you can catch up with her.
     if (who !== 'moth' && Math.hypot(me.x - this.mothAt.x, me.z - this.mothAt.z) > WAITS) {
-      const goal = mothGoal(Date.now()), gap = Math.hypot(goal.x - this.mothAt.x, goal.z - this.mothAt.z), step = Math.min(gap, 1.7 * seconds);
+      const goal = mothGoal(Date.now(), homes.moth), gap = Math.hypot(goal.x - this.mothAt.x, goal.z - this.mothAt.z), step = Math.min(gap, 1.7 * seconds);
       if (gap > 1e-4) { this.mothAt.x += (goal.x - this.mothAt.x) / gap * step; this.mothAt.z += (goal.z - this.mothAt.z) / gap * step; }
     }
     this.moth.frame(this.mothAt, now, seconds, who === 'moth' ? facing : null, talk.isGlad('moth'), 0.95);
@@ -236,8 +244,8 @@ class FolkScene implements Scene {
     else if (lent && dark && reach < SEES) {
       follows = true;
       if (reach > BESIDE) { const step = Math.min(reach - BESIDE, FLIES * seconds); s.x += (me.x - s.x) / reach * step; s.z += (me.z - s.z) / reach * step; }
-    } else if (!lent) { s.x = HOMES.sister.x; s.z = HOMES.sister.z; }
-    talk.together = follows && Math.hypot(s.x - HOMES.moth.x, s.z - HOMES.moth.z) < FOUND;
+    } else if (!lent) { s.x = homes.sister.x; s.z = homes.sister.z; }
+    talk.together = follows && Math.hypot(s.x - homes.moth.x, s.z - homes.moth.z) < FOUND;
     const drift = follows || home ? s : { x: s.x + Math.sin(now / 1900) * 0.35, z: s.z + Math.cos(now / 2300) * 0.3 };
     // By day she sleeps somewhere in the leaves.
     this.sister.group.visible = home || dark;
@@ -267,13 +275,13 @@ class FolkScene implements Scene {
   }
 
   private placeLights(time: number, me: { x: number; z: number; facing: number }, lent: boolean, home: boolean) {
-    const on = POSTS.map((_, i) => burns(i, time)), places = hangs.map(h => h.matrix), lit = places.filter((_, i) => on[i]), out = places.filter((_, i) => !on[i] && !POSTS[i]!.empty);
+    const { hangs, at: { homes, posts } } = this, on = posts.map((_, i) => burns(i, time)), places = hangs.map(h => h.matrix), lit = places.filter((_, i) => on[i]), out = places.filter((_, i) => !on[i] && !posts[i]!.empty);
     const lamps: Lamp[] = hangs.flatMap((_, i) => (on[i] ? [{ x: hangs[i]!.x, y: 0.9, z: hangs[i]!.z, wide: 3, color: LAMPLIGHT.gold }] : []));
     // Yours hangs beside you. Later it stands by the moths' water, and they keep it.
     if (lent) {
       const a = me.facing - 0.9, x = me.x + Math.sin(a) * 0.42, z = me.z + Math.cos(a) * 0.42;
       lit.push(new THREE.Matrix4().makeRotationY(me.facing).setPosition(x, 0.3 + Math.sin(performance.now() / 260) * 0.015, z)); lamps.push({ x, y: 0.6, z, wide: 3.6, color: LAMPLIGHT.gold });
-    } else if (home) { const x = HOMES.moth.x - 0.7, z = HOMES.moth.z - 0.2; lit.push(new THREE.Matrix4().makeRotationY(0.7).setPosition(x, 0, z)); lamps.push({ x, y: 0.6, z, wide: 3.2, color: LAMPLIGHT.gold }); }
+    } else if (home) { const x = homes.moth.x - 0.7, z = homes.moth.z - 0.2; lit.push(new THREE.Matrix4().makeRotationY(0.7).setPosition(x, 0, z)); lamps.push({ x, y: 0.6, z, wide: 3.2, color: LAMPLIGHT.gold }); }
     this.lamps = lamps;
     const key = lent ? '' : `${on.join()}${home}`;
     if (key && key === this.lights) return;

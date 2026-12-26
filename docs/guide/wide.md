@@ -4,9 +4,10 @@ Read this before you change anything in the world `wide`: `/?world=wide`, or `/?
 
 **The land** is made in `rules/wide-land.ts` from the lists in `rules/wide-map.ts`: ponds, dirt paths, the puzzles, the hedge around the first trail, and `REGIONS`. Once people play there, never change `wide-1`: a newer map needs new lists and a new name in `rules/lands.ts`. A world that is already open keeps the land it was opened with, so a new layout doesn't move it (`land.md`). `map.places` is what tells the rules that a land has a trail and areas. Without it, everything below is off.
 
-**The first trail** (`features/guide.ts`, its steps in `guide-steps.ts`) teaches one thing after the other: Wim's lantern, a fence puzzle, putting down the workbench that comes with its recipe, planting a seed, an imp, and the Thorn Sword. A hedge of roses closes the start in. Once Wim is out of its lantern, the roses in front of the puzzle shake and clear away, and solving the puzzle clears the whole hedge.
-- The puzzle comes before gathering, because nobody knows what to gather for until they have a recipe.
-- The gates in `rules/wide-map.ts` other than `bench` don't open by themselves any more, and go with the rest.
+**The first trail** (`features/guide.ts`, its steps in `guide-steps.ts`) teaches one thing after the other: Wim's lantern, the three fence puzzles, putting down the workbench that comes with the first recipe, planting a seed, an imp, and the Thorn Sword. A hedge of roses closes in the start and the puzzles. Once Wim is out of its lantern, the roses in front of the first puzzle shake and clear away. Each puzzle opens the way to the next, and the last one clears the whole hedge.
+- The puzzles come before gathering, because nobody knows what to gather for until they have a recipe.
+- The three lie where they do in every other world, so they aren't in `WIDE_GARDENS`. The gates at the `doors` in `rules/wide-map.ts` don't open by themselves, and go with the rest.
+- The heron and his lanterns live by the next pond to the south here, not by the waterfall (`folkPlaces` in `features/folk.ts`), because the start should stay calm.
 - The group goes through it once, together. The step is saved as the note `guide:step`, so never rename one.
 - What a step needs lies inside the hedge from the start (`lay` in `guide.ts`, `WIDE_LYING` in `gathering-wide.ts`), so nobody is stuck for want of luck. Keep it so.
 - What Wim and the goals say is in `HOW_ON_TRAIL` (`wim.ts`) and `client/goals.ts`.

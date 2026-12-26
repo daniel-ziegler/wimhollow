@@ -44,7 +44,7 @@ export const GEAR_GARDENS: readonly Garden[] = EXTRA.map(({ board: id, x, z, siz
 /** Those of worlds with gear too. A garden of theirs has no thing in any other world. */
 export const ALL_GARDENS: readonly Garden[] = [...GARDENS, ...GEAR_GARDENS];
 const moved = new WeakMap<Places, readonly Garden[]>();
-/** Every garden of a land, in the order they are solved. On land with places of its own, all but the first lie elsewhere and are open from the start. */
+/** Every garden of a land, in the order they are solved. On land with places of its own, all but the first three lie elsewhere and are open from the start. */
 export function gardensOf({ places }: Pick<WorldMap, 'places'>, gear: boolean): readonly Garden[] {
   if (!gear) return GARDENS;
   if (!places) return ALL_GARDENS;

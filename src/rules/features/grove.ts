@@ -37,7 +37,7 @@ export const gatesOf = (map: On): { gate: string; at: Spot; to: Spot }[] => {
 };
 /** Everything that a flag passes on its way from the end of one fence to the start of the next. */
 export function flagWay(map: On, from: Garden, to: Garden): Spot[] {
-  return [toLand(from, from.board.at[from.board.end]!), ...trailFrom(map, from.id), ...(map.places ? [] : [toLand(to, to.board.at[to.board.start]!)])];
+  return [toLand(from, from.board.at[from.board.end]!), ...trailFrom(map, from.id), toLand(to, to.board.at[to.board.start]!)];
 }
 /** The spot this far along a line. */
 export function spotAlong(way: readonly Spot[], tiles: number): Spot {
