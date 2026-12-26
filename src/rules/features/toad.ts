@@ -196,7 +196,7 @@ export const hurryToad = (adventure: Adventure) => { if (adventure.recall(BACK))
 export function endToad(adventure: Adventure): boolean {
   const fight = fightOf(adventure);
   if (!fight.boss) return false;
-  fight.boss = null; adventure.land.bodies = [];
+  fight.boss = null; adventure.land.setBodies('toad', []);
   fight.balls = []; fight.burns = []; fight.drops = []; fight.shocks = [];
   if (fight.foe) removeFoe(adventure, fight.foe);
   tell(adventure, { t: 'out' });
@@ -346,7 +346,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   };
   if (b.act === 'beaten') {
     if (now < TOAD.beaten) return;
-    fight.boss = null; adventure.land.bodies = [];
+    fight.boss = null; adventure.land.setBodies('toad', []);
     if (fight.foe) removeFoe(adventure, fight.foe);
     tell(adventure, { t: 'gone' });
     return;
@@ -525,7 +525,7 @@ export const toad: Feature = {
     act(adventure, fight, b);
     if (!fight.boss) return;
     // Nobody can stand inside it, and when it comes at someone it shoves them along.
-    adventure.land.bodies = bodiesOf(b);
+    adventure.land.setBodies('toad', bodiesOf(b));
     for (const p of adventure.players.values()) { const at = { x: p.x, z: p.z }; if (adventure.land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
     if (b.act !== before || b.step % (b.act === 'shell' || (b.act === 'wait' && b.bored > 0) ? 20 : 2) === 0) share(adventure, b);
   },

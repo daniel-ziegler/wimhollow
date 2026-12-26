@@ -1,0 +1,3 @@
+#side .crag-fights { display: grid; justify-items: start; gap: .4rem; }
+#side .crag-fights[hidden] { display: none; }
+#side .crag-fights button[aria-pressed='true'] { outline: 3px solid #8fd8c4; outline-offset: -1px; }

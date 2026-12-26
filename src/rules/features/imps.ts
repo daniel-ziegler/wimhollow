@@ -14,7 +14,7 @@ import { wayAround } from './way';
 export { IMP } from './kinds/imp';
 
 /** The browser gets the place in this list, so add new ones at the end. */
-export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot'] as const;
+export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot', 'crouch', 'spring', 'snarl', 'snap', 'peel', 'flee', 'dress', 'brace', 'toot', 'blow', 'plug', 'topple', 'emerge', 'slap', 'dive', 'dizzy'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
 
 /** What a feature can tell an imp to do. */
@@ -173,9 +173,9 @@ export class Imps {
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
-  strike(imp: Imp, angle: number, hit: { damage: number; push: number }) {
-    const own = kindOf(imp);
-    imp.hp = Math.max(0, imp.hp - hit.damage);
+  strike(imp: Imp, angle: number, hit: { damage: number; push: number }, far = false) {
+    const own = kindOf(imp), blow = { ...hit, far };
+    imp.hp = Math.max(0, imp.hp - (own.takes?.(imp, angle, blow) ?? hit.damage));
     imp.row++;
     imp.returning = false; imp.provoked = this.adventure.now;
     const dead = imp.hp === 0, maddened = imp.row >= own.temper;
@@ -183,7 +183,7 @@ export class Imps {
     const push = dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
     if (tough) return;
-    const special = dead ? null : own.struck?.(imp, angle, imp.state) ?? null;
+    const special = dead ? null : own.struck?.(imp, angle, imp.state, blow) ?? null;
     if (special) { if (special !== true) this.set(imp, special); return; }
     imp.facing = angle + Math.PI;
     imp.mad = maddened;

@@ -5,9 +5,12 @@ import type { SeenImp } from '../../fight';
 import type { Walker } from '../land';
 import { BellstiltFigure } from './bellstilt-figure';
 import { CubFigure } from './cub';
+import { FleecerFigure } from './fleecer-figure';
 import { HogFigure } from './hogs';
 import { HiveFigure } from './hive-figure';
 import { ImpFigure } from './imp';
+import { MoletainFigure } from './moletain-figure';
+import { OompawFigure } from './oompaw-figure';
 import { sizeOfTotter, slamStrip, TotterFigure } from './totter';
 import { ToadFigure } from './toad-figure';
 import { WhirlFigure } from './whirl-figure';
@@ -30,6 +33,9 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, size: sizeOfTotter, lane: slamStrip, fluff: [0x4c9d90, 0xdfaa50, 0xd66f5e, 0xf3dcc0] },
   whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: [0xe8a868, 0xf7d9a4, 0xc9834e, 0xfff3c0] },
   bellstilt: { make: () => new BellstiltFigure(), wide: 0.1, tall: 3.3, lane: false, fluff: [0x8fd0ec, 0x4f9ccb, 0xe4f6fb, 0xa45fdc] },
+  fleecer: { make: () => new FleecerFigure(), wide: 0.5, tall: 1.95, lane: false, fluff: [0xf6ecd6, 0xeaddc2, 0xfbf4e4, 0x98a1b9] },
+  oompaw: { make: () => new OompawFigure(), wide: 0.6, tall: 2.1, lane: false, fluff: [0xb5703f, 0xf0d3a2, 0xdba862, 0x7c4a35] },
+  moletain: { make: () => new MoletainFigure(), wide: 0.85, tall: 2.35, lane: false, fluff: [0x725576, 0xeab6a6, 0xee8a8c, 0x8d96ab] },
 };
 
 /** One of each creature, to make its shapes before anyone meets it. */

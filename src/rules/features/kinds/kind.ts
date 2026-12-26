@@ -6,6 +6,11 @@ import type { Imp, ImpState } from '../imps';
 
 type Spot = { x: number; z: number };
 
+/** One hit. far: with something thrown, such as fire. */
+export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean }
+/** The last blow of a combo, fire, or another enemy that flies into it. */
+export const isHeavy = ({ push, far }: Hit) => far || push >= 2;
+
 /** Where a kind makes its homes, and how many live together in one. */
 export interface Habit {
   /** How common its homes are, next to those of the other kinds there. */
@@ -80,7 +85,9 @@ export interface Kind {
   /** Calls think() while it is hurt too, for one that can do something about being hit again and again. */
   thinksHurt?: boolean;
   /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. */
-  struck?(imp: Imp, angle: number, was: ImpState): ImpState | true | null;
+  struck?(imp: Imp, angle: number, was: ImpState, blow: Hit): ImpState | true | null;
+  /** How much of a hit it feels, for one with something that protects it. 0 when the hit bounces off. The browser asks too, so it may look only at what is in `imp`. */
+  takes?(imp: { readonly state: ImpState; readonly form: number; readonly facing: number }, angle: number, hit: Hit): number;
 }
 
 /** What a kind's think() can see and do. */
