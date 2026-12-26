@@ -100,3 +100,5 @@ function character({ arms, face }, cloakColor) {
 }
 const design = (arms, face) => color => character({ arms, face }, color);
 export const DESIGNS = { sleeves: design('sleeves', 'dots'), cape: design('cape', 'smile'), tucked: design('tucked', 'happy'), bell: design('bell', 'nose') };
+/** Closed eyes for the `nose` face, over the open ones. */
+export const closedEyes = () => join(even(both(s => onEgg(FACE, s * 2.5, 0.5, 0.06, [mark(ball(1), COLORS.skin, [0, 0, 0], [1.05, 1.2, 0.3]), ...arc(0.85, 0.18, 0x5f3537, false).map(p => put(p, [0, 0.3, 0.3]))]))));
