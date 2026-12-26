@@ -15,7 +15,8 @@ const REACH = 0.24, MORE = 0.3;
 const BEND = 0.85; // how far the stems beside a body bend, in radians from their foot to their tip
 /** How plants give way, and how they come back: how stiff, and how soon they stop swinging. */
 const GIVE = { stiff: 260, slows: 31 }, RISE = { stiff: 34, slows: 9.5 };
-const FASTEST = 12; // the hardest that gusts can push them, which bends them about as far as a body does
+const FASTEST = 17; // the hardest that gusts can push them, which bends them somewhat further than a body does
+const HOLDS = 0.24; // how long a gust keeps them pressed low, in seconds, until that has mostly passed
 const PRESSED = 16, UNPRESSED = 3; // how fast they go down under a body, and get up again
 /** From this speed on, in tiles a second, a body brushes past what is behind it, and no longer pushes it back. */
 const BRUSHES = 1.5;
@@ -28,7 +29,7 @@ export const BEND_UNIT = 90;
 const SQUARES = TILES / CHUNK, square = (cx: number, cz: number) => ((cz % SQUARES) + SQUARES) % SQUARES * SQUARES + ((cx % SQUARES) + SQUARES) % SQUARES;
 const wrap = (i: number) => ((i % SIDE) + SIDE) % SIDE;
 
-interface Dot { toX: number; toZ: number; toFlat: number; x: number; z: number; speedX: number; speedZ: number; flat: number; clear: number }
+interface Dot { toX: number; toZ: number; toFlat: number; x: number; z: number; speedX: number; speedZ: number; flat: number; clear: number; /** How low a gust presses it just now, from 0 to 1. */ press: number }
 
 export class Tread {
   /** Red and green: which way stems bend, and how far. Blue: how low they are pressed. Alpha: how close a body is. */
@@ -72,9 +73,11 @@ export class Tread {
         dot.speedX += ((dot.toX - dot.x) * stiff - dot.speedX * slows) * t; dot.speedZ += ((dot.toZ - dot.z) * stiff - dot.speedZ * slows) * t;
         dot.x += dot.speedX * t; dot.z += dot.speedZ * t;
       }
-      dot.flat += (dot.toFlat - dot.flat) * (1 - Math.exp(-seconds * (dot.toFlat > dot.flat ? PRESSED : UNPRESSED)));
+      const toFlat = Math.max(dot.toFlat, dot.press);
+      dot.flat += (toFlat - dot.flat) * (1 - Math.exp(-seconds * (toFlat > dot.flat ? PRESSED : UNPRESSED)));
+      dot.press *= Math.exp(-seconds / HOLDS);
       const still = !touched && !dot.clear && dot.flat < 0.01 && Math.abs(dot.x) + Math.abs(dot.z) < 0.01 && Math.abs(dot.speedX) + Math.abs(dot.speedZ) < 0.05, i = at * 4;
-      if (still) { this.dots.delete(at); dot.x = dot.z = dot.flat = 0; }
+      if (still) { this.dots.delete(at); dot.x = dot.z = dot.flat = dot.press = 0; }
       const bend = (v: number) => Math.max(0, Math.min(255, Math.round(128 + v * BEND_UNIT)));
       this.data[i] = bend(dot.x); this.data[i + 1] = bend(dot.z); this.data[i + 2] = dot.flat * 255; this.data[i + 3] = dot.clear * 255;
       rows.add(Math.floor(at / SIDE));
@@ -86,7 +89,7 @@ export class Tread {
     this.map.needsUpdate = true;
   }
 
-  /** A gust, such as the wind of a blade, gives the plants around a place a push, and they swing back by themselves.
+  /** A gust, such as the wind of a blade, gives the plants around a place a push, which flattens them for a moment, and they swing back by themselves.
    * push: how fast it bends what stands here, from the place and how far that is. Null leaves it alone. */
   gust(x: number, z: number, reach: number, push: (dx: number, dz: number, away: number) => readonly [number, number] | null) {
     if (Math.abs(x - this.focus.x) > FAR || Math.abs(z - this.focus.z) > FAR) return;
@@ -95,6 +98,7 @@ export class Tread {
       if (!given) continue;
       const dot = this.dotAt(i, j);
       dot.speedX += given[0]; dot.speedZ += given[1];
+      dot.press = Math.min(1, Math.max(dot.press, 1.3 * Math.hypot(...given) / FASTEST));
       // Many people swinging at once can't press them flat.
       const fast = Math.hypot(dot.speedX, dot.speedZ);
       if (fast > FASTEST) { dot.speedX *= FASTEST / fast; dot.speedZ *= FASTEST / fast; }
@@ -103,7 +107,7 @@ export class Tread {
   private dotAt(i: number, j: number): Dot {
     const at = wrap(j) * SIDE + wrap(i);
     let dot = this.dots.get(at);
-    if (!dot) this.dots.set(at, dot = { toX: 0, toZ: 0, toFlat: 0, x: 0, z: 0, speedX: 0, speedZ: 0, flat: 0, clear: 0 });
+    if (!dot) this.dots.set(at, dot = { toX: 0, toZ: 0, toFlat: 0, x: 0, z: 0, speedX: 0, speedZ: 0, flat: 0, clear: 0, press: 0 });
     return dot;
   }
 

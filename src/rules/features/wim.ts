@@ -73,12 +73,15 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
 function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
   const bag = adventure.bag(player);
   switch (step) {
-    case 'bench': return bag.workbench ? says('Put your workbench down somewhere nice. That opens the roses beside the dirt path.') : make(adventure, player, 'workbench');
-    case 'puzzle': return says('The roses beside the dirt path have opened! Follow the path and solve the fence puzzle there. Every puzzle here teaches a recipe.');
+    case 'bench': {
+      if (bag.workbench) return says('Put your workbench down somewhere nice. You can make your sword there.');
+      const next = make(adventure, player, 'workbench');
+      return next.needs.length && adventure.knows('thorn_sword') ? { ...next, text: 'Now you know how to make a Thorn Sword! For that you need a workbench first. Gather this for it:' } : next;
+    }
+    case 'puzzle': return says('The roses on the dirt path are gone! Follow the path and solve the fence puzzle there. Every puzzle here teaches a recipe.');
     case 'seed': return says(bag.gem_seed ? 'Plant your gem seed in the grass. In two minutes it grows gem fruit.' : 'Go on past the fence puzzle to the little glade. Pick the ripe gem fruit, take a gem seed and plant it.');
-    case 'tuft': return says('Two imps live in the clearing past the glade. Beat one for its thistle tuft. Step out of the way when it jumps!');
+    case 'tuft': return says('Two imps live in the clearing past the little glade. Beat one for its thistle tuft. Step out of the way when it jumps!');
     case 'sword': return make(adventure, player, 'thorn_sword');
-    case 'briar': return says('You have a sword! Go to the end of the clearing where the imps live, and cut your way through the roses.');
     default: return null;
   }
 }
@@ -88,12 +91,12 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   const step = guideStep(adventure), trail = step && nextOnTrail(adventure, player, step);
   if (trail) return trail;
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
-  if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches a recipe.');
+  if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');
-  if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. Your map shows where she hangs. Beat her, and she gives you a needle to sew patches onto your gear.');
+  if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. Your map shows where she hangs. Beat her, and she gives you a needle for magic cloth. Patches on it give your gear power.');
   if (bag.needle && !hasSewn(adventure, player)) {
-    if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open your bag, go to Patchwork, and put a patch in a pocket.');
+    if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open Patchwork in your bag. The magic cloth copies what you wear. Put a patch in a pocket to give it power.');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
   }
   if (hasWon(adventure, player)) {

@@ -49,7 +49,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Pendants. What they do to other pieces stands here, and never on those pieces.
   fire_pendant: { does: ['For more damage: throws a ball of fire.', `An attached main hand burns enemies for ${percent(FIRE.part)} more damage. The last hit of its combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
   lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its combo deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `An attached main hand steals life: it heals you for ${percent(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
+  life_pendant: { does: ['For healing: heals the most wounded friend in range, or you. Point at someone to heal them first.', `An attached main hand steals life: it heals you for ${percent(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
   // Connectors
   buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', `Each one ends with a small move of the other, once every ${seconds(BORROW)}.`),
   forked_twig: joins(4, 'Attaches whatever points at it to two pieces, at full strength.'),
@@ -73,7 +73,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
   // Bosses
   golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock', 'Your map shows where it is.'), sky_bell: opens('the Bellwether', 'Your map shows where it is.'),
-  needle: { is: 'Tool', does: ['Sews patches onto your gear. Open Patchwork in your bag.', 'You keep it.'] },
+  needle: { is: 'Tool', does: ['Sews patches onto your patchwork, a magic cloth that copies what you wear. Open it in your bag.', 'You keep it.'] },
   living_thread: partOf('the Seamantis'), ember: partOf('the Wartlock'), storm_pearl: partOf('the Bellwether'),
   // Tools
   chest_key: { is: 'Key', does: ['Opens the chest in the Mushroom Hollow.'] },

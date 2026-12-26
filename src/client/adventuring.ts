@@ -26,7 +26,7 @@ import type { Look, View } from './view/view';
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
 const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
 
-interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; restMouse(): void; say(text: string): void; dropTool(): void }
+interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
@@ -79,6 +79,7 @@ export class Adventuring implements App {
   say(text: string) { this.links.say(text); }
   useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
   get pointer() { return this.links.pointer(); }
+  get pointedAt() { return this.links.pointedAt(); }
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number, high?: number) { return this.view.ground(clientX, clientY, high); }
   look(at: Look | null) { this.view.look = at; }

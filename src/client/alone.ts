@@ -6,6 +6,7 @@ import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosse
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
+import { tryBoard } from '../rules/features/board-try';
 import { tryFarm } from '../rules/features/farm-try';
 import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
@@ -74,7 +75,7 @@ export class Alone {
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
     const from = GUIDE_STEPS.find(step => __TRY__.includes(`show=trail-${step}`));
-    if (this.adventure && from) { openTrail(this.adventure, from); this.adventure.give(this.you, from === 'sword' ? { glow_gem: 3, branch: 2, glowcap: 1, thistle_tuft: 1 } : from === 'briar' ? { thorn_sword: 1 } : {}); }
+    if (this.adventure && from) { openTrail(this.adventure, from); this.adventure.give(this.you, from === 'sword' ? { glow_gem: 3, branch: 2, glowcap: 1, thistle_tuft: 1 } : {}); }
     if (this.adventure && __TRY__.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); }
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
@@ -90,6 +91,7 @@ export class Alone {
       this.adventure.add('gem_plant', x + 2.2, z - 1.8, { stage: 3 }); this.adventure.add('gem_plant', x + 3.6, z - 0.6, { stage: 1 });
       this.adventure.add('workbench', x - 1.5, z - 3);
     }
+    if (this.adventure && __TRY__.includes('show=board')) tryBoard(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=farm')) tryFarm(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=sparkles')) {
       giveGoals(this.adventure, this.you);

@@ -2,13 +2,15 @@
 import type { Adventure } from '../adventure';
 
 /** In this order. Saved by name, so never rename one. */
-export const GUIDE_STEPS = ['lantern', 'bench', 'puzzle', 'seed', 'tuft', 'sword', 'briar', 'done'] as const;
+export const GUIDE_STEPS = ['lantern', 'puzzle', 'bench', 'seed', 'tuft', 'sword', 'done'] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number];
 export const GUIDE_NOTE = 'guide:step';
 /** What the group is learning now. null on land without a first trail. */
 export function guideStep(adventure: Adventure): GuideStep | null {
   if (!adventure.gear || !adventure.land.map.places) return null;
   const saved = adventure.recall(GUIDE_NOTE);
+  // Cutting a way out through the roses used to come last.
+  if (saved === 'briar') return 'done';
   return GUIDE_STEPS.find(s => s === saved) ?? GUIDE_STEPS[0];
 }
 /** Whether the first trail still holds people in. */
