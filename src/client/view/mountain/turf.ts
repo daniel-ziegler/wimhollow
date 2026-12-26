@@ -10,8 +10,9 @@ import { hasGround, heightAt, yours } from './ground';
 import { COOL, LAND, painted } from './mountain';
 import { COS, PICTURE, SIN } from './picture';
 
-/** One point of a piece. lift: how high above the ground. torn: how far the turf is broken into clods. soil: how much bare earth shows. hot: a glow from below. */
-export interface Clod { x: number; z: number; lift: number; torn: number; soil: number; hot: number }
+/** One point of a piece. lift: how high above the ground. torn: how far the turf is broken into clods. soil: how much bare earth shows. hot: a glow from below.
+ * plain: above 0, it is drawn simply, with flat faces in three browns and a clean edge, and this is how strongly the earth covers the grass. */
+export interface Clod { x: number; z: number; lift: number; torn: number; soil: number; hot: number; plain?: number }
 export type Line = readonly (readonly [x: number, z: number])[];
 /** How high the ground is under each point of a piece that stays where it is. Give the same one every time, so that it is looked up only once. */
 export type Seats = number[];
@@ -37,6 +38,17 @@ void main() {
   vec2 q = vec2((vFlat.x - uCorner.x)/${WIDE.toFixed(4)}, (uCorner.y - vFlat.y)/${TALL.toFixed(4)});
   if (q.x < 0. || q.x >= 1. || q.y < 0. || q.y >= 1.) discard;
   vec3 c = cool(texture(uColor, vec2(mix(${SIDE.toFixed(5)}, ${(1 - SIDE).toFixed(5)}, q.x), q.y)).rgb);
+  if (vMark.w > 0.) {
+    // Simple earth: the light on each flat face picks one of three browns, and the grass around it one of two greens.
+    vec3 flat_ = normalize(cross(dFdx(vWorld), dFdy(vWorld))); if (flat_.y < 0.) flat_ = -flat_;
+    float d = dot(flat_, uToSun) - uToSun.y, s = dot(normalize(vN), uToSun) - uToSun.y, w = (ns(vWorld.xz*2.6) - .5)*.34, rim = vMark.y + w, e = fwidth(rim) + .001;
+    vec3 brown = mix(mix(vec3(.36, .24, .25), vec3(.52, .36, .29), step(-.2, d)), vec3(.66, .48, .36), step(.03, d));
+    c = mix(c, c*vec3(.70, .76, .88), smoothstep(-.09, -.13, s)*.8*min(1., vMark.w*1.5));
+    // A darker line where the earth ends.
+    brown = mix(vec3(.31, .21, .23), brown, smoothstep(.56, .56 + e, rim));
+    c = mix(c, brown, smoothstep(.5 - e, .5, rim)*vMark.w);
+    o = vec4(lit(clamp(c, 0., 1.), vWorld), 1.); return;
+  }
   float torn = vMark.x, soil = vMark.y, hot = vMark.z;
   vec2 p = vWorld.xz, k = clods(p*1.9 + (vec2(ns(p*3.), ns(p*3. + 50.)) - .5)*1.1);
   float gap = torn > .01 ? 1. - smoothstep(.09*torn, .09*torn + .07, k.x + (1. - torn)*.3 + (ns(p*11.) - .5)*.12) : 0.;
@@ -92,9 +104,9 @@ export class Turf {
   private lay(points: readonly Clod[], across: number, seats: Seats | undefined, around: boolean) {
     const { turf } = this, first = turf.count, many = points.length;
     if (first + many > MOST) return;
-    points.forEach(({ x, z, lift, torn, soil, hot }, i) => {
+    points.forEach(({ x, z, lift, torn, soil, hot, plain = 0 }, i) => {
       const k = first + i, base = seats ? seats[i] ??= heightAt(x, z) : heightAt(x, z), { u, v } = onMountain(x, z), s = base * COS - v * SIN;
-      turf.at.set([x, base - yours.lift + lift, z], k * 3); turf.flat.set([u, s], k * 2); turf.mark.set([torn, soil, hot, 0], k * 4);
+      turf.at.set([x, base - yours.lift + lift, z], k * 3); turf.flat.set([u, s], k * 2); turf.mark.set([torn, soil, hot, plain], k * 4);
       this.low = [Math.min(this.low[0]!, u), Math.min(this.low[1]!, s)]; this.high = [Math.max(this.high[0]!, u), Math.max(this.high[1]!, s)];
     });
     const deep = many / across, get = (row: number, col: number) => (first + Math.max(0, Math.min(deep - 1, row)) * across + (around ? (col + across - 1) % (across - 1) : Math.max(0, Math.min(across - 1, col)))) * 3, { at } = turf;
