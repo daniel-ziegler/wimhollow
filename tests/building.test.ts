@@ -11,12 +11,13 @@ import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
+import { openStart } from './open-start';
 
 let sqlite: DatabaseSync, now: number, room: Room;
 const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
 const start = () => {
   const wild = new WildSave(db, WORLDS.prototype);
-  room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
+  room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
 };
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
 
@@ -41,7 +42,7 @@ function join(name: string, branches = 0, wand = true) {
 const steps = (count: number) => { for (let i = 0; i < count; i++) { now += STEP_MS; room.step(); } };
 /** Tiles near the start where a floor fits, and a wall or door on the edges toward -z and -x, nearest first. */
 function freeTiles({ me: from, last }: ReturnType<typeof join>) {
-  const land = new Land(LANDS[WORLDS.prototype]()), found: { x: number; z: number }[] = [];
+  const land = new Land(openStart(LANDS[WORLDS.prototype]())), found: { x: number; z: number }[] = [];
   for (const thing of last('welcome')!.adventure!.things) land.putThing(thing);
   for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) {
     const x = Math.floor(from.x) + dx + 0.5, z = Math.floor(from.z) + dz + 0.5;
@@ -123,7 +124,7 @@ describe('doors', () => {
   it('open and shut for anyone, and wait for people to step out before they shut', () => {
     const ada = join('Ada', 1), ben = join('Ben', 0, false);
     // A door right across the way, two tiles off, along x or z.
-    const land = new Land(LANDS[WORLDS.prototype]()), { x: mx, z: mz } = ada.me, ways = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+    const land = new Land(openStart(LANDS[WORLDS.prototype]())), { x: mx, z: mz } = ada.me, ways = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
     const [dx, dz] = ways.find(([x, z]) => planFor(land, [], 'door', mx + x * 2.05, mz + z * 2.05)?.turn === Math.abs(x) && [0.5, 1, 1.5, 2, 2.5].every(f => land.isFree(mx + x * f, mz + z * f)))!, to = { dx, dz };
     ada.ask({ build: 'door', x: mx + dx * 2.05, z: mz + dz * 2.05 });
     const door = (): Thing => ben.last('thing')!.thing, { id } = door(), use = () => ada.say({ t: 'use', id });

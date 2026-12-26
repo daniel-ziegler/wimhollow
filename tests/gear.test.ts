@@ -9,12 +9,13 @@ import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
+import { openStart } from './open-start';
 
 let sqlite: DatabaseSync, now: number, room: Room;
 const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
 const start = () => {
   const wild = new WildSave(db, WORLDS.prototype);
-  room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
+  room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
 };
 const step = () => { now += STEP_MS; room.step(); };
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
