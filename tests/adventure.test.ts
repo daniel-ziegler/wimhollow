@@ -32,13 +32,10 @@ function join(name: string) {
   return { heard, say, last, ask: (ask: Record<string, unknown>) => say({ t: 'ask', feature: 'testing', ask }), hangUp: () => line.closed(), get closed() { return closed; } };
 }
 const steps = (count: number, ms = STEP_MS) => { for (let i = 0; i < count; i++) { now += ms; room.step(); } };
-const lampIn = (things: Thing[]) => things.find(t => t.kind === 'test_lamp')!;
-/** Walks close enough to the lamp to use it. */
+/** Puts a lamp close enough to use it. */
 function toLamp(guest: ReturnType<typeof join>) {
-  const { players, adventure } = guest.last('welcome')!, me = players.at(-1)!, lamp = lampIn(adventure!.things);
-  const far = Math.hypot(lamp.x - me.x, lamp.z - me.z), move = { dx: (lamp.x - me.x) / far, dz: (lamp.z - me.z) / far };
-  for (let seq = 1; seq <= 6; seq++) { guest.say({ t: 'walk', seq, moves: [move] }); steps(1); }
-  return lamp;
+  guest.ask({ put: 'test_lamp' });
+  return guest.last('thing')!.thing;
 }
 
 describe('bags and recipes', () => {
@@ -99,7 +96,7 @@ describe('things and Use', () => {
     expect(cy.last('thing')!.thing.state.lit).toBe(false);
   });
   it('ignores Use from too far away, and items you do not have', () => {
-    const ada = join('Ada'), { players, adventure } = ada.last('welcome')!, me = players[0]!, lamp = lampIn(adventure!.things);
+    const ada = join('Ada'), { players, adventure } = ada.last('welcome')!, me = players[0]!, lamp = adventure!.things.find(t => t.kind === 'wim_lantern')!;
     expect(Math.hypot(lamp.x - me.x, lamp.z - me.z)).toBeGreaterThan(USE_REACH);
     ada.say({ t: 'use', id: 999 }); ada.say({ t: 'useItem', item: 'gem_seed', x: me.x, z: me.z });
     expect(ada.last('thing')).toBeUndefined();

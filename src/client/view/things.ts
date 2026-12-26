@@ -6,14 +6,17 @@ import { Batch } from './ink';
 import { LAMPLIGHT, type Lamp } from './sky';
 import { beside, CAIRNS } from '../../rules/features/cairns';
 import { wimIn } from '../../rules/features/wim';
+import { WIM_LIGHT } from './features/wim';
 
 /** What shines around a thing when it is dark, if anything does. */
 function lampOf(thing: Thing): Lamp[] {
   const { kind, x, z, state } = thing;
   const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
   if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
-  // The tablet's gem, and Wim beside the ruin.
-  if (kind === 'ruin') return [...lamp(1.6, 2.6, 'mint'), ...[wimIn([thing])!].map(at => ({ ...at, y: 1, wide: 2.6, color: LAMPLIGHT.blue }))];
+  // The tablet's gem.
+  if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
+  // Both grow brighter while Wim comes out.
+  if (kind === 'wim_lantern') { const at = wimIn([thing]); return at ? [{ x, y: 0.6, z, wide: 3, color: WIM_LIGHT.lantern }, { ...at, y: 1, wide: 2.6, color: WIM_LIGHT.wim }] : []; }
   // The cairn puzzle is told apart by color, so a pale light that changes none of them lies on its piles and its slates.
   if (kind === 'cairns') return [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];

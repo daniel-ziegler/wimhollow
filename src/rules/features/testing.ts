@@ -1,5 +1,6 @@
 // Tools for trying things out, and a lamp that shows how a feature is made: it is added once, has a state, and changes with time.
 import { isItemId, isRecipeId, ITEM_IDS, RECIPE_IDS } from '../items';
+import type { Adventure } from '../adventure';
 import { isThingKind } from '../things';
 import { topple } from './cairns';
 import { growHealth, spawnFoe } from './combat';
@@ -18,12 +19,16 @@ export const asksReset = (feature: string, ask: Record<string, unknown>) => feat
 
 const LAMP_MS = 60_000, MOST_THINGS = 600;
 
+/** Where the lamp stands in a new world. */
+export const lampSpot = ({ land: { map: { spawn } } }: Adventure) => ({ x: spawn.x - 1, z: spawn.z - 2.5 });
+
 export const testing: Feature = {
   testing: true,
 
   open(adventure) {
-    const { spawn } = adventure.land.map;
-    if (!adventure.thingsOf('test_lamp').length) adventure.add('test_lamp', spawn.x - 1, spawn.z - 2.5);
+    const { x, z } = lampSpot(adventure);
+    // Not where Wim's lantern stands, because people would take one for the other.
+    if (!adventure.thingsOf('test_lamp').length && !adventure.thingsOf('wim_lantern').length) adventure.add('test_lamp', x, z);
   },
   step(adventure) {
     for (const lamp of adventure.thingsOf('test_lamp'))
