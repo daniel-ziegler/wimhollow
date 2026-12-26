@@ -143,7 +143,9 @@ export class Dens {
     if (places) this.planAreas(places.regions);
     const offAreas = (at: Spot) => !places?.regions.some(r => far(r, at) < r.radius + WIDE.off);
     const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
-    const fits = (at: Spot, inHollow: boolean) => !spots.some(s => far(s, at) < (inHollow && s.inHollow ? apartInHollow : apart)) && offAreas(at) && this.isGood(at, inHollow) && this.isLonely(at);
+    // Most darts end here, tens of thousands of them, so this does without Math.hypot, which is slow.
+    const crowded = (at: Spot, inHollow: boolean) => { for (const s of spots) { const dx = s.x - at.x, dz = s.z - at.z, gap = inHollow && s.inHollow ? apartInHollow : apart; if (dx * dx + dz * dz < gap * gap) return true; } return false; };
+    const fits = (at: Spot, inHollow: boolean) => !crowded(at, inHollow) && offAreas(at) && this.isGood(at, inHollow) && this.isLonely(at);
     if (middle) {
       const reach = this.reach(middle), dart = () => ({ x: middle.x + (random() * 2 - 1) * reach, z: middle.z + (random() * 2 - 1) * reach });
       // The first one there has room for the widest kind, and is near the rim, so that one that shuns others leaves them the rest.

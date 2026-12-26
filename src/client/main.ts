@@ -1,4 +1,4 @@
-import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, HOME, isLandName, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
@@ -25,7 +25,7 @@ import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { SpeedWatch } from './speed-watch';
-import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
+import { fetchPage, liftPicture, reloadAndReturn, reloadBehindPicture, zoomBefore } from './still';
 import { Loading } from './ui/loading';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
@@ -188,6 +188,9 @@ function connect(name: string) {
 }
 
 function receive(message: ServerMessage) {
+  // After an update the world can stand on land that this page is too old to know. Nothing works until the new page is here.
+  if (message.t === 'welcome' && message.wild && !isLandName(message.wild.land)) void renew();
+  if (renewing) return;
   recorder.hear(message);
   game.receive(message, performance.now());
   adventuring?.receive(message);
@@ -235,6 +238,22 @@ async function reloadIfUpdated() {
     // Nothing is drawn while the page is out of sight.
     if (document.hidden) reloadBehindPicture(canvas, view.zoomed);
   } catch { /* offline again: the next connection will check */ }
+}
+let renewing = false;
+/** Changes to the new page as soon as it can be fetched. */
+async function renew() {
+  if (renewing) return;
+  renewing = true; calm();
+  const text = 'The game is just being updated. One moment…';
+  hud.notice(text, true); loading.say(text);
+  for (;;) {
+    try {
+      const { build } = (await (await fetch('/version.json', { cache: 'no-store' })).json()) as { build: string };
+      if (build !== __BUILD__ && await fetchPage(build)) break;
+    } catch { /* offline: try again */ }
+    await new Promise(done => setTimeout(done, 1500));
+  }
+  if (loaded && !document.hidden) reloading = true; else reloadAndReturn();
 }
 function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
 

@@ -189,7 +189,19 @@ export class Land {
     return !this.steep(x, z) && (this.dry(x, z) || (this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
   }
   private clearOf(x: number, z: number, radius: number, walls: boolean) {
-    for (const s of this.solidsNear(x, z, walls)) if (Math.hypot(s.x - x, s.z - z) < s.radius + radius - 1e-6) return false;
+    // The same as going through solidsNear, but without making anything on the way. A world asks this about a million times while it starts.
+    const cx = Math.floor(x), cz = Math.floor(z), hits = (s: Circle) => { const dx = s.x - x, dz = s.z - z, need = s.radius + radius; return Math.abs(dx) < need && Math.abs(dz) < need && Math.hypot(dx, dz) < need - 1e-6; };
+    for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
+      if (!this.known(tx, tz)) continue;
+      const key = this.key(tx, tz), scenery = this.sceneryByTile.get(key), solids = this.solidsByTile.get(key), object = this.byTile.get(key), things = this.thingsByTile.get(key);
+      if (scenery) for (const s of scenery) if (hits(s) && !this.felled.has(s.id)) return false;
+      if (solids) for (const s of solids) if (hits(s) && (s.of === undefined || !this.felled.has(s.of))) return false;
+      if (object && hits({ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius })) return false;
+      if (things) for (const thing of things) {
+        const wide = solidRadius(thing);
+        if (wide > 0 && (walls || thingInfo(thing.kind).grid !== 'edge') && hits({ ...nearestOn(thing, { x, z }), radius: wide })) return false;
+      }
+    }
     return true;
   }
 
