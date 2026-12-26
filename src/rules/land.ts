@@ -1,7 +1,7 @@
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK } from './forest';
 import { STEEP } from './waterfall';
-import { tileAt, type Scenery, type SceneryKind, type WorldMap } from './map';
+import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
 
@@ -39,6 +39,7 @@ export class Land {
   readonly things = new Map<number, Thing>();
   private readonly thingsByTile = new Map<number, Thing[]>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
+  private readonly solidsByTile = new Map<number, Solid[]>();
 
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
@@ -51,6 +52,10 @@ export class Land {
     for (const item of map.scenery) {
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
+    }
+    for (const solid of map.solids ?? []) {
+      const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
+      if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
     }
     for (const object of objects) this.add(object);
     for (const id of changes?.felled ?? []) this.felled.add(id);
@@ -129,6 +134,7 @@ export class Land {
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       if (tx < 0 || tz < 0 || tx >= this.map.size || tz >= this.map.size) continue;
       for (const item of this.sceneryByTile.get(this.key(tx, tz)) ?? []) if (!this.felled.has(item.id)) yield item;
+      for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (solid.of === undefined || !this.felled.has(solid.of)) yield solid;
       const object = this.objectAt(tx, tz);
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
       for (const thing of this.thingsByTile.get(this.key(tx, tz)) ?? []) {
