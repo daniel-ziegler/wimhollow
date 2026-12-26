@@ -7,6 +7,10 @@ export const GEAR_ITEMS = {
   // Main hand, off-hand, boots and pendants. The Short Sword, Leather Boots and Fire Pendant are in items.ts.
   /** A draft without a recipe, see features/greatsword.ts. */
   greatsword: { name: 'Greatsword', group: 'weapons', wear: 'weapon', both: true },
+  // The second tier, see features/tiers.ts. Drafts without recipes too.
+  moonsliver: { name: 'Moonsliver', group: 'weapons', wear: 'weapon' },
+  frostfang: { name: 'Frostfang', group: 'weapons', wear: 'weapon', both: true },
+  bellringer: { name: 'Bellringer', group: 'weapons', wear: 'weapon' },
   bloom_staff: { name: 'Bloom Staff', group: 'weapons', wear: 'weapon' },
   harvest_sickle: { name: 'Harvest Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Acorn Maul', group: 'weapons', wear: 'weapon' },

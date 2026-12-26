@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ducking } from '../../rules/hollow';
+import { kinOf } from '../../rules/features/combat';
 import type { ItemId } from '../../rules/items';
 import type { Blade, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
@@ -71,7 +72,7 @@ const QUIVER_TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (weapon === 'greatsword' ? 1.6 : weapon === 'thorn_sword' ? 1 : BLADE);
+export const tipOf = (weapon: string) => (kinOf(weapon) === 'greatsword' ? 1.6 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23;
 const AHEAD = new THREE.Vector3(0, 0, 1), SIDEWAYS = new THREE.Vector3(1, 0, 0), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
@@ -98,12 +99,12 @@ function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number) {
 }
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
-const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : ITEM_SHAPES[item](); return solid ? fitted(item === 'greatsword' ? solid.translate(0, -HIGHER, 0) : solid) : null; };
+const fittedItem = (item: ItemId) => { const { solid } = kinOf(item) === 'willow_bow' ? willowBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -HIGHER, 0) : solid) : null; };
 /** The Willow Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** How a bow lies on the back: slanted, with the string outside. */
 const SLUNG = { at: new THREE.Vector3(0.5, 19, -10.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, -Math.PI / 2, 0, 'XYZ')).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.75))) };
-const wornAt = (item: ItemId) => (item === 'willow_bow' ? SLUNG : item === 'greatsword' ? WORN_LONG : WORN);
+const wornAt = (item: ItemId) => (kinOf(item) === 'willow_bow' ? SLUNG : kinOf(item) === 'greatsword' ? WORN_LONG : WORN);
 /** Where someone's string is held and where an arrow on it crosses the bow, from where they stand, as they were last drawn. */
 export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 }>();
 const tie = new THREE.Vector3(), mid = new THREE.Vector3(), pulls = new THREE.Vector3();
@@ -211,12 +212,12 @@ export class PeopleView {
     this.cover ??= fitted(sheath());
     if (ethereal) { const mesh = new THREE.Mesh(shape, spirit); mesh.renderOrder = 3; joint.add(mesh); } else this.paint(joint, shape);
     // Only the sword has a sheath. Anything else hangs on the back as it is.
-    if (item === 'thorn_sword') this.paint(back, this.cover);
+    if (kinOf(item) === 'thorn_sword') this.paint(back, this.cover);
     for (const paint of paints) { const mesh = new THREE.Mesh(shape, paint); mesh.renderOrder = 3; shine.add(mesh); }
     shine.visible = false; joint.add(shine);
     back.position.copy(wornAt(item).at); back.quaternion.copy(wornAt(item).turn);
     // The string is a part of the bow, so that it stays on it wherever the bow goes.
-    const string = item === 'willow_bow' ? [0, 1].map(() => new THREE.Mesh(this.thread, this.twine)) : [];
+    const string = kinOf(item) === 'willow_bow' ? [0, 1].map(() => new THREE.Mesh(this.thread, this.twine)) : [];
     if (string.length) { joint.add(...string); bend(string, 0); }
     figure.up.add(joint, back);
     figure.held = { item, ethereal, joint, back, shine, paints, string };
@@ -398,7 +399,7 @@ export class PeopleView {
         aim.setFromUnitVectors(fold3.set(-0.43, -8.4 * long, 3.67).normalize(), to.normalize());
         parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 4));
       }
-      if (thing.item === 'greatsword' && drawn >= 1) {
+      if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
         // The other hand holds on to the grip too, wherever the blade goes.
         holdOn(parts.armR, away.set(0, -LOWER / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1);
       }

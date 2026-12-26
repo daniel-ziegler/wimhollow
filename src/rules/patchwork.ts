@@ -42,7 +42,7 @@ export interface PieceInfo {
   joins?: true;
 }
 const R = 0, D = 1, L = 2, U = 3;
-const one: readonly Cell[] = [[0, 0]], two: readonly Cell[] = [[0, 0], [1, 0]], three: readonly Cell[] = [[0, 0], [0, 1], [0, 2]];
+const one: readonly Cell[] = [[0, 0]], two: readonly Cell[] = [[0, 0], [1, 0]], three: readonly Cell[] = [[0, 0], [0, 1], [0, 2]], four: readonly Cell[] = [[0, 0], [1, 0], [0, 1], [1, 1]], both: readonly Cell[] = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 2]];
 const wear = (cells: readonly Cell[], links: number, arrows: readonly Arrow[] = []): PieceInfo => ({ cells, arrows, links, free: true });
 const charm = (cells: readonly Cell[], arrows: readonly Arrow[], change: PieceInfo['change'], more: Partial<PieceInfo> = {}): PieceInfo => ({ cells, arrows, change: change!, charm: true, ...more });
 const heart = (health: number): PieceInfo => ({ cells: one, arrows: [], health });
@@ -50,8 +50,8 @@ const heart = (health: number): PieceInfo => ({ cells: one, arrows: [], health }
 /** Everything that can lie on the board. When a number changes here, change it in client/ui/tips.ts too. */
 export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // It takes as many squares as a main hand and an off-hand together, and as many arrows.
-  greatsword: wear([[0, 0], [0, 1], [0, 2], [0, 3], [1, 2]], 6),
-  thorn_sword: wear(three, 3), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear([[0, 0], [1, 0], [0, 1], [1, 1]], 4),
+  greatsword: wear(both, 6), frostfang: wear(both, 6),
+  thorn_sword: wear(three, 3), moonsliver: wear(three, 3), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear(four, 4), bellringer: wear(four, 4),
   acorn_shield: wear(two, 2), glow_lantern: wear(two, 3), pincushion: wear(two, 3), swallowtail: wear(two, 3), fiddlehead: wear(two, 3), willow_bow: wear(three, 3), spool_quiver: wear(two, 3),
   leather_boots: wear(two, 2), clover_boots: wear(two, 2),
   fire_pendant: wear(one, 3, [[0, R]]), lightning_pendant: wear(one, 3, [[0, R], [0, L]]), life_pendant: wear(one, 3, [[0, R], [0, U]]),

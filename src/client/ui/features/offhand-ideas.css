@@ -16,3 +16,4 @@
 .trying-offhands #goals { display: none; }
 @media (max-width: 740px) { #side .offhand-try { right: auto; left: .8rem; top: 16.5rem; max-height: calc(100dvh - 26rem); } }
 @media (max-height: 500px) { #side .offhand-try { right: auto; left: 8.8rem; top: .5rem; max-height: calc(100dvh - 6.5rem); width: 21rem; } }
+.offhand-try .picks em { flex-basis: 100%; font-style: normal; font-size: 0.85em; opacity: 0.8; }

@@ -8,7 +8,8 @@
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import { WEAPONS } from '../../rules/features/combat';
-import { RIFT } from '../../rules/features/greatsword';
+import { BURST, RIFT } from '../../rules/features/greatsword';
+import { CRESCENT, TOLL } from '../../rules/features/tiers';
 import { QUIVER } from '../../rules/features/bow';
 import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import type { ItemId } from '../../rules/items';
@@ -45,6 +46,10 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   greatsword: { does: ['For fighting: it takes both hands. Two wide, slow cuts, then one that goes all around you.', `Right click drives it into the ground, and thorns come up ${RIFT.far} tiles ahead. They deal ${WEAPONS.greatsword.special.damage} damage and hold small enemies for ${seconds(RIFT.stuns)}, every ${seconds(RIFT.wait)}.`] },
   harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and raises the friend’s damage.'] },
   acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },
+  // The second tier
+  moonsliver: { does: ['For fighting: very quick slashes.', `The third hit of the combo sends a crescent of moonlight ${CRESCENT.far} tiles ahead, for ${percent(CRESCENT.part)} of its damage to everyone it didn’t reach.`] },
+  frostfang: { does: ['For fighting: it takes both hands. Two wide, slow cuts, then one that goes all around you.', `Right click raises ice ${RIFT.far} tiles ahead. It deals ${WEAPONS.frostfang.special.damage} damage and holds small enemies, then bursts for ${BURST.damage} more, every ${seconds(RIFT.wait)}.`] },
+  bellringer: { does: ['For groups: slow, but it hits everyone in front of you.', `Every second blow tolls: a ring runs out ${TOLL.far} tiles, deals ${percent(TOLL.part)} of its damage to everyone it didn’t reach, and stops them for ${seconds(TOLL.stuns)}.`] },
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow.`] },
   glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },

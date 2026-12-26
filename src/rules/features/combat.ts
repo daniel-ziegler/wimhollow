@@ -82,7 +82,29 @@ export const WEAPONS = {
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
   ] },
+  // The second tier: each of them fights the way of an older one, harder, and does one thing more, see tiers.ts. They are drafts too.
+  moonsliver: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 495, moves: [
+    { time: 250, contact: 105, damage: 6.5, stagger: 5, push: 1.6, pull: 0.15 },
+    { time: 255, contact: 118, damage: 6.5, stagger: 5, push: 1.7, pull: 0.15 },
+    { time: 800, contact: 400, damage: 18, stagger: 26, push: 5.25, pull: 0.25, reach: 1.69, charges: true },
+  ] },
+  frostfang: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 2.8, moves: [
+    { time: 480, contact: 270, damage: 14, stagger: 11, push: 2.4, pull: 0.2, charges: true },
+    { time: 460, contact: 240, damage: 14, stagger: 11, push: 2.4, pull: 0.2, charges: true },
+    { time: 960, contact: 440, damage: 25, stagger: 26, push: 4.5, pull: 0.2, reach: 2.3, arc: Math.PI, charges: true },
+  ], special: { time: 900, contact: 415, damage: 24, stagger: 26, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
+  bellringer: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 2.6, ahead: 0.8, moves: [
+    { time: 750, contact: 430, damage: 18, stagger: 17, push: 3.5, pull: 0.25, charges: true },
+    { time: 750, contact: 430, damage: 18, stagger: 17, push: 3.5, pull: 0.25, charges: true },
+  ] },
 } as const satisfies Record<string, Weapon>;
+/** Whose way each weapon of the second tier fights: how it is held and swung, how it sounds, and how hard it strikes what stands around. */
+const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
+/** A weapon with ways of its own. */
+export type Kin = Exclude<WeaponName, keyof typeof KIN>;
+export function kinOf(name: WeaponName): Kin;
+export function kinOf(name: string): string;
+export function kinOf(name: string): string { return (KIN as Record<string, string>)[name] ?? name; }
 /** A blade melded with a Life Pendant passes through enemies: this part of its damage, and no push. Friends it touches get `heals` of what a blow would do, up to `wide` tiles beyond its reach. */
 export const ETHEREAL = { damage: 0.2, heals: 0.4, wide: 0.4 } as const;
 export type WeaponName = keyof typeof WEAPONS;

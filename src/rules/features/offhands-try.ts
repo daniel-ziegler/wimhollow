@@ -21,7 +21,8 @@ export type FoesName = keyof typeof FOES;
 /** What can be chosen. null: nothing there. */
 export const CHOICES = {
   offhand: ['spool_quiver', 'pincushion', 'swallowtail', 'fiddlehead', null],
-  weapon: ['greatsword', 'thorn_sword', 'willow_bow', 'acorn_maul', 'harvest_sickle', 'bloom_staff'],
+  // The first tier, and then the second.
+  weapon: ['thorn_sword', 'greatsword', 'acorn_maul', 'willow_bow', 'harvest_sickle', 'bloom_staff', 'moonsliver', 'frostfang', 'bellringer'],
   pendant: [null, 'fire_pendant', 'lightning_pendant', 'life_pendant'],
   patch: [null, 'bramble_thorn', 'quick_feather', 'puffcap', 'twin_cherry', 'balm_leaf'],
 } as const satisfies Record<string, readonly (ItemId | null)[]>;

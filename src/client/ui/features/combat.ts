@@ -1,4 +1,5 @@
 // Hearts, the Punch button and the sounds of a fight.
+import { kinOf } from '../../../rules/features/combat';
 import { fightOf } from '../../fight';
 import './combat.css';
 import { ahead } from '../../view/ahead';
@@ -77,7 +78,7 @@ export const combat: StartScreen = app => {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       if (held.size && now - since > HOLD && !fight.busy(app.game.you, now)) fight.want(now, true);
       go(now, aim());
-      const word = fight.weapon === 'fists' ? 'Punch' : fight.weapon === 'bloom_staff' ? 'Heal' : fight.weapon === 'willow_bow' ? 'Shoot' : 'Swing';
+      const word = fight.weapon === 'fists' ? 'Punch' : fight.weapon === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         sounds.play(h, app.game);

@@ -8,7 +8,7 @@ const { woods, plums, leaves, stones, teals, golds } = COLORS, PALE = 0xf0d2a0, 
 type Row = readonly [wide: number, y: number];
 
 /** Half of a flat blade, on one side of its middle, with a sharp edge. */
-function half(side: number, edge: readonly Row[], thick = 0.03): THREE.BufferGeometry {
+export function half(side: number, edge: readonly Row[], thick = 0.03): THREE.BufferGeometry {
   const at: number[] = [];
   for (let i = 0; i + 1 < edge.length; i++) for (const face of [1, -1]) {
     const [w0, y0] = edge[i]!, [w1, y1] = edge[i + 1]!, z0 = face * thick, z1 = i === edge.length - 2 ? 0 : z0;
