@@ -51,12 +51,18 @@ const covers = (ruin: Spot, spot: Spot, more = 0) => {
   const { x, z } = toRuin(ruin, spot);
   return x > -REACH.left - more && x < REACH.right + more && z > -REACH.back - more && z < REACH.front + more;
 };
-/** Whether no tree stands there, no water is there and nobody has put anything there. Things to pick up don't count. */
+/** Whether no tree stands there, no water is there and nobody has put anything there. Things to pick up and the ruin itself don't count. */
 export function hasRoom({ map, objects, things, felled }: Land, ruin: Spot): boolean {
   return !map.scenery.some(s => !felled.has(s.id) && covers(ruin, s, s.radius)) && ![...objects.values()].some(o => covers(ruin, { x: o.x + 0.5, z: o.z + 0.5 }, 0.5))
-    && ![...things.values()].some(t => t.kind !== 'pickup' && covers(ruin, t, 0.5));
+    && ![...things.values()].some(t => t.kind !== 'pickup' && t.kind !== 'ruin' && t.kind !== 'ruin_stone' && covers(ruin, t, 0.5));
 }
 
+/** Whether something on an older land took the ruin's first spot, or pushed some of its stones aside, and that spot is free now. */
+function pushedOut(adventure: Adventure) {
+  const [first] = SPOTS, stands = ruinOf(adventure.thingsOf('ruin')), stones = [...adventure.thingsOf('ruin_stone')];
+  if (!stands || !hasRoom(adventure.land, first!)) return false;
+  return Math.hypot(stands.x - first!.x, stands.z - first!.z) > 0.1 || SOLID.some(([x, z]) => { const spot = fromRuin(first!, x, z); return !stones.some(s => Math.hypot(s.x - spot.x, s.z - spot.z) < 0.1); });
+}
 function build(adventure: Adventure) {
   for (const old of [...adventure.thingsOf('ruin'), ...adventure.thingsOf('ruin_stone')]) adventure.remove(old);
   adventure.remember('ruin:built', BUILT);
@@ -72,7 +78,7 @@ function build(adventure: Adventure) {
 export const ruin: Feature = {
   open(adventure) {
     // The spots were picked for this land.
-    if (!adventure.land.map.wild || adventure.land.map.size < 128 || adventure.recall('ruin:built') === BUILT) return;
+    if (!adventure.land.map.wild || adventure.land.map.size < 128 || (adventure.recall('ruin:built') === BUILT && !pushedOut(adventure))) return;
     build(adventure);
   },
 };

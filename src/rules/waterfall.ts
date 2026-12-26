@@ -6,7 +6,7 @@
 import { CHUNK, noise, type Wild } from './forest';
 import type { Scenery, Tile, WorldMap } from './map';
 
-/** Everything here is measured in tiles right and down on the screen, from this place. */
+/** Everything here is measured in tiles right and down on the screen, from this place. On newer land all of it stands somewhere else, `Wild.falls` away. */
 const MIDDLE = { x: 50.4, z: 68.38 }, RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 export const fallsAt = (u: number, v: number) => ({ x: MIDDLE.x + RIGHT.x * u + DOWN.x * v, z: MIDDLE.z + RIGHT.z * u + DOWN.z * v });
 export const fromFalls = (x: number, z: number) => ({ u: (x - MIDDLE.x) * RIGHT.x + (z - MIDDLE.z) * RIGHT.z, v: (x - MIDDLE.x) * DOWN.x + (z - MIDDLE.z) * DOWN.z });
@@ -70,8 +70,11 @@ export const AROUND_SPRING: readonly Boulder[] = ([
 
 /** Bushes on the bank and beside the spring. */
 const BUSHES: readonly (readonly [u: number, v: number, size: number])[] = [[-4.5, -4.7, 0.95], [5.0, -5.0, 0.95], [-3, -6.3, 0.9], [3.6, -6.7, 0.9], [-4.6, -7.3, 0.85], [2.9, -8.6, 0.8], [-1.6, -8.1, 0.85], [4.9, -7.7, 0.85], [-6.6, -20.6, 0.85], [2.6, -21, 0.85]];
-/** Numbers of the rocks and bushes begin here, after those in shore-rocks.ts. Saves hold them. */
-const FIRST_ROCK = 140_000, FIRST_BUSH = 141_000;
+/** Numbers of the bushes begin this far after those of the rocks, which come after those in shore-rocks.ts. Saves hold them. */
+const BUSH = 1000;
+/** How far the pond and the waterfall moved to the left on the screen, away from the ruin. */
+export const FURTHER_LEFT = { x: -4, z: 4 } as const;
+type Shift = NonNullable<Wild['falls']>;
 /** Ground this high stops people. */
 export const STEEP = 0.1;
 
@@ -82,15 +85,16 @@ function solidsOf({ u, v, wide, deep }: Boulder) {
 }
 
 /** The same land with the waterfall, its stream and its spring. Everything that stays keeps its place and number. */
-export function withWaterfall(land: WorldMap): WorldMap {
-  const old = land.wild!, { size } = land, near = (x: number, z: number) => { const { u, v } = fromFalls(x, z); return Math.abs(u) < 11 && v > -27 && v < 6; };
+export function withWaterfall(land: WorldMap, by: Shift = { x: 0, z: 0 }, first = 140_000): WorldMap {
+  const old = land.wild!, { size } = land, from = (x: number, z: number) => fromFalls(x - by.x, z - by.z), at = (u: number, v: number) => { const { x, z } = fallsAt(u, v); return { x: x + by.x, z: z + by.z }; };
+  const near = (x: number, z: number) => { const { u, v } = from(x, z); return Math.abs(u) < 11 && v > -27 && v < 6; };
   const shore = (x: number, z: number) => {
     const was = old.shore(x, z);
     if (!near(x, z)) return was;
-    const { u, v } = fromFalls(x, z), running = beside(u, v), high = raised(x, z);
+    const { u, v } = from(x, z), running = beside(u, v), X = x - by.x, Z = z - by.z, high = raised(X, Z);
     // The water on the bank is drawn by itself. No pond reaches up there.
-    if (Math.abs(high) > 0.012 || (v > -9 && v < -1.9 && running < 0.3)) return Math.max(0.07, Math.min(was, running < 0.5 ? running * 1.1 + uneven(x, z, 2.2) * 0.22 : 9));
-    const pool = toSpring(u, v) + uneven(x, z, 0.5) * 0.8, stream = running + 0.12 + uneven(x, z, 1.6) * 0.1;
+    if (Math.abs(high) > 0.012 || (v > -9 && v < -1.9 && running < 0.3)) return Math.max(0.07, Math.min(was, running < 0.5 ? running * 1.1 + uneven(X, Z, 2.2) * 0.22 : 9));
+    const pool = toSpring(u, v) + uneven(X, Z, 0.5) * 0.8, stream = running + 0.12 + uneven(X, Z, 1.6) * 0.1;
     // Where the stream leaves the pool, their shores round into each other.
     const mix = within(0.5 + 0.5 * (stream - pool) / 0.7), joined = stream + (pool - stream) * mix - 0.7 * mix * (1 - mix);
     return Math.min(was, v < -9 ? joined : 9);
@@ -99,18 +103,18 @@ export function withWaterfall(land: WorldMap): WorldMap {
 
   const rocks = [...FALLS, ...AROUND_SPRING], solid = (b: Boulder) => { const { x, z } = fallsAt(b.u, b.v); return raised(x, z) <= STEEP; };
   const added: Scenery[] = [
-    ...rocks.filter(solid).flatMap(solidsOf).map((s, i): Scenery => ({ id: FIRST_ROCK + i, kind: 'boulder', size: s.radius / 0.55, ...s })),
-    ...BUSHES.map(([u, v, bush], i): Scenery => ({ id: FIRST_BUSH + i, kind: 'bush', ...fallsAt(u, v), radius: bush * 0.45, size: bush })),
+    ...rocks.filter(solid).flatMap(solidsOf).map((s, i): Scenery => ({ id: first + i, kind: 'boulder', size: s.radius / 0.55, ...s, x: s.x + by.x, z: s.z + by.z })),
+    ...BUSHES.map(([u, v, bush], i): Scenery => ({ id: first + BUSH + i, kind: 'bush', ...at(u, v), radius: bush * 0.45, size: bush })),
   ];
   const stays = (s: Scenery) => {
     if (!near(s.x, s.z)) return true;
-    const { u, v } = fromFalls(s.x, s.z), room = s.kind === 'oak' ? 1.5 : 1;
+    const { u, v } = from(s.x, s.z), room = s.kind === 'oak' ? 1.5 : 1;
     return !(beside(u, v) < room || toSpring(u, v) < room + 0.6 || (u > BANK.left - 0.4 && u < BANK.right + 0.4 && v > BANK.top + 1 && v < -1.4) || rocks.some(b => length(b.u - u, b.v - v) < Math.max(b.wide, b.deep) + 0.8));
   };
   const byChunk = new Map<string, Scenery[]>();
   for (const s of added) { const key = `${Math.floor(s.x / CHUNK)},${Math.floor(s.z / CHUNK)}`; byChunk.set(key, [...(byChunk.get(key) ?? []), s]); }
   const wild: Wild = {
-    ...old, shore, raised, path: path(old.path), ...(old.earthen && { earthen: path(old.earthen) }),
+    ...old, shore, raised: (x, z) => raised(x - by.x, z - by.z), falls: by, path: path(old.path), ...(old.earthen && { earthen: path(old.earthen) }),
     scenery: (cx, cz) => [...old.scenery(cx, cz).filter(stays), ...(byChunk.get(`${cx},${cz}`) ?? [])],
   };
   const tiles = land.tiles.map((was, i): Tile => {
@@ -118,4 +122,23 @@ export function withWaterfall(land: WorldMap): WorldMap {
     return !near(x, z) ? was : shore(x, z) < -0.1 ? 'water' : was === 'water' ? 'grass' : was;
   });
   return { ...land, wild, tiles, scenery: [...land.scenery.filter(stays), ...added] };
+}
+
+/** The same land with the pond by the start and the little one beside it further left, just as they were, with the rocks around them. `land` is without them, and `was` is the land that has them. */
+export function withPondsMoved(land: WorldMap, was: WorldMap, by: Shift = FURTHER_LEFT, first = 152_000): WorldMap {
+  const old = land.wild!, before = was.wild!, { size } = land;
+  // All of both ponds, and nothing of another.
+  const around = (x: number, z: number) => { const { u, v } = fromFalls(x - by.x, z - by.z); return u > -14 && u < 11 && v > -5 && v < 12; };
+  const shore = (x: number, z: number) => (around(x, z) ? Math.min(old.shore(x, z), before.shore(x - by.x, z - by.z)) : old.shore(x, z));
+  const path = (of: (x: number, z: number) => number) => (x: number, z: number) => (around(x, z) && shore(x, z) < 0.9 ? 99 : of(x, z));
+  // A rock that lay at one of these ponds goes along.
+  const goes = (s: Scenery) => s.kind === 'rock' && around(s.x + by.x, s.z + by.z) && before.shore(s.x, s.z) < 1.4 && old.shore(s.x, s.z) > 1.4;
+  const stones = was.scenery.filter(goes).map((s, i): Scenery => ({ ...s, id: first + i, x: s.x + by.x, z: s.z + by.z }));
+  const stays = (s: Scenery) => !goes(s) && (!around(s.x, s.z) || shore(s.x, s.z) > (s.kind === 'oak' ? 1.3 : 0.7)) && stones.every(o => length(o.x - s.x, o.z - s.z) > o.radius + s.radius + 0.5);
+  const wild: Wild = {
+    ...old, shore, path: path(old.path), ...(old.earthen && { earthen: path(old.earthen) }),
+    scenery: (cx, cz) => [...old.scenery(cx, cz).filter(stays), ...stones.filter(s => Math.floor(s.x / CHUNK) === cx && Math.floor(s.z / CHUNK) === cz)],
+  };
+  const tiles = land.tiles.map((tile, i): Tile => { const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5; return around(x, z) && shore(x, z) < -0.1 ? 'water' : tile; });
+  return { ...land, wild, tiles, scenery: [...land.scenery.filter(stays), ...stones] };
 }

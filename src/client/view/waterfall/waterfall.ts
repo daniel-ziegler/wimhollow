@@ -13,7 +13,8 @@ import fallsDepth from './fallsDepth.webp';
 import { FRAMES, REACH } from './picture';
 import spring from './spring.webp';
 import springDepth from './springDepth.webp';
-import { FEET, LANDED, pads, splash, stream, surface } from './water';
+import type { Shift } from './bank';
+import { FEET, LANDED, moved, pads, splash, stream, surface } from './water';
 
 const spring_ = (u: number, v: number): readonly [number, number] => [u + SPRING.u, v + SPRING.v - 0.2];
 const PADS: readonly (readonly [u: number, v: number])[] = [[-4, 4.4], [-3.5, 4.9], [-4.4, 5], [1.6, 6.4], [2.2, 6.7], spring_(-1.75, -0.6), spring_(-1.2, -0.85), spring_(1.75, 0.95)];
@@ -30,14 +31,18 @@ const MIDDLE = fallsAt(0, -8), WIDE = 14;
 
 export class Waterfall {
   readonly group = new THREE.Group();
+  private readonly by: Shift;
   constructor(private readonly wild: Wild, uTime: THREE.IUniform, uPeople: THREE.IUniform) {
-    this.group.add(stream(uTime, uPeople), surface(uTime, fallsAt(0.6, 0.6), FEET.falls, LANDED, true), surface(uTime, fallsAt(SPRING.u, SPRING.v), FEET.spring, [spring_(0, 0.2), spring_(0.3, 0.35)].map(([u, v]) => ({ ...fallsAt(u, v), hard: 0.6 })), false), splash(uTime), pads(uTime, PADS.map(([u, v]) => fallsAt(u, v))));
+    const by = this.by = wild.falls!;
+    this.group.add(stream(uTime, uPeople, by), surface(uTime, this.at(0.6, 0.6), moved(FEET.falls, by), moved(LANDED, by), true), surface(uTime, this.at(SPRING.u, SPRING.v), moved(FEET.spring, by), [spring_(0, 0.2), spring_(0.3, 0.35)].map(([u, v]) => ({ ...this.at(u, v), hard: 0.6 })), false), splash(uTime, by), pads(uTime, PADS.map(([u, v]) => this.at(u, v))));
     void this.rocks('falls', falls, fallsDepth); void this.rocks('spring', spring, springDepth);
     this.group.visible = false;
   }
 
+  private at(u: number, v: number) { const { x, z } = fallsAt(u, v); return { x: x + this.by.x, z: z + this.by.z }; }
+
   private async rocks(which: keyof typeof FRAMES, picture: string, depth: string) {
-    const { middle, frame } = FRAMES[which], [left, low, right, high] = frame, load = new THREE.TextureLoader(), [seen, near] = await Promise.all([load.loadAsync(picture), load.loadAsync(depth)]);
+    const { frame } = FRAMES[which], middle = FRAMES[which].middle.clone().add(new THREE.Vector3(this.by.x, 0, this.by.z)), [left, low, right, high] = frame, load = new THREE.TextureLoader(), [seen, near] = await Promise.all([load.loadAsync(picture), load.loadAsync(depth)]);
     seen!.colorSpace = THREE.SRGBColorSpace; seen!.anisotropy = 4; seen!.premultiplyAlpha = true; near!.generateMipmaps = false; near!.minFilter = THREE.LinearFilter;
     const paint = inkPicture({ right: RIGHT, up: UP, middle, frame }, { ...marks(SOLID), defines: { NEAR: REACH } }), card = new THREE.BufferGeometry();
     Object.assign(paint.uniforms, { uNear: { value: near }, uFrom: { value: LOOK_FROM } }); paint.uniforms.uPicture!.value = seen;
@@ -45,22 +50,22 @@ export class Waterfall {
     const mesh = new THREE.Mesh(card, paint); mesh.renderOrder = -1.5; this.group.add(mesh); // before the plants, which it hides
   }
 
-  frame(look: Look) { this.group.visible = Math.hypot(look.focus.x - MIDDLE.x, look.focus.z - MIDDLE.z) < WIDE + Math.hypot(look.wide, look.tall * 1.6) / 2; }
+  frame(look: Look) { this.group.visible = Math.hypot(look.focus.x - MIDDLE.x - this.by.x, look.focus.z - MIDDLE.z - this.by.z) < WIDE + Math.hypot(look.wide, look.tall * 1.6) / 2; }
 
   /** Clears the stream's bed and the steep earth of a chunk's plants, and adds those that belong here. */
   dress({ data }: Bed, cx: number, cz: number) {
     const { raised } = this.wild, free: number[] = [], index = (kind: PlantKind) => PLANTS.indexOf(kind) * 4, high = (x: number, z: number) => raised!(x, z);
     for (let i = 0; i < data.length; i += NUMBERS) {
-      const x = (cx + data[i]! / 65535) * CHUNK, z = (cz + data[i + 1]! / 65535) * CHUNK, { u, v } = fromFalls(x, z);
+      const x = (cx + data[i]! / 65535) * CHUNK, z = (cz + data[i + 1]! / 65535) * CHUNK, { u, v } = fromFalls(x - this.by.x, z - this.by.z), beside = besideStream(x - this.by.x, z - this.by.z);
       if (Math.abs(u) > 11 || v < -24 || v > 8) continue;
-      const kind = PLANTS[data[i + 2]! >> 2]!, steep = Math.hypot(high(x + 0.15, z) - high(x - 0.15, z), high(x, z + 0.15) - high(x, z - 0.15)) / 0.3, up = high(x, z) > 0.03, close = v < 1 && besideStream(x, z) < 1.6;
-      if ((v < 0 && besideStream(x, z) < 0.12) || steep > 1.35 || (kind === 'boulder' && (close || u > BANK.left && u < BANK.right && v < 4))) { data[i] = data[i + 1] = 65535; data[i + 3] = 0; data[i + 2] = index('grass'); free.push(i); continue; }
+      const kind = PLANTS[data[i + 2]! >> 2]!, steep = Math.hypot(high(x + 0.15, z) - high(x - 0.15, z), high(x, z + 0.15) - high(x, z - 0.15)) / 0.3, up = high(x, z) > 0.03, close = v < 1 && beside < 1.6;
+      if ((v < 0 && beside < 0.12) || steep > 1.35 || (kind === 'boulder' && (close || u > BANK.left && u < BANK.right && v < 4))) { data[i] = data[i + 1] = 65535; data[i + 3] = 0; data[i + 2] = index('grass'); free.push(i); continue; }
       // Few flowers, so that the water stands clear.
       if (kind !== 'grass' && kind !== 'pad' && kind !== 'lily' && (up || (close && kind !== 'fern' && kind !== 'broad' && kind !== 'reed'))) data[i + 2] = index('grass');
       if (data[i + 2]! >> 2 === 0) free.push(i);
     }
     PLANTED.forEach(([kind, u, v, color = 0], n) => {
-      const { x, z } = fallsAt(u, v);
+      const { x, z } = this.at(u, v);
       if (Math.floor(x / CHUNK) !== cx || Math.floor(z / CHUNK) !== cz) return;
       const i = free.splice(Math.floor(free.length / 5), 1)[0];
       if (i !== undefined) data.set([(x / CHUNK - cx) * 65535, (z / CHUNK - cz) * 65535, index(kind) + color, 9000 + chance(n, 5, 6) * 50000], i);

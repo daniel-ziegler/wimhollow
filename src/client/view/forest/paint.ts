@@ -91,7 +91,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
     uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
-    uHigh: { value: null as THREE.Texture | null },
+    uHigh: { value: null as THREE.Texture | null }, uHighFrom: { value: new THREE.Vector2() },
     uTrunk: { value: STYLE.trunk.map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },
     uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.earth[0], STYLE.earth[1], STYLE.cleared, STYLE.bank, STYLE.earth[2], STYLE.earth[5], STYLE.earth[2], h.cleared, h.bank].map(vec) }, uEarth: { value: STYLE.earth.map(vec) }, uClouds: { value: clouds() },
     uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },

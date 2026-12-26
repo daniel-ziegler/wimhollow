@@ -30,6 +30,8 @@ export interface Wild {
   bare?(x: number, z: number): number;
   /** How high the ground is drawn, on land with a steep bank. Nobody can walk there. */
   raised?(x: number, z: number): number;
+  /** How far the waterfall is from where rules/waterfall.ts measures it, in whole tiles. */
+  falls?: { readonly x: number; readonly z: number };
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }
