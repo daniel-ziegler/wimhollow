@@ -6,7 +6,7 @@ import { raid } from '../../raid';
 import type { StorageNews } from '../../../rules/features/storage';
 import { contents, stored } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
-import { ITEMS, listItems, type Items } from '../../../rules/items';
+import { ITEMS, listItems, roomFor, SPACES, spacesUsed, type Items } from '../../../rules/items';
 import type { StartScreen } from './screen';
 
 /** From how close you see how many lie in a pile, in tiles. */
@@ -40,6 +40,7 @@ export const storage: StartScreen = app => {
     box.append(text('h3', title), ...(all.length ? all.map(([id, count]) => {
       const row = document.createElement('p'), { name } = ITEMS[id], calls = (some: number) => way === 'put' && raid.watching && stored(chest()!) + some >= RAID_AT, move = (some: number) => app.ask('storage', { chest: open, [way]: id, count: some });
       const one = button(`${word} 1`, `${word} 1 ${name}`, () => move(1)), every = button('All', `${word} all ${name}`, () => move(count));
+      if (way === 'take') one.disabled = every.disabled = roomFor(app.game.bag, id) <= 0;
       for (const [b, some] of [[one, 1], [every, count]] as const) if (calls(some)) { b.classList.add('calls'); b.setAttribute('aria-label', `${b.getAttribute('aria-label')}, which brings the raid`); }
       row.append(text('span', `${count} × ${name}`), one, every);
       return row;
@@ -55,7 +56,7 @@ export const storage: StartScreen = app => {
     top.append(text('h2', 'Storage chest'), button('Close', 'Close the chest', close));
     const warning = document.createElement('div');
     warning.className = 'warning'; warning.hidden = !raid.watching;
-    const bag = list('In your bag', 'Your bag is empty.', app.game.bag, 'put', 'Put');
+    const bag = list(`In your bag: ${spacesUsed(app.game.bag)} of ${SPACES} spaces full`, 'Your bag is empty.', app.game.bag, 'put', 'Put');
     warning.append(meter(stored(at)), text('p', `With ${RAID_AT} things in it, a chest brings raiders.${bag.querySelector('.calls') ? ' A red button does that now.' : ''}`));
     panel.replaceChildren(top, warning, list('In the chest', 'Nothing yet.', contents(at), 'take', 'Take'), bag);
     panel.hidden = false;

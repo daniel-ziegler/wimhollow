@@ -6,6 +6,7 @@ import { isItemId, type ItemId } from '../items';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
 import { hasTaken } from './bag';
+import { hasRoom } from './storage';
 import { CAIRNS_REACH } from './cairns';
 import { keyTaken } from './chest';
 import { acornSpots, behindVine, truffleSpots } from './crow';
@@ -117,7 +118,7 @@ export const gathering: Feature = {
   use: {
     pickup(adventure, player, thing) {
       const { item } = thing.state;
-      if (!isItemId(item)) return;
+      if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
       adventure.give(player, { [item]: 1 });
       if (item === 'chest_key') keyTaken(adventure, player);

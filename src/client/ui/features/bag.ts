@@ -4,7 +4,7 @@ import { byHand } from '../../../rules/features/crafting';
 import { arrange, EMPTY_BAR, MOST_CHOSEN, SLOTS, type Bar, type Packed } from '../../../rules/features/bag';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown } from '../../../rules/features/storage';
-import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { GROUPS, holds, isItemId, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, SPACES, spacesUsed, STACK, type Group, type ItemId, type RecipeId } from '../../../rules/items';
 import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
 import { byKind } from '../recipe-list';
@@ -155,9 +155,12 @@ export const bag: StartScreen = app => {
   }).join('');
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 
+  /** Whether this page's items take up spaces, as isLoose says. */
+  const limited = () => group === 'plants' || group === 'gems' || group === 'materials';
   /** Leaves only as many empty pockets as ROWS need. How many fit in a row is up to the screen. */
   function trim() {
-    const pockets = page === 'items' ? pack.querySelector<HTMLElement>('.pockets') : null;
+    // The pages of small finds show exactly the spaces there are.
+    const pockets = page === 'items' && !limited() ? pack.querySelector<HTMLElement>('.pockets') : null;
     if (!pockets) return;
     const wide = getComputedStyle(pockets).gridTemplateColumns.split(' ').length, all = [...pockets.querySelectorAll<HTMLElement>('.pocket')];
     const full = all.filter(p => !p.classList.contains('none')).length, most = wide * Math.max(ROWS, Math.ceil(full / wide));
@@ -168,11 +171,14 @@ export const bag: StartScreen = app => {
     const tabOf = (item: ItemId): Tab => (canSew(game) && isPatch(item) ? 'patches' : itemInfo(item).group), mine = listItems(game.bag).filter(([item]) => tabOf(item) === group);
     if (group === 'patches') mine.sort(([a], [b]) => PATCH_ORDER.indexOf(kindOf(a)) - PATCH_ORDER.indexOf(kindOf(b)));
     const tabs = Object.entries(GROUPS).flatMap(([id, name]) => [{ id, name, icon: ICONS[id as Group] }, ...(game.gear && canSew(game) && id === 'weapons' ? [{ id: 'patches', name: 'Patches', icon: PATCHES }] : [])]);
+    const used = spacesUsed(game.bag), spaces = limited() ? `<small class="spaces ${used >= SPACES ? 'full' : ''}">${used} of ${SPACES} spaces full</small>` : '';
+    // One pocket for each space that an item takes.
+    const stacks = mine.flatMap(([item, n]) => (isLoose(item) ? Array.from({ length: Math.ceil(n / STACK) }, (_, i) => [item, Math.min(STACK, n - i * STACK), i] as const) : [[item, n, 0] as const]));
     return `<nav aria-label="Kinds of items">${tabs.map(({ id, name, icon }) => `<button type="button" data-at="group-${id}" data-group="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === group}">${icon}</button>`).join('')}</nav>
-      <section class="with-gear ${game.gear ? 'whole-names' : ''}"><h2>${tabs.find(tab => tab.id === group)?.name ?? ''}</h2>${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${mine.map(([item, n]) => {
-        const at = bar.indexOf(item);
-        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
-      }).join('')}${empty(mine.length, POCKETS)}</div></section>`;
+      <section class="with-gear ${game.gear ? 'whole-names' : ''}"><h2>${tabs.find(tab => tab.id === group)?.name ?? ''}${spaces}</h2>${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${stacks.map(([item, n, nth]) => {
+        const at = nth ? -1 : bar.indexOf(item);
+        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
+      }).join('')}${limited() ? empty(used, SPACES) : empty(mine.length, POCKETS)}</div></section>`;
   }
   /** The recipes that need no workbench, with a button to make them right here. First of all until you have put one down. */
   function handmade(pocket: (id: RecipeId) => string) {

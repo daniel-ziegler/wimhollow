@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { needsFor } from '../src/rules/features/crafting';
-import { listItems, RECIPE_IDS, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
+import { SPACES, spacesUsed, listItems, RECIPE_IDS, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { arrivalOn } from '../src/rules/waterfall';
@@ -84,10 +84,13 @@ describe('crafting', () => {
     ada.walkToBench();
     for (const recipe of name === 'gear' ? RECIPE_IDS : recipesOf(false)) {
       ada.tool({ empty: true });
-      ada.tool({ learn: recipe }); ada.give(needsFor(recipe, 3)); ada.give({ spark: 1 });
-      ada.craft(recipe, 3);
-      expect(ada.bag()).toEqual({ spark: 1, [RECIPES[recipe].makes]: 3 });
-      expect(ada.news().at(-1)).toEqual({ made: recipe, count: 3 });
+      ada.tool({ learn: recipe }); // What a bag can hold with the spark. One of anything has to fit.
+      const count = [3, 2, 1].find(n => spacesUsed(needsFor(recipe, n)) < SPACES)!;
+      expect(count, recipe).toBeDefined();
+      ada.give(needsFor(recipe, count)); ada.give({ spark: 1 });
+      ada.craft(recipe, count);
+      expect(ada.bag()).toEqual({ spark: 1, [RECIPES[recipe].makes]: count });
+      expect(ada.news().at(-1)).toEqual({ made: recipe, count });
     }
   });
   it('makes nothing and takes nothing when short, too far, or not known', () => {
