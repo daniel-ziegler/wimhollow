@@ -2,7 +2,7 @@
 
 Read this before you change the map, or how the ground, water, trees, plants, paths and rocks look.
 
-**New land:** a save keeps the land it began with, so a new entry in `LANDS` alone doesn't show up in the one world. Try new land in a test world in `WORLDS` that starts with it. To bring it to a world that people live in, list the step in `MOVES` in `server/move-land.ts` and change that world's land in `WORLDS`. The save then moves the next time the world starts, once, and going back to older code doesn't undo it. Merge the new land first and the change to `WORLDS` by itself later, so that the code you would go back to can still open the save.
+**New land:** a save keeps the land it began with, so a new entry in `LANDS` alone doesn't show up in the one world. Try new land in a test world in `WORLDS` that starts with it. To bring it to a world that people live in, give the new land the next number of the same name (`forest-17` after `forest-16`) and change that world's land in `WORLDS`. `mayFollow` in `server/move-land.ts` lets a save go forward to any later number, and between names only where `BRANCHES` there says so. Where it may not go, the world stays on its old land and the server's log says so. The save then moves the next time the world starts, once, and going back to older code doesn't undo it. Merge the new land first and the change to `WORLDS` by itself later, so that the code you would go back to can still open the save.
 
 **New land:** replace `valley()` in `rules/map.ts` with anything that returns a `WorldMap`. Things already placed keep their tiles, so changing the map of a lived-in world can leave them in odd places.
 

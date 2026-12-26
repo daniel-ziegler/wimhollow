@@ -8,7 +8,7 @@ interface Events {
   /** Dropped, and trying again. */
   waiting(): void;
   /** Stopped for good, until the player does something. */
-  ended(why: Ending): void;
+  ended(why: Ending, /** What the server said about it. */ said: string): void;
 }
 
 /** Keeps a connection to the world, reconnecting by itself. */
@@ -78,12 +78,12 @@ export class Connection {
       if (event.code === CLOSE.elsewhere) this.end('elsewhere');
       else if (event.code === CLOSE.idle) this.end('idle');
       else if (event.code === CLOSE.full) this.end('full');
-      else if (event.code === CLOSE.fresh) this.end('fresh');
+      else if (event.code === CLOSE.fresh) this.end('fresh', event.reason);
       else this.lost();
     };
   }
 
-  private end(why: Ending) { this.stop(); this.events.ended(why); }
+  private end(why: Ending, said = '') { this.stop(); this.events.ended(why, said); }
 
   private lost() {
     const old = this.socket;

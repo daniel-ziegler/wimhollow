@@ -44,7 +44,7 @@ New lines about one part go into its page, not here. If your branch is older tha
 
 **There is one world** at each branch's plain address. In the code it is called `prototype` (`HOME` in `rules/lands.ts`), because it began as the prototype's test world, and `/?world=prototype` leads to the same place. The two branches never share a save. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
 
-**Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. It asks for a typed word, and is never to be tried in the one world: use `/?alone&dev` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. Nothing brings a copy back yet: that takes code that puts the rows of one `world` there back into the tables named in `name`.
+**Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. It asks for a typed word, and is never to be tried in the one world: use `/?alone&dev` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. **Bring back the last world** beside it puts the newest copy back for everyone, and copies the world that was there, so doing it again swaps them.
 
 ## Merging
 
@@ -179,6 +179,8 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - `remember(key, value)` and `recall(key)` for anything else that must be saved.
 - `say(player, text)`, `moveTo(player, x, z)`, `now` and `random()`.
 - `news(feature, data, player?)` reaches `news` in your drawing and screens. It isn't saved, so send it again in `joined`.
+
+**An error in your feature** stops only what it was doing: the server writes `Error in combat: step` in its log, the other features go on, and your `step` rests for a while (`guarded` in `rules/adventure.ts`). Tests don't have that net, so errors show there. Change bags and things last, after everything that can go wrong.
 
 **Things that take time:** store when it ends (`until: adventure.now + 60_000`) and look at it in `step`. Time goes on while nobody plays.
 

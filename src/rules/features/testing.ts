@@ -18,6 +18,10 @@ export const RESET_WORD = 'RESET';
 export const WAS_RESET = 'The world was reset. Everything is new again.';
 /** Whether an `ask` for this feature is that one. */
 export const asksReset = (feature: string, ask: Record<string, unknown>) => feature === 'testing' && ask.world === RESET_WORD;
+/** The same for bringing back the world from before the last reset. */
+export const RETURN_WORD = 'BACK';
+export const WAS_RETURNED = 'The world from before the last reset is back.';
+export const asksReturn = (feature: string, ask: Record<string, unknown>) => feature === 'testing' && ask.world === RETURN_WORD;
 
 const LAMP_MS = 60_000, MOST_THINGS = 600;
 
