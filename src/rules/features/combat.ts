@@ -29,8 +29,10 @@ export interface Weapon {
   most: number;
   /** How many more hearts it gives while you have it. */
   hearts: number;
-  /** An attack pulls you toward an enemy whose edge is at most this far away, in tiles. */
+  /** An attack turns you to an enemy whose edge is at most this far away, in tiles, and pulls you toward it. About one and a quarter more than its reach, so that a long weapon finds them from further away. */
   from: number;
+  /** How fast you walk during its swings, if not as with most others. */
+  walks?: number;
   /** The blow goes around a spot this far in front of them, in tiles, and not around themselves. */
   ahead?: number;
   /** It hits whoever is in a line ahead, this far to each side, and `arc` doesn't count. */
@@ -64,14 +66,14 @@ export const WEAPONS = {
   ] },
   // The ones from here on are only in worlds with gear.
   /** It takes both hands. The special's blow is here, and the thorns it raises are in greatsword.ts. */
-  greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 2.8, moves: [
+  greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 3.35, moves: [
     { time: 480, contact: 270, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
     { time: 460, contact: 240, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
     { time: 960, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.2, reach: 2.3, arc: Math.PI, charges: true },
   ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
   /** It heals, see healing.ts. The numbers here are for one whole beam of three pulses. */
   bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true }] },
-  harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 2.6, moves: [
+  harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 2.8, moves: [
     { time: 270, contact: 160, damage: 4, stagger: 4, push: 1.6, pull: 0.15 },
     { time: 240, contact: 130, damage: 4, stagger: 4, push: 1.7, pull: 0.15 },
     { time: 690, contact: 380, damage: 8, stagger: 14, push: 3, pull: 0.25, reach: 1.8, arc: Math.PI, charges: true },
@@ -82,30 +84,31 @@ export const WEAPONS = {
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
   ] },
-  acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 2.6, ahead: 0.8, moves: [
+  acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 3.2, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
   ] },
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
-  /** Two cuts, a quick stab, and a wide cut that sends feathers of light ahead. */
-  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 495, moves: [
-    { time: 240, contact: 105, damage: 6.5, stagger: 5, push: 1.4, pull: 0.15 },
-    { time: 240, contact: 112, damage: 6.5, stagger: 5, push: 1.4, pull: 0.15 },
-    { time: 270, contact: 110, damage: 8, stagger: 6, push: 1, pull: 0.25, reach: 1.85, line: 0.35 },
-    { time: 740, contact: 350, damage: 15, stagger: 22, push: 4.5, pull: 0.2, reach: 1.6, arc: 2, charges: true },
+  /** A stab, three quick cuts, and a deep stab that sends feathers of light ahead. */
+  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 2.65, hurry: 150, pause: 560, moves: [
+    { time: 340, contact: 130, damage: 9, stagger: 8, push: 2.4, pull: 0.4, reach: 2, line: 0.4 },
+    { time: 225, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.12 },
+    { time: 225, contact: 104, damage: 5.5, stagger: 4, push: 1, pull: 0.12 },
+    { time: 235, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.12 },
+    { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.55, reach: 2.3, line: 0.55, charges: true },
   ] },
-  /** Down in front, up again across everyone, and two whirls, one each way. The special throws it, see hurl.ts. */
-  frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 2.8, moves: [
-    { time: 690, contact: 390, damage: 20, stagger: 18, push: 1.5, pull: 0.3, reach: 2.6, line: 0.6, charges: true },
-    { time: 500, contact: 250, damage: 14, stagger: 11, push: 2.6, pull: 0.2, charges: true },
-    { time: 520, contact: 270, damage: 13, stagger: 12, push: 1.5, pull: 0.3, reach: 2.3, arc: Math.PI, charges: true },
-    { time: 900, contact: 380, damage: 21, stagger: 24, push: 5, pull: 0.2, reach: 2.4, arc: Math.PI, charges: true },
+  /** Down in front, up from one side and up from the other, and once all around. The special throws it, see hurl.ts. */
+  frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 3.45, moves: [
+    { time: 760, contact: 420, damage: 23, stagger: 20, push: 2, pull: 0.45, reach: 2.8, line: 0.75, charges: true },
+    { time: 530, contact: 265, damage: 15, stagger: 12, push: 2.8, pull: 0.3, charges: true },
+    { time: 530, contact: 265, damage: 15, stagger: 12, push: 2.8, pull: 0.3, charges: true },
+    { time: 1020, contact: 430, damage: 26, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: Math.PI, charges: true },
   ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
-  /** Two wide swings that push everyone away, and then a blow on the ground that rings twice. */
-  bellringer: { reach: 1.9, arc: 1.9, most: 12, hearts: 0, from: 2.6, moves: [
-    { time: 590, contact: 310, damage: 14, stagger: 12, push: 5, pull: 0.25, charges: true },
-    { time: 570, contact: 290, damage: 14, stagger: 12, push: 5, pull: 0.25, charges: true },
-    { time: 1040, contact: 560, damage: 22, stagger: 28, push: 2, pull: 0.3, reach: 1.6, arc: Math.PI, ahead: 0.8, charges: true },
+  /** They turn all the way around with it, faster the second time, and then bring it down far ahead. */
+  bellringer: { reach: 2.1, arc: Math.PI, most: 12, hearts: 0, from: 3.35, moves: [
+    { time: 830, contact: 500, damage: 15, stagger: 12, push: 4, pull: 0.35, charges: true },
+    { time: 420, contact: 350, damage: 17, stagger: 14, push: 4.5, pull: 0.35, charges: true },
+    { time: 1500, contact: 880, damage: 40, stagger: 40, push: 4, pull: 0.8, reach: 1.9, ahead: 1.5, charges: true },
   ] },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 7.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -119,17 +122,23 @@ export const WEAPONS = {
     { time: 620, contact: 230, damage: 6, stagger: 3, push: 0, pull: 0, charges: true },
     { time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true },
   ] },
-  /** A stab, a sweep with the whole shaft that makes room, two quick jabs and a lunge. Stabs are best from as far away as they reach. */
-  edelweiss_spear: { reach: 2.7, arc: 1.7, most: 8, hearts: 0, from: 3.2, line: 0.4, tip: { from: 0.6, harder: 1.5 }, moves: [
-    { time: 420, contact: 170, damage: 10, stagger: 6, push: 1, pull: 0, charges: true },
-    { time: 500, contact: 230, damage: 10, stagger: 9, push: 5.5, pull: 0, reach: 2.4, line: 0, charges: true },
-    { time: 240, contact: 100, damage: 7, stagger: 4, push: 0.6, pull: 0, charges: true },
-    { time: 260, contact: 100, damage: 7, stagger: 4, push: 0.6, pull: 0, charges: true },
-    { time: 920, contact: 420, damage: 23, stagger: 22, push: 4.5, pull: 0.5, reach: 3.5, charges: true },
+  /** One quick stab after another, and you walk almost as fast as ever. They are best from as far away as they reach. */
+  edelweiss_spear: { reach: 2.75, arc: 1.7, most: 8, hearts: 0, from: 4, line: 0.4, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
+    { time: 235, contact: 88, damage: 6, stagger: 4, push: 0.5, pull: 0.35 },
+    { time: 235, contact: 88, damage: 6, stagger: 4, push: 0.5, pull: 0.35 },
+    { time: 235, contact: 88, damage: 6, stagger: 4, push: 0.5, pull: 0.35 },
+    { time: 290, contact: 100, damage: 8, stagger: 7, push: 1.8, pull: 0.45, reach: 3 },
+  ] },
+  /** It hurts, see storm-staff.ts. Three quick bolts that jump on, and then lightning from the sky. */
+  storm_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+    { time: 370, contact: 130, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 370, contact: 130, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 370, contact: 130, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 1050, contact: 520, damage: 24, stagger: 22, push: 3, pull: 0, charges: true },
   ] },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
-const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
+const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff', storm_staff: 'bloom_staff' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
 /** A weapon with ways of its own. */
 export type Kin = Exclude<WeaponName, keyof typeof KIN>;
 export function kinOf(name: WeaponName): Kin;

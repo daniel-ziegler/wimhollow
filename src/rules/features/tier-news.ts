@@ -1,4 +1,4 @@
-// What the browser hears of the second tier of weapons, see tiers.ts, hurl.ts and cloud-staff.ts.
+// What the browser hears of the second tier of weapons, see tiers.ts, hurl.ts, cloud-staff.ts and storm-staff.ts.
 import type { Adventure, Note } from '../adventure';
 import type { Element } from './build';
 
@@ -12,6 +12,10 @@ export type TierNews = { by: number; x: number; z: number } & (
   | { t: 'chime'; element: Element | null; to: readonly [x: number, z: number]; ms: number; foe: boolean }
   /** pulses: when it heals, and ms: when it is gone, both in milliseconds from now. */
   | { t: 'sunrise'; element: Element | null; wide: number; pulses: readonly number[]; ms: number }
+  /** Lightning from a staff through everyone on the path, or into thin air. */
+  | { t: 'bolt'; element: Element | null; path: readonly (readonly [x: number, z: number])[]; hits: boolean }
+  /** Lightning from the sky, which hits everyone this far around. */
+  | { t: 'thunder'; element: Element | null; to: readonly [x: number, z: number]; wide: number }
   /** The tip of a spear met somebody here. */
   | { t: 'tip'; dir: number });
 export const tellTier = (adventure: Adventure, news: TierNews) => adventure.news('tiers', news as unknown as Note);

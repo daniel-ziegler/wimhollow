@@ -1,4 +1,4 @@
-// What the second tier of weapons does on top of its blows: Dawnfeather's feathers of light, the two rings of the Morning Bell, Daybreak on its way and back, the chimes and the small sun of the Sunrise Staff, and the streak of a stab with the Sunbeam Spear. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: Dawnfeather's feathers of light, the two rings of the Morning Bell, Daybreak on its way and back, the chimes and the small sun of the Sunrise Staff, the lightning of the Storm Staff, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
@@ -7,6 +7,7 @@ import { bladeAt, HURL } from '../../../rules/features/hurl';
 import type { TierNews } from '../../../rules/features/tier-news';
 import { FEATHERS, TOLL } from '../../../rules/features/tiers';
 import { fightOf } from '../../fight';
+import { BossLightning } from './boss-lightning';
 import type { Game } from '../../game';
 import { DAWN, DAWNLIGHT } from '../gear/dawnsilver';
 import { frostfang } from '../gear/second-tier';
@@ -76,11 +77,16 @@ function live(game: Game): Scene {
     // Whoever holds the staff turns to where it comes up.
     const me = game.position; if (news.by === game.you && Math.hypot(news.x - me.x, news.z - me.z) > 0.3) fight.looks.set(news.by, Math.atan2(news.x - me.x, news.z - me.z));
   };
+  // The Storm Staff's lightning is always lightning, whatever its pendant is.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), storm = new BossLightning(() => calm.matches); group.add(storm.group);
+  let was = performance.now(); const crackled = new Map<number, number>();
+  /** Where the end of someone's staff is while it points ahead. */
+  const tipOfStaff = (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * 1.05, y: 0.95, z: at.z + Math.cos(dir) * 1.05 }; };
   const place = new THREE.Matrix4(), streaks = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>(), streak = streakShape();
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
     group,
-    welcome() { waves.forEach(end); waves = []; suns.forEach(endSun); suns = []; flights.forEach(endFlight); flights = []; thrown.forEach(endThrown); thrown = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
+    welcome() { storm.clear(); waves.forEach(end); waves = []; suns.forEach(endSun); suns = []; flights.forEach(endFlight); flights = []; thrown.forEach(endThrown); thrown = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
@@ -92,6 +98,17 @@ function live(game: Game): Scene {
           fight.note({ t: 'feathers', by, x: x + Math.sin(dir) * FEATHERS.from, z: z + Math.cos(dir) * FEATHERS.from, dir, n: 0 }); break;
         }
         case 'toll': send('ring', news.element, { x, z, dir: null, far: news.far, wide: 0, soft: news.echo ? 0.6 : 1, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: news.echo ? 'echo' : 'toll', by, x, z, dir: 0, n: 0 }); break;
+        case 'bolt': {
+          const { path, hits } = news, [first] = path, dir = Math.atan2(first![0] - x, first![1] - z);
+          let from = tipOfStaff(by, dir, x, z);
+          path.forEach(([px, pz], i) => { const a = from, imp = hits ? fight.nearest(px, pz, 1) : null, b = () => ({ x: imp?.x ?? px, y: hits ? 0.6 : 0.5, z: imp?.z ?? pz }); storm.spark(a, b, i ? 1.1 : 1.9, i ? 190 : 230, i ? 0.25 : 0.08); from = b; });
+          fight.note({ t: 'bolt', by, x: first![0], z: first![1], dir, n: hits ? path.length : 0 }); break;
+        }
+        case 'thunder': {
+          const [tx, tz] = news.to;
+          storm.strike(tx, tz, 1.35 * news.wide / 1.7); send('ring', 'lightning', { x: tx, z: tz, dir: null, far: news.wide, wide: 0, soft: 0.9, at: now, ends: now + 150 });
+          fight.note({ t: 'thunder', by, x: tx, z: tz, dir: Math.atan2(tx - x, tz - z), n: 0 }); break;
+        }
         case 'hurl': {
           const paints = colorsOf(news.element).map(color => flat(color, 0.8)), whirl = new THREE.Group();
           // Two bright halves run around with it.
@@ -107,6 +124,15 @@ function live(game: Game): Scene {
       }
     },
     frame(now) {
+      // Sparks run up and down the staff while it gathers lightning.
+      for (const [who, s] of fight.swings) {
+        const ms = (now - s.at) * s.quick, at = game.people.get(who)?.shown;
+        if (s.weapon !== 'storm_staff' || s.move !== 3 || !at || ms < 150 || ms > WEAPONS.storm_staff.moves[3].contact || now < (crackled.get(who) ?? 0)) continue;
+        crackled.set(who, now + 70);
+        const a = Math.random() * 6.28, r = 0.25 + 0.4 * ms / 520, up = { x: at.x + Math.sin(s.dir) * 0.15, y: 2.0, z: at.z + Math.cos(s.dir) * 0.15 };
+        storm.spark(() => up, () => ({ x: up.x + Math.sin(a) * r, y: up.y + (Math.random() - 0.4) * r, z: up.z + Math.cos(a) * r }), 0.7, 110, 0.3);
+      }
+      storm.frame(Math.min(100, now - was)); was = now;
       waves = waves.filter(w => { const done = now > w.ends + (w.dir === null ? RING_FADES : FADES); if (done) end(w); return !done; });
       for (const { x, z, dir, far, wide, soft, at, ends, group: own, paints } of waves) {
         const q = clamp((now - at) / Math.max(1, ends - at));
@@ -150,10 +176,11 @@ function live(game: Game): Scene {
         return new THREE.Matrix4().makeRotationY(ms / 46 + 0.35).scale(new THREE.Vector3(size, size, size)).setPosition(spot.x, 0.62, spot.z);
       }));
       for (const [who, s] of fight.swings) {
-        if (s.weapon !== 'edelweiss_spear' && !streaks.has(who)) continue;
-        const own: Weapon = WEAPONS.edelweiss_spear, move = own.moves[s.move], at = who === game.you ? game.position : game.people.get(who)?.shown;
-        // The sweep has a trail like a sword's instead.
-        const age = move && move.line !== 0 ? now - s.at - move.contact / s.quick + 45 : -1, q = age / STREAK, seen = s.weapon === 'edelweiss_spear' && at !== undefined && q > 0 && q < 1;
+        const stabs = s.weapon === 'edelweiss_spear' || s.weapon === 'moonsliver';
+        if (!stabs && !streaks.has(who)) continue;
+        const own: Weapon = WEAPONS[s.weapon], move = own.moves[s.move], at = who === game.you ? game.position : game.people.get(who)?.shown;
+        // Cuts have a trail of their own instead.
+        const age = stabs && move && (move.line ?? own.line) ? now - s.at - move.contact / s.quick + 45 : -1, q = age / STREAK, seen = stabs && at !== undefined && q > 0 && q < 1;
         let line = streaks.get(who);
         if (!line) {
           if (!seen) continue;
@@ -164,7 +191,7 @@ function live(game: Game): Scene {
         const reach = (move.reach ?? own.reach) + 0.1, from = 0.7 + (reach - 1.5) * clamp(q * 1.6) * 0.8, to = Math.min(reach, 1.3 + (reach - 1.3) * clamp(q * 3.5)), long = Math.max(0.05, to - from);
         // Along the shaft, which is in the right hand.
         line.mesh.position.set(at.x + Math.sin(s.dir) * (from + to) / 2 - Math.cos(s.dir) * 0.2, 0.55, at.z + Math.cos(s.dir) * (from + to) / 2 + Math.sin(s.dir) * 0.2); line.mesh.rotation.y = s.dir;
-        line.mesh.scale.set((s.move === own.moves.length - 1 ? 0.46 : 0.26) * (1 - q * 0.7), 1, long); line.paint.opacity = 0.9 * (1 - q) ** 0.7;
+        line.mesh.scale.set((s.move === own.moves.length - 1 ? 0.5 : s.weapon === 'moonsliver' ? 0.38 : 0.26) * (1 - q * 0.7), 1, long); line.paint.opacity = 0.9 * (1 - q) ** 0.7;
       }
       for (const [who, s] of streaks) if (!fight.swings.has(who)) { group.remove(s.mesh); s.paint.dispose(); streaks.delete(who); }
     },
