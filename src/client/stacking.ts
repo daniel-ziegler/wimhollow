@@ -1,23 +1,27 @@
 // The cairn puzzle in this browser: the stones as you move them, ahead of the server, and stones that show the way by themselves.
 // The screen (ui/features/cairns.ts) moves them, and the drawing (view/features/cairns.ts) shows them.
-import { after, allowed, fresh, isWon, landed, liftable, locks, movesText, perched, readMoves, showing, solve, STEPS, type Move, type Step, type Stones } from '../rules/features/cairn-stones';
+import { after, allowed, fresh, isWon, landed, liftable, locks, movesText, perched, readMoves, showing, solve, type Move, type Step, type Stones } from '../rules/features/cairn-stones';
+import { CAIRN_STEP } from '../rules/features/crow';
+import { CAIRN_PLACE_IDS, stepsAt, type CairnPlace } from '../rules/features/puzzle-places';
 
 /** Stones off the top of a pile. */
 export interface Lifted { from: number; count: number }
-/** Something to act out once: a new lock, a move that isn't allowed, or a nudge toward the next move. */
-export interface Act { what: 'lock' | 'no' | 'hop'; stones: number[]; began: number }
+/** Something to act out once: a new lock, a move that isn't allowed, a nudge toward the next move, or the crow keeping its slab. */
+export interface Act { what: 'lock' | 'no' | 'hop' | 'mine'; stones: number[]; began: number }
 
-const DEMO_STEPS = 2; // the last step has too many stones to follow
+const DEMO_STEPS = 2; // of the first place, whose last step has too many stones to follow. Elsewhere only warm-ups show how they go
 const IDLE_MS = 14000, LAND_MS = 300, FINISH_MS = 900, NEXT_MS = 1900;
 const CALL_MS = 2600; // how often a whole cairn on top of other stones asks for a slab of its own
 
-class Stacking {
+export class Stacking {
+  constructor(readonly place: CairnPlace) { this.shown = fresh(this.steps[0]!); }
+  get steps(): readonly Step[] { return stepsAt(this.place); }
   step = 0;
   solved = false;
   /** Whether you are close enough for the closer view. */
   near = false;
   /** What is drawn. It can be a little behind or ahead of the moves, while stones land or show the way. */
-  shown: Stones = fresh(STEPS[0]!);
+  shown: Stones;
   held: Lifted | null = null;
   hover: Lifted | null = null;
   /** How far the hand has dragged the held stones, in tiles across and up the screen. */
@@ -38,9 +42,13 @@ class Stacking {
   private callAt = 0;
   private now = 0;
 
-  get board(): Step { return STEPS[this.step]!; }
+  get board(): Step { return this.steps[this.step]!; }
+  /** Whether the crow gives hints for these stones. */
+  get hasHints() { return this.place === 'cairns1' && this.step === CAIRN_STEP; }
   get stones(): Stones { return after(this.board, this.moves); }
   get count() { return this.moves.length; }
+  /** Whether the stones show by themselves how it goes. */
+  private get shows() { return (this.place === 'cairns1' && this.step < DEMO_STEPS) || this.board.warmup === true; }
 
   forget() { this.saved = ''; this.waiting = []; this.plan = []; this.held = this.hover = this.drag = null; this.demo = this.stuck = false; this.acts = []; this.moves = []; }
 
@@ -55,13 +63,13 @@ class Stacking {
     const mine = this.waiting.findIndex(w => w.text === text);
     if (mine >= 0) { this.waiting.splice(0, mine + 1); return; }
     this.waiting = [];
-    const step = Math.max(0, Math.min(STEPS.length - 1, Number(state.step) || 0));
+    const step = Math.max(0, Math.min(this.steps.length - 1, Number(state.step) || 0));
     // Someone else made the last move of the step. Let it be seen before the next stones come.
     if (!first && step === this.step + 1) {
       const last = solve(this.board, this.stones);
       if (last?.length === 1) { this.calm(); this.show(last[0]!, () => this.begin(step)); return; }
     }
-    if (first || step !== this.step) { this.begin(step, readMoves(STEPS[step]!, state.moves)); return; }
+    if (first || step !== this.step) { this.begin(step, readMoves(this.steps[step]!, state.moves)); return; }
     const moves = readMoves(this.board, state.moves), one = moves.length === this.moves.length + 1 && movesText(moves.slice(0, -1)) === movesText(this.moves);
     this.calm();
     if (one) this.show(moves.at(-1)!); else { this.moves = moves; this.shown = this.stones; }
@@ -70,7 +78,7 @@ class Stacking {
     this.step = step; this.moves = moves; this.calm();
     // Solved stays solved, even if its moves were saved under older rules.
     this.shown = this.solved ? { spots: this.board.spots.map(() => []), gone: Array.from({ length: this.board.marks }, (_, i) => i) } : this.stones;
-    this.idleAt = moves.length || step >= DEMO_STEPS ? this.now + IDLE_MS : this.now + 1300;
+    this.idleAt = moves.length || !this.shows ? this.now + IDLE_MS : this.now + 1300;
   }
 
   /** Puts everything down and stops what was going on. */
@@ -94,8 +102,8 @@ class Stacking {
     const pile = this.stones.spots[by[0]]!;
     this.calm();
     this.shown = this.stones;
-    if (!allowed(this.stones, by)) { this.act('no', pile.slice(-by[1])); return false; }
-    const before = this.step, won = isWon(after(this.board, [...this.moves, by])), last = before === STEPS.length - 1;
+    if (!allowed(this.stones, by)) { this.act('no', pile.slice(-by[1])); if (by[2] === this.stones.crow) this.act('mine', []); return false; }
+    const before = this.step, won = isWon(after(this.board, [...this.moves, by])), last = before === this.steps.length - 1;
     this.show(by, won && !last ? () => this.begin(before + 1) : undefined);
     this.wait(won && !last ? `${before + 1}//false` : `${before}/${movesText(this.moves)}/${won}`);
     if (won && last) this.solved = true;
@@ -113,6 +121,8 @@ class Stacking {
 
   /** Lifts, or puts down with null. */
   lift(what: Lifted | null) { this.calm(); this.shown = this.stones; this.held = what; }
+  /** Someone wants the stones under the crow. It shakes its head. */
+  keep() { this.calm(); this.act('mine', []); }
   /** Ends the stones' own show. Returns false if there was none. */
   endDemo() { if (!this.demo) return false; this.calm(); this.shown = this.stones; return true; }
 
@@ -140,7 +150,7 @@ class Stacking {
     const way = solve(this.board, this.stones);
     // The last step doesn't show the next move: thinking is the point of it.
     if (!way) this.stuck = true;
-    else if (way[0] && this.step < DEMO_STEPS) this.act('hop', this.stones.spots[way[0][0]]!.slice(-way[0][1]));
+    else if (way[0] && this.shows) this.act('hop', this.stones.spots[way[0][0]]!.slice(-way[0][1]));
   }
 
   frame(now: number) {
@@ -148,12 +158,16 @@ class Stacking {
     for (const due of this.plan.filter(p => p.at <= now)) if (this.plan.includes(due)) { this.plan.splice(this.plan.indexOf(due), 1); due.run(); }
     this.acts = this.acts.filter(a => now - a.began < 1200);
     // The server didn't take a move: go back to what it last said.
-    if (this.waiting.some(w => w.until < now)) { const [step, moves] = this.saved.split('/'); this.waiting = []; this.begin(Number(step), readMoves(STEPS[Number(step)]!, moves)); }
+    if (this.waiting.some(w => w.until < now)) { const [step, moves] = this.saved.split('/'); this.waiting = []; this.begin(Number(step), readMoves(this.steps[Number(step)]!, moves)); }
     if (!this.ready || this.held || this.plan.length) { if (!this.near && this.demo) this.endDemo(); if (!this.near || this.held) this.idleAt = Math.max(this.idleAt, now + (this.near ? IDLE_MS : 900)); return; }
     if (now >= this.callAt) { this.callAt = now + CALL_MS; for (const cairn of this.perched) this.act('hop', cairn); }
     if (now < this.idleAt) return;
     this.idleAt = now + IDLE_MS;
-    if (!this.moves.length && this.step < DEMO_STEPS) this.startDemo(); else this.nudge();
+    if (!this.moves.length && this.shows) this.startDemo(); else this.nudge();
   }
 }
-export const stacking = new Stacking();
+/** One for each place that can have cairns. */
+export const STACKINGS = Object.fromEntries(CAIRN_PLACE_IDS.map(place => [place, new Stacking(place)])) as Record<CairnPlace, Stacking>;
+/** The one that you are closest to. */
+export let stacking = STACKINGS.cairns1;
+export const goTo = (place: CairnPlace) => { stacking = STACKINGS[place]; };

@@ -27,7 +27,7 @@ export const puzzle: StartScreen = app => {
   const thingOf = ({ id }: Garden) => [...app.game.land.things.values()].find(t => t.kind === 'garden' && t.state.board === id);
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const all = FENCINGS.map(fencing => ({ fencing, garden: fencing.garden, view: viewOf(fencing.garden), wasSolved: true, leaveAt: 0 }));
-  const last = all.at(-1)!, before = all.at(-2)!, grove = clearing(app, last.garden, before.garden);
+  const row = all.filter(one => !one.garden.alone), last = row.at(-1)!, before = row.at(-2)!, grove = clearing(app, last.garden, before.garden);
   if (__TRY__.includes('show=gardens')) gardenButtons(app);
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
@@ -77,7 +77,12 @@ export const puzzle: StartScreen = app => {
   const release = () => { finger = null; if (here && (here.drop() || sent || trail.length)) send(here, true); sent = ''; };
   const sync = () => {
     let open = true;
-    for (const { fencing, garden } of all) { fencing.sync(thingOf(garden)?.state); fencing.open = open; open &&= fencing.solved; }
+    for (const { fencing, garden } of all) {
+      const thing = thingOf(garden);
+      fencing.sync(thing?.state);
+      if (garden.alone) { fencing.open = thing !== undefined; continue; }
+      fencing.open = open; open &&= fencing.solved;
+    }
   };
 
   /** On the beds, their edge or the chest. */

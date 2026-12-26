@@ -1,11 +1,12 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
 import { PULL, STEP_MS, WALK_SPEED } from '../config';
-import type { Worn } from '../items';
+import type { ItemId, Worn } from '../items';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { Dens } from './dens';
 import { buildOf } from './build';
+import { dropsFor } from './drops';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -378,7 +379,13 @@ class Fight {
     // One in parts is beaten with its last part.
     const den = this.dens.all.find(d => d === imp.troupe.band);
     if (den && !this.imps.kin(imp).length) this.dens.beaten(den);
-    for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) this.reward(p, imp);
+    // Its other parts keep in mind who helped, because the drops come with the last one.
+    const parts = adventure.gear ? this.imps.kin(imp) : [];
+    for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);
+    for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) {
+      this.reward(p, imp);
+      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
+    }
     imp.orders?.died?.(imp);
   }
 
@@ -410,8 +417,10 @@ class Fight {
     adventure.remember(note, lucky ? 0 : dry);
     if (!lucky) return;
     adventure.give(player, { thistle_tuft: 1 });
-    adventure.news('combat', { tuft: player.id, x: tidy(imp.x), z: tidy(imp.z) });
+    this.won(player, imp);
   }
+  /** Everyone sees it hop to whoever won it. Without an item it is a thistle tuft. */
+  private won(player: Player, imp: Imp, item?: ItemId) { this.adventure.news('combat', { tuft: player.id, x: tidy(imp.x), z: tidy(imp.z), ...(item && { item }) }); }
 
   /** Tells each person about the imps they could see. */
   private share() {

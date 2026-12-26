@@ -11,7 +11,7 @@ import type { Scenery } from '../map';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { after, allowed, isWon, move as moved, readMoves, STEPS, type Move, type Stones } from './cairn-stones';
-import { beside, boardOf, cairnsSpot } from './cairns';
+import { beside, boardOf, cairnsIn, cairnsSpot } from './cairns';
 import type { Feature } from './feature';
 import type { Spot } from './gathering-spots';
 import { GARDENS, lineBetween, reachOf, toLand, type Garden } from './puzzle-board';
@@ -103,7 +103,7 @@ function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: 
 export const crow: Feature = {
   /** { garden, clues }: feed it there, after so many hints. { made, way }: feed it at the cairns, after so many moves. */
   ask(adventure, player, { garden: id, clues, made, way }) {
-    const garden = GARDENS.find(g => g.id === id), thing = adventure.thingsOf('cairns')[0];
+    const garden = GARDENS.find(g => g.id === id), thing = cairnsIn(adventure.thingsOf('cairns'));
     if (garden) feedAtGarden(adventure, player, garden, clues);
     else if (thing && way !== undefined) feedAtCairns(adventure, player, thing, made, way);
   },
