@@ -76,24 +76,25 @@ export class OompawFigure extends Beast {
   }
 
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, { notes, toot, slide, plug } = HORN, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, breath = Math.sin(time * 2.2);
+    const { state, t } = imp, { blast, toot, slide, plug } = HORN, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, breath = Math.sin(time * 2.2);
     let puff = 0.05, y = 0, tall = 1 + breath * 0.012, pitch = 0, roll = 0, nod = 0.04 + breath * 0.02, look = 0, hatUp = 0, hatTilt = -0.12, bell = 1, tip = 0, back = 0, hot = 0, size = 1, spin = 0, armsUp = 0, shake = 0, mood: keyof OompawFigure['faces'] = state === 'idle' || state === 'tired' ? 'calm' : 'puff';
     if (state === 'chase' || state === 'idle') { const walk = clamp(imp.speed / 1); roll = Math.sin(time * 9) * 0.07 * walk; y = Math.abs(Math.sin(time * 9)) * 0.05 * walk; if (state === 'idle') { look = Math.sin(time * 0.6) * 0.35; roll += Math.sin(time * 1.1) * 0.03; } }
     switch (state) {
-      case 'wind': case 'brace': {
-        // It breathes in, leans back and goes rounder and rounder. The hat rises a little.
-        const q = clamp(t / (state === 'wind' ? notes.warns : toot.breath)), e = smooth(q); puff = 0.1 + 0.95 * e; tall = 1 + 0.07 * e; pitch = -0.13 * e; back = 0.09 * e; hatUp = 0.05 * e; nod = -0.12 * e; shake = q > 0.7 ? 0.012 : 0; bell = 1 - 0.08 * e; hot = q > 0.75 ? 0.25 : 0; mood = state === 'wind' ? 'puff' : 'cross'; break;
+      case 'wind': {
+        // It draws in all the air there is, leans far back and goes rounder and rounder. Then it holds its breath, trembling, while the horn swells.
+        const q = clamp(t / blast.warns), e = smooth(clamp(q / 0.72)), held = smooth(clamp((q - 0.68) / 0.32)); puff = 0.1 + 1.0 * e + 0.35 * held; tall = 1 + 0.1 * e - 0.07 * held; pitch = -0.24 * e; back = 0.17 * e + 0.05 * held; hatUp = 0.05 * e + 0.09 * held; nod = -0.2 * e + 0.12 * held; shake = 0.008 * e + 0.022 * held; bell = 1 - 0.12 * e + (0.42 + 0.06 * Math.sin(t * 0.07)) * held; hot = 0.12 * e + 0.3 * held; mood = held > 0.1 ? 'cross' : 'puff'; break;
       }
+      case 'brace': { const e = smooth(clamp(t / toot.breath)), q = clamp(t / toot.breath); puff = 0.1 + 0.95 * e; tall = 1 + 0.07 * e; pitch = -0.13 * e; back = 0.09 * e; hatUp = 0.05 * e; nod = -0.12 * e; shake = q > 0.7 ? 0.012 : 0; bell = 1 - 0.08 * e; hot = q > 0.75 ? 0.25 : 0; mood = 'cross'; break; }
       case 'blow': {
-        // Every note gives it a push backwards, and runs down the horn to the bell.
-        const last = Math.max(-1, ...notes.at.map(a => (t >= a ? t - a : -1))), done = notes.at.filter(a => t >= a).length, kick = last < 0 ? 0 : Math.exp(-last / 120); puff = Math.max(0.1, 1.05 - done * 0.3) + 0.25 * kick; pitch = 0.17 * kick - 0.05; back = 0.13 * kick; tall = 1 - 0.1 * kick; hatUp = last < 0 ? 0 : hump(last / 320) * 0.2; hatTilt = -0.12 + kick * 0.4; bell = 1 + 0.3 * kick; mood = 'cross'; break;
+        // All of it at once. It is thrown back behind the horn, and its hat flies up.
+        const e = Math.exp(-t / 210); puff = 1.35 * Math.exp(-t / 90) + 0.05; pitch = 0.34 * Math.exp(-t / 70) - 0.3 * hump(t / 520); back = 0.34 * e; tall = 1 - 0.2 * e; hatUp = hump(t / 640) * 0.75; hatTilt = -0.12 + smooth(clamp(t / 640)) * 6.283; bell = 1 + 0.75 * e * (1 + 0.2 * Math.sin(t * 0.09)); shake = 0.03 * e; hot = 0.3 * e; mood = t < 420 ? 'cross' : 'calm'; break;
       }
       case 'toot': { const q = clamp(t / toot.blows), e = Math.exp(-q * 2.4); puff = 1.1 * (1 - q); pitch = 0.2 * e; back = 0.22 * e; tall = 1 - 0.13 * e; hatUp = hump(q) * 0.35; hatTilt = -0.12 + q * 6.28; bell = 1 + 0.42 * e * (1 + 0.25 * Math.sin(t * 0.08)); shake = 0.014 * e; mood = 'cross'; break; }
       // Belly on the horn, holding on tight.
       case 'scoot': { const e = smooth(clamp(t / 130)) * (1 - smooth(clamp((t - slide.time + 150) / 150))); pitch = 0.62 * e; y = 0.17 * e; tip = 0.0; nod = -0.5 * e; roll = Math.sin(t * 0.03) * 0.07 * e; hatUp = 0.06 * e; hatTilt = -0.12 - 0.35 * e; armsUp = -0.2 * e; mood = 'calm'; back = -0.32 * e; break; }
-      case 'tired': { const e = 1 - smooth(clamp((t / notes.rests - 0.7) / 0.3)); nod = 0.16 * e; tall = 1 - 0.05 * e + Math.sin(time * 9) * 0.02 * e; back = 0.08 * e; break; }
+      case 'tired': { const e = 1 - smooth(clamp((t / blast.rests - 0.7) / 0.3)); nod = 0.16 * e; tall = 1 - 0.05 * e + Math.sin(time * 9) * 0.02 * e; back = 0.08 * e; break; }
       case 'plug': {
-        // The note is stuck: the bell swells, then its cheeks, then all of it.
+        // Its own blast is stuck: the bell swells, then its cheeks, then all of it.
         const q = clamp(t / plug.swells), e = smooth(q); bell = 1 + 0.55 * hump(clamp(q * 1.6)) + 0.12 * Math.sin(t * 0.05) * q; puff = 0.2 + 1.6 * e; tall = 1 + 0.12 * e; shake = 0.03 * q; hatUp = 0.12 * e; hot = 0.25 * q; mood = q > 0.25 ? 'ouch' : 'puff'; break;
       }
       case 'topple': {
