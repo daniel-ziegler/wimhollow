@@ -1,4 +1,4 @@
-# python3 pack.py FOLDER : makes what bake.cjs drew ready for the page.
+# python3 pack.py FOLDER [GAME] : makes what bake.cjs drew ready for the page. With the game's folder it also puts the pictures and where people can walk there.
 # plant-N is the trees and flowers alone. depth-N and move-N have half the pixels: how near the ground and the plants are, exact to 4 hundredths of a tile, and in blue how far the wind moves a plant.
 import sys, glob, numpy as np
 from PIL import Image, ImageFilter
@@ -20,3 +20,16 @@ def one(n):
     blur = lambda a: np.asarray(Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(7))).astype(np.float32); s = np.where(q > 0, np.clip(blur(s) * 255 / np.maximum(blur((q > 0) * 255), 1) + .5, 0, 255), 0).astype(np.int32)
     save(f'move-{n}', q, s)
 with ThreadPoolExecutor(4) as p: list(p.map(one, [f.split('-')[-1][:-4] for f in glob.glob(D + '/bent-*.png')]))
+
+if len(sys.argv) > 2:
+    import json, re, shutil, itertools
+    game = sys.argv[2]; to = f'{game}/src/client/view/mountain/pictures'; js = open(f'{game}/concept/picture.js').read(); grid = {k: float(re.search(rf'GRID = .*?{k}: (-?[\d.]+)', js).group(1)) for k in ('left', 'back', 'each', 'wide', 'deep')}
+    for f in glob.glob(f'{to}/*.webp'): __import__('os').remove(f)
+    __import__('os').makedirs(to, exist_ok=True)
+    for k in ('color', 'plant', 'depth', 'move'):
+        for f in glob.glob(f'{D}/{k}-*.webp'): shutil.copy(f, to)
+    g = Image.open(f'{D}/ground.png').convert('RGB'); g.save(f'{to}/ground.webp', lossless=True, method=6)
+    # Half as fine is enough for walking. Letters say how much room there is, in steps, and numbers how often in a row.
+    r = np.asarray(g)[:int(grid['deep']), :, 2].astype(float) / 200; r = r.reshape(r.shape[0] // 2, 2, r.shape[1] // 2, 2).mean((1, 3)); step = .06; q = np.clip(np.floor(r / step + .3), 0, 15).astype(int).ravel()
+    text = ''.join(chr(97 + k) + (str(n) if n > 1 else '') for k, n in ((k, len(list(v))) for k, v in itertools.groupby(q.tolist())))
+    json.dump({'left': grid['left'], 'back': grid['back'], 'each': grid['each'] * 2, 'wide': int(grid['wide'] / 2), 'deep': int(grid['deep'] / 2), 'step': step, 'room': text}, open(f'{game}/src/rules/mountain-room.json', 'w'))
