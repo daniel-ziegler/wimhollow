@@ -5,13 +5,12 @@ import type { ItemId } from '../items';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf } from './build';
-import { BLOCKED, cutShort, impsIn, isDown, zap } from './combat';
+import { BLOCKED, cutShort, impsIn, isDown, mindsIn, zap } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
-import { GRUDGE, grudgesOf, TAUNT, TOAD_ID, type Line } from './grudges';
+import { GRUDGE, grudgesOf, TAUNT, type Line } from './grudges';
 import { balm } from './healing';
 import { GUARD, isRaised, raisedAt, setRaised } from './shield';
-import { isFighting, shakeToad, toadOf } from './toad';
 
 /** What the browser hears. `block` is sent by combat.ts, where the blow is judged. dir: which way the blow went. */
 export type GuardNews =
@@ -29,11 +28,11 @@ const told = new WeakMap<Adventure, string>();
 
 /** Whatever is near enough hears it. With nobody to hear it, it isn't used up. */
 function taunt(adventure: Adventure, player: Player) {
-  const all = tauntsIn(adventure), key = adventure.key(player), { now } = adventure, boss = toadOf(adventure);
+  const all = tauntsIn(adventure), key = adventure.key(player), { now } = adventure;
   if (now < (all.get(key) ?? 0)) return;
   const near = (at: { x: number; z: number }) => Math.hypot(at.x - player.x, at.z - player.z) < TAUNT.reach;
   const foes = [...impsIn(adventure).values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout' && near(imp)).map(imp => imp.id);
-  if (boss && isFighting(boss.act) && near(boss)) foes.push(TOAD_ID);
+  for (const boss of mindsIn(adventure)) if (near(boss)) foes.push(boss.mind.id);
   if (!foes.length) return;
   all.set(key, now + TAUNT.wait);
   grudgesOf(adventure).taunt(player, foes);
@@ -55,7 +54,7 @@ BLOCKED.push((adventure, player, foe) => {
   const { slots, grudge } = buildOf(adventure, player), piece = slots.offhand;
   if (!piece) return;
   grudgesOf(adventure).add(player, foe, GRUDGE.block * grudge * piece.grudge);
-  if (foe === TOAD_ID) shakeToad(adventure, GUARD.stagger);
+  mindsIn(adventure).find(({ mind }) => mind.id === foe)?.mind.shake(GUARD.stagger);
   const reach = GUARD.reach * piece.bigger, damage = Math.round(GUARD.damage * piece.stronger * (piece.twice ? 1.5 : 1) * 10) / 10;
   for (const imp of [...impsIn(adventure).values()]) {
     if (imp.state === 'dead' || imp.state === 'sprout' || Math.hypot(imp.x - player.x, imp.z - player.z) > reach) continue;
@@ -69,8 +68,8 @@ export const guard: Feature = {
   joined(adventure) { told.delete(adventure); },
   left(adventure, player) { grudgesOf(adventure).forgive(player.id); setRaised(adventure, player, false); player.stride = 1; },
   step(adventure) {
-    const grudges = grudgesOf(adventure), imps = impsIn(adventure), boss = toadOf(adventure), raised: number[] = [], offhand: [number, ItemId][] = [];
-    for (const foe of [...grudges.foes]) if (foe === TOAD_ID ? !boss || !isFighting(boss.act) : !imps.get(foe)?.hp || imps.get(foe)!.returning) grudges.forget(foe);
+    const grudges = grudgesOf(adventure), imps = impsIn(adventure), bosses = new Set(mindsIn(adventure).map(({ mind }) => mind.id)), raised: number[] = [], offhand: [number, ItemId][] = [];
+    for (const foe of [...grudges.foes]) if (foe <= 0 ? !bosses.has(foe) : !imps.get(foe)?.hp || imps.get(foe)!.returning) grudges.forget(foe);
     for (const player of adventure.players.values()) {
       const down = isDown(adventure, player), item = wornBy(adventure, player).offhand;
       if (item) offhand.push([player.id, item]);
