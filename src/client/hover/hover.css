@@ -1,0 +1,34 @@
+/* The small card at the top for whatever the mouse points at. */
+#hovered { --ink: #1d1830; --life: #e08a72; position: absolute; z-index: 1; top: max(.6rem, env(safe-area-inset-top)); left: 50%; box-sizing: border-box; display: flex; align-items: center; gap: .5rem; width: max-content; max-width: min(18rem, 80vw); padding: .3rem .7rem .35rem .35rem; border: 2.5px solid var(--ink); border-radius: .95rem; background: #fbf3dc; box-shadow: 0 .2rem 0 rgb(29 24 48 / .34); color: var(--ink); font: 700 .8rem/1.22 Nunito, ui-rounded, system-ui, sans-serif; pointer-events: none; opacity: 0; translate: -50% -.3rem; transition: opacity .065s, translate .065s; }
+#hovered.on { opacity: 1; translate: -50% 0; transition: opacity .09s, translate .18s cubic-bezier(.2, 1.7, .4, 1); }
+#hovered[data-side='friend']:not(.low) { --life: #7cc4a2; }
+#hovered p { margin: 0; }
+#hovered .face { flex: none; box-sizing: border-box; width: 2.6rem; height: 2.6rem; border: 2px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff3c0, #f5d68c); box-shadow: inset 0 0 0 .13rem #f2b63d; overflow: hidden; }
+#hovered[data-boss] .face { display: none; } #hovered[data-boss] .body { padding-left: .35rem; }
+#hovered.light .face { background: radial-gradient(circle at 50% 60%, #4a6f9c, #26355f); }
+#hovered .face img { display: block; box-sizing: border-box; width: 100%; height: 100%; padding: .1rem; object-fit: contain; }
+#hovered .body { flex: 1; min-width: 0; }
+#hovered .name { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
+#hovered b { font: 600 1rem/1.15 Fredoka, sans-serif; }
+#hovered small { font-size: .7rem; line-height: 1; color: #7a5130; }
+#hovered small:empty { display: none; }
+#hovered .has { flex: none; width: 1.2rem; height: 1.2rem; margin: -.15rem 0 -.15rem auto; }
+#hovered .has:empty { display: none; }
+#hovered .has img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#hovered .well { box-sizing: border-box; min-width: 8rem; height: .42rem; margin: .15rem 0 .12rem; border: 1.5px solid #7a5130; border-radius: 1rem; background: #dcc9a0; overflow: hidden; }
+#hovered .well[hidden], #hovered.brief .text { display: none; }
+#hovered .well i { display: block; height: 100%; background: var(--life); transition: width .14s ease-out; }
+#hovered.still .well i { transition: none; }
+#hovered .text { text-wrap: balance; }
+
+/* A boss has its bar at the top already. It lights up while you point at the boss, and the card for anything else goes below it, as below a raid's. */
+.hover-aimed:is(#toad-bar, #boss-bar) { box-shadow: 0 0 0 3px #1d1830, 0 0 0 5px #f6cd72; }
+#hud:has(:is(#toad-bar, #boss-bar):not([hidden])) #hovered, #hud:has(#waves:not([hidden])) #hovered { top: calc(max(.7rem, env(safe-area-inset-top)) + 4rem); }
+#hud:has(#hovered.on) #notice { margin-top: 2.4rem; }
+
+@media (max-width: 700px) {
+  #hovered { top: calc(max(.6rem, env(safe-area-inset-top)) + 5.2rem); left: auto; right: .8rem; max-width: 62vw; translate: 0 -.3rem; }
+  #hovered.on { translate: 0 0; }
+  #hud:has(:is(#toad-bar, #boss-bar):not([hidden])) #hovered, #hud:has(#waves:not([hidden])) #hovered { top: calc(max(.6rem, env(safe-area-inset-top)) + 9.4rem); }
+}
+@media (prefers-reduced-motion: reduce) { #hovered, #hovered.on { transition: opacity .065s; } }

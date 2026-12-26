@@ -123,6 +123,7 @@ class Foe {
     this.lane.show(imp); this.marks.show(imp, now);
   }
   get steps() { return this.figure.steps; }
+  get body() { return this.figure.group; }
   dispose() { this.sting?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
@@ -317,6 +318,7 @@ class CombatScene implements Scene {
   readonly group = new THREE.Group();
   private readonly fight;
   private readonly foes = new Map<number, Foe>();
+  figureOf(id: number): THREE.Object3D | null { return this.foes.get(id)?.body ?? null; }
   private readonly bits = new Bits();
   private readonly sparks = new BlowSparks();
   private readonly gashes = new Gashes();

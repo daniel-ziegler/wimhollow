@@ -53,9 +53,13 @@ export class Outline {
 
   point(to: Pointed | null) {
     const { wanted } = this, same = to && wanted && ('thing' in to ? 'thing' in wanted && to.thing === wanted.thing : 'figure' in wanted && to.figure === wanted.figure);
-    this.wanted = to;
+    this.wanted = to; this.hushed = false;
     if (!same) { this.top = null; this.show.value = 0; }
   }
+
+  /** Draws no line around this one, because it has another already. Call it after `point`. */
+  hush(shape: Pointed) { const { wanted } = this; this.hushed = wanted !== null && ('thing' in shape ? 'thing' in wanted && wanted.thing === shape.thing : 'figure' in wanted && wanted.figure === shape.figure); }
+  private hushed = false;
 
   /** Call before each picture, then `see` for every batch in it. */
   begin(elapsedMs: number) {
@@ -86,7 +90,7 @@ export class Outline {
     });
   }
   private add(shape: THREE.BufferGeometry, place: THREE.Matrix4) {
-    for (const mesh of this.part(this.used++)) { mesh.geometry = shape; mesh.matrixWorld.copy(place); mesh.visible = true; }
+    for (const mesh of this.part(this.used++)) { mesh.geometry = shape; mesh.matrixWorld.copy(place); mesh.visible = !this.hushed; }
   }
 }
 const TALL = new THREE.Vector3();

@@ -148,6 +148,8 @@ export class PeopleView {
     if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow]) paint.uniforms = { ...paint.uniforms, ...studio };
   }
 
+  figureOf(who: number): THREE.Object3D | null { return this.figures.get(who)?.group ?? null; }
+
   /** People are drawn after everything that can hide them, and the see-through version last. */
   private paint(joint: THREE.Group, shape: THREE.BufferGeometry, bright = false, fill = this.fill) {
     for (const [paint, order] of [[bright ? this.glow : fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
