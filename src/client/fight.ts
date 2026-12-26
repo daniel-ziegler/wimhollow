@@ -1,7 +1,7 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
 import { isItemId } from '../rules/items';
-import { isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
+import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { GUARD } from '../rules/features/shield';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
@@ -20,7 +20,7 @@ const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], harvest_sickle: [50, 55, 90, 115], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [50, 55, 100, 125], harvest_sickle: [50, 55, 90, 115], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
 const OUCH = 90, HEAVY = 1.4;
 /** When your blow beats the last enemy around, your own screen goes slowly for a moment: for how long, how slowly at first, and how far from you nobody else may be fighting, in tiles. A press ends it at once. */
@@ -60,8 +60,8 @@ export type Happening =
   | { t: 'dash'; who: number }
   /** Thorns come up in a line, see view/features/greatsword.ts. */
   | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number; ice?: boolean }
-  /** What the second tier does on top: a crescent leaves, a bell tolls, and ice bursts here. See view/features/tiers.ts. */
-  | { t: 'crescent' | 'toll' | 'burst'; by: number; x: number; z: number; dir: number; n: number }
+  /** What the second tier does on top: a crescent leaves, a bell tolls, ice bursts, and the tip of a spear hits here. See view/features/tiers.ts. */
+  | { t: 'crescent' | 'toll' | 'burst' | 'tip'; by: number; x: number; z: number; dir: number; n: number }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
   | { t: 'bow'; does: 'quick' | 'fan' | 'volley' | 'stick' | 'pierce' | 'stitch' | 'call' | 'catch' | 'nocked'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean }
@@ -339,10 +339,11 @@ export class Fight {
   /** The imps that a punch this way would touch, as you see them. */
   private reachable(swing: Swing): SeenImp[] {
     const { dir, weapon } = swing, me = { ...this.game.position }, own: Weapon = WEAPONS[weapon], { most, ahead = 0 } = own, move = this.moveOf(swing), arc = move.arc ?? own.arc, reach = (move.reach ?? own.reach) * this.bigOf(this.game.you), found: { imp: SeenImp; gap: number }[] = [];
-    if (!move.damage || weapon === 'bloom_staff' || kinOf(weapon) === 'willow_bow') return [];
+    if (!move.damage || kinOf(weapon) === 'bloom_staff' || kinOf(weapon) === 'willow_bow') return [];
     me.x += Math.sin(dir) * ahead; me.z += Math.cos(dir) * ahead;
     for (const imp of this.imps.values()) {
       const dx = imp.x - me.x, dz = imp.z - me.z, gap = Math.hypot(dx, dz);
+      if (own.line) { const { on, off } = alongLine(dx, dz, dir), { target } = kindOf(imp); if (this.standing(imp) && on > 0 && on < reach + target + 0.1 && off <= own.line + target) found.push({ imp, gap }); continue; }
       if (this.standing(imp) && gap < reach + kindOf(imp).target + 0.1 && Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc) found.push({ imp, gap });
     }
     return found.sort((a, b) => a.gap - b.gap).slice(0, most).map(f => f.imp);
@@ -414,7 +415,7 @@ export class Fight {
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
     if (dashOf(this.game).active) return null;
-    const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = this.weapon === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';
+    const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';
     if (now < over) return null;
     const own: Weapon = WEAPONS[this.weapon], move = last && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain ? (last.move + 1) % own.moves.length : 0;
     if (!move && now < this.again) return null;
@@ -424,7 +425,7 @@ export class Fight {
     const imp = staff || bow ? null : this.nearest(position.x, position.z, HELP);
     if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + ('kind' in imp ? kindOf(imp).target : imp.radius); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close || imp === this.boss ? 4 : 1.9)) dir = to; }
     // An arrow goes where the mouse is, or to whoever is right beside that. Without a mouse it goes to the closest one in reach.
-    const mark = bow ? at ? this.nearest(at.x, at.z, 0.9) : this.nearest(position.x, position.z, WEAPONS.willow_bow.reach, true) ?? this.nearest(position.x, position.z, WEAPONS.willow_bow.reach) : null;
+    const mark = bow ? at ? this.nearest(at.x, at.z, 0.9) : this.nearest(position.x, position.z, own.reach, true) ?? this.nearest(position.x, position.z, own.reach) : null;
     if (mark && Math.hypot(mark.x - position.x, mark.z - position.z) > 0.05) dir = Math.atan2(mark.x - position.x, mark.z - position.z);
     const quick = (this.built.get(you)?.quick ?? 1) * (this.isUp(you) ? GUARD.swings : 1);
     this.again = now + Math.max(own.moves[move]!.time, own.pause ?? 0) / quick;

@@ -6,7 +6,7 @@ import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, WEAPONS } from '../../rules/features/combat';
 import { FIRE, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
-import { BALM, LANTERN, SICKLE, STAFF } from '../../rules/features/healing';
+import { BALM, LANTERN, SICKLE, staffOf } from '../../rules/features/healing';
 import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
@@ -58,8 +58,8 @@ export function numbersOf(piece: SlotBuild): Numbers {
   const { item, element, stronger, quicker, bigger, twice, mends } = piece, power = powerOf(piece), wait = itemInfo(item).dash?.recharge ?? 0;
   const all = { bigger, ...(mends && { balm: BALM.heals }) }, dash = { wait: wait / quicker, charges: (itemInfo(item).dash?.charges ?? 0) + (twice ? 1 : 0) };
   if (isWeapon(item)) {
-    const staff = item === 'bloom_staff', { moves } = WEAPONS[item], hits = (staff ? STAFF.pulses.map(() => STAFF.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1, stolen = element === 'life' && !staff ? steals(hits, moves.map(m => m.time / quicker)) : [];
-    const heals = hits.map((_, i) => tenth((staff ? STAFF.pulses[i]!.heals * power : item === 'harvest_sickle' && i === end ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && element === 'life' && i === end ? LIFE.health : 0)));
+    const staff = staffOf(item), { moves } = WEAPONS[item], hits = (staff ? staff.pulses.map(() => staff.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1, stolen = element === 'life' && !staff ? steals(hits, moves.map(m => m.time / quicker)) : [];
+    const heals = hits.map((_, i) => tenth((staff ? staff.pulses[i]!.heals * power : item === 'harvest_sickle' && i === end ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && element === 'life' && i === end ? LIFE.health : 0)));
     return {
       ...all, time: moves.reduce((sum, m) => sum + m.time, 0) / quicker,
       deals: hits.map((n, i) => tenth(n + (element === 'fire' ? burns(n) : 0) + (element && element !== 'life' && i === end ? LAST[element] : 0))),

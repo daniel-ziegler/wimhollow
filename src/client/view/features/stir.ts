@@ -27,7 +27,7 @@ const DUST = [0xe6d9ba], FRESH = [0xcfe07c, ...leaves.slice(0, 2)], CHIPS = [woo
 
 /** How hard each weapon strikes what stands around, how wide its wind is beyond its reach, in tiles, and how long your own swing halts in wood, in milliseconds. */
 const FORCE: Record<Kin, { hard: number; wind: number; halt: number }> = {
-  fists: { hard: 0.55, wind: 0.5, halt: 35 }, thorn_sword: { hard: 1, wind: 0.75, halt: 45 }, greatsword: { hard: 1.5, wind: 1.1, halt: 60 }, harvest_sickle: { hard: 0.8, wind: 0.75, halt: 35 }, acorn_maul: { hard: 1.9, wind: 1.3, halt: 80 }, bloom_staff: { hard: 0, wind: 0, halt: 0 }, willow_bow: { hard: 0, wind: 0, halt: 0 },
+  fists: { hard: 0.55, wind: 0.5, halt: 35 }, thorn_sword: { hard: 1, wind: 0.75, halt: 45 }, greatsword: { hard: 1.5, wind: 1.1, halt: 60 }, harvest_sickle: { hard: 0.8, wind: 0.75, halt: 35 }, acorn_maul: { hard: 1.9, wind: 1.3, halt: 80 }, bloom_staff: { hard: 0, wind: 0, halt: 0 }, willow_bow: { hard: 0, wind: 0, halt: 0 }, edelweiss_spear: { hard: 0.7, wind: 0.5, halt: 40 },
 };
 const SMASH = 1.6; // how much harder the sword's last cut strikes
 /** How fast a full gust bends stems, in the units of `Tread`. They come to about a fourteenth of it. */

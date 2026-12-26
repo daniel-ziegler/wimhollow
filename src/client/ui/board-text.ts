@@ -5,7 +5,7 @@ import { buildFrom, ELEMENTS, type Build, type Element, type SlotBuild } from '.
 import { BORROW } from '../../rules/features/buckle';
 import { isWeapon } from '../../rules/features/combat';
 import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
-import { BALM } from '../../rules/features/healing';
+import { BALM, staffOf } from '../../rules/features/healing';
 import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { pieceOf, work, wornIn, wornOn, type Added, type Board, type Working } from '../../rules/patchwork';
@@ -13,7 +13,7 @@ import { aroundFriend, LAST, lentBy, numbersOf, plain } from './numbers';
 import { percent as part, seconds } from './stats';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
-const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Stamp', acorn_shield: 'Shield', glow_lantern: 'Light', pincushion: 'Pull', swallowtail: 'Leap', fiddlehead: 'Vine', willow_bow: 'Shoot', spool_quiver: 'Call back', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
+const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Stamp', cloud_staff: 'Rain', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', glow_lantern: 'Light', pincushion: 'Pull', swallowtail: 'Leap', fiddlehead: 'Vine', willow_bow: 'Shoot', spool_quiver: 'Call back', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
 /** "Dash (Space)". On a phone there are no keys. */
 export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
@@ -39,8 +39,8 @@ function factsOf(piece: SlotBuild): Fact[] {
 /** What a pendant does to the piece it is attached to. Its damage and healing are among the piece's numbers already, so this says how much of them is the pendant's. */
 function elementOn(piece: SlotBuild, element: Element): string {
   const { item } = piece, n = numbersOf(piece), friend = `heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}`, whole = 'a whole block also', jump = (much: number | undefined) => `jumps on to ${LIGHTNING.jumps} more enemies for ${much}`;
-  const last = element === 'life' ? '' : `${item === 'bloom_staff' ? 'the last pulse' : 'the last hit'} does ${LAST[element]} more to the nearest enemy`, steals = `heals you${item === 'harvest_sickle' ? ' and a friend' : ''} for ${part(LIFE.steal.part)} of all its damage, up to ${LIFE.steal.most} a second`;
-  if (item === 'bloom_staff') {
+  const last = element === 'life' ? '' : `${staffOf(item) ? 'the last pulse' : 'the last hit'} does ${LAST[element]} more to the nearest enemy`, steals = `heals you${item === 'harvest_sickle' ? ' and a friend' : ''} for ${part(LIFE.steal.part)} of all its damage, up to ${LIFE.steal.most} a second`;
+  if (staffOf(item)) {
     const around = aroundFriend(piece);
     if (element === 'life') return `: the last pulse heals ${LIFE.health} more over ${seconds(LIFE.health * LIFE.every)}. On an enemy, it ${steals}`;
     return element === 'fire' ? `: burns an enemy for ${part(FIRE.part)} more damage, and ${last}. On a friend, it burns enemies around them for ${around}` : `: ${last} and stuns. On a friend, lightning jumps from them to the ${LIGHTNING.jumps} closest enemies for ${around}`;

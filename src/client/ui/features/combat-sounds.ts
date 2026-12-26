@@ -65,7 +65,10 @@ export class FightSounds {
     switch (h.t) {
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
-        else if (h.weapon === 'bloom_staff') [523, 659, 784].forEach((f, i) => tone(t + [0.42, 0.92, 1.5][i]!, 0.3, f, f * 1.01, 0.09, 'triangle'));
+        else if (h.weapon === 'cloud_staff') { hiss(t + 0.2, 1.5, 3800, 3000, 0.16, 0.25); [0.42, 0.92, 1.5].forEach((d, i) => [0, 0.07, 0.13].forEach((e, k) => tone(t + d + e, 0.22, [784, 988, 1175][k]! * (1 + i * 0.06), [784, 988, 1175][k]! * (1 + i * 0.06), 0.075, 'triangle'))); }
+        else if (kinOf(h.weapon) === 'bloom_staff') [523, 659, 784].forEach((f, i) => tone(t + [0.42, 0.92, 1.5][i]!, 0.3, f, f * 1.01, 0.09, 'triangle'));
+        // One straight push through the air.
+        else if (h.weapon === 'edelweiss_spear') hiss(t + (h.move === 2 ? 0.3 : 0.09), h.move === 2 ? 0.2 : 0.13, 900 * p, (h.move === 2 ? 4200 : 3400) * p, h.move === 2 ? 0.75 : 0.5, 0.05);
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
         else if (kinOf(h.weapon) === 'willow_bow') { if (h.move === 2) { tone(t + 0.03, 0.34, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, 0.37, 380, 1500, 0.14, 0.31); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         else if (kinOf(h.weapon) === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }
@@ -101,6 +104,7 @@ export class FightSounds {
       case 'rift': if (h.n) break; if (h.ice) [1568, 1865, 2217, 2637].forEach((f, i) => tone(t + 0.04 + i * 0.05, 0.2, f * p, f * p * 1.02, 0.1, 'triangle')); tone(t, 0.42, 120, 30, 1.2); hiss(t, 0.2, 900, 160, 0.6, 0.003); [0, 1, 2, 3, 4].forEach(i => { tone(t + 0.03 + i * 0.05, 0.1, (170 + i * 26) * p, 70, 0.4, 'triangle'); hiss(t + 0.03 + i * 0.05, 0.08, 2600 + i * 300, 700, 0.4, 0.002); }); break;
       // Air with a small glass bell in it.
       case 'crescent': hiss(t, 0.3, 2600 * p, 900, 0.45, 0.03); [1175, 1760].forEach((f, i) => tone(t + i * 0.03, 0.4, f, f * 0.99, 0.13, 'triangle')); break;
+      case 'tip': tone(t, 0.22, 1568 * p, 1580 * p, 0.17, 'triangle'); tone(t, 0.12, 180 * p, 60, 0.6); hiss(t, 0.05, 6500, 3000, 0.4, 0.001); break;
       // A big bell, whose parts don't quite fit together, as in any bell.
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;
       case 'burst': if (h.n) break; tone(t, 0.3, 140, 40, 0.9); hiss(t, 0.16, 7000, 2400, 0.9, 0.002); [2093, 2637, 3136, 2349].forEach((f, i) => tone(t + i * 0.035, 0.16, f * p, f * p * 0.98, 0.12, 'triangle')); break;
@@ -109,7 +113,7 @@ export class FightSounds {
       case 'thud': case 'hit':
         // The boss is big, so a blow on it has a deep thump under it.
         if (h.t === 'thud') { tone(t, h.heavy ? 0.34 : 0.2, h.heavy ? 120 : 140, 38, h.heavy ? 1 : 0.7); hiss(t, 0.09, 1300, 260, h.heavy ? 0.7 : 0.45, 0.002); }
-        if (kinOf(h.weapon) === 'thorn_sword' || kinOf(h.weapon) === 'greatsword' || h.weapon === 'harvest_sickle') { tone(t, 0.16, 210 * p, 60, 0.9); tone(t, 0.05, 900 * p, 300, 0.25, 'triangle'); hiss(t, 0.07, 4200, 1200, 0.8, 0.002); tone(t + 0.03, 0.14, 640 * p, 380 * p, 0.12, 'square'); break; }
+        if (kinOf(h.weapon) === 'thorn_sword' || kinOf(h.weapon) === 'greatsword' || h.weapon === 'harvest_sickle' || h.weapon === 'edelweiss_spear') { tone(t, 0.16, 210 * p, 60, 0.9); tone(t, 0.05, 900 * p, 300, 0.25, 'triangle'); hiss(t, 0.07, 4200, 1200, 0.8, 0.002); tone(t + 0.03, 0.14, 640 * p, 380 * p, 0.12, 'square'); break; }
         tone(t, 0.2, 200 * p, 46, 1.5); tone(t, 0.07, 560 * p, 170, 0.6, 'triangle'); hiss(t, 0.09, 2600, 600, 1.2, 0.002); hiss(t, 0.03, 5200, 3000, 0.5, 0.001); break;
       // A deep, soft thump, and a small one for each leg.
       case 'drop': if (h.weight === 1) { tone(t, 0.42, 95, 32, 1.1); hiss(t, 0.22, 520, 120, 0.5, 0.004); } else { tone(t, 0.1, 190 * p, 80, 0.35); hiss(t, 0.05, 800, 300, 0.15, 0.003); } break;

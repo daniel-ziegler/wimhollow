@@ -12,6 +12,7 @@ import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } f
 import { inkFill, inkFlash, inkGhost, inkGlow, inkLine, marks, PERSON, shadow, shadowOnRock, SOLID } from './ink';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS } from './palette';
+import { ramhornBow } from './gear/second-tier';
 import { willowBow } from './gear/worn';
 import { formed } from './outfits/shade';
 import { clothes, isReady } from './wear';
@@ -48,6 +49,8 @@ export const CARRY: Blade = { yaw: -0.95, elev: -1.05, wrist: 2.25, roll: -0.2, 
 /** Where a sword is worn: across the back, with its grip over the shoulder of the sword arm. */
 const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion() };
 /** A longer one lies flatter, so that its point stays off the ground. */
+/** A spear lies across the back, held at its middle. */
+const WORN_SPEAR = { at: new THREE.Vector3(3, 17, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.65)) };
 const WORN_LONG = { at: new THREE.Vector3(-13, 32.5, -8.5), turn: new THREE.Quaternion() };
 for (const [worn, x, y, z] of [[WORN, 0.56, -0.79, -0.24], [WORN_LONG, 0.86, -0.5, -0.06]] as const) {
   const down = new THREE.Vector3(x, y, z).normalize(), behind = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3().crossVectors(down, behind).normalize();
@@ -72,7 +75,7 @@ const QUIVER_TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (kinOf(weapon) === 'greatsword' ? 1.6 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
+export const tipOf = (weapon: string) => (kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23;
 const AHEAD = new THREE.Vector3(0, 0, 1), SIDEWAYS = new THREE.Vector3(1, 0, 0), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
@@ -99,12 +102,12 @@ function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number) {
 }
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
-const fittedItem = (item: ItemId) => { const { solid } = kinOf(item) === 'willow_bow' ? willowBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -HIGHER, 0) : solid) : null; };
+const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? ramhornBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -HIGHER, 0) : solid) : null; };
 /** The Willow Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** How a bow lies on the back: slanted, with the string outside. */
 const SLUNG = { at: new THREE.Vector3(0.5, 19, -10.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, -Math.PI / 2, 0, 'XYZ')).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.75))) };
-const wornAt = (item: ItemId) => (kinOf(item) === 'willow_bow' ? SLUNG : kinOf(item) === 'greatsword' ? WORN_LONG : WORN);
+const wornAt = (item: ItemId) => (kinOf(item) === 'willow_bow' ? SLUNG : kinOf(item) === 'greatsword' ? WORN_LONG : item === 'edelweiss_spear' ? WORN_SPEAR : WORN);
 /** Where someone's string is held and where an arrow on it crosses the bow, from where they stand, as they were last drawn. */
 export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 }>();
 const tie = new THREE.Vector3(), mid = new THREE.Vector3(), pulls = new THREE.Vector3();

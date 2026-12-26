@@ -112,7 +112,7 @@ class Marks {
 /** How enemies lean: pushed over by a blow at `push`, for about 0.4 radians, and swinging back like a spring. It never jumps, also when the next blow comes before it stands again. squash: how much one from above flattens it. */
 const LEAN = { push: 12.5, stiff: 250, slows: 19, squash: 0.45 };
 /** How hard each weapon tips them. */
-const DRIVES: Record<Kin, number> = { fists: 0.7, thorn_sword: 1, greatsword: 1.3, harvest_sickle: 0.9, acorn_maul: 1.2, bloom_staff: 0, willow_bow: 0 };
+const DRIVES: Record<Kin, number> = { fists: 0.7, thorn_sword: 1, greatsword: 1.3, harvest_sickle: 0.9, acorn_maul: 1.2, bloom_staff: 0, willow_bow: 0, edelweiss_spear: 1.1 };
 class Foe {
   readonly group = new THREE.Group();
   private readonly sting: Sting | null;
@@ -189,6 +189,8 @@ interface Cut {
   blade: readonly [Blade, Blade, Blade];
   /** The blade's way from the first to the second, at 0 to 1, if it isn't straight. */
   arc?: (t: number) => Blade;
+  /** It goes straight ahead, and not around. */
+  thrust?: boolean;
   /** The whole body turns around this far on the way, in radians. */
   spin?: number;
   /** When the blade starts to move, how long it is on its way, and when it comes to rest, in milliseconds. */
@@ -236,9 +238,17 @@ const GREAT: readonly Cut[] = [
   { body: [[-0.3, -0.35, -1.2, -0.9, 0, 0, 0, 0], [0.1, 0.5, 3.8, 1, 0, 0, 0, 0], [0.1, 0.48, 4, 1, 0, 0, 0, 0]], blade: [heaving(0), heaving(1), heaving(1)], arc: heaving, from: 345, for: 72, rest: 860, holds: 60 },
 ];
 const GREAT_READY: Stance = [-0.2, 0.08, 1.2, 0.6, 0, 0, 0, 0], GREAT_READY_BLADE = two(-0.35, 0.75, [0.3, -0.5]), GREAT_CARRY = two(-1.15, 1.1, [0.35, -0.75]);
+/** The spear is drawn back beside the hip, and the arm and the whole body go after it. */
+const pointed = (yaw: number, elev: number, hand: readonly [number, number], far: number): Blade => ({ yaw, elev, wrist: 0, roll: 0, far, hands: { yaw: hand[0], elev: hand[1] } });
+const STABS: readonly Cut[] = [
+  { thrust: true, body: [[-0.95, -0.05, 1.8, -0.3, 0, 0, 0.8, 0.1], [0.75, 0.26, 2.2, 1.2, 0, 0, 0.3, -0.8], [0.8, 0.26, 2.2, 1.2, 0, 0, 0.3, -0.8]], blade: [pointed(0.04, 0.02, [-1.75, -0.75], 0.85), pointed(0, -0.03, [0, -0.08], 1.5), pointed(0, -0.03, [0, -0.08], 1.42)], from: 118, for: 56, rest: 300, holds: 130 },
+  { thrust: true, body: [[-0.8, 0, 2, 0.4, 0, 0, 0.6, 0], [0.85, 0.3, 2.6, 1.3, 0, 0, 0.3, -0.9], [0.9, 0.3, 2.6, 1.3, 0, 0, 0.3, -0.9]], blade: [pointed(-0.04, 0.12, [-1.55, -0.5], 0.85), pointed(0, 0.03, [0.04, 0], 1.5), pointed(0, 0.03, [0.04, 0], 1.42)], from: 118, for: 56, rest: 300, holds: 130 },
+  { thrust: true, body: [[-1.3, -0.22, 3, -1.1, 0, 0, 1, 0.3], [1.05, 0.5, 4.2, 1.7, 0, 0, 0.1, -1.1], [1.1, 0.48, 4.2, 1.7, 0, 0, 0.1, -1.1]], blade: [pointed(0, 0.08, [-2.1, -0.5], 1), pointed(0, -0.08, [0, -0.1], 1.75), pointed(0, -0.08, [0, -0.1], 1.65)], from: 340, for: 66, rest: 740, holds: 60 },
+];
+const SPEAR_READY: Stance = [-0.55, 0.08, 1.4, 0.7, 0, 0, 0.7, 0], SPEAR_READY_BLADE = pointed(0.05, 0.12, [-1.2, -0.85], 0.95), SPEAR_CARRY = pointed(-0.9, 1.32, [-0.75, -0.7], 1);
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
-const HELD = (weapon: WeaponName): { stance: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: BOW_READY_BLADE, carry: BOW_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : { stance: READY, ready: READY_BLADE, carry: CARRY };
-const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, greatsword: GREAT, harvest_sickle: [...REAP, SWEEP], acorn_maul: [STAMP, STAMP] };
+const HELD = (weapon: WeaponName): { stance: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: BOW_READY_BLADE, carry: BOW_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, ready: SPEAR_READY_BLADE, carry: SPEAR_CARRY } : { stance: READY, ready: READY_BLADE, carry: CARRY };
+const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, greatsword: GREAT, harvest_sickle: [...REAP, SWEEP], acorn_maul: [STAMP, STAMP], edelweiss_spear: STABS };
 /** The staff points ahead while its beam flows, and dips a little with each pulse. */
 const CASTING: Stance = [0.25, 0.1, 1, 0.6, 0, 0, 0.55, 0.1], CASTING_BLADE: Blade = { yaw: 0.05, elev: 0.1, wrist: 0.85, roll: 0, far: 1.1 };
 function casting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
@@ -249,7 +259,7 @@ function casting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; 
 /** Which way the blade of a cut to the side points, from the way of the blow, in radians. Null for one that comes down from above, and before and after it is on its way. */
 function yawOf(weapon: WeaponName, move: number): ((ms: number) => number) | null {
   const cut = WAYS[kinOf(weapon)]?.[move];
-  return !cut || cut.arc ? null : ms => { const t = along(cut, ms); return mix(cut.blade[0].yaw, cut.blade[1].yaw, t) + (cut.spin ?? 0) * t; };
+  return !cut || cut.arc || cut.thrust ? null : ms => { const t = along(cut, ms); return mix(cut.blade[0].yaw, cut.blade[1].yaw, t) + (cut.spin ?? 0) * t; };
 }
 /** How far a cut is along its way, from 0 to 1. */
 const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); return q * 0.55 + smooth(q) * 0.45; };
@@ -466,7 +476,7 @@ class CombatScene implements Scene {
         held.was = ms;
         if (swing.weapon !== 'fists') {
           person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-          const { stance, blade, spin: turned = 0 } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
+          const { stance, blade, spin: turned = 0 } = kinOf(swing.weapon) === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
           held.stance = stance; held.blade = blade; spin = turned;
           if (!held.thrown && ms >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.move, swing.many ?? 0) : contact)) {
             held.thrown = true; this.land(person.id, shown, swing, now);
@@ -490,8 +500,8 @@ class CombatScene implements Scene {
         held.turn += wrap(to - held.turn) * ease(look === undefined ? 16 : 55);
         if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
       }
-      if (swing && WAYS[kinOf(swing.weapon)] && !down && !element) held.slash.frame(swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, (now - swing.at) * swing.quick, held.from, held.fromBlade);
-      const calm = kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'greatsword' ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
+      if (swing && WAYS[kinOf(swing.weapon)] && swing.weapon !== 'edelweiss_spear' && !down && !element) held.slash.frame(swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, (now - swing.at) * swing.quick, held.from, held.fromBlade);
+      const calm = kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'greatsword' || weapon === 'edelweiss_spear' ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, spin ? (held.turn ?? shown.facing) + spin : held.turn, held.lie);
       this.reel(person, now);
     }
@@ -579,6 +589,7 @@ class CombatScene implements Scene {
       case 'rift': bits.throw('dust', h.n ? 4 : 12, h.x, h.z, h.n ? 0 : h.dir, h.n ? Math.PI : 0.9, h.n ? 1.8 : 3.2, SOIL); bits.throw(h.ice ? 'chip' : 'petal', h.n ? 1 : 3, h.x, h.z, h.dir, 1, 2.2, h.ice ? SHARDS : FRESH); if (!h.n) { this.stir.ring(h.x, h.z, 2.6, 1.2, now); if (h.by === this.game.you) this.jolt(h.dir, 0.26, now); } break;
       case 'crescent': bits.throw('petal', 6, h.x, h.z, h.dir, 0.9, 5, MOONLIGHT, 0.5); break;
       case 'toll': bits.throw('dust', 16, h.x, h.z, 0, Math.PI, 5, SOIL); this.stir.ring(h.x, h.z, 4.2, 1.5, now); if (h.by === this.game.you) this.jolt(h.dir, 0.2, now); break;
+      case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.jolt(h.dir, 0.1, now); break;
       case 'burst': bits.throw('chip', h.n ? 4 : 8, h.x, h.z, 0, Math.PI, 5, SHARDS, 0.4); bits.throw('dust', 2, h.x, h.z, 0, Math.PI, 3, SHARDS); if (!h.n) { this.stir.ring(h.x, h.z, 3, 1.1, now); if (h.by === this.game.you) this.jolt(h.dir, 0.18, now); } break;
       case 'bow': {
         const mine = h.by === this.game.you, back = h.dir + Math.PI;

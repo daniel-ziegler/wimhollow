@@ -8,7 +8,7 @@ import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
 import { borrow } from './buckle';
-import { CASTS, enemiesNear, foesIn, harm, healthOf, impsIn, isDown, STRUCK, stun, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
+import { CASTS, enemiesNear, kinOf,  foesIn, harm, healthOf, impsIn, isDown, moveIn, STRUCK, stun, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -23,6 +23,8 @@ export const BOW = {
   fan: [-0.2, 0, 0.2],
   /** What each further arrow of the same shot does to the same enemy. */
   again: 0.4,
+  /** So many enemies the arrows of a Ramhorn Bow go through before one holds them. */
+  through: 1,
   /** Without a quiver they are gone this long after they came down. */
   fades: 1500,
 } as const;
@@ -44,7 +46,7 @@ export const QUIVER = {
 type Enemy = Imp | Foe;
 export type BowNews =
   /** far: where each comes down. lies: how long it stays there. n: arrows in this shot. */
-  | { t: 'shot'; by: number; arrows: readonly (readonly [id: number, x: number, z: number, dir: number, far: number])[]; lies: number; kind: 'quick' | 'fan' | 'volley' | 'throw'; element: Element | null }
+  | { t: 'shot'; by: number; arrows: readonly (readonly [id: number, x: number, z: number, dir: number, far: number])[]; lies: number; kind: 'quick' | 'fan' | 'volley' | 'throw'; element: Element | null; /** How many enemies each goes through. */ through?: number }
   | { t: 'back'; by: number; ids: readonly number[] }
   | { t: 'gone'; ids: readonly number[] }
   /** Someone's next shot looses this many, until so long from now. 0 when they are gone. */
@@ -58,7 +60,7 @@ export type BowNews =
 
 /** What arrows that were loosed together share, so that ten of them don't do ten times the damage to one enemy. */
 interface Shot { hits: Map<Enemy, number>; move: number | null; swung: boolean; healed: number }
-interface Arrow { id: number; by: Player; x: number; z: number; dir: number; left: number; damage: number; again: number; shot: Shot; hit: Set<Enemy>; until: number; state: 'flies' | 'lies' | 'stuck' | 'back'; from: number; in: Enemy | null }
+interface Arrow { id: number; by: Player; x: number; z: number; dir: number; left: number; damage: number; again: number; shot: Shot; hit: Set<Enemy>; until: number; state: 'flies' | 'lies' | 'stuck' | 'back'; /** How many more it goes through. */ through: number; from: number; in: Enemy | null }
 interface State { arrows: Arrow[]; nocked: Map<Player, { count: number; until: number }>; later: { at: number; by: Player; run: () => void }[]; next: number; ticks: number; coming: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arrows: [], nocked: new Map(), later: [], next: 1, ticks: 0, coming: new Map() }).get(adventure)!;
@@ -69,31 +71,31 @@ const might = (adventure: Adventure, player: Player, piece: SlotBuild | null | u
 const quiverOf = (adventure: Adventure, player: Player) => { const piece = buildOf(adventure, player).slots.offhand; return piece?.item === 'spool_quiver' ? piece : null; };
 const newShot = (move: number | null): Shot => ({ hits: new Map(), move, swung: false, healed: 0 });
 
-function loose(adventure: Adventure, player: Player, dirs: readonly number[], what: { damage: number; again: number; reach: number; move: number | null; kind: Extract<BowNews, { t: 'shot' }>['kind']; element: Element | null }) {
+function loose(adventure: Adventure, player: Player, dirs: readonly number[], what: { damage: number; again: number; reach: number; move: number | null; kind: Extract<BowNews, { t: 'shot' }>['kind']; element: Element | null; through?: number }) {
   const state = stateOf(adventure), { land } = adventure, lies = quiverOf(adventure, player) ? QUIVER.lies : BOW.fades, shot = newShot(what.move);
   const arrows = dirs.map((dir): Arrow => {
     // Walls and trunks don't move, so everyone knows from the start where it comes down.
     let far = 0;
     while (far < what.reach && !land.stopsShot(player.x + Math.sin(dir) * (far + 0.1), player.z + Math.cos(dir) * (far + 0.1), 0.06)) far += 0.1;
-    return { id: state.next++, by: player, x: player.x, z: player.z, dir, left: far, damage: what.damage, again: what.again, shot, hit: new Set(), until: 0, state: 'flies', from: 0, in: null };
+    return { id: state.next++, by: player, x: player.x, z: player.z, dir, left: far, damage: what.damage, again: what.again, shot, hit: new Set(), until: 0, state: 'flies', through: what.through ?? 0, from: 0, in: null };
   });
   state.arrows.push(...arrows);
-  tell(adventure, { t: 'shot', by: player.id, arrows: arrows.map(a => [a.id, round(a.x), round(a.z), round(a.dir), round(a.left)] as const), lies, kind: what.kind, element: what.element });
+  tell(adventure, { t: 'shot', by: player.id, arrows: arrows.map(a => [a.id, round(a.x), round(a.z), round(a.dir), round(a.left)] as const), lies, kind: what.kind, element: what.element, ...(what.through && { through: what.through }) });
 }
 
 const LAST = WEAPONS.willow_bow.moves.length - 1;
-CASTS.willow_bow = (adventure, player, _at, quick, dir, move) => {
+CASTS.willow_bow = CASTS.ramhorn_bow = (adventure, player, _at, quick, dir, move) => {
   const state = stateOf(adventure), nocked = state.nocked.get(player), many = nocked?.count ?? 0;
   if (many) { state.nocked.delete(player); tell(adventure, { t: 'nocked', by: player.id, count: 0 }); }
-  const contact = many ? QUIVER.volley.contact : WEAPONS.willow_bow.moves[move]!.contact;
+  const contact = many ? QUIVER.volley.contact : WEAPONS.willow_bow.moves[move]!.contact, name = weaponOf(wornBy(adventure, player));
   // It is loosed also when someone dashes meanwhile. Only a fall ends it.
   state.later.push({ at: adventure.now + contact / quick, by: player, run: () => {
-    const { weapon, offhand } = buildOf(adventure, player).slots, power = might(adventure, player, weapon), reach = BOW.reach * (weapon?.bigger ?? 1), element = offhand?.item === 'spool_quiver' && offhand.element || weapon?.element || null;
-    if (weaponOf(wornBy(adventure, player)) !== 'willow_bow') return;
+    const { weapon, offhand } = buildOf(adventure, player).slots, power = might(adventure, player, weapon), reach = WEAPONS[name].reach * (weapon?.bigger ?? 1), through = name === 'ramhorn_bow' ? BOW.through : 0, element = offhand?.item === 'spool_quiver' && offhand.element || weapon?.element || null;
+    if (weaponOf(wornBy(adventure, player)) !== name) return;
     if (many) {
       const { volley } = QUIVER, wide = Math.min(volley.widest, volley.each * (many - 1));
-      loose(adventure, player, Array.from({ length: many }, (_, i) => dir + (many > 1 ? (i / (many - 1) - 0.5) * wide : 0)), { damage: volley.damage * power, again: volley.again, reach, move, kind: 'volley', element });
-    } else loose(adventure, player, move === LAST ? BOW.fan.map(a => dir + a) : [dir], { damage: WEAPONS.willow_bow.moves[move]!.damage * power, again: BOW.again, reach, move, kind: move === LAST ? 'fan' : 'quick', element });
+      loose(adventure, player, Array.from({ length: many }, (_, i) => dir + (many > 1 ? (i / (many - 1) - 0.5) * wide : 0)), { damage: volley.damage * power, again: volley.again, reach, move, kind: 'volley', element, through });
+    } else loose(adventure, player, move === LAST ? BOW.fan.map(a => dir + a) : [dir], { damage: moveIn(name, move).damage * power, again: BOW.again, reach, move, kind: move === LAST ? 'fan' : 'quick', element, through });
   } });
 };
 
@@ -106,7 +108,8 @@ function strike(adventure: Adventure, a: Arrow, who: Enemy) {
   tell(adventure, { t: 'pierced', by: player.id, x: round(who.x), z: round(who.z), dir: round(a.dir), n: n + 1, back: false, stitched: false });
   zap(adventure, player, who, a.dir, { damage, stagger: n ? 2 : 5, push: 0, still: true });
   a.until = adventure.now + staysFor(adventure, a);
-  if (alive(adventure, who)) { a.state = 'stuck'; a.in = who; tell(adventure, { t: 'stuck', id: a.id, imp: 'kind' in who ? who.id : null, x: round(who.x), z: round(who.z), turn: round('kind' in who ? a.dir - who.facing : a.dir) }); }
+  if (a.through) a.through--;
+  else if (alive(adventure, who)) { a.state = 'stuck'; a.in = who; tell(adventure, { t: 'stuck', id: a.id, imp: 'kind' in who ? who.id : null, x: round(who.x), z: round(who.z), turn: round('kind' in who ? a.dir - who.facing : a.dir) }); }
   else fall(adventure, a);
   if (move === null) return;
   // Only the first that lands counts as the last blow of the combo, or a fan would end it three times.
@@ -137,7 +140,7 @@ const wind: Ability = {
   use(adventure, player, { dir }, piece) {
     const state = stateOf(adventure), mine = state.arrows.filter(a => a.by === player && a.state !== 'back');
     if (!mine.length) {
-      if (weaponOf(wornBy(adventure, player)) === 'willow_bow') return false;
+      if (kinOf(weaponOf(wornBy(adventure, player))) === 'willow_bow') return false;
       loose(adventure, player, Array.from({ length: QUIVER.throws }, (_, i) => dir + (i - (QUIVER.throws - 1) / 2) * 0.2), { damage: QUIVER.damage * might(adventure, player, piece), again: QUIVER.again, reach: BOW.reach * piece.bigger, move: null, kind: 'throw', element: piece.element });
       // They can be called as soon as they lie there.
       return false;
@@ -186,7 +189,7 @@ export const bow: Feature = {
       if (a.state === 'flies') {
         for (let go = BOW.speed / 20; go > 0 && a.left > 0 && a.state === 'flies'; go -= PART) {
           const part = Math.min(PART, go, a.left); a.x += Math.sin(a.dir) * part; a.z += Math.cos(a.dir) * part; a.left -= part;
-          const who = enemiesNear(adventure, a, BOW.wide).find(o => alive(adventure, o));
+          const who = enemiesNear(adventure, a, BOW.wide).find(o => !a.hit.has(o) && alive(adventure, o));
           if (who) strike(adventure, a, who);
         }
         if (a.state === 'flies' && a.left <= 0.001) {
@@ -218,7 +221,7 @@ export const bow: Feature = {
     // Once the last one is back they are all on the string.
     for (const [player, count] of state.coming) if (!state.arrows.some(a => a.by === player && a.state === 'back')) {
       state.coming.delete(player);
-      if (!count || weaponOf(wornBy(adventure, player)) !== 'willow_bow') continue;
+      if (!count || kinOf(weaponOf(wornBy(adventure, player))) !== 'willow_bow') continue;
       state.nocked.set(player, { count: Math.min(QUIVER.most, count), until: now + QUIVER.holds });
       tell(adventure, { t: 'nocked', by: player.id, count: Math.min(QUIVER.most, count) });
     }

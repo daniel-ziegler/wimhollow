@@ -21,6 +21,10 @@ export const STAFF = {
   /** Tiles. A beam that has begun holds a little further, and a mouse picks a friend this near to where it points. */
   reach: WEAPONS.bloom_staff.reach, holds: 9, aim: 3,
 } as const;
+/** The Cloud Staff's cloud: the same pulses for everyone below it, see cloud-staff.ts. wide: from its middle to its edge. */
+export const CLOUD = { pulses: STAFF.pulses, damage: STAFF.damage, self: STAFF.self, reach: WEAPONS.cloud_staff.reach, wide: 1.8 } as const;
+/** What a staff that heals does. Null for any other item. */
+export const staffOf = (item: string | undefined) => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? CLOUD : null);
 /** For you and for the friend within `reach` tiles who needs it most, once for each sweep that hits. */
 export const SICKLE = { heals: 2, reach: 5 } as const;
 export const LANTERN = {
@@ -84,7 +88,7 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
   return got;
 }
 /** Nobody makes themselves glow. */
-function glow(adventure: Adventure, healer: Player, to: Player) {
+export function glow(adventure: Adventure, healer: Player, to: Player) {
   if (healer === to || isDown(adventure, to)) return;
   giveGlow(adventure, to);
   tell(adventure, { glow: to.id, ms: GLOW.lasts });
@@ -102,7 +106,7 @@ export function balm(adventure: Adventure, player: Player, at: { x: number; z: n
   for (const p of to) heal(adventure, player, p, BALM.heals, 'balm', null);
 }
 /** On a main hand it waits, because that hits all the time. */
-function balmOnHit(adventure: Adventure, player: Player, at?: { x: number; z: number }) {
+export function balmOnHit(adventure: Adventure, player: Player, at?: { x: number; z: number }) {
   const { balms } = healingIn(adventure), key = adventure.key(player);
   if (adventure.now < (balms.get(key) ?? 0)) return;
   balms.set(key, adventure.now + BALM.wait);

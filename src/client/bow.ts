@@ -6,6 +6,8 @@ export interface SeenArrow {
   id: number; by: number; element: Element | null; hot: boolean;
   /** Where it began, which way, how far, and when. */
   x: number; z: number; dir: number; far: number; at: number;
+  /** How many more enemies it goes through, and whom it went through already, as this browser sees it. */
+  through: number; past: Set<number>;
   /** When it came down, or 0, and when it fades. */
   down: number; until: number;
   /** It is on its way into an enemy: how far that is along its way, and since when this browser waits there for the server's word. */

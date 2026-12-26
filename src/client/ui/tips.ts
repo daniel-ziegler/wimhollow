@@ -50,6 +50,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   moonsliver: { does: ['For fighting: very quick slashes.', `The third hit of the combo sends a crescent of moonlight ${CRESCENT.far} tiles ahead, for ${percent(CRESCENT.part)} of its damage to everyone it didn’t reach.`] },
   frostfang: { does: ['For fighting: it takes both hands. Two wide, slow cuts, then one that goes all around you.', `Right click raises ice ${RIFT.far} tiles ahead. It deals ${WEAPONS.frostfang.special.damage} damage and holds small enemies, then bursts for ${BURST.damage} more, every ${seconds(RIFT.wait)}.`] },
   bellringer: { does: ['For groups: slow, but it hits everyone in front of you.', `Every second blow tolls: a ring runs out ${TOLL.far} tiles, deals ${percent(TOLL.part)} of its damage to everyone it didn’t reach, and stops them for ${seconds(TOLL.stuns)}.`] },
+  ramhorn_bow: { does: ['For fighting from afar: two quick shots, then a longer draw that looses three arrows in a fan.', 'Each arrow goes through the first enemy and stays in the second. You walk much slower while you shoot.'] },
+  cloud_staff: { does: ['For healing friends who stand together.', 'Hold it and aim at the ground. It rains there: everyone below is healed three times, you for half, and enemies are hurt a little. The third time also raises your friends’ damage.'] },
+  edelweiss_spear: { does: ['For fighting from two steps away: two stabs, then a long lunge. Each goes through everyone in a line.', `Its tip hurts most: whoever it only just reaches takes ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow.`] },
   glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },

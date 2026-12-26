@@ -21,6 +21,9 @@ const HOW: Record<string, string> = {
   moonsliver: 'Hold left click for the whole combo: the third hit sends a crescent of moonlight ahead.',
   frostfang: 'It takes both hands. PRESS to drive it into the ground: ice comes up in a line, holds small enemies, and bursts a moment later.',
   bellringer: 'Hold left click: every second blow tolls, and a ring runs out from it that stops small enemies for a moment.',
+  ramhorn_bow: 'Hold left click to shoot. Each arrow goes through the first enemy and sticks in the second, so line them up. It works with the Spool Quiver too.',
+  cloud_staff: 'Aim at the ground and hold left click: it rains there and heals everyone below. Press “A friend” to have someone to heal.',
+  edelweiss_spear: 'Keep your distance: whoever only the tip reaches takes half as much damage again. Hold left click for two stabs and a lunge.',
   none: 'Only the main hand, to compare.',
 };
 
@@ -35,7 +38,7 @@ function page(app: App) {
   how.className = 'how'; does.className = 'does';
   const start = () => {
     for (const mark of marks) mark();
-    how.textContent = (choice.offhand === 'spool_quiver' && kinOf(choice.weapon) !== 'willow_bow' ? 'PRESS to throw three arrows, then again to call them back through your enemies. It’s made for the Willow Bow.' : HOW[choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none')]!.replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click');
+    how.textContent = (choice.offhand === 'spool_quiver' && kinOf(choice.weapon) !== 'willow_bow' ? 'PRESS to throw three arrows, then again to call them back through your enemies. It’s made for the bows.' : HOW[choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none')]!.replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click');
     // What the pendant and the patch do to it, in the words of the board.
     const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon)).map(a => `${ITEMS[a.patch].name}: ${a.after}.`);
     does.textContent = said.join(' '); does.hidden = !said.length;

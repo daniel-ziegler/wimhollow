@@ -5,13 +5,13 @@ import { CROP_ITEMS } from './crops';
 import * as materials from './gear/materials';
 import { acornMaul, acornShield, bloomStaff, cloverBoots, fiddlehead, glowLantern, harvestSickle, lifePendant, lightningPendant, pincushion, spoolQuiver, swallowtail, willowBow } from './gear/worn';
 import { gardenPlot, pail, planter } from './planter';
-import { bellringer, frostfang, moonsliver } from './gear/second-tier';
+import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, ramhornBow } from './gear/second-tier';
 import type { Grip, Shape } from './items';
 import { greatsword } from './thorn-sword';
 
 export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
-  moonsliver, frostfang, bellringer,
+  moonsliver, frostfang, bellringer, ramhorn_bow: () => ramhornBow(), cloud_staff: cloudStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
   acorn_shield: acornShield, glow_lantern: glowLantern, pincushion, swallowtail, fiddlehead, willow_bow: () => willowBow(), spool_quiver: spoolQuiver,
   clover_boots: cloverBoots, lightning_pendant: lightningPendant, life_pendant: lifePendant,

@@ -1,27 +1,30 @@
 // What the weapons of the second tier do on top of their blows. Moonsliver's third cut sends a crescent of moonlight ahead, and every second blow of the Bellringer tolls.
-// The ice of Frostfang is in greatsword.ts. All of them are drafts to try out, and nobody can craft them yet. Their blows are in WEAPONS in combat.ts.
-import type { Adventure, Note } from '../adventure';
+// The ice of Frostfang is in greatsword.ts, the Ramhorn Bow's arrows in bow.ts, the Cloud Staff's rain in cloud-staff.ts, and the Edelweiss Spear's line and tip in combat.ts. All of them are drafts to try out, and nobody can craft them yet. Their blows are in WEAPONS in combat.ts.
+import type { Adventure } from '../adventure';
 import { round } from '../numbers';
 import type { Player } from '../world';
-import { buildOf, type Element } from './build';
+import { buildOf } from './build';
+import { clearClouds, stepClouds } from './cloud-staff';
 import { enemiesNear, isDown, STRUCK, stun, SWUNG, WEAPONS, zap, type Foe } from './combat';
 import type { Feature } from './feature';
 import type { Imp } from './imps';
+import { tellTier } from './tier-news';
 
 /** Distances in tiles, speeds in tiles for each second. part: of the blow's damage, for everyone whom the blow itself didn't hit. wide: to each side. */
 export const CRESCENT = { from: 0.9, far: 5, wide: 1.15, speed: 13, part: 0.5 } as const;
 /** It goes around the spot where the hammer came down. stuns: small enemies, for so many milliseconds. */
 export const TOLL = { far: 3.6, speed: 10, part: 0.5, stuns: 500 } as const;
-export type TierNews = { by: number; x: number; z: number; far: number; element: Element | null } & ({ t: 'crescent'; dir: number; wide: number } | { t: 'toll' });
 
 interface Wave { by: Player; x: number; z: number; /** Null for one that goes all around. */ dir: number | null; at: number; far: number; wide: number; speed: number; damage: number; hit: Set<Imp | Foe> }
 const waves = new WeakMap<Adventure, Wave[]>();
 const wavesIn = (adventure: Adventure) => waves.get(adventure) ?? waves.set(adventure, []).get(adventure)!;
-const tell = (adventure: Adventure, news: TierNews) => adventure.news('tiers', news as unknown as Note);
 
 /** Whom this swing hit so far. What it sends out is for everyone else. */
 const struck = new WeakMap<Player, Set<Imp | Foe>>();
-STRUCK.push((_adventure, { player, who }) => { (struck.get(player) ?? struck.set(player, new Set()).get(player)!).add(who); });
+STRUCK.push((adventure, { player, who, dir, tip }) => {
+  if (tip) tellTier(adventure, { t: 'tip', by: player.id, x: round(who.x), z: round(who.z), dir: round(dir) });
+  (struck.get(player) ?? struck.set(player, new Set()).get(player)!).add(who);
+});
 SWUNG.push((adventure, { player, dir, damage, move }) => {
   const hit = struck.get(player) ?? new Set();
   struck.delete(player);
@@ -34,19 +37,20 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
     let far: number = CRESCENT.from;
     while (far < most && !land.stopsShot(x + sin * (far + 0.1), z + cos * (far + 0.1), 0.1)) far += 0.1;
     wavesIn(adventure).push({ by: player, x, z, dir, at: CRESCENT.from, far, wide, speed: CRESCENT.speed, damage: round(damage * CRESCENT.part), hit });
-    tell(adventure, { ...base, t: 'crescent', x: round(x), z: round(z), dir: round(dir), far: round(far), wide: round(wide) });
+    tellTier(adventure, { ...base, t: 'crescent', x: round(x), z: round(z), dir: round(dir), far: round(far), wide: round(wide) });
   }
   if (item === 'bellringer' && move === WEAPONS.bellringer.moves.length - 1) {
     const { ahead } = WEAPONS.bellringer, x = player.x + sin * ahead, z = player.z + cos * ahead, far = TOLL.far * bigger;
     wavesIn(adventure).push({ by: player, x, z, dir: null, at: 0, far, wide: 0, speed: TOLL.speed, damage: round(damage * TOLL.part), hit });
-    tell(adventure, { ...base, t: 'toll', x: round(x), z: round(z), far: round(far) });
+    tellTier(adventure, { ...base, t: 'toll', x: round(x), z: round(z), far: round(far) });
   }
 });
 
 export const tiers: Feature = {
   gear: true,
-  left(adventure, player) { waves.set(adventure, wavesIn(adventure).filter(w => w.by !== player)); },
+  left(adventure, player) { waves.set(adventure, wavesIn(adventure).filter(w => w.by !== player)); clearClouds(adventure, player); },
   step(adventure) {
+    stepClouds(adventure);
     const all = wavesIn(adventure);
     for (const wave of [...all]) {
       const { by, x, z, dir, wide, damage, hit } = wave, to = Math.min(wave.far, wave.at + wave.speed / 20);

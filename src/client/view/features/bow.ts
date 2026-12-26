@@ -1,4 +1,5 @@
 // How the Willow Bow and the Spool Quiver look: the string and what lies on it, arrows that fly with a thread behind them and stick in the ground, and all of them coming back. See rules/features/bow.ts.
+import { kinOf } from '../../../rules/features/combat';
 import * as THREE from 'three';
 import { BOW, linesOf, QUIVER, type BowNews } from '../../../rules/features/bow';
 import type { Element } from '../../../rules/features/build';
@@ -56,16 +57,17 @@ function live(game: Game): Scene {
   const along = (a: SeenArrow, far: number) => tip(a, far + 0.05).sub(tip(a, far - 0.05)).normalize();
   /** Where an arrow on its way is about to stop in somebody, as this browser sees it. */
   const meeting = (a: SeenArrow, from: number, to: number) => {
-    let found: number | null = null;
-    const look = (x: number, z: number, wide: number) => {
+    let found: { far: number; who: number } | null = null;
+    const look = (who: number, x: number, z: number, wide: number) => {
+      if (a.past.has(who)) return;
       const dx = x - a.x, dz = z - a.z, on = dx * Math.sin(a.dir) + dz * Math.cos(a.dir), off = Math.abs(dx * Math.cos(a.dir) - dz * Math.sin(a.dir));
       if (off >= wide) return;
       const far = Math.max(0, on - Math.sqrt(wide * wide - off * off));
-      if (on > from && far <= to && far < (found ?? 1e9)) found = far;
+      if (on > from && far <= to && far < (found?.far ?? 1e9)) found = { far, who };
     };
-    for (const imp of fight.imps.values()) if (fight.standing(imp)) look(imp.x, imp.z, BOW.wide);
-    if (fight.boss) look(fight.boss.x, fight.boss.z, fight.boss.radius + BOW.wide);
-    return found;
+    for (const imp of fight.imps.values()) if (fight.standing(imp)) look(imp.id, imp.x, imp.z, BOW.wide);
+    if (fight.boss) look(-1, fight.boss.x, fight.boss.z, fight.boss.radius + BOW.wide);
+    return found as { far: number; who: number } | null;
   };
   /** An arrow that is stuck in somebody: its tip, and which way it points. It goes along with them and turns as they do. */
   const lodged = (a: SeenArrow) => {
@@ -90,7 +92,7 @@ function live(game: Game): Scene {
       if (m.t === 'shot') {
         // They left when the string did, a moment before this news, and are drawn that far along already.
         const swing = m.kind === 'throw' ? undefined : fight.swings.get(m.by), left = swing ? swing.at + looseAt(swing.move, swing.many ?? 0) / swing.quick : now, began = now - left >= 0 && now - left < 130 ? left : now, look: Look = m.element ?? (m.kind === 'volley' ? 'gold' : 'none');
-        for (const [id, x, z, dir, far] of m.arrows) state.arrows.push({ id, by: m.by, element: m.element, hot: m.kind === 'volley', x, z, dir, far, at: began, down: 0, until: m.lies, called: 0, from: { x, y: HIGH, z }, meets: null, stuck: null, fell: null });
+        for (const [id, x, z, dir, far] of m.arrows) state.arrows.push({ id, by: m.by, element: m.element, hot: m.kind === 'volley', x, z, dir, far, at: began, through: m.through ?? 0, past: new Set(), down: 0, until: m.lies, called: 0, from: { x, y: HIGH, z }, meets: null, stuck: null, fell: null });
         const [, x, z, dir] = m.arrows[Math.floor(m.arrows.length / 2)]!, hard = m.kind === 'volley' ? 1.7 : m.kind === 'fan' ? 1.25 : 0.8, side = new THREE.Vector3(Math.cos(dir), 0, -Math.sin(dir));
         // The air snaps: a bent line in front of the bow that runs out and is gone at once.
         mark(look, 110, (q, ribbon) => ribbon.show(k => { const a = (k - 0.5) * 2, out = 0.75 + q * 0.9 * hard; return new THREE.Vector3(x + Math.sin(dir) * (out - a * a * 0.22), HIGH, z + Math.cos(dir) * (out - a * a * 0.22)).addScaledVector(side, a * (0.22 + 0.4 * q) * hard); }, 0, 1, k => 0.075 * hard * (1 - q) * Math.sin(k * Math.PI), EYE));
@@ -137,7 +139,7 @@ function live(game: Game): Scene {
           if (!a.stuck && !a.fell && !a.down) {
             // It stops in whoever it meets as you see it. If the server knows better, it flies on from there.
             if (a.meets && now - a.meets.at > WAITS) { a.at = now - a.meets.far / BOW.speed * 1000; a.meets = null; }
-            else if (!a.meets) { const far = flown(a, now), meets = meeting(a, Math.max(0, far - 0.9), far); if (meets !== null) a.meets = { far: meets + 0.2, at: now }; }
+            else if (!a.meets) { const far = flown(a, now), meets = meeting(a, Math.max(0, far - 0.9), far); if (meets && a.through) { a.through--; a.past.add(meets.who); } else if (meets) a.meets = { far: meets.far + 0.2, at: now }; }
           }
           const far = flown(a, now), at = rests(a, now), flies = far < (a.meets?.far ?? a.far) && !a.down;
           if (flies || a.meets && !a.stuck && !a.fell) {
@@ -186,7 +188,7 @@ function live(game: Game): Scene {
       // What lies on the string. The string itself is drawn with the bow, see people.ts.
       for (const person of game.people.values()) {
         const held = nocks.get(person.id);
-        if (person.holds !== 'willow_bow' || person.drawn < 1 || !held) continue;
+        if (!person.holds || kinOf(person.holds) !== 'willow_bow' || person.drawn < 1 || !held) continue;
         const here = new THREE.Vector3(person.shown.x, 0, person.shown.z), nock = held.nock.clone().add(here), grip = held.grip.clone().add(here);
         const swing = fight.swings.get(person.id), ms = swing ? (now - swing.at) * swing.quick : 1e9, many = swing?.many ?? 0, busy = !!swing && fight.busy(person.id, now), pull = busy ? pullOf(swing.move, ms, many) : 0;
         const waits = state.nocked.get(person.id), count = busy && many && pull > 0 ? many : busy ? (pull > 0 ? (swing.move === 2 ? 3 : 1) : 0) : waits?.count ?? 0;
