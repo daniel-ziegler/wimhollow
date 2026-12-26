@@ -19,7 +19,7 @@ import { World, type Player } from '../../src/rules/world';
 
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];
-export interface Result { won: boolean; seconds: number; downs: number; stuns: number; blocks: number; taken: number[]; healed: number[]; aimed: number[]; dealt: number }
+export interface Result { won: boolean; seconds: number; downs: number; stuns: number; blocks: number; taken: number[]; healed: number[]; aimed: number[]; dealt: number; /** How often the boss did what. */ acts: Record<string, number> }
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
 const random = (seed: number) => { let n = seed; return () => (n = (n * 48271) % 2147483647) / 2147483647; };
@@ -43,7 +43,7 @@ export function equip(adventure: Adventure, player: Player, pieces: Pieces): str
 export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300 } = {}): Result & { builds: Build[] } {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, { spawn } = OPEN;
-  const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, stuns: 0, blocks: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0 };
+  const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, stuns: 0, blocks: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, acts: {} };
   interface Danger { x: number; z: number; r: number; seen: number; until: number; id: number }
   let dangers: Danger[] = [], serial = 0;
   interface Bot { p: Player; pieces: Pieces; seq: number; health: number; minds: Map<string, boolean>; dash: number; dashAt: number; rests: number; from: Record<string, number> }
@@ -76,7 +76,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
     const toad = other ? null : toadOf(adventure), boss = other ?? toad;
     if (!boss) break;
     if (boss.act === 'beaten') { result.won = true; result.seconds = i * STEP_MS / 1000; break; }
-    if (boss.act !== act) { act = boss.act; attack++; if (act === 'dizzy' || other?.stunned) result.stuns++; }
+    if (boss.act !== act) { act = boss.act; attack++; result.acts[act] = (result.acts[act] ?? 0) + 1; if (act === 'dizzy' || other?.stunned) result.stuns++; }
     dangers = dangers.filter(d => d.until > now);
     const minds = grudgesOf(adventure).against(other ? BOSS_IDS[other.kind] : TOAD_ID), age = (toad?.age ?? 0) * STEP_MS / 1000, marks = other?.dangers ?? [];
     for (const [k, b] of bots.entries()) {
