@@ -14,6 +14,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | XP | `gainXp(adventure, player, amount, why)` in `features/levels.ts`. `levelOf` and `pocketsOf` are there too, for now always 1 and 2 |
 | What a puzzle teaches or gives | `TEACHES` in `rules/teaches.ts`. Nothing reads it yet |
 | A big creature that nobody walks into | `land.setBodies('its name', circles)`, on both sides. It leaves everyone else's alone |
+| Land, such as a new biome | This world has land of its own, `gear-1`, with the Seamantis's glade. Add the next one to `LANDS`, built with `withGlade` (`rules/mantis-glade.ts`), or she loses her home, and list the step from `gear-1` in `MOVES` (`server/move-land.ts`). Read `land.md` first |
 | How an item looks | Its shape in `client/view/gear-items.ts`, and `client/ui/items/<id>.webp` |
 
 ## Tooltips
