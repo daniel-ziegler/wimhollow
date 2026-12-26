@@ -126,6 +126,7 @@ function live(game: Game): Scene {
   let ups: { who: number; shrine: number; at: number }[] = [];
   return {
     group, early: true,
+    first: () => paints.map(paint => new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paint)),
     welcome() { ups = []; },
     news(news) {
       if ('up' in (news as object)) { const { up, shrine } = news as LevelUpNews; ups.push({ who: up, shrine, at: performance.now() }); } else hearLevels(game, news as LevelNews);

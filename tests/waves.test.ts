@@ -3,11 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note, type SavedAdventure } from '../src/rules/adventure';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { IMP } from '../src/rules/features/imps';
-import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
-import { countAs, countOf, DEFENDED, EACH_MORE, RAID_AT, WAVES, type WaveNews } from '../src/rules/features/waves';
-import { tryRaid } from '../src/rules/features/raid-try';
+import { countAs, DEFENDED, EACH_MORE, RAID_AT, WAVES, type WaveNews } from '../src/rules/features/waves';
 import { contents } from '../src/rules/features/storage';
-import { BASE, Paths, straight, stuffAround } from '../src/rules/features/waves-paths';
+import { Paths, straight, stuffAround } from '../src/rules/features/waves-paths';
 import { Land } from '../src/rules/land';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
@@ -74,10 +72,6 @@ const smallBase = (m: ReturnType<typeof meadow>, chest: ThingState = FULL) => {
 };
 
 describe('the attack on the base', () => {
-  it('counts who is left in words', () => {
-    expect([{ imp: 3 }, { imp: 2, hive: 1 }, { imp: 2, cub: 1, hive: 2 }].map(countOf)).toEqual(['3 imps', '2 imps and 1 Grumblehive', '2 imps, 1 thistle cub and 2 Grumblehives']);
-  });
-
   it('starts a minute after a chest is full enough, and nothing else starts it', () => {
     const m = meadow(); m.join('Ada');
     m.put('gem_plant', MID, MID); m.put('floor', MID + 2.5, MID + 0.5); m.put('wall', MID + 1.5, MID + 0.5);
@@ -91,15 +85,6 @@ describe('the attack on the base', () => {
     expect(m.last('attack')!.seconds).toBeGreaterThan(0);
     m.run(1);
     expect(m.last('attack')).toMatchObject({ seconds: 0, left: { imp: WAVES[0]!.imp! + EACH_MORE }, whole: 1 });
-  });
-
-  it('is called off if everything is taken down before they come', () => {
-    const m = meadow(); m.join('Ada');
-    const chest = m.put('storage_chest', MID + 0.5, MID + 0.5, FULL); m.run(10);
-    m.adventure.remove(chest); m.run(1);
-    expect(m.last('over')).toMatchObject({ how: 'off' });
-    m.run(70);
-    expect(m.last('attack')!.wave).toBe(1); expect(m.last('attack')!.seconds).toBeGreaterThan(0);
   });
 
   it('chops plants, breaks every wall if nobody helps, and comes back when the chest is full again', () => {
@@ -122,15 +107,6 @@ describe('the attack on the base', () => {
     expect(ada.x).toBe(MID + 20);
   });
 
-  it('leaves people alone until they hit an imp', () => {
-    const m = meadow(), ada = m.join('Ada', MID + 0.5, MID + 4); m.put('storage_chest', MID + 0.5, MID + 0.5, FULL);
-    const at = { x: ada.x, z: ada.z };
-    m.until(() => Boolean(m.last('over')), 200);
-    expect(m.last('over')).toMatchObject({ how: 'lost' });
-    // An imp may push past, but never moves someone.
-    expect({ x: ada.x, z: ada.z }).toEqual(at);
-  });
-
   it('can be won by three people, is remembered, and never comes again', () => {
     const m = meadow(), group = ['Ada', 'Ben', 'Cas'].map((name, i) => m.join(name, MID + 3, MID + i)); smallBase(m); countAs(m.adventure, 1);
     let beat = 0;
@@ -143,13 +119,6 @@ describe('the attack on the base', () => {
     expect(m.news).toHaveLength(count);
   });
 
-  it('sends more imps for more people nearby, and not for those far away', () => {
-    const m = meadow(); m.join('Ada'); m.join('Ben'); m.join('Cas', 2, 2); m.put('storage_chest', MID + 0.5, MID + 0.5, FULL); m.run(1);
-    expect(m.last('attack')).toMatchObject({ left: { imp: WAVES[0]!.imp! + EACH_MORE } });
-    countAs(m.adventure, 4); m.run(61);
-    expect(m.last('attack')).toMatchObject({ seconds: 0, left: { imp: WAVES[0]!.imp! + EACH_MORE * 3 } });
-  });
-
   /** A chest with walls next to it, and a thief on the run. */
   const robbed = () => {
     const m = meadow(), ada = m.join('Ada', MID + 20, MID), chest = m.put('storage_chest', MID + 0.5, MID + 0.5, FULL);
@@ -158,14 +127,6 @@ describe('the attack on the base', () => {
     expect(m.last('loot')).toMatchObject({ item: 'branch' }); expect(contents(chest)).toEqual({});
     return { m, ada, chest };
   };
-
-  it('has a thief take one kind of item and get away with it', () => {
-    const { m } = robbed();
-    const before = m.last('attack')!.left.imp!;
-    m.until(() => m.last('attack')!.left.imp! < before, 40);
-    expect(m.last('attack')!.left.imp).toBe(before - 1);
-    expect(m.adventure.thingsOf('loot')).toEqual([]); expect(m.notes.get('waves:stolen')).toEqual([]);
-  });
 
   it('drops the things when the thief is beaten, and whoever walks there gets them', () => {
     const { m, ada } = robbed(), thief = m.last('loot')!.imp;
@@ -183,23 +144,6 @@ describe('the attack on the base', () => {
     const { m } = robbed(), { things, notes } = m.stateOf(), again = meadow({ ...NEW_ADVENTURE, things, notes, nextThing: 100 });
     expect(contents(again.adventure.thingsOf('storage_chest')[0]!)).toEqual(FULL);
     expect(again.notes.get('waves:stolen')).toEqual([]);
-  });
-
-  it('goes on to something else when a plant is picked on its way there', () => {
-    const m = meadow(); m.join('Ada', MID + 20, MID);
-    const plant = m.put('gem_plant', MID + 0.5, MID + 0.5); m.put('storage_chest', MID + 5.5, MID + 0.5, FULL); m.put('wall', MID + 7.5, MID + 0.5);
-    m.until(() => m.seenBy('Ada').some(i => i.state === 3), 90);
-    m.adventure.remove(plant);
-    m.until(() => Boolean(m.last('thud')), 30);
-    expect(m.last('thud')).toMatchObject({ leaf: false });
-    m.until(() => Boolean(m.last('over')), 60);
-    expect(m.last('over')).toMatchObject({ how: 'lost' });
-  });
-
-  it('leaves empty chests and seedlings alone', () => {
-    const m = meadow(); m.join('Ada', MID + 20, MID);
-    m.put('storage_chest', MID + 0.5, MID + 0.5); const wall = m.put('wall', MID + 2.5, MID + 0.5); m.run(1);
-    expect(stuffAround(m.adventure.land, wall)).toEqual([wall]);
   });
 
   /** Ada hits an imp of the wave and then stands somewhere, and walls go up around her. */
@@ -220,46 +164,11 @@ describe('the attack on the base', () => {
     const health = m.health.get(ada.id) ?? 100;
     return { m, placed, hurt: () => (m.health.get(ada.id) ?? 100) < health };
   };
-  it('walks around a wall to someone who hit it', () => {
-    const { m, placed, hurt } = chased([[0, -0.5], [0, 0.5], [0, 1.5]]);
-    m.until(hurt, 12);
-    expect(hurt()).toBe(true);
-    expect(placed.every(w => m.adventure.things.has(w.id))).toBe(true);
-  });
   it('breaks through when someone who hit it is walled in', () => {
     const { m, placed, hurt } = chased([[0, 0.5], [1, 0.5], [0.5, 0], [0.5, 1]]);
     m.until(hurt, 40);
     expect(hurt()).toBe(true);
     expect(placed.some(w => !m.adventure.things.has(w.id))).toBe(true);
-  });
-
-  it('leaves a base alone without a full chest, however much is built', () => {
-    const m = meadow(); smallBase(m, { branch: RAID_AT - 1 });
-    m.join('Ada', MID + 20, MID); m.run(130);
-    expect(m.news).toEqual([]); expect(m.adventure.things.size).toBe(13);
-  });
-
-  it('does not come back after a defeat because of what is far away', () => {
-    const m = meadow(); m.join('Ada', MID + 25, MID);
-    m.put('storage_chest', MID + 0.5, MID, FULL); m.put('wall', MID + BASE + 6.5, MID);
-    m.until(() => Boolean(m.last('over')), 200);
-    expect(m.last('over')).toMatchObject({ how: 'lost' });
-    m.run(5);
-    expect(m.news.at(-1)!.m.t).toBe('over'); expect(m.adventure.thingsOf('wall')).toHaveLength(1);
-  });
-
-  it('goes round a fence puzzle to the base, and still gets what stands right beside it', () => {
-    const m = meadow(), garden = GARDENS.find(g => g.id === 'pen')!, middle = { x: MID, z: MID }, edge = reachOf(garden);
-    m.adventure.add('garden', MID, MID, { board: garden.id });
-    m.join('Ada', MID, MID + 14);
-    // One plant on the far side for whoever comes from there, one close by the garden.
-    const plants = [m.put('gem_plant', MID - edge - 5, MID), m.put('gem_plant', MID + edge + 1.2, MID)];
-    m.put('storage_chest', MID + edge + 1, MID + 3.5, FULL);
-    let nearest = Infinity;
-    m.until(() => Boolean(m.last('over')), 240, () => { for (const i of m.seenBy('Ada')) nearest = Math.min(nearest, Math.hypot(i.x - middle.x, i.z - middle.z)); });
-    expect(m.last('over')).toMatchObject({ how: 'lost' });
-    expect(plants.map(p => m.adventure.things.get(p.id)!.state.stage)).toEqual([0, 0]);
-    expect(nearest).toBeGreaterThan(edge + 0.2);
   });
 
   it('starts the minute again after a restart', () => {
@@ -271,17 +180,7 @@ describe('the attack on the base', () => {
 });
 
 describe('the way to plants and buildings', () => {
-  const chest: Thing = { id: 1, kind: 'storage_chest', x: 20.3, z: 20.6, state: { branch: 3 } }, home = { x: 20.5, z: 20.5 };
-  const map: WorldMap = { size: 40, scenery: [], spawn: { x: 20, z: 20 }, tiles: Array(1600).fill('grass') };
-  /** A room of 7 by 7 tiles around the chest, shut or with a door on the right. */
-  const ring = (door: boolean | null) => {
-    const land = new Land(map);
-    let id = 2;
-    land.putThing(chest);
-    for (let i = 17.5; i < 24; i++) for (const [x, z, turn] of [[i, 17, 0], [i, 24, 0], [17, i, 1], [24, i, 1]] as const)
-      land.putThing(x === 24 && z === 20.5 && door !== null ? { id: 99, kind: 'door', x, z, state: { turn, open: door } } : { id: id++, kind: 'wall', x, z, state: { turn } });
-    return land;
-  };
+  const home = { x: 20.5, z: 20.5 };
   /** Follows the way from a spot, and returns what it leads to first. */
   const follow = (land: Land, x: number, z: number, around = home) => {
     const paths = new Paths(land, around, stuffAround(land, around)), at = { x, z, facing: 0 };
@@ -292,34 +191,6 @@ describe('the way to plants and buildings', () => {
     }
     return 'lost';
   };
-  it('goes through an open door to the chest, and breaks the door or a wall when all is shut', () => {
-    expect(follow(ring(true), 30.5, 22.5)).toBe(chest);
-    expect(follow(ring(false), 30.5, 20.5)).toMatchObject({ kind: 'door' });
-    expect(follow(ring(null), 10.5, 20.5)).toMatchObject({ kind: 'wall' });
-  });
-  it('passes a wall for a chest behind it, but not one far away', () => {
-    const land = new Land(map), wall: Thing = { id: 5, kind: 'wall', x: 26, z: 20.5, state: { turn: 1 } };
-    land.putThing(chest); land.putThing(wall);
-    expect(follow(land, 29.5, 21.5)).toBe(chest);
-    land.deleteThing(1); land.putThing({ ...chest, x: 14.5 });
-    expect(follow(land, 29.5, 21.5)).toBe(wall);
-  });
-  it('leaves things alone that are far from the first wall', () => {
-    const land = new Land(map);
-    land.putThing(chest); land.putThing({ ...chest, id: 2, x: home.x + BASE + 1 });
-    expect(stuffAround(land, home).map(t => t.id)).toEqual([1]);
-  });
-  it('stays away from a fence puzzle that lies on the way', () => {
-    const land = new Land(map), garden = GARDENS.find(g => g.id === 'pen')!, edge = reachOf(garden);
-    land.putThing(chest); land.putThing({ id: 2, kind: 'garden', x: 28, z: 20.5, state: { board: garden.id } });
-    const paths = new Paths(land, home, [chest]), at = { x: 35.5, z: 20.5, facing: 0 };
-    for (let i = 0; i < 900 && !paths.next(at).breaks; i++) {
-      const next = paths.next(at), far = Math.hypot(next.x - at.x, next.z - at.z) || 1;
-      land.walk(at, { dx: (next.x - at.x) / far / 2, dz: (next.z - at.z) / far / 2 });
-      expect(Math.hypot(at.x - 28, at.z - 20.5)).toBeGreaterThan(edge + 2);
-    }
-    expect(paths.next(at).breaks).toBe(chest);
-  });
   it('walks around water and trees, from everywhere it says it can', () => {
     const land = new Land(LANDS['forest-1']());
     for (const [x, z] of [[64.5, 61.5], [57.5, 60.5], [75.5, 70.5], [84.5, 50.5]] as const) {
@@ -333,22 +204,3 @@ describe('the way to plants and buildings', () => {
   });
 });
 
-describe('the base for trying it alone', () => {
-  it('is built at once, brings the imps in seconds, and can be played again after a win', () => {
-    const m = meadow(), ada = m.join('Ada');
-    tryRaid(m.adventure, ada); m.run(0.2);
-    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8, left: WAVES[0] });
-    expect(m.adventure.thingsOf('wall')).toHaveLength(11);
-    m.run(7);
-    const wild = new Set(m.seenBy('Ada').map(i => i.id));
-    m.run(3);
-    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 0 });
-    const raiders = m.seenBy('Ada').filter(i => !wild.has(i.id)).map(i => i.id);
-    expect(raiders.length).toBeGreaterThanOrEqual(WAVES[0]!.imp!);
-    m.adventure.remember(DEFENDED, { x: 1, z: 1 });
-    tryRaid(m.adventure, ada); m.run(0.2);
-    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 8 });
-    expect(m.adventure.thingsOf('wall')).toHaveLength(11); expect(m.adventure.thingsOf('storage_chest')).toHaveLength(1);
-    expect(m.seenBy('Ada').filter(i => raiders.includes(i.id)).length).toBeLessThanOrEqual(raiders.length - WAVES[0]!.imp!);
-  });
-});

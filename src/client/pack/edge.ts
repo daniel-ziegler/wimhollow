@@ -128,7 +128,7 @@ void main() {
 }`;
 const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear'] as const;
 function paints(e: Element, vertexShader: string, fragment: string, front = 0) {
-  const { kind } = LOOK[e];
+  const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, defines: { ELEMENT: ORDER[e], KIND: e === 'life' ? kind : 0, FRONT: front }, vertexShader, fragmentShader: HEAD + fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: { ...Object.fromEntries(names.map(n => [n, { value: 0 }])), uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uHand: { value: new THREE.Vector3() }, uTip: { value: new THREE.Vector3() }, uSide: { value: new THREE.Vector3() } },

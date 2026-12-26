@@ -103,7 +103,7 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 1. **The name.**
 2. **What it is:** its slot and button, or "Charm · 1 pocket".
 3. **What it is for,** in one sentence.
-4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same. For something that people wear, these are the real numbers with everything attached to it: the last hit of a combo shows its whole damage, burn and pendant included, and what changed is green, or red if it got worse. `client/ui/numbers.ts` works them out, also for the board, and `tests/shown-numbers.test.ts` compares them with what the game does. When a pendant or patch does something else than before, change it there.
+4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same. For something that people wear, these are the real numbers with everything attached to it: the last hit of a combo shows its whole damage, burn and pendant included, and what changed is green, or red if it got worse. `client/ui/numbers.ts` works them out, also for the board, and `tests/shown-numbers.test.ts` compares some of them with what the game does. When a pendant or patch does something else than before, change it there.
 5. **What else it does:** at most two more short sentences.
 6. **What people make from it,** which `usesOf` adds by itself.
 

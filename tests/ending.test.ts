@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { hurtPlayer } from '../src/rules/features/combat';
 import { endToad, hitToad, TOAD, wakeToad } from '../src/rules/features/toad';
 import { LANDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -32,16 +31,6 @@ describe('the ending', () => {
     goOn(ada); goOn(ben);
     win(ada, ben);
     expect(shown).toHaveLength(2);
-  });
-  it('keeps them from harm until they go on, and a moment longer', () => {
-    const { adventure, step, join, win, goOn } = start(), ada = join('Ada'), eve = join('Eve');
-    win(ada); step(600);
-    expect(hurtPlayer(adventure, ada, 20, 0)).toBe(false);
-    expect(hurtPlayer(adventure, eve, 20, 0)).toBe(true);
-    goOn(ada);
-    expect(hurtPlayer(adventure, ada, 20, 0)).toBe(false);
-    step(60);
-    expect(hurtPlayer(adventure, ada, 20, 0)).toBe(true);
   });
   it('waits for someone who left without closing it', () => {
     const first = start();

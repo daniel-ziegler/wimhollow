@@ -18,7 +18,7 @@ export interface Paint {
 export interface Moves {
   slashFast: number; slashArc: number; ballFast: number; ballTail: number; ringFast: number; lineFast: number; breathLast: number; breathWide: number;
   rainHigh: number; rainFall: number; rainGap: number; orbitFast: number; third: number;
-  star: number; number: number; push: number; shake: number; stop: number; react: number;
+  star: number; number: number; push: number; shake: number; stop: number; react: number; /** How strongly the land answers: grass, flowers, bushes, trees and rocks. 0 is not at all. */ world: number;
 }
 /** What an effect can be made of: an element, or the plain energy of a shield that no pendant reaches. */
 export type Stuff = Element | 'shield';
@@ -36,7 +36,7 @@ const DARK: Colors = ['#c14fe0', '#6a2a9c', '#2f1450', '#0c0618', '#7a2fc0', '#d
 const ENERGY: Colors = ['#17697c', '#3dbcc4', '#a6f3e8', '#ffffff', '#5fe0dc', '#a6f3e8', '#1d1830', '#f0634a'];
 const make = (list: readonly (readonly [name: string, says: string, kind: number, colors: Colors, more: Partial<Paint>])[]): Variation[] => list.map(([name, says, kind, c, more], style) => ({ name, says, paint: { kind, style, deep: c[0], middle: c[1], bright: c[2], core: c[3], glow: c[4], numbers: c[5], ground: c[6], rim: c[7], ...same, ...inMoves(more.size ?? 1), ...more } }));
 /** The drawings that life can use. */
-export const LIFE = [46, 24, 40, 41, 42, 43, 44, 45] as const;
+export const LIFE = [47, 46, 24, 40, 41, 42, 43, 44, 45] as const;
 /** Different directions for each element. The first one is what the build pack shows. */
 export const VARIATIONS: Record<Stuff, Variation[]> = {
   fire: make([
@@ -60,6 +60,7 @@ export const VARIATIONS: Record<Stuff, Variation[]> = {
     ['Sunbeams', 'The one you have seen, with fewer beams.', 5, LIGHT, { light: 0.5, slivers: 3, embers: 0.3 }],
   ]),
   life: make([
+    ['Moonbeam', 'A quiet green flame with soft pulses. It goes on around whoever it reaches, and fireflies fly along.', 47, ['#3fb356', '#86e67a', '#d0ffb4', '#fbfff4', '#7df083', '#b9ffa0', '#3fb356', '#d0ffb4'], { size: 0.6, thick: 1.4, coreSize: 1, light: 0.55, flat: 0.85, opacity: 0.95, rough: 0.9, grain: 0.8, speed: 0.7, flicker: 0.4, rise: 0.6, swirl: 0.75, amount: 0.85, embers: 1.05, slivers: 28, left: 1.1, tall: 2, last: 2.05, pool: 1.15 }],
     ['Fireflies', 'A small swarm of lights that finds its own way and circles around you.', 43, ['#3aae1e', '#83ea3e', '#cbff94', '#f9ffee', '#99ff5a', '#b1ff8a', '#3aae1e', '#cbff94'], { size: 0.6, thick: 1.4, coreSize: 1.2, light: 0.5, flat: 1, opacity: 0.95, rough: 1.2, grain: 0.8, speed: 0.7, flicker: 0.75, rise: 0.6, swirl: 0.75, amount: 0.85, embers: 1.05, slivers: 28, left: 1.1, tall: 2, last: 2.05, pool: 1.15 }],
     ['Firefly beam', 'A swarm of fireflies. A thin beam of light goes along only where it connects two.', 46, ['#1c9440', '#6be24c', '#dcff78', '#ffffe8', '#8cf25e', '#ccff86', '#1c9440', '#dcff78'], { light: 0.75, slivers: 0, embers: 0.6 }],
     ['Living light', 'Smooth green beams that twine, wind around whoever they reach and end in a flower.', 24, ['#0f8a45', '#4fe05c', '#c0ff7a', '#fbffe6', '#4dea6a', '#b4ff8a', '#0f8a45', '#c0ff7a'], { light: 0.55, slivers: 0, embers: 0.35 }],
@@ -75,7 +76,7 @@ export const VARIATIONS: Record<Stuff, Variation[]> = {
     ['Clear bubble', 'Only a bright rim and a glint.', 32, ENERGY, { light: 0.5, slivers: 6, embers: 0.2 }],
   ]),
 };
-const moves: Moves = { slashFast: 1, slashArc: 1, ballFast: 1, ballTail: 1, ringFast: 1, lineFast: 1, breathLast: 1, breathWide: 1, rainHigh: 1, rainFall: 1, rainGap: 1, orbitFast: 1, third: 1, star: 0.8, number: 1, push: 1, shake: 0, stop: 0, react: 1 };
+const moves: Moves = { slashFast: 1, slashArc: 1, ballFast: 1, ballTail: 1, ringFast: 1, lineFast: 1, breathLast: 1, breathWide: 1, rainHigh: 1, rainFall: 1, rainGap: 1, orbitFast: 1, third: 1, star: 0.8, number: 1, push: 1, shake: 0, stop: 0, react: 1, world: 1 };
 export const ORIGINAL = { ...Object.fromEntries((Object.keys(VARIATIONS) as Stuff[]).map(e => [e, VARIATIONS[e][0]!.paint])), moves } as Look;
 export const copy = (l: Look): Look => JSON.parse(JSON.stringify(l)) as Look;
 /** What is drawn now. */

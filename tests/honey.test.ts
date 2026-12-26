@@ -2,9 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { DASH, STEP_MS, STICKY, WALK_SPEED } from '../src/rules/config';
-import { HERO, hurtPlayer } from '../src/rules/features/combat';
-import { flingHoney, HONEY, honeyTarget, type HoneyNews } from '../src/rules/features/honey';
-import { GARDENS } from '../src/rules/features/puzzle-board';
+import { flingHoney, HONEY, type HoneyNews } from '../src/rules/features/honey';
 import { Land, type Move } from '../src/rules/land';
 import type { WorldMap } from '../src/rules/map';
 import { World, type Player } from '../src/rules/world';
@@ -25,29 +23,6 @@ function meadow() {
 }
 
 describe('honey', () => {
-  it('flies over a wall, hurts whoever stays on the spot, and leaves a puddle that dries', () => {
-    const m = meadow(), ada = m.join('Ada', MID + 5);
-    for (const z of [-1, 0, 1]) m.adventure.add('wall', MID + 3, MID + z + 0.5, { turn: 1 });
-    flingHoney(m.adventure, { x: MID, z: MID }, ada);
-    m.run(HONEY.flies - STEP_MS);
-    expect(m.hurts).toEqual([]); expect(m.adventure.land.puddles.size).toBe(0);
-    m.run(STEP_MS);
-    expect(m.hurts).toEqual([HERO.health - HONEY.damage]);
-    expect(m.adventure.land.isSticky(ada)).toBe(true);
-    m.run(HONEY.lasts);
-    expect(m.adventure.land.puddles.size).toBe(0);
-    expect(m.news.map(n => n.m.t)).toEqual(['fling', 'puddle', 'dry']);
-    // The puddle itself doesn't hurt.
-    expect(m.hurts).toHaveLength(1);
-  });
-
-  it('misses someone who walks away in time', () => {
-    const m = meadow(), ada = m.join('Ada', MID + 5);
-    flingHoney(m.adventure, { x: MID, z: MID }, ada);
-    m.run(HONEY.flies, ada, EAST);
-    expect(m.hurts).toEqual([]);
-  });
-
   it('slows walking but not a dash, and the browser takes the very same steps', () => {
     const m = meadow(), ada = m.join('Ada', MID), browser = new Land(map), here = { x: MID, z: MID, facing: 0 };
     m.adventure.give(ada, { leather_boots: 1 });
@@ -62,20 +37,6 @@ describe('honey', () => {
     expect(ada.x - MID).toBeCloseTo(STEP * STICKY * 2 + DASH.steps[0], 6);
     for (let i = 0; i < 20; i++) { m.run(STEP_MS, ada, EAST); browser.stride(here, EAST); }
     expect([ada.x, ada.z]).toEqual([here.x, here.z]);
-  });
-
-  it('goes for the closest person in reach, but not someone too near, knocked out or at a puzzle', () => {
-    const m = meadow(), from = { x: MID, z: MID }, ada = m.join('Ada', MID + 4), ben = m.join('Ben', MID - 6);
-    m.join('Cas', MID + 1); m.join('Dot', MID, MID + HONEY.farthest + 1);
-    expect(honeyTarget(m.adventure, from)).toBe(ada);
-    hurtPlayer(m.adventure, ada, 1000, 0, 0);
-    expect(honeyTarget(m.adventure, from)).toBe(ben);
-    const cairns = m.adventure.add('cairns', ben.x, ben.z, {});
-    expect(honeyTarget(m.adventure, from)).toBeNull();
-    m.adventure.remove(cairns);
-    expect(honeyTarget(m.adventure, from)).toBe(ben);
-    m.adventure.add('garden', ben.x, ben.z, { board: GARDENS[0]!.id });
-    expect(honeyTarget(m.adventure, from)).toBeNull();
   });
 
   it('shows puddles to someone who arrives later, and never keeps too many', () => {

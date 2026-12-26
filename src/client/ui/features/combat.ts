@@ -1,6 +1,7 @@
 // Hearts, the Punch button and the sounds of a fight.
 import { fightOf } from '../../fight';
 import './combat.css';
+import { ahead } from '../../view/ahead';
 import { FightSounds } from './combat-sounds';
 import { Hearts } from './hearts';
 import { LowHealth } from './low-health';
@@ -37,6 +38,15 @@ export const combat: StartScreen = app => {
   label();
   hud.prepend(low.element, hurt, knocked); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
 
+  ahead(() => sounds.prepare());
+  // The browser prepares the round shade over a slot that waits, and a wide soft glow, only when it first paints one, which can stop the picture for up to 0.3 seconds.
+  // So it paints them now, in colors far too faint to see. A faint `opacity` would not do, because then it paints nothing.
+  ahead(() => {
+    for (const look of ['width: 60px; height: 60px; border-radius: 12px; background: conic-gradient(transparent .3turn, rgb(29 24 48 / .004) 0)', 'inset: 0; box-shadow: inset 0 0 6rem 1rem rgb(196 82 74 / .004)']) {
+      const e = make('', 'i'); e.style.cssText = `position: absolute; z-index: 99; pointer-events: none; ${look}`;
+      document.body.append(e); setTimeout(() => e.remove(), 2000);
+    }
+  });
   // Someone who is hurt before their first punch hears it too.
   for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => sounds.wake(), { once: true });
 
