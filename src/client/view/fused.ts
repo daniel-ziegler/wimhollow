@@ -1,6 +1,6 @@
 // Draws all the parts of a figure at once. A figure is many small parts, each with its color, its ink line and its shadow, and every one of those was a
 // call to the graphics chip of its own: about 50 for one Totterstack. Fused, there is one call for all colors, one for all lines and one for all shadows.
-// The figure still moves and hides its own parts as before. They stay in the scene, and only say where they are.
+// The figure still moves and hides its own parts as before. They stay in the scene, and only say where they are. Those that never move by themselves leave it.
 import * as THREE from 'three';
 import { MOST_PARTS, paintForParts, shadow } from './ink';
 import { simpler } from './simpler';
@@ -21,8 +21,10 @@ const SHADOW_STEP = 0.05;
 /** The same for the shapes themselves. */
 const STEP = 0.045;
 
-const canFuse = (o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> =>
-  o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !(o instanceof Fused) && o.material instanceof THREE.ShaderMaterial && paintForParts(o.material) !== null;
+/** Meshes that never move or hide by themselves, only together with what they are in. */
+export const resting = new WeakSet<THREE.Object3D>();
+const canFuse = (o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> =>
+  o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !(o instanceof Fused) && paintForParts(o.material) !== null;
 
 interface Whole { attributes: Record<string, THREE.BufferAttribute>; /** The corners of each part's triangles. */ indices: Uint32Array[]; count: number; /** One shape for every set of parts that shows. */ shown: Map<string, THREE.BufferGeometry> }
 /** By the first of its shapes, so that they are forgotten together. */
@@ -92,46 +94,81 @@ function shapeOf(whole: Whole, shows: readonly boolean[]) {
   return shape;
 }
 
-/** All parts of one figure in one paint. */
+/** Where some parts of a figure are and which of them show. All paints that cover the same parts share it, so it is worked out once for each picture. */
+class Places {
+  readonly all = new Float32Array(MOST_PARTS * 16); readonly shows: boolean[]; /** Goes up when other parts show. */ turn = 0;
+  constructor(private readonly figure: THREE.Object3D, readonly nodes: readonly THREE.Object3D[]) { this.shows = nodes.map(() => true); }
+  update() {
+    let changed = false;
+    this.nodes.forEach((node, i) => {
+      // Three.js stops with an error on a place that isn't a number, where it would leave out a single part.
+      let shown = !Number.isNaN(node.matrixWorld.elements[0]);
+      for (let o: THREE.Object3D | null = node; shown && o && o !== this.figure; o = o.parent) if (!o.visible) shown = false;
+      if (shown) this.all.set(node.matrixWorld.elements, i * 16);
+      if (shown !== this.shows[i]) { this.shows[i] = shown; changed = true; }
+    });
+    if (changed) this.turn++;
+  }
+}
+
+/** Parts of one figure in one paint. */
 export class Fused extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
-  private readonly places = new Float32Array(MOST_PARTS * 16); private readonly shows: boolean[];
-  constructor(private readonly figure: THREE.Object3D, private readonly parts: readonly THREE.Mesh[], paint: THREE.ShaderMaterial, private readonly whole: Whole, readonly boundingSphere: THREE.Sphere) {
-    super(shapeOf(whole, parts.map(() => true)), paintForParts(paint)!);
-    this.shows = parts.map(() => true);
-    this.renderOrder = parts[0]!.renderOrder; this.frustumCulled = parts[0]!.frustumCulled;
+  /** Off for what covers the figure only now and then. */
+  on = true;
+  private turn = -1; private any = true;
+  /** leads: whether it is the first of those that share these places. only: which parts it covers, if not all. */
+  constructor(private readonly places: Places, private readonly leads: boolean, private readonly whole: Whole, paint: THREE.ShaderMaterial, readonly boundingSphere: THREE.Sphere, private readonly only?: readonly boolean[]) {
+    super(shapeOf(whole, places.nodes.map((_, i) => only?.[i] ?? true)), paint);
   }
   /** Three.js calls this once for each picture. This is the last thing in its figure, so every part is in its place by now. */
   override updateMatrixWorld(force?: boolean) {
     super.updateMatrixWorld(force);
-    let any = false, changed = false;
-    this.parts.forEach((part, i) => {
-      // Three.js stops with an error on a place that isn't a number, where it would leave out a single part.
-      let shown = !Number.isNaN(part.matrixWorld.elements[0]);
-      for (let o: THREE.Object3D | null = part; o && o !== this.figure; o = o.parent) if (!o.visible) { shown = false; break; }
-      if (shown) { any = true; this.places.set(part.matrixWorld.elements, i * 16); }
-      if (shown !== this.shows[i]) { this.shows[i] = shown; changed = true; }
-    });
-    this.visible = any;
-    if (any && changed) this.geometry = shapeOf(this.whole, this.shows);
+    const { places } = this;
+    if (this.leads) places.update();
+    if (this.on && this.turn !== places.turn) {
+      const shows = places.shows.map((s, i) => s && (this.only?.[i] ?? true));
+      this.turn = places.turn; this.any = shows.includes(true);
+      if (this.any) this.geometry = shapeOf(this.whole, shows);
+    }
+    this.visible = this.on && this.any;
   }
-  override onBeforeRender = () => { this.material.uniforms.uParts!.value = this.places; this.material.uniformsNeedUpdate = true; };
+  override onBeforeRender = () => { this.material.uniforms.uParts!.value = this.places.all; this.material.uniformsNeedUpdate = true; };
+}
+
+/** The flashes of a fused figure, which reach over all of its parts. */
+interface Skin { flash: THREE.MeshBasicMaterial; places: Places; whole: Whole; around: THREE.Sphere; culled: boolean }
+const skins = new WeakMap<THREE.Object3D, Skin[]>();
+export const flashesOf = (figure: THREE.Object3D) => (skins.get(figure) ?? []).map(s => s.flash);
+/** Covers the parts of a fused figure that `which` picks with one more paint, made with PARTS from ink.ts. It shows nothing until it is `on`. */
+export function cover(figure: THREE.Object3D, paint: THREE.ShaderMaterial, which: (part: THREE.Object3D) => boolean): Fused[] {
+  return (skins.get(figure) ?? []).flatMap(({ places, whole, around, culled }) => {
+    const only = places.nodes.map(which);
+    if (!only.includes(true)) return [];
+    const coat = new Fused(places, false, whole, paint, around, only);
+    coat.renderOrder = 2; coat.frustumCulled = culled; coat.on = coat.visible = false; figure.add(coat);
+    return [coat];
+  });
 }
 
 /** Fuses all parts of a finished figure that share a paint. Call it once, after everything is added. Parts whose shape changes while people play have to be in `except`. */
 export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeometry[] = []) {
   figure.updateMatrixWorld(true);
-  const kinds = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]>(), toFigure = figure.matrixWorld.clone().invert();
+  const kinds = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]>(), toFigure = figure.matrixWorld.clone().invert(), known = new Map<string, Places>();
   figure.traverse(o => { if (!canFuse(o) || except.includes(o.geometry)) return; const key = `${o.material.id} ${o.renderOrder} ${o.frustumCulled}`; const list = kinds.get(key); if (list) list.push(o); else kinds.set(key, [o]); });
   for (const all of kinds.values()) for (let i = 0; i < all.length; i += MOST_PARTS) {
-    const parts = all.slice(i, i + MOST_PARTS), [first] = parts;
-    if (parts.length < 2) continue;
+    const parts = all.slice(i, i + MOST_PARTS), first = parts[0]!;
+    if (parts.length < 2 && !resting.has(first)) continue;
     const around = new THREE.Sphere().makeEmpty();
     for (const part of parts) { if (!part.geometry.boundingSphere) part.geometry.computeBoundingSphere(); around.union(part.geometry.boundingSphere!.clone().applyMatrix4(part.matrixWorld)); }
     // Parts reach further while the figure moves, jumps or swings.
     around.radius *= 1.8;
     around.applyMatrix4(toFigure);
-    const steps = first!.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null;
-    figure.add(new Fused(figure, parts, first!.material, wholeOf(parts.map(p => (steps ? p.geometry : simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis()))), steps), around));
-    for (const part of parts) part.layers.disableAll();
+    const steps = first.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null, whole = wholeOf(parts.map(p => (steps ? p.geometry : simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis()))), steps);
+    const nodes = parts.map(p => (resting.has(p) ? p.parent! : p)), key = nodes.map(n => n.id).join(' '), had = known.get(key), places = had ?? new Places(figure, nodes);
+    known.set(key, places);
+    const fused = new Fused(places, !had, whole, paintForParts(first.material)!, around);
+    fused.renderOrder = first.renderOrder; fused.frustumCulled = first.frustumCulled; figure.add(fused);
+    if (first.material instanceof THREE.MeshBasicMaterial) { const own = { flash: first.material, places, whole, around, culled: first.frustumCulled }, list = skins.get(figure); if (list) list.push(own); else skins.set(figure, [own]); }
+    for (const part of parts) if (resting.has(part)) part.removeFromParent(); else part.layers.disableAll();
   }
 }

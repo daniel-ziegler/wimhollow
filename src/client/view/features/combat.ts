@@ -1,5 +1,6 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windOf, wrap } from '../../../rules/features/imps';
 import { fullHealth, kindOf } from '../../../rules/features/kinds';
 import { HERO, WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
@@ -70,19 +71,25 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - uWid
 }
 
 const YELLOW = 0xffd23f;
-const BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
+/** The "!" in one piece, its ink first and the color on top. */
+function bang(color: number) {
+  const paint = (shape: THREE.BufferGeometry, c: number) => { const { r, g, b } = new THREE.Color(c), n = shape.getAttribute('position').count; return shape.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [r, g, b]).flat(), 3)); };
+  const stroke = () => new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), dot = () => new THREE.PlaneGeometry(0.1, 0.1);
+  return mergeGeometries([paint(stroke().scale(1.6, 1.16, 1), INK), paint(dot().scale(1.6, 1.6, 1), INK), paint(stroke(), color), paint(dot(), color)])!;
+}
+/** Yellow while a cub waits for you to turn your back, red when something comes at you. An angry cub has none, because its ambush is over. */
+const BANGS = { ready: bang(YELLOW), now: bang(HEART) }, BANG = mark(0xffffff, 6);
+BANG.vertexColors = true;
 /** Attacks of the mountain's enemies that are on their way. */
 const COMING: ReadonlySet<SeenImp['state']> = new Set(['snarl', 'brace', 'crouch']);
 class Marks {
   readonly group = new THREE.Group();
-  private readonly bang = new THREE.Group();
-  /** The "!": yellow while a cub waits for you to turn your back, red when something comes at you. An angry cub has none, because its ambush is over. */
-  private readonly alarm = { ready: mark(YELLOW, 6), now: mark(HEART, 6) };
+  private readonly bang = new THREE.Mesh(BANGS.now, BANG);
   private readonly health = new HealthBar(); private readonly bar = this.health.mesh;
   private was: SeenImp['state'] = 'idle'; private came = false; private since = 0;
   constructor(private readonly kind: SeenImp['kind']) {
     this.group.add(this.bar);
-    for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.alarm.now); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
+    this.bang.renderOrder = 6;
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
@@ -100,7 +107,7 @@ class Marks {
     this.was = imp.state; this.came = coming;
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = ready || coming;
-    for (const m of this.bang.children as THREE.Mesh[]) if (m.renderOrder === 6) m.material = ready ? this.alarm.ready : this.alarm.now;
+    this.bang.geometry = ready ? BANGS.ready : BANGS.now;
     this.bang.position.y = this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
   dispose() { this.health.dispose(); }
