@@ -1,5 +1,6 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
+import { isItemId, type ItemId } from '../rules/items';
 import { weaponOf, WEAPONS, HERO, type Weapon, type WeaponName } from '../rules/features/combat';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
@@ -56,7 +57,7 @@ export type Happening =
   | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
   | { t: 'grumble' | 'roar'; x: number; z: number }
-  | { t: 'tuft'; who: number; x: number; z: number }
+  | { t: 'tuft'; who: number; x: number; z: number; item: ItemId }
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot'); kind: ImpKind; x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
@@ -140,7 +141,7 @@ export class Fight {
       this.down.delete(who);
       if (who === you) { this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
       this.news_.push({ t: 'woke', who });
-    } else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z) });
+    } else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
     else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); }
   }
 

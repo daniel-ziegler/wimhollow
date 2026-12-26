@@ -8,6 +8,8 @@ import { openChest } from './chest';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, isShutIn, lengthOf, PLANTED, spotAlong, trailFrom } from './grove';
 import { drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
+import { ALL_GARDENS, gardensOf, placeOfGarden } from './puzzle-places';
+import { teach } from './teaching';
 
 /** What everyone hears: someone is drawing, or a finished fence doesn't hold and is about to be pulled back. */
 export type PuzzleNews = { garden: string } & ({ drawing: number[]; by: number } | { raid: number[] });
@@ -47,7 +49,7 @@ const thingOf = (adventure: Adventure, { id }: Garden): Thing | undefined => adv
 /** The chest that the last garden locks. */
 const chestOf = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.lock === 'garden');
 /** Whether every garden before this one is solved. */
-const isOpen = (adventure: Adventure, garden: Garden) => GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved);
+const isOpen = (adventure: Adventure, garden: Garden) => garden.alone === true || GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved);
 
 function show(adventure: Adventure, { id, board }: Garden, thing: Thing, to?: Player) {
   adventure.news('puzzle', { garden: id, drawing: readFence(board, thing.state.fence), by: 0 }, to);
@@ -107,7 +109,7 @@ function letOut(adventure: Adventure, player: Player) {
 }
 /** Starts all gardens over for everyone, with the brambles and the chest closed again. What people learned and carry stays. */
 export function startOver(adventure: Adventure) {
-  for (const garden of GARDENS) {
+  for (const garden of gardensOf(adventure.gear)) {
     const thing = thingOf(adventure, garden);
     if (!thing) continue;
     adventure.attempts.over('fence', garden.id, 'reset');
@@ -128,7 +130,9 @@ export const puzzle: Feature = {
     if (!adventure.land.map.wild || adventure.land.map.size < 128) return;
     // One by one, because a world saved earlier has only some of them, or has them in other places.
     for (const thing of adventure.thingsOf('garden')) if (Object.hasOwn(REPLACED, String(thing.state.board))) adventure.remove(thing);
-    for (const garden of GARDENS) {
+    // A board that was swapped for another goes.
+    if (adventure.gear) for (const thing of adventure.thingsOf('garden')) if (!ALL_GARDENS.some(g => g.id === thing.state.board)) adventure.remove(thing);
+    for (const garden of gardensOf(adventure.gear)) {
       const thing = thingOf(adventure, garden);
       if (thing?.x !== garden.x || thing.z !== garden.z) lay(adventure, garden, thing);
     }
@@ -152,7 +156,7 @@ export const puzzle: Feature = {
   joined: letOut,
   left(adventure, player) {
     const hands = handsOf(adventure);
-    for (const garden of GARDENS) {
+    for (const garden of gardensOf(adventure.gear)) {
       const thing = thingOf(adventure, garden);
       if (thing && hands.get(garden.id)?.by === player.id) {
         hands.delete(garden.id);
@@ -163,7 +167,7 @@ export const puzzle: Feature = {
     }
   },
   boards(adventure) {
-    return GARDENS.flatMap(garden => {
+    return gardensOf(adventure.gear).flatMap(garden => {
       const thing = thingOf(adventure, garden), { id, board, x, z } = garden;
       if (!thing || thing.state.solved || !isOpen(adventure, garden)) return [];
       return [{ puzzle: 'fence', board: id, x, z, come: nearEnough(garden, false), go: drawsFrom(garden), layout: board, moves: movesOf(readFence(board, thing.state.fence)) }];
@@ -171,7 +175,7 @@ export const puzzle: Feature = {
   },
   /** { garden, fence, done }: where the fence goes now, and whether the hand let go of it. { from, trail }: how it got there, see track. */
   ask(adventure, player, { garden: id, fence, done, from, trail }) {
-    const garden = GARDENS.find(g => g.id === id), thing = garden && thingOf(adventure, garden);
+    const garden = gardensOf(adventure.gear).find(g => g.id === id), thing = garden && thingOf(adventure, garden);
     if (!garden || !thing || thing.state.solved || !isFence(garden.board, fence) || !isOpen(adventure, garden)) return;
     if (Math.hypot(player.x - garden.x, player.z - garden.z) > reachOf(garden) + REACH) return;
     const hands = handsOf(adventure), hand = hands.get(garden.id);
@@ -191,7 +195,8 @@ export const puzzle: Feature = {
     const text = fenceText(wrong ? pulledBack(fence) : fence);
     if (text !== thing.state.fence) adventure.change(thing, { fence: text, solved });
     else if (!wrong) show(adventure, garden, thing);
-    if (solved && !garden.chest) allOpening.get(adventure)?.set(garden.id, { began: adventure.now, tiles: 0 });
+    if (solved && adventure.gear) { const place = placeOfGarden(garden.id); if (place) teach(adventure, place); }
+    if (solved && !garden.chest && !garden.alone) allOpening.get(adventure)?.set(garden.id, { began: adventure.now, tiles: 0 });
     if (solved && garden.chest) { const chest = chestOf(adventure); if (chest) openChest(adventure, chest); }
   },
 };

@@ -397,7 +397,7 @@ export const bag: StartScreen = app => {
       const seconds = Math.min(0.05, elapsed / 1000);
       if ((gifts.length || cards.length) && !card.open && gift.item === null) {
         if (busy()) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
-        else if (now >= cardAt) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.shift()!); }
+        else if (now >= cardAt) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.splice(0, game.gear ? 6 : 1)); }
       }
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;
       if (stage) { // It turns around once when it comes up, and then only looks about.

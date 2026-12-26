@@ -5,7 +5,7 @@ import type { Adventure, Note } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Body } from '../land';
 import type { Player } from '../world';
-import { ITEMS } from '../items';
+import { ITEMS, type ItemId } from '../items';
 import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, weaponOf, type Foe } from './combat';
@@ -273,6 +273,15 @@ function sweep(adventure: Adventure, b: Boss, people: Player[], damage: number, 
 const STRIDE = (WALK_SPEED * STEP_MS) / 1000;
 /** Whether someone has more than their fists. */
 const isArmed = (adventure: Adventure, player: Player) => weaponOf(wornBy(adventure, player)) !== 'fists';
+/** Whether it wakes for someone. With gear it takes what the cairns gave them, whatever they wear. */
+const wakesFor = (adventure: Adventure, player: Player) => (adventure.gear ? (adventure.bag(player).waking_coal ?? 0) > 0 : isArmed(adventure, player));
+/** What someone gets for beating it, for themselves: a pendant, or with gear the part for one that they lack, and otherwise gem fruit. */
+function prizeFor(adventure: Adventure, player: Player): ItemId | null {
+  const bag = adventure.bag(player);
+  if (!adventure.gear) return bag.fire_pendant ? null : 'fire_pendant';
+  // The Storm Pearl is only here until the mountain has a boss of its own for it.
+  return !bag.ember && !bag.fire_pendant ? 'ember' : !bag.storm_pearl && !bag.lightning_pendant ? 'storm_pearl' : null;
+}
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
 function rise(adventure: Adventure, b: Boss) {
@@ -309,7 +318,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   const people = [...adventure.players.values()].filter(p => !isDown(adventure, p)), near = people.filter(p => minds(b, p)).sort((p, q) => far(p, b) - far(q, b));
   const target = near.find(p => p.id === b.target) ?? near[0], now = (b.age * STEP_MS) / 1000;
   if (isTucked(b.act)) {
-    if (people.some(p => isArmed(adventure, p) && far(p, b) < TOAD.rise.near)) { rise(adventure, b); return; }
+    if (people.some(p => wakesFor(adventure, p) && far(p, b) < TOAD.rise.near)) { rise(adventure, b); return; }
     if (b.act === 'grumble') { if (now >= TOAD.grumble.lasts) begin(b, 'shell'); } else if (b.grumbleAt <= 0 && people.some(p => far(p, b) < TOAD.grumble.near)) grumble(b);
     rest(adventure, b);
     return;
@@ -474,8 +483,8 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   const fight = fightOf(adventure), b = fight.boss;
   if (!b || b.act === 'beaten') return false;
   if (isTucked(b.act) || b.act === 'rise') {
-    if (b.act === 'shell' && !isArmed(adventure, player)) { grumble(b); adventure.say(player, 'That does nothing to this shell. A sword might wake what’s inside.'); }
-    else if (b.act !== 'rise' && isArmed(adventure, player)) rise(adventure, b);
+    if (b.act === 'shell' && !wakesFor(adventure, player)) { grumble(b); adventure.say(player, adventure.gear ? 'Only a Waking Coal wakes what’s in this shell. The stacked stones in the Mushroom Hollow give you one.' : 'That does nothing to this shell. A sword might wake what’s inside.'); }
+    else if (b.act !== 'rise' && wakesFor(adventure, player)) rise(adventure, b);
     tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: false, blocked: true, ...(far && { far }) });
     share(adventure, b);
     return true;
@@ -491,12 +500,12 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     tell(adventure, { t: 'out' });
     if (b.home) adventure.remember(BACK, adventure.now + TOAD.home.returns * 60_000);
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z), by: [...b.hitBy] });
-    // Everyone who hit it gets a pendant of their own, and once they have one, gems.
+    // Everyone who hit it gets their own prize, and once they have them all, gems.
     for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
-      const has = (adventure.bag(p).fire_pendant ?? 0) > 0;
-      adventure.give(p, has ? { glow_gem: TOAD.gems } : { fire_pendant: 1 });
-      if (!has) adventure.news('gear', { found: 'fire_pendant' }, p);
-      adventure.say(p, has ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+      const prize = prizeFor(adventure, p);
+      adventure.give(p, prize ? { [prize]: 1 } : { glow_gem: TOAD.gems });
+      if (prize) adventure.news('gear', { found: prize }, p);
+      adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! It dropped ${prize === 'ember' ? 'an Ember' : 'a Storm Pearl'}.` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
       finish(adventure, p);
     }
   } else if (!stunned && b.stagger >= fullStagger(b)) begin(b, 'dizzy');

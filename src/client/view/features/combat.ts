@@ -6,6 +6,7 @@ import { kindOf } from '../../../rules/features/kinds';
 import { HERO, WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { fightOf, type SeenImp } from '../../fight';
 import type { Blade, Game, Person, Pose } from '../../game';
+import type { ItemId } from '../../../rules/items';
 import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, ON_GROUND } from '../ink';
@@ -328,8 +329,8 @@ class CombatScene implements Scene {
   private nextStar = 0;
   /** The ring that runs out from where the last cut goes into the ground. */
   private readonly wave = { at: -1e9, mesh: new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, ...ON_GROUND })) };
-  private readonly tufts: { spot: THREE.Object3D; who: number; x: number; z: number; at: number }[] = [];
-  private readonly tuft = new Batch(ITEM_SHAPES.thistle_tuft().solid!);
+  private readonly tufts: { spot: THREE.Object3D; who: number; x: number; z: number; at: number; item: ItemId }[] = [];
+  private readonly won = new Map<ItemId, Batch[]>();
   private readonly held = new Map<number, Held>();
   /** Moves the picture for a moment when you hit or are hit. */
   readonly nudge = { x: 0, z: 0 };
@@ -340,7 +341,7 @@ class CombatScene implements Scene {
     this.fight = fightOf(game);
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
     this.wave.mesh.renderOrder = 3;
-    this.group.add(this.wave.mesh, this.tuft.group, this.bits.mesh, ...this.stars.map(s => s.mesh));
+    this.group.add(this.wave.mesh, this.bits.mesh, ...this.stars.map(s => s.mesh));
   }
   welcome() { this.fight.welcome(); }
   get walkers() {
@@ -370,7 +371,7 @@ class CombatScene implements Scene {
       s.mesh.visible = q < 1;
       s.mesh.scale.setScalar(s.size * (q < 0.35 ? 0.55 + q * 1.6 : 1.1 - (q - 0.35) * 0.55));
     }
-    // A won tuft hops from the imp to whoever won it.
+    // What someone won hops from the imp to whoever won it.
     for (const tuft of [...this.tufts]) {
       const q = (now - tuft.at) / 900, to = game.people.get(tuft.who)?.shown;
       if (q >= 1 || !to) { this.tufts.splice(this.tufts.indexOf(tuft), 1); continue; }
@@ -378,7 +379,11 @@ class CombatScene implements Scene {
       tuft.spot.position.set(tuft.x + (to.x - tuft.x) * e, 0.3 + Math.sin(Math.min(1, q * 1.4) * Math.PI) * 0.9 + e * 0.4, tuft.z + (to.z - tuft.z) * e);
       tuft.spot.rotation.y = q * 9; tuft.spot.scale.setScalar(1.7 * (1 - e * 0.6)); tuft.spot.updateMatrix();
     }
-    this.tuft.place(this.tufts.map(t => t.spot.matrix));
+    for (const { item } of this.tufts) if (!this.won.has(item)) {
+      const { solid, glow } = ITEM_SHAPES[item](), made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])];
+      this.won.set(item, made); this.group.add(...made.map(b => b.group));
+    }
+    for (const [item, made] of this.won) for (const b of made) b.place(this.tufts.filter(t => t.item === item).map(t => t.spot.matrix));
   }
 
   private people(now: number, seconds: number) {
@@ -488,7 +493,7 @@ class CombatScene implements Scene {
         break;
       }
       case 'tuft': {
-        this.tufts.push({ spot: new THREE.Object3D(), who: h.who, x: h.x, z: h.z, at: now });
+        this.tufts.push({ spot: new THREE.Object3D(), who: h.who, x: h.x, z: h.z, at: now, item: h.item });
         break;
       }
       // Its own drawing does the rest.

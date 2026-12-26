@@ -21,3 +21,5 @@ Read this before you change a puzzle, a chest, the crow, the ruin, the goals or 
 **Wim's lantern** is the thing `wim_lantern`. It is lit once, for everyone, and stays lit until the world is reset. `BESIDE_RUIN` in `rules/features/wim.ts` says where it stands and `BESIDE_LANTERN` where Wim floats. How Wim comes out is drawn in `client/view/features/wim.ts` (`POUR`, `SPARE`, `GROWS`, `OPENS`, `GOES`), and `client/wim.ts` knows when that began. Whoever comes later finds Wim already there. The test lamp only stands in worlds without this lantern.
 
 **What Wim says:** `nextStep` in `rules/features/wim.ts` goes through the steps of the playthrough in order and gives the first one that a person hasn't done, with what they still have to find and how (`HOW`). When a step, a recipe or a way to get an item changes, change it there too. It never says how to solve a puzzle, and names no distances or directions, so that places can move. Raids and storage chests are left out, because nobody needs them to get to the end.
+
+**In the world `gear`** there are more gardens and cairns, and every puzzle teaches recipes. `gear.md` says where that is set.

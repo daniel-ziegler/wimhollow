@@ -7,6 +7,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { hasWon } from './ending';
 import type { Feature } from './feature';
+import { GARDENS } from './puzzle-board';
 import { fromRuin, ruinOf, type Spot } from './ruin';
 import { lampSpot } from './testing';
 
@@ -45,6 +46,7 @@ function putLantern(adventure: Adventure) {
 const HOW: { readonly [I in ItemId]?: string } = {
   branch: 'Pick them up in the forest', stone: 'Pick them up in the forest',
   glow_gem: 'Plant gem seeds and pick what grows', thistle_tuft: 'Fight enemies until one drops it', glowcap: 'Pick one in the Mushroom Hollow',
+  reed: 'Pick it along the water in the forest', amber: 'Look at the foot of oaks', moon_moss: 'Pick it in the Mushroom Hollow',
 };
 
 const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, needs });
@@ -55,8 +57,21 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
   return says(`Gather this for the ${name}:`, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => ({ item, have: bag[item] ?? 0, of, how: HOW[item] ?? '' })));
 }
 
+/** The same where puzzles teach what the chest does elsewhere, and the cairns give each person what wakes the Wartlock. */
+function nextWithGear(adventure: Adventure, player: Player): WimSays {
+  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
+  if (hasWon(adventure, player)) return says('You beat the Wartlock! Now try the puzzles you haven’t solved. Each one teaches new recipes.');
+  if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches recipes.');
+  if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
+  if (!armed) return make(adventure, player, 'thorn_sword');
+  if (!row.every(g => g?.state.solved)) return says('Solve the next fence puzzle, further into the forest. It teaches more recipes.');
+  if (!bag.waking_coal) return says('Follow the stone path to the Mushroom Hollow. Solve the first puzzle of stacked stones for a Waking Coal.');
+  return says('Your Waking Coal wakes the Wartlock. Craft better gear first, then go to its shell in the Mushroom Hollow.');
+}
+
 /** The first step that this person hasn't done. The group shares its puzzles, recipes and workbenches, and the rest is their own. How to solve a puzzle is never said here. */
 export function nextStep(adventure: Adventure, player: Player): WimSays {
+  if (adventure.gear) return nextWithGear(adventure, player);
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
   if (hasWon(adventure, player)) return says('You did it all! The forest is safe. Stay and play as long as you like.');
   if (!adventure.knows('builders_wand')) {

@@ -4,7 +4,8 @@ import type { Items } from '../items';
 import type { Land } from '../land';
 import { CAIRNS_REACH } from './cairns';
 import { hides } from './gathering';
-import { GARDENS, reachOf } from './puzzle-board';
+import { reachOf } from './puzzle-board';
+import { ALL_GARDENS } from './puzzle-places';
 import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../spots';
 import { nearestOn, solidRadius, type Thing } from '../things';
 
@@ -38,7 +39,7 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: num
   // Under a treetop nobody would find it again.
   if (piece === 'storage_chest' && land.map.scenery.some(s => !land.felled.has(s.id) && hides(s, spot.x, spot.z))) return null;
   for (const t of land.things.values()) {
-    const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board);
+    const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
     if (garden && Math.hypot(t.x - spot.x, t.z - spot.z) < reachOf(garden) + GARDEN_ROOM) return null;
     if (t.kind === 'cairns' && Math.hypot(t.x - spot.x, t.z - spot.z) < CAIRNS_REACH) return null;
     if (t.kind !== 'pickup' && t.kind !== 'loot' && t.kind !== 'gem_plant') continue;

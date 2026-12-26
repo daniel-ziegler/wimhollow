@@ -8,7 +8,8 @@ import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { kindOf, type ImpKind } from './kinds';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
-import { GARDENS, reachOf } from './puzzle-board';
+import { reachOf } from './puzzle-board';
+import { ALL_GARDENS } from './puzzle-places';
 import { wayAround } from './way';
 
 export { IMP } from './kinds/imp';
@@ -108,7 +109,7 @@ export function gardenAt(gardens: readonly GardenSpot[], at: { x: number; z: num
 }
 /** The cairn puzzle counts as a garden too. */
 export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
-  [...things].flatMap(t => { const garden = t.kind === 'garden' && GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
+  [...things].flatMap(t => { const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
 const KEEP_TRAIL = 700;
 /** How far to each side of straight ahead someone sees, in radians. */

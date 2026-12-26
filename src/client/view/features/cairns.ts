@@ -1,8 +1,10 @@
 // The cairn puzzle: slabs with piles of carved stones, and behind them a slate for each cairn that shows what to build.
 import * as THREE from 'three';
-import { beside, CAIRNS, slabAcross } from '../../../rules/features/cairns';
-import { allowed, locks, markOf, sizeOf, STEPS } from '../../../rules/features/cairn-stones';
-import { stacking } from '../../stacking';
+import { beside, CAIRNS, cairnsIn, slabAcross } from '../../../rules/features/cairns';
+import { allowed, locks, markOf, sizeOf } from '../../../rules/features/cairn-stones';
+import { CAIRN_PLACE_IDS, type CairnPlace } from '../../../rules/features/puzzle-places';
+import type { Thing } from '../../../rules/things';
+import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -170,7 +172,10 @@ function place(p: THREE.Vector3, size: number, tall = 1, wide = 1, lean = 0) {
   return new THREE.Matrix4().compose(p, turn, new THREE.Vector3(size * wide, size * tall, size * wide));
 }
 
-function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: number; z: number }> } }): Scene {
+type Things = { land: { things: ReadonlyMap<number, Thing> } };
+/** The cairns of one place. */
+function pilesAt(game: Things, placeId: CairnPlace): Scene {
+  const stacking = STACKINGS[placeId], STEPS = stacking.steps;
   const group = new THREE.Group(), add = (b: Batch) => { group.add(b.group); return b; };
   const shapes = new Map<string, Batch>(), batch = (key: string, make: () => Batch) => { let b = shapes.get(key); if (!b) shapes.set(key, b = add(make())); return b; };
   // Where the lifted stones may land: pale, or gold where they would lock or finish a cairn.
@@ -193,7 +198,7 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
     group,
     welcome() { step = -1; wasSolved = null; },
     frame(now) {
-      const thing = [...game.land.things.values()].find(t => t.kind === 'cairns');
+      const thing = cairnsIn(game.land.things.values(), placeId);
       group.visible = thing !== undefined;
       if (!thing) return;
       middle = thing;
@@ -284,6 +289,19 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
         if (gold === 1) tipped.forEach((id, k) => { if (sizeOf(id) === i + 1) mesh.setMatrixAt(n++, place(at(slabAcross(tip![2]), SLAB + tipAt[k]! + 0.01, 0), 1 + Math.sin(now / 420) * 0.03)); });
         mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
       }));
+    },
+  };
+}
+
+/** Those of the other places are only made in a world that has them. */
+function live(game: Things): Scene {
+  const group = new THREE.Group(), made = new Map<CairnPlace, Scene>();
+  return {
+    group,
+    welcome() { for (const scene of made.values()) scene.welcome?.(); },
+    frame(now, elapsed) {
+      for (const place of CAIRN_PLACE_IDS) if (!made.has(place) && cairnsIn(game.land.things.values(), place)) { const scene = pilesAt(game, place); made.set(place, scene); group.add(scene.group); }
+      for (const scene of made.values()) scene.frame?.(now, elapsed);
     },
   };
 }

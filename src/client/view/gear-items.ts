@@ -2,6 +2,7 @@
 // To draw one, give it a shape of its own here, as in items.ts, and a picture in client/ui/items/.
 import * as THREE from 'three';
 import type { GearItemId } from '../../rules/gear-items';
+import { amber, moonMoss, reed } from './gear-finds';
 import type { Shape } from './items';
 import { join, part, put } from './shapes';
 
@@ -19,6 +20,6 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   ladybird: ball(0xe0503c), shy_snail: ball(0xc79a6b), queen_bee: ball(0xf2c53d), firefly: ball(0xffe98a), balm_leaf: ball(0x86c46a), acorn_rattle: ball(0xa8683a), bluebell: ball(0x7d8df0),
   cloth_heart: ball(0xe8604c), quilted_heart: ball(0xd78ad0), gem_heart: ball(0xf24a7a),
   golden_thimble: ball(0xf0c04a), waking_coal: ball(0xe0602c), sky_bell: ball(0x9fd0f0), living_thread: ball(0x9be07a), ember: ball(0xff8a3c), storm_pearl: ball(0xb8b0ff),
-  reed: ball(0xa9bf6a), moon_moss: ball(0x7fb8a0), edelweiss: ball(0xf4f1e4), bell_petal: ball(0xb79af0), amber: ball(0xf0a030), ice_shard: ball(0xbfe8f5),
+  reed: () => ({ solid: reed() }), moon_moss: moonMoss, edelweiss: ball(0xf4f1e4), bell_petal: ball(0xb79af0), amber: () => ({ solid: amber() }), ice_shard: ball(0xbfe8f5),
   soft_fur: ball(0xd9b48f), beeswax: ball(0xf5d26a), wobble_stone: ball(0xa39c94), whirl_feather: ball(0x8fd6d0), cloud_wool: ball(0xf6f3ff), horn_chip: ball(0xe0cfa8), iron_nugget: ball(0x8893a5),
 };
