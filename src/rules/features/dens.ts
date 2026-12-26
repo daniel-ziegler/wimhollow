@@ -41,8 +41,8 @@ const MOUNTAIN = {
   homes: 6, apart: 11,
   /** Where people can walk, short of the last bridge. */
   from: { u: -21, v: -26 }, to: { u: 21, v: 17 },
-  /** The clearing for a boss, and the three open spots for shrines. */
-  quiet: [{ u: 3, v: -13, far: 14 }, { u: -9, v: -13, far: 7 }, { u: 13.5, v: -12.5, far: 7 }, { u: 0, v: 4, far: 7 }],
+  /** The clearing for a boss, the three open spots for shrines, and where the last bridge arrives. */
+  quiet: [{ u: 4, v: 19, far: 9 }, { u: 3, v: -13, far: 14 }, { u: -9, v: -13, far: 7 }, { u: 13.5, v: -12.5, far: 7 }, { u: 0, v: 4, far: 7 }],
   /** So much of the ground this far around has to be free, or a fight there is all corners. */
   around: 2.6, free: 0.75,
 } as const;
