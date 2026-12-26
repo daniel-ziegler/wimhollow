@@ -16,7 +16,7 @@ export function kindLine(item: ItemId): string {
   return wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? '';
 }
 /** A patch that someone finds before they have a needle. */
-const EARLY = { does: ['You need a needle to sew this onto your gear. Keep it until then.'] } as const;
+const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
   const { does: [first, ...others] } = sews() || !isPatch(item) ? TIPS[item] : EARLY, rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
