@@ -21,12 +21,12 @@ const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipText } = {
   // Main hand
   thorn_sword: { does: ['Slash, slash, smash: 6, 6 and 12 damage.', 'With a pendant, its hits take on that element.'] },
-  bloom_staff: { does: ['Hold to heal the friend you aim at: 4, 4 and 8 health.', 'The last pulse makes them glow: 25% more damage for 4 s.', 'Aimed at nobody, it heals you for half. At an enemy: 2 damage each.'] },
+  bloom_staff: { does: ['Hold to heal the friend you aim at: 4, 4 and 8 health.', 'The last pulse makes them glow: 25% more damage for 4 s.', 'Aimed at nobody, it heals you for half.'] },
   harvest_sickle: { does: ['Cut, cut, sweep: 4, 4 and 8 damage.', 'The sweep hits all around. If it hits, you and a friend get 2 health, and the friend glows: 25% more damage for 4 s.'] },
   acorn_maul: { does: ['Two slow stamps: 14 damage each to everyone close by.'] },
   // Off-hand
-  acorn_shield: { does: ['Raise it just before a blow to stop all of it. Held up, it stops half, and you are slower.', 'Raising it taunts enemies nearby for 4 s, every 10 s.', '+40 health. Your swings build 50% more grudge.'] },
-  glow_lantern: { does: ['Sets down a light. The first hurt person to touch it gets 10 health.', 'Friends who touch it glow: 25% more damage for 4 s.', 'With life, it heals one more. With fire or lightning, it deals 8 damage to enemies.'], wait: '6 s' },
+  acorn_shield: { does: ['Raise it just before a blow to stop all of it. Held up, it stops half.', 'Raising it taunts enemies nearby for 4 s, every 10 s.', '+40 health, and your swings build 50% more grudge.'] },
+  glow_lantern: { does: ['Sets down a light. The first hurt person to touch it gets 10 health.', 'Friends who touch it glow: 25% more damage for 4 s.', 'With life, it heals one more. With fire or lightning, it deals 8 damage.'], wait: '6 s' },
   // Boots
   leather_boots: { does: ['A quick dash.', 'With a pendant, it leaves a trail that deals 6 damage.'], wait: '4 s' },
   clover_boots: { does: ['A quick dash that ends in a burst: 4 health for everyone near you.', 'With a pendant, the burst deals 6 damage.'], wait: '5 s' },
