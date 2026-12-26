@@ -20,7 +20,7 @@ import { lanternOf } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
-import { SpeedPanel } from './ui/speed';
+import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
@@ -308,6 +308,12 @@ function preview() {
 // F2, or ?stats in the address, shows how fast the game runs here. With ?dev there is also a preset speed test.
 const meter = new Meter(view.renderer.getContext() as WebGL2RenderingContext);
 canvas.addEventListener('webglcontextrestored', () => meter.renew());
+const chip = device(view);
+lost.tell = () => {
+  const { info } = view.renderer, { x, z } = game.position;
+  return [`World ${world}, at ${x.toFixed(0)}, ${z.toFixed(0)}, ${loaded ? 'playing' : 'loading'}, ${game.people.size} people`,
+    `Drawn: ${info.render.calls} calls, ${info.render.triangles} triangles, ${info.memory.geometries} shapes, ${info.memory.textures} pictures, ${info.programs?.length ?? 0} shaders`, ...chip];
+};
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
 let last = performance.now();
@@ -319,6 +325,7 @@ view.renderer.setAnimationLoop(() => {
   last = now;
   // Before you are in, the loading screen covers everything.
   if (!loaded && !game.me) return;
+  if (!lost.shown) lost.drew(elapsed);
   meter.begin(elapsed);
   // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.
   if (!online || !mouse.at || !mouse.follows(now)) game.face = null;
