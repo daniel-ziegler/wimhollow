@@ -35,15 +35,15 @@ void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), fo
   // Long strands along the way it runs, which part around rocks and join again below them.
   float bend = (ns(vec2(t*1.3, m*.5 + 3.)) - .5)*.12, a = ns(vec2((t + bend)*6., run*.7)), b = ns(vec2((t + bend)*13., run*1.1 + 20.)), strand = a*.6 + b*.4;
   float shallow = .27 + (ns(vec2(m*1.1, side + 9.)) - .5)*.16;
-  vec3 calm = mix(uShallow, uMiddle, over(edge, shallow)); calm = mix(calm, uMiddle*.82, over(edge, shallow + .2));
+  vec3 calm = mix(uShallow, uMiddle, smoothstep(shallow - .2, shallow + .16, edge)); calm = mix(calm, uDeep, smoothstep(shallow, shallow + .55, edge)*.8);
   // Open water is smooth: broad, soft changes of tone that drift along, and now and then a small glint.
-  float swell = ns(vec2((t + bend)*3.6, run*.9))*.65 + ns(vec2((t + bend)*8., run*1.9 + 50.))*.35; calm = mix(calm, mix(uMiddle, uShallow, .55), over(swell, .6)); calm = mix(calm, uShallow, over(swell, .72)*.8);
-  calm = mix(calm, uMiddle*.86, vRock.w*over(vRock.w + (a - .5)*.5, .5));
+  float swell = ns(vec2((t + bend)*3.6, run*.9))*.65 + ns(vec2((t + bend)*8., run*1.9 + 50.))*.35; calm = mix(calm, uShallow, smoothstep(.45, .85, swell)*.6); calm *= 1.04 - .22*smoothstep(.55, .2, swell);
+  calm = mix(calm, uMiddle*.86, vRock.w*smoothstep(.25, .75, vRock.w + (a - .5)*.3));
   // The same water bends over an edge. As it gets steeper, its strands show one by one, each from a place of its own, so no line runs across.
   float falls = smoothstep(.12, .62, steep + (b - .5)*.3), late = (1. - falls)*.55; vec3 color = calm;
   color = mix(color, mix(uMiddle, uShallow, .6), over(strand, .46 + late)); color = mix(color, uShallow*1.05, over(strand, .61 - uPale + late)); color = mix(color, uGlint, over(strand, .73 - uPale + late));
   // The shadow of the bank, and beside it a thin line of light that breaks up as the water passes.
-  float lap = abs(edge - .15 - .012*sin(m*5. - uTime*2.)); color = mix(color, uGlint, (1. - over(lap, .016))*over(ns(vec2(run*1.7, side)), .36)); color = mix(color, uDeep*.8, (1. - over(edge, .085))*(1. - falls)); color = mix(color, uGlint, (1. - over(edge + (b - .5)*.08, .085))*falls);
+  float lap = abs(edge - .15 - .012*sin(m*5. - uTime*2.)); color = mix(color, uGlint, (1. - over(lap, .016))*over(ns(vec2(run*1.7, side)), .36)); color = mix(color, uDeep*.8, (1. - smoothstep(.05, .13, edge))*(1. - falls)*.8); color = mix(color, uGlint, (1. - over(edge + (b - .5)*.08, .085))*falls);
   // White only where the water hits something: a ledge, the pond, or the side of a rock that it runs into.
   float churn = (ns(vec2(t*8., run*2.3)) - .5)*.72 + (ns(vec2(t*19. + uTime*.8, run*8.)) - .5)*.3, f = foam + (churn + (strand - .5)*.3)*smoothstep(.02, .3, foam); color = mix(color, uGlint, over(f, .36)); color = mix(color, uWhite, over(f, .54));
   // Against a rock it piles up in a cushion that swells and sinks. Along the sides only a thin line is left.
@@ -115,9 +115,9 @@ export function surface({ middle, rocks, landed, reach = 15, level = 0, foam = 1
 void main() { if (vTilt > .06) discard; vec2 p = vAt.xz; float shore = texture(uMap, (p - uMapBox.xy)*uMapBox.zw).a*8. - 4.; if (shore > -.1) discard;
   vec2 q = vec2(dot(p, vec2(.743, -.669)), dot(p, vec2(.669, .743))), wave = vec2(sin(q.y*5. + uTime), sin(q.x*3. + uTime*.7)*.4)*.03; float rough = (ns(p*4. + uTime*.2) - .5)*.1 + (ns(p*11.) - .5)*.04;
   vec2 far = texture(uFar, (p - uFarBox.xy)*uFarBox.zw).rg; float d = far.x + rough*.5, s = far.y;
-  // The dark reflection of a stone lies below it, with a torn edge.
+  // A stone darkens the water around and below it, most at its foot.
   float tear = (ns(vec2(q.x*1.5, q.y*16.)) - .5)*.34, under = min(d, texture(uFar, (p + vec2(-.669, -.743)*(.3 + tear) - uFarBox.xy)*uFarBox.zw).r);
-  vec4 c = vec4(uDeep*.62, (1. - over(under, .03))*.62*step(vAt.y, uLevel + .1));
+  vec4 c = vec4(uDeep*.62, (1. - smoothstep(-.12, .34, under))*.72*step(vAt.y, uLevel + .1));
   float line = (1. - over(abs(d - .055), .022))*step(.38, ns(p*2.3 + uTime*.15)); c = mix(c, vec4(uWhite, .92), line);
   // Rings run out from where water lands, torn and thinner the further they go.
   float torn = ns(p*2.2 - uTime*.2), k = s + rough*1.2, ring = fract(k*1.55 - uTime*.35), thin = .2*(1. - s/2.7);
