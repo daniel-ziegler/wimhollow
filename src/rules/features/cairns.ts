@@ -32,19 +32,22 @@ export const COME = 5.6, GO = 6.4;
 /** What attempts call a step: 1 is the first. */
 export const boardOf = (thing: Thing) => String(Number(thing.state.step) + 1);
 const cairnsIn = (adventure: Adventure): Thing | undefined => adventure.thingsOf('cairns')[0];
-/** Lays the slabs that this step needs. */
+/** Lays the slabs that this step needs, and takes away what it doesn't. */
 function laySlabs(adventure: Adventure, middle: Spot, step: number) {
-  for (let slab = adventure.thingsOf('cairn_slab').length; slab < STEPS[step]!.spots.length; slab++) {
-    const { x, z } = beside(middle, slabAcross(slab), 0);
-    adventure.add('cairn_slab', x, z);
-  }
+  const { spots, small = [] } = STEPS[step]!, laid = adventure.thingsOf('cairn_slab');
+  for (const slab of laid.slice(spots.length)) adventure.remove(slab);
+  spots.forEach((_, i) => {
+    const slab = laid[i], isSmall = small.includes(i);
+    if (!slab) { const { x, z } = beside(middle, slabAcross(i), 0); adventure.add('cairn_slab', x, z, { small: isSmall }); }
+    else if ((slab.state.small === true) !== isSmall) adventure.change(slab, { small: isSmall });
+  });
 }
 /** Starts the whole puzzle over for everyone. */
 export function topple(adventure: Adventure) {
   const thing = cairnsIn(adventure);
   if (!thing) return;
   adventure.attempts.over('cairns', boardOf(thing), 'reset');
-  for (const slab of adventure.thingsOf('cairn_slab').slice(STEPS[0]!.spots.length)) adventure.remove(slab);
+  laySlabs(adventure, thing, 0);
   adventure.change(thing, { step: 0, moves: '', solved: false, hint: '' });
 }
 const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 3 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 9);

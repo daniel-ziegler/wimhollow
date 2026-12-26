@@ -4,8 +4,8 @@ import { after, allowed, fresh, isWon, landed, liftable, locks, movesText, perch
 
 /** Stones off the top of a pile. */
 export interface Lifted { from: number; count: number }
-/** Something to act out once: a new lock, a move that isn't allowed, or a nudge toward the next move. */
-export interface Act { what: 'lock' | 'no' | 'hop'; stones: number[]; began: number }
+/** Something to act out once: a new lock, a move that isn't allowed, a nudge toward the next move, or the crow keeping its slab. */
+export interface Act { what: 'lock' | 'no' | 'hop' | 'mine'; stones: number[]; began: number }
 
 const DEMO_STEPS = 2; // the last step has too many stones to follow
 const IDLE_MS = 14000, LAND_MS = 300, FINISH_MS = 900, NEXT_MS = 1900;
@@ -41,6 +41,8 @@ class Stacking {
   get board(): Step { return STEPS[this.step]!; }
   get stones(): Stones { return after(this.board, this.moves); }
   get count() { return this.moves.length; }
+  /** Whether the stones show by themselves how it goes. */
+  private get shows() { return this.step < DEMO_STEPS || this.board.warmup === true; }
 
   forget() { this.saved = ''; this.waiting = []; this.plan = []; this.held = this.hover = this.drag = null; this.demo = this.stuck = false; this.acts = []; this.moves = []; }
 
@@ -70,7 +72,7 @@ class Stacking {
     this.step = step; this.moves = moves; this.calm();
     // Solved stays solved, even if its moves were saved under older rules.
     this.shown = this.solved ? { spots: this.board.spots.map(() => []), gone: Array.from({ length: this.board.marks }, (_, i) => i) } : this.stones;
-    this.idleAt = moves.length || step >= DEMO_STEPS ? this.now + IDLE_MS : this.now + 1300;
+    this.idleAt = moves.length || !this.shows ? this.now + IDLE_MS : this.now + 1300;
   }
 
   /** Puts everything down and stops what was going on. */
@@ -94,7 +96,7 @@ class Stacking {
     const pile = this.stones.spots[by[0]]!;
     this.calm();
     this.shown = this.stones;
-    if (!allowed(this.stones, by)) { this.act('no', pile.slice(-by[1])); return false; }
+    if (!allowed(this.stones, by)) { this.act('no', pile.slice(-by[1])); if (by[2] === this.stones.crow) this.act('mine', []); return false; }
     const before = this.step, won = isWon(after(this.board, [...this.moves, by])), last = before === STEPS.length - 1;
     this.show(by, won && !last ? () => this.begin(before + 1) : undefined);
     this.wait(won && !last ? `${before + 1}//false` : `${before}/${movesText(this.moves)}/${won}`);
@@ -113,6 +115,8 @@ class Stacking {
 
   /** Lifts, or puts down with null. */
   lift(what: Lifted | null) { this.calm(); this.shown = this.stones; this.held = what; }
+  /** Someone wants the stones under the crow. It shakes its head. */
+  keep() { this.calm(); this.act('mine', []); }
   /** Ends the stones' own show. Returns false if there was none. */
   endDemo() { if (!this.demo) return false; this.calm(); this.shown = this.stones; return true; }
 
@@ -140,7 +144,7 @@ class Stacking {
     const way = solve(this.board, this.stones);
     // The last step doesn't show the next move: thinking is the point of it.
     if (!way) this.stuck = true;
-    else if (way[0] && this.step < DEMO_STEPS) this.act('hop', this.stones.spots[way[0][0]]!.slice(-way[0][1]));
+    else if (way[0] && this.shows) this.act('hop', this.stones.spots[way[0][0]]!.slice(-way[0][1]));
   }
 
   frame(now: number) {
@@ -153,7 +157,7 @@ class Stacking {
     if (now >= this.callAt) { this.callAt = now + CALL_MS; for (const cairn of this.perched) this.act('hop', cairn); }
     if (now < this.idleAt) return;
     this.idleAt = now + IDLE_MS;
-    if (!this.moves.length && this.step < DEMO_STEPS) this.startDemo(); else this.nudge();
+    if (!this.moves.length && this.shows) this.startDemo(); else this.nudge();
   }
 }
 export const stacking = new Stacking();

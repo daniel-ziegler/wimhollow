@@ -127,17 +127,25 @@ function gardenPlace(game: Things, garden: Garden): Place {
   };
 }
 function cairnsPlace(game: Things): Place {
-  const mine = () => thingsOf(game, 'cairns')[0];
+  const mine = () => thingsOf(game, 'cairns')[0], bird = new Bird();
+  let kept = 0;
   return {
-    id: 'cairns', food: FOOD.cairns, group: new THREE.Group(), bird: new Bird(),
+    id: 'cairns', food: FOOD.cairns, group: new THREE.Group(), bird,
     now() {
       const thing = mine();
-      if (!thing || thing.state.solved || thing.state.step !== CAIRN_STEP || stacking.step !== CAIRN_STEP) return null;
-      const spot = perchAtCairns(thing), perch = new THREE.Vector3(spot.x, PERCH, spot.z), { tip, held, shown } = stacking;
+      const { tip, held, shown } = stacking, { crow } = shown;
+      if (!thing || thing.state.solved || crow === undefined && (thing.state.step !== CAIRN_STEP || stacking.step !== CAIRN_STEP)) return null;
+      const spot = perchAtCairns(thing), perch = new THREE.Vector3(spot.x, PERCH, spot.z);
+      const on = (slab: number) => { const { x, z } = beside(thing, slabAcross(slab), 0), pile = shown.spots[slab]!; return new THREE.Vector3(x, 0.17 + (pile.length ? heights(pile).at(-1)! + 0.49 : 0), z); };
+      // Where it is part of the puzzle, it stays on its slab whatever it has shown.
+      if (crow !== undefined) return { perch, rest: on(crow) };
       if (!tip || held) return { perch, rest: perch };
       // It sits on the stones that go next.
-      const { x, z } = beside(thing, slabAcross(tip[0]), 0), pile = shown.spots[tip[0]]!;
-      return { perch, rest: pile.length ? new THREE.Vector3(x, 0.14 + heights(pile).at(-1)! + 0.52, z) : perch };
+      return { perch, rest: shown.spots[tip[0]]!.length ? on(tip[0]) : perch };
+    },
+    frame() {
+      const last = stacking.acts.findLast(act => act.what === 'mine');
+      if (last && last.began !== kept) { kept = last.began; if (!bird.busy) bird.add({ what: 'no', ms: NO_MS }); }
     },
   };
 }
