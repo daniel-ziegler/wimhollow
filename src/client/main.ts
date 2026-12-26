@@ -208,7 +208,15 @@ function receive(message: ServerMessage) {
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
-function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) pickLook().open(true); } else if (DEV) pickLook(); }
+function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
+/** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
+function begin() {
+  if (colors?.isOpen) return; // it began before the connection was lost
+  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
+  waking?.stop(); // Wim may still be talking from the time before
+  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
+  pickLook().open(true, waking);
+}
 function calm() { clearTimeout(complaint); complaint = 0; }
 /** What the server said when it put another world in place of the last one, once. */
 function resetNotice() {
@@ -247,11 +255,7 @@ function settle(elapsed: number) {
   loading.fill(1);
   if (smooth < 6 && drawnFor < LONGEST.smooth) return;
   after = 0;
-  if (!picksFirst) return;
-  // Wim calls whoever is new first, on land where it lives.
-  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
-  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
-  pickLook().open(true, waking);
+  if (picksFirst) begin();
 }
 function reveal() {
   loaded = true;
