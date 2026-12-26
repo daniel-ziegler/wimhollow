@@ -21,7 +21,7 @@ const minutes = (ms: number) => { if (ms % 60_000) return `${Math.round(ms / 100
 const tiles = (n: number) => `${round(n)} tiles`;
 const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 
-const DAMAGE = 'Damage', HEALING = 'Healing', HEALTH = 'Your health', REACH = 'Reaches', GLOWS = 'Friend’s damage', COOLDOWN = 'Cooldown';
+const DAMAGE = 'Damage', HEALING = 'Healing', HEALTH = 'Your health', REACH = 'Range', GLOWS = 'Friend’s damage', COOLDOWN = 'Cooldown';
 const glow = (when: string): Stat => ({ name: GLOWS, value: `+${percent(GLOW.stronger - 1)} for ${seconds(GLOW.lasts)}${when}` });
 const cooldown = (ms: number): Stat => ({ name: COOLDOWN, value: seconds(ms), much: ms / 1000, less: true });
 /** The hits of a combo, and what they come to in a second, which is what is compared. */

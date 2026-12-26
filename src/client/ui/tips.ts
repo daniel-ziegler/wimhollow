@@ -4,7 +4,7 @@
 // - `is`: what kind of thing it is, and what it takes: "Charm · 1 pocket". What people wear gets its slot and button by itself.
 // - The numbers of what people wear, and of seeds, come from the rules by themselves (stats.ts), as a table. Don't write them here again. Another number that belongs in a sentence is read from the rules too.
 // - `does`: at most three lines, the most important first: for what people wear, what it is for. Each is short. Say what happens, not how it works inside.
-// - Always the same words: health, damage, stronger, quicker, bigger, grudge, touches. Seconds as "4 s". No "you can", no "allows", no story.
+// - Always the same words: the ones in the table in docs/guide/gear.md under "The patchwork board". Seconds as "4 s". No "you can", no "allows", no story.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import type { ItemId } from '../../rules/items';
@@ -25,24 +25,24 @@ const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${bos
 const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 
 /** What fire and lightning do to the other pieces. */
-const hurts = () => `Boots it touches deal ${TRAIL.damage} damage, and a lantern ${LANTERN.damage}.`;
+const hurts = () => `Attached boots deal ${TRAIL.damage} damage on use, and an attached lantern ${LANTERN.damage}.`;
 
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
   thorn_sword: { does: ['For fighting: strong and quick, with a bigger third hit.'] },
-  bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse strengthens them. Aimed at nobody, it heals you for half.'] },
-  harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and strengthens the friend.'] },
+  bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse also raises their damage. Aimed at nobody, it heals you for half.'] },
+  harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and raises the friend’s damage.'] },
   acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow, once every ${seconds(GUARD.wait)}.`] },
-  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'Friends who touch it are strengthened.'] },
+  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },
   // Boots
   leather_boots: { does: ['For getting away: a quick dash.'] },
   clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.'] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
-  fire_pendant: { does: ['For more damage: throws a ball of fire.', `A weapon it touches burns for ${percent(FIRE.part)} more damage. Each third hit deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
-  lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `A weapon it touches jumps to ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. Each third hit deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `Each third hit of a weapon it touches deals ${LIFE.bloom} more, and heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}.`, `Boots it touches deal ${TRAIL.damage} damage, and a lantern heals one more.`] },
+  fire_pendant: { does: ['For more damage: throws a ball of fire.', `An attached main hand burns enemies on hit for ${percent(FIRE.part)} more damage. Its third hit deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
+  lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `An attached main hand sends lightning on hit to ${LIGHTNING.jumps} more enemies, for ${percent(LIGHTNING.part)} of the damage. Its third hit deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
+  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `The third hit of an attached main hand deals ${LIFE.bloom} more, and heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}.`, `Attached boots deal ${TRAIL.damage} damage on use, and an attached lantern heals one more.`] },
   // Connectors
   buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', 'Each one ends with a small move of the other, every 3 s.'),
   forked_twig: joins(4, 'Passes one arrow on to two pieces, at full strength.'),
@@ -75,7 +75,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
-  pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} quicker for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
+  pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} faster for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
   dewberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
   bellsquash_seed: { is: 'Seed', does: ['Grows in a planter.'] },
   moonmorel_seed: { is: 'Seed', does: ['Grows in a planter.'] },
