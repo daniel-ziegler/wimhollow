@@ -7,10 +7,11 @@ import { cellsOf, coveredBy, FIELD, fits, isPatch, keyOf, mostOf, NEW_BOARD, pac
 import { abilityOf, attachedOn, changes, sumOf, whyNot } from '../board-text';
 import { around, clothOf, SLOT_COLORS as FRAMES } from '../kinds';
 import { picture, pictureUrl } from '../pictures';
+import { shapedArt } from '../shaped-art';
 import { NOW, tipText } from '../tip';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
-import { lookSwitch, sewnLook } from './patchwork-looks';
+import { keyOf as stitchKey, lookSwitch, sewnLook, type Helps } from './patchwork-looks';
 import { DEV, type StartScreen } from './screen';
 
 /** One square of the board in its drawing. */
@@ -24,7 +25,7 @@ const DRAG = 7;
 const INK = '#1d1830';
 const ELEMENT_COLORS = { fire: '#ff8a3c', lightning: '#ffd84a', life: '#93dc78' } as const;
 /** What people wear has a frame in the color of its slot. Everything else is a patch of cloth, sewn on with a thread. */
-const backOf = (item: ItemId, cells: readonly Cell[]) => { const sewn = sewnLook(); if (sewn) return sewn.back(item, cells); const slot = wornIn(item), [color, thread] = clothOf(item); return slot ? cloth(cells, FRAMES[slot], '#fbf3dc') : `${cloth(cells, color)}<path d="${around(cells, Q, 10, 8)}" fill="none" stroke="${thread}" stroke-width="2.6" stroke-dasharray="6 4.5" stroke-linecap="round"/>`; };
+const backOf = (item: ItemId, cells: readonly Cell[], helps: Helps = null) => { const sewn = sewnLook(); if (sewn) return sewn.back(item, cells, helps); const slot = wornIn(item), [color, thread] = clothOf(item); return slot ? cloth(cells, FRAMES[slot], '#fbf3dc') : `${cloth(cells, color)}<path d="${around(cells, Q, 10, 8)}" fill="none" stroke="${thread}" stroke-width="2.6" stroke-dasharray="6 4.5" stroke-linecap="round"/>`; };
 
 /** What is in hand: a piece, one of the pockets, a new pocket, or the first two. from: its place in the board's list, or -1 if it isn't on the board. */
 type Held = { what: 'piece'; item: ItemId; from: number; over: boolean } | { what: 'space'; from: number } | { what: 'patch' };
@@ -49,9 +50,11 @@ function cloth(cells: readonly Cell[], color: string, inner: string | null = nul
 function art(placed: Placed): string {
   const cells = cellsOf(placed), xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), left = Math.min(...xs), top = Math.min(...ys), wide = Math.max(...xs) - left + 1, tall = Math.max(...ys) - top + 1;
   const x = (left + wide / 2) * Q, y = (top + tall / 2) * Q, url = pictureUrl(placed.item), long = Math.max(wide, tall) === 3 && Math.min(wide, tall) === 1;
+  const shaped = shapedArt(placed, cells, Q);
+  if (shaped) return shaped;
   if (url) {
     // Weapons are drawn from the bottom left to the top right, and lie along their three squares.
-    const size = long ? Q * 2.05 : Math.min(wide, tall) * Q * (cells.length === 1 ? 0.8 : 0.9) * (cells.length === 2 ? 1.12 : 1);
+    const size = long ? Q * 2.05 : Math.min(wide, tall) * Q * (cells.length === 1 ? (sewnLook() ? 0.68 : 0.8) : 0.9) * (cells.length === 2 && !sewnLook() ? 1.12 : 1);
     return `<image href="${url}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" ${long ? `transform="rotate(${placed.turn * 90 - 45} ${x} ${y})"` : ''}/>`;
   }
   // The middle of an L is where its squares meet.
@@ -231,16 +234,18 @@ export const patchwork: StartScreen = app => {
     const moving = !!drag?.moving;
     good ??= h ? lights(h) : new Set();
     const sewn = sewnLook(), button = (x: number, y: number, used: boolean) => `<g transform="translate(${x} ${y})"><circle r="5.6" fill="${used ? '#ffc93d' : '#fbf3dc'}" stroke="${INK}" stroke-width="2.4"/>${used ? `<path d="M-1.7 1.7L1.7 -1.7" stroke="#8a4b1c" stroke-width="2.4" stroke-linecap="round"/>` : `<circle r="1.5" fill="#cdbb95"/>`}</g>`;
-    const grid = sewn ? '' : Array.from({ length: FIELD * FIELD }, (_, i) => `<circle cx="${(i % FIELD + 0.5) * Q}" cy="${(Math.floor(i / FIELD) + 0.5) * Q}" r="2.6" fill="#3c8790"/>`).join('');
+    const grid = sewn && !h ? '' : Array.from({ length: FIELD * FIELD }, (_, i) => `<circle cx="${(i % FIELD + 0.5) * Q}" cy="${(Math.floor(i / FIELD) + 0.5) * Q}" r="2.6" fill="${sewn?.pale ? '#a8946c' : '#3c8790'}"/>`).join('');
     const glow = sewn?.pale ? '#1f5768' : '#fff3c0';
     const lit = [...good].map(k => `<rect x="${k % FIELD * Q + 5}" y="${Math.floor(k / FIELD) * Q + 5}" width="${Q - 10}" height="${Q - 10}" rx="12" fill="${glow}" opacity="${sewn?.pale ? 0.42 : 0.3}" stroke="${glow}" stroke-width="3"/>`).join('');
     const patch = `<g data-pocket="patch">${POCKET(coveredBy(PATCH, shown.patch))}</g>`, spaces = shown.spaces.map((s, i) => `<g data-pocket="${i}">${POCKET([s])}</g>`).join('');
     const pips = (id: number) => { const core = Object.values(does_.cores).find(c => c.placed === id); if (!core) return ''; const cells = cellsOf(shown.pieces[id]!), [x, y] = cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a)); return Array.from({ length: core.links }, (_, i) => sewn ? button((x + 1) * Q - 14 - i * 12, (y + 1) * Q - 13, i >= core.links - core.used) : `<circle cx="${(x + 1) * Q - 15 - i * 11}" cy="${(y + 1) * Q - 14}" r="4.4" fill="${i >= core.links - core.used ? '#ffc93d' : '#fbf3dc'}" stroke="${INK}" stroke-width="2.4"/>`).join(''); };
+    /** What a patch helps, for the color of its thread. */
+    const helps = (p: Placed, id: number): Helps => { const to = does_.arrows.find(a => a.from === id && a.state === 'on' && a.to !== null)?.to; return to != null ? wornIn(shown.pieces[to]!.item) : pieceOf(p.item)!.health || pieceOf(p.item)!.grudge ? 'you' : null; };
     const mine = (p: Placed) => (h?.what === 'piece' && (preview?.ok ? p.item === h.item && p.x === preview.placed!.x && p.y === preview.placed!.y : board.pieces[h.from] !== undefined && p === board.pieces[h.from]));
-    const pieces = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && !preview?.ok ? 'lifted' : 'held') : ''}" data-piece="${id}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${backOf(p.item, cellsOf(p))}${mine(p) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${pips(id)}${side(p)}</g>`).join('');
+    const pieces = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && !preview?.ok ? 'lifted' : 'held') : ''}" data-piece="${id}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${backOf(p.item, cellsOf(p), helps(p, id))}${mine(p) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${pips(id)}${side(p)}</g>`).join('');
     const no = preview && !preview.ok ? preview.cells.filter(([x, y]) => x >= 0 && y >= 0 && x < FIELD && y < FIELD).map(([x, y]) => `<rect x="${x * Q + 5}" y="${y * Q + 5}" width="${Q - 10}" height="${Q - 10}" rx="12" fill="#d9604c" opacity=".55"/>`).join('') : '';
     const chosen = h?.what === 'space' && h.from >= 0 ? [board.spaces[h.from]!] : h?.what === 'patch' ? coveredBy(PATCH, board.patch) : [], around = !preview ? chosen.map(([x, y]) => `<rect x="${x * Q + 4}" y="${y * Q + 4}" width="${Q - 8}" height="${Q - 8}" rx="13" fill="none" stroke="${sewn?.pale ? '#c4524a' : glow}" stroke-width="6"/>`).join('') : '';
-    svg.innerHTML = `${sewn?.ground ?? `<rect x="-3" y="-3" width="${FIELD * Q + 6}" height="${FIELD * Q + 6}" rx="26" fill="#1f5768" stroke="${INK}" stroke-width="5"/><rect x="6" y="6" width="${FIELD * Q - 12}" height="${FIELD * Q - 12}" rx="20" fill="none" stroke="#59b3a4" stroke-width="2" stroke-dasharray="8 7" opacity=".55"/>`}${grid}${patch}${spaces}${pieces}<g class="over">${lit}${around}${sewn ? does_.arrows.map(a => tack(a, sewn.thread)).join('') : ''}${does_.arrows.map(a => arrow(a, color)).join('')}${no}</g>`;
+    svg.innerHTML = `${sewn?.ground ?? `<rect x="-3" y="-3" width="${FIELD * Q + 6}" height="${FIELD * Q + 6}" rx="26" fill="#1f5768" stroke="${INK}" stroke-width="5"/><rect x="6" y="6" width="${FIELD * Q - 12}" height="${FIELD * Q - 12}" rx="20" fill="none" stroke="#59b3a4" stroke-width="2" stroke-dasharray="8 7" opacity=".55"/>`}${grid}${patch}${spaces}${pieces}<g class="over">${lit}${around}${sewn ? does_.arrows.map(a => tack(a, sewn.thread(helps(shown.pieces[a.from]!, a.from)))).join('') : ''}${does_.arrows.map(a => arrow(a, color)).join('')}${no}</g>`;
     element.classList.toggle('pale', !!sewn?.pale); element.classList.toggle('fights', fights); element.classList.toggle('moving', moving);
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_), fresh = waiting();
@@ -265,7 +270,7 @@ export const patchwork: StartScreen = app => {
     sum.innerHTML = `${after.slots.map(({ slot, item, facts }) => { const core = does_.cores[slot]; return `<section><i style="background:${FRAMES[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used} of ${core.links} attached</small>` : ''}</h3><p><span>${abilityOf(item)}</span>${facts.map(f => {
       const was = before.slots.find(s => s.slot === slot && s.item === item)?.facts.find(b => b.sort === f.sort), moves = preview?.ok && was?.value !== f.value;
       return `<span class="${f.changed ? 'more' : ''} ${moves ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`;
-    }).join('')}</p>${core?.added.length ? `<ul>${all.filter(a => a.to === core.placed).map(a => `<li data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${ITEMS[a.patch].name}</b> ${a.after}.</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}`;
+    }).join('')}</p>${core?.added.length ? `<ul>${all.filter(a => a.to === core.placed).map(a => `<li data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${ITEMS[a.patch].name}</b> ${a.after}.</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}${sewn ? stitchKey(sewn) : ''}`;
 
     light();
 
