@@ -117,7 +117,7 @@ const pendant = (behind: number, gem: number, sign: THREE.BufferGeometry[]): Sha
 };
 export function lightningPendant(): Shape {
   const bolt = outline([[0.035, 0.36], [-0.085, 0.185], [-0.012, 0.185], [-0.045, 0.055], [0.09, 0.245], [0.012, 0.245], [0.07, 0.36]]);
-  return pendant(0x3b2a6b, 0xaa84f4, [piece(slab(bolt, 0.03, 0.006), 0xd4d3ff, [0.004, -0.045, 0.02], O, [1.32, 1.3, 1])]);
+  return pendant(0x24508a, 0x86d6fa, [piece(slab(bolt, 0.03, 0.006), 0xe0fcff, [0.004, -0.045, 0.02], O, [1.32, 1.3, 1])]);
 }
 export function lifePendant(): Shape {
   const side = (s: 1 | -1) => [flank([[0, 0.17], [s * 0.05, 0.215], [s * 0.1, 0.285]], t => 0.036 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.8, () => 0.016, 1, 10), flank([[0, 0.17], [s * 0.05, 0.215], [s * 0.1, 0.285]], t => 0.036 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.8, () => 0.016, -1, 10)].map((g, i) => piece(g, i ? 0x83ea3e : 0xcbff94, [0, 0, 0.03]));

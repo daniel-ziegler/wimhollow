@@ -8,7 +8,7 @@ import type { Game } from '../../game';
 import { ON_GROUND } from '../ink';
 import type { FeatureView, Scene } from './scene';
 
-const GOLD = 0xffdc7a, COLOR = { life: 0x83ea3e, fire: 0xff8a3c, lightning: 0x8b7ff0 } as const;
+const GOLD = 0xffdc7a, COLOR = { life: 0x83ea3e, fire: 0xff8a3c, lightning: 0x86c4f8 } as const;
 /** In milliseconds: a light grows, and goes out. */
 const GROWS = 260, OUT = 320;
 /** In milliseconds: how long a number stays, and how long a new heal still adds to the last one. */
