@@ -155,7 +155,7 @@ export class FightSounds {
       case 'grumble': [0, 0.13, 0.27, 0.42, 0.6].forEach((d, i) => tone(t + d, 0.15, (82 - i * 5) * p, 58 - i * 4, 0.5, 'sawtooth')); hiss(t, 0.7, 240, 130, 0.35, 0.05); break;
       case 'roar': tone(t, 1.1, 150, 46, 0.7, 'sawtooth'); tone(t, 1.0, 98, 38, 0.8, 'square'); hiss(t, 1.0, 900, 180, 0.8, 0.08); tone(t, 0.5, 90, 30, 1); break;
       // The Fleecer: a growl that drops as it crouches, a bark for each leap, a bite, and a howl when its coat is gone.
-      case 'snarl': [0, 0.07, 0.14, 0.21, 0.28].forEach((d, i) => tone(t + d, 0.08, (150 + (i % 2) * 28) * p, 118, 0.22, 'sawtooth')); break;
+      case 'snarl': [0, 0.07, 0.14, 0.21, 0.28, 0.35].forEach((d, i) => tone(t + d, 0.08, (150 + (i % 2) * 28) * p, 118, 0.22, 'sawtooth')); break;
       case 'snap': hiss(t, 0.05, 3400, 1800, 0.6, 0.002); tone(t, 0.07, 520 * p, 190, 0.35, 'triangle'); break;
       case 'crouch': tone(t, 0.1, 150, 60, 0.6); hiss(t, 0.1, 900, 300, 0.35); break;
       case 'spring': tone(t, 0.17, 620 * p, 330, 0.16, 'square'); hiss(t, 0.2, 1500, 500, 0.3); break;
