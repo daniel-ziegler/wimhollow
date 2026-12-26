@@ -1,12 +1,13 @@
 // The page "Board" in the bag, in worlds with gear: pockets, and the pieces that people lay in them and beside them.
 // Drag a piece with the mouse or a finger, or tap it and then a spot. It shows what would change before you let go. bag.ts gives the page its place.
 import type { PatchworkNews } from '../../../rules/features/patchwork';
-import { ELEMENTS } from '../../../rules/features/build';
+import { buildFrom, ELEMENTS } from '../../../rules/features/build';
 import { ITEMS, listItems, type ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, FIELD, fits, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, unpack, WAYS, work, wornIn, wornOn, type Board, type Cell, type Placed, type Shown, type Spot } from '../../../rules/patchwork';
 import { abilityOf, attachedOn, changes, sumOf, whyNot } from '../board-text';
 import { around, clothOf, SLOT_COLORS as FRAMES } from '../kinds';
 import { picture, pictureUrl } from '../pictures';
+import { statsWith } from '../stats';
 import { NOW, tipText } from '../tip';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
@@ -143,6 +144,7 @@ export const patchwork: StartScreen = app => {
     return lines.length ? `<div class="tip-now ${why ? 'off' : ''}">${lines.join('')}</div>` : null;
   };
   NOW.push(nowOf);
+  statsWith(() => buildFrom(board, game.worn));
   /** For a phone, which has little room: what a patch really does where it is, and its general text only while it does nothing. What is attached to a worn piece is in the list below. */
   const chosenText = (item: ItemId, from: number) => {
     if (from < 0 || wornIn(item)) return tipText(item);
