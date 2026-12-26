@@ -36,6 +36,10 @@ export interface Wild {
   falls?: { readonly x: number; readonly z: number };
   /** Whether the forest has ended here and something else is drawn, on land with the mountain. */
   beyond?(x: number, z: number): boolean;
+  /** Which of the areas in areas-map.ts this is in, by its place in the list, or -1. */
+  area?(x: number, z: number): number;
+  /** Tiles from here to the edge of that area. */
+  deep?(x: number, z: number): number;
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }
