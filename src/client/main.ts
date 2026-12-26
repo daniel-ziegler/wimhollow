@@ -15,6 +15,7 @@ import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
+import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
 import { SpeedPanel } from './ui/speed';
@@ -25,6 +26,7 @@ import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still
 import type { ForestSettings } from './view/forest/style';
 import { keepTime } from './view/sky';
 import { View } from './view/view';
+import { finish } from './view/wear';
 
 const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
@@ -144,7 +146,9 @@ function receive(message: ServerMessage) {
     case 'refused': hud.notice(REFUSALS[message.why]); break;
     case 'say': hud.notice(message.text); break;
     case 'thing': case 'thingGone': view.forest?.furnished(); break;
-    case 'news': if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
+    // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
+    case 'news': if (message.feature === 'outfits' && drawn < 3) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
+      if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
     case 'tick': case 'bag': case 'learned': break;
   }
 }
@@ -232,6 +236,7 @@ view.renderer.setAnimationLoop(() => {
     if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
   }
   colors?.frame(elapsed);
+  if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {
     const move = online && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;

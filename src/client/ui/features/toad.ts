@@ -1,6 +1,8 @@
 // The Wartlock's health. Hearts and blows are in combat.ts.
 import './toad.css';
 import { actName, bodiesOf, isTucked, TOAD, type ToadNews } from '../../../rules/features/toad';
+import { REWARD } from '../../../rules/features/outfits';
+import { isReady } from '../../view/wear';
 import { side, type StartScreen } from './screen';
 
 /** On a page made for trying things, unless that page shows something else. */
@@ -57,6 +59,8 @@ export const toad: StartScreen = app => {
           app.look({ x: m.x, z: m.z, wide: 9, deep: 7 });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, (TOAD.rise.bursts - m.age) * 1000);
         } else if (rising && act !== 'rise') { rising = false; app.look(null); }
+        // The outfits to choose from after it falls take a while to work out, so that begins with the fight.
+        if (near && !isTucked(act) && !app.game.outfits.length) REWARD.forEach(isReady);
         // In its shell it isn't an enemy yet.
         show(near && act !== 'beaten' && !isTucked(act) && (act !== 'rise' || m.age >= TOAD.rise.bursts));
         if (again) again.hidden = true;

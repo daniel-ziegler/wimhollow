@@ -1,0 +1,50 @@
+/* The three outfits after the Wartlock's fall. --r is one pixel of its design, which is 1010 wide and 700 tall. Leather and lining are those of the bag. */
+#reward { --ink: #1d1830; --r: min(1.12px, 100vw / 1010, 100dvh / 700); position: fixed; inset: 0; z-index: 8; pointer-events: auto; user-select: none; -webkit-user-select: none; font: 800 1rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); }
+#reward[hidden] { display: none; }
+#reward .dim { position: absolute; inset: 0; background: #1f1c46; opacity: .72; animation: ending-dim .6s; }
+#reward .middle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#reward h2 { position: relative; flex: none; width: calc(500 * var(--r)); height: calc(93 * var(--r)); margin: 0 0 calc(20 * var(--r)); animation: ending-pop .5s .1s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+#reward h2 svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#reward h2 b { position: absolute; inset: 0 0 calc(17 * var(--r)); display: grid; place-items: center; font: 600 calc(38 * var(--r))/1 Fredoka, sans-serif; white-space: nowrap; }
+#reward .cards { display: flex; gap: calc(26 * var(--r)); }
+#reward [data-wear] { position: relative; display: flex; flex-direction: column; align-items: center; width: calc(290 * var(--r)); height: calc(424 * var(--r)); min-height: 0; padding: calc(16 * var(--r)); border: max(3px, 4 * var(--r)) solid var(--ink); border-radius: calc(38 * var(--r)); background: #d9ae78; color: var(--ink); box-shadow: 0 calc(8 * var(--r)) 0 rgb(29 24 48 / .5); cursor: pointer; transition: translate .2s, scale .2s, box-shadow .2s, filter .2s; animation: ending-pop .5s .3s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+#reward [data-wear]:nth-child(2) { animation-delay: .42s; }
+#reward [data-wear]:nth-child(3) { animation-delay: .54s; }
+#reward [data-wear]::before { content: ""; position: absolute; inset: calc(6 * var(--r)); border: 2px dashed #a87748; border-radius: calc(30 * var(--r)); pointer-events: none; }
+#reward .stage { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; border: max(2px, 3 * var(--r)) solid var(--ink); border-radius: calc(24 * var(--r)); background: linear-gradient(#2f7f83 74%, #1f5768 74%); }
+#reward .stage .halo { position: absolute; left: 50%; top: 44%; width: 104%; translate: -50% -50%; opacity: .2; }
+#reward .halo polygon { fill: var(--glow); }
+#reward .stage i { position: absolute; left: 50%; top: 78%; width: 54%; height: 11%; translate: -50% 0; border-radius: 50%; background: #143c4c; }
+#reward canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#reward strong { margin-top: calc(13 * var(--r)); font: 600 max(17px, 31 * var(--r))/1.1 Fredoka, sans-serif; white-space: nowrap; }
+#reward em { display: flex; align-items: center; gap: .35em; margin: calc(8 * var(--r)) 0 calc(4 * var(--r)); font: 800 max(14px, 22 * var(--r))/1.1 Nunito, sans-serif; }
+#reward .heart { width: 1.35em; }
+#reward [data-wear]:hover { background: #e6c08f; translate: 0 calc(-5 * var(--r)); }
+#reward [data-wear]:focus-visible { outline: 3px solid #8ff5df; outline-offset: 7px; }
+#reward .some [aria-checked=false] { filter: brightness(.78); }
+#reward .some [aria-checked=false]:hover { filter: brightness(.95); }
+#reward [aria-checked=true] { background: #ffdf86; translate: 0 calc(-10 * var(--r)); box-shadow: 0 0 0 max(4px, 6 * var(--r)) #fff3c0, 0 calc(17 * var(--r)) 0 rgb(29 24 48 / .5); }
+#reward [aria-checked=true] .halo { opacity: .75; animation: halo-turn 40s linear infinite; }
+#reward .go { min-width: calc(330 * var(--r)); min-height: max(46px, 62 * var(--r)); margin-top: calc(30 * var(--r)); padding: 0 max(1.6rem, 40 * var(--r)); border: max(2px, 4 * var(--r)) solid var(--ink); border-radius: 2rem; background: linear-gradient(#ffdf86 50%, #f2b63d 50%); color: var(--ink); font: 600 max(18px, 27 * var(--r))/1 Fredoka, sans-serif; animation: ending-up .4s .8s backwards; }
+#reward .go:hover:not(:disabled) { background: linear-gradient(#fff3c0 50%, #ffdf86 50%); }
+#reward .go:focus-visible { outline: 3px solid #8ff5df; outline-offset: 4px; }
+#reward .go:disabled { opacity: 1; background: #b9a98f; color: #4a4152; cursor: default; }
+#reward.going { pointer-events: none; }
+#reward.going .dim { opacity: 0; transition: opacity .4s; }
+#reward.going .middle { opacity: 0; scale: .92; transition: opacity .3s, scale .4s; }
+/* Taller than wide, such as a phone: one card below the other, with the character on its left. */
+@media (max-aspect-ratio: 1/1) {
+  #reward { --r: min(1.7px, 100vw / 420, 100dvh / 780); }
+  #reward h2 { width: calc(370 * var(--r)); height: calc(69 * var(--r)); margin-bottom: calc(16 * var(--r)); }
+  #reward h2 b { inset: 0 0 calc(13 * var(--r)); font-size: calc(29 * var(--r)); }
+  #reward .cards { flex-direction: column; gap: calc(16 * var(--r)); }
+  #reward [data-wear] { display: grid; grid-template: 1fr 1fr / calc(172 * var(--r)) 1fr; column-gap: calc(14 * var(--r)); width: calc(384 * var(--r)); height: calc(182 * var(--r)); padding: calc(11 * var(--r)); border-radius: calc(28 * var(--r)); text-align: left; }
+  #reward [data-wear]::before { inset: calc(4 * var(--r)); border-radius: calc(22 * var(--r)); }
+  #reward .stage { grid-row: 1 / 3; height: 100%; border-radius: calc(18 * var(--r)); }
+  #reward .stage .halo { width: 100%; }
+  #reward strong { align-self: end; margin: 0; font-size: calc(23 * var(--r)); }
+  #reward em { align-self: start; justify-self: start; margin: calc(7 * var(--r)) 0 0; font-size: calc(18 * var(--r)); }
+  #reward [aria-checked=true] { translate: none; scale: 1.02; }
+  #reward .go { margin-top: calc(20 * var(--r)); min-width: calc(290 * var(--r)); font-size: calc(20 * var(--r)); }
+}
+@media (prefers-reduced-motion: reduce) { #reward, #reward * { animation: none !important; transition: none !important; } }

@@ -186,3 +186,37 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
   #tracks li b { font-size: .82rem; }
   #tracks li :is(img, .no-picture) { width: 1.2rem; height: 1.2rem; }
 }
+
+/* ---- outfits in the bag ---- */
+#bag .outfits { display: grid; grid-template: auto minmax(0, 1fr) / calc(430 * var(--p)) minmax(0, 1fr); column-gap: calc(44 * var(--p)); padding-left: calc(64 * var(--p)); }
+#bag .outfits h2 { grid-area: 1 / 2; }
+#bag .outfits .pockets { grid-area: 2 / 2; grid-template-columns: repeat(auto-fill, calc(236 * var(--p))); gap: calc(24 * var(--p)); padding-top: calc(24 * var(--p)); }
+#bag .outfits .pocket { height: calc(276 * var(--p)); cursor: pointer; touch-action: auto; }
+#bag .outfits .pocket.none { cursor: default; }
+#bag .outfits .pocket > img { top: calc(26 * var(--p)); width: calc(196 * var(--p)); height: calc(196 * var(--p)); }
+#bag .outfits .pocket > span:not(.no-picture) { bottom: calc(20 * var(--p)); font: 600 max(25 * var(--p), .8rem)/1 Fredoka, sans-serif; }
+#bag .outfits .pocket[aria-pressed=true] { background: var(--strap); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--gold), inset 0 calc(18 * var(--p)) 0 var(--ink), 0 0 0 max(6 * var(--p), 3px) var(--gold2); }
+#bag .outfits .pocket[aria-pressed=true]::after { border-color: var(--gold2); opacity: 1; }
+#bag .wearing { grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; align-items: center; min-height: 0; margin: calc(6 * var(--p)) 0 calc(28 * var(--p)); padding: calc(18 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(40 * var(--p)); background: var(--strap); }
+#bag .wearing .stage { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(26 * var(--p)); background: linear-gradient(var(--t1) 74%, var(--t0) 74%); }
+#bag .wearing .stage i { position: absolute; left: 50%; top: 78%; width: min(54%, 15rem); height: 10%; translate: -50% 0; border-radius: 50%; background: #143c4c; }
+#bag .wearing canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#bag .wearing h3 { margin: calc(14 * var(--p)) 0 0; font: 600 max(34 * var(--p), 1.15rem)/1.1 Fredoka, sans-serif; }
+#bag .wearing p { display: flex; align-items: center; gap: .35em; margin: calc(6 * var(--p)) 0 calc(12 * var(--p)); min-height: 1.5em; font-size: max(24 * var(--p), .9rem); }
+#bag .wearing .heart { width: 1.35em; }
+#bag .wearing button { min-height: max(62 * var(--p), 2.75rem); width: 100%; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--gold); color: var(--ink); font: 600 max(28 * var(--p), 1.05rem)/1 Fredoka, sans-serif; }
+#bag .wearing button:hover:not(:disabled) { background: var(--gold2); }
+#bag .wearing button:disabled { opacity: 1; background: var(--tan1); cursor: default; }
+@media (max-aspect-ratio: 6/5) {
+  #bag .tabs { gap: calc(9 * var(--p)); }
+  #bag .tabs button { width: calc(206 * var(--p)); }
+  #bag .outfits { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); padding: 0 calc(34 * var(--p)); }
+  #bag .outfits .pocket > span:not(.no-picture) { font-size: .74rem; letter-spacing: -.02em; }
+  #bag .outfits h2 { grid-area: 1 / 1; }
+  #bag .outfits .pockets { grid-area: 3 / 1; }
+  #bag .outfits .wearing { grid-area: 2 / 1; display: grid; grid-template: 1fr auto auto 1fr / 46% 1fr; column-gap: calc(24 * var(--p)); height: 25dvh; margin: calc(14 * var(--p)) 0 calc(4 * var(--p)); text-align: left; justify-items: start; }
+  #bag .wearing .stage { grid-area: 1 / 1 / 5 / 2; height: 100%; }
+  #bag .wearing h3 { grid-area: 1 / 2; align-self: end; }
+  #bag .wearing p { grid-area: 2 / 2; }
+  #bag .wearing button { grid-area: 3 / 2; }
+}
