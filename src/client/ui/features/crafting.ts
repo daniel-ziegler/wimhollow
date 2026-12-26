@@ -3,6 +3,7 @@ import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { ITEMS, listItems, RECIPES, type RecipeId } from '../../../rules/items';
 import { byKind } from '../recipe-list';
+import { kindLine, tipBody } from '../tip';
 import { picture } from '../pictures';
 import './bag.css';
 import './crafting.css';
@@ -25,7 +26,7 @@ export const crafting: StartScreen = app => {
     <button type="button" class="shut" aria-label="Leave the workbench">${CROSS}</button>
     <div class="lining"><div class="page">
       <section class="recipes"><h2>Recipes</h2><p class="unknown">You don’t know any recipes yet.</p><div class="pockets"></div><p class="made" role="status"></p></section>
-      <article><header></header><ul></ul>
+      <article><header></header><div class="about"></div><ul></ul>
         <div class="amount"><p><span>How many?</span><b></b></p>
           <button type="button" class="less" aria-label="One less">−</button>
           <div class="rail" role="slider" tabindex="0" aria-label="How many to craft"><s></s><s></s><div></div><strong></strong></div>
@@ -42,6 +43,8 @@ export const crafting: StartScreen = app => {
   /** Until when to wait for the answer to the last craft, and how many it was. */
   let waiting = 0, asked = 0, toast = 0;
 
+  /** How tall the card's header is in the card's own unit, as in crafting.css. */
+  const HEADER = 134;
   const most = () => (shown ? enoughFor(game.bag, shown) : 0);
   const have = (recipe: RecipeId) => game.bag[RECIPES[recipe].makes] ?? 0;
   const drawn = new Map<HTMLElement, string>();
@@ -68,11 +71,15 @@ export const crafting: StartScreen = app => {
     const max = most(), { makes } = RECIPES[shown];
     count = Math.max(1, Math.min(max, count));
     const needs = listItems(needsFor(shown, count)), short = needs.filter(([item, wanted]) => (game.bag[item] ?? 0) < wanted);
-    put(get('header'), `${picture(makes)}<div><h2>${ITEMS[makes].name}</h2><p>You have ${have(shown)} in your bag</p></div>`);
+    put(get('header'), `${picture(makes)}<div><h2>${ITEMS[makes].name}</h2><p>${game.gear ? `${kindLine(makes)}<br>` : ''}You have ${have(shown)} in your bag</p></div>`);
+    card.classList.toggle('with-about', game.gear);
     card.parentElement!.style.setProperty('--rows', String(needs.length)); // The card shrinks to fit them all.
+    // What it is for and its numbers, before anybody makes it. The card's size depends on how tall that is.
+    const about = get('.about');
+    put(about, game.gear ? `<div class="tip-text">${tipBody(makes, false)}</div>` : '');
     put(get('ul'), needs.map(([item, wanted]) => {
       const mine = game.bag[item] ?? 0, enough = mine >= wanted;
-      return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}</span><b>${mine}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
+      return `<li class="${enough ? 'enough' : ''}" ${game.gear ? `data-tip="${item}"` : ''}>${picture(item)}<span>${ITEMS[item].name}</span><b>${mine}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
     }).join(''));
     get('.amount b').textContent = max ? `Enough for ${max}` : short.length === 1 ? `You need ${short[0]![1] - (game.bag[short[0]![0]] ?? 0)} more ${ITEMS[short[0]![0]].name}` : 'You need more resources';
     less.disabled = !max || count <= 1; more.disabled = count >= max;
@@ -85,6 +92,17 @@ export const crafting: StartScreen = app => {
     rail.setAttribute('aria-disabled', String(max < 2));
     put(go, `${HAMMER}<span>Craft${max && count > 1 ? ` ${count}` : ''}</span>`);
     go.disabled = !max;
+    if (game.gear) fit();
+  }
+  /** Makes everything on the card smaller until it all shows. Smaller words can need fewer lines, so it looks again each time. */
+  function fit() {
+    const page = card.parentElement!, about = get('.about'), unit = () => get('header').offsetHeight / HEADER;
+    let tall = 0;
+    for (let i = 0; i < 4; i++) {
+      page.style.setProperty('--about', String(tall = Math.ceil(Math.max(tall, about.offsetHeight / unit()))));
+      const over = card.scrollHeight - card.clientHeight;
+      if (over > 1) page.style.setProperty('--about', String(tall += Math.ceil(over / unit())));
+    }
   }
 
   const set = (to: number) => { count = to; draw(); };

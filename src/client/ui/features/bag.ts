@@ -12,6 +12,7 @@ import { RecipeCard, sign, spray } from '../recipe-card';
 import { gearSlots, slotFor } from './gear';
 import { boardPage } from './patchwork';
 import { HEART } from './reward';
+import { statsFor } from '../stats';
 import { Tip, tipText } from '../tip';
 import './bag.css';
 import { DEV, side, type StartScreen } from './screen';
@@ -93,6 +94,7 @@ export const bag: StartScreen = app => {
   hud.append(gift.element, card.element, leaves.front);
   // It watches everything with a `data-tip` on the whole screen, not only the bag.
   showKinds(game.gear);
+  statsFor(() => game);
   if (game.gear) new Tip(hud);
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);

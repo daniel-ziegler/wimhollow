@@ -66,11 +66,16 @@ The page "Board" in the bag. `rules/patchwork.ts` has all its rules and changes 
 Simple, easy to read, and nothing more than people need. All texts are in `client/ui/tips.ts`, and `client/ui/tip.ts` shows them for anything on the screen with `data-tip="<item id>"`. A panel of its own can use `tipText(item)`. Places on the map use the same tooltip. Don't build a second one.
 
 1. **The name.**
-2. **What it is:** its slot and button, or "Charm · 1 pocket". On the right, how long it takes until it is ready again.
-3. **What it does:** at most three short sentences, the most important first, each with its number.
+2. **What it is:** its slot and button, or "Charm · 1 pocket".
+3. **What it is for,** in one sentence.
+4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same.
+5. **What else it does:** at most two more short sentences.
+6. **What people make from it,** which `usesOf` adds by itself.
 
+- **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that a sword it touches burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.
+- Every item needs a text: the type checker asks for it.
 - Always the same words: health, damage, stronger, quicker, bigger, grudge, touches. Seconds as "4 s".
 - Say what happens, not how it works inside. No story, no "allows you to".
 - Leave out what people see anyway, or learn by using it once, such as that the shield slows them down.
 - If three sentences aren't enough, make the item simpler, not the text longer.
-- When a number in the rules changes, change it here in the same pull request.
+- Read a number from the rules, also inside a sentence. Don't type it.
