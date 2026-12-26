@@ -155,7 +155,7 @@ export class Stir {
       case 'leaves': bits.throw('leaf', more(blade ? 13 : 8), x, z, way, blade ? 0.8 : 1.4, blade ? 3.8 : 2.2, green, 0.75 * s.size, 0.35); break;
       case 'stone':
         // Hot sparks fly on along the way of the blade, or back at you from a blow straight down.
-        if (weapon !== 'fists') this.sparks.throw(x, 0.5, z, back - wrap(way - to) * 1.3, Math.min(14, more(11)), 0.7, HOT);
+        if (weapon !== 'fists') this.sparks.throw(x, 0.5, z, back - wrap(way - to) * 1.3, Math.min(7, more(5)), 0.7, HOT, 2);
         bits.throw('chip', more(2), x, z, back, 1, 2.2, GRIT, 0.4); bits.throw('dust', more(2), x, z, back, 1.2, 1.5, DUST, 0.3);
         break;
       case 'mushroom': bits.throw('spore', more(14), s.x + 0.5 * s.size, s.z + 0.55 * s.size, way, 1.6, 1.4, SPORES, 0.95 * s.size, 0.55 * s.size); break;
