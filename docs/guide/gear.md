@@ -20,7 +20,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | Something when a shield stops a whole blow | Add a function to `BLOCKED` in `features/combat.ts` |
 | What a weapon does that isn't a blow | `CASTS` in `features/combat.ts`, as for the Bloom Staff |
 | A piece for the board, or what one does | Its line in `PIECES` in `rules/patchwork.ts`, and its text in `client/ui/tips.ts`. A new kind of change also needs a field in `SlotBuild` and a line in `factsOf` in `client/ui/board-text.ts` |
-| A number that the board shows, such as a weapon's damage or a wait | `NUMBERS` in `client/ui/board-text.ts`, together with the rule and `tips.ts` |
+| A number that the board shows, such as a weapon's damage or a wait | The rule itself. `client/ui/numbers.ts` reads it, for the board and the tooltips |
 | XP | `gainXp(adventure, player, amount, why)` in `features/levels.ts`, with the amounts in `XP`. Picking up what grows back, harvests, crafting, enemies and the Wartlock give it already. A puzzle needs nothing either: when a thing's `solved` turns true, whoever is beside it gets 50 and everyone else 25. Call `madeMove(adventure, player, thing)` at each move, and the 50 goes to exactly those who made one |
 | Someone's level | `levelOf` and `pocketsOf` in the rules, `standingOf(game)` from `client/levels.ts` in the browser |
 | Shrines in a new biome | A line in `BIOMES` in `features/shrine-spots.ts` that says where the biome is. Three shrines then come by themselves, also into worlds that people already play in, and the highest level rises by three, up to 10. Where a biome has no tiles, as on the mountain, `at` lists the spots. `SHOW=shrine WORLD=gear DEV=1 npm run try` begins beside one |
