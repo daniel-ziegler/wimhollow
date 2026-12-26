@@ -228,6 +228,9 @@ export class Land {
 
   /** Big creatures that nobody can walk into. They move, so whoever runs them keeps this up to date, on both sides. */
   bodies: readonly Circle[] = [];
+  private readonly bodiesOf = new Map<string, readonly Circle[]>();
+  /** Replaces those of one owner, such as a boss, and leaves everyone else's. */
+  setBodies(owner: string, bodies: readonly Circle[]) { this.bodiesOf.set(owner, bodies); this.bodies = [...this.bodiesOf.values()].flat(); }
 
   /** One step of a person, who honey slows down and who big creatures stop. Enemies use walk() and mind neither. */
   stride(body: Body, move: Move) {

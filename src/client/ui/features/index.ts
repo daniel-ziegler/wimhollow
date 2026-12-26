@@ -2,6 +2,7 @@
 import type { FeatureName } from '../../../rules/features';
 import { bag } from './bag';
 import { bellstilt } from './bellstilt';
+import { bosses } from './bosses';
 import { building } from './building';
 import { cairns } from './cairns';
 import { combat } from './combat';
@@ -28,4 +29,4 @@ import { waves } from './waves';
 import { wim } from './wim';
 
 /** In this order they hear of a press. The mist comes first, because someone asleep does nothing. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The ruin, Wim and the hogs come before combat, so that a click can read the tablet, talk or pet one. */
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, cairns, bag, crafting, puzzle, crow, ruin, wim, building, placing, hogs, combat, fireball, dash, storage, waves, honey, toad, ending, bellstilt, gathering, gear, goals, map, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, cairns, bag, crafting, puzzle, crow, ruin, wim, building, placing, hogs, combat, fireball, dash, storage, waves, honey, toad, bosses, ending, bellstilt, gathering, gear, goals, map, testing };

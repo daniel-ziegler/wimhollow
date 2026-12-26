@@ -1,0 +1,78 @@
+// What the figures of the bosses after the Wartlock share: parts that light up when hit, and red where something hides them.
+import * as THREE from 'three';
+import { Batch, HIDDEN, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, SOLID } from '../ink';
+import { bare, part, put } from '../shapes';
+
+export type P = readonly [number, number, number];
+export const v = (p: P) => new THREE.Vector3(...p);
+export const ball = (wide = 20, high = 14) => new THREE.SphereGeometry(1, wide, high);
+export const blob = (at: P, size: P, color: number, turn: P = [0, 0, 0]) => part(put(ball(), at, turn, size), color);
+/** A round bar between two points. */
+export function bar(a: P, b: P, from: number, to: number, color: number, sides = 10) {
+  const way = v(b).sub(v(a)), shape = new THREE.CylinderGeometry(to, from, way.length(), sides);
+  shape.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize()));
+  return part(shape, color, ...v(a).addScaledVector(way, 0.5).toArray());
+}
+/** A tube through points, as thick as `thick` says along the way. */
+export function tube(points: readonly P[], thick: (t: number) => number, color: number, rows = 24, sides = 10) {
+  const curve = new THREE.CatmullRomCurve3(points.map(v)), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
+  for (let row = 0; row <= rows; row++) {
+    const mid = curve.getPointAt(row / rows), r = thick(row / rows);
+    for (let i = row * (sides + 1); i < (row + 1) * (sides + 1); i++) at.setXYZ(i, mid.x + (at.getX(i) - mid.x) * r, mid.y + (at.getY(i) - mid.y) * r, mid.z + (at.getZ(i) - mid.z) * r);
+  }
+  return part(shape, color);
+}
+/** A thin line on a surface, for a mouth. */
+export const stroke = (points: readonly P[], thick: number, color: number) => bare(tube(points, t => thick * Math.sin(Math.PI * (0.08 + 0.84 * t)) ** 0.6, color, 16, 6));
+
+export const lerp = THREE.MathUtils.lerp;
+export const ease = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+/** 0 before `from`, 1 after `to`. */
+export const over = (t: number, from: number, to: number) => ease((t - from) / (to - from));
+
+const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
+const LINE = inkLine(marks(SOLID), true), OUTLINE = inkHalo(0xe0322e, 4.9);
+const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
+
+export abstract class BossFigure {
+  /** Put it where the boss is. */
+  readonly group = new THREE.Group();
+  /** Everything that moves with the body. */
+  protected readonly whole = new THREE.Group();
+  private readonly red: THREE.Mesh[] = []; private readonly flashes: THREE.Mesh[] = [];
+  private readonly flash = inkFlash(0xfff8e4);
+  private since = 1e9; private strong = 0; private bright = 0;
+  /** How much a blow still shakes it. */
+  protected jolt = 0; protected time = 0; protected stride = 0; protected going = 0;
+  constructor() { this.group.add(this.whole); }
+
+  protected joint(to: THREE.Object3D, at: P = [0, 0, 0]) { const g = new THREE.Group(); g.position.set(...at); to.add(g); return g; }
+  protected add(to: THREE.Object3D, shape: THREE.BufferGeometry, bright = false) {
+    const b = new Batch(shape, bright, LINE), all = new THREE.Group(); b.place([new THREE.Matrix4()]); all.add(b.group);
+    if (!bright) {
+      for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; all.add(m); this.red.push(m); }
+      const white = new THREE.Mesh(shape, this.flash); white.renderOrder = 3; white.frustumCulled = false; white.visible = false; all.add(white); this.flashes.push(white);
+    }
+    to.add(all);
+    return all;
+  }
+  /** Shows no red any more. */
+  protected calm() { for (const m of this.red) m.visible = false; }
+  /** A blow landed. strong: 1 for most. bright: how white it gets. */
+  hurt(strong: number, bright: number) { this.jolt = this.strong = strong; this.bright = bright; this.since = 0; }
+  /** Goes on while the picture holds still. */
+  shine(ms: number) {
+    this.since += ms;
+    const white = Math.max(0, 1 - (this.since / (150 + 60 * this.strong)) ** 3) * this.bright;
+    this.flash.uniforms.uFlash!.value = white;
+    for (const m of this.flashes) m.visible = white > 0.01;
+    OUTLINE.uniforms.uColor!.value.copy(RED).lerp(WHITE, white);
+  }
+  pose(act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>) {
+    this.time += seconds; this.stride += moved * 2.6;
+    this.going += ((moved > 0.0008 ? 1 : 0) - this.going) * Math.min(1, seconds * 8);
+    this.jolt *= Math.exp(-seconds * 8);
+    this.move(act, age, seconds, more);
+  }
+  protected abstract move(act: string, age: number, seconds: number, more: Record<string, unknown>): void;
+}

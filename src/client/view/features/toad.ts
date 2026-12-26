@@ -6,6 +6,7 @@ import type { Game } from '../../game';
 import { Fire } from '../fire';
 import { Batch, ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
+import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
@@ -21,8 +22,6 @@ const BIG = 2.7, SMALL = 1.5, STAFF = 0.72;
 /** The ring that a smash sends out along the ground. */
 interface Shock { x: number; z: number; radius: number; marks: THREE.Mesh[] }
 interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: THREE.Mesh[]; flat: FlatBall }
-/** One thin spark. `a` is where it flies on the screen, from straight up. One that isn't `fast` is a ray of the flash. */
-interface Spark { at: THREE.Vector3; a: number; fast: number; falls: number; age: number; life: number; wide: number; colors: readonly THREE.Color[] }
 /** How high it flies. */
 const FLIES = 0.8;
 /** The legs, in the order they come down. */
@@ -87,22 +86,8 @@ function live(game: Game): Scene {
     const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
     mesh.position.set(x, y, z); mesh.rotation.y = turn; mesh.renderOrder = 3; group.add(mesh); waves.push({ mesh, age: 0, size });
   };
-  // Sparks off a blow: thin slivers that shoot away from it, slow down and fall. They face the camera, which never turns.
-  const sliver = new THREE.BufferGeometry(); sliver.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.5, 0, 0.5, 0.18, 0, 0, -0.5, 0, -0.5, 0.18, 0], 3)); sliver.setIndex([0, 3, 1, 3, 2, 1]);
-  const sparks: Spark[] = [], MOST = 220, slivers = new THREE.InstancedMesh(sliver, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true }), MOST);
-  slivers.renderOrder = 5; slivers.frustumCulled = false; slivers.count = 0; group.add(slivers);
-  const facing = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ')), right = new THREE.Vector3(1, 0, 0).applyQuaternion(facing), up = new THREE.Vector3(0, 1, 0).applyQuaternion(facing);
-  const HOT = [golds[3], golds[2], golds[1], corals[2]].map(c => new THREE.Color(c)), PALE = [0xffffff, stones[4], stones[3], stones[3]].map(c => new THREE.Color(c)), LINE = new THREE.Color(0x1c2340);
-  /** Most of them fly off to the side that the blow came from, `way`. */
-  const sparkle = (x: number, y: number, z: number, way: number, count: number, size: number, colors: readonly THREE.Color[]) => {
-    const to = new THREE.Vector3(Math.sin(way), 0, Math.cos(way)), side = Math.atan2(to.dot(right), to.dot(up) + 0.35);
-    for (let i = 0; i < count && sparks.length < MOST / 2; i++) {
-      const spread = i % 4 === 0 ? 3.14 : 1.15, a = side + (Math.random() * 2 - 1) * spread, fast = (4 + Math.random() * 11) * size, off = (0.12 + Math.random() * 0.4) * size;
-      sparks.push({ at: new THREE.Vector3(x, y, z).addScaledVector(right, Math.sin(a) * off).addScaledVector(up, Math.cos(a) * off), a, fast, falls: 0, age: 0, life: 0.18 + Math.random() * 0.3, wide: (0.035 + Math.random() * 0.05) * size, colors });
-    }
-    // A few short rays that stay where they are, for the flash itself.
-    for (let i = 0, turn = Math.random() * 6; i < 5 && sparks.length < MOST / 2; i++) sparks.push({ at: new THREE.Vector3(x, y, z), a: turn + i * 1.257 + Math.random() * 0.5, fast: 0, falls: 0, age: 0, life: 0.07 + Math.random() * 0.05, wide: (0.06 + Math.random() * 0.04) * size, colors });
-  };
+  const slivers = new BlowSparks();
+  group.add(slivers.mesh);
   /** Which way the last blow pushed it, and how far. It only looks so: by the rules it stands its ground. */
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let shove = { x: 0, z: 0, size: 0 };
@@ -111,13 +96,13 @@ function live(game: Game): Scene {
     const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
-    if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) sparkle(x, 1.05, z, way, 7, 0.6, PALE); return; }
+    if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) slivers.throw(x, 1.05, z, way, 7, 0.6, PALE); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
     toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 1 : 0.25); shove = { x: -Math.sin(way), z: -Math.cos(way), size: heavy ? 0.5 : 0.32 };
     burst('ember', x, 1.1, z, heavy ? 12 : 6, 3.6, 1.1); burst('dust', x, 0.8, z, heavy ? 10 : 5, 3, 1.1);
     const mine = m.by === game.you;
     // A fireball brings its own sparks.
-    if (!m.far) sparkle(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT);
+    if (!m.far) slivers.throw(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT);
   };
   /** What it mumbles in its shell, written in the air above it. */
   const words = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
@@ -286,23 +271,7 @@ function live(game: Game): Scene {
       if (loose.dust.length || dust) place(dust ??= new Batch(dustShape(), false), loose.dust);
       if (loose.shard.length || shards) place(shards ??= new Batch(shard()), loose.shard);
 
-      // Behind each spark a dark one that is a little bigger, as its ink line. All the dark ones come first.
-      const flying = new THREE.Matrix4(), turn = new THREE.Quaternion(), middle = new THREE.Vector3(), way = new THREE.Vector3(), stretch = new THREE.Vector3(), color = new THREE.Color();
-      for (let i = sparks.length - 1; i >= 0; i--) {
-        const s = sparks[i]!; s.age += seconds;
-        if (s.age > s.life) { sparks.splice(i, 1); continue; }
-        s.fast *= Math.exp(-seconds * 5); s.falls += seconds * 9;
-        s.at.addScaledVector(right, Math.sin(s.a) * s.fast * seconds).addScaledVector(up, (Math.cos(s.a) * s.fast - s.falls) * seconds);
-      }
-      sparks.forEach((s, i) => {
-        const t = s.age / s.life, ray = s.fast === 0, x = Math.sin(s.a) * s.fast, y = Math.cos(s.a) * s.fast - (ray ? 0 : s.falls), a = ray ? s.a : Math.atan2(x, y);
-        const long = ray ? s.wide * 6 * (0.6 + 0.4 * t) : 0.1 + Math.hypot(x, y) * 0.06, wide = s.wide * (1 - t * t);
-        turn.copy(facing).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -a)); way.copy(right).multiplyScalar(Math.sin(a)).addScaledVector(up, Math.cos(a));
-        middle.copy(s.at).addScaledVector(way, ray ? long * 0.7 : 0);
-        slivers.setMatrixAt(i, flying.compose(middle, turn, stretch.set(wide + 0.035 * (1 - t), long + 0.06, 1))); slivers.setColorAt(i, LINE);
-        slivers.setMatrixAt(i + sparks.length, flying.compose(middle, turn, stretch.set(wide, long, 1))); slivers.setColorAt(i + sparks.length, color.copy(s.colors[ray ? 0 : Math.min(3, Math.floor(t * 4))]!));
-      });
-      slivers.count = sparks.length * 2; slivers.instanceMatrix.needsUpdate = true; if (slivers.instanceColor) slivers.instanceColor.needsUpdate = true;
+      slivers.frame(seconds);
 
       for (let i = waves.length - 1; i >= 0; i--) {
         const w = waves[i]!, t = (w.age += seconds) / 0.28, paint = w.mesh.material as THREE.MeshBasicMaterial;

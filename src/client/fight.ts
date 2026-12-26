@@ -56,6 +56,8 @@ export type Happening =
   | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
   | { t: 'grumble' | 'roar'; x: number; z: number }
+  /** Something that one of the later bosses does, by the name of its sound. */
+  | { t: 'boss'; sound: string; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number }
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot'); kind: ImpKind; x: number; z: number };
 

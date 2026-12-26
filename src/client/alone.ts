@@ -2,6 +2,8 @@
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
+import { isBossKind, bossOf } from '../rules/features/bosses';
+import { ARENA, inTheWay, keepTrying, tryBoss, withArenaFree } from '../rules/features/bosses-try';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { bringHog } from '../rules/features/hogs';
@@ -17,6 +19,7 @@ import { Helpers } from './helpers';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
+const BOSSES = __TRY__.includes('show=bosses');
 type Notes = SavedAdventure['notes'];
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
@@ -39,7 +42,9 @@ export class Alone {
   /** A new world, also in place of the one before. */
   private begin(at?: { x: number; z: number }) {
     const { name, tell } = this;
-    this.world = new World(LANDS[WORLDS[name]]());
+    const map = LANDS[WORLDS[name]]();
+    this.world = new World(BOSSES ? withArenaFree(map) : map);
+    if (BOSSES) { for (const id of inTheWay(this.world.land)) this.world.land.felled.add(id); at ??= { x: ARENA.x + 5, z: ARENA.z + 5 }; }
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
@@ -51,7 +56,7 @@ export class Alone {
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     const { id, look, x, z, facing } = this.you;
-    tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [], cleared: structuredClone([...this.world.land.cleared.values()]) },
+    tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
     this.adventure?.joined(this.you);
@@ -71,6 +76,7 @@ export class Alone {
     }
     if (this.adventure && __TRY__.includes('show=hints')) tryHints(this.adventure, this.you, 'grove');
     if (this.adventure && __TRY__.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
+    if (BOSSES) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
     if (__TRY__.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
   }
 
@@ -79,6 +85,7 @@ export class Alone {
     const now = performance.now(), moved = this.world.step(now - this.last);
     this.last = now;
     this.adventure?.step();
+    if (BOSSES && this.adventure) keepTrying(this.adventure);
     if (moved.length) this.tell({ t: 'tick', tick: this.world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing]), ack: this.you.ack });
   }
 
@@ -89,6 +96,8 @@ export class Alone {
     const called = !toadOf(this.adventure)?.home;
     // At home it comes back by itself.
     if (endToad(this.adventure) && called) wakeToad(this.adventure, this.you);
+    const boss = bossOf(this.adventure);
+    if (BOSSES && boss) tryBoss(this.adventure, this.you, boss.kind);
   }
 
   send(m: ClientMessage): boolean {
@@ -105,6 +114,7 @@ export class Alone {
         if (m.t === 'ask' && asksReset(m.feature, m.ask)) { keepLook(null); this.begin(); this.tell({ t: 'say', text: WAS_RESET }); }
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.helpers === 'number') this.bring(m.ask.helpers);
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
+        else if (BOSSES && m.t === 'ask' && m.feature === 'testing' && isBossKind(m.ask.boss)) { if (this.adventure) tryBoss(this.adventure, you, m.ask.boss); }
         else if (__TRY__.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);
