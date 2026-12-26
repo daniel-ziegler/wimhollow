@@ -1,13 +1,23 @@
 // The cairn puzzle: carved stones lie in the wrong piles, and you rebuild each mark's cairn, biggest stone at the bottom.
 // Any stone may rest on any bigger one. A stone on the very next size of its own mark locks to it, and they lift as one.
 // A cairn is finished once it stands on a slab of its own, with nothing under it.
+// Two twists, for steps that name them. A small slab takes stones up to SMALL and nothing bigger. And a crow looks for seeds wherever stones were
+// just lifted: it sits on that slab until the next move, and meanwhile nothing leaves that slab or lands on it.
 // A stone is a number: mark * 10 + size, where size 1 is the smallest.
 
 /** A move: from this slab, so many stones off the top, to that slab. */
 export type Move = readonly [from: number, count: number, to: number];
 /** spots: the slabs, each from the bottom up. gone: the marks of finished cairns. */
-export interface Stones { spots: number[][]; gone: number[] }
-export interface Step { marks: number; sizes: number; spots: readonly (readonly number[])[] }
+export interface Stones { spots: number[][]; gone: number[]; /** The small slabs, if any. */ small?: readonly number[]; /** The slab where the crow sits, if it plays along. */ crow?: number }
+export interface Step {
+  marks: number; sizes: number; spots: readonly (readonly number[])[];
+  /** Which slabs are small, and where the crow sits at first. */
+  small?: readonly number[]; crow?: number;
+  /** The stones show by themselves how it goes, as in the first two steps. */
+  warmup?: boolean;
+}
+/** The biggest stone that fits on a small slab. */
+export const SMALL = 2;
 
 /** Two small ones that show how it goes, and then the real one. tests/cairns.test.ts checks that each can be won, and in how many moves. */
 export const STEPS: readonly Step[] = [
@@ -20,7 +30,7 @@ export const DEAL = 1;
 
 export const markOf = (stone: number) => Math.floor(stone / 10);
 export const sizeOf = (stone: number) => stone % 10;
-export const fresh = (step: Step): Stones => ({ spots: step.spots.map(s => [...s]), gone: [] });
+export const fresh = (step: Step): Stones => ({ spots: step.spots.map(s => [...s]), gone: [], ...(step.small && { small: step.small }), ...(step.crow !== undefined && { crow: step.crow }) });
 
 /** Whether two stones, one on the other, lock together. */
 export const locks = (upper: number, lower: number | undefined) => lower !== undefined && markOf(upper) === markOf(lower) && sizeOf(lower) - sizeOf(upper) === 1;
@@ -30,16 +40,17 @@ export function liftable(pile: readonly number[]): number {
   while (n > 0 && n < pile.length && locks(pile[pile.length - n]!, pile[pile.length - n - 1])) n++;
   return n;
 }
-export function allowed({ spots }: Stones, [from, count, to]: Move): boolean {
+export function allowed({ spots, small, crow }: Stones, [from, count, to]: Move): boolean {
   const source = spots[from], target = spots[to];
-  if (!source || !target || from === to || !(count >= 1) || count > liftable(source)) return false;
-  return !target.length || sizeOf(source[source.length - count]!) < sizeOf(target.at(-1)!);
+  if (!source || !target || from === to || from === crow || to === crow || !(count >= 1) || count > liftable(source)) return false;
+  const size = sizeOf(source[source.length - count]!);
+  return target.length ? size < sizeOf(target.at(-1)!) : size <= SMALL || !small?.includes(to);
 }
 /** The stones once they have landed, before a finished cairn goes to its place. For drawing. */
-export function landed({ spots, gone }: Stones, [from, count, to]: Move): Stones {
-  const next = spots.map(s => [...s]);
+export function landed(stones: Stones, [from, count, to]: Move): Stones {
+  const next = stones.spots.map(s => [...s]);
   next[to]!.push(...next[from]!.splice(-count));
-  return { spots: next, gone: [...gone] };
+  return { ...stones, spots: next, gone: [...stones.gone], ...(stones.crow !== undefined && { crow: from }) };
 }
 /** Whether a pile ends in a whole cairn that still stands on other stones, so it isn't finished. */
 export const perched = (step: Step, pile: readonly number[]) => pile.length > step.sizes && liftable(pile) === step.sizes;
@@ -81,13 +92,14 @@ export function readMoves(step: Step, text: unknown): Move[] {
 export const after = (step: Step, moves: readonly Move[]) => moves.reduce((stones, by) => move(step, stones, by), fresh(step));
 
 // ---- looking ahead ----
-/** Every useful move. Moving a whole pile to an empty slab changes nothing, so it is left out. */
+/** Every useful move. Moving a whole pile to an empty slab of the same kind changes nothing, so it is left out. With a crow it does: the crow moves. */
 export function movesFrom(stones: Stones): Move[] {
-  const { spots } = stones, empty = spots.findIndex(s => !s.length), list: Move[] = [];
+  const { spots, small, crow } = stones, isSmall = (slab: number) => small?.includes(slab) === true, list: Move[] = [];
+  const empties = [false, true].map(kind => spots.findIndex((s, i) => !s.length && i !== crow && isSmall(i) === kind));
   spots.forEach((pile, from) => {
     for (let count = 1; count <= liftable(pile); count++) spots.forEach((target, to) => {
       const by: Move = [from, count, to];
-      if ((target.length || (to === empty && count < pile.length)) && allowed(stones, by)) list.push(by);
+      if ((target.length || (empties.includes(to) && (count < pile.length || crow !== undefined || isSmall(from) !== isSmall(to)))) && allowed(stones, by)) list.push(by);
     });
   });
   return list;
@@ -95,8 +107,8 @@ export function movesFrom(stones: Stones): Move[] {
 /** The fewest moves until `done`, by trying everything, or null if there is no way. The biggest step has about 19,000 boards. */
 export function search(step: Step, start: Stones, done: (stones: Stones, by: Move) => boolean): Move[] | null {
   interface Node { stones: Stones; back: Node | null; by: Move | null }
-  // Slabs are all alike, so their order doesn't matter.
-  const key = (s: Stones) => s.spots.map(p => p.join()).sort().join('|');
+  // Slabs of a kind are all alike, so their order doesn't matter.
+  const key = (s: Stones) => s.spots.map((p, i) => (s.small?.includes(i) ? 's' : '') + (i === s.crow ? 'c' : '') + p.join()).sort().join('|');
   const queue: Node[] = [{ stones: start, back: null, by: null }], seen = new Set([key(start)]);
   for (const node of queue) for (const by of movesFrom(node.stones)) {
     const next: Node = { stones: move(step, node.stones, by), back: node, by };

@@ -18,13 +18,13 @@ import type { FeatureView, Scene } from './scene';
 const FACING_YOU = 0.733;
 const HOP_MS = 380, GROW_MS = 450, SPARKLES = 3, SPARKLE_MS = 1700;
 /** How big an item lies in the world. The rest are 1. */
-const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5, golden_acorn: 1.3, rose_truffle: 1.3 };
+const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5, golden_acorn: 1.3, rose_truffle: 1.3, reed: 1.15, amber: 1.15, moon_moss: 1.1 };
 /** How they lie: leaning back, so that you see them from the front and not from above, and rolled to one side. */
 const LIES: { readonly [I in ItemId]?: readonly [back: number, roll: number] } = { gem_seed: [-0.25, 0], glow_gem: [-0.25, 0], thistle_tuft: [-0.3, 0], glowcap: [-0.22, 0], golden_acorn: [-0.35, 0], rose_truffle: [-0.35, 0], chest_key: [-0.35, -0.45], ...Object.fromEntries(Object.keys(GEAR_ITEMS).map(item => [item, [-0.35, 0]])) };
 /** Branches lie flat on the ground, so that they can point any way and still look right. The shape stands around a middle at this height. */
 const FLAT = -1.3, MIDDLE = 0.21, THICK = 0.09;
 /** These sparkle although nothing about them shines. */
-const SPARKLING: readonly ItemId[] = ['gem_seed', 'golden_acorn', 'rose_truffle'];
+const SPARKLING: readonly ItemId[] = ['gem_seed', 'reed', 'amber', 'golden_acorn', 'rose_truffle'];
 const place = (x: number, y: number, z: number, turn: number, size: number, [back, roll]: readonly [number, number] = [0, 0]) =>
   new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(back, turn, roll, 'YXZ')).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z);
 const turnOf = (item: ItemId, id: number) => (LIES[item] ? FACING_YOU + Math.sin(id * 2.4) * 0.28 : id * 2.4);

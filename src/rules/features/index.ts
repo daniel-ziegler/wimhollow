@@ -34,12 +34,13 @@ import { plants } from './plants';
 import { puzzle } from './puzzle';
 import { ruin } from './ruin';
 import { storage } from './storage';
+import { teaching } from './teaching';
 import { testing } from './testing';
 import { toad } from './toad';
 import { waves } from './waves';
 import { wim } from './wim';
 
 export type { Feature } from './feature';
-export const FEATURES = { puzzle, cairns, crow, ruin, chest, gear, gathering, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, bag, toad, bosses, fireball, ending, bellstilt, goals, map, look, outfits, wim, patchwork, build, abilities, elements, guard, healing, levels, testing } as const satisfies Record<string, Feature>;
+export const FEATURES = { puzzle, cairns, crow, ruin, chest, gear, gathering, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, bag, toad, bosses, fireball, ending, bellstilt, goals, map, look, outfits, wim, teaching, patchwork, build, abilities, elements, guard, healing, levels, testing } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);

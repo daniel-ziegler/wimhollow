@@ -1,8 +1,10 @@
 // The cairn puzzle: slabs with piles of carved stones, and behind them a slate for each cairn that shows what to build.
 import * as THREE from 'three';
-import { beside, CAIRNS, slabAcross } from '../../../rules/features/cairns';
-import { allowed, locks, markOf, sizeOf, STEPS } from '../../../rules/features/cairn-stones';
-import { stacking } from '../../stacking';
+import { beside, CAIRNS, cairnsIn, slabAcross } from '../../../rules/features/cairns';
+import { allowed, locks, markOf, sizeOf } from '../../../rules/features/cairn-stones';
+import { CAIRN_PLACE_IDS, type CairnPlace } from '../../../rules/features/puzzle-places';
+import type { Thing } from '../../../rules/things';
+import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -18,6 +20,7 @@ const MARKS = [
   { rock: [0xb2935a, 0xcdac64, 0xdec380], dull: 0x5f3943, lit: 0xfffbe0 }, // sandstone
   { rock: [0x5d8289, 0x749c9d, 0x91b5af], dull: 0x163a49, lit: 0xf2fff8 }, // slate
   { rock: [0xaa6274, 0xc57683, 0xd9969b], dull: 0x5a1f38, lit: 0xfff3c0 }, // rose granite
+  { rock: [0x6a5f96, 0x877bb3, 0xa79cc9], dull: 0x2b2358, lit: 0xfff6d8 }, // violet quartzite
 ] as const;
 const LOOKS_LOWER = 0.8391; // a point this much nearer to you looks as if it were lower
 const NEARER = 0.3; // dragged stones are this much nearer to you than the piles, and higher by what that looks lower, so that they don't drop when the drag begins
@@ -72,6 +75,12 @@ const disc = (r: number, x = 0, y = 0) => new THREE.CylinderGeometry(r, r, 0.05,
 function mark(which: number): THREE.BufferGeometry[] {
   if (which === 0) return [disc(0.21), ...Array.from({ length: 8 }, (_, i) => new THREE.BoxGeometry(0.1, 0.17, 0.05).translate(0, 0.38, 0.025).rotateZ(i * Math.PI / 4))];
   if (which === 2) return [disc(0.22, -0.24, -0.16), disc(0.22, 0.24, -0.16), disc(0.22, 0, 0.24)];
+  // A sprout: two leaves on a stem.
+  if (which === 3) return [new THREE.BoxGeometry(0.1, 0.5, 0.05).translate(0, -0.23, 0.025), ...[-1, 1].map(side => {
+    const leaf = new THREE.Shape();
+    leaf.moveTo(0, 0); leaf.quadraticCurveTo(side * 0.08, 0.42, side * 0.5, 0.44); leaf.quadraticCurveTo(side * 0.5, 0.02, 0, 0);
+    return flat(leaf).translate(0, -0.06, 0);
+  })];
   return [-0.2, 0.2].map(y => {
     const top: [number, number][] = [], low: [number, number][] = [];
     for (let i = 0; i <= 20; i++) { const x = i / 20 - 0.5, h = y + Math.sin(i / 20 * Math.PI * 4) * 0.11; top.push([x, h + 0.075]); low.unshift([x, h - 0.075]); }
@@ -136,6 +145,10 @@ const lit = (which: number, size: number, seam: boolean) => {
 const slab = () => join([
   part(new THREE.CylinderGeometry(0.66, 0.7, SLAB, 11), GRAY[3], 0, SLAB / 2), bare(part(new THREE.CylinderGeometry(0.56, 0.56, 0.012, 11), GRAY[4], 0, SLAB + 0.002)),
 ]);
+/** Just wide enough for the two smallest stones, so that a bigger one plainly has no room. */
+const smallSlab = () => join([
+  part(new THREE.CylinderGeometry(0.42, 0.45, SLAB, 9), GRAY[3], 0, SLAB / 2), bare(part(new THREE.CylinderGeometry(0.34, 0.34, 0.012, 9), GRAY[4], 0, SLAB + 0.002)),
+]);
 /** A standing slate with the finished cairn drawn on it. */
 function slate(which: number, sizes: number) {
   const parts = [part(put(new THREE.CylinderGeometry(0.62, 0.7, 0.14, 9), [0, 0, 0.35], [0, 0, 0], [1, 0.8, 0.72]), GRAY[2], 0, 0.05)], tall = 0.42 + sizes * 0.3;
@@ -159,7 +172,10 @@ function place(p: THREE.Vector3, size: number, tall = 1, wide = 1, lean = 0) {
   return new THREE.Matrix4().compose(p, turn, new THREE.Vector3(size * wide, size * tall, size * wide));
 }
 
-function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: number; z: number }> } }): Scene {
+type Things = { land: { things: ReadonlyMap<number, Thing> } };
+/** The cairns of one place. */
+function pilesAt(game: Things, placeId: CairnPlace): Scene {
+  const stacking = STACKINGS[placeId], STEPS = stacking.steps;
   const group = new THREE.Group(), add = (b: Batch) => { group.add(b.group); return b; };
   const shapes = new Map<string, Batch>(), batch = (key: string, make: () => Batch) => { let b = shapes.get(key); if (!b) shapes.set(key, b = add(make())); return b; };
   // Where the lifted stones may land: pale, or gold where they would lock or finish a cairn.
@@ -176,13 +192,13 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
   let step = -1, stepAt = 0, solvedAt = 0, wasSolved: boolean | null = null;
 
   /** Where a finished cairn stands, in front of its slate. */
-  const home = (which: number) => { const n = STEPS[step]!.spots.length, middle = (slabAcross(0) + slabAcross(n - 1)) / 2; return { across: middle + (which - (STEPS[step]!.marks - 1) / 2) * 1.75, down: -CAIRNS.back }; };
+  const home = (which: number) => { const n = STEPS[step]!.spots.length, middle = (slabAcross(0) + slabAcross(n - 1)) / 2; return { across: middle + (which - (STEPS[step]!.marks - 1) / 2) * (STEPS[step]!.marks > 3 ? 1.45 : 1.75), down: -CAIRNS.back }; };
 
   return {
     group,
     welcome() { step = -1; wasSolved = null; },
     frame(now) {
-      const thing = [...game.land.things.values()].find(t => t.kind === 'cairns');
+      const thing = cairnsIn(game.land.things.values(), placeId);
       group.visible = thing !== undefined;
       if (!thing) return;
       middle = thing;
@@ -251,7 +267,7 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
       }
 
       calls.count = 0;
-      if (stacking.perched.length) shown.spots.forEach((pile, i) => { if (!pile.length) calls.setMatrixAt(calls.count++, new THREE.Matrix4().setPosition(at(slabAcross(i), SLAB + 0.02, 0))); });
+      if (stacking.perched.length) shown.spots.forEach((pile, i) => { if (!pile.length && i !== shown.crow && !shown.small?.includes(i)) calls.setMatrixAt(calls.count++, new THREE.Matrix4().setPosition(at(slabAcross(i), SLAB + 0.02, 0))); });
       calls.instanceMatrix.needsUpdate = true; calls.material.opacity = 0.65 + Math.sin(now / 260) * 0.3;
 
       for (const key of new Set([...shapes.keys(), ...lists.keys()])) {
@@ -277,11 +293,24 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
   };
 }
 
+/** Those of the other places are only made in a world that has them. */
+function live(game: Things): Scene {
+  const group = new THREE.Group(), made = new Map<CairnPlace, Scene>();
+  return {
+    group,
+    welcome() { for (const scene of made.values()) scene.welcome?.(); },
+    frame(now, elapsed) {
+      for (const place of CAIRN_PLACE_IDS) if (!made.has(place) && cairnsIn(game.land.things.values(), place)) { const scene = pilesAt(game, place); made.set(place, scene); group.add(scene.group); }
+      for (const scene of made.values()) scene.frame?.(now, elapsed);
+    },
+  };
+}
+
 export const cairns = {
   shapes: {
     // Drawn below instead, because the stones move.
     cairns: { look: () => null, draw: () => ({}) },
-    cairn_slab: { draw: () => ({ solid: slab() }) },
+    cairn_slab: { look: s => (s.small === true ? 'small' : ''), draw: look => ({ solid: look === 'small' ? smallSlab() : slab() }) },
   },
   live,
 } satisfies FeatureView;
