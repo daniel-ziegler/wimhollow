@@ -24,6 +24,7 @@ import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
+import { SpeedWatch } from './speed-watch';
 import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
 import { Loading } from './ui/loading';
 import { Waking } from './ui/waking';
@@ -316,6 +317,8 @@ lost.tell = () => {
 };
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
+/** Tells the server how smoothly the shared worlds run here. */
+const watch = alone || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
 let last = performance.now();
 /** What fills the whole window while it is open. */
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
@@ -355,4 +358,5 @@ view.renderer.setAnimationLoop(() => {
   meter.end();
   speed.frame(now);
   recorder.frame(now, elapsed, online);
+  watch?.frame(elapsed, performance.now() - now, online && loaded && !lost.shown && !view.covered && !colors?.isOpen);
 });
