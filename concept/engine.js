@@ -20,8 +20,14 @@ export const blend = (a, b, t) => { a = lin(a); b = lin(b); return a.map((v, i) 
 export const ramp = (list, t, steps = true) => { t = clamp(t, 0, .9999) * (list.length - 1); const i = Math.floor(t); let f = t - i; if (steps) f = ss(.3, .7, f); return blend(list[i], list[i + 1], f); };
 export const MODE = { solid: 0, rock: 1, bark: 2, leaf: 3, glow: 4, strata: 6, cloud: 7, soft: 8 };
 
+/** Numbers one after another, without the weight of a plain list. */
+class Row {
+  constructor(Kind) { this.Kind = Kind; this.a = new Kind(1 << 20); this.length = 0; }
+  push(...v) { if (this.length + v.length > this.a.length) { const b = new this.Kind(this.a.length * 2); b.set(this.a); this.a = b; } for (let i = 0; i < v.length; i++) this.a[this.length++] = v[i]; }
+  done() { return this.a.subarray(0, this.length); }
+}
 class Buf {
-  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.u = []; this.i = []; this.count = 0; }
+  constructor() { this.p = new Row(Float32Array); this.n = new Row(Float32Array); this.c = new Row(Float32Array); this.a = new Row(Float32Array); this.u = new Row(Float32Array); this.i = new Row(Uint32Array); this.count = 0; }
   vert(x, y, z, nx, ny, nz, c, id, line, mode, extra, u = 0, v = 0) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(c[0], c[1], c[2]); this.a.push(id, line, mode, extra); this.u.push(u, v); return this.count++; }
 }
 let ids = 1; export const newId = () => ++ids;
@@ -54,14 +60,14 @@ export const tube = (points, rad, color, o = {}) => { const g = tubeG(points, ra
 export const latheG = (prof, n = 40) => { const pts = new THREE.SplineCurve(prof.map(p => new THREE.Vector2(...p))).getPoints(prof.length * 8); return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(Math.max(0, p.x), p.y)), n); };
 
 // ---- shade right under things, painted flat on the ground ----
-const AO = document.createElement('canvas'), AO_N = 2048, AO_S = 64; AO.width = AO.height = AO_N; const ag = AO.getContext('2d'); ag.fillStyle = '#fff'; ag.fillRect(0, 0, AO_N, AO_N);
+const AO = document.createElement('canvas'), AO_S = +(new URLSearchParams(location.search).get('ao') || 64), AO_N = AO_S > 64 ? 4096 : 2048; AO.width = AO.height = AO_N; const ag = AO.getContext('2d'); ag.fillStyle = '#fff'; ag.fillRect(0, 0, AO_N, AO_N);
 export const shade = (x, z, r, k = .5) => { const u = (x / AO_S + .5) * AO_N, q = (z / AO_S + .5) * AO_N, s = r / AO_S * AO_N, g = ag.createRadialGradient(u, q, 0, u, q, s); g.addColorStop(0, `rgba(0,0,0,${k})`); g.addColorStop(.6, `rgba(0,0,0,${k * .65})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ag.fillStyle = g; ag.fillRect(u - s, q - s, s * 2, s * 2); };
 
 // ---- leaves ----
 /** Outlines of leaves, from the stem at 0,0 up to 0,1. */
 const LEAVES = {
   oval: [[.0, 0], [.2, .18], [.3, .42], [.26, .68], [.12, .9], [0, 1]], round: [[0, 0], [.26, .12], [.46, .38], [.44, .68], [.24, .92], [0, 1]], long: [[0, 0], [.09, .2], [.13, .5], [.09, .8], [0, 1]],
-  blade: [[.05, 0], [.055, .3], [.04, .65], [0, 1]], heart: [[0, .1], [.2, -.02], [.42, .12], [.46, .38], [.28, .72], [0, 1]], petal: [[0, 0], [.14, .2], [.34, .6], [.3, .86], [0, 1]], broad: [[0, 0], [.3, .22], [.42, .46], [.3, .74], [0, 1]], needle: [[.03, 0], [.05, .5], [0, 1]], notch: [[0, 0], [.3, .15], [.45, .42], [.3, .5], [.4, .72], [.18, .76], [0, 1]],
+  blade: [[.05, 0], [.055, .3], [.04, .65], [0, 1]], heart: [[0, .1], [.2, -.02], [.42, .12], [.46, .38], [.28, .72], [0, 1]], petal: [[0, 0], [.14, .2], [.34, .6], [.3, .86], [0, 1]], broad: [[0, 0], [.3, .22], [.42, .46], [.3, .74], [0, 1]], needle: [[.03, 0], [.05, .5], [0, 1]], fan: [[0, 0], [.2, .22], [.44, .55], [.5, .8], [.34, .97], [0, .93]], notch: [[0, 0], [.3, .15], [.45, .42], [.3, .5], [.4, .72], [.18, .76], [0, 1]],
 };
 /** One leaf: from p along `dir`, facing `face`. bend droops its tip. halves: how light its two halves are. */
 export function leaf(kind, p, dir, face, long, wide, color, o = {}) {
@@ -146,12 +152,12 @@ void main() { vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFa
   vec2 e = n.xy; c = misty(c, vP.y); o0 = vec4(c, clamp(line, 0., 1.)*(1. - .8*smoothstep(uMist.a, uMistTo, vP.y)) + flag); o1 = vec4(vA.x, vZ, n.x, n.y); if (mode == 3) o1.zw = vec2(0.); }`;
 const GROUND_V = `in vec4 aAux; out vec4 vAux; out vec3 vP, vN; out float vZ; void main() { vAux = aAux; vP = position; vN = normal; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
 const groundF = body => `in vec4 vAux; in vec3 vP, vN; in float vZ; ${OUT} ${body}
-void main() { vec3 n = normalize(vN); vec4 g = ground(vP, n, vAux); if (g.a < -.5) discard; float t = dot(n, uToSun); vec2 j = (vec2(ns(vP.xz*4.), ns(vP.xz*4. + 9.)) - .5)*.22; float sh = sunlit(vP + vec3(j.x, .03, j.y) + n*.08, .22); vec3 c = g.rgb*mix(uShade, uSun, sh); if (g.a < 1.5) c *= mix(vec3(.45, .47, .62), vec3(1.), smoothstep(.35, .95, under(vP.xz))); o0 = vec4(c, 0.); o1 = vec4(g.a > .5 && g.a < 1.5 ? .5 : 0., vZ, 0., 0.); }`;
+void main() { vec3 n = normalize(vN); vec4 g = ground(vP, n, vAux); if (g.a < -.5) discard; float t = dot(n, uToSun); vec2 j = (vec2(ns(vP.xz*4.), ns(vP.xz*4. + 9.)) - .5)*.22; float sh = sunlit(vP + vec3(j.x, .03, j.y) + n*.08, .22); if (g.a > 1.7 && g.a < 1.9) sh = 1.; vec3 c = g.rgb*mix(uShade, uSun, sh); if (g.a < 1.5) c *= mix(vec3(.45, .47, .62), vec3(1.), smoothstep(.35, .95, under(vP.xz))); o0 = vec4(c, 0.); o1 = vec4(g.a > .5 && g.a < 1.5 ? .5 : 0., vZ, 0., 0.); }`;
 /** Blades of grass that take the ground's own color where they grow. */
 const TUFT_V = `in vec4 aAux; in vec4 aRoot; in vec3 aTint; out vec3 vC; out vec3 vP; out float vZ; `;
 const tuftV = body => TUFT_V + body + `void main() { vec3 root = vec3(aRoot.x, position.y - aRoot.z, aRoot.y); vec4 g = ground(root, vec3(0., 1., 0.), aAux); float up = aRoot.w; vC = g.rgb*mix(1., 1.2, up)*mix(vec3(1.), aTint, smoothstep(.1, .7, up)); vC *= mix(mix(vec3(.6, .62, .75), vec3(1.), smoothstep(.35, .95, under(root.xz))), vec3(1.), up*.5); vP = root + vec3(0., .05, 0.); vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; if (g.a < -.5 || g.a > 1.5) gl_Position = vec4(3., 3., 3., 1.); }`;
 const TUFT_F = `in vec3 vC, vP; in float vZ; ${OUT} void main() { float sh = sunlit(vP, .06); o0 = vec4(vC*mix(uShade, uSun, sh), 0.); o1 = vec4(0., vZ, 0., 0.); }`;
-const POST = `precision highp float; uniform sampler2D uColor, uData; uniform vec4 uHaze, uHaze2; uniform vec2 uSize; uniform vec3 uSkyHigh, uSkyLow; uniform float uScale, uWide; out vec4 o;
+export const POST = `precision highp float; uniform sampler2D uColor, uData; uniform vec4 uHaze, uHaze2; uniform vec2 uSize; uniform vec3 uSkyHigh, uSkyLow; uniform float uScale, uWide; out vec4 o;
 vec3 lineOf(vec3 c) { return mix(vec3(.018, .012, .03), c*vec3(.44, .4, .48), .86); }
 vec3 one(ivec2 p) { vec4 c = texelFetch(uColor, p, 0), d = texelFetch(uData, p, 0); vec3 col = d.y == 0. ? mix(uSkyLow, uSkyHigh, float(p.y)/uSize.y) : c.rgb; float best = 0.; vec3 ink = col; float lip = 0.;
   for (int i = 0; i < 12; i++) { float a = float(i)*.5236; vec2 off = vec2(cos(a), sin(a))*uWide*(i%2 == 0 ? 1. : .6); ivec2 q = clamp(p + ivec2(round(off)), ivec2(0), ivec2(uSize) - 1); vec4 e = texelFetch(uData, q, 0), k = texelFetch(uColor, q, 0);
@@ -174,11 +180,11 @@ export async function draw(scene, W, H, scale = 2) {
   const u = { uSunMap: { value: depth.depthTexture }, uAo: { value: ao }, uSunAt: { value: new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse) }, uToSun: { value: SUN }, uSun: { value: V(...(scene.sun ?? [1.16, 1.09, .93])) }, uShade: { value: V(...(scene.shade ?? [.42, .6, .735])) }, uCap: { value: V(...lin(scene.cap ?? '#a3c25a')) }, uCapShade: { value: V(...lin(scene.capShade ?? '#6f9d48')) }, uStrata: { value: strata }, uSunTexel: { value: 1 / SM }, uMist: { value: new THREE.Vector4(...(scene.mist ? lin(scene.mist[0]) : [0, 0, 0]), scene.mist?.[1] ?? -90) }, uMistTo: { value: scene.mist?.[2] ?? -99 } };
   const make = (vs, fs, more = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, side: THREE.DoubleSide, vertexShader: HEAD + 'uniform mat4 viewMatrix, projectionMatrix; in vec3 position, normal; ' + vs, fragmentShader: HEAD + fs, ...more });
   const world = new THREE.Scene(), casters = new THREE.Scene(), b = solids, sg = new THREE.BufferGeometry();
-  sg.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); sg.setAttribute('aA', new THREE.Float32BufferAttribute(b.a, 4)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); sg.setIndex(new THREE.BufferAttribute(Uint32Array.from(b.i), 1));
+  sg.setAttribute('position', new THREE.BufferAttribute(b.p.done(), 3)); sg.setAttribute('normal', new THREE.BufferAttribute(b.n.done(), 3)); sg.setAttribute('color', new THREE.BufferAttribute(b.c.done(), 3)); sg.setAttribute('aA', new THREE.BufferAttribute(b.a.done(), 4)); sg.setAttribute('uv', new THREE.BufferAttribute(b.u.done(), 2)); sg.setIndex(new THREE.BufferAttribute(b.i.done(), 1));
   const flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }), put = (to, g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; to.add(o); return o; };
   put(world, sg, make(SOLID_V, SOLID_F)); put(casters, sg, flat);
   // the ground, as fine as the picture needs
-  const step = scene.step ?? .085, hw = wide / 2 + 1.5, hv = tall / 2 / Math.sin(PITCH) + 2, v0 = middle[1] - hv - (scene.back ?? 0), v1 = middle[1] + hv + (scene.front ?? 0), nu = Math.ceil(hw * 2 / step), nv = Math.ceil((v1 - v0) / step), pos = new Float32Array((nu + 1) * (nv + 1) * 3), nor = new Float32Array(pos.length), ax = new Float32Array((nu + 1) * (nv + 1) * 4), idx = new Uint32Array(nu * nv * 6);
+  const step = scene.step ?? .085, hw = scene.span ? scene.span[0] : wide / 2 + 1.5, hv = tall / 2 / Math.sin(PITCH) + 2, v0 = scene.span ? scene.span[1] : middle[1] - hv - (scene.back ?? 0), v1 = scene.span ? scene.span[2] : middle[1] + hv + (scene.front ?? 0), nu = Math.ceil(hw * 2 / step), nv = Math.ceil((v1 - v0) / step), pos = new Float32Array((nu + 1) * (nv + 1) * 3), nor = new Float32Array(pos.length), ax = new Float32Array((nu + 1) * (nv + 1) * 4), idx = new Uint32Array(nu * nv * 6);
   for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k++) { const [x, z] = at(middle[0] - hw + i * step, v0 + j * step), y = height(x, z), e = .06, nx = height(x - e, z) - height(x + e, z), nz = height(x, z - e) - height(x, z + e), l = Math.hypot(nx, 2 * e, nz); pos.set([x, y, z], k * 3); nor.set([nx / l, 2 * e / l, nz / l], k * 3); ax.set(aux(x, z), k * 4); }
   for (let j = 0, k = 0; j < nv; j++) for (let i = 0; i < nu; i++, k += 6) { const a = j * (nu + 1) + i, d = a + nu + 1; idx.set([a, d, a + 1, a + 1, d, d + 1], k); }
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); gg.setAttribute('aAux', new THREE.BufferAttribute(ax, 4)); gg.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -189,6 +195,7 @@ export async function draw(scene, W, H, scale = 2) {
       for (let q = 0; q < blades; q++) { const o = rr(-.16, .16), l = o * 1.1 + rr(-.12, .12), hh = s * rr(.6, 1), wd = bw * rr(.7, 1.2), bx = x + RX * o, bz = z + RZ * o, tip = V(bx, y, bz).addScaledVector(UPS, hh).addScaledVector(RIGHT, l * hh * 2.2), md = V(bx, y, bz).addScaledVector(UPS, hh * .55).addScaledVector(RIGHT, l * hh * .75), P = [V(bx - RX * wd, y - .02, bz - RZ * wd), V(bx + RX * wd, y - .02, bz + RZ * wd), md.clone().addScaledVector(RIGHT, wd * .75), md.clone().addScaledVector(RIGHT, -wd * .75), tip];
         for (const [f, h] of [[0, 0], [1, 0], [2, .55], [0, 0], [2, .55], [3, .55], [3, .55], [2, .55], [4, 1]]) { TP.push(P[f].x, P[f].y, P[f].z); TA.push(...a4); TR.push(x, z, P[f].y - y, h); TT.push(...tn); n++; } } }
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(TP, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(TP.length), 3)); tg.setAttribute('aAux', new THREE.Float32BufferAttribute(TA, 4)); tg.setAttribute('aRoot', new THREE.Float32BufferAttribute(TR, 4)); tg.setAttribute('aTint', new THREE.Float32BufferAttribute(TT, 3)); if (n) put(world, tg, make(tuftV(scene.ground), TUFT_F)); }
+  if (scene.bake) return scene.bake({ renderer, world, casters, cam, sunCam, depth, u, POST, H, W, scale, tall, make });
   renderer.setRenderTarget(depth); renderer.clear(); renderer.render(casters, sunCam);
   const buf = new THREE.WebGLRenderTarget(W * scale, H * scale, { count: 2, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); buf.textures[0].type = THREE.HalfFloatType;
   renderer.setRenderTarget(buf); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(world, cam); renderer.setRenderTarget(null);

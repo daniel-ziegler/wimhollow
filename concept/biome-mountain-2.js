@@ -1,6 +1,6 @@
 // The Windhorn Heights, second version: cliffs in one piece instead of rows of stones, worn steps, ice that ran, and firs grown branch by branch.
 import { add, at, ball, blend, clamp, crown, G, glow, latheG, leaf, lin, mat, MODE, mul, newId, ns, P3, pick, r01, ramp, RIGHT, rock, rr, seed, shade, ss, SUN, T, TOCAM, tube, tubeG, un, UPS, V } from './engine.js';
-import { blades, boards, flower, rosette, scatter } from './things.js';
+import { blades, boards, flower, poppies, rosette, scatter } from './things.js';
 import { person } from './person.js';
 import { cliff, fir as grow, iceWall, rubble, slab, snowOn } from './crag.js';
 export function make() {
@@ -61,6 +61,8 @@ export function make() {
   for (const [u, v, s] of [[-6.2, 1.6, .55], [2.9, 5.0, .5], [-2.2, 3.9, .3], [7.9, 3.4, .6], [-10.0, 6.4, .5], [1.6, .6, .4], [-4.6, .4, .65], [.2, -5.4, .5], [9.9, 11.6, .45], [6.3, .3, .3]]) rock(on(u, v), [s, s * .85, s * .85], pick([SLATE, SLATE2]), { cap: .1, crack: 0 });
   // ---- the rope bridge ----
   { const a = on(4.1, 4.9), b = on(6.8, 9.75); a.y = .12; b.y = .12; const way = [a, V().lerpVectors(a, b, .25).add(V(0, -.36, 0)), V().lerpVectors(a, b, .5).add(V(0, -.5, 0)), V().lerpVectors(a, b, .75).add(V(0, -.36, 0)), b], c = boards(way, 1.05, ['#a3795f', '#8d6650', '#b78d6c'], { each: .33 }), d = b.clone().sub(a).setY(0).normalize(), s = V(-d.z, 0, d.x); for (const k of [-1, 1]) { const line = [0, .2, .4, .6, .8, 1].map(t => c.getPointAt(t).addScaledVector(s, k * .56).add(V(0, .82 - .22 * Math.sin(t * 3.14), 0))); tube(line, .032, '#e0c48e', { n: 30, m: 6, line: .7 }); for (let i = 1; i < 10; i++) { const q = c.getPointAt(i / 10).addScaledVector(s, k * .52), r = new T.CatmullRomCurve3(line).getPointAt(i / 10); tube([q, r], .018, '#e0c48e', { n: 1, m: 5, line: .5 }); } for (const e of [a, b]) { const q = e.clone().addScaledVector(s, k * .58); tube([q.clone().add(V(0, -.4, 0)), q.clone().add(V(0, 1.02, 0))], .1, '#7d5648', { n: 2, m: 10 }); ball(q.clone().add(V(0, 1.03, 0)), .13, '#c4524a', { d: 12 }); } } }
+  const open = (u, v) => brink(u, v) > .6 && !(v < E1(u) + 1.5 && v > E1(u) - 1.3);
+  for (const [u, v, a, b, n] of [[-3.4, 3.2, 1.5, .8, 17], [-5.6, 7.4, 1.9, .8, 20], [6.4, 1.9, 1.2, .6, 12], [-8.6, 1.9, .9, .5, 8], [2.4, 6.0, .9, .7, 9], [-2.6, -3.9, .8, .45, 7], [9.6, 11.5, 1.0, .6, 9], [10.6, 4.1, .9, .5, 8], [-.9, 5.6, .8, .5, 6]]) poppies(on, u, v, a, b, n, open);
   person(.75, 2.2, on(.75, 2.2).y, .15);
   return { tall: 17.5, middle: [0, -1.0], mist: ['#dbe6f4', -1.6, -7], height, sun: [1.12, 1.07, .97], shade: [.50, .60, .84], step: .06, landCasts: false, cap: '#f7fafd', capShade: '#bccbe8', front: 6, back: 4, sky: ['#c9d9ec', '#dfe9f5'],
     aux: (x, z) => { const [u, v] = un(x, z); const lvl = v < E2(u) ? 2 : v < E1(u) ? 1 : 0; return [brink(u, v), lvl, v < E1(u) + .5 && v > E2(u) ? ice(u, v) : -1, Math.min(9, Math.hypot((u - .2) * .55, (v - 2.2)))]; },
