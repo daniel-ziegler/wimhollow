@@ -8,7 +8,7 @@ import { openChest } from './chest';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, isShutIn, lengthOf, PLANTED, spotAlong, trailFrom } from './grove';
 import { drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
-import { ALL_GARDENS, gardensOf, placeOfGarden, shrinesAside } from './puzzle-places';
+import { ALL_GARDENS, gardensOf, isBuiltOn, placeOfGarden, shrinesAside } from './puzzle-places';
 import { teach } from './teaching';
 
 /** What everyone hears: someone is drawing, or a finished fence doesn't hold and is about to be pulled back. */
@@ -135,6 +135,7 @@ export const puzzle: Feature = {
     if (adventure.gear) for (const thing of adventure.thingsOf('garden')) if (!ALL_GARDENS.some(g => g.id === thing.state.board)) adventure.remove(thing);
     for (const garden of gardensOf(adventure.gear)) {
       const thing = thingOf(adventure, garden);
+      if (!thing && garden.alone && isBuiltOn(adventure, garden, reachOf(garden) + 1)) continue;
       if (thing?.x !== garden.x || thing.z !== garden.z) lay(adventure, garden, thing);
     }
     if (adventure.recall('puzzle:brambles') !== PLANTED) plant(adventure);

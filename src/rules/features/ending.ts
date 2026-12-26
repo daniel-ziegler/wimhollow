@@ -39,11 +39,13 @@ export function finish(adventure: Adventure, player: Player, again = false) {
 /** Saved for the whole world once anyone has beaten it. */
 const PATH = 'mountain-path';
 function showPath(adventure: Adventure, player?: Player) {
-  const news: PathNews = { t: 'path', open: adventure.recall(PATH) === 'open' };
+  const news: PathNews = { t: 'path', open: isPathOpen(adventure) };
   adventure.news('ending', news, player); adventure.news('map', news, player);
 }
+/** Whether the way to the mountain is there. */
+export const isPathOpen = (adventure: Adventure) => adventure.recall(PATH) === 'open';
 function openPath(adventure: Adventure) {
-  if (!adventure.land.map.mountain || adventure.recall(PATH) === 'open') return;
+  if (!adventure.land.map.mountain || isPathOpen(adventure)) return;
   adventure.remember(PATH, 'open');
   showPath(adventure);
 }

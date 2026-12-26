@@ -7,7 +7,7 @@ import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
 import { after, allowed, DEAL, isWon, movesText, readMoves, withMove, type Move } from './cairn-stones';
 import type { Feature } from './feature';
-import { CAIRN_PLACE_IDS, CAIRN_PLACES, isCairnPlace, stepsAt, type CairnPlace, shrinesAside } from './puzzle-places';
+import { CAIRN_PLACE_IDS, CAIRN_PLACES, isBuiltOn, isCairnPlace, puzzleOfStep, shrinesAside, stepsAt, type CairnPlace } from './puzzle-places';
 import { teach } from './teaching';
 
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
@@ -72,12 +72,13 @@ function openMore(adventure: Adventure) {
     const { at } = CAIRN_PLACES[place], built = cairnsIn(adventure.thingsOf('cairns'), place), deal = dealOf(place);
     if (!at) continue;
     if (!built) {
+      if (isBuiltOn(adventure, at, CAIRNS_REACH)) continue;
       for (const lying of [...adventure.thingsOf('pickup')]) if (Math.hypot(lying.x - at.x, lying.z - at.z) < CAIRNS_REACH) adventure.remove(lying);
       shrinesAside(adventure, at, CAIRNS_REACH + 2);
       build(adventure, place, at);
       continue;
     }
-    if (built.state.deal !== deal) adventure.change(built, built.state.solved ? { deal } : { deal, step: 0, moves: '', hint: '' });
+    if (built.state.deal !== deal) adventure.change(built, { deal, step: 0, moves: '', solved: false, hint: '' });
     if (!built.state.solved) laySlabs(adventure, built, Number(built.state.step), place);
   }
 }
@@ -124,11 +125,13 @@ export const cairns: Feature = {
     if (!isWon(after(now, moves))) adventure.change(thing, { moves: movesText(moves) });
     else if (thing.state.step === steps.length - 1) {
       adventure.change(thing, { moves: movesText(moves), solved: true });
-      if (adventure.gear) teach(adventure, place); else adventure.learn('thorn_sword');
+      if (!adventure.gear) adventure.learn('thorn_sword');
     } else {
       const next = Number(step) + 1;
       adventure.change(thing, { step: next, moves: '' });
       laySlabs(adventure, thing, next, place);
     }
+    const puzzle = adventure.gear && isWon(after(now, moves)) && puzzleOfStep(place, Number(step));
+    if (puzzle) teach(adventure, puzzle);
   },
 };
