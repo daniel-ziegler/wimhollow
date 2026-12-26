@@ -1,13 +1,13 @@
 // The test tools' reset of the whole world, on a save as host-cloudflare.ts opens it.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, it } from 'vitest';
-import { RESET_WORD } from '../src/rules/features/testing';
+import { RESET_WORD, RETURN_WORD, WAS_RESET, WAS_RETURNED } from '../src/rules/features/testing';
 import { LANDS } from '../src/rules/lands';
 import { CLOSE, type ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
-import { startOver } from '../src/server/start-over';
+import { bringBack, startOver } from '../src/server/start-over';
 import { WildSave } from '../src/server/wild-save';
 
 let sqlite: DatabaseSync, now: number, room: Room;
@@ -17,8 +17,9 @@ const db: Database = {
 };
 const open = (testing: boolean): Room => {
   const wild = new WildSave(db, 'forest-4'), save = new Save(db);
-  return new Room(LANDS[wild.land](), save, () => now, wild, { save: new AdventureSave(db), testing, random: () => 0.5, startOver: () => { startOver(db, now); const old = room; room = open(testing); old.end(); } });
+  return new Room(LANDS[wild.land](), save, () => now, wild, { save: new AdventureSave(db), testing, random: () => 0.5, startOver: () => { startOver(db, now); again(testing, WAS_RESET); }, bringBack: () => { const why = bringBack(db, now); if (!why) again(testing, WAS_RETURNED); return why; } });
 };
+const again = (testing: boolean, said: string) => { const old = room; room = open(testing); old.end(said); };
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; room = open(true); });
 
 function join(name: string) {
@@ -31,6 +32,7 @@ function join(name: string) {
   return guest;
 }
 const reset = { t: 'ask', feature: 'testing', ask: { world: RESET_WORD } };
+const back = { t: 'ask', feature: 'testing', ask: { world: RETURN_WORD } };
 const TABLES = ['players', 'objects', 'wild_land', 'wild_felled', 'wild_cleared', 'adventure_things', 'adventure_bags', 'adventure_recipes', 'adventure_notes', 'save_version'];
 const everything = () => Object.fromEntries(TABLES.map(name => [name, db.run(`SELECT * FROM ${name}`)]));
 const copy = (world: number) => Object.fromEntries(TABLES.map(name => [name, db.run('SELECT content FROM old_worlds WHERE world = ? AND name = ? ORDER BY part', world, name).flatMap(row => JSON.parse(String(row.content)))]));
@@ -75,6 +77,40 @@ it('needs the right word, and the test tools', () => {
   ben.say(reset);
   expect(ben.closed).toBe(0);
   expect(db.run("SELECT name FROM sqlite_master WHERE name = 'old_worlds'")).toEqual([]);
+});
+
+it('brings back the world from before the last reset, and swaps again', () => {
+  const ada = join('Ada');
+  ada.say(back); // Nothing was ever reset.
+  expect(ada.closed).toBe(0);
+  ada.say({ t: 'ask', feature: 'testing', ask: { all: true } }); ada.say({ t: 'ask', feature: 'testing', ask: { put: 'workbench' } });
+  const lived = everything();
+  ada.say(reset);
+  const ben = join('Ben');
+  ben.say({ t: 'ask', feature: 'testing', ask: { give: 'branch' } });
+  const between = everything();
+  ben.say(back);
+  expect(ben.closed).toBe(CLOSE.fresh);
+  expect(everything()).toEqual(lived);
+  const again = join('Ada');
+  expect(Object.keys(again.welcome.adventure!.bag).length).toBeGreaterThan(5);
+  expect(again.welcome.adventure!.things.some(t => t.kind === 'workbench')).toBe(true);
+  again.say(back);
+  expect(everything()).toEqual(between);
+  // It takes the test tools, like the reset.
+  room = open(false);
+  join('Ben').say(back);
+  expect(everything().adventure_bags).toEqual(between.adventure_bags);
+});
+
+it('leaves the world alone when the earlier one comes from another version, or bringing it back fails', () => {
+  join('Ada').say(reset);
+  join('Ada').say({ t: 'ask', feature: 'testing', ask: { give: 'branch' } });
+  const before = everything(), broken: Database = { ...db, run: (sql, ...values) => { if (sql.startsWith('INSERT INTO "adventure_things"')) throw new Error('Full'); return db.run(sql, ...values); } };
+  expect(() => bringBack(broken, now)).toThrow('Full');
+  expect(everything()).toEqual(before);
+  db.run('INSERT INTO save_version (version) VALUES (2)');
+  expect(bringBack(db, now)).toMatch('another version');
 });
 
 it('keeps the last 10 worlds, and changes nothing when copying fails', () => {

@@ -2,7 +2,6 @@ import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
-import { WAS_RESET } from '../rules/features/testing';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone } from './alone';
 import { Connection, type Ending } from './connection';
@@ -161,10 +160,10 @@ function connect(name: string) {
   connection = heard(new Connection(world, name, {
     message: receive,
     waiting: () => { online = false; recorder.link('lost'); complaint ||= window.setTimeout(() => { liftPicture(); const text = 'Lost the connection. Trying again…'; hud.notice(text, true); loading.say(text); }, PATIENCE_MS); },
-    ended: why => {
+    ended: (why, said) => {
       online = false; connection = null; colors?.shut(); recorder.link('ended'); calm(); liftPicture();
       // A new page, so that nothing of the old world is left on it.
-      if (why === 'fresh') { sessionStorage.setItem('was-reset', 'yes'); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
+      if (why === 'fresh') { sessionStorage.setItem('was-reset', said); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
       hud.show(false); if (!loaded) loading.rest(); void door?.open(ENDINGS[why]);
     },
   }, () => (game.me ? game.position : null)));
@@ -193,11 +192,11 @@ function receive(message: ServerMessage) {
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
 function meetLook({ choose }: LookNews) { if (choose) { picksFirst = true; if (loaded) pickLook().open(true); } else if (DEV) pickLook(); }
 function calm() { clearTimeout(complaint); complaint = 0; }
-/** What to say to someone whose world was just reset, once. */
+/** What the server said when it put another world in place of the last one, once. */
 function resetNotice() {
-  if (alone || sessionStorage.getItem('was-reset') === null) return '';
-  sessionStorage.removeItem('was-reset');
-  return WAS_RESET;
+  const said = alone ? null : sessionStorage.getItem('was-reset');
+  if (said) sessionStorage.removeItem('was-reset');
+  return said ?? '';
 }
 /** After an update everyone reconnects, still running the old page. Fetch the new one while they play on, then change to it, once. */
 async function reloadIfUpdated() {
