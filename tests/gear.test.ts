@@ -36,7 +36,7 @@ describe('what people wear', () => {
     const ada = join('Ada');
     expect(ada.worn()).toEqual(NOTHING_WORN);
     ada.give('stone', 'thorn_sword', 'leather_boots');
-    expect(ada.worn()).toEqual({ weapon: 'thorn_sword', boots: 'leather_boots', pendant: null });
+    expect(ada.worn()).toEqual({ weapon: 'thorn_sword', boots: 'leather_boots', pendant: null, offhand: null });
     ada.ask({ off: 'weapon' }); ada.give('branch');
     expect(ada.worn()).toEqual({ ...NOTHING_WORN, boots: 'leather_boots' });
     ada.hangUp(); start();

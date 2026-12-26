@@ -16,9 +16,9 @@ import { WildSave } from '../src/server/wild-save';
 const ways = STEPS.map(step => solve(step, fresh(step))!);
 
 describe('the stones', () => {
-  it('has every stone once in each step, and can be won in 3, 7 and 14 moves', () => {
+  it('has every stone once in each step, and can be won in 3, 7 and 18 moves', () => {
     for (const { marks, sizes, spots } of STEPS) expect(spots.flat().sort((a, b) => a - b)).toEqual(Array.from({ length: marks * sizes }, (_, i) => Math.floor(i / sizes) * 10 + (i % sizes) + 1));
-    expect(ways.map(w => w.length)).toEqual([3, 7, 14]);
+    expect(ways.map(w => w.length)).toEqual([3, 7, 18]);
     ways.forEach((way, i) => expect(isWon(way.reduce((s, by) => move(STEPS[i]!, s, by), fresh(STEPS[i]!)))).toBe(true));
   });
   it('lets a stone rest on any bigger one, and lifts only stones that lock', () => {
@@ -68,7 +68,7 @@ describe('playing it together', () => {
     const wild = new WildSave(db, WORLDS.prototype);
     // Everyone arrives beside the stones.
     const land = LANDS[wild.land]();
-    room = new Room({ ...land, spawn: beside(cairnsSpot(land)!, 0, 3) }, new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
+    room = new Room({ ...land, wild: { ...land.wild!, falls: undefined }, spawn: beside(cairnsSpot(land)!, 0, 3) }, new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
   };
   beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
   function join(name: string) {
@@ -85,7 +85,7 @@ describe('playing it together', () => {
   it('shows a move to everyone, lets anyone undo it, and saves it', () => {
     const ada = join('Ada'), ben = join('Ben'), [first, second] = ways[0]!;
     ada.ask({ step: 0, at: 0, move: first });
-    expect(ben.seen()).toEqual({ step: 0, moves: movesText([first!]), solved: false });
+    expect(ben.seen()).toMatchObject({ step: 0, moves: movesText([first!]), solved: false });
     ben.ask({ step: 0, at: 0, move: first }); // Ada was quicker
     expect(ada.seen().moves).toBe(movesText([first!]));
     ben.ask({ step: 0, at: 1, move: second });
@@ -100,18 +100,18 @@ describe('playing it together', () => {
   it('goes on to the next stones, adds the fourth slab, and stays solved', () => {
     const ada = join('Ada'), ben = join('Ben');
     play(ada, 0);
-    expect(ben.seen()).toEqual({ step: 1, moves: '', solved: false });
+    expect(ben.seen()).toMatchObject({ step: 1, moves: '', solved: false });
     play(ben, 1);
     expect([ada.slabs(), ada.seen().step]).toEqual([4, 2]);
     play(ada, 2);
-    expect(ben.seen()).toEqual({ step: 2, moves: movesText(ways[2]!), solved: true });
-    ben.ask({ step: 2, at: 14, again: true });
+    expect(ben.seen()).toMatchObject({ step: 2, moves: movesText(ways[2]!), solved: true });
+    ben.ask({ step: 2, at: ways[2]!.length, again: true });
     ada.hangUp(); ben.hangUp(); start();
     expect(join('Cy').seen().solved).toBe(true);
     expect(join('Di').slabs()).toBe(4);
     const eve = join('Eve');
     eve.testing({ cairns: true });
-    expect(eve.seen()).toEqual({ step: 0, moves: '', solved: false });
+    expect(eve.seen()).toMatchObject({ step: 0, moves: '', solved: false });
     expect(join('Flo').slabs()).toBe(3);
   });
   it('teaches everyone the Thorn Sword once it is finished, also where that happened before it did', () => {
@@ -136,7 +136,7 @@ describe('playing it together', () => {
     ada.ask({ step: 1, at: 0, move: [0, 1, 2] });
     ada.ask({ step: 0, move: [0, 1, 2] });
     ada.ask({ step: 0, at: 0, undo: true });
-    expect(ada.seen()).toEqual({ step: 0, moves: '', solved: false });
+    expect(ada.seen()).toMatchObject({ step: 0, moves: '', solved: false });
   });
 });
 

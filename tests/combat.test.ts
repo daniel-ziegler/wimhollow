@@ -524,7 +524,7 @@ describe('whom an enemy is after, which keeps the sword in hand', () => {
   });
   it('counts a boss fight for everyone near it', () => {
     const fight = fightOf(new Game('valley-1', () => true));
-    fight.boss = { x: 0, z: 0, radius: 1 };
+    fight.boss = { name: 'wartlock', resting: false, x: 0, z: 0, radius: 1 };
     expect([fight.hunted(1, 5, 5), fight.hunted(1, 40, 0)]).toEqual([true, false]);
   });
 });

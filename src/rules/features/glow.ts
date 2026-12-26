@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 
-/** 1.25 is 40% more damage. A new glow begins the time again and never adds up. */
+/** 1.4 is 40% more damage. A new glow begins the time again and never adds up. */
 export const GLOW = { lasts: 4000, stronger: 1.4 } as const;
 const all = new WeakMap<Adventure, Map<string, number>>();
 const until = (adventure: Adventure) => all.get(adventure) ?? all.set(adventure, new Map()).get(adventure)!;
