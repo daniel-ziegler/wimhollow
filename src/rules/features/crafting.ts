@@ -6,6 +6,7 @@ import { isRecipeId, listItems, RECIPES, type Items, type RecipeId } from '../it
 import type { Land } from '../land';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo } from '../things';
+import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { hasPlaced } from './bag';
 import { CAIRNS_REACH } from './cairns';
@@ -35,7 +36,7 @@ export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: numb
   const things = [...land.things.values()], closed = keepOut({ land }), cairns = things.filter(t => t.kind === 'cairns'), all = [...people];
   for (const [dx, dz] of AROUND) {
     const spot = spotFor(land, all, 'workbench', x + dx, z + dz);
-    if (!spot || !land.isFree(spot.x, spot.z, ROOM) || near(spot, land.map.spawn, SPAWN_ROOM)) continue;
+    if (!spot || !land.isFree(spot.x, spot.z, ROOM) || near(spot, arrivalOn(land.map), SPAWN_ROOM)) continue;
     if (closed.some(c => near(c, spot, c.radius + ROOM)) || cairns.some(c => near(c, spot, CAIRNS_REACH))) continue;
     if (things.some(t => thingInfo(t.kind).grid === undefined && near(t, spot, THING_GAP))) continue;
     // Under a treetop nobody would find it again.

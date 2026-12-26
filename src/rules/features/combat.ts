@@ -2,6 +2,7 @@
 import type { Adventure } from '../adventure';
 import { PULL, STEP_MS, WALK_SPEED } from '../config';
 import type { Worn } from '../items';
+import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { Dens } from './dens';
 import type { Feature } from './feature';
@@ -168,9 +169,9 @@ class Fight {
     if (hero.downUntil) {
       hero.blow = null;
       if (now < hero.downUntil) return;
-      const { spawn } = adventure.land.map;
+      const start = arrivalOn(adventure.land.map);
       hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.bites = [];
-      adventure.moveTo(player, spawn.x, spawn.z);
+      adventure.moveTo(player, start.x, start.z);
       adventure.news('combat', { woke: player.id, health: hero.health });
       return;
     }
