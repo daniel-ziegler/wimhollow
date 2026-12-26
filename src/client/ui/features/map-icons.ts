@@ -43,7 +43,7 @@ const ICONS = {
   ruin: icon(TABLET, [TABLET, '#c9bda6'], [dot(0, -4.2, 1.8), '#59b3a4', 0.8], ['M-3.8 0.4H3.8M-3.8 3.2H3.8M-3.8 6H1.2', null, 1.3]),
   waterfall: icon(`${FALL}${FOAM}`, [FALL, '#3e9c9c', 1], ['M-5.6 -7V2H-3.8V-7ZM-1 -8.4V0H0.8V-8.4ZM3.8 -7V2H5.6V-7Z', '#a8e0d4'], [FOAM, '#f2fbf2', 1.2]),
   mountain: icon(PEAKS, [PEAKS, '#7f8bab', 1], [SNOW, '#ffffff', 0.8]),
-  shrine: icon(`${dot(0, 0, 8)}${RING}`, [dot(0, 0, 7), '#a996f7'], [WHIRL, '#efe9ff'], [RING, '#e6d9ba', 1.2]),
+  shrine: icon(`${dot(0, 0, 8)}${RING}`, [dot(0, 0, 7), '#3fc7b4'], [WHIRL, '#e4fff7'], [RING, '#e6d9ba', 1.2]),
 } satisfies Record<string, Icon>;
 export type IconName = keyof typeof ICONS;
 

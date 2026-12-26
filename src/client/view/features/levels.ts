@@ -15,9 +15,9 @@ import type { FeatureView, Scene } from './scene';
 import { card, FACING, LIGHT, PAINT, PIECES, rgb, STUFF } from './wim';
 
 const STONE: Tones = [0x5a547a, 0xa9a0a6, 0xe6d9ba], PALE_STONE: Tones = [0x6b6385, 0xc3b8ae, 0xf0e5c9], MOSS = new THREE.Color(0x7ba35c);
-/** The light's pale and strong color and what glows around it. Lilac, because blue is Wim's. */
-const PALE = 0xefe9ff, LILAC = 0xa996f7, GLOW = 0xcabdff;
-const MARK: Tones = [LILAC, 0xc9bcfb, PALE];
+/** The light's pale and strong color and what glows around it. A cool mint: blue is Wim's, and the green of healing and of grass is much yellower. */
+const PALE = 0xe4fff7, MINT = 0x3fc7b4, GLOW = 0xa2f3e0;
+const MARK: Tones = [MINT, 0x8fe8d6, PALE];
 /** The ring: how many stones, how wide, and how high its middle is. It always faces the camera. */
 const STONES = 12, WIDE = 0.92, HIGH = 1.16, FACES = THREE.MathUtils.degToRad(42);
 const TAU = Math.PI * 2;
@@ -65,7 +65,7 @@ function glows() {
       gl_Position = projectionMatrix*viewMatrix*vec4(instanceMatrix[3].xyz + (uR*vAt.x + uU*vAt.y)*s + uV*.3, 1.); }`,
     // aShow: how strong it is, and how much of it is a small clear middle.
     fragmentShader: /* glsl */`in vec2 vAt; flat in vec2 vShow; uniform float uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard;
-      float a = pow(1. - d, 1.8)*vShow.x, core = smoothstep(.34, .2, d)*vShow.y*vShow.x; vec3 c = mix(vec3(.74, .66, 1.), vec3(.97, .95, 1.), max(core, .35)); a = max(a*mix(.75, 1., uDark), core); o = vec4(c*a, a*mix(1., .6, uDark)); }`,
+      float a = pow(1. - d, 1.8)*vShow.x, core = smoothstep(.34, .2, d)*vShow.y*vShow.x; vec3 c = mix(vec3(.5, .95, .85), vec3(.93, 1., .98), max(core, .35)); a = max(a*mix(.75, 1., uDark), core); o = vec4(c*a, a*mix(1., .6, uDark)); }`,
   }), MOST);
   const show = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2);
   mesh.geometry.setAttribute('aShow', show);
@@ -91,17 +91,22 @@ void main() { vec2 p = vAt; float d = 1., away = .5; for (int i = 0; i < 6; i++)
     vec2 head = home*vec2(sin(turn), cos(turn)); float e = u < 0. ? length(p - head) - .105*big*.78 : u > 1. ? length(vec2(k, (u - 1.)*long1*r)) : (abs(k) - w)*.9;
     e -= .05*climb(vec2(k*16. + f*3.1, in1*3.2), 6., f)*smoothstep(.12, .7, in1); if (e < d) away = mix(away, .12 + .8*in1, .9); d = melt(e, d, .02); }
   show(d, away, climb(p*vec2(11., 6.), 5., 51.), uShow); }`;
+/** Deep, clear teal that fills the ring behind the whirl, so that the mint stands out from grass and snow. */
+const DEEP = /* glsl */`uniform float uShow, uDark; in vec2 vAt; out vec4 o;
+void main() { float r = length(vAt), edge = max(fwidth(r), 1e-4), a = smoothstep(.5 + edge, .5 - edge, r)*uShow*mix(.62, .5, uDark)*mix(.8, 1., smoothstep(.1, .45, r)); o = vec4(mix(vec3(.05, .36, .4), vec3(.03, .2, .29), smoothstep(.1, .5, r))*a, a); }`;
 const ROUND = 6;
+const FLAT = 'out vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }';
 function makeWhirl() {
   const group = new THREE.Group(), uShow = { value: 1 }, uT = { value: 0 }, uK = { value: 0 }, none = { value: Array.from({ length: PIECES }, () => new THREE.Vector4()) };
   const light = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.ShaderMaterial({ ...PAINT, side: THREE.DoubleSide,
-    uniforms: { uT, uShow, uBeat: { value: 0 }, uBend: { value: 0 }, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uA: rgb(PALE), uB: rgb(LILAC), uPos: none, uForm: none, uPieces: { value: 0 } },
-    vertexShader: 'out vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: WHIRL }));
+    uniforms: { uT, uShow, uBeat: { value: 0 }, uBend: { value: 0 }, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uA: rgb(PALE), uB: rgb(MINT), uPos: none, uForm: none, uPieces: { value: 0 } },
+    vertexShader: FLAT, fragmentShader: WHIRL }));
+  const back = new THREE.Mesh(light.geometry, new THREE.ShaderMaterial({ ...PAINT, side: THREE.DoubleSide, uniforms: { uShow, uDark: SKY.uDark }, vertexShader: FLAT, fragmentShader: DEEP }));
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...PAINT, uniforms: { ...FACING, uShape: { value: new THREE.Vector2(1, 1) }, uDark: SKY.uDark, uC: rgb(GLOW), uK }, vertexShader: card('-.1'), fragmentShader: LIGHT }));
-  light.renderOrder = 8; halo.renderOrder = 7; halo.scale.setScalar(1.35);
+  light.renderOrder = 9; back.renderOrder = 8; halo.renderOrder = 7; halo.scale.setScalar(1.35);
   // The halo's card turns to the camera in its shader, so its own bounds are wrong.
-  halo.frustumCulled = false; group.rotation.y = FACES; group.add(light, halo);
-  return { group, set(x: number, y: number, z: number, seconds: number, strong: number, size: number) { group.visible = strong > 0.01; group.position.set(x, y, z); light.scale.setScalar(1.6 * size); uT.value = seconds / ROUND % 1; uShow.value = strong; uK.value = 0.55 * strong; } };
+  halo.frustumCulled = false; group.rotation.y = FACES; group.add(light, back, halo);
+  return { group, set(x: number, y: number, z: number, seconds: number, strong: number, size: number) { group.visible = strong > 0.01; group.position.set(x, y, z); light.scale.setScalar(1.6 * size); back.scale.copy(light.scale); uT.value = seconds / ROUND % 1; uShow.value = strong; uK.value = 0.55 * strong; } };
 }
 
 /** Where the upper stones lie once the light has left them: place and turn. The other seven stay up. */
@@ -151,7 +156,7 @@ function live(game: Game): Scene {
           stones[kind]!.push(at);
           if (stays > 0.02) marks[kind]!.push(at.clone().multiply(new THREE.Matrix4().makeScale(stays, stays, 1)));
         }
-        LAMPLIGHT.violet.forEach((c, i) => { light[i] = c * strong; });
+        LAMPLIGHT.mint.forEach((c, i) => { light[i] = c * strong; });
         if (strong > 0.01 && lit < whirls.length) whirls[lit++]!.set(x, up + HIGH, z, t + id * 2.3 + (age === null ? 0 : 2.5 * smooth(0, TURNS, age)), strong, 1 + (age === null ? 0 : 0.14 * smooth(0, 0.5, age)) - 0.75 * (1 - stays));
         if (used || !ready) continue;
         for (let i = 0; i < DRIFT; i++) {
