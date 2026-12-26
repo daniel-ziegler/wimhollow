@@ -8,7 +8,7 @@ import type { FeatureView, Scene } from './scene';
 /** How long it runs outward, in milliseconds. */
 const RUNS = 340;
 /** A light edge and a deeper color behind it. */
-const COLORS = { none: ['#fff3c4', '#e8b84a'], heals: ['#e4ffc9', '#5fc77a'], fire: ['#ffe28a', '#f0634a'], lightning: ['#ffffff', '#8b7ff0'], life: ['#f1ffb8', '#5fd23a'] } as const;
+const COLORS = { none: ['#fff3c4', '#e8b84a'], heals: ['#e4ffc9', '#5fc77a'], fire: ['#ffe28a', '#f0634a'], lightning: ['#ffffff', '#86c4f8'], life: ['#f1ffb8', '#5fd23a'] } as const;
 interface Sweep { at: number; reach: number; meshes: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] }
 
 function live(game: Game): Scene {

@@ -5,6 +5,7 @@ import { onEgg } from './face';
 import { hoodShape, type HoodId } from './hoods';
 import { COLORS } from './palette';
 import { bare, fine, join, part, put } from './shapes';
+import { between as smooth } from '../../rules/numbers';
 
 export const PARTS = ['left', 'right', 'body', 'tail', 'armL', 'armR', 'head'] as const;
 export type Part = (typeof PARTS)[number];
@@ -34,7 +35,6 @@ export type Outline = readonly (readonly [number, number])[];
 export const ball = (r: number, a = 24, b = 18) => new THREE.SphereGeometry(r, a, b);
 export const lathe = (points: Outline, round = 56) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), round);
 export const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
-export const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How far an outline reaches out at a height. */
 export function along(points: Outline, y: number): number {
   for (let i = 1; i < points.length; i++) { const [r0, y0] = points[i - 1]!, [r1, y1] = points[i]!; if (y <= y1) return y1 === y0 ? r1 : r0 + (r1 - r0) * Math.max(0, (y - y0) / (y1 - y0)); }

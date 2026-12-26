@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import { IMP, windOf } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
 import { ball, even, eye, onEgg, petal, piece, softBrow, spot } from '../face';
-import { dark, inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { dark } from '../ink';
+import { flashOf, litPart } from './lit';
 import { COLORS, INK } from '../palette';
 import { bare, join } from '../shapes';
+import { clamp, out3, smooth } from '../../../rules/numbers';
 
 const { plums, violets, pinks, woods } = COLORS;
 const TUFT = [violets[2], pinks[0], pinks[2], 0xf58fbd, 0xffc4dc];
@@ -65,25 +67,22 @@ function shapes() {
 }
 let made: ReturnType<typeof shapes> | null = null;
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3;
 
 // Marked like people, so that nobody's see-through version shows on top of an imp.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 export class ImpFigure {
   readonly group = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly hair = new THREE.Group();
   /** Drawn over the imp when it is hit, and while it is about to jump. */
-  private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  private readonly flash = flashOf();
   private readonly calm; private readonly angry; private readonly ouch; private readonly feet; private readonly arms;
   private stride = 0;
 
   constructor() {
     const s = made ??= shapes();
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => {
-      const whole = new THREE.Group();
-      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [this.flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+      const whole = litPart(shape, this.flash);
       to.add(whole);
       return whole;
     };

@@ -12,6 +12,7 @@ import { glowOf } from './glow';
 import { HEALED, STAFF } from './healing';
 import type { Imp } from './imps';
 import { GUARD } from './shield';
+import { round } from '../numbers';
 
 /** Distances in tiles, times in milliseconds. */
 export const LIGHTNING = {
@@ -79,7 +80,7 @@ interface World {
 const worlds = new WeakMap<Adventure, World>();
 const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { blows: new Map(), later: [], edges: new Map(), streams: [], growing: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: ElementNews, player?: Player) => { adventure.news('elements', news as unknown as Note, player); };
-const round = (n: number) => Math.round(n * 100) / 100, tenth = (n: number) => Math.round(n * 10) / 10;
+const tenth = (n: number) => Math.round(n * 10) / 10;
 const markOf = (who: Enemy): Mark => ['kind' in who ? who.id : 0, round(who.x), round(who.z)];
 const elementOf = (adventure: Adventure, player: Player) => buildOf(adventure, player).slots.weapon?.element ?? null;
 

@@ -11,6 +11,7 @@ import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
 import { mistAt } from './mist';
+import { far } from '../numbers';
 
 interface Spot { x: number; z: number }
 /** Distances are in tiles, times in milliseconds. */
@@ -62,7 +63,6 @@ export interface Den extends Spot {
   used: boolean;
 }
 
-const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Dens {
   readonly all: Den[] = [];

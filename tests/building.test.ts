@@ -148,7 +148,7 @@ describe('doors', () => {
     const ada = join('Ada', 1), ben = join('Ben', 0, false);
     // A door right across the way, two tiles off, along x or z.
     const land = new Land(LANDS[WORLDS.prototype]()), { x: mx, z: mz } = ada.me, ways = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
-    const [dx, dz] = ways.find(([x, z]) => planFor(land, [], 'door', mx + x * 2.05, mz + z * 2.05) && [0.5, 1, 1.5, 2, 2.5].every(f => land.isFree(mx + x * f, mz + z * f)))!, to = { dx, dz };
+    const [dx, dz] = ways.find(([x, z]) => planFor(land, [], 'door', mx + x * 2.05, mz + z * 2.05)?.turn === Math.abs(x) && [0.5, 1, 1.5, 2, 2.5].every(f => land.isFree(mx + x * f, mz + z * f)))!, to = { dx, dz };
     ada.ask({ build: 'door', x: mx + dx * 2.05, z: mz + dz * 2.05 });
     const door = (): Thing => ben.last('thing')!.thing, { id } = door(), use = () => ada.say({ t: 'use', id });
     const at = () => { const m = ada.heard.findLast(m => m.t === 'tick' && m.moved.some(p => p[0] === ada.me.id)) as Extract<ServerMessage, { t: 'tick' }>; const [, x, z] = m.moved.find(p => p[0] === ada.me.id)!; return { x, z }; };

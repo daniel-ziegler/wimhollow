@@ -7,6 +7,7 @@ import { bare, fine, join, part } from '../shapes';
 import { SKY } from '../sky';
 import { NUMBERS, PLANTS, SIZES, type Bed, type Solid } from './plants';
 import type { PlantKind } from './style';
+import { smooth as ease } from '../../../rules/numbers';
 
 /** Each has two colors: its body and ears, and the tip of its tail and the inside of its ears. */
 const COLORS: readonly (readonly [body: number, tip: number])[] = [
@@ -92,7 +93,6 @@ function roundOf(flowers: readonly Stop[], solids: readonly Solid[], own: number
   return round;
 }
 
-const ease = (t: number) => t * t * (3 - 2 * t);
 const PLACE = new THREE.Matrix4(), PART = new THREE.Matrix4(), TURN = new THREE.Quaternion(), EULER = new THREE.Euler(), SPOT = new THREE.Vector3(), SCALE = new THREE.Vector3(), GOAL = new THREE.Vector3(), WAS = new THREE.Vector3();
 const EDGE = 3; // tiles past the edge of the screen
 

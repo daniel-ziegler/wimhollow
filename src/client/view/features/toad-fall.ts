@@ -4,10 +4,9 @@ import { TOAD } from '../../../rules/features/toad';
 import { Batch } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
+import { over } from './boss-figure';
 import { onShell } from './toad-figure';
 
-const ease = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
-const over = (t: number, from: number, to: number) => ease((t - from) / (to - from));
 /** When its legs begin to give way, in seconds, and how low its belly comes to lie. */
 const GIVES = 0.7, LOW = -0.2;
 /** How long after the thump each leg comes down, in seconds. The thump throws them up. */

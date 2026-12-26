@@ -1,0 +1,42 @@
+// What the figures of enemies share: how each part is drawn, and how it lights up when it is hit.
+import * as THREE from 'three';
+import { fill, HIDDEN, inkFill, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+
+/** Marked like people, so that nobody's see-through version shows on top of them. */
+const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
+/** One color all over a small enemy, for when it is hit or about to attack. Each has its own. */
+export const flashOf = (color = 0xffffff) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, color });
+/** A part of a small enemy, with its shadow, ink line and flash. */
+export function litPart(shape: THREE.BufferGeometry, flash: THREE.Material): THREE.Group {
+  const whole = new THREE.Group();
+  for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+  return whole;
+}
+
+const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
+export const BOSS_LINE = inkLine(marks(SOLID), true);
+const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
+/** The parts of a boss: red behind trees and rocks, so you always see where it is, and white for a moment when it is hit. Out in the open it has no red. */
+export class BossLight {
+  private readonly red: THREE.Mesh[] = []; private readonly flashes: THREE.Mesh[] = [];
+  private readonly flash = inkFlash(0xfff8e4); private readonly outline = inkHalo(0xe0322e, 4.9);
+  /** Milliseconds since the last blow, and how strong it was. */
+  private since = 1e9; private strong = 0; private bright = 0;
+  add(to: THREE.Object3D, shape: THREE.BufferGeometry) {
+    // After everything that can hide it: first its shape behind trees, then the outline around what is hidden.
+    for (const [paint, order] of [[fill, 0], [BOSS_LINE, 0], [shadow, 0], [GHOST, 1], [this.outline, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); if (order) this.red.push(m); }
+    const white = new THREE.Mesh(shape, this.flash); white.renderOrder = 3; white.frustumCulled = false; white.visible = false; to.add(white); this.flashes.push(white);
+  }
+  /** Whether it shows red at all. */
+  shows(red: boolean) { for (const m of this.red) m.visible = red; }
+  /** A blow landed. strong: 1 for most, and more for a heavy one. bright: how white it gets. */
+  hurt(strong: number, bright: number) { this.strong = strong; this.bright = bright; this.since = 0; }
+  /** Goes on while the picture holds still. Its outline is white for a moment too, which shows behind trees. */
+  shine(ms: number) {
+    this.since += ms;
+    const white = Math.max(0, 1 - (this.since / (150 + 60 * this.strong)) ** 3) * this.bright;
+    this.flash.uniforms.uFlash!.value = white;
+    for (const m of this.flashes) m.visible = white > 0.01;
+    this.outline.uniforms.uColor!.value.copy(RED).lerp(WHITE, white);
+  }
+}

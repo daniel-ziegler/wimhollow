@@ -10,6 +10,7 @@ import type { WorldMap } from '../rules/map';
 import type { Outfit } from './view/explorer';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
 import { outfitFrom } from './wardrobe';
+import { round as tidy } from '../rules/numbers';
 
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
@@ -226,7 +227,6 @@ const TURNS = { usual: 60, settling: 200, lasts: 700 } as const;
 /** What share of a pull each of its steps takes. */
 const PULLS = [0.5, 0.3, 0.2] as const;
 const fine = (n: number) => Math.round(n * 1000) / 1000;
-const tidy = (n: number) => Math.round(n * 100) / 100;
 
 function show(person: Person, tick: number, elapsedMs: number) {
   const s = person.samples, was = person.shown.facing;

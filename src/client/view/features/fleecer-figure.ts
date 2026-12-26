@@ -4,8 +4,9 @@ import { COAT, FLEECE, FLEECER } from '../../../rules/features/kinds/fleecer';
 import type { SeenImp } from '../../fight';
 import { even, petal, spot, type Egg } from '../face';
 import { COLORS } from '../palette';
-import { ball, Beast, clamp, faceOn, hump, join, lathe, mix, O, out3, part, past, put, smooth, strokeOf, TAU, type Mood, type P } from './beast';
-import { Model, tube } from './hive-figure';
+import { ball, Beast, faceOn, hump, join, lathe, O, part, past, put, strokeOf, TAU, type Mood, type P } from './beast';
+import { Model, tube } from '../model';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 export const WOOL = [0xf6ecd6, 0xeaddc2, 0xfbf4e4] as const;
 const FUR = 0x66718f, DARK = 0x4d5677, PALE = 0x98a1b9, NOSE = 0x3a3350, HORN = 0xc9a274, RIBBON = COLORS.teals[1], PINK = 0xf0a9a4, BLUSH = 0xe88a8f, MOUTH = 0x5a1f48;

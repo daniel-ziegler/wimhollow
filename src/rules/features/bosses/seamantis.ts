@@ -4,8 +4,9 @@ import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
 import { canSew } from '../patchwork';
-import { Boss, HEAVY, LIGHT, round, steps } from './boss';
-import { ahead, cross, far, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
+import { Boss, HEAVY, LIGHT, steps } from './boss';
+import { ahead, cross, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
+import { far, round } from '../../numbers';
 
 /** Everything to tune about her fight, in seconds and tiles. */
 export const MANTIS = {

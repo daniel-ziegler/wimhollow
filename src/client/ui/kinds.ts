@@ -81,8 +81,8 @@ export function layers(item: ItemId, url: string, outline: boolean): string | nu
   if (kind === 'material' || kind === 'tool') return null;
   if (!made.has(key)) {
     const art = (size: number) => `url('${url}') center/${size}% no-repeat`, { wear } = itemInfo(item);
-    const cells = pieceOf(item)?.cells ?? [], flat = cells.length === 2, corner = cells.length === 3 && cells.some(c => c[0]) && cells.some(c => c[1]) || cells.length === 4 && cells.some(c => c[0] === 2);
-    made.set(key, wear ? `${address(badge(wear))} 0 100%/34% no-repeat,${art(100)}` : kind === 'boss' ? `${art(66)},${address(MEDAL)} center/100% no-repeat` : `${art(corner ? 96 : flat ? 68 : 76)},${address(patch(item, outline))} center/100% no-repeat`);
+    const cells = pieceOf(item)?.cells ?? [], flat = cells.length === 2;
+    made.set(key, wear ? `${address(badge(wear))} 0 100%/34% no-repeat,${art(100)}` : kind === 'boss' ? `${art(66)},${address(MEDAL)} center/100% no-repeat` : `${art(flat ? 68 : 76)},${address(patch(item, outline))} center/100% no-repeat`);
   }
   return made.get(key)!;
 }

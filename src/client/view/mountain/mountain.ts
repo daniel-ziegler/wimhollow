@@ -5,6 +5,7 @@ import { fromMountain, GATE, isBeyond, onMountain } from '../../../rules/mountai
 import { custom } from '../ink';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
+import { fetchMountain } from '../pictures';
 import { Breeze } from './breeze';
 import { groundReady, hasGround } from './ground';
 import type { Tread } from '../forest/tread';
@@ -20,6 +21,8 @@ const KINDS = ['color', 'depth'] as const;
 const { left, top, right, bottom, px, cols, rows, pad } = PICTURE, WIDE = (right - left) / cols, TALL = (top - bottom) / rows;
 /** In tiles from the edge of the screen: when a picture is loaded, and when it is given back. */
 const LOAD = 12, DROP = 18;
+/** How far from the end of the forest the browser fetches all that is still missing: about 10 seconds of walking. */
+const SOON = 45;
 /** The clouds are drawn this far around it. Under them the picture's edge disappears. */
 const AROUND = 110;
 /** A little of the clouds covers the end of the forest's ground, which is cut straight. */
@@ -129,6 +132,7 @@ void main() {
   frame(look: Look, hurried: boolean) {
     const { u, v } = onMountain(look.focus.x, look.focus.z), s = -v * SIN, { wide, tall, elapsed } = look, seen: Seen = { u, s, wide, tall };
     const off = (t: Tile) => Math.max(t.x - u - wide / 2, u - wide / 2 - t.x - WIDE, s - tall / 2 - t.y, t.y - TALL - s - tall / 2);
+    if (v < GATE.v + SOON) { fetchMountain(); this.flowers.load(); }
     this.missing = hasGround() || v > GATE.v + 40 ? 0 : 1;
     this.tiles.forEach((tile, i) => {
       const far = off(tile);

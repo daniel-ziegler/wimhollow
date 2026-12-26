@@ -5,6 +5,7 @@ import type { SeenImp } from '../fight';
 import type { Figure } from '../view/features/figures';
 import { linear, NOISE } from './field';
 import { LOOK } from './look';
+import { clamp, smooth } from '../../rules/numbers';
 
 /** In milliseconds: a small shock, its flash and its face, the flare when fire hits, and how long the shock takes to let go. */
 const TWITCH = 230, FLASH = 60, FACE = 150, FLARE = 260, FRIZZ = 420;
@@ -25,7 +26,6 @@ const paint = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexS
 /** For the loading screen, so that the first enemy that burns is no surprise for the graphics chip. */
 export const sample = () => new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), paint());
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t);
 /** A number from -1 to 1 that is the same for the same `n`. */
 const jump = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
 

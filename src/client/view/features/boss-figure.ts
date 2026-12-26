@@ -1,11 +1,13 @@
 // What the figures of the bosses after the Wartlock share: parts that light up when hit, and red where something hides them.
 import * as THREE from 'three';
 import { fuse } from '../fused';
-import { Batch, fill, HIDDEN, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { Batch } from '../ink';
+import { tube as bent, v, type P } from '../model';
+import { BOSS_LINE, BossLight } from './lit';
 import { bare, part, put } from '../shapes';
+import { ease } from '../../../rules/numbers';
 
-export type P = readonly [number, number, number];
-export const v = (p: P) => new THREE.Vector3(...p);
+export { v, type P };
 export const ball = (wide = 20, high = 14) => new THREE.SphereGeometry(1, wide, high);
 export const blob = (at: P, size: P, color: number, turn: P = [0, 0, 0]) => part(put(ball(), at, turn, size), color);
 /** A round bar between two points. */
@@ -15,25 +17,13 @@ export function bar(a: P, b: P, from: number, to: number, color: number, sides =
   return part(shape, color, ...v(a).addScaledVector(way, 0.5).toArray());
 }
 /** A tube through points, as thick as `thick` says along the way. */
-export function tube(points: readonly P[], thick: (t: number) => number, color: number, rows = 24, sides = 10) {
-  const curve = new THREE.CatmullRomCurve3(points.map(v)), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
-  for (let row = 0; row <= rows; row++) {
-    const mid = curve.getPointAt(row / rows), r = thick(row / rows);
-    for (let i = row * (sides + 1); i < (row + 1) * (sides + 1); i++) at.setXYZ(i, mid.x + (at.getX(i) - mid.x) * r, mid.y + (at.getY(i) - mid.y) * r, mid.z + (at.getZ(i) - mid.z) * r);
-  }
-  return part(shape, color);
-}
+export const tube = (points: readonly P[], thick: (t: number) => number, color: number, rows = 24, sides = 10) => part(bent(points, thick, rows, sides), color);
 /** A thin line on a surface, for a mouth. */
 export const stroke = (points: readonly P[], thick: number, color: number) => bare(tube(points, t => thick * Math.sin(Math.PI * (0.08 + 0.84 * t)) ** 0.6, color, 16, 6));
 
 export const lerp = THREE.MathUtils.lerp;
-export const ease = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
 /** 0 before `from`, 1 after `to`. */
 export const over = (t: number, from: number, to: number) => ease((t - from) / (to - from));
-
-const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
-const LINE = inkLine(marks(SOLID), true), OUTLINE = inkHalo(0xe0322e, 4.9);
-const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
 
 /** Follows a number like something on a spring: late at first, and then a little too far. */
 export class Springy {
@@ -68,9 +58,7 @@ export abstract class BossFigure {
   readonly group = new THREE.Group();
   /** Everything that moves with the body. */
   protected readonly whole = new THREE.Group();
-  private readonly red: THREE.Mesh[] = []; private readonly flashes: THREE.Mesh[] = [];
-  private readonly flash = inkFlash(0xfff8e4);
-  private since = 1e9; private strong = 0; private bright = 0;
+  private readonly light = new BossLight();
   protected readonly joined = new Joined();
   /** How much a blow still shakes it. */
   protected jolt = 0; protected time = 0; protected stride = 0; protected going = 0;
@@ -82,28 +70,19 @@ export abstract class BossFigure {
   protected joint(to: THREE.Object3D, at: P = [0, 0, 0]) { const g = new THREE.Group(); g.position.set(...at); to.add(g); return g; }
   protected add(to: THREE.Object3D, shape: THREE.BufferGeometry, bright = false) {
     const all = new THREE.Group();
-    if (bright) { const b = new Batch(shape, true, LINE); b.place([new THREE.Matrix4()]); all.add(b.group); }
-    else {
-      for (const [paint, order] of [[fill, 0], [LINE, 0], [shadow, 0], [GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; all.add(m); if (order) this.red.push(m); }
-      const white = new THREE.Mesh(shape, this.flash); white.renderOrder = 3; white.frustumCulled = false; white.visible = false; all.add(white); this.flashes.push(white);
-    }
+    if (bright) { const b = new Batch(shape, true, BOSS_LINE); b.place([new THREE.Matrix4()]); all.add(b.group); }
+    else this.light.add(all, shape);
     to.add(all);
     return all;
   }
   /** Draws all of its parts at once. Call it when they are all there. */
   fuse() { fuse(this.group); return this; }
   /** Without any red: asleep, or beaten. */
-  protected calm(on: boolean) { for (const m of this.red) m.visible = !on; }
+  protected calm(on: boolean) { this.light.shows(!on); }
   /** A blow landed. strong: 1 for most. bright: how white it gets. */
-  hurt(strong: number, bright: number) { this.jolt = this.strong = strong; this.bright = bright; this.since = 0; }
+  hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
   /** Goes on while the picture holds still. */
-  shine(ms: number) {
-    this.since += ms;
-    const white = Math.max(0, 1 - (this.since / (150 + 60 * this.strong)) ** 3) * this.bright;
-    this.flash.uniforms.uFlash!.value = white;
-    for (const m of this.flashes) m.visible = white > 0.01;
-    OUTLINE.uniforms.uColor!.value.copy(RED).lerp(WHITE, white);
-  }
+  shine(ms: number) { this.light.shine(ms); }
   pose(act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>) {
     this.time += seconds; this.stride += moved * 2.6;
     if (seconds > 0) this.going += (Math.min(1, moved / seconds / 1.1) - this.going) * Math.min(1, seconds * 8);

@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { HORN, OOMPAW } from '../../../rules/features/kinds/oompaw';
 import type { SeenImp } from '../../fight';
 import { even, MARK, petal, spot, type Egg } from '../face';
-import { ball, Beast, clamp, faceOn, hump, join, lathe, mix, O, out3, past, put, part, smooth, strokeOf, type Mood, type P } from './beast';
-import { Model, tube } from './hive-figure';
+import { ball, Beast, faceOn, hump, join, lathe, O, past, put, part, strokeOf, type Mood, type P } from './beast';
+import { Model, tube } from '../model';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const FUR = 0xb5703f, DARK = 0x7c4a35, BELLY = 0xf0d3a2, MUZZLE = 0xf4dcb4, HAT = 0x3c8f88, BAND = 0x24595f, CHEEKS = 0xd49a64, WOOD = [0xc98d4c, 0xdba862, 0x9c6438] as const, BLUSH = 0xee8f74, BROW = 0x7c4a35;
 const HEAD: Egg = { at: O, size: [0.33, 0.29, 0.29] };

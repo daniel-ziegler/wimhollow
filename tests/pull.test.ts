@@ -29,21 +29,21 @@ describe('the pull of an attack', () => {
     const b = browser();
     expect(b.punch(0)).not.toHaveProperty('pull'); b.run(600);
     expect(b.moved()).toBe(0);
-    b.fight.boss = { x: b.start.x, z: b.start.z + 2, radius: 0.5 };
+    b.fight.boss = { name: 'wartlock', resting: false, x: b.start.x, z: b.start.z + 2, radius: 0.5 };
     expect(b.punch(Math.PI)).not.toHaveProperty('pull'); b.run(600);
     expect(b.moved()).toBe(0);
   });
   it('is minimal with fists, never goes into the enemy, and leaves alone who walks away', () => {
     const b = browser(), { pull } = WEAPONS.fists.moves[0];
-    b.fight.boss = { x: b.start.x, z: b.start.z + 2, radius: 0.5 };
+    b.fight.boss = { name: 'wartlock', resting: false, x: b.start.x, z: b.start.z + 2, radius: 0.5 };
     expect(b.punch(0)).toHaveProperty('pull'); b.run(300);
     expect(b.moved()).toBeCloseTo(pull, 2);
     const close = browser();
-    close.fight.boss = { x: close.start.x, z: close.start.z + 1.1, radius: 0.5 };
+    close.fight.boss = { name: 'wartlock', resting: false, x: close.start.x, z: close.start.z + 1.1, radius: 0.5 };
     close.punch(0); close.run(300);
     expect(close.moved()).toBeLessThan(0.06);
     const away = browser();
-    away.fight.boss = { x: away.start.x, z: away.start.z + 2, radius: 0.5 };
+    away.fight.boss = { name: 'wartlock', resting: false, x: away.start.x, z: away.start.z + 2, radius: 0.5 };
     away.run(100, { dx: 0, dz: -1 });
     expect(away.punch(0)).not.toHaveProperty('pull');
   });
@@ -54,7 +54,7 @@ describe('the pull of an attack', () => {
       expect(thorn_sword.moves[i]!.pull).toBeLessThanOrEqual(0.25);
     });
     const b = browser(), world = new World(b.game.land.map), ada = world.join('Ada', 0, { ...b.start, facing: 0 });
-    b.fight.boss = { x: b.start.x + 1.4, z: b.start.z + 1.4, radius: 0.5 };
+    b.fight.boss = { name: 'wartlock', resting: false, x: b.start.x + 1.4, z: b.start.z + 1.4, radius: 0.5 };
     b.punch(Math.PI / 4); b.run(500);
     for (const m of b.sent) if (m.t === 'walk') { const read = parseClientMessage(JSON.stringify(m)); if (read?.t === 'walk') world.receive(ada, read.seq, read.moves); }
     for (let i = 0; i < 12; i++) world.step(STEP_MS);

@@ -11,6 +11,7 @@ import { join, part, put } from '../shapes';
 import { SKY } from '../sky';
 import { ClosingMist, MIST_GLSL } from './mist-close';
 import type { FeatureView, Scene } from './scene';
+import { between as smooth } from '../../../rules/numbers';
 
 const SHEETS = 9, LOWEST = 0.25, HIGHEST = 8.5;
 /** Tiles that it reaches past the edge. The forest ends there too, see MARGIN in forest.ts. */
@@ -26,7 +27,6 @@ const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-THREE.MathUt
 const TO_CAMERA = THREE.MathUtils.degToRad(42), ACROSS = TO_CAMERA + Math.PI / 2;
 /** In milliseconds after falling asleep: when they begin to get up, and how long they then look around. */
 const STIRS = MIST.sleep - 1100, WONDERS = 1900;
-const smooth = (from: number, to: number, at: number) => { const k = Math.min(1, Math.max(0, (at - from) / (to - from))); return k * k * (3 - 2 * k); };
 const bar = (x: number, y: number, wide: number, turn = 0) => part(put(new THREE.BoxGeometry(wide, 0.07, 0.07), [x, y, 0], [0, 0, turn]), COLORS.golds[3]);
 const letterZ = () => join([bar(0, 0.13, 0.28), bar(0, 0, 0.36, 0.82), bar(0, -0.13, 0.28)]);
 const question = () => join([

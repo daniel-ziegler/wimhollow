@@ -1,24 +1,21 @@
 // What the bosses after the Wartlock have in common: health that grows with the players near, a stagger bar, walking, and pauses between attacks.
 // The numbers here are the Wartlock's, as they ended up after many rounds of playing: see TOAD in ../toad.ts.
 import type { Adventure, Note } from '../../adventure';
-import { STEP_MS, WALK_SPEED } from '../../config';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
 import { gainXp } from '../levels';
 import { ITEMS, type Items, type ItemId } from '../../items';
-import { easeOut } from '../kinds/roomy';
-import { wayAround } from '../way';
-import { ahead, far, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
+import { crowdAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
+import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
+import { far, round } from '../../numbers';
 
 export type BossKind = 'seamantis' | 'bellwether';
 /** Whose ground it is on, for `setBodies`. */
 export const bodiesOf = (kind: BossKind) => `boss:${kind}`;
 /** The note that says when a beaten boss is back, which outlasts a restart. */
 export const backAt = (kind: BossKind) => `${kind}:back`;
-/** At home it looks at whoever watches the screen. */
-const HOMEWARD = Math.PI / 4;
-export const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
+export { seconds, steps };
 /** In seconds, tiles and health. */
 export const BOSS = {
   /** Each further person near adds 80% of its health. It shrinks again once they have been away for `gone`. Its attacks stay the same for any number. */
@@ -60,8 +57,6 @@ type Told =
   | { t: 'gone' };
 
 interface Warned { id: number; mark: Mark; turns: boolean; left: number; since: number; then: (mark: Mark) => void; /** It goes on when the boss is stunned. */ loose: boolean }
-export const round = (n: number) => Math.round(n * 100) / 100;
-export const seconds = (count: number) => (count * STEP_MS) / 1000;
 
 export abstract class Boss {
   abstract readonly kind: BossKind;
@@ -80,8 +75,8 @@ export abstract class Boss {
   protected age = 0; protected rest = 0; protected last = ''; protected step = 0;
   private began = 0;
   health = 0;
-  private stagger = 0; private quiet = 0; private crowd = 1; private fewer = 0; private bored = 0;
-  private via: (Spot & { until: number }) | null = null;
+  private stagger = 0; private quiet = 0; crowd = 1; fewer = 0; private bored = 0;
+  private via: Via | null = null;
   protected target: Player | null = null;
   private readonly ready = new Map<string, number>();
   private warned: Warned[] = [];
@@ -151,7 +146,7 @@ export abstract class Boss {
   /** From 1 down to 0. */
   protected get left() { return this.health / this.full; }
   protected get weak() { return this.health * 2 <= this.full; }
-  get full() { return Math.round(this.alone * (1 + BOSS.group.more * (this.crowd - 1))); }
+  get full() { return healthFor(this.alone, this.crowd, BOSS.group.more); }
   get stunned() { return this.stuns.has(this.act); }
   protected get people() { return [...this.adventure.players.values()].filter(p => !isDown(this.adventure, p)); }
   /** The places that are about to hurt, for helpers, and for how many seconds they have been there. */
@@ -164,7 +159,7 @@ export abstract class Boss {
   /** Not again for so long, or longer with a slower pace. */
   protected wait(act: string, again: number) { this.ready.set(act, this.step + steps(again / this.pace)); }
   protected look(most = 0.2) { if (this.target) this.face(wayTo(this, this.target), most); }
-  protected face(way: number, most: number) { this.facing += Math.min(most, Math.max(-most, turnTo(this.facing, way))); }
+  protected face(way: number, most: number) { this.facing = turned(this.facing, way, most); }
   protected hurt(p: Player, damage: number, from: Spot, push: number): boolean { return hurtPlayer(this.adventure, p, damage, wayTo(from, p), push, this.id); }
   protected hurtIn(mark: Mark, damage: number, push: number, from: Spot = this) { for (const p of this.people) if (isIn(mark, p)) this.hurt(p, damage, from, push); }
   private placed({ mark, turns }: Warned): Mark { return turns && 'way' in mark ? { ...mark, x: this.x, z: this.z, way: this.facing + mark.way } : mark; }
@@ -176,8 +171,7 @@ export abstract class Boss {
   }
   /** The attack is over, and it pauses. */
   protected done(spent = seconds(this.step - this.began)) {
-    const { from, to, hurries, most } = BOSS.rest, short = (from + (to - from) * this.adventure.random()) * (this.weak ? hurries : 1), long = Math.min(spent, most);
-    this.rest = steps((long + short) / this.pace - long);
+    this.rest = pauseAfter(spent, BOSS.rest, this.weak, this.pace, () => this.adventure.random());
     this.begin('wait');
   }
   protected stun(act = 'stunned') { this.call(false); this.stagger = 0; this.begin(act); }
@@ -225,15 +219,14 @@ export abstract class Boss {
   }
   /** Someone goes before it was handed out. */
   settle(p: Player) { this.reward(p); this.words.delete(p); }
-  private near(within: number) { return [...this.adventure.players.values()].filter(p => far(p, this) < within).length; }
+  private near(within: number) { return crowdAt(this.adventure.players.values(), this, within); }
   /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. */
   private fit() {
-    const near = this.near(BOSS.sees), around = Math.max(1, this.near(BOSS.chase.loses));
-    this.fewer = around < this.crowd ? this.fewer + 1 : 0;
-    const crowd = near > this.crowd ? near : this.fewer >= steps(BOSS.group.gone) ? around : this.crowd;
+    const { crowd, fewer } = crowdNow(this, this.near(BOSS.sees), Math.max(1, this.near(BOSS.chase.loses)), BOSS.group.gone);
+    this.fewer = fewer;
     if (crowd === this.crowd) return;
     const share = this.health / this.full;
-    this.stagger = this.stagger * crowd / this.crowd; this.crowd = crowd; this.fewer = 0; this.health = round(share * this.full);
+    this.stagger = this.stagger * crowd / this.crowd; this.crowd = crowd; this.health = round(share * this.full);
   }
 
   private hit(player: Player, damage: number, stagger: number, thrown: boolean) {
@@ -329,8 +322,7 @@ export abstract class Boss {
     const can = Object.entries(this.choices(away)).filter(([act, n]) => n > 0 && act !== this.last);
     // Nothing new to do from here, so it comes closer first.
     if (!can.length) { this.last = ''; this.rest = steps(0.8); return false; }
-    let roll = this.adventure.random() * can.reduce((sum, [, n]) => sum + n, 0);
-    const act = can.find(([, n]) => (roll -= n) < 0)?.[0] ?? can[0]![0];
+    const act = pickOne(can, () => this.adventure.random());
     this.last = act; this.began = this.step;
     this.begin(act);
     return true;
@@ -347,22 +339,17 @@ export abstract class Boss {
   }
 
   private toward(to: Spot) {
-    if (!this.via || this.step >= this.via.until || far(this, this.via) < 0.2) this.via = { ...wayAround(this.adventure.land, this, to), until: this.step + 6 };
+    this.via = viaTo(this.adventure.land, this, to, this.via, this.step);
     return wayTo(this, this.via);
   }
   /** Moves it for one step, around trees and its own rocks. It keeps looking the same way. */
   protected go(way: number, speed: number) {
-    const { land } = this.adventure, { facing } = this, parts = Math.ceil(speed / WALK_SPEED), long = speed / WALK_SPEED / parts;
     // A rock in the way: it goes along its edge.
     for (const rock of this.solids()) {
       const gap = far(this, rock) - rock.radius - this.body, off = turnTo(way, wayTo(this, rock));
       if (gap < 0.5 && Math.abs(off) < 1.5) way = wayTo(this, rock) - Math.sign(off || 1) * 1.6;
     }
-    for (let i = 0; i < parts; i++) land.walk(this, { dx: Math.sin(way) * long, dz: Math.cos(way) * long }, true);
-    easeOut(land, this, this.body * 0.8, speed * STEP_MS / 1000);
-    this.facing = facing;
-    const { reach } = BOSS.chase, away = far(this, this.home);
-    if (away > reach) { const back = ahead(this.home, wayTo(this.home, this), reach); this.x = back.x; this.z = back.z; }
+    goOn(this.adventure.land, this, way, speed, this.body * 0.8, this.home, BOSS.chase.reach, true);
   }
 
   share(to?: Player) {

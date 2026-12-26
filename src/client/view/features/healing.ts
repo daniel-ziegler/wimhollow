@@ -7,8 +7,9 @@ import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { ON_GROUND } from '../ink';
 import type { FeatureView, Scene } from './scene';
+import { clamp } from '../../../rules/numbers';
 
-const GOLD = 0xffdc7a, COLOR = { life: 0x83ea3e, fire: 0xff8a3c, lightning: 0x8b7ff0 } as const;
+const GOLD = 0xffdc7a, COLOR = { life: 0x83ea3e, fire: 0xff8a3c, lightning: 0x86c4f8 } as const;
 /** In milliseconds: a light grows, and goes out. */
 const GROWS = 260, OUT = 320;
 /** In milliseconds: how long a number stays, and how long a new heal still adds to the last one. */
@@ -19,7 +20,6 @@ interface Light { x: number; z: number; group: THREE.Group; orb: THREE.Mesh; poo
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
 const REACHES = 220, LETS_GO = 180, WAVE = 260;
 interface Beam { to: number | null; foe: number | null; at: number; /** Since when it is on this one. It stays while somebody goes on. */ since: number; ms: number; ended: number; /** Whether its fireflies are on their way. */ drawn: boolean; /** Where it last went. */ last: { x: number; z: number } | null }
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), elements = elementsOf(game), lights = new Map<number, Light>(), beams = new Map<number, Beam>(), glows = new Map<number, { at: number; ends: number }>();

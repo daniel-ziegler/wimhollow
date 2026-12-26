@@ -89,7 +89,7 @@ describe('a Totterstack', () => {
     expect(loose).toBeGreaterThan(1); expect(foe.hp).toBe(0); expect(m.seen).toEqual([]);
   });
   it('gets faster and reaches less far as it gets shorter, but nobody is outrun', () => {
-    const [one, two, three] = [1, 3, 7].map(slamOf);
+    const [one, two, three] = [1, 3, 7].map(form => slamOf(form));
     expect(one!.speed > two!.speed && two!.speed > three!.speed && one!.speed < WALK_SPEED && TROUPE.run < WALK_SPEED).toBe(true);
     expect(one!.long < two!.long && two!.long < three!.long).toBe(true);
     expect(TOTTER.hp).toBe(3 * TOTTER_EACH);
@@ -98,7 +98,7 @@ describe('a Totterstack', () => {
 
 describe('in the Mushroom Hollow', () => {
   // The Hollow lies elsewhere in each of these.
-  it.each(['forest-3', 'forest-4', 'forest-5', 'forest-6'] as const)('they live in %s, away from the boss and the chest, and not in the green forest', name => {
+  it.each(['forest-6', 'forest-13', 'forest-16', 'gear-2'] as const)('they live in %s, away from the boss and the chest, and not in the green forest', name => {
     const map = LANDS[name](), m = place(map), wild = map.wild!, { boss } = placesIn(wild.hollowAt!);
     m.join(map.spawn.x, map.spawn.z);
     const homes = densOf(m.adventure).all, mine = homes.filter(d => d.kind === 'totter');

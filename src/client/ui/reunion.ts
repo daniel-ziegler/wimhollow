@@ -2,8 +2,9 @@
 import { ITEMS, type ItemId } from '../../rules/items';
 import { leaf, LEAF, star, type Leaves } from './leaves';
 import { picture } from './pictures';
-import { clamp, ease, pop } from './recipe-card';
+import { pop } from './recipe-card';
 import './reunion.css';
+import { clamp, out3 as ease } from '../../rules/numbers';
 
 const RIBBON = '<svg viewBox="0 0 560 104" aria-hidden="true"><g stroke="#1d1830" stroke-width="4" stroke-linejoin="round"><path d="M62 30H4l22 34L4 98h84V70Z" fill="#5c58c4"/><path d="M498 30h58l-22 34 22 34h-84V70Z" fill="#5c58c4"/><path d="M62 82h26v16ZM498 82h-26v16Z" fill="#35317f"/><rect x="58" y="3" width="444" height="80" rx="9" fill="#a5a4f2"/></g><path d="M70 14h420M70 72h420" stroke="#dcdcff" stroke-width="3" stroke-dasharray="9 7"/></svg>';
 
