@@ -31,7 +31,8 @@ import { usualSettings, type ForestSettings } from './style';
 const DOTS = 4; // points of the ground map along each tile
 const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
 const SPARE = 1; // chunks kept ready just off the screen
-const GROW_EACH_FRAME = 1;
+/** Chunks just off the picture that grow with each picture: as you walk, and behind the loading screen. */
+const GROW = { walking: 1, hurried: 8 };
 const FALL_SECONDS = 0.9;
 const TREE_HEIGHT = 9.5; // a tall tree, for finding what can be seen
 const UP = new THREE.Vector3(0, 1, 0);
@@ -55,6 +56,8 @@ export class ForestView implements LandView {
   growTime = 0;
   /** Chunks in and around the picture that haven't grown yet. */
   missing = 0;
+  /** While nobody sees the picture, everything grows as fast as it can. */
+  hurried = false;
 
   private readonly wild;
   private readonly around: number; // chunks along the ground map
@@ -354,7 +357,7 @@ export class ForestView implements LandView {
     missing.sort((a, b) => a.far - b.far);
     this.missing = missing.length;
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
-    missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= GROW_EACH_FRAME) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
+    missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= (this.hurried ? GROW.hurried : GROW.walking)) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
 
     for (const [id, fall] of this.falling) {

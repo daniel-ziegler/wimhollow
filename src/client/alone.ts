@@ -9,7 +9,8 @@ import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { isLook } from '../rules/features/look';
-import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
+import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
+import type { WorldMap } from '../rules/map';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
@@ -31,7 +32,8 @@ export class Alone {
   private helpers!: Helpers | null;
   private last = performance.now();
 
-  constructor(private readonly name: WorldName, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
+  /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
+  constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
     this.begin(at);
     window.setInterval(() => this.step(), STEP_MS);
   }
@@ -39,7 +41,7 @@ export class Alone {
   /** A new world, also in place of the one before. */
   private begin(at?: { x: number; z: number }) {
     const { name, tell } = this;
-    this.world = new World(LANDS[WORLDS[name]]());
+    this.world = new World(this.map);
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {

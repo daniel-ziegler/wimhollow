@@ -29,3 +29,8 @@ Read this before you draw or restyle anything that a player sees: creatures, the
 - Shapes made with `Batch` or `inkFill` follow the light by themselves. A shader of your own can add `SKY_GLSL` and `...SKY`, and end with `inMist(inLight(color, lightOn(place)), mistOn(place))`. Marks that people must see in a fight stay bright: use `MeshBasicMaterial` or a bright `Batch`.
 - Something that shines at night is a `Lamp`: a line in `lampOf` in `view/things.ts` for a thing, in `LAMPS` in `hollow-things.ts` for the Hollow. The flowers that shine, the moon in the pools and the fireflies, with their colors (`TINTS`), are in `forest/night.ts`. Lights fade out evenly, without the clean steps that solid things have, because Becca asked for that. At most 28 lamps show at once, and none cost anything by day.
 - Tree shadows are worked out twice on the ground map, for the sun on the left and for the evening sun and moon on the right (`LATE`), and one fades into the other.
+
+**The loading screen** covers everything until the world is ready: `client/ui/loading.ts` and `loading.css`, shown by `index.html` before any script runs, and led by `client/main.ts`. The order is loading screen, name (unless you play alone), "Choose your look" for whoever has none yet, world. Becca asked for this, so that nobody sees the world half ready or stuttering:
+- Whatever takes long to make and is first needed while people play goes into `ahead(...)` (`client/view/ahead.ts`). The loading screen waits for all of it. A scene with `early: true` has its shaders prepared there too.
+- What moves on the screen changes only `transform`, `translate` and `opacity`, so that it goes on while the page is busy.
+- Its picture, `loading.webp`, was taken in the game at night, without people.

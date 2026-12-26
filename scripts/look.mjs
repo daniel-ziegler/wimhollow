@@ -54,8 +54,11 @@ export async function open(url, { out = '/tmp/look' } = {}) {
       console.log(path);
       return path;
     };
+    /** Waits until the loading screen is gone. */
+    const loaded = () => page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 60_000 });
     /** Goes past the screen "Choose your look", which comes up a moment after someone new arrives. */
     const pastLook = async () => {
+      await loaded();
       const picking = () => page.evaluate(() => document.body.classList.contains('picking'));
       for (let tries = 0; tries < 10 && !await picking(); tries++) await frames(5);
       for (let tries = 0; tries < 10 && await picking(); tries++) { await page.evaluate(() => document.querySelector('footer .go')?.click()); await frames(5); }
@@ -67,7 +70,7 @@ export async function open(url, { out = '/tmp/look' } = {}) {
       await page.waitForSelector('#hearts', { state: 'attached' });
       await pastLook();
     };
-    return { page, frames, shot, join, pastLook, name, size };
+    return { page, frames, shot, join, loaded, pastLook, name, size };
   };
   return { player, errors, close: () => browser.close() };
 }
@@ -104,6 +107,7 @@ async function main() {
   for (const size of sizes) try {
     const player = await game.player(size, size);
     await player.page.waitForSelector('canvas');
+    await player.loaded();
     await player.frames(10);
     if (online) await player.pastLook();
     if (play) await play(player); else await player.shot();
