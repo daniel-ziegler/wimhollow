@@ -3,6 +3,7 @@ import './toad.css';
 import { actName, bodiesOf, isTucked, TOAD, type ToadNews } from '../../../rules/features/toad';
 import { REWARD } from '../../../rules/features/outfits';
 import { isReady } from '../../view/wear';
+import { showVictory } from '../victory';
 import { side, type StartScreen } from './screen';
 
 /** On a page made for trying things, unless that page shows something else. */
@@ -77,7 +78,10 @@ export const toad: StartScreen = app => {
         since ||= performance.now();
         if (!m.blocked) bar.firstElementChild!.nextElementSibling!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
       }
-      else if (m.t === 'beaten' && TRYING) app.say(`You beat the Wartlock in ${Math.round((performance.now() - since) / 1000)} seconds!`);
+      else if (m.t === 'beaten') {
+        if (m.by.includes(app.game.you) || Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR) showVictory('The Wartlock');
+        if (TRYING) app.say(`You beat the Wartlock in ${Math.round((performance.now() - since) / 1000)} seconds!`);
+      }
       else if (m.t === 'gone') { app.game.land.setBodies('toad', []); calm(); show(false); since = 0; if (again) again.hidden = false; }
     },
   };

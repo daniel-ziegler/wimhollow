@@ -1,40 +1,44 @@
-// The ending: whoever helped to beat the Wartlock chooses an outfit if they have none, and the first time a screen then says that they won. The world goes on for everyone meanwhile.
+// What beating the Wartlock brings besides its drop: an outfit to choose for whoever has none, and the path to the mountain. The world goes on for everyone meanwhile.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { keepSafe } from './combat';
 import type { Feature } from './feature';
 import { forgetOutfits, isChoosingOutfit, offerOutfit } from './outfits';
 
-/** Nothing hurts someone while they choose or look at it, nor for this long after, in milliseconds. */
+/** Nothing hurts someone while they choose, nor for this long after, in milliseconds. */
 const SAFE = 2000;
+/** Milliseconds after the first win until someone hears of the path, so that they have read what they got. */
+const PATH_AFTER = 7000;
 /** Goes to `ending` for the land and to `map` for the small map: whether the path to the mountain is there. */
 export type PathNews = { t: 'path'; open: boolean };
-export type EndingNews = { t: 'won'; /** They won before, and left without closing it. */ late: boolean; /** They choose an outfit first. */ outfit: boolean; /** The screen that says they won comes too. */ ending: boolean };
+/** They have an outfit to choose. `late` is when they won before, and left without choosing. */
+export type EndingNews = { t: 'won'; late: boolean };
 
-/** Who has won and not chosen or gone on yet. */
-const reading = new WeakMap<Adventure, Set<Player>>();
-const readers = (adventure: Adventure) => {
-  let all = reading.get(adventure);
-  if (!all) reading.set(adventure, all = new Set());
-  return all;
+interface After { choosing: Set<Player>; /** When to tell them of the path. */ path: Map<Player, number> }
+const afters = new WeakMap<Adventure, After>();
+const afterOf = (adventure: Adventure) => {
+  let after = afters.get(adventure);
+  if (!after) afters.set(adventure, after = { choosing: new Set(), path: new Map() });
+  return after;
 };
-/** 'won' until they have closed the screen, and then 'seen'. */
+/** Set once they have won. Older saves have 'won' or 'seen' there. */
 const note = (adventure: Adventure, player: Player) => `ending:${adventure.key(player)}`;
-const isDue = (adventure: Adventure, player: Player) => adventure.recall(note(adventure, player)) === 'won';
-/** Brings whatever still waits for them, if anything does. */
+/** Lets them choose an outfit, if they still have to. */
 function bring(adventure: Adventure, player: Player, late: boolean) {
-  const outfit = isChoosingOutfit(adventure, player), ending = isDue(adventure, player);
-  if (!outfit && !ending) return;
-  readers(adventure).add(player);
-  adventure.news('ending', { t: 'won', late, outfit, ending } satisfies EndingNews, player);
+  if (!isChoosingOutfit(adventure, player)) return;
+  afterOf(adventure).choosing.add(player);
+  adventure.news('ending', { t: 'won', late } satisfies EndingNews, player);
 }
 
-/** Someone beat the Wartlock. Only the first time brings the screen, unless `again`. Outfits are there for everyone who has none, also if they won before there were any. */
-export function finish(adventure: Adventure, player: Player, again = false) {
-  if (adventure.recall(note(adventure, player)) !== 'seen' || again) adventure.remember(note(adventure, player), 'won');
+/** Someone beat the Wartlock. Outfits are there for everyone who has none, also if they won before there were any. */
+export function finish(adventure: Adventure, player: Player) {
+  if (!adventure.recall(note(adventure, player))) {
+    adventure.remember(note(adventure, player), 'seen');
+    if (adventure.land.map.mountain) afterOf(adventure).path.set(player, adventure.now + PATH_AFTER);
+  }
   openPath(adventure);
   offerOutfit(adventure, player);
-  bring(adventure, player, again);
+  bring(adventure, player, false);
 }
 /** Saved for the whole world once anyone has beaten it. */
 const PATH = 'mountain-path';
@@ -61,16 +65,16 @@ export const ending: Feature = {
     showPath(adventure, player);
     bring(adventure, player, true);
   },
-  left(adventure, player) { readers(adventure).delete(player); },
+  left(adventure, player) { const { choosing, path } = afterOf(adventure); choosing.delete(player); path.delete(player); },
   step(adventure) {
-    for (const player of readers(adventure)) {
+    const { choosing, path } = afterOf(adventure);
+    for (const player of choosing) {
       keepSafe(adventure, player, SAFE);
-      if (!isDue(adventure, player) && !isChoosingOutfit(adventure, player)) readers(adventure).delete(player);
+      if (!isChoosingOutfit(adventure, player)) choosing.delete(player);
     }
-  },
-  ask(adventure, player, { seen }) {
-    if (seen !== true || !isDue(adventure, player)) return;
-    adventure.remember(note(adventure, player), 'seen');
-    if (adventure.land.map.mountain) adventure.say(player, 'A path has appeared by the waterfall. It leads to a mountain.');
+    for (const [player, at] of path) if (adventure.now >= at && !choosing.has(player)) {
+      path.delete(player);
+      adventure.say(player, 'A path has appeared by the waterfall. It leads to a mountain.');
+    }
   },
 };

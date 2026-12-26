@@ -14,6 +14,7 @@ import { boardPage } from './patchwork';
 import { HEART } from './reward';
 import { statsFor } from '../stats';
 import { Tip, tipText } from '../tip';
+import { isVictory } from '../victory';
 import './bag.css';
 import { DEV, side, type StartScreen } from './screen';
 import { studio, type Clothes, type Model } from '../../view/studio';
@@ -99,7 +100,7 @@ export const bag: StartScreen = app => {
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
   /** Whether something else fills the screen. */
-  const busy = () => open || document.body.matches('.at-garden:not(.between-stones)') || document.querySelector('#bench:not([hidden]), #ending:not([hidden]), #reward:not([hidden])') !== null;
+  const busy = () => open || document.body.matches('.at-garden:not(.between-stones)') || document.querySelector('#bench:not([hidden]), #reward:not([hidden])') !== null;
   const bringUp = (id: RecipeId, after: number) => { cards.push(id); cardAt = performance.now() + after; };
   if (DEV) {
     const again = document.createElement('button');
@@ -419,7 +420,7 @@ export const bag: StartScreen = app => {
     frame(now, elapsed) {
       const seconds = Math.min(0.05, elapsed / 1000);
       if ((gifts.length || cards.length) && !card.open && gift.item === null) {
-        if (busy()) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
+        if (busy() || isVictory()) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
         else if (now >= cardAt) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.splice(0, game.gear ? 6 : 1)); }
       }
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;
