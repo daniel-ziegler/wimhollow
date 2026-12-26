@@ -1,0 +1,116 @@
+// Wim, four ideas for a spirit companion. Built facing +z, about 2 units wide, and shrunk by `size` to tiles. Poses are baked in, because these are for still pictures.
+import * as THREE from 'three';
+import { ball, petal, piece } from '../src/client/view/face';
+import { INK_VALUES, ON_GROUND } from '../src/client/view/ink';
+import { join, part } from '../src/client/view/shapes';
+import { SKY } from '../src/client/view/sky';
+
+const { sin, cos, PI, abs, max, min, sqrt, exp } = Math, sides = [-1, 1], F = [0, 0, 0];
+const KEEP = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+const rgb = hex => { const c = new THREE.Color(hex).convertLinearToSRGB(); return new THREE.Vector3(c.r, c.g, c.b); };
+const VIEW = { value: new THREE.Vector3(0, 1, 0) }, RIGHT = { value: new THREE.Vector3() }, UP = { value: new THREE.Vector3() };
+/** Where the camera looks from, for the soft rims and for the lights that turn to it. */
+export const setView = camera => { camera.matrixWorld.extractBasis(RIGHT.value, UP.value, VIEW.value); };
+
+const V = /* glsl */`in vec3 color; in float aFade; out vec3 vC, vN; out float vFade; void main() { vC = pow(color, vec3(.4545)); vFade = aFade; vN = mat3(modelMatrix)*normal; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position, 1.); }`;
+/** A body of light: palest where it faces you, its own color at the rim, and a little see-through. */
+const spirit = crisp => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uView: VIEW, uDark: SKY.uDark, uCrisp: { value: crisp } }, vertexShader: V, fragmentShader: /* glsl */`in vec3 vC, vN; in float vFade; uniform vec3 uView; uniform float uDark, uCrisp; out vec4 o;
+  void main() { vec3 n = normalize(vN); float face = abs(dot(n, uView)), rim = 1. - face, sun = dot(n, normalize(vec3(-.52, .86, .5)));
+    vec3 c = mix(vC, vec3(1.), .62*smoothstep(.25, 1., face)*(1. - uCrisp)); c = mix(c, mix(vC*vec3(.97, .95, 1.), mix(vC, vec3(1.), .72), smoothstep(-.1, .1, sun - .55)*.75 + .25*face), uCrisp);
+    c = mix(c, vec3(1.), .28*smoothstep(.86, .9, sun)); c = mix(c*vC, c, .72 + .28*smoothstep(-.35, .3, sun));
+    float a = vFade*mix(.8, .98, smoothstep(.2, .8, rim)); o = vec4(c*a, a); }`, ...KEEP, depthFunc: THREE.LessEqualDepth });
+const veil = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: V, fragmentShader: 'in vec3 vC, vN; in float vFade; out vec4 o; void main() { if (vFade < .02) discard; o = vec4(0.); }', colorWrite: false });
+/** The finest line in the body's own color. */
+const edge = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uLine: INK_VALUES.uLine, uDark: SKY.uDark }, side: THREE.BackSide, ...KEEP,
+  vertexShader: /* glsl */`in vec3 color, aOut; in float aFade; uniform float uLine; out vec3 vC; out float vFade; void main() { vC = pow(color, vec3(.4545)); vFade = aFade; vec3 n = mat3(modelMatrix)*aOut; vec4 w = modelMatrix*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*.95; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: /* glsl */`in vec3 vC; in float vFade; uniform float uDark; out vec4 o; void main() { vec3 c = mix(vC*vC*.74, vC, uDark*.7); float a = vFade*vFade*.9; o = vec4(c*a, a); }` });
+/** From one color to the other between two places, with no line where they meet. */
+const melt = (a, b, t, from, to) => { const k = min(1, max(0, (t - from) / (to - from))); return new THREE.Color(a).lerp(new THREE.Color(b), k * k * (3 - 2 * k)); };
+const card = new THREE.PlaneGeometry(2, 2);
+/** One smooth light, with no rings. heart: how much of it is a clear white middle. pearl: a small ball inside it. */
+const light = (color, { strong = 1, heart = 0, pearl = 0, soft = 2 } = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uR: RIGHT, uU: UP, uV: VIEW, uDark: SKY.uDark, uC: { value: rgb(color) }, uK: { value: new THREE.Vector4(strong, heart, pearl, soft) } },
+  vertexShader: /* glsl */`uniform vec3 uR, uU, uV; out vec2 vAt; void main() { vAt = position.xy; float s = length(modelMatrix[0].xyz); vec3 p = modelMatrix[3].xyz + (uR*position.x + uU*position.y)*s + uV*s*.9; gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
+  fragmentShader: /* glsl */`in vec2 vAt; uniform vec3 uC; uniform vec4 uK; uniform float uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard; float g = pow(1. - d, uK.w)*uK.x, h = uK.y*smoothstep(.5, 0., d);
+    vec3 c = mix(mix(uC, vec3(1.), .5 - .3*uDark), vec3(1.), min(1., h*1.3)); float a = min(1., g + h);
+    if (uK.z > 0.) { float r = d/uK.z, in1 = smoothstep(1.06, .82, r); vec3 b = mix(vec3(1.), uC, smoothstep(.3, .95, r)*.75); b = mix(b, uC*uC*.86, smoothstep(.72, 1., r)*(1. - uDark)*.3); c = mix(c, b, in1); a = mix(a, .94, in1)*min(1., uK.x*2.2); }
+    o = vec4(c*a, a*mix(1., .55, uDark*(1. - step(d, uK.z)))); }`, ...KEEP });
+const pool = color => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uC: { value: rgb(color) }, uDark: SKY.uDark }, vertexShader: 'out vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position, 1.); }',
+  fragmentShader: /* glsl */`in vec2 vAt; uniform vec3 uC; uniform float uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard; float a = .17*pow(1. - d*d, 2.)*(1. - .6*uDark); o = vec4(mix(uC, vec3(1.), .55)*a, a*.75); }`, ...KEEP, ...ON_GROUND, transparent: true });
+
+// ---- shapes ----
+const curve = pts => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z, y = 0]) => new THREE.Vector3(x, y, z))); return t => c.getPoint(min(1, max(0, t))); };
+const paint = (tris, cols) => { const g = part(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(tris, 3)), 0); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); return g; };
+/** A thin wing between two edges, from its root to its tip. shape(p, s, t) bends it, colorAt(s, t) paints it. */
+function wing(side, lead, trail, shape, colorAt, thick = .03, n = 44, m = 18) {
+  const L = curve(lead), T = curve(trail), at = [], col = [], k = new THREE.Color(), P = (i, j, up) => { const s = i / n, t = j / m, p = L(s).lerp(T(s), t); shape(p, s, t); p.y += up * thick * sqrt(max(0, 1 - (2 * t - 1) ** 2)) * sqrt(max(0, 1 - s ** 6)); p.x *= side; return p.toArray(); };
+  for (const up of [1, -1]) for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const q = [P(i, j, up), P(i + 1, j, up), P(i + 1, j + 1, up), P(i, j + 1, up)]; k.set(colorAt((i + .5) / n, (j + .5) / m)); for (const c of up * side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { at.push(...q[c]); col.push(k.r, k.g, k.b); } }
+  return paint(at, col);
+}
+/** A round body along a line. wide(t): how thick, tall: how much of that upward. */
+function stroke(pts, wide, colorAt, tall = 1, N = 60, M = 22) {
+  const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), at = [], col = [], k = new THREE.Color(), up = new THREE.Vector3(0, 1, 0), x = new THREE.Vector3(1, 0, 0), rows = [];
+  for (let i = 0; i <= N; i++) { const t = i / N, p = c.getPointAt(t), d = c.getTangentAt(t), a = x.clone().addScaledVector(d, -d.x).normalize(), b = d.clone().cross(a), w = wide(t); rows.push(Array.from({ length: M }, (_, j) => { const q = j / M * PI * 2; return p.clone().addScaledVector(a, cos(q) * w).addScaledVector(b, sin(q) * w * tall).toArray(); })); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const J = (j + 1) % M, q = [rows[i][j], rows[i + 1][j], rows[i + 1][J], rows[i][J]]; k.set(colorAt((i + .5) / N)); for (const n of [0, 2, 1, 0, 3, 2]) { at.push(...q[n]); col.push(k.r, k.g, k.b); } }
+  return paint(at, col);
+}
+/** Flat folds, like paper: each has three corners, and a color. Both sides of the body are the same. */
+const folds = list => { const at = [], col = [], k = new THREE.Color(); for (const [a, b, c, color, thick = .018] of list) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), C = new THREE.Vector3(...c), n = B.clone().sub(A).cross(C.clone().sub(A)).normalize().multiplyScalar(thick), t = [A, B, C].map(p => p.clone().add(n).toArray()), u = [A, B, C].map(p => p.clone().sub(n).toArray()); k.set(color);
+  for (const q of [t[0], t[1], t[2], u[0], u[2], u[1], ...[0, 1, 2].flatMap(i => { const j = (i + 1) % 3; return [t[i], u[i], u[j], t[i], u[j], t[j]]; })]) { at.push(...q); col.push(k.r, k.g, k.b); } } return paint(at, col); };
+const gauss = (a, w) => exp(-((a / w) ** 2)), head = (t, r, at) => t < at ? r * sqrt(max(0, 1 - (1 - t / at) ** 2)) : r;
+
+// ---- the four ----
+/** Closest to the Kitelet: a kite's sails, long ears, and two ribbons that turn into light. */
+function moonkite({ a, b }) {
+  const flap = (p, s) => { p.y += .1 + .52 * s ** 1.5 - .16 * sin(s * PI) * .5; };
+  return { size: .235, tilt: [-.12, 0, 0], heart: [0, .12, .12, .5], geo: join([
+    stroke([[0, .02, .72], [0, .08, .35], [0, .08, -.1], [0, .03, -.55], [0, 0, -.95]], t => head(t, .235, .3) * (t > .3 ? (1 - (t - .3) / .7) ** .8 + .02 : 1), () => a, .82),
+    ...sides.map(s => wing(s, [[.02, .5], [.35, .34], [.8, .02], [1.32, -.42]], [[.02, -.8], [.28, -.62], [.62, -.36], [1.32, -.42]], (p, u, t) => { flap(p, u); p.z += .07 * sin(u * PI * 3) * t * (1 - u); p.y -= .07 * sin(t * PI) * u; }, u => melt(a, b, u, .4, .85))),
+    ...sides.map(s => wing(s, [[.05, .42, .2], [.26, .3, .5], [.5, -.02, .66], [.62, -.42, .6]], [[.03, .3, .2], [.12, .12, .46], [.3, -.12, .62], [.62, -.42, .6]], () => {}, () => b, .03, 30, 10)),
+    ...sides.map(s => wing(s, [[.0, -.75, .02], [.2, -1.2, .06], [.1, -1.7, .16], [.42, -2.25, .1], [.36, -2.9, .24]], [[-.03, -.8, .02], [.02, -1.22, .0], [-.1, -1.72, .08], [.2, -2.3, .0], [.36, -2.9, .24]], () => {}, () => b, .015, 60, 8)),
+  ]), fade: (x, y, z) => z < -1 ? max(0, 1 - (-1 - z) / 1.8) ** .9 : 1, crisp: 0 };
+}
+/** A will-o'-the-wisp: a round light with a warm heart, whose flame streams back in three curls, on two petal wings. */
+function wisp({ a, b }) {
+  const lick = (pts, r) => stroke(pts, t => r * sin(min(1, t / .3) * PI / 2) * max(0, 1 - max(0, t - .3) / .7) ** .85 + .006, t => melt(a, b, t, .1, .9), 1, 60, 18);
+  return { size: .25, tilt: [-.1, 0, 0], heart: [0, .12, .34, .78], core: b, geo: join([
+    stroke([[0, .04, .74], [0, .07, .4], [0, .1, .02], [0, .18, -.45], [.05, .38, -.95], [-.04, .72, -1.35], [-.22, 1.02, -1.42], [-.36, 1.06, -1.2]], t => t < .22 ? .44 * sqrt(max(0, 1 - (1 - t / .22) ** 2)) : .44 * max(0, 1 - (t - .22) / .78) ** 1.15 + .008, t => melt(a, b, t, .3, .85), .92, 110, 32),
+    lick([[.16, .1, 0], [.32, .14, -.5], [.5, .3, -.95], [.42, .5, -1.3], [.6, .74, -1.5]], .15), lick([[-.16, .08, 0], [-.36, .08, -.5], [-.48, .16, -.95], [-.7, .32, -1.2], [-.66, .54, -1.45]], .15),
+    ...sides.map(s => wing(s, [[.2, .42, .16], [.52, .74, .34], [1.0, .66, .62], [1.26, .16, .82]], [[.24, .08, .18], [.5, -.1, .3], [.9, -.22, .52], [1.26, .16, .82]], (p, u, t) => { p.y += .34 * u - .08 * sin(t * PI) * u; }, u => melt(a, b, u, .5, 1), .03, 70, 26)),
+  ]), fade: (x, y, z) => z < -.6 ? max(0, 1 - (-.6 - z) / 1.25) ** .7 : 1, crisp: 0 };
+}
+/** Four wide soft wings like a moon moth's, the back two with long trains. */
+function veilwing({ a, b }) {
+  const V1 = .5, eye = (u, t) => ((u - .62) / .13) ** 2 + ((t - .45) / .2) ** 2 < 1;
+  return { size: .235, tilt: [-.05, 0, 0], heart: [0, .12, .2, .42], geo: join([
+    stroke([[0, .06, .62], [0, .1, .35], [0, .08, 0], [0, .02, -.4], [0, 0, -.75]], t => head(t, .17, .28) * (t > .28 ? (1 - (t - .28) / .72) ** .7 + .02 : 1), () => a),
+    ...sides.map(s => wing(s, [[.03, .42], [.42, .86], [.95, 1.02], [1.42, .72]], [[.03, .02], [.45, .02], [.98, .16], [1.42, .72]], (p, u, t) => { p.y += .08 + V1 * u ** 1.3 - .08 * sin(t * PI) * u; }, (u, t) => t < .13 || eye(u, t) ? b : a, .026, 150, 80)),
+    ...sides.map(s => wing(s, [[.03, .08], [.55, .0], [.86, -.42], [.66, -1.05], [.78, -1.75], [1.18, -2.35]], [[.03, -.3], [.14, -.62], [.3, -.9], [.44, -1.25], [.6, -1.85], [1.18, -2.35]], (p, u, t) => { p.y += .03 + .3 * sin(min(1, u * 1.5) * PI / 2) - .28 * u * u - .05 * sin(t * PI); }, u => melt(a, b, u, .35, .75), .022, 70, 16)),
+    ...sides.map(s => wing(s, [[.05, .56, .16], [.16, .8, .26], [.38, .98, .32], [.62, .98, .3]], [[.03, .55, .14], [.2, .7, .22], [.4, .84, .28], [.62, .98, .3]], () => {}, () => b, .02, 24, 8)),
+  ]), fade: (x, y, z) => z < -1.05 ? max(0, 1 - (-1.05 - z) / 1.35) ** .8 : 1, crisp: 0 };
+}
+/** A kite folded out of one sheet of light. */
+function starfold({ a, b }) {
+  const N = [0, .06, .95], T = [0, .26, .1], K = [0, .05, -.75], L = [0, -.16, .05], list = [];
+  for (const s of sides) { const R = [s * .2, .06, .3], M = [s * .62, .42, -.12], E = [s * 1.42, .78, -.5], H = [s * .52, .2, -.62], W = [s * .95, .66, .02], f = (p, q, r, c) => list.push(s > 0 ? [p, q, r, c] : [p, r, q, c]);
+    f(N, T, R, b); f(R, T, M, a); f(T, H, M, a); f(T, K, H, a); f(R, M, W, a); f(W, M, E, b); f(M, H, E, a); f(N, R, L, a); f(L, R, K, a);
+    f([s * .03, .24, .3], [s * .34, .62, .05], [s * .1, .26, .08], b); f([s * .1, .26, .08], [s * .34, .62, .05], [s * .3, .5, -.32], b); }
+  let z = -.72, x = 0, y = .05; for (let i = 0; i < 5; i++) { const w = .2 - i * .028, l = .5 - i * .05, X = x + (i % 2 ? .13 : -.13), y2 = y + (i % 2 ? -.02 : .1), m = z - l / 2, ends = [[x, y, z], [X, y2, z - l]], mx = (x + X) / 2, my = (y + y2) / 2; list.push([ends[0], ends[1], [mx + w, my + .06, m], i % 2 ? a : b], [ends[0], [mx - w, my + .06, m], ends[1], i % 2 ? a : b]); x = X; y = y2; z -= l + .04; }
+  return { size: .235, tilt: [-.08, 0, 0], heart: [0, .14, .1, .42], geo: join([folds(list)]), fade: (x, y, z) => z < -1.1 ? max(0, 1 - (-1.1 - z) / 1.95) ** .8 : 1, crisp: 1 };
+}
+export const WIMS = [
+  { id: 'moonkite', make: moonkite, a: 0x8fe9f2, b: 0xd9fff0, glow: 0x7fe6f5, lamp: [.5, 1.25, 1.35] },
+  { id: 'wisp', make: wisp, a: 0xfff0c4, b: 0xffc455, glow: 0xffd772, lamp: [1.6, 1.1, .45] },
+  { id: 'veilwing', make: veilwing, a: 0xc3b2ff, b: 0xf6dcff, glow: 0xc0a6ff, lamp: [1.05, .75, 1.7] },
+  { id: 'starfold', make: starfold, a: 0xffb3cf, b: 0xfff1e6, glow: 0xff9fc6, lamp: [1.6, .72, 1.05] },
+];
+/** One Wim. trail: places in tiles, from Wim's own, where it left orbs, the newest first: [x, y, z, radius]. */
+export function makeWim(n, big = 1) {
+  const w = WIMS[n], m = w.make(w), g = new THREE.Group(), body = new THREE.Group(), p = m.geo.getAttribute('position'), fade = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) fade[i] = m.fade(p.getX(i), p.getY(i), p.getZ(i)); m.geo.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
+  body.rotation.order = 'YXZ'; body.rotation.set(...m.tilt); body.scale.setScalar(m.size * big); g.add(body);
+  for (const [paint, order] of [[veil, 6], [edge, 7], [spirit(m.crisp), 8]]) { const o = new THREE.Mesh(m.geo, paint); o.renderOrder = order; o.frustumCulled = false; body.add(o); }
+  const lit = (to, at, r, order, color, how) => { const o = new THREE.Mesh(card, light(color, how)); o.position.set(...at); o.scale.setScalar(r); o.renderOrder = order; o.frustumCulled = false; to.add(o); return o; };
+  lit(g, F, .95 * big, 4, w.glow, { strong: .8, soft: 2.1 }); const [hx, hy, hz, hr] = m.heart; lit(body, [hx, hy, hz], hr, 9, m.core ?? w.glow, { strong: m.core ? .95 : .5, heart: m.core ? .55 : .5, soft: 1.8 });
+  return { group: g, lamp: w.lamp, trail(spots, to) { spots.forEach(([x, y, z, r, k = 1]) => lit(to, [x, y, z], r * 3.2, 5, w.glow, { strong: .62 * k, pearl: .31, soft: 2.2 })); },
+    ground(to, x, z, r = 1.25) { const o = new THREE.Mesh(card, pool(w.glow)); o.rotation.x = -PI / 2; o.position.set(x, .03, z); o.scale.setScalar(r); o.renderOrder = 3; to.add(o); } };
+}
