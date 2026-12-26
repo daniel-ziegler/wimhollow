@@ -36,7 +36,7 @@ const hurts = () => `Attached boots deal ${TRAIL.damage} damage, and an attached
 
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
-  thorn_sword: { does: ['For fighting: strong and quick, with a bigger third hit.'] },
+  thorn_sword: { does: ['For fighting: very quick slashes.', 'Hold, or press very fast, for a combo with a big third hit.'] },
   bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse also raises their damage. Aimed at nobody, it heals you for half.'] },
   harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and raises the friend’s damage.'] },
   acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },

@@ -142,6 +142,31 @@ describe('your own punches in the browser', () => {
   });
 });
 
+describe('the short sword', () => {
+  /** Which moves come out when someone clicks every so many milliseconds, for them and on the server. */
+  const clicks = (every: number, held = false) => {
+    const game = new Game('valley-1', () => true), fight = fightOf(game), m = meadow(), ada = m.join('Ada');
+    Object.defineProperty(game, 'worn', { value: { ...game.worn, weapon: 'thorn_sword' } });
+    m.adventure.give(ada, { thorn_sword: 1 }); m.run(500);
+    const mine: number[] = [];
+    let next = 0;
+    for (let t = 0; t < 2400; t += STEP_MS) {
+      const now = 1000 + t;
+      if (t >= next && !(held && t)) { fight.want(now); next += every; } else if (held && !fight.busy(game.you, now)) fight.want(now, true);
+      const ask = fight.punch(now, null);
+      if (ask) { mine.push(fight.swings.get(game.you)!.move); m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { ...ask, pull: undefined, seen: m.now } } as never); }
+      m.run(STEP_MS);
+    }
+    expect(m.news('swing').map(n => n.move)).toEqual(mine);
+    return mine;
+  };
+  it('repeats its first slash for quick clicks, and goes on with the combo for a hurry or a held button', () => {
+    for (const every of [200, 250, 400]) { const moves = clicks(every); expect(new Set(moves)).toEqual(new Set([0])); expect(moves.length).toBeGreaterThanOrEqual(6); }
+    expect(clicks(100).slice(0, 4)).toEqual([0, 1, 2, 0]);
+    expect(clicks(1, true).slice(0, 4)).toEqual([0, 1, 2, 0]);
+  });
+});
+
 describe('near a fence puzzle', () => {
   const second = GARDENS[1]!, edge = reachOf(second);
   /** The second garden stands in the middle, and everyone starts beside it. */
