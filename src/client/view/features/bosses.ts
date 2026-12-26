@@ -50,11 +50,11 @@ function shadeShape() {
 /** How high each jump goes, in tiles. */
 const HIGH: Record<string, number> = { leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
 
-/** Where the Seamantis is this many seconds after she took off, from where she knelt: once around, and off up the picture. */
+/** Where the Seamantis is this many seconds after she took off, from where she knelt: once around, a little toward you so that it all shows, and off up the picture. */
 function flewAt(s: number): { x: number; y: number; z: number; way: number } {
   const spot = (t: number) => {
-    const wide = 2.5 * over(t, 0, 0.7) * (1 - over(t, 1.1, 1.8)), turn = 0.8 + t * 4.6, off = Math.max(0, t - 1.15), gone = 7.5 * off * off;
-    return { x: Math.sin(turn) * wide - 0.55 * gone, y: 2.5 * over(t, 0.05, 0.9) + 0.6 * gone, z: Math.cos(turn) * wide - 0.8 * gone };
+    const wide = 2.5 * over(t, 0, 0.7) * (1 - over(t, 1.1, 1.8)), turn = 0.8 + t * 4.6, off = Math.max(0, t - 1.15), gone = 7.5 * off * off, near = 1.5 * over(t, 0, 0.8);
+    return { x: Math.sin(turn) * wide + near - 0.55 * gone, y: 2.5 * over(t, 0.05, 0.9) + 0.6 * gone, z: Math.cos(turn) * wide + near - 0.8 * gone };
   };
   const now = spot(Math.max(0, s)), next = spot(Math.max(0, s) + 0.05);
   return { ...now, way: Math.atan2(next.x - now.x, next.z - now.z) };

@@ -26,7 +26,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | Shrines in a new biome | A line in `BIOMES` in `features/shrine-spots.ts` that says where the biome is. Three shrines then come by themselves, also into worlds that people already play in, and the highest level rises by three, up to 10. Where a biome has no tiles, as on the mountain, `at` lists the spots. `SHOW=shrine WORLD=gear DEV=1 npm run try` begins beside one |
 | How a shrine looks | `client/view/features/levels.ts`: the ring of stones, its marks, and `WHIRL`, the light in it, drawn with the paint of Wim (`STUFF` in `wim.ts`) but mint and never with a body, so that nobody takes it for Wim. `LYING` says where the upper stones lie once you have used it |
 | A tooltip for something that isn't an item | `MORE_TIPS.set('word', () => html)` from `client/ui/tip.ts`, and `data-tip="word"` on the element |
-| What puzzles teach or give | `rules/teaches.ts`. Each solved puzzle teaches everyone one recipe: those of `FIRST` in their order, whichever puzzle it is, then any other at random. `KNOWN` are there from the start, `FROM_BOSSES` come with what a boss drops, and `LATE` wait for the way to the mountain. Only the chest's garden has a recipe of its own. `teach(adventure, puzzle)` in `features/teaching.ts` picks. A new recipe joins the random ones by itself, so add a puzzle with it: if there are more recipes than puzzles, some puzzles teach two |
+| What puzzles teach or give | `rules/teaches.ts`. Each solved puzzle teaches everyone one recipe: those of `FIRST` in their order, whichever puzzle it is, then any other at random, but no patches before the first Needle. `KNOWN` are there from the start, `FROM_BOSSES` come with what a boss drops, and `LATE` wait for the way to the mountain. Only the chest's garden has a recipe of its own. `teach(adventure, puzzle)` in `features/teaching.ts` picks. A new recipe joins the random ones by itself, so add a puzzle with it: if there are more recipes than puzzles, some puzzles teach two |
 | Another puzzle | A line in `EXTRA` or `CAIRN_PLACES` in `features/puzzle-places.ts`. At all stones but the first, every step that is no `warmup` is a puzzle of its own |
 | Another board, or another puzzle | One line in `features/puzzle-places.ts`: `EXTRA` for fence gardens, `CAIRN_PLACES` for cairns. Look at the spot in the game too: treetops, rocks and vines hide a puzzle easily |
 | What an enemy drops | `DROPS` in `features/drops.ts`. The first of a kind always drops its thing, later ones half the time. `LUCKY` there has the rare finds |
@@ -53,6 +53,15 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - **Drawing:** `client/view/features/guard.ts` and `healing.ts`. The shield of light and the fireflies are the ones in `client/pack/`. To use fireflies, push a function to `elementsOf(game).life` that draws with the effects it gets.
 
 ## The patchwork board
+
+**It begins with the Needle**, which the Seamantis throws to each person who beats her for the first time (`gifts` in `bosses/seamantis.ts`). `canSew` says whether someone has one, in the rules and in `client/sewing.ts`. Until then:
+
+- There is no page "Board" and no tab for patches, and tooltips leave out every sentence with "attached". What people wear works as it is, through the slots.
+- Puzzles teach no patches. The first Needle in the group brings `WITH_NEEDLE` (`rules/teaches.ts`), and one patch more for each puzzle that had nothing left to teach. If all puzzles are solved, it brings all the rest.
+- Patches that people win early wait in the bag, and pockets from levels are saved up.
+- Whoever had beaten her or used their board before there was a Needle gets one when they join (`makeUp`).
+
+The ready-made boards of the test tools give a Needle too, and "+1 Needle" gives only that.
 
 The page "Board" in the bag. `rules/patchwork.ts` has all its rules and changes nothing, so the browser can show what a move does before the server knows of it. `settle()` turns any board into one that can be: only what someone has, everything they wear, and no more pockets than `pocketsOf` says. What doesn't fit goes back in the bag. `work()` says what every arrow does.
 

@@ -3,6 +3,7 @@ import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { hasUsed, hearLevels, standingOf } from '../../levels';
+import { canSew } from '../../sewing';
 import { MORE_TIPS } from '../tip';
 import './levels.css';
 import { DEV, side, type StartScreen } from './screen';
@@ -31,9 +32,11 @@ export const levels: StartScreen = app => {
   let drawn = '', sum = 0, gotAt = -Infinity, newAt = -Infinity, near: Thing | null = null;
   const say = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
 
+  /** Pockets are of no use before someone has a needle, so they wait. */
+  const later = () => (canSew(game) ? '' : ' It waits until you have a needle.');
   MORE_TIPS.set('level', () => {
     const { level, have, needs, ready, top } = standingOf(game), kind = top ? 'Highest level' : ready > 1 ? `${ready} levels ready` : `${have} of ${needs} XP`;
-    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? '<p>You have used every shrine.</p>' : '<p>When the bar is full, level up at a shrine.</p><p>Each level gives you 1 more pocket.</p>'}</div>`;
+    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? '<p>You have used every shrine.</p>' : `<p>When the bar is full, level up at a shrine.</p><p>Each level gives you 1 more pocket.${canSew(game) ? '' : ' They wait until you have a needle.'}</p>`}</div>`;
   });
   const levelUp = () => { if (near) app.ask('levels', { shrine: near.id }); };
   button.addEventListener('click', () => { button.blur(); levelUp(); });
@@ -68,7 +71,7 @@ export const levels: StartScreen = app => {
       if ('up' in (news as object)) {
         const { up, level } = news as LevelUpNews;
         if (up !== game.me?.id) return;
-        moment.innerHTML = `${RING}<h2>Level ${level}</h2><p>+1 pocket</p>`;
+        moment.innerHTML = `${RING}<h2>Level ${level}</h2><p>+1 pocket${canSew(game) ? '' : '<br>Saved until you have a needle'}</p>`;
         newAt = performance.now();
         return;
       }
@@ -87,7 +90,7 @@ export const levels: StartScreen = app => {
       // The words about the new level are enough while they show.
       if (!near || !moment.hidden) { app.pin(card, null); return; }
       const { level, have, needs } = standingOf(game), can = canUse(near);
-      say(text, can ? `Level ${level + 1} gives you 1 more pocket.` : hasUsed(game, near) ? 'You have used this one. Each shrine works once.' : `Level ${level + 1} needs ${needs - have} more XP.`);
+      say(text, can ? `Level ${level + 1} gives you 1 more pocket.${later()}` : hasUsed(game, near) ? 'You have used this one. Each shrine works once.' : `Level ${level + 1} needs ${needs - have} more XP.`);
       button.hidden = !can;
       const over = { x: near.x, y: OVER, z: near.z };
       app.pin(card, over);

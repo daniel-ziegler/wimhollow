@@ -3,6 +3,7 @@
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
+import { canSew } from '../patchwork';
 import { Boss, HEAVY, LIGHT, round, steps } from './boss';
 import { ahead, cross, far, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
 
@@ -51,6 +52,8 @@ export class Seamantis extends Boss {
   protected readonly locked = 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.';
   protected readonly gift = { item: 'living_thread', makes: 'life_pendant', says: 'Her Living Thread makes a Life Pendant at a workbench.' } as const;
   protected override readonly farewell = MANTIS.farewell;
+  /** Each person's first time brings the Needle that begins their patchwork. */
+  protected override gifts(p: Player) { const all = super.gifts(p); return canSew(this.adventure, p) ? all : { ...all, items: { ...all.items, needle: 1 } }; }
   protected override more() {
     const { thread, shade } = this;
     return { low: this.bounces, side: this.side, cut: this.cutFrom, thread: thread && { a: thread.a.id, b: thread.b?.id ?? 0, button: thread.button && [round(thread.button.x), round(thread.button.z)], left: round((thread.until - this.step) / steps(1)) },

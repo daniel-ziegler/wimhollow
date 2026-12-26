@@ -3,11 +3,12 @@
 import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { ELEMENTS } from '../../../rules/features/build';
 import { ITEMS, listItems, type ItemId } from '../../../rules/items';
-import { cellsOf, coveredBy, FIELD, fits, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, unpack, WAYS, work, wornIn, wornOn, type Board, type Cell, type Placed, type Shown, type Spot } from '../../../rules/patchwork';
+import { cellsOf, coveredBy, FIELD, fits, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, unpack, WAYS, work, wornIn, wornOn, type Board, type Cell, type Placed, type Shown, type Spot } from '../../../rules/patchwork';
 import { abilityOf, attachedOn, changes, sumOf, whyNot } from '../board-text';
 import { around, clothOf, SLOT_COLORS as FRAMES } from '../kinds';
 import { picture, pictureUrl } from '../pictures';
 import { NOW, tipText } from '../tip';
+import { hearSewn } from '../../sewing';
 import './patchwork.css';
 import type { StartScreen } from './screen';
 
@@ -29,7 +30,7 @@ type Held = { what: 'piece'; item: ItemId; from: number; over: boolean } | { wha
 interface Try { board: Board; /** The squares it would cover. */ cells: Cell[]; ok: boolean; placed: Placed | null }
 
 /** The page itself, for the bag. Null where there is no gear. */
-export interface BoardPage { readonly element: HTMLElement; /** Pockets that wait for a place. */ waiting(): number; show(open: boolean): void; key(code: string, again?: boolean): boolean; /** Called when that number changes. */ heard: () => void }
+export interface BoardPage { readonly element: HTMLElement; /** Pockets that wait for a place. */ waiting(): number; show(open: boolean): void; /** You just got your needle: the first time you see the board, it is sewn on. */ begin(): void; key(code: string, again?: boolean): boolean; /** Called when that number changes. */ heard: () => void }
 let page: BoardPage | null = null;
 export const boardPage = () => page;
 
@@ -71,6 +72,33 @@ function alone(item: ItemId, turn = 0): string {
   return `<svg viewBox="${(wide - size) / 2 * Q - 4} ${(tall - size) / 2 * Q - 4} ${size * Q + 8} ${size * Q + 8}" aria-hidden="true">${backOf(item, cells)}${art(placed)}${free}</svg>`;
 }
 const POCKET = (cells: readonly Cell[]) => `${cloth(cells, '#2f7f83', null, 3)}${cells.map(([x, y]) => `<path d="M${x * Q + 13} ${y * Q + 15}v26q0 11 11 11h16q11 0 11 -11v-26" fill="none" stroke="#8fd8c4" stroke-width="2" stroke-dasharray="5 4" opacity=".6"/>`).join('')}`;
+
+/** The first time: the needle sews the board onto the page, once around its edge, and the board comes to light behind it. */
+const SEWS_MS = 2000;
+function sewOn(field: HTMLElement) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const size = FIELD * Q, edge = `M26 6H${size - 26}Q${size - 6} 6 ${size - 6} 26V${size - 26}Q${size - 6} ${size - 6} ${size - 26} ${size - 6}H26Q6 ${size - 6} 6 ${size - 26}V26Q6 6 26 6Z`;
+  const over = document.createElement('div');
+  over.className = 'sews';
+  over.innerHTML = `<svg viewBox="-6 -6 ${size + 12} ${size + 12}" aria-hidden="true"><mask id="sewn" maskUnits="userSpaceOnUse" x="-6" y="-6" width="${size + 12}" height="${size + 12}"><path d="${edge}" fill="none" stroke="#fff" stroke-width="16"/></mask>
+    <rect class="dark" x="-1" y="-1" width="${size + 2}" height="${size + 2}" rx="24" fill="#1f5768"/><path d="${edge}" fill="none" stroke="#f57a5e" stroke-width="5" stroke-dasharray="13 8" stroke-linecap="round" mask="url(#sewn)"/><image href="${pictureUrl('needle')}" width="84" height="84"/></svg>`;
+  field.append(over);
+  const line = over.querySelector<SVGPathElement>('mask path')!, dark = over.querySelector<SVGElement>('.dark')!, needle = over.querySelector('image')!, long = line.getTotalLength(), began = performance.now();
+  line.style.strokeDasharray = `${long}`;
+  const step = () => {
+    if (!over.isConnected) return;
+    const t = Math.min(1, (performance.now() - began) / SEWS_MS), at = t * t * (3 - 2 * t) * long, { x, y } = line.getPointAtLength(at), { x: ax, y: ay } = line.getPointAtLength(Math.min(long, at + 8));
+    line.style.strokeDashoffset = `${long - at}`;
+    dark.style.opacity = String(1 - Math.max(0, t - 0.35) / 0.65);
+    // In its picture the point is at the bottom left (POSES in scripts/items). It leads.
+    needle.setAttribute('transform', `translate(${x} ${y}) rotate(${(at < long - 8 ? Math.atan2(ay - y, ax - x) : -Math.PI / 2) * 180 / Math.PI + POINTS}) translate(-26 -74)`);
+    if (t < 1) { requestAnimationFrame(step); return; }
+    over.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: 250, fill: 'forwards' }).finished.then(() => over.remove(), () => over.remove());
+  };
+  step();
+}
+/** How far to turn the needle's picture so that its point leads, in degrees. */
+const POINTS = 236;
 
 export const patchwork: StartScreen = app => {
   const { game } = app;
@@ -184,8 +212,12 @@ export const patchwork: StartScreen = app => {
     svg.querySelectorAll<HTMLElement>('.piece').forEach(p => p.classList.toggle('linked', one && on.has(Number(p.dataset.piece))));
     sum.querySelectorAll<HTMLElement>('li').forEach(li => li.classList.toggle('linked', one && (Number(li.dataset.from) === id || Number(li.dataset.to) === id)));
   }
+  /** You have a needle now and haven't seen the board yet. */
+  let begins = false;
+  const field = part('.field');
   let drawnTray = '', waited = 0;
   function draw() {
+    hearSewn(game, board.pieces.some(p => isPatch(p.item)));
     if (waiting() !== waited) { waited = waiting(); page?.heard(); }
     if (!open) return;
     const h = held, preview = h && hover && !fights ? best(h, hover) : null, shown = preview?.ok ? preview.board : board, does_ = work(shown), color = ELEMENT_COLORS[ELEMENTS[wornOn(shown).pendant ?? 'fire_pendant'] ?? 'fire'];
@@ -212,6 +244,7 @@ export const patchwork: StartScreen = app => {
     const line = fights ? 'You can change your board 6 seconds after a fight.' : sorry ? sorry
       : preview ? preview.ok ? comes() : no ? h!.what === 'piece' ? !pieceOf(h!.item)!.free ? 'This needs free pockets.' : preview.cells.some(c => pocketsIn(board).has(keyOf(...c))) ? 'This lies beside pockets, not in them.' : 'Something is in the way.' : 'A pocket needs a free square.' : ''
       : h ? h.what === 'piece' ? touch ? chosenText(h.item, h.from) : `Choose a spot for the ${ITEMS[h.item].name}. R turns it.` : `Choose a spot for the ${h.what === 'patch' ? 'pockets' : 'pocket'}.`
+      : !shown.pieces.some(p => isPatch(p.item)) ? `<b>This is your patchwork.</b><br>${spare().some(({ item }) => isPatch(item)) ? 'Put a patch in a pocket, with its arrow pointing at your gear.' : 'Craft a patch, then put it in a pocket.'}`
       : fresh ? `<b>${fresh === 1 ? 'A new pocket!' : `${fresh} new pockets!`}</b> Put ${fresh === 1 ? 'it' : 'them'} wherever you like.`
       : loose.length ? loose[0]!
       : touch ? 'Drag a piece, or tap it and then a spot.' : 'Drag pieces onto the board. Point at one and press R to turn it.';
@@ -395,7 +428,8 @@ export const patchwork: StartScreen = app => {
 
   page = {
     element, waiting, heard: () => {},
-    show(value) { open = value; if (!open) { stop(); take(null); } draw(); },
+    show(value) { open = value; if (!open) { stop(); take(null); } draw(); if (open && begins) { begins = false; sewOn(field); } },
+    begin() { begins = true; },
     key(code, repeated = false) {
       if (!open) return false;
       if (code === 'KeyR') { const on = repeated ? null : toTurn(); if (on) rotate(on.h, on.pivot); return true; }

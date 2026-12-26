@@ -1,8 +1,9 @@
 // Everyone's patchwork board. What the pieces do is in rules/patchwork.ts, and what comes of it for the fight is buildOf() in build.ts.
+// It begins with a Needle, which each person gets from the Seamantis. Before that they have no board, and what they wear works as it is.
 // The browser sends the whole board after each change. Whatever in it can't be goes back in the bag, so nothing here has to be believed.
 import type { Adventure } from '../adventure';
 import { WEAR_SLOTS, type Items, type Worn } from '../items';
-import { MOST_POCKETS, NEW_BOARD, pack, sameBoard, settle, unpack, wornOn, type Board, type Packed } from '../patchwork';
+import { isPatch, MOST_POCKETS, NEW_BOARD, pack, sameBoard, settle, unpack, wornOn, type Board, type Packed } from '../patchwork';
 import type { Player } from '../world';
 import { healsAt, HERO } from './combat';
 import type { Feature } from './feature';
@@ -11,6 +12,17 @@ import { pocketsOf } from './levels';
 
 /** What a browser hears about its own board. fights: it can't be changed right now. */
 export type PatchworkNews = { board: Packed; pockets: number } | { fights: boolean };
+
+/** Whether someone has a board. */
+export const canSew = (adventure: Adventure, player: Player): boolean => (adventure.bag(player).needle ?? 0) > 0;
+/** For whoever beat the Seamantis. One each. */
+export function giveNeedle(adventure: Adventure, player: Player) {
+  if (canSew(adventure, player)) return;
+  adventure.give(player, { needle: 1 });
+  adventure.news('bag', { got: 'needle' }, player);
+}
+/** Whether there is a patch on someone's board. */
+export const hasSewn = (adventure: Adventure, player: Player): boolean => boardOf(adventure, player).pieces.some(p => isPatch(p.item));
 
 const noteOf = (adventure: Adventure, player: Player) => `patchwork:board:${adventure.key(player)}`;
 /** Each person's board, and what it was made from. */
@@ -34,6 +46,7 @@ const tell = (adventure: Adventure, player: Player, { board, pockets }: { board:
 
 /** Someone's board as it is right now. It stays the same object until something on it changes. */
 export function boardOf(adventure: Adventure, player: Player): Board {
+  if (!canSew(adventure, player)) return NEW_BOARD;
   const bag = adventure.bag(player), worn = wornBy(adventure, player), pockets = room(adventure, player), last = known.get(player);
   if (last && last.bag === bag && last.worn === worn && last.pockets === pockets) return last.board;
   const kept = last?.board ?? unpack(adventure.recall(noteOf(adventure, player))) ?? NEW_BOARD, settled = settle(kept, bag, worn, pockets);
@@ -54,6 +67,7 @@ function keep(adventure: Adventure, player: Player, board: Board, worn: Worn, po
 }
 /** Makes this someone's board, as far as they have what is on it, and puts on what they wear on it. */
 export function lay(adventure: Adventure, player: Player, wanted: Board) {
+  if (!canSew(adventure, player)) return;
   const bag = adventure.bag(player), before = boardOf(adventure, player), worn = wornBy(adventure, player), next = { ...wornOn(wanted) } as Record<string, unknown>;
   for (const slot of WEAR_SLOTS) if (!bag[next[slot] as keyof Items]) next[slot] = null;
   const wears = next as unknown as Worn, pockets = room(adventure, player), board = settle(wanted, bag, wears, pockets);
@@ -66,16 +80,30 @@ export function liftPockets(adventure: Adventure, player: Player, pockets: numbe
   if (pockets === null) all.delete(adventure.key(player)); else all.set(adventure.key(player), pockets);
 }
 
+/** Worlds from before the Needle: whoever has beaten the Seamantis, or has used their board, gets one. Looked at once for each person. */
+function makeUp(adventure: Adventure, player: Player) {
+  const note = `patchwork:needle:${adventure.key(player)}`;
+  if (adventure.recall(note)) return;
+  adventure.remember(note, true);
+  const bag = adventure.bag(player), board = unpack(adventure.recall(noteOf(adventure, player)));
+  if (bag.living_thread || bag.life_pendant || board?.spaces.length || board?.pieces.some(p => isPatch(p.item))) giveNeedle(adventure, player);
+}
+/** Who has a board and has heard of it. */
+const sewing = new WeakSet<Player>();
+
 export const patchwork: Feature = {
   gear: true,
   joined(adventure, player) {
+    makeUp(adventure, player);
+    if (canSew(adventure, player)) sewing.add(player);
     const board = boardOf(adventure, player);
     tell(adventure, player, { board, pockets: room(adventure, player) });
     adventure.news('patchwork', { fights: fights.has(player) }, player);
   },
   step(adventure) {
     for (const player of adventure.players.values()) {
-      boardOf(adventure, player);
+      const board = boardOf(adventure, player);
+      if (canSew(adventure, player) && !sewing.has(player)) { sewing.add(player); tell(adventure, player, { board, pockets: room(adventure, player) }); }
       const now = inFight(adventure, player);
       if (now === fights.has(player)) continue;
       if (now) fights.add(player); else fights.delete(player);

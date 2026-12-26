@@ -161,6 +161,9 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
 
 // ---- what the arrows do ----
 
+/** Whatever people sew on: a charm, a connector or a heart, and not what they wear. */
+export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && !wornIn(item);
+
 /** on: it works. full: what it points at takes no more, or the Twine or Forked Twig carries something else already. off: it touches nothing it could help. */
 export type ArrowState = 'on' | 'full' | 'off';
 export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** Carries the pendant's element. */ element: boolean; /** The worn piece that it points at in the end, by its place in board.pieces, also where it does nothing for it. */ to: number | null }

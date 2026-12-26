@@ -101,14 +101,14 @@ export const build: Feature = {
     const bag = adventure.bag(player);
     if (all === true) {
       liftPockets(adventure, player, MOST_POCKETS);
-      const missing = (Object.keys(PIECES) as ItemId[]).filter(item => !bag[item]);
+      const missing = (['needle', ...Object.keys(PIECES)] as ItemId[]).filter(item => !bag[item]);
       if (missing.length) adventure.give(player, Object.fromEntries(missing.map(item => [item, 1])));
       adventure.say(player, 'You have every piece, and 11 pockets.');
       return;
     }
     if (board === null) { liftPockets(adventure, player, null); lay(adventure, player, { ...NEW_BOARD, pieces: boardOf(adventure, player).pieces.filter(p => wornIn(p.item)) }); adventure.say(player, 'Your board is empty again.'); return; }
     if (!isBoardId(board)) return;
-    const laid = laidBoard(board), missing: Partial<Record<ItemId, number>> = {};
+    const laid = laidBoard(board), missing: Partial<Record<ItemId, number>> = bag.needle ? {} : { needle: 1 };
     for (const { item } of laid.pieces) { const wanted = laid.pieces.filter(p => p.item === item).length, have = bag[item] ?? 0; if (wanted > have) missing[item] = wanted - have; }
     if (Object.keys(missing).length) adventure.give(player, missing);
     liftPockets(adventure, player, PATCH.length + laid.spaces.length);

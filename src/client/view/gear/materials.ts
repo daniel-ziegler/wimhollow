@@ -85,6 +85,12 @@ export const goldenThimble = () => {
     ...[0.15, 0.215, 0.28].flatMap((h, row) => Array.from({ length: 12 }, (_, i) => { const a = (i + row / 2) / 12 * TAU, r = side(h); return bare(round(ball(8, 6), [0x9a5a28, 0xc98a34, 0xe0a848], [Math.sin(a) * r, h, Math.cos(a) * r], [-0.15, a, 0], [0.021, 0.021, 0.009])); })),
     round(new THREE.TorusGeometry(0.183, 0.012, 7, 30).rotateX(Math.PI / 2), TONES.coral, [0, 0.085, 0]), round(new THREE.TorusGeometry(0.18, 0.012, 7, 30).rotateX(Math.PI / 2), TONES.coral, [0, 0.107, 0]), round(tube([[0.12, 0.095, 0.135], [0.2, 0.05, 0.16], [0.24, 0.015, 0.1], [0.32, 0.015, 0.11]], () => 0.011, 10, 6), TONES.coral), glint([-0.085, 0.31, 0.112], [0.014, 0.04, 0.008], [-0.2, -0.5, 0.1]));
 };
+/** A big sewing needle with a red thread through its eye. */
+export const needle = () => one(
+  round(tube([[0, 0.0, 0], [0, 0.12, 0], [0, 0.3, 0], [0, 0.43, 0]], t => 0.004 + 0.034 * Math.min(1, t * 1.9), 14, 12), [0x7d84ad, 0xcfd6ea, 0xffffff]),
+  round(new THREE.TorusGeometry(0.036, 0.017, 9, 22), [0x7d84ad, 0xcfd6ea, 0xffffff], [0, 0.475, 0], O, [1, 1.55, 1.1]),
+  round(tube([[-0.03, 0.4, 0.07], [0, 0.475, 0.012], [0.06, 0.5, -0.04], [0.17, 0.43, -0.02], [0.2, 0.3, 0.02], [0.12, 0.2, 0.05], [0.03, 0.17, 0.06], [-0.09, 0.2, 0.03], [-0.16, 0.14, 0], [-0.13, 0.05, 0.02], [-0.2, 0.0, 0.03]], () => 0.015, 60, 8), TONES.coral),
+);
 /** Black coal that glows from inside: plates of crust with gaps between them. */
 export const wakingCoal = (): Shape => {
   const crust = new THREE.IcosahedronGeometry(1, 0), at = crust.getAttribute('position'), y = 0.2, plates: THREE.BufferGeometry[] = [];
