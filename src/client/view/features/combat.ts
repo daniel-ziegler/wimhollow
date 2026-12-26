@@ -1,12 +1,13 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
-import type { WorldMap } from '../../../rules/map';
 import { windOf, wrap } from '../../../rules/features/imps';
 import { kindOf } from '../../../rules/features/kinds';
 import { HERO, WEAPONS, type WeaponName } from '../../../rules/features/combat';
+import { elementsOf } from '../../elements';
 import { fightOf, type SeenImp } from '../../fight';
 import type { Blade, Game, Person, Pose } from '../../game';
 import type { ItemId } from '../../../rules/items';
+import { Sting } from '../../pack/sting';
 import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, ON_GROUND } from '../ink';
@@ -17,7 +18,7 @@ import type { FeatureView, Scene } from './scene';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
 /** Towards the camera, for marks that float above things. Copied from the camera at each picture. */
-const FACING = new THREE.Quaternion();
+export const FACING = new THREE.Quaternion();
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), out3 = (t: number) => 1 - (1 - t) ** 3;
 /** Marks on top of everything, such as an imp's health. */
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, name: `mark ${order}` });
@@ -110,22 +111,25 @@ class Marks {
 
 class Foe {
   readonly group = new THREE.Group();
+  private readonly sting: Sting | null;
   private readonly figure: Figure; private readonly lane; private readonly marks;
-  constructor(kind: SeenImp['kind'], private readonly map: WorldMap) {
+  constructor(kind: SeenImp['kind'], private readonly game: Game) {
     this.figure = FIGURES[kind].make(); this.lane = new Lane(kind); this.marks = new Marks(kind);
     this.group.add(this.lane.mesh, this.figure.group, this.marks.group);
+    this.sting = game.gear ? new Sting(this.figure) : null;
   }
   frame(imp: SeenImp, now: number, seconds: number) {
-    this.figure.pose(imp, now, seconds); if (!this.figure.steps) this.figure.group.position.y += footingAt(this.map, imp.x, imp.z); // long legs find the ground by themselves
+    if (this.sting) this.sting.pose(imp, now, seconds, elementsOf(this.game).ails.get(imp.id)); else this.figure.pose(imp, now, seconds);
+    if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves
     this.lane.show(imp); this.marks.show(imp, now);
   }
   get steps() { return this.figure.steps; }
-  dispose() { this.figure.dispose(); this.lane.mesh.material.dispose(); }
+  dispose() { this.sting?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); }
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => t * t * (3 - 2 * t);
 /** A body in a fight, in the terms of Pose: how it stands, and each arm's up and out. */
-type Stance = [twist: number, lean: number, drop: number, stride: number, upL: number, outL: number, upR: number, outR: number];
+export type Stance = [twist: number, lean: number, drop: number, stride: number, upL: number, outL: number, upR: number, outR: number];
 const RELAXED: Stance = [0, 0, 0, 0, 0, 0, 0, 0];
 /** Fists up, one foot forward, ready to go. */
 const GUARD: Stance = [-0.18, 0.05, 0.8, 0.35, 1, 0.12, 1, -0.05];
@@ -170,7 +174,7 @@ function smashing(t: number): Blade {
   return { yaw, elev: Math.asin(point.y), wrist: 0, roll: Math.atan2(going.dot(above), going.dot(side)), far: mix(...SMASH.far, t) };
 }
 /** Two wide cuts from side to side. Then the sword gathers light, drawn far back over the shoulder, and comes over beside the head and down in front. */
-const CUTS: readonly Cut[] = [
+export const CUTS: readonly Cut[] = [
   { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
     blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 95, for: 118, rest: 262 },
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
@@ -181,7 +185,7 @@ const CUTS: readonly Cut[] = [
 /** How far a cut is along its way, from 0 to 1. */
 const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); return q * 0.55 + smooth(q) * 0.45; };
 /** Where the body and the blade are `ms` into a cut that began from a stance. */
-function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
+export function cutting(move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
   const cut = CUTS[move]!, end = cut.from + cut.for, { time } = WEAPONS.thorn_sword.moves[move]!, each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
   if (move === 2 && ms < cut.from) {
     // Most of the way back in 260 ms, and then it strains a little further and trembles until it falls.
@@ -238,7 +242,7 @@ class Slash {
     this.at.needsUpdate = true;
   }
 }
-const poseOf = ([twist, lean, drop, stride, upL, outL, upR, outR]: Stance, blade: Blade | null, turn: number | null, lie = 0): Pose =>
+export const poseOf = ([twist, lean, drop, stride, upL, outL, upR, outR]: Stance, blade: Blade | null, turn: number | null, lie = 0): Pose =>
   ({ ...(turn !== null && { turn }), lie, twist, lean, drop, stride, arms: [{ up: upL, out: outL }, { up: upR, out: outR }], ...(blade && { blade }) });
 
 /** The streak a fist leaves in the air, thin at the shoulder and wide at the knuckles. */
@@ -355,7 +359,7 @@ class CombatScene implements Scene {
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
-      if (!foe) { this.foes.set(imp.id, foe = new Foe(imp.kind, this.game.land.map)); this.group.add(foe.group); }
+      if (!foe) { this.foes.set(imp.id, foe = new Foe(imp.kind, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
     this.people(now, seconds);
@@ -387,10 +391,10 @@ class CombatScene implements Scene {
   }
 
   private people(now: number, seconds: number) {
-    const { fight, game } = this;
+    const { fight, game } = this, elements = elementsOf(game);
     for (const [id, held] of this.held) if (!game.people.has(id)) { this.group.remove(held.streak.mesh, held.slash.mesh); held.slash.mesh.geometry.dispose(); this.held.delete(id); }
     for (const person of game.people.values()) {
-      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), sword = fight.weaponOf(person.id) === 'thorn_sword';
+      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), sword = fight.weaponOf(person.id) === 'thorn_sword', element = elements.edges.get(person.id);
       person.holds = sword ? 'thorn_sword' : null;
       let held = this.held.get(person.id);
       if (!held) {
@@ -404,7 +408,7 @@ class CombatScene implements Scene {
       else if (person.drawn > 0 && now - held.fought > AWAY) person.drawn = Math.max(0, person.drawn - seconds / 0.42);
       const fighting = busy || (!down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
-      if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.fromBlade = held.blade; held.thrown = false; }
+      if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.fromBlade = held.blade; held.thrown = false; if (element && sword) elements.cuts.push({ who: person.id, move: swing.move, from: held.from, fromBlade: held.fromBlade }); }
       held.slash.mesh.visible = false;
       if (busy) {
         const ms = now - swing.at, { contact } = WEAPONS[swing.weapon].moves[swing.move]!;
@@ -427,7 +431,7 @@ class CombatScene implements Scene {
         held.turn += wrap(to - held.turn) * ease(look === undefined ? 16 : 55);
         if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
       }
-      if (swing?.weapon === 'thorn_sword' && !down) held.slash.frame(shown, held.turn ?? shown.facing, swing.move, now - swing.at, held.from, held.fromBlade);
+      if (swing?.weapon === 'thorn_sword' && !down && !element) held.slash.frame(shown, held.turn ?? shown.facing, swing.move, now - swing.at, held.from, held.fromBlade);
       const calm = (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, held.turn, held.lie);
       this.reel(person, now);
@@ -468,8 +472,10 @@ class CombatScene implements Scene {
     const { bits } = this;
     switch (h.t) {
       case 'hit': {
-        const sword = h.weapon === 'thorn_sword';
+        const sword = h.weapon === 'thorn_sword', calm = elementsOf(this.game).calm(h.by);
         if (h.by === this.game.you) this.jolt(h.dir, 0.11, now);
+        // What the element does shows by itself, and a star over it would be too much.
+        if (calm && !h.far) { bits.throw(3, h.x, h.z, h.dir, 0.75, 4, FIGURES[h.kind].fluff); break; }
         // A fireball brings its own sparks.
         if (!h.far) this.star(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4, sword ? 0.6 : 0.54, now);
         bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FIGURES[h.kind].fluff); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
@@ -504,7 +510,7 @@ class CombatScene implements Scene {
         break;
       }
       case 'rush': case 'scoot': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t !== 'lurk'); break;
-      case 'cast': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': break;
+      case 'cast': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': break;
     }
   }
 }

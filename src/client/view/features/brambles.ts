@@ -1,77 +1,118 @@
-// The great briar along the path to the gardens in the forest: thick thorny canes with a few flowers. What stands across the path ducks away when it opens.
+// The hedge of wild roses along the path to the gardens in the forest: leafy bushes of uneven sizes, with flowers and no thorns. What stands across the path ducks away when it opens, and an arch of roses grows there.
 import * as THREE from 'three';
 import { trailFrom, type Spot } from '../../../rules/features/grove';
 import { GARDENS, reachOf } from '../../../rules/features/puzzle-board';
 import { seeded, type Scenery } from '../../../rules/map';
 import type { ThingState } from '../../../rules/things';
+import { Builder, CORE, crown, LOW_LEAF, type Blob } from '../forest/shapes';
+import type { Stamp } from '../forest/stamps';
 import { stanceOf, trunkCovers } from '../forest/trunks';
-import { Batch } from '../ink';
-import { COLORS } from '../palette';
-import { bare, join, leaf, part, put } from '../shapes';
+import { shadow } from '../ink';
+import { COLORS, LIGHT } from '../palette';
+import { LOOK_FROM, RIGHT } from '../ruin/picture';
 import type { Scene, ThingShape } from './scene';
 
-const { roses, golds } = COLORS, CANES = [0x7a5594, 0x6d4d86, 0x5d4078], THORN = 0xe3b3b4, LEAVES = [0x2f7a66, 0x27695e, 0x3a8a68];
-const DUCK_MS = 850, EACH_MS = 90, CURL_MS = 1100, CURL_WAIT = 700;
-const FACING_YOU = 0.733; // turned so that a curl or a flower shows its face to the camera
-type Three = readonly [x: number, y: number, z: number];
-const vec = ([x, y, z]: Three) => new THREE.Vector3(x, y, z), UP = new THREE.Vector3(0, 1, 0);
+const { pinks, golds } = COLORS;
+/** Leaves from the sunniest to the darkest, and the roses. */
+const LEAVES = [0xa9c55f, 0x82ad58, 0x579552, 0x387a4c, 0x265f48, 0x1b4a40, 0x133a39], ROSES = [pinks[3], pinks[2], 0xf8c9d6, 0xfdf0ea];
+const DUCK_MS = 850, EACH_MS = 90, ARCH_MS = 1200, ARCH_WAIT = 700;
+const AWAY = LOOK_FROM.clone().negate(), SUN = new THREE.Vector3(...LIGHT.from).normalize(), NEAR = new THREE.Vector3(-AWAY.x, 0, -AWAY.z).normalize();
+type Three = readonly [across: number, up: number, near: number];
+/** A spot as you see it: across the screen, up, and toward you along the ground. */
+const seen = ([across, up, near]: Three) => new THREE.Vector3(0, up, 0).addScaledVector(RIGHT, across).addScaledVector(NEAR, near);
 
-// ---- its shapes ----
-/** A bending cane that narrows from `wide` to `tip`, with thorns of uneven sizes that lean along it. */
-function cane(points: readonly THREE.Vector3[], wide: number, tip: number, color: number, thorns: number, random: () => number): THREE.BufferGeometry[] {
-  const curve = new THREE.CatmullRomCurve3([...points], false, 'centripetal'), rows = Math.max(8, Math.round(curve.getLength() * 7)), sides = 6, tube = new THREE.TubeGeometry(curve, rows, 1, sides), at = tube.getAttribute('position'), middle = new THREE.Vector3(), way = new THREE.Vector3(), out = new THREE.Vector3();
-  // It ends in a point, and so does the other end unless that is in the ground.
-  const rooted = points[0]!.y < 0;
-  const thick = (t: number) => (wide + (tip - wide) * t) * (1 + 0.12 * Math.sin(t * 17 + wide * 90)) * Math.min(1, 0.04 + (1 - t) * 7, rooted ? 1 : 0.04 + t * 7);
-  for (let row = 0; row <= rows; row++) {
-    curve.getPointAt(row / rows, middle);
-    for (let i = row * (sides + 1); i < (row + 1) * (sides + 1); i++) { out.fromBufferAttribute(at, i).sub(middle).multiplyScalar(thick(row / rows)).add(middle); at.setXYZ(i, out.x, out.y, out.z); }
+// ---- its shapes. The camera never turns, so the leaves already face it, and no shape may be turned ----
+/** Draws one shape, and keeps what casts its shadow. */
+class Grower {
+  readonly leaves = new Builder();
+  private readonly casts: THREE.BufferGeometry[] = [];
+  readonly random: () => number;
+  constructor(seed: number) { this.random = seeded(seed); }
+  between(a: number, b: number) { return a + (b - a) * this.random(); }
+  pick<T>(list: readonly T[]) { return list[Math.floor(this.random() * list.length)]!; }
+  private card(at: THREE.Vector3, stamp: Stamp, size: number, color: number, lift: number) { this.leaves.card(at.clone().addScaledVector(AWAY, -lift), LOW_LEAF, size, this.between(0, 6.28), new THREE.Color(color), stamp); }
+
+  /** Rounded clumps of small leaves, as the forest's bushes have. */
+  bush(blobs: readonly Blob[]) {
+    crown(this.leaves, blobs, false, 72, 0.4, this.random, SUN, AWAY, undefined, LEAVES, LEAVES[5]);
+    for (const [x, y, z, r] of blobs) this.casts.push(new THREE.IcosahedronGeometry(r * 1.05, 1).translate(x, y, z));
   }
-  const parts = [part(tube, color)];
-  for (let i = 0; i < thorns; i++) {
-    const t = 0.06 + 0.88 * (i + 0.2 + random() * 0.6) / thorns, long = 0.11 + random() ** 1.5 * 0.2, turn = i * 2.4 + random();
-    curve.getPointAt(t, middle); curve.getTangentAt(t, way);
-    out.set(Math.cos(turn), 0.3 + Math.abs(Math.sin(turn)), Math.sin(turn * 1.7)); out.addScaledVector(way, -out.dot(way)).normalize();
-    middle.addScaledVector(out, thick(t) * 0.7);
-    const thorn = new THREE.ConeGeometry(0.024 + long * 0.11, long, 5, 1, true).translate(0, long / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, out.addScaledVector(way, 0.2 + random() * 0.5).normalize()));
-    parts.push(part(thorn, THORN, middle.x, middle.y, middle.z));
+  rose(at: THREE.Vector3, size: number, color: number) { this.card(at, 'rose', size, color, 0.46); this.card(at, 'dots', size * 0.34, golds[1], 0.49); }
+  /** Roses in a loose group on the side of a clump that you see. */
+  roses([x, y, z, r]: Blob, count: number) {
+    const up = new THREE.Vector3().crossVectors(RIGHT, AWAY), a = this.between(-0.6, 0.6), b = this.between(-0.35, 0.6), color = this.pick(ROSES);
+    for (let i = 0; i < count; i++) {
+      const across = a + this.between(-0.42, 0.42), high = b + this.between(-0.35, 0.35), flat = Math.min(0.9, Math.hypot(across, high)) / Math.max(0.01, Math.hypot(across, high));
+      this.rose(new THREE.Vector3(x, y, z).addScaledVector(RIGHT, across * flat * r).addScaledVector(up, high * flat * r).addScaledVector(AWAY, -Math.sqrt(1 - Math.min(0.81, (across * flat) ** 2 + (high * flat) ** 2)) * r), this.between(0.2, 0.36), i ? color : this.pick(ROSES));
+    }
   }
-  return parts;
+  /** Fallen petals. */
+  petals(count: number, spread: number) {
+    for (let i = 0; i < count; i++) { const a = this.between(0, 6.28), r = Math.sqrt(this.random()) * spread, color = new THREE.Color(this.pick(ROSES)); this.leaves.solid(new THREE.CircleGeometry(this.between(0.03, 0.055), 7).scale(1, 0.62, 1).rotateX(-1.57).rotateY(this.between(0, 6)).translate(Math.cos(a) * r, 0.02, Math.sin(a) * r), CORE, () => color); }
+  }
+  build(): Shape {
+    const at = this.casts.flatMap(g => [...(g.index ? g.toNonIndexed() : g).getAttribute('position').array]);
+    return { leaves: this.leaves.build(), dark: new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)) };
+  }
 }
-/** A few broad leaves that grow from one spot. */
-const tuft = (x: number, z: number, long: number, random: () => number) => Array.from({ length: 5 }, (_, i) => part(put(leaf(long * (0.7 + random() * 0.4), long * 0.5, 0.35), [x, -0.02, z], [0.25 + random() * 0.6, i * 1.257 + random(), 0]), LEAVES[Math.floor(random() * 3)]!));
+interface Shape { leaves: THREE.BufferGeometry; dark: THREE.BufferGeometry }
 
-/** The canes of each clump, along x, which is the way the hedge runs. No two are bent the same way: some lean, some creep, some stick out. Thickness comes last. */
-const CLUMPS: readonly { canes: readonly { by: readonly Three[]; wide: number }[]; tufts: readonly Three[] }[] = [
-  { canes: [{ by: [[-0.7, -0.05, 0.1], [-0.55, 0.5, 0.05], [-0.15, 1.05, -0.1], [0.35, 1.2, -0.05], [0.72, 0.98, 0.1]], wide: 0.1 }, { by: [[0.75, -0.05, -0.15], [0.35, 0.3, 0.1], [-0.15, 0.36, 0.22], [-0.6, 0.62, 0]], wide: 0.085 }, { by: [[-0.1, -0.05, -0.2], [0, 0.5, -0.24], [0.25, 0.72, -0.2]], wide: 0.06 }], tufts: [[-0.4, 0.45, 0.3], [0.35, 0.34, 0.28]] },
-  { canes: [{ by: [[-0.85, 0.1, 0.15], [-0.4, 0.34, -0.1], [0.05, 0.16, 0.12], [0.45, 0.4, 0.05], [0.9, 0.2, -0.1]], wide: 0.11 }, { by: [[0.4, -0.05, 0.05], [0.2, 0.52, 0], [-0.2, 0.7, 0.08], [-0.62, 0.52, 0.12]], wide: 0.075 }], tufts: [[-0.1, 0.4, 0.3], [0.6, 0.2, 0.22]] },
-  { canes: [{ by: [[0.2, -0.05, 0], [0.05, 0.5, 0.1], [0.24, 0.95, 0], [0.02, 1.42, -0.12]], wide: 0.1 }, { by: [[-0.8, 0.05, -0.05], [-0.3, 0.55, 0.12], [0.2, 0.42, 0.2], [0.55, 0.75, 0.05], [0.9, 0.7, -0.05]], wide: 0.09 }, { by: [[-0.35, -0.05, 0.1], [-0.55, 0.42, 0.14], [-0.42, 0.85, 0.05]], wide: 0.055 }], tufts: [[0.45, 0.36, 0.3]] },
-  { canes: [{ by: [[0.7, -0.05, 0.12], [0.66, 0.55, 0], [0.3, 0.92, -0.1], [-0.1, 0.66, -0.05], [-0.5, 0.78, 0.1], [-0.82, 0.5, 0.12]], wide: 0.105 }, { by: [[-0.75, 0, -0.12], [-0.25, 0.22, -0.2], [0.3, 0.3, 0], [0.85, 0.12, 0.05]], wide: 0.09 }], tufts: [[-0.5, 0.42, 0.32], [0.05, 0.42, 0.24]] },
-  { canes: [{ by: [[-0.6, -0.05, 0], [-0.15, 0.42, 0.14], [0.3, 0.5, 0], [0.62, 0.26, -0.12], [0.85, 0.3, 0]], wide: 0.1 }, { by: [[0.1, -0.05, -0.12], [-0.12, 0.38, -0.1], [-0.45, 0.55, 0]], wide: 0.06 }], tufts: [[0.1, 0.38, 0.34], [-0.55, 0.3, 0.26], [0.6, 0.3, 0.22]] },
-  { canes: [{ by: [[-0.45, -0.05, -0.1], [-0.62, 0.62, 0], [-0.3, 1.1, 0.12], [0.16, 0.98, 0.16], [0.24, 0.6, 0.05], [0.55, 0.36, -0.08], [0.9, 0.42, -0.05]], wide: 0.11 }, { by: [[0.5, -0.05, 0.1], [0.62, 0.6, 0.05], [0.95, 0.95, 0]], wide: 0.07 }, { by: [[-0.9, 0.16, 0.1], [-0.4, 0.2, 0.22], [0.1, 0.32, 0.05]], wide: 0.08 }], tufts: [[0.2, 0.42, 0.32]] },
-  { canes: [{ by: [[-0.9, 0.2, 0], [-0.45, 0.12, 0.18], [0, 0.42, 0.1], [0.3, 0.8, -0.05], [0.75, 0.9, -0.12]], wide: 0.1 }, { by: [[0.7, -0.05, 0.1], [0.25, 0.26, 0.16], [-0.25, 0.62, 0], [-0.42, 0.98, -0.1]], wide: 0.085 }], tufts: [[-0.35, 0.42, 0.3], [0.5, 0.34, 0.26]] },
+/** The clumps of leaves of each bush, across the screen, up, toward you, and how big. None is round and even: some are tall, some lean, some lie low. */
+const BUSHES: readonly { blobs: readonly (readonly [...Three, number])[]; roses: readonly number[] }[] = [
+  { blobs: [[0, 0.36, 0, 0.48], [0.44, 0.24, 0.12, 0.33], [-0.4, 0.2, -0.06, 0.32]], roses: [3] },
+  { blobs: [[0, 0.34, 0, 0.42], [0.08, 0.84, -0.05, 0.36], [-0.36, 0.2, 0.18, 0.3]], roses: [0, 4] },
+  { blobs: [[0, 0.2, 0, 0.36], [0.5, 0.18, -0.12, 0.3], [-0.5, 0.16, 0.14, 0.28], [0.1, 0.16, 0.4, 0.26]], roses: [0, 2] },
+  { blobs: [[-0.22, 0.3, 0.08, 0.42], [0.2, 0.6, -0.08, 0.36], [0.56, 0.84, -0.14, 0.23]], roses: [2, 0, 1] },
+  { blobs: [[-0.34, 0.5, 0.06, 0.38], [0.34, 0.3, -0.06, 0.4], [0.4, 0.66, -0.12, 0.22]], roses: [2] },
+  { blobs: [[0, 0.18, 0, 0.32], [0.26, 0.3, 0.08, 0.22]], roses: [1] },
+  { blobs: [[0, 0.42, 0, 0.47], [-0.5, 0.28, 0.16, 0.36], [0.32, 0.8, -0.1, 0.3], [0.46, 0.18, 0.3, 0.27]], roses: [0, 3, 2] },
+  { blobs: [[0.1, 0.4, 0, 0.43], [-0.34, 0.66, -0.1, 0.27], [-0.42, 0.2, 0.22, 0.31]], roses: [0, 1, 2] },
 ];
-/** A clump and the tips of its canes, where flowers can sit. */
-function clump(which: number) {
-  const random = seeded(which * 31 + 5), { canes, tufts } = CLUMPS[which]!;
-  return {
-    shape: join([...canes.flatMap(({ by, wide }, i) => cane(by.map(vec), wide, wide * 0.42, CANES[(which + i) % 3]!, Math.round(by.length * 1.7), random)), ...tufts.flatMap(([x, z, long]) => tuft(x, z, long, random))]),
-    tips: canes.map(({ by }) => vec(by.at(-1)!)).concat(vec(canes[0]!.by[2]!)),
-  };
+const growBush = ({ blobs, roses }: (typeof BUSHES)[number], i: number) => {
+  const g = new Grower(400 + i), solid = blobs.map(([a, b, c, r]): Blob => { const p = seen([a, b, c]); return [p.x, p.y, p.z, r]; });
+  g.bush(solid);
+  roses.forEach((count, n) => { if (count) g.roses(solid[n]!, count); });
+  return g.build();
+};
+/** What grows over the path once it is open. `side` goes from its middle to one end. */
+function growArch(side: THREE.Vector3, seed: number) {
+  const g = new Grower(seed), over = (x: number, up: number, off = 0) => side.clone().multiplyScalar(x).add(new THREE.Vector3(-side.z, 0, side.x).normalize().multiplyScalar(off)).setY(up);
+  // Clumps of uneven sizes along a bow that leans a little, thickest at its feet.
+  const clumps = Array.from({ length: 15 }, (_, i): Blob => {
+    const a = Math.PI * i / 14, foot = Math.abs(Math.cos(a)) ** 3, p = over(-Math.cos(a) * 1.04 + 0.12 * Math.sin(a), 0.2 + Math.sin(a) ** 0.72 * 2.05 + g.between(-0.07, 0.07), g.between(-0.08, 0.08));
+    return [p.x, p.y, p.z, 0.2 + foot * 0.12 + g.random() * 0.1];
+  });
+  g.bush(clumps);
+  clumps.forEach((clump, i) => { if (i % 4 !== 3) g.roses(clump, 1 + Math.floor(g.random() * 2)); });
+  g.petals(26, 1.3);
+  return g.build();
 }
-/** An open flower of five petals that faces +z, a little upward. */
-const bloom = (color: number) => join([...Array.from({ length: 5 }, (_, i) => part(put(new THREE.SphereGeometry(1, 9, 6), [Math.sin(i * 1.2566) * 0.1, Math.cos(i * 1.2566) * 0.1, i * 0.004], [0, 0, 0], [0.088, 0.088, 0.03]), color)), bare(part(put(new THREE.SphereGeometry(0.045, 9, 6), [0, 0, 0.04], [0, 0, 0], [1, 1, 0.6]), golds[1]))].map(p => p.rotateX(-0.6)));
-/** What the briar leaves beside the open path: a cane that has rolled itself up. `side` is the way it rolls. */
-function curl(side: number) {
-  const random = seeded(77 + side), points = [[0.42, -0.05], [0.5, 0.45]].map(([x, y]) => new THREE.Vector3(x! * side, y!, 0));
-  for (let i = 0; i <= 18; i++) { const t = i / 18, a = t * 12.4, r = 0.5 * (1 - t * 0.85) * (1 + 0.05 * Math.sin(i * 2.3)); points.push(new THREE.Vector3(Math.cos(a) * r * side, 1 + Math.sin(a) * r, t * 0.12)); }
-  return join([...cane(points, 0.115, 0.04, CANES[1]!, 13, random), ...cane([[0.35, -0.05, 0.2], [0.05, 0.3, 0.3], [-0.3, 0.42, 0.25], [-0.42, 0.68, 0.18]].map(([x, y, z]) => new THREE.Vector3(x! * side, y!, z!)), 0.075, 0.03, CANES[0]!, 6, random), ...tuft(0.1 * side, 0.32, 0.42, random), ...tuft(-0.35 * side, 0.1, 0.3, random)]);
+
+/** Copies of one shape, each at a place and size of its own. */
+class Copies {
+  readonly leaves: THREE.InstancedMesh;
+  private readonly dark: THREE.InstancedMesh;
+  constructor(private readonly shape: Shape, group: THREE.Group, room: number) {
+    this.leaves = new THREE.InstancedMesh(shape.leaves, UNPAINTED, room); this.leaves.renderOrder = -2; // as the forest's own
+    this.dark = new THREE.InstancedMesh(shape.dark, shadow, room); this.dark.instanceMatrix = this.leaves.instanceMatrix;
+    shape.dark.computeBoundingSphere();
+    group.add(this.leaves, this.dark);
+    this.place([]);
+  }
+  place(places: readonly THREE.Matrix4[]) {
+    const { leaves, dark } = this, count = Math.min(places.length, leaves.instanceMatrix.count), box = new THREE.Box3(), { center, radius } = this.shape.dark.boundingSphere!;
+    for (let i = 0; i < count; i++) { leaves.setMatrixAt(i, places[i]!); box.expandByPoint(SPOT.copy(center).applyMatrix4(places[i]!)); }
+    leaves.instanceMatrix.needsUpdate = true;
+    for (const mesh of [leaves, dark]) { mesh.count = count; mesh.visible = count > 0; }
+    // With room for its shadow.
+    leaves.boundingSphere = dark.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); leaves.boundingSphere.radius += radius * 1.4 + 2.5;
+  }
 }
+const UNPAINTED = new THREE.MeshBasicMaterial({ visible: false }), SPOT = new THREE.Vector3();
 
 // ---- where they stand ----
 type Bush = Spot & { id: number; kind: string; state: ThingState };
 type Things = { land: { map: { scenery: readonly Scenery[] }; things: ReadonlyMap<number, Bush> } };
-interface Stand { bush: Bush; x: number; z: number; look: number; turn: number; wide: number; tall: number; flowers: { at: THREE.Vector3; color: number; size: number }[] }
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The lines on which bushes stand side by side. Each stretch that opens is a line of its own. A trunk doesn't end one, but what people built does. */
@@ -94,43 +135,36 @@ function lines(bushes: readonly Bush[], trunks: readonly (Spot & { r: number })[
     return line;
   });
 }
-/** Clumps of uneven size and spacing along those lines, the same for everyone. Each belongs to the bush nearest to it, and opens with it. */
-function stands(game: Things, tips: readonly THREE.Vector3[][]): Stand[] {
+interface Stand { bush: Bush; x: number; z: number; look: number; size: number }
+/** Bushes of uneven size and spacing along those lines, the same for everyone. Each belongs to the bramble nearest to it, and opens with it. */
+function stands(game: Things): Stand[] {
   const bushes = [...game.land.things.values()].filter(t => t.kind === 'bramble').sort((a, b) => a.id - b.id), found: Stand[] = [];
   const trunks = game.land.map.scenery.filter(s => s.kind === 'oak' && bushes.some(b => far(b, s) < 3)).flatMap(s => trunkCovers(s, stanceOf(s)));
-  const middle = bushes.reduce((sum, b) => ({ x: sum.x + b.x / bushes.length, z: sum.z + b.z / bushes.length }), { x: 0, z: 0 });
   const solid = [...trunks, ...GARDENS.map(g => ({ x: g.x, z: g.z, r: reachOf(g) + 0.25 }))];
-  /** Moves a clump until none of its canes touch a trunk or a garden's fence. */
-  const clear = (stand: Stand) => {
-    const cos = Math.cos(stand.turn) * stand.wide, sin = Math.sin(stand.turn) * stand.wide;
-    for (let round = 0; round < 6; round++) for (const { by } of CLUMPS[stand.look]!.canes) for (const [px, , pz] of by) for (const t of solid) {
-      const dx = stand.x + px * cos + pz * sin - t.x, dz = stand.z - px * sin + pz * cos - t.z, d = Math.hypot(dx, dz) || 0.01, need = t.r + 0.12 - d;
-      if (need > 0) { stand.x += dx / d * need; stand.z += dz / d * need; }
-    }
-    return stand;
-  };
   let before = -1;
   for (const line of lines(bushes, trunks)) {
     const random = seeded(Math.round(line[0]!.x * 97 + line[0]!.z * 389)), start = random() * 9, last = line.length - 1;
-    let at = 0;
-    for (;;) {
-      const i = Math.min(last, Math.floor(at / 0.3)), p = line[i]!, a = line[Math.max(0, i - 1)]!, b = line[Math.min(last, i + 1)]!, long = far(a, b) || 1, way = { x: (b.x - a.x) / long, z: (b.z - a.z) / long };
-      // Tall thickets and low stretches follow each other, and every clump differs a little from the next.
-      const swell = 0.5 + 0.5 * Math.sin(at * 1.15 + start) * Math.sin(at * 0.47 + start * 2), size = 0.52 + swell * 0.72 + random() ** 2 * 0.36, bush = bushes.reduce((x, y) => (far(y, p) < far(x, p) ? y : x));
-      let look = Math.floor(random() * CLUMPS.length);
-      if (look === before) look = (look + 1) % CLUMPS.length;
+    const add = (p: Spot, size: number) => {
+      let look = Math.floor(random() * BUSHES.length), { x, z } = p;
+      if (look === before) look = (look + 1) % BUSHES.length;
       before = look;
-      const close = trunks.some(t => far(t, p) < t.r + 0.9), off = close ? 0 : (random() - 0.5) * 0.44, turn = Math.atan2(-way.z, way.x) + (random() - 0.5) * (close ? 0.25 : 0.9) + (random() < 0.5 ? Math.PI : 0);
-      const stand: Stand = { bush, x: p.x - way.z * off, z: p.z + way.x * off, look, turn, wide: 0.72 + size * 0.36, tall: size, flowers: [] };
-      if (random() < 0.55) for (const [n, tip] of tips[look]!.entries()) if (n === 0 || random() < 0.3) stand.flowers.push({ at: tip, color: Math.floor(random() * 3), size: 0.75 + random() * 0.6 });
-      found.push(clear(stand));
-      // Here and there it grows deeper, with another clump on the side away from the path.
-      if (!close && !bush.state.gate && swell > 0.5 && random() < 0.6) {
-        const side = -way.z * (p.x - middle.x) + way.x * (p.z - middle.z) > 0 ? 1 : -1, back = side * (0.42 + random() * 0.3), less = size * (0.55 + random() * 0.4);
-        found.push(clear({ bush, x: p.x - way.z * back, z: p.z + way.x * back, look: (look + 2 + Math.floor(random() * 3)) % CLUMPS.length, turn: turn + (random() - 0.5) * 1.6, wide: 0.6 + less * 0.36, tall: less, flowers: [] }));
+      // Not into a trunk or a garden's fence.
+      for (let round = 0; round < 6; round++) for (const { blobs } of [BUSHES[look]!]) for (const [across, , near, r] of blobs) for (const t of solid) {
+        const dx = x + (RIGHT.x * across + NEAR.x * near) * size - t.x, dz = z + (RIGHT.z * across + NEAR.z * near) * size - t.z, d = Math.hypot(dx, dz) || 0.01, need = t.r + r * size * 0.8 - d;
+        if (need > 0) { x += dx / d * need; z += dz / d * need; }
       }
-      if (at >= last * 0.3 - 0.35) break;
-      at = Math.min(last * 0.3, at + 0.5 + size * 0.32 + random() * 0.2);
+      found.push({ bush: bushes.reduce((a, b) => (far(b, p) < far(a, p) ? b : a)), x, z, look, size });
+    };
+    for (let at = 0; ;) {
+      const i = Math.min(last, Math.floor(at / 0.3)), p = line[i]!, a = line[Math.max(0, i - 1)]!, b = line[Math.min(last, i + 1)]!, long = far(a, b) || 1, across = { x: -(b.z - a.z) / long, z: (b.x - a.x) / long };
+      const beside = (by: number) => ({ x: p.x + across.x * by, z: p.z + across.z * by });
+      // High and low stretches follow each other, and every bush differs from the next in size and in how far it stands out of line.
+      const swell = 0.5 + 0.5 * Math.sin(at * 1.15 + start) * Math.sin(at * 0.47 + start * 2), size = 0.62 + swell * 0.42 + random() ** 1.5 * 0.42, off = (random() < 0.5 ? -1 : 1) * (0.06 + random() * 0.3);
+      add(beside(off), size);
+      // A smaller one on the other side fills the bay that this leaves.
+      if (Math.abs(off) > 0.2 || random() < 0.25) add(beside(-Math.sign(off) * (0.2 + random() * 0.28)), 0.45 + random() * 0.3);
+      if (at >= last * 0.3 - 0.3) break;
+      at = Math.min(last * 0.3, at + 0.32 + size * 0.38 + random() * 0.18);
     }
   }
   return found;
@@ -139,13 +173,17 @@ function stands(game: Things, tips: readonly THREE.Vector3[][]): Stand[] {
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 export function gates(game: Things): Scene {
-  const clumps = CLUMPS.map((_, i) => clump(i)), group = new THREE.Group(), batches = clumps.map(c => new Batch(c.shape)), blooms = [roses[2], roses[3], roses[4]].map(c => new Batch(bloom(c))), curls = [1, -1].map(side => new Batch(curl(side)));
+  const group = new THREE.Group(), bushes = BUSHES.map((b, i) => new Copies(growBush(b, i), group, 90));
+  const arches = GARDENS.flatMap(({ id }, i) => {
+    const [a, b] = trailFrom(id);
+    if (!a || !b) return [];
+    const long = far(a, b), side = new THREE.Vector3(-(b.z - a.z) / long, 0, (b.x - a.x) / long).multiplyScalar(1.66);
+    return [{ id, at: a, copies: new Copies(growArch(side, 600 + i), group, 1) }];
+  });
   /** When each open one began to duck away. */
   let openedAt = new Map<number, number>(), closed = new Set<number>(), planted: Stand[] = [], key = '', still = false;
-  group.add(...[...batches, ...blooms, ...curls].map(b => b.group));
-  const toFlower = new THREE.Vector3();
   return {
-    group,
+    group, leafy: [...bushes, ...arches.map(a => a.copies)].map(c => c.leaves),
     welcome() { openedAt = new Map(); closed = new Set(); still = false; },
     frame(now) {
       let order = 0, moving = false, open = '', count = 0;
@@ -158,40 +196,27 @@ export function gates(game: Things): Scene {
         if (closed.delete(id)) openedAt.set(id, now + order++ * EACH_MS);
         const since = now - (openedAt.get(id) ?? -1e9), gate = String(state.gate);
         gone.set(gate, Math.max(gone.get(gate) ?? 0, since));
-        if (since < CURL_WAIT + CURL_MS + DUCK_MS) moving = true;
+        if (since < ARCH_WAIT + ARCH_MS + DUCK_MS) moving = true;
         open += `${id},`;
       }
       const now_ = `${count} ${open}`;
       if (now_ === key && still && !moving) return; // nothing to move, which is nearly always
-      if (count !== Number(key.split(' ')[0])) planted = stands(game, clumps.map(c => c.tips));
+      if (count !== Number(key.split(' ')[0])) planted = stands(game);
       key = now_; still = !moving;
 
-      const places: THREE.Matrix4[][] = batches.map(() => []), flowers: THREE.Matrix4[][] = blooms.map(() => []);
-      for (const { bush, x, z, look, turn, wide, tall, flowers: own } of planted) {
+      const leafy: THREE.Matrix4[][] = bushes.map(() => []);
+      const put = (x: number, y: number, z: number, size: number) => new THREE.Matrix4().makeScale(size, size, size).setPosition(x, y, z);
+      for (const { bush, x, z, look, size } of planted) {
         const t = bush.state.gate && game.land.things.get(bush.id)?.state.open ? (now - (openedAt.get(bush.id) ?? -1e9)) / DUCK_MS : 0;
         if (t >= 1) continue;
         // A shiver first, and then down into the ground.
-        const down = Math.max(0, t - 0.25) / 0.75, left = 1 - down * down, shiver = t > 0 ? Math.sin(now / 24) * 0.09 * left : 0, narrow = 0.4 + left * 0.6;
-        const place = new THREE.Matrix4().makeRotationY(turn + down * 1.4 + shiver).scale(new THREE.Vector3(wide * narrow, Math.max(0.001, tall * left), wide * narrow)).setPosition(x, 0, z);
-        places[look]!.push(place);
-        for (const { at, color, size } of own) { toFlower.copy(at).applyMatrix4(place); flowers[color]!.push(new THREE.Matrix4().makeRotationY(FACING_YOU).scale(new THREE.Vector3().setScalar(Math.max(0.001, size * left))).setPosition(toFlower.x + 0.06, toFlower.y + 0.03, toFlower.z + 0.07)); }
+        const down = Math.max(0, t - 0.25) / 0.75, left = Math.max(0.001, 1 - down * down), shiver = t > 0 ? Math.sin(now / 24) * 0.05 * left : 0;
+        leafy[look]!.push(put(x + RIGHT.x * shiver, -0.5 * (1 - left), z + RIGHT.z * shiver, size * (0.3 + left * 0.7)));
       }
-      const rolled: THREE.Matrix4[][] = curls.map(() => []);
-      for (const [gate, since] of gone) {
-        const [a, b] = trailFrom(gate), grown = pop((since - CURL_WAIT) / CURL_MS);
-        if (!a || !b || grown <= 0) continue;
-        const long = far(a, b), side = { x: -(b.z - a.z) / long, z: (b.x - a.x) / long };
-        [1, -1].forEach((s, i) => {
-          const x = a.x + side.x * s * 1.78, z = a.z + side.z * s * 1.78, size = grown * (i ? 0.88 : 1.04);
-          // It rolls away from the path, as you see it.
-          const right = side.x * 0.7431 - side.z * 0.6691 > 0 ? s : -s;
-          rolled[right > 0 ? 0 : 1]!.push(new THREE.Matrix4().makeRotationY(FACING_YOU).scale(new THREE.Vector3().setScalar(size)).setPosition(x, 0, z));
-          flowers[i]!.push(new THREE.Matrix4().makeRotationY(FACING_YOU).scale(new THREE.Vector3().setScalar(size * 1.7)).setPosition(x + 0.14, size, z + 0.15));
-        });
-      }
-      batches.forEach((b, i) => b.place(places[i]!)); blooms.forEach((b, i) => b.place(flowers[i]!)); curls.forEach((b, i) => b.place(rolled[i]!));
+      bushes.forEach((b, i) => b.place(leafy[i]!));
+      for (const { id, at, copies } of arches) { const grown = pop(((gone.get(id) ?? 0) - ARCH_WAIT) / ARCH_MS); copies.place(grown > 0 ? [put(at.x, 0, at.z, grown)] : []); }
     },
   };
 }
-/** Drawn above instead, because the canes run on from one bush to the next. */
+/** Drawn above instead, because the hedge runs on from one bramble to the next. */
 export const brambleShape: ThingShape = { look: () => null, draw: () => ({}) };

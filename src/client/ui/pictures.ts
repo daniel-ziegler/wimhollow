@@ -3,11 +3,13 @@
 import { ITEMS, type ItemId } from '../../rules/items';
 
 const FILES = import.meta.glob('./items/*.webp', { eager: true, import: 'default' });
-const file = (name: string) => FILES[`./items/${name}.webp`];
+const file = (name: string) => FILES[`./items/${name}.webp`] as string | undefined;
 
 /** The picture of an item as HTML. An item that has none yet shows its name. */
 export function picture(item: ItemId, outline = false): string {
   const src = (outline && file(`${item}-line`)) || file(item);
   return src ? `<img src="${src}" alt="" draggable="false">` : `<span class="no-picture">${ITEMS[item].name}</span>`;
 }
+/** Where it is, for a drawing of your own. Undefined if there is none yet. */
+export const pictureUrl = (item: ItemId): string | undefined => file(item);
 export const SATCHEL = file('satchel')!;

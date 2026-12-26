@@ -73,6 +73,16 @@ export function onBlade(at: { x: number; z: number }, pose: Pose, along: number,
   return out;
 }
 
+const fist = new THREE.Vector3(), fistTurn = new THREE.Euler();
+/** Where the free hand is in a pose. */
+export function freeFist(at: { x: number; z: number; facing: number }, pose: Pose | null): { x: number; y: number; z: number } {
+  const { turn = at.facing, twist = 0, lean = 0, drop = 0, arms } = pose ?? {}, { up, out } = arms?.[1] ?? { up: 0, out: 0 }, far = Math.max(0, out), back = Math.max(0, -out);
+  fist.set(...FIST).multiply(away.set(1 + far * 0.2, 1 + far * 0.4, 1 + far * 0.2)).applyEuler(fistTurn.set(-(1.75 - far * 0.25) * (1 - back * 1.1) * up, -0.35 * up * (1 - far) - twist * Math.min(1, far), 0, 'YXZ'));
+  fist.add(away.set(7 - up * 1.4, 21, 1.5 - up * 0.7)).applyEuler(fistTurn.set(lean, twist, 0, 'XYZ')); fist.y -= drop;
+  fist.multiplyScalar(SIZE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
+  return { x: fist.x + at.x, y: fist.y, z: fist.z + at.z };
+}
+
 /** The outfit that someone is drawn in. Until it is ready they are in their own clothes. */
 const shownIn = ({ wears, picking }: Person) => (wears && !picking && isReady(wears) ? wears : null);
 const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `${id} ${person.outfit?.skin ?? ''}` : ''; };
@@ -128,7 +138,9 @@ export class PeopleView {
     this.items.set(item, shape);
     const joint = new THREE.Group(), back = new THREE.Group(), shine = new THREE.Group(), paints: Held['paints'] = [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)];
     this.cover ??= fitted(sheath());
-    this.paint(joint, shape); this.paint(back, this.cover);
+    this.paint(joint, shape);
+    // The sheath fits only a sword.
+    if (item === 'thorn_sword') this.paint(back, this.cover);
     for (const paint of paints) { const mesh = new THREE.Mesh(shape, paint); mesh.renderOrder = 3; shine.add(mesh); }
     shine.visible = false; joint.add(shine);
     back.position.copy(WORN.at); back.quaternion.copy(WORN.turn);
@@ -265,6 +277,7 @@ export class PeopleView {
       }
       const glow = held?.blade?.glow ?? 0;
       thing.shine.visible = glow > 0.01;
+      if (glow > 0.01) for (const paint of thing.paints) paint.color.set(held?.blade?.light ?? 0xffffff);
       thing.paints[0].opacity = glow * 0.85; thing.paints[1].opacity = glow * 0.4;
     }
     parts.head.rotation.set(-0.12 - lean * 0.5 - duck * 0.2, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);

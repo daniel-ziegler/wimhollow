@@ -10,6 +10,7 @@ import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, weaponOf, type Foe } from './combat';
 import type { Feature } from './feature';
+import { gainXp, XP } from './levels';
 import { easeOut } from './kinds/roomy';
 import { wayAround } from './way';
 
@@ -507,6 +508,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
       if (prize) adventure.news('gear', { found: prize }, p);
       adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! It dropped ${prize === 'ember' ? 'an Ember' : 'a Storm Pearl'}.` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
       finish(adventure, p);
+      gainXp(adventure, p, XP.boss, 'fight');
     }
   } else if (!stunned && b.stagger >= fullStagger(b)) begin(b, 'dizzy');
   share(adventure, b);

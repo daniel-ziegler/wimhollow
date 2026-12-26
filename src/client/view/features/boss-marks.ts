@@ -1,0 +1,90 @@
+// Where a boss is about to hit, drawn on the ground: a pale red shape with a gold edge that fills up until the hit lands.
+// All of them come from the same shapes as the rules, so what looks safe is safe.
+import * as THREE from 'three';
+import { reachOf, type Mark } from '../../../rules/features/bosses/marks';
+import { ON_GROUND } from '../ink';
+import { COLORS } from '../palette';
+
+const { corals, golds } = COLORS, STITCH = 0xfff3dc;
+type Point = readonly [x: number, z: number];
+const around = (n: number, at: (a: number) => Point, from = -Math.PI, to = Math.PI): Point[] => Array.from({ length: n + 1 }, (_, i) => at(from + (to - from) * i / n));
+const out = (a: number, r: number): Point => [Math.sin(a) * r, Math.cos(a) * r];
+
+/** The edge of a mark that begins at 0,0 and looks along +z. */
+function outline(m: Mark): Point[] {
+  switch (m.shape) {
+    case 'spot': return around(48, a => out(a, m.radius));
+    case 'lane': return [[-m.wide, 0], [-m.wide, m.long], [m.wide, m.long], [m.wide, 0], [-m.wide, 0]];
+    case 'wedge': return [[0, 0], ...around(36, a => out(a, m.radius), -m.arc, m.arc), [0, 0]];
+    // It ends in front of a rock, so the ground behind that stays clear: there it is safe.
+    case 'ring': return around(240, a => out(a, reachOf(m, a, m.radius, m.rocks)));
+  }
+}
+function filled(points: readonly Point[]) {
+  const at: number[] = [];
+  for (let i = 1; i < points.length; i++) at.push(0, 0, 0, points[i - 1]![0], 0, points[i - 1]![1], points[i]![0], 0, points[i]![1]);
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+}
+/** A band along a line on the ground. dash: how long each piece is, and as much is left out after it. */
+export function band(points: readonly Point[], wide: number, dash = 0) {
+  const at: number[] = []; let gone = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1]!, [bx, bz] = points[i]!, long = Math.hypot(bx - ax, bz - az);
+    if (long < 1e-5) continue;
+    const dx = (bx - ax) / long, dz = (bz - az) / long, nx = -dz * wide / 2, nz = dx * wide / 2, parts = dash ? Math.max(1, Math.ceil(long / dash)) : 1;
+    for (let k = 0; k < parts; k++) {
+      if (dash && (Math.floor(gone / dash) + k) % 2) continue;
+      const s = long * k / parts, e = long * (k + 1) / parts, x0 = ax + dx * s, z0 = az + dz * s, x1 = ax + dx * e, z1 = az + dz * e;
+      at.push(x0 - nx, 0, z0 - nz, x0 + nx, 0, z0 + nz, x1 + nx, 0, z1 + nz, x0 - nx, 0, z0 - nz, x1 + nx, 0, z1 + nz, x1 - nx, 0, z1 - nz);
+    }
+    gone += long;
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+}
+export const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, ...ON_GROUND });
+
+/** One that is on the ground now. */
+interface Shown { mark: Mark; group: THREE.Group; fill: THREE.Mesh; meshes: { mesh: THREE.Mesh; opacity: number }[]; age: number; lands: number; turns: boolean; off: number; look: string }
+const FADES = 0.22;
+
+export class Marks {
+  readonly group = new THREE.Group();
+  readonly all = new Map<number, Shown>();
+
+  add(id: number, mark: Mark, lands: number, turns: boolean, look: string) {
+    const group = new THREE.Group(), points = outline(mark), meshes: Shown['meshes'] = [];
+    const lay = (shape: THREE.BufferGeometry, color: number, opacity: number, order: number) => { const mesh = new THREE.Mesh(shape, flat(color, opacity)); mesh.renderOrder = order; mesh.frustumCulled = false; group.add(mesh); meshes.push({ mesh, opacity }); return mesh; };
+    const area = filled(points), big = mark.shape === 'ring';
+    lay(area, corals[2], big ? 0.17 : 0.28, -5);
+    const fill = lay(area, corals[2], big ? 0.22 : 0.4, -4);
+    lay(band(points, 0.07), golds[3], 0.95, -3);
+    if (mark.shape === 'lane' && look === 'stitch') lay(band([[0, 0.2], [0, mark.long - 0.2]], 0.13, 0.34), STITCH, 0.95, -2);
+    if (mark.shape === 'lane' && look === 'seam') lay(band([[0, 1], [0, mark.long - 0.1]], 0.16, 0.16), STITCH, 0.8, -2);
+    // Which way a charge goes.
+    if (mark.shape === 'lane' && (look === '' || look === 'trick')) for (let z = 1.6; z < mark.long - 0.5; z += 1.7) lay(band([[-0.42, z], [0, z + 0.42], [0.42, z]], 0.13), look ? golds[2] : golds[3], 0.75, -2);
+    const { x, z } = mark; group.position.set(x, 0.05, z);
+    if ('way' in mark) group.rotation.y = mark.way;
+    this.group.add(group);
+    this.all.set(id, { mark, group, fill, meshes, age: 0, lands, turns, off: -1, look });
+  }
+  off(ids: readonly number[]) { for (const id of ids) { const m = this.all.get(id); if (m && m.off < 0) m.off = 0; } }
+  clear() { for (const id of [...this.all.keys()]) this.drop(id); }
+  private drop(id: number) { const m = this.all.get(id)!; this.group.remove(m.group); for (const { mesh } of m.meshes) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } this.all.delete(id); }
+
+  /** boss: where it is drawn, for the marks that turn with it. */
+  frame(seconds: number, boss: { x: number; z: number; facing: number } | null) {
+    for (const [id, m] of this.all) {
+      m.age += seconds;
+      const share = Math.min(1, m.age / m.lands), grown = Math.min(1, m.age / 0.15), { mark } = m;
+      if (m.turns && boss && m.age < m.lands && m.off < 0) { m.group.position.set(boss.x, 0.05, boss.z); m.group.rotation.y = boss.facing + ('way' in mark ? mark.way : 0); }
+      m.group.scale.setScalar(grown);
+      if (mark.shape === 'lane') m.fill.scale.set(1, 1, share); else m.fill.scale.setScalar(Math.max(0.01, share));
+      if (m.off < 0 && share >= 1) m.off = 0;
+      if (m.off < 0) continue;
+      m.off += seconds;
+      const left = 1 - m.off / FADES;
+      if (left <= 0) { this.drop(id); continue; }
+      for (const { mesh, opacity } of m.meshes) (mesh.material as THREE.MeshBasicMaterial).opacity = opacity * left;
+    }
+  }
+}

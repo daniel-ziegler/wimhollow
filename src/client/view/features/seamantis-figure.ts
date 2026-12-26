@@ -1,0 +1,205 @@
+// The Seamantis: an orchid mantis who sews. Petals for a skirt, a pincushion for a hat, and one big pair of scissors for both arms. In tiles, looking along +z.
+import * as THREE from 'three';
+import { BOSS } from '../../../rules/features/bosses';
+import { MANTIS } from '../../../rules/features/bosses/seamantis';
+import { even, eye, MARK, spot } from '../face';
+import { COLORS } from '../palette';
+import { bare, join, part, put } from '../shapes';
+import { petal as leafOf } from '../soft';
+import { bar, blob, BossFigure, over, Springy, stroke, tube, v, type P } from './boss-figure';
+
+const { golds, corals, woods } = COLORS;
+const CREAM = 0xf8e6d6, SHADED = 0xeecfc4, PALE = 0xf4c6d2, PINK = 0xe898b6, DEEP = 0xd3759d, STEEL = 0xdfe3ee, STEEL_DARK = 0xb4bccf, TAPE = 0xf2cc55, THREAD = 0xd9383d;
+
+// ---- Head: wide on top and down to a small chin ----
+const TALL = 0.42, DEEP_ = 0.36, wideAt = (y: number) => 0.2 + 0.3 * THREE.MathUtils.smoothstep(y / TALL, -1, 0.75);
+/** On the front of the head: x and y from its middle. */
+function onHead(x: number, y: number, out: number, parts: THREE.BufferGeometry[], roll = 0) {
+  const z = (a: number, b: number) => Math.sqrt(Math.max(0.01, 1 - (a / wideAt(b)) ** 2 - (b / TALL) ** 2)) * DEEP_, e = 0.02, n = new THREE.Vector3((z(x - e, y) - z(x + e, y)) / e / 2, (z(x, y - e) - z(x, y + e)) / e / 2, 1).normalize();
+  return parts.map(p => put(put(p, [0, 0, 0], [0, 0, roll]), [x + n.x * out, y + n.y * out, z(x, y) + n.z * out], [-Math.asin(n.y), Math.atan2(n.x, n.z), 0]));
+}
+function skull() {
+  const s = new THREE.SphereGeometry(1, 32, 24), p = s.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) * TALL; p.setXYZ(i, p.getX(i) * wideAt(y), y, p.getZ(i) * DEEP_); }
+  s.computeVertexNormals();
+  return s;
+}
+const head = () => join([
+  even(part(skull(), CREAM)),
+  ...[-1, 1].flatMap(s => [
+    // The tips of the head beside the eyes, and the feelers.
+    put(part(new THREE.ConeGeometry(0.17, 0.52, 14).scale(1, 1, 0.6), PALE), [s * 0.47, 0.3, -0.05], [-0.15, 0, s * -0.75]),
+    tube([[s * 0.17, 0.36, 0.05], [s * 0.3, 0.72, 0.1], [s * 0.62, 0.98, 0.02], [s * 0.98, 0.9, -0.12], [s * 1.12, 0.66, -0.2]], t => 0.03 + 0.035 * Math.sin(Math.PI * t) * (t > 0.3 ? 1 : 0.6), PINK, 26, 8),
+    ...onHead(s * 0.245, 0.06, -0.01, eye(0.2, 0.265), s * -0.42), ...onHead(s * 0.17, -0.19, 0.002, [spot(PINK, [0, 0, 0], [0.055, 0.035, 0.012])]),
+  ]),
+  stroke([[-0.05, -0.25, 0.285], [-0.025, -0.268, 0.288], [0, -0.273, 0.288], [0.025, -0.268, 0.288], [0.05, -0.25, 0.285]], 0.0095, MARK),
+  // The pincushion
+  ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return blob([Math.sin(a) * 0.15, 0.5, -0.03 + Math.cos(a) * 0.15], [0.135, 0.15, 0.135], corals[2]); }), blob([0, 0.58, -0.03], [0.14, 0.1, 0.14], corals[2]),
+  ...Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return blob([Math.sin(a) * 0.255, 0.385, -0.03 + Math.cos(a) * 0.24], [0.06, 0.05, 0.06], 0xfff3e2); }),
+  ...([[-0.1, 0.05, -0.22, golds[1]], [0.05, -0.02, 0.05, 0xfff3e2], [0.14, 0.02, 0.4, 0x92a4dc]] as const).flatMap(([x, z, lean, color]) => { const top: P = [x + Math.sin(lean) * 0.36, 0.6 + Math.cos(lean) * 0.36, z]; return [bar([x, 0.58, z], top, 0.014, 0.014, STEEL_DARK, 6), blob(top, [0.065, 0.065, 0.065], color)]; }),
+]);
+
+const plain = (shape: THREE.BufferGeometry) => shape.deleteAttribute('aLocal');
+/** A petal that hangs from `at`: along +y in its own shape, then laid back and to its side. */
+const sheet = (at: P, long: number, wide: number, back: number, side: number, color: number, bend = 0.25, cup = 0.22) =>
+  part(plain(leafOf({ long, wide: wide * 2, thick: 0.05, bend, cup, tip: 1.2, belly: 0.62, rows: 12, sides: 10 })).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-back, 0, 0))).applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), side)), color, ...at);
+/** The skirt behind her: three layers of petals, the lowest the longest. It opens like a fan, so that it shows from the front too. */
+const skirt = () => join([
+  blob([0, 0, -0.6], [0.55, 0.5, 0.85], PINK, [-0.15, 0, 0]),
+  ...[-1, -0.5, 0, 0.5, 1].map(k => sheet([k * 0.3, -0.12, -0.35], 1.9 - Math.abs(k) * 0.2, 0.52, 1.9, k * 1.12, k === 0 || Math.abs(k) === 1 ? CREAM : SHADED)),
+  ...[-0.85, -0.28, 0.28, 0.85].map((k, i) => sheet([k * 0.34, 0.1, -0.3], 1.7 - Math.abs(k) * 0.12, 0.52, 1.55, k * 1.2, i % 3 ? PINK : PALE)),
+  ...[-0.8, 0, 0.8].map(k => sheet([k * 0.26, 0.28, -0.24], 1.4 - Math.abs(k) * 0.1, 0.5, 1.18, k * 1.15, k ? PALE : DEEP)),
+]);
+const torso = () => join([
+  bar([0, -0.05, 0], [0, 0.5, 0.12], 0.25, 0.16, PALE, 18), bar([0, 0.48, 0.115], [0, 1.02, 0.2], 0.15, 0.245, CREAM, 18), blob([0, 1.02, 0.2], [0.27, 0.16, 0.22], CREAM), bar([0, 1.1, 0.2], [0, 1.4, 0.25], 0.095, 0.085, SHADED, 12),
+  // The front of her coat
+  ...[-1, 1].map(s => sheet([s * 0.11, 0.98, 0.33], 0.62, 0.13, Math.PI - 0.25, s * 0.35, PINK, 0.1, 0.1)),
+  ...[-1.9, -1.1, -0.35, 0.35, 1.1, 1.9].map((a, i) => sheet([Math.sin(a) * 0.15, 0.16, Math.cos(a) * 0.15], 0.66, 0.2, Math.PI - 0.42, a + Math.PI, i % 2 ? PALE : CREAM, 0.15, 0.2)),
+  // The spool at her side, on its strap
+  part(put(new THREE.TorusGeometry(0.27, 0.05, 8, 24), [0, 0.1, -0.02], [Math.PI / 2, 0.25, 0]), woods[1]),
+  ...[[-0.2, 0.17, woods[3]], [0.2, 0.17, woods[3]]].map(([y, r, c]) => part(put(new THREE.CylinderGeometry(r, r, 0.07, 18), [0.5, 0.02 + y!, -0.12], [0, 0, 0.15]), c!)), part(put(new THREE.CylinderGeometry(0.125, 0.125, 0.36, 18), [0.5, 0.02, -0.12], [0, 0, 0.15]), THREAD),
+  ...[-0.12, -0.04, 0.04, 0.12].map(y => bare(part(put(new THREE.TorusGeometry(0.126, 0.012, 5, 18), [0.5 - y * 0.15, 0.02 + y, -0.12], [Math.PI / 2, 0.15, 0]), 0xb32a35))),
+]);
+/** The measuring tape around her neck, and its two loose ends. */
+const collar = () => part(put(new THREE.TorusGeometry(0.17, 0.075, 10, 24), [0, 0, 0], [Math.PI / 2, 0, 0], [1, 1, 1.25]), TAPE);
+const tape = (long: number) => join([
+  part(new THREE.BoxGeometry(0.17, long, 0.03, 1, 10, 1).translate(0, -long / 2, 0), TAPE),
+  ...Array.from({ length: Math.floor(long / 0.11) }, (_, i) => bare(part(new THREE.BoxGeometry(i % 3 ? 0.05 : 0.09, 0.016, 0.036), 0x9a6b2e, i % 3 ? 0.055 : 0.035, -0.08 - i * 0.11))),
+]);
+
+// ---- Limbs. Each piece is one long along +y and gets stretched between two points ----
+const thigh = () => join([bar([0, 0, 0], [0, 1, 0], 0.115, 0.095, CREAM, 10), blob([0, 1, 0], [0.11, 0.11, 0.11], CREAM)]);
+const shin = () => join([bar([0, 0.4, 0], [0, 1, 0], 0.115, 0.02, CREAM, 10), part(put(new THREE.SphereGeometry(1, 14, 10), [0, 0.3, 0], [0, 0, 0], [0.18, 0.37, 0.16]), PINK), blob([0, 0.97, 0], [0.03, 0.05, 0.03], DEEP)]);
+const upper = () => join([bar([0, 0, 0], [0, 1, 0], 0.105, 0.09, CREAM, 10), blob([0, 0, 0], [0.125, 0.125, 0.125], CREAM), blob([0, 1, 0], [0.1, 0.1, 0.1], CREAM)]);
+const fore = () => join([bar([0, 0, 0], [0, 0.95, 0], 0.07, 0.09, CREAM, 10), ...[-0.8, 0.8].map(a => put(part(put(new THREE.SphereGeometry(1, 14, 10), [0, 0.6, 0], [0, 0, 0], [0.22, 0.42, 0.075]), a < 0 ? PINK : PALE), [Math.sin(a) * 0.07, 0, -0.05], [0, a, 0])), blob([0, 1, 0], [0.13, 0.12, 0.13], CREAM)]);
+/** Half of the scissors, lying flat with the pivot at 0 and the blade along +z. `s`: the side its ring is on. */
+const RING = { x: 0.27, z: -0.92 };
+function half(s: number) {
+  const y = s * 0.028 + 0.025, o = new THREE.Shape(); o.moveTo(s * 0.05, -0.12); o.quadraticCurveTo(s * -0.26, 0.45, s * 0.03, 1.8); o.quadraticCurveTo(s * 0.02, 0.6, s * 0.1, 0); o.lineTo(s * 0.05, -0.12);
+  const cut = new THREE.ExtrudeGeometry(o, { depth: 0.05, bevelEnabled: false, curveSegments: 20 }).rotateX(Math.PI / 2);
+  // rotateX turned +y of the drawing into +z.
+  return join([part(cut, STEEL, 0, y), bar([s * 0.04, y - 0.025, 0.05], [s * 0.2, y - 0.025, -0.68], 0.075, 0.06, STEEL_DARK, 10), part(put(new THREE.TorusGeometry(0.21, 0.052, 9, 26), [s * RING.x, y - 0.025, RING.z], [Math.PI / 2, 0, 0], [1, 1.2, 1]), golds[1]), ...(s > 0 ? [part(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 16), golds[2], 0, 0)] : [])]);
+}
+
+/** How much bigger she is than the shapes above. */
+const SCALE = 1.2;
+const UP = new THREE.Vector3(0, 1, 0), WAIST: P = [0, 1.3, 0];
+interface Limb { a: THREE.Group; b: THREE.Group; long: [number, number] }
+/** Where the legs begin, and where their feet stand. */
+const LEGS = ([[-1, 0.24], [1, 0.24], [-1, -0.3], [1, -0.3]] as const).map(([s, z]) => ({ s, hip: [s * 0.2, 0.02, z] as P, foot: [s * (z > 0 ? 0.98 : 1.05), 0, z > 0 ? 1 : -1.05] as P }));
+
+let shapes: { [K in 'skirt' | 'torso' | 'head' | 'collar' | 'tapeA' | 'tapeB' | 'thigh' | 'shin' | 'upper' | 'fore' | 'left' | 'right']: THREE.BufferGeometry } | null = null;
+const make = () => shapes ??= { skirt: skirt(), torso: torso(), head: head(), collar: collar(), tapeA: tape(0.95), tapeB: tape(0.62), thigh: thigh(), shin: shin(), upper: upper(), fore: fore(), left: half(-1), right: half(1) };
+
+export class SeamantisFigure extends BossFigure {
+  private readonly body = this.joint(this.whole, WAIST); private readonly skirt = this.joint(this.body); private readonly chest = this.joint(this.body); private readonly head = this.joint(this.chest, [0, 1.68, 0.32]);
+  private readonly tapes: THREE.Group[]; private readonly legs: Limb[]; private readonly arms: Limb[];
+  private readonly scissors = this.joint(this.whole); private readonly halves: THREE.Group[];
+  private readonly drift = new Springy(0, 80, 6); private readonly flare = new Springy(1, 90, 6.5);
+  private open = 0.35; private readonly place = new THREE.Vector3(0, 1.9, 1.5); private readonly turn = new THREE.Vector3(0.3, 0, 0);
+  constructor() {
+    super();
+    const s = make();
+    this.whole.scale.setScalar(SCALE); this.head.scale.setScalar(1.18);
+    this.add(this.skirt, s.skirt); this.add(this.chest, s.torso); this.add(this.head, s.head); this.add(this.joint(this.chest, [0, 1.22, 0.22]), s.collar);
+    this.tapes = ([[0.1, s.tapeA], [-0.04, s.tapeB]] as const).map(([x, shape]) => { const t = this.joint(this.chest, [x, 1.2, 0.04]); this.add(t, shape); return t; });
+    const limb = (a: THREE.BufferGeometry, b: THREE.BufferGeometry, long: [number, number]): Limb => { const l = { a: this.joint(this.whole), b: this.joint(this.whole), long }; this.add(l.a, a); this.add(l.b, b); return l; };
+    this.legs = LEGS.map(() => limb(s.thigh, s.shin, [0.85, 1.6])); this.arms = [0, 1].map(() => limb(s.upper, s.fore, [0.72, 0.78]));
+    this.halves = [s.left, s.right].map(shape => { const h = this.joint(this.scissors); this.add(h, shape); return h; });
+  }
+  /** Bends a limb from `from` to `to`, with its middle out toward `pole`. */
+  private bend({ a, b, long: [p, q] }: Limb, from: THREE.Vector3, to: THREE.Vector3, pole: THREE.Vector3) {
+    const way = to.clone().sub(from), d = Math.min(p + q - 0.01, way.length()), along = (p * p - q * q + d * d) / (2 * d), out = Math.sqrt(Math.max(0.0001, p * p - along * along));
+    way.normalize();
+    const side = pole.clone().addScaledVector(way, -pole.dot(way)).normalize(), knee = from.clone().addScaledVector(way, along).addScaledVector(side, out);
+    for (const [g, s, e] of [[a, from, knee], [b, knee, to]] as const) { const w = e.clone().sub(s), l = w.length(); g.position.copy(s); g.quaternion.setFromUnitVectors(UP, w.divideScalar(l)); g.scale.set(1, l, 1); }
+  }
+  /** The tips of the blades and the pivot, in the world, for what flies off them. */
+  tip(out: THREE.Vector3) { return this.scissors.localToWorld(out.set(0, 0, 1.6)); }
+  spool(out: THREE.Vector3) { return this.chest.localToWorld(out.set(0.5, 0, -0.12)); }
+
+  protected move(act: string, age: number, seconds: number, more: Record<string, unknown>) {
+    const { time, going, stride, jolt } = this, breath = Math.sin(time * 1.6), side = more.side === -1 ? -1 : 1;
+    let y = breath * 0.04 + Math.sin(stride * 1.5) ** 2 * 0.2 * going, lean = 0.24 * going, twist = Math.sin(stride * 1.5) * 0.24 * going, spin = 0, bodyX = Math.sin(stride * 1.5) * 0.1 * going, bodyZ = 0, tall = 0, part = '', quick = 14, bank = -this.turning * 0.09, tuck = 0, headX = 0.12 + breath * 0.03, headY = Math.sin(time * 0.6) * 0.15 * (1 - going), headZ = Math.sin(time * 0.9) * 0.08, spread = 1 + breath * 0.02, low = 0, fast = 9;
+    let open = 0.34 + Math.sin(time * 1.6) * 0.06, px = 0, py = 1.95 + breath * 0.04, pz = 1.35, rx = 0.32, ry = 0, rz = 0, shake = 0, down = 0;
+    const raised = [0, 0, 0, 0];
+    if (act === 'wait') {
+      // She rocks from side to side, as a mantis does, and clicks her scissors now and then.
+      const calm = 1 - going; bodyX += Math.sin(time * 2.4) * 0.34 * calm; bank += Math.sin(time * 2.4 + 0.5) * 0.11 * calm; headZ -= Math.sin(time * 2.4) * 0.2 * calm; twist += Math.sin(time * 2.4 - 0.6) * 0.14 * calm; y += Math.cos(time * 2.4) ** 2 * 0.12 * calm; spread += Math.cos(time * 4.8) * 0.04 * calm; const t = time % 2.9; if (t < 0.45) { open = 0.15 + Math.abs(Math.sin(t * 14)) * 0.5; fast = 26; }
+    }
+    const sweep = (t: number, lands: number, from: number, rest = 0) => { const back = over(t, lands - 0.42, lands - 0.17), hit = over(t, lands - 0.15, lands + 0.06); return from * (-1.1 * back * (1 - hit) + 1.15 * hit) * (1 - rest); };
+    if (act === 'slash') {
+      // Left, right, and then all the way around.
+      const { lands, lasts } = MANTIS.slash, [a, b, c] = lands, n = age < a + 0.12 ? 0 : age < b + 0.12 ? 1 : 2, at = lands[n]!, rest = over(age, c + 0.22, lasts), hit = over(age, at - 0.15, at + 0.04), after = Math.exp(-Math.max(0, age - at) * 7) * (age > at ? 1 : 0);
+      open = 0.05; fast = 30; part = String(n); quick = 20; twist = sweep(age, at, n === 1 ? -1 : 1, rest); ry = twist * 1.15; px = Math.sin(twist * 1.1) * 1.3; pz = 1.45 - Math.abs(twist) * 0.2; py = 1.75 + (n === 2 ? over(age, b + 0.12, c - 0.2) * 0.5 * (1 - hit) : 0) - hit * 0.3 * (1 - rest); lean = 0.12 + hit * 0.34 * (1 - rest); bodyX = twist * 0.36; bodyZ = (hit * 0.6 - over(age, at - 0.45, at - 0.2) * 0.3 * (1 - hit)) * (1 - rest); bank = -twist * 0.24; tall = -after * 0.1;
+      y += (n === 2 ? 0.85 : 0.32) * Math.sin(over(age, at - 0.34, at + 0.02) * Math.PI) - after * 0.13; if (n === 2) { spin = over(age, c - 0.43, c + 0.1) * Math.PI * 2; spread += Math.sin(over(age, c - 0.35, c + 0.5) * Math.PI) * 0.45; }
+    } else if (act === 'pounce') {
+      // Down into her legs, up with the scissors over her head, and point first onto you.
+      const { up, lands, ends } = MANTIS.pounce, t = this.flown, flies = this.high > 0 ? 1 : 0, squat = flies ? 0 : over(age, 0.05, up - 0.1) * (1 - over(age, up - 0.06, up + 0.02)), thud = age >= lands ? Math.exp(-(age - lands) * 7) * Math.cos((age - lands) * 14) : 0, falls = over(t, 0.5, 0.85) * flies;
+      part = String(flies + (age >= lands ? 2 : 0)); quick = age >= lands ? 34 : flies ? 22 : 14; low = squat * 0.75 + Math.max(0, thud) * 0.7; y += Math.max(0, -thud) * 0.45; tall = -squat * 0.1 - thud * 0.18 + flies * Math.abs(Math.cos(t * Math.PI)) * 0.2; lean = squat * 0.4 + flies * (falls * 0.6 - 0.1) + thud * 0.4; tuck = flies * Math.sin(Math.min(1, t * 1.15) * Math.PI); spread += flies * 0.55 - squat * 0.15 + Math.max(0, thud) * 0.5; spin = flies ? over(t, 0, 0.65) * Math.PI * 2 : 0;
+      open = flies ? 0.08 : age >= lands ? 0.08 + over(age, lands + 0.2, lands + ends) * 0.25 : 0.7 * squat + 0.2; py = 1.95 - squat * 0.5 + flies * (1.15 * (1 - falls) - falls * 0.75) - (age >= lands ? (1 - over(age, lands + 0.15, lands + ends)) * 0.95 : 0); pz = 1.3 - flies * (1 - falls) * 0.5; rx = 0.32 - flies * (1 - falls) * 1.3 + falls * 1.05 + (age >= lands ? (1 - over(age, lands + 0.15, lands + ends)) * 0.9 : 0); headX += falls * 0.35; fast = 26;
+    } else if (act === 'hop') {
+      const { up, lands, lasts } = MANTIS.hop, flies = this.high > 0 ? 1 : 0; part = String(flies); quick = 24; low = over(age, 0, up) * (1 - over(age, up, up + 0.06)) * 0.5 + over(age, lands - 0.02, lands + 0.05) * (1 - over(age, lands + 0.05, lasts)) * 0.5; tall = flies * Math.abs(Math.cos(this.flown * Math.PI)) * 0.12; tuck = flies * this.high * 0.8; spread += flies * 0.5; bank += flies * Math.sin(this.flown * Math.PI) * 0.38; spin = over(this.flown, 0, 1) * Math.PI * 2 * flies; py += flies * 0.25; fast = 22;
+    }
+    if (act === 'rise') {
+      // She lifts her scissors, snips the air twice, and tips her head.
+      const up = over(age, 0.1, 0.5) * (1 - over(age, 1.7, 2.1)); py += up * 0.9; px += up * 0.95; rz -= up * 0.5; pz -= up * 0.45; rx -= up * 1.35; const snips = Math.max(0, Math.sin((age - 0.6) * 9)) * (age > 0.6 && age < 1.65 ? 1 : 0); open = 0.25 + snips * 0.75; fast = 26; headZ += up * 0.35; spread += up * 0.25; spin = over(age, 0.05, 0.75) * Math.PI * 2; y += Math.sin(over(age, 0.05, 0.75) * Math.PI) * 0.6;
+    } else if (act === 'swat') {
+      const { lands, lasts } = MANTIS.swat, back = over(age, 0, lands - 0.2), hit = over(age, lands - 0.17, lands + 0.07), rest = over(age, lands + 0.25, lasts);
+      open = 0.06; bodyZ = (hit * 0.6 - back * 0.35 * (1 - hit)) * (1 - rest); y += Math.sin(over(age, lands - 0.25, lands + 0.1) * Math.PI) * 0.3; quick = 20; twist = (-1 * back * (1 - hit) + 1.1 * hit) * (1 - rest); bodyX = twist * 0.3; bank = -twist * 0.2; ry = twist * 1.15; px = Math.sin(twist * 1.2) * 1.1; pz = 1.3 - Math.abs(twist) * 0.25 + hit * 0.25 * (1 - rest); py = 1.8 + back * 0.15 * (1 - hit) - hit * 0.35 * (1 - rest); rx = 0.3; lean = hit * 0.3 * (1 - rest); fast = 28;
+    } else if (act === 'snip') {
+      // The blades open along the two lines of stitches, she leans in, and they close.
+      const cut = typeof more.cut === 'number' ? more.cut : 0, t = age - cut, { apart } = MANTIS.snip, lands = cut ? MANTIS.snip.second - 0.1 : MANTIS.snip.lands, wide = over(t, 0, 0.4), shut = over(t, lands - 0.07, lands + 0.04), rest = over(t, lands + 0.3, lands + 0.7), back = over(t, lands - 0.4, lands - 0.12) * (1 - shut);
+      open = shut ? 0.04 + 1.0 * (1 - shut) : 0.34 + wide * (apart + 0.1 - 0.34); ry = side * apart / 2 * wide * (1 - rest); twist = ry * 0.35; px = Math.sin(ry) * 1; rx = 0.32 - wide * 0.1 + shut * 0.2 * (1 - rest); py = 1.8 - shut * 0.25 * (1 - rest); pz = 1.35 - back * 0.4 + shut * 0.5 * (1 - rest); part = String(cut > 0); bodyZ = -back * 0.5 + shut * 0.65 * (1 - rest); y += -back * 0.2 + Math.sin(over(t, lands - 0.12, lands + 0.2) * Math.PI) * 0.35; spread += back * 0.15 + shut * 0.3 * (1 - rest); tall = -back * 0.07; bank = -ry * 0.12; lean = -back * 0.25 + shut * 0.4 * (1 - rest); fast = 26; headX += shut * 0.15;
+    } else if (act === 'sew') {
+      // Up with the closed blades, and into the ground.
+      const { lands: first, second, lasts } = MANTIS.sew, next = age > first + 0.16, lands = next ? first + second : first, up = over(age, next ? first + 0.16 : 0.1, lands - 0.2), hit = over(age, lands - 0.14, lands), rest = over(age, lands + 0.3, lasts);
+      part = String(next); quick = 20; y += Math.sin(over(age, lands - 0.45, lands) * Math.PI) * 0.95 - hit * (1 - rest) * 0.3; tuck = Math.sin(over(age, lands - 0.45, lands) * Math.PI) * 0.5; tall = up * (1 - hit) * 0.08 - hit * (1 - rest) * 0.1; bodyZ = hit * 0.35 * (1 - rest); spread += up * 0.3 * (1 - rest);
+      open = 0.05; py += up * 0.75 * (1 - hit) - hit * 0.55 * (1 - rest); rx = 0.32 - up * 0.75 * (1 - hit) + hit * 1 * (1 - rest); pz += hit * 0.15 * (1 - rest); lean = -up * 0.25 * (1 - hit) + hit * 0.48 * (1 - rest); fast = 26;
+    } else if (act === 'tie') {
+      const { throws, lasts } = MANTIS.tie, back = over(age, 0, throws - 0.15), cast = over(age, throws - 0.13, throws + 0.08), rest = over(age, throws + 0.2, lasts);
+      twist = (0.85 * back * (1 - cast) - 0.9 * cast) * (1 - rest); spin = -over(age, 0.12, throws + 0.05) * Math.PI * 2; y += Math.sin(over(age, 0.12, throws + 0.1) * Math.PI) * 0.45; spread += Math.sin(over(age, 0.12, lasts) * Math.PI) * 0.4; bodyZ = cast * 0.4 * (1 - rest); bank = -twist * 0.2; ry = -twist; rz = twist * 0.6; px = -Math.sin(twist) * 0.9; py += back * 0.3 * (1 - cast); headZ += 0.2 * back * (1 - rest); fast = 18;
+    } else if (act === 'shade') {
+      // Low along the ground, as if it were cloth.
+      const { cuts, lasts } = MANTIS.shade, bow = over(age, 0, 0.5) * (1 - over(age, cuts + 0.15, lasts)); down = bow; lean = bow * 0.5; py -= bow * 1.25; pz += bow * 0.55; rx = 0.32 - bow * 0.26; open = 0.1 + (0.5 + 0.5 * Math.cos(age * 14)) * 0.65; if (age > cuts) open = 0.05; fast = 26;
+    } else if (act === 'jammed') {
+      // Thread between the blades: she pulls at them and can't get them shut or open.
+      const free = over(age, BOSS.stunned - 0.25, BOSS.stunned), pull = Math.sin(age * 15); shake = (1 - free) * 0.5; open = 0.3 + Math.max(0, pull) * 0.08 + free * 0.5; rz = pull * 0.16 * (1 - free); px = pull * 0.06; py = 1.75; pz = 1.25; headX += 0.28 * (1 - free); headZ = Math.sin(age * 5) * 0.14 * (1 - free); lean = 0.1 * (1 - free); spread += Math.sin(age * 15) * 0.05; bodyZ = -Math.max(0, pull) * 0.18 * (1 - free); bodyX = Math.sin(age * 5) * 0.16 * (1 - free); bank = Math.sin(age * 5) * 0.1 * (1 - free); fast = 30;
+    } else if (act === 'stunned') {
+      const d = over(age, 0, 0.35) * (1 - over(age, BOSS.stunned - 0.4, BOSS.stunned)); low = d * 0.5; down = d; headX += d * 0.4; headZ = Math.sin(time * 3) * 0.42 * d; headY = Math.cos(time * 3) * 0.35 * d; bodyX = Math.sin(time * 3 - 0.8) * 0.16 * d; py -= d * 1.0; pz += 0.15 * d; rx = 0.32 + d * 0.5; open = 0.2; lean = d * 0.2;
+    } else if (act === 'beaten') {
+      // She sinks into her petals, and the scissors slip out of her hands.
+      const d = over(age, 0.1, BOSS.falls); low = d * 0.92; headX += d * 0.75; headZ = d * 0.25; lean = d * 0.22 + Math.sin(age * 8) * 0.06 * (1 - d); py = 1.95 - 1.85 * over(age, 0.35, BOSS.falls); pz = 1.35 + d * 0.35; rx = 0.32 - d * 0.32; open = 0.9 * d; spread += d * 0.22; down = d; fast = 14;
+      this.whole.position.y = -3.2 * over(age, BOSS.beaten - 1.3, BOSS.beaten); this.calm();
+    }
+    [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall] = this.joined.to(act + part, [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall], seconds, quick, 0) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+    y -= low + down * 0.22; pz += bodyZ * 0.8;
+    this.whole.scale.set(SCALE * (1 - tall * 0.45), SCALE * (1 + tall), SCALE * (1 - tall * 0.45));
+    const soft = 1 - Math.exp(-seconds * fast);
+    // The petals come after her, and open when she falls.
+    const late = Math.max(-0.45, Math.min(0.45, this.drift.to(y + this.high * 1.4, seconds) - y - this.high * 1.4)); spread = this.flare.to(spread, seconds);
+    this.whole.rotation.set(0, spin, bank);
+    this.body.position.set(WAIST[0] + bodyX, WAIST[1] + y - jolt * 0.05, WAIST[2] + bodyZ); this.chest.rotation.set(lean - jolt * 0.12, twist, 0, 'YXZ');
+    this.skirt.rotation.set(Math.sin(time * 1.6) * 0.03 - low * 0.12 + jolt * 0.06 + late * 0.8 + going * 0.1, -twist * 0.35 + Math.sin(stride) * 0.05 * going, 0); this.skirt.scale.set(spread, 1 + jolt * 0.04, 1 + (spread - 1) * 0.4);
+    this.head.rotation.set(headX, headY - twist * 0.6, headZ, 'YXZ');
+    this.tapes.forEach((t, i) => { t.rotation.set(0.75 + i * -0.35 + Math.sin(time * 2.1 + i) * 0.09 + going * 0.35 + this.high * 0.8 - late * 1.4, i ? -0.5 : 0.7, Math.sin(time * 1.7 + i * 2) * 0.1); });
+    this.place.lerp(new THREE.Vector3(px, py + (y < 0 ? y * 0.5 : y * 0.7), pz), soft); this.turn.lerp(new THREE.Vector3(rx, ry, rz), soft); this.open += (open - this.open) * Math.min(1, soft * 1.5);
+    this.scissors.position.copy(this.place); this.scissors.rotation.set(this.turn.x, this.turn.y, this.turn.z + shake * Math.sin(time * 40) * 0.05, 'YXZ');
+    this.halves[0]!.rotation.y = this.open / 2; this.halves[1]!.rotation.y = -this.open / 2;
+    this.whole.updateMatrixWorld(true);
+    const inside = new THREE.Matrix4().copy(this.whole.matrixWorld).invert();
+    this.arms.forEach((arm, i) => {
+      const s = i ? 1 : -1, from = new THREE.Vector3(s * 0.25, 1.03, 0.22).applyMatrix4(this.chest.matrixWorld).applyMatrix4(inside), hand = new THREE.Vector3(s * RING.x, 0, RING.z - 0.12).applyMatrix4(this.halves[i]!.matrixWorld).applyMatrix4(inside);
+      this.bend(arm, from, hand, new THREE.Vector3(s * 1, 0.15, -0.2));
+    });
+    this.legs.forEach((leg, i) => {
+      const { s, hip, foot } = LEGS[i]!, phase = stride + (i === 0 || i === 3 ? 0 : Math.PI), step = Math.sin(phase) * 0.42 * going, lift = Math.max(0, Math.cos(phase)) * 0.4 * going + raised[i]! + tuck * 0.75;
+      this.bend(leg, v(hip).add(this.body.position), new THREE.Vector3(foot[0] * (1 + low * 0.35 - tuck * 0.45), lift, (foot[2] + step) * (1 - tuck * 0.3)), new THREE.Vector3(s * 0.75, 1, Math.sign(foot[2]) * 0.35));
+    });
+  }
+}
+
+/** A needle that comes up out of the ground, with its eye on top. */
+export const needle = () => join([part(new THREE.CylinderGeometry(0.05, 0.035, 1.15, 10), STEEL, 0, 0.55), part(put(new THREE.TorusGeometry(0.075, 0.03, 7, 16), [0, 1.22, 0], [0, 0, 0], [0.8, 1.6, 1]), STEEL)]);
+/** The big wooden button that thread hangs on. */
+export const button = () => join([part(new THREE.CylinderGeometry(0.62, 0.66, 0.2, 32), woods[3], 0, 0.1), part(put(new THREE.TorusGeometry(0.56, 0.07, 8, 32), [0, 0.21, 0], [Math.PI / 2, 0, 0]), woods[2]), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => bare(part(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 12), woods[0], x! * 0.16, 0.205, z! * 0.16)))]);

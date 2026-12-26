@@ -6,6 +6,7 @@ import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
 import { PLAYER_RADIUS } from '../rules/config';
 import { roam } from '../rules/features/kinds/roomy';
+import { elementsOf } from './elements';
 import { dashOf } from './dash';
 import type { Game } from './game';
 
@@ -36,6 +37,8 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   speed: number;
   /** When you saw it hit, before or after the server said so, and which way. */
   hitAt: number; hitDir: number;
+  /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
+  /** It looks hurt, whatever it does. */ wince?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
 export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean }
@@ -57,8 +60,10 @@ export type Happening =
   | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
   | { t: 'grumble' | 'roar'; x: number; z: number }
+  /** Something that one of the later bosses does, by the name of its sound. */
+  | { t: 'boss'; sound: string; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number; item: ItemId }
-  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot'); kind: ImpKind; x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned'); kind: ImpKind; x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const weaponIn = (m: Record<string, unknown>): WeaponName => (m.weapon === 'thorn_sword' ? 'thorn_sword' : 'fists');
@@ -94,7 +99,7 @@ export class Fight {
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
 
   /** The boss, while there is one. Its own drawing keeps this up to date. */
-  boss: { x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
+  boss: { name: 'wartlock' | 'seamantis'; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
 
   /** What you fight with. */
   get weapon(): WeaponName { return weaponOf(this.game.worn); }
@@ -161,7 +166,7 @@ export class Fight {
   }
 
   private mark(imp: SeenImp, dir: number, by: number, now: number, far = false) {
-    imp.hitAt = now; imp.hitDir = dir;
+    imp.hitAt = now; imp.hitDir = dir; imp.gentle = this.game.gear && (far || !!elementsOf(this.game).calm(by));
     this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by), far });
   }
 

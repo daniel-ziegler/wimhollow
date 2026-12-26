@@ -1,5 +1,6 @@
 // Where every puzzle of a world with gear lies, and which board is there. What each place teaches is in rules/teaches.ts.
 // To swap a board, change its line here and nothing else: the world lays the new one the next time it starts, and what people learned stays.
+import type { Adventure } from '../adventure';
 import type { Spot } from '../hollow';
 import type { PuzzlePlace } from '../teaches';
 import type { Thing } from '../things';
@@ -13,8 +14,8 @@ const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', 
 
 /** Gardens of their own in the forest, open from the start. `board` is an id in more-gardens.json, which has one answer for each. */
 const EXTRA: readonly { place: PuzzlePlace; board: string; x: number; z: number; size: number }[] = [
-  // The plain rules, on the way to the Mushroom Hollow.
-  { place: 'garden4', board: 'more-2', x: 88.5, z: 89.5, size: 7 },
+  // The plain rules, past the Seamantis's glade on the way to the Mushroom Hollow.
+  { place: 'garden4', board: 'more-2', x: 88.5, z: 116.5, size: 7 },
   // A small one that shows what a tunnel does. The bigger ones with a tunnel or thistlehogs can come after it, on the mountain.
   { place: 'garden5', board: 'mole-small', x: 114.5, z: 57.5, size: 5 },
 ];
@@ -40,3 +41,16 @@ export type CairnPlace = keyof typeof CAIRN_PLACES;
 export const CAIRN_PLACE_IDS = Object.keys(CAIRN_PLACES) as CairnPlace[];
 export const isCairnPlace = (value: unknown): value is CairnPlace => typeof value === 'string' && Object.hasOwn(CAIRN_PLACES, value);
 export const stepsAt = (place: CairnPlace): readonly Step[] => CAIRN_PLACES[place].steps;
+
+/** Moves a shrine that stands where a new puzzle goes, in a world that people have played in. It keeps its name, so whoever used it still has the level. */
+export function shrinesAside(adventure: Adventure, at: Spot, radius: number) {
+  for (const shrine of adventure.thingsOf('shrine')) {
+    if (Math.hypot(shrine.x - at.x, shrine.z - at.z) >= radius) continue;
+    adventure.remove(shrine);
+    const away = Math.atan2(shrine.z - at.z, shrine.x - at.x), spot = Array.from({ length: 48 }, (_, i) => {
+      const way = away + (i % 12) * Math.PI / 6, far = radius + Math.floor(i / 12);
+      return { x: at.x + Math.cos(way) * far, z: at.z + Math.sin(way) * far };
+    }).find(s => adventure.land.isFree(s.x, s.z, 1.3)) ?? adventure.land.nearestFree(at.x + Math.cos(away) * radius, at.z + Math.sin(away) * radius);
+    adventure.add('shrine', Math.round(spot.x * 100) / 100, Math.round(spot.z * 100) / 100, shrine.state);
+  }
+}

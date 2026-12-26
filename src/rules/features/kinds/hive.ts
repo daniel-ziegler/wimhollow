@@ -1,6 +1,8 @@
 // The Grumblehive: a beehive that got up. It waddles, keeps its distance and flings honey over walls, see honey.ts.
-// Someone who stays close can beat it up for a moment. Then it swells, drops deep honey under itself and scoots off to
-// where it can throw again. In the forest it leaves people alone until one hits it. In a raid it throws at anyone in range.
+// Someone who stays close can beat it up for a moment, and every hit makes that shorter. Then it swells, drops deep honey
+// under itself and scoots off to where it can throw again. Until it can do that once more, it throws at whoever hits it,
+// however close. Hits hurt it all the while, but never stop a throw or a swell that has begun.
+// In the forest it leaves people alone until one hits it. In a raid it throws at anyone in range.
 import { PLAYER_RADIUS, STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import type { Imp } from '../imps';
@@ -12,15 +14,18 @@ import type { Kind, KindStep } from './kind';
 const EVERY = 2800, BACKS = 0.8, LEAVES = 40;
 /**
  * What it does about people who crowd it. One person has to be close for `bears` before it swells, and two for half as
- * long. The honey drops `swells` later, and then it scoots off. After that it can't do so again for `pause`, so that fists can catch it.
+ * long. Each hit counts as `hit` more. The honey drops `swells` later, and then it scoots off. After that it can't do so
+ * again for `pause`, so that people who catch it can beat it.
  */
 export const CROWDED = {
   /** How near counts. A little further than where it backs away from people, so that a step back doesn't calm it. */
   near: 2.7,
-  bears: 1200, swells: 800, pause: 10_000,
+  bears: 1200, hit: 500, swells: 800, pause: 5000,
   speed: 5.4, longest: 1700,
   /** It hops off this long before the honey lands, and throws again this long after it stops. */
   hops: 120, throws: 350,
+  /** During the pause it throws at someone who hits it, this long after a hit. */
+  shakes: 150,
 } as const;
 
 export const HIVE: Kind = {
@@ -32,7 +37,7 @@ export const HIVE: Kind = {
   hurt: 450, dead: 700, temper: Infinity, madPush: 0, killPush: 5, together: 2, tufts: false,
   // Alone, in meadows with flowers.
   forest: { share: 2, group: [1], nearest: 20, alone: 20, glade: true },
-  think, thinksHurt: true,
+  think, thinksHurt: true, steady: imp => imp.state === 'wind' || imp.state === 'pounce',
 };
 
 /** Where it can scoot to: a straight way over open ground, far enough from everyone, with someone to throw at and room around it. */
@@ -70,8 +75,10 @@ function think(imp: Imp, step: KindStep): boolean {
   // Whoever stays close wears its patience down, also by hitting it. It comes back twice as slowly.
   if (who || goal) {
     const crowd = [...players.values()].filter(p => step.may(p) && step.far(p) < CROWDED.near).length;
-    memory.borne = Math.max(0, (memory.borne ?? 0) + (crowd ? crowd : -0.5) * STEP_MS);
-    if (memory.borne >= CROWDED.bears && crowd && now >= (memory.calm ?? 0) && imp.state !== 'swell' && imp.state !== 'scoot' && imp.state !== 'pounce') {
+    const hit = imp.provoked > (memory.felt ?? -Infinity);
+    if (hit) memory.felt = imp.provoked;
+    memory.borne = Math.max(0, (memory.borne ?? 0) + (crowd ? crowd : -0.5) * STEP_MS + (hit ? CROWDED.hit : 0));
+    if (memory.borne >= CROWDED.bears && crowd && now >= (memory.calm ?? 0) && imp.state !== 'swell' && imp.state !== 'scoot' && imp.state !== 'wind' && imp.state !== 'pounce') {
       memory.borne = 0; memory.calm = now + CROWDED.swells + CROWDED.pause;
       // Nothing staggers it now.
       imp.mad = true;
@@ -79,7 +86,14 @@ function think(imp: Imp, step: KindStep): boolean {
       return true;
     }
   }
+  const wind = (at: Player) => { memory.at = at.id; memory.ready = now + EVERY; imp.dir = step.to(at); step.set('wind'); };
   switch (imp.state) {
+    case 'hurt': {
+      // While it can't swell, it throws at whoever beats it.
+      if (!who || t < CROWDED.shakes || now >= (memory.calm ?? 0) || now < (memory.ready ?? 0) || !step.may(who) || step.far(who) > HONEY.farthest) return false;
+      wind(who);
+      return true;
+    }
     case 'swell': {
       step.slow(14);
       if (t < CROWDED.swells - CROWDED.hops) return true;
@@ -98,7 +112,7 @@ function think(imp: Imp, step: KindStep): boolean {
       const close = [...players.values()].filter(p => step.may(p) && step.far(p) < HONEY.nearest).sort((a, b) => step.far(a) - step.far(b))[0];
       if (close && (goal || close === who)) { step.turn(step.to(close), 6); step.go(BACKS, step.to(close) + Math.PI); return true; }
       const at = aim();
-      if (at && now >= (memory.ready ?? 0)) { memory.at = at.id; memory.ready = now + EVERY; imp.dir = step.to(at); step.set('wind'); return true; }
+      if (at && now >= (memory.ready ?? 0)) { wind(at); return true; }
       const way = who && !goal ? who : goal!, gap = step.far(way);
       if (gap < 0.15 || (way === who && gap < HONEY.farthest - 1.5)) { if (at) step.turn(step.to(at), 6); step.slow(12); return true; }
       step.turn(step.to(way), 6); step.go(HIVE.speed, imp.facing);
@@ -107,8 +121,8 @@ function think(imp: Imp, step: KindStep): boolean {
     case 'wind': {
       const at = players.get(memory.at ?? -1);
       step.slow(12);
-      // They got away, or came too close to throw at.
-      if (!at || !step.may(at) || step.far(at) < HONEY.nearest || step.far(at) > HONEY.farthest + 1.5) { step.set('chase'); return true; }
+      // They got away. Coming close doesn't stop it any more.
+      if (!at || !step.may(at) || step.far(at) > HONEY.farthest + 1.5) { step.set('chase'); return true; }
       step.turn(step.to(at), 10); imp.dir = step.to(at);
       if (t >= HIVE.wind) { memory.thrown = 0; step.set('pounce'); }
       return true;

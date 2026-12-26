@@ -1,25 +1,22 @@
-// Plain stand-ins for the items of worlds with gear, until each one is drawn: a colored ball, a stick for weapons, a disc for what goes in the off-hand.
-// To draw one, give it a shape of its own here, as in items.ts, and a picture in client/ui/items/.
-import * as THREE from 'three';
+// The shapes of what only worlds with gear have. To add an item, draw its shape in one of the files in gear/, and its bag picture with `node scripts/items/paint.mjs <item id>`.
 import type { GearItemId } from '../../rules/gear-items';
-import { amber, moonMoss, reed } from './gear-finds';
-import type { Shape } from './items';
-import { join, part, put } from './shapes';
-
-const WOOD = 0x8a5a3c;
-const ball = (color: number, size = 0.15) => (): Shape => ({ solid: part(put(new THREE.SphereGeometry(size, 14, 10), [0, size, 0]), color) });
-const stick = (color: number) => (): Shape => ({ solid: join([part(put(new THREE.CylinderGeometry(0.035, 0.04, 0.8, 9), [0, 0.4, 0]), WOOD), part(put(new THREE.SphereGeometry(0.11, 14, 10), [0, 0.84, 0]), color)]) });
-const disc = (color: number) => (): Shape => ({ solid: part(put(new THREE.CylinderGeometry(0.24, 0.24, 0.07, 20), [0, 0.26, 0], [1.571, 0, 0]), color) });
+import * as charms from './gear/charms';
+import * as materials from './gear/materials';
+import { acornMaul, acornShield, bloomStaff, cloverBoots, glowLantern, harvestSickle, lifePendant, lightningPendant } from './gear/worn';
+import type { Grip, Shape } from './items';
 
 export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
-  bloom_staff: stick(0x8fc95a), harvest_sickle: stick(0xe3b34a), acorn_maul: stick(0xb9763f),
-  acorn_shield: disc(0xb9763f), glow_lantern: ball(0xffdc7a, 0.2),
-  clover_boots: ball(0x5fa85a), lightning_pendant: ball(0x8b7ff0), life_pendant: ball(0x7ed07a),
-  buckle: ball(0xe0ab3c), forked_twig: ball(0x9a6a45), root_knot: ball(0x7d5638), raindrop: ball(0x74c3e8), twine: ball(0xe6d9ba),
-  bramble_thorn: ball(0x7b4a8f), quick_feather: ball(0x5fc2b0), puffcap: ball(0xd975ae), twin_cherry: ball(0xe24a4a), grumpy_stone: ball(0x8d8794), magpie_nest: ball(0x8a6a4a),
-  ladybird: ball(0xe0503c), shy_snail: ball(0xc79a6b), queen_bee: ball(0xf2c53d), firefly: ball(0xffe98a), balm_leaf: ball(0x86c46a), acorn_rattle: ball(0xa8683a), bluebell: ball(0x7d8df0),
-  cloth_heart: ball(0xe8604c), quilted_heart: ball(0xd78ad0), gem_heart: ball(0xf24a7a),
-  golden_thimble: ball(0xf0c04a), waking_coal: ball(0xe0602c), sky_bell: ball(0x9fd0f0), living_thread: ball(0x9be07a), ember: ball(0xff8a3c), storm_pearl: ball(0xb8b0ff),
-  reed: () => ({ solid: reed() }), moon_moss: moonMoss, edelweiss: ball(0xf4f1e4), bell_petal: ball(0xb79af0), amber: () => ({ solid: amber() }), ice_shard: ball(0xbfe8f5),
-  soft_fur: ball(0xd9b48f), beeswax: ball(0xf5d26a), wobble_stone: ball(0xa39c94), whirl_feather: ball(0x8fd6d0), cloud_wool: ball(0xf6f3ff), horn_chip: ball(0xe0cfa8), iron_nugget: ball(0x8893a5),
+  bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
+  acorn_shield: acornShield, glow_lantern: glowLantern,
+  clover_boots: cloverBoots, lightning_pendant: lightningPendant, life_pendant: lifePendant,
+  buckle: charms.buckle, forked_twig: charms.forkedTwig, root_knot: charms.rootKnot, raindrop: charms.raindrop, twine: charms.twine,
+  bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
+  ladybird: charms.ladybird, shy_snail: charms.shySnail, queen_bee: charms.queenBee, firefly: charms.firefly, balm_leaf: charms.balmLeaf, acorn_rattle: charms.acornRattle, bluebell: charms.bluebell,
+  cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
+  golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl,
+  reed: materials.reed, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, ice_shard: materials.iceShard,
+  soft_fur: materials.softFur, beeswax: materials.beeswax, wobble_stone: materials.wobbleStone, whirl_feather: materials.whirlFeather, cloud_wool: materials.cloudWool, horn_chip: materials.hornChip, iron_nugget: materials.ironNugget,
 };
+
+/** Where the fist holds what isn't held by its foot. */
+export const GEAR_GRIPS: { readonly [I in GearItemId]?: Grip } = { glow_lantern: { at: [0, 0.54, 0], turn: [-0.85, 0, 0] } };

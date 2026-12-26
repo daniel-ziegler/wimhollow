@@ -6,4 +6,4 @@ interface Window { claude?: { hot?: { snapshot(keep: () => unknown): void; ready
 declare module '*.css';
 declare module '*.webp' { const url: string; export default url; }
 declare module '*.png' { const url: string; export default url; }
-interface ImportMeta { glob(files: string, how: { eager: true; import: 'default' }): Record<string, string> }
+interface ImportMeta { glob(files: string, how: { eager: true; import: 'default'; query?: string }): Record<string, string> }

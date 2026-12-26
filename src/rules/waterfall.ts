@@ -84,6 +84,15 @@ function solidsOf({ u, v, wide, deep }: Boulder) {
   return spots.map(([du, dv]) => ({ ...fallsAt(u + du, v + dv), radius: spots.length > 1 ? r : Math.max(wide, deep) * 0.88 }));
 }
 
+/** On the shore right of the falling water, which newcomers see first. */
+const ARRIVAL = { u: 5.3, v: 0.4 };
+/** Where people first arrive, and wake up after a defeat: beside the waterfall, on land that has one. `spawn` on the map stays the middle of the start, which older saves and places are measured from. */
+export function arrivalOn({ spawn, wild }: Pick<WorldMap, 'spawn' | 'wild'>): { x: number; z: number } {
+  if (!wild?.falls) return spawn;
+  const { x, z } = fallsAt(ARRIVAL.u, ARRIVAL.v);
+  return { x: x + wild.falls.x, z: z + wild.falls.z };
+}
+
 /** The same land with the waterfall, its stream and its spring. Everything that stays keeps its place and number. */
 export function withWaterfall(land: WorldMap, by: Shift = { x: 0, z: 0 }, first = 140_000): WorldMap {
   const old = land.wild!, { size } = land, from = (x: number, z: number) => fromFalls(x - by.x, z - by.z), at = (u: number, v: number) => { const { x, z } = fallsAt(u, v); return { x: x + by.x, z: z + by.z }; };
