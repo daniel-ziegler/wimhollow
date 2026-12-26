@@ -46,6 +46,7 @@ const versionFile: Plugin = {
 // It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock,
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
 // SHOW=planting begins beside a seed, two plants and a workbench.
+// SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble.
 // WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a full pail, seeds and a workbench.
 // SHOW=worn begins with a sword, boots and the wand.

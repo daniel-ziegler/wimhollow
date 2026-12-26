@@ -65,8 +65,8 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   // Materials: only where to get more.
   gem_seed: from('Lies in the forest. Plant it to grow gem fruit.'), glow_gem: from('Grows on gem plants.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
-  reed: from('Grows along the water in the forest.'), amber: from('Lies between the trees in the forest.'), moon_moss: from('Grows in the Mushroom Hollow.'),
+  reed: from('Grows along the water in the forest.'), amber: from('Lies at the foot of oaks in the forest.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),
-  soft_fur: from('From cubs.'), beeswax: from('From hives.'), wobble_stone: from('From totters.'), whirl_feather: from('From whirls.'), bell_petal: from('From Bellstilts.'),
+  soft_fur: from('From thistle cubs.'), beeswax: from('From hives.'), wobble_stone: from('From totters.'), whirl_feather: from('From whirls.'), bell_petal: from('From Bellstilts.'),
   cloud_wool: from('From enemies on the mountain.'), horn_chip: from('From enemies on the mountain.'), iron_nugget: from('From enemies on the mountain.'),
 };

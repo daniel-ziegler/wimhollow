@@ -8,8 +8,8 @@ import './gift.css';
 /** Seconds: how long it takes to pop up, how long it stays after that, and how long it flies. */
 const POPS = 0.45, STAYS = 1.15, FLIES = 0.55;
 
-/** What to do with it, for things that go on the ground. */
-const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in the grass', workbench: 'Place it on the ground', planter: 'Place it on the ground', garden_plot: 'Place it on the ground' };
+/** What to do with it, for things that go on the ground or open a boss. */
+const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in the grass', workbench: 'Place it on the ground', planter: 'Place it on the ground', garden_plot: 'Place it on the ground', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Bellwether. You keep it' };
 
 export class Gift {
   readonly element = document.createElement('div');
@@ -26,7 +26,7 @@ export class Gift {
   }
 
   show(item: ItemId) {
-    this.element.innerHTML = `<span class="thing"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture(item)}</span><b><small>You got a</small>${ITEMS[item].name}!${WHAT_NOW[item] ? `<small>${WHAT_NOW[item]}</small>` : ''}</b>`;
+    this.element.innerHTML = `<span class="thing"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture(item)}</span><b><small>You got ${/^[AEIOU]/.test(ITEMS[item].name) ? 'an' : 'a'}</small>${ITEMS[item].name}!${WHAT_NOW[item] ? `<small>${WHAT_NOW[item]}</small>` : ''}</b>`;
     this.item = item; this.age = 0; this.burst = 0;
     this.element.hidden = false;
     this.frame(0);

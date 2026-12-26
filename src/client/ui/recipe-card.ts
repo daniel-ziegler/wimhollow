@@ -17,6 +17,7 @@ function tucked(): string {
   return all.sort((a, b) => a.size - b.size).map(l => l.svg).join('');
 }
 const RIBBON = `<svg viewBox="0 0 366 92" aria-hidden="true"><g stroke="#1d1830" stroke-width="4" stroke-linejoin="round"><path d="M46 26H4l18 31L4 88h62V62Z" fill="#5c58c4"/><path d="M320 26h42l-18 31 18 31h-62V62Z" fill="#5c58c4"/><path d="M46 75h20v13ZM320 75h-20v13Z" fill="#35317f"/><rect x="42" y="3" width="282" height="72" rx="8" fill="#a5a4f2"/></g><path d="M52 13h262M52 65h262" stroke="#dcdcff" stroke-width="3" stroke-dasharray="9 7"/></svg>`;
+const SHEET = (title: string) => `<svg class="tucked" viewBox="0 0 590 740" aria-hidden="true">${tucked()}</svg><i class="sheet"></i><i class="roll"></i><i class="roll low"></i><span class="ribbon">${RIBBON}<b>${title}</b></span>`;
 /** A round sign with leaves that says how many recipes are new. */
 export const sign = (count: number) => `<span class="sign"><svg viewBox="0 0 100 100" aria-hidden="true">${leaf(30, 34, -58, 0.95, LEAF.grass)}${leaf(70, 34, 58, 0.95, LEAF.lime)}${leaf(50, 24, 0, 0.8, LEAF.mint)}<circle cx="50" cy="56" r="32" fill="#7a77e0" stroke="#1d1830" stroke-width="6"/><path d="M24 50a27 27 0 0 1 52 0 40 40 0 0 0-52 0Z" fill="#b9b8f7"/><text x="50" y="72" text-anchor="middle">${count}</text></svg></span>`;
 /** Leaves for a corner, pointing up and left. */
@@ -57,16 +58,27 @@ export class RecipeCard {
   get element() { return this.all; }
   get open() { return !this.all.hidden; }
 
-  show(recipe: RecipeId) {
-    const { makes, needs } = RECIPES[recipe], { name } = ITEMS[makes];
-    this.card.setAttribute('aria-label', `New recipe: ${name}. Put it in your bag.`);
-    this.card.innerHTML = `<svg class="tucked" viewBox="0 0 590 740" aria-hidden="true">${tucked()}</svg><i class="sheet"></i><i class="roll"></i><i class="roll low"></i><span class="ribbon">${RIBBON}<b>New recipe!</b></span>
-      <span class="in"><span class="hero"><svg class="star" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture(makes)}</span><strong>${name}</strong>
-      <span class="needs">${listItems(needs).map(([item, count]) => `<span>${picture(item)}<b>${count}</b>${ITEMS[item].name}</span>`).join('')}</span></span>`;
-    this.more.textContent = `${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} anywhere to put it in your bag`;
+  /** Several at once, as a puzzle in a world with gear teaches them, share one card with only their names. */
+  show(recipes: readonly RecipeId[]) {
+    const [recipe] = recipes;
+    if (!recipe) return;
+    const many = recipes.length > 1;
+    this.card.classList.toggle('many', many);
+    if (many) {
+      this.card.setAttribute('aria-label', `New recipes: ${recipes.map(r => ITEMS[RECIPES[r].makes].name).join(', ')}. Put them in your bag.`);
+      this.card.innerHTML = `${SHEET('New recipes!')}<span class="in">${recipes.map(r => RECIPES[r].makes).map(item => `<span>${picture(item)}<strong>${ITEMS[item].name}</strong></span>`).join('')}</span>`;
+    } else this.one(recipe);
+    this.more.textContent = `${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} anywhere to put ${many ? 'them' : 'it'} in your bag`;
     this.age = 0; this.bursts = 0; this.left = null;
     this.all.hidden = false;
     this.frame(0);
+  }
+  private one(recipe: RecipeId) {
+    const { makes, needs } = RECIPES[recipe], { name } = ITEMS[makes];
+    this.card.setAttribute('aria-label', `New recipe: ${name}. Put it in your bag.`);
+    this.card.innerHTML = `${SHEET('New recipe!')}
+      <span class="in"><span class="hero"><svg class="star" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture(makes)}</span><strong>${name}</strong>
+      <span class="needs">${listItems(needs).map(([item, count]) => `<span>${picture(item)}<b>${count}</b>${ITEMS[item].name}</span>`).join('')}</span></span>`;
   }
   close() { if (this.open && this.left === null && this.age > STAYS) this.left = this.age; }
   /** Takes it away at once. */
@@ -87,7 +99,9 @@ export class RecipeCard {
       this.at(0, (1 - ease(p)) * 24, (1 - ease(p)) * -14 + (calm ? 0 : Math.sin(t * 1.3) * 0.7), p > 0 ? Math.max(0.02, pop(p)) : 0);
       this.dim.style.opacity = String(0.46 * clamp(t / 0.35));
       this.more.style.opacity = String(clamp((t - STAYS) / 0.4));
-      this.card.querySelector<SVGElement>('.star')!.style.rotate = `${calm ? 0 : t * 9}deg`;
+      // A card with several has none.
+      const light = this.card.querySelector<SVGElement>('.star');
+      if (light) light.style.rotate = `${calm ? 0 : t * 9}deg`;
       return;
     }
     const p = calm ? 1 : clamp((t - this.left) / FLIES), e = p * p * (3 - 2 * p), to = this.into.getBoundingClientRect(), toX = to.left + to.width / 2, toY = to.top + to.height / 2;

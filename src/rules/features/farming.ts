@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { bedOf, CROP_IDS, CROPS, cropFrom, cropInfo, cropOf, grownAt, grownIn, isRipe, isWet, PAIL, RIPE, WATER, wetOf } from '../crops';
-import { listItems, type ItemId, type Items, type RecipeId } from '../items';
+import { listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo, type Thing } from '../things';
@@ -18,9 +18,6 @@ import { gainHarvestXp } from './levels';
 
 /** To one person: how many pours are in their pail. */
 export interface FarmingNews { water: number }
-
-/** The whole group knows these as soon as it knows the workbench. */
-const KNOWN: readonly RecipeId[] = ['planter', 'pail', 'garden_plot'];
 
 // ---- where they go ----
 /** The four corners of a plot around its middle, and the quarter turn that puts the boards on the outside. */
@@ -125,7 +122,6 @@ export const farming: Feature = {
   gear: true,
   joined(adventure, player) { adventure.news('farming', { water: waterOf(adventure, player) } satisfies FarmingNews, player); },
   step(adventure) {
-    if (adventure.knows('workbench')) for (const recipe of KNOWN) if (!adventure.knows(recipe)) adventure.learn(recipe);
     const { now } = adventure;
     for (const planter of adventure.things.values()) {
       const crop = cropOf(planter);

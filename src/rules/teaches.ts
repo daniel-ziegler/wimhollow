@@ -5,9 +5,9 @@ import type { ItemId, RecipeId } from './items';
 export interface Teaches { recipes: readonly RecipeId[]; /** For each person, once: what opens a boss. */ gives?: ItemId }
 export const TEACHES = {
   // The forest
-  garden1: { recipes: ['workbench', 'thorn_sword', 'bramble_thorn'] },
+  garden1: { recipes: ['workbench', 'thorn_sword', 'bramble_thorn', 'planter', 'pail'] },
   garden2: { recipes: ['leather_boots', 'acorn_shield', 'glow_lantern', 'bloom_staff', 'harvest_sickle', 'life_pendant'], gives: 'golden_thimble' },
-  garden3: { recipes: ['quick_feather', 'puffcap', 'balm_leaf', 'cloth_heart', 'builders_wand'] },
+  garden3: { recipes: ['quick_feather', 'puffcap', 'balm_leaf', 'cloth_heart', 'builders_wand', 'garden_plot'] },
   garden4: { recipes: ['ladybird', 'shy_snail', 'grumpy_stone'] },
   garden5: { recipes: ['acorn_maul', 'twin_cherry'] },
   // The Mushroom Hollow. The first also has the Lightning Pendant until the mountain is there.

@@ -7,7 +7,7 @@ import type { WorldMap } from '../../rules/map';
 import { arrivalOn } from '../../rules/waterfall';
 import type { Game } from '../game';
 import { footingAt } from './forest/soil';
-import { hasGround, heightAt } from './mountain/ground';
+import { hasGround, heightAt, yours } from './mountain/ground';
 import { ForestView } from './forest/forest';
 import { cullBatches, lightFrom, setLine, showLines } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
@@ -234,7 +234,7 @@ export class View {
       this.focus.x += (to.x - this.focus.x) * share;
       this.focus.z += (to.z - this.focus.z) * share;
       const high = me.shown, under = heightAt(high.x, high.z);
-      this.lift += (under - this.lift) * (far ? 1 : 1 - Math.exp(-elapsedMs / 70));
+      this.lift += (under - this.lift) * (far ? 1 : 1 - Math.exp(-elapsedMs / 70)); yours.lift = this.lift;
       this.focus.y += ((this.look ? heightAt(to.x, to.z) : this.lift) - this.focus.y) * share;
     }
     const { tall } = this, { look } = this;
