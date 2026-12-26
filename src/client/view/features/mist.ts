@@ -44,18 +44,21 @@ export class MistScene implements Scene {
     uHalf: { value: 0 },
     /** Half as wide as the gap in it, or below 0 on land without the mountain. */
     uGap: { value: -1 },
+    /** 1 while you are up on the mountain: from there the mist beside the forest ends in clouds. */
+    uUp: { value: 0 },
   };
   private readonly sheets = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, uniforms: this.values, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: /* glsl */`out vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
-    fragmentShader: /* glsl */`${MIST_GLSL} uniform float uHalf, uGap; in vec3 vAt; out vec4 o;
+    fragmentShader: /* glsl */`${MIST_GLSL} uniform float uHalf, uGap, uUp; in vec3 vAt; out vec4 o;
       void main() {
         vec2 d = abs(vAt.xz - uHalf) - (uHalf - ${MIST.begins.toFixed(2)});
         float deep = (d.x > 0. && d.y > 0. ? length(d) : max(d.x, d.y))/${(MIST.begins - MIST.turns).toFixed(2)}, high = (vAt.y - ${LOWEST})/${(HIGHEST - LOWEST).toFixed(2)};
         // It draws aside before the bridge to the mountain, and lies as a bank of clouds along the end of the forest there.
         if (uGap >= 0.) {
           vec2 g = vAt.xz - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = dot(g, vec2(.7431, -.6691)), v = dot(g, vec2(.6691, .7431)), wave = (ns(vec2(v*.35 + uTime*.12, uTime*.16 + step(0., u)*7.)) - .5)*2.6;
-          deep = mix(deep, -1., max((1. - smoothstep(0., 3.4, abs(u) - uGap + wave))*smoothstep(0., 1.4, uGap), 1. - smoothstep(-7.5, -1.5, v + wave*.6)));
+          deep = mix(deep, -1., max((1. - smoothstep(0., 3.4, abs(u) - uGap + wave))*smoothstep(0., 1.4, uGap), 1. - smoothstep(-7.5, -1.5, v + wave*.6 - uUp*6.*smoothstep(6., 18., u))));
+          deep = mix(deep, -1., uUp*smoothstep(-15., -30., vAt.z + wave));
         }
         float c = deep + (billow(vAt.xz + high*17.) - .62)*.7 - high*1.7, e = fwidth(c) + 1e-4, a = smoothstep(-e, e, c);
         if (a < .01) discard;
@@ -119,6 +122,7 @@ export class MistScene implements Scene {
     mine.frame(now);
     this.values.uTime.value = now / 1000 % 5000;
     this.values.uGap.value = this.gap();
+    const at = this.game.me?.shown; this.values.uUp.value = at && this.game.land.beyond(at.x, at.z) ? 1 : 0;
     this.close.frame(this.values.uTime.value, mine.cover);
     const snores: THREE.Matrix4[] = [], questions: THREE.Matrix4[] = [];
     for (const [id, at] of mine.asleep) { const person = this.game.people.get(id); if (!person || !this.sleeper(person, now - at, snores, questions)) mine.asleep.delete(id); }

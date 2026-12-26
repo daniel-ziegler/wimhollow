@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { fromMountain, GATE, isBeyond, onMountain } from '../../../rules/mountain';
 import picture from './pictures/ground.webp';
 
-/** What the ground's picture covers: tiles right and down on the screen, as in concept/picture.js. */
-export const GRID = { left: -30, back: -36, each: 0.1, wide: 600, deep: 800 } as const;
+/** What the ground's picture covers: tiles right and down on the screen, as WHOLE in concept/picture.js. */
+export const GRID = { left: -30, back: -40, each: 0.1, wide: 1940, deep: 840 } as const;
 const { left, back, each, wide, deep } = GRID;
 
 /** For the shadows of people, which lie on the ground: see ink.ts. */

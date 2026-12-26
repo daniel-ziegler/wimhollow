@@ -30,7 +30,7 @@ import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
 import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
-import { cutGround, Mountain } from '../mountain/mountain';
+import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { MOUNTAIN_PATH, withMountainPath } from '../../../rules/mountain-path';
 import { feet } from './feet';
 import type { Behind } from '../backdrop';
@@ -424,7 +424,7 @@ export class ForestView implements LandView {
     const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();
     const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
     for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
-      if (!this.inside(cx, cz) || this.wild.beyond?.((cx + 1) * CHUNK, (cz + 1) * CHUNK)) continue;
+      if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (cz + 1) * CHUNK <= FOREST_ENDS)) continue;
       const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
       if (seen > SPARE * CHUNK) continue;
       const key = this.key(cx, cz);

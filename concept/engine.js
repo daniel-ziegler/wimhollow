@@ -8,7 +8,9 @@ export const at = (u, v) => [u * RX + v * DX, u * RZ + v * DZ], un = (x, z) => [
 export const P3 = (u, y, v) => { const [x, z] = at(u, v); return V(x, y, z); };
 export const SUN = V(-.6, .86, .42).normalize(), RIGHT = V(RX, 0, RZ), TOCAM = V(DX * Math.cos(PITCH), Math.sin(PITCH), DZ * Math.cos(PITCH)), UPS = V(0, 1, 0).addScaledVector(TOCAM, -TOCAM.y).normalize();
 export const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-let rand = rng(1); export const seed = s => { rand = rng(s); };
+let rand = rng(1), first = 1, calls = 0; const counted = f => () => { calls++; return f(); }; export const seed = s => { first = s; calls = 0; rand = counted(rng(s)); };
+/** How many random numbers and ids were used so far, and a way to go on from such a point: so one part of a picture can change while the rest stays as it was. */
+export const spot = () => [calls, ids], jump = (n, id) => { calls = n; rand = counted(rng((first + Math.imul(n, 0x6d2b79f5)) >>> 0)); ids = id; };
 export const r01 = () => rand(), rr = (a, b) => a + (b - a) * rand(), pick = a => a[Math.floor(rand() * a.length)];
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 const h2 = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -18,7 +20,7 @@ export const mul = (c, k) => { const a = lin(c); return typeof k === 'number' ? 
 export const blend = (a, b, t) => { a = lin(a); b = lin(b); return a.map((v, i) => v + (b[i] - v) * t); };
 /** A color out of a list that goes from shade to light, in clean steps. */
 export const ramp = (list, t, steps = true) => { t = clamp(t, 0, .9999) * (list.length - 1); const i = Math.floor(t); let f = t - i; if (steps) f = ss(.3, .7, f); return blend(list[i], list[i + 1], f); };
-export const MODE = { solid: 0, rock: 1, bark: 2, leaf: 3, glow: 4, strata: 6, cloud: 7, soft: 8, /** Rock with the ground's own grass over its rim, for a cliff in turf. */ turf: 10 };
+export const MODE = { solid: 0, rock: 1, bark: 2, leaf: 3, glow: 4, strata: 6, cloud: 7, soft: 8, /** Rock with the ground's own grass over its rim, for a cliff in turf. */ turf: 10, /** The game's ruin: five tones from violet shade to warm sun, worn edges, and one crack that branches. uv: how far from the crack, and how far along it. */ ruin: 11, /** Water, uv.x: how far from the shore. */ water: 12, /** Falling water. uv.x: how far down it is. */ fall: 13 };
 
 /** Numbers one after another, without the weight of a plain list. */
 class Row {
@@ -31,7 +33,9 @@ class Buf {
   vert(x, y, z, nx, ny, nz, c, id, line, mode, extra, u = 0, v = 0) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(c[0], c[1], c[2]); this.a.push(id, line, mode, extra); this.u.push(u, v); this.s.push(moves ? Math.max(.002, moves(x, y, z)) : 0); return this.count++; }
 }
 /** How far the wind moves a point of what is made next, in tiles, or null for what keeps still. */
-let moves = null; export const windy = (f, make) => { moves = f; make(); moves = null; };
+let moves = null; export const windy = (f, make, card = null) => { moves = f; const from = solids.i.length; make(); moves = null; if (card) cards.push({ ...card, from, count: solids.i.length - from }); };
+/** What the wind moves, each to be drawn as a picture of its own. at: the point it turns around, kind: 0 bends from its foot, 1 is a crown with strands below it, more: how much it gives way, or how large the crown is, tree: a number that all crowns of one tree share. */
+export const cards = [];
 /** Small plants that the game draws one by one, because they bend away from whoever walks there: where each stands, and its piece of `solids`. */
 export const singles = []; export const single = (root, make, stiff = 0) => { const from = solids.i.length; make(); singles.push({ root, from, count: solids.i.length - from, stiff }); };
 let ids = 1; export const newId = () => ++ids;
@@ -129,12 +133,13 @@ const OUT = `layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
 
 const SOLID_V = `in vec3 color; in vec4 aA; in vec2 uv; in float aS; out float vS; out vec3 vC, vN, vP; out vec2 vU; flat out vec4 vA; out float vZ; out float vL;
 void main() { vS = aS; vC = color; vN = normal; vP = position; vU = uv; vA = aA; vL = aA.y; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
-const solidF = body => `in float vS; in vec3 vC, vN, vP; in vec2 vU; flat in vec4 vA; in float vZ, vL; ${OUT} ${body}
+const solidF = (body, rimSnow = -1) => `in float vS; in vec3 vC, vN, vP; in vec2 vU; flat in vec4 vA; in float vZ, vL; ${OUT} ${body}
 vec3 toned(vec3 c, float t, float sh, float soft) { t = mix(min(t, .12*t - .06), t, sh); float e = mix(.03, .16, soft);
   vec3 dk = c*vec3(.60, .57, .74), md = c, lt = min(c*1.13 + .02, vec3(1.)); vec3 k = mix(dk*mix(.8, 1., smoothstep(-.55, -.2, t)), md, smoothstep(.06 - e, .06 + e, t)); k = mix(k, lt, smoothstep(.62 - e, .62 + e, t)); return k*mix(uShade, uSun, smoothstep(-.05, .2, t)*.75 + .25*sh); }
-void main() { if (uPass == 1 && vS > 0.) discard; if (uPass == 2) { o0 = vec4(vS, 0., 0., 1.); o1 = vec4(0.); return; } vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFacing && mode != 3) n = -n; float t = dot(n, uToSun); vec3 c = vC; float line = vL, flag = 0., edgeId = vA.x;
-  if (mode == 0 || mode == 8) { float sh = sunlit(vP + n*.05, .06); c = toned(c, t, sh, mode == 8 ? 1. : .25); }
-  else if (mode == 4) { c = c*(.9 + .2*step(.3, t)); }
+void main() { if (uPass == 1 && vS > 0.) discard; if (uPass == 2) { o0 = vec4(vS, 0., 0., 1.); o1 = vec4(0.); return; } if (uPass == 3) { if (vS > 0.) discard; int m = int(vA.z + .5); o0 = m == 12 || m == 13 ? vec4(clamp(vU.x/2.55, 0., 1.), m == 12 ? 1. : .5, sunlit(vP + vec3(0., .06, 0.), .1), 1.) : vec4(0., 0., 0., 1.); o1 = vec4(0.); return; } vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFacing && mode != 3) n = -n; float t = dot(n, uToSun); vec3 c = vC; float line = vL, flag = 0., edgeId = vA.x;
+  if (mode == 0 || mode == 8) { float sh = mode == 8 && vA.w > .5 ? sunlit(vP + n*.2 + uToSun*.1, .25) : sunlit(vP + n*.05, .06); c = toned(c, t, sh, mode == 8 ? 1. : .25); }
+  else if (mode == 12) { float sh = sunlit(vP + vec3(0., .06, 0.), .1); c = wet(seen(vP.xz), vP.xz, vU.x)*mix(uShade*1.12, uSun, sh); line = 0.; }
+  else if (mode == 4 || mode == 13) { c = c*(.9 + .2*step(.3, t)); }
   else if (mode == 3) { float sh = sunlit(vP + uToSun*.5, .1); c = c*mix(uShade*vec3(.95, .92, 1.), uSun, sh); if (abs(vU.x) < .012 + .02*(1. - vU.y) && vA.y > .7) c *= .9; }
   else if (mode == 2) { float sh = sunlit(vP + n*.05, .06); float a = vU.x*6.2832, g = n3(vec3(cos(a)*2.6, vU.y*5., sin(a)*2.6) + vA.x)*.6 + n3(vec3(cos(a)*7., vU.y*9., sin(a)*7.) + vA.x)*.4; t += (g - .5)*.55; c = toned(c, t, sh, .1); float groove = edge(.66, n3(vec3(cos(a)*8., vU.y*4.5, sin(a)*8.) + vA.x*3.)); c *= mix(vec3(1.), vec3(.8, .76, .84), groove); }
   else if (mode == 7) { float sh = sunlit(vP + n*.1, .3); t = t + (n3(vP*1.3) - .5)*.12; t = mix(min(t, .1*t + .02), t, sh); vec3 dk = c*vec3(.74, .73, .93), md = c*vec3(.92, .9, 1.), lt = min(c*1.12 + .05, vec3(1.)); c = mix(dk, md, smoothstep(-.12, .1, t)); c = mix(c, lt, smoothstep(.42, .56, t)); }
@@ -151,19 +156,33 @@ void main() { if (uPass == 1 && vS > 0.) discard; if (uPass == 2) { o0 = vec4(vS
     c *= 1. - .09*edge(.6, fbm(q*.8 + 5.)); // broad worn patches
     if (vU.y > .5) { float w = fbm(q*.62 + 21.) - .5, where = n3(q*.55 + 40.); float cr = abs(w + (n3(q*3.) - .5)*.05); c = mix(c, c*vec3(.55, .5, .6), smoothstep(.011, .006, cr)*edge(.52, where)); }
     c *= mix(uShade, uSun, smoothstep(-.1, .2, s)*.8 + .2*sh);
+    if (mode == 11) { float sd = mod(vA.x*.618, 41.); vec3 p = vP + sd; float own = h3(floor(n*2.2 + 9.) + sd), t2 = t*.92 + (own - .5)*.16 + (fbm(p*2.4) - .5)*.34 + (fbm(p*8.) - .5)*.16; t2 = mix(min(t2, .02 + .28*(t2 - .02)), t2, sh);
+      vec3 k0 = vec3(.074, .063, .100), k1 = vec3(.165, .144, .195), k2 = vec3(.332, .283, .275), k3 = vec3(.552, .440, .314), k4 = vec3(.716, .584, .402);
+      c = mix(k0, k1, edge(-.30, t2)); c = mix(c, k2, edge(.10, t2)); c = mix(c, k3, edge(.46, t2)); c = mix(c, k4, edge(.80, t2)); c *= .86 + .22*h3(vec3(sd, 1., 2.));
+      float w = fbm(p*3.4 + 40.); c = mix(c, c*vec3(1.08, .96, .90), edge(.57, w)*.8); c = mix(c, c*vec3(.90, .97, 1.04), (1. - edge(.40, w))*.8);
+      float pit = n3(p*17.); c *= 1. - .16*edge(.80, pit);
+      vec2 cr = vU; float jag = (n3(vec3(cr.y*5., sd, 2.)) - .5)*.16 + (n3(vec3(cr.y*17., sd, 6.)) - .5)*.06 + (n3(p*30.) - .5)*.014, dd = cr.x + jag, end = .16 + .3*h3(vec3(sd, 4., 4.)), tail = clamp((end - cr.y)/.22, 0., 1.), wd = .013*tail*(.5 + n3(vec3(cr.y*11., sd, 3.)));
+      float b0 = end - .3, d3 = cr.y - b0 - cr.x*.55 + (n3(vec3(cr.x*6., sd, 8.)) - .5)*.14 + (n3(vec3(cr.x*19., sd, 5.)) - .5)*.05, t3 = clamp((.26 - cr.x)/.2, 0., 1.)*step(0., dd);
+      float seam = max(tail > 0. ? 1. - smoothstep(wd - .003, wd + .003, abs(dd)) : 0., t3 > 0. ? 1. - smoothstep(.009*t3 - .003, .009*t3 + .003, abs(d3)) : 0.); float lipOf = tail > 0. ? step(0., -dd - wd)*step(-dd - wd, .011*tail) : 0.;
+      c = mix(c, min(c*1.22 + .02, vec3(1.)), lipOf*sh*.8); c = mix(c, k0*.75, seam*.92);
+      c *= mix(vec3(.88, .96, .98), vec3(1.03, 1., .93), sh); if (vC.g > 2.) c *= vC.r; }
     float cap = vA.w; if (cap != 0.) { float k = n.y + (fbm(q*1.9 + 3.) - .5)*.85 + (n3(q*9.) - .5)*.1, e = 1. - cap; if (k > e) { vec3 m = mix(uCapShade, uCap, smoothstep(.2, .27, mix(-.1, t + rough*.25, sh))); if (k < e + .05) m *= .86; c = m*mix(uShade, uSun, sh); } }
     flag = 2.;
-    if (mode == 10) { // grass that grows over the rim, hangs down in tongues and sits on the upper ledges
-      float hang = .04 + .5*pow(n3(vec3(vP.x*1.5, 4., vP.z*1.5)), 2.2) + .16*n3(vec3(vP.x*7., vP.y*1.5, vP.z*7.)), rag = (n3(q*2.3) - .5)*.8 + (n3(q*11.) - .5)*.25; line *= mix(.35, 1., smoothstep(-.4, -1.4, vP.y));
-      if (vP.y > -hang || (vP.y > -2.6 && n.y + rag > 1.02 + .12*max(0., -vP.y))) { vec3 g = ground(vec3(vP.x, 0., vP.z), vec3(0., 1., 0.), vec4(.5, 0., -1., -1.)).rgb; float low = smoothstep(-hang + .07, -hang + .02, vP.y), k = mix(.8, 1., smoothstep(-.2, -.1, vP.y)); c = g*mix(k, .62, low*step(vP.y, -.05))*mix(uShade, uSun, sh); flag = 0.; if (vP.y > -.12) edgeId = .5; n = vec3(0.); } } }
+    if (mode == 10) { float TY = vP.y + vU.y + 20.; // grass that grows over the rim, hangs down in tongues and sits on the upper ledges
+      float hang = .04 + .5*pow(n3(vec3(vP.x*1.5, 4., vP.z*1.5)), 2.2) + .16*n3(vec3(vP.x*7., vP.y*1.5, vP.z*7.)), rag = (n3(q*2.3) - .5)*.8 + (n3(q*11.) - .5)*.25; line *= mix(.35, 1., smoothstep(-.4, -1.4, TY));
+      if (TY > -hang || (TY > -2.6 && n.y + rag > 1.02 + .12*max(0., -TY))) { vec3 g = ground(vec3(vP.x, vP.y - TY, vP.z), vec3(0., 1., 0.), vec4(.5, 0., -1., ${rimSnow}.)).rgb; float low = smoothstep(-hang + .07, -hang + .02, TY), k = mix(.8, 1., smoothstep(-.2, -.1, TY)); c = g*mix(k, .62, low*step(TY, -.05))*mix(uShade, uSun, sh); flag = 0.; if (TY > -.12) edgeId = .5; n = vec3(0.); } } }
   vec2 e = n.xy; c = misty(c, vP.y); o0 = vec4(c, clamp(line, 0., 1.)*(1. - .8*smoothstep(uMist.a, uMistTo, vP.y)) + flag); o1 = vec4(edgeId, vZ, n.x, n.y); if (mode == 3) o1.zw = vec2(0.); }`;
 const GROUND_V = `in vec4 aAux; out vec4 vAux; out vec3 vP, vN; out float vZ; void main() { vAux = aAux; vP = position; vN = normal; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
 const groundF = body => `in vec4 vAux; in vec3 vP, vN; in float vZ; ${OUT} ${body}
-void main() { if (uPass == 2) { o0 = o1 = vec4(0.); return; } vec3 n = normalize(vN); vec4 g = ground(vP, n, vAux); if (g.a < -.5) discard; float t = dot(n, uToSun); vec2 j = (vec2(ns(vP.xz*4.), ns(vP.xz*4. + 9.)) - .5)*.22; float sh = sunlit(vP + vec3(j.x, .03, j.y) + n*.08, .22); if (g.a > 1.7 && g.a < 1.9) sh = 1.; vec3 c = g.rgb*mix(uShade, uSun, sh); if (g.a < 1.5) c *= mix(vec3(.45, .47, .62), vec3(1.), smoothstep(.35, .95, under(vP.xz))); o0 = vec4(c, 0.); o1 = vec4(g.a > .5 && g.a < 1.5 ? .5 : 0., vZ, 0., 0.); }`;
+#ifndef FLOE
+#define FLOE(q) 0.
+#endif
+float floe(vec2 q) { return FLOE(q); }
+void main() { if (uPass == 3 && vAux.z > 0. && vAux.x > 0.) { o1 = vec4(0., vZ, 0., 0.); o0 = vec4(min(1., vAux.z/2.55), 1. - floe(seen(vP.xz)), sunlit(vP + vec3(0., .06, 0.), .1), 0.); return; } if (uPass >= 2) { o0 = o1 = vec4(0.); return; } vec3 n = normalize(vN); vec4 g = ground(vP, n, vAux); if (g.a < -.5) discard; float t = dot(n, uToSun); vec2 j = (vec2(ns(vP.xz*4.), ns(vP.xz*4. + 9.)) - .5)*.22; float sh = sunlit(vP + vec3(j.x, .03, j.y) + n*.08, .22); if (g.a > 1.7 && g.a < 1.9) sh = 1.; vec3 c = g.rgb*mix(uShade, uSun, sh); if (g.a < 1.5) c *= mix(vec3(.45, .47, .62), vec3(1.), smoothstep(.35, .95, under(vP.xz))); o0 = vec4(c, 0.); o1 = vec4(g.a > .5 && g.a < 1.5 ? .5 : 0., vZ, 0., 0.); }`;
 /** Blades of grass that take the ground's own color where they grow. */
 const TUFT_V = `in vec4 aAux; in vec4 aRoot; in vec3 aTint; out vec3 vC; out vec3 vP; out float vZ; `;
 const tuftV = body => TUFT_V + body + `void main() { vec3 root = vec3(aRoot.x, position.y - aRoot.z, aRoot.y); vec4 g = ground(root, vec3(0., 1., 0.), aAux); float up = aRoot.w; vC = g.rgb*mix(1., 1.2, up)*mix(vec3(1.), aTint, smoothstep(.1, .7, up)); vC *= mix(mix(vec3(.6, .62, .75), vec3(1.), smoothstep(.35, .95, under(root.xz))), vec3(1.), up*.5); vP = root + vec3(0., .05, 0.); vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; if (g.a < -.5 || g.a > 1.5) gl_Position = vec4(3., 3., 3., 1.); }`;
-const TUFT_F = `in vec3 vC, vP; in float vZ; ${OUT} void main() { if (uPass == 2) { o0 = o1 = vec4(0.); return; } float sh = sunlit(vP, .06); o0 = vec4(vC*mix(uShade, uSun, sh), 0.); o1 = vec4(0., vZ, 0., 0.); }`;
+const TUFT_F = `in vec3 vC, vP; in float vZ; ${OUT} void main() { if (uPass >= 2) { o0 = o1 = vec4(0.); return; } float sh = sunlit(vP, .06); o0 = vec4(vC*mix(uShade, uSun, sh), 0.); o1 = vec4(0., vZ, 0., 0.); }`;
 export const POST = `precision highp float; uniform sampler2D uColor, uData; uniform vec4 uHaze, uHaze2; uniform vec2 uSize; uniform vec3 uSkyHigh, uSkyLow; uniform float uScale, uWide; out vec4 o;
 vec3 lineOf(vec3 c) { return mix(vec3(.018, .012, .03), c*vec3(.44, .4, .48), .86); }
 vec3 one(ivec2 p) { vec4 c = texelFetch(uColor, p, 0), d = texelFetch(uData, p, 0); vec3 col = d.y == 0. ? mix(uSkyLow, uSkyHigh, float(p.y)/uSize.y) : c.rgb; float best = 0.; vec3 ink = col; float lip = 0.;
@@ -190,7 +209,7 @@ export async function draw(scene, W, H, scale = 2) {
   sg.setAttribute('position', new THREE.BufferAttribute(b.p.done(), 3)); sg.setAttribute('normal', new THREE.BufferAttribute(b.n.done(), 3)); sg.setAttribute('color', new THREE.BufferAttribute(b.c.done(), 3)); sg.setAttribute('aA', new THREE.BufferAttribute(b.a.done(), 4)); sg.setAttribute('uv', new THREE.BufferAttribute(b.u.done(), 2)); sg.setAttribute('aS', new THREE.BufferAttribute(b.s.done(), 1)); sg.setIndex(new THREE.BufferAttribute(b.i.done(), 1));
   const flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }), put = (to, g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; to.add(o); return o; };
   // What the game draws by itself only throws its shadow here.
-  const all = b.i.done(), rest = new Uint32Array(all.length - singles.reduce((n, s) => n + s.count, 0)), shown = sg.clone(), loose = new THREE.Scene(), solid = make(SOLID_V, solidF(scene.ground)); { let from = 0, n = 0; for (const s of [...singles, { from: all.length, count: 0 }]) { rest.set(all.subarray(from, s.from), n); n += s.from - from; from = s.from + s.count; } }
+  const all = b.i.done(), rest = new Uint32Array(all.length - singles.reduce((n, s) => n + s.count, 0)), shown = sg.clone(), loose = new THREE.Scene(), solid = make(SOLID_V, solidF(scene.ground, scene.rimSnow)); { let from = 0, n = 0; for (const s of [...singles, { from: all.length, count: 0 }]) { rest.set(all.subarray(from, s.from), n); n += s.from - from; from = s.from + s.count; } }
   shown.setIndex(new THREE.BufferAttribute(rest, 1)); put(world, scene.bake ? shown : sg, solid); put(casters, sg, flat); put(loose, sg, solid);
   // the ground, as fine as the picture needs
   const step = scene.step ?? .085, hw = scene.span ? scene.span[0] : wide / 2 + 1.5, hv = tall / 2 / Math.sin(PITCH) + 2, v0 = scene.span ? scene.span[1] : middle[1] - hv - (scene.back ?? 0), v1 = scene.span ? scene.span[2] : middle[1] + hv + (scene.front ?? 0), nu = Math.ceil(hw * 2 / step), nv = Math.ceil((v1 - v0) / step), pos = new Float32Array((nu + 1) * (nv + 1) * 3), nor = new Float32Array(pos.length), ax = new Float32Array((nu + 1) * (nv + 1) * 4), idx = new Uint32Array(nu * nv * 6);
