@@ -160,7 +160,7 @@ export const TRAILS = [
 ];
 /** Draws drops as one liquid shape on a card that faces the camera. */
 export function makeTrail(kind, color, middle, from, now) {
-  const c = COLORS[color], T = typeof kind === 'object' ? kind : TRAILS[kind], soft = T.soft ?? 0, list = () => Array.from({ length: MOST }, () => new THREE.Vector4(9, 9, 0, 0)), at = list(), to = list(), v = new THREE.Vector3();
+  const c = typeof color === 'object' ? color : COLORS[color], T = typeof kind === 'object' ? kind : TRAILS[kind], soft = T.soft ?? 0, list = () => Array.from({ length: MOST }, () => new THREE.Vector4(9, 9, 0, 0)), at = list(), to = list(), v = new THREE.Vector3();
   const flat = ([p, x, y, r, clear]) => { v.copy(p).sub(middle); return [v.dot(RIGHT.value) + x, v.dot(UP.value) + y, r, clear]; }; let N = 0;
   for (const strand of T.strands(from, now)) { const q = strand.map(flat); for (let i = 1; i < q.length; i++) if (max(q[i][2], q[i - 1][2]) > .002 && N < MOST) { at[N].set(...q[i - 1]); to[N++].set(...q[i]); } }
   const m = new THREE.Mesh(card, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uR: RIGHT, uU: UP, uV: VIEW, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uAt: { value: at }, uTo: { value: to }, uN: { value: N }, uMelt: { value: T.melt }, uSoft: { value: soft }, uEdge: { value: T.line ?? 1 }, uTime: { value: now * TURN }, uA: { value: rgb(c.a) }, uB: { value: rgb(c.b) }, uG: { value: rgb(c.glow) } },
@@ -253,3 +253,49 @@ export function makeEmber(color, kind, t, bend = 0, lean = 0) {
 /** Small sparks that jump out of the flame, drift on their own ways and go out. from(t): where the body was at t. */
 export const sparks = kind => { const F = FLAMES[kind]; return { melt: 260, soft: .002, line: 0, strands(from, now) { const out = [], each = SLOW / F.sparks, life = 1.9; for (let n = Math.floor(now / each); n * each > now - life; n--) { const i = ((n % F.sparks) + F.sparks) % F.sparks, age = now - n * each, k = age / life, o1 = own(i, 1), o2 = own(i, 2), o3 = own(i, 3), way = s => { const f = s / life; return [(o1 - .5) * (.12 + .42 * f ** .8) + sin(s * (3 + 2 * o2) + i * 2.1) * .03 * f, F.high * (.45 + .5 * o3) + .42 * f ** .85 * (.7 + .6 * o2)]; }, big = (.0045 + .0065 * o2 ** 2) * smooth(0, .1, k) * (1 - k) ** .4 * (.8 + .2 * sin(age * 9 + i));
   out.push(Array.from({ length: 3 }, (_, j) => { const q = j / 2, [x, y] = way(max(0, age - q * .09)); return [from(n * each), x, y, big * (1 - q) ** .8, 1 - smooth(.55, 1, k)]; })); } return out; } }; };
+
+// ---- Fifth round: the licking flame as a spirit. Slower and rounder than fire, and the wings are made of the same stuff and let wisps go too ----
+export const TINTS = [
+  { id: 'Light blue', a: 0xd8f0ff, b: 0x86c4fb, glow: 0xa6d6ff, lamp: [.6, 1.0, 1.55] }, { id: 'Light purple', a: 0xe8dcff, b: 0xb193f7, glow: 0xc9b2ff, lamp: [1.05, .8, 1.6] },
+  { id: 'Blue into purple', a: 0xc6e9ff, b: 0xb294f8, glow: 0xb4c4ff, lamp: [.8, .9, 1.6] }, { id: 'Pale mint', a: 0xd9f8ec, b: 0x7fd9c4, glow: 0xa4ecd6, lamp: [.6, 1.3, 1.1] },
+];
+const STUFF = /* glsl */`in vec2 vAt; uniform float uT, uBend, uLean, uBeat, uDark, uLine; uniform vec3 uA, uB; out vec4 o;
+  float dot2(vec2 i, vec2 f, float rows, float s) { i.y = mod(i.y, rows); float a = fract(sin(dot(i + s, vec2(127.1, 311.7)))*43758.5453)*6.2832; return dot(vec2(cos(a), sin(a)), f); }
+  float climb(vec2 p, float rows, float s) { p.y -= uT*rows; vec2 i = floor(p), f = p - i, k = f*f*f*(f*(f*6. - 15.) + 10.); return 1.5*mix(mix(dot2(i, f, rows, s), dot2(i + vec2(1, 0), f - vec2(1, 0), rows, s), k.x), mix(dot2(i + vec2(0, 1), f - vec2(0, 1), rows, s), dot2(i + vec2(1), f - vec2(1), rows, s), k.x), k.y); }
+  vec2 turned() { float s = sin(uLean), q = cos(uLean); return mat2(q, s, -s, q)*vAt; }
+  float join2(float a, float b, float r) { float m = clamp(.5 + .5*(b - a)/r, 0., 1.); return mix(b, a, m) - r*m*(1. - m); }
+  // far: 0 near the body, 1 at the end. fold: pale folds that drift through it, like cloth in water
+  void show(float d, float far, float fold, float gone) { float px = max(fwidth(d), 1e-4), soft = .003 + .02*smoothstep(.45, 1.25, far), in1 = smoothstep(px + soft, -px - soft, d); if (in1*gone < .004) discard;
+    vec3 pale = mix(uA, vec3(1.), .3), c = mix(pale, uB, clamp(.1 + .75*smoothstep(.1, 1., far) - .26*smoothstep(-.15, .75, fold), 0., 1.)); c = mix(uB, c, mix(.5, 1., smoothstep(-.01, .05, -d)));
+    float line = smoothstep(-uLine*1.5 - px, -uLine*.6 + px, d); c = mix(c, uB*mix(vec3(1.), uB, .5)*.95, line*.7*(1. - .8*smoothstep(.3, 1., far))*(1. - .3*uDark));
+    float a = in1*gone*mix(.95, .58, smoothstep(.25, 1.05, far)); o = vec4(c*a, a); }`;
+const BODY = /* glsl */`${STUFF}
+  void main() { const float R = .114, H = .56; vec2 p = turned(); float h = p.y/H, up = max(h, 0.), free = smoothstep(.1, .85, h);
+    // long bends that travel up through it, so that the ends curl over
+    float way = p.x - uBend*up*up*1.2 - free*(.05*sin(6.2832*(uT*2. - up*.8)) + .07*climb(vec2(1.7, p.y*3.6), 6., 3.));
+    float d = p.y < 0. ? length(p) - R : (abs(way) - (h < 1. ? R*pow(1. - h, 1.15)*(1. + .12*sin(3.1416*min(1., h*1.6))) + .006*free : .006 - (h - 1.)*.09))*mix(1., .86, smoothstep(0., .05, p.y));
+    for (float e = -1.; e < 2.; e += 2.) { float tall = .66 + .1*sin(6.2832*(uT*3. + e*.21)) + .05*sin(6.2832*(uT*5. - e*.3)), k = p.y/(H*tall), curl = .05*k*k*sin(6.2832*(uT*2. - k*.75 + e*.23));
+      float mid = e*(.046 + .17*k - .075*k*k) + curl, w = k < 1. ? .05*pow(max(1. - k, 0.), .95) + .004 : .004 - (k - 1.)*.09, side = p.y < 0. ? 1. : (abs(p.x - uBend*up*up - mid) - w)*.86; d = join2(side, d, .02); }
+    float n = climb(vec2(p.x*8. + 4.3, p.y*3.4), 6., 11.) + .2*climb(vec2(p.x*15. + 8.1, p.y*7.), 13., 29.); d -= .058*n*free*(1. + .3*up);
+    show(d, h*.95 + .04, climb(vec2(way*13. + 2.2, p.y*3.), 5., 51.) + .15*(1. - free), 1. - smoothstep(.95, 1.55, h)); }`;
+const WINGS = /* glsl */`${STUFF}
+  void main() { vec2 p = turned() - vec2(0., .022); float e = p.x < 0. ? -1. : 1., x = abs(p.x) - .03, u = x/.38, out1 = max(u, 0.), s = e*7.3 + 20., free = smoothstep(.3, 1.05, u); if (x < -.03) discard;
+    // it lifts and falls with the beat, the end later than the root, and curls up at the end
+    float mid = .03*sin(3.1416*min(out1, 1.)) + (.075*sin(uBeat - out1*1.1) + .012)*pow(out1, 1.4) + .085*pow(max(out1 - .62, 0.), 1.5) + free*.03*climb(vec2(s, u*2.2), 6., s);
+    float y = p.y - mid, w = u < 1. ? .088*pow(sin(3.1416*pow(clamp(u*.93 + .07, 0., 1.), .8)), .9) + .004 : .004 - (u - 1.)*.06; float d = (abs(y) - w)*.9;
+    // two thin ends that part from the wing, one above and one below
+    for (float q = 0.; q < 2.; q += 1.) { float a = q < 1. ? .42 : .55, len = (q < 1. ? .5 : .42)*(1. + .16*sin(6.2832*(uT*(3. + q) + e*.17 + q*.4))), k = (u - a)/len; if (k > 0.) { float line = mid + (q < 1. ? .05 + .075*k + .02*sin(6.2832*(uT*2. - k*.6 + e*.2)) : -.045 - .03*k + .07*k*k + .016*sin(6.2832*(uT*3. - k*.6 + e*.3))), ww = k < 1. ? .021*pow(1. - k, .8)*smoothstep(0., .25, k) + .002 : .002 - (k - 1.)*.05; d = join2((abs(p.y - line) - ww)*.8, d, .012); } }
+    float n = climb(vec2(y*13. + s, u*1.9), 6., s + 11.) + .2*climb(vec2(y*24. + s, u*4.), 13., s + 29.); d -= .03*n*free;
+    show(d, u*.92 + .06, climb(vec2(y*20. + s, u*1.4), 5., s + 51.), 1. - smoothstep(1.05, 1.6, u)); }`;
+export function makeGhost(tint, t, bend = 0, lean = 0) {
+  const c = TINTS[tint], g = new THREE.Group(), body = new THREE.Group(); body.rotation.set(-.1, 0, 0); body.scale.setScalar(.25); g.add(body);
+  for (const [x, y, z, r, k] of [[0, .1, .3, 2.6, .28], [0, .3, -.5, 2.8, .32], [0, .8, -1.3, 2.4, .24], [.95, .2, .3, 2.1, .24], [-.95, .2, .3, 2.1, .24]]) { const o = new THREE.Mesh(card, light(c.glow, { strong: k, soft: 1.7 })); o.position.set(x, y, z); o.scale.setScalar(r); o.renderOrder = 4; o.frustumCulled = false; body.add(o); }
+  for (const [look, order, near] of [[WINGS, 8, .28], [BODY, 9, .32]]) { const m = new THREE.Mesh(card, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uR: RIGHT, uU: UP, uV: VIEW, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uT: { value: t / SLOW }, uBend: { value: bend }, uLean: { value: lean }, uBeat: { value: t * SWAY * 5 }, uA: { value: rgb(c.a) }, uB: { value: rgb(c.b) } },
+    vertexShader: /* glsl */`uniform vec3 uR, uU, uV; out vec2 vAt; void main() { vAt = position.xy*2.2; gl_Position = projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz + uR*vAt.x + uU*vAt.y + uV*${near}, 1.); }`, fragmentShader: look, ...KEEP }));
+    m.position.set(0, .1, .3).multiplyScalar(.25); m.renderOrder = order; m.frustumCulled = false; g.add(m); }
+  return { group: g, lamp: c.lamp, ground(to, x, z) { const o = new THREE.Mesh(card, pool(c.glow)); o.rotation.x = -PI / 2; o.position.set(x, .03, z); o.scale.setScalar(1.2); o.renderOrder = 3; to.add(o); } };
+}
+/** Thin wisps that come off the three ends and off both wings, wind a little and are gone. */
+export const wisplets = { melt: 600, soft: .007, line: 0, strands(from, now) { const out = [], many = 20, each = SLOW / many, life = 2.6; for (let n = Math.floor(now / each); n * each > now - life; n--) { const i = ((n % many) + many) % many, age = now - n * each, k = age / life, o1 = own(i, 1), o2 = own(i, 2), o3 = own(i, 3), spot = i % 5, side = spot % 2 ? 1 : -1, wing = spot < 4;
+  const [x0, y0, dx, dy] = wing ? [side * (.2 + .22 * o1), .07 + .04 * o3, side * (.05 + .09 * o2), .27 + .08 * o3] : [(o1 - .5) * .22, .36 + .12 * o3, (o2 - .5) * .2, .3 + .08 * o1], f = k ** .85, long = (.08 + .08 * o2) * smooth(0, .4, k) * (1 + .4 * k), big = (.0045 + .005 * o3) * smooth(0, .18, k) * (1 - k) ** .5, turn = i % 3 ? 1 : -1;
+  out.push(Array.from({ length: 7 }, (_, j) => { const q = j / 6, a = age * 1.9 + i * 1.7 - q * 3.4; return [from(n * each), x0 + dx * f + sin(a) * .03 * (.3 + k) * (.4 + q) + turn * long * .35 * q * q, y0 + dy * f + long * q, big * sin(PI * (.04 + .92 * q)) ** .8, .62 * (1 - smooth(.3, 1, k))]; })); } return out; } };
