@@ -9,7 +9,7 @@ import { STYLE } from '../src/client/view/forest/style';
 import { LOOKS } from './looks.js';
 import { HIGH, HIGH_GLSL, makeRock } from './rocks.js';
 import { SCENES } from './scenes.js';
-import { recolor, splash, stream, surface, TIME } from './water.js';
+import { BLEND, CLEAR, recolor, splash, stream, surface, TIME } from './water.js';
 import { bridge, den, log, pads, root } from './props.js';
 import { play } from './play.js';
 
@@ -64,13 +64,14 @@ swap(plants, 'vertexShader', 'in vec4 aPlant;', `in vec4 aPlant; ${SLOPE}`); swa
 swap(plants, 'vertexShader', 'if (lying) gl_Position.z =', 'if (aPlant.w < .5) gl_Position = vec4(3., 3., 3., 1.); else if (lying) gl_Position.z =');
 forest.groundShape = new THREE.PlaneGeometry(8, 8, 72, 72).rotateX(-Math.PI / 2).translate(4, 0, 4);
 // The water gets deeper little by little, without lines between its colors. The bank above it shades it, and broad soft shadows drift over it.
+swap(turf, 'fragmentShader', 'vec3 water(vec2 p, float w)', `float blend(float a, float b, float v) { ${BLEND} } vec3 water(vec2 p, float w)`);
 swap(turf, 'fragmentShader', 'vec3 c = mix(mix(uWater[k + 0], uWater[k + 1], smoothstep(.16 - e, .16 + e, d)), uWater[k + 2], smoothstep(.55 - e, .55 + e, d));', `
-        d += (ns(p*.55 + 7.) - .5)*.22; vec3 c = mix(uWater[k + 0], uWater[k + 1], smoothstep(-.02, .42, d)); c = mix(c, uWater[k + 2], smoothstep(.22, .92, d)); c = mix(c, uWater[k + 2]*vec3(.62, .74, .84), smoothstep(.62, 1.5, d));
-        float cloud = ns(v*vec2(.42, .8) + vec2(uTime*.04, uTime*.02))*.65 + ns(v*vec2(1.1, 2.1) - vec2(uTime*.05, 0.))*.35; c *= 1.09 - .24*smoothstep(.25, .75, cloud);
-        float bankAt = texture(uMap, (p + normalize(uUp.xz)*.85 - uMapBox.xy)*uMapBox.zw).a*8. - 4.; c *= mix(vec3(1.), vec3(.66, .76, .86), smoothstep(-.75, .35, bankAt)*smoothstep(-.02, -.3, w));`);
+        d += (ns(p*.55 + 7.) - .5)*${CLEAR ? .1 : .22}; vec3 c = mix(uWater[k + 0], uWater[k + 1], blend(-.02, .42, d)); c = mix(c, uWater[k + 2], blend(.22, .92, d)); c = mix(c, uWater[k + 2]*vec3(.62, .74, .84), blend(.62, 1.5, d));
+        float cloud = ns(v*vec2(.42, .8) + vec2(uTime*.04, uTime*.02))*.65 + ns(v*vec2(1.1, 2.1) - vec2(uTime*.05, 0.))*.35; c *= ${CLEAR ? '1.02 - .05' : '1.09 - .24'}*blend(.25, .75, cloud);
+        float bankAt = texture(uMap, (p + normalize(uUp.xz)*.85 - uMapBox.xy)*uMapBox.zw).a*8. - 4.; c *= mix(vec3(1.), vec3(.66, .76, .86), blend(-.75, .35, bankAt)*smoothstep(-.02, -.3, w));`);
 // The light that drifts over the water is only a little paler than the water there, and fades out to all sides.
 swap(turf, 'fragmentShader', 'c = mix(c, uWater[k + 3], smoothstep(.735, .765, ns(v*vec2(.9, 7.) + vec2(uTime*.13, uTime*.1)))*smoothstep(.44, .48, rough)*.6);', `
-        float gleam = ns(v*vec2(.7, 4.2) + vec2(uTime*.13, uTime*.1))*.75 + ns(v*vec2(1.6, 9.) - vec2(uTime*.09, 0.))*.25; c = mix(c, mix(uWater[k + 0], uWater[k + 3], .25), smoothstep(.56, .96, gleam)*smoothstep(.34, .66, rough)*.62);`);
+        float gleam = ns(v*vec2(.7, 4.2) + vec2(uTime*.13, uTime*.1))*.75 + ns(v*vec2(1.6, 9.) - vec2(uTime*.09, 0.))*.25; c = mix(c, mix(uWater[k + 0], uWater[k + 3], .25), blend(.56, .96, gleam)*blend(.34, .66, rough)*${CLEAR ? .45 : .62});`);
 // Where the shore lies flat in a corner, its line would spread into a white patch, so it is kept as thin as elsewhere.
 swap(turf, 'fragmentShader', 'smoothstep(.045, .025, abs(lap))*.85', 'smoothstep(.045, .025, abs(lap)/clamp(length(vec2(dFdx(w), dFdy(w)))/max(length(vec2(length(dFdx(p)), length(dFdy(p))))*.71, 1e-5), .25, 1.))*.85');
 const put = forest.put.bind(forest); forest.put = (out, shape, item, tilt) => { put(out, shape, item, tilt); out.elements[13] += ground(item.x, item.z); return out; };

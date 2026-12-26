@@ -8,6 +8,9 @@ import { HIGH, HIGH_GLSL } from './rocks.js';
 
 const chance = (i, k) => roll(i, k, 41);
 const col = hex => ({ value: new THREE.Color(hex) }), w = STYLE.water;
+/** With ?clear the water's colors change over a shorter way, halfway between clean steps and one long blend. */
+export const CLEAR = new URLSearchParams(location.search).has('clear');
+export const BLEND = `float m = (a + b)*.5, h = (b - a)*.5*${CLEAR ? '.32' : '1.'}; return smoothstep(m - h, m + h, v);`;
 export const TIME = { value: 3.2 };
 const COLORS = { uPale: { value: 0 }, uShallow: col(w.shallow), uMiddle: col(w.middle), uDeep: col(w.deep), uGlint: col(w.glint), uWhite: col(0xf2fbf2) };
 /** Other colors for all flowing water and foam. */
@@ -18,6 +21,7 @@ vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c,
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
 float over(float v, float at) { float a = fwidth(v)*.7 + 1e-5; return smoothstep(at - a, at + a, v); }
+float blend(float a, float b, float v) { ${BLEND} }
 float sun(vec2 p) { vec4 g = texture(uMap, (p - uMapBox.xy)*uMapBox.zw); return smoothstep(.4, .46, g.r + (ns(p*5.) - .5)*.18); }`;
 
 const flowing = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, uTime: TIME }, side: THREE.DoubleSide, ...marks(SOLID),
@@ -35,9 +39,9 @@ void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), fo
   // Long strands along the way it runs, which part around rocks and join again below them.
   float bend = (ns(vec2(t*1.3, m*.5 + 3.)) - .5)*.12, a = ns(vec2((t + bend)*6., run*.7)), b = ns(vec2((t + bend)*13., run*1.1 + 20.)), strand = a*.6 + b*.4;
   float shallow = .27 + (ns(vec2(m*1.1, side + 9.)) - .5)*.16;
-  vec3 calm = mix(uShallow, uMiddle, smoothstep(shallow - .2, shallow + .16, edge)); calm = mix(calm, uDeep, smoothstep(shallow, shallow + .55, edge)*.8);
+  vec3 calm = mix(uShallow, uMiddle, blend(shallow - .2, shallow + .16, edge)); calm = mix(calm, uDeep, blend(shallow, shallow + .55, edge)*.8);
   // Open water is smooth: broad, soft changes of tone that drift along, and now and then a small glint.
-  float swell = ns(vec2((t + bend)*3.6, run*.9))*.65 + ns(vec2((t + bend)*8., run*1.9 + 50.))*.35; calm = mix(calm, uShallow, smoothstep(.45, .85, swell)*.6); calm *= 1.04 - .22*smoothstep(.55, .2, swell);
+  float swell = ns(vec2((t + bend)*3.6, run*.9))*.65 + ns(vec2((t + bend)*8., run*1.9 + 50.))*.35; calm = mix(calm, uShallow, blend(.45, .85, swell)*.6); calm *= 1.04 - ${CLEAR ? '.1' : '.22'}*(1. - blend(.2, .55, swell));
   calm = mix(calm, uMiddle*.86, vRock.w*smoothstep(.25, .75, vRock.w + (a - .5)*.3));
   // The same water bends over an edge. As it gets steeper, its strands show one by one, each from a place of its own, so no line runs across.
   float falls = smoothstep(.12, .62, steep + (b - .5)*.3), late = (1. - falls)*.55; vec3 color = calm;
@@ -117,7 +121,7 @@ void main() { if (vTilt > .06) discard; vec2 p = vAt.xz; float shore = texture(u
   vec2 far = texture(uFar, (p - uFarBox.xy)*uFarBox.zw).rg; float d = far.x + rough*.5, s = far.y;
   // A stone darkens the water around and below it, most at its foot.
   float tear = (ns(vec2(q.x*1.5, q.y*16.)) - .5)*.34, under = min(d, texture(uFar, (p + vec2(-.669, -.743)*(.3 + tear) - uFarBox.xy)*uFarBox.zw).r);
-  vec4 c = vec4(uDeep*.62, (1. - smoothstep(-.12, .34, under))*.72*step(vAt.y, uLevel + .1));
+  vec4 c = vec4(uDeep*.62, (1. - blend(-.12, .34, under))*.72*step(vAt.y, uLevel + .1));
   float line = (1. - over(abs(d - .055), .022))*step(.38, ns(p*2.3 + uTime*.15)); c = mix(c, vec4(uWhite, .92), line);
   // Rings run out from where water lands, torn and thinner the further they go.
   float torn = ns(p*2.2 - uTime*.2), k = s + rough*1.2, ring = fract(k*1.55 - uTime*.35), thin = .2*(1. - s/2.7);
