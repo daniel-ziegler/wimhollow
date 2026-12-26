@@ -15,7 +15,7 @@ import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
-import { IMP_KIND_IDS, IMP_KINDS, kindOf, type ImpKind } from './kinds';
+import { IMP_KIND_IDS, IMP_KINDS, kindOf, strengthOf, type ImpKind } from './kinds';
 import { GUARD, isRaised, stops } from './shield';
 import { round } from '../numbers';
 
@@ -235,7 +235,7 @@ class Fight {
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
     const own = IMP_KINDS[bite.by];
-    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, own.damage, bite.dir, HERO.knock, bite.imp);
+    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, own.damage * strengthOf(own, this.adventure.gear).damage, bite.dir, HERO.knock, bite.imp);
   }
 
   /** Returns whether it hurt: not while knocked out, in a dash, or just after being hurt. foe: whose blow it is, if a shield can stop it. */
