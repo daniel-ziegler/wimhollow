@@ -5,6 +5,7 @@ import { THING_SHAPES } from './features';
 import type { Beside } from './features/scene';
 import { Batch } from './ink';
 import { heightAt } from './mountain/ground';
+import type { Rattle } from './rattle';
 import { LAMPLIGHT, type Lamp } from './sky';
 import { beside, CAIRNS } from '../../rules/features/cairns';
 import { wimIn } from '../../rules/features/wim';
@@ -33,6 +34,7 @@ function lampOf(thing: Thing): Lamp[] {
   return (kind === 'pickup' || kind === 'loot') && state.item === 'glowcap' && !state.gone ? lamp(0.3, 1.2, 'mint') : [];
 }
 
+interface Places { places: THREE.Matrix4[]; ids: number[] }
 type Look = { [layer in 'solid' | 'glow']?: Batch };
 
 /** Draws everything in rules/things.ts, using the shapes in features/. */
@@ -43,11 +45,25 @@ export class ThingsView {
   lamps: Lamp[] = [];
   /** By kind and look. */
   private readonly looks = new Map<string, Look>();
+  /** Where everything stands when nothing shakes it, and which of these lists did shake in the last picture. */
+  private lists = new Map<string, Places>();
+  private shaking = new Set<string>();
 
-  frame(things: Iterable<Thing>) {
-    if (!this.stale) return;
+  frame(things: Iterable<Thing>, rattle: Rattle) {
+    if (this.stale) this.arrange(things);
+    const struck = new Set(rattle.ids), were = this.shaking;
+    if (!struck.size && !were.size) return;
+    this.shaking = new Set();
+    for (const [key, list] of this.lists) {
+      const shakes = list.ids.some(id => struck.has(id));
+      if (shakes) { this.shaking.add(key); this.place(key, { places: list.places.map((place, i) => (struck.has(list.ids[i]!) ? rattle.apply(place.clone(), list.ids[i]!, 'stiff') : place)), ids: list.ids }); }
+      else if (were.has(key)) this.place(key, list);
+    }
+  }
+
+  private arrange(things: Iterable<Thing>) {
     this.stale = false;
-    const lists = new Map<string, { places: THREE.Matrix4[]; ids: number[] }>(), all = [...things], spot = (x: number, z: number) => `${x},${z}`;
+    const lists = new Map<string, Places>(), all = [...things], spot = (x: number, z: number) => `${x},${z}`;
     this.lamps = all.flatMap(lampOf);
     const edges = new Map(all.filter(t => thingInfo(t.kind).grid === 'edge').map(t => [spot(t.x, t.z), t.kind]));
     for (const { id, kind, x, z, state } of all) {
@@ -58,9 +74,10 @@ export class ThingsView {
       if (list) { list.places.push(place); list.ids.push(id); } else lists.set(key, { places: [place], ids: [id] });
     }
     for (const key of new Set([...this.looks.keys(), ...lists.keys()])) this.place(key, lists.get(key));
+    this.lists = lists;
   }
 
-  private place(key: string, { places, ids }: { places: THREE.Matrix4[]; ids: number[] } = { places: [], ids: [] }) {
+  private place(key: string, { places, ids }: Places = { places: [], ids: [] }) {
     let look = this.looks.get(key);
     if (!look) {
       const cut = key.indexOf('/'), shapes = THING_SHAPES[key.slice(0, cut) as ThingKind].draw(key.slice(cut + 1));
