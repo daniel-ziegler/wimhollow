@@ -1,0 +1,27 @@
+// The one fixed scene for every round of the main character's design. Only the character changes between pictures.
+import * as THREE from 'three';
+import { middleOf } from '../src/rules/daytime';
+import { Land } from '../src/rules/land';
+import { LANDS, WORLDS, HOME } from '../src/rules/lands';
+import { View } from '../src/client/view/view';
+import { DESIGNS } from './designs.js';
+
+let seed = 7; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+THREE.MathUtils.generateUUID = () => `id-${seed = (seed * 16807) % 2147483647}`;
+const noon = middleOf('day'); Date.now = () => noon;
+const land = new Land(LANDS[WORLDS[HOME]]());
+const view = new View(document.getElementById('view'), document.getElementById('labels'), land);
+const { right, down } = view.axes;
+window.__c = {
+  view, land,
+  /** at: where the character stands. off: the middle of the picture, in tiles right and down from there. tall: tiles of height in view. turn: away from the camera. */
+  shoot({ look = 0, design = null, at, off = [0, -0.5], tall, turn = 0.35, holds = null, time = 1000 }) {
+    const shown = { x: at[0], z: at[1], facing: Math.atan2(down.x, down.z) + turn };
+    const me = { id: 1, name: '', look, samples: [], shown, walking: false, pose: null, hand: null, holds, drawn: 0, flash: 0 }, game = { me, you: 1, people: new Map([[1, me]]), land };
+    view.people.update(new Map(), 1, 0, view.camera, 1, 1); // takes the figure of the picture before away
+    view.people.looks.clear(); view.people.time = 0;
+    if (design) view.people.looks.set(look, DESIGNS[design]());
+    const p = { x: at[0] + right.x * off[0] + down.x * off[1], z: at[1] + right.z * off[0] + down.z * off[1] };
+    for (let k = 0; k < 3; k++) { view.focus.set(p.x, 0, p.z); view.look = { ...p, wide: .1, deep: (tall - .6) / view.land.lookFrom.y }; view.easing = null; view.tall = tall; view.draw(game, time + k * 16, 16); }
+  },
+};
