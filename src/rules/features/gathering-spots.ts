@@ -4,6 +4,7 @@ import { along } from '../hollow';
 import { partsOf } from '../hollow-wide';
 import type { Land } from '../land';
 import type { Scenery } from '../map';
+import { fromMountain } from '../mountain';
 
 export interface Spot { x: number; z: number }
 /** Ground to stay out of. */
@@ -121,4 +122,13 @@ export function mossSpots(land: Land, closed: readonly Garden[], hides: Hides): 
   }
   const free = open(land, closed, hides), covered = vineCovers(land);
   return spread(spots, MOSSES, MOSS_GAP, 90, spot => free(spot) && !covered(spot) && land.isFree(spot.x, spot.z, 1.2));
+}
+/** On the mountain, in its own tiles, see mountain.ts. Picked where the painted ground is level and nothing hides it, which only the drawing knows: edelweiss in the meadows, ice in the snow. */
+const ON_MOUNTAIN = {
+  edelweiss: [[15,9.5], [-6.5,-7.5], [10.5,1], [-11,11.5], [6.5,11], [-20,-21.5], [12.5,-6], [-0.5,0], [1.5,27.5], [-3.5,-19.5], [-8,2.5], [-13,33], [22,-7.5]],
+  ice_shard: [[-22,-14.5], [-18,13.5], [-16,-6], [-12,1.5], [-15,-13], [0,-24], [12,-17], [20,1], [16,12.5], [17,-5.5], [21.5,-19]],
+} as const;
+export function mountainSpots(land: Land, closed: readonly Garden[], item: keyof typeof ON_MOUNTAIN): Spot[] {
+  if (!land.map.mountain) return [];
+  return ON_MOUNTAIN[item].map(([u, v]) => fromMountain(u, v)).filter(({ x, z }) => land.isFree(x, z, 0.35) && !closed.some(g => far(g, { x, z }) < g.radius + 0.5));
 }

@@ -10,13 +10,13 @@ import { CAIRNS_REACH } from './cairns';
 import { keyTaken } from './chest';
 import { acornSpots, behindVine, truffleSpots } from './crow';
 import type { Feature } from './feature';
-import { amberSpots, branchSpots, mossSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
+import { amberSpots, branchSpots, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gearGardensOn } from './puzzle-places';
 
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
-export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000, golden_acorn: 5 * 60_000, rose_truffle: 5 * 60_000, reed: 3 * 60_000, amber: 3 * 60_000, moon_moss: 3 * 60_000 };
+export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000, golden_acorn: 5 * 60_000, rose_truffle: 5 * 60_000, reed: 3 * 60_000, amber: 3 * 60_000, moon_moss: 3 * 60_000, edelweiss: 3 * 60_000, ice_shard: 3 * 60_000 };
 
 /** Low items that tall grass would hide. Seeds are taller, and look better standing in it. */
 const LOW: readonly string[] = ['reed', 'amber', 'moon_moss', 'branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
@@ -35,6 +35,7 @@ const GEAR_LYING: typeof LYING = {
   // Some seeds near the first garden too, because it teaches the sword, which takes gem fruit. The others lie behind the brambles.
   gem_seed: a => [...firstSeeds(a), ...seedSpots(a)],
   reed: a => reedSpots(a.land, closedWithGear(a), hides), amber: a => amberSpots(a.land, closedWithGear(a), hides), moon_moss: a => mossSpots(a.land, closedWithGear(a), hides),
+  edelweiss: a => mountainSpots(a.land, closedWithGear(a), 'edelweiss'), ice_shard: a => mountainSpots(a.land, closedWithGear(a), 'ice_shard'),
 };
 
 /** Whether a treetop or bush stands between a spot and the camera, which looks at the land turned by 42 degrees. */
