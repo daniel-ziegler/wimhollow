@@ -12,6 +12,7 @@
 [data-board-look] .patchwork .piece.loose { opacity: 1; filter: grayscale(1) brightness(.8); }
 [data-board-look] .patchwork .links .piece:not(.linked, .held) { opacity: 1; filter: saturate(.35) brightness(.62); }
 [data-board-look] .patchwork.pale .links .piece:not(.linked, .held) { filter: saturate(.3) contrast(.45) brightness(1.2); }
+[data-board-look] .patchwork.pale .seam.back { filter: saturate(.3) contrast(.45) brightness(1.2); }
 /* Yellow light doesn't show on light cloth. */
 .patchwork.pale .links .linked { filter: drop-shadow(0 0 1px #c4524a) drop-shadow(0 0 3px #c4524a) drop-shadow(0 0 5px #c4524a); }
 .patchwork.pale .piece:is(:focus-visible, .held) { filter: drop-shadow(0 0 2px #1f5768) drop-shadow(0 0 5px #1f5768); }

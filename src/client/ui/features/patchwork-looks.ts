@@ -19,8 +19,12 @@ export interface SewnLook {
   thread(helps: Helps): string;
   /** The ground is light, so what lights up on it is dark. */
   readonly pale?: true;
-  /** Smaller drawings, and a strip of cloth sewn over each seam that holds. */
+  /** The color of outlines, where it isn't the ink of everything else. */
+  readonly line?: string;
+  /** Smaller drawings. */
   readonly small?: true;
+  /** Where a patch is attached, its cloth and that of its piece become one. Drawn around the middle of the seam, from left to right. from, to: the slot of each, if it is gear. */
+  seam?(helps: Helps, from: WearSlot | null, to: WearSlot | null): string;
 }
 
 // ---- what stitches and colors mean ----
@@ -81,7 +85,7 @@ const scalloped = (line: readonly At[]) => `M${n1(line[0]![0])} ${n1(line[0]![1]
 /** Thread lies on the cloth, so it has a little shade below it. */
 const thread = (d: string, color: string, wide = 2.6, dash = '') => ['stroke-opacity=".32" transform="translate(.7 1.5)"', ''].map((more, i) => `<path d="${d}" fill="none" stroke="${i ? color : INK}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round" ${dash && `stroke-dasharray="${dash}"`} ${more}/>`).join('');
 /** A piece of cloth that lies on the board: its shadow, its line of ink, itself. */
-const lie = (d: string, fill: string, ink = 4, far = 4) => `<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="${ink}" opacity=".3" transform="translate(${far} ${far + 1})"/><path class="cloth" d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${ink}" stroke-linejoin="round"/>`;
+const lie = (d: string, fill: string, ink = 4, far = 4, line = INK) => `<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="${ink}" opacity="${line === INK ? '.3' : '.2'}" transform="translate(${far} ${far + 1})"/><path class="cloth" d="${d}" fill="${fill}" stroke="${line}" stroke-width="${ink}" stroke-linejoin="round"/>`;
 const flat = (d: string, fill: string, more = '') => `<path class="cloth" d="${d}" fill="${fill}" ${more}/>`;
 const box = (inset: number, round: number, fill: string, more = '') => `<rect x="${inset}" y="${inset}" width="${S - 2 * inset}" height="${S - 2 * inset}" rx="${round}" fill="${fill}" ${more}/>`;
 const inkBox = (inset: number, round: number, fill: string, wide = 5) => box(inset, round, fill, `stroke="${INK}" stroke-width="${wide}"`);
@@ -134,18 +138,32 @@ function weave(down: string, across: string, size = 5): string {
   }
   return `url(#${id})`;
 }
+/** Softer and thinner than ink. */
+const SOFT = '#5d4349', FINE = 2.6;
 /** Gear is a badge: woven cloth with a thick edge of thread, one turn beside the other, in the color of its slot. */
-const badge = (cells: readonly Cell[], color: string) => `${lie(around(cells, Q, 3, 17), color)}${flat(around(cells, Q, 11, 11), weave(light(color, 0.72), light(color, 0.5)), `stroke="${dark(color, 0.42)}" stroke-width="2"`)}<path d="${ticks(along(cells, 7, 14, 4.6), 3.4, 3.2, 1)}" stroke="${dark(color, 0.28)}" stroke-width="1.5" stroke-linecap="round"/><path d="${ticks(along(cells, 7, 14, 4.6).map(([x, y, a, b]) => [x + b * 1.7, y - a * 1.7, a, b] as const), 2.4, 2, 1)}" stroke="${light(color, 0.35)}" stroke-width="1.1" stroke-linecap="round"/>`;
+const badge = (cells: readonly Cell[], color: string) => `${lie(around(cells, Q, 3, 17), color, FINE, 3, dark(color, 0.5))}${flat(around(cells, Q, 11, 11), weave(light(color, 0.72), light(color, 0.5)), `stroke="${dark(color, 0.3)}" stroke-width="1.6"`)}<path d="${ticks(along(cells, 7, 14, 4.6), 3.4, 3.2, 1)}" stroke="${dark(color, 0.28)}" stroke-width="1.5" stroke-linecap="round"/><path d="${ticks(along(cells, 7, 14, 4.6).map(([x, y, a, b]) => [x + b * 1.7, y - a * 1.7, a, b] as const), 2.4, 2, 1)}" stroke="${light(color, 0.35)}" stroke-width="1.1" stroke-linecap="round"/>`;
+/** The cloth of a patch. */
+const clothFor = (helps: Helps, tinted: boolean) => weave('#fff3da', helps && tinted ? light(colorOf(helps), 0.5) : '#f3e3c2');
 /** Woven patches on plain linen. tinted: the threads across have the color of the gear that a patch helps, too. */
 const weave1 = (name: string, tinted: boolean) => (): SewnLook => ({
-  name, pale: true, small: true, thread: threadOf,
-  ground: `${inkBox(-11, 30, '#e6d6b4')}${thread(roundBox(-3, 24), '#b79f74', 2.8, '9 7')}`,
+  name, pale: true, small: true, line: SOFT, thread: threadOf,
+  ground: `${box(-11, 30, '#e6d6b4', `stroke="${SOFT}" stroke-width="3.6"`)}${thread(roundBox(-3, 24), '#b79f74', 2.8, '9 7')}`,
   pocket: cells => pouch(cells, weave('#cdb88d', '#c6b083'), '#a08a58', '#fff6e2'),
   back: (item, cells, helps) => {
     const slot = wornIn(item);
     if (slot) return badge(cells, SLOT_COLORS[slot]);
-    const cloth = weave('#fff3da', helps && tinted ? light(colorOf(helps), 0.5) : '#f3e3c2');
-    return `${lie(around(cells, Q, 4, 13), '#fff3da')}${flat(around(cells, Q, 6, 11), cloth)}${sewn(workOf(item), cells, 11, 9, threadOf(helps), 3.2)}`;
+    return `${lie(around(cells, Q, 4, 13), '#fff3da', FINE, 3, SOFT)}${flat(around(cells, Q, 5.5, 11.5), clothFor(helps, tinted))}${sewn(workOf(item), cells, 11, 9, threadOf(helps), 3.2)}`;
+  },
+  seam: (helps, from, to) => {
+    const far = 8.5, wide = 27, neck = 23, cloth = clothFor(helps, tinted), gear = to ?? from;
+    const side = (way: number, slot: WearSlot | null) => {
+      const x = way * far, up = `M0 ${-neck}Q${x * 0.45} ${-neck} ${x} ${-wide}`, down = `Q${x * 0.45} ${neck} 0 ${neck}`;
+      return `<path d="${up}V${wide}${down}Z" fill="${slot ? SLOT_COLORS[slot] : cloth}"/><path d="${up}M${x} ${wide}${down}" fill="none" stroke="${slot ? dark(SLOT_COLORS[slot], 0.5) : SOFT}" stroke-width="${FINE}"/>`;
+    };
+    // The thread goes down through a hole on one side and comes up on the other, all along the seam. The arrow has the middle.
+    const at = [-19.5, -13.5, 13.5, 19.5], color = gear ? dark(SLOT_COLORS[gear], 0.24) : threadOf(helps), d = at.map(y => `M-7.5 ${n1(y - 1.3)}L7.5 ${n1(y + 1.3)}`).join('');
+    return `${side(-1, from)}${side(1, to)}<path d="M0 ${-neck + 1}V${neck - 1}" stroke="${INK}" stroke-opacity=".4" stroke-width="2.2"/><path d="M-2 ${-neck + 2}V${neck - 2}" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>`
+      + `${at.flatMap(y => [-8, 8].map(x => `<circle cx="${x}" cy="${n1(y + x * 0.17)}" r="2.5" fill="${INK}" opacity=".45"/>`)).join('')}${thread(d, color, 4)}<path d="${d}" fill="none" stroke="${light(color, 0.45)}" stroke-width="1.2" stroke-linecap="round" transform="translate(0 -.9)"/>`;
   },
 });
 

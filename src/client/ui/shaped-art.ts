@@ -9,14 +9,14 @@ import longStaff from './items/parts/bloom_staff.webp';
 import { pictureUrl } from './pictures';
 
 const INK = '#1d1830';
-export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(placed), q = 64, scale = 1): string | null {
+export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(placed), q = 64, scale = 1, line = INK): string | null {
   const mid = (i: number) => [(cells[i]![0] + 0.5) * q, (cells[i]![1] + 0.5) * q] as const;
   const part = (url: string, i: number, full: number, down = 0) => { const [x, y] = mid(i), size = full * scale; return `<image href="${url}" x="${x - size / 2}" y="${y - size / 2 + down}" width="${size}" height="${size}"/>`; };
   switch (placed.item) {
     // The leaves are in the corner, and a cherry hangs in each of the other two. They stay upright.
     case 'twin_cherry': {
       const [lx, ly] = mid(1), stem = [0, 2].map(i => { const [x, y] = mid(i), top = y - q * 0.27 * scale; return `M${lx} ${ly + 5}Q${(lx + x) / 2} ${Math.min(ly + 5, top) - (Math.abs(lx - x) > 1 ? 7 : 0)} ${x} ${top}`; }).join('');
-      return `<path d="${stem}" fill="none" stroke="${INK}" stroke-width="7.5" stroke-linecap="round"/><path d="${stem}" fill="none" stroke="#80502f" stroke-width="4" stroke-linecap="round"/>${part(cherry, 0, q * 0.74, 1)}${part(cherry, 2, q * 0.74, 1)}${part(leaves, 1, q * 0.7)}`;
+      return `<path d="${stem}" fill="none" stroke="${line}" stroke-width="${line === INK ? 7.5 : 6.4}" stroke-linecap="round"/><path d="${stem}" fill="none" stroke="#80502f" stroke-width="4" stroke-linecap="round"/>${part(cherry, 0, q * 0.74, 1)}${part(cherry, 2, q * 0.74, 1)}${part(leaves, 1, q * 0.7)}`;
     }
     case 'leather_boots': case 'clover_boots': { const url = placed.item === 'leather_boots' ? leatherBoot : cloverBoot; return part(url, 0, q * 0.72) + part(url, 1, q * 0.72); }
     // Long and slim, along the three squares. They point up at first. Pointing left they are mirrored, so that the face is not upside down.
