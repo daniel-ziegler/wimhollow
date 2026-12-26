@@ -77,7 +77,7 @@ export const WIDER = 0.018;
 /** All stones as one shape, which `move` puts where they are. */
 export class RingShape {
   readonly shape = new THREE.BufferGeometry();
-  private readonly parts: { at: number; from: number; points: THREE.Vector3[]; views: Float32Array[]; shown: number }[] = [];
+  private readonly parts: { at: number; from: number; points: Float32Array; views: Float32Array[]; shown: number; /** Where it was put last. */ pose: THREE.Matrix4 | null }[] = [];
   private readonly spots: THREE.BufferAttribute; private readonly uv: THREE.BufferAttribute;
   constructor(stones: readonly RingStone[]) {
     const spots: number[] = [], uv: number[] = [], p = new THREE.Vector3(), c = new THREE.Vector3();
@@ -86,7 +86,7 @@ export class RingShape {
         c.copy(stone.spot).applyMatrix4(pose);
         return new Float32Array(points.flatMap(q => { p.copy(q).applyMatrix4(pose).sub(c); return [(column + wide / 2 + p.dot(RIGHT) / CELL) / COLUMNS, 1 - (row + 0.5 - p.dot(UP) / CELL) / ROWS]; }));
       });
-      if (at !== null) this.parts.push({ at, from: spots.length / 3, points, views: maps, shown: 0 });
+      if (at !== null) this.parts.push({ at, from: spots.length / 3, points: Float32Array.from(points.flatMap(q => q.toArray())), views: maps, shown: 0, pose: null });
       for (const q of points) { p.copy(q).applyMatrix4(views[0]!.pose); spots.push(p.x, p.y, p.z); }
       uv.push(...maps[0]!);
     }
@@ -97,14 +97,22 @@ export class RingShape {
   }
   /** poses: where each stone of the ring is. */
   move(poses: readonly THREE.Matrix4[], age: number | null) {
-    const to = this.spots.array, p = new THREE.Vector3();
+    const to = this.spots.array;
     for (const part of this.parts) {
-      const pose = poses[part.at]!;
-      part.points.forEach((q, k) => { p.copy(q).applyMatrix4(pose).toArray(to, (part.from + k) * 3); });
+      const pose = poses[part.at]!, { points } = part;
+      // Many stones of the ring stand still.
+      if (!part.pose?.equals(pose)) {
+        const [a, b, c, , d, e, f, , g, h, i, , x, y, z] = pose.elements as unknown as number[] as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number], from = part.from * 3;
+        for (let k = 0; k < points.length; k += 3) {
+          const px = points[k]!, py = points[k + 1]!, pz = points[k + 2]!;
+          to[from + k] = a * px + d * py + g * pz + x; to[from + k + 1] = b * px + e * py + h * pz + y; to[from + k + 2] = c * px + f * py + i * pz + z;
+        }
+        (part.pose ??= new THREE.Matrix4()).copy(pose);
+        this.spots.needsUpdate = true;
+      }
       const shown = part.views.length > 1 && fallOf(part.at, age ?? 0) > 0.6 ? 1 : 0;
       if (shown !== part.shown) { this.uv.array.set(part.views[shown]!, part.from * 2); this.uv.needsUpdate = true; part.shown = shown; }
     }
-    this.spots.needsUpdate = true;
   }
 }
 const GRAY = new THREE.Color(0x9c918f);
