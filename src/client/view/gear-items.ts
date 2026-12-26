@@ -3,6 +3,7 @@ import type { GearItemId } from '../../rules/gear-items';
 import * as charms from './gear/charms';
 import * as materials from './gear/materials';
 import { acornMaul, acornShield, bloomStaff, cloverBoots, glowLantern, harvestSickle, lifePendant, lightningPendant } from './gear/worn';
+import { gardenPlot, pail, planter } from './planter';
 import type { Grip, Shape } from './items';
 
 export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
@@ -14,9 +15,10 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   ladybird: charms.ladybird, shy_snail: charms.shySnail, queen_bee: charms.queenBee, firefly: charms.firefly, balm_leaf: charms.balmLeaf, acorn_rattle: charms.acornRattle, bluebell: charms.bluebell,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl,
+  planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }),
   reed: materials.reed, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, ice_shard: materials.iceShard,
   soft_fur: materials.softFur, beeswax: materials.beeswax, wobble_stone: materials.wobbleStone, whirl_feather: materials.whirlFeather, cloud_wool: materials.cloudWool, horn_chip: materials.hornChip, iron_nugget: materials.ironNugget,
 };
 
 /** Where the fist holds what isn't held by its foot. */
-export const GEAR_GRIPS: { readonly [I in GearItemId]?: Grip } = { glow_lantern: { at: [0, 0.54, 0], turn: [-0.85, 0, 0] } };
+export const GEAR_GRIPS: { readonly [I in GearItemId]?: Grip } = { pail: { at: [0, 0.6, 0] }, glow_lantern: { at: [0, 0.54, 0], turn: [-0.85, 0, 0] } };

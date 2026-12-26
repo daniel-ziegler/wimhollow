@@ -89,6 +89,13 @@ export function madeFirst(adventure: Adventure, player: Player, recipe: RecipeId
   adventure.remember(note, [...made, recipe]);
   gainXp(adventure, player, XP.first, 'make');
 }
+/** Someone picked what a plant or planter gives. The same one gives XP again only after a while. */
+export function gainHarvestXp(adventure: Adventure, player: Player, plant: number): void {
+  const { harvested } = allOf(adventure);
+  if (adventure.now - (harvested.get(plant) ?? -Infinity) < HARVEST_MS) return;
+  harvested.set(plant, adventure.now);
+  gainXp(adventure, player, XP.harvest, 'harvest');
+}
 /** Call this for each move someone makes in a puzzle. Once its thing says `solved`, the XP comes by itself: the most for whoever made a move, and half of it for the others. */
 export function madeMove(adventure: Adventure, player: Player, puzzle: Thing): void {
   if (adventure.gear) allOf(adventure).puzzles.get(puzzle.id)?.add(adventure.key(player));
@@ -140,11 +147,7 @@ export const levels: Feature = {
   // These run after the features that give the items, so what was taken is already on its way back.
   used(adventure, player, { id, kind, state: { item, gone } }) {
     if (kind === 'pickup' && gone && isItemId(item) && BACK_AFTER_MS[item]) gainXp(adventure, player, RARE.includes(item) ? XP.rare : XP.gather, 'gather');
-    if (kind !== 'gem_plant') return;
-    const { harvested } = allOf(adventure), last = harvested.get(id) ?? -Infinity;
-    if (adventure.now - last < HARVEST_MS) return;
-    harvested.set(id, adventure.now);
-    gainXp(adventure, player, XP.harvest, 'harvest');
+    if (kind === 'gem_plant') gainHarvestXp(adventure, player, id);
   },
   /** { shrine }: they want to level up there. { xp }: from the test tools. */
   ask(adventure, player, { shrine, xp }) {

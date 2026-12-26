@@ -24,7 +24,7 @@ const RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 const INK = '#1d1830', CREAM = '#fff3c0', WOOD = '#dba468';
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
-const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant']), APART = 8, ENOUGH = 6;
+const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter']), APART = 8, ENOUGH = 6;
 interface Spot { x: number; z: number }
 
 /** The middle of each base. */
@@ -44,7 +44,7 @@ export function basesIn(things: Iterable<Thing>): Spot[] {
     }
     if (parts.length < ENOUGH && !parts.some(p => p.kind === 'workbench')) continue;
     // Plants can lie far around it, so the building itself says where it is.
-    const solid = parts.filter(p => p.kind !== 'gem_plant'), of = solid.length ? solid : parts;
+    const solid = parts.filter(p => p.kind !== 'gem_plant' && p.kind !== 'planter'), of = solid.length ? solid : parts;
     bases.push({ x: of.reduce((sum, p) => sum + p.x, 0) / of.length, z: of.reduce((sum, p) => sum + p.z, 0) / of.length });
   }
   return bases;

@@ -58,6 +58,10 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   // Bosses
   golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether'),
   living_thread: partOf('Life Pendant'), ember: partOf('Fire Pendant'), storm_pearl: partOf('Lightning Pendant'),
+  // The garden
+  planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
+  garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
+  pail: { is: 'For the garden', does: ['Fill it at any water. It holds 5 pours.', 'Watered plants grow 25% quicker for 18 min.', 'Each watering after that adds 25%, up to twice as fast.'] },
   // Materials: only where to get more.
   gem_seed: from('Lies in the forest. Plant it to grow gem fruit.'), glow_gem: from('Grows on gem plants.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),

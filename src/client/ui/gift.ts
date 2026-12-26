@@ -9,7 +9,7 @@ import './gift.css';
 const POPS = 0.45, STAYS = 1.15, FLIES = 0.55;
 
 /** What to do with it, for things that go on the ground. */
-const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in the grass', workbench: 'Place it on the ground' };
+const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in the grass', workbench: 'Place it on the ground', planter: 'Place it on the ground', garden_plot: 'Place it on the ground' };
 
 export class Gift {
   readonly element = document.createElement('div');
