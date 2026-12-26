@@ -5,6 +5,7 @@ import { Bolt, type End } from './bolt';
 import { Shell, Sign } from './guard';
 import { Block, Crystal } from './ice';
 import { Grass } from './grass';
+import { MoonBeam, type Shine } from './moon';
 import { ALL, hex, LIFE, LOOK, type Element, type Stuff } from './look';
 import { Skin } from './skins';
 import { Ribbon } from './vine';
@@ -17,7 +18,10 @@ interface Live { age: number; life: number; step(q: number, age: number, seconds
 const UP = new THREE.Vector3(0, 1, 0);
 /** Which drawing an element uses now. */
 export const kindOf = (e: Element) => LOOK[e].kind;
-const is = (e: Element, ...kinds: number[]) => kinds.includes(kindOf(e));
+/** A moonbeam does everything that a firefly beam does, with a beam of its own. */
+const is = (e: Element, ...kinds: number[]) => kinds.includes(kindOf(e)) || (kindOf(e) === 47 && kinds.includes(46));
+/** What a flower on the ground is drawn with. */
+const flower = (e: Element) => (kindOf(e) === 47 ? 53 : growth(e) ? kindOf(e) + 10 : 25);
 /** Those that burn in the living fire itself, wherever something stands or lies. */
 const burns = (e: Element) => is(e, 0, 4), icy = (e: Element) => is(e, 2, 11, 23);
 /** What each kind of life is made of. `beam`: how thick its beam is, if it has one, and its colors from the edge in. `flow`: how many small things stream along each tile, and how big they are. `held`: they are leaves that stay where they grew. `level`: they don't turn over. `tail`: each draws a line behind it. `far`: how far they stray. */
@@ -29,6 +33,8 @@ const GROWTH: Partial<Record<number, Growth>> = {
   43: { beam: 0, flow: 2.6, big: 0.105, far: 0.36, level: true, tail: true },
   // A swarm. A thin beam goes along only where it connects two.
   46: { beam: 0, flow: 2.8, big: 0.1, far: 0.32, level: true },
+  // Fireflies around a beam that is drawn by itself (moon.ts). It hides those behind it, so that they don't look like bubbles in it.
+  47: { beam: 0, flow: 2.6, big: 0.105, far: 0.5, level: true, tail: true },
   44: { beam: 0.5, colors: ['#2c8a3c', '#6fd05a', '#d8ffa0'], flow: 5, big: 0.15, far: 0.19 },
   45: { beam: 0.42, flow: 3, big: 0.15, far: 0.16, level: true },
 };
@@ -78,8 +84,9 @@ export class Effects {
   get element() { return this.field.element; } set element(e: Stuff) { this.field.element = e; }
   /** Everything that `e` is drawn with, to make it ready before it is first seen. */
   static all(e: Stuff) {
-    const kind = LOOK[e].kind, group = new THREE.Group(), skins = aside(() => [...(['band', 'ball', 'mark', 'pool', 'beam', 'bit'] as const).map(s => new Skin(s, e, 0, 0)), ...(is(e as Element, ...LIFE) ? [new Skin('mark', e, 0, 0, { kind: growth(e as Element) ? kind + 10 : 25 })] : []), new Skin('pool', null, 0, 0)]);
-    group.add(...skins.map(s => s.mesh)); return { group, end: () => { for (const s of skins) s.dispose(); } };
+    const kind = LOOK[e].kind, group = new THREE.Group(), skins = aside(() => [...(['band', 'ball', 'mark', 'pool', 'beam', 'bit'] as const).map(s => new Skin(s, e, 0, 0)), ...(is(e as Element, ...LIFE) ? [new Skin('mark', e, 0, 0, { kind: flower(e as Element) })] : []), new Skin('pool', null, 0, 0)]);
+    const moon = kind === 47 ? aside(() => new MoonBeam()) : null;
+    group.add(...skins.map(s => s.mesh)); if (moon) group.add(moon.group); return { group, end: () => { for (const s of skins) s.dispose(); moon?.dispose(); } };
   }
   get busy() { return this.live.length; }
 
@@ -103,6 +110,21 @@ export class Effects {
     const { x, z } = at(), l = LOOK[e];
     if (!soft) this.slivers.burst(x, 0.6, z, dir, size, Math.round(l.slivers)); if (burns(e) && !soft) this.field.wink({ x, y: 0.5, z }, size * 0.8);
     this.add(700, q => { const left = 1 - q, p = at(); this.field.glow({ x: p.x, y: 0.5, z: p.z }, 0.8 * left * (2 - left)); });
+  }
+  /** A green moonbeam, for as long as `now` gives what shows of it. */
+  private shine(e: Element, from: () => End, to: () => End, life: number, size: number, now: (age: number) => Shine) {
+    const moon = aside(() => new MoonBeam()), at = (o: End) => new THREE.Vector3(o.x, o.y, o.z); this.group.add(moon.group);
+    this.add(life, (_, age) => {
+      const l = LOOK[e], a = at(from()), b = at(to()), s = now(age), beat = 1 + l.flicker * 0.14 * (Math.sin(age / 41) * 0.6 + Math.sin(age / 23 + 1) * 0.4);
+      moon.show(e, a, b, s, 0.17 * Math.min(1.2, size) * l.size * l.thick * beat, 0.62 * (0.6 + 0.4 * Math.min(1.2, size)) * (0.4 + l.size), age / 1000 * l.speed, this.facing);
+      for (let i = 0; i < 4; i++) this.field.glow(a.clone().lerp(b, s.tail + (s.head - s.tail) * (i + 0.5) / 4), 0.2 * size * Math.max(0, s.head - s.tail));
+      this.field.glow(b, 0.5 * s.open * s.left);
+    }, () => { this.group.remove(moon.group); moon.dispose(); });
+  }
+  /** One that runs over, holds on, and lets go: its end leaves the hand and flows into the light around whoever it reached, which goes out last. `open`: it goes on past everybody. */
+  moon(e: Element, from: () => End, to: () => End, { run, stay, go = 200, size = 1, open = false }: { run: number; stay: number; go?: number; size?: number; open?: boolean }) {
+    const rest = 260;
+    this.shine(e, from, to, run + stay + go + rest, size, age => ({ head: 1 - (1 - clamp(age / run)) ** 2, tail: clamp((age - run - stay) / go) ** 1.4, open: open ? 0 : 1 - (1 - clamp((age - run * 0.8) / 200)) ** 2, left: 1 - clamp((age - run - stay - go * 0.6) / (go * 0.4 + rest)) ** 1.5 }));
   }
   /** One spark that floats up. */
   spark(e: Element, { x, z }: Spot) { const a = Math.random() * 6.283, v = 0.6 + Math.random() * 1.6; this.field.ember({ x, y: 0.4, z }, Math.sin(a) * v, 1.5 + Math.random() * 2.5, Math.cos(a) * v, 1.3 * LOOK[e].embers ** 0.3); }
@@ -468,7 +490,7 @@ export class Effects {
     }
     const n = Math.max(3, Math.round(g.flow * long * l.grain * (0.6 + 0.4 * size) * many));
     for (let i = 0; i < n; i++) {
-      const s = this.skin('bit', e, 21), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), off = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? aside(() => new Ribbon([l.deep, l.middle, l.bright])) : null;
+      const s = this.skin('bit', e, kindOf(e) === 47 ? 11.5 : 21), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), off = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? aside(() => new Ribbon([l.deep, l.middle, l.bright])) : null;
       s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); if (line) this.group.add(line.mesh);
       this.add(life, (_, age) => {
         const { path, head, tail, big: swell } = at(age), time = age / 1000, t = g.held ? 0.06 + first * 0.9 : (first + time * fast) % 1, since = g.held ? clamp((head - t) * 5) : 1, { right, up } = this;
@@ -498,6 +520,7 @@ export class Effects {
         const p = a(), q = b(), far = Math.hypot(q.x - p.x, q.z - p.z) || 0.01, side = { x: (q.z - p.z) / far, z: -(q.x - p.x) / far }, time = is(e, 41) ? 0 : age / 1000 * l.speed, waves = Math.max(1, Math.round(far * 0.62 * l.grain)), lob = bow + (is(e, 42) ? 0.1 : is(e, 41) ? -0.03 : 0.04);
         return { head: 1 - (1 - clamp(age / run)) ** 2, tail: clamp((age - run - stay) / go) ** 1.4, path: t => { const pin = Math.sin(Math.PI * clamp(t)) ** 0.6 * l.rough * stray * Math.min(1, far / 1.5), w = t * waves * 6.283 - time * 7 + turn; return new THREE.Vector3(p.x + (q.x - p.x) * t + side.x * Math.sin(w) * pin, Math.max(0.06, p.y + (q.y - p.y) * t + lob * far * 4 * t * (1 - t) + Math.cos(w) * pin * 0.8), p.z + (q.z - p.z) * t + side.z * Math.sin(w) * pin); } };
       }, many);
+      if (kindOf(e) === 47) { this.moon(e, a, b, { run, stay, go, size }); return; }
       if (!is(e, 46)) return;
     }
     const thin = is(e, 46) ? 0.42 : 1;
@@ -518,6 +541,7 @@ export class Effects {
       const { shown, wave } = now() ?? { shown: 0, wave: null }, p = a(), q = b(), far = Math.hypot(q.x - p.x, q.z - p.z) || 0.01, side = { x: (q.z - p.z) / far, z: -(q.x - p.x) / far }, time = age / 1000 * l.speed;
       return { head: shown, tail: 0, big: t => 1 + (wave === null ? 0 : 0.9 * Math.exp(-(((t - wave) * 5) ** 2))), path: t => { const pin = Math.sin(Math.PI * clamp(t)) ** 0.6 * 0.1 * l.rough, w = t * far * 3 - time * 5 + turn; return new THREE.Vector3(p.x + (q.x - p.x) * t + side.x * Math.sin(w) * pin, p.y + (q.y - p.y) * t + (0.18 + far * 0.07) * Math.sin(Math.PI * clamp(t)) + Math.cos(w) * pin * 0.8, p.z + (q.z - p.z) * t + side.z * Math.sin(w) * pin); } };
     }, 4.5);
+    if (kindOf(e) === 47) this.shine(e, a, b, 1e9, 0.8, () => { const { shown, wave } = now() ?? { shown: 0, wave: null }, there = clamp((shown - 0.8) / 0.2); return { tail: 0, head: shown, wave, open: there, left: there }; });
     this.ends = undefined;
   }
   /** Circles around somebody and rises, for as long as `now` gives how much of it shows. */
@@ -566,7 +590,7 @@ export class Effects {
   }
   /** A flower of light that opens: toward you, or `flat` on the ground. */
   bloom(e: Element, at: () => End, r: number, life: number, flat = false) {
-    const l = LOOK[e], s = this.skin('mark', e, flat ? 3 : 22, { kind: growth(e) ? kindOf(e) + 10 : 25 }), turn = Math.random() * 6.283; s.box(-1, 1, -1, 1);
+    const l = LOOK[e], s = this.skin('mark', e, flat ? 3 : 22, { kind: flower(e) }), turn = Math.random() * 6.283; s.box(-1, 1, -1, 1);
     if (growth(e) && (!flat || r > 0.9)) this.strew(e, flat ? { ...at(), y: 0.4 } : at(), Math.max(0.7, r * 1.5), Math.round((flat ? 12 : 7) * Math.max(0.4, l.left)), 760);
     if (growth(e)) r *= 1.15; s.set({ uNear: flat ? 0 : 0.7 });
     this.add(life, (q, age) => {
