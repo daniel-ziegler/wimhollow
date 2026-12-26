@@ -5,5 +5,5 @@
 #more-gardens i { width: .55rem; height: .55rem; border-radius: 50%; }
 #more-gardens .tunnel { background: #6b4636; }
 #more-gardens .hogs { background: #7f83dc; }
-/* The crow has no hints for these boards yet. */
-#crow-wish { display: none; }
+/* The crow has no hints for these boards yet. This file is in the game too, so only a page that has the buttons may hide its wish. */
+#hud:has(#more-gardens) #crow-wish { display: none; }

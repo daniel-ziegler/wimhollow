@@ -3,6 +3,7 @@
 import './colors.css';
 import { middleOf, ROUND_MS } from '../../rules/daytime';
 import type { Choice, Picks } from '../../rules/features/look';
+import { arrivalOn } from '../../rules/waterfall';
 import type { Game } from '../game';
 import { blended, outfitOf, type Outfit } from '../view/explorer';
 import { HOOD_IDS, HOODS } from '../view/hoods';
@@ -20,6 +21,8 @@ export type Kept = Picks & { tab: Choice; open: boolean };
 interface Links { opened(): void; done(picks: Picks): void; steady: boolean }
 /** How much of the picture's height a player takes, in tiles. */
 const TALL = 1.36;
+/** Beside the waterfall the picture has it too: how far it reaches from your feet, in tiles on the screen, and how large a tile gets at most there, as a share of the room's height. */
+const SCENE = { left: 5.8, right: 0.9, up: 4.9, down: 0.9, most: 0.2 }, NEAR = 1.5;
 /** How long it takes to go to and from the close view, in milliseconds. */
 const PACE = { open: 900, leave: 1500 };
 
@@ -136,13 +139,17 @@ export class Colors {
     if (this.close === 0) { if (view.portrait) { view.portrait = null; if (!this.links.steady) keepTime(null); } return; }
     if (open && game.me) game.me.outfit = this.outfit;
     // offsetLeft and offsetHeight leave out the panel's slide.
-    const room = upright ? { w: wide, h: high - panel.offsetHeight - 8 } : { w: panel.offsetLeft, h: high }, tile = Math.min(room.h * (upright ? 0.76 : 0.6) / TALL, room.w * 0.62);
-    const x = room.w / 2, y = room.h / 2 + tile * TALL * 0.45, k = this.close;
+    const room = upright ? { w: wide, h: high - panel.offsetHeight - 8 } : { w: panel.offsetLeft, h: high }, start = arrivalOn(game.land.map), me = game.me?.shown;
+    const scenic = !!game.land.map.wild?.falls && !!me && Math.hypot(me.x - start.x, me.z - start.z) < NEAR, { left, right, up, down: under } = SCENE;
+    const tile = scenic ? Math.min(room.w / (left + right), room.h / (up + under), room.h * SCENE.most) : Math.min(room.h * (upright ? 0.76 : 0.6) / TALL, room.w * 0.62);
+    const x = room.w / 2 + (scenic ? tile * (left - right) / 2 : 0), y = room.h / 2 + tile * (scenic ? (up - under) / 2 : TALL * 0.45), k = this.close;
     view.portrait = { x, y, tile, share: k * k * (3 - 2 * k) };
     // It is day here, to judge colors by. On the way out the hours since then pass in a moment.
     if (!this.links.steady) { const now = Date.now(), day = now - (now - middleOf('day')) % ROUND_MS; keepTime(now - (now - day) * view.portrait.share); }
     const at = this.turner.style;
-    at.setProperty('--x', `${x}px`); at.setProperty('--y', `${y - tile * 0.42}px`); at.setProperty('--w', `${Math.min(tile * 1.55 + 60, x * 2 - 24)}px`);
+    // The two arrows stand beside you, or at your feet where the edge of the screen leaves no room for them.
+    const beside = tile * 1.55 + 60, tight = scenic && room.w - x < beside / 2 + 6, w = tight ? 112 : Math.min(beside, x * 2 - 24);
+    at.setProperty('--x', `${tight ? Math.min(x, room.w - w / 2 - 10) : x}px`); at.setProperty('--y', `${y + (tight ? 40 : -tile * 0.42)}px`); at.setProperty('--w', `${w}px`);
     if (!open) return;
     this.turn += (this.turnTo - this.turn) * (1 - Math.exp(-elapsedMs / 100));
     const { down } = view.axes;

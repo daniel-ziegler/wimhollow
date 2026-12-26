@@ -2,10 +2,12 @@
 import type { Adventure } from '../adventure';
 import { PULL, STEP_MS, WALK_SPEED } from '../config';
 import type { Worn } from '../items';
+import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { Dens } from './dens';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
+import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
@@ -168,9 +170,9 @@ class Fight {
     if (hero.downUntil) {
       hero.blow = null;
       if (now < hero.downUntil) return;
-      const { spawn } = adventure.land.map;
+      const start = arrivalOn(adventure.land.map);
       hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.bites = [];
-      adventure.moveTo(player, spawn.x, spawn.z);
+      adventure.moveTo(player, start.x, start.z);
       adventure.news('combat', { woke: player.id, health: hero.health });
       return;
     }
@@ -299,6 +301,8 @@ class Fight {
 
   /** Each person who hit it has their own luck, and the fifth without a tuft always has one. */
   private reward(player: Player, imp: Imp) {
+    // One in parts gives its XP with its last part.
+    if (!this.imps.kin(imp).length) gainXp(this.adventure, player, imp.kind === 'bellstilt' ? XP.bellstilt : XP.enemy, 'fight');
     if (!kindOf(imp).tufts) return;
     const { adventure } = this, note = `combat:dry:${adventure.key(player)}`, dry = Number(adventure.recall(note) ?? 0) + 1;
     const lucky = dry >= TUFT.certain || adventure.random() < TUFT.chance;
@@ -350,6 +354,10 @@ export const keepSafe = (adventure: Adventure, player: Player, ms: number) => { 
 export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
 /** Whether someone is knocked out, so that enemies leave them alone. */
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
+/** When someone starts to heal. Every blow, given or taken, puts it off by HERO.rest. */
+export const healsAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).healAt;
+/** When the punch that someone is in ends. It moves on with every new one. */
+export const freeAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).free;
 /** Someone falls asleep on the ground, and enemies leave them alone. */
 export const layDown = (adventure: Adventure, player: Player, sleep: number, calm: number) => { fightIn(adventure).layDown(player, sleep, calm); };
 /** Lets punches reach something else. Call removeFoe() when it is gone. */

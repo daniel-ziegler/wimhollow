@@ -18,7 +18,7 @@ export const toad: StartScreen = app => {
   const name = bar.querySelector('strong')!;
   // Its name across the screen when the fight begins.
   const title = document.createElement('div');
-  title.id = 'boss-title'; title.hidden = true; title.setAttribute('role', 'status');
+  title.className = 'boss-title'; title.hidden = true; title.setAttribute('role', 'status');
   title.innerHTML = '<span>Boss fight</span><strong>The Wartlock</strong>';
   document.getElementById('hud')!.append(title);
   let rising = false, named = 0;

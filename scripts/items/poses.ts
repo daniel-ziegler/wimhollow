@@ -1,0 +1,8 @@
+// How each item is turned for its picture. turn: around x, y and z. from: how far from above it is seen, in radians.
+import type { ItemId } from '../../src/rules/items';
+
+export const POSES: { readonly [I in ItemId]?: { turn?: readonly [number, number, number]; from?: number } } = {
+  bloom_staff: { turn: [0.25, 0.2, -0.72], from: 0.15 }, harvest_sickle: { turn: [0, 0.25, -0.5], from: 0.1 }, acorn_maul: { turn: [0, -0.2, -0.5], from: 0.1 },
+  acorn_shield: { turn: [0, -0.42, 0.08], from: 0.12 }, glow_lantern: { turn: [0, 0.35, 0.06], from: 0.2 },
+  clover_boots: { turn: [0, 0.85, 0], from: 0.32 }, lightning_pendant: { turn: [0, -0.2, 0], from: 0.05 }, life_pendant: { turn: [0, -0.2, 0], from: 0.05 },
+};

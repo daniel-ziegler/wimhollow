@@ -56,6 +56,8 @@ export type Happening =
   | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
   | { t: 'grumble' | 'roar'; x: number; z: number }
+  /** Something that one of the later bosses does, by the name of its sound. */
+  | { t: 'boss'; sound: string; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number }
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot'); kind: ImpKind; x: number; z: number };
 
@@ -93,7 +95,7 @@ export class Fight {
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
 
   /** The boss, while there is one. Its own drawing keeps this up to date. */
-  boss: { x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
+  boss: { name: 'wartlock' | 'seamantis'; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
 
   /** What you fight with. */
   get weapon(): WeaponName { return weaponOf(this.game.worn); }

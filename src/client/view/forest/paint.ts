@@ -11,6 +11,7 @@ import { rockPictures, SHORE } from './rocks';
 import { slabPictures, SLABS } from './slabs';
 import { SOIL_FRAGMENT, SOIL_VERTEX } from './soil';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
+import { PLOT, SHORT } from './plot';
 import { STYLE } from './style';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
@@ -124,6 +125,9 @@ ${HIGH_GLSL}
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
 #endif
+#ifdef PLOT
+${PLOT}
+#endif
       vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14 + (ns(p*.55 + 7.) - .5)*.04;
@@ -159,7 +163,18 @@ ${HIGH_GLSL}${SLOPE}
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
         vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
         vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; if (dusk) c = mix(c, uGround[7], bare*.75); c *= 1. + stroke*uBladeStrength;
-        vec4 dirt = earth(p, c, stroke, min(fromPath(p), dusk ? 9. : fromPatch(g.b))); c = mix(c, dirt.rgb, dirt.a);
+        float far = min(fromPath(p), dusk ? 9. : fromPatch(g.b));
+#ifdef PLOT
+        vec3 grass = c; float beyond = plotAt(p).y; far = min(far, fromPlot(beyond));
+#endif
+        vec4 dirt = earth(p, c, stroke, far);
+#ifdef PLOT
+        dirt.a = max(dirt.a, smoothstep(.3, .2, beyond));
+#endif
+        c = mix(c, dirt.rgb, dirt.a);
+#ifdef PLOT
+        c = planted(c, grass, p, q, stroke);
+#endif
         c = mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, shore + stroke*.05));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
 #ifdef HILL
@@ -183,8 +198,12 @@ ${HIGH_GLSL}${SLOPE}
 #ifdef HILL
         base = high(at.xz); at.y = base; if (k == 0) vLeaf *= sloping(at.xz);
 #endif
+#ifdef PLOT
+        size *= k == 0 ? ${SHORT} : .5;
+#else
         // Beside a dirt path they thin out toward it, as the grass painted there does, and stay low.
         if (k == 0 && stony(at.xz) < .1) { float far = fromPath(at.xz); if (far < 2.1) size *= hash(at.xz*7.) > pow(greenAt(swept(onScreen(at.xz)), far), 1.8)*mix(.8, 1., smoothstep(1.4, 2., far)) ? 0. : far < 1.6 ? .55 + .35*r2 : 1.; }
+#endif
         // Nothing grows out of the stones of a path.
         if (stony(at.xz) > .02 && slab(at.xz).a > .6) size = vec2(0.);
         // More room on the side of the camera, where a plant would hide them.
@@ -237,6 +256,13 @@ ${HIGH_GLSL}${SLOPE}
     ground: ground({}), plants: plants(),
     /** For the bank at the waterfall. Nothing else has to work out heights. */
     bank: ground({ defines: HILL }), bankPlants: plants({ defines: HILL }),
+
+    /** For the ground and the short grass of one fence garden, see plot.ts. */
+    plot(picture: THREE.Texture, box: THREE.Vector4) {
+      const both = { ground: ground({ defines: { PLOT: '' } }), plants: plants({ defines: { PLOT: '' } }) };
+      both.ground.uniforms = { ...u, uPlot: { value: picture }, uPlotBox: { value: box } };
+      return both;
+    },
 
     trees: make(/* glsl */`
       in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh, vCalm; flat out float vInk, vTree; out vec4 vLight;

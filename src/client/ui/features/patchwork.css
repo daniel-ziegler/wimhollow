@@ -1,0 +1,80 @@
+/* The page "Board" in the bag. Wide: the pieces on the left, the board, and what it does on the right. Tall: one below the other. */
+#bag .tabs.four { gap: calc(14 * var(--p)); }
+#bag .tabs.four button { width: calc(228 * var(--p)); }
+#bag .lining.has-board { background: var(--t0); }
+#bag .has-board .page { display: block; padding: calc(124 * var(--p)) calc(40 * var(--p)) calc(28 * var(--p)); }
+#bag .has-board .hint { display: none; }
+.patchwork { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto / minmax(13rem, 1fr) auto minmax(15rem, 1.15fr); grid-template-areas: "tray field sum" "tray told sum"; gap: calc(16 * var(--p)) calc(34 * var(--p)); }
+.patchwork > * { min-width: 0; min-height: 0; }
+.patchwork .field { grid-area: field; height: 100%; aspect-ratio: 1; justify-self: center; }
+.patchwork .field > svg { display: block; width: 100%; height: 100%; touch-action: none; }
+.patchwork text { font-family: Nunito, ui-rounded, system-ui, sans-serif; font-weight: 800; fill: var(--ink); text-anchor: middle; pointer-events: none; }
+.patchwork .piece { cursor: grab; outline: none; }
+.patchwork .piece:hover rect { filter: brightness(1.04); }
+.patchwork .piece:focus-visible, .patchwork .piece.held { filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 3px #fff3c0); }
+.patchwork .piece.lifted { opacity: .35; }
+.patchwork [data-pocket] { cursor: grab; }
+.patchwork .over { pointer-events: none; }
+.patchwork.fights .field { opacity: .6; }
+.patchwork.fights :is(.piece, [data-pocket]) { cursor: default; }
+
+.patchwork .told { grid-area: told; min-height: 4.4rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; text-align: center; }
+.patchwork .now { font-size: max(24 * var(--p), .95rem); line-height: 1.3; color: var(--paper); }
+.patchwork .now .tip-text { padding: .4rem .9rem .5rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--paper); text-align: left; }
+#hud .patchwork .now .tip-text :is(h2, p) { margin: 0; }
+#hud .patchwork .now .tip-text h2 { font-size: 1.05rem; }
+#hud .patchwork .now .tip-text p { font-size: .85rem; line-height: 1.25; }
+.patchwork .does { display: flex; gap: .5rem; }
+.patchwork .does[hidden] { display: none; }
+#hud #bag .patchwork .does button { min-height: 2.75rem; padding: .3rem 1.1rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); color: var(--ink); font: 600 1rem/1 Fredoka, sans-serif; }
+#hud #bag .patchwork .does button:hover { background: var(--button-top); }
+#hud #bag .patchwork .does button[hidden] { display: none; }
+
+.patchwork .tray { grid-area: tray; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); grid-auto-rows: max-content; align-content: start; gap: .55rem; padding: .3rem; }
+.patchwork .tray > p { grid-column: 1 / -1; color: var(--t3); }
+#hud #bag .patchwork .tray button { position: relative; display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .4rem .2rem .45rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--t1); color: var(--paper); font: 800 .8rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; cursor: grab; touch-action: pan-y; }
+#hud #bag .patchwork .tray button:hover { background: #3b9294; }
+#hud #bag .patchwork .tray button.on { outline: 3px solid var(--button-top); background: #3b9294; }
+.patchwork .tray svg { flex: none; width: 4.2rem; height: 4.2rem; pointer-events: none; }
+.patchwork .tray .count { top: .2rem; bottom: auto; right: .5rem; }
+#hud #bag .patchwork .tray .new { background: var(--strap); animation: new-pocket 1.1s ease-in-out infinite alternate; }
+@keyframes new-pocket { to { box-shadow: 0 0 0 4px var(--button-top); } }
+@media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .new { animation: none; } }
+
+.patchwork .sum { grid-area: sum; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-direction: column; gap: .6rem; }
+#bag .patchwork .sum section { flex: none; display: flex; flex-direction: row; gap: .7rem; padding: .6rem .75rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--paper); color: var(--ink); }
+#bag .patchwork .sum section > i { flex: none; width: 3rem; height: 3rem; box-sizing: border-box; padding: .25rem; border: 2px solid var(--ink); border-radius: .8rem; font-style: normal; }
+.patchwork .sum .no-picture { font-size: .56rem; }
+#bag .patchwork .sum section > div { flex: 1; min-width: 0; }
+.patchwork .sum h3 { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin: 0 0 .25rem; font: 600 1.05rem/1.15 Fredoka, sans-serif; }
+.patchwork .sum small { font: 700 .75rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
+.patchwork .sum p { display: flex; flex-wrap: wrap; gap: .15rem .7rem; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+.patchwork .sum .more b { color: #2f6b3c; }
+.patchwork .sum span[style] b { padding: 0 .45rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--c); color: var(--ink); }
+.patchwork .sum .moves { border-radius: .4rem; background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
+
+#piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
+#piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
+#piece[hidden] { display: none; }
+
+@media (max-aspect-ratio: 6/5) {
+  #bag .tabs.four { left: calc(26 * var(--p)); gap: calc(5 * var(--p)); }
+  #bag .tabs.four button { width: calc(160 * var(--p)); font-size: max(30 * var(--p), .88rem); }
+  #bag .has-board .page { padding: 70px 10px 10px; }
+  .patchwork { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; }
+  .patchwork .field { height: auto; width: min(100%, 52dvh); }
+  .patchwork .told { height: 9.2rem; min-height: 0; }
+  .patchwork .tray { display: flex; gap: .4rem; overflow: auto hidden; scrollbar-width: none; }
+  #hud #bag .patchwork .tray button { flex: none; width: 4.9rem; padding: .2rem .1rem .3rem; font-size: .72rem; touch-action: pan-x; }
+  .patchwork .tray svg { width: 3.2rem; height: 3.2rem; }
+}
+/* A phone on its side. */
+@media (max-height: 500px) and (min-aspect-ratio: 6/5) {
+  #bag .has-board .page { padding: 46px 10px 6px; }
+  .patchwork { grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "field tray sum" "field told told"; gap: 6px 10px; }
+  .patchwork .told { min-height: 3.2rem; }
+  .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); }
+  .patchwork .tray svg { width: 3rem; height: 3rem; }
+  #bag .patchwork .sum section { padding: .35rem .5rem; }
+  #bag .patchwork .sum section > i { width: 2.2rem; height: 2.2rem; }
+}

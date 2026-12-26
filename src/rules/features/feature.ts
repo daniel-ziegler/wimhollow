@@ -18,6 +18,8 @@ export interface Feature {
   left?(adventure: Adventure, player: Player): void;
   /** Someone pressed Use on one of your things. They are close enough, and its use() in things.ts gave a word. */
   use?: { readonly [K in ThingKind]?: (adventure: Adventure, player: Player, thing: Thing) => void };
+  /** Someone just used a thing, whoever it belongs to, and that is done. For what only listens, such as XP. */
+  used?(adventure: Adventure, player: Player, thing: Thing): void;
   /** Someone used an item from their bag on the ground. They have one and are close enough. Taking it is up to you. */
   useItem?: { readonly [I in ItemId]?: (adventure: Adventure, player: Player, spot: { x: number; z: number }) => void };
   /** Your own message from the browser, for anything that Use can't say. It can hold anything at all, so check every field. */
