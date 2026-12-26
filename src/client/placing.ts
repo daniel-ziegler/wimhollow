@@ -2,6 +2,7 @@
 // the drawing (view/features/placing.ts) shows it there, and adventuring.ts puts it there on a click or tap.
 import { USE_REACH } from '../rules/config';
 import { benchSpot } from '../rules/features/crafting';
+import { emptyPlanterAt, planterSpot, plotSpot } from '../rules/features/farming';
 import { whyNotPlant } from '../rules/features/plants';
 import type { ItemId } from '../rules/items';
 import type { Spot } from '../rules/spots';
@@ -11,13 +12,16 @@ export interface Ghost extends Spot { item: ItemId; allowed: boolean }
 /** One item is in hand, so there is one of these. */
 export const placing: { ghost: Ghost | null } = { ghost: null };
 
+const peopleIn = (game: Game) => [...game.people.values()].map(p => (p.id === game.you ? game.position : p.shown));
 /** Where each item may go near a spot, by the same rules as on the server, or null. */
 const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number) => Spot | null } = {
-  gem_seed: ({ land }, x, z) => (whyNotPlant(land, x, z) ? null : { x, z }),
-  workbench: (game, x, z) => benchSpot(game.land, [...game.people.values()].map(p => (p.id === game.you ? game.position : p.shown)), x, z),
+  gem_seed: ({ land }, x, z) => { const planter = emptyPlanterAt(land, x, z); return planter ? { x: planter.x, z: planter.z } : whyNotPlant(land, x, z) ? null : { x, z }; },
+  workbench: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z),
+  planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
+  garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
 };
 /** How far in front of you it goes when no mouse points anywhere, in tiles. */
-const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5 };
+const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, planter: 1.3, garden_plot: 1.9 };
 /** Which ways to try then, from where you look, in radians. */
 const ASIDE = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
 /** A little less than the reach, so that you can still take a step before the server hears of it. */

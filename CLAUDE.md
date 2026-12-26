@@ -133,7 +133,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
-| The Seamantis, the first boss of Alpha 1.0, only in the world `gear` | `bosses/`, what later bosses share in `boss.ts` and `marks.ts`. Her glade is in `rules/mantis-glade.ts` | `bosses.ts`, `seamantis-figure.ts`, `seamantis-silk.ts`, `boss-figure.ts`, `boss-marks.ts` | `bosses.ts`, `boss-sounds.ts` |
+| The Seamantis and the Bellwether, the bosses of Alpha 1.0, only in the world `gear` | `bosses/`, what they share in `boss.ts` and `marks.ts`. Her glade is in `rules/mantis-glade.ts`, its clearing in `rules/mountain.ts` | `bosses.ts`, `seamantis-figure.ts`, `seamantis-silk.ts`, `bellwether-figure.ts`, `boss-lightning.ts`, `boss-figure.ts`, `boss-marks.ts` | `bosses.ts`, `boss-sounds.ts` |
 | The Fire Pendant's fireball | `fireball.ts` | `fireball.ts` | `fireball.ts` |
 | The ending, once the Wartlock is beaten | `ending.ts` | | `ending.ts` |
 | Outfits, one of which people choose after the Wartlock | `outfits.ts` | `client/view/outfits/`, `wear.ts` | `reward.ts` for the choice, `bag.ts` for the Outfits page |
@@ -151,6 +151,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons, lantern | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
+| Farming, only in the world `gear`: planters, garden plots, the pail and crops | `farming.ts`, `../crops.ts` | `farming.ts`, `../planter.ts` | `farming.ts` |
 | Alpha 1.0, only in the world `gear`: off-hand and pendant buttons, the board, levels and shrines | `abilities.ts`, `build.ts`, `levels.ts`, `shrine-spots.ts` | `levels.ts` | `abilities.ts`, `levels.ts`, `ui/tip.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:

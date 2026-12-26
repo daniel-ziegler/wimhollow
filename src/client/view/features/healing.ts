@@ -19,12 +19,12 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), elements = elementsOf(game), lights = new Map<number, Light>(), beams = new Map<number, Beam>(), glows = new Map<number, { at: number; ends: number }>();
-  const target = (b: Beam) => (b.to !== null ? game.people.get(b.to)?.shown : b.foe === 0 ? fight.boss : fight.imps.get(b.foe!));
+  const target = (b: Beam) => (b.to !== null ? game.people.get(b.to)?.shown : b.foe !== null && b.foe <= 0 ? fight.boss : fight.imps.get(b.foe!));
   /** The fireflies of a beam. They stay for as long as it goes on at the same one, also when the next swing keeps it up. */
   const shine = (who: number, since: number) => {
     const mine = () => { const b = beams.get(who); return b?.since === since ? b : null; };
     let from = { x: 0, y: 1.15, z: 0 }, to = { x: 0, y: 0.6, z: 0 };
-    const aim = () => { const b = mine(); if (b?.last) to = { ...b.last, y: b.to === null && b.foe === 0 ? 0.9 : 0.6 }; return to; };
+    const aim = () => { const b = mine(); if (b?.last) to = { ...b.last, y: b.to === null && b.foe !== null && b.foe <= 0 ? 0.9 : 0.6 }; return to; };
     const staff = () => { const at = game.people.get(who)?.shown, end = aim(), way = at ? Math.atan2(end.x - at.x, end.z - at.z) : 0; if (at) from = { x: at.x + Math.sin(way) * 0.72, y: 1.15, z: at.z + Math.cos(way) * 0.72 }; return from; };
     elements.life.push(fx => fx.stream('life', staff, aim, () => {
       const b = mine(), now = performance.now();
@@ -66,7 +66,7 @@ function live(game: Game): Scene {
         if (m.to !== m.beam) beams.set(m.beam, { to: m.to, foe: m.foe, at: now, since: goes ? had.since : now, ms: m.ms, ended: 0, drawn: goes && had.drawn, last: goes ? had.last : null }); else beams.delete(m.beam);
         if (m.beam !== game.you) return;
         // Turn to whoever the staff picked.
-        const at = m.to === game.you ? null : m.to !== null ? game.people.get(m.to)?.shown : m.foe === 0 ? fight.boss : fight.imps.get(m.foe!), me = game.position;
+        const at = m.to === game.you ? null : m.to !== null ? game.people.get(m.to)?.shown : m.foe !== null && m.foe <= 0 ? fight.boss : fight.imps.get(m.foe!), me = game.position;
         if (at) fight.looks.set(game.you, Math.atan2(at.x - me.x, at.z - me.z));
       }
     },

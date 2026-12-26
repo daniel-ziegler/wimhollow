@@ -170,7 +170,7 @@ export class SeamantisFigure extends BossFigure {
     } else if (act === 'beaten') {
       // She sinks into her petals, and the scissors slip out of her hands.
       const d = over(age, 0.1, BOSS.falls); low = d * 0.92; headX += d * 0.75; headZ = d * 0.25; lean = d * 0.22 + Math.sin(age * 8) * 0.06 * (1 - d); py = 1.95 - 1.85 * over(age, 0.35, BOSS.falls); pz = 1.35 + d * 0.35; rx = 0.32 - d * 0.32; open = 0.9 * d; spread += d * 0.22; down = d; fast = 14;
-      this.whole.position.y = -3.2 * over(age, BOSS.beaten - 1.3, BOSS.beaten); this.calm();
+      this.whole.position.y = -3.2 * over(age, BOSS.beaten - 1.3, BOSS.beaten); this.calm(true);
     }
     [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall] = this.joined.to(act + part, [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall], seconds, quick, 0) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number];
     y -= low + down * 0.22; pz += bodyZ * 0.8;

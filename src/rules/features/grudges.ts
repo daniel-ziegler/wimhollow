@@ -20,10 +20,21 @@ export const TAUNT = { lasts: 4000, wait: 10_000, reach: 7 } as const;
 /** The red line flashes once someone is this close to taking over, unless they did nothing for so many milliseconds. Once it flashes at someone, it stays with them until they fall further back, so that it doesn't jump between two people. */
 const NEAR = 0.9, LATELY = 2500, STILL = 0.8;
 
-/** The Wartlock's number here. Other enemies have their own, which start at 1. */
-export const TOAD_ID = 0;
-/** Any later boss. A shield stops its blows, but it holds no grudges yet. */
-export const BOSS_ID = -1;
+/** The number of each boss here. Other enemies have their own, which start at 1. */
+export const BOSS_IDS = { wartlock: 0, seamantis: -1, bellwether: -2 } as const;
+export const TOAD_ID = BOSS_IDS.wartlock;
+/** What a boss tells about itself, so that it can be taunted, blocked and angry at a healer. It is part of its `Foe`. */
+export interface Mind {
+  readonly id: number;
+  /** Not at home, and not beaten. */
+  readonly fights: boolean;
+  /** Whom it goes for now. */
+  readonly target: number | null;
+  /** Everyone who gets a share when it is beaten. */
+  readonly hitBy: Set<number>;
+  /** Fills this part of its stun bar, whatever its size. */
+  shake(part: number): void;
+}
 
 /** What a browser draws as a red line: from this enemy to whoever it turns to, or, when it isn't sure, may turn next. */
 export type Line = readonly [foe: number, to: number, sure: 0 | 1];

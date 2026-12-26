@@ -25,6 +25,8 @@ export interface WorldMap {
   mountain?: true;
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
   mantis?: { x: number; z: number; radius: number };
+  /** The same for the Bellwether, up on the mountain. */
+  ram?: { x: number; z: number; radius: number };
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

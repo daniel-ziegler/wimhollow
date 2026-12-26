@@ -52,4 +52,8 @@ export function heightAt(x: number, z: number) {
   for (const [a, b] of [[0, 0], [FOOT, 0], [-FOOT, 0], [0, FOOT], [0, -FOOT]] as const) sum += Math.max(-1.2, highIn(u + a, v + b));
   return sum / 5;
 }
+/** How high the ground is that you stand on, which everything that features draw is lifted by (`View.lift`). */
+export const yours = { lift: 0 };
+/** How much higher or lower than your own ground a place is, for something that a feature draws there. 0 in the forest. */
+export const aboveYou = (x: number, z: number) => (high ? heightAt(x, z) - yours.lift : 0);
 export { fromMountain, onMountain };

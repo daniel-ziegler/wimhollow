@@ -7,6 +7,8 @@ import { forgetOutfits, isChoosingOutfit, offerOutfit } from './outfits';
 
 /** Nothing hurts someone while they choose or look at it, nor for this long after, in milliseconds. */
 const SAFE = 2000;
+/** Goes to `ending` for the land and to `map` for the small map: whether the path to the mountain is there. */
+export type PathNews = { t: 'path'; open: boolean };
 export type EndingNews = { t: 'won'; /** They won before, and left without closing it. */ late: boolean; /** They choose an outfit first. */ outfit: boolean; /** The screen that says they won comes too. */ ending: boolean };
 
 /** Who has won and not chosen or gone on yet. */
@@ -30,8 +32,20 @@ function bring(adventure: Adventure, player: Player, late: boolean) {
 /** Someone beat the Wartlock. Only the first time brings the screen, unless `again`. Outfits are there for everyone who has none, also if they won before there were any. */
 export function finish(adventure: Adventure, player: Player, again = false) {
   if (adventure.recall(note(adventure, player)) !== 'seen' || again) adventure.remember(note(adventure, player), 'won');
+  openPath(adventure);
   offerOutfit(adventure, player);
   bring(adventure, player, again);
+}
+/** Saved for the whole world once anyone has beaten it. */
+const PATH = 'mountain-path';
+function showPath(adventure: Adventure, player?: Player) {
+  const news: PathNews = { t: 'path', open: adventure.recall(PATH) === 'open' };
+  adventure.news('ending', news, player); adventure.news('map', news, player);
+}
+function openPath(adventure: Adventure) {
+  if (!adventure.land.map.mountain || adventure.recall(PATH) === 'open') return;
+  adventure.remember(PATH, 'open');
+  showPath(adventure);
 }
 /** Whether they have ever beaten it. The spark is from a time before the ending. */
 export const hasWon = (adventure: Adventure, player: Player) => Boolean(adventure.recall(note(adventure, player))) || (adventure.bag(player).spark ?? 0) > 0;
@@ -39,7 +53,12 @@ export const hasWon = (adventure: Adventure, player: Player) => Boolean(adventur
 export const forgetEnding = (adventure: Adventure, player: Player) => { adventure.remember(note(adventure, player), null); forgetOutfits(adventure, player); };
 
 export const ending: Feature = {
-  joined(adventure, player) { bring(adventure, player, true); },
+  joined(adventure, player) {
+    // Some won before there was a path.
+    if (hasWon(adventure, player)) openPath(adventure);
+    showPath(adventure, player);
+    bring(adventure, player, true);
+  },
   left(adventure, player) { readers(adventure).delete(player); },
   step(adventure) {
     for (const player of readers(adventure)) {
@@ -47,5 +66,9 @@ export const ending: Feature = {
       if (!isDue(adventure, player) && !isChoosingOutfit(adventure, player)) readers(adventure).delete(player);
     }
   },
-  ask(adventure, player, { seen }) { if (seen === true && isDue(adventure, player)) adventure.remember(note(adventure, player), 'seen'); },
+  ask(adventure, player, { seen }) {
+    if (seen !== true || !isDue(adventure, player)) return;
+    adventure.remember(note(adventure, player), 'seen');
+    if (adventure.land.map.mountain) adventure.say(player, 'A path has appeared by the waterfall. It leads to a mountain.');
+  },
 };

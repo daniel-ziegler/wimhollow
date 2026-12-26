@@ -4,7 +4,7 @@ import type { ItemId } from '../items';
 import type { Player } from '../world';
 import type { ImpKind } from './kinds';
 
-export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal' };
+export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget' };
 /** The first of a kind always drops its thing, and later ones this often. */
 const AGAIN = 0.5;
 /** Any enemy can drop one of these that someone doesn't have yet. */

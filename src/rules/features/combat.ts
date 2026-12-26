@@ -10,7 +10,7 @@ import { dropsFor } from './drops';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { GRUDGE, grudgesOf } from './grudges';
+import { GRUDGE, grudgesOf, type Mind } from './grudges';
 import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
@@ -108,7 +108,7 @@ interface Hero {
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
-export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
+export interface Foe { /** For a boss that holds grudges. */ readonly mind?: Mind; readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
 
 /** A blow of someone's weapon that landed. move: which one of its combo, from 0. */
 export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number }
@@ -119,8 +119,8 @@ export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player,
 /** Called once for each swing after that, also for one that hit nobody. */
 export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
-/** Called when a shield stopped a whole blow of this enemy. */
-export const BLOCKED: ((adventure: Adventure, player: Player, foe: number) => void)[] = [];
+/** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
+export const BLOCKED: ((adventure: Adventure, player: Player, foe: number, dir: number) => void)[] = [];
 
 export interface Blow { damage: number; stagger: number; push: number }
 /** An explosion. `damage` is for what it hit first, and `near` for whatever else is within `blast` tiles. */
@@ -244,7 +244,7 @@ class Fight {
     if (foe !== undefined && adventure.gear) {
       const stopped = now < hero.free && !hero.cut ? null : stops(adventure, player, this.looks(player), dir, buildOf(adventure, player).slots.offhand?.quicker ?? 1);
       if (stopped) adventure.news('guard', { block: player.id, dir: tidy(dir), clean: stopped === 'clean' });
-      if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; for (const heard of BLOCKED) heard(adventure, player, foe); return false; }
+      if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }
     }
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
@@ -364,7 +364,7 @@ class Fight {
   private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push'>, far = false, calm = false) {
     const { adventure } = this, had = imp.hp;
     imp.hitBy.add(adventure.key(player));
-    if (calm && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move);
+    if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
     imp.target = this.mind(player, imp, had, far);
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: tidy(dir), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
@@ -454,6 +454,8 @@ export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens;
 export const impsIn = (adventure: Adventure): ReadonlyMap<number, Imp> => fightIn(adventure).imps.all;
 /** Everything else that can be hit. */
 export const foesIn = (adventure: Adventure): ReadonlySet<Foe> => fightIn(adventure).foes;
+/** Every boss that holds grudges and fights now, and where it is. */
+export const mindsIn = (adventure: Adventure) => [...foesIn(adventure)].flatMap(({ mind, x, z }) => (mind?.fights ? [{ mind, x, z }] : []));
 /** How much health someone has, and the most they can have. */
 export const healthOf = (adventure: Adventure, player: Player): { readonly health: number; readonly most: number } => fightIn(adventure).hero(player);
 /** Hits one enemy from afar. It never hurts people. */

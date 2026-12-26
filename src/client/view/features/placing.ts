@@ -7,13 +7,14 @@ import { inkGhost, ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
 import { join } from '../shapes';
 import { workbench } from './crafting';
+import { gardenPlot, planter } from '../planter';
 import { grownPlant } from './plants';
 import type { FeatureView, Scene } from './scene';
 
 /** A seed shows the plant that it will be, because the seed itself is lost in the grass. */
-const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { gem_seed: grownPlant, workbench };
+const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { gem_seed: grownPlant, workbench, planter: () => ({ solid: planter() }), garden_plot: () => ({ solid: gardenPlot() }) };
 /** How wide the ring on the ground is, in tiles. */
-const RING: { readonly [I in ItemId]?: number } = { gem_seed: 0.55, workbench: 1.05 };
+const RING: { readonly [I in ItemId]?: number } = { gem_seed: 0.55, workbench: 1.05, planter: 0.8, garden_plot: 1.55 };
 /** It follows you this quickly, in milliseconds. */
 const FOLLOWS = 45;
 

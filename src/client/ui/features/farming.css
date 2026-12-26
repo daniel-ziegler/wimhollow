@@ -1,0 +1,4 @@
+/* Over a plant in a planter that still grows: what it is and how long it takes. */
+#crop-sign { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #1d1830cc; color: #fff8e4; font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+#crop-sign[hidden] { display: none; }
+#crop-sign svg { width: 10px; height: 13px; fill: #8fd8f0; }

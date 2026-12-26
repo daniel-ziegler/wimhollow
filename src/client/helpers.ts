@@ -1,7 +1,7 @@
 // Players that the computer plays, to try a fight for several people alone. Only for a world that runs in this page (alone.ts).
 import type { Adventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
-import { bossOf } from '../rules/features/bosses';
+import { bossesOf } from '../rules/features/bosses';
 import { isIn, outOf } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
 import { HERO, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
@@ -77,7 +77,7 @@ export class Helpers {
       if ((alive.act === 'slash' || alive.act === 'double') && age > NOTICES && age < sweeps * 1000 && near(alive, TOAD.slash.radius)) flee(alive);
     }
     // The later bosses say themselves what is about to hurt.
-    const later = bossOf(adventure), other = later && later.act !== 'beaten' && later.act !== 'rise' && later.act !== 'silk' ? later : null, foe = alive ? { x: alive.x, z: alive.z, radius: TOAD.radius, near: 1.9 } : other && { x: other.x, z: other.z, radius: other.radius, near: other.body + 0.55 };
+    const other = bossesOf(adventure).find(b => b.act !== 'beaten' && b.act !== 'rise' && b.act !== 'home' && Math.hypot(b.x - leader.x, b.z - leader.z) < FAR * 2) ?? null, foe = alive ? { x: alive.x, z: alive.z, radius: TOAD.radius, near: 1.9 } : other && { x: other.x, z: other.z, radius: other.radius, near: other.body + 0.55 };
     for (const { mark, since } of other?.dangers ?? []) {
       if (since * 1000 < NOTICES || !isIn(mark, me, 0.45)) continue;
       // Behind a boulder if one is close, and else straight out.

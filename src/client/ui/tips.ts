@@ -21,12 +21,12 @@ const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipText } = {
   // Main hand
   thorn_sword: { does: ['Slash, slash, smash: 6, 6 and 12 damage.', 'With a pendant, its hits take on that element.'] },
-  bloom_staff: { does: ['Hold to heal the friend you aim at: 4, 4 and 8 health.', 'The last pulse makes them glow: 25% more damage for 4 s.', 'Aimed at nobody, it heals you for half.'] },
-  harvest_sickle: { does: ['Cut, cut, sweep: 4, 4 and 8 damage.', 'The sweep hits all around. If it hits, you and a friend get 2 health, and the friend glows: 25% more damage for 4 s.'] },
+  bloom_staff: { does: ['Hold to heal the friend you aim at: 4, 4 and 8 health.', 'The last pulse makes them glow: 40% more damage for 4 s.', 'Aimed at nobody, it heals you for half.'] },
+  harvest_sickle: { does: ['Cut, cut, sweep: 4, 4 and 8 damage.', 'The sweep hits all around. If it hits, you and a friend get 2 health, and the friend glows: 40% more damage for 4 s.'] },
   acorn_maul: { does: ['Two slow stamps: 14 damage each to everyone close by.'] },
   // Off-hand
   acorn_shield: { does: ['Raise it just before a blow to stop all of it. Held up, it stops half.', 'Raising it taunts enemies nearby for 4 s, every 10 s.', '+40 health, and your swings build 50% more grudge.'] },
-  glow_lantern: { does: ['Sets down a light. The first hurt person to touch it gets 10 health.', 'Friends who touch it glow: 25% more damage for 4 s.', 'With life, it heals one more. With fire or lightning, it deals 8 damage.'], wait: '6 s' },
+  glow_lantern: { does: ['Sets down a light. The first hurt person to touch it gets 10 health.', 'Friends who touch it glow: 40% more damage for 4 s.', 'With life, it heals one more. With fire or lightning, it deals 8 damage.'], wait: '6 s' },
   // Boots
   leather_boots: { does: ['A quick dash.', 'With a pendant, it leaves a trail that deals 6 damage.'], wait: '4 s' },
   clover_boots: { does: ['A quick dash that ends in a burst: 4 health for everyone near you.', 'With a pendant, the burst deals 6 damage.'], wait: '5 s' },
@@ -56,8 +56,12 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   bluebell: charm(1, 'Everything you do builds 20% more grudge. Turned over, 20% less.'),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
   // Bosses
-  golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether'),
+  golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether', 'Your map shows where it is.'),
   living_thread: partOf('Life Pendant'), ember: partOf('Fire Pendant'), storm_pearl: partOf('Lightning Pendant'),
+  // The garden
+  planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
+  garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
+  pail: { is: 'For the garden', does: ['Fill it at any water. It holds 5 pours.', 'Watered plants grow 25% quicker for 18 min.', 'Each watering after that adds 25%, up to twice as fast.'] },
   // Materials: only where to get more.
   gem_seed: from('Lies in the forest. Plant it to grow gem fruit.'), glow_gem: from('Grows on gem plants.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
