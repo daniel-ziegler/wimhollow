@@ -50,6 +50,8 @@ const skirt = () => join([
   ...[-0.85, -0.28, 0.28, 0.85].map((k, i) => sheet([k * 0.34, 0.1, -0.3], 1.7 - Math.abs(k) * 0.12, 0.52, 1.55, k * 1.2, i % 3 ? PINK : PALE)),
   ...[-0.8, 0, 0.8].map(k => sheet([k * 0.26, 0.28, -0.24], 1.4 - Math.abs(k) * 0.1, 0.5, 1.18, k * 1.15, k ? PALE : DEEP)),
 ]);
+/** One of the wings that she keeps under her petals, spread out along +y. */
+const wing = (long: number, wide: number, color: number, inner: number) => join([sheet([0, 0, 0], long, wide, 0, 0, color, 0.18, 0.12), sheet([0, 0.05, 0.05], long * 0.72, wide * 0.55, 0, 0, inner, 0.18, 0.12)]);
 const torso = () => join([
   bar([0, -0.05, 0], [0, 0.5, 0.12], 0.25, 0.16, PALE, 18), bar([0, 0.48, 0.115], [0, 1.02, 0.2], 0.15, 0.245, CREAM, 18), blob([0, 1.02, 0.2], [0.27, 0.16, 0.22], CREAM), bar([0, 1.1, 0.2], [0, 1.4, 0.25], 0.095, 0.085, SHADED, 12),
   // The front of her coat
@@ -88,14 +90,17 @@ interface Limb { a: THREE.Group; b: THREE.Group; long: [number, number] }
 /** Where the legs begin, and where their feet stand. */
 const LEGS = ([[-1, 0.24], [1, 0.24], [-1, -0.3], [1, -0.3]] as const).map(([s, z]) => ({ s, hip: [s * 0.2, 0.02, z] as P, foot: [s * (z > 0 ? 0.98 : 1.05), 0, z > 0 ? 1 : -1.05] as P }));
 
-let shapes: { [K in 'skirt' | 'torso' | 'head' | 'collar' | 'tapeA' | 'tapeB' | 'thigh' | 'shin' | 'upper' | 'fore' | 'left' | 'right']: THREE.BufferGeometry } | null = null;
-const make = () => shapes ??= { skirt: skirt(), torso: torso(), head: head(), collar: collar(), tapeA: tape(0.95), tapeB: tape(0.62), thigh: thigh(), shin: shin(), upper: upper(), fore: fore(), left: half(-1), right: half(1) };
+let shapes: { [K in 'skirt' | 'torso' | 'head' | 'collar' | 'tapeA' | 'tapeB' | 'thigh' | 'shin' | 'upper' | 'fore' | 'left' | 'right' | 'wing' | 'hindwing']: THREE.BufferGeometry } | null = null;
+const make = () => shapes ??= { skirt: skirt(), torso: torso(), head: head(), collar: collar(), tapeA: tape(0.95), tapeB: tape(0.62), thigh: thigh(), shin: shin(), upper: upper(), fore: fore(), left: half(-1), right: half(1), wing: wing(3.1, 0.85, PINK, CREAM), hindwing: wing(2.3, 0.75, DEEP, PALE) };
 
 export class SeamantisFigure extends BossFigure {
   private readonly body = this.joint(this.whole, WAIST); private readonly skirt = this.joint(this.body); private readonly chest = this.joint(this.body); private readonly head = this.joint(this.chest, [0, 1.68, 0.32]);
   private readonly tapes: THREE.Group[]; private readonly legs: Limb[]; private readonly arms: Limb[];
   private readonly scissors = this.joint(this.whole); private readonly halves: THREE.Group[];
+  private readonly wings: { group: THREE.Group; s: number; hind: boolean }[] = [];
   private readonly drift = new Springy(0, 80, 6); private readonly flare = new Springy(1, 90, 6.5);
+  /** How far her wings are out, and how strongly they beat. */
+  private fold = 0; private beats = 0;
   private open = 0.35; private readonly place = new THREE.Vector3(0, 1.9, 1.5); private readonly turn = new THREE.Vector3(0.3, 0, 0);
   constructor() {
     super();
@@ -105,6 +110,7 @@ export class SeamantisFigure extends BossFigure {
     this.tapes = ([[0.1, s.tapeA], [-0.04, s.tapeB]] as const).map(([x, shape]) => { const t = this.joint(this.chest, [x, 1.2, 0.04]); this.add(t, shape); return t; });
     const limb = (a: THREE.BufferGeometry, b: THREE.BufferGeometry, long: [number, number]): Limb => { const l = { a: this.joint(this.whole), b: this.joint(this.whole), long }; this.add(l.a, a); this.add(l.b, b); return l; };
     this.legs = LEGS.map(() => limb(s.thigh, s.shin, [0.85, 1.6])); this.arms = [0, 1].map(() => limb(s.upper, s.fore, [0.72, 0.78]));
+    for (const s_ of [-1, 1]) for (const hind of [true, false]) { const g = this.joint(this.chest, [s_ * 0.1, hind ? 0.6 : 0.85, -0.12]); this.add(g, hind ? s.hindwing : s.wing); g.visible = false; this.wings.push({ group: g, s: s_, hind }); }
     this.halves = [s.left, s.right].map(shape => { const h = this.joint(this.scissors); this.add(h, shape); return h; });
   }
   /** Bends a limb from `from` to `to`, with its middle out toward `pole`. */
@@ -168,9 +174,18 @@ export class SeamantisFigure extends BossFigure {
     } else if (act === 'stunned') {
       const d = over(age, 0, 0.35) * (1 - over(age, BOSS.stunned - 0.4, BOSS.stunned)); low = d * 0.5; down = d; headX += d * 0.4; headZ = Math.sin(time * 3) * 0.42 * d; headY = Math.cos(time * 3) * 0.35 * d; bodyX = Math.sin(time * 3 - 0.8) * 0.16 * d; py -= d * 1.0; pz += 0.15 * d; rx = 0.32 + d * 0.5; open = 0.2; lean = d * 0.2;
     } else if (act === 'beaten') {
-      // She sinks into her petals, and the scissors slip out of her hands.
-      const d = over(age, 0.1, BOSS.falls); low = d * 0.92; headX += d * 0.75; headZ = d * 0.25; lean = d * 0.22 + Math.sin(age * 8) * 0.06 * (1 - d); py = 1.95 - 1.85 * over(age, 0.35, BOSS.falls); pz = 1.35 + d * 0.35; rx = 0.32 - d * 0.32; open = 0.9 * d; spread += d * 0.22; down = d; fast = 14;
-      this.whole.position.y = -3.2 * over(age, BOSS.beaten - 1.3, BOSS.beaten); this.calm(true);
+      // Down on her knees, leaning on her scissors and out of breath. Then she looks up, says her line with a wave of the blades, throws what she has for everyone, and opens her wings.
+      const { kneels, says, gives, flies } = MANTIS.farewell, toss = gives - BOSS.toss, fall = over(age, 0.05, kneels), talks = over(age, says - 0.1, says + 0.3), up = over(age, toss - 0.35, toss - 0.05), off = over(age, flies - 0.02, flies + 0.3), knee = fall * (1 - up), pant = Math.sin(age * 9) * knee * (1 - talks), chat = Math.sin(age * 11) * talks * (1 - up);
+      const cast = over(age, toss - 0.12, toss + 0.1), back = over(age, toss - 0.45, toss - 0.15) * (1 - cast), after = 1 - over(age, toss + 0.3, toss + 0.65), squat = over(age, flies - 0.35, flies - 0.1) * (1 - over(age, flies - 0.04, flies + 0.1));
+      this.fold = over(age, flies - 0.6, flies - 0.15); this.beats = off;
+      low = knee * (0.72 + pant * 0.05) + squat * 0.55; lean = knee * (0.42 - talks * 0.3) - back * 0.3 + cast * after * 0.4 + off * 0.75; headX += knee * (0.6 - talks * 0.75) + chat * 0.07 - off * 0.5; headZ = talks * (1 - up) * 0.26; y += pant * 0.05 + off * 0.2; spread += knee * 0.2 + this.fold * 0.35 * (1 - off) - off * 0.28; tuck = off * 0.9; tall = squat * -0.1 + off * 0.05;
+      open = 0.06 + talks * (1 - up) * (0.25 + Math.sin(age * 9) * 0.2); py = 1.95 - knee * (0.95 - talks * 0.25) + back * 0.8 - cast * after * 0.3 - off * 0.5; pz = 1.35 + knee * 0.2 + cast * after * 0.45 - off * 0.35; px = talks * (1 - up) * 0.5; rx = 0.32 + knee * (1 - talks) * 0.95 - back * 1.1 + cast * after * 0.4 + off * 0.5; twist = back * -0.3; fast = 18; quick = 20; this.calm(true);
+    }
+    // Her wings come out from under her petals, and beat.
+    for (const { group: g, s, hind } of this.wings) {
+      g.visible = this.fold > 0.02; g.scale.setScalar(Math.max(0.01, this.fold));
+      const beat = Math.sin(time * 27 - (hind ? 0.7 : 0)) * 0.62 * this.beats;
+      g.rotation.set((hind ? -0.25 : 0.1) - 0.6 * this.beats, s * (hind ? -0.45 : -0.1), -s * (Math.PI / 2 - (hind ? -0.12 : 0.42) - beat + (1 - this.fold) * 1.3), 'YXZ');
     }
     [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall] = this.joined.to(act + part, [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall], seconds, quick, 0) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number];
     y -= low + down * 0.22; pz += bodyZ * 0.8;

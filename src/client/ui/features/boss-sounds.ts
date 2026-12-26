@@ -28,6 +28,9 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   untied: ({ t, tone }) => [659, 494].forEach((f, i) => tone(t + i * 0.07, 0.14, f, f * 0.98, 0.14, 'triangle')),
   jam: ({ t, tone, hiss }) => { for (let i = 0; i < 4; i++) { hiss(t + i * 0.07, 0.05, 1800, 900, 0.6, 0.003); tone(t + i * 0.07, 0.06, 320 - i * 40, 150, 0.4, 'square'); } [784, 988, 1175].forEach((f, i) => tone(t + 0.3 + i * 0.07, 0.24, f, f, 0.16, 'triangle')); },
   shade: ({ t, tone, hiss }) => { hiss(t, 0.5, 2400, 500, 0.4, 0.05); tone(t, 0.6, 330, 165, 0.2, 'triangle'); },
+  // She gives up with a huff and a few words, and flies off.
+  huff: ({ t, tone, hiss }) => { hiss(t, 0.3, 1500, 500, 0.4, 0.06); [620, 700, 560, 760, 540].forEach((f, i) => tone(t + 0.3 + i * 0.13, 0.11, f, f * (i % 2 ? 0.88 : 1.12), 0.14, 'triangle')); },
+  wings: ({ t, tone, hiss }) => { for (let i = 0; i < 13; i++) hiss(t + i * 0.15, 0.11, 480, 1300, 0.42 * (1 - i / 15), 0.04); [523, 659, 784, 1047].forEach((f, i) => tone(t + 0.1 + i * 0.09, 0.22, f, f, 0.12, 'triangle')); },
   soft: ({ t, p, tone, hiss }) => { tone(t, 0.12, 260 * p, 110, 0.6, 'triangle'); hiss(t, 0.08, 1400, 500, 0.35, 0.003); },
 };
 /** The tones that make a big bell, and how loud each is. */

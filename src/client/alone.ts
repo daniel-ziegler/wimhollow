@@ -2,7 +2,7 @@
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
-import { BOSS_KINDS, homeOf, hurryBoss } from '../rules/features/bosses';
+import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
@@ -25,6 +25,8 @@ import { moment } from './view/sky';
 const LOOK = 'look-alone';
 /** The boss that a page made for trying begins beside. */
 const BOSS = BOSS_KINDS.find(kind => __TRY__.includes(`show=${kind}`));
+/** SHOW=seamantis-ends: one blow beats it. */
+const ENDS = BOSS !== undefined && __TRY__.includes(`show=${BOSS}-ends`);
 const MOUNTAIN = __TRY__.includes('show=mountain');
 type Notes = SavedAdventure['notes'];
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
@@ -100,6 +102,7 @@ export class Alone {
     const now = performance.now(), moved = this.world.step(now - this.last);
     this.last = now;
     this.adventure?.step();
+    if (ENDS && this.adventure) for (const boss of bossesOf(this.adventure)) if (boss.act !== 'home' && boss.act !== 'rise') boss.health = Math.min(boss.health, 1);
     if (MOUNTAIN && this.adventure) keepTrying(this.adventure, this.you);
     if (moved.length) this.tell({ t: 'tick', tick: this.world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing]), ack: this.you.ack });
   }

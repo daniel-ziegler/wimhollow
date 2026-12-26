@@ -1,20 +1,22 @@
 // The fights with the Seamantis and the Bellwether: how they wait at home, where they will hit, and everything that flies, falls and grows around them.
 import * as THREE from 'three';
-import { BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
+import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { RAM, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, far, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
+import type { ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { hex, LOOK } from '../../pack/look';
 import { explorer, JOINTS, outfitOf } from '../explorer';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
+import { ITEM_SHAPES, type Shape } from '../items';
 import { COLORS } from '../palette';
 import { join, put } from '../shapes';
 import { BellwetherFigure, boulderShape, chunk, lambShape } from './bellwether-figure';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
-import type { BossFigure } from './boss-figure';
+import { bar, over, type BossFigure } from './boss-figure';
 import { BossLightning, TOWARD } from './boss-lightning';
 import { flat, Marks } from './boss-marks';
 import type { FeatureView, Scene } from './scene';
@@ -48,6 +50,16 @@ function shadeShape() {
 /** How high each jump goes, in tiles. */
 const HIGH: Record<string, number> = { leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
 
+/** Where the Seamantis is this many seconds after she took off, from where she knelt: once around, and off up the picture. */
+function flewAt(s: number): { x: number; y: number; z: number; way: number } {
+  const spot = (t: number) => {
+    const wide = 2.5 * over(t, 0, 0.7) * (1 - over(t, 1.1, 1.8)), turn = 0.8 + t * 4.6, off = Math.max(0, t - 1.15), gone = 7.5 * off * off;
+    return { x: Math.sin(turn) * wide - 0.55 * gone, y: 2.5 * over(t, 0.05, 0.9) + 0.6 * gone, z: Math.cos(turn) * wide - 0.8 * gone };
+  };
+  const now = spot(Math.max(0, s)), next = spot(Math.max(0, s) + 0.05);
+  return { ...now, way: Math.atan2(next.x - now.x, next.z - now.z) };
+}
+
 /** The scene of one of them. Both can be about at once, each in its own place. */
 function sceneOf(game: Game, kind: BossKind): Scene {
   const group = new THREE.Group(), marks = new Marks(), sparks = new BlowSparks(), fight = fightOf(game), calm = matchMedia('(prefers-reduced-motion: reduce)'), nudge = { x: 0, z: 0 };
@@ -62,6 +74,11 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const between = (now: number) => { const t = Math.min(1, (now - heard) / gap), to = news ?? before; return { x: before.x + (to.x - before.x) * t, z: before.z + (to.z - before.z) * t, facing: before.facing + nearest(to.facing - before.facing) * t }; };
   const bits: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], waves: { mesh: THREE.Mesh; age: number; size: number; lasts: number }[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
   let thread: Thread | null = null, tied = 0, shade: Shade | null = null, shadeAt: Shade | null = null, shadeHurt = 9;
+
+  /** What she throws to people when she gives up, and the stitches that she leaves in the air as she flies off. */
+  const parcels: { who: number; item: ItemId; age: number; from: THREE.Vector3; aside: number }[] = [], sewn: { at: THREE.Vector3; turn: THREE.Quaternion; age: number }[] = [];
+  const tossed = new Map<ItemId, Shape>();
+  let sewnTo: THREE.Vector3 | null = null, said = 0;
 
   const lambs = new Map<number, LambSeen>();
   let forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0;
@@ -130,7 +147,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (figure) group.remove(figure.group);
     if (silk) group.remove(silk.group);
     if (fight.boss?.name === kind) fight.boss = null;
-    figure = null; silk = null; open = false; news = null; shown = ''; thread = shade = shadeAt = null; blows.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
+    figure = null; silk = null; open = false; news = null; shown = ''; thread = shade = shadeAt = null; blows.length = parcels.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
     storm?.clear(); armsOn = false; lambs.clear(); shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
@@ -235,7 +252,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
         case 'did': did(m); break;
-        case 'beaten': fell = false; for (const b of boulders.values()) if (b.broke < 0) b.broke = 0; break;
+        case 'gives': if (figure instanceof SeamantisFigure) { for (const { who, items } of m.to) items.forEach((item, i) => parcels.push({ who, item, age: 0, from: (figure as SeamantisFigure).tip(new THREE.Vector3()).sub(group.position), aside: i - (items.length - 1) / 2 })); fight.note({ t: 'boss', sound: 'thread', x: at.x, z: at.z }); } break;
+        case 'beaten': fell = false; said = 0; sewnTo = null; for (const b of boulders.values()) if (b.broke < 0) b.broke = 0; break;
       }
     },
     frame(now, elapsed) {
@@ -255,7 +273,13 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         // Beaten, it turns to the camera, so that its face shows as it goes down.
         const facing = act === 'beaten' ? 0.75 : goal.facing;
         at.facing += nearest(facing - at.facing) * (act === 'beaten' ? 1 - Math.exp(-seconds * 3) : share);
-        if (act === 'beaten' && !fell && age >= 1.05) { fell = true; shake(0.16); fight.dropped(at.x, at.z, 1); burst('dust', at.x, 0.2, at.z, 30, 3.6, 2); if (kind === 'seamantis') burst('petal', at.x, 0.8, at.z, 26, 2.6, 1.4); }
+        const yields = act === 'beaten' && kind === 'seamantis';
+        if (yields) {
+          const note = (sound: string) => fight.note({ t: 'boss', sound, x: at.x, z: at.z });
+          if (said === 0 && age >= MANTIS.farewell.kneels) { said = 1; shake(0.1); note('thud'); burst('dust', at.x, 0.15, at.z, 20, 3, 1.6); burst('petal', at.x, 0.8, at.z, 20, 2.6, 1.3); }
+          if (said === 1 && age >= MANTIS.farewell.says) { said = 2; note('huff'); }
+          if (said === 2 && age >= MANTIS.farewell.flies) { said = 3; note('wings'); note('leap'); burst('dust', at.x, 0.15, at.z, 18, 3, 1.5); burst('petal', at.x, 0.8, at.z, 24, 3, 1.3); }
+        } else if (act === 'beaten' && !fell && age >= 1.05) { fell = true; shake(0.16); fight.dropped(at.x, at.z, 1); burst('dust', at.x, 0.2, at.z, 30, 3.6, 2); }
         fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: kind === 'bellwether' ? RAM.radius : MANTIS.radius, resting: act === 'home' };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
@@ -265,6 +289,21 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         const high = (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
         shadow.visible = high > 0.05; shadow.position.set(at.x, 0.06, at.z); shadow.scale.setScalar(SIZE[kind].wide * (1 - high * 0.07)); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.min(1, high);
         figure.group.position.set(at.x + shove.x * shove.size + trembles, high, at.z + shove.z * shove.size); figure.group.rotation.y = at.facing;
+        if (yields) {
+          const s = age - MANTIS.farewell.flies, spot = flewAt(s), place = figure.group.position;
+          if (s > 0) {
+            place.set(at.x + spot.x, spot.y, at.z + spot.z); figure.group.rotation.y = spot.way;
+            shadow.visible = spot.y < 6; shadow.position.set(place.x, 0.06, place.z); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.min(1, spot.y) * Math.max(0, 1 - spot.y / 6);
+            // Red stitches behind her, one every so often along her way.
+            const tail = place.clone().add(new THREE.Vector3(0, 1.1, 0));
+            sewnTo ??= tail.clone();
+            for (let gap = sewnTo.distanceTo(tail); gap >= 0.62; gap = sewnTo.distanceTo(tail)) {
+              const way = tail.clone().sub(sewnTo).normalize();
+              sewn.push({ at: sewnTo.clone().addScaledVector(way, 0.2), turn: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way), age: 0 }); sewnTo.addScaledVector(way, 0.62);
+            }
+            if (Math.random() < seconds * 14) burst('petal', place.x, place.y + 1.2, place.z, 1, 0.8, 1.2);
+          }
+        }
         if (act !== shown) {
           if (act === 'rise' && age < 1) fight.note({ t: 'boss', sound: kind === 'bellwether' ? 'bleat' : 'snips', x: at.x, z: at.z });
           if (act === 'fork' || act === 'wheel') { const h = horns(); charged(); fight.note({ t: 'boss', sound: 'zap', x: h.x, z: h.z }); }
@@ -385,6 +424,20 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         const { lands } = MANTIS.shade, rise = Math.min(1, shadeAt.age / 0.5), s = shadeAt.swing, wind = s < 0 ? 0 : s < lands ? -Math.min(1, s / (lands * 0.8)) * 0.75 : Math.max(0, 1 - (s - lands) / 0.3) * 0.95, squash = Math.max(0, 1 - shadeHurt / 0.2) * 0.18;
         place('shade', shadeShape, [matrix(shadeAt.x, Math.sin(now * 0.004) * 0.03, shadeAt.z, shadeAt.facing + wind, [1 + squash, Math.max(0.03, rise) * (1 - squash), 1 + squash], s >= 0 && s < lands ? -0.12 * Math.min(1, s / lands) : 0)]);
       } else place('shade', shadeShape, []);
+
+      // What she throws, in a high curve to each person, spinning.
+      const thrown = new Map<ItemId, THREE.Matrix4[]>();
+      for (let i = parcels.length - 1; i >= 0; i--) {
+        const p = parcels[i]!, t = (p.age += seconds) / BOSS.toss, to = personAt(p.who);
+        if (t >= 1 || !to) { if (to) { burst('ember', to.x, 0.9, to.z, 12, 2.4, 1.1); sparks.throw(to.x, 0.9, to.z, 0, 12, 0.7, HOT); } parcels.splice(i, 1); continue; }
+        const list = thrown.get(p.item) ?? []; thrown.set(p.item, list);
+        list.push(matrix(p.from.x + (to.x - p.from.x) * t + p.aside * 0.6 * Math.sin(t * Math.PI), p.from.y + (0.7 - p.from.y) * t + Math.sin(t * Math.PI) * 1.7, p.from.z + (to.z - p.from.z) * t, p.age * 9, 0.75 + 0.35 * Math.sin(t * Math.PI)));
+        if (!tossed.has(p.item)) tossed.set(p.item, ITEM_SHAPES[p.item]());
+      }
+      for (const [item, shape] of tossed) for (const part of ['solid', 'glow'] as const) { const made = shape[part]; if (made) place(`${item} ${part}`, () => made, thrown.get(item) ?? [], part === 'glow'); }
+      const inAir: THREE.Matrix4[] = [];
+      for (let i = sewn.length - 1; i >= 0; i--) { const s = sewn[i]!; if ((s.age += seconds) > 1.9) { sewn.splice(i, 1); continue; } const size = Math.min(1, s.age * 9) * Math.min(1, (1.9 - s.age) / 0.5); inAir.push(new THREE.Matrix4().compose(s.at, s.turn, new THREE.Vector3(size, size, size))); }
+      place('stitch', () => bar([0, -0.2, 0], [0, 0.2, 0], 0.055, 0.055, 0xe23a42, 8), inAir);
 
       const loose: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [], chunk: [], silk: [], petal: [] };
       for (let i = bits.length - 1; i >= 0; i--) {
