@@ -580,13 +580,13 @@ class CombatScene implements Scene {
           if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, h.does === 'stitch' ? 0.85 : 0.5, now);
           bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
           if (mine) { this.jolt(h.dir, h.does === 'stitch' ? 0.24 : 0.09 + Math.min(0.1, h.n * 0.03), now); this.fight.halt(h.does === 'stitch' ? 85 : h.n === 1 ? 32 : 0); }
-        } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); bits.throw('petal', 1, h.x, h.z, back, 0.7, 2, FRESH); }
+        } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); bits.throw('petal', 1, h.x, h.z, back, 0.7, 2, FRESH); this.stir.arrow(h.by, h, h.dir, now); }
         else if (h.does === 'fan' || h.does === 'volley') {
           const hard = h.does === 'volley';
           bits.throw('dust', hard ? 16 : 7, h.x, h.z, hard ? 0 : back, hard ? Math.PI : 0.8, hard ? 3.4 : 2.2, DUST);
-          if (hard) this.stir.ring(h.x, h.z, 3, 1.3, now);
+          if (hard) this.stir.ring(h.x, h.z, 3, 1.3, now); else this.stir.loosed(h, h.dir, 1.6);
           if (mine) this.jolt(back, hard ? 0.3 : 0.15, now);
-        } else if (h.does === 'quick') { if (mine) this.jolt(back, 0.08, now); }
+        } else if (h.does === 'quick') { this.stir.loosed(h, h.dir, 1); if (mine) this.jolt(back, 0.08, now); }
         else if (h.does === 'catch') { this.star(h.x, 0.75, h.z, 0.3 + Math.min(0.3, h.n * 0.03), now); if (mine) this.jolt(h.n * 2.4, 0.05, now); }
         else if (h.does === 'nocked') bits.throw('petal', 10, h.x, h.z, 0, Math.PI, 2.6, [0xffdf86, 0xffc93d, CREAM]);
         break;

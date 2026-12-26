@@ -81,6 +81,14 @@ export class Stir {
     if (lands && done.hard && who === this.game.you) this.fight.halt(force.halt);
   }
 
+  /** An arrow leaves the bow, and takes the air along. hard: 1 for a quick shot. */
+  loosed(at: At, dir: number, hard: number) { this.jab(at, dir, 1.6 + hard); }
+  /** An arrow came down here. Whatever it stuck in answers as to a light blow. */
+  arrow(who: number, at: At, dir: number, now: number) {
+    const met = this.around(at, 0.3).sort((a, b) => gapTo(a, at) - gapTo(b, at))[0];
+    if (met) this.strike(who, met, { x: at.x - Math.sin(dir), z: at.z - Math.cos(dir) }, dir, 'willow_bow', 0.6, now);
+  }
+
   /** Remembers what a swing met that holds it. off: how far to the side of the blow it stood, in radians. */
   private met(done: { hard: boolean; stone: boolean }, { what }: Target, off: number) {
     if (what === 'wood' || what === 'stone') done.hard = true;
@@ -143,7 +151,7 @@ export class Stir {
     const x = s.x - Math.sin(to) * s.radius, z = s.z - Math.cos(to) * s.radius, more = (n: number) => Math.max(1, Math.round(n * hard)), solid = what === 'wood' || what === 'stone';
     this.shake(s, way, hard);
     this.fight.note({ t: 'struck', by: who, what, x: s.x, z: s.z, weapon });
-    if (who === this.game.you && solid) this.jolt(back, 0.05 + 0.04 * hard, now);
+    if (who === this.game.you && solid && weapon !== 'willow_bow') this.jolt(back, 0.05 + 0.04 * hard, now);
     const green = kind === 'hollowtree' ? [...hollow.pink.slice(0, 3), ...hollow.violet.slice(0, 2)] : kind === 'bush' && item?.look !== undefined ? hollow.bushes[item.look % hollow.bushes.length]!.slice(0, 3) : FRESH;
     switch (what) {
       case 'wood': {
