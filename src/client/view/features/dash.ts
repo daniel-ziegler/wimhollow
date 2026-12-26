@@ -14,7 +14,7 @@ const LATER = 2.5 * STEP_MS;
 function ribbon(wide: number, color: number, order: number) {
   const s = new THREE.Shape();
   s.moveTo(0, -1); s.quadraticCurveTo(wide * 0.9, -0.45, wide, -0.12); s.quadraticCurveTo(wide * 0.7, 0, 0, 0.02); s.quadraticCurveTo(-wide * 0.7, 0, -wide, -0.12); s.quadraticCurveTo(-wide * 0.9, -0.45, 0, -1);
-  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false }));
   mesh.renderOrder = order;
   return mesh;
 }
