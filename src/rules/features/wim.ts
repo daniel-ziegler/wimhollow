@@ -80,7 +80,7 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
     }
     case 'puzzle': {
       const solved = solvedOf(adventure);
-      if (!solved) return says('The roses on the dirt path are gone! Follow the path and solve the fence puzzle there. Every puzzle here teaches a recipe.');
+      if (!solved) return says('You woke me! And the roses on the dirt path are gone. Follow it to a fence puzzle. Whoever built these ruins hid what they knew in puzzles. Each one teaches you a recipe.');
       return says(`You solved ${solved} of ${GARDENS.length} fence puzzles! The roses let you through to the next one. Follow the way they opened.`);
     }
     case 'seed': return says(bag.gem_seed ? 'Plant your gem seed in the grass. In two minutes it grows gem fruit.' : 'Go back to the third fence puzzle. Pick the ripe gem fruit around it, take a gem seed and plant it.');

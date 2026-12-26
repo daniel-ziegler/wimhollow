@@ -11,6 +11,7 @@ import { COLORS } from '../view/palette';
 import { keepTime } from '../view/sky';
 import type { View } from '../view/view';
 import { DEV, side } from './features/screen';
+import { ASIDE, type Waking } from './waking';
 import { CLOAKS, colorsOf, HOOD_LINES, outfitFrom, RIMS, SCARVES, SKINS } from '../wardrobe';
 
 const LISTS: Record<Choice, { title: string; all: readonly { name: string; c: number | null }[] }> = { skin: { title: 'Skin', all: SKINS }, hood: { title: 'Hood', all: HOOD_IDS.map(id => ({ name: HOODS[id].name, c: null })) }, cloak: { title: 'Cloak', all: CLOAKS }, rim: { title: 'Rim', all: RIMS }, scarf: { title: 'Scarf', all: SCARVES } };
@@ -25,6 +26,8 @@ const TALL = 1.36;
 const SCENE = { across: 4.15, up: 3.4, most: 0.3 }, NEAR = 1.5;
 /** How long it takes to go to and from the close view, in milliseconds. */
 const PACE = { open: 900, leave: 1500 };
+/** From the middle of a night to the middle of the day after it. */
+const NIGHT_MS = middleOf('day') + ROUND_MS - middleOf('night');
 
 const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const arrow = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -46,6 +49,10 @@ export class Colors {
   private close = 0;
   private turn = 0.1;
   private turnTo = 0.1;
+  /** How the game begins for someone new, around this screen. */
+  private waking: Waking | null = null;
+  /** The last picture was still in the night that Wim calls in. */
+  private dreamt = false;
 
   constructor(private readonly game: Game, private readonly view: View, private readonly links: Links, kept?: Partial<Kept>) {
     const { box, picks } = this;
@@ -69,7 +76,7 @@ export class Colors {
 
     const form = box.querySelector('form')!, [left, right] = this.turner.querySelectorAll('button');
     form.addEventListener('change', event => { const { name, value } = event.target as HTMLInputElement; picks[name as Choice] = Number(value); this.touched = true; this.show(); });
-    form.addEventListener('submit', event => { event.preventDefault(); this.shut(); this.done(); });
+    form.addEventListener('submit', event => { event.preventDefault(); this.waking?.leave(); this.waking = null; this.shut(); this.done(); });
     box.querySelector('.tabs')!.addEventListener('click', event => { const tab = (event.target as HTMLElement).closest('button'); if (tab) { picks.tab = tab.dataset.kind as Choice; this.show(); } });
     box.querySelector('.mix')!.addEventListener('click', () => {
       picks.skin = other(SKINS.length, picks.skin); picks.hood = other(HOOD_IDS.length, picks.hood); picks.cloak = other(CLOAKS.length, picks.cloak); picks.scarf = other(SCARVES.length, picks.cloak); picks.rim = Math.random() < 0.4 ? 0 : other(RIMS.length, 0); this.touched = true;
@@ -88,8 +95,8 @@ export class Colors {
   /** Whether the screen is open, so that nobody walks or fights meanwhile. */
   get isOpen() { return this.picks.open; }
 
-  /** Opens it with what you wear now. `arriving`: you just came in, so it starts up close. */
-  open(arriving = false) {
+  /** Opens it with what you wear now. `arriving`: you just came in, so it starts up close. `waking`: Wim calls you first. */
+  open(arriving = false, waking: Waking | null = null) {
     if (arriving && this.settled) { this.done(); return; }
     const { game: { me }, picks } = this;
     if (me?.picks) Object.assign(picks, me.picks);
@@ -99,6 +106,7 @@ export class Colors {
     }
     this.links.opened();
     if (picks.open) return;
+    this.waking = waking;
     window.dispatchEvent(new Event('blur')); // lets go of every key and press
     this.turn = this.turnTo = 0.1;
     if (arriving) this.close = 1;
@@ -106,12 +114,14 @@ export class Colors {
   }
   private done() { const { skin, hood, cloak, rim, scarf } = this.picks; this.settled = false; this.links.done({ skin, hood, cloak, rim, scarf }); }
   /** Closes it, also when the world has ended. */
-  shut() { this.toggle(false); (document.activeElement as HTMLElement | null)?.blur(); }
+  shut() { this.waking?.stop(); this.waking = null; this.toggle(false); (document.activeElement as HTMLElement | null)?.blur(); }
   private toggle(open: boolean) {
     this.picks.open = open;
     this.box.classList.toggle('open', open); document.body.classList.toggle('picking', open);
-    this.box.inert = !open;
+    this.wait();
   }
+  /** It shows once Wim has called. */
+  wait() { const calls = this.waking?.calls ?? false; this.box.classList.toggle('dreaming', calls); this.box.inert = !this.picks.open || calls; }
   private swatch(kind: Choice, i: number) {
     const { name, c } = LISTS[kind].all[i]!, skin = kind === 'skin' ? SKINS[i]! : null;
     if (kind === 'hood') return `<label title="${name}"><input type="radio" name="hood" value="${i}" aria-label="${name}"><i>${hood(i)}</i></label>`;
@@ -144,9 +154,15 @@ export class Colors {
     const tile = scenic ? Math.min(room.w / SCENE.across, room.h / SCENE.up, room.h * SCENE.most) : Math.min(room.h * (upright ? 0.76 : 0.6) / TALL, room.w * 0.62);
     // In the middle of the whole screen where the panel leaves room for you and both arrows, or else as close to it as they fit.
     const span = tile * 1.55 + 60, x = Math.max(room.w / 2, Math.min(wide / 2, room.w - span / 2 - 40)), y = room.h / 2 + tile * TALL * 0.45, k = this.close;
-    view.portrait = { x, y, tile, share: k * k * (3 - 2 * k) };
+    // While Wim calls, it is in the middle, not you.
+    const dream = this.waking?.dream ?? 0, d = dream * dream * (3 - 2 * dream);
+    view.portrait = { x: x + (wide / 2 + ASIDE * tile - x) * d, y: y + (high * 0.4 + tile * 0.95 - y) * d, tile, share: k * k * (3 - 2 * k), unseen: this.waking?.unseen ?? false };
     // It is day here, to judge colors by. On the way out the hours since then pass in a moment.
-    if (!this.links.steady) { const now = Date.now(), day = now - (now - middleOf('day')) % ROUND_MS; keepTime(now - (now - day) * view.portrait.share); }
+    if (!this.links.steady || dream || this.dreamt) {
+      const now = Date.now(), day = now - (now - middleOf('day')) % ROUND_MS;
+      keepTime(d ? day - NIGHT_MS * d : this.links.steady ? day : now - (now - day) * view.portrait.share);
+      this.dreamt = dream > 0;
+    }
     const at = this.turner.style;
     // The two arrows stand beside you.
     at.setProperty('--x', `${x}px`); at.setProperty('--y', `${y - tile * 0.42}px`); at.setProperty('--w', `${Math.min(span, x * 2 - 24)}px`);
