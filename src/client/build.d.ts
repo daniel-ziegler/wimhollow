@@ -6,4 +6,4 @@ interface Window { claude?: { use?(name: string): Promise<unknown>; hot?: { snap
 declare module '*.css';
 declare module '*.webp' { const url: string; export default url; }
 declare module '*.png' { const url: string; export default url; }
-interface ImportMeta { glob(files: string, how: { eager: true; import: 'default'; query?: string }): Record<string, string> }
+interface ImportMeta { glob(files: string | string[], how: { eager: true; import: 'default'; query?: string }): Record<string, string> }

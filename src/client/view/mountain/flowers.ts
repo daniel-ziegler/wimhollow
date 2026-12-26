@@ -16,7 +16,7 @@ export class Flowers {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   /** How much of each of the land's pictures shows, from 0 to 1. */
   readonly shown = { value: new Array<number>(cols * rows).fill(0) };
-  private readonly picture: THREE.Texture;
+  private picture: THREE.Texture | null = null;
 
   /** plot: a garden's middle and size, where none grow. land: the shader's functions for the light on the mountain. */
   constructor(tread: Tread, wind: { value: THREE.Vector4 }, plot: { value: THREE.Vector3 }, land: string) {
@@ -31,8 +31,6 @@ export class Flowers {
     shape.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(root), 4)); shape.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(cut), 4));
     shape.setAttribute('aCard', new THREE.InstancedBufferAttribute(new Float32Array(card4), 4)); shape.setAttribute('aMore', new THREE.InstancedBufferAttribute(new Float32Array(more), 2));
     shape.instanceCount = plants.length;
-    this.picture = new THREE.TextureLoader().load(file);
-    this.picture.colorSpace = THREE.NoColorSpace; this.picture.premultiplyAlpha = true;
     this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aRoot, aCut, aCard; in vec2 aMore; uniform vec3 uPlot; uniform sampler2D uTread; uniform float uShown[${cols * rows}]; ${BREEZE_GLSL}
 out vec2 vUv; out vec3 vWorld; out float vShown;
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
@@ -49,9 +47,18 @@ void main() {
   // Stacked as if each stood straight up where it grows. Close to a body they count as lying flat, so that none hides a face.
   vec3 stands = aRoot.xyz + (rise > 0. ? vec3(0., (1. - tread.a)*rise/${n(COS)} + .03, 0.) : vec3(UPS.x, 0., UPS.z)*rise/${n(SIN * SIN)} + vec3(0., .03, 0.)); gl_Position.z = (projectionMatrix*viewMatrix*modelMatrix*vec4(stands, 1.)).z;
 }`, /* glsl */`in vec2 vUv; in vec3 vWorld; in float vShown; uniform sampler2D uPicture; ${land}
-void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; o = vec4(lit(c.rgb/c.a, vWorld), c.a*vShown); }`, { uTread: { value: tread.map }, uWind: wind, uPlot: plot, uShown: this.shown, uPicture: { value: this.picture } }, { transparent: true }));
+void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; o = vec4(lit(c.rgb/c.a, vWorld), c.a*vShown); }`, { uTread: { value: tread.map }, uWind: wind, uPlot: plot, uShown: this.shown, uPicture: { value: null } }, { transparent: true }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -2.5;
+    this.mesh.visible = false;
   }
 
-  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.picture.dispose(); }
+  /** Loads their picture, once. Until it is there, none show. */
+  load() {
+    if (this.picture) return;
+    const picture = this.picture = new THREE.TextureLoader().load(file, () => { this.mesh.visible = true; });
+    picture.colorSpace = THREE.NoColorSpace; picture.premultiplyAlpha = true;
+    this.mesh.material.uniforms.uPicture!.value = picture;
+  }
+
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.picture?.dispose(); }
 }
