@@ -4,7 +4,7 @@ import { placesIn, type Spot } from '../hollow';
 import type { WorldMap } from '../map';
 import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
-import { after, allowed, DEAL, isWon, MOST_MOVES, movesText, readMoves, STEPS, type Move } from './cairn-stones';
+import { after, allowed, DEAL, isWon, movesText, readMoves, STEPS, withMove, type Move } from './cairn-stones';
 import type { Feature } from './feature';
 
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
@@ -74,7 +74,8 @@ export const cairns: Feature = {
   ask(adventure, player, { step, at, move, undo, again, no }) {
     const thing = cairnsIn(adventure);
     if (!thing || thing.state.solved || step !== thing.state.step || Math.hypot(player.x - thing.x, player.z - thing.z) > REACH) return;
-    const now = STEPS[Number(step)]!, moves = readMoves(now, thing.state.moves);
+    const now = STEPS[Number(step)]!;
+    let moves = readMoves(now, thing.state.moves);
     // Someone else was quicker. Their move is on its way to this browser.
     if (at !== moves.length) return;
     const { attempts } = adventure, board = boardOf(thing);
@@ -84,8 +85,8 @@ export const cairns: Feature = {
       return;
     }
     if (no === true) { if (isMove(move) && !allowed(after(now, moves), move)) attempts.no(player, 'cairns', board, [...move]); return; }
-    if (!isMove(move) || moves.length >= MOST_MOVES || !allowed(after(now, moves), move)) return;
-    moves.push(move);
+    if (!isMove(move) || !allowed(after(now, moves), move)) return;
+    moves = withMove(now, moves, move);
     attempts.now(player, 'cairns', board, moves.map(m => [...m]));
     if (isWon(after(now, moves))) attempts.over('cairns', board, 'solved');
     if (!isWon(after(now, moves))) adventure.change(thing, { moves: movesText(moves) });
