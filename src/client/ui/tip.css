@@ -18,3 +18,9 @@
 #hud .better { color: #2f6b3c; }
 #hud .worse { color: #a5492c; }
 #hud .tip-text .than { margin: -.2rem 0 .4rem; font-size: .8rem; color: #7a5130; text-align: right; }
+/* What patches do to it on the board, or what it does there. */
+#hud .tip-now { margin: .55rem 0 0; padding: .45rem .6rem .5rem; border-radius: .7rem; background: #e3efd0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; }
+#hud .tip-now p { margin: 0; font: inherit; color: inherit; }
+#hud .tip-now p + p { margin-top: .3rem; }
+#hud .tip-now b { color: #2f6b3c; }
+#hud .tip-now.off { background: #f3d9cc; }
