@@ -49,8 +49,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   pincushion: { does: [`For fighting: each hit of your main hand leaves a pin in the enemy, and a heavy one ${PINS.heavy}. Pull them all out at once.`, `Each pin deals ${PINS.damage} damage. All ${PINS.most} in one enemy deal ${PINS.full} more and stun it. They fall out after ${seconds(PINS.falls)} without a hit.`] },
   swallowtail: { does: ['For fighting: you leap past an enemy and cut it from behind.', `${LEAP.open} damage in place of ${LEAP.damage} while it attacks or is after somebody else. If you beat it, you can leap again at once.`] },
   fiddlehead: { does: ['For groups: a vine unrolls and pulls every small enemy on it to you. A big one pulls you to it.', `Your next hit deals ${percent(VINE.harder)} more damage for each enemy, for up to ${VINE.most}.`] },
-  willow_bow: { does: ['For fighting from afar: two quick shots, then a longer draw that looses three arrows in a fan.', 'Arrows go through every enemy in their way and stay in the ground for a moment.'] },
-  spool_quiver: { does: [`For the Willow Bow: your arrows lie for ${seconds(QUIVER.lies)}, up to ${QUIVER.most} of them. Call them all back, through every enemy on their way.`, `${QUIVER.stitch} through one enemy stun it. Your next shot then looses all that you caught at once.`] },
+  willow_bow: { does: ['For fighting from afar: two quick shots, then a longer draw that looses three arrows in a fan.', 'You walk much slower while you shoot. An arrow stays in the first enemy it hits, or in the ground.'] },
+  spool_quiver: { does: [`For the Willow Bow: your arrows stay for ${seconds(QUIVER.lies)}, up to ${QUIVER.most} of them. Call them all back, out of whoever they are stuck in and through every enemy on their way.`, `${QUIVER.stitch} through one enemy stun it. Your next shot then looses all that you caught at once.`] },
   // Boots
   leather_boots: { does: ['For getting away: a quick dash.'] },
   clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.'] },

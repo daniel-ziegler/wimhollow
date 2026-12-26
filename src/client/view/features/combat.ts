@@ -1,6 +1,6 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
-import { BOW_CARRY, BOW_READY, BOW_READY_BLADE, drawing } from './bow-pose';
+import { BOW_CARRY, BOW_READY, BOW_READY_BLADE, drawing, looseAt } from './bow-pose';
 import { windOf, wrap } from '../../../rules/features/imps';
 import { fullHealth, kindOf } from '../../../rules/features/kinds';
 import { HERO, WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
@@ -415,7 +415,11 @@ class CombatScene implements Scene {
           person.drawn = Math.min(1, person.drawn + seconds / 0.075);
           const { stance, blade, spin: turned = 0 } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : swing.weapon === 'willow_bow' ? { ...drawing(swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
           held.stance = stance; held.blade = blade; spin = turned;
-          if (!held.thrown && ms >= contact) { held.thrown = true; this.land(person.id, shown, swing, now); }
+          if (!held.thrown && ms >= (swing.weapon === 'willow_bow' ? looseAt(swing.move, swing.many ?? 0) : contact)) {
+            held.thrown = true; this.land(person.id, shown, swing, now);
+            // The kick and the sound come right with the string, and don't wait for the server's word of the arrows.
+            if (swing.weapon === 'willow_bow') fight.note({ t: 'bow', does: swing.many ? 'volley' : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: swing.many || 1 });
+          }
         } else held.stance = punching(swing.move, ms, held.from);
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
       } else {
@@ -527,7 +531,7 @@ class CombatScene implements Scene {
           bits.throw('dust', hard ? 16 : 7, h.x, h.z, hard ? 0 : back, hard ? Math.PI : 0.8, hard ? 3.4 : 2.2, DUST);
           if (hard) this.stir.ring(h.x, h.z, 3, 1.3, now);
           if (mine) this.jolt(back, hard ? 0.3 : 0.15, now);
-        } else if (h.does === 'quick') { if (mine) this.jolt(back, 0.05, now); }
+        } else if (h.does === 'quick') { if (mine) this.jolt(back, 0.08, now); }
         else if (h.does === 'catch') { this.star(h.x, 0.75, h.z, 0.3 + Math.min(0.3, h.n * 0.03), now); if (mine) this.jolt(h.n * 2.4, 0.05, now); }
         else if (h.does === 'nocked') bits.throw('petal', 10, h.x, h.z, 0, Math.PI, 2.6, [0xffdf86, 0xffc93d, CREAM]);
         break;

@@ -59,9 +59,9 @@ export const WEAPONS = {
   ] },
   /** A draft, see bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
   willow_bow: { reach: 6.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 390, contact: 160, damage: 7, stagger: 4, push: 2.2, pull: 0, charges: true },
-    { time: 390, contact: 160, damage: 7, stagger: 4, push: 2.2, pull: 0, charges: true },
-    { time: 820, contact: 470, damage: 7, stagger: 6, push: 4, pull: 0, charges: true },
+    { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
   ] },
   acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 2.6, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
@@ -131,7 +131,8 @@ export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)
 /** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
 export const BLOCKED: ((adventure: Adventure, player: Player, foe: number, dir: number) => void)[] = [];
 
-export interface Blow { damage: number; stagger: number; push: number }
+/** still: it never pushes, however angry or beaten its enemy is. */
+export interface Blow { damage: number; stagger: number; push: number; still?: boolean }
 /** An explosion. `damage` is for what it hit first, and `near` for whatever else is within `blast` tiles. */
 export interface Blast extends Blow { near: number; blast: number }
 interface Target { who: Imp | Foe; x: number; z: number; radius: number; hit(dir: number, blow: Blow): void }
@@ -370,7 +371,7 @@ class Fight {
     return (adventure.gear ? grudgesOf(adventure).against(imp.id) ?? player : player).id;
   }
   /** far: with something thrown and not with what they hold. calm: it neither pushes an enemy nor stops it, as with fire and lightning. */
-  private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push'>, far = false, calm = false) {
+  private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still'>, far = false, calm = false) {
     const { adventure } = this, had = imp.hp;
     imp.hitBy.add(adventure.key(player));
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);

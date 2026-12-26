@@ -12,7 +12,7 @@ const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main
 const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 /** What to do, and when. */
 const HOW: Record<string, string> = {
-  spool_quiver: 'Hold left click to shoot: two quick shots, then a fan of three. Your arrows stay in the ground. Stand so that enemies are between you and them, then PRESS to call them all back. Your next shot looses every arrow you caught.',
+  spool_quiver: 'Hold left click to shoot: two quick shots, then a fan of three. Your arrows stick in the first enemy they hit, or in the ground. PRESS to rip them all out: they fly back to you through everyone in between. Your next shot looses every arrow you caught.',
   pincushion: 'Hit an enemy to stick pins in it, then PRESS to pull them all out. Wait for all 8 and it’s stunned, but don’t wait too long: they fall out.',
   swallowtail: 'PRESS to leap past an enemy and cut it from behind. A gold fork over its head means the cut hurts almost three times as much. Beat it and you can leap again.',
   fiddlehead: 'Line enemies up, then PRESS to pull them all to you. Your next hit is stronger for each one you caught.',

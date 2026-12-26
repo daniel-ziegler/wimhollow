@@ -179,7 +179,7 @@ export class Imps {
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
-  strike(imp: Imp, angle: number, hit: { damage: number; push: number }, far = false) {
+  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean }, far = false) {
     const own = kindOf(imp), blow = { ...hit, far };
     imp.hp = Math.max(0, imp.hp - (own.takes?.(imp, angle, blow) ?? hit.damage));
     imp.row++;
@@ -188,7 +188,7 @@ export class Imps {
     // Whoever is stunned stays stunned, where it is.
     if (!dead && imp.state === 'stunned') return;
     const tough = !dead && (own.steady?.(imp) || imp.mad && imp.state !== 'tired');
-    const push = dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
+    const push = hit.still ? 0 : dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
     if (tough) return;
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear) ?? null;

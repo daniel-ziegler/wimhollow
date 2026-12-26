@@ -1,7 +1,7 @@
 // The Willow Bow and the Spool Quiver: a pair for damage from afar. This is a draft to try out, and nobody can craft them yet.
-// - The bow: two quick shots, then a longer draw that looses three in a fan. Arrows fly through everyone in their way and stay in the ground.
-// - The quiver: right click winds all of them back at once, through whoever stands in between. Your next shot then looses them all.
-// So the ground fills up with arrows while you shoot, and the question is where you stand when you call them.
+// - The bow: two quick shots, then a longer draw that looses three in a fan. Each arrow stops in the first enemy it meets and stays there, or in the ground. None of them pushes anybody.
+// - The quiver: right click winds all of them back at once, out of whoever they are stuck in and through whoever stands in between. Your next shot then looses them all.
+// So enemies and the ground fill up with arrows while you shoot, and the question is where you stand when you call them.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import type { Player } from '../world';
@@ -18,10 +18,10 @@ import { far as gap, round } from '../numbers';
 
 /** Distances in tiles, times in milliseconds, speeds in tiles for each second. */
 export const BOW = {
-  reach: 6.8, speed: 19, wide: 0.3,
+  reach: 6.8, speed: 32, wide: 0.3,
   /** Which way the three of the long draw go, in radians. */
   fan: [-0.2, 0, 0.2],
-  /** What each further arrow of the same shot does to an enemy. */
+  /** What each further arrow of the same shot does to the same enemy. */
   again: 0.4,
   /** Without a quiver they are gone this long after they came down. */
   fades: 1500,
@@ -34,7 +34,7 @@ export const QUIVER = {
   /** So many through one enemy stun it. */
   stitch: 3, stun: 1000,
   /** The shot after that: how long you can keep them, how wide the fan is at most, and when it is loosed. */
-  holds: 5000, volley: { damage: 12, again: 0.25, push: 5, each: 0.11, widest: 0.95, contact: 170 },
+  holds: 5000, volley: { damage: 11, again: 0.25, each: 0.11, widest: 0.95, contact: 110 },
   /** With another main hand it throws this many when none lie around. */
   throws: 3,
   /** Fire: what each burning arrow does around it. Lightning: what the lines between arrows do. Life: health for each hit on the way back, and the most. */
@@ -49,12 +49,16 @@ export type BowNews =
   | { t: 'gone'; ids: readonly number[] }
   /** Someone's next shot looses this many, until so long from now. 0 when they are gone. */
   | { t: 'nocked'; by: number; count: number }
-  /** Arrows went through somebody. n: how many of this shot so far. */
+  /** An arrow stopped in somebody, whose middle is here. imp: the number of a small enemy. turn: which way the arrow points, measured from the way that enemy faces. */
+  | { t: 'stuck'; id: number; imp: number | null; x: number; z: number; turn: number }
+  /** Whoever it was in is beaten, and it falls down here. */
+  | { t: 'fell'; id: number; x: number; z: number; lies: number }
+  /** An arrow hit somebody. n: how many of this shot so far. back: on its way back, when they go through everyone. */
   | { t: 'pierced'; by: number; x: number; z: number; dir: number; n: number; back: boolean; stitched: boolean };
 
 /** What arrows that were loosed together share, so that ten of them don't do ten times the damage to one enemy. */
 interface Shot { hits: Map<Enemy, number>; move: number | null; swung: boolean; healed: number }
-interface Arrow { id: number; by: Player; x: number; z: number; dir: number; left: number; damage: number; again: number; push: number; shot: Shot; hit: Set<Enemy>; until: number; state: 'flies' | 'lies' | 'back'; from: number }
+interface Arrow { id: number; by: Player; x: number; z: number; dir: number; left: number; damage: number; again: number; shot: Shot; hit: Set<Enemy>; until: number; state: 'flies' | 'lies' | 'stuck' | 'back'; from: number; in: Enemy | null }
 interface State { arrows: Arrow[]; nocked: Map<Player, { count: number; until: number }>; later: { at: number; by: Player; run: () => void }[]; next: number; ticks: number; coming: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arrows: [], nocked: new Map(), later: [], next: 1, ticks: 0, coming: new Map() }).get(adventure)!;
@@ -65,13 +69,13 @@ const might = (adventure: Adventure, player: Player, piece: SlotBuild | null | u
 const quiverOf = (adventure: Adventure, player: Player) => { const piece = buildOf(adventure, player).slots.offhand; return piece?.item === 'spool_quiver' ? piece : null; };
 const newShot = (move: number | null): Shot => ({ hits: new Map(), move, swung: false, healed: 0 });
 
-function loose(adventure: Adventure, player: Player, dirs: readonly number[], what: { damage: number; again: number; push: number; reach: number; move: number | null; kind: Extract<BowNews, { t: 'shot' }>['kind']; element: Element | null }) {
+function loose(adventure: Adventure, player: Player, dirs: readonly number[], what: { damage: number; again: number; reach: number; move: number | null; kind: Extract<BowNews, { t: 'shot' }>['kind']; element: Element | null }) {
   const state = stateOf(adventure), { land } = adventure, lies = quiverOf(adventure, player) ? QUIVER.lies : BOW.fades, shot = newShot(what.move);
   const arrows = dirs.map((dir): Arrow => {
     // Walls and trunks don't move, so everyone knows from the start where it comes down.
     let far = 0;
     while (far < what.reach && !land.stopsShot(player.x + Math.sin(dir) * (far + 0.1), player.z + Math.cos(dir) * (far + 0.1), 0.06)) far += 0.1;
-    return { id: state.next++, by: player, x: player.x, z: player.z, dir, left: far, damage: what.damage, again: what.again, push: what.push, shot, hit: new Set(), until: 0, state: 'flies', from: 0 };
+    return { id: state.next++, by: player, x: player.x, z: player.z, dir, left: far, damage: what.damage, again: what.again, shot, hit: new Set(), until: 0, state: 'flies', from: 0, in: null };
   });
   state.arrows.push(...arrows);
   tell(adventure, { t: 'shot', by: player.id, arrows: arrows.map(a => [a.id, round(a.x), round(a.z), round(a.dir), round(a.left)] as const), lies, kind: what.kind, element: what.element });
@@ -88,24 +92,33 @@ CASTS.willow_bow = (adventure, player, _at, quick, dir, move) => {
     if (weaponOf(wornBy(adventure, player)) !== 'willow_bow') return;
     if (many) {
       const { volley } = QUIVER, wide = Math.min(volley.widest, volley.each * (many - 1));
-      loose(adventure, player, Array.from({ length: many }, (_, i) => dir + (many > 1 ? (i / (many - 1) - 0.5) * wide : 0)), { damage: volley.damage * power, again: volley.again, push: volley.push, reach, move, kind: 'volley', element });
-    } else loose(adventure, player, move === LAST ? BOW.fan.map(a => dir + a) : [dir], { damage: WEAPONS.willow_bow.moves[move]!.damage * power, again: BOW.again, push: WEAPONS.willow_bow.moves[move]!.push, reach, move, kind: move === LAST ? 'fan' : 'quick', element });
+      loose(adventure, player, Array.from({ length: many }, (_, i) => dir + (many > 1 ? (i / (many - 1) - 0.5) * wide : 0)), { damage: volley.damage * power, again: volley.again, reach, move, kind: 'volley', element });
+    } else loose(adventure, player, move === LAST ? BOW.fan.map(a => dir + a) : [dir], { damage: WEAPONS.willow_bow.moves[move]!.damage * power, again: BOW.again, reach, move, kind: move === LAST ? 'fan' : 'quick', element });
   } });
 };
 
-/** An arrow on its way out meets somebody. */
-function pierce(adventure: Adventure, a: Arrow, who: Enemy) {
+/** Someone's arrow stays where it is for so long. */
+const staysFor = (adventure: Adventure, a: Arrow) => (quiverOf(adventure, a.by) ? QUIVER.lies : BOW.fades);
+/** An arrow on its way out meets somebody and stays in them. */
+function strike(adventure: Adventure, a: Arrow, who: Enemy) {
   const n = a.shot.hits.get(who) ?? 0, damage = tenth(a.damage * (n ? a.again : 1)), { move } = a.shot, player = a.by;
   a.hit.add(who); a.shot.hits.set(who, n + 1);
   tell(adventure, { t: 'pierced', by: player.id, x: round(who.x), z: round(who.z), dir: round(a.dir), n: n + 1, back: false, stitched: false });
-  zap(adventure, player, who, a.dir, { damage, stagger: n ? 2 : 5, push: n ? 0.5 : a.push });
+  zap(adventure, player, who, a.dir, { damage, stagger: n ? 2 : 5, push: 0, still: true });
+  a.until = adventure.now + staysFor(adventure, a);
+  if (alive(adventure, who)) { a.state = 'stuck'; a.in = who; tell(adventure, { t: 'stuck', id: a.id, imp: 'kind' in who ? who.id : null, x: round(who.x), z: round(who.z), turn: round('kind' in who ? a.dir - who.facing : a.dir) }); }
+  else fall(adventure, a);
   if (move === null) return;
   // Only the first that lands counts as the last blow of the combo, or a fan would end it three times.
   const first = !a.shot.swung; a.shot.swung = true;
   for (const heard of STRUCK) heard(adventure, { player, who, damage, dir: a.dir, move: first ? move : 0 });
   if (first) for (const heard of SWUNG) heard(adventure, { player, damage, dir: a.dir, move });
 }
-/** And one on its way back. */
+function fall(adventure: Adventure, a: Arrow) {
+  a.state = 'lies'; a.in = null;
+  tell(adventure, { t: 'fell', id: a.id, x: round(a.x), z: round(a.z), lies: a.until - adventure.now });
+}
+/** And one on its way back. It goes through everyone, first of all through whoever it was in. */
 function sew(adventure: Adventure, a: Arrow, who: Enemy) {
   const n = a.shot.hits.get(who) ?? 0, player = a.by, piece = quiverOf(adventure, player), stitched = n + 1 === QUIVER.stitch;
   a.hit.add(who); a.shot.hits.set(who, n + 1);
@@ -125,12 +138,12 @@ const wind: Ability = {
     const state = stateOf(adventure), mine = state.arrows.filter(a => a.by === player && a.state !== 'back');
     if (!mine.length) {
       if (weaponOf(wornBy(adventure, player)) === 'willow_bow') return false;
-      loose(adventure, player, Array.from({ length: QUIVER.throws }, (_, i) => dir + (i - (QUIVER.throws - 1) / 2) * 0.2), { damage: QUIVER.damage * might(adventure, player, piece), again: QUIVER.again, push: 1.5, reach: BOW.reach * piece.bigger, move: null, kind: 'throw', element: piece.element });
+      loose(adventure, player, Array.from({ length: QUIVER.throws }, (_, i) => dir + (i - (QUIVER.throws - 1) / 2) * 0.2), { damage: QUIVER.damage * might(adventure, player, piece), again: QUIVER.again, reach: BOW.reach * piece.bigger, move: null, kind: 'throw', element: piece.element });
       // They can be called as soon as they lie there.
       return false;
     }
     const shot = newShot(null);
-    for (const a of mine) { a.state = 'back'; a.from = adventure.now + QUIVER.trembles; a.until = adventure.now + 3000; a.shot = shot; a.hit = new Set(); }
+    for (const a of mine) { a.state = 'back'; a.in = null; a.from = adventure.now + QUIVER.trembles; a.until = adventure.now + 3000; a.shot = shot; a.hit = new Set(); }
     state.coming.set(player, 0);
     tell(adventure, { t: 'back', by: player.id, ids: mine.map(a => a.id) });
     borrow(adventure, player, 'offhand', player, dir);
@@ -148,7 +161,7 @@ function offLine(p: { x: number; z: number }, a: { x: number; z: number }, b: { 
 export function linesOf<T extends { x: number; z: number }>(lying: readonly T[]): [T, T][] {
   return lying.flatMap((a, i): [T, T][] => { const to = lying.slice(0, i).map(b => ({ b, far: gap(a, b) })).filter(o => o.far <= QUIVER.lineFar && o.far > 0.2).sort((p, q) => p.far - q.far)[0]; return to ? [[a, to.b]] : []; });
 }
-/** What arrows with a pendant do while they lie there. */
+/** What arrows with a pendant do while they lie there or are stuck in somebody. */
 function smoulder(adventure: Adventure, player: Player, lying: readonly Arrow[]) {
   const piece = quiverOf(adventure, player);
   if (!piece || (piece.element !== 'fire' && piece.element !== 'lightning')) return;
@@ -171,16 +184,18 @@ export const bow: Feature = {
     const gone = new Set<Arrow>(), PART = 0.19;
     for (const a of state.arrows) {
       if (a.state === 'flies') {
-        for (let go = BOW.speed / 20; go > 0 && a.left > 0; go -= PART) {
+        for (let go = BOW.speed / 20; go > 0 && a.left > 0 && a.state === 'flies'; go -= PART) {
           const part = Math.min(PART, go, a.left); a.x += Math.sin(a.dir) * part; a.z += Math.cos(a.dir) * part; a.left -= part;
-          for (const who of enemiesNear(adventure, a, BOW.wide)) if (!a.hit.has(who) && alive(adventure, who)) pierce(adventure, a, who);
+          const who = enemiesNear(adventure, a, BOW.wide).find(o => alive(adventure, o));
+          if (who) strike(adventure, a, who);
         }
-        if (a.left <= 0.001) {
-          a.state = 'lies'; a.until = now + (quiverOf(adventure, a.by) ? QUIVER.lies : BOW.fades);
+        if (a.state === 'flies' && a.left <= 0.001) {
+          a.state = 'lies'; a.until = now + staysFor(adventure, a);
           // A shot into thin air still ends the combo.
           if (a.shot.move !== null && !a.shot.swung) { a.shot.swung = true; for (const heard of SWUNG) heard(adventure, { player: a.by, damage: a.damage, dir: a.dir, move: a.shot.move }); }
         }
       } else if (a.state === 'lies') { if (now >= a.until) gone.add(a); }
+      else if (a.state === 'stuck') { if (now >= a.until) gone.add(a); else if (!alive(adventure, a.in!)) fall(adventure, a); else { a.x = a.in!.x; a.z = a.in!.z; } }
       else if (now >= a.from) {
         for (let go = QUIVER.speed / 20; go > 0; go -= PART) {
           const left = gap(a, a.by), part = Math.min(PART, go);
@@ -192,9 +207,9 @@ export const bow: Feature = {
       }
     }
     if (gone.size) state.arrows = state.arrows.filter(a => !gone.has(a));
-    const lost = [...gone].filter(a => a.state === 'lies').map(a => a.id);
+    const lost = [...gone].filter(a => a.state !== 'back').map(a => a.id);
     for (const player of new Set(state.arrows.map(a => a.by))) {
-      const lying = state.arrows.filter(a => a.by === player && a.state === 'lies');
+      const lying = state.arrows.filter(a => a.by === player && (a.state === 'lies' || a.state === 'stuck'));
       for (const a of lying.slice(0, Math.max(0, lying.length - QUIVER.most))) { state.arrows.splice(state.arrows.indexOf(a), 1); lost.push(a.id); }
       if (state.ticks % (QUIVER.every / 50) === 0) smoulder(adventure, player, lying);
     }

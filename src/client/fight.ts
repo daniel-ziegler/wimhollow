@@ -6,6 +6,7 @@ import { GUARD } from '../rules/features/shield';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
 import type { BossKind } from '../rules/features/bosses';
+import { QUIVER } from '../rules/features/bow';
 import { PLAYER_RADIUS } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { roam } from '../rules/features/kinds/roomy';
@@ -313,7 +314,7 @@ export class Fight {
   /** Part of the boss came down on the ground. */
   dropped(x: number, z: number, weight: number) { this.news_.push({ t: 'drop', x, z, weight }); }
 
-  private standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }
+  standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }
   /** The imps that a punch this way would touch, as you see them. */
   private reachable(swing: Swing): SeenImp[] {
     const { dir, weapon } = swing, me = { ...this.game.position }, own: Weapon = WEAPONS[weapon], { most, ahead = 0 } = own, move = this.moveOf(swing), arc = move.arc ?? own.arc, reach = (move.reach ?? own.reach) * this.bigOf(this.game.you), found: { imp: SeenImp; gap: number }[] = [];
@@ -351,8 +352,8 @@ export class Fight {
   }
   get pace() { return this.busy(this.game.you, this.now) ? this.weapon === 'willow_bow' ? this.bowPace : SLOW : this.isUp(this.game.you) ? GUARD.pace : 1; }
 
-  /** With a bow you keep walking on quick shots, and hardly while you draw for the big one. */
-  private get bowPace() { const s = this.swings.get(this.game.you)!; return s.move === 2 && !s.many && (this.now - s.at) * s.quick < WEAPONS.willow_bow.moves[2].contact ? 0.4 : 0.8; }
+  /** A bow holds you back while you draw it, most of all for the big shot, and lets you go a little once the arrow is off. */
+  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = (this.now - s.at) * s.quick < (s.many ? QUIVER.volley.contact : WEAPONS.willow_bow.moves[s.move]!.contact); return draws ? (s.move === 2 && !s.many ? 0.15 : 0.3) : 0.45; }
 
   /** Your blow meets a tree or a rock, which holds it for a moment. An enemy that it hit too has done so already. */
   halt(ms: number) { this.stop ??= { left: ms, imps: [] }; }
