@@ -39,8 +39,10 @@ export interface Host {
   };
   /** Writes down how people go about the puzzles. Without it nobody does. */
   attempts?: AttemptKeep;
-  /** Asks Claude, where that is possible. Use talkWith() in talks.ts, which knows the limits. */
+  /** Asks Claude, where that is possible. Use askingFor() in talks.ts, which knows the limits. */
   think?: Think;
+  /** The time of day, where a page made for trying shows another one than now. */
+  moment?(): number;
 }
 
 export class Adventure {
@@ -69,6 +71,8 @@ export class Adventure {
   get now() { return this.host.now(); }
   /** 0 to 1, like Math.random, which rules may not use. */
   random() { return this.host.random(); }
+  /** For the time of day: whether it is dark, and who is up. */
+  get moment() { return this.host.moment?.() ?? this.now; }
   /** Only for talks.ts. */
   get think() { return this.host.think; }
   get land(): Land { return this.world.land; }

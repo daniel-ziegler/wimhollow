@@ -45,9 +45,9 @@ export class WorldHost extends DurableObject<Env> {
   /** An answer comes back later. If the world was reset meanwhile, nobody waits for it, and it must not reach the new save. */
   private think(): Think | undefined {
     const think = thinkWith(this.env.ANTHROPIC_API_KEY);
-    return think && ((talk, done) => {
+    return think && ((question, done) => {
       const asked = this.room;
-      think(talk, says => { if (this.room === asked) this.safely(() => done(says)); });
+      think(question, answer => { if (this.room === asked) this.safely(() => done(answer)); });
     });
   }
 

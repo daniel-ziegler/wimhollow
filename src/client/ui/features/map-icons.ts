@@ -23,6 +23,9 @@ const PETALS = [[0.0, -5.0], [4.8, -1.5], [2.9, 4.0], [-2.9, 4.0], [-4.8, -1.5]]
 
 const WOOL = 'M-10 0Q-11 -5 -6.5 -6Q-4 -9.6 0 -8.4Q4 -9.6 6.5 -6Q11 -5 10 0Q10.5 4.5 6 5H-6Q-10.5 4.5 -10 0Z', MUZZLE = 'M-4.4 -1.6Q0 -4 4.4 -1.6L3.6 5.6Q0 10 -3.6 5.6Z', HORNS = 'M-4 -2.4Q-9.6 -4.6 -10 1Q-9.6 5.6 -6 4.4M4 -2.4Q9.6 -4.6 10 1Q9.6 5.6 6 4.4';
 
+const WINGS = 'M-1 -1Q-4 -9.5 -9 -8Q-12 -6 -9.5 -1Q-8 1 -5.5 1.2Q-9 3.5 -7 7Q-4 9.5 -1 3ZM1 -1Q4 -9.5 9 -8Q12 -6 9.5 -1Q8 1 5.5 1.2Q9 3.5 7 7Q4 9.5 1 3Z', FUZZ = 'M-2.2 -3Q-2.2 -6 0 -6Q2.2 -6 2.2 -3L1.6 6Q0 8.5 -1.6 6Z';
+const HERON = 'M-8.5 6.5Q-9.5 1 -4 0.5Q0.5 0 0.5 -4Q0.5 -9.5 4.5 -9.5Q7.5 -9.5 7.8 -6.8Q7.5 -4.5 5.5 -3.5Q6 3 3 6.5Q-1 10 -8.5 6.5Z', BEAK = 'M7.4 -8L13 -5.6L7 -5Z';
+
 const ICONS = {
   wartlock: icon(`${HAT}${TOAD}`,
     [HAT, '#2f7f83', 1.2], [TOAD, '#8a65a0', 1.2], ['M-10 5.6Q0 9 10 5.6Q8 10.2 0 10.2Q-8 10.2 -10 5.6Z', '#e6d9ba'], [dot(0, -7, 1.7), '#ffdf86'],
@@ -34,6 +37,8 @@ const ICONS = {
   garden: icon(`${PICKETS}${RAILS}`, [RAILS, '#b0714a', 1], [PICKETS, '#dba468', 1]),
   cairns: icon(`${LOW}${MID}${TOP}`, [LOW, '#a59aa0', 1.2], [MID, '#c9bda6', 1.2], [TOP, '#e6d9ba', 1.2]),
   mushroom: icon(`${CAP}${STEM}`, [STEM, '#fff3c0', 1.2], [CAP, '#d9618f', 1.2], [dot(-4.5, -2.4, 1.6), '#fff3c0'], [dot(1, -5, 1.7), '#fff3c0'], [dot(5, -1, 1.4), '#fff3c0']),
+  moth: icon(`${WINGS}${FUZZ}`, [WINGS, '#eda0bd', 1.2], [FUZZ, '#f6ead0', 1], [dot(-7.6, -4.6, 1.5), '#ffdf86'], [dot(7.6, -4.6, 1.5), '#ffdf86']),
+  heron: icon(`${HERON}${BEAK}`, [BEAK, '#f2b63d', 1], [HERON, '#dde8ea', 1.2], ['M-8.5 6.5Q-9.5 1 -4 0.5Q0 1.5 1.5 4.5Q-3 8 -8.5 6.5Z', '#54749a', 1], [dot(5, -7, 0.9), INK]),
   ruin: icon(TABLET, [TABLET, '#c9bda6'], [dot(0, -4.2, 1.8), '#59b3a4', 0.8], ['M-3.8 0.4H3.8M-3.8 3.2H3.8M-3.8 6H1.2', null, 1.3]),
   waterfall: icon(`${FALL}${FOAM}`, [FALL, '#3e9c9c', 1], ['M-5.6 -7V2H-3.8V-7ZM-1 -8.4V0H0.8V-8.4ZM3.8 -7V2H5.6V-7Z', '#a8e0d4'], [FOAM, '#f2fbf2', 1.2]),
   mountain: icon(PEAKS, [PEAKS, '#7f8bab', 1], [SNOW, '#ffffff', 0.8]),
