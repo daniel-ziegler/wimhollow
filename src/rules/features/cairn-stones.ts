@@ -63,7 +63,21 @@ export function move(step: Step, stones: Stones, by: Move): Stones {
 export const isWon = ({ spots }: Stones) => spots.every(s => !s.length);
 
 // ---- what is saved: every move of this step, as text like "012 110" ----
+/** With more moves than this, detours are forgotten: whatever led back to stones that had lain just the same before. */
 export const MOST_MOVES = 400;
+/** The moves after one more. The browser and the server must both add moves with this, so that they count the same. A move is never refused for being one too many. */
+export function withMove(step: Step, moves: readonly Move[], by: Move): Move[] {
+  const all = [...moves, by];
+  if (all.length <= MOST_MOVES) return all;
+  let stones = fresh(step);
+  const kept: Move[] = [], seen = [stones.spots.join('|')];
+  for (const one of all) {
+    stones = move(step, stones, one);
+    const name = stones.spots.join('|'), before = seen.indexOf(name);
+    if (before < 0) { kept.push(one); seen.push(name); } else { kept.length = before; seen.length = before + 1; }
+  }
+  return kept;
+}
 export const movesText = (moves: readonly Move[]) => moves.map(m => m.join('')).join(' ');
 export function readMoves(step: Step, text: unknown): Move[] {
   const moves: Move[] = [];

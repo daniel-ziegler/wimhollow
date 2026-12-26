@@ -9,7 +9,7 @@ import { ITEMS, type ItemId } from '../items';
 import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, weaponOf, type Foe } from './combat';
-import { grudgesOf, TOAD_ID } from './grudges';
+import { grudgesOf, TOAD_ID, type Mind } from './grudges';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
 import { easeOut } from './kinds/roomy';
@@ -180,7 +180,8 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   const crowd = Math.max(1, crowdAt(adventure, near)), alone = adventure.gear ? TOAD.gear.health : TOAD.health;
   fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, crowd, fewer: 0, health: healthFor(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
-  fight.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
+  const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };
+  fight.foe = { ...(adventure.gear && { mind }), get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
   addFoe(adventure, fight.foe);
   share(adventure, boss);
   return true;
@@ -489,7 +490,7 @@ function burn(adventure: Adventure, fight: Fight) {
 }
 
 /** Fills this part of its stun bar, whatever its size. */
-export function shakeToad(adventure: Adventure, part: number) {
+function shakeToad(adventure: Adventure, part: number) {
   const b = fightOf(adventure).boss;
   if (!b || !isFighting(b.act) || b.act === 'dizzy') return;
   b.stagger = Math.min(fullStagger(b), b.stagger + fullStagger(b) * part); b.quiet = 0;
