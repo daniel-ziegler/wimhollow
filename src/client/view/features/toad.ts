@@ -97,7 +97,7 @@ function live(game: Game): Scene {
     const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
-    if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) slivers.throw(x, 1.05, z, way, 7, 0.6, PALE); return; }
+    if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) slivers.throw(x, 1.05, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
     toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 1 : 0.25); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0)); shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.5 : 0.32 };
     burst('ember', x, 1.1, z, heavy ? 12 : 6, 3.6, 1.1); burst('dust', x, 0.8, z, heavy ? 10 : 5, 3, 1.1);
