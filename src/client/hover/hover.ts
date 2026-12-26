@@ -54,7 +54,7 @@ class Plate {
     root.hidden = false;
     if (this.key !== target.key) {
       this.key = target.key; this.said = '';
-      root.dataset.side = target.side; part.mark.innerHTML = MARKS[target.side];
+      root.dataset.side = target.side; root.classList.toggle('light', !!target.shape && 'soft' in target.shape); part.mark.innerHTML = MARKS[target.side];
       root.classList.remove('on', 'open', 'still'); void root.offsetWidth; root.classList.add('on', 'still');
       requestAnimationFrame(() => root.classList.remove('still'));
     }
@@ -228,7 +228,7 @@ export class Hover {
   private far(t: Target) { const me = this.game.position; return Math.hypot(t.x - me.x, t.z - me.z) - t.wide > REACH; }
 
   private panels(busy: boolean) {
-    const { panel, aim } = this.mix, { middle, left, right } = this.plates, open = panel === 'card' ? !busy : panel === 'ribbon' ? this.unfolded && !busy : panel === 'letters' ? !busy : false;
+    const { panel, aim } = this.mix, { middle, left, right } = this.plates, open = panel === 'card' || panel === 'calm' ? !busy : panel === 'ribbon' ? this.unfolded && !busy : panel === 'letters' ? !busy : false;
     const both = panel === 'plates', { current } = this;
     const put = (plate: Plate, t: Target | null, faint = false, wide = open) => {
       // A boss has its bar already, so that lights up instead.
@@ -308,7 +308,10 @@ export class Hover {
       if ('figure' in shape) { subject = shape.figure; home = subject.parent; }
       else if ('thing' in shape) { const parts = this.lines.shapeOf(shape.thing); if (!parts) { continue; } subject = new THREE.Group(); for (const p of parts) for (const paint of [PORTRAIT.fill, PORTRAIT.line]) { const m = new THREE.Mesh(p.shape, paint); m.matrixAutoUpdate = false; m.matrix.copy(p.place); subject.add(m); } }
       else { subject = new THREE.Group(); for (const s of shape.soft) { const m = new THREE.Mesh(s.geometry, s.material); m.renderOrder = s.renderOrder; m.matrixAutoUpdate = false; m.matrix.copy(s.matrixWorld); subject.add(m); } }
-      const half = Math.max(tall, t.wide * 1.7) * (t.side === 'friend' ? 0.36 : 0.56), high = t.side === 'friend' ? t.tall * 0.74 : t.low + tall * 0.5, eye = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 60);
+      // A flame reaches further up than its height for the mouse, so it is measured.
+      const flame = 'soft' in shape ? new THREE.Box3() : null;
+      if (flame && 'soft' in shape) for (const m of shape.soft) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); flame.union(m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld)); }
+      const half = flame ? (flame.max.y - flame.min.y) * 0.5 : Math.max(tall, t.wide * 1.7) * (t.side === 'friend' ? 0.36 : 0.56), high = flame ? (flame.max.y + flame.min.y) / 2 : t.side === 'friend' ? t.tall * 0.74 : t.low + tall * 0.5, eye = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 60);
       // Where it is drawn right now, which on the mountain is not on the flat ground.
       eye.position.set(t.x, high, t.z).addScaledVector(lookFrom, 20); eye.lookAt(t.x, high, t.z);
       const buffer = new THREE.WebGLRenderTarget(size, size, { samples: 4, stencilBuffer: true }), shadows = renderer.shadowMap.autoUpdate, color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), clear = renderer.autoClear;

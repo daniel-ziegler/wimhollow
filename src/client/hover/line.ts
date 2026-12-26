@@ -33,7 +33,7 @@ void main() {
   vec2 p = (vAt*uSize - uMiddle)/uPx; float around = max(18., (uHalf.x + uHalf.y)*3.14159*.5), turn = atan(p.y/uHalf.y, p.x/uHalf.x)/6.28318 + .5;
   // It closes in as it comes, and opens again when a spell goes out.
   float come = 1. - pow(1. - uCome, 3.), wave = uSent < 1. ? sin(uSent*3.14159)*(1. - uSent) : 0.;
-  d -= (1. - come)*7. + wave*5.;
+  d -= (1. - come)*7. + wave*(uLook == 4 ? 2.5 : 5.);
   // Enemies have thorns that lean, friends round leaves, things on the ground stitches.
   float many = floor(around/(uSide == 0 ? 15. : 13.)), k = fract(turn*many + uTime*(uSide == 0 ? .10 : .05)*many/18.), more = 0., stitch = 1.;
   if (uSide == 0) more = pow(k < .72 ? k/.72 : (1. - k)/.28, 1.7);
@@ -51,6 +51,9 @@ void main() {
     c = mix(c, INK, inkIn); a = max(a, inkIn);
   } else if (uLook == 2) { // hardly more than a hair, because the ring on the ground says the rest
     float l = band(d, .7, 2.1), g = band(d, .1, 3.1)*.4; c = mix(INK, uPale, l); a = max(l, g);
+  } else if (uLook == 4) { // the same fine line for everyone, in a soft light
+    float l = band(d, .7, 2.1), g = band(d, .1, 2.9)*.3, light = exp(-max(d - 2., 0.)/3.8)*.5*(1. - .3*uDark)*step(0., d)*(1. - smoothstep(9., 14., d));
+    c = mix(mix(uC, INK, g*(1. - l)), uPale, l); a = max(l*.95, max(g, light));
   } else { // embroidered
     float n = max(8., floor(around/9.)), s = fract(turn*n), thread = uSide == 3 ? stitch : smoothstep(0., .1, s)*(1. - smoothstep(.74, .84, s));
     float cloth = band(d, .4, 5.4 + more*(uSide == 0 ? 6. : 2.6)), l = band(d, 1.7, 3.9)*thread, tip = uSide == 0 ? band(d, 5., 4.4 + more*5.) : uSide == 1 ? band(d, 4.9, 4.2 + more*2.4) : 0.;
@@ -140,7 +143,7 @@ export class Lines {
     const most = Math.ceil(REACH * px), step = (u: Record<string, THREE.IUniform>, x: number, y: number) => { (u.uStep!.value as THREE.Vector2).set(x, y); u.uMost!.value = most; };
     this.sheet.material = this.across; step(this.across.uniforms, 1 / full.x, 0); this.across.uniforms.uFrom!.value = this.mask.texture; this.across.uniforms.uSoft!.value = Number('soft' in one.shape);
     renderer.setRenderTarget(this.half); renderer.render(this.page, flat);
-    const u = this.line.uniforms, { side, far, since, sent, stays } = one, { color, pale, deep } = LOOKS.sides[side];
+    const u = this.line.uniforms, { side, far, since, sent, stays } = one, { color, pale, deep } = { ...LOOKS.sides[side], ...(this.look === 'calm' ? LOOKS.calm[side] : null) };
     step(u, 0, 1 / full.y); u.uFrom!.value = this.half.texture; u.uSize!.value.set(full.x, full.y); u.uPx!.value = px;
     u.uHalf!.value.set(Math.max(6, (r - l) / 2 / px), Math.max(6, (b - t) / 2 / px));
     u.uTime!.value = now / 1000 % 1000; u.uCome!.value = Math.min(1, (now - since) / 170); u.uGo!.value = stays; u.uSent!.value = Math.min(1, (now - sent) / 340); u.uFar!.value += (Number(far) - u.uFar!.value) * 0.2;
