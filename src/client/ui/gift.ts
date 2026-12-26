@@ -2,8 +2,9 @@
 import { ITEMS, type ItemId } from '../../rules/items';
 import { star, type Leaves } from './leaves';
 import { picture } from './pictures';
-import { clamp, ease, pop } from './recipe-card';
+import { pop } from './recipe-card';
 import './gift.css';
+import { clamp, out3 as ease } from '../../rules/numbers';
 
 /** Seconds: how long it takes to pop up, how long it stays after that, and how long it flies. */
 const POPS = 0.45, STAYS = 1.15, FLIES = 0.55;

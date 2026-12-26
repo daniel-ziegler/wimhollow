@@ -18,6 +18,7 @@ import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from './kinds';
 import { chopPlant } from './plants';
 import { contents, drop, putIn, stored, takeOut } from './storage';
 import { hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
+import { round } from '../numbers';
 
 export const DEFENDED = 'waves:defended';
 /** How many things in one chest bring the raid, whatever they are. The browser shows how close each chest is. */
@@ -106,7 +107,6 @@ const comes = ({ wave, players }: Attack): Count => ({ ...WAVES[wave]!, imp: (WA
 const here = ({ raiders }: Attack): Count => { const count: { [K in RaiderKind]?: number } = {}; for (const { kind } of raiders.values()) count[kind] = (count[kind] ?? 0) + 1; return count; };
 
 const tell = (adventure: Adventure, news: WaveNews, to?: Parameters<Adventure['news']>[2]) => adventure.news('waves', news as unknown as Note, to);
-const round = (n: number) => Math.round(n * 100) / 100;
 const strength = ({ stuff, damage }: Attack) => stuff.reduce((sum, t) => sum + hitsLeft(t) - (damage.get(t.id) ?? 0), 0);
 const progress = (attack: Attack): WaveNews => {
   const { wave, wait, full } = attack;

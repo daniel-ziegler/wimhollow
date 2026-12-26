@@ -87,7 +87,7 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 
 | Folder | What it does | May use |
 | --- | --- | --- |
-| `src/rules/` | The game itself: map, walking, objects, messages, `World` | Nothing else. No browser, Three.js, Cloudflare, clock or `Math.random` |
+| `src/rules/` | The game itself: map, walking, objects, messages, `World`. Small number helpers (`far`, `round`, `clamp`) are in `numbers.ts`, for the client too | Nothing else. No browser, Three.js, Cloudflare, clock or `Math.random` |
 | `src/rules/features/`, `client/view/features/`, `client/ui/features/` | One file for each feature of the prototype, see below | as their folder |
 | `src/server/` | Who gets in (`door.ts`), one running world (`room.ts`), saves (`save.ts`) | `rules` |
 | `src/server/host-cloudflare.ts`, `index.ts` | The only server files that know about Cloudflare | |
@@ -124,7 +124,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Growing gem plants | `plants.ts` | `plants.ts` | |
 | Putting a seed or workbench on the ground, and taking it back | `placing.ts` | `placing.ts` | `placing.ts` |
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
-| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts` | |
+| Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts`. How they and the bosses are drawn and light up is in `lit.ts` | |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
 | Where wild enemies live | `dens.ts` | | |
 | Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
@@ -132,8 +132,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | Building with the wand: walls, floors, doors, storage chests | `building.ts` | `building.ts` | `building.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
-| The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `fire.ts` for its flames | `toad.ts` |
-| The Seamantis and the Bellwether, the bosses of Alpha 1.0, only in the world `gear` | `bosses/`, what they share in `boss.ts` and `marks.ts`. Her glade is in `rules/mantis-glade.ts`, its clearing in `rules/mountain.ts` | `bosses.ts`, `seamantis-figure.ts`, `seamantis-silk.ts`, `bellwether-figure.ts`, `boss-lightning.ts`, `boss-figure.ts`, `boss-marks.ts` | `bosses.ts`, `boss-sounds.ts` |
+| The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `view/fire.ts` for its flames, whose base `view/flames.ts` is shared with `pack/field.ts` | `toad.ts` |
+| The Seamantis and the Bellwether, the bosses of Alpha 1.0, only in the world `gear` | `bosses/`, what they share in `boss.ts` and `marks.ts`, and with the Wartlock in `alike.ts`. Her glade is in `rules/mantis-glade.ts`, its clearing in `rules/mountain.ts` | `bosses.ts`, `seamantis-figure.ts`, `seamantis-silk.ts`, `bellwether-figure.ts`, `boss-lightning.ts`, `boss-figure.ts`, `boss-marks.ts` | `bosses.ts`, `boss-sounds.ts` |
 | The Fire Pendant's fireball | `fireball.ts` | `fireball.ts` | `fireball.ts` |
 | Once the Wartlock is beaten: an outfit to choose and the path to the mountain. "Boss defeated!" for every boss is `client/ui/victory.ts` | `ending.ts` | | `ending.ts` |
 | Outfits, one of which people choose after the Wartlock | `outfits.ts` | `client/view/outfits/`, `wear.ts` | `reward.ts` for the choice, `bag.ts` for the Outfits page |

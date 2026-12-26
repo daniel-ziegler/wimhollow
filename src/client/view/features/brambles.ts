@@ -11,6 +11,7 @@ import { shadow } from '../ink';
 import { COLORS, LIGHT } from '../palette';
 import { LOOK_FROM, RIGHT } from '../ruin/picture';
 import type { Scene, ThingShape } from './scene';
+import { far } from '../../../rules/numbers';
 
 const { pinks, golds } = COLORS;
 /** Leaves from the sunniest to the darkest, and the roses. */
@@ -113,7 +114,6 @@ const UNPAINTED = new THREE.MeshBasicMaterial({ visible: false }), SPOT = new TH
 // ---- where they stand ----
 type Bush = Spot & { id: number; kind: string; state: ThingState };
 type Things = { land: { map: { scenery: readonly Scenery[] }; things: ReadonlyMap<number, Bush> } };
-const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The lines on which bushes stand side by side. Each stretch that opens is a line of its own. A trunk doesn't end one, but what people built does. */
 function lines(bushes: readonly Bush[], trunks: readonly (Spot & { r: number })[]): Spot[][] {

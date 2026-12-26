@@ -3,15 +3,15 @@
 import type { Adventure } from '../adventure';
 import { STEP_MS } from '../config';
 import { addFoe, canBeHurt, impsIn, hurtPlayer, removeFoe } from './combat';
-import { CRAGS, cragsIn, stoneAt, tell, tidy, type Blast, type Stone } from './crag-stones';
+import { CRAGS, cragsIn, stoneAt, tell, type Blast, type Stone } from './crag-stones';
 import type { Feature } from './feature';
 import { BLAST, besideLine } from './horn-blast';
 import { kindOf } from './kinds';
 import { DIG, isUnder } from './kinds/moletain';
 import { HORN, hornOf, hornOpen } from './kinds/oompaw';
+import { far, round as tidy } from '../numbers';
 
 const { stone: STONE } = CRAGS;
-const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** What nobody can walk into: the stones that are up, and a Moletain out of the ground. */
 export const bodiesOf = (stones: Iterable<{ x: number; z: number }>, foes: Iterable<{ readonly kind: string; readonly state: Parameters<typeof isUnder>[0]; x: number; z: number }>) =>

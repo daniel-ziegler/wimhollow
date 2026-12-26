@@ -5,6 +5,7 @@ import { partsOf } from '../hollow-wide';
 import type { Land } from '../land';
 import type { Scenery } from '../map';
 import { fromMountain } from '../mountain';
+import { far } from '../numbers';
 
 export interface Spot { x: number; z: number }
 /** Ground to stay out of. */
@@ -16,7 +17,6 @@ const ROOM = 0.3;
 // The ground is cleared around each one, so stones lie far enough apart to leave most of the shore its reeds and flowers.
 const BRANCH_GAP = 0.9, STONE_GAP = 3.4;
 
-const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Whether something stands between the view, which looks along x and z at once, and a spot. */
 function inFront(a: { x: number; z: number }, spot: { x: number; z: number }, reach: number, wide: number) {

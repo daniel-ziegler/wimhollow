@@ -13,6 +13,7 @@ import { footingAt } from '../forest/soil';
 import { COLORS } from '../palette';
 import { bare, join } from '../shapes';
 import type { FeatureView, Scene } from './scene';
+import { clamp, smooth } from '../../../rules/numbers';
 
 /** Blue like a globe thistle, so that nobody takes one for an imp or a cub, which are pink. The petals go from tail to head. */
 const BLUES = { under: 0x4d7fb8, petals: [COLORS.violets[0], 0x7f83dc, 0xa3aef0, 0xd6defc], coat: 0x4b4a80, soft: 0x8b8fe0, rim: 0x2a2850 } as const;
@@ -63,7 +64,6 @@ let made: ReturnType<typeof shapes> | null = null;
 // Marked like people, so that nobody's see-through version shows on top of one.
 const PAINTS = [[shadow, 0], [inkFill(marks(PERSON | SOLID)), 1], [inkLine(marks(PERSON | SOLID), true), 1]] as const;
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t);
 /** From 0 to 1 while `v` goes from `a` to `b`. */
 const part = (v: number, a: number, b: number) => smooth(clamp((v - a) / (b - a)));
 

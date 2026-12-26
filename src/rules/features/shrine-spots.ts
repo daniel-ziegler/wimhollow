@@ -7,6 +7,7 @@ import { hides, keepOut } from './gathering';
 import { toGrove } from './grove';
 import { mistAt } from './mist';
 import { GARDENS } from './puzzle-board';
+import { far } from '../numbers';
 
 interface Spot { x: number; z: number }
 export interface Biome {
@@ -37,7 +38,6 @@ const TALL = 3;
 const ENDS = [0, -0.95, 0.95].map(side => ({ x: side * 0.743, z: side * -0.669 }));
 const TRIES = 4000;
 const tidy = ({ x, z }: Spot): Spot => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
-const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Every tile that people can walk to from the start. */
 function walkable(land: Land): (at: Spot) => boolean {

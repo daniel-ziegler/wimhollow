@@ -12,6 +12,7 @@ import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { CAST, heal, LIT, neediest, setLight } from './healing';
 import { wrap } from './imps';
+import { round as tidy } from '../numbers';
 
 /** Each of the two borrows a move this often at most, in milliseconds. */
 export const BORROW = 3000;
@@ -34,7 +35,6 @@ export const LENT = {
 
 /** What the browser hears, to draw it: a sweep of this shape around a spot. arc: to each side of dir. */
 export interface BuckleNews { by: number; x: number; z: number; dir: number; reach: number; arc: number; element: Element | null; heals: boolean }
-const tidy = (n: number) => Math.round(n * 100) / 100;
 export const showSweep = (adventure: Adventure, news: BuckleNews) => adventure.news('buckle', { ...news, x: tidy(news.x), z: tidy(news.z), dir: tidy(news.dir), reach: tidy(news.reach), arc: tidy(news.arc) } satisfies BuckleNews as unknown as Note);
 
 /** When each slot of someone can borrow again. */

@@ -8,6 +8,7 @@ import { densOf, isDown } from './combat';
 import type { Feature } from './feature';
 import { easeOut } from './kinds/roomy';
 import { gardenAt, gardensIn, wrap, type GardenSpot } from './imps';
+import { far, round } from '../numbers';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const HOG = {
@@ -50,8 +51,6 @@ export interface Hog {
 }
 
 const STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP, SEE = 30, SHARE_EVERY = 2;
-const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-const tidy = (n: number) => Math.round(n * 100) / 100;
 
 class Hogs {
   readonly all: Hog[] = [];
@@ -180,7 +179,7 @@ class Hogs {
       const near = this.all.filter(h => far(h, player) < SEE);
       if (!near.length && this.alone.has(player.id)) continue;
       if (near.length) this.alone.delete(player.id); else this.alone.add(player.id);
-      adventure.news('hogs', { at: now, hogs: near.map(h => [h.id, tidy(h.x), tidy(h.z), tidy(h.facing), HOG_STATES.indexOf(h.state), h.since, [...h.pets.keys()]]) }, player);
+      adventure.news('hogs', { at: now, hogs: near.map(h => [h.id, round(h.x), round(h.z), round(h.facing), HOG_STATES.indexOf(h.state), h.since, [...h.pets.keys()]]) }, player);
     }
   }
 }

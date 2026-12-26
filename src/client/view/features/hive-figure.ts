@@ -3,35 +3,12 @@ import * as THREE from 'three';
 import { CROWDED, HIVE } from '../../../rules/features/kinds/hive';
 import { softBrow, even, eye, MARK, onEgg, petal, piece, spot } from '../face';
 import type { SeenImp } from '../../fight';
-import { dark, inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { dark } from '../ink';
+import { ball, lathe, Model, O, tube, type P } from '../model';
+import { flashOf, litPart } from './lit';
 import { COLORS, INK } from '../palette';
-import { bare, join, part, put } from '../shapes';
-
-type P = readonly [number, number, number];
-const O: P = [0, 0, 0];
-const v = (p: P) => new THREE.Vector3(...p);
-const ball = (wide = 12, high = 9) => new THREE.SphereGeometry(1, wide, high);
-const lathe = (points: readonly P2[]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 28);
-type P2 = readonly [number, number];
-/** A limb or a run of honey along a curve, as thick as `thick` says from 0 at its start to 1 at its end. */
-export function tube(points: readonly P[], thick: (t: number) => number, rows = 10, sides = 7) {
-  const curve = new THREE.CatmullRomCurve3(points.map(v)), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
-  for (let row = 0; row <= rows; row++) {
-    const mid = curve.getPointAt(row / rows), r = thick(row / rows);
-    for (let i = row * (sides + 1); i < (row + 1) * (sides + 1); i++) at.setXYZ(i, mid.x + (at.getX(i) - mid.x) * r, mid.y + (at.getY(i) - mid.y) * r, mid.z + (at.getZ(i) - mid.z) * r);
-  }
-  return shape;
-}
-/** Collects the parts of one shape. `in` places everything added inside it. */
-export class Model {
-  readonly parts: THREE.BufferGeometry[] = [];
-  private place = new THREE.Matrix4();
-  add(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.parts.push(part(put(shape, at, turn, size).applyMatrix4(this.place), color)); return this; }
-  mark(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.add(shape, color, at, turn, size); bare(this.parts.at(-1)!); return this; }
-  blob(color: number, at: P, size: P | number) { return this.add(ball(), color, at, O, size); }
-  spot(color: number, at: P, size: P | number, turn: P = O) { return this.mark(ball(8, 6), color, at, turn, size); }
-  in(at: P, turn: P, fn: () => void) { const old = this.place; this.place = old.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn, 'YXZ')).setPosition(...at)); fn(); this.place = old; return this; }
-}
+import { bare, join, put } from '../shapes';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { golds, woods, pinks } = COLORS, TAU = Math.PI * 2, AMBER = 0xf5a51f;
 const STRAW = [0xe9ad3e, 0xd9952f, 0xf2be55] as const;
@@ -95,26 +72,23 @@ function shapes() {
 }
 let made: ReturnType<typeof shapes> | null = null;
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** How far the arm is turned: at rest, drawn back over the top, and after the throw. */
 const REST = 0, BACK = -2.05, OVER = 0.55;
 
 // Marked like people, so that nobody's see-through version shows on top of it.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 export class HiveFigure {
   readonly group = new THREE.Group();
   private readonly body = new THREE.Group();
   /** Drawn over it when it is hit. */
-  private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  private readonly flash = flashOf();
   private readonly faces; private readonly arm; private readonly dip; private readonly legs; private readonly bees;
   private stride = 0;
 
   constructor() {
     const s = made ??= shapes();
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => {
-      const whole = new THREE.Group();
-      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [this.flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+      const whole = litPart(shape, this.flash);
       to.add(whole);
       return whole;
     };

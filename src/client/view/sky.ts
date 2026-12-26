@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { lightAt, ROUND_MS, type Phase } from '../../rules/daytime';
 import type { Spot } from '../../rules/hollow';
 import { LIGHT } from './palette';
+import { mix as lerp } from '../../rules/numbers';
 
 type Three = readonly [number, number, number];
 /** How one time of day looks. By day everything here changes nothing. */
@@ -67,7 +68,6 @@ export const startTime = (from: number) => { kept = null; ahead = from - Date.no
 /** The moment that this browser shows. */
 export const moment = () => kept ?? Date.now() + ahead;
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 function blend(a: Light, b: Light, t: number): Light {
   if (t <= 0 || a === b) return a;
   const three = (p: Three, q: Three): Three => [lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t)];

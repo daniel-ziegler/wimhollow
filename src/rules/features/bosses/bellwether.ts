@@ -4,8 +4,9 @@ import type { Adventure } from '../../adventure';
 import { WALK_SPEED } from '../../config';
 import type { Player } from '../../world';
 import { addFoe, removeFoe, type Foe } from '../combat';
-import { Boss, BOSS, round, seconds, steps } from './boss';
-import { ahead, far, inLane, reachOf, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
+import { Boss, BOSS, seconds, steps } from './boss';
+import { ahead, inLane, reachOf, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
+import { far, round } from '../../numbers';
 
 export const RAM = {
   health: 1000, radius: 2.2, body: 1.5,

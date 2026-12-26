@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { RAM, type LambAct } from '../../../rules/features/bosses/bellwether';
-import { ahead, cross, far, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
+import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
 import type { ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
@@ -23,6 +23,7 @@ import type { FeatureView, Scene } from './scene';
 import { button, needle, SeamantisFigure } from './seamantis-figure';
 import { scrap, SilkFigure } from './seamantis-silk';
 import { ember } from './toad-figure';
+import { far } from '../../../rules/numbers';
 
 const { golds, stones } = COLORS;
 type Boss = Extract<BossNews, { t: 'boss' }>;
