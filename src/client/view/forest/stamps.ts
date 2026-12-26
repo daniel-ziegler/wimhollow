@@ -3,7 +3,7 @@
 // The last three are what grows around a plant's foot. There, green is where bare soil goes instead of grass.
 import { seeded } from '../../../rules/map';
 
-export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'platter', 'foot', 'widefoot', 'mound'] as const;
+export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'platter', 'rose', 'foot', 'widefoot', 'mound'] as const;
 export type Stamp = (typeof STAMPS)[number];
 export const ACROSS = 4, DOWN = 5; // stamps along the sheet's sides
 const CELL = 512, S = 512; // each is drawn on a 512 grid
@@ -241,6 +241,18 @@ export function drawStamps(): HTMLCanvasElement {
       vein(0.06, 0, 0.86, 0);
       for (let i = 1; i <= 6; i++) { const t = (i / 7) * 0.72 + 0.04; for (const side of [-1, 1]) vein(t, 0, t + 0.17, side * 0.33 * Math.sin(Math.PI * (t * 0.9 + 0.12))); }
       g.restore();
+    },
+    /** An open wild rose of five notched petals. What is drawn on top makes its middle. */
+    rose() {
+      grouped(8, 0.8, () => {
+        for (let i = 0; i < 5; i++) {
+          const turn = i * 1.2566 - 1.57 + (i % 2) * 0.09, light = Math.cos(turn) * -0.5 + Math.sin(turn) * -0.6 > 0 ? 1.1 : 0.9, wide = 1 - (i % 3) * 0.06;
+          g.save(); g.translate(256, 256); g.rotate(turn); g.scale(1, wide);
+          g.fillStyle = shades(g.createLinearGradient(20, 0, 226, 0), 1, [0, light * 0.8], [0.55, light], [1, light * 1.07]);
+          g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(70, -130, 190, -150, 226, -62); g.quadraticCurveTo(228, -14, 200, 0); g.quadraticCurveTo(228, 14, 226, 62); g.bezierCurveTo(190, 150, 70, 130, 0, 0); g.fill();
+          g.restore();
+        }
+      });
     },
     foot() { foot(24, 40); },
     widefoot() { foot(40, 25); },

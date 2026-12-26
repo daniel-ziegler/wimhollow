@@ -163,6 +163,7 @@ export class ForestView implements LandView {
 
   /** For ground that isn't flat. */
   get groundPaint(): THREE.Material { return this.paint.ground; }
+  get treePaint(): THREE.Material { return this.paint.trees; }
 
   /** The ground of a fence garden, in the paint of this land. */
   plot(plot: Plot) {

@@ -328,12 +328,12 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
 }
 
 function live(game: Things): Scene {
-  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ board: FENCINGS[i]!.garden.board, scene: plot(game, FENCINGS[i]!, FENCINGS[i - 1], shapes) }), plots = FENCINGS.map((_, i) => make(i)), others = [gates(game)];
+  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ board: FENCINGS[i]!.garden.board, scene: plot(game, FENCINGS[i]!, FENCINGS[i - 1], shapes) }), plots = FENCINGS.map((_, i) => make(i)), hedge = gates(game), others = [hedge];
   let land: ForestView | null = null;
   const all = () => [...plots.map(p => p.scene), ...others];
   group.add(...all().map(p => p.group));
   return {
-    group, welcome() { for (const p of all()) p.welcome?.(); },
+    group, leafy: hedge.leafy!, welcome() { for (const p of all()) p.welcome?.(); },
     onLand(now) { land = now; for (const p of plots) p.scene.onLand(now); },
     frame(now, elapsed) {
       // Only a page for trying other boards changes one.
