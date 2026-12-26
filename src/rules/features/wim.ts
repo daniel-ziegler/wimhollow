@@ -63,15 +63,15 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
 function nextWithGear(adventure: Adventure, player: Player): WimSays {
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
   if (hasWon(adventure, player)) {
-    if (bag.storm_pearl || bag.lightning_pendant) return says('You beat them all! Try the puzzles you haven’t solved. Each one teaches new recipes.');
+    if (bag.storm_pearl || bag.lightning_pendant) return says('You beat them all! Try the puzzles you haven’t solved. Each one teaches a new recipe.');
     if (bag.sky_bell) return says('Your Sky Bell wakes the Bellwether. It sleeps on the mountain, where your map shows it.');
     return says('You beat the Wartlock! Follow the new dirt path to the mountain, and solve the fence puzzle there for a Sky Bell.');
   }
-  if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches recipes.');
+  if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches a recipe.');
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');
   if (bag.golden_thimble && !bag.living_thread && !bag.life_pendant) return says('Your Golden Thimble wakes the Seamantis. She hangs in a clearing in the forest, where your map shows her.');
-  if (!row.every(g => g?.state.solved)) return says('Solve the next fence puzzle, further into the forest. It teaches more recipes.');
+  if (!row.every(g => g?.state.solved)) return says('Solve the next fence puzzle, further into the forest. It teaches another recipe.');
   if (!bag.waking_coal) return says('Follow the stone path to the Mushroom Hollow. Solve the first puzzle of stacked stones for a Waking Coal.');
   return says('Your Waking Coal wakes the Wartlock. Craft better gear first, then go to its shell in the Mushroom Hollow.');
 }
