@@ -86,7 +86,8 @@ export class FightSounds {
       case 'taunt': tone(t, 0.24, 190 * p, 330 * p, 0.35, 'triangle'); tone(t + 0.1, 0.28, 250 * p, 420 * p, 0.3, 'triangle'); break;
       case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
-      case 'wind': if (h.kind === 'oompaw') { hiss(t, 1.1, 350, 1500, 0.3, 0.9); tone(t, 1.1, 90, 150, 0.12, 'triangle'); break; }
+      case 'wind': if (h.kind === 'oompaw') { // A long breath in, a hum that climbs in the horn, and sparks that come faster and faster.
+        hiss(t, 1.45, 300, 2100, 0.36, 1.2); tone(t, 1.55, 70, 210, 0.16, 'triangle'); tone(t + 0.7, 0.85, 140, 420, 0.07, 'sawtooth'); [0.5, 0.8, 1.02, 1.18, 1.3, 1.39, 1.46, 1.52].forEach(d => tone(t + d, 0.03, 2300 * p, 900, 0.07, 'square')); break; }
         tone(t, kindOf(h).wind / 1200, 170 * VOICE[h.kind], 520 * VOICE[h.kind], 0.12, 'sawtooth'); break;
       case 'pounce': tone(t, 0.2, 700 * VOICE[h.kind], 260 * VOICE[h.kind], 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
       case 'tired': tone(t, 0.12, 120, 50, 0.45); hiss(t, 0.1, 700, 250, 0.25); break;
@@ -121,7 +122,7 @@ export class FightSounds {
       case 'peel': hiss(t, 0.22, 2600, 700, 0.55, 0.01); tone(t + 0.05, 0.16, 720 * p, 1350, 0.2, 'triangle'); tone(t + 0.22, 0.3, 1280 * p, 520, 0.2, 'triangle'); break;
       case 'flee': for (let i = 0; i < 6; i++) tone(t + i * 0.085, 0.045, (i % 2 ? 260 : 220) * p, 150, 0.12, 'triangle'); break;
       case 'dress': hiss(t + 0.1, 0.5, 900, 1900, 0.3, 0.15); [523, 659].forEach((f, i) => tone(t + 0.6 + i * 0.1, 0.12, f, f, 0.12, 'triangle')); break;
-      // The Oompaw: it breathes in, three warm notes from the horn, one big toot, and a long sad one when it is plugged.
+      // The Oompaw: it breathes in, one big toot, and a long sad one when it is plugged.
       case 'brace': hiss(t, 0.42, 500, 1700, 0.3, 0.3); break;
       case 'toot': for (const f of [110, 165, 220]) tone(t, 0.55, f, f * 0.94, 0.3, 'sawtooth'); hiss(t, 0.4, 700, 250, 0.6, 0.03); break;
       case 'plug': tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
@@ -137,10 +138,9 @@ export class FightSounds {
           case 'crack': hiss(t, 0.5, 1500, 260, 0.45, 0.02); [0, 0.09, 0.16, 0.27, 0.36].forEach(d => tone(t + d, 0.04, 240 * p, 90, 0.3, 'square')); break;
           case 'rise': tone(t, 0.16, 180 * p, 70, 0.55); hiss(t, 0.14, 1300, 420, 0.5, 0.004); break;
           case 'crumble': hiss(t, 0.35, 1100, 240, 0.45, 0.01); [0, 0.07, 0.15].forEach(d => tone(t + d, 0.05, 210 * p, 90, 0.3)); break;
-          case 'note': tone(t, 0.36, 233, 230, 0.26, 'sawtooth'); tone(t, 0.36, 349, 346, 0.14, 'sawtooth'); hiss(t, 0.12, 2600, 5200, 0.1); break;
-          case 'bounce': tone(t, 0.2, 494 * p, 480 * p, 0.22, 'triangle'); hiss(t, 0.05, 3000, 1500, 0.2, 0.002); break;
-          case 'bat': tone(t, 0.3, 740, 760, 0.3, 'triangle'); tone(t, 0.12, 1480, 1500, 0.14, 'triangle'); break;
-          case 'pop': tone(t, 0.12, 880 * p, 300, 0.22, 'triangle'); hiss(t, 0.16, 5200, 1800, 0.3, 0.003); break;
+          // A blare that drops, with a crack on top that tears the air, and a rumble that rolls away.
+          case 'blast': tone(t, 0.5, 330, 92, 0.42, 'sawtooth'); tone(t, 0.42, 497, 139, 0.24, 'sawtooth'); tone(t, 0.3, 120, 34, 0.9); hiss(t, 0.09, 6500, 1800, 0.8, 0.002); hiss(t + 0.07, 0.6, 1500, 130, 0.45, 0.02); [0.05, 0.1, 0.17].forEach(d => tone(t + d, 0.05, 1900 * p, 420, 0.12, 'square')); break;
+          case 'bounce': hiss(t, 0.07, 5200, 1400, 0.55, 0.002); tone(t, 0.26, 620 * p, 190, 0.26, 'sawtooth'); tone(t, 0.14, 150, 50, 0.5); break;
         }
         break;
       case 'boss': { const sound = BOSS_SOUNDS[h.sound]; sound?.({ t, p, tone, hiss }); break; }

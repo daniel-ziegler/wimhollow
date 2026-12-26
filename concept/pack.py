@@ -1,5 +1,6 @@
 # python3 pack.py FOLDER [GAME] : makes what bake.cjs drew ready for the page. With the game's folder it also puts the pictures and where people can walk there.
-# plant-N is the trees and flowers alone. depth-N and move-N have half the pixels: how near the ground and the plants are, exact to 4 hundredths of a tile, and in blue how far the wind moves a plant.
+# depth-N has half the pixels: how near the ground is, exact to 4 hundredths of a tile. flowers and trees are the plants side by side, which the game draws one by one, and flowers.json and trees.json where
+# they stand. The trees come in several pictures, from the back to the front, so that only those nearby are loaded.
 import sys, glob, numpy as np
 from PIL import Image, ImageFilter
 from concurrent.futures import ThreadPoolExecutor
@@ -9,25 +10,28 @@ def near(f):
 def save(name, q, b): Image.fromarray(np.dstack([q >> 8, q & 255, b]).astype(np.uint8)).save(f'{D}/{name}.webp', lossless=True, quality=60, method=4)
 def one(n):
     q = near(f'{D}/depth-{n}.png'); save(f'depth-{n}', q, q * 0)
-    b = Image.open(f'{D}/bent-{n}.png').convert('RGB'); cover, sway, _ = b.split()
-    # one pixel more on every side, for the line around them
-    p = Image.open(f'{D}/plants-{n}.png').convert('RGB'); p.putalpha(cover.filter(ImageFilter.MaxFilter(3))); p.save(f'{D}/plant-{n}.webp', quality=88, alpha_quality=90, method=4)
-    m = np.asarray(cover)[::2, ::2] > 40; q = np.where(m, near(f'{D}/front-{n}.png'), 0); s = np.where(m, np.asarray(sway)[::2, ::2], 0).astype(np.int32)
-    # spread both past the edges, as far as the wind can carry a leaf
-    for _ in range(25):
-        grown = lambda a: np.maximum.reduce([np.roll(np.roll(a, y, 0), x, 1) for x, y in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]); has = q > 0; q, s = np.where(has, q, grown(q)), np.where(has, s, grown(s))
-    # evenly from one leaf to the next, or edges would tear where a plant bends more than the one beside it
-    blur = lambda a: np.asarray(Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(7))).astype(np.float32); s = np.where(q > 0, np.clip(blur(s) * 255 / np.maximum(blur((q > 0) * 255), 1) + .5, 0, 255), 0).astype(np.int32)
-    save(f'move-{n}', q, s)
-with ThreadPoolExecutor(4) as p: list(p.map(one, [f.split('-')[-1][:-4] for f in glob.glob(D + '/bent-*.png')]))
+with ThreadPoolExecutor(4) as p: list(p.map(one, [f.split('-')[-1][:-4] for f in glob.glob(D + '/depth-*.png')]))
 
 if len(sys.argv) > 2:
     import json, re, shutil, itertools
     game = sys.argv[2]; to = f'{game}/src/client/view/mountain/pictures'; js = open(f'{game}/concept/picture.js').read(); grid = {k: float(re.search(rf'GRID = .*?{k}: (-?[\d.]+)', js).group(1)) for k in ('left', 'back', 'each', 'wide', 'deep')}
     for f in glob.glob(f'{to}/*.webp'): __import__('os').remove(f)
     __import__('os').makedirs(to, exist_ok=True)
-    for k in ('color', 'plant', 'depth', 'move'):
+    for k in ('color', 'depth'):
         for f in glob.glob(f'{D}/{k}-*.webp'): shutil.copy(f, to)
+    def cut(name): c = Image.open(f'{D}/{name}-color.png').convert('RGB'); c.putalpha(Image.open(f'{D}/{name}-cover.png').convert('L').filter(ImageFilter.MaxFilter(3))); return c
+    cut('flowers').save(f'{to}/flowers.webp', quality=90, alpha_quality=95, method=5, exact=True); shutil.copy(f'{D}/flowers.json', f'{to}/../flowers.json')
+    whole, trees, pages, PAGES, WIDE = cut('trees'), json.load(open(f'{D}/trees.json')), [], 5, 2048; many = -(-len(trees['plants']) // PAGES)
+    for n in range(PAGES):
+        x = y = row = 0; mine = sorted(trees['plants'][n * many:(n + 1) * many], key=lambda t: -t[6]); spots = []
+        for t in mine:
+            if x + t[5] > WIDE: x, y, row = 0, y + row, 0
+            spots.append((x, y)); x += t[5]; row = max(row, t[6])
+        page = Image.new('RGBA', (WIDE, y + row), (47, 102, 84, 0))
+        for t, at in zip(mine, spots): page.paste(whole.crop((t[3], t[4], t[3] + t[5], t[4] + t[6])), at)
+        page.save(f'{to}/trees-{n}.webp', quality=88, alpha_quality=92, method=5, exact=True)
+        pages.append({'wide': WIDE, 'high': y + row, 'plants': sorted(([*t[:3], *at, *t[5:9]] for t, at in zip(mine, spots)), key=lambda t: t[1])})
+    json.dump({'px': trees['px'], 'pages': pages}, open(f'{to}/../trees.json', 'w'))
     g = Image.open(f'{D}/ground.png').convert('RGB'); g.save(f'{to}/ground.webp', lossless=True, method=6)
     # Half as fine is enough for walking. Letters say how much room there is, in steps, and numbers how often in a row.
     r = np.asarray(g)[:int(grid['deep']), :, 2].astype(float) / 200; r = r.reshape(r.shape[0] // 2, 2, r.shape[1] // 2, 2).mean((1, 3)); step = .06; q = np.clip(np.floor(r / step + .3), 0, 15).astype(int).ravel()

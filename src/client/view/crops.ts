@@ -1,0 +1,123 @@
+// The farm's crops, in the softer look: each fruit, each seed, and every plant from the seed to ripe. Dewberries and cloudberries hang on bushes that stay,
+// bellsquash lies among its vines, and moonmorels stand by themselves. What shines at night is in `glow`.
+import * as THREE from 'three';
+import type { CropId } from '../../rules/crops';
+import { GEM_STAGES, type Shape } from './features/plants';
+import { join, put } from './shapes';
+import { petal, soft, surface, times, TONES, toward, tube, turned, veined, type Corner, type Three, type Tones } from './soft';
+
+const O: Three = [0, 0, 0], TAU = Math.PI * 2, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const color = (c: number) => new THREE.Color(c);
+const ball = (wide = 10, high = 8) => new THREE.SphereGeometry(1, wide, high);
+const round = (shape: THREE.BufferGeometry, tones: Tones, at: Three = O, turn: Three = O, size: Three | number = 1, paint?: (c: Corner) => void) => soft(put(shape, at, turn, size), tones, paint);
+const stalk = (points: readonly Three[], thick: number, tones: Tones = TONES.leaf, rows = 6) => round(tube(points, t => thick * (1 - 0.35 * t), rows, 6), tones);
+const EARTH: Tones = [0x4a2f38, 0x8a5a48, 0xa8745a];
+
+// ---- fruit ----
+const PLUM: Tones = [0x3c2d7a, 0x6d5cc0, 0xa99bea], AMBER: Tones = [0xc9682a, 0xf8a63e, 0xffdc8a], UNRIPE: Tones = [0xa8485e, 0xe88a8c, 0xf8bfb0], GREENISH: Tones = [0x6f8a3c, 0xb6c962, 0xe2e79a];
+/** A berry made of many small balls, hanging or standing around `at`. */
+const cluster = (size: number, tones: Tones, many: number, at: Three = O, fine = 8, tall = 1.12): THREE.BufferGeometry[] => Array.from({ length: many }, (_, i) => {
+  const y = 1 - (i + 0.5) / many * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996, each = size * 1.95 / Math.sqrt(many);
+  return round(ball(fine, fine - 2), tones, [at[0] + Math.sin(a) * r * size * 0.74, at[1] + y * size * 0.74 * tall, at[2] + Math.cos(a) * r * size * 0.74], O, each, c => times(c, 0.9 + 0.2 * ((i * 7) % 5) / 4));
+});
+/** The small green leaves on top of a berry. */
+const crown = (size: number, at: Three, tones: Tones = TONES.leaf) => Array.from({ length: 5 }, (_, i) => round(petal({ long: size * 1.05, wide: size * 0.5, thick: size * 0.08, bend: -0.5, rows: 4 }).rotateX(1.25), tones, at, [0, i / 5 * TAU + 0.3, 0], 1, veined));
+const dew = (size: number, at: Three) => round(turned([[0, -0.9], [0.55, -0.62], [0.72, -0.15], [0.42, 0.45], [0.1, 0.95], [0, 1.15]], 8, 10), [0x7cc8e6, 0xc4f0fa, 0xffffff], at, O, size);
+const dewberry = (size: number, at: Three = O, many = 22, fine = 8): Shape => ({ solid: join([...cluster(size, PLUM, many, at, fine), ...crown(size, [at[0], at[1] + size * 0.95, at[2]])]), glow: dew(size * 0.34, [at[0], at[1] - size * 1.35, at[2]]) });
+
+const GOURD: Tones = [0xb85a34, 0xf2964a, 0xffc987];
+/** A squash like a bell: narrow at the stalk, and with a wavy rim. It stands on the rim. */
+function bell(size: number, at: Three = O, turn: Three = O, tones: Tones = GOURD, fine = true): THREE.BufferGeometry {
+  const ribs = 8, sides = fine ? 40 : 24, body = turned([[0, 0.05], [0.4, 0.02], [0.58, 0], [0.62, 0.07], [0.5, 0.22], [0.42, 0.45], [0.38, 0.66], [0.25, 0.85], [0.08, 0.92], [0, 0.93]], fine ? 22 : 13, sides), p = body.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = 1 + 0.055 * Math.cos(Math.atan2(z, x) * ribs); p.setX(i, x * k); p.setZ(i, z * k); }
+  body.computeVertexNormals();
+  const cream = color(0xffe9bf);
+  return put(join([
+    soft(body, tones, c => { const rib = Math.cos(Math.atan2(c.p.z, c.p.x) * ribs); times(c, 0.93 + 0.08 * rib, 0.9 + 0.1 * rib, 0.9 + 0.1 * rib); toward(c, cream, 0.75 * Math.max(0, 1 - Math.abs(c.p.y - 0.09) / 0.07)); }),
+    round(tube([[0, 0.88, 0], [0.01, 1.02, 0], [0.07, 1.13, 0.02], [0.16, 1.15, 0.03]], t => 0.07 - 0.025 * t, 6, 7), TONES.leaf),
+    ...[0, 1, 2, 3, 4].map(i => round(petal({ long: 0.3, wide: 0.17, thick: 0.02, bend: -0.7, rows: 4 }).rotateX(1.35), TONES.leaf, [0, 0.93, 0], [0, i / 5 * TAU, 0], 1, veined)),
+  ]), at, turn, size);
+}
+const MOON: Tones = [0x6d74b8, 0xb9c4ee, 0xf0f4ff], PIT: Tones = [0x3d3f86, 0x6f78c4, 0x8f9ae0], FOOT: Tones = [0xa39bbb, 0xebe0d6, 0xfff8e8];
+/** A mushroom with a tall cap full of hollows. Its foot is at `at`. */
+function morel(size: number, at: Three = O, turn: Three = O, fine = true): Shape {
+  const holes = Array.from({ length: 26 }, (_, i) => { const y = 0.93 - i / 25 * 1.72, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996; return V(Math.sin(a) * r * 0.32, 0.72 + y * 0.42, Math.cos(a) * r * 0.32); });
+  const deep = (p: THREE.Vector3) => { let d = 9; for (const h of holes) d = Math.min(d, p.distanceTo(h)); return d; };
+  const field = (p: THREE.Vector3) => { const k = Math.hypot(p.x / 0.33, (p.y - 0.72) / 0.44, p.z / 0.33); return Math.max((k - 1) * 0.33, 0.082 - deep(p)); };
+  const inside = color(PIT[1]), cap = soft(surface(field, [-0.38, 0.24, -0.38], [0.38, 1.2, 0.38], fine ? 0.032 : 0.055), MOON, c => toward(c, inside, 0.9 * Math.max(0, Math.min(1, (0.105 - deep(c.p)) / 0.035))));
+  return {
+    solid: put(join([round(turned([[0, 0], [0.18, 0], [0.19, 0.04], [0.13, 0.15], [0.115, 0.32], [0.14, 0.42], [0, 0.44]], 9, 14), FOOT), round(ball(14, 9), PIT, [0, 0.72, 0], O, [0.27, 0.38, 0.27])]), at, turn, size),
+    glow: put(cap, at, turn, size),
+  };
+}
+/** Puffy and amber, on a ruff of pale leaves. */
+const cloudberry = (size: number, at: Three = O, many = 13, fine = 10): Shape => ({
+  glow: join(cluster(size, AMBER, many, at, fine, 0.92)),
+  solid: join(Array.from({ length: 6 }, (_, i) => round(petal({ long: size * 1.35, wide: size * 0.8, thick: size * 0.1, bend: 0.6, rows: 5 }).rotateX(1.15), [0xb0584e, 0xe8937c, 0xffc9a8], [at[0], at[1] - size * 0.75, at[2]], [0, i / 6 * TAU, 0], 1, veined))),
+});
+
+// ---- seeds ----
+/** Three seeds of a kind, two lying and one in front. */
+const three = (one: () => THREE.BufferGeometry) => join([put(one(), [-0.13, 0.12, -0.05], [0.1, 0, 0.5], 0.9), put(one(), [0.14, 0.13, -0.06], [0.1, 0, -0.55], 0.95), put(one(), [0.01, 0.13, 0.12], [0.15, 0, -0.08], 1.05)]);
+const drop = (tones: Tones, wide: number, tall: number, paint?: (c: Corner) => void) => () => round(turned([[0, -0.5], [0.26, -0.42], [0.4, -0.12], [0.3, 0.2], [0.1, 0.44], [0, 0.5]], 12, 16), tones, O, O, [wide, tall, wide * 0.75], paint);
+const stripes = (dark: number, many: number) => (c: Corner) => { if (Math.cos(Math.atan2(c.p.z, c.p.x) * many) > 0.55) toward(c, color(dark), 0.6); };
+const SEEDS: Record<Exclude<CropId, 'gem'>, () => THREE.BufferGeometry> = {
+  dewberry: drop([0x3c2d7a, 0x7c6ccb, 0xb9aef0], 0.27, 0.29, stripes(0x3c2d7a, 5)),
+  bellsquash: drop([0xc9a068, 0xf8e3b4, 0xfffaea], 0.36, 0.38, c => { if (Math.abs(c.p.x) > 0.105) times(c, 0.86, 0.72, 0.55); }),
+  moonmorel: () => join([round(ball(16, 12), MOON, O, O, 0.115), ...Array.from({ length: 14 }, (_, i) => { const y = 1 - (i + 0.5) / 7, r = Math.sqrt(1 - y * y), a = i * 2.39996; return round(ball(7, 5), PIT, [Math.sin(a) * r * 0.105, y * 0.105, Math.cos(a) * r * 0.105], O, 0.03); })]),
+  cloudberry: drop([0xb8622c, 0xf3a548, 0xffdf9c], 0.29, 0.27, stripes(0xb8622c, 4)),
+};
+const seeds = (crop: keyof typeof SEEDS) => (): Shape => ({ solid: three(SEEDS[crop]) });
+
+// ---- plants ----
+const mound = (wide: number) => round(ball(16, 8), EARTH, O, O, [wide, wide * 0.3, wide]);
+const sown = (crop: keyof typeof SEEDS) => (): Shape => ({ solid: join([mound(0.24), put(SEEDS[crop](), [0.02, 0.1, 0.03], [0.2, 0, -0.35], 0.85)]) });
+/** Leaves in a ring, leaning out by `lean` from upright. */
+const ring = (count: number, long: number, wide: number, y: number, turn: number, lean: number, tones: readonly Tones[], shape: { lobes?: number; tip?: number; bend?: number } = {}) =>
+  Array.from({ length: count }, (_, i) => round(petal({ long: long * (i % 2 ? 0.88 : 1), wide, thick: 0.022, bend: 0.35, cup: 0.1, rows: 7, sides: 8, ...shape }).rotateX(lean), tones[i % tones.length]!, [0, y, 0], [0, turn + i / count * TAU, 0], 1, veined));
+const LIGHT = TONES.leaf, DARK: Tones = [0x1f4f4a, 0x3f8a5c, 0x7cb867], SILVER: Tones = [0x3f7380, 0x84b9a8, 0xc3e2c8];
+const sprout = (tones: Tones, wide = 0.16) => (): Shape => ({ solid: join([mound(0.22), stalk([[0, 0.02, 0], [0.02, 0.14, 0], [0, 0.26, 0]], 0.022, tones), ...ring(2, 0.24, wide, 0.24, 1.1, 0.95, [tones]), ...ring(2, 0.13, wide * 0.6, 0.26, 2.6, 0.45, [tones])]) });
+
+type Spots = readonly (readonly [x: number, y: number, z: number])[];
+const HANG: Spots = [[0.3, 0.36, 0.2], [-0.29, 0.38, 0.23], [0.02, 0.48, 0.34], [0.36, 0.52, -0.1], [-0.36, 0.54, -0.06], [0.12, 0.7, 0.12], [-0.17, 0.66, 0.14]];
+/** A round bush of toothed leaves with something hanging at each of the spots. */
+const bush = (tones: readonly Tones[], tall: number) => [mound(0.26), stalk([[0, 0, 0], [0.03, 0.2, 0], [0, 0.5 * tall, 0]], 0.04, TONES.bark), ...ring(8, 0.44, 0.25, 0.1, 0.2, 1.05, tones, { lobes: 2.4 }), ...ring(7, 0.4, 0.24, 0.3 * tall, 0.6, 0.85, tones, { lobes: 2.4 }), ...ring(6, 0.33, 0.21, 0.5 * tall, 0.1, 0.5, tones, { lobes: 2.4 })];
+const blossom = (at: Three, size: number, tones: Tones, turn = 0) => [...Array.from({ length: 5 }, (_, i) => round(petal({ long: size, wide: size * 0.85, thick: 0.012, bend: -0.2, tip: 0.9, rows: 4 }), tones, at, [0.45, 0.2, (i + turn) / 5 * TAU])), round(ball(8, 6), TONES.gold, [at[0], at[1], at[2] + 0.02], O, size * 0.3)];
+const WHITE: Tones = [0xc9b9d8, 0xfff4f4, 0xffffff];
+const both = (solid: THREE.BufferGeometry[], fruit: readonly Shape[]): Shape => { const glow = fruit.flatMap(f => f.glow ?? []); return { solid: join([...solid, ...fruit.map(f => f.solid)]), ...(glow.length && { glow: join(glow) }) }; };
+
+const dewberryBush = (): Shape => both(bush([DARK, LIGHT], 1), HANG.map(at => dewberry(0.105, at, 14, 6)));
+const dewberryFlowers = (): Shape => ({ solid: join([...bush([DARK, LIGHT], 0.9), ...HANG.slice(2).flatMap(([x, y, z], i) => blossom([x, y * 0.92, z], 0.085, WHITE, i * 0.3)), ...HANG.slice(0, 2).flatMap(at => cluster(0.06, UNRIPE, 9, at, 6))]) });
+
+const vine = (): THREE.BufferGeometry[] => [mound(0.26), stalk([[0, 0.04, 0], [0.16, 0.16, 0.05], [0.32, 0.1, 0.14], [0.41, 0.05, 0.02]], 0.03, LIGHT, 9), stalk([[0, 0.04, 0], [-0.14, 0.17, 0.1], [-0.31, 0.09, 0.16], [-0.38, 0.05, 0.3]], 0.03, LIGHT, 9),
+  ...ring(6, 0.44, 0.38, 0.12, 0.35, 0.95, [LIGHT, DARK], { lobes: 2.2, tip: 1 }), ...ring(4, 0.34, 0.32, 0.22, 0.9, 0.55, [LIGHT, DARK], { lobes: 2.2, tip: 1 })];
+const squashRipe = (): Shape => ({ solid: join([...vine(), bell(0.47, [0.19, 0.06, 0.24], [0.05, 0.4, -0.16], GOURD, false), bell(0.36, [-0.25, 0.05, 0.25], [0.1, 0, 0.2], GOURD, false), bell(0.36, [0.03, 0.34, -0.09], [0, 1, 0.12], GOURD, false)]) });
+const squashFlowers = (): Shape => ({ solid: join([...vine(), bell(0.2, [0.22, 0.05, 0.25], [0.05, 0.4, -0.16], GREENISH, false), ...blossom([-0.24, 0.27, 0.26], 0.14, TONES.gold, 0.2), ...blossom([0.08, 0.5, 0.06], 0.13, TONES.gold, 0.7)]) });
+
+/** Moss, with mushrooms standing in it. */
+const moss = () => [mound(0.27), ...([[0.17, 0.12, 0.13], [-0.18, 0.08, 0.14], [0, -0.17, 0.13], [-0.05, 0.22, 0.11], [0.26, -0.08, 0.1], [-0.27, -0.1, 0.1]] as const).map(([x, z, r]) => round(ball(10, 7), [0x3f6f8c, 0x86c2c4, 0xcdeee0], [x, 0.03, z], O, [r, r * 0.62, r]))];
+const morels = (scale: number): Shape => both(moss(), [morel(0.68 * scale, [0.03, 0.04, -0.04], [0, 0, -0.05], false), morel(0.47 * scale, [-0.24, 0.03, 0.14], [0.08, 0, 0.18], false), morel(0.4 * scale, [0.25, 0.03, 0.17], [0.1, 0, -0.2], false)]);
+const sproutingMorels = (): Shape => { const small = (x: number, z: number, r: number) => round(ball(10, 8), MOON, [x, 0.11 + r * 0.6, z], O, [r * 0.8, r * 1.2, r * 0.8]); return { solid: join(moss()), glow: join([small(0.03, 0, 0.09), small(-0.17, 0.13, 0.065), small(0.18, 0.13, 0.06)]) }; };
+
+const LOW: Spots = [[0.27, 0.4, 0.2], [-0.27, 0.44, 0.17], [0.02, 0.6, 0.06], [0.3, 0.5, -0.16], [-0.18, 0.55, -0.2]];
+const stems = (tall: number) => LOW.map(([x, y, z]) => stalk([[x * 0.2, 0.05, z * 0.2], [x * 0.55, y * 0.6 * tall, z * 0.55], [x, y * tall, z]], 0.02, [0x7a3f4c, 0xc07a68, 0xe8a98c]));
+const cloudLeaves = () => [mound(0.26), ...ring(8, 0.42, 0.36, 0.08, 0.1, 1.15, [SILVER, LIGHT], { lobes: 2.6, tip: 0.9 }), ...ring(5, 0.31, 0.3, 0.16, 0.5, 0.75, [SILVER, LIGHT], { lobes: 2.6, tip: 0.9 })];
+const cloudRipe = (): Shape => both([...cloudLeaves(), ...stems(1)], LOW.map(([x, y, z]) => cloudberry(0.115, [x, y + 0.08, z], 11, 7)));
+const cloudFlowers = (): Shape => ({ solid: join([...cloudLeaves(), ...stems(0.85), ...LOW.flatMap(([x, y, z], i) => blossom([x, y * 0.85 + 0.03, z], 0.09, WHITE, i * 0.3))]) });
+
+/** Every crop from the seed to ripe. */
+export const CROP_STAGES: Record<CropId, readonly (() => Shape)[]> = {
+  gem: GEM_STAGES,
+  dewberry: [sown('dewberry'), sprout(LIGHT), dewberryFlowers, dewberryBush],
+  bellsquash: [sown('bellsquash'), sprout(LIGHT, 0.21), squashFlowers, squashRipe],
+  moonmorel: [sown('moonmorel'), sproutingMorels, () => morels(0.62), () => morels(1)],
+  cloudberry: [sown('cloudberry'), sprout(SILVER, 0.2), cloudFlowers, cloudRipe],
+};
+/** The items, standing on the ground. */
+export const CROP_ITEMS = {
+  dewberry: () => { const a = dewberry(0.17, [0, 0.25, 0]); return { ...a, solid: join([a.solid, round(petal({ long: 0.26, wide: 0.17, thick: 0.016, bend: -0.3, lobes: 2.4, rows: 9, sides: 8 }), LIGHT, [0.02, 0.42, 0], [0.3, 0, -1.1], 1, veined)]) }; },
+  bellsquash: () => ({ solid: bell(0.46, [0, 0, 0], [0.05, 0.2, 0.06]) }),
+  moonmorel: () => morel(0.47),
+  cloudberry: () => cloudberry(0.18, [0, 0.24, 0], 14, 12),
+  dewberry_seed: seeds('dewberry'), bellsquash_seed: seeds('bellsquash'), moonmorel_seed: seeds('moonmorel'), cloudberry_seed: seeds('cloudberry'),
+} satisfies Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }>;

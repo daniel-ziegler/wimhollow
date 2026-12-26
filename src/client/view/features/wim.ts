@@ -16,22 +16,22 @@ export const WIM = { high: 0.95, bob: 0.06, size: 1.7 } as const;
 /** Seconds until everything about it is back where it was. */
 const ROUND = 6, TURN = 2 * Math.PI / ROUND;
 /** The most pieces that can be loose at once. */
-const PIECES = 14;
+export const PIECES = 14;
 
 const { sin } = Math;
-const rgb = (hex: number) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return { value: new THREE.Vector3(r, g, b) }; };
+export const rgb = (hex: number) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return { value: new THREE.Vector3(r, g, b) }; };
 const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 /** Always the same number from 0 to 1 for a piece. */
 const own = (i: number, k: number) => { const s = sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /** Its colors are ready for the screen and already multiplied by how solid they are. */
-const PAINT = { glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
-const FACING = { uR: { value: RIGHT }, uU: { value: UP }, uV: { value: LOOK_FROM } };
+export const PAINT = { glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
+export const FACING = { uR: { value: RIGHT }, uU: { value: UP }, uV: { value: LOOK_FROM } };
 /** Turns a card to the camera. uShape stretches it across and up. near: how far it moves toward it, so that the ground doesn't cut through. */
-const card = (near: string) => /* glsl */`uniform vec3 uR, uU, uV; uniform vec2 uShape; out vec2 vAt; void main() { vAt = position.xy; float s = length(modelMatrix[0].xyz);
+export const card = (near: string) => /* glsl */`uniform vec3 uR, uU, uV; uniform vec2 uShape; out vec2 vAt; void main() { vAt = position.xy; float s = length(modelMatrix[0].xyz);
   gl_Position = projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz + (uR*vAt.x*uShape.x + uU*vAt.y*uShape.y + uV*${near})*s, 1.); }`;
 
-const STUFF = /* glsl */`in vec2 vAt; uniform float uT, uBend, uBeat, uDark, uLine; uniform vec3 uA, uB; uniform vec4 uPos[${PIECES}], uForm[${PIECES}]; uniform int uPieces; out vec4 o;
+export const STUFF = /* glsl */`in vec2 vAt; uniform float uT, uBend, uBeat, uDark, uLine; uniform vec3 uA, uB; uniform vec4 uPos[${PIECES}], uForm[${PIECES}]; uniform int uPieces; out vec4 o;
 float slope(vec2 i, vec2 f, float rows, float s) { i.y = mod(i.y, rows); float a = fract(sin(dot(i + s, vec2(127.1, 311.7)))*43758.5453)*6.2832; return dot(vec2(cos(a), sin(a)), f); }
 // Noise that climbs, and is back where it was after a round.
 float climb(vec2 p, float rows, float s) { p.y -= uT*rows; vec2 i = floor(p), f = p - i, k = f*f*f*(f*(f*6. - 15.) + 10.);
@@ -84,7 +84,7 @@ void main() { vec2 p = vAt - vec2(0., .022); float e = p.x < 0. ? -1. : 1., u = 
 const WISPS = /* glsl */`${STUFF}
 void main() { float gone = 0., away = .5, d = loose(1., gone, away); show(d, away, climb(vAt*vec2(13., 3.), 5., 51.), gone); }`;
 /** One smooth light, with no rings: as wide as its card, or lying on the ground. */
-const LIGHT = /* glsl */`in vec2 vAt; uniform vec3 uC; uniform float uK, uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard; float a = pow(1. - d, 1.7)*uK; o = vec4(mix(uC, vec3(1.), .5 - .3*uDark)*a, a*mix(1., .55, uDark)); }`;
+export const LIGHT = /* glsl */`in vec2 vAt; uniform vec3 uC; uniform float uK, uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard; float a = pow(1. - d, 1.7)*uK; o = vec4(mix(uC, vec3(1.), .5 - .3*uDark)*a, a*mix(1., .55, uDark)); }`;
 const POOL = /* glsl */`in vec2 vAt; uniform vec3 uC; uniform float uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard; float a = .17*pow(1. - d*d, 2.)*(1. - .6*uDark); o = vec4(mix(uC, vec3(1.), .55)*a, a*.75); }`;
 
 /** How big each piece is, one after the other: big ones, small ones and some in between, never two alike in a row. */

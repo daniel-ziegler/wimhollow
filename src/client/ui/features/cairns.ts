@@ -1,13 +1,14 @@
 // The hand that moves the cairn puzzle's stones. Come close and the view moves in. Then drag, or tap a stone and tap a slab. There is no text.
 import { beside, CAIRNS, cairnsIn, COME, fromMiddle, GO, slabAcross } from '../../../rules/features/cairns';
 import { liftable } from '../../../rules/features/cairn-stones';
-import { CAIRN_PLACE_IDS } from '../../../rules/features/puzzle-places';
+import { CAIRN_PLACE_IDS, puzzleOfStep } from '../../../rules/features/puzzle-places';
 import { goTo, stacking, STACKINGS, type Lifted } from '../../stacking';
 import { heights, touched } from '../../view/features/cairns';
 import './cairns.css';
 import type { StartScreen } from './screen';
 
 const DRAG = 7; // points of the screen before a press becomes a drag
+const CARD_WAIT_MS = 1200, CARD_MS = 4000; // when a recipe's card may come between two puzzles at the same stones: once the win was seen, and how long it may take
 const LINGER_MS = 3400; // how long the view stays once it's solved: until the stones have hopped. Then the recipe's card comes
 const UP = 0.8391; // a point this much higher looks like one tile farther up the ground
 const ICONS = { undo: 'M12 7 5 14l7 7M5 14h13a7 7 0 0 1 0 13h-4', again: 'M26 16a10 10 0 1 1-3.5-7.6M24 3v6h-6' };
@@ -17,7 +18,7 @@ export const cairns: StartScreen = app => {
   const sync = () => { for (const place of CAIRN_PLACE_IDS) STACKINGS[place].sync(thingAt(place)?.state); };
   const canvas = document.getElementById('view') as HTMLCanvasElement, bar = document.createElement('div');
   let finger: { id: number; x: number; y: number; got: Lifted | null; was: Lifted | null; moved: boolean; from: { across: number; up: number } } | null = null;
-  let leaveAt = 0, wasSolved = true;
+  let leaveAt = 0, wasSolved = true, lastStep = Infinity, cardFrom = Infinity;
   const slabs = () => stacking.board.spots.length;
 
   /** Where on the piles a finger is: tiles across, and tiles up from the slabs. */
@@ -101,7 +102,7 @@ export const cairns: StartScreen = app => {
   window.addEventListener('blur', () => { if (finger) { finger = null; stacking.lift(null); } });
 
   return {
-    welcome() { finger = null; for (const place of CAIRN_PLACE_IDS) STACKINGS[place].forget(); sync(); wasSolved = stacking.solved; leaveAt = 0; },
+    welcome() { finger = null; for (const place of CAIRN_PLACE_IDS) STACKINGS[place].forget(); sync(); wasSolved = stacking.solved; leaveAt = 0; lastStep = Infinity; cardFrom = Infinity; },
     changed() { sync(); },
     key(code) {
       if (!stacking.ready) return false;
@@ -118,11 +119,17 @@ export const cairns: StartScreen = app => {
       // Another one takes over only once the view has left this one.
       if (!stacking.near && !finger) {
         const next = CAIRN_PLACE_IDS.find(place => farTo(thingAt(place)) < COME);
-        if (next && next !== stacking.place) { goTo(next); wasSolved = stacking.solved; leaveAt = 0; }
+        if (next && next !== stacking.place) { goTo(next); wasSolved = stacking.solved; leaveAt = 0; lastStep = Infinity; }
       }
       const cairns = thing(), far = farTo(cairns);
       if (stacking.solved && !wasSolved) { leaveAt = now + LINGER_MS; if (stacking.near) app.restMouse(); }
       wasSolved = stacking.solved;
+      // Where each step teaches something, its recipe's card comes before the next stones, and not only once people leave.
+      if (cairns && Number(cairns.state.step) !== lastStep) {
+        if (Number(cairns.state.step) > lastStep && stacking.near && app.game.gear && puzzleOfStep(stacking.place, lastStep)) cardFrom = now + CARD_WAIT_MS;
+        lastStep = Number(cairns.state.step);
+      }
+      document.body.classList.toggle('between-stones', now > cardFrom && now < cardFrom + CARD_MS);
       const was = stacking.near;
       stacking.near = app.game.me !== undefined && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);
       for (const place of CAIRN_PLACE_IDS) STACKINGS[place].frame(now);

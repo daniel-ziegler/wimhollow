@@ -15,7 +15,7 @@ import { ObjectsView } from './objects';
 import { Outline } from './outline';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
-import { FADE, LAMPLIGHT, lightLamps, shine, showMoons, type Lamp } from './sky';
+import { FADE, LAMPLIGHT, lightLamps, moment, shine, showMoons, type Lamp } from './sky';
 import { ThingsView } from './things';
 
 const DISTANCE = 60, SHADOW_REACH = 17;
@@ -158,6 +158,8 @@ export class View {
 
   /** Animals and enemies, for the plants to give way to. */
   walkers: readonly Walker[] = [];
+  /** Lights of things that move, for the dark. */
+  lamps: readonly Lamp[] = [];
 
   /** Moves the picture a little for a moment, in tiles, such as when a hit lands. */
   readonly nudge = { x: 0, z: 0 };
@@ -216,10 +218,10 @@ export class View {
   private light(people: readonly { x: number; z: number }[], elapsedMs: number) {
     const { forest, focus: { x, z } } = this, hollow = this.map?.wild?.hollow?.(x, z) ?? 0;
     this.inHollow = this.inHollow === null ? hollow : hollow + (this.inHollow - hollow) * Math.exp(-elapsedMs / 1500);
-    shine(forest ? Date.now() : null, this.inHollow);
+    shine(forest ? moment() : null, this.inHollow);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
-    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
+    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
     lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }

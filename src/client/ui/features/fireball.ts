@@ -36,6 +36,8 @@ export const fireball: StartScreen = app => {
     frame(now) {
       go(now);
       const charge = mine.charge(now), is = charge >= 1;
+      // With gear, the slot shows it, see abilities.ts.
+      if (gear) return;
       if (!is || !ready) button.style.setProperty('--full', String(charge));
       if (is === ready) return;
       ready = is;

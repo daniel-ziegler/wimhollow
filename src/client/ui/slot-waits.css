@@ -1,0 +1,31 @@
+/* The abilities in the slots left of the bar, in worlds with gear. --p is the bar's own unit, and .with-abilities is on #hud there. */
+/* Four slots of nearly the bar's size: the row is wider on the left than elsewhere, and still has to fit. */
+@media (min-width: 661px) { #hud.with-abilities { --bar: min(clamp(.34px, min(100vw / 1920, 100dvh / 1080) * .62, .8px), (100vw - 14px) / 2470); } }
+@media (max-width: 660px) { .with-abilities #worn { --p: min(.34px, (100vw - 160px) / 560); } }
+#hud.with-abilities #worn .slot { width: calc(120 * var(--p)); height: calc(120 * var(--p)); }
+.with-abilities #worn .slot > :is(img, .no-picture) { left: calc(13 * var(--p)); top: calc(18 * var(--p)); width: calc(90 * var(--p)) !important; height: calc(90 * var(--p)) !important; }
+
+/* Its keys stay with it, and don't lie on top of the workbench. */
+.with-abilities #worn { z-index: 1; }
+
+/* A shade that uncovers the picture like the hand of a clock. */
+#worn .wait { --full: inherit; position: absolute; z-index: 1; inset: 0; border-radius: inherit; pointer-events: none; }
+#worn .slot.waiting .wait { background: conic-gradient(transparent calc(var(--full) * 1turn), rgb(29 24 48 / .62) 0); }
+#worn .left { position: absolute; z-index: 2; inset: calc(8 * var(--p)) 0 0; display: grid; place-items: center; color: #fff8e4; font: 600 max(56 * var(--p), 1.15rem)/1 Fredoka, sans-serif; font-variant-numeric: tabular-nums; -webkit-text-stroke: .28rem #1d1830; paint-order: stroke fill; pointer-events: none; }
+#worn kbd { position: absolute; z-index: 3; left: 50%; top: calc(-20 * var(--p)); translate: -50% 0; box-sizing: border-box; height: max(38 * var(--p), 1.05rem); padding: 0 .3rem; display: grid; place-items: center; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--paper); color: var(--ink); font: 600 max(22 * var(--p), .62rem)/1 Fredoka, sans-serif; pointer-events: none; }
+#worn kbd svg { display: block; height: max(26 * var(--p), .72rem); }
+.by-touch #worn kbd { display: none; }
+/* A raised shield. The red dot says that raising it will taunt. */
+#hud #worn .slot.up { background: #f0a63c; box-shadow: inset 0 0 0 max(6 * var(--p), 3px) #ffe28a; }
+#worn .slot.taunts::before { content: ''; position: absolute; z-index: 2; right: calc(8 * var(--p)); bottom: calc(8 * var(--p)); width: max(24 * var(--p), 9px); height: max(24 * var(--p), 9px); box-sizing: border-box; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 50%; background: #f0634a; }
+/* One dot for each dash, for boots with more than one. */
+#worn .charges { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(7 * var(--p)); display: flex; justify-content: center; gap: 2px; pointer-events: none; }
+#worn .charges i { box-sizing: border-box; width: max(24 * var(--p), 9px); height: max(24 * var(--p), 9px); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 50%; background: var(--t0); }
+#worn .charges i.has { background: var(--gold2); }
+
+/* The round buttons are only for fingers. What waits shows in the slots alone. */
+#hud.with-abilities:not(.by-touch) :is(#punch, #dash, #fireball, .ability) { display: none; }
+.with-abilities :is(#dash, #fireball, .ability) kbd { display: none; }
+body.at-garden .ability { visibility: hidden; }
+/* The fist of an empty main hand is as good as an item. */
+.with-abilities #worn .slot:not(.bare) > svg { left: 20%; top: 25%; width: 60%; color: var(--paper); }

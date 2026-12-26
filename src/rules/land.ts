@@ -206,6 +206,19 @@ export class Land {
     return false;
   }
 
+  /** The nearest point of a built wall or shut door that stops something this wide here. */
+  wallAt(x: number, z: number, radius: number): { x: number; z: number } | undefined {
+    const cx = Math.floor(x), cz = Math.floor(z);
+    let found: { x: number; z: number } | undefined, least = Infinity;
+    for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) for (const thing of this.thingsOn(tx, tz)) {
+      const wide = solidRadius(thing);
+      if (wide <= 0 || thingInfo(thing.kind).grid !== 'edge') continue;
+      const at = nearestOn(thing, { x, z }), far = Math.hypot(at.x - x, at.z - z);
+      if (far < wide + radius && far < least) { found = at; least = far; }
+    }
+    return found;
+  }
+
   /** Whether a shot this wide would get from one point to the other. */
   canShoot(from: { x: number; z: number }, to: { x: number; z: number }, radius: number): boolean {
     const parts = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.1);

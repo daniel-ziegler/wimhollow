@@ -16,7 +16,8 @@ export const combat: StartScreen = app => {
   const hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), knocked = make('knocked'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
   knocked.textContent = 'You were knocked out. You still have all your things.';
   punch.type = sound.type = 'button'; punch.textContent = 'Punch';
-  punch.hidden = !matchMedia('(pointer: coarse)').matches;
+  // With gear, slot-waits.css shows it to whoever plays with their fingers.
+  punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
   punch.addEventListener('pointerdown', e => { e.preventDefault(); press('button', null); });
   punch.addEventListener('click', e => { if (e.detail === 0) { press('button', null); held.clear(); } punch.blur(); });
@@ -54,7 +55,7 @@ export const combat: StartScreen = app => {
     press(x, z) { press('mouse', { x, z }); return true; },
     tap(x, z) {
       const me = app.game.position, dx = x - me.x, dz = z - me.z;
-      if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT) || fight.rollsBy(me.x, me.z))) return false;
+      if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT))) return false;
       using = ''; sounds.wake(); fight.want(performance.now()); go(performance.now(), { x, z });
       return true;
     },

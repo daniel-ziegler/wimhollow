@@ -1,5 +1,5 @@
 // What the off-hand and the pendant do when their button is pressed, in worlds with gear. Each piece adds its own line to ABILITIES.
-// This file checks the press, keeps the waits, and tells the browser, whose buttons fill up again (ui/features/abilities.ts).
+// This file checks the press, keeps the waits, and tells the browser, whose slots show them (ui/features/abilities.ts).
 import type { Adventure, Note } from '../adventure';
 import { itemInfo, type ItemId } from '../items';
 import type { Player } from '../world';
@@ -7,7 +7,7 @@ import { buildOf, type Build, type SlotBuild } from './build';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { raiseShield } from './guard';
-import { setLantern } from './healing';
+import { balm, setLantern } from './healing';
 import { wrap } from './imps';
 
 export type PressSlot = 'offhand' | 'pendant';
@@ -44,6 +44,8 @@ export const abilities: Feature = {
     if (now < ready - EARLY) return;
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
     if (!ability.use(adventure, player, { dir: wrap(dir), at }, piece, build) || !ability.wait) return;
+    // The shield has no wait: it does this when it blocks, see guard.ts.
+    if (piece.mends) balm(adventure, player);
     const every = ability.wait / piece.quicker;
     all.set(key, Math.max(now, ready) + every);
     adventure.news('abilities', { slot: press, ready: every, every } satisfies AbilityNews as Note, player);

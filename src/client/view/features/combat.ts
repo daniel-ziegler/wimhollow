@@ -16,6 +16,7 @@ import { aboveYou } from '../mountain/ground';
 import { footingAt } from '../forest/soil';
 import { BLADE, CARRY, onBlade } from '../people';
 import { FIGURES, type Figure } from './figures';
+import { HealthBar } from './health-bar';
 import type { FeatureView, Scene } from './scene';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
@@ -61,48 +62,31 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - .5, 
 }
 
 const YELLOW = 0xffd23f;
-const PIP = new THREE.PlaneGeometry(0.075, 0.1), BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
-/** One mark on an imp's health bar is what a fist takes away. */
-const EACH = WEAPONS.fists.moves[0].damage;
+const BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
 /** Attacks of the mountain's enemies that are on their way. */
 const COMING: ReadonlySet<SeenImp['state']> = new Set(['snarl', 'brace', 'crouch']);
 class Marks {
   readonly group = new THREE.Group();
-  private readonly pips: THREE.Mesh[] = [];
   private readonly bang = new THREE.Group();
-  private readonly full = mark(HEART, 6); private readonly empty = mark(0x6a4a5e, 6); private readonly lost = mark(CREAM, 6);
   /** The "!": yellow while a cub waits for you to turn your back, red when something comes at you. An angry cub has none, because its ambush is over. */
   private readonly alarm = { ready: mark(YELLOW, 6), now: mark(HEART, 6) };
-  private readonly bar = new THREE.Group();
+  private readonly health = new HealthBar(); private readonly bar = this.health.mesh;
   private was: SeenImp['state'] = 'idle'; private came = false; private since = 0;
-  private readonly back; private readonly each; private most = 0;
   constructor(private readonly kind: SeenImp['kind']) {
-    const count = Math.ceil(kindOf({ kind }).hp / EACH), each = this.each = Math.min(0.095, 1.05 / count), back = this.back = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.17), mark(INK, 5));
-    back.renderOrder = 5; this.bar.add(back); this.group.add(this.bar);
-    for (let i = 0; i < count; i++) { const pip = new THREE.Mesh(PIP, this.full); pip.scale.x = each / 0.095; pip.renderOrder = 6; this.pips.push(pip); this.bar.add(pip); }
+    this.group.add(this.bar);
     for (const shape of BANG) for (const line of [true, false]) { const m = new THREE.Mesh(shape, line ? mark(INK, 5) : this.alarm.now); m.renderOrder = line ? 5 : 6; if (line) m.scale.set(1.6, shape === BANG[0] ? 1.16 : 1.6, 1); this.bang.add(m); }
     this.group.add(this.bang);
-    this.lay(kindOf({ kind }).hp);
-  }
-  /** Makes the bar as long as this much health. */
-  private lay(most: number) {
-    if (most === this.most) return;
-    this.most = most;
-    const count = Math.ceil(most / EACH), wide = count * this.each;
-    this.back.scale.x = wide + 0.07;
-    this.pips.forEach((pip, i) => { pip.visible = i < count; pip.position.x = (i + 0.5) * this.each - wide / 2; });
   }
   show(imp: SeenImp, now: number) {
     const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
-    const { tall, hp } = FIGURES[this.kind].size?.(imp) ?? { tall: FIGURES[this.kind].tall, hp: this.most };
-    this.lay(hp);
+    const { tall, hp } = FIGURES[this.kind].size?.(imp) ?? { tall: FIGURES[this.kind].tall, hp: kindOf(imp).hp };
+    this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && !(imp.state === 'peek' && !imp.mad));
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
-    // A lost mark lights up before it goes dark, and the whole bar jumps.
-    const since = now - imp.hitAt, lit = since < 170;
+    // Every blow makes it jump.
+    const since = now - imp.hitAt;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
-    this.pips.forEach((pip, i) => { pip.material = i * EACH < imp.hp ? this.full : lit && (i - 1) * EACH < imp.hp ? this.lost : this.empty; });
     // The "!" pops up each time it changes color, and trembles when it is red.
     if ((this.was === 'lurk') !== ready || this.came !== coming) this.since = now;
     this.was = imp.state; this.came = coming;
@@ -111,6 +95,7 @@ class Marks {
     for (const m of this.bang.children as THREE.Mesh[]) if (m.renderOrder === 6) m.material = ready ? this.alarm.ready : this.alarm.now;
     this.bang.position.y = this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
+  dispose() { this.health.dispose(); }
 }
 
 class Foe {
@@ -130,7 +115,7 @@ class Foe {
     this.lane.show(imp); this.marks.show(imp, now);
   }
   get steps() { return this.figure.steps; }
-  dispose() { this.sting?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); }
+  dispose() { this.sting?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => t * t * (3 - 2 * t);

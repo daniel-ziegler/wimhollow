@@ -99,6 +99,8 @@
 :is(#bag, #bench) .recipes .pocket.chosen::after { border-color: var(--button-top); opacity: 1; }
 :is(#bag, #bench) em { position: absolute; z-index: 2; right: calc(-10 * var(--p)); top: calc(-20 * var(--p)); padding: calc(5 * var(--p)) calc(15 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button-top); color: var(--ink); font: 600 max(23 * var(--p), .72rem)/1.2 Fredoka, sans-serif; }
 #bag aside { position: fixed; z-index: 3; width: max(404 * var(--p), 15.5rem); padding: max(20 * var(--p), .8rem) max(24 * var(--p), .9rem); border: max(4 * var(--p), 2px) solid var(--ink); border-radius: max(32 * var(--p), 1.1rem); background: var(--paper); color: var(--ink); box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .38); pointer-events: none; }
+/* With the numbers of what it makes. */
+#bag aside:has(.tip-text) { width: max(470 * var(--p), min(18.5rem, 100vw - 24px)); }
 #bag aside h2 { font-size: max(33 * var(--p), 1.15rem); margin-bottom: calc(6 * var(--p)); }
 #bag aside li { display: flex; align-items: center; gap: max(14 * var(--p), .5rem); height: max(64 * var(--p), 2.2rem); font-size: max(26 * var(--p), .9rem); }
 #bag aside li + li { border-top: 2px dashed #dcc9a0; }
@@ -108,6 +110,23 @@
 #bag aside li i { width: max(30 * var(--p), 1rem); height: max(30 * var(--p), 1rem); }
 #bag aside li.enough :is(b, i) { color: #2f6b3c; }
 #bag aside p { margin-top: calc(12 * var(--p)); font-size: max(21 * var(--p), .78rem); color: #7a5130; }
+#bag li small { display: block; margin-top: .1rem; font: 700 max(20 * var(--p), .76rem)/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
+#bag :is(aside, .by-hand) li:has(small) { height: auto; padding: .3rem 0; }
+#bag aside p.where { font-weight: 700; color: var(--ink); }
+/* What you make in the bag itself: its card, and beside it what it needs and the button. */
+#bag .by-hand { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: stretch; gap: calc(26 * var(--p)); }
+#bag .by-hand > .pocket { width: calc(320 * var(--p)); }
+#bag .by-hand > div { flex: 1; min-width: 12rem; max-width: 26rem; display: flex; flex-direction: column; justify-content: center; gap: .5rem; padding: .7rem .9rem; border: max(4 * var(--p), 2px) solid var(--ink); border-radius: 1.1rem; background: var(--paper); color: var(--ink); }
+#bag .by-hand p { margin: 0; font-size: .85rem; }
+#bag .by-hand ul { margin: 0; padding: 0; list-style: none; }
+#bag .by-hand li { display: flex; align-items: center; gap: .5rem; height: 2.1rem; font-size: .95rem; }
+#bag .by-hand li :is(img, .no-picture) { width: 1.9rem; height: 1.9rem; }
+#bag .by-hand li span:not(.no-picture) { flex: 1; }
+#bag .by-hand li b { font: 600 1.05rem/1 Fredoka, sans-serif; color: #b8392f; }
+#bag .by-hand li i { width: 1rem; height: 1rem; }
+#bag .by-hand li.enough :is(b, i) { color: #2f6b3c; }
+#bag .by-hand div button { min-height: 2.75rem; padding: .3rem .8rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); color: var(--ink); font: 600 1.05rem/1.1 Fredoka, sans-serif; cursor: pointer; }
+#bag .by-hand div button:disabled { background: #dcc9a0; color: #7a5130; font-size: .85rem; opacity: 1; cursor: default; }
 #bag aside button { width: 100%; margin-top: .6rem; min-height: 2.75rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); font: 600 1rem/1 Fredoka, sans-serif; pointer-events: auto; }
 /* Drops the item that was tapped. */
 #bag .hint button { margin-left: .7rem; padding: .3rem 1rem; border: 2px solid var(--ink); border-radius: 1.2rem; background: var(--button); color: var(--ink); font: 600 1rem/1.2 Fredoka, sans-serif; }

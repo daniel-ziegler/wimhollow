@@ -60,12 +60,13 @@ const versionFile: Plugin = {
 // SHOW=colors begins with the screen for your own look, which everyone else sees once, when they first come.
 // AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.
-// TIME=night keeps that time of day.
+// SHOW=folk leaves the Wartlock at home, for the moth and the heron by the ponds (AT=59,71 begins by the heron, AT=75.5,91.5 by the moth).
+// TIME=night keeps that time of day. FROM=560 begins that many seconds after dawn and goes on from there.
 // With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
-    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
+    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : 4096, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };

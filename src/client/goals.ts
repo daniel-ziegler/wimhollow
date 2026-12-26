@@ -1,7 +1,8 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import type { GoalsNews } from '../rules/features/goals';
-import { itemInfo, listItems } from '../rules/items';
+import type { BossKind } from '../rules/features/bosses/boss';
+import { itemInfo, listItems, RECIPES, type ItemId } from '../rules/items';
 import { CAIRNS } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
@@ -18,7 +19,21 @@ export interface Goal {
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
 export function goalsOf(game: Game, told: GoalsNews): Goal[] {
   const things = [...game.land.things.values()], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
+  /** A boss of the world with gear, from when you have what wakes it, until you have what it drops or the pendant made of it. */
+  const boss = (name: BossKind, text: string, key: ItemId, part: ItemId, pendant: ItemId): Goal[] => {
+    const done = Boolean(game.bag[part] || game.bag[pendant]);
+    if (!game.gear || !(game.bag[key] || done)) return [];
+    return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
+  };
+  /** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
+  const bench = (): Goal[] => {
+    if (!game.gear) return [];
+    const done = things.some(t => t.kind === 'workbench'), needs = listItems(RECIPES.workbench.needs), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, game.bag[item] ?? 0), 0);
+    const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
+    return [{ text, done, ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] }];
+  };
   return [
+    ...bench(),
     {
       text: 'Solve the puzzles', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,
       places: () => puzzles.flatMap(({ kind, x, z, state }): Place[] => {
@@ -39,10 +54,12 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
         return bench ? [{ x: bench.x, z: bench.z, wide: 1.8, deep: 1, tall: 1.1, count: 4, front: 0.8 }] : [];
       },
     },
+    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'life_pendant'),
     {
       text: 'Defeat the crusty one', done: told.won,
       // Not in a fight, where people have to see what it does.
       places() { const { boss } = fightOf(game); return boss?.resting && boss.name === 'wartlock' ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; },
     },
+    ...boss('bellwether', 'Defeat the woolly one', 'sky_bell', 'storm_pearl', 'lightning_pendant'),
   ];
 }

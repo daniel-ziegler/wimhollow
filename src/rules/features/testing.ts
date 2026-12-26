@@ -5,7 +5,7 @@ import { isThingKind } from '../things';
 import { BOSS_KINDS, hurryBoss } from './bosses';
 import { topple } from './cairns';
 import { growHealth, spawnFoe } from './combat';
-import { finish, forgetEnding } from './ending';
+import { forgetEnding } from './ending';
 import type { Feature } from './feature';
 import { IMP_KIND_IDS, IMP_KINDS } from './kinds';
 import { startOver } from './puzzle';
@@ -41,7 +41,7 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, ending }) {
+  ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns }) {
     if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
     if (isItemId(give) && itemsOf(adventure.gear).includes(give)) adventure.give(player, { [give]: 1 });
     if (isItemId(take)) adventure.take(player, { [take]: 1 });
@@ -55,11 +55,10 @@ export const testing: Feature = {
     if (grow === 1 || grow === 10 || grow === -1 || grow === -10) growHealth(adventure, player, grow);
     if ((boss === true || boss === 'weak') && !wakeToad(adventure, player) && boss === true) adventure.say(player, 'The Wartlock is already in a fight.');
     if (boss === 'weak') {
-      // Two hits with the sword are left, and then the ending comes even if they have seen it.
+      // Two hits with the sword are left, and then it counts as their first win.
       forgetEnding(adventure, player);
       hitToad(adventure, player, (toadOf(adventure)?.health ?? 0) - 10 + TOAD.armor, 0);
     }
-    if (ending === true) finish(adventure, player, true);
     if (boss === 'home') hurryToad(adventure);
     if (adventure.gear) for (const kind of BOSS_KINDS) if (boss === kind) hurryBoss(adventure, kind);
     const kind = IMP_KIND_IDS.find(id => id === foe);

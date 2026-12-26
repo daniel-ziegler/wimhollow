@@ -86,7 +86,6 @@ export const testing: StartScreen = app => {
     button('-10 hearts', () => app.ask('testing', { grow: -10 })),
     button('Call the Wartlock', () => app.ask('testing', { boss: true })),
     button('Call a weak Wartlock', () => app.ask('testing', { boss: 'weak' })),
-    button('Show the ending', () => app.ask('testing', { ending: true })),
     button('Bring it back home', () => app.ask('testing', { boss: 'home' })),
     ...(app.game.gear ? [button('Bring the Seamantis back home', () => app.ask('testing', { boss: 'seamantis' })), button('Bring the Bellwether back home', () => app.ask('testing', { boss: 'bellwether' }))] : []),
     ...IMP_KIND_IDS.map(call),

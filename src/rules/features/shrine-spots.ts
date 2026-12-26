@@ -33,6 +33,8 @@ export const BIOMES: readonly Biome[] = [
 const APART = 40, OPEN = 1.3, FROM_PATH = 2.2, FROM_WATER = 2.5, FROM_THINGS = 7, FROM_BOSS = 14, FROM_ARENA = 5, MOST_MIST = -0.5;
 /** A tall tree this much nearer to the camera would still hide it from whoever walks by. */
 const TALL = 3;
+/** The ring of a shrine reaches this far to the left and right on the screen, and neither end of it may stand in something. */
+const ENDS = [0, -0.95, 0.95].map(side => ({ x: side * 0.743, z: side * -0.669 }));
 const TRIES = 4000;
 const tidy = ({ x, z }: Spot): Spot => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -56,10 +58,10 @@ export function shrineSpots(adventure: Adventure, biome: Biome, others: readonly
   const things = [...adventure.things.values()], brambles = things.some(t => t.kind === 'bramble'), lying = things.filter(t => t.kind === 'pickup'), big = things.filter(t => t.kind !== 'pickup' && t.kind !== 'bramble');
   const trees = new Map<string, Scenery[]>(), cell = (n: number) => n >> 3;
   for (const s of map.scenery) { const key = `${cell(s.x)},${cell(s.z)}`, list = trees.get(key); if (list) list.push(s); else trees.set(key, [s]); }
-  const hidden = (at: Spot) => { for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const s of trees.get(`${cell(at.x) + a},${cell(at.z) + b}`) ?? []) if (!land.felled.has(s.id) && (hides(s, at.x, at.z) || hides(s, at.x + TALL * 0.669, at.z + TALL * 0.743))) return true; return false; };
+  const covered = (at: Spot) => { for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const s of trees.get(`${cell(at.x) + a},${cell(at.z) + b}`) ?? []) if (!land.felled.has(s.id) && (hides(s, at.x, at.z) || hides(s, at.x + TALL * 0.669, at.z + TALL * 0.743))) return true; return false; };
   const fits = (at: Spot) => land.isFree(at.x, at.z, OPEN) && biome.holds(land, at) && mistAt(map, at.x, at.z) < MOST_MIST && tileAt(map, at.x, at.z) === 'grass'
     && (!wild || (wild.path(at.x, at.z) > FROM_PATH && wild.shore(at.x, at.z) > FROM_WATER)) && (!boss || far(at, boss) > FROM_BOSS) && (!arena || far(at, arena) > arena.radius + FROM_ARENA) && (!mantis || far(at, mantis) > mantis.radius + FROM_ARENA) && (!keyChest || far(at, keyChest) > FROM_THINGS)
-    && (!brambles || toGrove(at) > 2) && !shut.some(k => far(k, at) < k.radius + 1.5) && !lying.some(t => far(t, at) < 1.5) && !big.some(t => far(t, at) < (t.kind === 'cairn_slab' || t.kind === 'cairns' || t.kind === 'ruin' ? FROM_THINGS : 5)) && reachable(at) && !hidden(at);
+    && (!brambles || toGrove(at) > 2) && !shut.some(k => far(k, at) < k.radius + 1.5) && !lying.some(t => far(t, at) < 1.5) && !big.some(t => far(t, at) < (t.kind === 'cairn_slab' || t.kind === 'cairns' || t.kind === 'ruin' ? FROM_THINGS : 5)) && reachable(at) && ENDS.every(end => { const there = { x: at.x + end.x, z: at.z + end.z }; return land.isFree(there.x, there.z, 0.4) && !covered(there); });
   const found: Spot[] = [];
   const throwDarts = (dart: () => Spot, apart: number, most: number) => {
     for (let i = 0; i < TRIES && found.length < most; i++) { const at = dart(); if (at.x > 1 && at.z > 1 && at.x < size - 1 && at.z < size - 1 && ![...others, ...found].some(o => far(o, at) < apart) && fits(at)) found.push(at); }

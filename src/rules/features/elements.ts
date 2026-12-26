@@ -5,11 +5,13 @@ import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element } from './build';
-import { enemiesNear, harm, heal, isDown, STRUCK, stun, SWUNG, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
+import { BLOCKED, enemiesNear, harm, heal, isDown, STRUCK, stun, SWUNG, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
+import { HEALED, STAFF } from './healing';
 import type { Imp } from './imps';
+import { GUARD } from './shield';
 
 /** Distances in tiles, times in milliseconds. */
 export const LIGHTNING = {
@@ -36,10 +38,14 @@ export const LIFE = {
 } as const;
 /** What every pendant throws. `near` is for the others that it gets to. */
 export const THROW = { every: 4000, range: 9, radius: 0.3, damage: 14, near: 8, blast: 1.6, stagger: 10 } as const;
-/** The move of a combo that sets off the big thing. */
-const THIRD = 2;
+/** What a pendant does for a shield's clean block and a staff's last pulse is as strong as for a blow with this much damage. */
+const STRENGTH = 12;
+/** Whether this is the last move of their weapon's combo, which sets off the big thing. */
+const isLast = (adventure: Adventure, player: Player, move: number) => move === (weaponOf(wornBy(adventure, player)) === 'bloom_staff' ? STAFF.pulses.length : WEAPONS[weaponOf(wornBy(adventure, player))].moves.length) - 1;
+/** Around whom a staff heals, enemies this near feel what its pendant does. */
+const AROUND = 2;
 /** The second throw of a piece that does everything twice: how much later, and how strong. */
-const TWICE = { after: 260, part: 0.5 } as const;
+export const TWICE = { after: 260, part: 0.5 } as const;
 
 /** An enemy or a place: its id, or 0 for a boss or for nobody, and where it was. */
 export type Mark = readonly [id: number, x: number, z: number];
@@ -131,14 +137,14 @@ function grow(adventure: Adventure, who: Player) {
 /** What one blow sets off, once all that it hit is known. The first is the nearest. */
 const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, hit: readonly Struck[]) => void } = {
   lightning(adventure, player, hit) {
-    const { who, damage, move } = hit[0]!, third = move === THIRD, next = chain(adventure, who, new Set(hit.map(o => o.who)));
+    const { who, damage, move } = hit[0]!, third = isLast(adventure, player, move), next = chain(adventure, who, new Set(hit.map(o => o.who)));
     // The first two blows are decided when someone presses, and land a little later.
     const blow = WEAPONS[weaponOf(wornBy(adventure, player))].moves[move], wait = blow && !('charges' in blow) ? blow.contact : 0;
     if (third) { harm(adventure, player, who, LIGHTNING.bolt); tell(adventure, { t: 'bolt', by: player.id, at: markOf(who) }); }
     if (next.length) { jump(adventure, player, next, damage * LIGHTNING.part, wait); tell(adventure, { t: 'jump', by: player.id, path: [who, ...next].map(markOf) }); }
   },
   fire(adventure, player, hit) {
-    const { who: first, dir, move, damage } = hit[0]!, third = move === THIRD;
+    const { who: first, dir, move, damage } = hit[0]!, third = isLast(adventure, player, move);
     for (const { who, damage: much } of hit) burn(adventure, player, who, much * FIRE.part);
     tell(adventure, { t: 'burn', by: player.id, who: hit.map(o => markOf(o.who)), big: third });
     if (!third) return;
@@ -147,7 +153,7 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
   },
   life(adventure, player, hit) {
     const { who, move } = hit[0]!;
-    if (move !== THIRD) return;
+    if (!isLast(adventure, player, move)) return;
     harm(adventure, player, who, LIFE.bloom);
     const to = [player, friendOf(adventure, player)].filter(o => o !== null);
     for (const o of to) grow(adventure, o);
@@ -178,13 +184,26 @@ STRUCK.push((adventure, struck) => {
   const element = elementOf(adventure, struck.player);
   if (!element) return;
   // At once, before the blow throws it back.
-  if (element === 'lightning' && struck.move === THIRD) stun(adventure, struck.who, LIGHTNING.stun);
+  if (element === 'lightning' && isLast(adventure, struck.player, struck.move)) stun(adventure, struck.who, LIGHTNING.stun);
   const { blows } = worldOf(adventure), mine = blows.get(struck.player);
   if (mine) mine.push(struck); else blows.set(struck.player, [struck]);
 });
 // Fire's third swing sends its stream also when it hits nobody.
 SWUNG.push((adventure, { player, dir, damage, move }) => {
-  if (move === THIRD && elementOf(adventure, player) === 'fire' && !worldOf(adventure).blows.has(player)) stream(adventure, player, dir, damage, new Set());
+  if (isLast(adventure, player, move) && elementOf(adventure, player) === 'fire' && !worldOf(adventure).blows.has(player)) stream(adventure, player, dir, damage, new Set());
+});
+
+// The last pulse of a staff on somebody. Life gives them more health, and the others go to the enemies around them.
+HEALED.push((adventure, { player, friend, pulse }) => {
+  const piece = buildOf(adventure, player).slots.weapon;
+  if (piece?.item !== 'bloom_staff' || !piece.element || pulse !== STAFF.pulses.length - 1) return;
+  if (piece.element === 'life') { grow(adventure, friend); tell(adventure, { t: 'bloom', by: player.id, at: [0, round(friend.x), round(friend.z)], to: [friend.id] }); return; }
+  const found = enemiesNear(adventure, friend, AROUND * piece.bigger);
+  if (found.length) add(adventure, player, piece.element, found, STRENGTH * piece.stronger);
+});
+BLOCKED.push((adventure, player) => {
+  const piece = buildOf(adventure, player).slots.offhand, found = piece?.element ? enemiesNear(adventure, player, GUARD.reach * piece.bigger) : [];
+  if (piece?.element && found.length) add(adventure, player, piece.element, found, STRENGTH * piece.stronger * (piece.twice ? 1.5 : 1));
 });
 
 /** The first enemy on a straight line, or where the line ends. */
@@ -215,10 +234,10 @@ function cast(adventure: Adventure, player: Player, element: Element, dir: numbe
   tell(adventure, { t: 'throw', by: player.id, element, dir: round(dir), path: [who ? markOf(who) : [0, round(first.x), round(first.z)], ...others.map(markOf)], to: to.map(o => o.id) });
 }
 /** What the Fire Pendant's ball does where it bursts, in worlds with gear. It burns, and throws nobody back. first: what it hit. */
-export function scorch(adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number, first: Enemy | null) {
+export function scorch(adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number, first: Enemy | null, part = 1) {
   const { stronger = 1, bigger = 1 } = buildOf(adventure, player).slots.pendant ?? {}, others = enemiesNear(adventure, at, THROW.blast * bigger).filter(o => o !== first);
-  const much = stronger * glowOf(adventure, player);
-  if (first) strike(adventure, player, first, THROW.damage * much, dir, THROW.stagger);
+  const much = part * stronger * glowOf(adventure, player);
+  if (first) strike(adventure, player, first, THROW.damage * much, dir, THROW.stagger * part);
   for (const who of others) strike(adventure, player, who, THROW.near * much, dir);
   const all = first ? [first, ...others] : others;
   if (all.length) tell(adventure, { t: 'burn', by: player.id, who: all.map(markOf), big: false });

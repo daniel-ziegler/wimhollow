@@ -4,6 +4,7 @@ import './bosses.css';
 import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { RAM } from '../../../rules/features/bosses/bellwether';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
+import { showVictory } from '../victory';
 import { side, type StartScreen } from './screen';
 
 /** A page made for trying one of them. */
@@ -80,8 +81,11 @@ export const bosses: StartScreen = app => {
         if (kind !== shown) return;
         since ||= performance.now();
         if (!m.blocked) bar.querySelector('.health')!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
-      } else if (m.t === 'beaten' && TRYING) app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
-      else if (m.t === 'gone') { app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') app.game.land.tethers.clear(); hide(kind); }
+      } else if (m.t === 'beaten') {
+        // Everyone this near gets a share.
+        if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(NAMES[kind]);
+        if (TRYING) app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
+      } else if (m.t === 'gone') { app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') app.game.land.tethers.clear(); hide(kind); }
     },
   };
 };

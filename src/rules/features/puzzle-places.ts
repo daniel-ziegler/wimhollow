@@ -1,14 +1,18 @@
-// Where every puzzle of a world with gear lies, and which board is there. What each place teaches is in rules/teaches.ts.
+// Where every puzzle of a world with gear lies, and which board is there. What they teach is in rules/teaches.ts.
 // To swap a board, change its line here and nothing else: the world lays the new one the next time it starts, and what people learned stays.
 import type { Adventure } from '../adventure';
+import { wildCrop } from '../crops';
 import type { Spot } from '../hollow';
-import type { PuzzlePlace } from '../teaches';
-import type { Thing } from '../things';
+import type { Thing, ThingKind } from '../things';
 import { CAIRN_POOL, CAIRN_WARMUPS } from './cairn-pool';
 import { STEPS, type Step } from './cairn-stones';
 import { MORE_GARDENS } from './more-gardens';
 import { GARDENS, type Garden } from './puzzle-board';
 
+/** A puzzle's name, which is saved once it has taught something. Never rename one. */
+export type PuzzlePlace = string;
+
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter'];
 /** The gardens that every world has. */
 const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', pen: 'garden2', grove: 'garden3' };
 
@@ -20,6 +24,18 @@ const EXTRA: readonly { place: PuzzlePlace; board: string; x: number; z: number;
   { place: 'garden5', board: 'mole-small', x: 114.5, z: 57.5, size: 5 },
   // On the mountain, in the meadow past the bridge. What stands up there needs level ground with nothing in front of it, see docs/guide/land.md.
   { place: 'garden6', board: 'mole-1', x: -9.5, z: -11.4, size: 7 },
+  // Thistlehogs, first in a small one close to the start.
+  { place: 'garden7', board: 'hogs-small', x: 78.5, z: 79.5, size: 5 },
+  // More of them in the forest, in the few gaps between the trees that are wide enough.
+  { place: 'garden8', board: 'more-1', x: 33, z: 112.5, size: 7 },
+  { place: 'garden9', board: 'hogs-1', x: 76.5, z: 131, size: 6.4 },
+  { place: 'garden10', board: 'mole-2', x: 163.5, z: 77.5, size: 6.4 },
+  { place: 'garden11', board: 'hogs-2', x: 90.5, z: 186.2, size: 6.4 },
+  // The hardest, in the Mushroom Hollow.
+  { place: 'garden12', board: 'mole-3', x: 179.8, z: 107.6, size: 7 },
+  { place: 'garden13', board: 'hogs-3', x: 225.5, z: 100.5, size: 7 },
+  { place: 'garden14', board: 'both-1', x: 113.5, z: 225.5, size: 7 },
+  { place: 'garden15', board: 'both-2', x: 228.1, z: 156.1, size: 7 },
 ];
 export const GEAR_GARDENS: readonly Garden[] = EXTRA.map(({ board: id, x, z, size }) => ({ id, board: MORE_GARDENS.find(g => g.id === id)!.board, x, z, wide: size, deep: size, chest: false, alone: true }));
 /** Those of worlds with gear too. A garden of theirs has no thing in any other world. */
@@ -35,17 +51,33 @@ export const gearGardensOn = (things: ReadonlyMap<number, Thing>) => {
 /** `at`: the middle of the piles. The first lies where the Hollow has room for it, see cairnsSpot. */
 export const CAIRN_PLACES = {
   cairns1: { steps: STEPS, at: null },
-  // Each twist comes with its small step first: a small slab, and then the crow.
-  cairns2: { steps: [CAIRN_WARMUPS.small, CAIRN_POOL[3]!], at: { x: 202.5, z: 134.5 } },
-  cairns3: { steps: [CAIRN_WARMUPS.crow, CAIRN_POOL[6]!], at: { x: 144.5, z: 215.5 } },
+  // From here on every step is a puzzle that teaches something. Each twist comes with its small step first, which doesn't: a small slab, and then the crow.
+  cairns2: { steps: [CAIRN_WARMUPS.small, ...CAIRN_POOL.slice(3, 6)], at: { x: 202.5, z: 134.5 } },
+  cairns3: { steps: [CAIRN_WARMUPS.crow, ...CAIRN_POOL.slice(6, 9)], at: { x: 144.5, z: 215.5 } },
   // In the snow at the far end of the mountain's plateau. The hardest, with everything in it.
   cairns4: { steps: [CAIRN_POOL[9]!], at: { x: -10.8, z: -48.7 } },
-} as const satisfies { readonly [P in PuzzlePlace]?: { steps: readonly Step[]; at: Spot | null } };
+  // The plain rules once more, in the forest. No twist, so nothing to show first.
+  cairns5: { steps: CAIRN_POOL.slice(0, 3), at: { x: 105.5, z: 142.5 } },
+} as const satisfies { readonly [place: string]: { steps: readonly Step[]; at: Spot | null } };
 export type CairnPlace = keyof typeof CAIRN_PLACES;
 export const CAIRN_PLACE_IDS = Object.keys(CAIRN_PLACES) as CairnPlace[];
 export const isCairnPlace = (value: unknown): value is CairnPlace => typeof value === 'string' && Object.hasOwn(CAIRN_PLACES, value);
 export const stepsAt = (place: CairnPlace): readonly Step[] => CAIRN_PLACES[place].steps;
+/** Which puzzle ends with this step of a place, if one does. The first place is one puzzle, and its steps teach how it goes. */
+export function puzzleOfStep(place: CairnPlace, step: number): PuzzlePlace | null {
+  const steps = stepsAt(place);
+  if (place === 'cairns1') return step === steps.length - 1 ? place : null;
+  return steps[step]?.warmup ? null : `${place}:${step}`;
+}
+export const puzzlesAt = (place: CairnPlace): PuzzlePlace[] => stepsAt(place).flatMap((_, step) => puzzleOfStep(place, step) ?? []);
 
+/** Whether people built something where a new puzzle would go. It then waits until that is gone, and the other puzzles teach its recipe. */
+export const isBuiltOn = (adventure: Adventure, at: Spot, radius: number) =>
+  [...adventure.things.values()].some(t => BUILT.includes(t.kind) && Math.hypot(t.x - at.x, t.z - at.z) < radius);
+/** Takes away what lies or grows wild where a new puzzle goes, in a world that people have played in. */
+export function clearFinds(adventure: Adventure, at: Spot, radius: number) {
+  for (const thing of [...adventure.things.values()]) if ((thing.kind === 'pickup' || wildCrop(thing)) && Math.hypot(thing.x - at.x, thing.z - at.z) < radius) adventure.remove(thing);
+}
 /** Moves a shrine that stands where a new puzzle goes, in a world that people have played in. It keeps its name, so whoever used it still has the level. */
 export function shrinesAside(adventure: Adventure, at: Spot, radius: number) {
   for (const shrine of adventure.thingsOf('shrine')) {
