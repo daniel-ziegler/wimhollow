@@ -110,6 +110,8 @@
 #bag aside li i { width: max(30 * var(--p), 1rem); height: max(30 * var(--p), 1rem); }
 #bag aside li.enough :is(b, i) { color: #2f6b3c; }
 #bag aside p { margin-top: calc(12 * var(--p)); font-size: max(21 * var(--p), .78rem); color: #7a5130; }
+#bag li small { display: block; margin-top: .1rem; font: 700 max(20 * var(--p), .76rem)/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
+#bag :is(aside, .by-hand) li:has(small) { height: auto; padding: .3rem 0; }
 #bag aside p.where { font-weight: 700; color: var(--ink); }
 /* What you make in the bag itself: its card, and beside it what it needs and the button. */
 #bag .by-hand { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: stretch; gap: calc(26 * var(--p)); }
