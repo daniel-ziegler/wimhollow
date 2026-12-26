@@ -1,5 +1,5 @@
 // Which worlds exist, and the land each one is made of.
-import { withClusters } from './hollow-clusters';
+import { LOOSE, withClusters } from './hollow-clusters';
 import { forest } from './forest';
 import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
@@ -75,6 +75,8 @@ export const LANDS = {
   'forest-14': () => withMountain(withSolidRocks(furtherHollow(), GAPS_FURTHER)),
   /** The same, where the Hollow's strange plants stand in little clusters. */
   'forest-15': () => withClusters(withMountain(withSolidRocks(furtherHollow(), GAPS_FURTHER))),
+  /** The clusters are further apart, and nearly all have two or three plants. */
+  'forest-16': () => withClusters(withMountain(withSolidRocks(furtherHollow(), GAPS_FURTHER)), LOOSE),
   /** Only for the world with gear: the same with the glade where the Seamantis hangs. */
   'gear-1': () => withGlade(withSolidRocks(furtherHollow(), GAPS_FURTHER)),
   /** The same with the mountain. */
@@ -84,7 +86,7 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-15', hollow: 'forest-13', gear: 'gear-2' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'prototype' satisfies WorldName;
