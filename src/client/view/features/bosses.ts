@@ -6,6 +6,7 @@ import { ahead, cross, far, reachOf, type Rock, type Spot } from '../../../rules
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { hex, LOOK } from '../../pack/look';
 import { explorer, JOINTS, outfitOf } from '../explorer';
 import { Batch } from '../ink';
 import { COLORS } from '../palette';
@@ -13,6 +14,7 @@ import { join, put } from '../shapes';
 import { BellwetherFigure, boulderShape, chunk, lambShape } from './bellwether-figure';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
 import type { BossFigure } from './boss-figure';
+import { BossLightning, TOWARD } from './boss-lightning';
 import { flat, Marks } from './boss-marks';
 import type { FeatureView, Scene } from './scene';
 import { button, needle, SeamantisFigure } from './seamantis-figure';
@@ -26,8 +28,6 @@ interface Boulder extends Spot { age: number; /** Seconds since it broke, or -1.
 interface Ring extends Spot { radius: number; rocks: Rock[]; mesh: THREE.Mesh; wake: THREE.Mesh }
 interface Seam { from: Spot; way: number; at: number; shown: number }
 interface LambSeen extends Spot { facing: number; act: LambAct; age: number; heard: number; hurt: number; hops: number }
-/** Lightning that runs along the ground. */
-interface Runs { mesh: THREE.Group; age: number; long: number }
 interface Thread { a: number; b: number; button: Spot | null; left: number }
 interface Shade extends Spot { facing: number; age: number; swing: number }
 
@@ -35,31 +35,12 @@ interface Shade extends Spot { facing: number; age: number; swing: number }
 const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: () => BossFigure }> = {
   bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => new BellwetherFigure() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: () => new SeamantisFigure() },
 };
-const SEEN = 40, SIDES = 96;
+const SEEN = 40, SIDES = 96, BOLT = hex(LOOK.lightning.middle);
 const painted = (shape: THREE.BufferGeometry, color: number) => { const c = shape.getAttribute('color'), to = new THREE.Color(color); for (let i = 0; i < c.count; i++) c.setXYZ(i, to.r, to.g, to.b); return shape; };
 /** Someone's shadow that stands up: the shape of a player, all dark but for pale eyes. */
 function shadeShape() {
   const dark = { cloak: 0x4a3c66, rim: 0x5d4d7c, scarf: 0x3f3358, ends: 0x3f3358, skin: 0x332a4a, eye: 0xf3e4ff, blush: 0x332a4a, nose: 0x332a4a, hood: outfitOf(0).hood } as const, parts = explorer(dark);
   return join((['left', 'right', 'body', 'armL', 'armR', 'head'] as const).map(name => put(parts[name], JOINTS[name]))).scale(0.031, 0.031, 0.031);
-}
-/** A jagged bolt from the sky to the ground, flat and facing the camera. */
-function boltShape() {
-  const at: number[] = [], left: [number, number][] = [], right: [number, number][] = [];
-  let x = 0;
-  for (let i = 0; i <= 9; i++) { const y = i / 9 * 9, w = 0.06 + i * 0.022; left.push([x - w, y]); right.push([x + w, y]); x += (i % 2 ? -1 : 1) * (0.35 + (i * 37 % 10) / 28); }
-  for (let i = 0; i < 9; i++) { const [a, b, c, d] = [left[i]!, right[i]!, left[i + 1]!, right[i + 1]!]; at.push(...a, 0, ...b, 0, ...d, 0, ...a, 0, ...d, 0, ...c, 0); }
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-}
-
-/** Three crooked lines of lightning along +z, each one long. One after the other they make it flicker. */
-function runShapes(wide: number) {
-  return [3, 11, 29].map(seed => {
-    const at: number[] = [], N = 15, mid = Array.from({ length: N + 1 }, (_, i) => [i === 0 ? 0 : (i % 2 ? 1 : -1) * (0.1 + ((i * seed * 7) % 10) / 45), i / N] as const);
-    for (let i = 0; i < N; i++) { const [ax, az] = mid[i]!, [bx, bz] = mid[i + 1]!, a = wide * (1 - i / N * 0.45), b = wide * (1 - (i + 1) / N * 0.45); at.push(ax - a, 0, az, ax + a, 0, az, bx + b, 0, bz, ax - a, 0, az, bx + b, 0, bz, bx - b, 0, bz); }
-    // Short branches
-    for (const i of [4, 8, 11]) { const [x, z] = mid[i]!, s = x > 0 ? 1 : -1; at.push(x, 0, z - 0.012, x, 0, z + 0.012, x + s * 0.42, 0, z + 0.055); }
-    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  });
 }
 /** How high each jump goes, in tiles. */
 const HIGH: Record<string, number> = { leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
@@ -73,22 +54,14 @@ function live(game: Game): Scene {
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
   const nearest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
   const between = (now: number) => { const t = Math.min(1, (now - heard) / gap), to = news ?? before; return { x: before.x + (to.x - before.x) * t, z: before.z + (to.z - before.z) * t, facing: before.facing + nearest(to.facing - before.facing) * t }; };
-  const bits: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], bolts: { mesh: THREE.Mesh; age: number }[] = [], waves: { mesh: THREE.Mesh; age: number; size: number; lasts: number }[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
+  const bits: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], waves: { mesh: THREE.Mesh; age: number; size: number; lasts: number }[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
   let thread: Thread | null = null, tied = 0, shade: Shade | null = null, shadeAt: Shade | null = null, shadeHurt = 9;
 
-  const lambs = new Map<number, LambSeen>(), runs: Runs[] = [], arms: THREE.Group[] = [];
-  let forked = 0, armsWay = 0, armsOn = false, armsHeard = 0;
-  let cores: THREE.BufferGeometry[] | null = null, glows: THREE.BufferGeometry[] = [];
-  /** One line of lightning on the ground: a pale core in a soft gold glow. */
-  const lightning = () => {
-    if (!cores) { cores = runShapes(0.085); glows = runShapes(0.24); }
-    const g = new THREE.Group();
-    for (let i = 0; i < 3; i++) for (const [shape, color, opacity, y] of [[glows[i]!, golds[2], 0.42, 0.1], [cores[i]!, 0xfff6cf, 1, 0.16]] as const) { const m = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false })); m.position.y = y; m.renderOrder = 3; m.frustumCulled = false; m.userData = { i, opacity }; g.add(m); }
-    group.add(g);
-    return g;
-  };
-  const flicker = (g: THREE.Group, now: number, strong: number, shift = 0) => { const n = calm.matches ? 0 : Math.floor(now / 110 + shift) % 3; for (const m of g.children as THREE.Mesh[]) { m.visible = m.userData.i === n; (m.material as THREE.MeshBasicMaterial).opacity = m.userData.opacity * strong; } };
-  const dropRun = (g: THREE.Group) => { group.remove(g); for (const m of g.children as THREE.Mesh[]) (m.material as THREE.Material).dispose(); };
+  const lambs = new Map<number, LambSeen>();
+  let forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0;
+  // Made once there is a Bellwether, because it takes a while.
+  let storm: BossLightning | null = null;
+  const lightning = () => { if (!storm) { storm = new BossLightning(() => calm.matches); group.add(storm.group); } return storm; };
   // Its shadow on the ground while it is up in the air.
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), flat(0x3a2c4a, 0.35)); shadow.visible = false; shadow.renderOrder = -1; group.add(shadow);
 
@@ -115,7 +88,6 @@ function live(game: Game): Scene {
   /** The two cuts of the scissors: a thin bright sliver along each line. */
   const cutShape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.09, 0, 0.45, -0.09, 0, 0.45, 0.09, 0, 0.45, 0, 0, 1, -0.09, 0, 0.45], 3));
   const shake = (strong: number) => { thump = 0; hard = strong; };
-  const lasting = { bolt: null as THREE.BufferGeometry | null };
 
   // ---- The ring of the bell: a band that grows, but not past a boulder ----
   const bandOf = (mesh: THREE.Mesh, r: Ring, from: number, to: number) => {
@@ -151,8 +123,8 @@ function live(game: Game): Scene {
   const clear = () => {
     if (figure) group.remove(figure.group);
     figure = null; news = null; fight.boss = null; shown = ''; thread = shade = shadeAt = null; blows.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
-    for (const r of rings) dropRing(r); rings.length = 0; for (const b of bolts) group.remove(b.mesh); bolts.length = 0;
-    for (const r of runs) dropRun(r.mesh); runs.length = 0; for (const a of arms) dropRun(a); arms.length = 0; armsOn = false; lambs.clear(); shadow.visible = false;
+    for (const r of rings) dropRing(r); rings.length = 0;
+    storm?.clear(); armsOn = false; lambs.clear(); shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
   };
   const blow = (m: Hit) => {
@@ -167,12 +139,10 @@ function live(game: Game): Scene {
     if (!m.far) sparks.throw(x, high, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT);
   };
 
-  const bolt = (x: number, z: number, y = 0) => {
-    const mesh = new THREE.Mesh(lasting.bolt ??= boltShape(), new THREE.MeshBasicMaterial({ color: golds[3], side: THREE.DoubleSide, transparent: true, depthWrite: false }));
-    mesh.position.set(x, y, z); mesh.rotation.set(0, 0.733, 0); mesh.scale.x = Math.random() < 0.5 ? -1 : 1; mesh.renderOrder = 4; group.add(mesh); bolts.push({ mesh, age: 0 });
-  };
   /** Where its horns are, about. */
   const horns = () => ahead(at, at.facing, 1);
+  /** A bolt from the sky onto one of its horns. */
+  const charged = () => { const ram = figure; if (ram instanceof BellwetherFigure) lightning().onto(() => ram.horn(1)); };
   const did = ({ what, x, z, way = 0, long = 1 }: Extract<BossNews, { t: 'did' }>) => {
     const note = (sound: string) => fight.note({ t: 'boss', sound, x, z });
     switch (what) {
@@ -190,19 +160,18 @@ function live(game: Game): Scene {
         break;
       }
       case 'bolt': {
-        bolt(x, z);
-        wave(roundShape, golds[2], x, 0.1, z, RAM.burst.radius); burst('ember', x, 0.3, z, 10, 3, 1.1); burst('dust', x, 0.1, z, 8, 2.4, 1.3); note('zap'); break;
+        lightning().strike(x, z); burst('dust', x, 0.1, z, 8, 2.4, 1.3); note('zap'); break;
       }
-      case 'fork': { const mesh = lightning(); mesh.position.set(x, 0, z); mesh.rotation.y = way; runs.push({ mesh, age: 0, long }); const e = ahead({ x, z }, way, long); burst('ember', e.x, 0.3, e.z, 6, 2.6, 1); if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.07); const h = horns(); burst('dust', h.x, 0.15, h.z, 14, 2.8, 1.5); burst('ember', h.x, 0.6, h.z, 10, 3, 1.2); } break; }
+      case 'fork': { const e = ahead({ x, z }, way, long); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.07); const h = horns(); burst('dust', h.x, 0.15, h.z, 14, 2.8, 1.5); } break; }
       case 'jump': note('leap'); burst('dust', x, 0.12, z, 22, 3.2, 1.7); wave(roundShape, stones[4], x, 0.1, z, 2.2); break;
       case 'land': shake(0.24); note('thud'); burst('dust', x, 0.15, z, 34, 4.6, 2.1); burst('chunk', x, 0.2, z, 10, 3.6, 0.8); wave(roundShape, golds[3], x, 0.1, z, RAM.leap.radius + 0.6, 0, 0.35); break;
-      case 'wheel': if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.12); bolt(x, z, 2.2); burst('ember', x, 1.6, z, 18, 4, 1.3); } break;
-      case 'part': { const h = horns(); bolt(h.x, h.z, 1.8); note('bleat'); note('zap'); shake(0.12); wave(roundShape, golds[2], x, 0.1, z, 4.5, 0, 0.5); burst('ember', x, 2, z, 24, 4, 1.4); break; }
+      case 'wheel': if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.12); charged(); } break;
+      case 'part': { charged(); note('bleat'); note('zap'); shake(0.12); wave(roundShape, BOLT, x, 0.1, z, 4.5, 0, 0.5); break; }
       case 'shed': note('baa'); burst('dust', x, 1.6, z, 26, 3.4, 1.9); break;
       case 'lambhit': { note('soft'); sparks.throw(x, 0.6, z, way + Math.PI, 14, 0.8, HOT); let best: LambSeen | null = null; for (const l of lambs.values()) if (!best || far(l, { x, z }) < far(best, { x, z })) best = l; if (best) best.hurt = 0; break; }
-      case 'lambzap': bolt(x, z); wave(roundShape, golds[2], x, 0.1, z, RAM.lamb.blast); burst('ember', x, 0.3, z, 8, 2.8, 1); note('zap'); break;
+      case 'lambzap': lightning().strike(x, z, 0.8); note('zap'); break;
       case 'lambgone': burst('dust', x, 0.4, z, 14, 2.2, 1.5); burst('ember', x, 0.5, z, 5, 2.4, 0.9); note('baa'); break;
-      case 'lambburst': shake(0.14); bolt(x, z, 0.4); wave(roundShape, golds[3], x, 0.6, z, 2.4, 0, 0.35); burst('ember', x, 1, z, 26, 4.4, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
+      case 'lambburst': shake(0.14); lightning().strike(x, z, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
       // The Seamantis
       case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0; wave(sliceSweeps[n ? 1 : 0]!, 0xfff8ee, x, 0.85, z, MANTIS.slash.radius[n]!, at.facing, n ? 0.4 : 0.3); note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
       case 'pounce': shake(0.18); note('thud'); note('snip'); burst('dust', x, 0.15, z, 26, 4, 1.8); burst('petal', x, 0.6, z, 14, 3, 1.3); wave(roundShape, 0xfff8ee, x, 0.1, z, MANTIS.pounce.radius + 0.4, 0, 0.32); break;
@@ -285,14 +254,21 @@ function live(game: Game): Scene {
         figure.group.position.set(at.x + shove.x * shove.size + trembles, high, at.z + shove.z * shove.size); figure.group.rotation.y = at.facing;
         if (act !== shown) {
           if (act === 'rise' && age < 1) fight.note({ t: 'boss', sound: kind === 'bellwether' ? 'bleat' : 'snips', x: at.x, z: at.z });
-          if (act === 'fork' || act === 'wheel') { const h = horns(); bolt(h.x, h.z, 1.9); fight.note({ t: 'boss', sound: 'zap', x: h.x, z: h.z }); burst('ember', h.x, 2.6, h.z, 12, 2.6, 1.2); }
+          if (act === 'fork' || act === 'wheel') { const h = horns(); charged(); fight.note({ t: 'boss', sound: 'zap', x: h.x, z: h.z }); }
           if (act === 'burst') fight.note({ t: 'boss', sound: 'storm', x: at.x, z: at.z });
           shown = act;
         }
         figure.shine(elapsed);
         if (!fight.frozen) figure.pose(act, age, Math.hypot(at.x - was.x, at.z - was.z), seconds, news.more);
-        // Its horns spark while lightning gathers in them.
-        if (kind === 'bellwether' && (act === 'fork' && age < RAM.fork.lands + RAM.fork.second || act === 'wheel' || act === 'burst') && Math.random() < seconds * 26) { const h = horns(); burst('ember', h.x + (Math.random() - 0.5) * 1.6, 2.2 + Math.random() * 0.6, h.z + (Math.random() - 0.5) * 1.6, 1, 1.2, 0.9); }
+        // Sparks jump over its fleece: now and then while it is calm, more often in the storm, and between its horns while lightning gathers in them.
+        if (figure instanceof BellwetherFigure && act !== 'beaten' && !still) {
+          const ram = figure, gathers = act === 'fork' && age < RAM.fork.lands + RAM.fork.second || act === 'wheel' || act === 'burst';
+          if ((sparked -= seconds) < 0) {
+            const [a, b] = ram.crackle(TOWARD); lightning().spark(a, b, 1.05, 220);
+            if (gathers) lightning().spark(() => ram.horn(-1), () => ram.horn(1), 1, 210, 0.3);
+            sparked = (gathers ? 0.24 : news.more.dark === true ? 0.42 : 0.8) * (0.6 + Math.random() * 0.8) * (calm.matches ? 3 : 1);
+          }
+        }
         if (act === 'charge') {
           const front = ahead(at, at.facing, runs ? -0.6 : 0.9);
           if (Math.random() < seconds * (runs ? 60 : 14)) burst('dust', front.x + (Math.random() - 0.5) * 1.4, 0.12, front.z + (Math.random() - 0.5) * 1.4, 2, 1.7, runs ? 1.7 : 1.1);
@@ -321,19 +297,16 @@ function live(game: Game): Scene {
         const pale = Math.max(0, 1 - Math.max(0, gone) / 0.6); (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.95 * pale; (r.wake.material as THREE.MeshBasicMaterial).opacity = 0.5 * pale;
         if (gone < 0) for (let n = Math.ceil(seconds * 70); n > 0; n--) { const a = Math.random() * 6.283; if (r.radius < reachOf(r, a, RAM.toll.reach, r.rocks)) bits.push({ kind: 'dust', x: r.x + Math.sin(a) * r.radius, y: 0.1, z: r.z + Math.cos(a) * r.radius, dx: Math.sin(a) * 1.6, dy: 1.6 + Math.random() * 1.2, dz: Math.cos(a) * 1.6, age: 0, life: 0.35, size: 0.8 + Math.random() * 0.5 }); }
       }
-      for (let i = runs.length - 1; i >= 0; i--) {
-        const r = runs[i]!, t = (r.age += seconds);
-        if (t > 0.5) { dropRun(r.mesh); runs.splice(i, 1); continue; }
-        r.mesh.scale.set(1, 1, r.long * Math.min(1, 0.15 + t / 0.1)); flicker(r.mesh, now, 1 - Math.max(0, t - 0.22) / 0.28, i);
-      }
       // The arms that go around. Between two messages they keep turning by themselves.
       const wheel = news?.more.wheel as { way: number; side: number; on: boolean } | null | undefined;
       if (armsOn && wheel && news) {
         const { arms: count, long, turns } = RAM.wheel, goal = wheel.way + wheel.side * turns * Math.min(0.3, (now - armsHeard) / 1000), rocks = [...boulders.values()].filter(b => b.broke < 0).map(b => ({ x: b.x, z: b.z, radius: RAM.boulders.radius }));
         armsWay += wheel.side * turns * seconds; armsWay += Math.atan2(Math.sin(goal - armsWay), Math.cos(goal - armsWay)) * Math.min(1, seconds * 8);
-        while (arms.length < count) arms.push(lightning());
-        arms.forEach((a, i) => { const way = armsWay + i / count * Math.PI * 2, reach = reachOf(at, way, long, rocks), tip = ahead(at, way, reach); a.position.set(at.x, 0.1, at.z); a.rotation.y = way; a.scale.set(1.25, 1, reach); flicker(a, now, 1, i); if (Math.random() < seconds * 14) burst('ember', tip.x, 0.2, tip.z, 1, 1.8, 0.9); });
-      } else if (arms.length) { for (const a of arms) dropRun(a); arms.length = 0; }
+        lightning().hold(Array.from({ length: count }, (_, i) => {
+          const way = armsWay + i / count * Math.PI * 2, reach = reachOf(at, way, long, rocks), from = ahead(at, way, Math.min(1.1, reach)), tip = ahead(at, way, reach);
+          return [{ x: from.x, y: 0.4, z: from.z }, { x: tip.x, y: 0.12, z: tip.z }] as const;
+        }), now);
+      } else storm?.hold([], now);
 
       const herd: THREE.Matrix4[] = [];
       for (const l of lambs.values()) {
@@ -344,13 +317,13 @@ function live(game: Game): Scene {
         let y = 0, lean = 0, tall = 1 + Math.sin(now * 0.005 + l.hops) * 0.03, turn = l.facing;
         if (l.act === 'pop') y = Math.sin(Math.min(1, age / 0.5) * Math.PI) * 1.9 + 0.9 * (1 - Math.min(1, age / 0.5));
         else if (l.act === 'hop') { y = bounce * 0.34; tall = 0.88 + bounce * 0.22; }
-        else if (l.act === 'crouch') { const t = Math.min(1, age / (crouch - leaps)); tall = 1 - t * 0.32; turn += Math.sin(now * 0.045) * 0.09 * t; if (Math.random() < seconds * 22) burst('ember', l.x, 0.8, l.z, 1, 1.3, 0.7); }
+        else if (l.act === 'crouch') { const t = Math.min(1, age / (crouch - leaps)); tall = 1 - t * 0.32; turn += Math.sin(now * 0.045) * 0.09 * t; if (Math.random() < seconds * 9) { const w = Math.random() * 6.283, r = 0.46; lightning().spark(() => ({ x: l.x + Math.sin(w) * r, y: 0.55, z: l.z + Math.cos(w) * r }), () => ({ x: l.x + Math.sin(w + 1.6) * r, y: 1, z: l.z + Math.cos(w + 1.6) * r }), 0.6, 160); } }
         else if (l.act === 'leap') { const t = Math.min(1, age / leaps); y = Math.sin(t * Math.PI) * 1.1; tall = 1.15; lean = (t - 0.5) * 1; }
         else if (l.act === 'fly') { y = 0.3 + Math.abs(Math.sin(age * 6)) * 0.4; turn += age * 16; lean = age * 11; }
         herd.push(matrix(l.x, y, l.z, turn, [1.25 * (1 + squash) * (2 - tall), 1.25 * tall * (1 - squash), 1.25 * (1 + squash) * (2 - tall)], lean));
       }
       place('lamb', lambShape, herd);
-      for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]!, t = (b.age += seconds) / 0.26; (b.mesh.material as THREE.MeshBasicMaterial).opacity = calm.matches ? 0.7 * (1 - t) : t < 0.3 ? 1 : 1 - (t - 0.3) / 0.7; if (t >= 1) { group.remove(b.mesh); (b.mesh.material as THREE.Material).dispose(); bolts.splice(i, 1); } }
+      storm?.frame(Math.min(elapsed, 100));
 
       // The seam: a needle every so often, up and back down, and a stitch of thread between them.
       const { sew } = MANTIS;
