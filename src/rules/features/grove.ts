@@ -3,6 +3,7 @@
 import { CLEARING } from '../grove-land';
 import type { Land } from '../land';
 import { GARDENS, toLand, type Garden } from './puzzle-board';
+import { far } from '../numbers';
 
 export interface Spot { x: number; z: number }
 /** Each stretch begins at the brambles that open, and ends at the next garden. The trees around them are in grove-land.ts. */
@@ -20,7 +21,6 @@ export const PLANTED = 2;
 /** The flag hops along the path this long after a garden is solved, and the path opens in front of it. */
 export const FLAG = { wait: 1100, hop: 230, far: 1.1 };
 
-const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 const gardenOf = (id: string) => GARDENS.find(g => g.id === id)!;
 const toSpot = ([x, z]: readonly [number, number]): Spot => ({ x, z });
 export const trailFrom = (garden: string): readonly Spot[] => TRAILS.find(t => t.from === garden)?.spots.map(toSpot) ?? [];

@@ -10,6 +10,7 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { balm } from './healing';
 import { wrap } from './imps';
+import { round } from '../numbers';
 
 /** Next to it, a cut of the sword does 6 damage and 5 stagger, and its last one 12 and 20. */
 export const FIREBALL = {
@@ -39,7 +40,6 @@ interface Spells { next: number; balls: Ball[]; ready: Map<string, number>; late
 const worlds = new WeakMap<Adventure, Spells>();
 const spellsIn = (adventure: Adventure): Spells => worlds.get(adventure) ?? worlds.set(adventure, { next: 1, balls: [], ready: new Map(), later: [] }).get(adventure)!;
 const tell = (adventure: Adventure, news: FireballNews, to?: Player) => { adventure.news('fireball', { ...news }, to); };
-const round = (n: number) => Math.round(n * 100) / 100;
 
 function burst(adventure: Adventure, ball: Ball, first: ReturnType<typeof touched>) {
   tell(adventure, { t: 'burst', id: ball.id, x: round(ball.x), z: round(ball.z) });

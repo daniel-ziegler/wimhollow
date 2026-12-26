@@ -9,12 +9,13 @@ import { Batch, custom, INK_VALUES, marks, shadow, SOLID } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
 import { bare, join, put } from '../shapes';
-import { FACES, HIGH, markShape, OVER, FALLS, poseOf, ringStones, RingShape, smooth, TURNS, under, WIDER, type RingStone } from '../shrine/ring';
+import { FACES, HIGH, markShape, OVER, FALLS, poseOf, ringStones, RingShape, TURNS, under, WIDER, type RingStone } from '../shrine/ring';
 import sheet from '../shrine/ring.webp';
 import { LAMPLIGHT, SKY } from '../sky';
 import { petal, soft, TONES, veined, type Tones } from '../soft';
 import type { FeatureView, Scene } from './scene';
 import { card, FACING, LIGHT, PAINT, PIECES, rgb, STUFF } from './wim';
+import { between as smooth } from '../../../rules/numbers';
 
 /** The light's pale and strong color and what glows around it. A cool mint: blue is Wim's, and the green of healing and of grass is much yellower. */
 const PALE = 0xe4fff7, MINT = 0x3fc7b4, GLOW = 0xa2f3e0;

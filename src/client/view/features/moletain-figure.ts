@@ -4,8 +4,9 @@ import { DIG, isUnder, MOLETAIN } from '../../../rules/features/kinds/moletain';
 import type { SeenImp } from '../../fight';
 import { even, petal, spot, type Egg } from '../face';
 import { COLORS } from '../palette';
-import { ball, Beast, clamp, faceOn, hump, join, mix, O, out3, past, smooth, strokeOf, TAU, type Mood, type P } from './beast';
-import { Model, tube } from './hive-figure';
+import { ball, Beast, faceOn, hump, join, O, past, strokeOf, TAU, type Mood, type P } from './beast';
+import { Model, tube } from '../model';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const FUR = 0x725576, PALM = 0xeab6a6, CLAW = 0xf8edda, STAR = 0xee8a8c, SNOUT = 0xdfa596, BLUSH = 0xe07f90, SOIL = [0x8a5f48, 0x74503f, 0xa07355] as const;
 export const ROCK = [0x8d96ab, 0xa2a5b4, 0x737d99] as const, SNOW = 0xf4f8fb;

@@ -7,6 +7,7 @@ import { RIGHT, UP } from '../ruin/picture';
 import { wedge } from '../ruin/ruin';
 import { broken, solidOf, type Laid, type RuinStone } from '../ruin/stones';
 import type { Three } from '../soft';
+import { between as smooth } from '../../../rules/numbers';
 
 /** The ring: how many stones, how far their middles are from its own, and how high that is. It always faces the camera. */
 export const STONES = 12, WIDE = 0.93, HIGH = 1.19, FACES = THREE.MathUtils.degToRad(42);
@@ -16,7 +17,6 @@ export const TURNS = 1.7, FALLS = 1.75, OVER = 3.4;
 /** Where the upper stones lie once the light has left them: place and turn. The other seven stay up. */
 const LYING: Record<number, readonly [Three, Three]> = { 4: [[-1.02, 0.13, 0.5], [0.1, 0.5, 0.08]], 5: [[-0.44, 0.14, 0.74], [0, 1.2, 0]], 6: [[0.36, 0.13, 0.64], [0, -0.3, 0.05]], 7: [[1.02, 0.13, 0.5], [0.05, 0.9, 0]], 8: [[1.36, 0.13, 0.02], [0, 0.2, 0.05]] };
 
-export const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const spot = new THREE.Vector3(), low = new THREE.Vector3(), turn = new THREE.Quaternion(), flat = new THREE.Quaternion(), euler = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), facing = new THREE.Matrix4().makeRotationY(FACES);
 /** How far one stone has fallen, from 0 to 1, or a little more while it settles. */
 const fallOf = (i: number, since: number) => (since - FALLS - 0.05 * Math.abs(i - 6)) / 0.5;

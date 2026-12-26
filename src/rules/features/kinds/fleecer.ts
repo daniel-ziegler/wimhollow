@@ -1,9 +1,10 @@
 // The Fleecer: a wolf in a sheep's coat, from the mountain. It trots around you, crouches, and springs to one side of you and
 // then to the other. Its coat soaks up small hits. A heavy one, fire, or a stone in its way takes the coat off. Then it is
 // embarrassed and easy to hurt, until it has put the coat back on.
-import { coatOf, dropCoat, stoneAt, takeCoat, takeTurn, tell, tidy } from '../crag-stones';
+import { coatOf, dropCoat, stoneAt, takeCoat, takeTurn, tell } from '../crag-stones';
 import type { Imp } from '../imps';
 import { isHeavy, type Kind, type KindStep } from './kind';
+import { round as tidy } from '../../numbers';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const FLEECE = {

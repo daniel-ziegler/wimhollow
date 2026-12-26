@@ -8,6 +8,7 @@ import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { bare, block, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
+import { clamp } from '../../../rules/numbers';
 
 const { woods, iron, golds, corals } = COLORS;
 /** Half a barrel, with its hinge at 0,0,0 along the back. */
@@ -37,7 +38,6 @@ function draw(look: string) {
 
 const RATTLE_MS = 600, HINT_MS = 2400, FOUND_MS = 2600;
 const FACING_YOU = 0.733; // the way to the camera
-const clamp = (t: number) => Math.max(0, Math.min(1, t));
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => { const k = clamp(t) - 1; return 1 + 2.7 * k ** 3 + 1.7 * k ** 2; };
 /** Grows at the start of its time and shrinks away at the end. */

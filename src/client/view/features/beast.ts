@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { bare, join, part, put } from '../shapes';
 import { eye, MARK, onEgg, softBrow, spot, type Egg } from '../face';
-import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { flashOf, litPart } from './lit';
 import { COLORS } from '../palette';
-import { tube } from './hive-figure';
+import { tube } from '../model';
+import { clamp } from '../../../rules/numbers';
 
 export type P = readonly [number, number, number];
 export const O: P = [0, 0, 0], TAU = Math.PI * 2;
-export const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Runs a little past its end and back. */
 export const past = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 /** Up and down again once, from 0 to 1 and back. */
@@ -16,17 +16,15 @@ export const hump = (t: number) => Math.sin(Math.PI * clamp(t));
 export const ball = (wide = 16, high = 12) => new THREE.SphereGeometry(1, wide, high);
 export const lathe = (points: readonly (readonly [number, number])[], sides = 28) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), sides);
 
-/** Marked like people, so that nobody's see-through version shows on top of them. */
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 export class Beast {
   readonly group = new THREE.Group();
-  readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  readonly flash = flashOf();
   /** A group inside another, at a place of its own to turn around. */
   joint(to: THREE.Object3D, at: P = O) { const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.position.set(...at); to.add(g); return g; }
   add(shape: THREE.BufferGeometry, to: THREE.Object3D, at: P = O) {
     const whole = this.joint(to, at);
-    for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [this.flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+    whole.add(...litPart(shape, this.flash).children);
     return whole;
   }
   /** White for a moment when it is hit, or `hot` before it attacks. */

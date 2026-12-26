@@ -1,5 +1,6 @@
 // Your health: hearts that drain from the top, with the exact number under them.
 import { HEART_KINDS, heartsFor } from '../../../rules/features/health';
+import { clamp } from '../../../rules/numbers';
 
 const SHAPE = 'M16 27C5 19 2.5 14 3 9.5 3.5 5 7 2.8 10.2 3 13 3.2 15 5 16 7.5 17 5 19 3.2 21.8 3 25 2.8 28.5 5 29 9.5 29.5 14 27 19 16 27Z', INK = '#1d1830';
 const star = (color: string, place = '') => `<path d="M22 13.5L23.2 16.3 26 17.5 23.2 18.7 22 21.5 20.8 18.7 18 17.5 20.8 16.3Z" fill="${color}" transform="${place}"/>`;
@@ -21,7 +22,7 @@ const HOLD = 350;
 /** From this share of your health on, the hearts shake and low-health.ts warns you. */
 export const LOW = 0.3;
 export const isLow = (health: number, most: number) => health > 0 && health <= most * LOW;
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), written = (n: number) => Math.round(n).toLocaleString('en-US');
+const written = (n: number) => Math.round(n).toLocaleString('en-US');
 /** Millions are too long for a phone. */
 const short = (n: number) => (n < 999_999.5 ? written(n) : `${(n / 1e6).toFixed(2)}M`);
 

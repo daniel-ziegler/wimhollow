@@ -5,7 +5,7 @@ import { bare, part, put } from './shapes';
 export type P = readonly [number, number, number];
 type P2 = readonly [number, number];
 export const O: P = [0, 0, 0];
-const v = (p: P) => new THREE.Vector3(...p);
+export const v = (p: P) => new THREE.Vector3(...p);
 export const ball = (wide = 12, high = 9) => new THREE.SphereGeometry(1, wide, high);
 export const lathe = (points: readonly P2[]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 28);
 /** A limb or a run of honey along a curve, as thick as `thick` says from 0 at its start to 1 at its end. */

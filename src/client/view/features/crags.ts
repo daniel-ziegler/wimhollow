@@ -13,11 +13,12 @@ import { Batch, ON_GROUND } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { join, part, put } from '../shapes';
-import { clamp, hump, mix, out3, past, smooth, TAU } from './beast';
+import { hump, past, TAU } from './beast';
 import { FACING } from './combat';
 import { coatShape } from './fleecer-figure';
 import { ROCK, SNOW } from './moletain-figure';
 import type { FeatureView, Scene } from './scene';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { corals, golds } = COLORS, EARTH = 0x5d3d38, CREAM = golds[3];
 type Point = readonly [x: number, z: number];

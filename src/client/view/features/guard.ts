@@ -9,6 +9,7 @@ import { Shell } from '../../pack/guard';
 import { LOOK } from '../../pack/look';
 import { Ribbon } from '../../pack/vine';
 import type { FeatureView, Scene } from './scene';
+import { clamp } from '../../../rules/numbers';
 
 /** The line, from its edge in. */
 const RED = ['#1d1830', '#e8322b', '#ff8069'];
@@ -22,7 +23,6 @@ const RISE = 130, HOLD = 85, BURST = 300;
 const ASIDE = 0.12;
 /** The line in milliseconds: one flash, and how long it takes to get there. */
 const FLASH = 380, REACHES = 140;
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
 /** The shield on one person's arm. struck: when it last stopped a whole blow. */
 interface Held { shell: Shell; lift: number; open: number; struck: number; hit: number; dir: number; time: number; /** Since when it is up, or 0. */ since: number }
 interface Drawn { to: number; sure: boolean; since: number; line: Ribbon }

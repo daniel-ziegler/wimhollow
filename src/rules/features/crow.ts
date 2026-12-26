@@ -15,6 +15,7 @@ import { beside, boardOf, cairnsIn, cairnsSpot } from './cairns';
 import type { Feature } from './feature';
 import type { Spot } from './gathering-spots';
 import { GARDENS, lineBetween, reachOf, toLand, type Garden } from './puzzle-board';
+import { far } from '../numbers';
 
 /** What it eats in each place. */
 export const FOOD = { garden: 'golden_acorn', cairns: 'rose_truffle' } as const satisfies Record<string, ItemId>;
@@ -71,7 +72,6 @@ export type CrowNews = { at: string } & ({ fed: number } | { stuck: true });
 const REACH = 5; // tiles from the edge of a garden
 const CAIRNS_REACH = 9, LONGEST = 80;
 const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 3 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 9);
-const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clues: unknown) {
   const things = adventure.thingsOf('garden'), thing = things.find(t => t.state.board === garden.id);

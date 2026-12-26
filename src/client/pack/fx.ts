@@ -8,12 +8,13 @@ import { Grass } from './grass';
 import { ALL, hex, LIFE, LOOK, type Element, type Stuff } from './look';
 import { Skin } from './skins';
 import { Ribbon } from './vine';
+import { clamp } from '../../rules/numbers';
 
 /** An element's colors from the edge in, and the color of its words. */
 export const PAINT = Object.fromEntries(ALL.map(e => [e, { get bands(): [number, number, number] { const l = LOOK[e]; return e === 'shadow' ? [hex(l.core), hex(l.middle), hex(l.deep)] : [hex(l.deep), hex(l.middle), hex(l.core)]; }, get css() { return LOOK[e].numbers; } }])) as Record<Element, { readonly bands: [number, number, number]; readonly css: string }>;
 interface Spot { x: number; z: number }
 interface Live { age: number; life: number; step(q: number, age: number, seconds: number): void; end(): void; ends?: (() => boolean) | undefined }
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0);
 /** Which drawing an element uses now. */
 export const kindOf = (e: Element) => LOOK[e].kind;
 const is = (e: Element, ...kinds: number[]) => kinds.includes(kindOf(e));
