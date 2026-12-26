@@ -25,8 +25,8 @@ export const CROWDED = {
 
 export const HIVE: Kind = {
   one: 'Grumblehive', many: 'Grumblehives', some: 'A Grumblehive',
-  // One whole combo with the sword.
-  hp: 24, radius: 0.5, target: 0.7, speed: 1.3, stroll: 0.6, sight: 0, lose: 11.5, roam: 11.5, sprout: 750,
+  // Two whole combos with the sword.
+  hp: 48, radius: 0.5, target: 0.7, speed: 1.3, stroll: 0.6, sight: 0, lose: 11.5, roam: 11.5, sprout: 750,
   // `pounce` is the throw, and `tired` is while it dips for more honey. It never jumps or bites.
   range: 6, wind: 650, lock: 0, pounce: 350, leap: 0, tired: 1500, bite: 0, damage: 0,
   hurt: 450, dead: 700, temper: Infinity, madPush: 0, killPush: 5, together: 2, tufts: false,
