@@ -131,7 +131,7 @@ export class CubFigure {
   private readonly flash = flashOf();
   private readonly mane; private readonly tail; private readonly front; private readonly back;
   private readonly faces;
-  private readonly claws = new THREE.Mesh(claws(), new THREE.MeshBasicMaterial({ color: 0xfffdf0, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  private readonly claws = new THREE.Mesh(claws(), new THREE.MeshBasicMaterial({ color: 0xfffdf0, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
   private stride = 0;
 
   constructor() {

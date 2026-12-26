@@ -24,6 +24,7 @@ const MARKS = [
 ] as const;
 const LOOKS_LOWER = 0.8391; // a point this much nearer to you looks as if it were lower
 const NEARER = 0.3; // dragged stones are this much nearer to you than the piles, and higher by what that looks lower, so that they don't drop when the drag begins
+const WIDE = 12; // no slab, slate or stone is further from the middle, in tiles
 const SMALL = 0.62; // a finished cairn, beside the piles it came from
 
 /** How high each stone of a pile lies above its slab. */
@@ -190,6 +191,8 @@ function pilesAt(game: Things, placeId: CairnPlace): Scene {
   let middle = { x: 0, z: 0 };
   const at = (across: number, y: number, down: number) => { const { x, z } = beside(middle, across, down); return new THREE.Vector3(x, y, z); };
   let step = -1, stepAt = 0, solvedAt = 0, wasSolved: boolean | null = null;
+  /** Its first picture is worked out wherever it is, so that its shapes are there before you are. */
+  let made = false;
 
   /** Where a finished cairn stands, in front of its slate. */
   const home = (which: number) => { const n = STEPS[step]!.spots.length, middle = (slabAcross(0) + slabAcross(n - 1)) / 2; return { across: middle + (which - (STEPS[step]!.marks - 1) / 2) * (STEPS[step]!.marks > 3 ? 1.45 : 1.75), down: -CAIRNS.back }; };
@@ -197,10 +200,12 @@ function pilesAt(game: Things, placeId: CairnPlace): Scene {
   return {
     group,
     welcome() { step = -1; wasSolved = null; },
-    frame(now) {
+    frame(now, _elapsed, near) {
       const thing = cairnsIn(game.land.things.values(), placeId);
-      group.visible = thing !== undefined;
-      if (!thing) return;
+      group.visible = thing !== undefined && (!made || !near || near(thing.x, thing.z, WIDE));
+      // Nothing that happened far away is played late.
+      if (!thing || !group.visible) { step = -1; wasSolved = null; return; }
+      made = true;
       middle = thing;
       const { shown, held, hover, drag, acts, board, solved } = stacking;
       if (step !== stacking.step) { stepAt = step < 0 ? -1e9 : now; step = stacking.step; going.clear(); alight.clear(); }
@@ -299,9 +304,9 @@ function live(game: Things): Scene {
   return {
     group,
     welcome() { for (const scene of made.values()) scene.welcome?.(); },
-    frame(now, elapsed) {
+    frame(now, elapsed, near) {
       for (const place of CAIRN_PLACE_IDS) if (!made.has(place) && cairnsIn(game.land.things.values(), place)) { const scene = pilesAt(game, place); made.set(place, scene); group.add(scene.group); }
-      for (const scene of made.values()) scene.frame?.(now, elapsed);
+      for (const scene of made.values()) scene.frame?.(now, elapsed, near);
     },
   };
 }

@@ -25,7 +25,7 @@ const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
 /** Towards the camera, for marks that float above things. Copied from the camera at each picture. */
 export const FACING = new THREE.Quaternion();
 /** Marks on top of everything, such as an imp's health. */
-const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, name: `mark ${order}` });
+const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, name: `mark ${order}` });
 
 /** The strip where a pounce will land. It fills up, and is drawn on the ground, never over people or trees. */
 class Lane {
@@ -263,7 +263,7 @@ class Streak {
   constructor() {
     const s = new THREE.Shape();
     s.moveTo(0, 0); s.quadraticCurveTo(-0.13, 0.55, -0.2, 0.86); s.quadraticCurveTo(0, 1.2, 0.2, 0.86); s.quadraticCurveTo(0.13, 0.55, 0, 0);
-    this.mesh = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: CREAM, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    this.mesh = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: CREAM, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false }));
     this.mesh.visible = false; this.mesh.renderOrder = 2;
   }
   show(x: number, z: number, dir: number, move: number, now: number) {
