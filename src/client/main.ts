@@ -20,6 +20,7 @@ import { lanternOf } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
+import { Mining, START } from './mining/mining';
 import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
@@ -109,13 +110,16 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   restMouse: () => mouse.rest(),
 }) : null;
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
-const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
+/** SHOW=mining: a page for trying to mine, see client/mining/. */
+const mines = __TRY__.includes('show=mining');
+const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring && !mines, adventuring !== null);
 hiddenSwitch(document.getElementById('who')!, DEV, on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
   if (alone) location.reload(); else reloading = true;
 });
-const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
+const mining = mines ? new Mining(game, view, canvas, (x, z) => { connection?.send({ t: 'clear', x, z }); }) : null;
+const lab = view.forest && !adventuring && !mining ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
 const picksLook = adventuring !== null && (__TRY__ ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
 let colors: Colors | null = null, waking: Waking | null = null;
@@ -158,7 +162,7 @@ if (alone) {
     const { at, moved, colors: picks } = (kept ?? {}) as Kept;
     if (picksLook) pickLook(picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
+    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (mining ? START : undefined) ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };
@@ -336,12 +340,14 @@ view.renderer.setAnimationLoop(() => {
   if (loaded) waking?.frame(elapsed);
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
+  if (mining) game.face = mining.facing;
   game.advance(now, elapsed, () => {
     const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
-    return adventuring ? adventuring.pace(move) : move;
+    return adventuring ? adventuring.pace(move) : mining ? mining.steer(move) : move;
   });
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
+  mining?.frame(now, elapsed);
   if (loaded) hover?.frame(now, elapsed);
   if (view.forest) {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;

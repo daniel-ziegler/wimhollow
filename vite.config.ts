@@ -19,7 +19,8 @@ const onePage: Plugin = {
       else if (name.endsWith('.css')) html = html.replace(tag, () => `<style>${file.source}</style>`);
       if (file !== page) delete bundle[name];
     }
-    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.">');
+    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, `<meta name="claude:search" content="${process.env.SHOW === 'mining' ? 'Three ways to mine a rock, to try side by side: follow the crack, keep the beat, or one big blow. Rocks with amber, iron and Dawnsilver crack and break in a 3D forest clearing, with a choice of pickaxe and luck and a count of rocks for each way.' : 'A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.'}">`)
+      .replace(/<title>[^<]*<\/title>/, title => (process.env.SHOW === 'mining' ? '<title>Mining tryout</title>' : title));
   },
 };
 /** Puts the styles inside the page. As a file of their own they could fail to load, and without them the picture grows forever and hides the buttons. */
@@ -63,6 +64,7 @@ const versionFile: Plugin = {
 // WORLD=wide SHOW=trail begins the first trail as someone new does, and SHOW=trail-seed at that step of it (GUIDE_STEPS in guide-steps.ts). SHOW=opened has all its gates open, with a sword and boots, for a look at any place with AT.
 // AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.
+// WORLD=forest SHOW=mining is only for trying ways to mine (src/client/mining/).
 // SHOW=folk leaves the Wartlock at home, for the moth and the heron by the ponds (AT=59,71 begins by the heron, AT=75.5,91.5 by the moth).
 // TIME=night keeps that time of day. FROM=560 begins that many seconds after dawn and goes on from there.
 // With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.
