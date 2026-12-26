@@ -31,13 +31,13 @@ export function cliff(points, o) {
       const at1 = foot + tall * (.38 + .5 * (ns(e * .55, 3) - .5) + .12 * (own - .5)), at2 = foot + tall * (.72 + .4 * (ns(e * .7, 9) - .5) + .14 * (own2 - .5)); d += ledge * (.42 * ss(.42, .62, ns(e * .75, 21)) * ss(at1 + .05, at1 - .03, y) + .3 * ss(.48, .66, ns(e * .95, 33)) * ss(at2 + .05, at2 - .03, y));
       for (const [c, tilt, w, deep] of clefts) { const g = (s - c - tilt * (y - foot) - .12 * Math.sin(y * 3 + c)) / w; if (Math.abs(g) < 3) d -= deep * k * Math.exp(-g * g) * (o.whole ? .2 + .8 * ss(up + .02, up - .8, y) : 1); } return [Math.max(d, .03) - taper * f * (closed ? 1 : 0), own * .65 + own2 * .35]; };
     const [dt] = D(up);
-    for (let i = 0; i < rows; i++) { let y, d, own; if (i < nt) { const w = 1 - i / nt; d = dt - .06 - w * inward; y = up - .03 - Math.pow(w, 1.5) * (high(s) * k + .2) + (chisel((s + d * .4) / .8, d / .8 + seed, seed + 3)[0] - .3) * .14 * Math.sin(w * 3.14); own = .5; } else { y = up - (i - nt) / ny * (up - foot + .15); [d, own] = D(y); if (i === nt) { d -= .02; } }
+    for (let i = 0; i < rows; i++) { let y, d, own; if (i < nt) { const w = 1 - i / nt; d = dt - .06 - w * inward; y = up - .03 - Math.pow(w, 1.5) * (high(s) * k + .2) + (chisel((s + d * .4) / .8, d / .8 + seed, seed + 3)[0] - .3) * (o.turf ? .05 : .14) * Math.sin(w * 3.14); own = .5; } else { y = up - (i - nt) / ny * (up - foot + .15); [d, own] = D(y); if (i === nt) { d -= .02; } }
       const [x, z] = at(q.u + q.nu * d, q.v + q.nv * d); pos.push(x, y, z); tone.push(own); } }
   for (let i = 0; i < L.length - 1; i++) for (let j = 0; j < rows - 1; j++) { const a = i * rows + j, b = a + rows; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   if (closed && o.lid !== false) { const n = pos.length / 3; let x = 0, y = 0, z = 0; for (let i = 0; i < L.length; i++) { x += pos[i * rows * 3]; y += pos[i * rows * 3 + 1]; z += pos[i * rows * 3 + 2]; } pos.push(x / L.length, y / L.length + .1, z / L.length); tone.push(.5); for (let i = 0; i < L.length - 1; i++) idx.push(n, i * rows, (i + 1) * rows); }
   if (o.mark) for (const v of pos) faces.push(v);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  add(g, null, (p, n, i) => tone[i] < .5 ? blend(dark, base, tone[i] * 2) : blend(base, light, tone[i] * 2 - 1), { id, mode: MODE.rock, extra: cap, uv: [seed % 13, 0], line: .9 });
+  add(g, null, (p, n, i) => tone[i] < .5 ? blend(dark, base, tone[i] * 2) : blend(base, light, tone[i] * 2 - 1), { id, mode: o.turf ? MODE.turf : MODE.rock, extra: cap, uv: [seed % 13, 0], line: .9 });
 }
 /** What broke off: one large piece at most, and smaller ones around it. */
 export function rubble(on, u, v, s, colors, cap = .2) {

@@ -18,7 +18,7 @@ export const mul = (c, k) => { const a = lin(c); return typeof k === 'number' ? 
 export const blend = (a, b, t) => { a = lin(a); b = lin(b); return a.map((v, i) => v + (b[i] - v) * t); };
 /** A color out of a list that goes from shade to light, in clean steps. */
 export const ramp = (list, t, steps = true) => { t = clamp(t, 0, .9999) * (list.length - 1); const i = Math.floor(t); let f = t - i; if (steps) f = ss(.3, .7, f); return blend(list[i], list[i + 1], f); };
-export const MODE = { solid: 0, rock: 1, bark: 2, leaf: 3, glow: 4, strata: 6, cloud: 7, soft: 8 };
+export const MODE = { solid: 0, rock: 1, bark: 2, leaf: 3, glow: 4, strata: 6, cloud: 7, soft: 8, /** Rock with the ground's own grass over its rim, for a cliff in turf. */ turf: 10 };
 
 /** Numbers one after another, without the weight of a plain list. */
 class Row {
@@ -125,10 +125,10 @@ const OUT = `layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
 
 const SOLID_V = `in vec3 color; in vec4 aA; in vec2 uv; out vec3 vC, vN, vP; out vec2 vU; flat out vec4 vA; out float vZ; out float vL;
 void main() { vC = color; vN = normal; vP = position; vU = uv; vA = aA; vL = aA.y; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
-const SOLID_F = `in vec3 vC, vN, vP; in vec2 vU; flat in vec4 vA; in float vZ, vL; ${OUT}
+const solidF = body => `in vec3 vC, vN, vP; in vec2 vU; flat in vec4 vA; in float vZ, vL; ${OUT} ${body}
 vec3 toned(vec3 c, float t, float sh, float soft) { t = mix(min(t, .12*t - .06), t, sh); float e = mix(.03, .16, soft);
   vec3 dk = c*vec3(.60, .57, .74), md = c, lt = min(c*1.13 + .02, vec3(1.)); vec3 k = mix(dk*mix(.8, 1., smoothstep(-.55, -.2, t)), md, smoothstep(.06 - e, .06 + e, t)); k = mix(k, lt, smoothstep(.62 - e, .62 + e, t)); return k*mix(uShade, uSun, smoothstep(-.05, .2, t)*.75 + .25*sh); }
-void main() { vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFacing && mode != 3) n = -n; float t = dot(n, uToSun); vec3 c = vC; float line = vL, flag = 0.;
+void main() { vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFacing && mode != 3) n = -n; float t = dot(n, uToSun); vec3 c = vC; float line = vL, flag = 0., edgeId = vA.x;
   if (mode == 0 || mode == 8) { float sh = sunlit(vP + n*.05, .06); c = toned(c, t, sh, mode == 8 ? 1. : .25); }
   else if (mode == 4) { c = c*(.9 + .2*step(.3, t)); }
   else if (mode == 3) { float sh = sunlit(vP + uToSun*.5, .1); c = c*mix(uShade*vec3(.95, .92, 1.), uSun, sh); if (abs(vU.x) < .012 + .02*(1. - vU.y) && vA.y > .7) c *= .9; }
@@ -148,8 +148,11 @@ void main() { vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFa
     if (vU.y > .5) { float w = fbm(q*.62 + 21.) - .5, where = n3(q*.55 + 40.); float cr = abs(w + (n3(q*3.) - .5)*.05); c = mix(c, c*vec3(.55, .5, .6), smoothstep(.011, .006, cr)*edge(.52, where)); }
     c *= mix(uShade, uSun, smoothstep(-.1, .2, s)*.8 + .2*sh);
     float cap = vA.w; if (cap != 0.) { float k = n.y + (fbm(q*1.9 + 3.) - .5)*.85 + (n3(q*9.) - .5)*.1, e = 1. - cap; if (k > e) { vec3 m = mix(uCapShade, uCap, smoothstep(.2, .27, mix(-.1, t + rough*.25, sh))); if (k < e + .05) m *= .86; c = m*mix(uShade, uSun, sh); } }
-    flag = 2.; }
-  vec2 e = n.xy; c = misty(c, vP.y); o0 = vec4(c, clamp(line, 0., 1.)*(1. - .8*smoothstep(uMist.a, uMistTo, vP.y)) + flag); o1 = vec4(vA.x, vZ, n.x, n.y); if (mode == 3) o1.zw = vec2(0.); }`;
+    flag = 2.;
+    if (mode == 10) { // grass that grows over the rim, hangs down in tongues and sits on the upper ledges
+      float hang = .04 + .5*pow(n3(vec3(vP.x*1.5, 4., vP.z*1.5)), 2.2) + .16*n3(vec3(vP.x*7., vP.y*1.5, vP.z*7.)), rag = (n3(q*2.3) - .5)*.8 + (n3(q*11.) - .5)*.25; line *= mix(.35, 1., smoothstep(-.4, -1.4, vP.y));
+      if (vP.y > -hang || (vP.y > -2.6 && n.y + rag > 1.02 + .12*max(0., -vP.y))) { vec3 g = ground(vec3(vP.x, 0., vP.z), vec3(0., 1., 0.), vec4(.5, 0., -1., 9.)).rgb; float low = smoothstep(-hang + .07, -hang + .02, vP.y), k = mix(.8, 1., smoothstep(-.2, -.1, vP.y)); c = g*mix(k, .62, low*step(vP.y, -.05))*mix(uShade, uSun, sh); flag = 0.; if (vP.y > -.12) edgeId = .5; n = vec3(0.); } } }
+  vec2 e = n.xy; c = misty(c, vP.y); o0 = vec4(c, clamp(line, 0., 1.)*(1. - .8*smoothstep(uMist.a, uMistTo, vP.y)) + flag); o1 = vec4(edgeId, vZ, n.x, n.y); if (mode == 3) o1.zw = vec2(0.); }`;
 const GROUND_V = `in vec4 aAux; out vec4 vAux; out vec3 vP, vN; out float vZ; void main() { vAux = aAux; vP = position; vN = normal; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
 const groundF = body => `in vec4 vAux; in vec3 vP, vN; in float vZ; ${OUT} ${body}
 void main() { vec3 n = normalize(vN); vec4 g = ground(vP, n, vAux); if (g.a < -.5) discard; float t = dot(n, uToSun); vec2 j = (vec2(ns(vP.xz*4.), ns(vP.xz*4. + 9.)) - .5)*.22; float sh = sunlit(vP + vec3(j.x, .03, j.y) + n*.08, .22); if (g.a > 1.7 && g.a < 1.9) sh = 1.; vec3 c = g.rgb*mix(uShade, uSun, sh); if (g.a < 1.5) c *= mix(vec3(.45, .47, .62), vec3(1.), smoothstep(.35, .95, under(vP.xz))); o0 = vec4(c, 0.); o1 = vec4(g.a > .5 && g.a < 1.5 ? .5 : 0., vZ, 0., 0.); }`;
@@ -182,7 +185,7 @@ export async function draw(scene, W, H, scale = 2) {
   const world = new THREE.Scene(), casters = new THREE.Scene(), b = solids, sg = new THREE.BufferGeometry();
   sg.setAttribute('position', new THREE.BufferAttribute(b.p.done(), 3)); sg.setAttribute('normal', new THREE.BufferAttribute(b.n.done(), 3)); sg.setAttribute('color', new THREE.BufferAttribute(b.c.done(), 3)); sg.setAttribute('aA', new THREE.BufferAttribute(b.a.done(), 4)); sg.setAttribute('uv', new THREE.BufferAttribute(b.u.done(), 2)); sg.setIndex(new THREE.BufferAttribute(b.i.done(), 1));
   const flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }), put = (to, g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; to.add(o); return o; };
-  put(world, sg, make(SOLID_V, SOLID_F)); put(casters, sg, flat);
+  put(world, sg, make(SOLID_V, solidF(scene.ground))); put(casters, sg, flat);
   // the ground, as fine as the picture needs
   const step = scene.step ?? .085, hw = scene.span ? scene.span[0] : wide / 2 + 1.5, hv = tall / 2 / Math.sin(PITCH) + 2, v0 = scene.span ? scene.span[1] : middle[1] - hv - (scene.back ?? 0), v1 = scene.span ? scene.span[2] : middle[1] + hv + (scene.front ?? 0), nu = Math.ceil(hw * 2 / step), nv = Math.ceil((v1 - v0) / step), pos = new Float32Array((nu + 1) * (nv + 1) * 3), nor = new Float32Array(pos.length), ax = new Float32Array((nu + 1) * (nv + 1) * 4), idx = new Uint32Array(nu * nv * 6);
   for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k++) { const [x, z] = at(middle[0] - hw + i * step, v0 + j * step), y = height(x, z), e = .06, nx = height(x - e, z) - height(x + e, z), nz = height(x, z - e) - height(x, z + e), l = Math.hypot(nx, 2 * e, nz); pos.set([x, y, z], k * 3); nor.set([nx / l, 2 * e / l, nz / l], k * 3); ax.set(aux(x, z), k * 4); }
@@ -191,7 +194,7 @@ export async function draw(scene, W, H, scale = 2) {
   put(world, gg, make(GROUND_V, groundF(scene.ground))); if (scene.landCasts) put(casters, gg, flat);
   // blades
   if (scene.tufts) { const TP = [], TA = [], TR = [], TT = []; let n = 0; const { many, tall: high, where, tint = () => [1, 1, 1], blades = 5, wide: bw = .035 } = scene.tufts;
-    for (let i = 0; i < many; i++) { const uu = middle[0] + rr(-hw, hw), vv = rr(v0, v1), [x, z] = at(uu, vv), k = where(x, z, uu, vv); if (k <= 0 || rand() > k) continue; const y = height(x, z), a4 = aux(x, z), tn = lin(tint(x, z)), s = high * rr(.6, 1.25) * mix(.6, 1, k);
+    for (let i = 0; i < many; i++) { const uu = middle[0] + rr(-hw, hw), vv = rr(v0, v1), [x, z] = at(uu, vv), k = where(x, z, uu, vv); if (k <= 0 || rand() > k) continue; const y = (scene.tufts.on ?? height)(x, z), a4 = aux(x, z), tn = lin(tint(x, z)), s = high * rr(.6, 1.25) * mix(.6, 1, k);
       for (let q = 0; q < blades; q++) { const o = rr(-.16, .16), l = o * 1.1 + rr(-.12, .12), hh = s * rr(.6, 1), wd = bw * rr(.7, 1.2), bx = x + RX * o, bz = z + RZ * o, tip = V(bx, y, bz).addScaledVector(UPS, hh).addScaledVector(RIGHT, l * hh * 2.2), md = V(bx, y, bz).addScaledVector(UPS, hh * .55).addScaledVector(RIGHT, l * hh * .75), P = [V(bx - RX * wd, y - .02, bz - RZ * wd), V(bx + RX * wd, y - .02, bz + RZ * wd), md.clone().addScaledVector(RIGHT, wd * .75), md.clone().addScaledVector(RIGHT, -wd * .75), tip];
         for (const [f, h] of [[0, 0], [1, 0], [2, .55], [0, 0], [2, .55], [3, .55], [3, .55], [2, .55], [4, 1]]) { TP.push(P[f].x, P[f].y, P[f].z); TA.push(...a4); TR.push(x, z, P[f].y - y, h); TT.push(...tn); n++; } } }
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(TP, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(TP.length), 3)); tg.setAttribute('aAux', new THREE.Float32BufferAttribute(TA, 4)); tg.setAttribute('aRoot', new THREE.Float32BufferAttribute(TR, 4)); tg.setAttribute('aTint', new THREE.Float32BufferAttribute(TT, 3)); if (n) put(world, tg, make(tuftV(scene.ground), TUFT_F)); }
