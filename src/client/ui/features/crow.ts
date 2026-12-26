@@ -39,7 +39,7 @@ export const crow: StartScreen = app => {
   /** Which crow you can feed from here, if it still has something to say. */
   function place(): string | null {
     const { x, z } = game.position;
-    if (stacking.near && crows.has('cairns')) return stacking.ready && !stacking.tip && !stuck ? 'cairns' : null;
+    if (stacking.near && crows.has('cairns')) return stacking.step === CAIRN_STEP && stacking.ready && !stacking.tip && !stuck ? 'cairns' : null;
     // Only in the closer view.
     if (!document.body.classList.contains('at-garden')) return null;
     return GARDENS.find(g => crows.has(g.id) && Math.hypot(x - g.x, z - g.z) < reachOf(g) + NEAR && Number(garden(g.id)?.state.clues) < CLUES[g.id]!.order.length)?.id ?? null;

@@ -21,11 +21,11 @@ export const cairns: StartScreen = app => {
   /** Where on the piles a finger is: tiles across, and tiles up from the slabs. */
   const on = (e: { clientX: number; clientY: number }) => { const { x, z } = app.ground(e.clientX, e.clientY), { across, down } = fromMiddle(thing() ?? { x: 0, z: 0 }, x, z); return { across, up: -down * UP }; };
   const slabAt = (across: number) => Math.max(0, Math.min(slabs() - 1, Math.round(across / CAIRNS.apart + 1.5)));
-  const within = ({ across, up }: { across: number; up: number }) => across > slabAcross(0) - 0.8 && across < slabAcross(slabs() - 1) + 0.8 && up > -0.7 && up < 3.4;
+  const within = ({ across, up }: { across: number; up: number }) => across > slabAcross(0) - 0.8 && across < slabAcross(slabs() - 1) + 0.8 && up > -0.7 && up < Math.max(3.4, ...stacking.stones.spots.map(pile => (heights(pile).at(-1) ?? 0) + 1.2));
   /** What a touch lifts: from that stone up, or as much of that as holds together. */
   function under(at: { across: number; up: number }): Lifted | null {
     const from = slabAt(at.across), pile = stacking.stones.spots[from]!, ys = heights(pile);
-    if (!within(at) || !pile.length || Math.abs(at.across - slabAcross(from)) > 0.68 || at.up > ys.at(-1)! + 0.95) return null;
+    if (!within(at) || !pile.length || from === stacking.stones.crow || Math.abs(at.across - slabAcross(from)) > 0.68 || at.up > ys.at(-1)! + 0.95) return null;
     const low = touched(pile, at.up);
     return { from, count: Math.min(pile.length - low, liftable(pile)) };
   }
@@ -57,6 +57,7 @@ export const cairns: StartScreen = app => {
     if (within(at) || stacking.held || e.pointerType === 'mouse') { e.stopImmediatePropagation(); e.preventDefault(); }
     if (stacking.demo) { if (within(at)) stacking.endDemo(); return; }
     const got = under(at), was = stacking.held;
+    if (!was && within(at) && slabAt(at.across) === stacking.stones.crow) stacking.keep();
     if (!got && !was) return;
     finger = { id: e.pointerId, x: e.clientX, y: e.clientY, got, was, moved: false, from: at };
     canvas.setPointerCapture(e.pointerId);
@@ -107,7 +108,7 @@ export const cairns: StartScreen = app => {
       if (slab < 0 || slab >= slabs()) return false;
       if (stacking.endDemo()) return true;
       const { held } = stacking, count = liftable(stacking.stones.spots[slab]!);
-      if (held) { if (held.from === slab) stacking.lift(null); else go(held, slab); } else if (count) stacking.lift({ from: slab, count });
+      if (held) { if (held.from === slab) stacking.lift(null); else go(held, slab); } else if (slab === stacking.stones.crow) stacking.keep(); else if (count) stacking.lift({ from: slab, count });
       return true;
     },
     frame(now) {
