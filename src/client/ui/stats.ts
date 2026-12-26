@@ -61,7 +61,7 @@ function gear(piece: SlotBuild): Stat[] {
     case 'glow_lantern': return [...damage(' to each enemy'), ...healing(element === 'life' ? ` for <b class="better">2 people</b>` : ''), ...balm('around you'), { name: REACH, value: tiles(LANTERN.reach) }, glow, { name: 'Shines', value: `for ${seconds(LANTERN.lasts)}${bigger === 1 ? '' : `, ${long(LANTERN.near * 2)} wide`}` }, cooldown()];
     case 'leather_boots': return [...damage(), ...(n.deals ? [{ name: REACH, value: `${long(TRAIL.wide * 2)} wide` }] : []), ...balm('around you'), ...dash()];
     case 'clover_boots': return [...damage(), ...jumps, ...(n.balm ? [{ name: HEALING, value: `<b class="better">${round(n.heals![0]! + n.balm)}</b>, or ${list(n.heals!, was.heals)} beyond ${tiles(BALM.reach)}`, much: n.heals![0]! + n.balm }] : healing()), ...(n.grows ? [{ name: '', value: `<b class="better">${n.grows}</b> more each if it hits` }] : []), { name: REACH, value: `${long(CLOVER.reach)} around you` }, ...dash()];
-    default: return [...damage(), ...healing(' for a friend'), ...balm('around you'), { name: REACH, value: long(THROW.range) }, cooldown()];
+    default: return [...damage(), ...healing(n.grows ? ` <small>(${n.grows} of it over ${seconds(n.grows * LIFE.every)})</small>` : ''), ...balm('around you'), { name: REACH, value: long(THROW.range) }, cooldown()];
   }
 }
 function seed(item: ItemId): Stat[] {

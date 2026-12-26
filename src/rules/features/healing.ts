@@ -44,7 +44,7 @@ export const CAST: ((adventure: Adventure, player: Player, dir: number) => void)
 /** Called where a lantern's light is set. */
 export const LIT: ((adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number) => void)[] = [];
 
-type HealFrom = 'staff' | 'sickle' | 'lantern' | 'balm' | 'clover' | 'lent' | 'steal' | 'ethereal';
+type HealFrom = 'staff' | 'sickle' | 'lantern' | 'balm' | 'clover' | 'lent' | 'steal' | 'ethereal' | 'pendant';
 /** What the browser hears. */
 export type HealingNews =
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
