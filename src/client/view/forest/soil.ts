@@ -3,6 +3,7 @@ import { GATE, onMountain } from '../../../rules/mountain';
 import { heightAt } from '../mountain/ground';
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
+import { perchHigh } from '../../../rules/waterfall';
 import { MOST_PEOPLE } from './plants';
 import { stanceOf, TRUNK_LOOKS, wideAt } from './trunks';
 
@@ -91,6 +92,8 @@ const FOOT = 0.14; // how far around their middle someone feels the ground, whic
 /** How high someone stands here, on the soil and roots around an oak. It is only for looks: for the rules all ground is flat. */
 export function footingAt(map: WorldMap, x: number, z: number) {
   if (map.mountain && onMountain(x, z).v < GATE.v + 2) return heightAt(x, z);
+  const perch = perchHigh(map, x, z);
+  if (perch > 0) return perch;
   const near = oaksNear(map, x, z).filter(s => touches(s, x, z, FOOT));
   if (!near.length) return 0;
   let sum = 0;
