@@ -3,13 +3,16 @@ import * as THREE from 'three';
 import type { Ail } from '../elements';
 import type { SeenImp } from '../fight';
 import type { Figure } from '../view/features/figures';
+import { cover, flashesOf, type Fused } from '../view/fused';
+import { PARTS } from '../view/ink';
 import { linear, NOISE } from './field';
 import { LOOK } from './look';
 import { clamp, smooth } from '../../rules/numbers';
 
 /** In milliseconds: a small shock, its flash and its face, the flare when fire hits, and how long the shock takes to let go. */
 const TWITCH = 230, FLASH = 60, FACE = 150, FLARE = 260, FRIZZ = 420;
-const VERTEX = /* glsl */`out vec3 vAt; out vec3 vN; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; vN = mat3(modelMatrix)*normal; gl_Position = projectionMatrix*viewMatrix*w; }`;
+const VERTEX = /* glsl */`${PARTS.place}
+out vec3 vAt; out vec3 vN; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vN = mat3(place)*normal; gl_Position = projectionMatrix*viewMatrix*w; }`;
 const FRAGMENT = /* glsl */`precision highp float; in vec3 vAt; in vec3 vN; out vec4 o; ${NOISE} uniform int uZap; uniform float uLevel, uSeed, uSolid; uniform vec3 uColors[4]; uniform vec2 uFrom;
 void main() {
   float lit = dot(normalize(vN), normalize(vec3(-.45, .8, .4))); vec2 q = vec2(atan(vAt.x - uFrom.x, vAt.z - uFrom.y)*1.5, vAt.y*2.2); vec3 c;
@@ -22,7 +25,7 @@ void main() {
   float over = uLevel - vAt.y - (cell(q*2.).z*.22 + ns(q*3.5)*.12); if (over < 0.) discard;
   c = over < .05 ? uColors[2] : lit > .3 ? uColors[1] : uColors[0]; o = vec4(screen(c), uSolid);
 }`;
-const paint = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, uniforms: { uZap: { value: 0 }, uLevel: { value: 0 }, uSeed: { value: 0 }, uSolid: { value: 1 }, uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uFrom: { value: new THREE.Vector2() } } });
+const paint = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, defines: { ...PARTS.define }, uniforms: { ...PARTS.uniform(), uZap: { value: 0 }, uLevel: { value: 0 }, uSeed: { value: 0 }, uSolid: { value: 1 }, uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uFrom: { value: new THREE.Vector2() } } });
 /** For the loading screen, so that the first enemy that burns is no surprise for the graphics chip. */
 export const sample = () => new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), paint());
 
@@ -31,19 +34,16 @@ const jump = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return
 
 export class Sting {
   private readonly paint = paint();
-  private readonly coats: THREE.Mesh[] = []; private readonly faces: THREE.Mesh[] = []; private readonly flashes: THREE.MeshBasicMaterial[] = [];
+  private readonly coats: readonly Fused[]; private readonly faces: readonly Fused[]; private readonly flashes: readonly THREE.MeshBasicMaterial[];
   /** What the last picture added to the figure, to be taken off before the next. Some figures set their size only once. */
   private readonly own = new THREE.Vector3(1, 1, 1); private roll = 0;
   private freed = -1e9; private was = false;
 
   constructor(private readonly figure: Figure) {
-    // Every part has a copy that flashes. The coat goes over the same shapes.
-    const parts: THREE.Mesh[] = [], bare = new Set<THREE.Object3D>(); for (const face of figure.bare ?? []) face.traverse(o => bare.add(o));
-    figure.group.traverse(o => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial && o.renderOrder === 2 && o.material.polygonOffset) parts.push(o); });
-    for (const part of parts) {
-      if (!this.flashes.includes(part.material as THREE.MeshBasicMaterial)) this.flashes.push(part.material as THREE.MeshBasicMaterial);
-      const coat = new THREE.Mesh(part.geometry, this.paint); coat.renderOrder = 2; coat.visible = false; coat.frustumCulled = part.frustumCulled; part.parent!.add(coat); (bare.has(part) ? this.faces : this.coats).push(coat);
-    }
+    // The coat goes over the same shapes that flash.
+    const bare = new Set<THREE.Object3D>(); for (const face of figure.bare ?? []) face.traverse(o => bare.add(o));
+    this.flashes = flashesOf(figure.group);
+    this.coats = cover(figure.group, this.paint, part => !bare.has(part)); this.faces = cover(figure.group, this.paint, part => bare.has(part));
   }
   dispose() { this.paint.dispose(); }
 
@@ -57,7 +57,8 @@ export class Sting {
     const twitch = ail && !dead ? now - ail.twitch : 1e9, burning = ail && !dead ? now - ail.burn : 1e9, flare = !stunned && burning < FLARE, faint = stunned ? 0 : 1 - clamp(twitch / TWITCH);
     const seen: SeenImp = stunned ? { ...imp, state: 'hurt', t: 1e6, speed: 0, hitAt: -1e9, mad: false } : imp.gentle || flare || faint ? { ...imp, hitAt: imp.gentle ? -1e9 : imp.hitAt, wince: flare || twitch < FACE } : imp;
     this.figure.pose(seen, now, seconds);
-    for (const c of [...this.coats, ...this.faces]) c.visible = false;
+    for (const c of this.coats) c.on = false;
+    for (const c of this.faces) c.on = false;
     if (dead) return;
 
     const { own } = this, n = Math.floor(now / 34) + imp.id * 13;
@@ -87,8 +88,8 @@ export class Sting {
     group.scale.multiply(own); group.rotation.z += this.roll;
     if (!shown) return;
     u.uFrom!.value.set(imp.x, imp.z);
-    for (const c of this.coats) c.visible = true;
+    for (const c of this.coats) c.on = true;
     // In the first moment of a shock it is all light, its face too.
-    for (const c of this.faces) c.visible = stunned && imp.t < 60;
+    for (const c of this.faces) c.on = stunned && imp.t < 60;
   }
 }

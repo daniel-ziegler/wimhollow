@@ -69,11 +69,30 @@ const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParam
   return one;
 };
 /** The same paint for many parts at once, or null for one that doesn't come from here. It follows the light, the time of day and whether lines show, as the paint does. */
-export function paintForParts(paint: THREE.ShaderMaterial) {
+export function paintForParts(paint: THREE.Material) {
+  if (paint instanceof THREE.MeshBasicMaterial) return flashes.get(paint) ?? null;
+  if (!(paint instanceof THREE.ShaderMaterial)) return null;
   const own = forParts.get(paint);
   if (!own) return null;
   if (!own.uniforms.uParts) { own.uniforms = { ...paint.uniforms, uParts: { value: null } }; Object.defineProperty(own, 'visible', { get: () => paint.visible }); }
   return own;
+}
+
+/** What every paint for many parts needs: where each part is. */
+export const PARTS = { define: { PARTS: MOST_PARTS }, uniform: () => ({ uParts: { value: new Float32Array(MOST_PARTS * 16) } }), place: /* glsl */`in float aPart; uniform mat4 uParts[PARTS];
+#define PLACE uParts[int(aPart + .5)]` } as const;
+const flashes = new WeakMap<THREE.MeshBasicMaterial, THREE.ShaderMaterial>();
+/** Lets a flash in one color cover many parts at once. The figure goes on changing the color, the strength and whether it shows on its own material. */
+export function flashParts(flash: THREE.MeshBasicMaterial) {
+  const { polygonOffset, polygonOffsetFactor, polygonOffsetUnits } = flash, uniforms = { uColor: { value: flash.color }, uFlash: { get value() { return flash.opacity; } }, ...PARTS.uniform() };
+  const all = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, polygonOffset, polygonOffsetFactor, polygonOffsetUnits, defines: { ...PARTS.define }, uniforms,
+    vertexShader: `${PARTS.place}
+void main() { gl_Position = projectionMatrix*viewMatrix*PLACE*vec4(position, 1.); }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uFlash; out vec4 o; void main() { o = linearToOutputTexel(vec4(uColor, uFlash)); }` });
+  Object.defineProperty(all, 'visible', { get: () => flash.visible });
+  flash.addEventListener('dispose', () => all.dispose());
+  flashes.set(flash, all);
+  return flash;
 }
 
 const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; out float vSun;

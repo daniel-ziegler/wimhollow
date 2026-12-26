@@ -1,6 +1,7 @@
 // The outline around whatever the mouse points at. It is drawn over the finished picture, so it shows through whatever stands in front:
 // first the target alone as a mask, then how far each point is from it, then a line at a given distance.
 import * as THREE from 'three';
+import { linesOf } from '../view/fused';
 import { INK_VALUES, type Batch } from '../view/ink';
 import type { Side } from './info';
 
@@ -80,7 +81,7 @@ export class Lines {
     };
     if ('thing' in shape) for (const p of this.found.get(shape.thing) ?? []) add(p.shape, p.place);
     else if ('soft' in shape) for (const m of shape.soft) add(m.geometry, m.matrixWorld, m.material as THREE.Material);
-    else shape.figure.traverseVisible(o => { if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.material.side === THREE.BackSide && !o.geometry.hasAttribute('aPart')) add(o.geometry, o.matrixWorld); });
+    else linesOf(shape.figure, add);
     this.pool.forEach((mesh, i) => { mesh.visible = i < used.length; });
     return used;
   }
