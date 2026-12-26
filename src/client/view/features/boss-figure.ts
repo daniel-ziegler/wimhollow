@@ -1,6 +1,7 @@
 // What the figures of the bosses after the Wartlock share: parts that light up when hit, and red where something hides them.
 import * as THREE from 'three';
-import { Batch, HIDDEN, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, SOLID } from '../ink';
+import { fuse } from '../fused';
+import { Batch, fill, HIDDEN, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { bare, part, put } from '../shapes';
 
 export type P = readonly [number, number, number];
@@ -80,14 +81,17 @@ export abstract class BossFigure {
 
   protected joint(to: THREE.Object3D, at: P = [0, 0, 0]) { const g = new THREE.Group(); g.position.set(...at); to.add(g); return g; }
   protected add(to: THREE.Object3D, shape: THREE.BufferGeometry, bright = false) {
-    const b = new Batch(shape, bright, LINE), all = new THREE.Group(); b.place([new THREE.Matrix4()]); all.add(b.group);
-    if (!bright) {
-      for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; all.add(m); this.red.push(m); }
+    const all = new THREE.Group();
+    if (bright) { const b = new Batch(shape, true, LINE); b.place([new THREE.Matrix4()]); all.add(b.group); }
+    else {
+      for (const [paint, order] of [[fill, 0], [LINE, 0], [shadow, 0], [GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; all.add(m); if (order) this.red.push(m); }
       const white = new THREE.Mesh(shape, this.flash); white.renderOrder = 3; white.frustumCulled = false; white.visible = false; all.add(white); this.flashes.push(white);
     }
     to.add(all);
     return all;
   }
+  /** Draws all of its parts at once. Call it when they are all there. */
+  fuse() { fuse(this.group); return this; }
   /** Without any red: asleep, or beaten. */
   protected calm(on: boolean) { for (const m of this.red) m.visible = !on; }
   /** A blow landed. strong: 1 for most. bright: how white it gets. */

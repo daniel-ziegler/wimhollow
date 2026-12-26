@@ -37,7 +37,7 @@ interface Shade extends Spot { facing: number; age: number; swing: number }
 
 /** How wide each is down where the plants are, and how far out and how high a blow lands on it. */
 const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: () => BossFigure }> = {
-  bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => new BellwetherFigure() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: () => new SeamantisFigure() },
+  bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => new BellwetherFigure().fuse() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: () => new SeamantisFigure().fuse() },
 };
 /** The silk bursts this long after she has begun to move in it, in seconds. */
 const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96, BOLT = hex(LOOK.lightning.middle);

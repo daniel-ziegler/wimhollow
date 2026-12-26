@@ -52,8 +52,25 @@ in float aPart; uniform mat4 uParts[PARTS];
 #define PLACE modelMatrix
 #endif
 `;
-const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${GRAIN_GLSL}${START}out vec4 o;${fragment}`, ...extra });
+/** Every paint once more, for the figures in fused.ts that draw many parts at once. Three.js draws in the order in which paints were made, and what shows through trees goes by that,
+ * so each is made together with its own. It costs nothing until something uses it. */
+const forParts = new WeakMap<THREE.ShaderMaterial, THREE.ShaderMaterial>();
+/** The most parts in one call. All of their places have to fit into what every graphics chip can hold. */
+export const MOST_PARTS = 40;
+const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParameters = {}) => {
+  const paint = (more: Record<string, unknown> = {}) => new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${GRAIN_GLSL}${START}out vec4 o;${fragment}`, ...extra, defines: { ...extra.defines, ...more } }), one = paint();
+  // Only a paint that uses PLACE can tell the parts apart.
+  if (vertex.includes('PLACE')) forParts.set(one, paint({ PARTS: MOST_PARTS }));
+  return one;
+};
+/** The same paint for many parts at once, or null for one that doesn't come from here. It follows the light, the time of day and whether lines show, as the paint does. */
+export function paintForParts(paint: THREE.ShaderMaterial) {
+  const own = forParts.get(paint);
+  if (!own) return null;
+  if (!own.uniforms.uParts) { own.uniforms = { ...paint.uniforms, uParts: { value: null } }; Object.defineProperty(own, 'visible', { get: () => paint.visible }); }
+  return own;
+}
 
 const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; out float vSun;
 void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSun = sunAt(place[3].xz); if (aPale.r > 1.5) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5)); gl_Position = projectionMatrix*viewMatrix*w; }`;
@@ -160,7 +177,10 @@ export const underneath = make(/* glsl */`void main() { gl_Position = projection
 /* glsl */`void main() { o = vec4(.5, .46, .66, 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
-const solid = marks(SOLID), fill = inkFill(solid), line = inkLine(solid), glow = inkGlow(solid);
+const solid = marks(SOLID);
+/** For anything solid. */
+export const fill = inkFill(solid);
+const line = inkLine(solid), glow = inkGlow(solid);
 
 /** What one picture shows, for leaving out copies that are off it. See `cullBatches`. */
 interface Frame { /** From a place in the world to the picture, whose edges are at -1 and 1. */ readonly toScreen: THREE.Matrix4; /** How many tiles it reaches from its middle, across and up. */ readonly across: number; readonly up: number; /** How far shadows fall for each tile of height. */ readonly shadeX: number; readonly shadeZ: number }

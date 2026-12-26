@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { TOAD, type ToadAct } from '../../../rules/features/toad';
 import { even, MARK } from '../face';
-import { Batch, HIDDEN, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, SOLID } from '../ink';
+import { fuse } from '../fused';
+import { fill, HIDDEN, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { COLORS } from '../palette';
 import { cracks, fallen, lids } from './toad-fall';
 import { bare, boulder, join, leaf, part, put } from '../shapes';
@@ -214,9 +215,8 @@ export class ToadFigure {
   constructor() {
     const s = make();
     const add = (to: THREE.Group, shape: THREE.BufferGeometry) => {
-      const b = new Batch(shape, false, LINE); b.place([new THREE.Matrix4()]); to.add(b.group);
       // After everything that can hide it: first its shape behind trees, then the outline around what is hidden.
-      for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); this.red.push(m); }
+      for (const [paint, order] of [[fill, 0], [LINE, 0], [shadow, 0], [GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); if (order) this.red.push(m); }
       const over = new THREE.Mesh(shape, this.flash); over.renderOrder = 3; over.frustumCulled = false; over.visible = false; to.add(over); this.flashes.push(over);
     };
     add(this.shell, s.shell); add(this.tilt, s.head); add(this.tilt, s.inside); add(this.jaw, s.jaw); add(this.staff, s.staff); add(this.claw, s.claw); add(this.finger, s.finger);
@@ -228,6 +228,7 @@ export class ToadFigure {
     this.whole.add(this.tilt); this.group.add(this.whole);
     this.lies = s.lies;
     this.body.push(this.jaw, this.staff, this.claw, ...this.legs, ...this.tilt.children.filter(c => ![this.shell, this.jaw, this.staff, this.claw].includes(c as THREE.Group)));
+    fuse(this.group);
   }
 
   /** How big the staff's flame burns. 1 is at rest, and it grows while a fireball is coming. */

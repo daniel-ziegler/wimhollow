@@ -2,51 +2,35 @@
 // call to the graphics chip of its own: about 50 for one Totterstack. Fused, there is one call for all colors, one for all lines and one for all shadows.
 // The figure still moves and hides its own parts as before. They stay in the scene, and only say where they are.
 import * as THREE from 'three';
-import { shadow } from './ink';
+import { MOST_PARTS, paintForParts, shadow } from './ink';
 
-/** The most parts in one call. All of their places have to fit into what every graphics chip can hold. */
-const MOST = 40;
 /** How far apart, in tiles, the corners of a shadow are at least. It is less than one point of the screen, and shadows are flat, so nobody sees the difference. */
 const SHADOW_STEP = 0.02;
 
-/** The same paint, but each corner takes the place of its own part. */
-const paints = new Map<THREE.ShaderMaterial, THREE.ShaderMaterial>();
-function paintFor(paint: THREE.ShaderMaterial) {
-  let own = paints.get(paint);
-  if (!own) {
-    own = paint.clone();
-    // Clones get values of their own, but these have to follow the light and the time of day.
-    own.uniforms = { ...paint.uniforms, uParts: { value: null } };
-    own.defines = { ...paint.defines, PARTS: MOST };
-    Object.defineProperty(own, 'visible', { get: () => paint.visible });
-    paints.set(paint, own);
-  }
-  return own;
-}
-/** Only paints from ink.ts know how to take the place of each part. */
-const knowsParts = (paint: THREE.ShaderMaterial) => { const own = paint.vertexShader.split('#endif'); return own.length > 1 && own.at(-1)!.includes('PLACE'); };
 const canFuse = (o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> =>
-  o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !(o instanceof Fused) && o.material instanceof THREE.ShaderMaterial && knowsParts(o.material);
+  o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !(o instanceof Fused) && o.material instanceof THREE.ShaderMaterial && paintForParts(o.material) !== null;
 
 interface Whole { attributes: Record<string, THREE.BufferAttribute>; /** The corners of each part's triangles. */ indices: Uint32Array[]; count: number; /** One shape for every set of parts that shows. */ shown: Map<string, THREE.BufferGeometry> }
 /** By the first of its shapes, so that they are forgotten together. */
 const wholes = new WeakMap<THREE.BufferGeometry, Map<string, Whole>>();
 
+/** How many steps a shape can be long, for one number out of three. */
+const SIDE = 1 << 14;
 /** The triangles of a shape with corners at least `step` apart, for its shadow. */
 function coarse(shape: THREE.BufferGeometry, step: number): { at: Float32Array; index: Uint32Array } {
-  const at = shape.getAttribute('position'), cells = new Map<string, number>(), cellOf = new Uint32Array(at.count), sums: number[] = [];
+  const at = shape.getAttribute('position'), cells = new Map<number, number>(), cellOf = new Uint32Array(at.count), sums: number[] = [];
   for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i), y = at.getY(i), z = at.getZ(i), key = `${Math.round(x / step)} ${Math.round(y / step)} ${Math.round(z / step)}`;
+    const x = at.getX(i), y = at.getY(i), z = at.getZ(i), key = ((Math.round(x / step) + SIDE / 2) * SIDE + Math.round(y / step) + SIDE / 2) * SIDE + Math.round(z / step) + SIDE / 2;
     let cell = cells.get(key);
     if (cell === undefined) { cells.set(key, cell = cells.size); sums.push(0, 0, 0, 0); }
     cellOf[i] = cell; sums[cell * 4]! += x; sums[cell * 4 + 1]! += y; sums[cell * 4 + 2]! += z; sums[cell * 4 + 3]! += 1;
   }
-  const out = new Float32Array(cells.size * 3), index: number[] = [], known = new Set<string>(), count = shape.index?.count ?? at.count;
+  const out = new Float32Array(cells.size * 3), index: number[] = [], known = new Set<number>(), all = cells.size, count = shape.index?.count ?? at.count;
   for (let c = 0; c < cells.size; c++) for (let k = 0; k < 3; k++) out[c * 3 + k] = sums[c * 4 + k]! / sums[c * 4 + 3]!;
   for (let i = 0; i < count; i += 3) {
-    const [a, b, c] = [0, 1, 2].map(k => cellOf[shape.index ? shape.index.getX(i + k) : i + k]!) as [number, number, number];
+    const corner = (k: number) => cellOf[shape.index ? shape.index.getX(i + k) : i + k]!, a = corner(0), b = corner(1), c = corner(2);
     if (a === b || b === c || a === c) continue;
-    const key = [a, b, c].sort((p, q) => p - q).join(' ');
+    const low = Math.min(a, b, c), high = Math.max(a, b, c), key = (low * all + a + b + c - low - high) * all + high;
     if (!known.has(key)) { known.add(key); index.push(a, b, c); }
   }
   return { at: out, index: Uint32Array.from(index) };
@@ -96,9 +80,9 @@ function shapeOf(whole: Whole, shows: readonly boolean[]) {
 
 /** All parts of one figure in one paint. */
 export class Fused extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
-  private readonly places = new Float32Array(MOST * 16); private readonly shows: boolean[];
+  private readonly places = new Float32Array(MOST_PARTS * 16); private readonly shows: boolean[];
   constructor(private readonly figure: THREE.Object3D, private readonly parts: readonly THREE.Mesh[], paint: THREE.ShaderMaterial, private readonly whole: Whole, readonly boundingSphere: THREE.Sphere) {
-    super(shapeOf(whole, parts.map(() => true)), paintFor(paint));
+    super(shapeOf(whole, parts.map(() => true)), paintForParts(paint)!);
     this.shows = parts.map(() => true);
     this.renderOrder = parts[0]!.renderOrder; this.frustumCulled = parts[0]!.frustumCulled;
   }
@@ -124,8 +108,8 @@ export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeomet
   figure.updateMatrixWorld(true);
   const kinds = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]>(), toFigure = figure.matrixWorld.clone().invert();
   figure.traverse(o => { if (!canFuse(o) || except.includes(o.geometry)) return; const key = `${o.material.id} ${o.renderOrder} ${o.frustumCulled}`; const list = kinds.get(key); if (list) list.push(o); else kinds.set(key, [o]); });
-  for (const all of kinds.values()) for (let i = 0; i < all.length; i += MOST) {
-    const parts = all.slice(i, i + MOST), [first] = parts;
+  for (const all of kinds.values()) for (let i = 0; i < all.length; i += MOST_PARTS) {
+    const parts = all.slice(i, i + MOST_PARTS), [first] = parts;
     if (parts.length < 2) continue;
     const around = new THREE.Sphere().makeEmpty();
     for (const part of parts) { if (!part.geometry.boundingSphere) part.geometry.computeBoundingSphere(); around.union(part.geometry.boundingSphere!.clone().applyMatrix4(part.matrixWorld)); }
