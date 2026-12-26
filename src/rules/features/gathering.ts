@@ -4,6 +4,7 @@ import { glowcapSpots } from '../hollow';
 import { FAMILIES_BEYOND } from '../hollow-beyond';
 import { isItemId, type ItemId } from '../items';
 import { tileAt, type Scenery } from '../map';
+import { hasTaken } from './bag';
 import { keyTaken } from './chest';
 import { acornSpots, truffleSpots } from './crow';
 import type { Feature } from './feature';
@@ -80,6 +81,7 @@ export const gathering: Feature = {
     pickup(adventure, player, thing) {
       const { item } = thing.state;
       if (!isItemId(item)) return;
+      hasTaken(adventure, player);
       adventure.give(player, { [item]: 1 });
       if (item === 'chest_key') keyTaken(adventure, player);
       const wait = BACK_AFTER_MS[item];

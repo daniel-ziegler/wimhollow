@@ -4,6 +4,7 @@ import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
 import type { FeatureName } from '../rules/features';
+import type { Packed } from '../rules/features/bag';
 import { itemInfo, type ItemId } from '../rules/items';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { useWord, type Thing } from '../rules/things';
@@ -33,6 +34,8 @@ export class Adventuring implements App {
   private target: Thing | null = null;
   /** What E does instead, because it is closer than any thing. */
   private offer: Offer | null = null;
+  /** Whether you have taken something off the ground before. Until the server has said so either way, nothing small has a button. */
+  private taken = true;
   /** An item from the bag that the next tap on the ground uses. */
   aimed: ItemId | null = null;
   held: ItemId | null = null;
@@ -80,7 +83,7 @@ export class Adventuring implements App {
   receive(message: ServerMessage) {
     switch (message.t) {
       case 'welcome':
-        this.view.things.stale = true;
+        this.view.things.stale = true; this.taken = true;
         for (const [, part] of [...this.scenes, ...this.screens]) part.welcome?.();
         this.changed();
         break;
@@ -89,6 +92,7 @@ export class Adventuring implements App {
       case 'news':
         for (const [name, part] of [...this.scenes, ...this.screens]) if (name === message.feature) part.news?.(message.news);
         if (message.feature === 'gear') this.changed();
+        if (message.feature === 'bag' && typeof (message.news as Partial<Packed>).taken === 'boolean') this.taken = (message.news as unknown as Packed).taken;
         break;
     }
   }
@@ -121,7 +125,7 @@ export class Adventuring implements App {
     const fight = fightOf(this.game);
     button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
     // Something optional has its button only now and then.
-    const shows = use?.optional && at ? hint(use.name, elapsed) : 'show';
+    const shows = use?.loose && this.taken ? null : use?.optional && at ? hint(use.name, elapsed) : 'show';
     button.classList.toggle('fade', shows === 'fade');
     this.pin(button, offer?.sign || !shows ? null : at);
   }
