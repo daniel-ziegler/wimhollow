@@ -17,7 +17,7 @@ const SMOOTH = { ...LOOK, facet: 0.04, uneven: 0.16, patch: 0.45, stroke: 0.35, 
 const Q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), TURN), MIDDLE = V(SPOTS[0].x, 0, SPOTS[0].z);
 
 /** Where a stone has cracked: at most a long line and one that runs off from it. `rolls` are its luck. */
-function cracksOf(shape, big, rolls) {
+export function cracksOf(shape, big, rolls) {
   const many = [0, 7, 12].indexOf(rolls.length); if (many < 1) return [];
   let next = 0;
   const out = [], roll = () => rolls[next++], between = (a, b) => a + (b - a) * roll(), side = V(0.743, 0, -0.669), slant = between(0.2, 1.1) * (roll() < 0.5 ? -1 : 1), from = roll() < 0.5 ? -1 : 1;
@@ -33,7 +33,7 @@ function cracksOf(shape, big, rolls) {
 const runningOf = (running, q) => running.map(({ x, y, way, on, wide }) => { const run = V(Math.cos(way), Math.sin(way), 0), n = V(-run.y, run.x, 0), p = V(x, y, 0), turned = v => v.clone().applyQuaternion(q); return { n: turned(n), d: n.dot(p), run: turned(run), mid: run.dot(p), end: on, parent: -1, side: 1, dir: turned(V(0, 0, 1)), wide }; });
 
 /** Its surface. `half` presses the directions first, so that flat stones get enough corners at their edges. */
-function surface(shape, half, q, detail, sharp) {
+export function surface(shape, half, q, detail, sharp) {
   const ball = new THREE.IcosahedronGeometry(1, detail); ball.deleteAttribute('uv'); ball.deleteAttribute('normal');
   const g = mergeVertices(ball, 1e-4), at = g.getAttribute('position'), way = V(0, 0, 0);
   for (let i = 0; i < at.count; i++) { way.fromBufferAttribute(at, i).multiply(half).applyQuaternion(q).normalize(); const t = reach(shape, way, sharp); at.setXYZ(i, way.x * t, way.y * t, way.z * t); }
@@ -58,12 +58,12 @@ const PAINT = [
   swap('over(t, -.22)', `over(t, ${DARK.toFixed(2)})`),
 ].reduce((s, f) => f(s), FRAGMENT);
 const pad = (list, n) => Array.from({ length: n }, (_, i) => new THREE.Vector4(...(list[i] ?? [0, 0, 0, 0])));
-function paint(shape, { big, up, seed, moss = 0, splits = [], own = 0.5, lift = 0, buried = 0, mossRim = 0, look = LOOK, solid = true }) {
+export function paint(shape, { big, up, seed, moss = 0, splits = [], own = 0.5, lift = 0, buried = 0, mossRim = 0, look = LOOK, solid = true, green = GREEN, near = [] }) {
   const four = (f, none) => Array.from({ length: 4 }, (_, i) => (splits[i] ? f(splits[i]) : none));
   const u = { uSplits: splits.length, uSplit: pad(splits.map(q => [...q.n.toArray(), q.d]), 4), uRun: pad(splits.map(q => [...q.run.toArray(), q.end]), 4), uSplitDir: four(q => q.dir, V(0, 0, 0)), uSplitMid: four(q => q.mid, 0), uSplitOf: four(q => q.parent, -1), uSplitSide: four(q => q.side ?? 1, 1), uSplitWide: four(q => q.wide * 0.0155 * Math.sqrt(big), 0),
-    uPlane: pad(shape.planes, MOST), uCount: shape.planes.length, uSide: pad(shape.ledges.map(l => l[0]), NOTCH), uShelf: pad(shape.ledges.map(l => l[1]), NOTCH), uLedges: shape.ledges.length, uTone: look.tones.map(lin), uMoss: GREEN.map(lin), uWarm: V(...look.warm), uCool: V(...look.cool), uLip: lin(look.lip),
+    uPlane: pad(shape.planes, MOST), uCount: shape.planes.length, uSide: pad(shape.ledges.map(l => l[0]), NOTCH), uShelf: pad(shape.ledges.map(l => l[1]), NOTCH), uLedges: shape.ledges.length, uTone: look.tones.map(lin), uMoss: green.map(lin), uWarm: V(...look.warm), uCool: V(...look.cool), uLip: lin(look.lip),
     uSoft: look.soft / big, uWobble: look.wobble * big, uUneven: look.uneven, uEdge: look.edge * Math.sqrt(big), uMossy: moss, uPatch: look.patch, uPits: look.pits, uDamp: look.damp, uBig: big, uSeed: seed % 97, uFacet: look.facet, uBands: look.bands, uTall: 0.7, uStroke: look.stroke, uShine: look.shine, uSelf: Number(solid), uUp: up, uLift: lift, uOwn: own,
-    uNear: pad([], NEAR), uNearSize: Array.from({ length: NEAR }, () => V(1, 1, 1)), uNears: 0, uBuried: buried, uMossRim: mossRim };
+    uNear: pad(near.map(n => [...n.at.toArray(), 0]), NEAR), uNearSize: Array.from({ length: NEAR }, (_, i) => near[i]?.size ?? V(1, 1, 1)), uNears: near.length, uBuried: buried, uMossRim: mossRim };
   const mine = { uToSun: { value: sun }, ...SUNNY, ...Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])) };
   return [new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: mine,
     vertexShader: 'precision highp float; out vec3 vP, vAt; void main() { vP = position; vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }', fragmentShader: HEAD + NOISE + LEVEL + SHADE + PAINT }),
