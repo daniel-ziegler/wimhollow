@@ -114,3 +114,62 @@ export function makeWim(n, big = 1) {
   return { group: g, lamp: w.lamp, trail(spots, to) { spots.forEach(([x, y, z, r, k = 1]) => lit(to, [x, y, z], r * 3.2, 5, w.glow, { strong: .62 * k, pearl: .31, soft: 2.2 })); },
     ground(to, x, z, r = 1.25) { const o = new THREE.Mesh(card, pool(w.glow)); o.rotation.x = -PI / 2; o.position.set(x, .03, z); o.scale.setScalar(r); o.renderOrder = 3; to.add(o); } };
 }
+
+// ---- Second round: the Wisp in six colors, with an even glow, a thicker line, and flames behind it that merge, split and fade ----
+export const COLORS = [
+  { id: 'Gold', a: 0xffe09a, b: 0xffb040, glow: 0xffcf6e, lamp: [1.5, 1.0, .42] }, { id: 'Ember', a: 0xffc4a0, b: 0xff7a55, glow: 0xff9c78, lamp: [1.6, .75, .5] }, { id: 'Rose', a: 0xffbfd8, b: 0xf26ea8, glow: 0xff9cc6, lamp: [1.55, .65, 1.05] },
+  { id: 'Lilac', a: 0xd2c2ff, b: 0x9678ee, glow: 0xb9a2ff, lamp: [1.0, .72, 1.65] }, { id: 'Sky', a: 0xb9e0ff, b: 0x55a8f2, glow: 0x8fccff, lamp: [.55, 1.0, 1.6] }, { id: 'Mint', a: 0xc2f5dc, b: 0x3fc9ae, glow: 0x86ecc8, lamp: [.5, 1.35, 1.0] },
+];
+export const LOOP = 4; // seconds until everything is back where it was
+const TURN = 2 * PI / LOOP;
+const calm = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uView: VIEW, uDark: SKY.uDark }, vertexShader: V, fragmentShader: /* glsl */`in vec3 vC, vN; in float vFade; uniform vec3 uView; uniform float uDark; out vec4 o;
+  void main() { vec3 n = normalize(vN); float face = abs(dot(n, uView)), sun = dot(n, normalize(vec3(-.52, .86, .5)));
+    vec3 c = mix(vC, vec3(1.), .16 + .16*smoothstep(.3, .95, face)); c = mix(c*mix(vec3(1.), vC, .35), c, smoothstep(-.3, .35, sun)); c = mix(c, vC, uDark*.25); c = mix(c, vec3(1.), uDark*.1); float a = vFade*.92; o = vec4(c*a, a); }`, ...KEEP, depthFunc: THREE.LessEqualDepth });
+const rim = edge.clone(); rim.uniforms = edge.uniforms; rim.vertexShader = edge.vertexShader.replace('uLine*.95', 'uLine*1.9'); rim.fragmentShader = edge.fragmentShader.replace('mix(vC*vC*.74, vC, uDark*.7)', 'mix(vC*mix(vec3(1.), vC, .75)*.86, vC*vC*.95, uDark)').replace('vFade*vFade*.9', 'vFade');
+/** The Wisp's shape at one moment: its wings beat and its flame waves. */
+function flame({ a, b }, t) {
+  const beat = sin(t * TURN * 12), wave = (p, k = 1) => { const q = max(0, -p[2] - .1); return [p[0] + sin(t * TURN * 4 + p[2] * 2.6 * k) * .17 * q, p[1] + sin(t * TURN * 3 + p[2] * 2.2) * .1 * q, p[2]]; };
+  const lick = (pts, r, k) => stroke(pts.map(p => wave(p, k)), t => r * sin(min(1, t / .3) * PI / 2) * max(0, 1 - max(0, t - .3) / .7) ** .85 + .006, t => melt(a, b, t, .1, .9), 1, 60, 18);
+  const g = join([
+    stroke([[0, .04, .74], [0, .07, .4], [0, .1, .02], [0, .18, -.45], [.05, .38, -.95], [-.04, .72, -1.35], [-.22, 1.02, -1.42], [-.36, 1.06, -1.2]].map(p => wave(p)), t => t < .22 ? .42 * sqrt(max(0, 1 - (1 - t / .22) ** 2)) : .42 * max(0, 1 - (t - .22) / .78) ** 1.1 + .008, t => melt(a, b, t, .2, .85), .92, 110, 32),
+    lick([[.16, .1, 0], [.32, .14, -.5], [.5, .3, -.95], [.42, .5, -1.3], [.6, .74, -1.5]], .15, 1.2), lick([[-.16, .08, 0], [-.36, .08, -.5], [-.48, .16, -.95], [-.7, .32, -1.2], [-.66, .54, -1.45]], .15, .8),
+    ...sides.map(s => wing(s, [[.2, .42, .16], [.52, .74, .34], [1.0, .66, .62], [1.26, .16, .82]], [[.24, .08, .18], [.5, -.1, .3], [.9, -.22, .52], [1.26, .16, .82]], (p, u, w) => { p.y += .34 * u - .08 * sin(w * PI) * u + (beat - .35) * .34 * u ** 1.3; }, u => melt(a, b, u, .35, 1), .03, 70, 26)),
+  ]), p = g.getAttribute('position'), fade = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) fade[i] = max(0, 1 - max(0, -.75 - p.getZ(i)) / 1.35) ** .7; g.setAttribute('aFade', new THREE.BufferAttribute(fade, 1)); return g;
+}
+/** The Wisp, and an aura that follows all of its shape instead of a bright middle. */
+export function makeWisp(color, t) {
+  const c = COLORS[color], geo = flame(c, t), g = new THREE.Group(), body = new THREE.Group(); body.rotation.set(-.1, 0, 0); body.scale.setScalar(.25); g.add(body);
+  for (const [paint, order] of [[veil, 6], [rim, 7], [calm, 8]]) { const o = new THREE.Mesh(geo, paint); o.renderOrder = order; o.frustumCulled = false; body.add(o); }
+  for (const [x, y, z, r, k] of [[0, .1, .3, 2.6, .28], [0, .25, -.45, 2.8, .32], [0, .6, -1.2, 2.4, .28], [.8, .4, .5, 1.9, .22], [-.8, .4, .5, 1.9, .22]]) { const o = new THREE.Mesh(card, light(c.glow, { strong: k, soft: 1.7 })); o.position.set(x, y, z); o.scale.setScalar(r); o.renderOrder = 4; o.frustumCulled = false; body.add(o); }
+  return { group: g, lamp: c.lamp, geo, ground(to, x, z) { const o = new THREE.Mesh(card, pool(c.glow)); o.rotation.x = -PI / 2; o.position.set(x, .03, z); o.scale.setScalar(1.2); o.renderOrder = 3; to.add(o); } };
+}
+const MOST = 140, own = (i, k) => { const s = sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
+const smooth = (a, b, x) => { const k = min(1, max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+/** What comes off it: strands of points [where, across, up, how thick, how clear]. Strands that touch flow into one shape. from(t): where its tail was at that time. */
+export const TRAILS = [
+  // Small flames that lean together, become one, pull apart again and go out
+  { id: 'Flamelets', melt: 130, strands(from, now) { const each = LOOP / 20, life = 1.9, out = []; for (let n = Math.floor(now / each); n * each > now - life; n--) { const i = ((n % 20) + 20) % 20, age = now - n * each, k = age / life, big = (.03 + .016 * own(i, 1)) * (.25 + .75 * smooth(0, .12, k)) * (1 - .7 * smooth(.45, 1, k)), pull = sin(age * 4.6 + (i % 2) * PI) * .06, clear = 1 - smooth(.6, 1, k), long = big * (4.6 + 1.2 * sin(age * 8 + i));
+      const x = pull + (own(i, 2) - .5) * .07, y = age * .11 + (own(i, 3) - .5) * .08; out.push(Array.from({ length: 8 }, (_, j) => { const q = j / 7; return [from(n * each), x + (sin(age * 6 + i * 2 - q * 3.4) * 1.1 - .6) * big * q ** 1.1, y + q * long, big * (.55 + .5 * sin(PI * min(1, q * 1.5 + .12))) * (1 - q) ** 1.1, clear]; })); } return out; } },
+  // One stream of fire that thins, tears into pieces, joins again and is gone
+  { id: 'Fire ribbon', melt: 110, strands(from, now) { const each = LOOP / 50, life = 1.8, out = [], main = []; for (let n = Math.floor(now / each); n * each > now - life; n--) { const i = ((n % 50) + 50) % 50, age = now - n * each, k = age / life, tear = smooth(.12, .42, k), way = sin(i * 2 * PI / 10 + age * 3), big = .034 * (1 - k) ** .45 * max(0, 1 - tear * (.62 + .62 * way)) ** .8 * (.35 + .65 * smooth(0, .1, k)), y = sin(i * 2 * PI / 25 + age * 3.5) * .1 * smooth(0, .4, k) + age * .07, clear = 1 - smooth(.6, 1, k);
+      main.push([from(n * each), 0, y, big, clear]); const tall = (1 - tear + tear * max(0, -way)) * (1 - .4 * k); if (i % 3 === 0 && i < 48 && big > .008 && tall > .15) out.push(Array.from({ length: 5 }, (_, j) => { const q = j / 4; return [from(n * each), (-.13 * q ** 1.3 + sin(age * 6 + i - q * 2.4) * .025 * q) * tall, y + q * (.1 + .05 * own(i, 6) + .035 * sin(age * 7 + i)) * tall, big * .85 * (1 - q) ** 1.05, clear]; })); } out.push(main); return out; } },
+  // Thin curls like smoke from a candle, that wind around each other and unwind
+  { id: 'Curling wisps', melt: 170, strands(from, now) { const each = LOOP / 11, life = 2.0, out = []; for (let n = Math.floor(now / each); n * each > now - life; n--) { const i = ((n % 11) + 11) % 11, age = now - n * each, k = age / life, way = i % 2 ? 1 : -1, grow = .35 + .65 * smooth(0, .35, k), clear = 1 - smooth(.55, 1, k), line = []; let x = sin(age * 3 + i * PI) * .05, y = age * .1 - .06, a = PI / 2 + way * (.1 + .3 * sin(age * 2.2 + i));
+      const N = 13, step = (.032 + .008 * own(i, 4)) * grow; for (let j = 0; j < N; j++) { const q = j / (N - 1); line.push([from(n * each), x, y, .021 * sin(PI * min(1, q * .75 + .1)) ** .9 * (1 - q ** 3) * grow * (1 - .4 * k), clear]); a -= way * (1.05 * q * q - .24 + .06 * sin(age * 2.2)); x += Math.cos(a) * step; y += sin(a) * step; } out.push(line); } return out; } },
+];
+/** Draws drops as one liquid shape on a card that faces the camera. */
+export function makeTrail(kind, color, middle, from, now) {
+  const c = COLORS[color], T = TRAILS[kind], list = () => Array.from({ length: MOST }, () => new THREE.Vector4(9, 9, 0, 0)), at = list(), to = list(), v = new THREE.Vector3();
+  const flat = ([p, x, y, r, clear]) => { v.copy(p).sub(middle); return [v.dot(RIGHT.value) + x, v.dot(UP.value) + y, r, clear]; }; let N = 0;
+  for (const strand of T.strands(from, now)) { const q = strand.map(flat); for (let i = 1; i < q.length; i++) if (max(q[i][2], q[i - 1][2]) > .002 && N < MOST) { at[N].set(...q[i - 1]); to[N++].set(...q[i]); } }
+  const m = new THREE.Mesh(card, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uR: RIGHT, uU: UP, uV: VIEW, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uAt: { value: at }, uTo: { value: to }, uN: { value: N }, uMelt: { value: T.melt }, uTime: { value: now * TURN }, uA: { value: rgb(c.a) }, uB: { value: rgb(c.b) }, uG: { value: rgb(c.glow) } },
+    vertexShader: /* glsl */`uniform vec3 uR, uU, uV; out vec2 vAt; void main() { vAt = position.xy*1.6; gl_Position = projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz + uR*vAt.x + uU*vAt.y + uV*.25, 1.); }`,
+    fragmentShader: /* glsl */`in vec2 vAt; uniform vec4 uAt[${MOST}], uTo[${MOST}]; uniform int uN; uniform float uMelt, uTime, uDark, uLine; uniform vec3 uA, uB, uG; out vec4 o;
+      void main() { vec2 p = vAt + .0035*vec2(sin(vAt.y*34. - uTime*6.), sin(vAt.x*29. + uTime*4.)); float sum = 0., clear = 0., near = 0.;
+        for (int i = 0; i < uN; i++) { vec4 q0 = uAt[i], q1 = uTo[i]; vec2 l = q1.xy - q0.xy; vec4 q = mix(q0, q1, clamp(dot(p - q0.xy, l)/max(dot(l, l), 1e-7), 0., 1.)); float d = length(p - q.xy) - q.z, w = exp(-d*uMelt); sum += w; clear += w*q.w; near += q.w*q.z*q.z*exp(-dot(p - q.xy, p - q.xy)*90.); }
+        if (sum < 1e-6 && near < 1e-6) discard; float d = -log(max(sum, 1e-9))/uMelt, k = clear/max(sum, 1e-9), px = max(fwidth(d), 1e-4), in1 = smoothstep(px, -px, d)*k*.95, line = smoothstep(-uLine*1.5 - px, -uLine*1.5 + px, d);
+        vec3 c = mix(mix(uA, vec3(1.), .28), uB, smoothstep(-.02, .002, d)*.6); vec3 rim = mix(uB*mix(vec3(1.), uB, .6)*.93, uB, uDark); c = mix(c, rim, line*(1. - .35*uDark));
+        float g = min(.6, near*(24. + 14.*uDark)); vec3 h = mix(uG, vec3(1.), .4 - .2*uDark); o = vec4(mix(h*g, c, in1), max(in1, g*mix(1., .55, uDark)*(1. - in1) + in1)); }`, ...KEEP }));
+  m.position.copy(middle); m.renderOrder = 5; m.frustumCulled = false; return m;
+}

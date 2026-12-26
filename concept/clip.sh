@@ -1,0 +1,3 @@
+# bash clip.sh SHOTS OUT : the three trails side by side, moving. It loops every 4 seconds and is played twice
+S=$1; F=$(dirname "$0")/fredoka.ttf; V="pad=664:740:12:88:color=0xfbf2dc"; T="drawtext=fontfile=$F:fontsize=44:fontcolor=0x2a5f52:x=22:y=24:text"
+ffmpeg -y -loglevel error -framerate 24 -i $S/clip-t0-%03d.jpg -framerate 24 -i $S/clip-t1-%03d.jpg -framerate 24 -i $S/clip-t2-%03d.jpg -filter_complex "[0]$V,$T='A  Flamelets'[a];[1]$V,$T='B  Fire ribbon'[b];[2]$V,$T='C  Curling wisps'[c];[a][b][c]hstack=3,loop=1:96:0,format=yuv420p" -c:v libx264 -crf 17 -movflags +faststart $2/round-2-wisp-trails-moving.mp4
