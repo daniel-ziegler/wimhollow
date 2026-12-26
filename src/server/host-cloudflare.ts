@@ -3,14 +3,18 @@
 import { DurableObject } from 'cloudflare:workers';
 import { STEP_MS } from '../rules/config';
 import { ATTEMPTS_PATH } from '../rules/attempts';
+import { WAS_RESET, WAS_RETURNED } from '../rules/features/testing';
 import { ADVENTURES, isWorldName, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
+import { SaveError } from '../rules/adventure';
+import type { Think } from '../rules/talks';
 import { AdventureSave } from './adventure-save';
+import { thinkWith } from './claude';
 import type { Env } from './index';
 import { moveLand } from './move-land';
 import { Room } from './room';
 import { Save, type Database, type Row } from './save';
-import { startOver } from './start-over';
+import { bringBack, startOver } from './start-over';
 import { WildSave } from './wild-save';
 
 export class WorldHost extends DurableObject<Env> {
@@ -22,7 +26,7 @@ export class WorldHost extends DurableObject<Env> {
     super(ctx, env);
     const { storage } = ctx;
     const db: Database = {
-      run: (sql, ...values) => storage.sql.exec(sql, ...values).toArray() as Row[],
+      run: (sql, ...values) => { try { return storage.sql.exec(sql, ...values).toArray() as Row[]; } catch (cause) { throw new SaveError('The save failed', { cause }); } },
       together: work => storage.transactionSync(work),
     };
     // Cloudflare can start a world without telling it its name. Find it by its id then, so that no world opens another one's save.
@@ -34,18 +38,35 @@ export class WorldHost extends DurableObject<Env> {
 
   private open(name: WorldName, db: Database): Room {
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), testing: ADVENTURES[name].testing, random: Math.random, attempts: openAttempts(db), startOver: () => this.startOver(name, db) };
+    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => console.error(`Error in ${what}. The rest of the world goes on`, error), startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db) };
     const save = new Save(db);
     if (wild) moveLand(db, WORLDS[name], wild, save, adventure?.save);
     return new Room(LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
   }
 
+  /** An answer comes back later. If the world was reset meanwhile, nobody waits for it, and it must not reach the new save. */
+  private think(): Think | undefined {
+    const think = thinkWith(this.env.ANTHROPIC_API_KEY);
+    return think && ((question, done) => {
+      const asked = this.room;
+      think(question, answer => { if (this.room === asked) this.safely(() => done(answer)); });
+    });
+  }
+
   /** The test tools' reset. The old room is over before anyone can come in again, so nothing from it reaches the new save. */
   private startOver(name: WorldName, db: Database) {
     startOver(db, Date.now());
+    this.openAgain(name, db, WAS_RESET);
+  }
+  private bringBack(name: WorldName, db: Database): string | null {
+    const why = bringBack(db, Date.now());
+    if (!why) this.openAgain(name, db, WAS_RETURNED);
+    return why;
+  }
+  private openAgain(name: WorldName, db: Database, said: string) {
     const old = this.room;
     this.room = this.open(name, db);
-    old.end();
+    old.end(said);
   }
 
   /** index.ts has already checked the pass. Nothing else can reach this. */
@@ -69,7 +90,7 @@ export class WorldHost extends DurableObject<Env> {
     else this.timer ??= setInterval(() => this.safely(() => { this.room.step(); this.runTimer(); }), STEP_MS);
   }
 
-  /** After an unexpected error, memory and save may differ. Restart from the save, and browsers reconnect. */
+  /** An error inside one feature never gets here, unless the save failed (`guarded` in rules/adventure.ts). After any other, memory and save may differ. Restart from the save, and browsers reconnect. */
   private safely(work: () => void) {
     try { work(); } catch (error) {
       console.error('World error, restarting from the save', error);

@@ -7,6 +7,7 @@ import { toGrove } from '../src/rules/features/grove';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
+import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
@@ -76,10 +77,8 @@ describe('gem seeds', () => {
 });
 
 it('something that has no time to come back is gone for good once taken', () => {
-  const ada = join('Ada');
-  ada.say({ t: 'ask', feature: 'testing', ask: { put: 'pickup' } });
-  const { thing } = ada.last('thing')!;
-  db.run('UPDATE adventure_things SET state = ? WHERE id = ?', JSON.stringify({ item: 'thistle_tuft', gone: false }), thing.id);
+  const { x, z } = arrivalOn(LANDS[WORLDS.prototype]()), thing = { id: 99_001, kind: 'pickup' as const, x, z, state: { item: 'thistle_tuft', gone: false, until: 0 } };
+  new AdventureSave(db).thing(thing);
   start();
   const again = joinBeside('Ada', thing);
   again.say({ t: 'use', id: thing.id });
@@ -89,11 +88,11 @@ it('something that has no time to come back is gone for good once taken', () => 
 
 describe('branches and stones', () => {
   it('lie near the start: branches beside trees, stones by the water, all with room to stand', () => {
-    const ada = join('Ada'), land = new Land(LANDS[WORLDS.prototype]()), { map } = land, near = (s: { x: number; z: number }, far: number) => Math.hypot(s.x - map.spawn.x, s.z - map.spawn.z) < far;
+    const ada = join('Ada'), land = new Land(LANDS[WORLDS.prototype]()), { map } = land, near = (s: { x: number; z: number }, far: number) => Math.hypot(s.x - arrivalOn(map).x, s.z - arrivalOn(map).z) < far;
     const branches = ada.lying('branch'), stones = ada.lying('stone');
     // The first recipe needs 4 and 2.
-    expect(branches.filter(s => near(s, 12)).length).toBeGreaterThanOrEqual(4);
-    expect(stones.filter(s => near(s, 12)).length).toBeGreaterThanOrEqual(2);
+    expect(branches.filter(s => near(s, 16)).length).toBeGreaterThanOrEqual(4);
+    expect(stones.filter(s => near(s, 16)).length).toBeGreaterThanOrEqual(2);
     for (const s of branches) expect(map.scenery.some(t => t.kind === 'oak' && Math.hypot(t.x - s.x, t.z - s.z) < 2)).toBe(true);
     for (const s of stones) expect(map.wild!.shore(s.x, s.z)).toBeLessThan(1.5);
     for (const s of [...branches, ...stones]) {

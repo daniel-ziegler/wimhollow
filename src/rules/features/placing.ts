@@ -6,10 +6,11 @@ import type { Items } from '../items';
 import type { Thing } from '../things';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { planterWord, takeBack } from './farming';
 import { HARVEST, READY } from './plants';
 
 /** The word for taking it back, or null for anything that stays. */
-export const removeWord = ({ kind }: Thing): string | null => (kind === 'gem_plant' ? 'Dig up' : kind === 'workbench' ? 'Pack up' : null);
+export const removeWord = (thing: Thing): string | null => { const { kind } = thing; return kind === 'planter' ? planterWord(thing) : kind === 'gem_plant' ? 'Dig up' : kind === 'workbench' ? 'Pack up' : null; };
 
 /** What someone gets for it. Fruit that hangs on a plant isn't lost. */
 const givesBack = ({ kind, state }: Thing): Items =>
@@ -20,6 +21,7 @@ export const placing: Feature = {
   ask(adventure: Adventure, player, { remove }) {
     const thing = typeof remove === 'number' ? adventure.things.get(remove) : undefined;
     if (!thing || removeWord(thing) === null || isDown(adventure, player) || Math.hypot(thing.x - player.x, thing.z - player.z) > USE_REACH + USE_SLACK) return;
+    if (thing.kind === 'planter') { takeBack(adventure, player, thing); return; }
     adventure.remove(thing);
     adventure.give(player, givesBack(thing));
   },

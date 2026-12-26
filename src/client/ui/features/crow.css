@@ -6,9 +6,9 @@
 #crow-wish .no-picture { font-size: .7rem; color: #1d1830; }
 /* You have none: a wish. */
 #crow-wish.none img { opacity: .42; filter: grayscale(.75); }
-#crow-wish:not(.none) { background: #ffdf86; }
+#crow-wish:not(.none) { background: var(--button); }
 #crow-wish b { position: absolute; z-index: 2; right: -.55rem; top: -.55rem; min-width: 1.55rem; padding: 0 .35rem; border: 2px solid #1d1830; border-radius: 1rem; background: #fff; color: #1d1830; font-size: .92rem; line-height: 1.4rem; text-align: center; }
-#crow-wish kbd { position: absolute; z-index: 2; left: -.6rem; top: -.55rem; min-width: 1.5rem; border: 2px solid #1d1830; border-radius: .45rem; background: #fff3c0; color: #1d1830; font: inherit; font-size: .85rem; line-height: 1.35rem; text-align: center; }
+#crow-wish kbd { position: absolute; z-index: 2; left: -.6rem; top: -.55rem; min-width: 1.5rem; border: 2px solid #1d1830; border-radius: .45rem; background: #fbf3dc; color: #1d1830; font: inherit; font-size: .85rem; line-height: 1.35rem; text-align: center; }
 #crow-wish.none :is(b, kbd) { display: none; }
 @media (pointer: coarse) { #crow-wish kbd { display: none; } }
 /* In front of the stones it is beside the crow, so that it hides none of them. */

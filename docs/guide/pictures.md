@@ -7,7 +7,7 @@ A cloud session has no graphics chip, so the game draws only about 3 pictures a 
 - **What it takes:** `npm run look` builds the page of `npm run try` and saves `/tmp/look/desk.png` and `/tmp/look/phone.png`, both in about 25 seconds. `--on desk` or `--on phone,wide` takes only those, about 12 seconds each, and `--out folder` puts them elsewhere. Errors in the page are printed, and then it ends with an error.
 - **What is on it:** the same words as for `npm run try`, all listed in `vite.config.ts`: `AT=57.6,62.6 SHOW=hog TIME=night npm run look`. It is day unless you say otherwise.
 - **Doing something first:** `npm run look -- --do steps.mjs`, where that file has `export default async ({ page, frames, shot, size }) => { ... }`. `page` is Playwright's, `await frames(20)` lets the game go on for 20 pictures' worth, and `await shot('bag-open')` saves one. Take several in one run, because opening the page is what takes long. Wait with `frames` or for something on the page, not for a number of seconds.
-- **After a merge:** `npm run look -- --on desk --url "https://<the prototype's address>/?alone&dev&time=day" --commit <commit>` waits until that commit is online, then takes the picture. The screen "Choose your look" is passed by itself. With `--do`, call `pastLook()` for that.
+- **After a merge:** `npm run look -- --on desk --url "https://<the prototype's address>/?alone&dev&time=day" --commit <commit>` waits until that commit is online, then takes the picture. The loading screen and "Choose your look" are passed by themselves. With `--do`, call `pastLook()` for that.
 - **Two players:** start `npm run dev`, then in a script of your own:
 
 ```js

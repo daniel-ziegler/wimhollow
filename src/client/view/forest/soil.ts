@@ -1,4 +1,6 @@
 // The soil that an oak's roots push up around its foot, and the grass on its slope. Each tree turns, stretches and colors it with its trunk.
+import { GATE, onMountain } from '../../../rules/mountain';
+import { heightAt } from '../mountain/ground';
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
 import { MOST_PEOPLE } from './plants';
@@ -45,6 +47,11 @@ export function growSoil(look: number) {
   return shape;
 }
 
+/** No soil or root of a look reaches further than this from the middle of its tree. */
+const furthest = feet.map((_, look) => Math.max(...Array.from({ length: 720 }, (_, i) => { const a = (i / 360) * Math.PI; return Math.max(reachAt(look, a), wideAt(look, 0, a)); })) + 0.05);
+/** Whether any of a tree's soil or roots can be this close to a spot. */
+const touches = (tree: Scenery, x: number, z: number, around: number) => { const { look, thick } = stanceOf(tree); return Math.hypot(x - tree.x, z - tree.z) - around < furthest[look]! * tree.size * thick; };
+
 /** Every oak, by the tile it stands on. */
 const oaks = new WeakMap<WorldMap, Map<number, Scenery[]>>();
 function oaksNear(map: WorldMap, x: number, z: number): Scenery[] {
@@ -66,7 +73,7 @@ const heapAt = (tree: Scenery, x: number, z: number) => {
 export function soilAt(map: WorldMap, x: number, z: number) {
   let known = heights.get(map);
   if (!known) heights.set(map, known = new Map());
-  const key = `${x},${z}`, high = known.get(key) ?? Math.max(0, ...oaksNear(map, x, z).map(s => heapAt(s, x, z)));
+  const key = `${x},${z}`, high = known.get(key) ?? Math.max(0, ...oaksNear(map, x, z).filter(s => touches(s, x, z, 0)).map(s => heapAt(s, x, z)));
   known.set(key, high);
   return high;
 }
@@ -83,7 +90,8 @@ function rootAt(tree: Scenery, x: number, z: number) {
 const FOOT = 0.14; // how far around their middle someone feels the ground, which evens out small lumps
 /** How high someone stands here, on the soil and roots around an oak. It is only for looks: for the rules all ground is flat. */
 export function footingAt(map: WorldMap, x: number, z: number) {
-  const near = oaksNear(map, x, z);
+  if (map.mountain && onMountain(x, z).v < GATE.v + 2) return heightAt(x, z);
+  const near = oaksNear(map, x, z).filter(s => touches(s, x, z, FOOT));
   if (!near.length) return 0;
   let sum = 0;
   for (const [dx, dz] of [[0, 0], [FOOT, 0], [-FOOT, 0], [0, FOOT], [0, -FOOT]] as const) sum += Math.max(0, ...near.map(s => Math.max(heapAt(s, x + dx, z + dz), rootAt(s, x + dx, z + dz))));

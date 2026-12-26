@@ -14,7 +14,7 @@
   <canvas id="view" aria-label="The world of Wimhollow"></canvas>
   <div id="labels" aria-hidden="true"></div>
 
-  <main id="door">
+  <main id="door" hidden>
     <form id="enter">
       <h1>Wimhollow</h1>
       <label>Your name <input id="name" autocomplete="nickname" maxlength="16" required autocapitalize="words" spellcheck="false"></label>
@@ -23,6 +23,13 @@
       <p id="door-note" role="status"></p>
     </form>
   </main>
+
+  <div id="loading">
+    <i class="fly" style="left:12%;top:24%;--c:#ffd873;--x:6vw;--y:-4vh"></i><i class="fly" style="left:27%;top:52%;--c:#8fd4ff;--x:-4vw;--y:-7vh;animation-delay:-3s,-1.4s"></i>
+    <i class="fly" style="left:44%;top:30%;--c:#ffd873;--x:5vw;--y:5vh;animation-delay:-5s,-.6s"></i><i class="fly" style="left:58%;top:58%;--c:#ff9fc4;--x:-6vw;--y:-5vh;animation-delay:-1.5s,-2.1s"></i>
+    <i class="fly" style="left:73%;top:20%;--c:#c9a6ff;--x:-3vw;--y:7vh;animation-delay:-4s,-1.8s"></i><i class="fly" style="left:86%;top:46%;--c:#ffd873;--x:-5vw;--y:-6vh;animation-delay:-6s,-.9s"></i>
+    <div class="box"><h2>Wimhollow</h2><div class="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="say" role="status">Opening the gate…</p></div>
+  </div>
 
   <div id="hud" hidden>
     <p id="who"></p>

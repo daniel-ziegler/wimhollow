@@ -72,6 +72,7 @@ describe('the mist', () => {
   });
   it('keeps them safe while they sleep and just after, and no longer', () => {
     const w = woods(), ada = w.join('Ada', 61, map.size - 1);
+    ada.z = map.size - 1; // joining puts people where the mist is a little thinner
     w.step();
     const hurts = () => hurtPlayer(w.adventure, ada, 10, 0, 0), wait = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) w.step(); };
     expect(hurts()).toBe(false);

@@ -31,9 +31,8 @@ describe('thistlehogs', () => {
     w.world.leave(w.ada.id);
     w.run(5000);
     const hogs = allHogs(w.adventure), walked = new Map(hogs.map(h => [h.id, 0]));
-    // Some near the start, and pairs all over the forest.
-    expect(hogs.length).toBeGreaterThan(HOG.count + HOG.pairs);
-    expect(hogs.length).toBeLessThanOrEqual(HOG.count + 2 * HOG.pairs);
+    // One near the start, and the others all over the forest.
+    expect(hogs).toHaveLength(1 + HOG.others);
     let last = hogs.map(h => ({ x: h.x, z: h.z }));
     w.run(120_000, () => {
       hogs.forEach((h, i) => {
@@ -124,7 +123,7 @@ describe('thistlehogs', () => {
   it('are told only to people who could see them, and once to someone who is far away', () => {
     const w = woods();
     w.run(5000);
-    expect(w.news().at(-1)!.hogs).toHaveLength(HOG.count);
+    expect(w.news().at(-1)!.hogs).toHaveLength(1);
     // Far out in the mist, where none live.
     w.ada.x = -30; w.ada.z = -30;
     const before = w.news().length;

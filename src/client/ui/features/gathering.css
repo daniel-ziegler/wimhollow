@@ -3,6 +3,7 @@
 #gathered p { display: flex; align-items: center; gap: .4rem; margin: 0; padding: .15rem .8rem .15rem .4rem; border-radius: .8rem; background: rgb(20 38 52 / .62); color: #fbf3dc; font: 800 1rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; text-shadow: 0 1px 2px rgb(20 28 44 / .9); white-space: nowrap; animation: gathered .25s cubic-bezier(.2, 1.5, .5, 1); transition: opacity .25s; }
 #gathered p.going { opacity: 0; }
 #gathered :is(img, .no-picture) { width: 2rem; height: 2rem; object-fit: contain; }
+#gathered small { padding: .05rem .5rem; border-radius: 1rem; background: #fbf3dc; color: #1d1830; font-size: .78em; text-shadow: none; }
 #gathered b { font: 600 1.2rem/1 Fredoka, sans-serif; color: #ffdf86; font-variant-numeric: tabular-nums; }
 @keyframes gathered { from { opacity: 0; transform: translateX(-1rem); } }
 @media (prefers-reduced-motion: reduce) { #gathered p { animation: none; } }

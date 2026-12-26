@@ -6,5 +6,6 @@ dist-try/
 !.dev.vars.example
 .env*
 test-output/
+*.tsbuildinfo
 *.log
 .DS_Store

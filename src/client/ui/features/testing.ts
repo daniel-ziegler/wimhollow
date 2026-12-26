@@ -1,31 +1,41 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
-import { ITEM_IDS, ITEMS, RECIPE_IDS, RECIPES } from '../../../rules/items';
+import { ITEMS, itemsOf, RECIPES, recipesOf } from '../../../rules/items';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
 import { middleOf, PHASES } from '../../../rules/daytime';
 import { keepTime } from '../../view/sky';
-import { RESET_WORD } from '../../../rules/features/testing';
+import { BOARDS, type BoardId } from '../../../rules/features/build';
+import { RESET_WORD, RETURN_WORD } from '../../../rules/features/testing';
 import { attemptsList } from './attempts';
 import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
 const ALONE = new URLSearchParams(__TRY__ || location.search).has('alone');
-/** Asks before the whole world goes. Everyone loses everything, so it takes a typed word and not only a second press. */
-function resetQuestion(app: App) {
+interface Question { title: string; text: string; word: string; stay: string; go: string }
+const RESET: Question = {
+  title: 'Reset the whole world?', word: RESET_WORD, stay: 'Keep the world', go: ALONE ? 'Start over' : 'Erase it for everyone',
+  text: ALONE ? 'This is your practice world, so only yours starts over.'
+    : 'This erases <strong>everything, for everyone who plays</strong>, not only for you: every bag, recipe, solved puzzle, plant and building. Ask the others first.',
+};
+const RETURN: Question = {
+  title: 'Bring back the world from before the last reset?', word: RETURN_WORD, stay: 'Keep this world', go: 'Bring it back for everyone',
+  text: 'The world there is now goes away <strong>for everyone who plays</strong>, and the one from before the last reset takes its place. Doing this again swaps them back.',
+};
+/** Asks before the whole world goes. It is everyone's, so it takes a typed word and not only a second press. */
+function worldQuestion(app: App, { title, text, word, stay, go }: Question) {
   const box = document.createElement('dialog');
-  box.id = 'start-over';
+  box.className = 'start-over';
   box.innerHTML = `<form method="dialog">
-    <h2>Reset the whole world?</h2>
-    <p>${ALONE ? 'This is your practice world, so only yours starts over.'
-      : 'This erases <strong>everything, for everyone who plays</strong>, not only for you: every bag, recipe, solved puzzle, plant and building. You can’t undo it in the game, so ask the others first.'}</p>
-    <label>Type ${RESET_WORD} to go ahead<input autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-    <div class="answers"><button type="button">Keep the world</button><button class="erase" disabled>${ALONE ? 'Start over' : 'Erase it for everyone'}</button></div>
+    <h2>${title}</h2>
+    <p>${text}</p>
+    <label>Type ${word} to go ahead<input autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <div class="answers"><button type="button">${stay}</button><button class="erase" disabled>${go}</button></div>
   </form>`;
   const input = box.querySelector('input')!, [keep, erase] = box.querySelectorAll('button') as unknown as [HTMLButtonElement, HTMLButtonElement];
-  const typed = () => input.value.trim().toUpperCase() === RESET_WORD;
+  const typed = () => input.value.trim().toUpperCase() === word;
   input.addEventListener('input', () => { erase.disabled = !typed(); });
   keep.addEventListener('click', () => box.close());
-  box.querySelector('form')!.addEventListener('submit', () => { if (typed()) app.ask('testing', { world: RESET_WORD }); });
+  box.querySelector('form')!.addEventListener('submit', () => { if (typed()) app.ask('testing', { world: word }); });
   // Keys here are not for the game behind it.
   box.addEventListener('keydown', e => e.stopPropagation());
   document.getElementById('hud')!.append(box);
@@ -69,11 +79,15 @@ export const testing: StartScreen = app => {
     reset('Reset the fence puzzle', 'gardens', 'The gardens, the path and the chest are closed again.'),
     reset('Reset the cairn puzzle', 'cairns', 'The cairns have toppled again.'),
     ...(ALONE ? [] : [button('Puzzle attempts', attemptsList())]),
-    button('Reset the whole world', resetQuestion(app)),
+    button('Reset the whole world', worldQuestion(app, RESET)),
+    ...(ALONE ? [] : [button('Bring back the last world', worldQuestion(app, RETURN))]),
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
+    // In worlds with gear. See rules/features/build.ts.
+    ...(app.game.gear ? [...(Object.keys(BOARDS) as BoardId[]).map(board => button(`Patchwork: ${BOARDS[board].name}`, () => app.ask('build', { board }))), button('Patchwork: none', () => app.ask('build', { board: null })), button('Patchwork: every piece, 11 pockets', () => app.ask('build', { all: true }))] : []),
+    ...(app.game.gear ? [button('Grow everything in planters', () => app.ask('farming', { grow: true }))] : []),
     button('Some of everything', () => app.ask('testing', { all: true })),
-    ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
-    ...RECIPE_IDS.map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
+    ...itemsOf(app.game.gear).map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
+    ...recipesOf(app.game.gear).map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
     ...[1, 2, 3, 4].map(players => button(`Imps for ${players}`, () => { app.ask('testing', { players }); app.say(`The next wave comes as if ${players} ${players === 1 ? 'person plays' : 'people play'}.`); })),
     time,
     button('+1 heart', () => app.ask('testing', { grow: 1 })),
@@ -82,8 +96,8 @@ export const testing: StartScreen = app => {
     button('-10 hearts', () => app.ask('testing', { grow: -10 })),
     button('Call the Wartlock', () => app.ask('testing', { boss: true })),
     button('Call a weak Wartlock', () => app.ask('testing', { boss: 'weak' })),
-    button('Show the ending', () => app.ask('testing', { ending: true })),
     button('Bring it back home', () => app.ask('testing', { boss: 'home' })),
+    ...(app.game.gear ? [button('Bring the Seamantis back home', () => app.ask('testing', { boss: 'seamantis' })), button('Bring the Bellwether back home', () => app.ask('testing', { boss: 'bellwether' }))] : []),
     ...IMP_KIND_IDS.map(call),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),

@@ -1,11 +1,12 @@
 // The official look for anything solid: flat color in clean steps, a thin ink line around each part, and a crisp shadow.
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
+import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
 import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
 /** The width of an ink line, in points of the screen. It stays the same however far you zoom. */
-const LINE = 0.875;
+export const INK_LINE = 0.875;
 /** The color of the ink line around something: its own color, darkened toward ink. */
 export const LINE_GLSL = /* glsl */`vec3 lineOf(vec3 ink, vec3 color) { return mix(ink, color*.29, .67); }`;
 
@@ -14,7 +15,7 @@ sunny.needsUpdate = true;
 
 /** Shared by everything that is drawn. uMap says where the sun reaches the ground, see forest.ts. */
 export const INK_VALUES = {
-  ...SKY,
+  ...SKY, ...HEIGHTS,
   uMap: { value: sunny as THREE.Texture }, uMapBox: { value: new THREE.Vector4(0, 0, 0, 0) },
   uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
 };
@@ -22,10 +23,10 @@ export const INK_VALUES = {
 export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4 } | null) {
   INK_VALUES.uMap.value = map?.texture ?? sunny;
   if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
-  shadow.visible = map !== null;
+  shadow.visible = shadows.visible = map !== null;
 }
 /** Call for each picture: how many tiles one point of the screen covers. */
-export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * LINE; };
+export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * INK_LINE; };
 
 /** Marks left on each point of the picture. A person's mark keeps their see-through version off themselves. */
 export const PERSON = 1, SOLID = 4;
@@ -34,6 +35,7 @@ export const TREE = 16;
 /** The soil heaped up around a trunk. Shadows leave it out: they lie flat and can't climb a trunk, so they would come out below it as a dark step. */
 export const HEAP = 128;
 const SHADED = 2;
+/** `forceSinglePass` belongs to every see-through paint in one color with two sides: without it Three.js draws each side by itself, and looks up its shader twice in every picture. */
 export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, stencilWriteMask: what, stencilZPass: THREE.ReplaceStencilOp }) as const;
 /** For flat marks that lie on the ground: over the grass, but never over people, trees or anything else solid. Draw them after those. */
 export const ON_GROUND = { depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | TREE, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc } as const;
@@ -42,32 +44,54 @@ const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform 
 float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return sunOn(at, texture(uMap, at).r, 0., .36, .5); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }`;
 const VERTEX = /* glsl */`${START}
-#ifdef USE_INSTANCING
+#ifdef PARTS
+in float aPart; uniform mat4 uParts[PARTS];
+#define PLACE uParts[int(aPart + .5)]
+#elif defined(USE_INSTANCING)
 #define PLACE (modelMatrix*instanceMatrix)
 #else
 #define PLACE modelMatrix
 #endif
 `;
-const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${GRAIN_GLSL}${START}out vec4 o;${fragment}`, ...extra });
+/** Every paint once more, for the figures in fused.ts that draw many parts at once. Three.js draws in the order in which paints were made, and what shows through trees goes by that,
+ * so each is made together with its own. It costs nothing until something uses it. */
+const forParts = new WeakMap<THREE.ShaderMaterial, THREE.ShaderMaterial>();
+/** The most parts in one call. All of their places have to fit into what every graphics chip can hold. */
+export const MOST_PARTS = 40;
+const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParameters = {}) => {
+  const paint = (more: Record<string, unknown> = {}) => new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${GRAIN_GLSL}${START}out vec4 o;${fragment}`, ...extra, defines: { ...extra.defines, ...more } }), one = paint();
+  // Only a paint that uses PLACE can tell the parts apart.
+  if (vertex.includes('PLACE')) forParts.set(one, paint({ PARTS: MOST_PARTS }));
+  return one;
+};
+/** The same paint for many parts at once, or null for one that doesn't come from here. It follows the light, the time of day and whether lines show, as the paint does. */
+export function paintForParts(paint: THREE.ShaderMaterial) {
+  const own = forParts.get(paint);
+  if (!own) return null;
+  if (!own.uniforms.uParts) { own.uniforms = { ...paint.uniforms, uParts: { value: null } }; Object.defineProperty(own, 'visible', { get: () => paint.visible }); }
+  return own;
+}
 
-const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; flat out float vSun;
-void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vSun = sunAt(place[3].xz); vec4 w = place*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
+const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; out float vSun;
+void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSun = sunAt(place[3].xz); if (aPale.r > 1.5) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5)); gl_Position = projectionMatrix*viewMatrix*w; }`;
 /** What the light by day is for solid things, whatever the time is. */
 const per = (a: readonly number[], day: readonly number[]) => `vec3(${a.map((n, i) => (n / day[i]!).toFixed(5)).join(', ')})`;
+// The Hollow's plants add 2 to the red of their light tone (hollow-things.ts). Then they keep their form in the shade, and trees throw shade across them.
+// 4 also gives them cleaner steps, for large round parts: Becca found those too realistic when they were smooth.
 /** For parts from soft.ts, whose own tones blend into each other. A part without them has zeros there, also where its shape doesn't have the attribute at all. */
 const SOFT = /* glsl */`in vec3 vDeep, vPale;
-vec3 toned(float t) { return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), vPale, smoothstep(.55, .9, t)); }`;
+vec3 toned(float t) { if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), vPale - vec3(4., 0., 0.), smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), vPale - vec3(vPale.r > 1.5 ? 2. : 0., 0., 0.), smoothstep(.55, .9, t)); }`;
 /** Two clean steps of light: turned to the sun, and facing it. */
-const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; flat in float vSun; ${SOFT}
-vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, .12*t - .08), t, vSun);
+const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; in float vSun; ${SOFT}
+vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, vPale.r > 1.5 ? .62*t - .02 : .12*t - .08), t, vSun);
     return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), lightOn(vAt)); }
   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
   return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)); }`;
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
 /** For gems and flames: as bright in the shade as in the sun. */
-export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun; ${SOFT}
+export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
 void main() { float d = dot(normalize(vNormal), uToSun); if (vDeep.r > 0.) { o = vec4(screen(toned(max(d, d*.4))), 1.); return; } o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, extra);
 /** Solid by day, and shining by itself at night. */
 const nightGlow = make(FILL, /* glsl */`${STEPS}
@@ -76,6 +100,13 @@ void main() { o = vec4(screen(inMist(mix(stepped(normalize(vNormal)), vColor*1.1
 export const inkFade = () => {
   const paint = make(FILL, /* glsl */`in vec3 vColor, vAt; uniform float uShow; void main() { o = vec4(screen(inMist(inLight(vColor, lightOn(vAt)), mistOn(vAt))), uShow); }`, { transparent: true, depthWrite: false });
   paint.uniforms = { ...INK_VALUES, uShow: { value: 0 } };
+  return paint;
+};
+/** The same for a clear picture with such marks on it. */
+export const inkFadePicture = () => {
+  const paint = make(/* glsl */`out vec3 vAt; out vec2 vUv; void main() { vec4 w = PLACE*vec4(position, 1.); vAt = w.xyz; vUv = uv; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  /* glsl */`in vec3 vAt; in vec2 vUv; uniform float uShow; uniform sampler2D uPicture; void main() { vec4 c = texture(uPicture, vUv); if (c.a < .004) discard; o = vec4(screen(inMist(inLight(c.rgb, lightOn(vAt)), mistOn(vAt))), c.a*uShow); }`, { transparent: true, depthWrite: false });
+  paint.uniforms = { ...INK_VALUES, uShow: { value: 0 }, uPicture: { value: null as THREE.Texture | null } };
   return paint;
 };
 /** Solid things painted ahead, just as the camera sees them. The picture lies across the whole view: `right` and `up` are those of the screen, `middle` is the point of the world that they are measured from, and `frame` says how far the picture reaches from there: left, bottom, right and top. The shape under it may be a little wider. With NEAR defined it may also be a flat card: then a second picture says how near each point is, from -NEAR to NEAR tiles. */
@@ -94,6 +125,8 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard; vec3 at = 
   paint.uniforms = { ...INK_VALUES, uRight: { value: right }, uUp: { value: up }, uMiddle: { value: middle }, uFrame: { value: new THREE.Vector4(...frame) }, uPicture: { value: null } };
   return paint;
 };
+/** A paint of your own in the light of the time of day. Its shaders have everything above: `screen`, `inLight`, `lightOn`. */
+export const custom = (vertex: string, fragment: string, uniforms: Record<string, THREE.IUniform>, extra?: THREE.ShaderMaterialParameters) => { const paint = make(vertex, fragment, extra); paint.uniforms = { ...INK_VALUES, ...uniforms }; return paint; };
 const lines: THREE.Material[] = [];
 /** Leaves out every ink line, for the speed test. */
 export const showLines = (shown: boolean) => { for (const paint of lines) paint.visible = shown; };
@@ -135,17 +168,23 @@ export const inkFlash = (color: number) => {
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-export const shadow = make(/* glsl */`out vec2 vAt;
-void main() { vec4 w = PLACE*vec4(position, 1.); w.xz -= uToSun.xz/uToSun.y*max(w.y, 0.); w.y = .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
+const pressed = () => make(/* glsl */`${HEIGHTS_GLSL} out vec2 vAt;
+void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz); w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.); w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`in vec2 vAt; void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
+export const shadow = pressed();
+/** The same for a Batch. Three.js looks up its shader again each time that one paint goes from a single shape to many copies or back, which takes longer than drawing it. */
+const shadows = pressed();
 /** For a flat shape on the ground right below something high up: dark in the sun and in the shade, so you can tell that it is off the ground. */
 export const underneath = make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*(PLACE*vec4(position, 1.) + vec4(0., .012, 0., 0.)); gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`void main() { o = vec4(.5, .46, .66, 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
-const solid = marks(SOLID), fill = inkFill(solid), line = inkLine(solid), glow = inkGlow(solid);
+const solid = marks(SOLID);
+/** For anything solid. */
+export const fill = inkFill(solid);
+const line = inkLine(solid), glow = inkGlow(solid);
 
 /** What one picture shows, for leaving out copies that are off it. See `cullBatches`. */
 interface Frame { /** From a place in the world to the picture, whose edges are at -1 and 1. */ readonly toScreen: THREE.Matrix4; /** How many tiles it reaches from its middle, across and up. */ readonly across: number; readonly up: number; /** How far shadows fall for each tile of height. */ readonly shadeX: number; readonly shadeZ: number }
@@ -164,6 +203,10 @@ export class Batch {
   /** Which copies were drawn last, by their number. */
   private shown: number[] = [];
   private moved = false;
+  /** Of every copy: the middle of its shape in the world, and how far it reaches from there. They hold for as long as the group is where `at` says. */
+  private spots = new Float64Array(0);
+  private readonly at = new THREE.Matrix4();
+  private measured = false;
   /** Which thing each copy is, if they are things. */
   private ids: readonly number[] = [];
   constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line) {}
@@ -174,7 +217,7 @@ export class Batch {
     if (this.all.length < places.length * 16) this.grow(Math.max(16, places.length * 2));
     places.forEach((m, i) => m.toArray(this.all, i * 16));
     this.count = places.length;
-    this.moved = true;
+    this.moved = true; this.measured = false;
   }
   /** Where the copy that is this thing stands, or null. It is only good until the next call. */
   placeOf(thing: number): THREE.Matrix4 | null {
@@ -183,8 +226,8 @@ export class Batch {
   }
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
-    this.all = new Float32Array(room * 16);
-    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, this.outline, shadow].map(paint => {
+    this.all = new Float32Array(room * 16); this.spots = new Float64Array(room * 4);
+    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, this.outline, shadows].map(paint => {
       const mesh = new THREE.InstancedMesh(this.shape, paint, room);
       mesh.frustumCulled = false; mesh.count = 0;
       this.group.add(mesh);
@@ -194,18 +237,26 @@ export class Batch {
     this.meshes[0]!.castShadow = !this.bright;
   }
 
+  private measure() {
+    if (!this.shape.boundingSphere) this.shape.computeBoundingSphere();
+    const { center, radius } = this.shape.boundingSphere!;
+    for (let i = 0; i < this.count; i++) {
+      const place = PLACE.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld), { x, y, z } = SPOT.copy(center).applyMatrix4(place);
+      this.spots[i * 4] = x; this.spots[i * 4 + 1] = y; this.spots[i * 4 + 2] = z; this.spots[i * 4 + 3] = radius * place.getMaxScaleOnAxis();
+    }
+    this.at.copy(this.group.matrixWorld); this.measured = true;
+  }
   /** Puts the copies that this picture shows, or whose shadow it shows, at the front of what is drawn. */
   cull({ toScreen, across, up, shadeX, shadeZ }: Frame) {
     const [first] = this.meshes;
     if (!first) return;
-    if (!this.shape.boundingSphere) this.shape.computeBoundingSphere();
-    const { center, radius } = this.shape.boundingSphere!, spread = 1 + Math.hypot(shadeX, shadeZ), shown: number[] = [];
+    if (!this.measured || !this.at.equals(this.group.matrixWorld)) this.measure();
+    // The camera sees everything from the same side, so a place needs no division.
+    const { spots } = this, m = toScreen.elements, spread = 1 + Math.hypot(shadeX, shadeZ), shown: number[] = [];
+    const seen = (x: number, y: number, z: number, r: number) => Math.abs(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) < 1 + (r + SPARE) / across && Math.abs(m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) < 1 + (r + SPARE) / up;
     for (let i = 0; i < this.count; i++) {
-      const place = PLACE.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld), wide = radius * place.getMaxScaleOnAxis(), { x, y, z } = SPOT.copy(center).applyMatrix4(place);
-      const seen = (r: number) => { const at = SPOT.applyMatrix4(toScreen); return Math.abs(at.x) < 1 + (r + SPARE) / across && Math.abs(at.y) < 1 + (r + SPARE) / up; };
-      if (seen(wide)) { shown.push(i); continue; }
-      SPOT.set(x - shadeX * y, 0, z - shadeZ * y);
-      if (seen(wide * spread)) shown.push(i);
+      const x = spots[i * 4]!, y = spots[i * 4 + 1]!, z = spots[i * 4 + 2]!, wide = spots[i * 4 + 3]!;
+      if (seen(x, y, z, wide) || seen(x - shadeX * y, 0, z - shadeZ * y, wide * spread)) shown.push(i);
     }
     if (!this.moved && shown.length === this.shown.length && shown.every((n, i) => n === this.shown[i])) return;
     this.moved = false; this.shown = shown;

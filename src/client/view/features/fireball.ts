@@ -14,7 +14,7 @@ const HIGH = 0.72;
 /** The throw: the free hand shoots out, stays there for a moment and comes back. In milliseconds. */
 const OUT = 70, HOLD = 210, OVER = 400;
 
-interface Ball { x: number; z: number; way: number; age: number; flat: FlatBall }
+interface Ball { x: number; z: number; way: number; age: number; far: number; flat: FlatBall }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fire = new Fire(), balls = new Map<number, Ball>(), mine = fireballsOf(game), fight = fightOf(game);
@@ -27,9 +27,10 @@ function live(game: Game): Scene {
     welcome() { for (const id of [...balls.keys()]) drop(id); },
     news(message) {
       const m = message as FireballNews;
+      if (m.t === 'ready') { mine.wait(m.ms, performance.now()); return; }
       if (m.t === 'ball') {
         const flat = new FlatBall(m.way); flat.show(m.x, HIGH, m.z, 0); group.add(flat.mesh);
-        balls.set(m.id, { x: m.x, z: m.z, way: m.way, age: 0, flat });
+        balls.set(m.id, { x: m.x, z: m.z, way: m.way, age: 0, flat, far: m.far });
         if (m.by !== game.you) mine.cast(m.by, m.way, performance.now());
         return;
       }
@@ -46,8 +47,8 @@ function live(game: Game): Scene {
       for (const [id, ball] of balls) {
         const long = FIREBALL.speed * seconds;
         // Its explosion is on its way by then, unless the news got lost.
-        if ((ball.age += seconds) * FIREBALL.speed > FIREBALL.range + 4) { drop(id); continue; }
-        if (ball.age * FIREBALL.speed <= FIREBALL.range) { ball.x += Math.sin(ball.way) * long; ball.z += Math.cos(ball.way) * long; }
+        if ((ball.age += seconds) * FIREBALL.speed > ball.far + 4) { drop(id); continue; }
+        if (ball.age * FIREBALL.speed <= ball.far) { ball.x += Math.sin(ball.way) * long; ball.z += Math.cos(ball.way) * long; }
         ball.flat.show(ball.x, HIGH, ball.z, ball.age); fire.glow({ x: ball.x, y: HIGH, z: ball.z }, 0.7);
         if (ball.age > 0.08) shed(fire, { x: ball.x, y: HIGH, z: ball.z }, { x: Math.sin(ball.way), y: 0, z: Math.cos(ball.way) }, FIREBALL.speed, seconds);
       }

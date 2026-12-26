@@ -1,0 +1,4 @@
+/* The small headings between recipes. */
+#hud .recipes .pockets > h3 { grid-column: 1 / -1; display: flex; align-items: center; gap: .7em; margin: 0; font: 600 max(30 * var(--p), 1.02rem)/1.1 Fredoka, sans-serif; color: var(--t3); }
+#hud .recipes .pockets > h3::after { content: ""; flex: 1; border-top: max(2 * var(--p), 1px) dashed var(--t2); }
+#hud .recipes .pockets > button + h3 { margin-top: calc(10 * var(--p)); }

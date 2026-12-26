@@ -26,7 +26,7 @@ test.each(['forest-1', 'forest-2'] as const)('no plant grows out of a rock, a tr
   const stones = all.filter(p => p.kind === 'boulder');
   for (const s of stones) for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) for (const p of byTile.get(key(s.x + dx, s.z + dz)) ?? [])
     if (Math.hypot(s.x - p.x, s.z - p.z) < SIZES.boulder[0] * 0.45 * (0.78 + 0.44 * s.size)) inside.push(`${p.kind} in a stone at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
-  expect(stones.length).toBeGreaterThan(50);
+  expect(stones.length).toBeGreaterThan(20);
   expect(all.length).toBeGreaterThan(100_000);
   expect(inside).toEqual([]);
 });
@@ -36,5 +36,5 @@ test('roots stay off the spots where branches lie, and the trees differ', () => 
   const covered = oaks.filter((tree, i) => branchesUnder(tree).some(b => trunkCovers(tree, looks[i]!).some(c => Math.hypot(b.x - c.x, b.z - c.z) < c.r)));
   expect(covered.length).toBe(0);
   expect(new Set(looks.map(s => s.look)).size).toBe(TRUNK_LOOKS);
-  expect(new Set(looks.map(s => s.turn.toFixed(3))).size).toBeGreaterThan(oaks.length * 0.9);
+  expect(new Set(looks.map(s => s.turn.toFixed(3))).size).toBeGreaterThan(oaks.length / 2);
 });

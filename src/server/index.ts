@@ -16,6 +16,8 @@ export interface Env {
   GUESSES: RateLimit;
   /** Set in the Cloudflare dashboard as a secret. Never in the repository, which is public. */
   FAMILY_CODE?: string;
+  /** Also a secret, and optional: with it, characters answer live (docs/deploy.md). */
+  ANTHROPIC_API_KEY?: string;
 }
 
 const answer = (status: number, body: object, headers: Record<string, string> = {}) =>

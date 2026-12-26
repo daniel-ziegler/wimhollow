@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CHUNK } from '../../../rules/forest';
 import type { Walker } from '../land';
+import { ease as smooth } from '../../../rules/numbers';
 
 const DOTS = 5; // points along each tile
 const TILES = 64; // the map repeats after this many tiles, which is more than any picture shows
@@ -23,7 +24,6 @@ const FACE = { all: 0.7, none: 1.2 };
 /** One unit of bend in the numbers of the map, which go from 0 to 255 with 128 for none. */
 export const BEND_UNIT = 90;
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => { const c = clamp(t); return c * c * (3 - 2 * c); };
 const SQUARES = TILES / CHUNK, square = (cx: number, cz: number) => ((cz % SQUARES) + SQUARES) % SQUARES * SQUARES + ((cx % SQUARES) + SQUARES) % SQUARES;
 const wrap = (i: number) => ((i % SIDE) + SIDE) % SIDE;
 

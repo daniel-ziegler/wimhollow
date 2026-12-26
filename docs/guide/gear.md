@@ -1,0 +1,115 @@
+# Alpha 1.0: gear and roles
+
+Read this before you change anything in the world `gear`: `/?world=gear`, `/?alone&dev&world=gear` to try things without saving, `WORLD=gear DEV=1 npm run try` for a page. The spec and the item list on the task board say what everything should do.
+
+**The switch:** `gear: true` in `ADVENTURES` (`rules/lands.ts`). Rules ask `adventure.gear`, screens and drawing `game.gear`, and a `Feature` with `gear: true` only runs there. **No other world may change.** Its items and recipes are in `rules/gear-items.ts`, and `itemsOf(gear)` and `recipesOf(gear)` leave them out elsewhere.
+
+**Four buttons:** main hand (left click or period), off-hand (right click or comma), boots (Space), pendant (Shift or F). Waits only, no energy. The slots left of the bar show each ability and how long it waits (`client/ui/slot-waits.ts`, told by `ui/features/abilities.ts`): a shade that uncovers the picture, the seconds, and a short glow when it is ready. An empty main hand shows the fist. The round buttons on the right are only there for whoever plays with their fingers, and never show a wait.
+
+| To add | Do this |
+| --- | --- |
+| What an off-hand piece or a pendant does | Put `{ wait, use }` into `ABILITIES` in `features/abilities.ts`. The press, the wait and what the slot shows are done. Import only types from there in a file that it imports. The Fire Pendant keeps its own way in `fireball.ts` |
+| Something on top of a weapon's blow, such as an element or grudge | Add a function to `STRUCK` in `features/combat.ts`. It is called after each blow that landed, only here. `SWUNG` is called once for each swing after that, also for one that hit nobody |
+| What fire, lightning or life does | `features/elements.ts`: the numbers are at the top, `BLOWS` has what each adds to a blow, and `cast` what the pendants throw. `harm`, `stun`, `heal` and `enemiesNear` in `combat.ts` do the rest |
+| How an element looks | Only `client/pack/look.ts`. Its settings are final and shared with the effects playground, so ask before you change them. `client/pack/fx.ts` has the effects, `pack/sting.ts` how enemies react, and `view/features/elements.ts` draws what the server tells |
+| How a charm or the board changes anything | Never look at the board. Ask `buildOf(adventure, player)` in `features/build.ts`: for each slot its `element`, `stronger`, `quicker`, `bigger`, `grudge`, `twice` and `mends`, and `health`, `grudge` and `buckled` for the person. |
+| Something on top of a heal by a weapon or a light | Add a function to `HEALED` in `features/healing.ts`. `heal` in `combat.ts` only gives health: no grudge, no glow |
+| What a piece lends through the Buckle | `LENT` in `features/buckle.ts`. A new weapon or off-hand needs a line there. When a slot has ended its own move, call `borrow(adventure, player, slot, at, dir)`: weapons, shield, lantern and dashes do it already |
+| What boots do at the end of a dash | `landed` in `features/boots.ts`, which also makes the dash quicker or gives a second one |
+| Whether numbers still fit together | `npm run balance`: computer players fight the bosses with boards for the level where people meet each boss, by the real rules, in about a minute. `npm run balance -- wartlock 10` does ten fights of that one only. Compare its numbers with each other: people are slower. The aim is 40 to 50 seconds for every group, and each boss a little harder than the one before. The boards are in `scripts/balance/boards.mjs` |
+| Something when a shield stops a whole blow | Add a function to `BLOCKED` in `features/combat.ts` |
+| What a weapon does that isn't a blow | `CASTS` in `features/combat.ts`, as for the Bloom Staff |
+| A piece for the board, or what one does | Its line in `PIECES` in `rules/patchwork.ts`, and its text in `client/ui/tips.ts`. A new kind of change also needs a field in `SlotBuild` and a line in `factsOf` in `client/ui/board-text.ts` |
+| A number that the board shows, such as a weapon's damage or a wait | `NUMBERS` in `client/ui/board-text.ts`, together with the rule and `tips.ts` |
+| XP | `gainXp(adventure, player, amount, why)` in `features/levels.ts`, with the amounts in `XP`. Picking up what grows back, harvests, crafting, enemies and the Wartlock give it already. A puzzle needs nothing either: when a thing's `solved` turns true, whoever is beside it gets 50 and everyone else 25. Call `madeMove(adventure, player, thing)` at each move, and the 50 goes to exactly those who made one |
+| Someone's level | `levelOf` and `pocketsOf` in the rules, `standingOf(game)` from `client/levels.ts` in the browser |
+| Shrines in a new biome | A line in `BIOMES` in `features/shrine-spots.ts` that says where the biome is. Three shrines then come by themselves, also into worlds that people already play in, and the highest level rises by three, up to 10. Where a biome has no tiles, as on the mountain, `at` lists the spots. `SHOW=shrine WORLD=gear DEV=1 npm run try` begins beside one |
+| How a shrine looks | The light, its movement and the marks are in `client/view/features/levels.ts`: `WHIRL` is drawn with the paint of Wim (`STUFF` in `wim.ts`), but mint and never with a body, so that nobody takes it for Wim. The stones are in `client/view/shrine/ring.ts`. They break like the ruin's and have the same paint, ahead as pictures: once as each stone stands, and again as it lies in the grass (`LYING`). After a change to a stone or to how it lies, run `node scripts/rocks/paint.mjs ring`. Never draw the lit and the dark mark in the same place, because they flicker: the dark one is only in the picture |
+| A tooltip for something that isn't an item | `MORE_TIPS.set('word', () => html)` from `client/ui/tip.ts`, and `data-tip="word"` on the element |
+| What puzzles teach or give | `rules/teaches.ts`. Each solved puzzle teaches everyone one recipe: those of `FIRST` in their order, whichever puzzle it is, then any other at random, but no patches before the first Needle. `KNOWN` are there from the start, `FROM_BOSSES` come with what a boss drops, and `LATE` wait for the way to the mountain. Only the chest's garden has a recipe of its own. `teach(adventure, puzzle)` in `features/teaching.ts` picks. A new recipe joins the random ones by itself, so add a puzzle with it: if there are more recipes than puzzles, some puzzles teach two |
+| Another puzzle | A line in `EXTRA` or `CAIRN_PLACES` in `features/puzzle-places.ts`. At all stones but the first, every step that is no `warmup` is a puzzle of its own |
+| Another board, or another puzzle | One line in `features/puzzle-places.ts`: `EXTRA` for fence gardens, `CAIRN_PLACES` for cairns. Look at the spot in the game too: treetops, rocks and vines hide a puzzle easily |
+| What an enemy drops | `DROPS` in `features/drops.ts`. The first of a kind always drops its thing, later ones half the time. `LUCKY` there has the rare finds |
+| Something to pick up | `GEAR_LYING` in `features/gathering.ts`, where it lies in `gathering-spots.ts`, and in `BACK_AFTER_MS` how soon it comes back |
+| What wakes the Wartlock, and what it drops | `wakesFor` and `prizeFor` in `features/toad.ts` |
+| A big creature that nobody walks into | `land.setBodies('its name', circles)`, on both sides. It leaves everyone else's alone |
+| Land, such as a new biome | This world has land of its own, `gear-2`: the forest and Hollow with the Seamantis’s glade and the mountain. Add the next one to `LANDS`, built with `withGlade` (`rules/mantis-glade.ts`), or she loses her home, and `withMountain`, and call it `gear-3`, so that saves can go on to it. Read `land.md` first |
+| A place on the map, such as a shrine, a boss or a puzzle | One function in `PLACES` in `client/ui/features/map-places.ts`: its spot, icon, name and at most one short line. `boss: true` makes the icon bigger, `faded` is for what is solved or used up, and `found: true` hides it until someone has been there, as with the shrines. The big map shows every place from the start, the small one only those in its range. A new icon goes into `client/ui/features/map-icons.ts`. Mark it from the start, also before people can use or fight it, unless finding it is the surprise |
+| Crops that grow wild, and where | `WILD` in `rules/crops.ts` and `features/wild-crops.ts`. How crops look, from the seed to ripe: `client/view/crops.ts` |
+| What grows in planters, how long, and what water does | `CROPS` and `WATER` in `rules/crops.ts`. Planters, garden plots and the pail are in `features/farming.ts`, their shapes in `client/view/planter.ts`. `WORLD=gear SHOW=farm npm run try` begins in a garden, and the test tools can make everything ready |
+| A character who answers what people type | `askingFor` in `rules/talks.ts`, once for each message. It gives null without a key on the server and after too many messages, so have written words for that too, and a way to judge without Claude. An answer may only pick between things that the rules allow anyway. The moth and the heron do it like this: `rules/folk/talks.ts`, with who they are in `story.ts` and their written words in `written.ts`. Keep their story out of tasks and pull requests |
+| How the kind of an item shows | Nothing, for a new item. `client/ui/kinds.ts` works it out from the rules, and `picture()` puts it into every picture: a stitched patch in the shape of its pockets for what goes on the board, a badge with the slot for what people wear, a round medal for keys and what belongs to a boss, and nothing for materials and tools. Recipes are sorted by it (`recipe-list.ts`), and patches have a tab of their own in the bag. `picture(item, false, true)` is without it, where the place says it already |
+| How an item looks | Its shape in one of the files in `client/view/gear/`, listed in `client/view/gear-items.ts`. Then `node scripts/items/paint.mjs <id>` paints its bag picture from that shape. How it is turned for that is in `scripts/items/poses.ts`. Charms have a small gold ring, connectors a teal band, pendants share the gold drop, and materials have none of these, so that people see what kind an item is |
+
+## Tank, healer and damage
+
+- **Grudge** (`features/grudges.ts`): every enemy keeps a number for each person and goes for the highest. Damage and healing add to it by themselves, through `resent` in `combat.ts` and `heal` in `healing.ts`. Shield, board and pieces change how much. The numbers are in `GRUDGE`. Never set `imp.target` yourself here: ask `grudgesOf(adventure).against(id)`.
+- **Taunt** (`TAUNT`, same file): for 4 seconds nothing else counts. The latest one wins.
+- **The red line** flashes from an enemy to whoever has nearly caught up, and is solid for the second before it turns. Nothing else shows who is after whom.
+- **Shield** (`GUARD` in `features/shield.ts`, the rest in `guard.ts`): right click raises and lowers it. Raised less than a second before a blow, it stops all of it, after that half. To balance it, change only `GUARD`.
+- **Blows that a shield can stop** go through `hurtPlayer(…, foe)` with the enemy's id. Without the last argument nothing stops them, which is right for poison and fire on the ground.
+- **Glow** (`features/glow.ts`): 40% more damage for 4 seconds for someone who was healed by a friend's weapon or light. Multiply new kinds of damage by `glowOf(adventure, player)`.
+- **Bosses:** everything in `bosses/boss.ts` already goes for its biggest grudge, obeys taunts, and is shaken by a clean block. A new kind only needs a number of its own in `BOSS_IDS` (`grudges.ts`), and `fight.boss.name` in the browser must be the same word. `pick()`, for several blows in a row, still takes anybody, unless somebody taunts. Any other `Foe` can do the same with a `mind`, as the Wartlock does in `toad.ts`. The Wartlock's health here is in `TOAD.gear`.
+- **Drawing:** `client/view/features/guard.ts` and `healing.ts`. The shield of light and the fireflies are the ones in `client/pack/`. To use fireflies, push a function to `elementsOf(game).life` that draws with the effects it gets.
+
+## The patchwork board
+
+**It begins with the Needle**, which the Seamantis throws to each person who beats her for the first time (`gifts` in `bosses/seamantis.ts`). `canSew` says whether someone has one, in the rules and in `client/sewing.ts`. Until then:
+
+- There is no page "Patchwork" and no tab for patches, and tooltips leave out every sentence with "attached". What people wear works as it is, through the slots.
+- Puzzles teach no patches. The first Needle in the group brings `WITH_NEEDLE` (`rules/teaches.ts`), and one patch more for each puzzle that had nothing left to teach. If all puzzles are solved, it brings all the rest.
+- Patches that people win early wait in the bag, and pockets from levels are saved up.
+- Whoever had beaten her or used their board before there was a Needle gets one when they join (`makeUp`).
+
+The ready-made boards of the test tools give a Needle too, and "+1 Needle" gives only that.
+
+The page "Patchwork" in the bag. Players only ever read "patchwork" for it, while the code calls it the board. `rules/patchwork.ts` has all its rules and changes nothing, so the browser can show what a move does before the server knows of it. `settle()` turns any board into one that can be: only what someone has, everything they wear, and no more pockets than `pocketsOf` says. What doesn't fit goes back in the bag. `work()` says what every arrow does.
+
+- What people wear lies on the board itself and never in a pocket. Charms, hearts and connectors lie in pockets, except for the Buckle.
+- Putting a weapon on the board wears it, and wearing one puts it on the board. `gear.ts` still says what is worn.
+- Nobody changes their board or their gear until 6 seconds after their last blow (`inFight` in `features/patchwork.ts`).
+- `buildOf` gives the same object until something changes, so it is fine to ask at every step.
+
+- A charm that would do nothing for a piece isn't attached to it: its arrow stays gray and takes none of the piece's arrows. `helps` in `rules/patchwork.ts` decides that, for example for the Leather Boots, which have no damage without a pendant.
+- A Balm Leaf heals each time its piece is used: a dash, a pendant, a light, a blow that the shield stops whole. On a main hand it heals on a hit, every 4 s at most.
+
+**The words for patches.** Each means one thing. Use these everywhere, also in tooltips, and no others:
+
+| Word | Means |
+| --- | --- |
+| patch | Whatever lies in a pocket: a charm, a connector or a heart |
+| attached | The patch's arrow points at a piece that people wear, and the arrow is gold. Not "touches" |
+| Attached ability | What that piece does with its button: left click, right click, Space or Shift |
+| on use | Each time the button does its thing. For a shield, each time it stops a whole blow |
+| on hit | Each time a main hand hits an enemy, or heals |
+| damage, healing | Each with a number or a percentage: "+20% damage and healing" |
+| speed | Swings are faster and cooldowns shorter: "+20% speed" |
+| range | How far and how wide: "+30% range" |
+| grudge | How much enemies go for you |
+| You: | For the person and not for one piece: "You: +20% grudge" |
+
+- **A patch's own text** says its one effect in these words, with number, target, and range or wait only if they matter: "Attached ability: heals you and friends within 2 tiles for 8 on use." It never lists what it does with certain pieces.
+- **What it does to one piece** is said only once it is attached, by `client/ui/board-text.ts`, with that piece's button and the real numbers: "Dash (Space) heals you and friends within 2 tiles for 8 on use." That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
+
+**To try things** (`?dev`): "Patchwork: Tank" and so on lay a whole board for level 4 and give you its pieces. "Patchwork: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
+
+## Tooltips
+
+Simple, easy to read, and nothing more than people need. All texts are in `client/ui/tips.ts`, and `client/ui/tip.ts` shows them for anything on the screen with `data-tip="<item id>"`. A panel of its own can use `tipText(item)`. Places on the map use the same tooltip. Don't build a second one.
+
+1. **The name.**
+2. **What it is:** its slot and button, or "Charm · 1 pocket".
+3. **What it is for,** in one sentence.
+4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same.
+5. **What else it does:** at most two more short sentences.
+6. **What people make from it,** which `usesOf` adds by itself.
+
+- **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that an attached sword burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.
+- Every item needs a text: the type checker asks for it.
+- Always the same words: health, damage, healing, speed, range, cooldown, grudge, attached. What each means is under "The words for patches". Seconds as "4 s".
+- Say what happens, not how it works inside. No story, no "allows you to".
+- Leave out what people see anyway, or learn by using it once, such as that the shield slows them down.
+- If three sentences aren't enough, make the item simpler, not the text longer.
+- Read a number from the rules, also inside a sentence. Don't type it.
+
+**The first workbench:** in the world with gear it is crafted anywhere, straight from the bag (`byHand` in `rules/features/crafting.ts`), and everything else at a workbench. Its card is first among the recipes until you have put one down. Whoever makes one gets no free one with the first puzzle.

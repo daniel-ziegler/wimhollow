@@ -9,13 +9,13 @@ import { toGrove } from '../src/rules/features/grove';
 import { allHogs, HOG } from '../src/rules/features/hogs';
 import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
-import { LANDS } from '../src/rules/lands';
+import { LANDS, WORLDS } from '../src/rules/lands';
 import { World } from '../src/rules/world';
 
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 function world(seed = 1) {
   let now = 1e12, n = seed, imps: number[][] = [];
-  const keep = () => {}, made = new World(LANDS['forest-6']());
+  const keep = () => {}, made = new World(LANDS[WORLDS.prototype]());
   const adventure = new Adventure(made, NEW_ADVENTURE, {
     now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep,
     tell: m => { const news = m.t === 'news' && m.feature === 'combat' && (m.news as { imps?: number[][] }).imps; if (news) imps = news; },
@@ -29,7 +29,7 @@ function world(seed = 1) {
 describe.each([1, 7, 99])('homes, by chance %i', seed => {
   const w = world(seed), { map, adventure } = w, homes = densOf(adventure).all;
   it('are spread over the whole land, with no big gap and none too close', () => {
-    for (const a of homes) for (const b of homes) if (a !== b) expect(far(a, b)).toBeGreaterThanOrEqual(DENS.inHollow);
+    for (const a of homes) for (const b of homes) if (a !== b) expect(far(a, b)).toBeGreaterThanOrEqual(a.inHollow && b.inHollow ? DENS.inHollow : DENS.apart);
     for (const x of [30, 60, 90, 120, 150]) for (const z of [30, 60, 90, 120, 150]) expect(Math.min(...homes.map(h => far(h, { x, z })))).toBeLessThan(32);
   });
   it('keep away from the start, the puzzles, the ruin, the boss and the chests', () => {
@@ -46,15 +46,15 @@ describe.each([1, 7, 99])('homes, by chance %i', seed => {
     const cubs = homes.filter(h => h.kind === 'cub');
     expect(cubs.length).toBeGreaterThan(4);
     for (const a of cubs) { expect(far(a, map.spawn)).toBeGreaterThan(17); for (const b of cubs) if (a !== b) expect(far(a, b)).toBeGreaterThan(23); }
-    for (const kind of ['imp', 'hive', 'bellstilt']) expect(homes.some(h => h.kind === kind && !h.inHollow)).toBe(true);
+    for (const kind of ['imp', 'hive', 'cub']) expect(homes.some(h => h.kind === kind && !h.inHollow)).toBe(true);
     for (const kind of ['totter', 'whirl', 'bellstilt']) expect(homes.some(h => h.kind === kind && h.inHollow)).toBe(true);
-    for (const h of homes) if (h.kind === 'bellstilt' && !h.inHollow) expect(map.wild!.shore(h.x, h.z)).toBeLessThanOrEqual(DENS.shore);
+    expect(homes.some(h => h.kind === 'bellstilt' && !h.inHollow)).toBe(false);
   });
   it('leave quiet places for thistlehogs', () => {
     for (let i = 0; i < 100; i++) FEATURES.hogs.step!(adventure);
-    const pairs = allHogs(adventure).slice(HOG.count);
-    expect(pairs.length).toBeGreaterThan(8);
-    for (const hog of pairs) for (const h of homes) expect(far(hog.home, h)).toBeGreaterThan(HOG.peace - 1);
+    const [first, ...others] = allHogs(adventure);
+    expect(first).toBeDefined(); expect(others).toHaveLength(HOG.others);
+    for (const hog of others) for (const h of homes) expect(far(hog.home, h)).toBeGreaterThan(HOG.peace - 1);
   });
 });
 

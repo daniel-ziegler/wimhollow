@@ -3,7 +3,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { DEFENDED } from '../src/rules/features/waves';
+import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
+import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { useWord } from '../src/rules/things';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -11,7 +13,7 @@ import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
 
-const { spawn } = LANDS['forest-1'](), CHEST = { x: spawn.x + 1, z: spawn.z + 1.5 }, FELL = { x: spawn.x - 1, z: spawn.z + 1 };
+const land = new Land(LANDS[WORLDS.prototype]()), spawn = arrivalOn(land.map), CHEST = land.nearestFree(spawn.x + 1, spawn.z + 1.5), FELL = { x: spawn.x - 1, z: spawn.z + 1 };
 let sqlite: DatabaseSync, now: number, room: Room;
 const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
 const start = (keyChest: { x: number; z: number } | undefined = CHEST) => {

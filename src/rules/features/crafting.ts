@@ -6,10 +6,12 @@ import { isRecipeId, listItems, RECIPES, type Items, type RecipeId } from '../it
 import type { Land } from '../land';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo } from '../things';
+import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { hasPlaced } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
+import { madeFirst } from './levels';
 import { hides, keepOut } from './gathering';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
@@ -35,7 +37,7 @@ export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: numb
   const things = [...land.things.values()], closed = keepOut({ land }), cairns = things.filter(t => t.kind === 'cairns'), all = [...people];
   for (const [dx, dz] of AROUND) {
     const spot = spotFor(land, all, 'workbench', x + dx, z + dz);
-    if (!spot || !land.isFree(spot.x, spot.z, ROOM) || near(spot, land.map.spawn, SPAWN_ROOM)) continue;
+    if (!spot || !land.isFree(spot.x, spot.z, ROOM) || near(spot, arrivalOn(land.map), SPAWN_ROOM)) continue;
     if (closed.some(c => near(c, spot, c.radius + ROOM)) || cairns.some(c => near(c, spot, CAIRNS_REACH))) continue;
     if (things.some(t => thingInfo(t.kind).grid === undefined && near(t, spot, THING_GAP))) continue;
     // Under a treetop nobody would find it again.
@@ -54,14 +56,24 @@ function firstBench(adventure: Adventure, player: Player) {
   adventure.news('bag', { got: 'workbench' }, player);
 }
 
+/** What can be made anywhere, straight from the bag: the workbench itself, in worlds where everyone knows it from the start. */
+export const byHand = (gear: boolean, recipe: RecipeId) => gear && recipe === 'workbench';
+
 const atWorkbench = (adventure: Adventure, player: Player) =>
   adventure.thingsOf('workbench').some(t => Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK);
 
 function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
   if (!adventure.knows(recipe)) return false;
-  if (!atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
+  const hand = byHand(adventure.gear, recipe);
+  if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count });
+  madeFirst(adventure, player, recipe);
+  if (hand) {
+    // Theirs is made, so the first puzzle doesn't bring another.
+    adventure.remember(`crafting:bench:${adventure.key(player)}`, true);
+    if (!atWorkbench(adventure, player)) adventure.news('bag', { got: recipe, made: true }, player);
+  }
   return true;
 }
 
@@ -76,7 +88,8 @@ export const crafting: Feature = {
     if (adventure.knows('builders_wand')) adventure.learn('workbench');
   },
   step(adventure) {
-    if (adventure.knows('workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
+    // With gear everyone knows the workbench from the start, and gets theirs along with the first thing to make at it.
+    if (adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
   },
   useItem: {
     workbench(adventure, player, { x, z }) {

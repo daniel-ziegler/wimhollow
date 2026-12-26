@@ -1,12 +1,13 @@
 // The crows beside the puzzles, what people feed them, and the marks they leave in a fence garden. The move they show at the cairns is drawn with the stones, in cairns.ts.
 import * as THREE from 'three';
-import { beside, slabAcross } from '../../../rules/features/cairns';
+import { beside, cairnsIn, slabAcross } from '../../../rules/features/cairns';
 import { CAIRN_STEP, CLUES, cluesIn, FOOD, perchAt, perchAtCairns, waitsAt, type Clue, type CrowNews } from '../../../rules/features/crow';
 import { GARDENS, lineBetween, toLand, type Garden } from '../../../rules/features/puzzle-board';
+import { CAIRN_PLACE_IDS, stepsAt, type CairnPlace } from '../../../rules/features/puzzle-places';
 import type { ItemId } from '../../../rules/items';
 import { along, FENCINGS, furrow } from '../../fencing';
 import type { Game } from '../../game';
-import { stacking } from '../../stacking';
+import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
 import { ITEM_SHAPES } from '../items';
 import { COLORS } from '../palette';
@@ -126,24 +127,33 @@ function gardenPlace(game: Things, garden: Garden): Place {
     },
   };
 }
-function cairnsPlace(game: Things): Place {
-  const mine = () => thingsOf(game, 'cairns')[0];
+/** At the first cairns it can show the next move. At others it may be part of the puzzle. */
+function cairnsPlace(game: Things, at: CairnPlace): Place {
+  const stacking = STACKINGS[at], mine = () => cairnsIn(thingsOf(game, 'cairns'), at), bird = new Bird();
+  let kept = 0;
   return {
-    id: 'cairns', food: FOOD.cairns, group: new THREE.Group(), bird: new Bird(),
+    id: at === 'cairns1' ? 'cairns' : at, food: FOOD.cairns, group: new THREE.Group(), bird,
     now() {
       const thing = mine();
-      if (!thing || thing.state.solved || thing.state.step !== CAIRN_STEP || stacking.step !== CAIRN_STEP) return null;
-      const spot = perchAtCairns(thing), perch = new THREE.Vector3(spot.x, PERCH, spot.z), { tip, held, shown } = stacking;
+      const { tip, held, shown } = stacking, { crow } = shown;
+      if (!thing || thing.state.solved || crow === undefined && (thing.state.step !== CAIRN_STEP || !stacking.hasHints)) return null;
+      const spot = perchAtCairns(thing), perch = new THREE.Vector3(spot.x, PERCH, spot.z);
+      const on = (slab: number) => { const { x, z } = beside(thing, slabAcross(slab), 0), pile = shown.spots[slab]!; return new THREE.Vector3(x, 0.17 + (pile.length ? heights(pile).at(-1)! + 0.49 : 0), z); };
+      // Where it is part of the puzzle, it stays on its slab whatever it has shown.
+      if (crow !== undefined) return { perch, rest: on(crow) };
       if (!tip || held) return { perch, rest: perch };
       // It sits on the stones that go next.
-      const { x, z } = beside(thing, slabAcross(tip[0]), 0), pile = shown.spots[tip[0]]!;
-      return { perch, rest: pile.length ? new THREE.Vector3(x, 0.14 + heights(pile).at(-1)! + 0.52, z) : perch };
+      return { perch, rest: shown.spots[tip[0]]!.length ? on(tip[0]) : perch };
+    },
+    frame() {
+      const last = stacking.acts.findLast(act => act.what === 'mine');
+      if (last && last.began !== kept) { kept = last.began; if (!bird.busy) bird.add({ what: 'no', ms: NO_MS }); }
     },
   };
 }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), places = [...GARDENS.filter(g => CLUES[g.id]).map(g => gardenPlace(game, g)), cairnsPlace(game)];
+  const group = new THREE.Group(), places = [...GARDENS.filter(g => CLUES[g.id]).map(g => gardenPlace(game, g)), ...CAIRN_PLACE_IDS.filter(at => at === 'cairns1' || stepsAt(at).some(s => s.crow !== undefined)).map(at => cairnsPlace(game, at))];
   for (const { bird, group: marks } of places) group.add(bird.crow.group, marks);
   const meals = new Map<ItemId, Batch>();
   let flying: { item: ItemId; from: THREE.Vector3; bird: Bird; began: number }[] = [], here = new Map<string, boolean>(), size = new Map<string, number>();
@@ -158,7 +168,7 @@ function live(game: Game): Scene {
       if (from) flying.push({ item: place.food, from: new THREE.Vector3(from.x, 0.7, from.z), bird: place.bird, began: performance.now() });
       place.bird.add({ what: 'wait', ms: FOOD_MS }, { what: 'gulp', ms: GULP_MS });
     },
-    frame(now, elapsed) {
+    frame(now, elapsed, near) {
       for (const place of places) {
         const { id, bird } = place, at = place.now(), was = here.get(id);
         if (at && was !== true) { bird.sit(at.rest); if (was === false) { bird.at.add(new THREE.Vector3(-3.4, 4.5, -3.4)); bird.flyTo(at.rest); } }
@@ -173,6 +183,7 @@ function live(game: Game): Scene {
         if (at) crow.stump.position.set(at.perch.x, 0, at.perch.z);
         crow.stump.visible = at !== null;
         if (crow.group.visible) bird.frame(now, elapsed, 1);
+        if (near && !near(bird.at.x, bird.at.z, 3)) crow.group.visible = crow.stump.visible = false;
         if (at) crows.set(id, { figure: crow.figure, x: at.perch.x, z: at.perch.z, busy: bird.busy }); else crows.delete(id);
       }
       const lists = new Map<ItemId, THREE.Matrix4[]>([...meals.keys()].map(k => [k, []]));

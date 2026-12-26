@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { WHIRL, WHIRLIGILL } from '../../../rules/features/kinds/whirl';
 import { softBrow, even, eye, MARK, onEgg, piece, spot, type Egg } from '../face';
 import type { SeenImp } from '../../fight';
-import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { flashOf, litPart } from './lit';
 import { COLORS } from '../palette';
 import { bare, join, put } from '../shapes';
-import { Model, tube } from './hive-figure';
+import { Model, tube } from '../model';
+import { clamp, out3, smooth } from '../../../rules/numbers';
 
 const TAU = Math.PI * 2, FLESH = 0xe8a868, GILL = 0xc9834e, PALE = 0xf7d9a4, BROW = 0x9c5a34;
 type P = readonly [number, number, number];
@@ -60,9 +61,7 @@ function shapes() {
 }
 let made: ReturnType<typeof shapes> | null = null;
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3;
 /** Marked like people, so that nobody's see-through version shows on top of it. */
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 /** It is drawn a little larger than the concept, and looks up at the camera. */
 const SIZE = 1.2, UP = -0.26;
 /** How fast it goes round, in radians a second. Slower than a real top, so that the eye can follow the face. */
@@ -72,15 +71,14 @@ export class WhirlFigure {
   readonly group = new THREE.Group();
   /** `lean` tips it over, and `body` turns inside that around its own middle. */
   private readonly lean = new THREE.Group(); private readonly body = new THREE.Group(); private readonly streaks = new THREE.Group();
-  private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  private readonly flash = flashOf();
   private readonly faces; private readonly arms; private readonly rims;
   private hop = 0; private turned = 0; private whir = 0; private blades = 0;
 
   constructor() {
     const s = made ??= shapes();
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => {
-      const whole = new THREE.Group();
-      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [this.flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+      const whole = litPart(shape, this.flash);
       to.add(whole);
       return whole;
     };
@@ -91,6 +89,7 @@ export class WhirlFigure {
     this.arms = s.arms.map((shape, i) => { const arm = add(shape, this.body); arm.position.set(i ? 0.2 : -0.2, 0.33, 0.03); return arm; });
     for (const shape of s.streaks) { const m = new THREE.Mesh(shape, STREAK); m.renderOrder = 2; this.streaks.add(m); }
   }
+  get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
 
   pose(top: SeenImp, now: number, seconds: number) {
@@ -128,7 +127,7 @@ export class WhirlFigure {
     this.body.rotation.y = spins ? top.facing + this.turned : extra;
     this.arms.forEach((arm, i) => { arm.rotation.z = (i ? 1 : -1) * arms * 0.75; });
     this.streaks.visible = this.whir > 0.05; this.streaks.rotation.y = this.turned * 1.35; this.streaks.scale.setScalar(0.6 + 0.4 * this.whir);
-    const dizzy = state === 'hurt' || state === 'dead' || state === 'slash' || (state === 'tired' && t < WHIRLIGILL.tired * 0.85) || sinceHit < 0.2, angry = !dizzy && (state === 'wind' || state === 'rush');
+    const dizzy = state === 'hurt' || state === 'dead' || state === 'slash' || (state === 'tired' && t < WHIRLIGILL.tired * 0.85) || sinceHit < 0.2 || !!top.wince, angry = !dizzy && (state === 'wind' || state === 'rush');
     this.faces.dizzy.visible = dizzy; this.faces.angry.visible = angry; this.faces.calm.visible = !dizzy && !angry;
     const white = 1.6 - sinceHit * 11;
     this.flash.color.set(COLORS.golds[3]); this.flash.opacity = clamp(white); this.flash.visible = white > 0.01;

@@ -30,6 +30,14 @@
 #unlocked .needs :is(img, .no-picture) { width: calc(62 * var(--c)); height: calc(62 * var(--c)); }
 #unlocked .needs b { margin-bottom: calc(3 * var(--c)); font: 600 calc(25 * var(--c))/1 Fredoka, sans-serif; }
 
+/* Several new recipes on one card: only their pictures and names. */
+#unlocked .many .in { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: calc(12 * var(--c)) calc(8 * var(--c)); }
+#unlocked .many .in > span { min-width: 0; display: grid; justify-items: center; align-content: start; }
+#unlocked .many .in :is(img, .no-picture) { width: calc(96 * var(--c)); height: calc(96 * var(--c)); }
+/* Its name stands below anyway. */
+#unlocked .many .no-picture { box-sizing: border-box; border: calc(4 * var(--c)) dashed #d3b77d; border-radius: 50%; font-size: 0; }
+#unlocked .many strong { margin: calc(5 * var(--c)) 0 0; font-size: calc(23 * var(--c)); line-height: 1.05; text-align: center; white-space: normal; }
+
 /* ---- the sign on the bag ---- */
 .sign { position: absolute; z-index: 3; pointer-events: none; }
 .sign svg { display: block; width: 100%; height: 100%; overflow: visible; }

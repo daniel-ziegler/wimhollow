@@ -7,6 +7,7 @@ import { holds, listItems, type ItemId, type Items, type RecipeId } from './item
 import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
+import type { Think } from './talks';
 import { thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import type { Player, World } from './world';
 
@@ -18,6 +19,8 @@ export interface SavedAdventure {
   recipes: RecipeId[];
   notes: [key: string, value: Note][];
 }
+/** Something couldn't be written down, so memory and save differ. Unlike any other error, no feature may be left out and the rest go on. */
+export class SaveError extends Error {}
 export const NEW_ADVENTURE: SavedAdventure = { things: [], nextThing: 1, bags: [], recipes: [], notes: [] };
 
 /** What the adventure needs from whoever runs it. */
@@ -38,27 +41,42 @@ export interface Host {
   };
   /** Writes down how people go about the puzzles. Without it nobody does. */
   attempts?: AttemptKeep;
+  /** Asks Claude, where that is possible. Use askingFor() in talks.ts, which knows the limits. */
+  think?: Think;
+  /** The time of day, where a page made for trying shows another one than now. */
+  moment?(): number;
+  /** Hears of an error inside one feature, and the others go on. Without it such an error goes up to whoever runs the world, as in tests. */
+  failed?(what: string, error: unknown): void;
 }
+
+/** After an error in its step, a feature rests this long, and longer after each further one. An error this long after the last rest counts as the first again. */
+const RESTS = [1000, 2000, 4000, 8000, 16_000], FORGIVEN = 5 * 60_000;
+/** A world that has run for this long starts again when the last rest didn't help, because what went wrong may only be in memory. One that did so just now goes on without the feature. */
+const STARTS_AGAIN_AFTER = 10 * 60_000;
 
 export class Adventure {
   private readonly bags = new Map<string, Items>();
   private readonly recipes: Set<RecipeId>;
   private readonly notes: Map<string, Note>;
   private readonly features: readonly Feature[];
+  /** Whose steps went wrong: how often, and when they are tried again. */
+  private readonly resting = new Map<Feature | Attempts, { errors: number; until: number }>();
   private nextThing: number;
+  private readonly startedAt: number;
   /** How people go about the puzzles, for tuning them later. Nothing in the game may depend on it. */
   readonly attempts: Attempts;
 
-  /** testing: whether to add the tools that hand out anything. */
-  constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, testing: boolean) {
+  /** testing: whether to add the tools that hand out anything. gear: whether this world has gear, roles and levels. */
+  constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, readonly testing: boolean, readonly gear = false) {
     for (const thing of saved.things) this.land.putThing(thing);
     for (const [player, item, count] of saved.bags) this.bags.set(player, { ...this.bags.get(player), [item]: count });
     this.recipes = new Set(saved.recipes);
     this.notes = new Map(saved.notes);
     this.nextThing = saved.nextThing;
-    this.features = Object.values<Feature>(FEATURES).filter(f => testing || !f.testing);
+    this.startedAt = host.now();
+    this.features = Object.values<Feature>(FEATURES).filter(f => (testing || !f.testing) && (gear || !f.gear));
     this.attempts = new Attempts(this, host.attempts, () => this.features.flatMap(f => f.boards?.(this) ?? []));
-    for (const feature of this.features) feature.open?.(this);
+    for (const feature of this.features) this.guarded(feature, 'open', () => feature.open?.(this));
   }
 
   // ---- for features ----
@@ -66,6 +84,10 @@ export class Adventure {
   get now() { return this.host.now(); }
   /** 0 to 1, like Math.random, which rules may not use. */
   random() { return this.host.random(); }
+  /** For the time of day: whether it is dark, and who is up. */
+  get moment() { return this.host.moment?.() ?? this.now; }
+  /** Only for talks.ts. */
+  get think() { return this.host.think; }
   get land(): Land { return this.world.land; }
   get players(): ReadonlyMap<number, Player> { return this.world.players; }
   get things(): ReadonlyMap<number, Thing> { return this.land.things; }
@@ -154,9 +176,36 @@ export class Adventure {
   /** What someone needs to know when they arrive. */
   welcome(player: Player) { return { things: [...this.things.values()], bag: this.bag(player), recipes: [...this.recipes] }; }
   /** Call after the welcome is sent. */
-  joined(player: Player) { for (const feature of this.features) feature.joined?.(this, player); }
-  left(player: Player) { for (const feature of this.features) feature.left?.(this, player); this.attempts.left(player); }
-  step() { for (const feature of this.features) feature.step?.(this); this.attempts.step(); }
+  joined(player: Player) { for (const feature of this.features) this.guarded(feature, 'joined', () => feature.joined?.(this, player)); }
+  left(player: Player) {
+    for (const feature of this.features) this.guarded(feature, 'left', () => feature.left?.(this, player));
+    this.guarded(this.attempts, 'left', () => this.attempts.left(player));
+  }
+  step() {
+    for (const feature of this.features) if (feature.step) this.stepOf(feature, () => feature.step!(this));
+    this.stepOf(this.attempts, () => this.attempts.step());
+  }
+
+  /** Does something of one feature. An error there is written down and stops nothing else. */
+  private guarded(whose: Feature | Attempts, what: string, work: () => void) {
+    try { work(); } catch (error) {
+      if (!this.host.failed || error instanceof SaveError) throw error;
+      const name = Object.entries<Feature>(FEATURES).find(([, feature]) => feature === whose)?.[0] ?? 'attempts';
+      this.host.failed(`${name}: ${what}`, error);
+      if (what === 'step') this.rest(whose, error);
+    }
+  }
+  private stepOf(whose: Feature | Attempts, work: () => void) {
+    const rest = this.resting.get(whose);
+    if (rest && this.now < rest.until) return;
+    this.guarded(whose, 'step', work);
+  }
+  /** A step that failed would most likely fail 20 times a second, and may do half of its work each time. */
+  private rest(whose: Feature | Attempts, error: unknown) {
+    const { now } = this, last = this.resting.get(whose), errors = last && now - last.until < FORGIVEN ? last.errors + 1 : 1, rest = RESTS[errors - 1];
+    this.resting.set(whose, { errors, until: now + (rest ?? Infinity) });
+    if (rest === undefined && now - this.startedAt > STARTS_AGAIN_AFTER) throw error;
+  }
 
   receive(player: Player, message: Extract<ClientMessage, { t: 'use' | 'useItem' | 'ask' }>) {
     switch (message.t) {
@@ -165,8 +214,9 @@ export class Adventure {
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
         if (!thing || useWord(thing) === null || Math.hypot(thing.x - player.x, thing.z - player.z) > USE_REACH + USE_SLACK) return;
         const users = this.features.filter(f => f.use?.[thing.kind]);
-        for (const feature of users) feature.use![thing.kind]!(this, player, thing);
+        for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
         if (!users.length) this.say(player, 'This does nothing yet.');
+        for (const feature of this.features) this.guarded(feature, 'used', () => feature.used?.(this, player, thing));
         break;
       }
       case 'useItem': {
@@ -174,13 +224,13 @@ export class Adventure {
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
         const users = this.features.filter(f => f.useItem?.[item]);
-        for (const feature of users) feature.useItem![item]!(this, player, { x, z });
+        for (const feature of users) this.guarded(feature, `useItem ${item}`, () => feature.useItem![item]!(this, player, { x, z }));
         if (!users.length) this.say(player, 'This does nothing yet.');
         break;
       }
       case 'ask': {
         const feature: Feature = FEATURES[message.feature];
-        if (this.features.includes(feature)) feature.ask?.(this, player, message.ask);
+        if (this.features.includes(feature)) this.guarded(feature, 'ask', () => feature.ask?.(this, player, message.ask));
         break;
       }
     }

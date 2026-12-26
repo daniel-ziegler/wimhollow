@@ -139,7 +139,7 @@ describe('new recipes', () => {
     const ada = join('Ada');
     ada.give('branch'); ada.tool({ learn: 'thorn_sword' });
     ada.ask({ recipe: 'thorn_sword', on: true }); ada.ask({ old: ['thorn_sword'] });
-    expect(ada.packed()).toEqual({ bar: bar('branch'), chosen: ['thorn_sword'], old: ['thorn_sword'] });
+    expect(ada.packed()).toMatchObject({ bar: bar('branch'), chosen: ['thorn_sword'], old: ['thorn_sword'] });
   });
   it('doesn’t call recipes new that were known before bars kept track of it', () => {
     const ada = join('Ada');
@@ -148,7 +148,7 @@ describe('new recipes', () => {
     db.run('UPDATE adventure_notes SET value = ? WHERE key = ?', JSON.stringify({ bar: (JSON.parse(String(row!.value)) as Packed).bar, chosen: [] }), key);
     start();
     const back = join('Ada');
-    expect(back.packed()).toEqual({ bar: bar('branch'), chosen: [], old: ['thorn_sword'] });
+    expect(back.packed()).toMatchObject({ bar: bar('branch'), chosen: [], old: ['thorn_sword'] });
     back.tool({ learn: 'builders_wand' });
     expect(back.packed()!.old).toEqual(['thorn_sword']);
   });
