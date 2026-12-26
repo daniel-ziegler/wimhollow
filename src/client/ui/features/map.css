@@ -3,6 +3,10 @@
 #side #map:focus-visible { outline-color: #8ff5df; }
 #map::after { content: ""; position: absolute; inset: -4.5px; border: 1.5px dashed #dcb27a; border-radius: inherit; opacity: .8; pointer-events: none; }
 #map canvas { position: absolute; inset: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px); border-radius: inherit; }
+/* Over each icon, a little larger than it, for a finger. A small map on a phone only opens the big one. */
+#map-names { position: absolute; left: 50%; top: 50%; }
+#map-names i { position: absolute; padding: 5px; border-radius: 50%; }
+@media (pointer: coarse) { #map:not(.big) #map-names { display: none; } #map-names i { padding: 9px; } }
 #map kbd { position: absolute; z-index: 1; right: 0; bottom: 0; min-width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 1rem; background: #fbf3dc; color: var(--ink); font: 600 .85rem/1 Fredoka, sans-serif; }
 @media (pointer: coarse) { #map kbd { display: none; } }
 @media (max-width: 740px), (max-height: 500px) { #side #map { --wide: 5.6rem; border-width: 5px; outline-width: 2px; } #map::after { inset: -3.5px; border-width: 1px; } }

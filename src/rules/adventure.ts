@@ -167,6 +167,7 @@ export class Adventure {
         const users = this.features.filter(f => f.use?.[thing.kind]);
         for (const feature of users) feature.use![thing.kind]!(this, player, thing);
         if (!users.length) this.say(player, 'This does nothing yet.');
+        for (const feature of this.features) feature.used?.(this, player, thing);
         break;
       }
       case 'useItem': {

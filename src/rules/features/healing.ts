@@ -63,14 +63,14 @@ const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.h
 const tidy = (n: number) => Math.round(n * 10) / 10;
 const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
 
-/** Someone heals someone. Every enemy that is after either of them holds it against the healer. */
+/** Someone heals someone. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
 function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: 'staff' | 'sickle' | 'lantern' | 'balm', piece: SlotBuild | null): number {
   const got = giveHealth(adventure, to, tidy(much));
   if (!got) return 0;
   tell(adventure, { heal: healer.id, to: to.id, much: tidy(got), from });
   const grudges = grudgesOf(adventure), boss = toadOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
   const size = got * GRUDGE.heal * buildOf(adventure, healer).grudge * (piece?.grudge ?? 1);
-  for (const imp of impsIn(adventure).values()) if (imp.state !== 'dead' && imp.state !== 'sprout' && !imp.returning && minds(imp.id, imp.target)) grudges.add(healer, imp.id, size);
+  for (const imp of impsIn(adventure).values()) if (imp.state !== 'dead' && imp.state !== 'sprout' && !imp.returning && minds(imp.id, imp.target)) { grudges.add(healer, imp.id, size); imp.hitBy.add(adventure.key(healer)); }
   if (boss && isFighting(boss.act) && minds(TOAD_ID, boss.target)) grudges.add(healer, TOAD_ID, size);
   return got;
 }
