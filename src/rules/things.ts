@@ -50,6 +50,8 @@ export const THINGS = {
   /** The old ruin with the tablet, all in one, and the round spots in it that nobody walks through. See features/ruin.ts. */
   ruin: { name: 'Ruin', radius: 0, state: {} },
   ruin_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
+  /** The lantern beside the ruin that Wim comes out of. Once lit it stays lit. See features/wim.ts. */
+  wim_lantern: { name: 'Lantern', radius: 0.25, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;

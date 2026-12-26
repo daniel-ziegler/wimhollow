@@ -146,6 +146,8 @@ export class Colors {
     if (!open) return;
     this.turn += (this.turnTo - this.turn) * (1 - Math.exp(-elapsedMs / 100));
     const { down } = view.axes;
-    game.face = Math.atan2(down.x, down.z) + this.turn;
+    // Always within half a turn, however often you turned it: the server ends the connection of anyone who sends an angle beyond a whole one.
+    const face = Math.atan2(down.x, down.z) + this.turn;
+    game.face = Math.atan2(Math.sin(face), Math.cos(face));
   }
 }

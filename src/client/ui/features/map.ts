@@ -1,4 +1,5 @@
 // The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big.
+import { ahead } from '../../view/ahead';
 import { middleOfSquare, type MapNews, SQUARE, squareAt } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
@@ -62,13 +63,11 @@ export const map: StartScreen = app => {
   let picture: MapPicture | null = null, big = false, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
   const seen = new Set<number>(), arrows = new Map<number, HTMLElement>();
 
-  /** Painting the land takes a moment, so it waits until the browser has one. Not with `ahead`, whose long line of big shapes would come first. */
+  /** Painting the land takes a moment, so it is done behind the loading screen. */
   function prepare(land: WorldMap) {
     if (picture?.map === land) return;
     picture = null;
-    const start = () => { if (game.land.map !== land || picture?.map === land) return; picture = new MapPicture(land); picture.reveal([...seen]); drawnAt = 0; };
-    // Safari has no idle callback.
-    if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1500 }); else setTimeout(start, 500);
+    ahead(() => { if (game.land.map !== land || picture?.map === land) return; picture = new MapPicture(land); picture.reveal([...seen]); drawnAt = 0; });
   }
   function grow(to: boolean) {
     big = to; drawnAt = 0;

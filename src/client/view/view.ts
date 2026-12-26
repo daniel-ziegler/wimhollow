@@ -30,6 +30,8 @@ const PIN_ROOM = 84;
 
 export class View {
   look: Look | null = null;
+  /** Works out each picture but doesn't draw it, for while something covers it and the ground still grows. */
+  blind = false;
   /** The height in view while it moves toward `look` or back. */
   private easing: number | null = null;
   /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. */
@@ -112,7 +114,25 @@ export class View {
   }
 
   /** Makes everything ready that drawing this takes, before it is first seen. */
-  prepare(group: THREE.Object3D) { void this.renderer.compileAsync(group, this.camera, this.scene); }
+  prepare(group: THREE.Object3D) { this.preparing.push(this.renderer.compileAsync(group, this.camera, this.scene)); }
+  private preparing: Promise<unknown>[] = [];
+  /** Done once the graphics chip is ready to draw everything there is so far, or after `most` milliseconds. Browsers prepare that beside the page, so it goes on moving. */
+  async ready(most: number) {
+    this.prepare(this.scene);
+    await Promise.race([Promise.allSettled(this.preparing), new Promise(done => setTimeout(done, most))]);
+    this.preparing = [];
+  }
+  /** Draws these once, tiny, while something covers the picture, so that their shapes are on the graphics chip before they are first seen. */
+  glimpse(groups: readonly THREE.Object3D[]) {
+    const all = new THREE.Group(), size = this.renderer.getSize(new THREE.Vector2());
+    all.add(...groups); all.position.copy(this.focus);
+    this.scene.add(all); this.scene.updateMatrixWorld();
+    cullBatches(this.scene, this.camera, () => {});
+    this.renderer.setViewport(0, 0, 32, 32);
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setViewport(0, 0, size.x, size.y);
+    this.scene.remove(all);
+  }
 
   private resize() {
     this.width = this.canvas.clientWidth || 1;
@@ -235,8 +255,7 @@ export class View {
     this.scene.updateMatrixWorld();
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => this.outline.see(batch));
-    this.renderer.render(this.scene, this.camera);
-    this.edges.smooth(this.renderer);
+    if (!this.blind) { this.renderer.render(this.scene, this.camera); this.edges.smooth(this.renderer); }
     this.tall = tall;
     this.focus.copy(usual);
   }

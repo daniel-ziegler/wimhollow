@@ -18,19 +18,19 @@ const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what pe
 /** What belongs to the Hollow itself: the cairn puzzle, the chest that needs the key, and glowcaps that grow there. */
 const ofHollow = ({ kind, state }: Thing) => kind === 'cairns' || kind === 'cairn_slab' || (kind === 'chest' && state.recipe === 'thorn_sword');
 /** Takes that along when the Hollow is somewhere else now, just as far as the Hollow went. Returns whether it is. */
-function moveHollow({ wild: was }: WorldMap, map: WorldMap, wild: WildSave, adventure?: AdventureSave) {
+function moveHollow({ wild: was }: WorldMap, map: WorldMap, shared: ReadonlySet<number>, wild: WildSave, adventure?: AdventureSave) {
   const from = was?.hollowAt, to = map.wild?.hollowAt;
   if (!from || !to || (from.x === to.x && from.z === to.z)) return false;
   // Trees and plants there grow again. Their numbers may mean others now.
-  for (const id of wild.changes().felled) if (id >= HOLLOW_FIRST) wild.regrow(id);
+  for (const id of wild.changes().felled) if (id >= HOLLOW_FIRST && !shared.has(id)) wild.regrow(id);
   if (!adventure) return true;
   const land = new Land(map, [], wild.changes()), clear = (x: number, z: number) => wild.clear(land.clear(Math.floor(x), Math.floor(z)));
   for (const thing of adventure.load().things) {
     if (ofHollow(thing)) { const x = thing.x - from.x + to.x, z = thing.z - from.z + to.z; adventure.thing({ ...thing, x, z }); clear(x, z); }
     // These grow at their new spots when the world starts. One that somebody dropped elsewhere stays.
-    else if (thing.kind === 'pickup' && thing.state.item === 'glowcap' && was.hollow!(thing.x, thing.z) > 0) adventure.thingGone(thing.id);
+    else if (thing.kind === 'pickup' && (thing.state.item === 'glowcap' || thing.state.item === 'rose_truffle') && was.hollow!(thing.x, thing.z) > 0) adventure.thingGone(thing.id);
   }
-  adventure.note('gathering:glowcap', false);
+  adventure.note('gathering:glowcap', false); adventure.note('gathering:rose_truffle', false);
   const cairns = cairnsSpot(map)!;
   for (let across = -4; across <= 4; across++) for (let down = -4; down <= 2; down++) { const { x, z } = beside(cairns, across, down); clear(x, z); }
   return true;
@@ -45,13 +45,15 @@ export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save,
   if (from === to || !MOVES[from]?.includes(to)) return;
   try {
     db.together(() => {
-      const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), hollowMoved = moveHollow(before, map, wild, adventure);
+      const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), were = new Map(before.scenery.map(s => [s.id, s]));
+      // Numbers that still mean the same tree, bush or rock.
+      const shared = new Set(map.scenery.filter(({ id, x, z }) => { const was = were.get(id); return was?.x === x && was.z === z; }).map(s => s.id)), hollowMoved = moveHollow(before, map, shared, wild, adventure);
       // Glowcaps grow again in all of it, also in a part that is new.
       if (adventure && !hollowMoved && before.wild?.hollow && partsOf(map.wild).length > partsOf(before.wild).length) {
         for (const { id, kind, state, x, z } of adventure.load().things) if (kind === 'pickup' && state.item === 'glowcap' && before.wild.hollow(x, z) > 0) adventure.thingGone(id);
         adventure.note('gathering:glowcap', false);
       }
-      const things = adventure?.load().things ?? [], shared = new Set(before.scenery.filter(s => !hollowMoved || s.id < HOLLOW_FIRST).map(s => s.id));
+      const things = adventure?.load().things ?? [];
       const old = new Land(before, objects, wild.changes());
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && t.kind !== 'loot' && !ofHollow(t))];
       for (const s of map.scenery)

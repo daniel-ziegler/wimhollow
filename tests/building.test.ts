@@ -85,7 +85,7 @@ describe('the wand', () => {
   it('takes a piece back and returns its branch, but nothing else in the world', () => {
     const ada = join('Ada', 1), [spot] = freeTiles(ada);
     ada.ask({ build: 'wall', ...spot!.near });
-    const wall = ada.last('thing')!.thing, lamp = ada.last('welcome')!.adventure!.things.find(t => t.kind === 'test_lamp')!;
+    const wall = ada.last('thing')!.thing, lamp = ada.last('welcome')!.adventure!.things.find(t => t.kind === 'wim_lantern')!;
     ada.ask({ take: lamp.id }); ada.ask({ take: wall.id }); ada.ask({ take: wall.id });
     expect(ada.heard.filter(m => m.t === 'thingGone')).toEqual([{ t: 'thingGone', id: wall.id }]);
     expect(ada.bag().branch).toBe(1);

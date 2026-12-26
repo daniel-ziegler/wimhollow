@@ -57,7 +57,7 @@ export class Room {
 
   constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave,
     /** startOver: makes the whole world new, and calls end() here. */
-    private readonly extra?: { save: AdventureSave; testing: boolean; random: () => number; attempts?: AttemptSave; startOver?: () => void }) {
+    private readonly extra?: { save: AdventureSave; testing: boolean; gear?: boolean; random: () => number; attempts?: AttemptSave; startOver?: () => void }) {
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
       now, random: extra.random, keep: extra.save, attempts: extra.attempts,
@@ -66,7 +66,7 @@ export class Room {
         if (!to) { this.sendAll(message); return; }
         for (const guest of this.guests) if (guest.player === to) this.send(guest, message);
       },
-    }, extra.testing) : null;
+    }, extra.testing, extra.gear) : null;
     this.lastStep = this.lastBeat = this.lastSave = this.startedAt = now();
   }
 

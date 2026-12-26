@@ -34,7 +34,7 @@ export class WorldHost extends DurableObject<Env> {
 
   private open(name: WorldName, db: Database): Room {
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), testing: ADVENTURES[name].testing, random: Math.random, attempts: openAttempts(db), startOver: () => this.startOver(name, db) };
+    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), startOver: () => this.startOver(name, db) };
     const save = new Save(db);
     if (wild) moveLand(db, WORLDS[name], wild, save, adventure?.save);
     return new Room(LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);

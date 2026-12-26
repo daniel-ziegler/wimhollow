@@ -10,8 +10,8 @@
 #ending h2 svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #ending h2 b { position: absolute; inset: 0 0 calc(18 * var(--e)); display: grid; place-items: center; font: 600 calc(39 * var(--e))/1 Fredoka, sans-serif; white-space: nowrap; }
 #ending p { margin: calc(22 * var(--e)) 1rem calc(24 * var(--e)); font: 800 max(15px, 23 * var(--e))/1.3 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; text-shadow: 0 2px 0 var(--ink); animation: ending-up .5s .95s backwards; }
-#ending button { min-height: max(44px, 62 * var(--e)); padding: 0 max(1.8rem, 46 * var(--e)); border: max(2px, 4 * var(--e)) solid var(--ink); border-radius: 2rem; background: linear-gradient(#ffdf86 50%, #f2b63d 50%); color: var(--ink); font: 600 max(18px, 28 * var(--e))/1 Fredoka, sans-serif; animation: ending-up .5s 1.2s backwards; }
-#ending button:hover { background: linear-gradient(#fff3c0 50%, #ffdf86 50%); }
+#ending button { min-height: max(44px, 62 * var(--e)); padding: 0 max(1.8rem, 46 * var(--e)); border: max(2px, 4 * var(--e)) solid var(--ink); border-radius: 2rem; background: linear-gradient(var(--button-top) 50%, var(--button) 50%); color: var(--ink); font: 600 max(18px, 28 * var(--e))/1 Fredoka, sans-serif; animation: ending-up .5s 1.2s backwards; }
+#ending button:hover { background: linear-gradient(#fbf3dc 50%, var(--button-lit) 50%); }
 #ending button:active { translate: 0 2px; }
 /* There is only one button, so it needs no ring to say where the keyboard is. */
 #ending button:focus-visible { outline: none; }

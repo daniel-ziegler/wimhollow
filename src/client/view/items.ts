@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { ItemId } from '../../rules/items';
 import { seeded } from '../../rules/map';
 import { workbench } from './features/crafting';
+import { GEAR_SHAPES } from './gear-items';
 import { gemFruit, gemSeed } from './gem';
 import { branch, chestKey, glowcaps, thistleTuft } from './gathered';
 import { goldenAcorn, roseTruffle } from './finds';
@@ -11,7 +12,7 @@ import { rockShape } from './forest/rocks';
 import { bare, block, fine, join, leaf, part, put } from './shapes';
 import { thornSword } from './thorn-sword';
 
-interface Shape { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }
+export interface Shape { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }
 const { golds, leaves, woods, corals } = COLORS;
 const round = (r: number) => new THREE.SphereGeometry(r, 14, 10);
 
@@ -86,6 +87,7 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
   leather_boots: () => ({ solid: leatherBoots() }),
   // The one that stands in the world, small enough to carry.
   workbench: () => { const { solid, glow } = workbench(); return { solid: solid.scale(0.4, 0.4, 0.4), glow: glow.scale(0.4, 0.4, 0.4) }; },
+  ...GEAR_SHAPES,
 };
 
 /** How an item is held. at: the point of it that is in the middle of the fist. turn: its own turn there, for one that lies on its side in the world. */
