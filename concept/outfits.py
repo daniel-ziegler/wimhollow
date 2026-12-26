@@ -1,7 +1,7 @@
 """python3 concept/outfits.py OUT [turn] [names]  Every outfit up close (up-close.png). With `scene` as turn: in the fixed scene of every round, one picture each."""
 import json, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
-NAMES = {'forest': 'Forest Warden', 'wizard': 'Star Wizard', 'mushroom': 'Mushroom Sage', 'ember': 'Ember Keeper', 'frost': 'Frost Weaver', 'moth': 'Moon Moth', 'tide': 'Tide Caller', 'crow': 'Storm Crow', 'sun': 'Sun Priest', 'knight': 'Silver Knight', 'valkyrie': 'Winged Valkyrie', 'crescent': 'Crescent Guard', 'briar': 'Briar Knight'}
+NAMES = {'forest': 'Forest Warden', 'wizard': 'Star Wizard', 'mushroom': 'Mushroom Sage', 'ember': 'Ember Keeper', 'frost': 'Frost Weaver', 'moth': 'Moon Moth', 'tide': 'Tide Caller', 'crow': 'Storm Crow', 'sun': 'Sun Priest', 'knight': 'Silver Knight', 'valkyrie': 'Winged Valkyrie', 'crescent': 'Crescent Guard', 'briar': 'Briar Knight', 'drifter': 'Desert Drifter', 'pirate': 'Sky Pirate', 'fox': 'Fox Shrine Keeper', 'tinker': 'Clockwork Tinkerer', 'shaman': 'Bone Shaman', 'duelist': 'Rose Duelist', 'oracle': 'Star Oracle', 'rain': 'Rain Wanderer'}
 here = os.path.dirname(os.path.abspath(__file__)); out = sys.argv[1]; turn = sys.argv[2] if len(sys.argv) > 2 else '0.2'; names = sys.argv[3].split(',') if len(sys.argv) > 3 else list(NAMES); os.makedirs(out, exist_ok=True)
 scene = json.load(open(f'{here}/scene.json')); wide = turn == 'scene'; w, h = (1280, 720) if wide else (640, 640)
 if not wide: scene.update(tall=2.15, off=[0.1, -0.78], turn=float(turn))

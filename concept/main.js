@@ -7,7 +7,8 @@ import { View } from '../src/client/view/view';
 import { COLORS } from '../src/client/view/palette';
 import { DESIGNS, LINE } from './designs.js';
 import { OUTFITS } from './outfits.js';
-Object.assign(DESIGNS, OUTFITS);
+import { STYLES } from './styles.js';
+Object.assign(DESIGNS, OUTFITS, STYLES);
 
 let seed = 7; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 THREE.MathUtils.generateUUID = () => `id-${seed = (seed * 16807) % 2147483647}`;
