@@ -155,13 +155,13 @@ export class Colors {
     // In the middle of the whole screen where the panel leaves room for you and both arrows, or else as close to it as they fit.
     const span = tile * 1.55 + 60, x = Math.max(room.w / 2, Math.min(wide / 2, room.w - span / 2 - 40)), y = room.h / 2 + tile * TALL * 0.45, k = this.close;
     // While Wim calls, it is in the middle, not you.
-    const dream = this.waking?.dream ?? 0, d = dream * dream * (3 - 2 * dream);
-    view.portrait = { x: x + (wide / 2 + ASIDE * tile - x) * d, y: y + (high * 0.4 + tile * 0.95 - y) * d, tile, share: k * k * (3 - 2 * k), unseen: this.waking?.unseen ?? false };
+    const d = this.waking?.dream ?? 0;
+    view.portrait = { x: x + (wide / 2 + ASIDE * tile - x) * d, y: y + (high * 0.4 + tile * 0.95 - y) * d, tile, share: k * k * (3 - 2 * k), unseen: this.waking?.calls ?? false };
     // It is day here, to judge colors by. On the way out the hours since then pass in a moment.
-    if (!this.links.steady || dream || this.dreamt) {
+    if (!this.links.steady || d || this.dreamt) {
       const now = Date.now(), day = now - (now - middleOf('day')) % ROUND_MS;
       keepTime(d ? day - NIGHT_MS * d : this.links.steady ? day : now - (now - day) * view.portrait.share);
-      this.dreamt = dream > 0;
+      this.dreamt = d > 0;
     }
     const at = this.turner.style;
     // The two arrows stand beside you.
