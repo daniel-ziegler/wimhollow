@@ -6,6 +6,7 @@ import type { Scenery } from '../../../rules/map';
 import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
 import type { Look } from '../../view/view';
+import { startsInDev } from '../dev-mode';
 import type { Use } from '../use';
 
 /** What a feature's screens can see and do. */
@@ -85,8 +86,8 @@ export const clickless = (): boolean => document.body.classList.contains('at-gar
 /** Where such a key aims: at the mouse while you look at it, and otherwise null, for whatever is near. */
 export const keyAim = (app: App) => (app.game.face === null ? null : app.pointer);
 
-/** Dev mode, for the people who make the game: add ?dev to the address. It only decides what is shown here, not what the rules allow. */
-export const DEV = new URLSearchParams(__TRY__ || location.search).has('dev');
+/** Dev mode, for the people who make the game: add ?dev to the address, or turn it on in the game (ui/dev-mode.ts). It only decides what is shown here, not what the rules allow. */
+export const DEV = startsInDev();
 
 /** The column on the left where buttons and small panels go. */
 export function side(): HTMLElement {
