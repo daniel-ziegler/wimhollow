@@ -44,7 +44,7 @@ export function basesIn(things: Iterable<Thing>): Spot[] {
   }
   return bases;
 }
-const colorOf = (person: Person) => `#${COLORS.cloaks[person.look % COLORS.cloaks.length]!.toString(16).padStart(6, '0')}`;
+const colorOf = (person: Person) => `#${(person.outfit?.cloak ?? COLORS.cloaks[person.look % COLORS.cloaks.length]!).toString(16).padStart(6, '0')}`;
 
 const HOUSE = new Path2D('M-8 0 0 -8 8 0H5.5V7H-5.5V0Z'), DOOR = new Path2D('M-1.8 7V2.2H1.8V7Z'), CHEST = new Path2D('M-5 4.5V-1Q-5 -4.5 -1.5 -4.5H1.5Q5 -4.5 5 -1V4.5Z'), BAND = new Path2D('M-5 0H5M0 -1V1.6'), ARROW = new Path2D('M0 -8 6 6.5 0 3.4 -6 6.5Z');
 

@@ -2,31 +2,27 @@ import * as THREE from 'three';
 import { ducking } from '../../rules/hollow';
 import type { ItemId } from '../../rules/items';
 import type { Blade, Person, Pose } from '../game';
+import { Cloth } from './cloth';
+import { Dress } from './dress';
+import { closedEyes, explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
 import { inkFill, inkFlash, inkGhost, inkGlow, inkLine, marks, PERSON, shadow, SOLID } from './ink';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
-import { COLORS, INK } from './palette';
-import { bare, join, part, put } from './shapes';
+import { COLORS } from './palette';
+import { formed } from './outfits/shade';
+import { clothes, isReady } from './wear';
 
-const PARTS = ['left', 'right', 'body', 'tail', 'armL', 'armR', 'head'] as const;
-type Part = (typeof PARTS)[number];
-/** Where each part is joined on, before the figure is shrunk to size. Things turn around this point. */
-const JOINTS: Record<Part, [number, number, number]> = { left: [-3.2, 0, 0], right: [3.2, 0, 0], body: [0, 0, 0], tail: [2.4, 25.5, -4.6], armL: [-7, 21, 1.5], armR: [7, 21, 1.5], head: [0, 34, 0] };
 const REST = { up: 0, out: 0 };
 /** Where an arm that holds something is joined on: a little further forward, so that it can reach across the chest. */
 const SHOULDER = [-6.2, 21, 2] as const;
 const SIZE = 0.03; // makes the explorer 1.26 tall
 const DEEP = 0.24; // how far the water comes up at its deepest
 
-interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[]; lids: THREE.Mesh }
+interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[]; lids: THREE.Mesh; /** Only of someone who chose their own colors. */ dress: Dress | null; /** The outfit they wear in place of their own clothes, with the color of their skin. */ wears: string; cloth: Cloth; /** The arm of the sword while it hangs down, and with a sword in hand. */ swordArms: readonly [THREE.BufferGeometry, THREE.BufferGeometry] }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
 interface Held { item: ItemId; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] }
 
 /** Anything else from the item bar, in the other fist. turn: how it lies in the hand. */
 interface Carried { item: ItemId; joint: THREE.Group; turn: THREE.Quaternion }
-
-const ball = (r: number, a = 18, b = 14) => new THREE.SphereGeometry(r, a, b);
-const lathe = (points: [number, number][]) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 40);
-const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
 
 /** A sword in hand between two cuts: the arm hangs beside the hip, and the point is up and leans a little outward. `roll` turns its flat side to the body, so that neither edge points there. */
 export const CARRY: Blade = { yaw: -0.95, elev: -1.05, wrist: 2.25, roll: -0.2, far: 1, loose: 1 };
@@ -53,14 +49,13 @@ function reach({ yaw, elev, wrist, roll, far }: Blade, body: THREE.Quaternion, a
   arm.scale.set(1.08, far, 1.08);
   away.set(-0.4 * 1.08, -8.4 * far, 3.4 * 1.08);
   arm.quaternion.copy(aim).multiply(rest.setFromUnitVectors(fold3.copy(away).normalize(), AHEAD));
-  thing.position.copy(away).applyQuaternion(arm.quaternion).add(arm.position);
+  // A blade in line with the arm is held a little nearer the end of its grip, or its knob would be inside the sleeve.
+  thing.position.copy(away).applyQuaternion(arm.quaternion).addScaledVector(fold3.copy(AHEAD).applyQuaternion(aim), 1.4 * Math.max(0, Math.cos(wrist))).add(arm.position);
   thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
 }
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
 const fittedItem = (item: ItemId) => { const { solid } = ITEM_SHAPES[item](); return solid ? fitted(solid) : null; };
-/** The middle of the free fist, on an arm that hangs down. See `arm` in explorer. */
-const FIST = [0.4, -8.4, 3.4] as const;
 /** How big an item is in the hand, next to one that lies in the world. */
 const IN_HAND = 0.78;
 /** An item leans forward in the hand, and the wrist takes up part of what the arm turns. */
@@ -78,42 +73,9 @@ export function onBlade(at: { x: number; z: number }, pose: Pose, along: number,
   return out;
 }
 
-/** The hooded explorer from the style guide, in the colors of one person. */
-function explorer(cloakColor: number): Record<Part, THREE.BufferGeometry> {
-  const red = cloakColor, dark = mixed(red, 0x5a2050, 0.28), trim = mixed(red, COLORS.golds[2], 0.42);
-  const { h } = new THREE.Color(red).getHSL({ h: 0, s: 0, l: 0 }), cool = h > 0.35 && h < 0.6; // a teal cloak gets a gold scarf
-  const [scarf, tail] = cool ? [COLORS.golds[1], COLORS.golds[0]] : [COLORS.teals[2], COLORS.teals[1]];
-  const boot = () => join([part(put(ball(1), [0, 1.9, 1.2], [0, 0, 0], [2.9, 2.5, 4]), COLORS.iron), part(new THREE.CylinderGeometry(2, 2.2, 6, 12), COLORS.iron, 0, 5)]);
-  const arm = (side: number) => join([part(put(new THREE.CapsuleGeometry(2, 7, 5, 12), [0, -4, 1.6], [-0.4, 0, side * 0.12]), dark), part(put(ball(2), [side * 0.4, -8.4, 3.4]), COLORS.skin)]);
-
-  const cloak = lathe([[9.6, 5], [9.2, 5.6], [7.2, 14], [4.8, 22], [3.4, 27], [0, 28]]), p = cloak.getAttribute('position');
-  for (let i = 0; i < p.count; i++) { // folds along the hem
-    const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i)), k = Math.max(0, 1 - (y - 5) / 16);
-    p.setXYZ(i, p.getX(i) * (1 + Math.sin(a * 6) * 0.1 * k), y + Math.cos(a * 6) * 0.8 * k, p.getZ(i) * (0.88 + Math.sin(a * 6) * 0.1 * k) - k * 1.2);
-  }
-  const hem = lathe([[9.5, 5.2], [9.9, 5.4], [9.3, 7.3], [8.9, 7.2]]).scale(1.03, 1, 0.92);
-  const hood = ball(1, 32, 24), q = hood.getAttribute('position');
-  for (let i = 0; i < q.count; i++) { // drawn out to a point behind, and open in front
-    const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = Math.max(0, -z * 0.8 + y * 0.5) ** 2.6;
-    q.setXYZ(i, x * 8.4 * (1 - k * 0.32), (y + k * 0.3) * 8.2, Math.min((z - k * 1.05) * 7.8, 4.6));
-  }
-  return {
-    left: boot(), right: boot(), armL: arm(-1), armR: arm(1), tail: part(put(new THREE.BoxGeometry(4.6, 11, 1.4), [0, -5, 0]), tail),
-    body: join([part(cloak, red), part(put(hem, [0, -0.2, -1]), trim), part(put(new THREE.TorusGeometry(4.4, 2, 9, 24), [0, 25.4, 0.4], [Math.PI / 2 - 0.12, 0, 0], [1, 1, 0.95]), scarf)]),
-    head: join([
-      part(hood, red), part(new THREE.TorusGeometry(6.3, 1.1, 8, 32), trim, 0, -0.6, 4.6), bare(part(put(ball(1, 24, 18), [0, -1, 3.4], [0, 0, 0], [6.1, 6.2, 5.4]), COLORS.skin)),
-      ...[-1, 1].flatMap(s => [
-        bare(part(put(ball(1), [s * 2.6, -1.4, 8.2], [0, 0, 0], [1.25, 2, 0.8]), INK)), bare(part(put(ball(0.5, 8, 6), [s * 2.6 - 0.4, -0.4, 8.9]), 0xe9fff4)),
-        bare(part(put(ball(1), [s * 4, -3.8, 7.2], [0, 0, 0], [1.1, 0.7, 0.5]), COLORS.blush))]),
-    ]),
-  };
-}
-
-/** Closed eyes, for over the open ones. */
-const closed = () => join([-1, 1].flatMap(s => [
-  bare(part(put(ball(1), [s * 2.6, -1.3, 8.1], [0, 0, 0], [1.6, 2.35, 1.35]), COLORS.skin)),
-  bare(part(put(new THREE.TorusGeometry(1.35, 0.3, 6, 12, Math.PI), [s * 2.6, -1.1, 9.3], [Math.PI, 0, 0]), INK)),
-]));
+/** The outfit that someone is drawn in. Until it is ready they are in their own clothes. */
+const shownIn = ({ wears, picking }: Person) => (wears && !picking && isReady(wears) ? wears : null);
+const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `${id} ${person.outfit?.skin ?? ''}` : ''; };
 
 /** Hooded explorers with a name above. */
 export class PeopleView {
@@ -123,7 +85,7 @@ export class PeopleView {
   private readonly line = inkLine(marks(PERSON | SOLID));
   /** Drawn only where something else stands in front, so you can see people behind trees. */
   private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc });
-  private readonly looks = new Map<number, Record<Part, THREE.BufferGeometry>>();
+  private readonly looks = new Map<number, ReturnType<typeof explorer>>();
   private readonly items = new Map<ItemId, THREE.BufferGeometry>();
   private readonly glow = inkGlow(marks(PERSON | SOLID));
   private readonly carried = new Map<ItemId, { shape: THREE.BufferGeometry; bright: boolean }[]>();
@@ -136,14 +98,23 @@ export class PeopleView {
   hollowAt: { readonly x: number; readonly z: number } | undefined;
   /** How deep someone stands in water here, from 0 to 1. */
   wading: (x: number, z: number) => number = () => 0;
+  /** How high the ground is that someone stands on. */
+  footing: (x: number, z: number) => number = () => 0;
 
-  constructor(private readonly labels: HTMLElement) {}
+  /** Outfits have a tone more of light than the usual clothes. */
+  private readonly formed: THREE.ShaderMaterial;
+  /** `studio`: light of its own, for drawing people on a screen instead of in the world. */
+  constructor(private readonly labels: HTMLElement, private readonly studio: Record<string, THREE.IUniform> | null = null) {
+    this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = formed(this.formed.fragmentShader);
+    if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow]) paint.uniforms = { ...paint.uniforms, ...studio };
+  }
 
   /** People are drawn after everything that can hide them, and the see-through version last. */
-  private paint(joint: THREE.Group, shape: THREE.BufferGeometry, bright = false) {
-    for (const [paint, order] of [[bright ? this.glow : this.fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
+  private paint(joint: THREE.Group, shape: THREE.BufferGeometry, bright = false, fill = this.fill) {
+    for (const [paint, order] of [[bright ? this.glow : fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
+      if (this.studio && order !== 1) continue;
       const mesh = new THREE.Mesh(shape, paint);
-      mesh.renderOrder = order; mesh.castShadow = paint === this.fill;
+      mesh.renderOrder = order; mesh.castShadow = paint === fill;
       joint.add(mesh);
     }
   }
@@ -186,16 +157,18 @@ export class PeopleView {
   }
 
   private create(person: Person): Figure {
-    const look = person.look % COLORS.cloaks.length, shapes = this.looks.get(look) ?? explorer(COLORS.cloaks[look]!);
-    this.looks.set(look, shapes);
+    const look = person.look % COLORS.cloaks.length, wears = shownIn(person), worn = wears ? clothes(wears, person.outfit ?? outfitOf(COLORS.cloaks[look]!)) : null, dress = person.outfit && !worn ? new Dress(person.outfit) : null, shapes = worn?.shapes ?? dress?.shapes ?? this.looks.get(look) ?? explorer(outfitOf(COLORS.cloaks[look]!));
+    if (!dress && !worn) this.looks.set(look, shapes);
     const group = new THREE.Group(), up = new THREE.Group(), parts = {} as Record<Part, THREE.Group>;
-    const flash = inkFlash(0xfff8e4), flashes: THREE.Mesh[] = [], lids = new THREE.Mesh(this.lids ??= closed(), this.fill);
+    const flash = inkFlash(0xfff8e4), flashes: THREE.Mesh[] = [], lids = new THREE.Mesh(worn?.lids ?? dress?.lids ?? (this.lids ??= closedEyes(outfitOf(COLORS.cloaks[0]))), this.fill);
+    const cloth = new Cloth(shapes, worn?.hood ?? dress?.hood ?? 'pointed'), own = { ...shapes, ...cloth.shapes };
     group.scale.setScalar(SIZE); group.add(up);
     for (const name of PARTS) {
       const joint = parts[name] = new THREE.Group();
       joint.position.set(...JOINTS[name]);
-      this.paint(joint, shapes[name]);
-      const over = new THREE.Mesh(shapes[name], flash);
+      this.paint(joint, own[name], false, worn ? this.formed : this.fill);
+      if (worn && name === 'tail') joint.visible = false; // No scarf ends on these.
+      const over = new THREE.Mesh(own[name], flash);
       over.renderOrder = 3; over.visible = false; joint.add(over); flashes.push(over);
       (name === 'left' || name === 'right' ? group : up).add(joint);
     }
@@ -203,19 +176,22 @@ export class PeopleView {
     const label = document.createElement('span');
     label.textContent = person.name;
     this.labels.append(label); this.group.add(group);
-    return { group, up, parts, label, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, flash, flashes, lids };
+    return { group, up, parts, label, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, flash, flashes, lids, dress, wears: wearsOf(person), cloth, swordArms: [shapes.armL, shapes.armSword] };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
     this.time += seconds;
-    for (const [id, figure] of this.figures) if (!people.has(id)) {
-      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); this.figures.delete(id);
+    // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
+    for (const [id, figure] of this.figures) if (!people.has(id) || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
+      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.cloth.dispose(); figure.dress?.dispose(); this.figures.delete(id);
     }
     for (const person of people.values()) {
       let figure = this.figures.get(person.id);
       if (!figure) this.figures.set(person.id, figure = this.create(person));
+      if (person.outfit) figure.dress?.wear(person.outfit, seconds);
       const { x, z, facing } = person.shown;
-      figure.group.position.set(x, -DEEP * this.wading(x, z), z);
+      const ground = this.footing(x, z);
+      figure.group.position.set(x, ground - DEEP * this.wading(x, z), z);
       const { turn = facing, lie = 0 } = person.pose ?? {};
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
@@ -230,8 +206,11 @@ export class PeopleView {
       figure.lids.visible = person.pose?.asleep ?? false;
       this.hold(figure, person.holds);
       this.carry(figure, person.hand === person.holds ? null : person.hand);
+      const swordArm = figure.swordArms[person.holds && person.drawn > 0 ? 1 : 0];
+      for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
       this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn, Math.cos(go), Math.sin(go));
-      this.at.set(x, 1.5, z).project(camera);
+      figure.cloth.move(figure.group, { seconds, stride: figure.stride, sway: figure.sway, ahead: Math.cos(go), side: Math.sin(go), turn });
+      this.at.set(x, 1.5 + ground, z).project(camera);
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
       figure.label.classList.toggle('you', person.id === you);
@@ -288,7 +267,6 @@ export class PeopleView {
       thing.shine.visible = glow > 0.01;
       thing.paints[0].opacity = glow * 0.85; thing.paints[1].opacity = glow * 0.4;
     }
-    parts.tail.rotation.x = 0.5 + sway * (0.45 * ahead + Math.abs(swing) * 0.2); parts.tail.rotation.z = -0.5 * sway * side;
     parts.head.rotation.set(-0.12 - lean * 0.5 - duck * 0.2, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
   }
 }

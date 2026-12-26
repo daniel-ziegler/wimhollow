@@ -1,9 +1,10 @@
 // Items lying in the world that come back after a while: gem seeds, branches, stones, glowcaps.
 import type { Adventure } from '../adventure';
 import { glowcapSpots } from '../hollow';
-import { FAMILIES_BEYOND } from '../hollow-beyond';
+import { partsOf } from '../hollow-wide';
 import { isItemId, type ItemId } from '../items';
 import { tileAt, type Scenery } from '../map';
+import { hasTaken } from './bag';
 import { keyTaken } from './chest';
 import { acornSpots, truffleSpots } from './crow';
 import type { Feature } from './feature';
@@ -22,8 +23,8 @@ const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
   gem_seed: seedSpots, branch: a => branchSpots(a.land, keepOut(a)), stone: a => stoneSpots(a.land, keepOut(a)),
   golden_acorn: a => acornSpots(a.land, [...keepOut(a), ...a.thingsOf('ruin').map(({ x, z }) => ({ x, z, radius: 6 }))], hides), rose_truffle: a => truffleSpots(a.land),
   glowcap: ({ land }) => {
-    const { hollowAt, hollowBeyond } = land.map.wild ?? {}, isFree = (x: number, z: number) => land.isFree(x, z, 0.35);
-    return [...(hollowAt ? glowcapSpots(hollowAt, isFree) : []), ...(hollowBeyond ? glowcapSpots(hollowBeyond, isFree, FAMILIES_BEYOND) : [])];
+    const isFree = (x: number, z: number) => land.isFree(x, z, 0.35);
+    return partsOf(land.map.wild).flatMap(({ at, families }) => glowcapSpots(at, isFree, families));
   },
 };
 
@@ -80,6 +81,7 @@ export const gathering: Feature = {
     pickup(adventure, player, thing) {
       const { item } = thing.state;
       if (!isItemId(item)) return;
+      hasTaken(adventure, player);
       adventure.give(player, { [item]: 1 });
       if (item === 'chest_key') keyTaken(adventure, player);
       const wait = BACK_AFTER_MS[item];

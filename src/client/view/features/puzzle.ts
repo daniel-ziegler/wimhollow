@@ -207,8 +207,8 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
       if (coming) { const { x, z } = spotAlong(way, trip * FLAG.far); tip.set(x - garden.x, z - garden.z); }
       else tip = tip.lerp(goal, 1 - Math.exp(-elapsed / 35));
       const waiting = !coming && fencing.waits(now), beat = (now % 1500) / 1500, hop = waiting ? Math.max(0, Math.sin(beat * Math.PI * 3)) * (beat < 0.34 ? 0.16 : 0) : 0;
-      const lift = coming ? 0.3 * (trip === 0 ? 1.3 : 1) + Math.sin((trip % 1) * Math.PI) * 0.5 : fence.length === 1 && !piece ? 0.3 : 0, stuck = piece?.stuck ? Math.sin(now / 28) * 0.12 : 0;
-      ends.place(!open || solved || (fence.at(-1) === board.end && !piece) ? [] : [place(tip.x, lift + hop, tip.y, FACING_YOU + stuck + Math.sin(now / 700) * 0.12)]);
+      const lift = coming ? 0.3 * (trip === 0 ? 1.3 : 1) + Math.sin((trip % 1) * Math.PI) * 0.5 : fencing.flag?.lift ?? 0, stuck = piece?.stuck ? Math.sin(now / 28) * 0.12 : 0;
+      ends.place(!fencing.flag ? [] : [place(tip.x, lift + hop, tip.y, FACING_YOU + stuck + Math.sin(now / 700) * 0.12)]);
       ring.visible = waiting;
       ring.position.set(garden.x + tip.x, 0.09, garden.z + tip.y);
       ring.scale.setScalar(0.7 + beat * 1.3);

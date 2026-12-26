@@ -13,14 +13,20 @@ import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
+import { Recorder } from './playtest/recorder';
+import type { LookNews } from '../rules/features/look';
+import type { OutfitNews } from '../rules/features/outfits';
+import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
 import { SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
+import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
 import type { ForestSettings } from './view/forest/style';
 import { keepTime } from './view/sky';
 import { View } from './view/view';
+import { finish } from './view/wear';
 
 const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
@@ -69,18 +75,41 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 }) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
+/** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
+const picksLook = adventuring !== null && (__TRY__ ? query.get('show') === 'colors' : !query.has('speed-test'));
+let colors: Colors | null = null;
+const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
+  opened: () => { connection?.send({ t: 'ask', feature: 'look', ask: { open: true } }); },
+  done: picks => { connection?.send({ t: 'ask', feature: 'look', ask: { picks } }); },
+  steady: time !== null,
+}, kept));
+/** Only listens, and only while someone has turned a playtest's recording on. */
+const recorder = new Recorder({
+  game, alone, world, zoomed: () => view.zoomed, say: text => hud.notice(text),
+  pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
+  ground: (x, y) => view.ground(x, y),
+  using: () => {
+    const target = adventuring?.using;
+    if (!target) return null;
+    const { word, name } = 'word' in target ? target : useOf(target);
+    return `${word}: ${name}`;
+  },
+});
+/** Everything that goes to the rules passes the recorder. */
+const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); return to.send(message); } });
 
 if (alone) {
   document.getElementById('door')!.hidden = true;
   hud.show(true);
   // When a new version of a tried-out page replaces this one, you stay where you were and keep the sliders you moved.
-  type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings> };
+  type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings>; colors?: Partial<KeptLook> };
   const hot = window.claude?.hot, start = (kept: unknown) => {
-    const { at, moved } = (kept ?? {}) as Kept;
+    const { at, moved, colors: picks } = (kept ?? {}) as Kept;
+    if (picksLook) pickLook(picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined));
+    connection = heard(new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
-    hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
+    hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };
   if (hot?.ready) hot.ready(start); else start(null);
 } else {
@@ -89,21 +118,22 @@ if (alone) {
   const door = new Door(name => {
     hud.show(true);
     hud.notice('Walking in…', true);
-    connection = new Connection(world, name, {
+    connection = heard(new Connection(world, name, {
       message: receive,
-      waiting: () => { online = false; complaint ||= window.setTimeout(() => { liftPicture(); hud.notice('Lost the connection. Trying again…', true); }, PATIENCE_MS); },
+      waiting: () => { online = false; recorder.link('lost'); complaint ||= window.setTimeout(() => { liftPicture(); hud.notice('Lost the connection. Trying again…', true); }, PATIENCE_MS); },
       ended: why => {
-        online = false; connection = null; calm(); liftPicture();
+        online = false; connection = null; colors?.shut(); recorder.link('ended'); calm(); liftPicture();
         // A new page, so that nothing of the old world is left on it.
         if (why === 'fresh') { sessionStorage.setItem('was-reset', 'yes'); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
         hud.show(false); void door.open(ENDINGS[why]);
       },
-    }, () => (game.me ? game.position : null));
+    }, () => (game.me ? game.position : null)));
   });
   void door.open();
 }
 
 function receive(message: ServerMessage) {
+  recorder.hear(message);
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
@@ -116,9 +146,14 @@ function receive(message: ServerMessage) {
     case 'refused': hud.notice(REFUSALS[message.why]); break;
     case 'say': hud.notice(message.text); break;
     case 'thing': case 'thingGone': view.forest?.furnished(); break;
-    case 'tick': case 'bag': case 'learned': case 'news': break;
+    // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
+    case 'news': if (message.feature === 'outfits' && drawn < 3) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
+      if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
+    case 'tick': case 'bag': case 'learned': break;
   }
 }
+/** Your look is asked for once. With ?dev the button to change it is there from the start. */
+function meetLook({ choose }: LookNews) { if (choose) pickLook().open(true); else if (DEV) pickLook(); }
 function calm() { clearTimeout(complaint); complaint = 0; }
 /** What to say to someone whose world was just reset, once. */
 function resetNotice() {
@@ -146,7 +181,7 @@ const input = new Input({
   axes: () => view.axes,
   zoom: factor => view.zoom(factor),
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
-  key: code => { if (online && !adventuring?.key(code)) hud.key(code); },
+  key: code => { if (online && !colors?.isOpen && !adventuring?.key(code)) hud.key(code); },
   press(x, z) {
     if (!adventuring) return 'walk';
     return online && !hud.tool ? adventuring.press(x, z) : 'tap';
@@ -200,8 +235,10 @@ view.renderer.setAnimationLoop(() => {
     const to = view.ground(mouse.at.x, mouse.at.y), { shown } = game.me ?? { shown: game.position }, dx = to.x - shown.x, dz = to.z - shown.z;
     if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
   }
+  colors?.frame(elapsed);
+  if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {
-    const move = online && !adventuring?.still ? input.direction(game.position) : null;
+    const move = online && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;
   });
   view.objects.preview(preview());
@@ -215,4 +252,5 @@ view.renderer.setAnimationLoop(() => {
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();
   speed.frame(now);
+  recorder.frame(now, elapsed, online);
 });

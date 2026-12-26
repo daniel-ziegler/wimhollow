@@ -3,8 +3,8 @@
 // At the cairns it shows one next move from the stones as they lie. If they can't be won from there it takes nothing, and says so.
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
-import { FAMILIES, spotAt } from '../hollow';
-import { FAMILIES_BEYOND } from '../hollow-beyond';
+import { spotAt } from '../hollow';
+import { partsOf } from '../hollow-wide';
 import type { ItemId } from '../items';
 import type { Land } from '../land';
 import type { Scenery } from '../map';
@@ -132,8 +132,8 @@ export function acornSpots(land: Land, keepOut: readonly (Spot & { radius: numbe
 }
 /** Beside the mushroom families of the Hollow, a little farther out than the glowcaps. */
 export function truffleSpots(land: Land): Spot[] {
-  const { hollowAt, hollowBeyond } = land.map.wild ?? {}, found: Spot[] = [];
-  if (hollowAt) for (const [middle, families] of [[hollowAt, FAMILIES], [hollowBeyond, FAMILIES_BEYOND]] as const) for (const [r, u] of middle ? families : [])
-    for (const [dr, du] of [[-2.2, -1.9], [2.3, -1.7], [0.6, -2.7]] as const) { const spot = spotAt(middle!, r + dr, u + du); if (land.isFree(spot.x, spot.z, 0.35)) { found.push(spot); break; } }
+  const found: Spot[] = [];
+  for (const { at, families } of partsOf(land.map.wild)) for (const [r, u] of families)
+    for (const [dr, du] of [[-2.2, -1.9], [2.3, -1.7], [0.6, -2.7]] as const) { const spot = spotAt(at, r + dr, u + du); if (land.isFree(spot.x, spot.z, 0.35)) { found.push(spot); break; } }
   return apart(found.map((spot, i) => ({ spot, order: chance(i, 7, 33) })).sort((a, b) => a.order - b.order).map(f => f.spot), TRUFFLES, TRUFFLE_GAP);
 }

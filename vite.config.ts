@@ -3,6 +3,9 @@ import { defineConfig, type Plugin } from 'vite';
 // Builds the page into dist/. Wrangler, Cloudflare's tool, builds src/server/ by itself.
 const build = process.env.WORKERS_CI_COMMIT_SHA ?? 'local';
 
+/** The game, and the page that records playtests. */
+const PAGES = ['index.html', 'playtest.html'];
+
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
   name: 'one-page', enforce: 'post',
@@ -23,13 +26,13 @@ const onePage: Plugin = {
 const stylesInside: Plugin = {
   name: 'styles-inside', enforce: 'post',
   generateBundle(_, bundle) {
-    const page = bundle['index.html'];
-    if (page?.type !== 'asset') throw new Error('The build made no page');
+    const pages = PAGES.map(name => bundle[name]).filter(page => page?.type === 'asset');
+    if (pages.length < PAGES.length) throw new Error('The build made no page');
     for (const [name, file] of Object.entries(bundle)) {
       if (file.type !== 'asset' || !name.endsWith('.css')) continue;
-      const html = String(page.source), tag = new RegExp(`<link[^>]*${name.replaceAll('.', '\\.')}"[^>]*>`);
-      if (!tag.test(html)) throw new Error(`The page doesn't use ${name}`);
-      page.source = html.replace(tag, () => `<style>${file.source}</style>`);
+      const tag = new RegExp(`<link[^>]*${name.replaceAll('.', '\\.')}"[^>]*>`), users = pages.filter(page => tag.test(String(page.source)));
+      if (!users.length) throw new Error(`No page uses ${name}`);
+      for (const page of users) page.source = String(page.source).replace(tag, () => `<style>${file.source}</style>`);
       delete bundle[name];
     }
   },
@@ -47,8 +50,9 @@ const versionFile: Plugin = {
 // SHOW=uses begins with one of everything that E can use.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
-// SHOW=goals sends the tablet's words to the list of goals every time you read it. With AT=56.3,62.4 you begin next to it.
+// SHOW=goals makes the list of goals pop up every time you have read the tablet. With AT=56.3,62.4 you begin next to it.
 // SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=151,133 the Wartlock.
+// SHOW=colors begins with the screen for your own look, which everyone else sees once, when they first come.
 // AT says where you begin, such as AT=140,116.
 // DEV=1 also shows what ?dev shows in the game.
 // With DEV=1, TIME=night keeps that time of day.
@@ -57,7 +61,7 @@ export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
     define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
-    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : 4096, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying },
+    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : 4096, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };
 });

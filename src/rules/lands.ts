@@ -4,16 +4,28 @@ import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
 import { withArena } from './hollow-arena';
 import { withHollowBeyond } from './hollow-beyond';
+import { withWiderHollow } from './hollow-wide';
 import { valley, type WorldMap } from './map';
 import { withLayout } from './redrawn-land';
 import { REDRAWN } from './redrawn-map';
+import { withShoreRocks } from './shore-rocks';
+import { BY_THE_WATER } from './shore-rocks-map';
+import { GAPS_WIDER, withSolidRocks } from './solid-rocks';
 import { withTrail } from './trail';
+import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { wider, withoutLake } from './wider-land';
 
 const farHollow = () => withHollow(wider(withoutLake(withClearing(forest(20261225)), NEAR), 184), FAR);
 const pathToHollow = () => withTrail(farHollow());
 const biggerHollow = () => withHollowBeyond(wider(pathToHollow(), 224, 60_000, 16));
 const biggerArena = () => withArena(biggerHollow());
+const redrawn = () => withLayout(biggerArena(), REDRAWN);
+/** The two ponds beside the start, the big one first. */
+const BY_THE_START = [[53, 65.38], [49.1, 79.13]], WITHOUT_THEM = { ...REDRAWN, ponds: REDRAWN.ponds.filter(([first]) => !BY_THE_START.some(([x, z]) => first![0] === x && first![1] === z)) };
+const withRocks = () => withShoreRocks(redrawn(), BY_THE_WATER);
+const pondsMoved = () => withWaterfall(withPondsMoved(withShoreRocks(withLayout(biggerArena(), WITHOUT_THEM), BY_THE_WATER), withRocks()), FURTHER_LEFT, 150_000);
+
+const widestHollow = () => withWiderHollow(wider(pondsMoved(), 256, 170_000, 16));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -32,13 +44,23 @@ export const LANDS = {
   /** The same with more open ground for the Wartlock's fight, down the screen from its home. */
   'forest-7': biggerArena,
   /** The same places with water, dirt paths and openings as somebody drew them on a map. */
-  'forest-8': () => withLayout(biggerArena(), REDRAWN),
+  'forest-8': redrawn,
+  /** The same with rocks and boulders here and there along the water. */
+  'forest-9': withRocks,
+  /** The same with a waterfall at the pond by the start, and the stream and spring that feed it. */
+  'forest-10': () => withWaterfall(withRocks()),
+  /** The same with that pond, the little one beside it and the waterfall further left on the screen, so that the ruin has its old place back. */
+  'forest-11': pondsMoved,
+  /** The same, where rocks stop people as wide as they are drawn. */
+  'forest-12': () => withSolidRocks(pondsMoved()),
+  /** A wider map again, and a Hollow with three times the ground. It reaches further down the screen and to both sides, and everything that was in it stays where it is. */
+  'forest-13': () => withSolidRocks(widestHollow(), GAPS_WIDER),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-8', hollow: 'forest-8' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-12', hollow: 'forest-12' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'prototype' satisfies WorldName;

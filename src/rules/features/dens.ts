@@ -36,8 +36,8 @@ export const DENS = {
   beside: 1.4,
 } as const;
 const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant'];
-/** THICK: darts for each tile of the Hollow. */
-const TRIES = 9000, THICK = 1.2, MEADOW = 0.35;
+/** THICK: darts for each home that would fit in the Hollow side by side. */
+const TRIES = 9000, THICK = 235, MEADOW = 0.35;
 
 export interface Den extends Spot {
   readonly kind: ImpKind; readonly inHollow: boolean;
@@ -104,7 +104,7 @@ export class Dens {
       const reach = this.reach(middle), dart = () => ({ x: middle.x + (random() * 2 - 1) * reach, z: middle.z + (random() * 2 - 1) * reach });
       // The first one there has room for the widest kind, and is near the rim, so that one that shuns others leaves them the rest.
       for (let i = 0; i < 2 * TRIES && !spots.length; i++) { const at = dart(); if (far(at, middle) > reach * DENS.rim && fits(at, true) && roomAt(adventure.land, at.x, at.z) >= widest) spots.push({ ...at, inHollow: true }); }
-      for (let i = reach * reach * 4 * THICK; i > 0; i--) { const at = dart(); if (fits(at, true)) spots.push({ ...at, inHollow: true }); }
+      for (let i = (reach * 2 / DENS.inHollow) ** 2 * THICK; i > 0; i--) { const at = dart(); if (fits(at, true)) spots.push({ ...at, inHollow: true }); }
     }
     for (let i = 0; i < TRIES; i++) { const at = { x: random() * map.size, z: random() * map.size }; if (fits(at, false)) spots.push({ ...at, inHollow: false }); }
     const settle = (at: Spot & { inHollow: boolean }, kind: ImpKind) => { this.all.push({ ...at, kind, left: 0, due: 0, used: false }); };

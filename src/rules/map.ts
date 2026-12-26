@@ -4,12 +4,16 @@
 import type { Wild } from './forest';
 
 export type Tile = 'grass' | 'path' | 'water' | 'bridge';
-export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtree' | 'mushroom' | 'odd' | 'vine';
+export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtree' | 'mushroom' | 'odd' | 'vine' | 'boulder';
 export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number; /** Which version, for kinds whose look is chosen here and not by chance. */ look?: number }
+/** A round spot that stops people and isn't drawn. of: the scenery it belongs to, which can be taken away. */
+export interface Solid { x: number; z: number; radius: number; of?: number }
 export interface WorldMap {
   size: number;
   tiles: readonly Tile[]; // row by row: tiles[z * size + x]
   scenery: readonly Scenery[];
+  /** What stops people besides the scenery: see solid-rocks.ts. */
+  solids?: readonly Solid[];
   spawn: { x: number; z: number };
   /** Where the chest stands that the raid's key opens, on land that has a place for it. See features/chest.ts. */
   keyChest?: { x: number; z: number };

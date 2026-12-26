@@ -1,14 +1,19 @@
-// The ending: a screen that says the playthrough is complete, once the Wartlock has fallen. Going on puts you back where you were.
+// The ending: once the Wartlock has fallen you choose an outfit, if you have none, and then a screen says the playthrough is complete. Going on puts you back where you were.
 import type { EndingNews } from '../../../rules/features/ending';
+import { REWARD } from '../../../rules/features/outfits';
 import { TOAD } from '../../../rules/features/toad';
 import { fightOf } from '../../fight';
+import { isReady } from '../../view/wear';
 import { LEAF, leaf, Leaves, star } from '../leaves';
 import beaten from './ending.webp';
 import './ending.css';
+import { Reward } from './reward';
 import { side, type StartScreen } from './screen';
 
 /** Seconds: how long the Wartlock lies there before it comes, how long it can't be closed, so that a last blow doesn't, and how long it takes to go. */
 const BEAT = 1.1, STAYS = 1.5, GOES = 0.45;
+/** Milliseconds: how much longer the outfits may take before they come up anyway, with a pause. */
+const MOST_WAIT = 1500;
 
 /** A ring of leaves around 250, 250, drawn from the outside in. */
 function wreath(): string {
@@ -33,6 +38,9 @@ export const ending: StartScreen = app => {
   all.insertBefore(leaves.behind, all.children[1]!); all.append(leaves.front);
   hud.append(all);
   const button = all.querySelector('button')!;
+  /** What still comes, the outfits first. */
+  let waits = { outfit: false, ending: false };
+  const reward = new Reward(app, hud, () => { if (waits.ending) due = performance.now(); });
 
   /** When it may come up, in the clock of frame. */
   let due: number | null = null, age = 0, bursts = 0, left: number | null = null;
@@ -41,7 +49,7 @@ export const ending: StartScreen = app => {
     leaves.burst(x + width / 2, y + height / 2, { count, speed, from, front, size, unit: width / 440, seconds: 3 });
   };
   /** Whether you are looking at something else that fills the screen, or lie knocked out. */
-  const busy = () => fightOf(app.game).isDown || document.body.classList.contains('at-garden') || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden])') !== null;
+  const busy = () => fightOf(app.game).isDown || document.body.classList.contains('at-garden') || document.body.classList.contains('picking') || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden])') !== null;
   const hide = () => { all.hidden = true; all.classList.remove('going'); hud.classList.remove('at-ending'); leaves.clear(); };
   const show = () => {
     due = null; age = 0; bursts = 0; left = null;
@@ -76,13 +84,21 @@ export const ending: StartScreen = app => {
 
   return {
     welcome() {
-      due = null; hide();
+      due = null; hide(); reward.hide();
       if (trying) setTimeout(() => { app.ask('testing', { give: 'thorn_sword' }); fight(); app.say(`The Wartlock is almost beaten. ${matchMedia('(pointer: coarse)').matches ? 'Tap to walk, and hold Punch to hit it.' : 'Walk with WASD, and hold the mouse to hit it.'}`); }, 600);
     },
-    news(news) { due = performance.now() + ((news as EndingNews).late ? 300 : (TOAD.falls + BEAT) * 1000); },
-    still: () => !all.hidden && left === null,
+    news(news) {
+      const { late, outfit, ending } = news as EndingNews;
+      waits = { outfit, ending };
+      if (outfit) REWARD.forEach(isReady); // begins with them
+      due = performance.now() + (late ? 300 : (TOAD.falls + BEAT) * 1000);
+    },
+    still: () => reward.isOpen || (!all.hidden && left === null),
     frame(now, elapsed) {
-      if (due !== null && all.hidden && now >= due && !busy()) show();
+      reward.frame(elapsed / 1000);
+      if (due !== null && all.hidden && now >= due && !reward.isOpen && !busy() && !(waits.outfit && now < due + MOST_WAIT && !REWARD.every(isReady))) {
+        if (waits.outfit) { waits.outfit = false; due = null; reward.open(); } else show();
+      }
       if (all.hidden) return;
       age += Math.min(0.25, elapsed / 1000);
       if (bursts === 0 && age > 0.25) { bursts = 1; burst(70, 1650, 120, 0.05); }

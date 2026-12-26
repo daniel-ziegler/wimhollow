@@ -26,8 +26,14 @@ export interface Wild {
   earthen?(x: number, z: number): number;
   /** The middle of its newer part, on land where the Hollow has grown. */
   hollowBeyond?: { readonly x: number; readonly z: number };
+  /** What the third and largest part of the Hollow is measured from, on land that has it. */
+  hollowWider?: { readonly x: number; readonly z: number };
   /** Ground that is bare by itself, from 0 to 1. Its edge is at a half. */
   bare?(x: number, z: number): number;
+  /** How high the ground is drawn, on land with a steep bank. Nobody can walk there. */
+  raised?(x: number, z: number): number;
+  /** How far the waterfall is from where rules/waterfall.ts measures it, in whole tiles. */
+  falls?: { readonly x: number; readonly z: number };
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }
@@ -47,6 +53,13 @@ export function noise(x: number, z: number, salt: number): number {
   return (chance(i, j, salt) * (1 - u) + chance(i + 1, j, salt) * u) * (1 - v) + (chance(i, j + 1, salt) * (1 - u) + chance(i + 1, j + 1, salt) * u) * v;
 }
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
+
+/** How thick an oak's trunk is for its size. */
+export const oakThick = (id: number) => 0.88 + 0.26 * chance(id, 3, 62);
+const MOST_FOOT = 0.72; // someone who touches it is then never more than one tile over, where Land looks
+/** How far from the middle an oak stops people: at the foot of its trunk, as trunks.ts draws it. Its roots can be walked over.
+ * `radius` on the map is smaller. What grows and lies around trees is worked out with that, so it has to stay. */
+export const oakFoot = ({ id, size }: Scenery) => Math.min(MOST_FOOT, 0.58 * size * oakThick(id));
 
 export function forest(seed: number, size = 128): WorldMap {
   const random = seeded(seed), salt = () => Math.floor(random() * 1e9);

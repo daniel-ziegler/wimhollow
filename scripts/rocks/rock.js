@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { cut, reach, rockShape, wideOf } from '../../src/client/view/forest/rocks';
 import { LIGHT } from '../../src/client/view/palette';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-const MOST = 34, NOTCH = 4, NEAR = 7;
-const lin = hex => { const c = new THREE.Color(hex); return V(c.r, c.g, c.b); };
+export const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+export const MOST = 34, NOTCH = 4, NEAR = 7;
+export const lin = hex => { const c = new THREE.Color(hex); return V(c.r, c.g, c.b); };
 /** The look of all rocks, "Mossy Riverbank". Tones go from the shade to the sun. SMALL is for stones to pick up. */
-const LOOK = { soft: 34, facet: .22, uneven: .2, wobble: .09, bands: 4, edge: .02, patch: .8, damp: 1, stroke: .5, pits: .06, shine: .36, tones: [0x4d4759, 0x716a7a, 0x9c918f, 0xc4b198, 0xdcc9aa], warm: [1.08, .97, .92], cool: [.93, .97, 1.04], lip: 0xf4e4c4 };
+export const LOOK = { soft: 34, facet: .22, uneven: .2, wobble: .09, bands: 4, edge: .02, patch: .8, damp: 1, stroke: .5, pits: .06, shine: .36, tones: [0x4d4759, 0x716a7a, 0x9c918f, 0xc4b198, 0xdcc9aa], warm: [1.08, .97, .92], cool: [.93, .97, 1.04], lip: 0xf4e4c4 };
 export const SMALL = { ...LOOK, damp: 0, tones: [0x5c5564, 0x80767f, 0xaa9d98, 0xcfbda4, 0xe2d1b3] };
 export const GREEN = [0x3f6d42, 0x6f9d48, 0xa3c25a], BLUE = [0x2c5170, 0x3f7a90, 0x5fa3ab];
 
@@ -28,13 +28,17 @@ function splitsOf(shape, { seed, size: [w] }, big) {
   return out;
 }
 
-const NOISE = /* glsl */`
+export const NOISE = /* glsl */`
 float h3(vec3 p) { p = fract(p*vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
 vec3 h33(vec3 p) { p = fract(p*vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx)*p.zyx); }
 float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
   return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float fbm(vec3 p) { return n3(p)*.55 + n3(p*2.1 + 7.)*.29 + n3(p*4.3 + 3.)*.16; }`;
-const FRAGMENT = /* glsl */`
+/** How high the ground lies around a stone that has sunk into it, in uneven lumps. Stones that only stand on it have uBuried 0. */
+export const LEVEL = /* glsl */`uniform float uBuried, uMossRim;
+float level(vec2 p) { vec3 q = vec3(p.x, 0., p.y); return uBuried*(.006 + .05*smoothstep(.5, .78, n3(q*1.9 + 31.)) + .03*(n3(q*6.5) - .3) + .016*(n3(q*19.) - .5) + .008*(n3(q*46.) - .5)); }
+`;
+export const FRAGMENT = /* glsl */`
 in vec3 vP, vAt; out vec4 o;
 uniform vec4 uPlane[${MOST}], uSide[${NOTCH}], uShelf[${NOTCH}], uNear[${NEAR}]; uniform vec3 uNearSize[${NEAR}], uTone[5], uMoss[3], uWarm, uCool, uLip;
 uniform int uCount, uLedges, uNears; uniform float uSoft, uWobble, uUneven, uEdge, uMossy, uPatch, uPits, uDamp, uBig, uSeed, uFacet, uBands, uTall, uStroke, uShine;
@@ -45,6 +49,7 @@ float over(float v, float at) { float a = fwidth(v)*.7 + 1e-5; return smoothstep
 float mossAt(vec3 p, float up, float hollow) { float s = 1.25/pow(uBig, .7), rough = fbm(p*s + uSeed*3.1), low = 1. - smoothstep(0., .5*uTall, p.y);
   return rough + (n3(p*17.) - .5)*.09 + (n3(p*41.) - .5)*.05 + hollow*.2 + up*.12 + low*.13; }
 void main() {
+  float above = vAt.y - level(vAt.xz); if (uBuried > 0. && above < 0.) discard;
   vec3 p = vP, q = p + uWobble*(vec3(n3(p*2.6 + uSeed), n3(p*2.6 + 9. + uSeed), n3(p*2.6 + 21. + uSeed)) - .5) + uWobble*.35*(vec3(n3(p*9.), n3(p*9. + 5.), n3(p*9. + 11.)) - .5);
   float a = -9., b = -9., dent = 9.; vec3 na = vec3(0, 1, 0), nb = na, soft = vec3(0); int which = 0;
   float h[${MOST + NOTCH}]; vec3 ns[${MOST + NOTCH}]; int n = uCount + uLedges;
@@ -95,11 +100,14 @@ void main() {
   if (uMossy > 0.) { float at = 1. - uMossy, m = mossAt(p, N.y, hollow + seam*.22), above = mossAt(p + vec3(0., .03, 0.), N.y, hollow + seam*.22);
     float on = over(m, at), under = over(above, at)*(1. - on); c = mix(c, c*.55, under*.8);
     float mt = t + (n3(p*24.) - .5)*.55 + (n3(p*9.) - .5)*.35; vec3 g = mix(uMoss[0], uMoss[1], over(mt, .12)); g = mix(g, uMoss[2], over(mt, .66)); g = mix(g, g*.74, 1. - over(m, at + .022)); c = mix(c, g, on); }
+  // Moss grows in from the ground that covers it.
+  if (uBuried > 0. && uMossRim > 0.) { float rim = above + (n3(vAt*5.) - .5)*.05 + (n3(vAt*17.) - .5)*.03 + (n3(vAt*41.) - .5)*.014, wide = .034*uMossRim, on = 1. - over(rim, wide);
+    float mt = t + (n3(vAt*24.) - .5)*.55 + (n3(vAt*9.) - .5)*.35; vec3 g = mix(uMoss[0], uMoss[1], over(mt, .3)); g = mix(g, uMoss[2], over(mt, .86)); g = mix(g, g*.76, over(rim, wide - .004)); c = mix(c, g, on); }
   o = vec4(screen(c), 1.);
 }`;
 
-const HEAD = /* glsl */`precision highp float; uniform vec3 uToSun; vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }`;
-const sun = V(...LIGHT.from).normalize();
+export const HEAD = /* glsl */`precision highp float; uniform vec3 uToSun; vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }`;
+export const sun = V(...LIGHT.from).normalize();
 /** One rock. `rim` is how far its own outline reaches, in tiles, or 0. `beside` are rocks whose shadow may fall on it. */
 export function paintRock(rock, { look = LOOK, moss = GREEN, rim = 0, spread = 0, beside = [] } = {}) {
   const shape = cut(rock), { planes } = shape, ledges = shape.ledges.map(([a, b]) => [...a, ...b]), big = Math.max(.12, wideOf(rock)), [, h] = rock.size, form = rockShape({ ...rock, x: 0, z: 0 }, 40);
@@ -107,9 +115,9 @@ export function paintRock(rock, { look = LOOK, moss = GREEN, rim = 0, spread = 0
   const near = beside.slice(0, NEAR), u = { uToSun: sun, uSplits: splits.length, uSplit: pad(splits.map(q => [...q.n.toArray(), q.d]), 4), uRun: pad(splits.map(q => [...q.run.toArray(), q.end]), 4), uSplitDir: four(q => q.dir, V(0, 0, 0)), uSplitMid: four(q => q.mid, 0), uSplitOf: four(q => q.parent, -1), uSplitSide: four(q => q.side ?? 1, 1), uSplitWide: four(q => q.wide * .0155 * Math.sqrt(big), 0),
     uPlane: pad(planes, MOST), uCount: planes.length, uSide: pad(ledges.map(l => l.slice(0, 4)), NOTCH), uShelf: pad(ledges.map(l => l.slice(4)), NOTCH), uLedges: ledges.length, uTone: look.tones.map(lin), uMoss: moss.map(lin), uWarm: V(...look.warm), uCool: V(...look.cool), uLip: lin(look.lip),
     uSoft: look.soft / big, uWobble: look.wobble * big, uUneven: look.uneven, uEdge: look.edge * Math.sqrt(big), uMossy: rock.moss ?? 0, uPatch: look.patch, uPits: look.pits, uDamp: look.damp, uBig: big, uSeed: rock.seed % 97, uFacet: look.facet, uBands: look.bands, uTall: h, uStroke: look.stroke, uShine: look.shine,
-    uNear: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? new THREE.Vector4(b.x ?? 0, b.size[1] * .2, b.z ?? 0, 0) : new THREE.Vector4(); }), uNearSize: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? V(b.size[0] * .84, b.size[1] * .68, b.size[2] * .84) : V(1, 1, 1); }), uNears: near.length };
+    uNear: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? new THREE.Vector4(b.x ?? 0, (b.y ?? 0) + b.size[1] * .2, b.z ?? 0, 0) : new THREE.Vector4(); }), uNearSize: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? V(b.size[0] * .84, b.size[1] * .68, b.size[2] * .84) : V(1, 1, 1); }), uNears: near.length };
   const uniforms = Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])), fill = more => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uSpread: { value: 0 } }, ...more,
-    vertexShader: `precision highp float; uniform float uSpread; out vec3 vP, vAt; void main() { vP = position; vec4 w = modelMatrix*vec4(position + normal*uSpread, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, fragmentShader: HEAD + NOISE + FRAGMENT });
+    vertexShader: `precision highp float; uniform float uSpread; out vec3 vP, vAt; void main() { vP = position; vec4 w = modelMatrix*vec4(position + normal*uSpread, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, fragmentShader: HEAD + NOISE + LEVEL + FRAGMENT });
   const group = new THREE.Group(), add = paint => group.add(new THREE.Mesh(form, paint));
   add(fill({}));
   // Its own colors again past its edge, so that nothing else shows where the game's simpler shape is a little wider.
@@ -117,6 +125,6 @@ export function paintRock(rock, { look = LOOK, moss = GREEN, rim = 0, spread = 0
   if (rim) add(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, uniforms: { uToSun: { value: sun }, uDark: { value: lin(look.tones[0]).multiplyScalar(.8) }, uSunny: { value: lin(look.tones[2]).multiplyScalar(.62) } },
     vertexShader: `precision highp float; uniform vec3 uToSun; out float vSun; void main() { vSun = dot(normal, uToSun); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position + normal*${rim}, 1.); }`,
     fragmentShader: HEAD + `in float vSun; uniform vec3 uDark, uSunny; out vec4 o; void main() { o = vec4(screen(mix(uDark, uSunny, smoothstep(-.1, .45, vSun))), 1.); }` }));
-  group.position.set(rock.x ?? 0, 0, rock.z ?? 0);
+  group.position.set(rock.x ?? 0, rock.y ?? 0, rock.z ?? 0);
   return group;
 }

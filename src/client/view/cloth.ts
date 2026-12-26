@@ -1,0 +1,156 @@
+// A little life in a player's clothes. The tip of the hood trails behind and swings, the hem follows the legs, and the two ends of the scarf hang from the neck.
+// Only for looks: nothing here is sent, and every browser works it out for itself.
+import * as THREE from 'three';
+import { along, APART, ENDS, JOINTS, smooth, type Part } from './explorer';
+import { looseOf, type HoodId } from './hoods';
+
+/** How far things move, in the figure's own units. The figure is 42 tall. */
+const SWAY = { hood: 1.7, hoodTrail: 1.8, hoodBob: 0.7, hem: 0.8, hemLegs: 1.1, hemTrail: 0.9, hemBob: 0.35, turn: 0.35 };
+/** The ends of the scarf are chains of points with weight, which lie on the cloak and trail in the wind of walking.
+ * wind: how much the air holds them back. calm: how soon they come to rest. apart: how much they lean away from each other.
+ * flutter: how much they wave while walking. stiff: how little they fold. jolt: how much starting and stopping throws them.
+ * turn: how far they swing out behind a turn, at most `most` of their weight. */
+const SCARF = { weight: 330, wind: 0.85, calm: 9, apart: 0.13, flutter: 150, stiff: 0.15, jolt: 0.12, turn: 0.05, most: 0.26, links: 7 };
+/** The back of the cloak: how far it reaches out from the middle, and at which height. The scarf stays `GAP` outside it. */
+const BACK = [[9.9, 5], [9.4, 7.3], [7.6, 13], [6.5, 18], [5.7, 22], [5.2, 25], [5, 28]] as const, TOP = 28, GAP = 0.75;
+/** Longer pictures than this, as after a pause, count as this long, in seconds. */
+const LONGEST = 0.1;
+
+interface Loose { rest: Float32Array; which: number[]; much: number[] }
+interface Link { p: THREE.Vector3; v: THREE.Vector3 }
+interface Spring { at: number; v: number }
+/** How someone moves right now. ahead and side: which way they go, seen from the way they look. */
+export interface Motion { seconds: number; stride: number; sway: number; ahead: number; side: number; turn: number }
+
+/** How loose a corner of the cloak is, from 0 to 1: the most at its hem. */
+const SKIRT = (_x: number, y: number) => (1 - smooth(4, 19, y)) ** 1.2;
+/** Goes after `to`, a little late, and swings past it once or twice when it stops. */
+function follow(s: Spring, to: number, seconds: number, stiff: number, calm: number): number {
+  for (let left = seconds; left > 0; left -= 0.008) { const t = Math.min(left, 0.008); s.v += ((to - s.at) * stiff * stiff - s.v * 2 * calm * stiff) * t; s.at += s.v * t; }
+  return s.at;
+}
+const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), limit = (v: number, most: number) => Math.max(-most, Math.min(most, v));
+const all = new THREE.Matrix4(), back = new THREE.Matrix4(), v = new THREE.Vector3(), w = new THREE.Vector3(), change = new THREE.Vector3(), right = new THREE.Vector3(), UP = THREE.Object3D.DEFAULT_UP;
+const joint = new THREE.Vector3(...JOINTS.tail);
+/** Moves a point that is inside the cloak out to its surface. */
+function outside(p: THREE.Vector3): boolean {
+  const k = Math.max(0, 1 - (p.y - 5) / 16), z = (p.z + k * 1.2) / 0.88, far = Math.hypot(p.x, z), least = along(BACK, Math.min(p.y, TOP)) + GAP;
+  if (far >= least) return false;
+  p.x *= least / far; p.z = z * least / far * 0.88 - k * 1.2;
+  return true;
+}
+
+/** The clothes of one person. `shapes` replaces those parts, because their corners move. */
+export class Cloth {
+  readonly shapes: Record<'head' | 'body' | 'tail', THREE.BufferGeometry>;
+  private readonly hood: Loose;
+  private readonly skirt: Loose;
+  private readonly scarf: Record<'position' | 'normal' | 'aOut', ArrayLike<number>>;
+  private readonly springs = { x: { at: 0, v: 0 }, z: { at: 0, v: 0 }, hemX: { at: 0, v: 0 }, hemZ: { at: 0, v: 0 }, swing: { at: 0, v: 0 } };
+  private chains: Link[][] | null = null;
+  private readonly was = { x: 0, z: 0, turn: 0 };
+  private readonly speed = new THREE.Vector3();
+
+  constructor(shapes: Record<Part, THREE.BufferGeometry>, hood: HoodId) {
+    const head = this.copy(shapes.head, ['position']), body = this.copy(shapes.body, ['position']), tail = this.copy(shapes.tail, ['position', 'normal', 'aOut']);
+    this.shapes = { head, body, tail };
+    this.hood = this.loosen(shapes.head, looseOf(hood)); this.skirt = this.loosen(shapes.body, SKIRT);
+    this.scarf = { position: shapes.tail.getAttribute('position').array, normal: shapes.tail.getAttribute('normal').array, aOut: shapes.tail.getAttribute('aOut').array };
+    tail.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 40);
+  }
+  dispose() { for (const shape of Object.values(this.shapes)) shape.dispose(); }
+
+  /** A copy with corners of its own. It shares everything else with the first. */
+  private copy(shape: THREE.BufferGeometry, own: string[]) {
+    const out = new THREE.BufferGeometry();
+    for (const [key, a] of Object.entries(shape.attributes)) out.setAttribute(key, own.includes(key) ? (a as THREE.BufferAttribute).clone().setUsage(THREE.DynamicDrawUsage) : a);
+    return out.setIndex(shape.index);
+  }
+  private loosen(shape: THREE.BufferGeometry, loose: (x: number, y: number, z: number) => number): Loose {
+    const at = shape.getAttribute('position'), which: number[] = [], much: number[] = [];
+    for (let i = 0; i < at.count; i++) { const k = loose(at.getX(i), at.getY(i), at.getZ(i)); if (k > 0.005) { which.push(i); much.push(k); } }
+    return { rest: at.array as Float32Array, which, much };
+  }
+
+  /** Call after the pose is set. */
+  move(group: THREE.Object3D, motion: Motion) {
+    const seconds = Math.min(LONGEST, motion.seconds), { stride, sway, ahead, side, turn } = motion, c = this.springs;
+    if (!this.chains) this.was.turn = turn;
+    const whole = angle(turn - this.was.turn), spun = seconds > 0 ? limit(whole / seconds, 8) : 0;
+    this.hang(group, { ...motion, seconds }, whole, limit(follow(c.swing, spun, seconds, 11, 0.7) * SCARF.turn, SCARF.most));
+    this.was.turn = turn;
+    const step = Math.sin(stride) * sway, bob = Math.cos(stride * 2) * sway;
+    const x = follow(c.x, step * SWAY.hood - side * sway * SWAY.hoodTrail + spun * SWAY.turn, seconds, 15, 0.35), z = follow(c.z, -ahead * sway * SWAY.hoodTrail, seconds, 12, 0.35);
+    const hemX = follow(c.hemX, step * SWAY.hem - side * sway * SWAY.hemTrail - spun * SWAY.turn * 0.4, seconds, 18, 0.4), hemZ = follow(c.hemZ, -ahead * sway * SWAY.hemTrail, seconds, 14, 0.4);
+    this.bend(this.shapes.head, this.hood, (at, k) => { at.x += x * k; at.y += (bob * SWAY.hoodBob + z * 0.25) * k; at.z += z * k; });
+    // Each side of the skirt goes along with the leg behind it.
+    this.bend(this.shapes.body, this.skirt, (at, k) => {
+      const legs = -limit(at.x / 4, 1) * step * ahead * SWAY.hemLegs, front = smooth(-4, 4, at.z);
+      at.x += hemX * k; at.y += bob * SWAY.hemBob * k; at.z += (hemZ * (1 - front * 0.7) + legs * (0.8 + front * 0.8)) * k;
+    });
+  }
+  private bend(shape: THREE.BufferGeometry, { rest, which, much }: Loose, by: (at: THREE.Vector3, loose: number) => void) {
+    const p = shape.getAttribute('position');
+    which.forEach((i, k) => { v.fromArray(rest, i * 3); by(v, much[k]!); p.setXYZ(i, v.x, v.y, v.z); });
+    p.needsUpdate = true;
+  }
+
+  private hang(group: THREE.Object3D, { seconds, stride, sway, turn }: Motion, whole: number, swing: number) {
+    // The points are kept beside the figure, and don't feel each bounce of a step, which would throw them about: `flutter` moves them in time with the steps instead.
+    group.updateMatrix(); all.copy(group.matrix).setPosition(0, 0, 0); back.copy(all).invert();
+    const { x, z } = group.position, size = group.scale.x, { links } = SCARF, { was, speed } = this;
+    if (!this.chains) {
+      this.chains = ENDS.map(({ at, long, lean }) => Array.from({ length: links + 1 }, (_, i) => { const p = new THREE.Vector3(at[0] + lean * i * 0.15, at[1] - long * i / links, at[2] - 1); outside(p); return { p: p.applyMatrix4(all), v: new THREE.Vector3() }; }));
+      was.x = x; was.z = z;
+    }
+    const chains = this.chains;
+    // A turn takes them all the way along, and `swing` pulls them aside evenly. Points that stay behind by themselves get dragged around the cloak, and flap and twist.
+    if (whole) for (const chain of chains) for (const q of chain) { q.p.applyAxisAngle(UP, whole); q.v.applyAxisAngle(UP, whole); }
+    if (seconds > 0) {
+      const dx = (x - was.x) / seconds, dz = (z - was.z) / seconds;
+      change.copy(speed);
+      if (Math.hypot(dx, dz) < 40) speed.lerp(v.set(dx, 0, dz), 1 - Math.exp(-seconds * 14)); // faster than any dash: they were put somewhere else
+      const steps = Math.max(1, Math.ceil(seconds / 0.006)), t = seconds / steps, blow = Math.min(1.5, speed.length() / 5);
+      change.sub(speed).multiplyScalar(SCARF.jolt / steps); right.set(Math.cos(turn), 0, -Math.sin(turn));
+      for (let n = 0; n < steps; n++) chains.forEach((chain, c) => this.fall(chain, c, t, size, sway * blow, stride, swing));
+    }
+    was.x = x; was.z = z;
+    this.drape(chains);
+  }
+  private fall(chain: Link[], c: number, t: number, size: number, flutter: number, stride: number, swing: number) {
+    const { at, long, lean } = ENDS[c]!, { links } = SCARF, piece = long / links * size;
+    chain[0]!.p.set(at[0], at[1], at[2]).applyMatrix4(all);
+    const from = chain.map(q => q.p.clone());
+    for (let i = 1; i <= links; i++) {
+      const q = chain[i]!;
+      q.v.add(change).addScaledVector(q.v, -SCARF.calm * t).addScaledVector(this.speed, -SCARF.wind * t); q.v.y -= SCARF.weight * size * t;
+      q.v.addScaledVector(right, ((lean * SCARF.apart + swing) * SCARF.weight + Math.sin(stride - i * 0.45 + c * 0.9) * flutter * SCARF.flutter * i / links) * size * t);
+      q.p.addScaledVector(q.v, t);
+    }
+    for (let again = 0; again < 4; again++) for (let i = 1; i <= links; i++) { // as long as before, and never inside the cloak
+      const a = chain[i - 1]!.p, b = chain[i]!.p, d = v.subVectors(b, a), off = (d.length() - piece) / (d.length() || 1);
+      if (i > 1) b.addScaledVector(w.copy(a).multiplyScalar(2).sub(chain[i - 2]!.p).sub(b), SCARF.stiff);
+      if (i === 1) b.addScaledVector(d, -off); else { b.addScaledVector(d, -off / 2); a.addScaledVector(d, off / 2); }
+      w.copy(b).applyMatrix4(back); if (outside(w)) b.copy(w.applyMatrix4(all));
+    }
+    for (let i = 1; i <= links; i++) { const q = chain[i]!; q.v.subVectors(q.p, from[i]!).divideScalar(t).clampLength(0, 12); }
+  }
+  /** Bends the two flat shapes along their chains. */
+  private drape(chains: Link[][]) {
+    const curves = chains.map(chain => new THREE.CatmullRomCurve3(chain.map(q => q.p.clone().applyMatrix4(back)))), { tail } = this.shapes, { position, normal, aOut } = this.scarf;
+    const p = tail.getAttribute('position'), n = tail.getAttribute('normal'), o = tail.getAttribute('aOut'), known = new Map<number, { at: THREE.Vector3; along: THREE.Vector3; across: THREE.Vector3; out: THREE.Vector3 }>();
+    for (let i = 0; i < p.count; i++) {
+      const c = position[i * 3]! > 0 ? 1 : 0, { long } = ENDS[c]!, y = -position[i * 3 + 1]!, t = Math.min(1, Math.max(0, y / long)), key = c * 1000 + Math.round(t * 500);
+      let f = known.get(key);
+      if (!f) {
+        const at = curves[c]!.getPoint(t), way = curves[c]!.getTangent(t), out = new THREE.Vector3(at.x, 0, (at.z + 0.5) / 0.88).normalize(), across = new THREE.Vector3().crossVectors(way, out).normalize();
+        out.crossVectors(across, way).normalize(); known.set(key, f = { at, along: way, across: across.negate(), out });
+      }
+      const turned = (x: number, down: number, z: number) => v.set(0, 0, 0).addScaledVector(f.across, x).addScaledVector(f.along, down).addScaledVector(f.out, z);
+      turned(position[i * 3]! - (c ? APART : -APART), Math.max(0, y - long), position[i * 3 + 2]!).add(f.at).sub(joint); p.setXYZ(i, v.x, v.y, v.z);
+      turned(normal[i * 3]!, -normal[i * 3 + 1]!, normal[i * 3 + 2]!); n.setXYZ(i, v.x, v.y, v.z);
+      turned(aOut[i * 3]!, -aOut[i * 3 + 1]!, aOut[i * 3 + 2]!); o.setXYZ(i, v.x, v.y, v.z);
+    }
+    p.needsUpdate = n.needsUpdate = o.needsUpdate = true;
+  }
+}
