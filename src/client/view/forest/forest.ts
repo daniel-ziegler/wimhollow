@@ -22,7 +22,7 @@ import { HOLLOW_CLUMPS, ROCKS, CLUMPS } from './rocks';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
 import { soilCovers, stanceOf } from './trunks';
 import { Unseen } from './unseen';
-import { heights, onBank } from '../waterfall/bank';
+import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
 import { Waterfall } from '../waterfall/waterfall';
 import { usualSettings, type ForestSettings } from './style';
@@ -137,8 +137,8 @@ export class ForestView implements LandView {
     this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
     if (this.wild.raised) {
-      const { uHigh, uTime, uPeople } = this.paint.values;
-      uHigh.value = heights(); this.waterfall = new Waterfall(this.wild, uTime, uPeople); this.group.add(this.waterfall.group);
+      const { uHigh, uHighFrom, uTime, uPeople } = this.paint.values;
+      uHigh.value = heights(); uHighFrom.value = cornerOf(this.wild.falls!); this.waterfall = new Waterfall(this.wild, uTime, uPeople); this.group.add(this.waterfall.group);
     }
     ({ shapes: this.shapes, crowns: this.crowns } = growShapes(this.sun, this.away));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
@@ -204,7 +204,7 @@ export class ForestView implements LandView {
   private grow(cx: number, cz: number, now: boolean) {
     const began = performance.now();
     this.shade(cx, cz);
-    const bank = this.waterfall !== null && onBank(cx * CHUNK, cz * CHUNK, CHUNK), ground = new THREE.Mesh(bank ? this.bankShape : this.groundShape, bank ? this.paint.bank : this.paint.ground), shape = new THREE.InstancedBufferGeometry();
+    const bank = this.waterfall !== null && onBank(cx * CHUNK, cz * CHUNK, CHUNK, this.wild.falls!), ground = new THREE.Mesh(bank ? this.bankShape : this.groundShape, bank ? this.paint.bank : this.paint.ground), shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
     shape.boundingSphere = new THREE.Sphere(new THREE.Vector3(CHUNK / 2, 0.5, CHUNK / 2), CHUNK * 0.71 + (bank ? 3.4 : 1.2));
     const plants = new THREE.Mesh(shape, bank ? this.paint.bankPlants : this.paint.plants);
