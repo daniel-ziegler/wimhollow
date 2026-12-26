@@ -21,8 +21,8 @@ export type Kept = Picks & { tab: Choice; open: boolean };
 interface Links { opened(): void; done(picks: Picks): void; steady: boolean }
 /** How much of the picture's height a player takes, in tiles. */
 const TALL = 1.36;
-/** Beside the waterfall the picture has it too: how far it reaches from your feet, in tiles on the screen, and how large a tile gets at most there, as a share of the room's height. */
-const SCENE = { left: 5.8, right: 0.9, up: 4.9, down: 0.9, most: 0.2 }, NEAR = 1.5;
+/** Beside the waterfall the picture has its foot too: how far it reaches from your feet, in tiles on the screen, and how large a tile gets at most there, as a share of the room's height. */
+const SCENE = { left: 2.9, right: 1.25, up: 2.7, down: 0.7, most: 0.3 }, NEAR = 1.5;
 /** How long it takes to go to and from the close view, in milliseconds. */
 const PACE = { open: 900, leave: 1500 };
 
