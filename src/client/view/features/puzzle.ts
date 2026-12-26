@@ -12,7 +12,7 @@ import { STYLE } from '../forest/style';
 import { bare, join, leaf, part, put } from '../shapes';
 import { brambleShape, gates } from './brambles';
 import { Hearts, HogFigure } from './hogs';
-import type { FeatureView, Scene } from './scene';
+import type { FeatureView, Near, Scene } from './scene';
 
 const { woods, golds, corals, pinks, leaves } = COLORS, CREAM = 0xfbf3e2;
 const WILLOW = 0xdba468, BARK = 0xb0714a;
@@ -216,7 +216,7 @@ function family(garden: Garden, fencing: Fencing, middle: (bed: number) => THREE
 }
 
 /** One garden. `before` is the one that the flag comes from. */
-function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>): Scene & { onLand(land: ForestView): void; dispose(): void } {
+function plot(fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>) {
   const { garden } = fencing, { board } = garden, here = hereIn(garden), place = placeIn(garden), middle = (bed: number) => here([...board.beds[bed]!.middle]);
   const group = new THREE.Group(), base = fixtures(garden), still = new THREE.Group();
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
@@ -229,7 +229,7 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
   // The flag comes from the last post of the garden before, along the path.
   const way = before ? flagWay(before.garden, garden) : [], hops = Math.ceil(tilesOf(way) / FLAG.far);
   let floor: ReturnType<ForestView['plot']> | null = null;
-  let solvedAt = 0, wasSolved: boolean | null = null, comesAt = -1e9, wasOpen: boolean | null = null, tip = here([...board.at[board.start]!]);
+  let solvedAt = 0, wasSolved: boolean | null = null, comesAt = -1e9, wasOpen: boolean | null = null, tip = here([...board.at[board.start]!]), rested = false;
 
   /** Shows a stretch of fence, made once and kept. */
   const fenceTo = (from: number, to: number, share: number, used: Set<string>) => {
@@ -246,16 +246,28 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
   const dispose = () => { if (floor) { group.remove(floor.group); floor.dispose(); floor = null; } };
   return {
     group, dispose,
-    onLand(land) { dispose(); floor = land.plot(plotOf(garden)); group.add(floor.group); },
-    welcome() { wasSolved = wasOpen = null; },
-    frame(now, elapsed) {
-      const { fence, part: piece, solved, raid, open } = fencing;
+    /** Keeps track of when things happened, also while nobody is near, so that nothing is played late. Says whether it may rest: it is far away and no flag is on its way to it. */
+    watch(now: number, there: boolean, near: Near | undefined): boolean {
+      const { solved, open } = fencing;
       // The gardens in the forest stay a surprise until the way there opens.
-      group.visible = open && [...game.land.things.values()].some(t => t.kind === 'garden' && t.state.board === garden.id);
-      if (!group.visible) { wasOpen = open; return; }
-      if (solved && wasSolved === false) solvedAt = now;
-      else if (solved && wasSolved === null) solvedAt = -1e9;
-      wasSolved = solved;
+      group.visible = open && there;
+      if (group.visible) {
+        if (solved && wasSolved === false) solvedAt = now;
+        else if (solved && wasSolved === null) solvedAt = -1e9;
+        wasSolved = solved;
+        // The flag comes hopping from the garden before, once that one is solved.
+        if (wasOpen === false) comesAt = now + FLAG.wait;
+      }
+      wasOpen = open;
+      const rests = near !== undefined && (now - comesAt) / FLAG.hop >= hops && !near(garden.x, garden.z, Math.hypot(garden.wide, garden.deep) / 2 + 3);
+      rested ||= rests;
+      return rests;
+    },
+    onLand(land: ForestView) { dispose(); floor = land.plot(plotOf(garden)); group.add(floor.group); },
+    welcome() { wasSolved = wasOpen = null; },
+    frame(now: number, elapsed: number) {
+      const { fence, part: piece, solved, raid } = fencing;
+      if (!group.visible) return;
       const since = now - solvedAt;
 
       const used = new Set<string>();
@@ -269,12 +281,10 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
 
       // The flag follows the hand, and hops when it waits for one.
       const goal = here(piece ? along(furrow(board, fence.at(-1)!, piece.to), piece.share) : [...board.at[fence.at(-1)!]!]);
-      // It comes hopping from the garden before, once that one is solved.
-      if (open && wasOpen === false) comesAt = now + FLAG.wait;
-      wasOpen = open;
       const trip = Math.max(0, (now - comesAt) / FLAG.hop), coming = trip < hops;
       if (coming) { const { x, z } = spotAlong(way, trip * FLAG.far); tip.set(x - garden.x, z - garden.z); }
-      else tip = tip.lerp(goal, 1 - Math.exp(-elapsed / 35));
+      else tip = rested ? goal : tip.lerp(goal, 1 - Math.exp(-elapsed / 35));
+      rested = false;
       const waiting = !coming && fencing.waits(now), beat = (now % 1500) / 1500, hop = waiting ? Math.max(0, Math.sin(beat * Math.PI * 3)) * (beat < 0.34 ? 0.16 : 0) : 0;
       const lift = coming ? 0.3 * (trip === 0 ? 1.3 : 1) + Math.sin((trip % 1) * Math.PI) * 0.5 : fencing.flag?.lift ?? 0, stuck = piece?.stuck ? Math.sin(now / 28) * 0.12 : 0;
       ends.place(!fencing.flag ? [] : [place(tip.x, lift + hop, tip.y, FACING_YOU + stuck + Math.sin(now / 700) * 0.12)]);
@@ -328,19 +338,26 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
 }
 
 function live(game: Things): Scene {
-  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game), others = [hedge];
+  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
   let land: ForestView | null = null;
-  const all = () => [...plots.map(p => p.scene), ...others];
-  group.add(...all().map(p => p.group));
+  group.add(...plots.map(p => p.scene.group), hedge.group);
   return {
-    group, leafy: hedge.leafy!, welcome() { for (const p of all()) p.welcome?.(); },
+    group, leafy: hedge.leafy!, welcome() { for (const p of plots) p.scene.welcome(); hedge.welcome?.(); },
     onLand(now) { land = now; for (const p of plots) p.scene.onLand(now); },
-    frame(now, elapsed) {
+    frame(now, elapsed, near) {
       // Only a page for trying other boards changes one.
       plots.forEach((p, n) => { if (p.board !== FENCINGS[p.i]!.garden.board) { group.remove(p.scene.group); p.scene.dispose(); plots[n] = make(p.i); if (land) plots[n]!.scene.onLand(land); group.add(plots[n]!.scene.group); } });
       // Those that stand alone are only made in a world that has them.
       FENCINGS.forEach((f, i) => { if (f.garden.alone && f.open && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
-      for (const p of all()) p.frame?.(now, elapsed);
+      const there = new Set<unknown>();
+      for (const { kind, state } of game.land.things.values()) if (kind === 'garden') there.add(state.board);
+      for (const { scene, i } of plots) {
+        // One that rests isn't even in the picture's list, because Three.js walks through everything there for every picture.
+        if (scene.watch(now, there.has(FENCINGS[i]!.garden.id), near)) { if (scene.group.parent) group.remove(scene.group); continue; }
+        if (!scene.group.parent) group.add(scene.group);
+        scene.frame(now, elapsed);
+      }
+      hedge.frame?.(now, elapsed);
     },
   };
 }
