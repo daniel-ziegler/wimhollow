@@ -42,7 +42,7 @@ export const LIFE = {
 /** What every pendant throws. `near` is for the others that it gets to. */
 export const THROW = { every: 4000, range: 9, radius: 0.3, damage: 14, near: 8, blast: 1.6, stagger: 10 } as const;
 /** What a pendant does for a shield's clean block and a staff's last pulse is as strong as for a blow with this much damage. */
-const STRENGTH = 12;
+export const STRENGTH = 12;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
 const isLast = (adventure: Adventure, player: Player, move: number) => move === (weaponOf(wornBy(adventure, player)) === 'bloom_staff' ? STAFF.pulses.length : WEAPONS[weaponOf(wornBy(adventure, player))].moves.length) - 1;
 /** Around whom a staff heals, enemies this near feel what its pendant does. */
