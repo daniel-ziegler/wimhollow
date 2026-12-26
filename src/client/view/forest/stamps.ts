@@ -211,10 +211,15 @@ export function drawStamps(): HTMLCanvasElement {
       }
     },
     dots() { for (let i = 0; i < 26; i++) { const a = between(0, 6.28), d = Math.sqrt(random()) * 200; grouped(6, 0.95, () => flower(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, between(20, 32), 5, 0.9)); } },
+    // It dips toward the middle, and every part between two veins is a shallow fold. All of it is faint, and the same from every side, because each pad is turned its own way.
     pad() {
-      pen(9, 1); fill(1); g.beginPath(); g.moveTo(256, 256); g.arc(256, 256, 228, 0.3, 6); g.closePath(); outline(0); g.fill();
-      g.strokeStyle = 'rgb(105,0,0)'; g.lineWidth = 7;
-      for (let i = 0; i < 9; i++) { const a = 0.6 + i * 0.64; g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + Math.cos(a) * 215, 256 + Math.sin(a) * 215); g.stroke(); }
+      const veins = 9, from = 0.3, to = 6, part = (to - from) / veins, dip = g.createRadialGradient(256, 256, 0, 256, 256, 228);
+      const wedge = (a: number, b: number) => { g.beginPath(); g.moveTo(256, 256); g.arc(256, 256, 224, a, b); g.closePath(); g.fill(); };
+      pen(7, 1); g.beginPath(); g.moveTo(256, 256); g.arc(256, 256, 228, from, to); g.closePath(); outline(0);
+      g.fillStyle = shades(dip, 0, [0, 0.74], [0.3, 0.86], [0.7, 0.99], [0.92, 1.07], [1, 1.14]); g.fill();
+      for (let i = 0; i < veins; i++) for (const k of [0.5, 0.34, 0.18]) { const a = from + i * part; g.fillStyle = 'rgba(84,0,0,.11)'; wedge(a, a + part * k); g.fillStyle = 'rgba(160,0,0,.1)'; wedge(a + part * (1 - k), a + part); }
+      g.strokeStyle = 'rgba(92,0,0,.6)'; g.lineWidth = 4; g.lineCap = 'round';
+      for (let i = 1; i < veins; i++) { const a = from + i * part; g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200); g.stroke(); }
     },
     lily() {
       grouped(9, 0.9, () => {
