@@ -232,11 +232,24 @@ export class Land {
   /** Replaces those of one owner, such as a boss, and leaves everyone else's. */
   setBodies(owner: string, bodies: readonly Circle[]) { this.bodiesOf.set(owner, bodies); this.bodies = [...this.bodiesOf.values()].flat(); }
 
-  /** One step of a person, who honey slows down and who big creatures stop. Enemies use walk() and mind neither. */
+  /** Who is tied to what, by the body that walks. They can go `long` tiles from there at most. Whoever ties them keeps this up to date, on both sides. */
+  readonly tethers = new Map<object, { readonly x: number; readonly z: number; readonly long: number }>();
+
+  /** One step of a person, who honey slows down and who big creatures and threads stop. Enemies use walk() and mind none of them. */
   stride(body: Body, move: Move) {
     const keeps = move.dash ? 1 : this.pace(body), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
+    const { x, z } = body;
     this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace });
     this.keepOut(body);
+    const tie = this.tethers.get(body);
+    if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });
+  }
+  /** At the end of a thread people slide around in a circle. Someone who is already too far away can only come closer. */
+  private holdBack(body: Body, tie: { x: number; z: number }, long: number, from: { x: number; z: number }) {
+    const dx = body.x - tie.x, dz = body.z - tie.z, away = Math.hypot(dx, dz);
+    if (away <= long + 1e-6) return;
+    const x = tie.x + dx / away * long, z = tie.z + dz / away * long, to = this.isFree(x, z) ? { x, z } : from;
+    body.x = to.x; body.z = to.z;
   }
 
   /** Moves someone to the edge of any big creature they are in, if there is ground there. Says whether it did. */

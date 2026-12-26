@@ -1,0 +1,7 @@
+/* What it says when the fight begins goes under the health bar. */
+#hud:has(#boss-bar:not([hidden])) #notice { margin-top: 3.6rem; }
+@media (max-width: 640px) {
+  #hud:has(#boss-bar:not([hidden])) #notice { margin-top: 9.4rem; }
+  /* On a phone the buttons for trying it would cover the fight. */
+  #hud:has(#boss-bar:not([hidden])) .call-boss { display: none; }
+}
