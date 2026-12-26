@@ -1,6 +1,6 @@
 // The fence puzzles in this browser: each fence as you draw it, ahead of the server, or as someone else does.
 // The screen (ui/features/puzzle.ts) moves it, and the drawing (view/features/puzzle.ts) shows it.
-import { GARDENS, isFinished, lineBetween, nextCorners, pulledBack, raids, readFence, type Board, type Garden, type Raid } from '../rules/features/puzzle-board';
+import { GARDENS, hogWay, isFinished, lineBetween, nextCorners, pulledBack, raids, readFence, type Board, type Garden, type Raid, type Stride } from '../rules/features/puzzle-board';
 
 export type Spot = [x: number, y: number];
 const far = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -16,10 +16,15 @@ function smooth(through: Spot[]): Spot[] {
   return [...out, through.at(-1)!];
 }
 const corner = (board: Board, c: number): Spot => [...board.at[c]!];
-const CURVES = new Map(GARDENS.map(({ board }) => [board, board.lines.map(l => smooth([corner(board, l.a), ...l.via.map(([x, y]): Spot => [x, y]), corner(board, l.b)]))]));
+const CURVES = new WeakMap<Board, Spot[][]>();
+function curvesOf(board: Board) {
+  let curves = CURVES.get(board);
+  if (!curves) CURVES.set(board, curves = board.lines.map(l => smooth([corner(board, l.a), ...l.via.map(([x, y]): Spot => [x, y]), corner(board, l.b)])));
+  return curves;
+}
 /** The furrow from one corner to a neighbor. */
 export function furrow(board: Board, from: number, to: number): Spot[] {
-  const i = lineBetween(board, from, to), curve = CURVES.get(board)![i]!;
+  const i = lineBetween(board, from, to), curve = curvesOf(board)[i]!;
   return board.lines[i]!.a === from ? curve : [...curve].reverse();
 }
 /** The point a share of the way along a curve. */
@@ -57,19 +62,28 @@ const PULL_MS = 900, HELD_MS = 2500;
 export const MICE_MS = { wait: 350, hop: 260, eat: 1100 };
 /** From the moment the last seed is gone, the fence is pulled back. */
 const eatenAfter = (found: readonly Raid[]) => MICE_MS.wait + Math.max(...found.map(r => r.way.length)) * 2 * MICE_MS.hop + 700;
+/** How long the thistlehog takes for half a bed, and stands at the fence that keeps it from its little one. */
+export const HOG_MS = { wait: 350, hop: 330, stands: 1500 };
+const stoodAfter = (free: number) => HOG_MS.wait + (free * 2 + 1) * HOG_MS.hop + HOG_MS.stands;
+/** How long the thistlehogs take to meet once the garden is solved, and to be happy about it. */
+export const meetsAfter = (board: Board, fence: readonly number[]) => { const hogs = hogWay(board, fence); return hogs ? 500 + hogs.way.length * 2 * HOG_MS.hop + 1300 : 0; };
+/** When the fence is pulled back. */
+const backAfter = ({ raids, hog }: { raids: Raid[]; hog: { free: number } | null }) => Math.max(raids.length ? eatenAfter(raids) : 0, hog ? stoodAfter(hog.free) : 0);
 
 export class Fencing {
-  private readonly board: Board;
-  constructor(readonly garden: Garden) { this.board = garden.board; this.fence = [garden.board.start]; }
+  /** Not kept, because a page for trying other boards changes it. */
+  private get board(): Board { return this.garden.board; }
+  constructor(readonly garden: Garden) { this.fence = [garden.board.start]; }
   fence: number[];
   part: Part | null = null;
   solved = false;
   /** Whether the gardens before it are solved, so that the flag is here. */
   open = false;
-  /** pulled: whether the fence went back already. The mice may still be on their way home. */
-  raid: { began: number; raids: Raid[]; pulled: boolean } | null = null;
+  /** What a finished fence that doesn't hold leads to. hog: the way that the fence stops the thistlehog on, if it does. pulled: whether the fence went back already. The mice may still be on their way home. */
+  raid: { began: number; raids: Raid[]; hog: { way: Stride[]; free: number } | null; pulled: boolean } | null = null;
   private drag: { was: string; at: Spot; moved: boolean } | null = null;
   private saved = '';
+  private savedOn: Board | null = null;
   private heldUntil = 0;
 
   get drawing() { return this.drag !== null; }
@@ -79,6 +93,7 @@ export class Fencing {
   /** What the world says. */
   sync(state: { fence?: unknown; solved?: unknown } | undefined) {
     const text = String(state?.fence ?? ''), solved = state?.solved === true;
+    if (this.savedOn !== this.board) { this.forget(); this.savedOn = this.board; }
     if (text === this.saved && solved === this.solved) return;
     this.saved = text; this.solved = solved;
     if (solved) this.drag = null;
@@ -89,18 +104,18 @@ export class Fencing {
     this.put(fence);
   }
   private put(fence: number[]) { this.fence = fence; this.part = null; if (!this.raid?.pulled) this.raid = null; }
-  /** Call for every picture. It pulls a wrong fence back by one stretch, once the mice have eaten. */
+  /** Call for every picture. It pulls a wrong fence back by one stretch, once the mice have eaten and the thistlehog has stood at it. */
   tick(now: number) {
     const { raid } = this;
     if (!raid || raid.pulled || this.drag) return;
-    const t = (now - raid.began - eatenAfter(raid.raids)) / PULL_MS;
+    const t = (now - raid.began - backAfter(raid)) / PULL_MS;
     if (t >= 1) this.pullBack();
     else if (t > 0) this.part = { to: this.fence.at(-2)!, share: t * t * (3 - 2 * t), back: true, stuck: false };
   }
   private pullBack() { this.raid!.pulled = true; this.fence = pulledBack(this.fence); this.part = null; }
   /** What someone else is drawing. */
   watch(fence: number[], by: number) { this.heldUntil = by ? performance.now() + HELD_MS : 0; if (!this.drag) this.put(fence); }
-  startRaid(fence: number[]) { if (!this.drag) { this.fence = fence; this.part = null; this.heldUntil = 0; this.raid = { began: performance.now(), raids: raids(this.board, fence), pulled: false }; } }
+  startRaid(fence: number[]) { if (!this.drag) { this.fence = fence; this.part = null; this.heldUntil = 0; const hog = hogWay(this.board, fence); this.raid = { began: performance.now(), raids: raids(this.board, fence), hog: hog && hog.free < hog.way.length ? hog : null, pulled: false }; } }
   forget() { this.drag = null; this.part = null; this.raid = null; this.saved = ''; this.solved = false; this.heldUntil = 0; this.fence = [this.board.start]; }
 
   // ---- your hand ----

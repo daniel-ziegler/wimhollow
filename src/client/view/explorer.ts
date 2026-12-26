@@ -29,11 +29,11 @@ export function outfitOf(cloak: number): Outfit {
   return { cloak, rim: blended(cloak), scarf, ends, skin: COLORS.skin, eye: 0x5f3537, blush: 0xd4775c, nose: 0xb06a48, hood: 'pointed' };
 }
 
-type Three = [number, number, number];
-type Outline = readonly (readonly [number, number])[];
-const ball = (r: number, a = 24, b = 18) => new THREE.SphereGeometry(r, a, b);
-const lathe = (points: Outline) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 56);
-const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
+export type Three = [number, number, number];
+export type Outline = readonly (readonly [number, number])[];
+export const ball = (r: number, a = 24, b = 18) => new THREE.SphereGeometry(r, a, b);
+export const lathe = (points: Outline, round = 56) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), round);
+export const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
 export const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How far an outline reaches out at a height. */
 export function along(points: Outline, y: number): number {
@@ -41,7 +41,7 @@ export function along(points: Outline, y: number): number {
   return 0;
 }
 /** The ink line of a player is a little finer than the world's. */
-const lined = (shape: THREE.BufferGeometry) => fine(shape, 0.75);
+export const lined = (shape: THREE.BufferGeometry) => fine(shape, 0.75);
 
 /** The cloak from its hem to the neck: how far out, and how high. */
 const CLOAK: Outline = [[9, 6.6], [8.95, 6.8], [7.5, 13], [6.4, 18], [5.5, 22], [4.4, 25], [3.2, 27], [0, 28]];
@@ -54,7 +54,7 @@ function folded(): THREE.BufferGeometry {
   return shape;
 }
 /** A sleeve through these points, as wide as `radii` there, and closed at its end. */
-function sleeve(points: Three[], radii: number[]): THREE.BufferGeometry {
+export function sleeve(points: Three[], radii: number[]): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), rows = 20, round = 24, at: number[] = [], index: number[] = [], n = new THREE.Vector3(), s = new THREE.Vector3(), v = new THREE.Vector3();
   for (let i = 0; i <= rows; i++) {
     const t = i / rows, c = curve.getPoint(t), way = curve.getTangent(t), k = t * (radii.length - 1), j = Math.min(radii.length - 2, Math.floor(k)), r = radii[j]! + (radii[j + 1]! - radii[j]!) * smooth(0, 1, k - j);
@@ -69,13 +69,13 @@ function sleeve(points: Three[], radii: number[]): THREE.BufferGeometry {
   shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setIndex(index);
   return shape;
 }
-/** Where a sleeve comes out of the cloak it takes on the cloak's own light and has no line, so that the two look like one piece of cloth. */
-function melt(shape: THREE.BufferGeometry, side: number): THREE.BufferGeometry {
+/** Where a sleeve comes out of the cloak it takes on the cloak's own light and has no line, so that the two look like one piece of cloth. `reach`: how far from the cloak that ends. */
+export function melt(shape: THREE.BufferGeometry, side: number, cloak = CLOAK, reach = 3.6): THREE.BufferGeometry {
   const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), out = shape.getAttribute('aOut'), a = new THREE.Vector3(), b = new THREE.Vector3(), [sx, sy, sz] = JOINTS.armR;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) + side * sx, y = p.getY(i) + sy, z = p.getZ(i) + sz, far = Math.hypot(x, z / 0.88) - along(CLOAK, y), k = smooth(0.6, 2.1, far);
-    b.set(x, 0, z / 0.88).normalize().setY((along(CLOAK, y - 1) - along(CLOAK, y + 1)) / 2).normalize();
-    a.fromBufferAttribute(n, i).lerp(b, 1 - smooth(0.2, 3.6, far)).normalize();
+    const x = p.getX(i) + side * sx, y = p.getY(i) + sy, z = p.getZ(i) + sz, far = Math.hypot(x, z / 0.88) - along(cloak, y), k = smooth(0.6, 2.1, far);
+    b.set(x, 0, z / 0.88).normalize().setY((along(cloak, y - 1) - along(cloak, y + 1)) / 2).normalize();
+    a.fromBufferAttribute(n, i).lerp(b, 1 - smooth(0.2, reach, far)).normalize();
     n.setXYZ(i, a.x, a.y, a.z); out.setXYZ(i, out.getX(i) * k, out.getY(i) * k, out.getZ(i) * k);
   }
   return shape;
@@ -93,7 +93,7 @@ function calm(parts: THREE.BufferGeometry[]): THREE.BufferGeometry[] {
   return parts;
 }
 /** Eyes, cheeks and a little nose, drawn flat on the skin. */
-const face = ({ skin, eye, blush, nose }: Outfit) => calm([
+export const face = ({ skin, eye, blush, nose }: Outfit) => calm([
   bare(part(put(ball(1, 32, 24), FACE.at, [0, 0, 0], FACE.size), skin)), ...onEgg(FACE, 0, -0.5, 0, [mark(ball(1), nose, [0.6, 0.42, 0.25])]),
   ...[-1, 1].flatMap(s => [...onEgg(FACE, s * EYE.x, EYE.y, 0, [mark(ball(1), eye, [0.82, 0.95, 0.25])]), ...onEgg(FACE, s * 3.8, -1.1, -0.1, [mark(ball(1), blush, [0.95, 0.6, 0.2])])]),
 ]);

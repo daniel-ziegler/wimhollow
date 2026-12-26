@@ -7,9 +7,9 @@ import type { Player } from '../world';
 import { openChest } from './chest';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, isShutIn, lengthOf, PLANTED, spotAlong, trailFrom } from './grove';
-import { drawsFrom, fenceText, GARDENS, isFence, isFinished, nearEnough, pulledBack, raids, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
+import { drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
 
-/** What everyone hears: someone is drawing, or a finished fence let mice through and is about to be pulled back. */
+/** What everyone hears: someone is drawing, or a finished fence doesn't hold and is about to be pulled back. */
 export type PuzzleNews = { garden: string } & ({ drawing: number[]; by: number } | { raid: number[] });
 
 /** What attempts at a garden call their moves: the corners after the start post. */
@@ -183,7 +183,7 @@ export const puzzle: Feature = {
       return;
     }
     hands.delete(garden.id);
-    const finished = isFinished(garden.board, fence), solved = finished && raids(garden.board, fence).length === 0, wrong = finished && !solved;
+    const finished = isFinished(garden.board, fence), solved = finished && holds(garden.board, fence), wrong = finished && !solved;
     if (wrong) adventure.attempts.wrong(player, 'fence', garden.id);
     if (solved) adventure.attempts.over('fence', garden.id, 'solved');
     // What is saved is the fence pulled back already. Everyone hears of the raid first, and sees it pulled back once the mice have eaten.
