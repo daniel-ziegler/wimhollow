@@ -3,6 +3,9 @@ import { defineConfig, type Plugin } from 'vite';
 // Builds the page into dist/. Wrangler, Cloudflare's tool, builds src/server/ by itself.
 const build = process.env.WORKERS_CI_COMMIT_SHA ?? 'local';
 
+/** The game, and the page that records playtests. */
+const PAGES = ['index.html', 'playtest.html'];
+
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
   name: 'one-page', enforce: 'post',
@@ -23,13 +26,13 @@ const onePage: Plugin = {
 const stylesInside: Plugin = {
   name: 'styles-inside', enforce: 'post',
   generateBundle(_, bundle) {
-    const page = bundle['index.html'];
-    if (page?.type !== 'asset') throw new Error('The build made no page');
+    const pages = PAGES.map(name => bundle[name]).filter(page => page?.type === 'asset');
+    if (pages.length < PAGES.length) throw new Error('The build made no page');
     for (const [name, file] of Object.entries(bundle)) {
       if (file.type !== 'asset' || !name.endsWith('.css')) continue;
-      const html = String(page.source), tag = new RegExp(`<link[^>]*${name.replaceAll('.', '\\.')}"[^>]*>`);
-      if (!tag.test(html)) throw new Error(`The page doesn't use ${name}`);
-      page.source = html.replace(tag, () => `<style>${file.source}</style>`);
+      const tag = new RegExp(`<link[^>]*${name.replaceAll('.', '\\.')}"[^>]*>`), users = pages.filter(page => tag.test(String(page.source)));
+      if (!users.length) throw new Error(`No page uses ${name}`);
+      for (const page of users) page.source = String(page.source).replace(tag, () => `<style>${file.source}</style>`);
       delete bundle[name];
     }
   },
@@ -57,7 +60,7 @@ export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
     define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
-    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : 4096, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying },
+    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : 4096, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };
 });
