@@ -34,7 +34,7 @@ export function spotFor(land: Land, people: Iterable<Spot>, kind: ThingKind, x: 
   if (tile === undefined || tile === 'water') return null;
   if (grid && pieceAt(land, grid, place)) return null;
   // A floor may go under people and walls, but not under trees.
-  if (grid === 'floor') return land.standing(Math.floor(x), Math.floor(z)).length ? null : place;
+  if (grid === 'floor') return land.standing(Math.floor(x), Math.floor(z)).length || land.steep(place.x, place.z) ? null : place;
   const solid = typeof radius === 'number' ? radius : radius(state), thing: Thing = { id: 0, kind, x: place.x, z: place.z, state: { turn: place.turn ?? 0 } };
   if (grid === 'edge') {
     // It may meet other walls, so only the rest counts, all along it.
