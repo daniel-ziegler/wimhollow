@@ -23,7 +23,7 @@ const db: Database = {
 };
 const open = (): Room => {
   const wild = new WildSave(db, LAND), save = new Save(db);
-  return new Room(map, save, () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5, attempts: openAttempts(db), startOver: () => { startOver(db, now); const old = room; room = open(); old.end(); } });
+  return new Room(map, save, () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5, attempts: openAttempts(db), startOver: () => { startOver(db, now); const old = room; room = open(); old.end('Started over'); } });
 };
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; full = false; room = open(); });
 

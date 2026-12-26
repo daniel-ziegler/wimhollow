@@ -4,7 +4,7 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { growHealth, HERO, hurtPlayer } from '../src/rules/features/combat';
 import { actName, endToad, hitToad, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
-import { LANDS, type LandName } from '../src/rules/lands';
+import { LANDS, WORLDS, type LandName } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { planFor } from '../src/rules/features/building-plan';
 import { World, type Player } from '../src/rules/world';
@@ -118,12 +118,14 @@ describe('the Wartlock', () => {
     step(TOAD.calms.waits * 20 - 1); expect(boss().stagger).toBe(30);
     step(41); expect(boss().stagger).toBeCloseTo(30 - 40 * TOAD.stagger / (TOAD.calms.lasts * 20), 0);
     step(TOAD.calms.lasts * 20); expect(boss().stagger).toBe(0);
+    Object.assign(boss(), { act: 'wait', rest: 99 }); // in a cast it is only stunned right after
     for (let i = 0; i < TOAD.stagger / 5; i++) hitToad(adventure, ada, 6, 5);
     expect(bar()).toBe(1);
     step(TOAD.dizzy * 10); expect(boss().act).toBe('dizzy'); expect(bar()).toBeCloseTo(0.5, 1);
   });
   it('dashes at you from afar and sweeps twice', () => {
     const { adventure, ada, until, step, news } = start(8, 0.1);
+    Object.assign(toadOf(adventure)!, { dashAt: 0 });
     until('dash');
     const from = toadOf(adventure)!.z;
     until('double');
@@ -139,11 +141,18 @@ describe('the Wartlock', () => {
     const before = away();
     step(Math.round((lands[1] - lands[0]) * 20)); expect(hurts).toEqual([HERO.health - damage, HERO.health - damage * 2]); expect(away() - before).toBeGreaterThan(1);
   });
-  it('throws no fire at whoever fights it up close', () => {
+  it('jumps back before it throws a fireball at whoever fights it up close', () => {
     for (const roll of [0.05, 0.3, 0.5, 0.7, 0.95]) {
       const { adventure, ada, step, news } = start(2.5, roll);
-      for (let i = 0; i < 600; i++) { const b = toadOf(adventure)!; adventure.moveTo(ada, b.x, b.z + 2.5); growHealth(adventure, ada, 1); step(); }
-      expect([...news('ball'), ...news('drop')]).toHaveLength(0);
+      let was = 0;
+      for (let i = 0; i < 600; i++) {
+        const b = toadOf(adventure)!, balls = news('ball').length;
+        if (balls > was) expect(Math.hypot(ada.x - b.x, ada.z - b.z)).toBeGreaterThan(TOAD.shoots);
+        was = balls;
+        if (b.act !== 'fire') adventure.moveTo(ada, b.x, b.z + 2.5);
+        growHealth(adventure, ada, 1); step();
+      }
+      expect(was).toBeGreaterThan(0);
     }
   });
   it('rains two small fireballs every 0.2 seconds for 4 seconds, and each leaves fire for a second', () => {
@@ -208,9 +217,9 @@ describe('the Wartlock', () => {
     const ben = world.join('Ben', 1, { x: 2, z: 2, facing: 0 });
     step(); expect(boss().crowd).toBe(1);
     world.moveTo(ben, boss().x + 5, boss().z); step();
-    expect(boss()).toMatchObject({ crowd: 2, health: TOAD.health * 1.5, stagger: 60 });
+    expect(boss()).toMatchObject({ crowd: 2, stagger: 60 }); expect(boss().health).toBeCloseTo(TOAD.health * 0.75 * (1 + TOAD.group.more), 0);
     world.leave(ben.id); step(20);
-    expect(boss()).toMatchObject({ crowd: 2, health: TOAD.health * 1.5 });
+    expect(boss().crowd).toBe(2); expect(boss().health).toBeCloseTo(TOAD.health * 0.75 * (1 + TOAD.group.more), 0);
   });
   it('goes away when it was only called for a test and everyone left', () => {
     const { world, adventure, ada, step } = start(1.4), testing = (who: Player) => adventure.receive(who, { t: 'ask', feature: 'testing', ask: { boss: true } });
@@ -230,9 +239,9 @@ describe('the Wartlock', () => {
   });
 });
 
-// On every land that has a place for it, wherever that is.
-const LIVES = (Object.keys(LANDS) as LandName[]).filter(name => LANDS[name]().boss);
-it('has a place on the land with the Hollow', () => { expect(LIVES).toContain('forest-2'); });
+// On every land that is played and has a place for it, wherever that is.
+const LIVES = [...new Set<LandName>(Object.values(WORLDS))].filter(name => LANDS[name]().boss);
+it('has a place where people play', () => { expect(LIVES).toContain(WORLDS.prototype); });
 /** Ada takes a sword to it, and it is out of its shell. */
 function fight(adventure: Adventure, ada: Player, step: (count: number) => void) { adventure.give(ada, { thorn_sword: 1 }); step(TOAD.rise.lasts * 20 + 3); }
 describe.each(LIVES)('the Wartlock at home on %s', name => {

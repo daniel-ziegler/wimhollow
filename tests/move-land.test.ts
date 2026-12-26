@@ -214,7 +214,7 @@ describe('moving a saved world to the land with the Hollow', () => {
     const was = new Land(before), [built, under] = rocks.filter(s => was.isFree(s.x, s.z)) as [typeof rocks[0], typeof rocks[0]];
     save.putPlayer('ada', { name: 'Ada', look: 2, x: under.x, z: under.z, facing: 0 }, now);
     adventure.thing({ id: 7001, kind: 'floor', x: Math.floor(built.x) + 0.5, z: Math.floor(built.z) + 0.5, state: {} });
-    adventure.thing({ id: 7002, kind: 'loot', x: under.x, z: under.z, state: { items: { branch: 3 } } });
+    adventure.thing({ id: 7002, kind: 'loot', x: under.x, z: under.z, state: { item: 'branch', count: 3 } });
     const then = everything(), after = start('forest-9'), is = everything(), loot = after.adventure.load().things.find(t => t.id === 7002)!;
     expect(after.wild.land).toBe('forest-9');
     for (const table of ['players', 'objects', 'adventure_bags', 'adventure_recipes', 'adventure_notes']) expect(is[table]).toEqual(then[table]);
@@ -235,7 +235,7 @@ describe('moving a saved world to the land with the Hollow', () => {
     expect(tileAt(map, pool.x, pool.z)).toBe('water');
     save.putPlayer('ada', { name: 'Ada', look: 2, ...pool, facing: 0 }, now);
     adventure.thing({ id: 7001, kind: 'floor', x: Math.floor(tree.x) + 0.5, z: Math.floor(tree.z) + 0.5, state: {} });
-    adventure.thing({ id: 7002, kind: 'loot', ...pool, state: { items: { branch: 3 } } });
+    adventure.thing({ id: 7002, kind: 'loot', ...pool, state: { item: 'branch', count: 3 } });
     adventure.bag('ada', 'branch', 7);
     wild.fell(green.id); wild.fell(purple.id);
     const grows = (t: Thing) => t.kind === 'pickup' && (t.state.item === 'glowcap' || t.state.item === 'rose_truffle'), was = new AdventureSave(db).load().things, then = everything(), after = start('forest-13'), is = everything();
