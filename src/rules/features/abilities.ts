@@ -1,5 +1,5 @@
 // What the off-hand and the pendant do when their button is pressed, in worlds with gear. Each piece adds its own line to ABILITIES.
-// This file checks the press, keeps the waits, and tells the browser, whose buttons fill up again (ui/features/abilities.ts).
+// This file checks the press, keeps the waits, and tells the browser, whose slots show them (ui/features/abilities.ts).
 import type { Adventure, Note } from '../adventure';
 import { itemInfo, type ItemId } from '../items';
 import type { Player } from '../world';

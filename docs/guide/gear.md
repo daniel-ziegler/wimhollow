@@ -4,11 +4,11 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 
 **The switch:** `gear: true` in `ADVENTURES` (`rules/lands.ts`). Rules ask `adventure.gear`, screens and drawing `game.gear`, and a `Feature` with `gear: true` only runs there. **No other world may change.** Its items and recipes are in `rules/gear-items.ts`, and `itemsOf(gear)` and `recipesOf(gear)` leave them out elsewhere.
 
-**Four buttons:** main hand (left click or period), off-hand (right click or comma), boots (Space), pendant (Shift or F). An empty slot shows no button. Waits only, no energy.
+**Four buttons:** main hand (left click or period), off-hand (right click or comma), boots (Space), pendant (Shift or F). Waits only, no energy. The slots left of the bar show each ability and how long it waits (`client/ui/slot-waits.ts`, told by `ui/features/abilities.ts`): a shade that uncovers the picture, the seconds, and a short glow when it is ready. An empty main hand shows the fist. The round buttons on the right are only there for whoever plays with their fingers, and never show a wait.
 
 | To add | Do this |
 | --- | --- |
-| What an off-hand piece or a pendant does | Put `{ wait, use }` into `ABILITIES` in `features/abilities.ts`. The press, the wait and the button that fills up are done. Import only types from there in a file that it imports. The Fire Pendant keeps its own way in `fireball.ts` |
+| What an off-hand piece or a pendant does | Put `{ wait, use }` into `ABILITIES` in `features/abilities.ts`. The press, the wait and what the slot shows are done. Import only types from there in a file that it imports. The Fire Pendant keeps its own way in `fireball.ts` |
 | Something on top of a weapon's blow, such as an element or grudge | Add a function to `STRUCK` in `features/combat.ts`. It is called after each blow that landed, only here. `SWUNG` is called once for each swing after that, also for one that hit nobody |
 | What fire, lightning or life does | `features/elements.ts`: the numbers are at the top, `BLOWS` has what each adds to a blow, and `cast` what the pendants throw. `harm`, `stun`, `heal` and `enemiesNear` in `combat.ts` do the rest |
 | How an element looks | Only `client/pack/look.ts`. Its settings are final and shared with the effects playground, so ask before you change them. `client/pack/fx.ts` has the effects, `pack/sting.ts` how enemies react, and `view/features/elements.ts` draws what the server tells |

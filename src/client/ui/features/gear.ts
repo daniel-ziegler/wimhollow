@@ -3,6 +3,7 @@
 import type { GearNews } from '../../../rules/features/gear';
 import { itemInfo, ITEMS, slotsOf, WEAR, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import { SLOT_ICONS } from '../kinds';
+import { slotSigns } from '../slot-waits';
 import { picture } from '../pictures';
 import './gear.css';
 import type { StartScreen } from './screen';
@@ -10,14 +11,16 @@ import type { StartScreen } from './screen';
 const line = (paths: string) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 /** What an empty slot is for. */
 const ICONS = Object.fromEntries(Object.entries(SLOT_ICONS).map(([slot, paths]) => [slot, line(paths)])) as Record<WearSlot, string>;
+const FIST = line('<path d="M10 24v-7a3.6 3.6 0 0 1 7-1.5a3.6 3.6 0 0 1 7-1a3.6 3.6 0 0 1 7 1a3.6 3.6 0 0 1 7 2.5v12c0 7-5 11-11 11h-6c-7 0-11-5-11-11v-3a4 4 0 0 1 4-4h9.5a3.8 3.8 0 0 1 0 7.6H18"/><path d="M17 16v6.5M24 15v7.5M31 16v8"/>');
 /** Which slot an item is worn in, if any. */
 export const slotFor = (item: ItemId): WearSlot | undefined => itemInfo(item).wear;
 
-/** picked: an item that waits for a slot. Its own one lights up. press: what a press on a full slot does, for screen readers. */
-export function gearSlots(worn: Worn, picked: ItemId | null, press = 'Press to take it off', withGear = false): string {
+/** picked: an item that waits for a slot. Its own one lights up. press: what a press on a full slot does, for screen readers.
+ * abilities: with what each slot's ability is up to, for the slots beside the bar. Without a weapon that is your fist. */
+export function gearSlots(worn: Worn, picked: ItemId | null, press = 'Press to take it off', withGear = false, abilities = false): string {
   return `<div class="gear" role="group" aria-label="What you wear">${slotsOf(withGear).map(slot => {
-    const item = worn[slot], lit = picked !== null && slotFor(picked) === slot;
-    return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item ? '' : 'bare'}" data-at="wear-${slot}" data-wear="${slot}" ${item ? `data-tip="${item}"` : ''} aria-label="${WEAR[slot]}: ${item ? `${ITEMS[item].name}. ${press}` : 'empty'}">${item ? picture(item, false, true) : ICONS[slot]}</button><span>${WEAR[slot]}</span></div>`;
+    const item = worn[slot], lit = picked !== null && slotFor(picked) === slot, fist = abilities && slot === 'weapon' && !item;
+    return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item || fist ? '' : 'bare'}" data-at="wear-${slot}" data-wear="${slot}" ${item || fist ? `data-tip="${item ?? 'fists'}"` : ''} aria-label="${WEAR[slot]}: ${item ? `${ITEMS[item].name}. ${press}` : fist ? `Fists. ${press}` : 'empty'}">${item ? picture(item, false, true) : fist ? FIST : ICONS[slot]}${abilities ? slotSigns(slot, !item && !fist) : ''}</button><span>${WEAR[slot]}</span></div>`;
   }).join('')}</div>`;
 }
 

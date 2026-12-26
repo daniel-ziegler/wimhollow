@@ -33,6 +33,8 @@ export const dash: StartScreen = app => {
       if (button.hidden === (boots !== null)) button.hidden = boots === null;
       if (!boots) return;
       mine.frame(elapsedMs);
+      // With gear, the slot shows it, see abilities.ts.
+      if (app.game.gear) return;
       const is = mine.charge >= 1;
       if (!is || !ready) button.style.setProperty('--full', String(Math.min(1, mine.charge)));
       if (is === ready) return;
