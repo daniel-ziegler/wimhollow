@@ -22,7 +22,7 @@ export type Look = Record<Stuff, Paint> & { moves: Moves };
 const same = { size: 1, thick: 1, coreSize: 1, light: 0.8, flat: 0.8, opacity: 1, rough: 1, grain: 1, speed: 1, flicker: 1, rise: 1, swirl: 1, amount: 1, embers: 0.5, slivers: 6, left: 1, tall: 1, last: 1, pool: 1 };
 type Colors = readonly [deep: string, middle: string, bright: string, core: string, glow: string, numbers: string, ground: string, rim: string];
 export interface Variation { name: string; says: string; paint: Paint }
-const FIRE: Colors = ['#e74827', '#ff8722', '#ffc846', '#fff7c3', '#ff6614', '#ffa53c', '#7d4a2a', '#f0634a'], VIOLET: Colors = ['#8d84f4', '#aab0ff', '#d3ddff', '#ffffff', '#5f55ff', '#c2c4ff', '#2b2560', '#7f7bff'];
+const FIRE: Colors = ['#e74827', '#ff8722', '#ffc846', '#fff7c3', '#ff6614', '#ffa53c', '#7d4a2a', '#f0634a'], VIOLET: Colors = ['#aa84f4', '#baaaff', '#d4d3ff', '#ffffff', '#8b55ff', '#d0c2ff', '#3a2560', '#a17bff'];
 const ICE: Colors = ['#3f7cd0', '#7fbef0', '#c8eafb', '#ffffff', '#6fbdff', '#b5e2ff', '#b9e0f6', '#ffffff'];
 const DARK: Colors = ['#c14fe0', '#6a2a9c', '#2f1450', '#0c0618', '#7a2fc0', '#dc9cff', '#120a22', '#a63fd0'], LIGHT: Colors = ['#f2a531', '#ffd257', '#fff0a6', '#ffffff', '#ffd980', '#ffe694', '#ffe08a', '#fffbe0'];
 /** The last two are the colors of a grudge. */
@@ -36,7 +36,7 @@ export const VARIATIONS: Record<Stuff, Variation[]> = {
     ['Wildfire', 'The game’s own flames.', 0, FIRE, { size: 0.8, thick: 2.5, coreSize: 0.6, light: 1, flat: 0.9, opacity: 0.9, flicker: 0.15 }],
   ]),
   lightning: make([
-    ['One bolt', 'A single clean bolt at a time.', 1, VIOLET, { light: 0.6, slivers: 4, embers: 0.2 }],
+    ['One bolt', 'A single clean bolt at a time.', 1, VIOLET, { size: 0.85, thick: 0.9, light: 0.9, rough: 0.65, grain: 1.5, speed: 1.75, flicker: 0.6, rise: 0.85, swirl: 0.8, amount: 0.7, tall: 1.25, last: 1.35, pool: 0.65, slivers: 4, embers: 0.2 }],
   ]),
   frost: make([
     ['Hard frost', 'Solid ice that grows out of the ground, in cold white powder.', 23, ICE, { size: 0.7, thick: 1.65, coreSize: 0.85, light: 0.45, opacity: 0.7, rough: 0.6, grain: 1.3, speed: 1.6, rise: 1.4, swirl: 0.75, amount: 1.65, left: 1.1, tall: 0.7, last: 0.85, pool: 1.2, slivers: 5, embers: 0 }],
