@@ -299,3 +299,32 @@ export function makeGhost(tint, t, bend = 0, lean = 0) {
 export const wisplets = { melt: 600, soft: .007, line: 0, strands(from, now) { const out = [], many = 20, each = SLOW / many, life = 2.6; for (let n = Math.floor(now / each); n * each > now - life; n--) { const i = ((n % many) + many) % many, age = now - n * each, k = age / life, o1 = own(i, 1), o2 = own(i, 2), o3 = own(i, 3), spot = i % 5, side = spot % 2 ? 1 : -1, wing = spot < 4;
   const [x0, y0, dx, dy] = wing ? [side * (.2 + .22 * o1), .07 + .04 * o3, side * (.05 + .09 * o2), .27 + .08 * o3] : [(o1 - .5) * .22, .36 + .12 * o3, (o2 - .5) * .2, .3 + .08 * o1], f = k ** .85, long = (.08 + .08 * o2) * smooth(0, .4, k) * (1 + .4 * k), big = (.0045 + .005 * o3) * smooth(0, .18, k) * (1 - k) ** .5, turn = i % 3 ? 1 : -1;
   out.push(Array.from({ length: 7 }, (_, j) => { const q = j / 6, a = age * 1.9 + i * 1.7 - q * 3.4; return [from(n * each), x0 + dx * f + sin(a) * .03 * (.3 + k) * (.4 + q) + turn * long * .35 * q * q, y0 + dy * f + long * q, big * sin(PI * (.04 + .92 * q)) ** .8, .62 * (1 - smooth(.3, 1, k))]; })); } return out; } };
+
+// ---- Sixth round: no thin lines. Pieces of the back (and a few of the wings) pinch off, float away, keep changing shape and melt into the air ----
+const PIECES = 14, LOOSE = /* glsl */`uniform vec4 uPos[${PIECES}], uForm[${PIECES}]; uniform float uPieces;
+  // where: x, y, turn, clear. form: half its length, how thick, how bent, its own number
+  float loose(float d, inout float gone, inout float far) { for (int i = 0; i < int(uPieces); i++) { vec4 P = uPos[i], F = uForm[i]; vec2 q = vAt - P.xy; if (dot(q, q) > .09) continue; float s = sin(P.z), c = cos(P.z); q = mat2(c, s, -s, c)*q;
+      float k = clamp(q.y/max(F.x + F.y, .02), -1.3, 1.3); q.x -= F.z*(k*k - .35) + .45*F.y*sin(k*2.4 + F.w*2. + uT*6.2832*3.); float n = climb((vAt - P.xy)*vec2(11., 7.) + F.w*3.7, 6., F.w + 60.);
+      float e = length(vec2(q.x, q.y - clamp(q.y, -F.x, F.x))) - F.y*(1. - .75*smoothstep(-.3, 1.05, k))*(1. - .3*smoothstep(.2, 1.1, -k)) - .026*n*smoothstep(0., .03, F.y);
+      float r = .03, m = clamp(.5 + .5*(d - e)/r, 0., 1.); gone = mix(gone, max(P.w, gone*smoothstep(.004, -.004, d)), m); d = mix(d, e, m) - r*m*(1. - m)*smoothstep(.35, .8, P.w); far = mix(far, max(far, .72), m); } return d; }`;
+const withLoose = s => s.replace('void show(', LOOSE + '\n  void show(').replace(/show\(d, (.+?), climb\((.+), 1\. - smoothstep\((.+?)\)\); }$/, (_, far, fold, fade) => `float gone = 1. - smoothstep(${fade}), away = ${far}; d = loose(d, gone, away); show(d, away, climb(${fold}, gone); }`);
+const BODY6 = withLoose(BODY.replace('.006 - (h - 1.)*.09', '.004 - (h - 1.)*.16'));
+// the two thin ends of the wing become one soft fork
+const WINGS6 = withLoose(WINGS.replace('q < 2.; q += 1.', 'q < 1.; q += 1.').replace('.021*pow(1. - k, .8)', '.042*pow(1. - k, .6)').replace('(q < 1. ? .5 : .42)', '.42').replace('+ .002 : .002 - (k - 1.)*.05', ': -(k - 1.)*.2').replace('.004 - (u - 1.)*.06', '.002 - (u - 1.)*.12'));
+/** The pieces that are loose now. from(t): how far from where it is now Wim was at t, on the screen. */
+function pieces(now, many, life, from, wing) {
+  const out = [], each = SLOW / many; for (let n = Math.floor(now / each); n * each > now - life && out.length < PIECES; n--) { const i = ((n % many) + many) % many, age = now - n * each, k = age / life, o1 = own(i + wing * 40, 1), o2 = own(i + wing * 40, 2), o3 = own(i + wing * 40, 3), side = wing ? (i % 2 ? 1 : -1) : [-1, 0, 1][i % 3], [bx, by] = from(n * each);
+    // it stretches out of an end, lets go, then rises slower and slower and strolls from side to side
+    const up = 1 - (1 - k) ** 1.7, drift = smooth(.1, .7, k), x = wing ? side * (.36 + .1 * up + .05 * o1) : side * (.1 + .06 * up) + (o1 - .5) * .22 * drift, y = wing ? .06 + (.3 + .14 * o2) * up : (side ? .27 : .4) + (.42 + .16 * o2) * up;
+    const size = smooth(0, .16, k) * (1 - .45 * smooth(.6, 1, k)) * (wing ? .66 : side ? .85 : 1), breath = sin(age * 2.6 + i * 2);
+    out.push([[x + bx * drift + sin(age * 1.5 + i * 2.1) * .055 * drift, y + by * drift + sin(age * 2.1 + i) * .014, (wing ? -side * .5 * (1 - drift) : -side * .15) + sin(age * 1.3 + i * 1.7) * .55 * drift, smooth(0, .1, k) * (1 - smooth(.55, 1, k)) * .95], [(wing ? .05 + .03 * o3 : .07 + .06 * o3) * (1 + .35 * breath) * size + .004, (wing ? .046 + .012 * o1 : .036 + .014 * o1) * (1 - .15 * breath) * size, sin(age * 1.5 + i * 2.7) * (wing ? .03 : .052) * size, i + wing * 40]]); }
+  return out;
+}
+/** from(t): as for pieces. */
+export function makeDrifter(tint, t, bend, lean, from) {
+  const f = makeGhost(tint, t, bend, lean), [wings, body] = f.group.children.filter(o => o.isMesh);
+  for (const [m, look, list] of [[wings, WINGS6, pieces(t, 6, 3, from, 1)], [body, BODY6, pieces(t, 15, 4.2, from, 0)]]) { const fill = k => Array.from({ length: PIECES }, (_, i) => new THREE.Vector4(...(list[i]?.[k] ?? [9, 9, 0, 0]))); m.material.fragmentShader = look; Object.assign(m.material.uniforms, { uPos: { value: fill(0) }, uForm: { value: fill(1) }, uPieces: { value: list.length } }); }
+  return f;
+}
+/** What a place is on the screen, across and up. */
+export const onScreen = v => [v.dot(RIGHT.value), v.dot(UP.value)];
