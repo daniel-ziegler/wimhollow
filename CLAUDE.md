@@ -149,6 +149,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
+| Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons, lantern | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
 | Alpha 1.0, only in the world `gear`: off-hand and pendant buttons, the board, levels and shrines | `abilities.ts`, `build.ts`, `levels.ts`, `shrine-spots.ts` | `levels.ts` | `abilities.ts`, `levels.ts`, `ui/tip.ts` |
 

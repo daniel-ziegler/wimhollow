@@ -62,6 +62,9 @@ export class FightSounds {
     switch (h.t) {
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
+        else if (h.weapon === 'bloom_staff') [523, 659, 784].forEach((f, i) => tone(t + [0.42, 0.92, 1.5][i]!, 0.3, f, f * 1.01, 0.09, 'triangle'));
+        else if (h.weapon === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }
+        else if (h.weapon === 'harvest_sickle' && h.move === 2) hiss(t + 0.18, 0.34, 600 * p, 3000 * p, 0.6, 0.14);
         else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.34, 0.2, 400 * p, 1900 * p, 0.65, 0.12); tone(t + 0.48, 0.24, 130, 38, 0.8); hiss(t + 0.48, 0.16, 900, 200, 0.4, 0.004); }
         else hiss(t + 0.06, 0.18, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.06);
         break;
@@ -72,12 +75,16 @@ export class FightSounds {
       case 'thud': case 'hit':
         // The boss is big, so a blow on it has a deep thump under it.
         if (h.t === 'thud') { tone(t, h.heavy ? 0.34 : 0.2, h.heavy ? 120 : 140, 38, h.heavy ? 1 : 0.7); hiss(t, 0.09, 1300, 260, h.heavy ? 0.7 : 0.45, 0.002); }
-        if (h.weapon === 'thorn_sword') { tone(t, 0.16, 210 * p, 60, 0.9); tone(t, 0.05, 900 * p, 300, 0.25, 'triangle'); hiss(t, 0.07, 4200, 1200, 0.8, 0.002); tone(t + 0.03, 0.14, 640 * p, 380 * p, 0.12, 'square'); break; }
+        if (h.weapon === 'thorn_sword' || h.weapon === 'harvest_sickle') { tone(t, 0.16, 210 * p, 60, 0.9); tone(t, 0.05, 900 * p, 300, 0.25, 'triangle'); hiss(t, 0.07, 4200, 1200, 0.8, 0.002); tone(t + 0.03, 0.14, 640 * p, 380 * p, 0.12, 'square'); break; }
         tone(t, 0.2, 200 * p, 46, 1.5); tone(t, 0.07, 560 * p, 170, 0.6, 'triangle'); hiss(t, 0.09, 2600, 600, 1.2, 0.002); hiss(t, 0.03, 5200, 3000, 0.5, 0.001); break;
       // A deep, soft thump, and a small one for each leg.
       case 'drop': if (h.weight === 1) { tone(t, 0.42, 95, 32, 1.1); hiss(t, 0.22, 520, 120, 0.5, 0.004); } else { tone(t, 0.1, 190 * p, 80, 0.35); hiss(t, 0.05, 800, 300, 0.15, 0.003); } break;
       // Knuckles on a shell: short and dull, with nothing after it.
       case 'clink': tone(t, 0.07, 640 * p, 560, 0.35, 'triangle'); tone(t, 0.05, 1370 * p, 1250, 0.12); hiss(t, 0.03, 1500, 900, 0.25, 0.002); break;
+      // A clean block: a bright, wooden knock that rings on.
+      case 'block': tone(t, 0.12, 300 * p, 150, 0.8); tone(t, 0.3, 1050 * p, 1030 * p, 0.2, 'triangle'); tone(t + 0.02, 0.36, 1575 * p, 1560 * p, 0.12); hiss(t, 0.05, 3000, 1400, 0.5, 0.002); break;
+      case 'taunt': tone(t, 0.24, 190 * p, 330 * p, 0.35, 'triangle'); tone(t + 0.1, 0.28, 250 * p, 420 * p, 0.3, 'triangle'); break;
+      case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
       case 'wind': if (h.kind === 'oompaw') { hiss(t, 1.1, 350, 1500, 0.3, 0.9); tone(t, 1.1, 90, 150, 0.12, 'triangle'); break; }
         tone(t, kindOf(h).wind / 1200, 170 * VOICE[h.kind], 520 * VOICE[h.kind], 0.12, 'sawtooth'); break;

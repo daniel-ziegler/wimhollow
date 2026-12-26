@@ -6,6 +6,7 @@ import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
+import { grudgesOf } from './grudges';
 import { kindOf, type ImpKind } from './kinds';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { GARDENS, reachOf } from './puzzle-board';
@@ -130,7 +131,7 @@ export class Imps {
   /** mayFight: whether an imp may go after someone. bite: a pounce reached someone. hurt: an attack of a kind's own did. facing: which way someone looks. */
   constructor(
     private readonly adventure: Adventure, private readonly mayFight: (p: Player) => boolean, private readonly bite: (p: Player, imp: Imp) => void,
-    private readonly hurt: (p: Player, damage: number, dir: number, push?: number) => boolean,
+    private readonly hurt: (p: Player, imp: Imp, damage: number, dir: number, push?: number) => boolean,
     private readonly facing: (p: Player) => number,
     /** One enemy was thrown into another by this player. */
     private readonly bowl: (by: Player, imp: Imp, angle: number, hit: { damage: number; push: number }) => void,
@@ -223,6 +224,7 @@ export class Imps {
 
   step() {
     for (const imp of this.all.values()) {
+      if (this.adventure.gear) this.resent(imp);
       if (!this.leash(imp)) this.think(imp);
       this.move(imp, imp.vx * STEP, imp.vz * STEP);
       if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash') this.giveWay(imp);
@@ -231,6 +233,16 @@ export class Imps {
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();
       if (imp.state === 'dead' && now - imp.since > kindOf(imp).dead) this.all.delete(imp.id);
     }
+  }
+
+  /** It goes for whoever it has the biggest grudge against. That ends where its leash does, but a taunt pulls it along, also from its way home. */
+  private resent(imp: Imp) {
+    const grudges = grudgesOf(this.adventure), who = grudges.against(imp.id), taunted = grudges.tauntOn(imp.id) !== undefined;
+    if (!who || !this.canFight(who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
+    imp.target = who.id;
+    if (!taunted) return;
+    imp.provoked = this.adventure.now; imp.returning = false;
+    if (imp.state === 'idle') this.set(imp, 'chase');
   }
 
   /** Whether a spot is out of the Hollow for one that never leaves it. */
@@ -302,7 +314,7 @@ export class Imps {
       const { adventure } = this, seen = this.target(imp), who = seen && far(imp, seen) <= own.lose ? seen : null;
       if (own.think(imp, {
         adventure, t, who, goal, go, slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
-        may: p => this.canFight(p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, hurt: (p, damage, push) => this.hurt(p, damage, to(p), push),
+        may: p => this.canFight(p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, hurt: (p, damage, push) => this.hurt(p, imp, damage, to(p), push),
         kin: this.kin(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
         others: [...this.all.values()].filter(o => o !== imp), wide: other => kindOf(other).target,
         bowl: (other, damage, push, angle) => { const by = imp.target === null ? undefined : adventure.players.get(imp.target); if (by) this.bowl(by, other, angle, { damage, push }); },

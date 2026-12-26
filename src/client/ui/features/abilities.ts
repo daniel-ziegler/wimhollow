@@ -19,7 +19,10 @@ export const abilities: StartScreen = app => {
   hud.classList.add('with-abilities');
 
   const press = (slot: PressSlot, to: { x: number; z: number } | null) => {
-    const { position: me } = game, foe = to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
+    const item = game.worn[slot];
+    if (item === 'acorn_shield') { if (fight.isDown) return; fight.pressShield(performance.now()); }
+    // A light goes where the mouse points, and not to an enemy near it.
+    const { position: me } = game, foe = item === 'glow_lantern' ? null : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const dir = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
     app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }) });
   };
@@ -57,6 +60,9 @@ export const abilities: StartScreen = app => {
     },
     second(x, z) { if (!has('offhand')) return false; press('offhand', { x, z }); return true; },
     frame(now) {
+      const shield = game.worn.offhand === 'acorn_shield', { button } = slots.offhand;
+      button.classList.toggle('up', shield && fight.isUp(game.you));
+      button.classList.toggle('taunts', shield && now >= fight.tauntAt);
       for (const s of Object.values(slots)) {
         const waits = now < s.until;
         if (waits) s.button.style.setProperty('--full', String((now - s.from) / (s.until - s.from)));
