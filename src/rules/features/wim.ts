@@ -52,11 +52,13 @@ const HOW: { readonly [I in ItemId]?: string } = {
   glow_gem: 'Plant gem seeds and pick what grows', thistle_tuft: 'Fight enemies until one drops it', glowcap: 'Pick one in the Mushroom Hollow',
   reed: 'Pick it along the water in the forest', amber: 'Look at the foot of oaks', moon_moss: 'Pick it in the Mushroom Hollow',
 };
+/** Where that is different or can be said better in worlds with gear. */
+const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { glowcap: 'Look around the first fence puzzle', thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
 
 const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, needs });
 /** To gather for a recipe, or to make it once you have everything. */
 function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
-  const how = (item: ItemId) => (adventure.gear && item === 'glowcap' ? 'Look around the first fence puzzle' : HOW[item] ?? '');
+  const how = (item: ItemId) => (adventure.gear ? HOW_WITH_GEAR[item] : undefined) ?? HOW[item] ?? '';
   const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes);
   if (byHand(adventure.gear, recipe) && holds(bag, needs)) return says(`You have all you need! Open your bag and craft the ${name} under Recipes.`);
   if (holds(bag, needs)) return says(`You have all you need! Go to a workbench and craft the ${name}.`);
@@ -66,11 +68,6 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
 /** The same where puzzles teach what the chest does elsewhere, and the cairns give each person what wakes the Wartlock. */
 function nextWithGear(adventure: Adventure, player: Player): WimSays {
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
-  if (hasWon(adventure, player)) {
-    if (bag.storm_pearl || bag.lightning_pendant) return says('You beat them all! Try the puzzles you haven’t solved. Each one teaches a new recipe.');
-    if (bag.sky_bell) return says('Your Sky Bell wakes the Bellwether. It sleeps on the mountain, where your map shows it.');
-    return says('You beat the Wartlock! Follow the new dirt path to the mountain, and solve the fence puzzle there for a Sky Bell.');
-  }
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches a recipe.');
   if (!armed) return make(adventure, player, 'thorn_sword');
@@ -78,6 +75,12 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (bag.needle && !hasSewn(adventure, player)) {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open your bag, go to Board, and put a patch in a pocket.');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
+  }
+  if (hasWon(adventure, player)) {
+    const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
+    if (bag.storm_pearl || bag.lightning_pendant) return rest ? says('You beat them all! Try the puzzles you haven’t solved. Each one teaches a new recipe.') : says('You beat them all and solved every puzzle! Stay and play as long as you like.');
+    if (bag.sky_bell) return says('Your Sky Bell wakes the Bellwether. It sleeps on the mountain, where your map shows it.');
+    return says('You beat the Wartlock! Follow the new dirt path to the mountain, and solve the fence puzzle there for a Sky Bell.');
   }
   if (!row.every(g => g?.state.solved)) return says('Solve the next fence puzzle, further into the forest. It teaches another recipe.');
   if (!bag.waking_coal) return says('Follow the stone path to the Mushroom Hollow. Solve the first puzzle of stacked stones for a Waking Coal.');

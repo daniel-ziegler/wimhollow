@@ -541,7 +541,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
       const prize = prizeFor(adventure, p);
       adventure.give(p, prize ? { [prize]: 1 } : { glow_gem: TOAD.gems });
       if (prize) adventure.news('gear', { found: prize }, p);
-      adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! It dropped an Ember.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+      adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fire Pendant at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
       finish(adventure, p);
       gainXp(adventure, p, XP.boss, 'fight');
     }

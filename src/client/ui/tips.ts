@@ -9,6 +9,7 @@
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import type { ItemId } from '../../rules/items';
 import { PAIL, WATER } from '../../rules/crops';
+import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
 import { FIRE, LIFE, LIGHTNING } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
@@ -25,6 +26,8 @@ const heart = (health: number): TipText => ({ is: 'Heart · 1 pocket', does: [`+
 const opens = (boss: string, where?: string): TipText => ({ is: 'Opens a boss', does: [`Wakes ${boss}.`, ...(where ? [where] : []), 'You keep it.'] });
 const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${boss}.`] });
 const from = (where: string): TipText => ({ is: 'Material', does: [where] });
+/** What enemies drop, by the names that the raid's list has for them too. */
+const drops = (kind: ImpKind, where = ''): TipText => from(`From ${IMP_KINDS[kind].many}${where}.`);
 
 /** What a charm changes, with one of whatever it counts beside it: "+20%". */
 const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1, bugs: 1, element: true }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
@@ -70,7 +73,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   bluebell: charm(1, 'You: +20% grudge from everything you do. Turned over: −20%.'),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
   // Bosses
-  golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether', 'Your map shows where it is.'),
+  golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock', 'Your map shows where it is.'), sky_bell: opens('the Bellwether', 'Your map shows where it is.'),
   needle: { is: 'Tool', does: ['Sews patches onto your gear. Open Board in your bag.', 'You keep it.'] },
   living_thread: partOf('the Seamantis'), ember: partOf('the Wartlock'), storm_pearl: partOf('the Bellwether'),
   // Tools
@@ -90,9 +93,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
   gem_seed: { is: 'Seed', does: ['Grows in the grass or in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies in the forest.'), glowcap: from('Grows by the first fence puzzle and in the Mushroom Hollow.'),
-  thistle_tuft: from('From imps.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
+  thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
   reed: from('Grows along the water in the forest.'), amber: from('Lies at the foot of oaks in the forest.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),
-  soft_fur: from('From thistle cubs.'), beeswax: from('From hives.'), wobble_stone: from('From totters.'), whirl_feather: from('From whirls.'), bell_petal: from('From Bellstilts.'),
-  cloud_wool: from('From enemies on the mountain.'), horn_chip: from('From enemies on the mountain.'), iron_nugget: from('From enemies on the mountain.'),
+  soft_fur: drops('cub'), beeswax: drops('hive'), wobble_stone: drops('totter'), whirl_feather: drops('whirl'), bell_petal: drops('bellstilt'),
+  cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), iron_nugget: drops('moletain', ' on the mountain'),
 };
