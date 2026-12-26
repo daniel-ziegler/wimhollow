@@ -24,6 +24,7 @@ import { soilCovers, stanceOf } from './trunks';
 import { Unseen } from './unseen';
 import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
+import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
 import { usualSettings, type ForestSettings } from './style';
 
@@ -305,7 +306,8 @@ export class ForestView implements LandView {
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         const bare = bareness(x, z);
         this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornAt(x, z, bare)) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
-        this.dots[at + 3] = Math.min(1, Math.max(0, (this.wild.shore(x, z) + 4) / 8)) * 255;
+        const land = this.wild.shore(x, z), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
+        this.dots[at + 3] = Math.min(1, Math.max(0, (shore + 4) / 8)) * 255;
       }
       // Three.js counts four numbers for each point, also where there is only one.
       for (const map of [this.map, this.lateMap]) map.addUpdateRange(((z0 + j) * wide + x0) * 4, n * 4);

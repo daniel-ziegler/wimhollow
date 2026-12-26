@@ -6,6 +6,7 @@ import type { Player } from '../world';
 import { Dens } from './dens';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
+import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 import { IMP_KIND_IDS, IMP_KINDS, kindOf, type ImpKind } from './kinds';
@@ -115,9 +116,9 @@ class Fight {
   }
   /** The most health someone has of their own. It is saved. */
   private own(player: Player): number { return Number(this.adventure.recall(`combat:health:${this.adventure.key(player)}`) ?? HERO.health); }
-  /** With what their weapon adds. */
+  /** With what their weapon and their outfit add. */
   private most(player: Player): number {
-    return nextHealth(this.own(player), WEAPONS[weaponOf(wornBy(this.adventure, player))].hearts);
+    return nextHealth(this.own(player), WEAPONS[weaponOf(wornBy(this.adventure, player))].hearts + outfitHearts(this.adventure, player));
   }
   /** Sees whether their greatest health has changed. A new heart is full, and one that goes takes only what no longer fits. */
   private measure(player: Player) {

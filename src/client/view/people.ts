@@ -8,7 +8,8 @@ import { closedEyes, explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from '
 import { inkFill, inkFlash, inkGhost, inkGlow, inkLine, marks, PERSON, shadow, SOLID } from './ink';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS } from './palette';
-import { clothes, FORMED } from './wear';
+import { formed } from './outfits/shade';
+import { clothes, isReady } from './wear';
 
 const REST = { up: 0, out: 0 };
 /** Where an arm that holds something is joined on: a little further forward, so that it can reach across the chest. */
@@ -72,7 +73,9 @@ export function onBlade(at: { x: number; z: number }, pose: Pose, along: number,
   return out;
 }
 
-const wearsOf = (person: Person) => (person.wearing ? `${person.wearing} ${person.outfit?.skin ?? ''}` : '');
+/** The outfit that someone is drawn in. Until it is ready they are in their own clothes. */
+const shownIn = ({ wears, picking }: Person) => (wears && !picking && isReady(wears) ? wears : null);
+const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `${id} ${person.outfit?.skin ?? ''}` : ''; };
 
 /** Hooded explorers with a name above. */
 export class PeopleView {
@@ -102,7 +105,7 @@ export class PeopleView {
   private readonly formed: THREE.ShaderMaterial;
   /** `studio`: light of its own, for drawing people on a screen instead of in the world. */
   constructor(private readonly labels: HTMLElement, private readonly studio: Record<string, THREE.IUniform> | null = null) {
-    this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = FORMED(this.formed.fragmentShader);
+    this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = formed(this.formed.fragmentShader);
     if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow]) paint.uniforms = { ...paint.uniforms, ...studio };
   }
 
@@ -154,7 +157,7 @@ export class PeopleView {
   }
 
   private create(person: Person): Figure {
-    const look = person.look % COLORS.cloaks.length, worn = person.wearing ? clothes(person.wearing, person.outfit ?? outfitOf(COLORS.cloaks[look]!)) : null, dress = person.outfit && !worn ? new Dress(person.outfit) : null, shapes = worn?.shapes ?? dress?.shapes ?? this.looks.get(look) ?? explorer(outfitOf(COLORS.cloaks[look]!));
+    const look = person.look % COLORS.cloaks.length, wears = shownIn(person), worn = wears ? clothes(wears, person.outfit ?? outfitOf(COLORS.cloaks[look]!)) : null, dress = person.outfit && !worn ? new Dress(person.outfit) : null, shapes = worn?.shapes ?? dress?.shapes ?? this.looks.get(look) ?? explorer(outfitOf(COLORS.cloaks[look]!));
     if (!dress && !worn) this.looks.set(look, shapes);
     const group = new THREE.Group(), up = new THREE.Group(), parts = {} as Record<Part, THREE.Group>;
     const flash = inkFlash(0xfff8e4), flashes: THREE.Mesh[] = [], lids = new THREE.Mesh(worn?.lids ?? dress?.lids ?? (this.lids ??= closedEyes(outfitOf(COLORS.cloaks[0]))), this.fill);
@@ -178,8 +181,8 @@ export class PeopleView {
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
     this.time += seconds;
-    // Someone who puts on another hood gets a new figure.
-    for (const [id, figure] of this.figures) if (!people.has(id) || figure.wears !== wearsOf(people.get(id)!) || (figure.dress && figure.dress.hood !== people.get(id)!.outfit?.hood)) {
+    // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
+    for (const [id, figure] of this.figures) if (!people.has(id) || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
       figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.cloth.dispose(); figure.dress?.dispose(); this.figures.delete(id);
     }
     for (const person of people.values()) {

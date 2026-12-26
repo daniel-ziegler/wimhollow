@@ -1,14 +1,16 @@
 // Draws people on a screen instead of in the world: always in daylight, from where the game's camera is, on a clear background.
 import * as THREE from 'three';
+import type { OutfitId } from '../../rules/features/outfits';
 import type { Person } from '../game';
-import type { Outfit } from './explorer';
 import { INK_VALUES } from './ink';
 import { PeopleView } from './people';
 import { LIGHT } from './palette';
-import type { WearId } from './wear';
+import { finish } from './wear';
 
 /** null is the player's own clothes. */
-export type Clothes = WearId | null;
+export type Clothes = OutfitId | null;
+/** Whoever is drawn. */
+export type Model = Pick<Person, 'look' | 'outfit'>;
 const FROM = new THREE.Vector3(1, 0.72, 1).normalize(), AHEAD = Math.PI / 4, APART = 20;
 /** How many tiles of height a picture shows, and how far below its middle the feet are, as a share of that. */
 const TALL = 1.92, FEET = 0.31;
@@ -33,19 +35,21 @@ export class Studio {
     this.scene.add(this.view.group);
   }
   /** Call once for each picture of the screen, before `draw`. turns: which way each one looks, in radians from the camera. */
-  pose(outfit: Outfit | undefined, turns: ReadonlyMap<Clothes, number>, seconds: number) {
-    for (const [wearing, turn] of turns) {
-      let id = this.ids.get(wearing);
-      if (!id) this.ids.set(wearing, id = this.ids.size + 1);
+  pose({ look, outfit }: Model, turns: ReadonlyMap<Clothes, number>, seconds: number) {
+    for (const [wears, turn] of turns) {
+      if (wears) finish(wears);
+      let id = this.ids.get(wears);
+      if (!id) this.ids.set(wears, id = this.ids.size + 1);
       let person = this.people.get(id);
-      if (!person) this.people.set(id, person = { id, name: '', look: 0, samples: [], shown: { x: id * APART, z: 0, facing: 0 }, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false });
-      person.wearing = wearing; person.outfit = outfit; person.shown = { x: id * APART, z: 0, facing: AHEAD + turn };
+      if (!person) this.people.set(id, person = { id, name: '', look, wears, samples: [], shown: { x: id * APART, z: 0, facing: 0 }, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false });
+      if (outfit) person.outfit = outfit;
+      person.shown = { x: id * APART, z: 0, facing: AHEAD + turn };
     }
     this.view.update(this.people, 0, seconds, this.camera, 1, 1);
   }
   /** Draws one of those who were posed onto a canvas, as big as the page shows it. */
-  draw(wearing: Clothes, onto: HTMLCanvasElement, w = onto.clientWidth, h = onto.clientHeight, least = TALL) {
-    const id = this.ids.get(wearing), dpr = Math.min(2, devicePixelRatio), W = Math.round(w * dpr), H = Math.round(h * dpr);
+  draw(wears: Clothes, onto: HTMLCanvasElement, w = onto.clientWidth, h = onto.clientHeight, least = TALL) {
+    const id = this.ids.get(wears), dpr = Math.min(2, devicePixelRatio), W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (!id || !W || !H) return;
     const { camera } = this, r = this.renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true });
     const size = r.getSize(new THREE.Vector2());
@@ -61,10 +65,10 @@ export class Studio {
     c.clearRect(0, 0, W, H); c.drawImage(r.domElement, 0, all.y - H, W, H, 0, 0, W, H);
   }
   /** A still of someone in these clothes, for a pocket of the bag. */
-  still(outfit: Outfit | undefined, wearing: Clothes, size = 224): string {
+  still(model: Model, wears: Clothes, size = 224): string {
     const canvas = document.createElement('canvas');
-    this.pose(outfit, new Map([[wearing, 0.2]]), 0.02);
-    this.draw(wearing, canvas, size / Math.min(2, devicePixelRatio), size / Math.min(2, devicePixelRatio), 1.74);
+    this.pose(model, new Map([[wears, 0.2]]), 0.02);
+    this.draw(wears, canvas, size / Math.min(2, devicePixelRatio), size / Math.min(2, devicePixelRatio), 1.74);
     return canvas.toDataURL();
   }
 }

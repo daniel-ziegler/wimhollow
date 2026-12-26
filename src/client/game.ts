@@ -3,16 +3,18 @@ import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
 import { NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
 import type { GearNews } from '../rules/features/gear';
+import type { LookNews, Picks } from '../rules/features/look';
+import type { OutfitId, OutfitNews } from '../rules/features/outfits';
 import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { Outfit } from './view/explorer';
-import type { WearId } from './view/wear';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
+import { outfitFrom } from './wardrobe';
 
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 /** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
-export interface Person { id: number; name: string; look: number; /** The colors they chose, in place of those that go with `look`. */ outfit?: Outfit; /** An outfit from `view/wear.ts` over it. Only their face still shows. */ wearing?: WearId | null; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; hand: ItemId | null; holds: ItemId | null; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean }
+export interface Person { id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; hand: ItemId | null; holds: ItemId | null; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
@@ -41,6 +43,8 @@ export class Game {
   bag: Readonly<Items> = {};
   /** What you wear, as the rules last said. */
   worn: Worn = NOTHING_WORN;
+  /** The outfits that you have. */
+  outfits: readonly OutfitId[] = [];
   readonly recipes = new Set<RecipeId>();
 
   /** Where your own steps have taken you, ahead of the server. */
@@ -86,6 +90,7 @@ export class Game {
         for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
         this.bag = m.adventure?.bag ?? {};
         this.worn = NOTHING_WORN;
+        this.outfits = [];
         this.recipes.clear();
         for (const recipe of m.adventure?.recipes ?? []) this.recipes.add(recipe);
         this.people.clear();
@@ -124,14 +129,21 @@ export class Game {
       case 'thingGone': this.land.deleteThing(m.id); break;
       case 'bag': this.bag = m.bag; break;
       case 'learned': this.recipes.add(m.recipe); break;
-      case 'news': if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; } break;
+      case 'news': if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; }
+        if (m.feature === 'look') for (const [id, picks] of (m.news as unknown as LookNews).looks) { const person = this.people.get(id); if (person) { person.picks = picks; person.outfit = outfitFrom(picks); } }
+        if (m.feature === 'outfits') {
+          const { wears, has } = m.news as unknown as OutfitNews;
+          for (const [id, outfit] of wears) { const person = this.people.get(id); if (person) person.wears = outfit; }
+          if (has) this.outfits = has;
+        }
+        break;
       case 'refused': case 'say': break;
     }
   }
 
   private meet(p: PlayerInfo, tick: number) {
     const at = { x: p.x, z: p.z, facing: p.facing };
-    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false });
+    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, wears: null, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false });
   }
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }

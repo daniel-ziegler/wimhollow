@@ -47,6 +47,10 @@ function nearest(curve: Spot[], p: Spot) {
 /** The unfinished end: on its way to a corner, or being pulled back toward the one before. */
 export interface Part { to: number; share: number; back: boolean; stuck: boolean }
 const GRAB = 74; // how near you must press, in the board's measure
+/** How far along a furrow the flag counts as at its corner, so that a hand can cut the corner, and from where letting go still takes it there. */
+const ARRIVES = 0.8, LANDS = 0.4;
+/** How far the flag stands above the ground on the start post, in tiles. */
+const ON_POST = 0.3;
 const PULL_MS = 900, HELD_MS = 2500;
 
 /** How long mice wait before they run, take for half a bed, and eat. */
@@ -100,25 +104,39 @@ export class Fencing {
   forget() { this.drag = null; this.part = null; this.raid = null; this.saved = ''; this.solved = false; this.heldUntil = 0; this.fence = [this.board.start]; }
 
   // ---- your hand ----
-  /** Takes hold of the end, of a corner to cut back to, or of the next corner. Returns false if nothing is there. */
-  grab(p: Spot): boolean {
-    if (this.solved || !this.open || this.drag) return false;
+  /** Where the flag stands, and how high. null while there is none, as on a finished fence. */
+  get flag(): { at: Spot; lift: number } | null {
+    const { fence, part, board } = this, tip = fence.at(-1)!;
+    if (!this.open || this.solved || (tip === board.end && !part)) return null;
+    return { at: part ? along(furrow(board, tip, part.to), part.share) : corner(board, tip), lift: fence.length === 1 && !part ? ON_POST : 0 };
+  }
+  /** What a press here would take hold of: the flag where it stands, or a corner of the fence or next to it. `flagOff`: how far the press is from any part of the flag, and `reach`: how far that may be. */
+  under(p: Spot, flagOff: number, reach: number): { flag: true } | { flag: false; corner: number } | null {
+    if (this.solved || !this.open || this.drag) return null;
+    const flag = this.flag, tip = this.fence.at(-1)!, onFlag = flag && (flagOff < reach || far(flag.at, p) < GRAB);
     // While the fence goes back by itself, you can take the flag wherever it is.
+    if (this.part?.back && this.raid && !this.raid.pulled) return onFlag ? { flag: true } : null;
+    const near = [...this.fence, ...nextCorners(this.board, this.fence)].map(c => ({ c, off: far(corner(this.board, c), p) })).filter(o => o.off < GRAB && !(flag && o.c === tip)).sort((a, b) => a.off - b.off)[0];
+    // Between the two it is the flag, so that a near miss doesn't cut the fence.
+    if (onFlag && (!near || near.off > Math.min(flagOff, far(flag.at, p)) * 0.7)) return { flag: true };
+    return near ? { flag: false, corner: near.c } : null;
+  }
+  /** Takes hold of what `under` found, and returns where that stands on the board. The hand's moves are measured from there. */
+  grab(found: NonNullable<ReturnType<Fencing['under']>>): Spot {
+    const { board } = this, was = this.fence.join(), at = found.flag ? this.flag!.at : corner(board, found.corner);
     if (this.part?.back && this.raid && !this.raid.pulled) {
-      if (far(along(furrow(this.board, this.fence.at(-1)!, this.part.to), this.part.share), p) > GRAB) return false;
       this.pullBack();
-      this.drag = { was: this.fence.join(), at: p, moved: false };
-      return true;
+      this.drag = { was: this.fence.join(), at, moved: false };
+      return at;
     }
-    const closest = (corners: number[]) => corners.map(c => ({ c, off: far(corner(this.board, c), p) })).filter(o => o.off < GRAB).sort((a, b) => a.off - b.off)[0];
-    const on = closest(this.fence), next = closest(nextCorners(this.board, this.fence)), was = this.fence.join();
-    if (!on && !next) return false;
     if (!this.raid?.pulled) this.raid = null;
     this.part = null;
-    this.drag = { was, at: p, moved: false };
-    if (next && (!on || next.off < on.off)) this.fence = [...this.fence, next.c];
-    else if (on!.c !== this.fence.at(-1)) this.fence = this.fence.slice(0, this.fence.indexOf(on!.c) + 1);
-    return true;
+    this.drag = { was, at, moved: false };
+    if (!found.flag) {
+      const i = this.fence.indexOf(found.corner);
+      this.fence = i < 0 ? [...this.fence, found.corner] : this.fence.slice(0, i + 1);
+    }
+    return at;
   }
   move(p: Spot) {
     const { drag } = this;
@@ -133,7 +151,7 @@ export class Fencing {
   drop(): boolean {
     const { drag, part } = this;
     if (!drag) return false;
-    if (part && !part.back && !part.stuck && part.share > 0.5) this.fence = [...this.fence, part.to];
+    if (part && !part.back && !part.stuck && part.share > LANDS) this.fence = [...this.fence, part.to];
     this.part = null; this.drag = null;
     return this.fence.join() !== drag.was || isFinished(this.board, this.fence);
   }
@@ -154,7 +172,7 @@ export class Fencing {
         if (share > 0.55) { this.fence = this.fence.slice(0, -1); continue; }
         this.part = { to, share, back: true, stuck: false };
       } else if (!legal.includes(to)) this.part = { to, share: Math.min(share, 0.8), back: false, stuck: true }; // it would touch itself
-      else if (share > 0.9) { this.fence = [...this.fence, to]; continue; }
+      else if (share > ARRIVES) { this.fence = [...this.fence, to]; continue; }
       else this.part = { to, share, back: false, stuck: false };
       return;
     }

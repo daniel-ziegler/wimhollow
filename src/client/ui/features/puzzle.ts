@@ -11,6 +11,17 @@ const lingerMs = (garden: Garden) => (garden.chest ? 650 : 1900);
 /** The garden, with the chest that stands on its right. */
 const viewOf = (g: Garden) => (g.chest ? { ...toLand(g, [555, 500]), wide: g.wide + 1.9, deep: g.deep + 0.9 } : { ...toLand(g, [500, 480]), wide: g.wide + 1.2, deep: g.deep + 1.8 });
 
+/** How near the flag's pole or cloth a press takes it, in points of the screen. Up close a mouse has nothing else to do. A finger may want to walk away, and from farther off a click may be meant for something else. */
+const REACH = { mouse: 56, finger: 44, far: 26 };
+/** The middle of the flag as it is drawn: up its pole, and out along its cloth, in tiles. */
+const POLE = 0.92, CLOTH = { up: 0.7, out: 0.4 };
+type Point = { x: number; y: number };
+const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+function nearestOn(a: Point, b: Point, p: Point): Point {
+  const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return { x: a.x + dx * t, y: a.y + dy * t };
+}
+
 export const puzzle: StartScreen = app => {
   const thingOf = ({ id }: Garden) => [...app.game.land.things.values()].find(t => t.kind === 'garden' && t.state.board === id);
   const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -19,7 +30,35 @@ export const puzzle: StartScreen = app => {
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
   let here: Fencing | null = null, closer: (typeof all)[number] | null = null, finger: number | null = null, sent = '', sentAt = 0;
-  const on = ({ garden }: Fencing, e: PointerEvent): Spot => { const { x, z } = app.ground(e.clientX, e.clientY); return toBoard(garden, x, z); };
+  const boardAt = ({ garden }: Fencing, { x, y }: Point): Spot => { const at = app.ground(x, y); return toBoard(garden, at.x, at.z); };
+  /** The point of the drawn flag that is nearest to a point of the screen. The flag stands up, so most of it shows over ground far behind its foot. */
+  const onFlag = ({ garden, flag }: Fencing, p: Point): Point | null => {
+    if (!flag) return null;
+    const { x, z } = toLand(garden, flag.at), side = toLand(garden, [flag.at[0] + CLOTH.out / garden.wide * 1000, flag.at[1]]), up = flag.lift + CLOTH.up;
+    const pole = nearestOn(app.onScreen({ x, y: 0, z }), app.onScreen({ x, y: flag.lift + POLE, z }), p);
+    const cloth = nearestOn(app.onScreen({ x, y: up, z }), app.onScreen({ x: side.x, y: up, z: side.z }), p);
+    return apart(cloth, p) < apart(pole, p) ? cloth : pole;
+  };
+  /** What a press there would take hold of. */
+  const under = (fencing: Fencing, p: Point, mouse: boolean) => {
+    const flag = onFlag(fencing, p), perPoint = Math.abs(boardAt(fencing, { x: p.x + 1, y: p.y })[0] - boardAt(fencing, p)[0]);
+    return fencing.under(boardAt(fencing, p), flag ? apart(flag, p) * perPoint : Infinity, (!closer ? REACH.far : mouse ? REACH.mouse : REACH.finger) * perPoint);
+  };
+  /** From the hand to the foot of what it holds, on the board. `firm` stays, so the flag hangs from where you took it. `loose` is how far you missed it by, and goes away as the hand moves. */
+  let hold: { firm: Spot; loose: Spot; from: Spot } | null = null;
+  const held = (fencing: Fencing, e: PointerEvent): Spot => {
+    const p = boardAt(fencing, { x: e.clientX, y: e.clientY });
+    if (!hold) return p;
+    const { firm, loose, from } = hold, missed = Math.hypot(...loose), left = missed ? Math.max(0, 1 - Math.hypot(p[0] - from[0], p[1] - from[1]) / (missed * 2.5)) : 0;
+    hold.loose = [loose[0] * left, loose[1] * left]; hold.from = p;
+    return [p[0] + firm[0] + hold.loose[0], p[1] + firm[1] + hold.loose[1]];
+  };
+  /** Where the mouse is, for its cursor. */
+  let mouse: Point | null = null, cursor = '';
+  const point = () => {
+    const now = finger !== null ? 'grabbing' : mouse && here && under(here, mouse, true) ? 'grab' : '';
+    if (now !== cursor) canvas.style.cursor = cursor = now;
+  };
   /** Every corner the hand adds or takes back, also those between two messages: when, and which corner, or below 0 how many are left. For the attempts, see `track` in the rules. */
   let trail: { at: number; to: number }[] = [], from: number[] = [], known: number[] = [];
   const begin = (fence: readonly number[]) => { trail = []; from = [...fence]; known = from; };
@@ -48,19 +87,22 @@ export const puzzle: StartScreen = app => {
   window.addEventListener('pointerdown', e => {
     if (finger !== null) { e.stopImmediatePropagation(); return; }
     if (e.target !== canvas || !here) return;
-    const at = on(here, e), before = [...here.fence], grabbed = e.button === 0 && here.grab(at);
+    const hand = { x: e.clientX, y: e.clientY }, at = boardAt(here, hand), before = [...here.fence], found = e.button === 0 ? under(here, hand, e.pointerType === 'mouse') : null, grabbed = found !== null;
     if (!grabbed && !closer) return;
     if (!grabbed && e.pointerType !== 'mouse' && !inside(here, at)) return;
     e.stopImmediatePropagation(); e.preventDefault();
     if (!grabbed) return;
+    const touched = found.flag ? boardAt(here, onFlag(here, hand)!) : null, foot = here.grab(found), by = touched ?? foot;
+    hold = { firm: [foot[0] - by[0], foot[1] - by[1]], loose: [by[0] - at[0], by[1] - at[1]], from: at };
     begin(before); note(here.fence);
     finger = e.pointerId; canvas.setPointerCapture(finger);
+    point();
   }, true);
   window.addEventListener('pointermove', e => {
-    canvas.style.cursor = finger !== null ? 'grabbing' : '';
+    if (e.pointerType === 'mouse') mouse = e.target === canvas ? { x: e.clientX, y: e.clientY } : null;
     if (e.pointerId !== finger) return;
     e.stopImmediatePropagation();
-    if (here) { here.move(on(here, e)); note(here.fence); }
+    if (here) { here.move(held(here, e)); note(here.fence); }
   }, true);
   for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, e => { if (e.pointerId === finger) { e.stopImmediatePropagation(); release(); } }, true);
   window.addEventListener('blur', () => { if (finger !== null) release(); });
@@ -87,6 +129,7 @@ export const puzzle: StartScreen = app => {
     },
     frame(now) {
       const { x, z } = app.game.position;
+      point();
       const within = (reach: (one: (typeof all)[number]) => number) => (app.game.me && all.find(one => thingOf(one.garden) && one.fencing.open && (!one.fencing.solved || now < one.leaveAt)
         && Math.hypot(x - one.garden.x, z - one.garden.z) < reach(one))) || null;
       const near = within(one => nearEnough(one.garden, one === closer));

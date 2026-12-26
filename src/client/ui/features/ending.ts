@@ -1,16 +1,19 @@
-// The ending: a screen that says the playthrough is complete, once the Wartlock has fallen. Going on puts you back where you were.
+// The ending: once the Wartlock has fallen you choose an outfit, if you have none, and then a screen says the playthrough is complete. Going on puts you back where you were.
 import type { EndingNews } from '../../../rules/features/ending';
+import { REWARD } from '../../../rules/features/outfits';
 import { TOAD } from '../../../rules/features/toad';
 import { fightOf } from '../../fight';
+import { isReady } from '../../view/wear';
 import { LEAF, leaf, Leaves, star } from '../leaves';
 import beaten from './ending.webp';
 import './ending.css';
 import { Reward } from './reward';
-import { wardrobe } from '../../wardrobe';
 import { side, type StartScreen } from './screen';
 
 /** Seconds: how long the Wartlock lies there before it comes, how long it can't be closed, so that a last blow doesn't, and how long it takes to go. */
 const BEAT = 1.1, STAYS = 1.5, GOES = 0.45;
+/** Milliseconds: how much longer the outfits may take before they come up anyway, with a pause. */
+const MOST_WAIT = 1500;
 
 /** A ring of leaves around 250, 250, drawn from the outside in. */
 function wreath(): string {
@@ -35,11 +38,9 @@ export const ending: StartScreen = app => {
   all.insertBefore(leaves.behind, all.children[1]!); all.append(leaves.front);
   hud.append(all);
   const button = all.querySelector('button')!;
-  /** The outfits come first, once. */
-  let chosen = false;
-  const reward = new Reward(app, leaves, () => { chosen = true; due = performance.now(); });
-  hud.append(reward.element);
-  all.after(leaves.front);
+  /** What still comes, the outfits first. */
+  let waits = { outfit: false, ending: false };
+  const reward = new Reward(app, hud, () => { if (waits.ending) due = performance.now(); });
 
   /** When it may come up, in the clock of frame. */
   let due: number | null = null, age = 0, bursts = 0, left: number | null = null;
@@ -48,7 +49,7 @@ export const ending: StartScreen = app => {
     leaves.burst(x + width / 2, y + height / 2, { count, speed, from, front, size, unit: width / 440, seconds: 3 });
   };
   /** Whether you are looking at something else that fills the screen, or lie knocked out. */
-  const busy = () => fightOf(app.game).isDown || document.body.classList.contains('at-garden') || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden])') !== null;
+  const busy = () => fightOf(app.game).isDown || document.body.classList.contains('at-garden') || document.body.classList.contains('picking') || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden])') !== null;
   const hide = () => { all.hidden = true; all.classList.remove('going'); hud.classList.remove('at-ending'); leaves.clear(); };
   const show = () => {
     due = null; age = 0; bursts = 0; left = null;
@@ -73,20 +74,6 @@ export const ending: StartScreen = app => {
   }, true);
 
   // On a page made for trying it: a Wartlock that two hits beat, and the screen by itself.
-  const mock = __TRY__.includes('show=reward'), begin = document.createElement('button');
-  let falling = 0;
-  if (mock) {
-    begin.id = 'begin'; begin.type = 'button'; begin.textContent = 'Beat the Wartlock'; hud.append(begin);
-    begin.addEventListener('click', () => {
-      begin.hidden = true; begin.blur(); chosen = false; wardrobe.reset(app);
-      if (!app.game.bag.thorn_sword) app.ask('testing', { give: 'thorn_sword' });
-      falling = window.setInterval(() => app.ask('testing', { boss: 'beat' }), 250);
-    });
-    const again = document.createElement('button');
-    again.type = 'button'; again.textContent = 'Start over';
-    again.addEventListener('click', () => { again.blur(); if (all.hidden && !reward.isOpen && due === null) { wardrobe.reset(app); begin.hidden = false; } });
-    side().append(again);
-  }
   const trying = __TRY__.includes('show=ending'), fight = () => app.ask('testing', { boss: 'weak' });
   if (trying) for (const [text, act] of [['Call a weak Wartlock', fight], ['Show the ending', () => app.ask('testing', { ending: true })]] as const) {
     const b = document.createElement('button');
@@ -100,12 +87,19 @@ export const ending: StartScreen = app => {
       due = null; hide(); reward.hide();
       if (trying) setTimeout(() => { app.ask('testing', { give: 'thorn_sword' }); fight(); app.say(`The Wartlock is almost beaten. ${matchMedia('(pointer: coarse)').matches ? 'Tap to walk, and hold Punch to hit it.' : 'Walk with WASD, and hold the mouse to hit it.'}`); }, 600);
     },
-    news(news) { clearInterval(falling); due = performance.now() + ((news as EndingNews).late ? 300 : (TOAD.falls + BEAT) * 1000); },
-    still: () => reward.still || (!all.hidden && left === null),
+    news(news) {
+      const { late, outfit, ending } = news as EndingNews;
+      waits = { outfit, ending };
+      if (outfit) REWARD.forEach(isReady); // begins with them
+      due = performance.now() + (late ? 300 : (TOAD.falls + BEAT) * 1000);
+    },
+    still: () => reward.isOpen || (!all.hidden && left === null),
     frame(now, elapsed) {
       reward.frame(elapsed / 1000);
-      if (due !== null && all.hidden && now >= due && !reward.isOpen && !busy()) { if (chosen || !mock) show(); else reward.open(); }
-      if (all.hidden) { leaves.frame(Math.min(0.05, elapsed / 1000)); return; }
+      if (due !== null && all.hidden && now >= due && !reward.isOpen && !busy() && !(waits.outfit && now < due + MOST_WAIT && !REWARD.every(isReady))) {
+        if (waits.outfit) { waits.outfit = false; due = null; reward.open(); } else show();
+      }
+      if (all.hidden) return;
       age += Math.min(0.25, elapsed / 1000);
       if (bursts === 0 && age > 0.25) { bursts = 1; burst(70, 1650, 120, 0.05); }
       if (bursts === 1 && age > 0.4) { bursts = 2; burst(26, 900, 200, 0.8, 1); }

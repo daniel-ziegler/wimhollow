@@ -132,12 +132,14 @@ export class View {
   get zoomed() { return this.tall; }
   zoom(factor: number) { this.tall = Math.min(22, Math.max(7, this.tall * factor)); this.aim(); }
 
-  private aim() {
+  /** near: how far from the camera the picture begins. */
+  private aim(near = 1) {
     const half = this.tall / 2, side = half * (this.width / this.height);
     Object.assign(this.camera, { left: -side, right: side, top: half, bottom: -half });
     const { x, y, z } = this.focus;
     this.camera.position.set(x + this.nudge.x, y, z + this.nudge.z).addScaledVector(this.land.lookFrom, DISTANCE);
     this.camera.lookAt(x + this.nudge.x, y, z + this.nudge.z);
+    this.camera.near = near;
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
   }
@@ -201,20 +203,25 @@ export class View {
     }
     if (tour) { this.focus.set(tour.x, 0, tour.z); this.tall = tour.tall; }
     const usual = this.focus.clone();
+    let near = 1, people = game?.people;
     if (this.portrait && me) {
       const { x, y, tile, share } = this.portrait, { right, down } = this.axes;
       this.tall = tall * (this.height / tile / tall) ** share;
       const across = (x - this.width / 2) / this.height * this.tall * share, along = (y - this.height / 2) / this.height * this.tall * share / this.land.lookFrom.y;
       this.focus.set(me.shown.x - right.x * across - down.x * along, 0, me.shown.z - right.z * across - down.z * along);
+      // Treetops and anything else in front of you are cut away: the picture begins where the ground does at its lower edge. Nobody else is in it.
+      const { lookFrom } = this.land;
+      near = 1 + share * (DISTANCE - 1 - (this.tall / 2 / lookFrom.y) * Math.hypot(lookFrom.x, lookFrom.z) - 0.5);
+      if (share > 0.5) people = new Map([[game.you, me]]);
     }
-    this.aim();
+    this.aim(near);
     setLine(this.tall / this.height);
     // Moves in whole tiles, so shadow edges don't shimmer as you walk.
     this.sun.target.position.set(Math.round(this.focus.x), 0, Math.round(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (game) this.things.frame(game.land.things.values());
-    if (game) this.people.update(game.people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
+    if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
     this.movePins();
     const others = [...(game?.people.values() ?? [])].map(p => p.shown);
