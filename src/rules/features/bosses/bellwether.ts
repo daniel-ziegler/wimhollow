@@ -16,8 +16,9 @@ export const RAM = {
   /** Its horns, for whoever is close in front of it. */
   butt: { lands: 0.7, lasts: 1.2, radius: 3.5, arc: 1.1 },
   /** It scrapes a hoof and turns to you until `aims`. Then the lane shows and doesn't move any more, and at `goes` it runs to the end of it. `least` is how long a lane is at least worth it.
-   * Once its lambs are there it turns around and charges again, and in the storm twice, each with the shorter `next`. */
-  charge: { aims: 0.5, goes: 1.25, speed: 15, long: 13, least: 3, wide: 1.35, ends: 0.55, again: 5, next: { aims: 0.3, goes: 0.95, ends: 0.12 } },
+   * Once its lambs are there it turns around and charges again, and in the storm twice, each with the shorter `next`.
+   * Tobias wants it to hurt far more than the rest, because everyone sees it coming. */
+  charge: { damage: 90, aims: 0.5, goes: 1.25, speed: 15, long: 13, least: 3, wide: 1.35, ends: 0.55, again: 5, next: { aims: 0.3, goes: 0.95, ends: 0.12 } },
   /** One ring for each stroke of the bell. Boulders stop it, and a dash goes through it. It strikes once more in each part of the fight. */
   toll: { lands: 1.2, second: 0.95, ends: 0.6, from: 1.6, reach: 9, speed: 6.5, again: 8 },
   /** Lightning runs along the ground from its horns, in lanes `apart` from each other, and then `second` later in the gaps between them. Boulders stop it. */
@@ -206,7 +207,7 @@ export class Bellwether extends Boss {
         if (this.met.has(p.id) || along < was - 0.6 || along > this.run_ + RAM.body || Math.abs(aside) > charge.wide + 0.25) continue;
         // It throws people out of its way, to the side they are on.
         this.met.add(p.id);
-        this.hurt(p, RAM.heavy, ahead(p, way + (aside < 0 ? 1 : -1) * Math.PI / 2, 1), 1.8);
+        this.hurt(p, charge.damage, ahead(p, way + (aside < 0 ? 1 : -1) * Math.PI / 2, 1), 1.8);
       }
       if (this.run_ < long) return;
       this.run_ = long; this.age = steps(goes) + 1;
