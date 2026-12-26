@@ -40,4 +40,4 @@ Read this before you change an enemy, the Wartlock, weapons, health, the dash or
 
 **What a hit looks like** is in `client/view/features/hit-marks.ts`: the weapon says which way things fly and which mark it leaves, and `FLIES` says what flies off each kind of enemy. A new enemy needs a line there. The sorts of small things, and how each falls, are in `bits.ts`. Every enemy leans with the blow by itself (`lean` in `Foe` in `combat.ts`), so its figure needs nothing for that.
 
-**Blows that do nothing** spring back: `Fight.bounce` marks the swing when armor stops it, and `bouncing` in `combat.ts` draws the arm. **The last blow of a fight** makes your own screen slow for a moment (`LAST` in `client/fight.ts`), only when nothing else is after you, and a press ends it at once. The server and the others notice neither.
+**Blows that armor stops** swing on like any other and only throw pale sparks. The arm sprang back for a while, and it looked wrong. **The last blow of a fight** makes your own screen slow for a moment (`LAST` in `client/fight.ts`), only when nothing else is after you, and a press ends it at once. The server and the others notice neither.
