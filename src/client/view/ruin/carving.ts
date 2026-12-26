@@ -44,7 +44,8 @@ export function* carved(lines: readonly { strokes: readonly Stroke[]; up: number
     const ex = bx - ax, ey = by - ay, long = ex * ex + ey * ey || 1, room = Math.max(from, to) + 0.4 * unit;
     dig(Math.min(ax, bx) - room, Math.min(ay, by) - room, Math.max(ax, bx) + room, Math.max(ay, by) + room, (i, j) => {
       const t = Math.max(0, Math.min(1, ((i - ax) * ex + (j - ay) * ey) / long)), half = from + (to - from) * t, d = half - Math.hypot(i - ax - ex * t, j - ay - ey * t);
-      return d < -0.4 * unit ? 0 : d + flaked(i, j) * 0.3 * unit * Math.min(1, half / unit * 2.4);
+      // Flakes add at most this much, so nothing deeper comes of it.
+      return d + 0.32 * unit <= deep[j * wide + i]! ? 0 : d + flaked(i, j) * 0.3 * unit * Math.min(1, half / unit * 2.4);
     });
   };
   for (const { strokes, up } of lines) for (const { points, wide: half, dot, salt, chip } of strokes) {
@@ -64,16 +65,17 @@ export function* carved(lines: readonly { strokes: readonly Stroke[]; up: number
     yield;
   }
   const picture = new Uint8Array(wide * tall * 4), near = Math.max(1, Math.round(unit * 0.12));
+  // Clear points have a color too, or a pale seam would show around the letters.
+  new Uint32Array(picture.buffer).fill(new Uint32Array(new Uint8Array([...PAINTS[HALFWAY]!, 0]).buffer)[0]!);
+  yield;
   const depthAt = (i: number, j: number) => deep[Math.max(0, Math.min(tall - 1, j)) * wide + Math.max(0, Math.min(wide - 1, i))]!;
   for (let j = 0; j < tall; j++) {
     for (let i = 0; i < wide; i++) {
       const d = deep[j * wide + i]!, spot = (j * wide + i) * 4;
-      let paint = HALFWAY;
-      if (d > 0) {
-        const x = depthAt(i + near, j) - depthAt(i - near, j), y = depthAt(i, j + near) - depthAt(i, j - near), steep = Math.hypot(x, y), lit = (x * SUN[0] + y * SUN[1]) / (steep || 1);
-        // Only the edge of the side turned to the sun is pale, so that the letters stay dark enough to read.
-        paint = lit > 0.3 && steep > near * 0.5 ? d < unit * 0.26 ? RIM : LIT : lit > -0.25 ? HALFWAY : SHADE;
-      }
+      if (d <= 0) continue;
+      const x = depthAt(i + near, j) - depthAt(i - near, j), y = depthAt(i, j + near) - depthAt(i, j - near), steep = Math.hypot(x, y), lit = (x * SUN[0] + y * SUN[1]) / (steep || 1);
+      // Only the edge of the side turned to the sun is pale, so that the letters stay dark enough to read.
+      const paint = lit > 0.3 && steep > near * 0.5 ? d < unit * 0.26 ? RIM : LIT : lit > -0.25 ? HALFWAY : SHADE;
       picture.set(PAINTS[paint]!, spot);
       picture[spot + 3] = Math.min(1, d) * 255;
     }
