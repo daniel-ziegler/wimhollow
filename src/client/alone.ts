@@ -70,7 +70,7 @@ export class Alone {
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=shrine')) {
       const first = this.adventure.thingsOf('shrine')[0];
-      if (first && __TRY__.includes('show=shrines')) this.adventure.moveTo(this.you, first.x - 0.86, first.z + 1.34); else if (first) this.adventure.moveTo(this.you, first.x + 0.4, first.z + 1.7);
+      if (first) this.adventure.moveTo(this.you, first.x + 0.4, first.z + 1.7);
     }
     if (this.adventure && __TRY__.includes('show=uses')) layOut(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=planting')) {
