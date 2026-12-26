@@ -48,6 +48,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - **The red line** flashes from an enemy to whoever has nearly caught up, and is solid for the second before it turns. Nothing else shows who is after whom.
 - **Shield** (`GUARD` in `features/shield.ts`, the rest in `guard.ts`): right click raises and lowers it. Raised less than a second before a blow, it stops all of it, after that half. To balance it, change only `GUARD`.
 - **Blows that a shield can stop** go through `hurtPlayer(…, foe)` with the enemy's id. Without the last argument nothing stops them, which is right for poison and fire on the ground.
+- **Life steal:** a Life Pendant attached to a main hand gives back part of the damage of its blows, with a limit for each second (`LIFE.steal` in `features/elements.ts`). A combination should join what both things are for, as here, and not add a second effect beside the first.
 - **Glow** (`features/glow.ts`): 40% more damage for 4 seconds for someone who was healed by a friend's weapon or light. Multiply new kinds of damage by `glowOf(adventure, player)`.
 - **Bosses:** everything in `bosses/boss.ts` already goes for its biggest grudge, obeys taunts, and is shaken by a clean block. A new kind only needs a number of its own in `BOSS_IDS` (`grudges.ts`), and `fight.boss.name` in the browser must be the same word. `pick()`, for several blows in a row, still takes anybody, unless somebody taunts. Any other `Foe` can do the same with a `mind`, as the Wartlock does in `toad.ts`. The Wartlock's health here is in `TOAD.gear`.
 - **Drawing:** `client/view/features/guard.ts` and `healing.ts`. The shield of light and the fireflies are the ones in `client/pack/`. To use fireflies, push a function to `elementsOf(game).life` that draws with the effects it gets.
@@ -67,6 +68,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 
 - What people wear lies on the board itself and never in a pocket. Charms, hearts and connectors lie in pockets, except for the Buckle.
 - Putting a weapon on the board wears it, and wearing one puts it on the board. `gear.ts` still says what is worn.
+- R or the scroll wheel turns a piece, and F turns over one that has `over`: in hand, or what the mouse points at.
 - Nobody changes their board or their gear until 6 seconds after their last blow (`inFight` in `features/patchwork.ts`).
 - `buildOf` gives the same object until something changes, so it is fine to ask at every step.
 

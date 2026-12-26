@@ -15,6 +15,7 @@ const REACH = 0.24, MORE = 0.3;
 const BEND = 0.85; // how far the stems beside a body bend, in radians from their foot to their tip
 /** How plants give way, and how they come back: how stiff, and how soon they stop swinging. */
 const GIVE = { stiff: 260, slows: 31 }, RISE = { stiff: 34, slows: 9.5 };
+const FASTEST = 12; // the hardest that gusts can push them, which bends them about as far as a body does
 const PRESSED = 16, UNPRESSED = 3; // how fast they go down under a body, and get up again
 /** From this speed on, in tiles a second, a body brushes past what is behind it, and no longer pushes it back. */
 const BRUSHES = 1.5;
@@ -39,6 +40,7 @@ export class Tread {
   /** Whether the graphics chip has the whole map. Until then, sending only some rows would leave the rest at 0, which bends every plant there far over. */
   private sent = false;
   private before: readonly Walker[] = [];
+  private focus = { x: 0, z: 0 };
   /** The squares of 8 tiles with plants that aren't at rest, numbered as in `moves`. */
   private readonly moving = new Set<number>();
 
@@ -52,6 +54,7 @@ export class Tread {
   }
 
   frame(focus: { x: number; z: number }, walkers: readonly Walker[], elapsed: number) {
+    this.focus = focus;
     for (const dot of this.dots.values()) dot.toX = dot.toZ = dot.toFlat = dot.clear = 0;
     for (const w of walkers) if (Math.abs(w.x - focus.x) < FAR && Math.abs(w.z - focus.z) < FAR) this.step(w, elapsed);
     this.before = walkers.map(w => ({ ...w }));
@@ -80,6 +83,27 @@ export class Tread {
     this.map.needsUpdate = true;
   }
 
+  /** A gust, such as the wind of a blade, gives the plants around a place a push, and they swing back by themselves.
+   * push: how fast it bends what stands here, from the place and how far that is. Null leaves it alone. */
+  gust(x: number, z: number, reach: number, push: (dx: number, dz: number, away: number) => readonly [number, number] | null) {
+    if (Math.abs(x - this.focus.x) > FAR || Math.abs(z - this.focus.z) > FAR) return;
+    for (let j = Math.floor((z - reach) * DOTS); j <= (z + reach) * DOTS; j++) for (let i = Math.floor((x - reach) * DOTS); i <= (x + reach) * DOTS; i++) {
+      const dx = (i + 0.5) / DOTS - x, dz = (j + 0.5) / DOTS - z, away = Math.hypot(dx, dz), given = away < reach ? push(dx, dz, away) : null;
+      if (!given) continue;
+      const dot = this.dotAt(i, j);
+      dot.speedX += given[0]; dot.speedZ += given[1];
+      // Many people swinging at once can't press them flat.
+      const fast = Math.hypot(dot.speedX, dot.speedZ);
+      if (fast > FASTEST) { dot.speedX *= FASTEST / fast; dot.speedZ *= FASTEST / fast; }
+    }
+  }
+  private dotAt(i: number, j: number): Dot {
+    const at = wrap(j) * SIDE + wrap(i);
+    let dot = this.dots.get(at);
+    if (!dot) this.dots.set(at, dot = { toX: 0, toZ: 0, toFlat: 0, x: 0, z: 0, speedX: 0, speedZ: 0, flat: 0, clear: 0 });
+    return dot;
+  }
+
   /** Whether any plant in this chunk is bent. */
   moves(cx: number, cz: number) { return this.moving.has(square(cx, cz)); }
 
@@ -99,9 +123,7 @@ export class Tread {
     for (let j = Math.floor((z - far) * DOTS); j <= (z + far) * DOTS; j++) for (let i = Math.floor((x - far) * DOTS); i <= (x + far) * DOTS; i++) {
       const dx = (i + 0.5) / DOTS - x, dz = (j + 0.5) / DOTS - z, away = Math.hypot(dx, dz);
       if (away >= far) continue;
-      const at = wrap(j) * SIDE + wrap(i);
-      let dot = this.dots.get(at);
-      if (!dot) this.dots.set(at, dot = { toX: 0, toZ: 0, toFlat: 0, x: 0, z: 0, speedX: 0, speedZ: 0, flat: 0, clear: 0 });
+      const dot = this.dotAt(i, j);
       // Straight away from the middle of the body, most at its edge.
       const bend = BEND * smooth((r + reach - away) / reach) / Math.max(away, r * 0.4), back = Math.min(0, dx * way.x + dz * way.z);
       // What it has passed already only stays aside. Nothing bends back against the way it went.

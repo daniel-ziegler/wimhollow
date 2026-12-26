@@ -16,10 +16,12 @@ export interface Numbers {
   near?: readonly number[];
   /** What lightning does to each enemy that it jumps on to. */
   jumps?: readonly number[];
-  /** Health for each hit, pulse or light. */
+  /** Health for each hit, pulse or light, for each person who gets it. */
   heals?: readonly number[];
   /** How much of that comes bit by bit, and only once at a time. */
   grows?: number;
+  /** How much of it is stolen life, which has a limit for each second. */
+  stolen?: number;
   /** What the Balm Leaf adds in its own moments, so it isn't in `heals`. */
   balm?: number;
   /** One combo, and one cooldown, in milliseconds. */
@@ -36,7 +38,13 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 const burns = (damage: number) => tenth(tenth(damage * FIRE.part / FIRE.bites) * FIRE.bites);
 const jumps = (damage: number) => tenth(damage * LIGHTNING.part);
 /** On top of the last hit of a combo. */
-export const LAST: Readonly<Record<Element, number>> = { fire: FIRE.third, lightning: LIGHTNING.bolt, life: LIFE.bloom };
+export const LAST = { fire: FIRE.third, lightning: LIGHTNING.bolt } as const;
+/** What a combo steals from one enemy, hit by hit. At first there is room for a whole second of it, and that fills up again as the combo goes on. */
+function steals(hits: readonly number[], gaps: readonly number[]): number[] {
+  const { part, most } = LIFE.steal;
+  let room: number = most;
+  return hits.map((damage, i) => { const much = Math.min(room, damage * part); room = Math.min(most, room - much + gaps[i]! / 1000 * most); return much; });
+}
 /** Things that happen twice with a Twin Cherry, the second time weaker. */
 const again = (n: number, twice: boolean) => (twice ? [tenth(n), tenth(n * TWICE.part)] : [tenth(n)]);
 /** A main hand and a shield don't act twice with it: they are this much stronger. */
@@ -48,12 +56,12 @@ export function numbersOf(piece: SlotBuild): Numbers {
   const { item, element, stronger, quicker, bigger, twice, mends } = piece, power = powerOf(piece), wait = itemInfo(item).dash?.recharge ?? 0;
   const all = { bigger, ...(mends && { balm: BALM.heals }) }, dash = { wait: wait / quicker, charges: (itemInfo(item).dash?.charges ?? 0) + (twice ? 1 : 0) };
   if (isWeapon(item)) {
-    const staff = item === 'bloom_staff', { moves } = WEAPONS[item], hits = (staff ? STAFF.pulses.map(() => STAFF.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1;
-    const heals = hits.map((_, i) => tenth((staff ? STAFF.pulses[i]!.heals * power : item === 'harvest_sickle' && i === end ? SICKLE.heals * power : 0) + (element === 'life' && i === end ? LIFE.health : 0)));
+    const staff = item === 'bloom_staff', { moves } = WEAPONS[item], hits = (staff ? STAFF.pulses.map(() => STAFF.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1, stolen = element === 'life' && !staff ? steals(hits, moves.map(m => m.time / quicker)) : [];
+    const heals = hits.map((_, i) => tenth((staff ? STAFF.pulses[i]!.heals * power : item === 'harvest_sickle' && i === end ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && element === 'life' && i === end ? LIFE.health : 0)));
     return {
       ...all, time: moves.reduce((sum, m) => sum + m.time, 0) / quicker,
-      deals: hits.map((n, i) => tenth(n + (element === 'fire' ? burns(n) : 0) + (element && i === end ? LAST[element] : 0))),
-      ...(element === 'lightning' && { jumps: hits.map(jumps) }), ...(heals[end] && { heals }), ...(element === 'life' && { grows: LIFE.health }),
+      deals: hits.map((n, i) => tenth(n + (element === 'fire' ? burns(n) : 0) + (element && element !== 'life' && i === end ? LAST[element] : 0))),
+      ...(element === 'lightning' && { jumps: hits.map(jumps) }), ...(heals[end] && { heals }), ...(staff && element === 'life' && { grows: LIFE.health }), ...(stolen.length && { stolen: stolen.reduce((a, b) => a + b, 0) }),
     };
   }
   switch (item) {

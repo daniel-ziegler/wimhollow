@@ -107,7 +107,7 @@ describe('the numbers shown for everything else', () => {
   });
   // Whoever is hurt gets some health back by themselves, so this looks at what weapons and dashes add to that.
   const alone = (() => { const { got } = tried('leather_boots', null, false, m => { m.run(6500); }); return got(); })();
-  for (const [item, pendant] of [['thorn_sword', 'life_pendant'], ['harvest_sickle', null], ['harvest_sickle', 'life_pendant'], ['bloom_staff', null], ['bloom_staff', 'life_pendant'], ['clover_boots', null], ['clover_boots', 'life_pendant'], ['life_pendant', 'life_pendant']] as const)
+  for (const [item, pendant] of [['harvest_sickle', null], ['harvest_sickle', 'life_pendant'], ['bloom_staff', null], ['bloom_staff', 'life_pendant'], ['clover_boots', null], ['clover_boots', 'life_pendant'], ['life_pendant', 'life_pendant']] as const)
     it(`health for a friend from ${item} with ${pendant ?? 'no pendant'}`, () => {
       const { shown, got } = tried(item, pendant, false, (m, ada, foe) => {
         const stay = () => { foe.x = X; foe.z = Z + 1; }, start = m.now();
@@ -119,4 +119,16 @@ describe('the numbers shown for everything else', () => {
       // The boots' own part of `heals` doesn't need a hit, and what grows does.
       expect(got() - alone).toBeCloseTo(total(shown.heals) + (item === 'clover_boots' ? shown.grows ?? 0 : 0), 0);
     });
+  for (const item of ['thorn_sword', 'acorn_maul'] as const) for (const twice of [false, true]) it(`life that ${item} steals${twice ? ' with a Twin Cherry' : ''}`, () => {
+    const mine = (pendant: ItemId | null) => {
+      let had = 0, got = 0;
+      const { shown } = tried(item, pendant, twice, (m, ada, foe) => {
+        drainPlayer(m.adventure, ada, 40); had = healthOf(m.adventure, ada).health;
+        for (const move of WEAPONS[item].moves) { m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: m.now() } } as never); m.run(move.time, () => { foe.x = X; foe.z = Z + 1; ada.x = X; ada.z = Z; }); }
+        m.run(500); got = healthOf(m.adventure, ada).health - had;
+      });
+      return { shown, got };
+    }, { shown, got } = mine('life_pendant');
+    expect(got - mine(null).got).toBeCloseTo(total(shown.heals), 0);
+  });
 });

@@ -272,7 +272,9 @@ ${HIGH_GLSL}${SLOPE}
           // Each clump lets go at its own distance, so the opening has a leafy edge and not a round one. The heart opens widest.
           float edge = uOpen*mix(1.12, .84 + .36*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
           vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
-        float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g));
+        float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g))
+          // Someone struck it: its leaves rustle, each clump by itself.
+          + leaf*instanceMatrix[0].w*(uRight*sin(uTime*31. + at.x*7. + at.y*9.) + uUp*.6*sin(uTime*37. + at.z*8. + at.y*5.));
         vInk = aAt.w > 3.2 ? 2. : step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine*(vInk > 1.5 ? .55 : 1.); else if (aAt.w > 1.5) w = at;
         vTree = hash(floor(instanceMatrix[3].xz*8.)); vDusk = 0.; vUnder = 0.; if (abs(aAt.w - 2.2) < .1 || abs(aAt.w - 3.1) < .05) { vDusk = aColor.g; vUnder = aColor.b; } vWay = vec3(0.); vHigh = aAt.y; vCalm = 0.;
         // Bark, and the line around it, which has the color of the bark beside it and ends where the soil begins.

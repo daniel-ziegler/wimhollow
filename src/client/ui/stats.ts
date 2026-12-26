@@ -43,8 +43,8 @@ function gear(piece: SlotBuild): Stat[] {
     const { reach, arc, ahead, hearts, moves }: Weapon = WEAPONS[item], last = moves.at(-1)!, staff = item === 'bloom_staff', heals = n.heals ?? [], a = (much: number, ms = n.time!) => much / ms * 1000;
     /** A combo's hits, and what they come to in a second, which is what is compared. */
     const combo = (name: string, value: string, much: number, before: number): Stat => ({ name, value: `${value} <small>(${mark(`${Math.round(much)} a second`, much, before)})</small>`, much: Math.round(much) });
-    // What comes bit by bit doesn't add up from one combo to the next.
-    const healed = a(sum(heals) - (n.grows ?? 0)) + (n.grows ? Math.min(a(n.grows), 1000 / LIFE.every) : 0), once = heals.slice(0, -1).every(h => !h);
+    // What comes bit by bit doesn't add up from one combo to the next, and stolen life has its limit.
+    const healed = a(sum(heals) - (n.grows ?? 0) - (n.stolen ?? 0)) + (n.grows ? Math.min(a(n.grows), 1000 / LIFE.every) : 0) + (n.stolen ? Math.min(a(n.stolen), LIFE.steal.most) : 0), once = heals.slice(0, -1).every(h => !h);
     const reaches = staff ? `one friend, ${long(reach)} away` : ahead ? `all in a circle ${long(reach * 2)} wide` : (last.arc ?? arc) >= Math.PI ? `${long(reach)}, then all around` : `${long(reach)} in front of you`;
     return [
       combo(DAMAGE, list(n.deals!, was.deals), a(sum(n.deals!)), a(sum(was.deals!), was.time)), ...jumps,

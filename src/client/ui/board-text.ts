@@ -37,10 +37,10 @@ function factsOf(piece: SlotBuild): Fact[] {
 /** What a pendant does to the piece it is attached to. Its damage and healing are among the piece's numbers already, so this says how much of them is the pendant's. */
 function elementOn(piece: SlotBuild, element: Element): string {
   const { item } = piece, n = numbersOf(piece), friend = `heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}`, whole = 'a whole block also', jump = (much: number | undefined) => `jumps on to ${LIGHTNING.jumps} more enemies for ${much}`;
-  const last = `${item === 'bloom_staff' ? 'the last pulse' : 'the last hit'} does ${LAST[element]} more to the nearest enemy`;
+  const last = element === 'life' ? '' : `${item === 'bloom_staff' ? 'the last pulse' : 'the last hit'} does ${LAST[element]} more to the nearest enemy`, steals = `heals you${item === 'harvest_sickle' ? ' and a friend' : ''} for ${part(LIFE.steal.part)} of all its damage, up to ${LIFE.steal.most} a second`;
   if (item === 'bloom_staff') {
     const around = aroundFriend(piece);
-    if (element === 'life') return `: the last pulse heals ${LIFE.health} more over ${seconds(LIFE.health * LIFE.every)}. On an enemy, it does ${LAST.life} more damage`;
+    if (element === 'life') return `: the last pulse heals ${LIFE.health} more over ${seconds(LIFE.health * LIFE.every)}. On an enemy, it ${steals}`;
     return element === 'fire' ? `: burns an enemy for ${part(FIRE.part)} more damage, and ${last}. On a friend, it burns enemies around them for ${around}` : `: ${last} and stuns. On a friend, lightning from the enemies around them ${jump(around)}`;
   }
   if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
@@ -49,7 +49,7 @@ function elementOn(piece: SlotBuild, element: Element): string {
   if (item === 'clover_boots') return `ends in a burst that does ${n.deals![0]} damage${element === 'fire' ? ', burning included' : element === 'lightning' ? ` and ${jump(n.jumps![0])}` : `. If it hits, it ${friend}`}`;
   if (element === 'fire') return `: burns for ${part(FIRE.part)} more damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and sends fire along the ground`;
   if (element === 'lightning') return `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and stuns`;
-  return `: ${last}, and ${friend}`;
+  return `: steals life. It ${steals}`;
 }
 /** The small move that a Buckle adds, with its numbers. other: the piece that lends it. to: whose move ends with it. */
 function lentText(other: SlotBuild, to: WearSlot): string {
@@ -61,7 +61,7 @@ function lentText(other: SlotBuild, to: WearSlot): string {
 }
 /** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
 function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
-  // Health that a pendant gives bit by bit is always the same much, so nothing raises it.
+  // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
   const { item, element } = piece, { change = {}, room, joins } = added, { deals, heals = [], grows = 0 } = numbersOf(piece), said: string[] = [], both = heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
   if (added.element) return elementOn(piece, ELEMENTS[added.does]!);
   if (joins) return lentText(slots[joins]!, wornIn(item)!);

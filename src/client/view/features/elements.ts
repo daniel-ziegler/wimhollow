@@ -134,6 +134,8 @@ class ElementScene implements Scene {
         }));
         break;
       }
+      // It leaves the enemy as the blow lands, and is with them a moment later. The server sends it at that moment.
+      case 'steal': for (const id of m.to) this.use('life', 700).strand('life', this.chest(m.from), this.person(id, 0.75), { run: 110, stay: m.big ? 230 : 110, go: 170, size: m.big ? 1 : 0.7, bow: 0.14, many: m.big ? 3 : 2 }); break;
       case 'bloom': this.in(wait, () => {
         const { x, z } = this.seen(m.at)(); this.use('life', 900).bloom('life', () => ({ x, y: 0.05, z }), 1.05, 900, true);
         // The friend first, then whoever struck.
