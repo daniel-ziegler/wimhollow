@@ -37,9 +37,20 @@ button:disabled { opacity: .55; cursor: default; }
 #lab .row input { width: 1.4rem; min-height: 1.4rem; accent-color: #f2b63d; }
 @media (max-width: 480px) { #tools:has(button:nth-child(5)) { gap: .1rem; } #tools:has(button:nth-child(5)) button { min-width: 0; padding: .3rem .55rem; font-size: .84rem; } }
 
-#use { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 7.5rem); min-height: 3.6rem; padding: .5rem 1.3rem; border-radius: 1.8rem; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; }
-#use kbd { display: inline-block; min-width: 1.75em; margin: 0 .6rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fff3c0; box-shadow: 0 .16rem 0 #b8743c; font: inherit; line-height: 1.5; text-align: center; }
-@media (pointer: coarse) { #use kbd { display: none; } }
+/* Over something you can use, with a tip that points down at it. `now` is the one that E would use. */
+.over { position: absolute; left: 0; top: 0; min-height: 2.9rem; margin: 0; padding: .3rem 1.2rem; border-radius: 1.5rem; box-shadow: 0 .25rem .8rem rgb(0 0 0 / .35); pointer-events: auto; white-space: nowrap; animation: over-in .14s; }
+.over::after { content: ''; position: absolute; left: 50%; bottom: -.5rem; border: .55rem solid transparent; border-top-color: #f2b63d; border-bottom: 0; transform: translateX(-50%); }
+.over kbd { display: none; min-width: 1.75em; margin: 0 .55rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fff3c0; box-shadow: 0 .16rem 0 #b8743c; font: inherit; line-height: 1.5; text-align: center; }
+.over.now kbd { display: inline-block; }
+body.at-garden .over { display: none; }
+@media (pointer: coarse) { .over.now kbd { display: none; } }
+/* In a fight a click has to reach the enemy behind it. A finger has its own button for that. */
+@media (pointer: fine) { .over.fight { pointer-events: none; } }
+/* A mouse needs less room than a finger, and then it hides less of you. */
+@media (pointer: fine) { .over { min-height: 2.4rem; padding: .15rem 1rem; } }
+/* Something optional, about to go away by itself. */
+.over.fade { opacity: 0; transition: opacity .4s; }
+@keyframes over-in { from { opacity: 0; } }
 #side { position: absolute; top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); left: max(.8rem, env(safe-area-inset-left)); display: grid; justify-items: start; gap: .5rem; pointer-events: none; }
 #side > * { pointer-events: auto; }
 #side button { min-height: 2.75rem; font-size: .88rem; }

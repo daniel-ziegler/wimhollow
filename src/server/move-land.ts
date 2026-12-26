@@ -11,8 +11,8 @@ import type { Database, Save } from './save';
 import type { WildSave } from './wild-save';
 
 /** Which land may follow which. The new one has to keep the numbers of every tree, bush and rock that it shares with the old one. */
-const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4', 'forest-5', 'forest-6'], 'forest-2': ['forest-3', 'forest-4', 'forest-5', 'forest-6'], 'forest-3': ['forest-4', 'forest-5', 'forest-6'], 'forest-4': ['forest-5', 'forest-6'], 'forest-5': ['forest-6'] };
-const AROUND = 1.2; // tiles kept free of trees and bushes around what people built
+const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10'], 'forest-2': ['forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10'], 'forest-3': ['forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10'], 'forest-4': ['forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10'], 'forest-5': ['forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10'], 'forest-6': ['forest-7', 'forest-8', 'forest-9', 'forest-10'], 'forest-7': ['forest-8', 'forest-9', 'forest-10'], 'forest-8': ['forest-9', 'forest-10'], 'forest-9': ['forest-10'] };
+const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built
 
 /** What belongs to the Hollow itself: the cairn puzzle, the chest that needs the key, and glowcaps that grow there. */
 const ofHollow = ({ kind, state }: Thing) => kind === 'cairns' || kind === 'cairn_slab' || (kind === 'chest' && state.recipe === 'thorn_sword');
@@ -36,7 +36,7 @@ function moveHollow({ wild: was }: WorldMap, map: WorldMap, wild: WildSave, adve
 }
 
 /**
- * Nothing that people made is lost. What they built stays where it is, and new trees and bushes in its way are felled.
+ * Nothing that people made is lost. What they built stays where it is, and new trees, bushes and rocks in its way are taken away.
  * Loose things that would end up in water or inside something solid go to the nearest free spot.
  */
 export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave) {
@@ -54,7 +54,7 @@ export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save,
       const old = new Land(before, objects, wild.changes());
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && t.kind !== 'loot' && !ofHollow(t))];
       for (const s of map.scenery)
-        if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < s.radius + AROUND)) wild.fell(s.id);
+        if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush' || s.kind === 'rock') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < s.radius + AROUND)) wild.fell(s.id);
       const land = new Land(map, objects, wild.changes());
       for (const thing of things)
         // What stood close to a tree already stays there. Only what the new land gets in the way of has to go.

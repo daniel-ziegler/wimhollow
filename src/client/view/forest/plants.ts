@@ -9,6 +9,9 @@ export const SIZES: Record<PlantKind, [number, number]> = {
   grass: [0.75, 0.58], fern: [1.55, 1.2], broad: [1.25, 1.05], lupin: [1.05, 1.15], foxglove: [1, 1.3], daisy: [0.8, 0.74], wild: [0.9, 0.8], reed: [0.95, 1.4],
   poppy: [0.8, 0.8], iris: [0.85, 0.95], duskfern: [1.5, 1.1], dusktuft: [1.1, 0.85], spire: [0.95, 1.05], snowbell: [0.8, 0.75], lily: [0.42, 0.42], boulder: [0.6, 0.55], pad: [0.55, 0.55],
 };
+/** How wide the grass or soil around each plant's foot is, in tiles. What isn't here needs none. */
+export const FEET: Partial<Record<PlantKind, number>> = { fern: 0.5, broad: 0.5, lupin: 0.92, foxglove: 0.85, daisy: 0.52, wild: 0.52, reed: 0.62, poppy: 0.42, iris: 0.48, duskfern: 0.5, dusktuft: 0.5, spire: 0.84, snowbell: 0.48 };
+export const FOOT_TALL = 0.4;
 export const MOST_PEOPLE = 6;
 /** The most people lying on the ground that plants make room for. */
 export const MOST_BEDS = 4;
@@ -66,12 +69,15 @@ export function clearing(cx: number, cz: number, tiles: Uint8Array): (x: number,
   };
 }
 
+/** How much of the ground without tall plants is worn down to earth, from 0 to 1. The rest is short grass, so that only some patches show their dirt. */
+export const wornAt = (x: number, z: number, bareness: number) => bareness * Math.min(1, Math.max(0, (noise(x * 0.3, z * 0.3, 43) - 0.56) * 5));
+
 /** A round spot that something solid stands on. */
 export interface Solid { x: number; z: number; r: number }
 /** The spots under each kind of scenery at size 1, as shapes.ts draws them. trunks.ts knows them for oaks. A felled tree leaves a stump, so its spot stays. */
 const UNDER: Record<Scenery['kind'], readonly (readonly [x: number, z: number, r: number])[]> = {
   hollowtree: [[0, 0, 0.8]], mushroom: [[0, 0, 1.05]], odd: [[0, 0, 0.85]], vine: [[0, 0, 0.62]],
-  well: [[0, 0, 0.75]], oak: [], pine: [[0, 0, 0.5]], rock: [[0, 0, 0.66], [0.5, 0.22, 0.35], [-0.32, 0.45, 0.27]],
+  well: [[0, 0, 0.75]], oak: [], pine: [[0, 0, 0.5]], boulder: [[0, 0, 0.55]], rock: [[0, 0, 0.7], [0.5, 0.22, 0.35], [-0.32, 0.45, 0.27]],
   bush: [[0, 0, 0.74], [0.66, 0, 0.5], [-0.6, 0, 0.5], [0, 0.62, 0.5]],
 };
 const HIGH_CAP = 0.9; // mushrooms this wide hold their caps up high, so plants fit under them
@@ -81,20 +87,29 @@ const inHollow = (wild: Wild, x: number, z: number) => (wild.hollow?.(x, z) ?? 0
 const FRONT = { x: 0.67 * 0.65, z: 0.74 * 0.65 }; // this far down the screen, grass can cover what is behind it
 const spotOf = (x: number, z: number, layer: number) => { const salt = 100 + layer * 4; return { dx: chance(x, z, salt), dz: chance(x, z, salt + 1), roll: chance(x, z, salt + 2), size: chance(x, z, salt + 3) }; };
 const rockyAt = (x: number, z: number) => noise(x * 0.35, z * 0.35, 63);
-const isBoulder = (shore: number, rocky: number, roll: number, layer: number) => layer < LEADING && shore < 0.2 && shore > -0.45 && rocky > 0.4 && roll < 0.4;
-/** The small stones at the water's edge, in and just around a chunk. */
-function shoreStones(wild: Wild, cx: number, cz: number): Solid[] {
-  const found: Solid[] = [];
-  for (let z = cz * CHUNK - 1; z <= (cz + 1) * CHUNK; z++) for (let x = cx * CHUNK - 1; x <= (cx + 1) * CHUNK; x++) {
-    const rocky = rockyAt(x, z);
-    if (rocky <= 0.4 || inHollow(wild, x + 0.5, z + 0.5) || Math.abs(wild.shore(x + 0.5, z + 0.5)) > 2) continue;
+/** Stones along the shore lie in groups with bare stretches between them. This is 0 on those and 1 in the middle of a group. */
+const strewnAt = (x: number, z: number) => Math.min(1, Math.max(0, (noise(x * 0.3, z * 0.3, 64) - 0.54) * 6));
+/** How big a stone is for its random number: mostly small, and now and then twice or three times as wide. paint.ts asks the same. */
+export const STONE = { least: 0.5, more: 1.05 } as const;
+const stoneWide = (roll: number) => SIZES.boulder[0] * 0.45 * (STONE.least + STONE.more * roll * roll);
+const BURIED = 0.75; // stones closer than this share of both their widths would lie inside each other
+interface Stone extends Solid { layer: number }
+/** The small stones at the water's edge, in and just around a chunk. The larger ones there are rocks of the land, because they stop people. */
+function shoreStones(wild: Wild, cx: number, cz: number): Stone[] {
+  const found: Stone[] = [];
+  for (let z = cz * CHUNK - 2; z <= (cz + 1) * CHUNK + 1; z++) for (let x = cx * CHUNK - 2; x <= (cx + 1) * CHUNK + 1; x++) {
+    const strewn = strewnAt(x, z);
+    if (strewn <= 0 || inHollow(wild, x + 0.5, z + 0.5) || Math.abs(wild.shore(x + 0.5, z + 0.5)) > 2) continue;
     for (let layer = 0; layer < LEADING; layer++) {
-      const { dx, dz, roll, size } = spotOf(x, z, layer);
-      if (isBoulder(wild.shore(x + dx, z + dz), rocky, roll, layer)) found.push({ x: x + dx, z: z + dz, r: SIZES.boulder[0] * 0.45 * (0.78 + 0.44 * size) });
+      const { dx, dz, roll, size } = spotOf(x, z, layer), shore = wild.shore(x + dx, z + dz);
+      if (roll < 0.09 * strewn && shore < 0.2 && shore > -0.45) found.push({ x: x + dx, z: z + dz, r: stoneWide(size), layer });
     }
   }
-  return found;
+  return found.filter(s => !found.some(o => o.r > s.r && Math.hypot(o.x - s.x, o.z - s.z) < (o.r + s.r) * BURIED));
 }
+
+/** Flowers keep off paths. Beside dirt ones grass comes closer, and paint.ts thins it out there. */
+const byPath = (wild: Wild, x: number, z: number, layer: number) => { const path = wild.path(x, z), dirt = (wild.earthen ?? wild.path)(x, z); return path >= (dirt > path ? 1.1 : layer < LEADING ? 1.45 : 0.35); };
 
 /** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
 export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, around: readonly Solid[], layers: number): Bed {
@@ -106,17 +121,17 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
     return { x, z, hollow: inHollow(wild, x + 0.5, z + 0.5), woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
       rocky: rockyAt(x, z), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55) };
   });
-  const stones = shoreStones(wild, cx, cz);
+  const stones = shoreStones(wild, cx, cz), isStone = (x: number, z: number, layer: number) => stones.some(s => s.layer === layer && s.x === x && s.z === z);
   /** Wide plants keep further off, so that their leaves don't cut into a stone beside them. */
-  const fits = (kind: PlantKind, x: number, z: number) => {
-    const wide = SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
+  const fits = (kind: PlantKind, x: number, z: number, size: number) => {
+    const wide = kind === 'boulder' ? stoneWide(size) * 0.8 : SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
     return solids.every(free) && (kind === 'boulder' || stones.every(free));
   };
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
     for (const t of tiles) {
       const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
-      if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && wild.path(t.x + dx, t.z + dz) < 1.1)) continue;
+      if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
       // The Hollow's pools show their whole shore: nothing stands on it or in front of it.
       if (t.hollow && !wet && (shore < 0.35 || (shore < 1.6 && wild.shore(t.x + dx - FRONT.x, t.z + dz - FRONT.z) < 0.35))) continue;
@@ -124,7 +139,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
       if (wet) {
         if (layer >= LEADING) continue;
         if (t.hollow) { if (layer > 3 || shore > -0.75 || roll > 0.22) continue; kind = roll < 0.07 ? 'lily' : 'pad'; }
-        else if (isBoulder(shore, t.rocky, roll, layer)) kind = 'boulder';
+        else if (stones.length && isStone(t.x + dx, t.z + dz, layer)) kind = 'boulder';
         else if (shore < -0.7 && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
       } else if (layer < LEADING) {
@@ -135,8 +150,8 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
       }
-      if (!fits(kind, t.x + dx, t.z + dz)) {
-        if (wet || kind === 'grass' || !fits('grass', t.x + dx, t.z + dz)) continue;
+      if (!fits(kind, t.x + dx, t.z + dz, size)) {
+        if (wet || kind === 'grass' || !fits('grass', t.x + dx, t.z + dz, size)) continue;
         kind = 'grass'; color = 0;
       }
       data.set([(t.x - cx * CHUNK + dx) / CHUNK * 65535, (t.z - cz * CHUNK + dz) / CHUNK * 65535, INDEX[kind] * 4 + color, size * 65535], n * NUMBERS);

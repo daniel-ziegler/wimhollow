@@ -15,23 +15,22 @@ const OPEN = 16; // for this many tiles from the start even less may hide it, so
 const COS = 0.7431, SIN = 0.6691; // the camera is turned by 42 degrees
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 
-/** A smooth line through all the points. */
-function curve(points: typeof TO_HOLLOW): [x: number, z: number][] {
-  const line: [number, number][] = [];
-  for (let i = 0; i < points.length - 1; i++) for (let piece = 0; piece < PIECES; piece++) {
-    const [a, b, c, d] = [points[Math.max(0, i - 1)]!, points[i]!, points[i + 1]!, points[Math.min(points.length - 1, i + 2)]!], k = piece / PIECES;
+/** A smooth line through all the points, and back to the first if it is `closed`. */
+export function along(points: readonly (readonly [x: number, z: number])[], pieces = PIECES, closed = false): [x: number, z: number][] {
+  const line: [number, number][] = [], count = points.length, at = (i: number) => points[closed ? (i + count) % count : Math.min(count - 1, Math.max(0, i))]!;
+  for (let i = 0; i < (closed ? count : count - 1); i++) for (let piece = 0; piece < pieces; piece++) {
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], k = piece / pieces;
     const mix = (n: 0 | 1) => b[n] + 0.5 * k * (c[n] - a[n] + k * (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n] + k * (3 * (b[n] - c[n]) + d[n] - a[n])));
     line.push([mix(0), mix(1)]);
   }
-  return [...line, [...points.at(-1)!]];
+  return closed ? line : [...line, [...at(count - 1)]];
 }
 
-/** The same land with the path on it. Trees, bushes and rocks in its way are gone, and all others keep their place and number. */
-export function withTrail(land: WorldMap, points = TO_HOLLOW): WorldMap {
-  const old = land.wild!, { size } = land, line = curve(points), [endX, endZ] = points.at(-1)!;
+/** Tiles to the middle of a path of stones through these points, or 99 far from it. */
+export function trailTo(points: typeof TO_HOLLOW) {
+  const line = along(points), [endX, endZ] = points.at(-1)!;
   const west = Math.min(...line.map(p => p[0])) - 4, east = Math.max(...line.map(p => p[0])) + 4, north = Math.min(...line.map(p => p[1])) - 4, south = Math.max(...line.map(p => p[1])) + 4;
-  /** Tiles to its middle, or 99 far from it. */
-  const trail = (x: number, z: number) => {
+  return (x: number, z: number) => {
     if (x < west || x > east || z < north || z > south) return 99;
     let near = 99;
     for (let i = 1; i < line.length; i++) {
@@ -42,6 +41,11 @@ export function withTrail(land: WorldMap, points = TO_HOLLOW): WorldMap {
     if (near > 5) return 99;
     return near + (noise(x * 0.35, z * 0.35, 941) - 0.5) * 0.5 + 0.9 * Math.max(0, 1 - length(x - endX, z - endZ) / NARROWS);
   };
+}
+
+/** The same land with the path on it. Trees, bushes and rocks in its way are gone, and all others keep their place and number. */
+export function withTrail(land: WorldMap, points = TO_HOLLOW): WorldMap {
+  const old = land.wild!, { size } = land, trail = trailTo(points);
   const path = (x: number, z: number) => Math.min(old.path(x, z), old.shore(x, z) < 0.9 ? 99 : trail(x, z));
   // Its stones begin at the edge of the other paths that it meets, and never lie on them.
   const stony = (x: number, z: number) => Math.min(1, Math.max(0, Math.min(1.5 - trail(x, z), old.path(x, z) - 0.15)));

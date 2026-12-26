@@ -10,6 +10,8 @@ const ANGRY = 5, IN_REACH = 1.8;
 const ON_IT = 0.9, ASIDE = 0.8;
 /** A tap on a hog further away walks there first. That is given up after PATIENCE, and SETTLE is how long you stand still once you are there, both in milliseconds. */
 const PATIENCE = 6000, SETTLE = 700;
+/** How high over the ground the button floats, in tiles: over one that stands up to say hello. */
+const OVER = 0.95;
 
 export const hogs: StartScreen = app => {
   const petting = pettingIn(app.game), fight = fightOf(app.game);
@@ -31,7 +33,7 @@ export const hogs: StartScreen = app => {
     welcome() { going = null; },
     offer() {
       const hog = petting.inReach;
-      return hog && !danger() ? { text: 'Pet: Thistlehog', far: petting.far(hog), use: () => pet(hog) } : null;
+      return hog && !danger() ? { word: 'Pet', name: 'Thistlehog', optional: true, far: petting.far(hog), at: { x: hog.x, y: OVER, z: hog.z }, figure: hog.figure, use: () => pet(hog) } : null;
     },
     press: click,
     tap(x, z) {

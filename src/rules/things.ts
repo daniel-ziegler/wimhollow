@@ -28,12 +28,12 @@ export interface ThingInfo {
 export const THINGS = {
   /** lock says what keeps it shut, such as 'garden'. With 'key' people can try it, and it opens for whoever has one. recipe is what it teaches, if anything. */
   chest: { name: 'Chest', radius: 0.45, state: { open: false, lock: '', recipe: '' }, use: s => (s.open || (s.lock && s.lock !== 'key') ? null : 'Open') },
-  /** A fence puzzle, see features/puzzle.ts. board says which, and fence lists the corners it has reached. */
-  garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false } },
+  /** A fence puzzle, see features/puzzle.ts. board says which, and fence lists the corners it has reached. clues counts the hints given, see features/crow.ts. */
+  garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false, clues: 0 } },
   /** Part of the hedge along the path to the gardens in the forest. gate is the garden that opens it. shape only changes its looks. See features/grove.ts. */
   bramble: { name: 'Bramble', radius: s => (s.open ? 0 : 0.5), state: { gate: '', open: false, shape: 0, turn: 0 } },
-  /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step. */
-  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false } },
+  /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step, and deal says which stones the last step had then. hint is the last move that the crow showed. */
+  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '' } },
   cairn_slab: { name: 'Slab', radius: 0.5, state: {} },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },

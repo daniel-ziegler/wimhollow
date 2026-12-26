@@ -11,6 +11,8 @@ export type GoalsNews = { /** Whether they have read the tablet. */ read: boolea
 /** From how far away the tablet can be read, in tiles, with some room for a message that comes late. */
 const NEAR = 16;
 const note = (adventure: Adventure, player: Player) => `goals:${adventure.key(player)}`;
+/** Notes that they have read the tablet, so that the goals are theirs. */
+export const giveGoals = (adventure: Adventure, player: Player) => adventure.remember(note(adventure, player), true);
 /** What each of them heard last. */
 const heard = new WeakMap<Player, string>();
 
@@ -29,6 +31,6 @@ export const goals: Feature = {
   ask(adventure, player, { read }) {
     const ruin = ruinOf(adventure.things.values()), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z);
     if (read !== true || !at || Math.hypot(player.x - at.x, player.z - at.z) > NEAR || adventure.recall(note(adventure, player)) === true) return;
-    adventure.remember(note(adventure, player), true);
+    giveGoals(adventure, player);
   },
 };

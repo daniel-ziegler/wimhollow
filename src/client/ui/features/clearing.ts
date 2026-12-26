@@ -1,5 +1,5 @@
 // The clearing with the last garden. Treetops cover it until the garden before is solved. Then the view goes there, and they sink away.
-import { reachOf, type Garden } from '../../../rules/features/puzzle-board';
+import type { Garden } from '../../../rules/features/puzzle-board';
 import { CLEARING } from '../../../rules/grove-land';
 import type { Scenery } from '../../../rules/map';
 import type { Look } from '../../view/view';
@@ -45,6 +45,8 @@ export function clearing(app: App, last: Garden, before: Garden) {
         if (ms > 0) { app.shelter(trees); shown = trees.length ? 'moving' : 'none'; }
       }
       const since = solvedAt === null ? Infinity : now - solvedAt, { x, z } = app.game.position;
+      // Whoever is here already, with the treetops gone, has seen it.
+      if (shown === 'none' && Math.hypot(x - last.x, z - last.z) < CLEARING.reach) filming = false;
       if (filming && since < FILM.ends) return since < FILM.starts ? null : { ...FAR_OUT, pace: FILM.pace };
       filming = false;
       return open && !done && Math.hypot(x - last.x, z - last.z) < CLEARING.reach ? FAR_OUT : null;
@@ -53,5 +55,3 @@ export function clearing(app: App, last: Garden, before: Garden) {
     get filming() { return filming; },
   };
 }
-/** You see the last garden from far out until you are right beside it. */
-export const nearEnough = (garden: Garden, here: boolean) => reachOf(garden) + (garden.chest ? (here ? 1.7 : 0.8) : here ? 2.2 : 1.6);

@@ -1,28 +1,35 @@
-// The browser's side of the prototype's features: passes news to each feature's own files, and holds the Use button.
+// The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
 import type { FeatureName } from '../rules/features';
-import { ITEMS, itemInfo, type ItemId } from '../rules/items';
+import { itemInfo, type ItemId } from '../rules/items';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { useWord, type Thing } from '../rules/things';
+import { fightOf } from './fight';
 import type { Game } from './game';
+import { ghostAt } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
-import { UseButton, useText } from './ui/use';
+import { hint, rest } from './ui/hints';
+import { label, overButton, useOf } from './ui/use';
 import { ahead } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
 import type { Scene } from './view/features/scene';
 import type { Look, View } from './view/view';
 
+/** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
+const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
+
 interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
   private readonly scenes: [FeatureName, Scene][] = [];
-  private readonly button = new UseButton(() => this.use());
+  /** Over whatever E would use. */
+  private readonly button = overButton(() => this.use());
   private target: Thing | null = null;
   /** What E does instead, because it is closer than any thing. */
   private offer: Offer | null = null;
@@ -31,35 +38,41 @@ export class Adventuring implements App {
   held: ItemId | null = null;
 
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
+    this.button.classList.add('now');
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
       const scene = live?.(game);
       if (!scene) continue;
       this.scenes.push([name as FeatureName, scene]);
       view.things.group.add(scene.group);
+      if (scene.early) ahead(() => view.prepare(scene.group));
       if (scene.earth) { view.earth.push(scene.earth); view.paintEarth(); }
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
       if (screen) this.screens.push([name as FeatureName, screen]);
     }
+    ahead(() => view.prepare(view.outline.group));
     for (const make of CREATURES) ahead(() => view.prepare(make().group));
   }
 
   // ---- what screens may do ----
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
+  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
   get pointer() { return this.links.pointer(); }
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
   look(at: Look | null) { this.view.look = at; }
+  get using() { return this.offer ?? this.target; }
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
+  onScreen(at: { x: number; y: number; z: number }) { return this.view.onScreen(at); }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
     this.aimed = item;
-    if (item) { this.links.dropTool(); this.say(`Tap the ground nearby: ${itemInfo(item).use} ${ITEMS[item].name}`); }
+    if (item) { this.links.dropTool(); this.say(`${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`); }
     this.changed();
   }
 
@@ -93,11 +106,24 @@ export class Adventuring implements App {
     if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
     if (this.offer) this.target = null;
     this.offer?.sign?.classList.add('now');
-    this.button.show(this.offer?.sign ? null : this.offer?.text ?? (this.target && useText(this.target)));
-    this.view.things.point(this.target);
+    this.mark(elapsed);
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
+    this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
+  }
+  /** Puts the button over what E would use, and the faint white line around it. */
+  private mark(elapsed: number) {
+    const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
+    outline.point(offer?.figure ? { figure: offer.figure } : target && { thing: target.id });
+    const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
+    if (use) label(button, use);
+    const fight = fightOf(this.game);
+    button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
+    // Something optional has its button only now and then.
+    const shows = use?.optional && at ? hint(use.name, elapsed) : 'show';
+    button.classList.toggle('fade', shows === 'fade');
+    this.pin(button, offer?.sign || !shows ? null : at);
   }
   /** The closest thing that can be used right now. */
   private nearest(from: { x: number; z: number }, reach: number): Thing | null {
@@ -108,7 +134,11 @@ export class Adventuring implements App {
     }
     return best;
   }
-  private use() { if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id }); }
+  private use() {
+    const use = this.offer ?? (this.target && useOf(this.target));
+    if (use?.optional) rest(use.name);
+    if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id });
+  }
 
   /** The step you asked for, slower while a screen slows you down. */
   pace(move: Move | null): Move | null {
@@ -139,7 +169,13 @@ export class Adventuring implements App {
   }
   /** A tap on the ground with no tool in hand. Returns true if it did something here, and false to walk there. */
   tap(x: number, z: number): boolean {
-    if (this.aimed) { this.links.send({ t: 'useItem', item: this.aimed, x, z }); return true; }
+    if (this.aimed) {
+      // A finger out of reach walks there. A mouse puts it where the see-through one stands.
+      const { position } = this.game, at = ghostAt(this.game, this.aimed, { x, z });
+      if (!this.pointer && Math.hypot(x - position.x, z - position.z) > USE_REACH) return false;
+      this.useItem(this.aimed, at);
+      return true;
+    }
     if (this.screens.some(([, screen]) => screen.tap?.(x, z) ?? false)) return true;
     const thing = this.usable(x, z);
     if (!thing) return false;

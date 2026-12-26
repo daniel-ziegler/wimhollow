@@ -30,7 +30,7 @@ export const WHIRL = {
 
 export const WHIRLIGILL: Kind = {
   one: 'Whirligill', many: 'Whirligills', some: 'A Whirligill',
-  hp: 18, radius: 0.3, target: 0.55, speed: 3, stroll: 1.2, sight: 6.5, lose: 9, roam: 11, sprout: 600,
+  hp: 18, radius: 0.3, target: 0.55, speed: 3, stroll: 1.2, sight: 6.5, lose: 11.5, roam: 12.5, sprout: 600,
   // It spins in `rush`, and flies in `slash`. It doesn't jump, so `leap` and `bite` are 0.
   range: WHIRL.from, wind: 540, lock: 150, pounce: 0, leap: 0, tired: 1250, bite: 0, damage: 15,
   hurt: 380, dead: 600, temper: Infinity, madPush: 0, killPush: 9, together: 2, tufts: false,

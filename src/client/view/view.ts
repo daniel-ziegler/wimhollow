@@ -1,13 +1,15 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
 import { Edges } from './edges';
+import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import type { Game } from '../game';
 import { ForestView } from './forest/forest';
 import { cullBatches, lightFrom, setLine, showLines } from './ink';
-import { ValleyView, type LandView } from './land';
+import { ValleyView, type LandView, type Walker } from './land';
 import { ObjectsView } from './objects';
+import { Outline } from './outline';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
 import { FADE, LAMPLIGHT, lightLamps, shine, showMoons, type Lamp } from './sky';
@@ -32,6 +34,7 @@ export class View {
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
   readonly things = new ThingsView();
+  readonly outline = new Outline();
   /** Ground that features add, painted like the land. */
   readonly earth: THREE.Mesh[] = [];
   /** Elements that stay over a point of the world, see `App.pin`. */
@@ -64,7 +67,7 @@ export class View {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.normalBias = 0.04;
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
-    this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group);
+    this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group, this.outline.group);
     this.showLand(land);
     this.focus.set(land.map.spawn.x, 0, land.map.spawn.z);
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
@@ -115,6 +118,9 @@ export class View {
     this.aim();
   }
 
+  /** Animals and enemies, for the plants to give way to. */
+  walkers: readonly Walker[] = [];
+
   /** Moves the picture a little for a moment, in tiles, such as when a hit lands. */
   readonly nudge = { x: 0, z: 0 };
 
@@ -139,6 +145,12 @@ export class View {
       pin.hidden = Math.abs(at.x) > 1 || Math.abs(at.y) > 1.1;
       if (!pin.hidden) pin.style.transform = `translate(${((at.x + 1) / 2 * this.width).toFixed(1)}px, ${Math.max(PIN_ROOM, (1 - at.y) / 2 * this.height).toFixed(1)}px) translate(-50%, -100%)`;
     }
+  }
+
+  /** Where a point of the world is on the screen, in points from the top left. */
+  onScreen({ x, y, z }: { x: number; y: number; z: number }) {
+    const at = new THREE.Vector3(x, y, z).project(this.camera);
+    return { x: (at.x + 1) / 2 * this.width, y: (1 - at.y) / 2 * this.height };
   }
 
   /** Which way right and down on the screen point along the ground. */
@@ -190,7 +202,7 @@ export class View {
     this.sun.target.position.set(Math.round(this.focus.x), 0, Math.round(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
-    if (game) this.things.frame(game.land.things.values(), now / 1000);
+    if (game) this.things.frame(game.land.things.values());
     if (game) this.people.update(game.people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
     this.movePins();
@@ -201,9 +213,10 @@ export class View {
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ focus: this.focus, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     this.scene.updateMatrixWorld();
-    cullBatches(this.scene, this.camera);
+    this.outline.begin(elapsedMs);
+    cullBatches(this.scene, this.camera, batch => this.outline.see(batch));
     this.renderer.render(this.scene, this.camera);
     this.edges.smooth(this.renderer);
     this.tall = tall;

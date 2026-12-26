@@ -15,11 +15,12 @@ const RADIUS = [0, 0.32, 0.42, 0.52, 0.63];
 const SIDES = 7, FRONT = Math.cos(Math.PI / SIDES); // stones are cut with flat sides, one of them toward you, and this share of the radius away
 /** Each mark's rock, from shaded to worn, its carving while the stone is on its own, and once it is locked. */
 const MARKS = [
-  { rock: [0xae8d61, 0xc8a56e, 0xd8bb88], dull: 0x5f3943, lit: 0xfffbe0 }, // sandstone
+  { rock: [0xb2935a, 0xcdac64, 0xdec380], dull: 0x5f3943, lit: 0xfffbe0 }, // sandstone
   { rock: [0x5d8289, 0x749c9d, 0x91b5af], dull: 0x163a49, lit: 0xf2fff8 }, // slate
-  { rock: [0xa86d73, 0xc3887f, 0xd6a394], dull: 0x5a1f38, lit: 0xfff3c0 }, // rose granite
+  { rock: [0xaa6274, 0xc57683, 0xd9969b], dull: 0x5a1f38, lit: 0xfff3c0 }, // rose granite
 ] as const;
 const LOOKS_LOWER = 0.8391; // a point this much nearer to you looks as if it were lower
+const NEARER = 0.3; // dragged stones are this much nearer to you than the piles, and higher by what that looks lower, so that they don't drop when the drag begins
 const SMALL = 0.62; // a finished cairn, beside the piles it came from
 
 /** How high each stone of a pile lies above its slab. */
@@ -231,7 +232,7 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
         const below = j > 0 && locks(id, pile[j - 1]), above = j < pile.length - 1 && locks(pile[j + 1]!, id);
         const first = held?.from === i && j === pile.length - held.count, under = held?.from === i && j === pile.length - held.count - 1;
         const p = at(slabAcross(i) + (hand && drag ? drag.across : 0), SLAB + y + (hand ? 0.24 : isTop(hover) ? 0.07 : 0), 0);
-        if (hand && drag) { p.y += Math.max(-y - 0.1, drag.up); p.add(LEAN.clone().multiplyScalar(0.3)); }
+        if (hand && drag) { p.y += Math.max(-y - 0.1, drag.up + NEARER * LOOKS_LOWER); p.add(LEAN.clone().multiplyScalar(NEARER)); }
         const seam = below && !first;
         put(id, p, 1, seam || (above && !under), seam, hand && drag !== null, order++);
       }));
@@ -259,6 +260,8 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
           : kind === 'lit' ? new Batch(join(stone(which, size))) : new Batch(lit(which, size, kind === 'seam'), true)).place(lists.get(key) ?? []);
       }
 
+      // What the crow showed: all the stones of that move, where they would lie.
+      const tip = !held && stacking.tip && allowed(shown, stacking.tip) ? stacking.tip : null, tipped = tip ? shown.spots[tip[0]]!.slice(-tip[1]) : [], tipAt = tip ? heights([...shown.spots[tip[2]]!, ...tipped]).slice(-tip[1]) : [];
       const lifted = held ? shown.spots[held.from]!.at(-held.count) : undefined;
       ghosts.forEach((pair, i) => pair.forEach((mesh, gold) => {
         let n = 0;
@@ -267,6 +270,7 @@ function live(game: { land: { things: ReadonlyMap<number, { kind: string; x: num
           if (lock !== (gold === 1) || !allowed(shown, [held.from, held.count, slabNumber])) return;
           mesh.setMatrixAt(n++, place(at(slabAcross(slabNumber), SLAB + heights([...pile, lifted]).at(-1)! + 0.01, 0), 1.01 + Math.sin(now / 220) * 0.015));
         });
+        if (gold === 1) tipped.forEach((id, k) => { if (sizeOf(id) === i + 1) mesh.setMatrixAt(n++, place(at(slabAcross(tip![2]), SLAB + tipAt[k]! + 0.01, 0), 1 + Math.sin(now / 420) * 0.03)); });
         mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
       }));
     },

@@ -7,7 +7,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { kindOf, type ImpKind } from './kinds';
-import { roam, roomAt, wayRound } from './kinds/roomy';
+import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { GARDENS, reachOf } from './puzzle-board';
 import { wayAround } from './way';
 
@@ -84,7 +84,9 @@ export interface Imp {
  * gets `part` of its health back every `heals`. Whoever hits it can be hit back for `minds`, wherever they stand.
  * One that was sent somewhere, as in a raid, has no leash.
  */
-export const LEASH = { more: 5, close: 3, minds: 2500, heals: 200, part: 0.05, there: 2.5 } as const;
+export const LEASH = { more: 6, close: 3, minds: 3200, heals: 200, part: 0.05, there: 2.5 } as const;
+/** How much of the Hollow is around a spot, from 0 in the forest to 1: people have left it below `people`, and a kind that `staysInHollow` keeps to where there is more than `enemy`. */
+const HOLLOW_EDGE = { people: 0.5, enemy: 0.8 } as const;
 /** It can give up in these. It ends an attack first. */
 const FREE: ReadonlySet<ImpState> = new Set(['idle', 'chase', 'lurk', 'peek', 'rush', 'gather']);
 
@@ -206,12 +208,18 @@ export class Imps {
     }
   }
 
+  /** Whether a spot is out of the Hollow for one that never leaves it. */
+  private leavesHollow(imp: Imp, at: { x: number; z: number }, edge: number): boolean {
+    const hollow = this.adventure.land.map.wild?.hollow;
+    return !!kindOf(imp).staysInHollow && !imp.orders && !!hollow && hollow(imp.home.x, imp.home.z) > HOLLOW_EDGE.enemy && hollow(at.x, at.z) < edge;
+  }
   /** Whether it still goes after someone where they are now. */
   private keeps(imp: Imp, p: Player): boolean {
     if (imp.orders) return true;
     const { roam, lose } = kindOf(imp), out = far(p, imp.home), gap = far(p, imp);
     if (gap > lose) return false;
-    return out <= roam || (out <= roam + LEASH.more && gap <= LEASH.close) || (p.id === imp.target && this.adventure.now - imp.provoked < LEASH.minds);
+    if (p.id === imp.target && this.adventure.now - imp.provoked < LEASH.minds) return true;
+    return !this.leavesHollow(imp, p, HOLLOW_EDGE.people) && (out <= roam || (out <= roam + LEASH.more && gap <= LEASH.close));
   }
   /** Lets it give up on someone, and brings it home. Returns true when that was its step. */
   private leash(imp: Imp): boolean {
@@ -371,6 +379,7 @@ export class Imps {
     };
     for (let i = 0; i < parts; i++) {
       step(dx / parts, dz / parts);
+      if (!room) easeOut(land, body, kindOf(imp).radius, Math.hypot(dx, dz) / parts);
       for (const g of this.gardens) {
         const gap = far(body, g), out = Math.min(STRIDE, g.reach + this.room(imp) - gap);
         if (out > 0 && gap > 1e-6) step((body.x - g.x) / gap * out, (body.z - g.z) / gap * out);
@@ -379,6 +388,7 @@ export class Imps {
     // The end of its leash, also when it is pushed or jumps.
     const out = far(body, imp.home);
     if (!imp.orders && out > kindOf(imp).roam + LEASH.more && out > far(imp, imp.home)) return;
+    if (this.leavesHollow(imp, body, HOLLOW_EDGE.enemy)) return;
     imp.x = body.x; imp.z = body.z;
   }
   /** How far it stays from the edge of a garden. */

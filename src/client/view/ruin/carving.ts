@@ -4,7 +4,7 @@ import type { Dice } from './breaking';
 
 type Flat = readonly [x: number, y: number];
 const color = (hex: number) => new THREE.Color(hex);
-const PALE = color(0xfff3d6), HALF = color(0x97806f), DARK = color(0x5d4a55), BOTTOM = color(0x745f60);
+const PALE = color(0xf4e4c4), HALF = color(0x7d7077), DARK = color(0x453f50), BOTTOM = color(0x5a5160);
 /** Toward the sun, across the front of the tablet. */
 const SUN: Flat = [-0.6, 0.8];
 /** The color of a groove's side that looks this way. */

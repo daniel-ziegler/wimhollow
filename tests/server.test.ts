@@ -71,7 +71,7 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   const { object } = await ben.wait('placed');
 
   // The plain address is the prototype's world, with its land and its bags, so older links lead to the same place.
-  expect(ada.welcome).toMatchObject({ wild: { land: 'forest-6' }, adventure: {} });
+  expect(ada.welcome).toMatchObject({ wild: { land: 'forest-9' }, adventure: {} });
   const dee = await join('Dee', cookie, '?name=prototype');
   expect(dee.welcome.players.map(p => p.name)).toEqual(['Ada', 'Ben', 'Dee']);
   dee.say({ t: 'ask', feature: 'testing', ask: { give: 'branch' } });

@@ -18,16 +18,17 @@ const hits = (n: number) => () => n;
 /**
  * What imps come for. `hits` is how many it takes until there is nothing left to do: a plant loses a stage with each, and
  * a chest one kind of item. At 0 they leave it alone. `after` is how much farther they walk for something better: 10 is a
- * tile, so they pass a wall for a plant up to 8 tiles behind it.
+ * tile, so they pass a plant for a full chest up to 4 tiles behind it.
  */
 export const STUFF: { readonly [K in ThingKind]?: { hits(thing: Thing): number; after: number } } = {
-  gem_plant: { hits: t => Number(t.state.stage) || 0, after: 0 },
+  gem_plant: { hits: t => Number(t.state.stage) || 0, after: 40 },
   storage_chest: { hits: t => listItems(contents(t)).length, after: 0 },
+  workbench: { hits: hits(18), after: 40 },
   wall: { hits: hits(4), after: 80 },
   door: { hits: hits(4), after: 80 },
   floor: { hits: hits(2), after: 80 },
 };
-/** Things this close to the first wall belong to the base, and ways are found this far around it, in tiles. */
+/** Things this close to its middle belong to the base, and ways are found this far around it, in tiles. */
 export const BASE = 12, REACHES = 24;
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 export type { Spot };

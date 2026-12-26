@@ -42,8 +42,13 @@ const versionFile: Plugin = {
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
 // It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock,
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
+// SHOW=planting begins beside a seed, two plants and a workbench.
 // SHOW=worn begins with a sword, boots and the wand.
+// SHOW=uses begins with one of everything that E can use.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
+// SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
+// SHOW=goals sends the tablet's words to the list of goals every time you read it. With AT=56.3,62.4 you begin next to it.
+// SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=151,133 the Wartlock.
 // AT says where you begin, such as AT=140,116.
 // DEV=1 also shows what ?dev shows in the game.
 // With DEV=1, TIME=night keeps that time of day.

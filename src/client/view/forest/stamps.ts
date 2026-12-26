@@ -1,23 +1,36 @@
 // Plant drawings, made with code when the page loads. They come from the cottage world that set the art style.
 // In each drawing red is light and dark, green is where the petal color goes, blue is outline, and alpha is the shape.
+// The last three are what grows around a plant's foot. There, green is where bare soil goes instead of grass.
 import { seeded } from '../../../rules/map';
 
-export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'boulder', 'platter'] as const;
+export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'platter', 'foot', 'widefoot', 'mound'] as const;
 export type Stamp = (typeof STAMPS)[number];
 export const ACROSS = 4, DOWN = 5; // stamps along the sheet's sides
 const CELL = 512, S = 512; // each is drawn on a 512 grid
+/** How wide every line is, times the width that each drawing gives it, and in softly shaded drawings. */
+const LINES = 0.7, SOFT_LINES = 0.5;
+/** Drawings that are shaded softly, and how much of that their petals get, from 0 to 1. Tall flowers stand in crowds, where all of it is too much. The rest keep flat steps of color. */
+const SOFT: Partial<Record<Stamp, number>> = { grass: 1, fern: 1, broad: 1, reed: 1, daisy: 1, poppy: 1, iris: 1, lily: 1, dots: 1, wild: 0.5, lupin: 0.5, foxglove: 0.5 };
+/** Tall flowers get lighter from their lowest blossoms to their tips. */
+const SPIKES: readonly Stamp[] = ['lupin', 'foxglove'];
 type Point = readonly [x: number, y: number];
 
-const canvas = (size: number, tall = size) => {
+/** Where a stem leaves the ground. A clump is round, so its stems start further up at the sides, and no two at the same height. */
+const root = (x: number, i: number) => 494 - 46 * ((x - 256) / 160) ** 2 - 30 * ((i * 0.618) % 1);
+
+/** often: its pixels are read back, which is slow for one that the graphics chip keeps. */
+const canvas = (size: number, tall = size, often = false) => {
   const c = document.createElement('canvas');
   c.width = size; c.height = tall;
-  return [c, c.getContext('2d')!] as const;
+  return [c, c.getContext('2d', { willReadFrequently: often })!] as const;
 };
 
 export function drawStamps(): HTMLCanvasElement {
-  const [sheet, page] = canvas(CELL * ACROSS, CELL * DOWN), [layer, onLayer] = canvas(S), [shadow, onShadow] = canvas(S);
+  const [sheet, page] = canvas(CELL * ACROSS, CELL * DOWN, true), [layer, onLayer] = canvas(S, S, true), [shadow, onShadow] = canvas(S, S, true);
   const random = seeded(77), between = (a: number, b: number) => a + (b - a) * random();
-  let g = page, lineWidth = 0, lineDark = 0;
+  /** What each part of a soft drawing throws on the parts behind it. White is no shade. */
+  const [, dim] = canvas(S, S, true);
+  let g = page, lineWidth = 0, lineDark = 0, soft = 0, cellX = 0, cellY = 0;
 
   const pen = (width: number, dark: number) => { lineWidth = width; lineDark = dark; };
   const fill = (light: number, petal = 0) => {
@@ -26,10 +39,35 @@ export function drawStamps(): HTMLCanvasElement {
   };
   const outline = (petal: number) => {
     if (!lineWidth) return;
-    g.strokeStyle = `rgb(120,${petal * 255},${lineDark * 255})`; g.lineWidth = lineWidth * 2; g.lineJoin = 'round'; g.stroke();
+    g.strokeStyle = `rgb(120,${petal * 255},${lineDark * 255})`; g.lineWidth = lineWidth * 2 * LINES; g.lineJoin = 'round'; g.stroke();
+  };
+
+  const tone = (light: number, petal: number) => `rgb(${Math.min(1.98, light) * 128},${petal * 255},0)`;
+  const shades = (gradient: CanvasGradient, petal: number, ...stops: readonly (readonly [at: number, light: number])[]) => { for (const [at, light] of stops) gradient.addColorStop(at, tone(light, petal)); return gradient; };
+  /** One shape of a soft drawing: its shade on what is behind it, its fine line, and its colors. */
+  const shaded = (shape: Path2D, colors: CanvasGradient, petal: number, dark: number, blur: number, down: number) => {
+    if (g === page) {
+      const at = page.getTransform(); at.e -= cellX; at.f -= cellY; dim.save(); dim.setTransform(at);
+      dim.shadowColor = `rgba(0,0,0,${dark})`; dim.shadowBlur = blur; dim.shadowOffsetX = down / 2; dim.shadowOffsetY = down; dim.fill(shape); dim.restore();
+    }
+    // Lines around single petals are finer and fainter than those around leaves.
+    if (lineWidth) { g.strokeStyle = `rgb(${petal ? 112 : 120},${petal * 255},${lineDark * (petal ? 153 : 255)})`; g.lineWidth = lineWidth * 2 * SOFT_LINES * (petal ? 0.75 : 1); g.lineJoin = 'round'; g.stroke(shape); }
+    g.fillStyle = colors; g.fill(shape);
+  };
+  const softLeaf = (x: number, y: number, turn: number, long: number, wide: number, light: number, petal: number) => {
+    const isPetal = petal > 0.5, eased = (k: number) => (isPetal ? 1 + (k - 1) * soft : k), shape = new Path2D(), far = new Path2D();
+    shape.moveTo(0, 0); shape.bezierCurveTo(long * 0.25, -wide * 0.75, long * 0.7, -wide * 0.55, long, 0); shape.bezierCurveTo(long * 0.7, wide * 0.55, long * 0.25, wide * 0.75, 0, 0);
+    far.moveTo(0, 0); far.bezierCurveTo(long * 0.25, wide * 0.75, long * 0.7, wide * 0.55, long, 0); far.quadraticCurveTo(long * 0.5, wide * 0.12, 0, 0);
+    // The sun comes from the upper left, so what points there is lighter. Every leaf is darkest where it begins, and on its far half.
+    const own = (isPetal ? 0.5 + light * 0.5 : light) * (1 + (isPetal ? 0.09 : 0.12) * Math.cos(turn + 2.2)), low = own * eased(isPetal ? 0.62 : 0.6), high = own * eased(isPetal ? 1.13 : 1.2);
+    g.save(); g.translate(x, y); g.rotate(turn);
+    const along = () => g.createLinearGradient(0, 0, long, 0);
+    shaded(shape, shades(along(), petal, [0, low], [0.45, own * 0.96], [1, high]), petal, isPetal ? 0.42 * soft : 0.5, 13, 6);
+    g.fillStyle = shades(along(), petal, [0, low * eased(0.84)], [0.45, own * eased(0.78)], [1, high * 0.9]); g.fill(far); g.restore();
   };
   const dot = (x: number, y: number, rx: number, ry = rx, turn = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, turn, 0, 7); };
   const leaf = (x: number, y: number, turn: number, long: number, wide: number, light: number, petal = 0) => {
+    if (soft) return softLeaf(x, y, turn, long, wide, light, petal);
     g.save(); g.translate(x, y); g.rotate(turn);
     fill(light, petal); g.beginPath(); g.moveTo(0, 0);
     g.bezierCurveTo(long * 0.25, -wide * 0.75, long * 0.7, -wide * 0.55, long, 0); g.bezierCurveTo(long * 0.7, wide * 0.55, long * 0.25, wide * 0.75, 0, 0);
@@ -39,22 +77,44 @@ export function drawStamps(): HTMLCanvasElement {
     g.fill(); g.restore();
   };
   const blade = (x: number, y: number, lean: number, tall: number, wide: number, light: number) => {
-    fill(light); g.beginPath(); g.moveTo(x - wide / 2, y);
-    g.quadraticCurveTo(x - wide / 2 + lean * 0.2, y - tall * 0.6, x + lean, y - tall); g.quadraticCurveTo(x + wide / 2 + lean * 0.35, y - tall * 0.55, x + wide / 2, y);
-    outline(0); g.fill();
+    const shape = new Path2D(), up = g.createLinearGradient(x, y, x + lean, y - tall);
+    shape.moveTo(x - wide / 2, y); shape.quadraticCurveTo(x - wide / 2 + lean * 0.2, y - tall * 0.6, x + lean, y - tall); shape.quadraticCurveTo(x + wide / 2 + lean * 0.35, y - tall * 0.55, x + wide / 2, y);
+    shaded(shape, shades(up, 0, [0, light * 0.62], [0.55, light], [1, light * 1.25]), 0, 0.38, 9, 4);
+  };
+  /** A small round blossom. */
+  const ball = (x: number, y: number, rx: number, ry: number, turn: number, light: number) => {
+    const shape = new Path2D(), own = 0.5 + light * 0.5, eased = (k: number) => own * (1 + (k - 1) * soft); shape.ellipse(x, y, rx, ry, turn, 0, 7);
+    shaded(shape, shades(g.createRadialGradient(x - rx * 0.35, y - ry * 0.6, 0, x, y, Math.max(rx, ry) * 1.12), 1, [0, eased(1.2)], [0.45, own], [1, eased(0.62)]), 1, 0.45 * soft, 9, 5);
   };
   /** One outline around a whole flower, instead of around each petal. */
-  const grouped = (width: number, dark: number, draw: () => void) => {
+  const grouped = (wide: number, dark: number, draw: () => void) => {
+    const width = wide * SOFT_LINES * 0.85;
     const before = g;
     onLayer.clearRect(0, 0, S, S); g = onLayer; draw(); g = before;
     onShadow.globalCompositeOperation = 'copy'; onShadow.drawImage(layer, 0, 0);
-    onShadow.globalCompositeOperation = 'source-in'; onShadow.fillStyle = `rgb(120,255,${dark * 255})`; onShadow.fillRect(0, 0, S, S);
+    onShadow.globalCompositeOperation = 'source-in'; onShadow.fillStyle = `rgb(106,255,${dark * 191})`; onShadow.fillRect(0, 0, S, S);
     for (let i = 0; i < 16; i++) g.drawImage(shadow, Math.cos(i * 0.3927) * width, Math.sin(i * 0.3927) * width);
     g.drawImage(layer, 0, 0);
+    if (g !== page) return;
+    onShadow.fillStyle = '#fff'; onShadow.fillRect(0, 0, S, S);
+    dim.save(); dim.shadowColor = 'rgba(0,0,0,.62)'; dim.shadowBlur = 20; dim.shadowOffsetX = 6; dim.shadowOffsetY = 12; dim.drawImage(shadow, 0, 0); dim.restore();
   };
   const flower = (x: number, y: number, size: number, petals: number, wide: number) => {
     for (let i = 0; i < petals; i++) leaf(x, y, (i / petals) * 6.283 + x, size, size * wide, between(0.95, 1.2), 1);
-    fill(1.15, 0.5); dot(x, y, size * 0.22); g.fill();
+    g.fillStyle = shades(g.createRadialGradient(x - size * 0.07, y - size * 0.09, 0, x, y, size * 0.24), 0.5, [0, 1.3], [1, 0.74]); dot(x, y, size * 0.22); g.fill();
+  };
+
+  /** Short blades that hide where stems meet the ground, over the darker ground right under them. They have the ground's own color, so their lower ends can't be seen. */
+  const foot = (count: number, wide: number) => {
+    const own = seeded(91), any = (a: number, b: number) => a + (b - a) * own(), tone = (light: number, soil = 0) => { g.fillStyle = `rgb(${light * 128},${soil * 255},0)`; };
+    tone(0.74, 1); g.beginPath();
+    for (let i = 0; i <= 40; i++) { const a = (i / 40) * 6.283, far = 1 + 0.13 * Math.sin(a * 5 + 1) + 0.1 * Math.sin(a * 11); g.lineTo(256 + Math.cos(a) * 205 * far, 412 + Math.sin(a) * 66 * far); }
+    g.fill();
+    const blades = Array.from({ length: count }, (_, i) => { const x = 30 + (452 * (i + own())) / count, side = (x - 256) / 226; return { x, side, y: 500 - 120 * side * side - own() * 85 }; });
+    for (const { x, side, y } of blades.sort((p, q) => p.y - q.y)) {
+      const tall = (130 + 270 * own() ** 1.6) * (1 - 0.4 * side * side), w = any(0.75, 1.25) * wide, lean = side * any(20, 90) + any(-44, 44);
+      tone(own() < 0.22 ? 1.13 : own() < 0.3 ? 0.87 : 1); g.beginPath(); g.moveTo(x - w / 2, y); g.quadraticCurveTo(x - w / 2 + lean * 0.2, y - tall * 0.6, x + lean, y - tall); g.quadraticCurveTo(x + w / 2 + lean * 0.35, y - tall * 0.55, x + w / 2, y); g.quadraticCurveTo(x, y + 14, x - w / 2, y); g.fill();
+    }
   };
 
   const draw: Record<Stamp, () => void> = {
@@ -80,20 +140,20 @@ export function drawStamps(): HTMLCanvasElement {
     lupin() {
       pen(3, 0.9);
       for (const [x, tall, lean] of [[95, 330, -22], [185, 470, -8], [300, 420, 10], [405, 350, 26]] as const) {
-        blade(x, 508, lean, tall * 0.97, 9, 0.8);
-        for (let i = 0; i < 8; i++) leaf(x, 503 - i * 11, i % 2 ? -0.45 : -2.7, 92 - i * 4, 19, 0.72 + 0.05 * i);
+        const y = root(x, x); blade(x, y, lean, tall * 0.97 - 508 + y, 9, 0.8);
+        for (let i = 0; i < 8; i++) leaf(x, y - 5 - i * 11, i % 2 ? -0.45 : -2.7, 92 - i * 4, 19, 0.72 + 0.05 * i);
         grouped(3.8, 0.85, () => {
           for (let i = 0; i < 12; i++) {
             const t = i / 12, y = 508 - tall * 0.3 - t * tall * 0.68, size = 1 - t * 0.72, at = x + lean * (0.3 + t * 0.68) ** 2;
-            for (const side of [-1.25, 1.25, -0.5, 0.5]) { fill(side < 0 ? 1.25 : 0.78, 1); dot(at + side * 21 * size + between(-3, 3), y + (Math.abs(side) < 1 ? 0 : 7) + between(-3, 3), 13 * size + 2, 8.5 * size + 2.5, side * 0.45); g.fill(); }
+            for (const side of [-1.25, 1.25, -0.5, 0.5]) ball(at + side * 21 * size + between(-3, 3), y + (Math.abs(side) < 1 ? 0 : 7) + between(-3, 3), 13 * size + 2, 8.5 * size + 2.5, side * 0.45, side < -1 ? 1.35 : side < 0 ? 1.28 : side > 1 ? 0.66 : 0.8);
           }
         });
       }
     },
     foxglove() {
       for (const [x, tall, lean] of [[110, 360, -30], [250, 480, 8], [395, 400, 30]] as const) {
-        pen(3.2, 0.9); blade(x, 508, lean, tall, 10, 0.85);
-        for (let i = 0; i < 6; i++) leaf(x, 503 - i * 15, i % 2 ? -0.6 : -2.5, 125 - i * 9, 42, 0.7 + 0.06 * i);
+        pen(3.2, 0.9); const y = root(x, x); blade(x, y, lean, tall - 508 + y, 10, 0.85);
+        for (let i = 0; i < 6; i++) leaf(x, y - 5 - i * 15, i % 2 ? -0.6 : -2.5, 125 - i * 9, 42, 0.7 + 0.06 * i);
         pen(2.4, 0.6);
         grouped(3.8, 0.85, () => {
           for (let i = 0; i < 9; i++) {
@@ -105,7 +165,7 @@ export function drawStamps(): HTMLCanvasElement {
     },
     daisy() {
       pen(3, 0.6);
-      for (let i = 0; i < 14; i++) blade(256 + between(-60, 60), 508, between(-150, 150), between(160, 330), 9, 0.85);
+      for (let i = 0; i < 14; i++) { const x = 256 + between(-60, 60); blade(x, root(x, i), between(-150, 150), between(160, 330), 9, 0.85); }
       for (let i = 0; i < 16; i++) leaf(256 + between(-120, 120), between(380, 490), between(-2.6, -0.5), 80, 28, between(0.75, 1.05));
       const heads: Point[] = [[90, 240], [180, 150], [270, 230], [350, 130], [430, 230], [240, 330], [140, 340], [360, 330]];
       for (const [x, y] of heads) grouped(5.5, 1, () => { pen(0, 0); flower(x, y, between(42, 52), 9, 0.42); });
@@ -124,14 +184,14 @@ export function drawStamps(): HTMLCanvasElement {
       pen(3, 0.55);
       for (let i = 0; i < 20; i++) {
         const x = 256 + between(-70, 70), lean = between(-190, 190), tall = between(230, 450);
-        blade(x, 508, lean, tall, 7, between(0.8, 1.1));
-        if (i % 2) for (let j = 0; j < 7; j++) { fill(between(0.95, 1.15), 1); dot(x + lean * (1 - j * 0.03) + between(-20, 20), 508 - tall + j * 11 + between(-14, 8), between(9, 15)); outline(1); g.fill(); }
+        { const y = root(x, i); blade(x, y, lean, tall - 508 + y, 7, between(0.8, 1.1)); }
+        if (i % 2) for (let j = 0; j < 7; j++) { const light = between(0.95, 1.15), bx = x + lean * (1 - j * 0.03) + between(-20, 20), by = 508 - tall + j * 11 + between(-14, 8), r = between(9, 15); ball(bx, by, r, r, 0, light); }
       }
     },
     reed() {
       pen(3.8, 0.9);
-      for (let i = 0; i < 15; i++) { const x = between(170, 342); blade(x, 508, (x - 256) * 0.8 + between(-40, 40), between(280, 490), between(14, 22), 0.75 + (i / 15) * 0.4); }
-      for (const [x, tall] of [[190, 400], [270, 470], [335, 380]] as const) { blade(x, 508, 4, tall, 8, 0.9); fill(0.95, 1); g.beginPath(); g.roundRect(x - 9, 502 - tall, 22, 82, 11); outline(1); g.fill(); }
+      for (let i = 0; i < 15; i++) { const x = between(170, 342); blade(x, root(x, i), (x - 256) * 0.8 + between(-40, 40), between(280, 490) - 24, between(14, 22), 0.75 + (i / 15) * 0.4); }
+      for (const [x, tall] of [[190, 400], [270, 470], [335, 380]] as const) { const y = root(x, x); blade(x, y, 4, tall - 508 + y, 8, 0.9); fill(0.95, 1); g.beginPath(); g.roundRect(x - 9, 502 - tall, 22, 82, 11); outline(1); g.fill(); }
     },
     poppy() {
       pen(4.8, 0.95);
@@ -143,7 +203,7 @@ export function drawStamps(): HTMLCanvasElement {
     },
     iris() {
       pen(4.6, 1);
-      for (let i = 0; i < 11; i++) { const x = between(200, 312); blade(x, 508, (x - 256) * 1.6 + between(-30, 30), between(260, 400), 24, 0.75 + (i / 11) * 0.35); }
+      for (let i = 0; i < 11; i++) { const x = between(200, 312); blade(x, root(x, i), (x - 256) * 1.6 + between(-30, 30), between(260, 400), 24, 0.75 + (i / 11) * 0.35); }
       for (const [x, y] of [[165, 170], [285, 85], [375, 190]] as const) {
         blade(256 + (x - 256) * 0.3, 508, (x - 256) * 0.7, 508 - y, 9, 0.85);
         for (const [up, turn, long, wide, light] of [[20, -1.57, 75, 46, 1.15], [16, -2.5, 70, 44, 1.05], [16, -0.64, 70, 44, 0.92], [14, 2.3, 66, 40, 0.96], [14, 0.84, 66, 40, 0.82]] as const) leaf(x, y + up, turn, long, wide, light, 1);
@@ -162,15 +222,6 @@ export function drawStamps(): HTMLCanvasElement {
       });
       fill(1.15, 0.5); dot(256, 345, 34, 26); g.fill();
     },
-    // Three clear facets of stone, with moss on top.
-    boulder() {
-      const shape = (points: readonly Point[], light: number, petal: number) => { g.fillStyle = `rgb(${light * 128},${petal * 255},0)`; g.beginPath(); for (const [x, y] of points) g.lineTo(x, y); g.closePath(); g.fill(); };
-      grouped(7, 0.75, () => {
-        shape([[40, 380], [85, 210], [220, 110], [370, 135], [460, 260], [475, 400], [390, 480], [130, 485]], 1, 1);
-        shape([[330, 290], [460, 260], [475, 400], [390, 480], [300, 484]], 0.62, 1); shape([[130, 485], [180, 390], [330, 290], [300, 484]], 0.82, 1);
-        shape([[60, 310], [85, 210], [220, 110], [370, 135], [460, 260], [330, 290], [265, 250], [215, 335], [150, 280], [110, 345]], 1.05, 0); shape([[370, 135], [460, 260], [330, 290], [265, 250]], 0.78, 0);
-      });
-    },
     /** One broad, pointed leaf with veins, growing down from the middle of the top. The Hollow's trees are made of these. */
     platter() {
       const long = 484, wide = 330, shape = () => {
@@ -180,20 +231,46 @@ export function drawStamps(): HTMLCanvasElement {
       g.translate(256, 14); g.rotate(Math.PI / 2); pen(5.5, 0.95);
       fill(1); shape(); outline(0); g.fill();
       g.save(); shape(); g.clip(); fill(0.8); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(long * 0.5, wide * 0.07, long, 0); g.lineTo(long, wide); g.lineTo(0, wide); g.fill();
-      g.strokeStyle = `rgb(120,0,${0.95 * 255})`; g.lineCap = 'round'; g.lineWidth = 4;
+      g.strokeStyle = `rgb(120,0,${0.95 * 255})`; g.lineCap = 'round'; g.lineWidth = 4 * LINES;
       const vein = (a: number, b: number, c: number, d: number) => { g.beginPath(); g.moveTo(a * long, b * wide); g.lineTo(c * long, d * wide); g.stroke(); };
       vein(0.06, 0, 0.86, 0);
       for (let i = 1; i <= 6; i++) { const t = (i / 7) * 0.72 + 0.04; for (const side of [-1, 1]) vein(t, 0, t + 0.17, side * 0.33 * Math.sin(Math.PI * (t * 0.9 + 0.12))); }
       g.restore();
     },
+    foot() { foot(24, 40); },
+    widefoot() { foot(40, 25); },
+    // Loose soil heaped up around the stems, with a few blades of grass.
+    mound() {
+      const own = seeded(17), clods = Array.from({ length: 22 }, (_, i) => { const x = 50 + (412 * (i + own())) / 22, side = (x - 256) / 206; return { x, y: 470 - 95 * side * side - own() * 100, r: (24 + own() * 30) * (1 - 0.4 * side * side) }; });
+      g.fillStyle = `rgb(${0.76 * 128},255,0)`; dot(256, 400, 185, 72); g.fill();
+      for (const { x, y, r } of clods.sort((p, q) => p.y - q.y)) {
+        g.fillStyle = `rgb(${0.84 * 128},255,0)`; dot(x + 5, y + 8, r, r * 1.05); g.fill(); g.fillStyle = 'rgb(128,255,0)'; dot(x, y, r, r); g.fill();
+        if (own() < 0.45) for (const lean of [-26, 8, 34]) { const tall = 110 + own() * 130; g.fillStyle = `rgb(${lean > 0 ? 128 : 115},0,0)`; g.beginPath(); g.moveTo(x - 10, y + r * 0.6); g.quadraticCurveTo(x - 8, y - tall * 0.5, x + lean, y - tall); g.quadraticCurveTo(x + 14, y - tall * 0.4, x + 10, y + r * 0.6); g.fill(); }
+      }
+    },
     solid() { g.fillStyle = 'rgb(128,0,0)'; g.fillRect(-9, -9, S + 18, S + 18); },
   };
+  /** Puts the shade into the finished drawing, which also gets darker toward the ground. */
+  const deepen = (name: Stamp) => {
+    const drawn = page.getImageData(cellX, cellY, CELL, CELL), { data } = drawn, under = dim.getImageData(0, 0, S, S).data, tall = SPIKES.includes(name), lying = name === 'lily' || name === 'dots';
+    for (let n = 0; n < data.length; n += 4) {
+      if (!data[n + 3]) continue;
+      const petal = data[n + 1]! / 255, up = 1 - Math.floor(n / 4 / CELL) / CELL, low = Math.min(1, up / 0.55);
+      const spike = tall ? 1 - petal + petal * (0.83 + 0.27 * Math.min(1, Math.max(0, (up - 0.22) / 0.6))) : 1;
+      data[n]! *= (1 - (1 - under[n]! / 255) * (0.75 - (tall ? 0.42 : 0.2) * petal)) * (lying ? 1 : 1 - (1 - low * low * (3 - 2 * low)) * (0.34 - 0.12 * petal)) * spike;
+    }
+    page.putImageData(drawn, cellX, cellY);
+  };
+
   STAMPS.forEach((name, i) => {
+    cellX = (i % ACROSS) * CELL; cellY = Math.floor(i / ACROSS) * CELL; soft = SOFT[name] ?? 0;
+    if (soft) { dim.fillStyle = '#fff'; dim.fillRect(0, 0, S, S); }
     page.save();
-    page.beginPath(); page.rect((i % ACROSS) * CELL + 2, Math.floor(i / ACROSS) * CELL + 2, CELL - 4, CELL - 4); page.clip();
-    page.translate((i % ACROSS) * CELL, Math.floor(i / ACROSS) * CELL); page.scale(CELL / S, CELL / S);
+    page.beginPath(); page.rect(cellX + 2, cellY + 2, CELL - 4, CELL - 4); page.clip();
+    page.translate(cellX, cellY); page.scale(CELL / S, CELL / S);
     pen(0, 0); draw[name]();
     page.restore();
+    if (soft) deepen(name);
   });
   return sheet;
 }

@@ -161,4 +161,64 @@ describe('moving a saved world to the land with the Hollow', () => {
     expect(caps.length).toBeGreaterThan(was.length + 8);
     expect(new Set(caps.map(c => `${c.x},${c.z}`)).size).toBe(caps.length);
   });
+  it("opens up the Wartlock's arena without moving or losing anything", () => {
+    const { save, adventure, wild } = start('forest-6'), before = LANDS['forest-6'](), map = LANDS['forest-7'](), arena = map.arena!, stays = new Map(map.scenery.map(s => [s.id, s]));
+    const gone = before.scenery.filter(s => !stays.has(s.id)), known = new Set(before.scenery.map(s => s.id));
+    expect(gone.length).toBeGreaterThan(4); expect(gone.length).toBeLessThan(12);
+    for (const s of map.scenery) expect(known.has(s.id)).toBe(true);
+    expect(map.tiles).toEqual(before.tiles);
+    const x = Math.floor(arena.x), z = Math.floor(arena.z);
+    save.addObject({ id: 1, kind: 'crate', x, z, by: 'Ada' }, now);
+    adventure.thing({ id: 7001, kind: 'wall', x: x + 2.5, z: z + 1, state: { turn: 0 } });
+    adventure.thing({ id: 7002, kind: 'workbench', x: x - 1.4, z: z + 0.6, state: {} });
+    adventure.thing({ id: 7003, kind: 'loot', x: x + 0.3, z: z + 3.2, state: { item: 'branch', count: 2, placed: true } });
+    adventure.bag('ada', 'branch', 7);
+    // One tree that somebody felled and that is gone now, and one that stays.
+    const kept = map.scenery.find(s => s.kind === 'hollowtree')!;
+    wild.fell(gone.find(s => s.kind === 'hollowtree')!.id); wild.fell(kept.id);
+    const was = everything(), after = start('forest-7'), is = everything();
+    expect(after.wild.land).toBe('forest-7');
+    for (const table of ['players', 'objects', 'adventure_things', 'adventure_bags', 'adventure_recipes', 'adventure_notes', 'wild_felled', 'wild_cleared']) expect(is[table]).toEqual(was[table]);
+    expect(welcome(after.room, 'Ada').adventure!.things.map(t => t.id)).toEqual(expect.arrayContaining([7001, 7002, 7003]));
+  });
+  it('moves to the redrawn land with everything people made, and nothing loose ends up in a new pond', () => {
+    const { save, adventure, wild } = start('forest-7'), before = LANDS['forest-7'](), map = LANDS['forest-8'](), old = new Map(before.scenery.map(s => [s.id, s])), land = new Land(map);
+    for (const s of map.scenery) { const was = old.get(s.id); if (was) expect(s).toEqual(was); else expect(s.id).toBeGreaterThanOrEqual(120_000); }
+    const added = map.scenery.find(s => s.id >= 120_000)!, was = new Land(before), pond = { x: 53, z: 75 };
+    expect(was.isFree(pond.x, pond.z)).toBe(true); expect(tileAt(map, pond.x, pond.z)).toBe('water');
+    save.putPlayer('ada', { name: 'Ada', look: 2, ...pond, facing: 0 }, now);
+    save.addObject({ id: 1, kind: 'crate', x: 66, z: 70, by: 'Ada' }, now);
+    adventure.thing({ id: 7001, kind: 'workbench', ...pond, state: {} });
+    adventure.thing({ id: 7002, kind: 'floor', x: added.x, z: added.z, state: {} });
+    adventure.thing({ id: 7003, kind: 'storage_chest', x: 66.5, z: 72.5, state: {} });
+    adventure.bag('ada', 'branch', 7);
+    const removed = before.scenery.find(s => s.kind === 'oak' && !map.scenery.some(t => t.id === s.id))!, kept = map.scenery.find(s => s.kind === 'oak' && old.has(s.id))!;
+    wild.fell(removed.id); wild.fell(kept.id);
+    const then = everything(), after = start('forest-8'), is = everything();
+    expect(after.wild.land).toBe('forest-8');
+    for (const table of ['players', 'objects', 'adventure_bags', 'adventure_recipes', 'adventure_notes']) expect(is[table]).toEqual(then[table]);
+    const things = after.adventure.load().things, bench = things.find(t => t.id === 7001)!;
+    expect(things.length).toBe(then.adventure_things!.length);
+    expect(land.isFree(bench.x, bench.z)).toBe(true);
+    expect(things.find(t => t.id === 7003)).toMatchObject({ x: 66.5, z: 72.5 });
+    expect(after.wild.changes().felled).toEqual(expect.arrayContaining([kept.id, added.id]));
+    const { you, players } = welcome(after.room, 'Ada') as unknown as { you: number; players: { id: number; x: number; z: number }[] }, ada = players.find(p => p.id === you)!;
+    expect(tileAt(map, ada.x, ada.z)).not.toBe('water');
+  });
+  it('moves to the land with rocks by the water, and leaves out those where people built', () => {
+    const { save, adventure } = start('forest-8'), before = LANDS['forest-8'](), map = LANDS['forest-9'](), rocks = map.scenery.filter(s => s.id >= 130_000), land = new Land(map);
+    expect(map.scenery.filter(s => s.id < 130_000)).toEqual(before.scenery); expect(map.tiles).toEqual(before.tiles); expect(rocks.length).toBeGreaterThan(50);
+    const was = new Land(before), [built, under] = rocks.filter(s => was.isFree(s.x, s.z)) as [typeof rocks[0], typeof rocks[0]];
+    save.putPlayer('ada', { name: 'Ada', look: 2, x: under.x, z: under.z, facing: 0 }, now);
+    adventure.thing({ id: 7001, kind: 'floor', x: Math.floor(built.x) + 0.5, z: Math.floor(built.z) + 0.5, state: {} });
+    adventure.thing({ id: 7002, kind: 'loot', x: under.x, z: under.z, state: { items: { branch: 3 } } });
+    const then = everything(), after = start('forest-9'), is = everything(), loot = after.adventure.load().things.find(t => t.id === 7002)!;
+    expect(after.wild.land).toBe('forest-9');
+    for (const table of ['players', 'objects', 'adventure_bags', 'adventure_recipes', 'adventure_notes']) expect(is[table]).toEqual(then[table]);
+    expect(is.adventure_things!.length).toBe(then.adventure_things!.length);
+    expect(after.wild.changes().felled).toContain(built.id); expect(after.wild.changes().felled).not.toContain(under.id);
+    expect(land.isFree(loot.x, loot.z)).toBe(true);
+    const { you, players } = welcome(after.room, 'Ada') as unknown as { you: number; players: { id: number; x: number; z: number }[] }, ada = players.find(p => p.id === you)!;
+    expect(land.isFree(ada.x, ada.z)).toBe(true);
+  });
 });

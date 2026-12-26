@@ -44,6 +44,9 @@ const time = DEV ? query.get('time') : null, phase = PHASES.find(p => p === time
 if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
+// Inside another page, such as an artifact, keys only arrive while this one has the focus. The puzzles and the wand stop the presses that would
+// bring it back by themselves, so every press asks for it. First of all listeners, before any of those stops the press.
+window.addEventListener('pointerdown', () => window.focus(), true);
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
 const mouse = new Mouse();
 /** Short breaks, as after an update, are only mentioned when they last longer than this. */

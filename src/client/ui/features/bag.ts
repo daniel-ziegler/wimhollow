@@ -32,11 +32,15 @@ const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygo
 export const bag: StartScreen = app => {
   const { game } = app, hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; hud.append(e); return e; };
-  const worn = make('worn'), hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), gathering = document.createElement('div'), pack = make('bag'), ghost = make('dragged');
+  const worn = make('worn'), hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), gathering = document.createElement('div'), pack = make('bag'), split = make('split', 'form') as HTMLFormElement, ghost = make('dragged');
   // The goals go above it: see goals.ts.
   tracks.append(gathering);
   satchel.type = 'button'; satchel.setAttribute('aria-label', 'Open the bag');
-  pack.hidden = ghost.hidden = true;
+  pack.hidden = split.hidden = ghost.hidden = true;
+  split.setAttribute('role', 'dialog'); split.setAttribute('aria-label', 'How many to drop');
+  split.innerHTML = `<div class="card"><button type="button" class="shut" aria-label="Don’t drop anything">${CROSS}</button><header></header>
+    <div class="amount"><button type="button" class="less" aria-label="One less">−</button><input type="range" min="1" aria-label="How many to drop"><button type="button" class="more" aria-label="One more">+</button></div>
+    <button class="go"></button></div>`;
   pack.setAttribute('role', 'dialog'); pack.setAttribute('aria-label', 'Your bag');
 
   // The bar takes the place of the tools for chopping and decorating, so those move to the side, in dev mode only.
@@ -46,7 +50,7 @@ export const bag: StartScreen = app => {
   craft.addEventListener('click', () => { tools.hidden = !tools.hidden; craft.setAttribute('aria-expanded', String(!tools.hidden)); craft.blur(); });
   if (DEV) side().append(craft, tools);
 
-  let bar: Bar = EMPTY_BAR, chosen: readonly RecipeId[] = [];
+  let bar: Bar = EMPTY_BAR, chosen: readonly RecipeId[] = [], placed: readonly ItemId[] | null = null;
   /** The slot in hand. */
   let hand: number | null = null, told: ItemId | null = null;
   /** Tells everyone what you hold. */
@@ -57,6 +61,10 @@ export const bag: StartScreen = app => {
   let drag: { item: ItemId; from: number | null; id: number; x: number; y: number; /** How big its picture is where it comes from, in pixels. */ wide: number; moving: boolean } | null = null;
   /** Whether the new recipes were on screen since the bag opened, and whether it is opening on them right now. */
   let looked = false, arriving = false;
+  /** The stack that someone is dropping a part of, and how many. */
+  let parting: { item: ItemId; some: number } | null = null;
+  /** What was just dropped, and how many there were, until the rules have taken it. */
+  let falling: { item: ItemId; had: number } | null = null;
   let touch = matchMedia('(pointer: coarse)').matches, swallow = false;
 
   // ---- new recipes ----
@@ -107,10 +115,13 @@ export const bag: StartScreen = app => {
     if (pockets) pockets.scrollTop = scroll;
   };
   const count = (item: ItemId) => game.bag[item] ?? 0;
-  const slots = () => `<div class="strap">${bar.map((kept, i) => {
-    const item = kept && comes(kept) ? null : kept, is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed'].filter(Boolean).join(' ');
-    return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : ''}</button>`;
-  }).join('')}</div>`;
+  /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. */
+  const calling = () => (open || hand !== null || !placed ? -1 : bar.findIndex(item => item && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item)));
+  const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${8 + i * 10.5}%"><kbd>${i + 1}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}!</span>`;
+  const slots = () => { const calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
+    const item = kept && comes(kept) ? null : kept, is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
+    return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : ''}${item && calls === i ? call(item, i) : ''}</button>`;
+  }).join('')}</div>`; };
   const needs = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
     const enough = count(item) >= wanted;
     return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}</span><b>${count(item)}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
@@ -132,9 +143,10 @@ export const bag: StartScreen = app => {
       return `<button type="button" class="pocket ${on ? 'chosen' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-pressed="${on}">${mark ? GLOW : ''}${picture(makes, true)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Selected</em>' : ''}</button>`;
     }).join('')}${empty(known.length, RECIPE_POCKETS)}</div></section>`;
   }
-  const hint = () => note || (picked ? slotFor(picked.item) ? `Choose the lit slot to wear the ${ITEMS[picked.item].name}.` : `Choose a slot for ${ITEMS[picked.item].name}.`
+  const words = () => note || (picked ? slotFor(picked.item) ? `Choose the lit slot to wear the ${ITEMS[picked.item].name}.` : `Choose a slot for ${ITEMS[picked.item].name}.`
     : page === 'recipes' ? (game.recipes.size ? `${chosen.length} of ${MOST_CHOSEN} selected` : 'You don’t know any recipes yet.')
-    : listItems(game.bag).length ? touch ? 'Tap an item, then a slot.' : 'Drag an item to one of your nine slots.' : 'Your bag is empty.');
+    : listItems(game.bag).length ? touch ? 'Tap an item to move or drop it.' : 'Drag an item to a slot, or right-click to drop it.' : 'Your bag is empty.');
+  const hint = () => `<span>${words()}</span>${picked && count(picked.item) ? `<button type="button" data-at="drop" data-drop="${picked.item}">Drop</button>` : ''}`;
 
   function draw() {
     if (drag?.moving) return; // The finger is on something that this would replace.
@@ -151,6 +163,21 @@ export const bag: StartScreen = app => {
       <button type="button" class="shut" data-at="shut" data-shut aria-label="Close the bag">${CROSS}</button>
       <div class="lining">${slots()}<div class="page">${page === 'items' ? items() : recipes()}<p class="hint" role="status">${hint()}</p></div></div><aside hidden></aside>`);
     point();
+  }
+  /** How many of a stack to drop. */
+  function drawSplit() {
+    if (parting && count(parting.item) < 1) parting = null;
+    const had = split.hidden;
+    split.hidden = !parting; pack.inert = parting !== null;
+    if (!parting) return;
+    const { item } = parting, all = count(item), some = parting.some = Math.max(1, Math.min(all, parting.some)), range = split.querySelector('input')!;
+    put(split.querySelector('header')!, `${picture(item)}<div><h2>${ITEMS[item].name}</h2><p>${all > some ? `You keep ${all - some}` : 'You keep none'}</p></div>`);
+    range.max = String(all); range.value = String(some);
+    range.style.setProperty('--at', String(all > 1 ? (some - 1) / (all - 1) : 1));
+    split.querySelector<HTMLButtonElement>('.less')!.disabled = some <= 1; split.querySelector<HTMLButtonElement>('.more')!.disabled = some >= all;
+    const go = split.querySelector<HTMLButtonElement>('.go')!;
+    go.textContent = `Drop ${some}`;
+    if (had) go.focus({ preventScroll: true });
   }
   /** What the recipe under the pointer needs. */
   function point() {
@@ -179,10 +206,10 @@ export const bag: StartScreen = app => {
     if (arriving) page = 'recipes';
     satchel.classList.remove('landed');
     if (value) gift.hide();
-    open = value; landed = null; picked = null; shown = null; note = ''; drop();
+    open = value; landed = null; picked = null; shown = null; note = ''; parting = falling = null; drawSplit(); drop();
     pack.hidden = !open;
     // Nothing behind the bag can be reached with the Tab key.
-    for (const other of hud.children) if (other !== pack && other !== ghost && other !== leaves.front) (other as HTMLElement).inert = open;
+    for (const other of hud.children) if (other !== pack && other !== split && other !== ghost && other !== leaves.front) (other as HTMLElement).inert = open;
     draw();
     arriving = false;
     if (open) for (const pocket of pack.querySelectorAll('.pocket.new')) { const { left, top, width, height } = pocket.getBoundingClientRect(); leaves.burst(left + width / 2, top + height / 2, { count: 26, speed: 900, unit: width / 300, from: 110, seconds: 1.7 }); }
@@ -197,6 +224,14 @@ export const bag: StartScreen = app => {
   }
   /** Puts an item on, if it belongs in that slot. */
   function wear(item: ItemId, slot: string) { if (slotFor(item) === slot) app.ask('gear', { wear: item }); }
+  /** Drops one of an item in front of you at once, and asks how many of a stack. */
+  function dropFrom(item: ItemId) {
+    const all = count(item);
+    picked = null; note = '';
+    if (!canPutDown(item)) note = keeps(item); else if (all > 1) parting = { item, some: 1 }; else if (all) letGo(item, 1);
+    draw(); drawSplit();
+  }
+  function letGo(item: ItemId, some: number) { falling = { item, had: count(item) }; app.ask('bag', { drop: item, count: some }); }
   /** Takes a slot in hand, or puts it away if it was in hand already. */
   function take(slot: number | null) {
     const item = slot === null ? null : bar[slot] ?? null;
@@ -227,6 +262,7 @@ export const bag: StartScreen = app => {
     const button = (e.target as Element).closest('button'), data = button?.dataset ?? {};
     note = '';
     if (data.shut !== undefined) { show(false); return; }
+    if (isItemId(data.drop)) { dropFrom(data.drop); return; }
     if (data.page) { page = data.page === 'recipes' ? 'recipes' : 'items'; picked = null; shown = null; }
     else if (isGroup(data.group)) { group = data.group; picked = null; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
@@ -241,6 +277,22 @@ export const bag: StartScreen = app => {
     } else { picked = null; if (touch) shown = null; }
     draw();
   });
+  // A right click drops. A long press on a touch screen comes here too, but there it is the start of a drag.
+  pack.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (touch || drag) return;
+    const { item, slot, wear } = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot], [data-wear]')?.dataset ?? {};
+    const what = slot ? bar[Number(slot)] : wear ? game.worn[wear as keyof typeof game.worn] : item;
+    if (isItemId(what) && count(what)) dropFrom(what);
+  });
+  const part = (some: number) => { if (parting) { parting.some = some; drawSplit(); } }, whole = () => { parting = null; drawSplit(); pack.querySelector<HTMLElement>('.shut')?.focus({ preventScroll: true }); };
+  split.addEventListener('contextmenu', e => e.preventDefault());
+  split.addEventListener('input', e => part(Number((e.target as HTMLInputElement).value)));
+  split.addEventListener('click', e => {
+    const on = e.target as Element;
+    if (on === split || on.closest('.shut')) whole(); else if (parting && on.closest('.less')) part(parting.some - 1); else if (parting && on.closest('.more')) part(parting.some + 1);
+  });
+  split.addEventListener('submit', e => { e.preventDefault(); if (parting) letGo(parting.item, parting.some); whole(); });
   const over = (e: Event) => {
     if (page !== 'recipes' || (touch && e.type === 'pointerover')) return;
     const id = (e.target as Element).closest<HTMLElement>('[data-recipe]')?.dataset.recipe, now = isRecipeId(id) ? id : null;
@@ -279,10 +331,11 @@ export const bag: StartScreen = app => {
     light(slotAt(e));
   });
   function drop() { drag = null; ghost.hidden = true; document.body.classList.remove('dragging'); light(null); }
+  const keeps = (item: ItemId) => `Everyone has their own ${ITEMS[item].name}, so you keep yours.`;
   /** Puts all of an item on the ground, for whoever takes it. One that you ran out of only leaves the bar. */
   function putDown(item: ItemId, from: number, e: PointerEvent) {
     if (!count(item)) { move(null, from); return; }
-    if (!canPutDown(item)) { app.say(`Everyone has their own ${ITEMS[item].name}, so you keep yours.`); return; }
+    if (!canPutDown(item)) { app.say(keeps(item)); return; }
     const { x, z } = app.ground(e.clientX, e.clientY);
     app.ask('bag', { drop: item, x, z });
   }
@@ -301,7 +354,7 @@ export const bag: StartScreen = app => {
   addEventListener('keydown', e => { if (open && !/^(KeyI|Escape|Digit[1-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation(); }, true);
 
   return {
-    welcome() { bar = EMPTY_BAR; chosen = []; hand = told = null; old = null; known = new Set(game.recipes); cards = []; drop(); card.hide(); gifts = []; gift.hide(); landed = null; app.hold(null); show(false); },
+    welcome() { bar = EMPTY_BAR; chosen = []; placed = null; hand = told = null; old = null; known = new Set(game.recipes); cards = []; drop(); card.hide(); gifts = []; gift.hide(); landed = null; app.hold(null); show(false); },
     changed() {
       for (const id of game.recipes) if (!known.has(id)) { known.add(id); bringUp(id, CARD_AFTER_MS); }
       const item = hand === null ? null : bar[hand] ?? null;
@@ -309,14 +362,16 @@ export const bag: StartScreen = app => {
       if (!item || !count(item) || (itemInfo(item).use && app.aimed !== item)) hand = null;
       tell();
       if (picked && !count(picked.item) && picked.from === null) picked = null;
+      if (falling && count(falling.item) < falling.had) { note = `You dropped ${falling.had - count(falling.item)} × ${ITEMS[falling.item].name}.`; falling = null; }
+      drawSplit();
       draw();
     },
     news(news) {
-      const { got } = news as { got?: unknown };
-      if (isItemId(got)) { gifts.push(got); cardAt = performance.now() + CARD_AFTER_MS; draw(); return; }
+      const { got, soon } = news as { got?: unknown; soon?: boolean };
+      if (isItemId(got)) { gifts.push(got); cardAt = performance.now() + (soon ? 0 : CARD_AFTER_MS); draw(); return; }
       if (!('bar' in (news as object))) return;
       const packed = news as Packed;
-      ({ bar, chosen } = packed);
+      ({ bar, chosen, placed } = packed);
       old = new Set(packed.old);
       draw();
     },
@@ -330,6 +385,7 @@ export const bag: StartScreen = app => {
     },
     key(code) {
       if (code === 'KeyI') { show(!open); return true; }
+      if (code === 'Escape' && parting) { whole(); return true; }
       if (code === 'Escape' && open) { show(false); return true; }
       if (code === 'Escape' && hand !== null) { take(null); return true; }
       const slot = Number(/^Digit([1-9])$/.exec(code)?.[1] ?? 0) - 1;

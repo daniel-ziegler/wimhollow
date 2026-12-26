@@ -5,7 +5,9 @@ import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
 /** The width of an ink line, in points of the screen. It stays the same however far you zoom. */
-const LINE = 1.25;
+const LINE = 0.875;
+/** The color of the ink line around something: its own color, darkened toward ink. */
+export const LINE_GLSL = /* glsl */`vec3 lineOf(vec3 ink, vec3 color) { return mix(ink, color*.29, .67); }`;
 
 const sunny = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1);
 sunny.needsUpdate = true;
@@ -63,20 +65,35 @@ void main() { float d = dot(normalize(vNormal), uToSun); o = vec4(screen(vColor*
 /** Solid by day, and shining by itself at night. */
 const nightGlow = make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(mix(stepped(normalize(vNormal)), vColor*1.1, uDark*uDark), mistOn(vAt))), 1.); }`, marks(SOLID));
-/** Like `inkFill`, and `uShow` fades it in and out. For flat marks that lie on something solid. */
+/** Colors that have their light painted on already, and `uShow` fades them in and out. For flat marks that lie on something solid. */
 export const inkFade = () => {
-  const paint = make(FILL, /* glsl */`${STEPS}
-uniform float uShow; void main() { o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), uShow); }`, { transparent: true, depthWrite: false });
+  const paint = make(FILL, /* glsl */`in vec3 vColor, vAt; uniform float uShow; void main() { o = vec4(screen(inMist(inLight(vColor, lightOn(vAt)), mistOn(vAt))), uShow); }`, { transparent: true, depthWrite: false });
   paint.uniforms = { ...INK_VALUES, uShow: { value: 0 } };
+  return paint;
+};
+/** Solid things painted ahead, just as the camera sees them. The picture lies across the whole view: `right` and `up` are those of the screen, `middle` is the point of the world that they are measured from, and `frame` says how far the picture reaches from there: left, bottom, right and top. The shape under it may be a little wider. With NEAR defined it may also be a flat card: then a second picture says how near each point is, from -NEAR to NEAR tiles. */
+export const inkPicture = ({ right, up, middle, frame }: { right: THREE.Vector3; up: THREE.Vector3; middle: THREE.Vector3; frame: readonly [number, number, number, number] }, extra?: THREE.ShaderMaterialParameters) => {
+  const paint = make(/* glsl */`uniform vec3 uRight, uUp, uMiddle; uniform vec4 uFrame; out vec3 vAt; out vec2 vUv, vDepth;
+void main() { vec4 w = PLACE*vec4(position, 1.); vAt = w.xyz; vec3 d = vAt - uMiddle; vUv = (vec2(dot(d, uRight), dot(d, uUp)) - uFrame.xy)/(uFrame.zw - uFrame.xy); gl_Position = projectionMatrix*viewMatrix*w; vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
+  /* glsl */`in vec3 vAt; in vec2 vUv; uniform sampler2D uPicture;
+#ifdef NEAR
+uniform sampler2D uNear; uniform vec3 uFrom; in vec2 vDepth;
+#endif
+void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard; vec3 at = vAt;
+#ifdef NEAR
+  float near = (texture(uNear, vUv).r - .5)*2.*float(NEAR); at += uFrom*near; gl_FragDepth = (vDepth.x + (near + .12)*vDepth.y)*.5 + .5;
+#endif
+  o = vec4(screen(inMist(inLight(c.rgb/pow(c.a, 2.2), lightOn(at)), mistOn(at))), 1.); }`, extra);
+  paint.uniforms = { ...INK_VALUES, uRight: { value: right }, uUp: { value: up }, uMiddle: { value: middle }, uFrame: { value: new THREE.Vector4(...frame) }, uPicture: { value: null } };
   return paint;
 };
 const lines: THREE.Material[] = [];
 /** Leaves out every ink line, for the speed test. */
 export const showLines = (shown: boolean) => { for (const paint of lines) paint.visible = shown; };
-/** The back of each part, a little bigger, in its own color darkened toward ink. */
-export const inkLine = (extra?: THREE.ShaderMaterialParameters) => { const paint = make(/* glsl */`in vec3 color, aOut; out vec3 vColor;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*step(.1, dot(aOut, aOut)); gl_Position = projectionMatrix*viewMatrix*w; }`,
-/* glsl */`in vec3 vColor; void main() { o = vec4(screen(mix(uInk, vColor*.22, .45)*uTint), 1.); }`, { side: THREE.BackSide, ...extra }); lines.push(paint); return paint; };
+/** The back of each part, a little bigger, in its own color darkened toward ink. `fine` in shapes.ts makes it finer and paler. */
+export const inkLine = (extra?: THREE.ShaderMaterialParameters) => { const paint = make(/* glsl */`in vec3 color, aOut; out vec3 vColor; out float vFine;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide; gl_Position = projectionMatrix*viewMatrix*w; }`,
+/* glsl */`in vec3 vColor; in float vFine; ${LINE_GLSL} void main() { o = vec4(screen(mix(lineOf(uInk, vColor), vColor*.42, vFine)*uTint), 1.); }`, { side: THREE.BackSide, ...extra }); lines.push(paint); return paint; };
 /** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
 export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3) => {
   const paint = make(/* glsl */`out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
@@ -132,13 +149,22 @@ export class Batch {
   /** Which copies were drawn last, by their number. */
   private shown: number[] = [];
   private moved = false;
-  constructor(private readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false) {}
+  /** Which thing each copy is, if they are things. */
+  private ids: readonly number[] = [];
+  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false) {}
 
-  place(places: readonly THREE.Matrix4[]) {
+  /** ids: the numbers of the things that these are, in the same order, so that the one you can use gets its white line. */
+  place(places: readonly THREE.Matrix4[], ids: readonly number[] = []) {
+    this.ids = ids;
     if (this.all.length < places.length * 16) this.grow(Math.max(16, places.length * 2));
     places.forEach((m, i) => m.toArray(this.all, i * 16));
     this.count = places.length;
     this.moved = true;
+  }
+  /** Where the copy that is this thing stands, or null. It is only good until the next call. */
+  placeOf(thing: number): THREE.Matrix4 | null {
+    const i = this.ids.indexOf(thing);
+    return i < 0 ? null : OWN.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld);
   }
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
@@ -175,10 +201,10 @@ export class Batch {
     for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0; }
   }
 }
-const PLACE = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();
-/** Call before each picture, once everything is in its place. */
-export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera) {
+const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();
+/** Call before each picture, once everything is in its place. `each` gets every batch that isn't hidden. */
+export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera, each: (batch: Batch) => void) {
   const { x, y, z } = SKY.uToSun.value;
   const frame: Frame = { toScreen: TO_SCREEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), across: (camera.right - camera.left) / 2, up: (camera.top - camera.bottom) / 2, shadeX: x / y, shadeZ: z / y };
-  scene.traverseVisible(o => { if (o instanceof Copies) o.batch.cull(frame); });
+  scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } });
 }

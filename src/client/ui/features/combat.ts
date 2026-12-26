@@ -3,8 +3,9 @@ import { fightOf } from '../../fight';
 import './combat.css';
 import { FightSounds } from './combat-sounds';
 import { Hearts } from './hearts';
+import { LowHealth } from './low-health';
 import { pullSliders } from './pull-sliders';
-import { DEV, side, type StartScreen } from './screen';
+import { clickless, DEV, keyAim, side, type StartScreen } from './screen';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
@@ -12,7 +13,7 @@ const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const hearts = new Hearts(), hurt = make('hurt'), knocked = make('knocked'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
+  const hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), knocked = make('knocked'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
   knocked.textContent = 'You were knocked out. You still have all your things.';
   punch.type = sound.type = 'button'; punch.textContent = 'Punch';
   punch.hidden = !matchMedia('(pointer: coarse)').matches;
@@ -26,12 +27,17 @@ export const combat: StartScreen = app => {
   const held = new Set<string>();
   /** Punches at once if you are free to, and otherwise as soon as you are. */
   const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at); if (ask) app.ask('combat', ask); };
-  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); byMouse = by === 'mouse'; fight.want(now); go(now, at); };
-  let byMouse = false;
+  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); using = by; fight.want(now); go(now, at); };
+  /** What you punched with last, which says where the next punch aims. */
+  let using = '';
+  const aim = () => (using === 'mouse' ? app.pointer : using === 'Period' ? keyAim(app) : null);
   const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
   sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
   label();
-  hud.prepend(hurt, knocked); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
+  hud.prepend(low.element, hurt, knocked); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
+
+  // Someone who is hurt before their first punch hears it too.
+  for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => sounds.wake(), { once: true });
 
   let last = 0;
   return {
@@ -39,6 +45,8 @@ export const combat: StartScreen = app => {
     pace: () => fight.pace,
     key(code) {
       if (code === 'Space') sounds.wake();
+      // The key with the period on most keyboards does the same as the left mouse button.
+      if (code === 'Period' && !clickless()) { press(code, keyAim(app)); return true; }
       if (code !== 'KeyJ') return false;
       press(code, null);
       return true;
@@ -47,13 +55,13 @@ export const combat: StartScreen = app => {
     tap(x, z) {
       const me = app.game.position, dx = x - me.x, dz = z - me.z;
       if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT))) return false;
-      byMouse = false; sounds.wake(); fight.want(performance.now()); go(performance.now(), { x, z });
+      using = ''; sounds.wake(); fight.want(performance.now()); go(performance.now(), { x, z });
       return true;
     },
     frame(now) {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       if (held.size && !fight.busy(app.game.you, now)) fight.want(now);
-      go(now, byMouse ? app.pointer : null);
+      go(now, aim());
       const word = fight.weapon === 'fists' ? 'Punch' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
@@ -61,6 +69,7 @@ export const combat: StartScreen = app => {
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       hearts.frame(fight.health, fight.most, now, Math.min(100, now - last));
+      low.frame(fight.isDown ? 0 : fight.health, fight.most, now);
       last = now;
       knocked.classList.toggle('on', fight.isDown);
     },

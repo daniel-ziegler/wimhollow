@@ -5,4 +5,5 @@ declare const __TRY__: string;
 interface Window { claude?: { hot?: { snapshot(keep: () => unknown): void; ready?(start: (kept: unknown) => void): void } } }
 declare module '*.css';
 declare module '*.webp' { const url: string; export default url; }
+declare module '*.png' { const url: string; export default url; }
 interface ImportMeta { glob(files: string, how: { eager: true; import: 'default' }): Record<string, string> }

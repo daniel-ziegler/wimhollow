@@ -3,6 +3,7 @@ import { AT_TABLET, fromRuin, ruinOf, TABLET, toRuin } from '../../../rules/feat
 import { fightOf } from '../../fight';
 import { tablet } from '../../view/features/ruin';
 import { FRONT } from '../../view/ruin/ruin';
+import { label, overButton } from '../use';
 import './ruin.css';
 import type { StartScreen } from './screen';
 
@@ -13,14 +14,16 @@ const UP = 0.8391;
 /** Down the screen, along the ground. */
 const DOWN = { x: 0.6691, z: 0.7431 };
 const WALK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
+const READ = { word: 'Read', name: 'Tablet' };
 /** The middle of the words. */
 const MIDDLE = FRONT.y + 0.98;
 
 export const ruin: StartScreen = app => {
-  const fight = fightOf(app.game), back = document.createElement('button'), sign = document.createElement('button'), canvas = document.getElementById('view') as HTMLCanvasElement;
+  const fight = fightOf(app.game), back = document.createElement('button'), sign = overButton(open), canvas = document.getElementById('view') as HTMLCanvasElement;
   let reading: { x: number; z: number } | null = null;
   const thing = () => ruinOf(app.game.land.things.values());
   const spot = () => { const there = thing(); return there ? fromRuin(there, AT_TABLET.x, AT_TABLET.z) : null; };
+  const over = () => { const there = thing(); return there ? { ...fromRuin(there, AT_TABLET.x, AT_TABLET.z - 0.35), y: FRONT.y + FRONT.tall + 0.25 } : null; };
   const away = () => { const at = spot(), me = app.game.position; return at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity; };
 
   function close() {
@@ -57,13 +60,8 @@ export const ruin: StartScreen = app => {
   back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg>Back';
   back.setAttribute('aria-label', `The tablet says: ${TABLET.join(' ')} Back`);
   back.addEventListener('click', () => { back.blur(); close(); });
-  sign.id = 'tablet-sign'; sign.type = 'button'; sign.hidden = true;
-  sign.innerHTML = '<kbd aria-hidden="true">E</kbd>Read';
-  sign.setAttribute('aria-label', 'Read the tablet'); sign.setAttribute('aria-keyshortcuts', 'E');
-  sign.addEventListener('click', () => { sign.blur(); open(); });
+  label(sign, READ);
   document.getElementById('hud')!.append(back);
-  // Under everything else on the screen.
-  document.getElementById('hud')!.prepend(sign);
   // Before the game's own input hears of it. A key that walks closes it and walks.
   window.addEventListener('pointerdown', e => { if (reading && e.target === canvas) { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
   window.addEventListener('keydown', e => {
@@ -75,14 +73,15 @@ export const ruin: StartScreen = app => {
   return {
     welcome: close,
     frame() {
-      const there = thing(), top = there && !reading && away() < SIGN && !isBusy(app.game.position) ? fromRuin(there, AT_TABLET.x, AT_TABLET.z - 0.35) : null;
-      app.pin(sign, top && { ...top, y: FRONT.y + FRONT.tall + 0.25 });
+      // From farther away it only says what the tablet is for. It makes room when E would do something else.
+      const other = app.using !== null && !sign.classList.contains('now');
+      app.pin(sign, !reading && !other && away() < SIGN && !isBusy(app.game.position) ? over() : null);
       if (!reading) return;
       const { x, z } = app.game.position;
       // Something pushed or beat you.
       if (Math.hypot(x - reading.x, z - reading.z) > 0.3 || fight.isDown) close();
     },
-    offer() { const far = away(); return far < BESIDE && !reading ? { text: 'Read: Tablet', far, use: open, sign } : null; },
+    offer() { const far = away(), at = over(); return at && far < BESIDE && !reading ? { ...READ, far, at, figure: tablet.figure, use: open, sign } : null; },
     still: () => reading !== null,
     press: click,
     tap: click,

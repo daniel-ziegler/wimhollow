@@ -6,16 +6,20 @@ import { isItemId, type ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
 import { pieceAt } from '../../../rules/spots';
 import { Batch } from '../ink';
+import { soilAt } from '../forest/soil';
 import { ITEM_SHAPES } from '../items';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
 
-/** The key is flat, so it always shows its side to the camera. */
+/** The key is flat and the rare finds have a front, so they always show it to the camera. */
 const FACING_YOU = 0.733;
 const HOP_MS = 380, GROW_MS = 450, SPARKLES = 3, SPARKLE_MS = 1700;
 /** How big an item lies in the world. The rest are 1. */
-const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5 };
+const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5, golden_acorn: 1.3, rose_truffle: 1.3 };
+const FACING: readonly ItemId[] = ['chest_key', 'golden_acorn', 'rose_truffle'];
+/** These sparkle although nothing about them shines. */
+const SPARKLING: readonly ItemId[] = ['gem_seed', 'golden_acorn', 'rose_truffle'];
 const place = (x: number, y: number, z: number, turn: number, size: number) =>
   new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z);
 /** From 0 to 1, a little past it and back. */
@@ -47,8 +51,8 @@ function live(game: Game): Scene {
     group,
     welcome() { seen = new Map(); piles = null; taken = []; },
     frame(now) {
-      const lying = new Map<ItemId, THREE.Matrix4[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>(), lie = new Map<number, Pile>();
-      const placesOf = (item: ItemId) => { batchesOf(item); let places = lying.get(item); if (!places) lying.set(item, places = []); return places; };
+      const lying = new Map<ItemId, THREE.Matrix4[]>(), ids = new Map<ItemId, number[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>(), lie = new Map<number, Pile>();
+      const placesOf = (item: ItemId) => { batchesOf(item); let places = lying.get(item); if (!places) { lying.set(item, places = []); ids.set(item, []); } return places; };
       for (const { id, kind, x, z, state } of game.land.things.values()) {
         if ((kind !== 'pickup' && kind !== 'loot') || !isItemId(state.item)) continue;
         const gone = state.gone === true, before = seen.get(id), pile = kind === 'loot';
@@ -56,16 +60,17 @@ function live(game: Game): Scene {
         const mine = !before ? { gone, since: pile && piles ? now : -1e9 } : before.gone === gone ? before : { gone, since: now };
         still.set(id, mine);
         const { bright } = batchesOf(state.item), size = SIZE[state.item] ?? 1, places = placesOf(state.item);
-        const t = now - mine.since, turn = state.item === 'chest_key' ? FACING_YOU : id * 2.4;
+        ids.get(state.item)![places.length] = id; // each one here puts down one copy, or none
+        const t = now - mine.since, turn = FACING.includes(state.item) ? FACING_YOU : id * 2.4;
         if (gone) {
           if (t < HOP_MS) places.push(hop(game, x, z, t / HOP_MS, turn, size));
           continue;
         }
         if (pile && state.placed && t < HOP_MS) { places.push(hop(game, x, z, 1 - t / HOP_MS, turn, size)); continue; }
         const wave = bright ? Math.sin(now / 520 + id) : 0;
-        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : 0;
+        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : soilAt(game.land.map, x, z);
         places.push(place(x, floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS))));
-        if (!(bright || state.item === 'gem_seed') || t < GROW_MS) continue;
+        if (!(bright || SPARKLING.includes(state.item)) || t < GROW_MS) continue;
         for (let i = 0; i < SPARKLES; i++) {
           const clock = now / SPARKLE_MS + i / SPARKLES + id * 0.37, round = Math.floor(clock), k = clock - round, a = (round * 2.4 + i * 2.1 + id) % 6.283;
           shining.push(place(x + Math.sin(a) * 0.36 * size, 0.2 + k * 0.62 * size, z + Math.cos(a) * 0.36 * size, now / 900, Math.sin(k * Math.PI) * 0.95));
@@ -76,7 +81,7 @@ function live(game: Game): Scene {
       piles = lie;
       taken = taken.filter(({ since }) => now - since < HOP_MS);
       for (const { id, item, x, z, since } of taken) placesOf(item).push(hop(game, x, z, (now - since) / HOP_MS, id * 2.4, SIZE[item] ?? 1));
-      for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? []);
+      for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? [], ids.get(item));
       stars.place(shining);
     },
   };

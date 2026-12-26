@@ -15,7 +15,7 @@ export const BELLSTILT = {
   /** How far its middle stays from anything that stands there. Its feet never reach further than that. */
   room: 1.05,
   /** It goes for people who come this close, until they are `lose` away. */
-  sight: 5, lose: 9,
+  sight: 5, lose: 11.5,
   /** It comes this close before it drops a cloud, and no two clouds of its own come closer together than `again`. */
   range: 1.7, again: 10_000,
   /** Someone who hits it during the warning stops the cloud, and it tries again after this long. */
