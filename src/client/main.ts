@@ -16,6 +16,7 @@ import { Mouse } from './mouse';
 import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
+import { lanternOf } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
@@ -25,6 +26,7 @@ import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
 import { Loading } from './ui/loading';
+import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
 import { hurry } from './view/ahead';
 import { awaitingPictures, fetchPictures } from './view/pictures';
@@ -115,8 +117,10 @@ hiddenSwitch(document.getElementById('who')!, DEV, on => {
 });
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
-const picksLook = adventuring !== null && (__TRY__ ? query.get('show') === 'colors' : !query.has('speed-test'));
-let colors: Colors | null = null;
+const picksLook = adventuring !== null && (__TRY__ ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
+let colors: Colors | null = null, waking: Waking | null = null;
+/** Shows the beginning again to someone who has a look: ?wake. */
+const wakes = query.has('wake') || query.get('show') === 'waking';
 /** Your look is still to be picked, once the loading screen is gone. */
 let picksFirst = false;
 const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
@@ -203,7 +207,7 @@ function receive(message: ServerMessage) {
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
-function meetLook({ choose }: LookNews) { if (choose) { picksFirst = true; if (loaded) pickLook().open(true); } else if (DEV) pickLook(); }
+function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) pickLook().open(true); } else if (DEV) pickLook(); }
 function calm() { clearTimeout(complaint); complaint = 0; }
 /** What the server said when it put another world in place of the last one, once. */
 function resetNotice() {
@@ -242,7 +246,11 @@ function settle(elapsed: number) {
   loading.fill(1);
   if (smooth < 6 && drawnFor < LONGEST.smooth) return;
   after = 0;
-  if (picksFirst) pickLook().open(true);
+  if (!picksFirst) return;
+  // Wim calls whoever is new first, on land where it lives.
+  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
+  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
+  pickLook().open(true, waking);
 }
 function reveal() {
   loaded = true;
@@ -318,6 +326,7 @@ view.renderer.setAnimationLoop(() => {
     const to = view.ground(mouse.at.x, mouse.at.y), { shown } = game.me ?? { shown: game.position }, dx = to.x - shown.x, dz = to.z - shown.z;
     if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
   }
+  if (loaded) waking?.frame(elapsed);
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {

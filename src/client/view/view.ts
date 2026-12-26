@@ -42,8 +42,8 @@ export class View {
   covered = false;
   /** The height in view while it moves toward `look` or back. */
   private easing: number | null = null;
-  /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. */
-  portrait: { x: number; y: number; tile: number; share: number } | null = null;
+  /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. unseen: without you in it. */
+  portrait: { x: number; y: number; tile: number; share: number; unseen?: boolean } | null = null;
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
   readonly things = new ThingsView();
@@ -285,7 +285,7 @@ export class View {
       // Treetops and anything else in front of you are cut away: the picture begins where the ground does at its lower edge. Nobody else is in it.
       const { lookFrom } = this.land;
       near = 1 + share * (DISTANCE - 1 - (this.tall / 2 / lookFrom.y) * Math.hypot(lookFrom.x, lookFrom.z) - 0.5);
-      if (share > 0.5) people = new Map([[game.you, me]]);
+      if (share > 0.5) people = new Map(this.portrait.unseen ? [] : [[game.you, me]]);
     }
     this.aim(near);
     setLine(this.tall / this.height);
