@@ -16,6 +16,10 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   rumble: ({ t, tone, hiss }) => { hiss(t, 0.45, 320, 140, 0.55, 0.05); tone(t, 0.3, 80, 40, 0.5); },
   storm: ({ t, hiss }) => { hiss(t, 1.4, 160, 90, 0.8, 0.25); hiss(t + 0.5, 1.1, 240, 100, 0.5, 0.2); },
   zap: ({ t, p, tone, hiss }) => { hiss(t, 0.16, 5200, 900, 0.6, 0.002); tone(t, 0.1, 1500 * p, 160, 0.16, 'square'); hiss(t + 0.04, 0.4, 420, 120, 0.5, 0.02); },
+  crackle: ({ t, p, tone, hiss }) => { for (let i = 0; i < 6; i++) { hiss(t + i * 0.045, 0.05, 4200 * p - i * 300, 1500, 0.4, 0.002); tone(t + i * 0.045, 0.04, 900 - i * 90, 220, 0.12, 'square'); } hiss(t + 0.05, 0.5, 300, 110, 0.5, 0.02); },
+  leap: ({ t, tone, hiss }) => { hiss(t, 0.35, 260, 1300, 0.45, 0.08); tone(t, 0.25, 90, 210, 0.4, 'triangle'); },
+  thud: ({ t, tone, hiss }) => { tone(t, 0.45, 95, 28, 1.3); hiss(t, 0.35, 600, 130, 0.8, 0.004); },
+  baa: ({ t, p, tone }) => { for (let i = 0; i < 5; i++) tone(t + i * 0.06, 0.07, (560 - i * 14) * p, (500 - i * 14) * p, 0.16, 'sawtooth'); },
   // Scissors, needles and thread.
   snips: ({ t, hiss, tone }) => { for (const d of [0.7, 1.35]) { hiss(t + d, 0.07, 3200, 6400, 0.5, 0.02); tone(t + d + 0.05, 0.12, 2900, 2700, 0.12, 'triangle'); } },
   snip: ({ t, tone, hiss }) => { hiss(t, 0.1, 2600, 6800, 0.8, 0.02); tone(t + 0.04, 0.22, 2500, 2350, 0.2, 'triangle'); tone(t + 0.04, 0.09, 420, 180, 0.4); },

@@ -34,6 +34,13 @@ const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
 const LINE = inkLine(marks(SOLID), true), OUTLINE = inkHalo(0xe0322e, 4.9);
 const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
 
+/** Follows a number like something on a spring: late at first, and then a little too far. */
+export class Springy {
+  private speed = 0;
+  constructor(public at = 0, private readonly stiff = 130, private readonly damp = 9) {}
+  to(goal: number, seconds: number) { for (let left = Math.min(seconds, 0.1); left > 0; left -= 0.016) { const s = Math.min(left, 0.016); this.speed += ((goal - this.at) * this.stiff - this.speed * this.damp) * s; this.at += this.speed * s; } return this.at; }
+}
+
 export abstract class BossFigure {
   /** Put it where the boss is. */
   readonly group = new THREE.Group();
@@ -44,6 +51,9 @@ export abstract class BossFigure {
   private since = 1e9; private strong = 0; private bright = 0;
   /** How much a blow still shakes it. */
   protected jolt = 0; protected time = 0; protected stride = 0; protected going = 0;
+  /** How fast it turns, softened: more than 0 to its left. And how high it is in the air, from 0 to 1 and back, and how much of the way is behind it. */
+  protected turning = 0; protected high = 0; protected flown = 0;
+  private looked = 0;
   constructor() { this.group.add(this.whole); }
 
   protected joint(to: THREE.Object3D, at: P = [0, 0, 0]) { const g = new THREE.Group(); g.position.set(...at); to.add(g); return g; }
@@ -72,6 +82,10 @@ export abstract class BossFigure {
     this.time += seconds; this.stride += moved * 2.6;
     this.going += ((moved > 0.0008 ? 1 : 0) - this.going) * Math.min(1, seconds * 8);
     this.jolt *= Math.exp(-seconds * 8);
+    const turn = this.group.rotation.y - this.looked; this.looked = this.group.rotation.y;
+    if (seconds > 0) this.turning += (Math.max(-4, Math.min(4, Math.atan2(Math.sin(turn), Math.cos(turn)) / seconds)) - this.turning) * Math.min(1, seconds * 7);
+    const air = more.air as [number, number] | null | undefined;
+    this.flown = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0; this.high = 4 * this.flown * (1 - this.flown);
     this.move(act, age, seconds, more);
   }
   protected abstract move(act: string, age: number, seconds: number, more: Record<string, unknown>): void;

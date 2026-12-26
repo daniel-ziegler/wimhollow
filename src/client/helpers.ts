@@ -85,15 +85,17 @@ export class Helpers {
       const way = rock && Math.hypot(rock.x - me.x, rock.z - me.z) < 3.5 ? Math.atan2(rock.x - me.x, rock.z - me.z) : outOf(mark, me);
       dx += Math.sin(way); dz += Math.cos(way); flees = true;
     }
+    // Its lambs first, when one is close.
+    const small = other?.small.filter(l => Math.hypot(l.x - me.x, l.z - me.z) < 2.6).sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z))[0], aim = small ?? foe;
     const busy = now < h.freeAt;
     if (!flees) {
       // Each one comes from its own side.
       const way = foe ? Math.atan2(leader.x - foe.x, leader.z - foe.z) + (i % 2 ? -1 : 1) * 1.9 : 0;
-      const goal = foe ? { x: foe.x + Math.sin(way) * foe.near, z: foe.z + Math.cos(way) * foe.near } : { x: leader.x + (i % 2 ? -1.8 : 1.8), z: leader.z + 0.8 };
+      const goal = small ? { x: small.x, z: small.z } : foe ? { x: foe.x + Math.sin(way) * foe.near, z: foe.z + Math.cos(way) * foe.near } : { x: leader.x + (i % 2 ? -1.8 : 1.8), z: leader.z + 0.8 };
       const away = Math.hypot(goal.x - me.x, goal.z - me.z);
       if (away > 0.5) { dx = (goal.x - me.x) / away; dz = (goal.z - me.z) / away; }
-      if (foe && !busy && Math.hypot(foe.x - me.x, foe.z - me.z) < weapon.reach + foe.radius + 0.2) {
-        adventure.receive(me, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(foe.x - me.x, foe.z - me.z), seen: now } });
+      if (aim && !busy && Math.hypot(aim.x - me.x, aim.z - me.z) < weapon.reach + aim.radius + 0.2) {
+        adventure.receive(me, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(aim.x - me.x, aim.z - me.z), seen: now } });
         // Too long after the last blow, the combo starts again, as it does in the rules.
         if (now > h.freeAt + HERO.chain) h.blows = 0;
         h.freeAt = now + weapon.moves[h.blows++ % weapon.moves.length]!.time + 40;

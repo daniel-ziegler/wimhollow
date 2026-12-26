@@ -5,7 +5,7 @@ import { RAM } from '../../../rules/features/bosses/bellwether';
 import { even, eye, MARK, onEgg, softBrow, spot, type Egg } from '../face';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
-import { ball, bar, blob, BossFigure, over, stroke, tube, type P } from './boss-figure';
+import { ball, bar, blob, BossFigure, over, Springy, stroke, tube, type P } from './boss-figure';
 
 const { golds, teals, stones, leaves } = COLORS;
 const CREAM = 0xf1dfc4, SHADED = 0xdcc3a8, HOOF = 0x5f3f48, HORN = 0xd9963f, RIDGE = 0xb8743c, BLUSH = 0xe9a08f;
@@ -70,6 +70,7 @@ export class BellwetherFigure extends BossFigure {
   private readonly tilt = this.joint(this.whole); private readonly wool = this.joint(this.tilt, BODY); private readonly head = this.joint(this.tilt, NECK); private readonly bell: THREE.Group;
   private readonly tail = this.joint(this.wool, [0, 0.35, -1.95]);
   private readonly legs: THREE.Group[]; private readonly pale: THREE.Object3D[]; private readonly dark: THREE.Object3D[]; private readonly sparks: THREE.Object3D;
+  private readonly bob = new Springy(0, 110, 7); private readonly nod = new Springy(0, 90, 6.5); private readonly sway = new Springy(0, 90, 6.5);
   private storm = 0; private ring = 0; private swing = 0; private speed = 0;
   constructor() {
     super();
@@ -86,9 +87,14 @@ export class BellwetherFigure extends BossFigure {
 
   protected move(act: string, age: number, seconds: number, more: Record<string, unknown>) {
     const { time, going, jolt, stride } = this, breath = Math.sin(time * 1.7);
-    let y = breath * 0.025 + Math.abs(Math.sin(stride)) * 0.07 * going, pitch = 0, roll = Math.sin(stride) * 0.035 * going, neckX = 0.12 + breath * 0.02 + Math.sin(stride * 2) * 0.04 * going, neckZ = 0, neckY = Math.sin(time * 0.7) * 0.12 * (1 - going), low = 0, forward = 0;
-    const lift = [0, 0, 0, 0], swing = this.legs.map((_, i) => Math.sin(stride + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.45 * going);
+    let y = breath * 0.025 + Math.abs(Math.sin(stride)) * 0.15 * going, pitch = Math.sin(stride * 2 + 0.6) * 0.045 * going, roll = Math.sin(stride) * 0.06 * going - this.turning * 0.05, neckX = 0.12 + breath * 0.02 + Math.sin(stride * 2) * 0.04 * going, neckZ = 0, neckY = Math.sin(time * 0.7) * 0.12 * (1 - going) + this.turning * 0.12, low = 0, forward = 0;
+    const lift = [0, 0, 0, 0], swing = this.legs.map((_, i) => Math.sin(stride + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.6 * going);
     let puff = 1 + breath * 0.012, storm = more.dark === true ? 1 : 0, spread = 0;
+    if (act === 'wait') {
+      // It can't stand still: now and then it paws the ground and tosses its head.
+      const t = time % 3.4, toss = over(t, 0.2, 0.45) * (1 - over(t, 0.6, 0.95)), paw = over(t, 1.7, 1.8) * (1 - over(t, 2.4, 2.5));
+      neckX -= toss * 0.45; y += toss * 0.07; swing[0] = Math.sin(t * 15) * 0.5 * paw; lift[0] = Math.max(0, Math.cos(t * 15)) * 0.25 * paw;
+    }
     if (act === 'rise') {
       // It shakes the rain out of its fleece, rears and strikes its bell.
       const shake = over(age, 0.1, 0.35) * (1 - over(age, 0.9, 1.1)), rear = over(age, 1, 1.35) * (1 - over(age, 1.6, 1.8));
@@ -98,19 +104,38 @@ export class BellwetherFigure extends BossFigure {
       const { lands, lasts } = RAM.butt, back = over(age, 0, lands - 0.18), hit = over(age, lands - 0.16, lands + 0.05), rest = over(age, lands + 0.25, lasts);
       neckX += back * 0.55 * (1 - hit) - hit * 0.35 * (1 - rest); neckY = (back * -0.75 * (1 - hit) + hit * 0.8 * (1 - rest)); forward = -back * 0.22 * (1 - hit) + hit * 0.42 * (1 - rest); pitch += back * 0.08 * (1 - hit) - hit * 0.07 * (1 - rest); neckZ = neckY * 0.3;
     } else if (act === 'charge') {
-      const { goes } = RAM.charge, run = more.runs === true ? 1 : 0, down = over(age, 0, 0.35);
+      const again = more.again === true, { goes } = again ? RAM.charge.next : RAM.charge, run = more.runs === true ? 1 : 0, down = over(age, 0, again ? 0.15 : 0.35);
       // One hoof scrapes the ground, twice, and then all of it leans back before it goes.
       const scrape = over(age, 0.1, 0.2) * (1 - over(age, goes - 0.3, goes - 0.15)), back = over(age, goes - 0.35, goes - 0.05) * (1 - run);
       neckX += down * 0.62; pitch += down * 0.07 + run * 0.06; forward = -back * 0.35; y -= back * 0.1;
       if (scrape) { swing[1] = Math.sin(age * 13) * 0.65 * scrape; lift[1] = Math.max(0, Math.cos(age * 13)) * 0.25 * scrape; }
-      if (run) { y += Math.abs(Math.sin(stride * 1.1)) * 0.16; pitch += Math.sin(stride * 1.1) * 0.09; for (let i = 0; i < 4; i++) swing[i] = Math.sin(stride * 1.1 + (i > 1 ? 2.4 : 0)) * 0.85; }
+      if (run) { y += Math.abs(Math.sin(stride * 0.8)) * 0.34; pitch += Math.sin(stride * 1.6) * 0.15; for (let i = 0; i < 4; i++) swing[i] = Math.sin(stride * 0.8 + (i > 1 ? 2.4 : 0)) * 1.05; }
     } else if (act === 'toll') {
       // It rears up and comes down for each stroke.
-      const { lands, second } = RAM.toll, after = age > lands + 0.12 && more.twice === true ? age - lands - 0.12 : -1, wind = after >= 0 ? second - 0.12 : lands, t = after >= 0 ? after : age;
+      const { lands, second } = RAM.toll, strokes = typeof more.strokes === 'number' ? more.strokes : 1, n = Math.min(strokes - 1, Math.max(0, Math.floor((age - lands - 0.12) / second) + 1)), after = n > 0 ? age - lands - 0.12 - (n - 1) * second : -1, wind = after >= 0 ? second - 0.12 : lands, t = after >= 0 ? after : age;
       const rear = over(t, 0.1, wind - 0.22) * (1 - over(t, wind - 0.12, wind + 0.02));
       pitch -= rear * 0.42; y += rear * 0.36; neckX -= rear * 0.35; lift[0] = lift[1] = rear * 1.15; const thud = Math.max(0, 1 - Math.abs(t - wind - 0.06) * 6); y -= thud * 0.1; neckX += thud * 0.3;
     } else if (act === 'burst') {
       const up = over(age, 0, 0.5); neckX -= up * 0.42; puff += up * 0.06 + up * Math.sin(time * 5) * 0.015; spread = up * 0.1; y -= up * 0.06;
+    } else if (act === 'fork') {
+      // Up on its hind legs with its horns to the sky, and then they come down on the ground, twice.
+      const { lands, second } = RAM.fork, next = age > lands + 0.14, t = next ? age - lands : age, wind = next ? second : lands, rear = over(t, next ? 0.14 : 0.05, wind - 0.3) * (1 - over(t, wind - 0.14, wind)), hit = over(t, wind - 0.12, wind) * (1 - over(t, wind + 0.16, wind + 0.45)), most = next ? 0.7 : 1;
+      pitch += -rear * 0.5 * most + hit * 0.16; y += rear * 0.42 * most - hit * 0.12; neckX += -rear * 0.75 * most + hit * 0.75; lift[0] = lift[1] = rear * 1.2 * most; forward += -rear * 0.2 + hit * 0.35; puff += rear * 0.05; spread = hit * 0.14;
+    } else if (act === 'leap') {
+      // It sinks down, shoots up with its legs tucked in, and drops on you with all four.
+      const { up, lands, ends } = RAM.leap, air = this.flown, squat = over(age, 0.05, up - 0.12) * (1 - over(age, up - 0.1, up + 0.02)), flies = age > up && age < lands ? 1 : 0, thud = age >= lands ? Math.exp(-(age - lands) * 7) * Math.cos((age - lands) * 13) : 0;
+      y += -squat * 0.42 - thud * 0.5; puff += squat * 0.07 + thud * 0.14; neckX += squat * 0.35 + flies * (air < 0.5 ? -0.55 : 0.5) * Math.sin(air * Math.PI) + thud * 0.35; pitch += flies * (air - 0.42) * 0.85;
+      for (let i = 0; i < 4; i++) { lift[i] = flies * Math.sin(Math.min(1, air * 1.25) * Math.PI) * 0.75; swing[i] = flies * (i < 2 ? 0.7 : -0.8) * Math.sin(air * Math.PI); }
+      spread = squat * 0.12 + Math.max(0, thud) * 0.3 * (1 - over(age, lands + ends - 0.2, lands + ends));
+    } else if (act === 'shed') {
+      // It shakes itself like a wet dog, hops, and the lambs fly out of its fleece.
+      const { shakes, lasts } = RAM.shed, shake = over(age, 0.05, 0.25) * (1 - over(age, shakes, shakes + 0.15)), hop = over(age, shakes - 0.2, shakes) * (1 - over(age, shakes, lasts - 0.1));
+      roll += Math.sin(age * 32) * 0.15 * shake; neckY += Math.sin(age * 32 + 1.4) * 0.35 * shake; puff += 0.1 * shake + hop * 0.12; y += hop * 0.4 - shake * 0.08; neckX -= hop * 0.45; spread = shake * 0.12; for (let i = 0; i < 4; i++) lift[i] = hop * 0.35;
+    } else if (act === 'wheel') {
+      // Head up high, it stamps around with the lightning.
+      const { starts, spins, ends } = RAM.wheel, up = over(age, 0.05, 0.6) * (1 - over(age, starts + spins, starts + spins + ends)), kick = over(age, starts - 0.25, starts - 0.08) * (1 - over(age, starts - 0.06, starts + 0.05)), on = age > starts && age < starts + spins ? 1 : 0;
+      neckX -= up * 0.55; pitch -= up * 0.07 + kick * 0.3; y += kick * 0.35 + on * Math.abs(Math.sin(age * 7)) * 0.13; puff += up * 0.05 + on * Math.sin(age * 14) * 0.02; roll += on * Math.sin(age * 7) * 0.05; lift[0] = lift[1] = kick * 0.9;
+      if (on) for (let i = 0; i < 4; i++) lift[i] = Math.max(0, Math.sin(age * 7 + (i === 0 || i === 3 ? 0 : Math.PI))) * 0.32;
     } else if (act === 'stuck') {
       // Its horns are in the boulder. It pulls and pulls, and comes loose at the end.
       const out = over(age, BOSS.stunned - 0.22, BOSS.stunned), pull = Math.max(0, Math.sin(age * 5.2)) ** 2, shock = Math.exp(-age * 7);
@@ -128,9 +153,12 @@ export class BellwetherFigure extends BossFigure {
     puff += Math.sin(Math.min(1, Math.max(0, this.storm)) * Math.PI) * 0.07 + jolt * 0.05;
     this.sparks.visible = dark ? Math.sin(time * 9) > -0.55 : Math.sin(time * 1.3) > 0.1;
     y -= low * 0.72;
+    // The fleece and the head come after the body, and swing a little too far.
+    const lagY = Math.max(-0.3, Math.min(0.3, this.bob.to(y + this.high * 1.2, seconds) - y - this.high * 1.2)), lagX = Math.max(-0.22, Math.min(0.22, this.nod.to(pitch, seconds) - pitch)), lagZ = Math.max(-0.22, Math.min(0.22, this.sway.to(roll, seconds) - roll));
+    this.wool.position.set(BODY[0], BODY[1] + lagY * 0.45, BODY[2]); this.wool.rotation.set(lagX * 0.8, 0, lagZ * 0.9);
     this.tilt.position.set(0, y - jolt * 0.05, forward); this.tilt.rotation.set(pitch - jolt * 0.06, 0, roll, 'YXZ');
-    this.wool.scale.set(puff + jolt * 0.03, puff - jolt * 0.05 - low * 0.05, puff); this.tail.rotation.y = Math.sin(time * 6) * 0.25;
-    this.head.rotation.set(neckX - low * 0.1, neckY, neckZ, 'YXZ');
+    this.wool.scale.set(puff + jolt * 0.03, puff - jolt * 0.05 - low * 0.05 + lagY * 0.35, puff); this.tail.rotation.y = Math.sin(time * 6) * 0.25;
+    this.head.rotation.set(neckX - low * 0.1 + lagX * 0.6 - lagY * 0.5, neckY, neckZ, 'YXZ');
     this.ring += (Math.sin(this.stride * 1) * going - this.ring) * Math.min(1, seconds * 6);
     this.speed += (-this.swing * 90 - this.speed * 2.6) * seconds; this.swing += this.speed * seconds;
     this.bell.rotation.set(-this.head.rotation.x - pitch + this.swing + this.ring * 0.25, 0, -neckZ - roll + this.swing * 0.3);
@@ -141,6 +169,18 @@ export class BellwetherFigure extends BossFigure {
     });
   }
 }
+
+/** One of its lambs: a small cloud with a face. Its feet are on the ground at 0. */
+export const lambShape = () => {
+  const face: Egg = { at: [0, 0.5, 0.36], size: [0.17, 0.18, 0.17] };
+  return join([
+    ...([[0, 0.5, 0, 0.3, 1], [0.17, 0.56, 0.08, 0.19, 0], [-0.17, 0.56, 0.08, 0.19, 0], [0, 0.7, -0.05, 0.22, 0], [0.16, 0.5, -0.2, 0.2, 3], [-0.16, 0.5, -0.2, 0.2, 3], [0, 0.42, 0.1, 0.22, 2], [0, 0.7, 0.24, 0.13, 0]] as const).map(([x, y, z, r, c]) => part(put(ball(18, 13), [x, y, z], [0, 0, 0], r), CALM[c]!)),
+    even(part(put(ball(22, 16), face.at, [0, 0, 0], face.size), CREAM)),
+    ...[-1, 1].flatMap(s => [...onEgg(face, s * 0.075, 0.005, -0.002, eye(0.058, 0.078)), ...onEgg(face, s * 0.115, -0.06, 0.002, [spot(BLUSH, [0, 0, 0], [0.028, 0.018, 0.006])]), put(blob([0, 0, 0], [0.11, 0.045, 0.06], CREAM), [s * 0.2, 0.52, 0.3], [0, 0, s * -0.4]), blob([s * 0.09, 0.67, 0.36], [0.035, 0.055, 0.035], HORN)]),
+    ...[[-0.13, 0.14], [0.13, 0.14], [-0.13, -0.16], [0.13, -0.16]].map(([x, z]) => bar([x!, 0.32, z!], [x!, 0, z!], 0.055, 0.06, HOOF, 10)),
+    part(put(zigzag(), [0.24, 0.66, 0.02], [-0.3, 1.1, 0.1], 0.42), golds[2]),
+  ]);
+};
 
 /** The boulders that stand in its clearing. */
 export const boulderShape = () => join([

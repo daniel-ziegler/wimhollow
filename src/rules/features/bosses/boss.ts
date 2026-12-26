@@ -38,7 +38,7 @@ export type BossNews =
   | { t: 'off'; ids: number[] }
   | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean }
   /** Something of its own happened. */
-  | { t: 'did'; what: string; x: number; z: number; way?: number }
+  | { t: 'did'; what: string; x: number; z: number; way?: number; long?: number }
   | { t: 'beaten'; x: number; z: number }
   | { t: 'gone' };
 
@@ -69,6 +69,8 @@ export abstract class Boss {
   private warned: Warned[] = [];
   private nextMark = 1;
   readonly hitBy = new Set<number>();
+  /** How often it attacks, and how long its stagger bar is for each person. */
+  protected readonly pace: number = BOSS.pace; protected readonly bar: number = BOSS.stagger;
   private foe: Foe | null = null;
   gone = false;
 
@@ -87,10 +89,33 @@ export abstract class Boss {
   protected ends() {}
   /** Whether its own body is out of the way, as in the middle of a charge. */
   protected get light() { return false; }
+  /** A jump through the air: where from and where to, and between which two seconds of the attack. No blow reaches it up there. */
+  protected flight: { from: Spot; to: Spot; up: number; lands: number } | null = null;
+  protected get away() { const { flight } = this; return flight !== null && this.now > flight.up + 0.08 && this.now < flight.lands; }
+  /** It takes off now and comes down in `long` seconds at `goal`, or as close to it as there is room. Says where. */
+  protected fly(goal: Spot, long: number, most: number): Spot {
+    const { land } = this.adventure, way = wayTo(this, goal);
+    let gap = Math.min(most, far(this, goal));
+    while (gap > 0) { const at = ahead(this, way, gap); if (land.isFree(at.x, at.z, 1.1) && far(at, this.home) < BOSS.chase.reach) break; gap -= 0.25; }
+    this.flight = { from: { x: this.x, z: this.z }, to: ahead(this, way, Math.max(0, gap)), up: this.now, lands: this.now + long };
+    return this.flight.to;
+  }
+  private soar() {
+    if (!this.flight) return;
+    const { from, to, up, lands } = this.flight, t = Math.min(1, (this.now - up) / (lands - up));
+    this.x = from.x + (to.x - from.x) * t; this.z = from.z + (to.z - from.z) * t;
+    if (t >= 1) this.flight = null;
+  }
+  /** Somebody else, if there is anybody, for the next of several blows. */
+  protected pick() { const near = this.people.filter(p => far(p, this) < 13); this.target = near[Math.floor(this.adventure.random() * near.length)] ?? this.target; }
+  /** Small enemies that fight for it, for helpers. */
+  get small(): readonly Rock[] { return []; }
 
   // ---- For them ----
   protected get now() { return seconds(this.age); }
   protected at(time: number) { return this.age === steps(time); }
+  /** From 1 down to 0. */
+  protected get left() { return this.health / this.full; }
   protected get weak() { return this.health * 2 <= this.full; }
   get full() { return Math.round(this.alone * (1 + BOSS.group.more * (this.crowd - 1))); }
   get stunned() { return this.stuns.has(this.act); }
@@ -98,12 +123,12 @@ export abstract class Boss {
   /** The places that are about to hurt, for helpers, and for how many seconds they have been there. */
   get dangers(): { mark: Mark; since: number }[] { return this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since) })); }
 
-  protected begin(act: string) { this.act = act; this.age = 0; this.begins(act); }
+  protected begin(act: string) { this.act = act; this.age = 0; this.flight = null; this.begins(act); }
   protected tell(news: BossNews, to?: Player) { this.adventure.news('bosses', news as unknown as Note, to); }
   protected did(what: string, { x, z }: Spot = this, way?: number) { this.tell({ t: 'did', what, x: round(x), z: round(z), ...(way !== undefined && { way: round(way) }) }); }
   protected isReady(act: string) { return (this.ready.get(act) ?? 0) <= this.step; }
   /** Not again for so long, or longer with a slower pace. */
-  protected wait(act: string, again: number) { this.ready.set(act, this.step + steps(again / BOSS.pace)); }
+  protected wait(act: string, again: number) { this.ready.set(act, this.step + steps(again / this.pace)); }
   protected look(most = 0.2) { if (this.target) this.face(wayTo(this, this.target), most); }
   protected face(way: number, most: number) { this.facing += Math.min(most, Math.max(-most, turnTo(this.facing, way))); }
   protected hurt(p: Player, damage: number, from: Spot, push: number): boolean { return hurtPlayer(this.adventure, p, damage, wayTo(from, p), push); }
@@ -118,7 +143,7 @@ export abstract class Boss {
   /** The attack is over, and it pauses. */
   protected done(spent = seconds(this.step - this.began)) {
     const { from, to, hurries, most } = BOSS.rest, short = (from + (to - from) * this.adventure.random()) * (this.weak ? hurries : 1), long = Math.min(spent, most);
-    this.rest = steps((long + short) / BOSS.pace - long);
+    this.rest = steps((long + short) / this.pace - long);
     this.begin('wait');
   }
   protected stun(act = 'stunned') { this.call(false); this.stagger = 0; this.begin(act); }
@@ -159,12 +184,16 @@ export abstract class Boss {
   }
 
   private hit(player: Player, damage: number, stagger: number, thrown: boolean) {
-    if (this.act === 'beaten' || this.act === 'rise') return;
-    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : BOSS.armor), full = BOSS.stagger * this.crowd;
+    if (this.act === 'beaten' || this.act === 'rise' || this.away) return;
+    this.hitBy.add(player.id); this.quiet = 0;
+    this.suffer(player.id, damage, stagger, thrown);
+  }
+  /** A blow of `by`. */
+  protected suffer(by: number, damage: number, stagger: number, thrown: boolean) {
+    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : BOSS.armor), full = this.bar * this.crowd;
     this.health = Math.max(0, round(this.health - damage + stopped));
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
-    this.hitBy.add(player.id); this.quiet = 0;
-    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, far: thrown });
+    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown });
     if (this.health === 0) {
       this.call(true); this.ends(); this.begin('beaten');
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
@@ -175,9 +204,10 @@ export abstract class Boss {
   tick() {
     const { adventure } = this;
     this.age++; this.step++; this.quiet++;
-    const before = this.act, full = BOSS.stagger * this.crowd;
+    const before = this.act, full = this.bar * this.crowd;
     if (!this.stunned && this.quiet > steps(BOSS.calms.waits)) this.stagger = Math.max(0, this.stagger - full / steps(BOSS.calms.lasts));
     if (this.act !== 'beaten') { this.fit(); this.always(); }
+    this.soar();
     const due: Warned[] = [];
     this.warned = this.warned.filter(w => { w.since++; if (--w.left > 0) return true; due.push(w); return false; });
     for (const w of due) if (!this.gone && (this.act === before || w.loose)) w.then(this.placed(w));
@@ -249,6 +279,6 @@ export abstract class Boss {
 
   share(to?: Player) {
     this.tell({ t: 'boss', kind: this.kind, x: round(this.x), z: round(this.z), facing: round(this.facing), act: this.act, age: round(this.now), health: this.health, full: this.full,
-      stagger: round(this.stunned ? Math.max(0, 1 - this.now / BOSS.stunned) : this.stagger / (BOSS.stagger * this.crowd)), stunned: this.stunned, more: this.more() }, to);
+      stagger: round(this.stunned ? Math.max(0, 1 - this.now / BOSS.stunned) : this.stagger / (this.bar * this.crowd)), stunned: this.stunned, more: { ...this.more(), air: this.flight && [round(this.flight.up), round(this.flight.lands)] } }, to);
   }
 }
