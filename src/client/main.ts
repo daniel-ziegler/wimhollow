@@ -8,6 +8,7 @@ import { Connection, type Ending } from './connection';
 import { Game } from './game';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
+import { hiddenSwitch } from './ui/dev-mode';
 import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
@@ -94,6 +95,11 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   restMouse: () => mouse.rest(),
 }) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
+hiddenSwitch(document.getElementById('who')!, DEV, on => {
+  hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
+  // Alone there is no door to walk back in through.
+  if (alone) location.reload(); else reloading = true;
+});
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
 const picksLook = adventuring !== null && (__TRY__ ? query.get('show') === 'colors' : !query.has('speed-test'));
