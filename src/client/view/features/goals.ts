@@ -42,7 +42,7 @@ function live(game: Game): Scene {
 
   function look() {
     const { x, z } = game.position;
-    places = told.read ? goalsOf(game, told).flatMap(goal => (goal.done ? [] : goal.places())).filter(p => Math.hypot(p.x - x, p.z - z) < SEEN) : [];
+    places = told.read || told.guide ? goalsOf(game, told).flatMap(goal => (goal.done ? [] : goal.places())).filter(p => Math.hypot(p.x - x, p.z - z) < SEEN) : [];
   }
   /** Mostly around the edge, so that the thing itself stays clear. */
   function born({ x, z, wide, deep, tall, front = 0.3 }: Place): Star {

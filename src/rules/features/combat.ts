@@ -1,5 +1,6 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
+import { isGuided } from './guide-steps';
 import { PULL, STEP_MS, WALK_SPEED } from '../config';
 import type { ItemId, Worn } from '../items';
 import { arrivalOn } from '../waterfall';
@@ -213,7 +214,7 @@ class Fight {
     if (hero.downUntil) {
       hero.blow = null;
       if (now < hero.downUntil) return;
-      const start = arrivalOn(adventure.land.map);
+      const start = wakesAt(adventure, player);
       hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.bites = [];
       adventure.moveTo(player, start.x, start.z);
       adventure.news('combat', { woke: player.id, health: hero.health });
@@ -410,13 +411,13 @@ class Fight {
     return given;
   }
 
-  /** Each person who hit it has their own luck, and the fifth without a tuft always has one. */
+  /** Each person who hit it has their own luck, and the fifth without a tuft always has one. On the wide land every imp drops one. */
   private reward(player: Player, imp: Imp) {
     // One in parts gives its XP with its last part.
     if (!this.imps.kin(imp).length) gainXp(this.adventure, player, imp.kind === 'bellstilt' ? XP.bellstilt : XP.enemy, 'fight');
     if (!kindOf(imp).tufts) return;
     const { adventure } = this, note = `combat:dry:${adventure.key(player)}`, dry = Number(adventure.recall(note) ?? 0) + 1;
-    const lucky = dry >= TUFT.certain || adventure.random() < TUFT.chance;
+    const lucky = (imp.kind === 'imp' && adventure.land.map.places !== undefined) || dry >= TUFT.certain || adventure.random() < TUFT.chance;
     adventure.remember(note, lucky ? 0 : dry);
     if (!lucky) return;
     adventure.give(player, { thistle_tuft: 1 });
@@ -511,6 +512,16 @@ export const stun = (adventure: Adventure, who: Imp | Foe, ms: number): boolean 
 export const heal = (adventure: Adventure, player: Player, amount: number): number => fightIn(adventure).heal(player, amount);
 /** Everything that can be hit within so many tiles of a spot, the nearest first. */
 export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, within: number): (Imp | Foe)[] => fightIn(adventure).near(at, within);
+
+/** Where someone wakes up after a defeat. On the wide land the start can be very far away, so there it is beside the nearest shrine, once the first trail lies behind them. */
+function wakesAt(adventure: Adventure, player: Player): { x: number; z: number } {
+  const { land } = adventure, start = arrivalOn(land.map);
+  if (!land.map.places || isGuided(adventure)) return start;
+  // On the mountain only the ones up there, because the ground in between is a gorge.
+  const up = land.beyond(player.x, player.z), gap = (at: { x: number; z: number }) => Math.hypot(at.x - player.x, at.z - player.z);
+  const near = adventure.thingsOf('shrine').filter(s => land.beyond(s.x, s.z) === up).sort((a, b) => gap(a) - gap(b))[0];
+  return near && gap(near) < gap(start) ? land.nearestFree(near.x, near.z + 1.4) : start;
+}
 
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },

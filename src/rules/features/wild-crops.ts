@@ -8,10 +8,13 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
+import { isOut } from './gathering-wide';
 import { inHollow, NEAR, open, spread, vineCovers, type Spot } from './gathering-spots';
 import { gainXp, XP } from './levels';
 
 const MOST = 12, APART = 11, ROOM = 0.8;
+/** A wider land has as many of them, further apart. */
+const apartOn = (land: Land) => (land.map.places ? 30 : APART);
 /** On the mountain, in its own tiles, on level ground in the meadows. */
 const MEADOWS = [[13.6, 9.2], [-7.8, -8.3], [9.2, 0.4], [-9.6, 11], [7.8, 11.8], [-18.6, -21], [11.2, -6.6], [-1.8, 0.8], [0.2, 28], [-2.2, -20.2], [-6.7, 3.1], [-11.7, 32.4]] as const;
 /** One spot in every few tiles that this part of the land has, somewhere in there. */
@@ -26,7 +29,7 @@ const SPOTS: Record<WildKind, (adventure: Adventure) => Spot[]> = {
   wild_bellsquash: a => forest(a, 104, 1.8, 4),
   wild_moonmorel: a => {
     const { land } = a, { wild } = land.map, free = open(land, closedWithGear(a), hides), covered = vineCovers(land);
-    return !wild?.hollow ? [] : spread(scattered(land, 107, s => inHollow(land, s) === 1 && wild.path(s.x, s.z) > 1.2 && wild.shore(s.x, s.z) > 1), MOST, APART, 109, s => free(s) && !covered(s) && land.isFree(s.x, s.z, ROOM));
+    return !wild?.hollow ? [] : spread(scattered(land, 107, s => inHollow(land, s) === 1 && wild.path(s.x, s.z) > 1.2 && wild.shore(s.x, s.z) > 1), MOST, apartOn(land), 109, s => free(s) && !covered(s) && land.isFree(s.x, s.z, ROOM));
   },
   wild_cloudberry: a => {
     const closed = closedWithGear(a);
@@ -37,8 +40,8 @@ const SPOTS: Record<WildKind, (adventure: Adventure) => Spot[]> = {
 function forest(a: Adventure, salt: number, from: number, to: number): Spot[] {
   const { land } = a, { wild, spawn } = land.map, free = open(land, closedWithGear(a), (tree, x, z) => hides({ ...tree, size: tree.size * 1.35 }, x, z));
   if (!wild) return [];
-  const fits = (s: Spot) => { const path = wild.path(s.x, s.z); return path > from && path < to && Math.hypot(s.x - spawn.x, s.z - spawn.z) < NEAR && inHollow(land, s) === 0 && wild.shore(s.x, s.z) > 1.2; };
-  return spread(scattered(land, salt, fits), MOST, APART, salt + 2, s => free(s) && land.isFree(s.x, s.z, ROOM));
+  const fits = (s: Spot) => { const path = wild.path(s.x, s.z); return path > from && path < to && (land.map.places ? isOut(land, s) : Math.hypot(s.x - spawn.x, s.z - spawn.z) < NEAR) && inHollow(land, s) === 0 && wild.shore(s.x, s.z) > 1.2; };
+  return spread(scattered(land, salt, fits), MOST, apartOn(land), salt + 2, s => free(s) && land.isFree(s.x, s.z, ROOM));
 }
 
 function pick(adventure: Adventure, player: Player, plant: Thing) {

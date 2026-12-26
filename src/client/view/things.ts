@@ -24,6 +24,7 @@ function lampOf(thing: Thing): Lamp[] {
   if (kind === 'cairns') return [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
   // Dark for whoever has used it.
   if (kind === 'shrine') return [{ x, y: 0.9 + heightAt(x, z), z, wide: 3, color: shrineLight(thing.id) }];
+  if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : [];
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];
   // What shines by itself lights the ground around it once it is ripe.
   const crop = wildCrop(thing) ?? (isRipe(thing) ? cropOf(thing) : null), color = crop && ({ gem: 'pink', moonmorel: 'pale', cloudberry: 'gold' } as Partial<Record<CropId, keyof typeof LAMPLIGHT>>)[crop];

@@ -4,9 +4,10 @@ import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { hasWon } from './ending';
 import type { Feature } from './feature';
+import { guideStep, type GuideStep } from './guide-steps';
 import { AT_TABLET, fromRuin, ruinOf } from './ruin';
 
-export type GoalsNews = { /** Whether they have read the tablet. */ read: boolean; /** Whether they have beaten the Wartlock. */ won: boolean };
+export type GoalsNews = { /** Whether they have read the tablet. */ read: boolean; /** Whether they have beaten the Wartlock. */ won: boolean; /** What the group is learning on the first trail, until all of it is done. */ guide?: GuideStep };
 
 /** From how far away the tablet can be read, in tiles, with some room for a message that comes late. */
 const NEAR = 16;
@@ -20,8 +21,9 @@ export const goals: Feature = {
   joined(_, player) { heard.delete(player); },
   // Looks at what is saved, so that it also hears when that is cleared.
   step(adventure) {
+    const step = guideStep(adventure);
     for (const player of adventure.players.values()) {
-      const news: GoalsNews = { read: adventure.recall(note(adventure, player)) === true, won: hasWon(adventure, player) }, text = `${news.read} ${news.won}`;
+      const news: GoalsNews = { read: adventure.recall(note(adventure, player)) === true, won: hasWon(adventure, player), ...(step && step !== 'done' && { guide: step }) }, text = `${news.read} ${news.won} ${step}`;
       if (heard.get(player) === text) continue;
       heard.set(player, text);
       adventure.news('goals', news, player);
