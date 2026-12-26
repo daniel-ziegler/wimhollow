@@ -136,6 +136,8 @@ export class World {
       if (player.boots) player.charge = Math.min(player.boots.charges, player.charge + elapsedMs / player.boots.recharge);
       player.pull = Math.min(PULL.most, player.pull + elapsedMs / 1000 * PULL.back);
       player.dodge = Math.max(0, player.dodge - 1);
+      // Someone who stands still afterwards sends no step that would end it.
+      if (player.dash >= DASH.steps.length) player.dash = 0;
       // One step per tick looks smooth to everyone else. Take more only to catch up.
       const wanted = player.queue.length > 6 ? 3 : player.queue.length > STEPS_PER_MESSAGE ? 2 : 1;
       let took = 0;
