@@ -58,11 +58,19 @@ function figure(shapes: Shapes, paints: readonly THREE.Material[]) {
     add(own);
     return (bend: (v: THREE.Vector3) => void) => { for (let i = 0; i < p.count; i++) { v.set(rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!); bend(v); p.setXYZ(i, v.x, v.y, v.z); } p.needsUpdate = true; };
   };
-  const wings = soft(shapes.skin), end = soft(shapes.tail);
+  /** The wings have thousands of corners but only a few distances from the body, and all corners at one distance rise by the same. */
+  const wings = (() => {
+    const own = shapes.skin.clone(), p = own.getAttribute('position') as THREE.BufferAttribute, at = p.array as Float32Array, rest = at.slice();
+    const slots = new Map<number, number>(), slot = new Uint16Array(p.count);
+    for (let i = 0; i < p.count; i++) { const a = Math.round(abs(rest[i * 3]!) * 1e5); if (!slots.has(a)) slots.set(a, slots.size); slot[i] = slots.get(a)!; }
+    const far = [...slots.keys()].map(a => a / 1e5 / WIDE), up = new Float32Array(far.length);
+    add(own);
+    return (rise: (a: number) => number) => { far.forEach((a, i) => { up[i] = rise(a); }); for (let i = 0; i < slot.length; i++) at[i * 3 + 1] = rest[i * 3 + 1]! + up[slot[i]!]!; p.needsUpdate = true; };
+  })(), end = soft(shapes.tail);
   add(shapes.ears);
   /** w: where its wings are in their beat. hard: how far they beat. */
   const pose = (w: number, t: number, hard: number) => {
-    wings(v => { const a = abs(v.x) / WIDE; v.y += (sin(w - a * 1.4) * hard + (1 - hard) * 0.3) * 0.36 * a ** 1.5; });
+    wings(a => (sin(w - a * 1.4) * hard + (1 - hard) * 0.3) * 0.36 * a ** 1.5);
     end(v => { const k = max(0, -v.z - 0.6); v.x += sin(t * 2.6 + v.z * 2.1) * 0.22 * k; v.y += sin(t * 2.1 + v.z * 1.8) * 0.13 * k; });
     body.rotation.x = -0.2 + sin(w) * 0.03 * hard; body.position.y = -sin(w - 0.5) * 0.015 * hard;
   };
