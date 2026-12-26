@@ -20,7 +20,11 @@ const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [50, 55, 100, 125], harvest_sickle: [50, 55, 90, 115], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [50, 80, 35, 40, 105, 125], harvest_sickle: [50, 55, 90, 115], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
+/** The same for the weapons of the second tier, which have combos of their own. */
+const STOP_OWN: { readonly [W in WeaponName]?: readonly number[] } = { moonsliver: [50, 50, 55, 110, 125], frostfang: [115, 75, 85, 125, 90, 140], bellringer: [90, 90, 125, 130] };
+/** For the hit of this move, which is counted from 0. */
+const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return (beats ? all.at(-1) : all[move]) ?? 0; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
 const OUCH = 90, HEAVY = 1.4;
 /** When your blow beats the last enemy around, your own screen goes slowly for a moment: for how long, how slowly at first, and how far from you nobody else may be fighting, in tiles. A press ends it at once. */
@@ -59,11 +63,11 @@ export type Happening =
   | { t: 'swing'; who: number; move: number; weapon: WeaponName }
   | { t: 'dash'; who: number }
   /** Thorns come up in a line, see view/features/greatsword.ts. */
-  | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number; ice?: boolean }
-  /** What the second tier does on top: a crescent leaves, a bell tolls, ice bursts, and the tip of a spear hits here. See view/features/tiers.ts. */
-  | { t: 'crescent' | 'toll' | 'burst' | 'tip'; by: number; x: number; z: number; dir: number; n: number }
+  | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number }
+  /** What the second tier does on top: feathers leave, a bell rings and echoes, a sword is thrown and caught again, a chime leaves or arrives, and the tip of a spear hits here. See view/features/tiers.ts. */
+  | { t: 'feathers' | 'toll' | 'echo' | 'hurl' | 'caught' | 'chime' | 'chimed' | 'tip'; by: number; x: number; z: number; dir: number; n: number }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
-  | { t: 'bow'; does: 'quick' | 'fan' | 'volley' | 'stick' | 'pierce' | 'stitch' | 'call' | 'catch' | 'nocked'; by: number; x: number; z: number; dir: number; n: number }
+  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'volley' | 'stick' | 'pierce' | 'stitch' | 'call' | 'catch' | 'nocked'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. A shield that stops half a blow sounds the same, and `block` is one that stops all of it. */
   | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean; /** The hard side of a small enemy, whose drawing shows no sparks of its own. */ sparks?: boolean }
@@ -269,7 +273,7 @@ export class Fight {
         const answers = who === this.game.you ? this.answers : [], known = answers.flatMap(m => this.imps.get(num(m.hit)) ?? []);
         const imps = (known.length ? known : this.reachable(swing)).filter(imp => now - imp.hitAt > 120);
         for (const imp of imps) this.mark(imp, swing.dir, who, now);
-        if (imps.length) this.stop = { left: STOP[kinOf(swing.weapon)][imps.some(imp => imp.hp <= move.damage) ? 3 : swing.move]!, imps };
+        if (imps.length) this.stop = { left: stopOf(swing.weapon, swing.move, imps.some(imp => imp.hp <= move.damage)), imps };
         this.answers = [];
         for (const answer of answers) this.receive(answer, now);
       }
@@ -329,7 +333,7 @@ export class Fight {
   struck(by: number, x: number, z: number, dir: number, blocked: boolean, heavy: boolean) {
     this.news_.push({ t: blocked ? 'clink' : 'thud', by, x, z, dir, weapon: this.weaponOf(by), heavy });
     const mine = by === this.game.you ? this.swings.get(by) : undefined;
-    if (mine && !blocked) this.stop = { left: STOP[kinOf(mine.weapon)][mine.move]! * HEAVY, imps: [] };
+    if (mine && !blocked) this.stop = { left: stopOf(mine.weapon, mine.move) * HEAVY, imps: [] };
   }
 
   /** Part of the boss came down on the ground. */
@@ -338,12 +342,12 @@ export class Fight {
   standing(imp: SeenImp) { return imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout'; }
   /** The imps that a punch this way would touch, as you see them. */
   private reachable(swing: Swing): SeenImp[] {
-    const { dir, weapon } = swing, me = { ...this.game.position }, own: Weapon = WEAPONS[weapon], { most, ahead = 0 } = own, move = this.moveOf(swing), arc = move.arc ?? own.arc, reach = (move.reach ?? own.reach) * this.bigOf(this.game.you), found: { imp: SeenImp; gap: number }[] = [];
+    const { dir, weapon } = swing, me = { ...this.game.position }, own: Weapon = WEAPONS[weapon], { most } = own, move = this.moveOf(swing), ahead = move.ahead ?? own.ahead ?? 0, line = move.line ?? own.line, arc = move.arc ?? own.arc, reach = (move.reach ?? own.reach) * this.bigOf(this.game.you), found: { imp: SeenImp; gap: number }[] = [];
     if (!move.damage || kinOf(weapon) === 'bloom_staff' || kinOf(weapon) === 'willow_bow') return [];
     me.x += Math.sin(dir) * ahead; me.z += Math.cos(dir) * ahead;
     for (const imp of this.imps.values()) {
       const dx = imp.x - me.x, dz = imp.z - me.z, gap = Math.hypot(dx, dz);
-      if (own.line) { const { on, off } = alongLine(dx, dz, dir), { target } = kindOf(imp); if (this.standing(imp) && on > 0 && on < reach + target + 0.1 && off <= own.line + target) found.push({ imp, gap }); continue; }
+      if (line) { const { on, off } = alongLine(dx, dz, dir), { target } = kindOf(imp); if (this.standing(imp) && on > 0 && on < reach + target + 0.1 && off <= line + target) found.push({ imp, gap }); continue; }
       if (this.standing(imp) && gap < reach + kindOf(imp).target + 0.1 && Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc) found.push({ imp, gap });
     }
     return found.sort((a, b) => a.gap - b.gap).slice(0, most).map(f => f.imp);
@@ -375,7 +379,7 @@ export class Fight {
   get pace() { return this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : SLOW : this.isUp(this.game.you) ? GUARD.pace : 1; }
 
   /** A bow holds you back while you draw it, most of all for the big shot, and lets you go a little once the arrow is off. */
-  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = (this.now - s.at) * s.quick < (s.many ? QUIVER.volley.contact : WEAPONS.willow_bow.moves[s.move]!.contact); return draws ? (s.move === 2 && !s.many ? 0.15 : 0.3) : 0.45; }
+  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = (this.now - s.at) * s.quick < (s.many ? QUIVER.volley.contact : moveIn(s.weapon, s.move).contact); return draws ? (s.move === 2 && !s.many ? 0.15 : 0.3) : 0.45; }
 
   /** Your blow meets a tree, which holds it for a moment. An enemy that it hit too has done so already. */
   halt(ms: number) { this.stop ??= { left: ms, imps: [] }; }

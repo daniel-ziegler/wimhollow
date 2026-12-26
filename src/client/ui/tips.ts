@@ -8,8 +8,9 @@
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import { WEAPONS } from '../../rules/features/combat';
-import { BURST, RIFT } from '../../rules/features/greatsword';
-import { CRESCENT, TOLL } from '../../rules/features/tiers';
+import { RIFT } from '../../rules/features/greatsword';
+import { FEATHERS, TOLL } from '../../rules/features/tiers';
+import { HURL } from '../../rules/features/hurl';
 import { QUIVER } from '../../rules/features/bow';
 import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import type { ItemId } from '../../rules/items';
@@ -18,7 +19,7 @@ import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
 import { FIRE, LIFE, LIGHTNING } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
-import { BALM, LANTERN } from '../../rules/features/healing';
+import { BALM, CHIME, LANTERN } from '../../rules/features/healing';
 import { PIECES, type Change } from '../../rules/patchwork';
 import { percent, seconds } from './stats';
 
@@ -47,12 +48,12 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and raises the friend’s damage.'] },
   acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },
   // The second tier
-  moonsliver: { does: ['For fighting: very quick slashes.', `The third hit of the combo sends a crescent of moonlight ${CRESCENT.far} tiles ahead, for ${percent(CRESCENT.part)} of its damage to everyone it didn’t reach.`] },
-  frostfang: { does: ['For fighting: it takes both hands. Two wide, slow cuts, then one that goes all around you.', `Right click raises ice ${RIFT.far} tiles ahead. It deals ${WEAPONS.frostfang.special.damage} damage and holds small enemies, then bursts for ${BURST.damage} more, every ${seconds(RIFT.wait)}.`] },
-  bellringer: { does: ['For groups: slow, but it hits everyone in front of you.', `Every second blow tolls: a ring runs out ${TOLL.far} tiles, deals ${percent(TOLL.part)} of its damage to everyone it didn’t reach, and stops them for ${seconds(TOLL.stuns)}.`] },
-  ramhorn_bow: { does: ['For fighting from afar: two quick shots, then a longer draw that looses three arrows in a fan.', 'Each arrow goes through the first enemy and stays in the second. You walk much slower while you shoot.'] },
-  cloud_staff: { does: ['For healing friends who stand together.', 'Hold it and aim at the ground. It rains there: everyone below is healed three times, you for half, and enemies are hurt a little. The third time also raises your friends’ damage.'] },
-  edelweiss_spear: { does: ['For fighting from two steps away: two stabs, then a long lunge. Each goes through everyone in a line.', `Its tip hurts most: whoever it only just reaches takes ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
+  moonsliver: { does: ['For fighting: two light cuts, a stab and a wide cut.', `The wide cut sends three feathers of light ${FEATHERS.far} tiles ahead, each for ${percent(FEATHERS.part)} of its damage to whoever it didn’t reach.`] },
+  frostfang: { does: ['For fighting: it takes both hands. Down, up again, and two whirls, one each way.', `Right click throws it ${HURL.far} tiles ahead. It deals ${WEAPONS.frostfang.special.damage} damage on the way out and again on the way back, every ${seconds(HURL.wait)}.`] },
+  bellringer: { does: ['For groups: two wide swings push everyone back, then a blow on the ground.', `The blow rings twice, ${TOLL.far} tiles around. The first ring deals ${percent(TOLL.part)} of its damage to everyone it didn’t reach and stops them for ${seconds(TOLL.stuns)}, the second deals ${percent(TOLL.echo)} to all.`] },
+  ramhorn_bow: { does: ['For fighting from afar: one arrow, then two side by side, then a long draw.', 'The third arrow flies further and goes through everyone. You walk much slower while you shoot.'] },
+  cloud_staff: { does: [`For healing friends who stand together. Two chimes jump from one to the next, up to ${CHIME.most} times: friends are healed, enemies hurt.`, 'Then a small sunrise heals everyone around the friend you aim at. Its last pulse also raises their damage.'] },
+  edelweiss_spear: { does: ['For fighting from two steps away: a stab, a sweep that pushes everyone back, two quick jabs and a long lunge.', `Its tip hurts most: whoever a stab only just reaches takes ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow.`] },
   glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },

@@ -321,6 +321,7 @@ export class PeopleView {
       this.strap(figure, person.shield !== null);
       const swordArm = figure.swordArms[person.holds && person.drawn > 0 ? 1 : 0];
       for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
+      if (figure.held) figure.held.joint.visible = !person.empty;
       this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn, Math.cos(go), Math.sin(go), person.shield);
       if (figure.held?.string.length) {
         let at = nocks.get(person.id); if (!at) nocks.set(person.id, at = { nock: new THREE.Vector3(), grip: new THREE.Vector3() });

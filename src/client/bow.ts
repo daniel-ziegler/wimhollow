@@ -3,7 +3,7 @@ import type { Element } from '../rules/features/build';
 import type { Game } from './game';
 
 export interface SeenArrow {
-  id: number; by: number; element: Element | null; hot: boolean;
+  id: number; by: number; element: Element | null; hot: boolean; /** The slow one of First Light. */ ray: boolean;
   /** Where it began, which way, how far, and when. */
   x: number; z: number; dir: number; far: number; at: number;
   /** How many more enemies it goes through, and whom it went through already, as this browser sees it. */

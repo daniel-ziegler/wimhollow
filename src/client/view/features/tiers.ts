@@ -1,35 +1,41 @@
-// What the second tier of weapons does on top of its blows: Moonsliver's crescent of moonlight, the ring that runs out when the Bellringer tolls, the Cloud Staff's rain, and the streak of a stab with the Edelweiss Spear. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: Dawnfeather's feathers of light, the two rings of the Morning Bell, Daybreak on its way and back, the chimes and the small sun of the Sunrise Staff, and the streak of a stab with the Sunbeam Spear. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
 import { WEAPONS, type Weapon } from '../../../rules/features/combat';
+import { bladeAt, HURL } from '../../../rules/features/hurl';
 import type { TierNews } from '../../../rules/features/tier-news';
-import { CRESCENT, TOLL } from '../../../rules/features/tiers';
+import { FEATHERS, TOLL } from '../../../rules/features/tiers';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
-import { ON_GROUND } from '../ink';
+import { DAWN, DAWNLIGHT } from '../gear/dawnsilver';
+import { frostfang } from '../gear/second-tier';
+import { Batch, ON_GROUND } from '../ink';
 import type { FeatureView, Scene } from './scene';
 
 /** The outer and the inner color of each, by element. */
-const COLOR: Record<Element, readonly [number, number]> = { fire: [0xff8722, 0xfff0a8], lightning: [0x86b5f4, 0xe4ffff], life: [0x4fc26a, 0xe6ffc8] }, MOON = [0x9db4ff, 0xffffff] as const, BELL = [0x7cc4f2, 0xfff2b8] as const;
+const COLOR: Record<Element, readonly [number, number]> = { fire: [0xff8722, 0xfff0a8], lightning: [0x86b5f4, 0xe4ffff], life: [0x4fc26a, 0xe6ffc8] };
+const colorsOf = (element: Element | null) => (element ? COLOR[element] : DAWNLIGHT);
 /** How long each takes to go at the end, in milliseconds. */
 const FADES = 130, RING_FADES = 220;
+/** Turned toward the camera, which never turns. */
+const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'));
 
-/** A crescent that flies toward +z, one tile to each side. thin: how much of its thickness it keeps. */
-function moon(thin: number) {
-  const s = new THREE.Shape(), back = 0.62 * thin, steps = 18;
-  for (let i = 0; i <= steps; i++) { const a = (i / steps - 0.5) * 2.5; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) / Math.sin(1.25) * thin ** 0.3, Math.cos(a) - 1); }
-  for (let i = steps; i >= 0; i--) { const u = i / steps * 2 - 1, a = u * 1.25; s.lineTo(Math.sin(a) / Math.sin(1.25) * thin ** 0.3, Math.cos(a) - 1 - back * (1 - u * u) ** 0.8); }
+/** A feather that flies toward +z, one tile to each side and two long. thin: how much of its width it keeps. */
+function feather(thin: number) {
+  const s = new THREE.Shape(), w = 0.62 * thin;
+  s.moveTo(0, 1); s.quadraticCurveTo(w * 1.3, 0.35, w, -0.3); s.lineTo(w * 0.5, -0.24); s.lineTo(w * 0.72, -0.62); s.lineTo(w * 0.26, -0.5); s.lineTo(0, -1.15 * thin ** 0.3);
+  s.lineTo(-w * 0.26, -0.5); s.lineTo(-w * 0.72, -0.62); s.lineTo(-w * 0.5, -0.24); s.lineTo(-w, -0.3); s.quadraticCurveTo(-w * 1.3, 0.35, 0, 1);
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, -1);
 }
-type Flying = Extract<TierNews, { t: 'crescent' | 'toll' }>;
-interface Wave { news: Flying; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
+interface Wave { x: number; z: number; /** Null for a ring. */ dir: number | null; far: number; wide: number; soft: number; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
-/** The rain below a cloud, by element. */
-const RAIN: Record<Element | 'none', number> = { none: 0x9fdcff, fire: 0xffb45c, lightning: 0xb9d4ff, life: 0x8fe86a };
-const HIGH = 2.35, DROPS = 26, CLOUD_GROWS = 260, CLOUD_GOES = 320, RIPPLE = 420;
-const PUFFS = [[0, 0, 0, 0.5], [-0.52, -0.08, 0.05, 0.36], [0.54, -0.07, -0.02, 0.38], [0.24, 0.2, 0.05, 0.36], [-0.25, 0.18, -0.08, 0.36], [0.05, -0.08, 0.36, 0.34], [-0.05, -0.05, -0.36, 0.34], [0.86, -0.13, 0.02, 0.22], [-0.84, -0.14, 0, 0.21]] as const;
-interface Cloud { news: Extract<TierNews, { t: 'cloud' }>; at: number; group: THREE.Group; puffs: THREE.Mesh; rain: THREE.InstancedMesh; ring: THREE.Mesh; ripple: THREE.Mesh; paints: THREE.MeshBasicMaterial[]; white: THREE.MeshLambertMaterial }
+const HIGH = 1.75, SUN_SIZE = 0.4, RAYS = 10, MOTES = 24, GROWS = 260, GOES = 320, RIPPLE = 420;
+interface Sunrise { news: Extract<TierNews, { t: 'sunrise' }>; at: number; group: THREE.Group; sun: THREE.Group; rays: THREE.Group; motes: THREE.InstancedMesh; ripple: THREE.Mesh; paints: THREE.MeshBasicMaterial[] }
+interface Flight { news: Extract<TierNews, { t: 'chime' }>; at: number; beads: THREE.Mesh[]; ring: THREE.Mesh; paints: THREE.MeshBasicMaterial[]; there: boolean }
+const BEADS = 6, RINGS = 260;
+interface Thrown { news: Extract<TierNews, { t: 'hurl' }>; at: number; whirl: THREE.Group; paints: THREE.MeshBasicMaterial[] }
+const HURLS = HURL.out + HURL.stays + HURL.back;
 /** A stab leaves a thin streak, one tile long here. */
 function streakShape() {
   const s = new THREE.Shape();
@@ -39,84 +45,126 @@ function streakShape() {
 const STREAK = 150;
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), moons = [moon(1), moon(0.5)], rings = [new THREE.RingGeometry(0.8, 1, 56).rotateX(-Math.PI / 2), new THREE.RingGeometry(0.9, 0.97, 56).rotateX(-Math.PI / 2)];
-  let waves: Wave[] = [], clouds: Cloud[] = [];
-  const puff = new THREE.SphereGeometry(1, 14, 10), drop = new THREE.CylinderGeometry(0.012, 0.02, 0.3, 5), disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), hem = new THREE.RingGeometry(0.955, 1, 64).rotateX(-Math.PI / 2), wave = new THREE.RingGeometry(0.86, 1, 56).rotateX(-Math.PI / 2);
-  const over = (c: Cloud) => { group.remove(c.group); c.rain.dispose(); for (const paint of [...c.paints, c.white]) paint.dispose(); };
-  const gather = (news: Cloud['news'], now: number) => {
-    const own = new THREE.Group(), color = RAIN[news.element ?? 'none'], white = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8ea2c4, emissiveIntensity: 0.45, transparent: true });
-    const flat = (opacity: number, more: object = ON_GROUND) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, ...more });
-    const puffs = new THREE.Mesh(new THREE.BufferGeometry(), white); puffs.position.y = HIGH;
-    for (const [x, y, z, r] of PUFFS) { const p = new THREE.Mesh(puff, white); p.position.set(x, y, z); p.scale.set(r, r * 0.82, r); puffs.add(p); }
-    const paints = [flat(0.16), flat(0.8), flat(0), flat(0.8, {})], pool = new THREE.Mesh(disc, paints[0]), ring = new THREE.Mesh(hem, paints[1]), ripple = new THREE.Mesh(wave, paints[2]), rain = new THREE.InstancedMesh(drop, paints[3], DROPS);
-    [pool, ring, ripple].forEach((m, i) => { m.position.y = 0.04 + i * 0.01; m.renderOrder = 3 + i; }); pool.scale.set(news.wide, 1, news.wide); ring.scale.copy(pool.scale); rain.frustumCulled = false;
-    own.position.set(news.x, 0, news.z); own.add(puffs, pool, ring, ripple, rain); group.add(own);
-    clouds.push({ news, at: now, group: own, puffs, rain, ring, ripple, paints, white });
-    // Whoever holds the staff turns to where it rains.
+  const group = new THREE.Group(), fight = fightOf(game), feathers = [feather(1), feather(0.5)], rings = [new THREE.RingGeometry(0.8, 1, 56).rotateX(-Math.PI / 2), new THREE.RingGeometry(0.9, 0.97, 56).rotateX(-Math.PI / 2)];
+  let waves: Wave[] = [], suns: Sunrise[] = [], flights: Flight[] = [], thrown: Thrown[] = [];
+  const ball = new THREE.SphereGeometry(1, 16, 12), mote = new THREE.SphereGeometry(0.035, 6, 5), ray = new THREE.ConeGeometry(0.13, 0.42, 4), disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), hem = new THREE.RingGeometry(0.955, 1, 64).rotateX(-Math.PI / 2), wave = new THREE.RingGeometry(0.86, 1, 56).rotateX(-Math.PI / 2);
+  const halfWhirls = [0, 1].map(i => new THREE.RingGeometry(i ? 0.86 : 0.72, i ? 0.97 : 1.04, 40, 1, 0, 2.3).rotateX(-Math.PI / 2));
+  // Lying flat, and turning around its middle.
+  const blade = new Batch(frostfang().solid!.translate(0, -1.05, 0).rotateY(Math.PI / 2).rotateX(Math.PI / 2)); group.add(blade.group);
+  const flat = (color: number, opacity: number, more: object = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...more });
+  const drop = (own: THREE.Object3D, paints: readonly THREE.Material[]) => { group.remove(own); for (const paint of paints) paint.dispose(); };
+  const endSun = (s: Sunrise) => { s.motes.dispose(); drop(s.group, s.paints); };
+  const endFlight = (f: Flight) => { for (const m of [...f.beads, f.ring]) group.remove(m); for (const paint of f.paints) paint.dispose(); };
+  const endThrown = (t: Thrown) => { const person = game.people.get(t.news.by); if (person) person.empty = false; drop(t.whirl, t.paints); };
+
+  const send = (shape: 'feather' | 'ring', element: Element | null, more: Omit<Wave, 'group' | 'paints'>) => {
+    const own = new THREE.Group(), paints = colorsOf(element).map((color, i) => { const paint = flat(color, 1), mesh = new THREE.Mesh((shape === 'feather' ? feathers : rings)[i], paint); mesh.renderOrder = 3 + i; mesh.position.y = i * 0.02; own.add(mesh); return paint; });
+    group.add(own); waves.push({ ...more, group: own, paints });
+  };
+  const rise = (news: Sunrise['news'], now: number) => {
+    const own = new THREE.Group(), [warm, pale] = news.element ? COLOR[news.element] : [0xffb45c, 0xfff3c4], sun = new THREE.Group(), rays = new THREE.Group();
+    const paints = [flat(warm, 0.16, ON_GROUND), flat(warm, 0.8, ON_GROUND), flat(warm, 0, ON_GROUND), flat(pale, 0.8), flat(warm, 1), flat(pale, 1), flat(warm, 1)];
+    const pool = new THREE.Mesh(disc, paints[0]), ring = new THREE.Mesh(hem, paints[1]), ripple = new THREE.Mesh(wave, paints[2]), motes = new THREE.InstancedMesh(mote, paints[3], MOTES);
+    [pool, ring, ripple].forEach((m, i) => { m.position.y = 0.04 + i * 0.01; m.renderOrder = 3 + i; }); pool.scale.set(news.wide, 1, news.wide); ring.scale.copy(pool.scale); motes.frustumCulled = false;
+    const outside = new THREE.Mesh(ball, paints[4]), inside = new THREE.Mesh(ball, paints[5]); outside.scale.setScalar(SUN_SIZE); inside.scale.setScalar(SUN_SIZE * 0.78); inside.position.set(0, 0, SUN_SIZE); inside.renderOrder = 6; outside.renderOrder = 5;
+    for (let i = 0; i < RAYS; i++) { const a = i / RAYS * Math.PI * 2, m = new THREE.Mesh(ray, paints[6]); m.position.set(Math.sin(a) * SUN_SIZE * 1.75, Math.cos(a) * SUN_SIZE * 1.75, 0); m.rotation.z = -a; m.scale.setScalar(i % 2 ? 0.7 : 1); m.renderOrder = 5; rays.add(m); }
+    // On the far rim of its light, so that it comes up behind whoever stands there.
+    sun.position.set(-Math.sin(0.733) * news.wide * 0.85, 0, -Math.cos(0.733) * news.wide * 0.85);
+    sun.quaternion.copy(FACING); sun.add(outside, inside, rays);
+    own.position.set(news.x, 0, news.z); own.add(sun, pool, ring, ripple, motes); group.add(own);
+    suns.push({ news, at: now, group: own, sun, rays, motes, ripple, paints });
+    // Whoever holds the staff turns to where it comes up.
     const me = game.position; if (news.by === game.you && Math.hypot(news.x - me.x, news.z - me.z) > 0.3) fight.looks.set(news.by, Math.atan2(news.x - me.x, news.z - me.z));
   };
   const place = new THREE.Matrix4(), streaks = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>(), streak = streakShape();
-  const end = (w: Wave) => { group.remove(w.group); for (const paint of w.paints) paint.dispose(); };
+  const end = (w: Wave) => drop(w.group, w.paints);
   return {
     group,
-    welcome() { waves.forEach(end); waves = []; clouds.forEach(over); clouds = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
+    welcome() { waves.forEach(end); waves = []; suns.forEach(endSun); suns = []; flights.forEach(endFlight); flights = []; thrown.forEach(endThrown); thrown = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
     news(data) {
-      const news = data as unknown as TierNews, now = performance.now();
-      if (news.t === 'cloud') { gather(news, now); return; }
-      if (news.t === 'tip') { fight.note({ t: 'tip', by: news.by, x: news.x, z: news.z, dir: news.dir, n: 0 }); return; }
-      const flies = news.t === 'crescent', own = new THREE.Group();
-      const paints = (news.element ? COLOR[news.element] : flies ? MOON : BELL).map((color, i) => {
-        const paint = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), mesh = new THREE.Mesh((flies ? moons : rings)[i], paint);
-        mesh.renderOrder = 3 + i; mesh.position.y = i * 0.02; own.add(mesh); return paint;
-      });
-      group.add(own);
-      waves.push({ news, at: now, ends: now + (flies ? (news.far - CRESCENT.from) / CRESCENT.speed : news.far / TOLL.speed) * 1000, group: own, paints });
-      fight.note({ t: news.t, by: news.by, x: news.x + (flies ? Math.sin(news.dir) * CRESCENT.from : 0), z: news.z + (flies ? Math.cos(news.dir) * CRESCENT.from : 0), dir: flies ? news.dir : 0, n: 0 });
+      const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
+      switch (news.t) {
+        case 'sunrise': rise(news, now); break;
+        case 'tip': fight.note({ t: 'tip', by, x, z, dir: news.dir, n: 0 }); break;
+        case 'feathers': {
+          const { dir, far: fars, wide, element } = news;
+          fars.forEach((far, i) => send('feather', element, { x, z, dir: dir + FEATHERS.fan[i]!, far, wide, soft: 1, at: now, ends: now + (far - FEATHERS.from) / FEATHERS.speed * 1000 }));
+          fight.note({ t: 'feathers', by, x: x + Math.sin(dir) * FEATHERS.from, z: z + Math.cos(dir) * FEATHERS.from, dir, n: 0 }); break;
+        }
+        case 'toll': send('ring', news.element, { x, z, dir: null, far: news.far, wide: 0, soft: news.echo ? 0.6 : 1, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: news.echo ? 'echo' : 'toll', by, x, z, dir: 0, n: 0 }); break;
+        case 'hurl': {
+          const paints = colorsOf(news.element).map(color => flat(color, 0.8)), whirl = new THREE.Group();
+          // Two bright halves run around with it.
+          for (const half of [0, 1]) paints.forEach((paint, i) => { const m = new THREE.Mesh(halfWhirls[i], paint); m.rotation.y = half * Math.PI; m.position.y = i * 0.02; m.renderOrder = 3 + i; whirl.add(m); });
+          group.add(whirl); thrown.push({ news, at: now, whirl, paints }); fight.note({ t: 'hurl', by, x, z, dir: news.dir, n: 0 }); break;
+        }
+        case 'chime': {
+          const [warm, pale] = news.element ? COLOR[news.element] : news.foe ? DAWNLIGHT : [0xffb45c, 0xfff3c4], paints = [flat(pale, 1), flat(warm, 0.7), flat(warm, 0, ON_GROUND)];
+          const beads = Array.from({ length: BEADS }, (_, i) => { const m = new THREE.Mesh(ball, paints[i ? 1 : 0]); m.renderOrder = i ? 4 : 5; group.add(m); return m; }), ring = new THREE.Mesh(wave, paints[2]);
+          ring.position.set(news.to[0], 0.06, news.to[1]); ring.visible = false; group.add(ring);
+          flights.push({ news, at: now, beads, ring, paints, there: false }); fight.note({ t: 'chime', by, x, z, dir: 0, n: 0 });
+        }
+      }
     },
     frame(now) {
-      waves = waves.filter(w => { const { news } = w, done = now > w.ends + (news.t === 'toll' ? RING_FADES : FADES); if (done) end(w); return !done; });
-      for (const { news, at, ends, group: own, paints } of waves) {
-        const q = clamp((now - at) / (ends - at));
-        if (news.t === 'crescent') {
-          const on = CRESCENT.from + (news.far - CRESCENT.from) * q, left = 1 - clamp((now - ends) / FADES), wide = news.wide * (0.7 + 0.3 * clamp(q * 4)) * (0.6 + 0.4 * left);
-          own.position.set(news.x + Math.sin(news.dir) * on, 0.5, news.z + Math.cos(news.dir) * on); own.rotation.y = news.dir; own.scale.set(wide, 1, wide * 1.25);
+      waves = waves.filter(w => { const done = now > w.ends + (w.dir === null ? RING_FADES : FADES); if (done) end(w); return !done; });
+      for (const { x, z, dir, far, wide, soft, at, ends, group: own, paints } of waves) {
+        const q = clamp((now - at) / Math.max(1, ends - at));
+        if (dir !== null) {
+          const on = FEATHERS.from + (far - FEATHERS.from) * q, left = 1 - clamp((now - ends) / FADES), size = wide * (0.7 + 0.3 * clamp(q * 4)) * (0.6 + 0.4 * left);
+          own.position.set(x + Math.sin(dir) * on, 0.5, z + Math.cos(dir) * on); own.rotation.y = dir; own.scale.set(size * 1.35, 1, size * 1.7);
           for (const paint of paints) paint.opacity = 0.95 * left;
         } else {
           // It starts fast and slows down, and never lags behind what it hits.
-          const left = 1 - clamp((now - at - (ends - at) * 0.55) / ((ends - at) * 0.45 + RING_FADES)), far = news.far * (1 - (1 - q) ** 1.6);
-          own.position.set(news.x, 0.12, news.z); own.scale.set(Math.max(0.01, far), 1, Math.max(0.01, far));
-          for (const paint of paints) paint.opacity = 0.85 * left;
+          const left = 1 - clamp((now - at - (ends - at) * 0.55) / ((ends - at) * 0.45 + RING_FADES)), size = Math.max(0.01, far * (1 - (1 - q) ** 1.6));
+          own.position.set(x, 0.12, z); own.scale.set(size, 1, size);
+          for (const paint of paints) paint.opacity = 0.85 * left * soft;
         }
       }
-      clouds = clouds.filter(c => { const done = now > c.at + c.news.ms + CLOUD_GOES; if (done) over(c); return !done; });
-      for (const c of clouds) {
-        const { news, puffs, rain, ripple, paints, white } = c, age = now - c.at, here = clamp(age / CLOUD_GROWS), left = 1 - clamp((age - news.ms) / CLOUD_GOES), size = news.wide / 1.55 * (1 - (1 - here) ** 3) * (0.8 + 0.2 * left);
-        // It swells a little with each pulse.
-        const last = news.pulses.filter(p => p <= age).pop(), since = last === undefined ? 1 : clamp((age - last) / RIPPLE), swell = 1 + 0.1 * Math.sin(Math.PI * since);
-        puffs.scale.set(size * swell, size * (2 - swell), size * swell); puffs.position.y = HIGH + Math.sin(age / 420) * 0.05; white.opacity = here * left * 0.88;
-        paints[0]!.opacity = 0.16 * here * left; paints[1]!.opacity = 0.75 * here * left; paints[2]!.opacity = 0.7 * (1 - since) * left; paints[3]!.opacity = 0.8 * here * left;
+      suns = suns.filter(s => { const done = now > s.at + s.news.ms + GOES; if (done) endSun(s); return !done; });
+      for (const { news, at, sun, rays, motes, ripple, paints } of suns) {
+        const age = now - at, here = clamp(age / GROWS), left = 1 - clamp((age - news.ms) / GOES), up = clamp(age / news.ms);
+        // It comes up out of the ground, and its rays jump with each pulse.
+        const last = news.pulses.filter(p => p <= age).pop(), since = last === undefined ? 1 : clamp((age - last) / RIPPLE), beat = Math.sin(Math.PI * since) * (1 - since);
+        sun.position.y = 0.15 + (HIGH - 0.15) * (1 - (1 - up) ** 2.2); sun.scale.setScalar(news.wide / 1.8 * (0.35 + 0.65 * here) * (1 + 0.3 * beat) * (0.7 + 0.3 * left)); rays.rotation.z = age / 1500; rays.scale.setScalar(1 + 0.25 * beat);
+        paints[0]!.opacity = 0.2 * here * left; paints[1]!.opacity = 0.75 * here * left; paints[2]!.opacity = 0.7 * (1 - since) * left; paints[3]!.opacity = 0.85 * here * left;
+        for (const i of [4, 5, 6]) paints[i]!.opacity = here * left;
         ripple.scale.set(news.wide * (0.25 + 0.75 * since), 1, news.wide * (0.25 + 0.75 * since));
-        for (let i = 0; i < DROPS; i++) {
-          const a = i * 2.4, r = Math.sqrt((i + 0.5) / DROPS) * news.wide * 0.88, fall = (age / 430 + i * 0.618) % 1;
-          rain.setMatrixAt(i, place.makeTranslation(Math.sin(a) * r, (HIGH - 0.35) * (1 - fall) + 0.1, Math.cos(a) * r));
-        }
-        rain.instanceMatrix.needsUpdate = true;
+        for (let i = 0; i < MOTES; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / MOTES) * news.wide * 0.9, q = (age / 1100 + i * 0.618) % 1, size = Math.sin(Math.PI * q); motes.setMatrixAt(i, place.makeScale(size, size, size).setPosition(Math.sin(a) * r, 0.1 + 1.1 * q, Math.cos(a) * r)); }
+        motes.instanceMatrix.needsUpdate = true;
       }
+      flights = flights.filter(f => { const done = now > f.at + f.news.ms + RINGS; if (done) endFlight(f); return !done; });
+      for (const f of flights) {
+        const { news: { x, z, to, ms, by }, at, beads, ring, paints } = f, q = (now - at) / ms, high = 0.25 + Math.hypot(to[0] - x, to[1] - z) * 0.12;
+        beads.forEach((m, i) => { const p = q - i * 0.075; m.visible = p > 0 && p < 1; m.position.set(x + (to[0] - x) * p, 0.7 + high * Math.sin(Math.PI * clamp(p)), z + (to[1] - z) * p); m.scale.setScalar(0.15 * (1 - i * 0.14)); });
+        if (q < 1) continue;
+        if (!f.there) { f.there = true; fight.note({ t: 'chimed', by, x: to[0], z: to[1], dir: 0, n: 0 }); }
+        const p = clamp((now - at - ms) / RINGS), size = 0.25 + 0.6 * p; ring.visible = true; ring.scale.set(size, 1, size); paints[2]!.opacity = 0.9 * (1 - p);
+      }
+      thrown = thrown.filter(t => { const done = now > t.at + HURLS; if (done) { endThrown(t); const at = game.people.get(t.news.by)?.shown; if (at) fight.note({ t: 'caught', by: t.news.by, x: at.x, z: at.z, dir: at.facing, n: 0 }); } return !done; });
+      blade.place(thrown.map(({ news, at, whirl, paints }) => {
+        const person = game.people.get(news.by), ms = now - at, spot = bladeAt(news, person?.shown ?? news, ms), size = news.wide / HURL.wide;
+        if (person) person.empty = true;
+        whirl.position.set(spot.x, 0.6, spot.z); whirl.rotation.y = ms / 46; whirl.scale.set(news.wide * 1.08, 1, news.wide * 1.08);
+        const left = clamp(ms / 80) * clamp((HURLS - ms) / 90); for (const paint of paints) paint.opacity = 0.8 * left;
+        return new THREE.Matrix4().makeRotationY(ms / 46 + 0.35).scale(new THREE.Vector3(size, size, size)).setPosition(spot.x, 0.62, spot.z);
+      }));
       for (const [who, s] of fight.swings) {
         if (s.weapon !== 'edelweiss_spear' && !streaks.has(who)) continue;
         const own: Weapon = WEAPONS.edelweiss_spear, move = own.moves[s.move], at = who === game.you ? game.position : game.people.get(who)?.shown;
-        const age = move ? now - s.at - move.contact / s.quick + 45 : -1, q = age / STREAK, seen = s.weapon === 'edelweiss_spear' && at !== undefined && q > 0 && q < 1;
+        // The sweep has a trail like a sword's instead.
+        const age = move && move.line !== 0 ? now - s.at - move.contact / s.quick + 45 : -1, q = age / STREAK, seen = s.weapon === 'edelweiss_spear' && at !== undefined && q > 0 && q < 1;
         let line = streaks.get(who);
         if (!line) {
           if (!seen) continue;
-          const paint = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide }); line = { paint, mesh: new THREE.Mesh(streak, paint) }; line.mesh.renderOrder = 4; group.add(line.mesh); streaks.set(who, line);
+          const paint = new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, side: THREE.DoubleSide }); line = { paint, mesh: new THREE.Mesh(streak, paint) }; line.mesh.renderOrder = 4; group.add(line.mesh); streaks.set(who, line);
         }
         line.mesh.visible = seen;
         if (!seen || !move) continue;
         const reach = (move.reach ?? own.reach) + 0.1, from = 0.7 + (reach - 1.5) * clamp(q * 1.6) * 0.8, to = Math.min(reach, 1.3 + (reach - 1.3) * clamp(q * 3.5)), long = Math.max(0.05, to - from);
         // Along the shaft, which is in the right hand.
         line.mesh.position.set(at.x + Math.sin(s.dir) * (from + to) / 2 - Math.cos(s.dir) * 0.2, 0.55, at.z + Math.cos(s.dir) * (from + to) / 2 + Math.sin(s.dir) * 0.2); line.mesh.rotation.y = s.dir;
-        line.mesh.scale.set((s.move === 2 ? 0.42 : 0.26) * (1 - q * 0.7), 1, long); line.paint.opacity = 0.9 * (1 - q) ** 0.7;
+        line.mesh.scale.set((s.move === own.moves.length - 1 ? 0.46 : 0.26) * (1 - q * 0.7), 1, long); line.paint.opacity = 0.9 * (1 - q) ** 0.7;
       }
       for (const [who, s] of streaks) if (!fight.swings.has(who)) { group.remove(s.mesh); s.paint.dispose(); streaks.delete(who); }
     },

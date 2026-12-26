@@ -58,7 +58,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
   const { item, element, stronger, quicker, bigger, twice, mends } = piece, power = powerOf(piece), wait = itemInfo(item).dash?.recharge ?? 0;
   const all = { bigger, ...(mends && { balm: BALM.heals }) }, dash = { wait: wait / quicker, charges: (itemInfo(item).dash?.charges ?? 0) + (twice ? 1 : 0) };
   if (isWeapon(item)) {
-    const staff = staffOf(item), { moves } = WEAPONS[item], hits = (staff ? staff.pulses.map(() => staff.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1, stolen = element === 'life' && !staff ? steals(hits, moves.map(m => m.time / quicker)) : [];
+    const staff = staffOf(item), { moves } = WEAPONS[item], hits = (staff ? staff.pulses.map(p => p.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1, stolen = element === 'life' && !staff ? steals(hits, moves.map(m => m.time / quicker)) : [];
     const heals = hits.map((_, i) => tenth((staff ? staff.pulses[i]!.heals * power : item === 'harvest_sickle' && i === end ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && element === 'life' && i === end ? LIFE.health : 0)));
     return {
       ...all, time: moves.reduce((sum, m) => sum + m.time, 0) / quicker,
