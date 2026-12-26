@@ -3,6 +3,7 @@ import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
 import type { Beside } from './features/scene';
 import { Batch } from './ink';
+import { heightAt } from './mountain/ground';
 import { LAMPLIGHT, type Lamp } from './sky';
 import { beside, CAIRNS } from '../../rules/features/cairns';
 import { wimIn } from '../../rules/features/wim';
@@ -48,7 +49,7 @@ export class ThingsView {
       const beside: Beside = (dx, dz) => edges.get(spot(x + dx, z + dz)), { look } = THING_SHAPES[kind], word = look ? look(state, beside) : '';
       if (word === null) continue;
       const key = `${kind}/${word}`, list = lists.get(key);
-      const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, 0, z);
+      const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, heightAt(x, z), z);
       if (list) { list.places.push(place); list.ids.push(id); } else lists.set(key, { places: [place], ids: [id] });
     }
     for (const key of new Set([...this.looks.keys(), ...lists.keys()])) this.place(key, lists.get(key));
