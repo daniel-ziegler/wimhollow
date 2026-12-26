@@ -28,6 +28,9 @@ export function reloadBehindPicture(canvas: HTMLCanvasElement, zoom: number) {
   location.reload();
 }
 
+/** Loads the page again and walks back in, when there is no picture to keep. */
+export function reloadAndReturn() { sessionStorage.setItem(KEPT.back, 'yes'); location.reload(); }
+
 /** How far the view was zoomed before the page loaded itself again, once. */
 export function zoomBefore(): number | null {
   const zoom = Number(sessionStorage.getItem(KEPT.zoom));
