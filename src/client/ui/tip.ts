@@ -1,6 +1,7 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // What it says is in tips.ts.
 import { isItemId, itemInfo, ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
+import { mark } from './kinds';
 import { TIPS } from './tips';
 import './tip.css';
 
@@ -10,7 +11,7 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 /** The text alone, for a panel that has more to say, such as what a recipe needs. */
 export function tipText(item: ItemId): string {
   const { wear } = itemInfo(item), { is, does = [], wait } = TIPS[item] ?? {}, kind = wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : is;
-  return `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${kind || wait ? `<p class="kind"><span>${kind ?? ''}</span>${wait ? `<b>Every ${wait}</b>` : ''}</p>` : ''}${does.map(line => `<p>${line}</p>`).join('')}</div>`;
+  return `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${kind || wait ? `<p class="kind"><span>${mark(item)}${kind ?? ''}</span>${wait ? `<b>Every ${wait}</b>` : ''}</p>` : ''}${does.map(line => `<p>${line}</p>`).join('')}</div>`;
 }
 
 /** Tooltips for what isn't an item, by the word in its data-tip. */

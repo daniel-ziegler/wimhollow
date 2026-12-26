@@ -45,7 +45,7 @@ export const abilities: StartScreen = app => {
         const worn = game.worn[slot], item = worn === 'fire_pendant' ? null : worn;
         if (item === s.item) continue;
         s.item = item; s.until = 0; s.button.hidden = !item;
-        if (item) { s.button.innerHTML = `${picture(item)}<kbd>${KEYS[slot][0]}</kbd><kbd>${KEYS[slot][1]}</kbd>`; s.button.setAttribute('aria-label', ITEMS[item].name); }
+        if (item) { s.button.innerHTML = `${picture(item, false, true)}<kbd>${KEYS[slot][0]}</kbd><kbd>${KEYS[slot][1]}</kbd>`; s.button.setAttribute('aria-label', ITEMS[item].name); }
       }
     },
     news(news) {
