@@ -336,6 +336,7 @@ function lights(at: Spot, wild: Wild, scenery: readonly Scenery[], right: THREE.
 // ---- brushing past ----
 const TOUCH = 0.7; // tiles from its solid middle where a plant feels someone
 const SPRING = 70, SLOWS = 13; // how fast it swings, and how soon that dies down
+const STRUCK = 24; // how fast a blow makes it lean, for each radian that it leans at most when someone walks by
 /** One plant or mushroom that leans away from whoever walks by and settles back, without swinging to and fro. */
 interface Swaying { x: number; z: number; reach: number; most: number; base: THREE.Matrix4; leanX: number; leanZ: number; speedX: number; speedZ: number; still: boolean }
 const swaying = (s: Scenery, base: THREE.Matrix4): Swaying => {
@@ -425,6 +426,16 @@ export class HollowThings {
       let moved = false;
       kind.swaying.forEach((s, i) => { if (sway(s, walkers, elapsed)) { leaning(s, kind.places[i]!); moved = true; } });
       if (moved) for (const b of kind.batches) b.place(kind.places);
+    }
+  }
+
+  /** A blow makes one of them lean over. way: which way it is pushed. */
+  strike(item: Scenery, way: number, hard: number) {
+    for (const { swaying } of this.kinds) for (const s of swaying) {
+      if (s.x !== item.x || s.z !== item.z) continue;
+      const push = STRUCK * s.most * Math.min(hard, 1.8);
+      s.speedX += Math.sin(way) * push; s.speedZ += Math.cos(way) * push; s.still = false;
+      return;
     }
   }
 

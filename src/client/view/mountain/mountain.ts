@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { fromMountain, GATE, isBeyond, onMountain } from '../../../rules/mountain';
 import { custom } from '../ink';
+import type { Scenery } from '../../../rules/map';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
 import { fetchMountain } from '../pictures';
@@ -127,6 +128,10 @@ void main() {
 
   /** Makes room for the ground of a garden, which lies flat. One at a time. Returns how to take it back. */
   makeRoom(x: number, z: number, radius: number) { const { u, v } = onMountain(x, z), { value } = this.plot; value.set(u, v, radius); return () => { value.z = 0; }; }
+
+  firsNear(x: number, z: number, far: number) { return this.trees.near(x, z, far); }
+  /** Someone strikes one of its firs. way: which way it is pushed. */
+  strike(fir: Scenery, way: number, hard: number) { this.trees.strike(fir, way, hard); }
 
   /** look.focus is the place on the flat ground in the middle of the screen. at: where you really are. hurried: nobody sees the picture yet. */
   frame(look: Look, hurried: boolean) {
