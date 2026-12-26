@@ -35,12 +35,12 @@ const hurts = () => `Attached boots deal ${TRAIL.damage} damage, and an attached
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
   thorn_sword: { does: ['For fighting: strong and quick, with a bigger third hit.'] },
-  bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse strengthens them. Aimed at nobody, it heals you for half.'] },
-  harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and strengthens the friend.'] },
+  bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse also raises their damage. Aimed at nobody, it heals you for half.'] },
+  harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and raises the friend’s damage.'] },
   acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow, once every ${seconds(GUARD.wait)}.`] },
-  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'Friends who touch it are strengthened.'] },
+  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },
   // Boots
   leather_boots: { does: ['For getting away: a quick dash.'] },
   clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.'] },
@@ -80,7 +80,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
-  pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} quicker for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
+  pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} faster for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
   dewberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
   bellsquash_seed: { is: 'Seed', does: ['Grows in a planter.'] },
   moonmorel_seed: { is: 'Seed', does: ['Grows in a planter.'] },
