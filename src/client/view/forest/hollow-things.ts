@@ -84,7 +84,7 @@ class Sculpt {
     this.solid.push(hollowLight(soft(g, [deep.lerp(main, 0.42).getHex(), main.getHex(), pale.lerp(main, 0.5).getHex()], c => { const k = 0.88 + 0.14 * THREE.MathUtils.smoothstep((c.p.y - min.y) / (max.y - min.y), 0, 0.6); times(c, k, k, k ** 0.8); }), 4));
   }
   /** A shape that brings its own normals. `paint` gets its corners in their order. */
-  smooth(shape: THREE.BufferGeometry, color: number, paint: Paint) { this.solid.push(hollowLight(soft(shape.applyMatrix4(this.base), tonesOf(color), paint), 2)); }
+  smooth(shape: THREE.BufferGeometry, color: number, paint: Paint) { this.solid.push(hollowLight(soft(shape.applyMatrix4(this.base), tonesOf(color), paint), 4)); }
   /** A mark on a surface, without an ink line. */
   mark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(bare(this.made(shape, color, at, () => {}))); }
   /** A mark that shines at night. */
@@ -188,7 +188,7 @@ const strange: Record<(typeof ODD)[number], () => Batch[]> = {
 };
 
 // ---- the giant vine ----
-/** Old stems grown into each other, with thorns, roots, leaves and curling tips. Each stem is smooth, with long grain, dark where it lies against its neighbors, and stained by the ground where it touches it. In world places, around `from`. */
+/** Old stems grown into each other, with thorns, roots, leaves and curling tips. Each stem has clean steps of light and hardly any grain, so that it doesn't look too realistic. It is darker where it lies against its neighbors, and stained by the ground where it touches it. In world places, around `from`. */
 function vine(at: Spot, from: Spot, points: typeof VINE, wide: number, taper: readonly [number, number], detail: number) {
   const s = new Sculpt(place([-from.x, 0, -from.z])), random = seeded(points.length), between = (a: number, b: number) => a + (b - a) * random();
   const line = new THREE.CatmullRomCurve3(Array.from({ length: 121 }, (_, i) => v(along(at, points, i / 120)))); line.arcLengthDivisions = 600;
@@ -218,9 +218,9 @@ function vine(at: Spot, from: Spot, points: typeof VINE, wide: number, taper: re
         const ridge = 1 + 0.07 * Math.cos(a * 5 + t * long * 0.8 + k) + 0.05 * (g - 0.5), q = p.clone().addScaledVector(dir, r(t) * ridge);
         pos.push(q.x, q.y, q.z);
         let dark = 1;
-        if (own) dark = 0.42 + 0.58 * THREE.MathUtils.smoothstep(dir.dot(out) / far, -0.75, 0.35);
-        else for (const [twist, start, thick] of twists) { const b = angle(t, twist, start), d = Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); dark = Math.min(dark, 0.45 + 0.55 * THREE.MathUtils.smoothstep(d, thick * 0.75, thick * 0.75 + 0.75)); }
-        tones.push([dark * (0.76 + 0.48 * g) * (0.74 + 0.5 * g2), dir.y, g]);
+        if (own) dark = 0.62 + 0.38 * THREE.MathUtils.smoothstep(dir.dot(out) / far, -0.55, -0.1);
+        else for (const [twist, start, thick] of twists) { const b = angle(t, twist, start), d = Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); dark = Math.min(dark, 0.62 + 0.38 * THREE.MathUtils.smoothstep(d, thick * 0.9, thick * 0.9 + 0.4)); }
+        tones.push([dark * (0.93 + 0.13 * g) * (0.91 + 0.16 * g2), dir.y, g]);
       }
     }
     for (let i = 0; i < R; i++) for (let j = 0; j < sides; j++) { const a = i * sides + j, b = i * sides + ((j + 1) % sides); idx.push(a, a + sides, b, a + sides, b + sides, b); }
