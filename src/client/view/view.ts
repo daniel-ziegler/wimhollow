@@ -98,7 +98,12 @@ export class View {
     this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
     this.paintEarth();
+    if (this.forest) for (const call of this.followers) call(this.forest);
   }
+
+  /** Calls this with the forest there is, and again with each new one. */
+  follow(call: (land: ForestView) => void) { this.followers.push(call); if (this.forest) call(this.forest); }
+  private readonly followers: ((land: ForestView) => void)[] = [];
 
   /** Call when `earth` or the land changed. */
   paintEarth() { if (this.forest) for (const mesh of this.earth) mesh.material = this.forest.groundPaint; }
