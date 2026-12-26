@@ -1,7 +1,7 @@
 // What an element does to the blade itself, and what the blade leaves in the air. Each element has a trail of its own kind: a tongue of fire, a jagged bolt,
 // a row of ice, thin streams of wind, three dark claws, a crown of rays, or something that grows.
 import * as THREE from 'three';
-import { BLADE, onBlade } from '../view/people';
+import { onBlade, tipOf } from '../view/people';
 import type { Blade, Pose } from '../game';
 import { CUTS, cutting, poseOf } from '../view/features/combat';
 import { WEAPONS } from '../../rules/features/combat';
@@ -13,7 +13,8 @@ import { clamp } from '../../rules/numbers';
 
 type Stance = Parameters<typeof cutting>[2];
 interface Spot { x: number; z: number }
-const GROWN = WEAPONS.thorn_sword.reach / 1.4;
+/** How long the Short Sword's blade is from the hand, and how much further than it and the arm its cuts reach. */
+const BLADE = tipOf('thorn_sword'), GROWN = WEAPONS.thorn_sword.reach / (BLADE + 0.3);
 /** For each element: how long its trail is and how long it takes to go, in milliseconds, how much the blade itself shines, and which color it shines in. */
 const EDGE: Record<Element, { tail: number; fade: number; glow: number; light: 'deep' | 'middle' | 'bright' | 'core' }> = {
   fire: { tail: 210, fade: 230, glow: 0.6, light: 'bright' }, lightning: { tail: 170, fade: 130, glow: 0.6, light: 'core' }, frost: { tail: 240, fade: 300, glow: 0.75, light: 'bright' },

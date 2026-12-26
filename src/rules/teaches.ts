@@ -12,7 +12,9 @@ export const WITH_NEEDLE: readonly RecipeId[] = ['bramble_thorn', 'cloth_heart']
 /** What a boss drops teaches the pendant that is made of it. */
 export const FROM_BOSSES: { readonly [I in ItemId]?: RecipeId } = { living_thread: 'life_pendant', ember: 'fire_pendant', storm_pearl: 'lightning_pendant' };
 /** These take something that only the mountain has, so they come once the way there is open. */
-export const LATE: readonly RecipeId[] = ['magpie_nest', 'queen_bee', 'gem_heart'];
+export const LATE: readonly RecipeId[] = ['magpie_nest', 'queen_bee', 'gem_heart', 'moonsliver', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear'];
+/** These come along with another recipe, because they are of little use without it. */
+export const ALONG: { readonly [R in RecipeId]?: RecipeId } = { willow_bow: 'spool_quiver' };
 
 export interface Teaches { /** Always this one, whenever it is solved. */ recipe?: RecipeId; /** For each person, once: what opens a boss. */ gives?: ItemId }
 /** The puzzles that bring something of their own. */

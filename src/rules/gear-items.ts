@@ -4,12 +4,26 @@ import type { ItemInfo } from './items';
 
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
-  // Main hand, off-hand, boots and pendants. The Thorn Sword, Leather Boots and Fire Pendant are in items.ts.
+  // Main hand, off-hand, boots and pendants. The Short Sword, Leather Boots and Fire Pendant are in items.ts.
+  greatsword: { name: 'Greatsword', group: 'weapons', wear: 'weapon', both: true },
+  // The second tier, see features/tiers.ts.
+  moonsliver: { name: 'Moonsliver', group: 'weapons', wear: 'weapon' },
+  frostfang: { name: 'Frostfang', group: 'weapons', wear: 'weapon', both: true },
+  bellringer: { name: 'Bellringer', group: 'weapons', wear: 'weapon' },
+  ramhorn_bow: { name: 'Ramhorn Bow', group: 'weapons', wear: 'weapon' },
+  cloud_staff: { name: 'Cloud Staff', group: 'weapons', wear: 'weapon' },
+  edelweiss_spear: { name: 'Edelweiss Spear', group: 'weapons', wear: 'weapon' },
   bloom_staff: { name: 'Bloom Staff', group: 'weapons', wear: 'weapon' },
   harvest_sickle: { name: 'Harvest Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Acorn Maul', group: 'weapons', wear: 'weapon' },
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand' },
   glow_lantern: { name: 'Glow Lantern', group: 'weapons', wear: 'offhand' },
+  willow_bow: { name: 'Willow Bow', group: 'weapons', wear: 'weapon' },
+  spool_quiver: { name: 'Spool Quiver', group: 'weapons', wear: 'offhand' },
+  // Drafts for a damage off-hand, see features/offhand-ideas.ts. They have no recipe.
+  pincushion: { name: 'Pincushion', group: 'weapons', wear: 'offhand' },
+  swallowtail: { name: 'Swallowtail', group: 'weapons', wear: 'offhand' },
+  fiddlehead: { name: 'Fiddlehead', group: 'weapons', wear: 'offhand' },
   clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 5000 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
   life_pendant: { name: 'Life Pendant', group: 'weapons', wear: 'pendant' },
@@ -85,6 +99,16 @@ export const GEAR_RECIPES = {
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 4, glow_gem: 3, amber: 1 } },
   harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 2, stone: 4, glow_gem: 2 } },
   acorn_maul: { makes: 'acorn_maul', needs: { branch: 6, stone: 6, wobble_stone: 3 } },
+  // Simple ones for now, until there is more to craft with. Each weapon of the second tier is made from the older one that it fights like.
+  greatsword: { makes: 'greatsword', needs: { branch: 6, stone: 6, glow_gem: 4, thistle_tuft: 3 } },
+  willow_bow: { makes: 'willow_bow', needs: { branch: 5, reed: 4, thistle_tuft: 2 } },
+  spool_quiver: { makes: 'spool_quiver', needs: { branch: 2, reed: 3, soft_fur: 1 } },
+  moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, moon_moss: 4, ice_shard: 2 } },
+  frostfang: { makes: 'frostfang', needs: { greatsword: 1, ice_shard: 5, iron_nugget: 1 } },
+  bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, bell_petal: 2, iron_nugget: 2 } },
+  ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, horn_chip: 2, reed: 4 } },
+  cloud_staff: { makes: 'cloud_staff', needs: { bloom_staff: 1, cloud_wool: 3, amber: 2 } },
+  edelweiss_spear: { makes: 'edelweiss_spear', needs: { branch: 6, edelweiss: 2, iron_nugget: 1 } },
   acorn_shield: { makes: 'acorn_shield', needs: { branch: 4, stone: 2, amber: 1 } },
   glow_lantern: { makes: 'glow_lantern', needs: { glow_gem: 2, reed: 3, amber: 1 } },
   clover_boots: { makes: 'clover_boots', needs: { soft_fur: 3, moon_moss: 2, reed: 3 } },

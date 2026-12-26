@@ -12,6 +12,9 @@ export const WEAR_SLOTS = Object.keys(WEAR) as WearSlot[];
 export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => gear || slot !== 'offhand');
 export type Worn = Readonly<Record<WearSlot, ItemId | null>>;
 export const NOTHING_WORN: Worn = { weapon: null, offhand: null, boots: null, pendant: null };
+/** What the ability of a slot belongs to. For a weapon that takes both hands, the off-hand's button is its own. */
+export const heldIn = (worn: Worn, slot: WearSlot): ItemId | null => worn[slot] ?? (slot === 'offhand' && takesBoth(worn.weapon) ? worn.weapon : null);
+export const takesBoth = (item: ItemId | null): boolean => item !== null && itemInfo(item).both === true;
 /** How often someone can dash. recharge: milliseconds until a dash is back. */
 export interface Dashing { charges: number; recharge: number }
 export interface ItemInfo {
@@ -22,6 +25,8 @@ export interface ItemInfo {
   use?: string;
   /** Set this if people wear it, and where. It goes into that slot by itself when the slot is empty. */
   wear?: WearSlot;
+  /** For a main hand that takes both hands: nothing fits in the off-hand beside it, and its ability belongs to it. */
+  both?: true;
   /** For boots: the dash they give. */
   dash?: Dashing;
   /** Everyone has their own, so nobody can put it down. */
@@ -49,7 +54,7 @@ export const ITEMS = {
   fire_pendant: { name: 'Fire Pendant', group: 'weapons', wear: 'pendant' },
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
-  thorn_sword: { name: 'Thorn Sword', group: 'weapons', wear: 'weapon' },
+  thorn_sword: { name: 'Short Sword', group: 'weapons', wear: 'weapon' },
   leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
   /** Placed on the ground, where it becomes the thing `workbench`. */
   workbench: { name: 'Workbench', group: 'tools', use: 'Place' },

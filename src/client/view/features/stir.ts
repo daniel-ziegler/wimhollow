@@ -1,6 +1,6 @@
 // What a swing does to the land around it: the air it moves bends grass and flowers, trees shudder and lose leaves, bushes toss, stone gives sparks.
 // Every browser works it out by itself from the swings it draws anyway, so nothing of this is sent or saved, and the rules know nothing about it.
-import { WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
+import { kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { wrap } from '../../../rules/features/imps';
 import type { Scenery, SceneryKind } from '../../../rules/map';
 import { nearestOn, solidRadius, type LandmarkLook, type Thing, type ThingKind } from '../../../rules/things';
@@ -27,8 +27,8 @@ const { woods, stones, plums, pinks } = COLORS, { leaves, hollow } = STYLE;
 const DUST = [0xe6d9ba], FRESH = [0xcfe07c, ...leaves.slice(0, 2)], CHIPS = [woods[3], woods[2], 0xf0d2a0], DARK_CHIPS = [0xd9a9a0, 0xa67bb6, 0x7f5a99], GRIT = [stones[2], stones[3], stones[1]], SNOW = [0xffffff, 0xe4ecf8], SPORES = [pinks[3], plums[3], 0xfff3c0];
 
 /** How hard each weapon strikes what stands around, how wide its wind is beyond its reach, in tiles, and how long your own swing halts in wood, in milliseconds. */
-const FORCE: Record<WeaponName, { hard: number; wind: number; halt: number }> = {
-  fists: { hard: 0.55, wind: 0.5, halt: 35 }, thorn_sword: { hard: 1, wind: 0.75, halt: 45 }, harvest_sickle: { hard: 0.8, wind: 0.75, halt: 35 }, acorn_maul: { hard: 1.9, wind: 1.3, halt: 80 }, bloom_staff: { hard: 0, wind: 0, halt: 0 },
+const FORCE: Record<Kin, { hard: number; wind: number; halt: number }> = {
+  fists: { hard: 0.55, wind: 0.5, halt: 35 }, thorn_sword: { hard: 1, wind: 0.75, halt: 45 }, greatsword: { hard: 1.5, wind: 1.1, halt: 60 }, harvest_sickle: { hard: 0.8, wind: 0.75, halt: 35 }, acorn_maul: { hard: 1.9, wind: 1.3, halt: 80 }, bloom_staff: { hard: 0, wind: 0, halt: 0 }, willow_bow: { hard: 0, wind: 0, halt: 0 }, edelweiss_spear: { hard: 0.7, wind: 0.5, halt: 40 },
 };
 const SMASH = 1.6; // how much harder the sword's last cut strikes
 /** How fast a full gust bends stems, in the units of `Tread`. They come to about a fourteenth of it. */
@@ -58,7 +58,7 @@ export class Stir {
 
   /** One picture of someone's swing, from `was` to `ms` milliseconds into it. yaw: which way the blade points, seen from the way of the blow, for a cut from side to side. */
   swing(who: number, at: At, swing: Swing, was: number, ms: number, now: number, yaw: ((ms: number) => number) | null) {
-    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact } = own.moves[move]!, far = reach * this.fight.bigOf(who), force = FORCE[weapon];
+    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)];
     if (!force.hard) return;
     let done = this.done.get(who);
     if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false });
@@ -86,6 +86,13 @@ export class Stir {
     if (lands && done.hard && !this.fighting(at) && who === this.game.you) this.fight.halt(force.halt);
   }
 
+  /** An arrow leaves the bow, and takes the air along. hard: 1 for a quick shot. */
+  loosed(at: At, dir: number, hard: number) { this.jab(at, dir, 1.6 + hard); }
+  /** An arrow came down here. Whatever it stuck in answers as to a light blow. */
+  arrow(who: number, at: At, dir: number, now: number) {
+    const met = this.around(at, 0.3).sort((a, b) => gapTo(a, at) - gapTo(b, at))[0];
+    if (met) this.strike(who, met, { x: at.x - Math.sin(dir), z: at.z - Math.cos(dir) }, dir, 'willow_bow', 0.6, now);
+  }
   private fighting({ x, z }: At) { return this.fight.nearest(x, z, 3.5) !== null; }
 
   /** A ring of wind that runs out over the plants, from something heavy that came down. */
@@ -178,12 +185,12 @@ export class Stir {
 
   /** A blow lands on something that stands here. way: where it is pushed. */
   private strike(who: number, s: Target, from: At, way: number, weapon: WeaponName, hard: number, now: number) {
-    const { what, item, thing } = s, kind = item?.kind, { bits } = this, blade = weapon === 'thorn_sword' || weapon === 'harvest_sickle', to = Math.atan2(s.x - from.x, s.z - from.z), back = to + Math.PI;
+    const { what, item, thing } = s, kind = item?.kind, { bits } = this, blade = kinOf(weapon) === 'thorn_sword' || kinOf(weapon) === 'greatsword' || weapon === 'harvest_sickle', to = Math.atan2(s.x - from.x, s.z - from.z), back = to + Math.PI;
     // Where the blow meets it: at its edge, on your side.
     const x = s.x - Math.sin(to) * s.radius, z = s.z - Math.cos(to) * s.radius, more = (n: number) => Math.max(1, Math.round(n * hard));
     this.shake(s, way, hard);
     this.fight.note({ t: 'struck', by: who, what, x: s.x, z: s.z, weapon });
-    if (who === this.game.you && what === 'wood' && !this.fighting(from)) this.jolt(back, 0.05 + 0.04 * hard, now);
+    if (who === this.game.you && what === 'wood' && kinOf(weapon) !== 'willow_bow' && !this.fighting(from)) this.jolt(back, 0.05 + 0.04 * hard, now);
     const green = greenOf(s);
     switch (what) {
       case 'wood': {

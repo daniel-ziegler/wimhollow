@@ -28,7 +28,7 @@ function buttons(app: App) {
   side().append(list);
   return {
     start: () => start(now),
-    changed() { arm.textContent = app.game.worn.weapon !== null ? 'Weapon: Thorn Sword' : 'Weapon: fists'; },
+    changed() { arm.textContent = app.game.worn.weapon !== null ? 'Weapon: Short Sword' : 'Weapon: fists'; },
     /** Says so when the last one is beaten. */
     look(foes: number, beaten: number) { if (!over && foes > 0 && foes === beaten) { over = true; app.say(`Beaten in ${Math.round((performance.now() - from) / 1000)} seconds! Choose a fight to go again.`); } },
   };
