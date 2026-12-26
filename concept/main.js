@@ -26,7 +26,7 @@ const body = { x: C, z: C, facing: 0 }, me = { id: 1, name: '', look: 0, samples
 /** Sets up one picture. wims: [which, u, v, height, turn from the camera, bigger, the path it came along as [u, v, height], how many orbs]. kites: [kind, color, u, v, height, turn, time]. */
 let shown = [], lamps = [];
 const things = view.things.frame.bind(view.things); view.things.frame = list => { things(list); view.things.lamps = lamps; };
-window.__c = { show({ time = 'day', you, wims = [], kites = [], wisps = [], spirits = [], embers = [], ghosts = [], drifters = [], at: [u, v, tall], quick = false }) {
+window.__c = { show({ time = 'day', you, wims = [], kites = [], wisps = [], spirits = [], embers = [], ghosts = [], drifters = [], firm = [], at: [u, v, tall], quick = false }) {
   now = middleOf(time); for (const o of shown) { view.scene.remove(o); o.traverse(m => { m.geometry?.dispose(); }); } shown = []; lamps = [];
   const put = o => { view.scene.add(o); shown.push(o); return o; }, face = Math.atan2(D.x, D.z);
   { const p = at(u, v); view.focus.set(p.x, 0, p.z); view.tall = tall; view.aim(); setView(view.camera); }
@@ -40,9 +40,9 @@ window.__c = { show({ time = 'day', you, wims = [], kites = [], wisps = [], spir
     lamps.push({ x: g.position.x, y: g.position.y * .6, z: g.position.z, wide: 2, color: f.lamp.map(c => c * .15) });
     const now = [0, 1, 2].map(i => tip(i, t)); if (shed !== null) all.add(makeTrail(SHEDS[shed], color, g.position.clone(), (i, s) => now[i].clone().lerp(tip(i, s), .5), t)); }
   // [color, which flame, u, v, height, turn, its time]: it bobs as above, and its flame hangs behind when it moves
-  for (const [color, kind, cu, cv, cy, turn, t, ghost] of [...embers, ...ghosts.map(g => [...g, 1]), ...drifters.map(g => [...g, 2])]) {
+  for (const [color, kind, cu, cv, cy, turn, t, ghost] of [...embers, ...ghosts.map(g => [...g, 1]), ...drifters.map(g => [...g, 2]), ...firm.map(g => [...g, 3])]) {
     const w = s => s / SLOW * Math.PI * 2, aside = s => .13 * Math.sin(w(s)), spot = s => { const p = at(cu + aside(s), cv + .05 * Math.cos(w(s))); return new THREE.Vector3(p.x, cy + .075 * Math.sin(w(s) * 2 + .5), p.z); };
-    const lean = -.06 * Math.cos(w(t)), hang = (aside(t - .5) - aside(t)) * .9, f = ghost > 1 ? makeDrifter(color, t, hang, lean, s => onScreen(spot(s).sub(spot(t)).multiplyScalar(.7))) : ghost ? makeGhost(color, t, hang, lean) : makeEmber(color, kind, t, hang, lean), g = f.group, all = put(new THREE.Group()), here = spot(t); g.position.copy(here); g.rotation.order = 'YXZ'; g.rotation.set(-.07 * Math.cos(w(t) * 2 + .5), face + turn + .07 * Math.cos(w(t)), lean); all.add(g); f.ground(all, here.x, here.z);
+    const lean = -.06 * Math.cos(w(t)), hang = (aside(t - .5) - aside(t)) * .9, f = ghost > 1 ? makeDrifter(color, t, hang, lean, s => onScreen(spot(s).sub(spot(t)).multiplyScalar(.7)), ghost > 2) : ghost ? makeGhost(color, t, hang, lean) : makeEmber(color, kind, t, hang, lean), g = f.group, all = put(new THREE.Group()), here = spot(t); g.position.copy(here); g.rotation.order = 'YXZ'; g.rotation.set(-.07 * Math.cos(w(t) * 2 + .5), face + turn + .07 * Math.cos(w(t)), lean); all.add(g); f.ground(all, here.x, here.z);
     lamps.push({ x: here.x, y: here.y * .6, z: here.z, wide: 2, color: f.lamp.map(c => c * .15) }); if (!(ghost > 1)) all.add(makeTrail(ghost ? wisplets : sparks(kind), ghost ? TINTS[color] : color, here.clone(), s => here.clone().lerp(spot(s), .6), t)); }
   // [color, trail, middle of its round as u, v, height, its time, no trail]: it flies a small round beside the character
   for (const [color, trail, cu, cv, cy, t] of wisps) {

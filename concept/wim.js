@@ -312,18 +312,20 @@ const BODY6 = withLoose(BODY.replace('.006 - (h - 1.)*.09', '.004 - (h - 1.)*.16
 // the two thin ends of the wing become one soft fork
 const WINGS6 = withLoose(WINGS.replace('q < 2.; q += 1.', 'q < 1.; q += 1.').replace('.021*pow(1. - k, .8)', '.042*pow(1. - k, .6)').replace('(q < 1. ? .5 : .42)', '.42').replace('+ .002 : .002 - (k - 1.)*.05', ': -(k - 1.)*.2').replace('.004 - (u - 1.)*.06', '.002 - (u - 1.)*.12'));
 /** The pieces that are loose now. from(t): how far from where it is now Wim was at t, on the screen. */
-function pieces(now, many, life, from, wing) {
+function pieces(now, many, life, from, wing, firm) {
   const out = [], each = SLOW / many; for (let n = Math.floor(now / each); n * each > now - life && out.length < PIECES; n--) { const i = ((n % many) + many) % many, age = now - n * each, k = age / life, o1 = own(i + wing * 40, 1), o2 = own(i + wing * 40, 2), o3 = own(i + wing * 40, 3), side = wing ? (i % 2 ? 1 : -1) : [-1, 0, 1][i % 3], [bx, by] = from(n * each);
     // it stretches out of an end, lets go, then rises slower and slower and strolls from side to side
     const up = 1 - (1 - k) ** 1.7, drift = smooth(.1, .7, k), x = wing ? side * (.36 + .1 * up + .05 * o1) : side * (.1 + .06 * up) + (o1 - .5) * .22 * drift, y = wing ? .06 + (.3 + .14 * o2) * up : (side ? .27 : .4) + (.42 + .16 * o2) * up;
-    const size = smooth(0, .16, k) * (1 - .45 * smooth(.6, 1, k)) * (wing ? .66 : side ? .85 : 1), breath = sin(age * 2.6 + i * 2);
-    out.push([[x + bx * drift + sin(age * 1.5 + i * 2.1) * .055 * drift, y + by * drift + sin(age * 2.1 + i) * .014, (wing ? -side * .5 * (1 - drift) : -side * .15) + sin(age * 1.3 + i * 1.7) * .55 * drift, smooth(0, .1, k) * (1 - smooth(.55, 1, k)) * .95], [(wing ? .05 + .03 * o3 : .07 + .06 * o3) * (1 + .35 * breath) * size + .004, (wing ? .046 + .012 * o1 : .036 + .014 * o1) * (1 - .15 * breath) * size, sin(age * 1.5 + i * 2.7) * (wing ? .03 : .052) * size, i + wing * 40]]); }
+    const size = smooth(0, .16, k) * (1 - (firm ? .72 : .45) * smooth(.6, 1, k)) * (wing ? .66 : side ? .85 : 1), breath = sin(age * 2.6 + i * 2);
+    out.push([[x + bx * drift + sin(age * 1.5 + i * 2.1) * .055 * drift, y + by * drift + sin(age * 2.1 + i) * .014, (wing ? -side * .5 * (1 - drift) : -side * .15) + sin(age * 1.3 + i * 1.7) * .55 * drift, smooth(0, .1, k) * (1 - smooth(firm ? .74 : .55, 1, k)) * (firm ? 1 : .95)], [(wing ? .05 + .03 * o3 : .07 + .06 * o3) * (1 + .35 * breath) * size + .004, (wing ? .046 + .012 * o1 : .036 + .014 * o1) * (1 - .15 * breath) * size, sin(age * 1.5 + i * 2.7) * (wing ? .03 : .052) * size, i + wing * 40]]); }
   return out;
 }
+/** Seventh round: the loose pieces and the ends are as solid as the body, with the same line around them. */
+const firmer = s => [['.02*smoothstep(.45, 1.25, far)', '.006*smoothstep(.6, 1.4, far)'], ['(1. - .8*smoothstep(.3, 1., far))', '(1. - .15*smoothstep(.5, 1.2, far))'], ['mix(.95, .58, smoothstep(.25, 1.05, far))', 'mix(.95, .86, smoothstep(.25, 1.05, far))'], ['max(far, .72)', '.5'], ['.75*smoothstep(.1, 1., far)', '.55*smoothstep(.1, 1., far)'], ['mix(vec3(1.), uB, .5)*.95, line*.7', 'mix(vec3(1.), uB, .7)*.9, line*.8']].reduce((s, [a, b]) => { if (!s.includes(a)) throw new Error(a); return s.replace(a, b); }, s);
 /** from(t): as for pieces. */
-export function makeDrifter(tint, t, bend, lean, from) {
+export function makeDrifter(tint, t, bend, lean, from, firm = false) {
   const f = makeGhost(tint, t, bend, lean), [wings, body] = f.group.children.filter(o => o.isMesh);
-  for (const [m, look, list] of [[wings, WINGS6, pieces(t, 6, 3, from, 1)], [body, BODY6, pieces(t, 15, 4.2, from, 0)]]) { const fill = k => Array.from({ length: PIECES }, (_, i) => new THREE.Vector4(...(list[i]?.[k] ?? [9, 9, 0, 0]))); m.material.fragmentShader = look; Object.assign(m.material.uniforms, { uPos: { value: fill(0) }, uForm: { value: fill(1) }, uPieces: { value: list.length } }); }
+  for (const [m, look, list] of [[wings, firm ? firmer(WINGS6) : WINGS6, pieces(t, 6, 3, from, 1, firm)], [body, firm ? firmer(BODY6) : BODY6, pieces(t, 15, 4.2, from, 0, firm)]]) { const fill = k => Array.from({ length: PIECES }, (_, i) => new THREE.Vector4(...(list[i]?.[k] ?? [9, 9, 0, 0]))); m.material.fragmentShader = look; Object.assign(m.material.uniforms, { uPos: { value: fill(0) }, uForm: { value: fill(1) }, uPieces: { value: list.length } }); }
   return f;
 }
 /** What a place is on the screen, across and up. */
