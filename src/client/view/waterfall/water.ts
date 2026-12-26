@@ -1,4 +1,4 @@
-// The water of the stream and the falls, the foam and rings where it lands, and the lily pads. water.json has its shape, worked out ahead by scripts/rocks/falls.js.
+// The water of the stream and the falls, the foam and rings where it lands. water.json has its shape, worked out ahead by scripts/rocks/falls.js.
 import * as THREE from 'three';
 import { fallsAt } from '../../../rules/waterfall';
 import { chance } from '../../../rules/forest';
@@ -125,26 +125,4 @@ void main() { float drop = aOwn.y, beat = uTime*(drop > .5 ? 1.5 : .8 + .5*h(aOw
   vec4 eye = viewMatrix*vec4(at, 1.); eye.xy += position.xy*big*vec2(1.15, .85); gl_Position = projectionMatrix*eye; }`, /* glsl */`in vec2 vUv; in vec3 vAt; in float vSeed;
 void main() { float a = atan(vUv.y, vUv.x), r = length(vUv) + .09*sin(a*3. + vSeed*40.) + .06*sin(a*5. - vSeed*70.); if (r > .88) discard;
   o = lit(mix(uGlint, uWhite, over(vUv.y*.8 + vUv.x*-.35 + .25*sin(vUv.x*4. + vSeed*20.), -.22)), vAt, 1.); }`, marks(SOLID)));
-}
-
-/** Lily pads: every part between two veins is a shallow fold with a lit and a shaded half. The rim turns up, and each pad throws a shadow on the water. */
-export function pads(uTime: THREE.IUniform, list: readonly { x: number; z: number }[]) {
-  const all = [1, 0].flatMap(shadow => list.map(({ x, z }, i) => ({ pad: [x, z, 0.29 + 0.11 * chance(i, 2, 9), chance(i, 3, 9) * 6.28], own: [chance(i, 4, 9), shadow] }))), form = new THREE.InstancedBufferGeometry();
-  form.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3)); form.setIndex([0, 1, 2, 0, 2, 3]); form.instanceCount = all.length;
-  form.setAttribute('aPad', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap(a => a.pad)), 4)); form.setAttribute('aOwn', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap(a => a.own)), 2));
-  return show(form, make({ uTime }, /* glsl */`in vec4 aPad; in vec2 aOwn; uniform float uTime; out vec2 vIn; out vec3 vAt; flat out vec3 vOwn; void main() { vIn = position.xz*1.08; vOwn = vec3(aPad.w + .05*sin(uTime*.6 + aOwn.x*9.), aOwn);
-  vec2 drift = vec2(sin(uTime*.5 + aOwn.x*20.), cos(uTime*.43 + aOwn.x*31.))*.012; vAt = vec3(aPad.x + drift.x, .03, aPad.y + drift.y) + vec3(vIn.x, 0., vIn.y)*aPad.z; if (aOwn.y > .5) vAt += vec3(.075, -.012, .012); gl_Position = projectionMatrix*viewMatrix*vec4(vAt, 1.); }`, /* glsl */`in vec2 vIn; in vec3 vAt; flat in vec3 vOwn;
-void main() { float r = length(vIn), a = mod(atan(vIn.y, vIn.x) - vOwn.x + 9.4248, 6.2832), notch = min(a, 6.2832 - a), rim = .97 + .018*sin(a*5. + vOwn.y*30.) + .012*sin(a*11.), cut = (notch - .2)*r - .015;
-  float inside = min(rim - r, cut), soft = fwidth(r)*.8 + 1e-4, whole = smoothstep(-soft, soft, inside); if (whole < .01) discard;
-  if (vOwn.z > .5) { o = lit(uDeep*.55, vAt, .5*whole); return; }
-  const float VEINS = 9.; float k = (a - .2)/(6.2832 - .4)*VEINS, f = fract(k), near = min(f, 1. - f)*r*(5.88/VEINS); vec2 sun = normalize(vec2(-.52, -.12)), way = vIn/max(r, .01); float facing = dot(way, sun);
-  vec3 leaf = mix(vec3(.105, .345, .1), vec3(.16, .43, .1), step(.5, vOwn.y)), dark = leaf*vec3(.68, .77, .9), deep = leaf*vec3(.42, .54, .78), light = leaf*vec3(1.36, 1.2, 1.08);
-  // Which way each half of a fold leans.
-  float lean = dot(vec2(-way.y, way.x), sun)*(f < .5 ? 1. : -1.) + (ns(vIn*3. + vOwn.y*40.) - .5)*.5; vec3 c = lean > .42 ? light : lean > -.28 ? leaf : dark;
-  // It dips toward the middle, and the far side of the dip catches the light.
-  float dip = r + (ns(vIn*5. + 7.) - .5)*.12; if (dip < .34) c = facing > .1 ? deep : dark; if (dip < .12) c = deep;
-  // The rim turns up: lit outside on the sun's side, and shaded within on the other.
-  float edge = rim - r + (ns(vec2(a*3., 2.)) - .5)*.05; if (edge < .15) c = facing > .25 ? light*1.12 : facing < -.25 ? dark : c; if (edge < .06 && facing < .2) c = light;
-  c = mix(c, light*1.12, (1. - over(near, .014*(1.25 - r)))*step(.08, r)*step(r, .88)*step(.25, k)*step(k, VEINS - .25)); c = mix(c, deep*.8, 1. - over(inside, .028));
-  o = lit(c, vAt, whole); }`, { transparent: true, depthWrite: false }), -0.4);
 }

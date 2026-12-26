@@ -14,14 +14,16 @@ import { FRAMES, REACH } from './picture';
 import spring from './spring.webp';
 import springDepth from './springDepth.webp';
 import type { Shift } from './bank';
-import { FEET, LANDED, moved, pads, splash, stream, surface } from './water';
+import { FEET, LANDED, moved, splash, stream, surface } from './water';
 
 const spring_ = (u: number, v: number): readonly [number, number] => [u + SPRING.u, v + SPRING.v - 0.2];
-const PADS: readonly (readonly [u: number, v: number])[] = [[-4, 4.4], [-3.5, 4.9], [-4.4, 5], [1.6, 6.4], [2.2, 6.7], spring_(-1.75, -0.6), spring_(-1.2, -0.85), spring_(1.75, 0.95)];
+/** Lily pads whose middles are closer than this lie on top of each other. The pond had too many of those, so only the first of them stays. */
+const PADS_APART = 0.72;
 /** Plants that always stand there. */
 const PLANTED: readonly (readonly [kind: PlantKind, u: number, v: number, color?: number])[] = [
   ['fern', -4.7, -1.3], ['fern', 5.9, -1.5], ['broad', -3.4, -4.1], ['fern', 3.9, -4.1], ['fern', -2.1, -4.9], ['broad', 4.4, -3.7], ['fern', 2.6, -5.6], ['fern', -4.6, -5.8], ['broad', -2.2, -6.9], ['fern', 5.6, -6.3], ['fern', -5.7, -5], ['broad', 3.4, -7.8],
   ['iris', ...spring_(-3.9, 1), 1], ['iris', ...spring_(-3.7, 1.6), 0], ['iris', ...spring_(4.2, 0.4), 1], ['fern', ...spring_(-2.6, -3.1)], ['fern', ...spring_(2.6, -2.9)], ['broad', ...spring_(0.2, -2.9)], ['reed', ...spring_(2.4, 2.3)], ['reed', ...spring_(2.7, 2)],
+  ['pad', ...spring_(-1.75, -0.6)], ['pad', ...spring_(-1.2, -0.85)], ['pad', ...spring_(1.75, 0.95)],
   // Tufts at the foot of the two rocks on the crest and of those before the bank.
   ...[1.45, 1.7, 1.95, 2.2, 2.45, 2.65, -1.7, -1.45].flatMap((u, n) => [['grass', u, -3.42 + (n % 3) * 0.07], ['grass', u + 0.12, -3.34]] as const),
   ...[-4.9, -4.5, -4.1, -3.6, -3.3, 4.3, 4.7, 5.1, 5.6, -5.9, -5.4, 5.8, 6.3].map((u, n) => ['grass', u, (Math.abs(u) > 5.3 ? -2.75 : -1.4) + (n % 3) * 0.1] as const),
@@ -34,7 +36,7 @@ export class Waterfall {
   private readonly by: Shift;
   constructor(private readonly wild: Wild, uTime: THREE.IUniform, uPeople: THREE.IUniform) {
     const by = this.by = wild.falls!;
-    this.group.add(stream(uTime, uPeople, by), surface(uTime, this.at(0.6, 0.6), moved(FEET.falls, by), moved(LANDED, by), true), surface(uTime, this.at(SPRING.u, SPRING.v), moved(FEET.spring, by), [spring_(0, 0.2), spring_(0.3, 0.35)].map(([u, v]) => ({ ...this.at(u, v), hard: 0.6 })), false), splash(uTime, by), pads(uTime, PADS.map(([u, v]) => this.at(u, v))));
+    this.group.add(stream(uTime, uPeople, by), surface(uTime, this.at(0.6, 0.6), moved(FEET.falls, by), moved(LANDED, by), true), surface(uTime, this.at(SPRING.u, SPRING.v), moved(FEET.spring, by), [spring_(0, 0.2), spring_(0.3, 0.35)].map(([u, v]) => ({ ...this.at(u, v), hard: 0.6 })), false), splash(uTime, by));
     void this.rocks('falls', falls, fallsDepth); void this.rocks('spring', spring, springDepth);
     this.group.visible = false;
   }
@@ -54,15 +56,23 @@ export class Waterfall {
 
   /** Clears the stream's bed and the steep earth of a chunk's plants, and adds those that belong here. */
   dress({ data }: Bed, cx: number, cz: number) {
-    const { raised } = this.wild, free: number[] = [], index = (kind: PlantKind) => PLANTS.indexOf(kind) * 4, high = (x: number, z: number) => raised!(x, z);
+    const { raised } = this.wild, free: number[] = [], index = (kind: PlantKind) => PLANTS.indexOf(kind) * 4, high = (x: number, z: number) => raised!(x, z), pads: { x: number; z: number }[] = [], gone = new Set<number>(), drop = (i: number) => { gone.add(i); free.push(i); };
     for (let i = 0; i < data.length; i += NUMBERS) {
       const x = (cx + data[i]! / 65535) * CHUNK, z = (cz + data[i + 1]! / 65535) * CHUNK, { u, v } = fromFalls(x - this.by.x, z - this.by.z), beside = besideStream(x - this.by.x, z - this.by.z);
+      const kind = PLANTS[data[i + 2]! >> 2]!;
+      if (kind === 'pad' && Math.abs(u) < 11 && v > 0 && v < 11) { if (pads.some(p => Math.hypot(p.x - x, p.z - z) < PADS_APART)) drop(i); else pads.push({ x, z }); continue; }
       if (Math.abs(u) > 11 || v < -24 || v > 8) continue;
-      const kind = PLANTS[data[i + 2]! >> 2]!, steep = Math.hypot(high(x + 0.15, z) - high(x - 0.15, z), high(x, z + 0.15) - high(x, z - 0.15)) / 0.3, up = high(x, z) > 0.03, close = v < 1 && beside < 1.6;
-      if ((v < 0 && beside < 0.12) || steep > 1.35 || (kind === 'boulder' && (close || u > BANK.left && u < BANK.right && v < 4))) { data[i] = data[i + 1] = 65535; data[i + 3] = 0; data[i + 2] = index('grass'); free.push(i); continue; }
+      const steep = Math.hypot(high(x + 0.15, z) - high(x - 0.15, z), high(x, z + 0.15) - high(x, z - 0.15)) / 0.3, up = high(x, z) > 0.03, close = v < 1 && beside < 1.6;
+      if ((v < 0 && beside < 0.12) || steep > 1.35 || (kind === 'boulder' && (close || u > BANK.left && u < BANK.right && v < 4))) { drop(i); continue; }
       // Few flowers, so that the water stands clear.
       if (kind !== 'grass' && kind !== 'pad' && kind !== 'lily' && (up || (close && kind !== 'fern' && kind !== 'broad' && kind !== 'reed'))) data[i + 2] = index('grass');
       if (data[i + 2]! >> 2 === 0) free.push(i);
+    }
+    // The list keeps its length, so what is gone lies exactly on a tuft that stays, where nobody sees it.
+    if (gone.size) {
+      let tuft = 0;
+      while (tuft < data.length && (gone.has(tuft) || data[tuft + 2]! >> 2)) tuft += NUMBERS;
+      for (const i of gone) if (tuft < data.length) data.copyWithin(i, tuft, tuft + NUMBERS); else data.set([65535, 65535, index('grass'), 0], i);
     }
     PLANTED.forEach(([kind, u, v, color = 0], n) => {
       const { x, z } = this.at(u, v);
