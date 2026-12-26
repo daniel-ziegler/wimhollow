@@ -1,6 +1,6 @@
-// The faces of the forest's creatures: big glossy eyes with petals for brows, on an egg-shaped head. In any units.
+// The faces of all creatures, in the simple style that Becca chose: eyes that are almost all pupil with a thin white rim, evenly lit, and a small
+// soft brow only on what is cross. On an egg-shaped head, in any units.
 import * as THREE from 'three';
-import { INK } from './palette';
 import { bare, part, put } from './shapes';
 
 type Three = readonly [number, number, number];
@@ -17,15 +17,21 @@ export function onEgg({ at, size: [wide, tall, deep] }: Egg, x: number, y: numbe
   const z = Math.sqrt(Math.max(0, 1 - (x / wide) ** 2 - (y / tall) ** 2)) * deep, n = new THREE.Vector3(x / wide ** 2, y / tall ** 2, z / deep ** 2).normalize();
   return parts.map(p => put(p, [at[0] + x + n.x * out, at[1] + y + n.y * out, at[2] + z + n.z * out], [-Math.asin(n.y), Math.atan2(n.x, n.z), 0]));
 }
-/** One eye around 0, `w` and `h` from its middle to its edge. The iris is lightest at the bottom, in `glint`. */
-export const eye = (w: number, h: number, iris: number, glint: number, pupil = 0.62): THREE.BufferGeometry[] => [
-  piece(ball(24, 16), INK, FLAT, FLAT, [w, h, w * 0.42]), spot(iris, [0, -h * 0.1, w * 0.14], [w * 0.84, h * 0.8, w * 0.35]), spot(glint, [0, -h * 0.42, w * 0.22], [w * 0.52, h * 0.34, w * 0.29]),
-  spot(INK, [0, h * 0.1, w * 0.26], [w * pupil, h * pupil, w * 0.29]), spot(0xffffff, [-w * 0.3, h * 0.34, w * 0.473], [w * 0.29, h * 0.27, w * 0.12]), spot(0xffffff, [w * 0.34, -h * 0.3, w * 0.467], [w * 0.12, h * 0.11, w * 0.083]),
-];
-/** A calmer eye: dark, with one light and only a thin rim of color. */
-export const calmEye = (w: number, h: number, iris: number): THREE.BufferGeometry[] => [
-  piece(ball(24, 16), INK, FLAT, FLAT, [w, h, w * 0.4]), spot(iris, [0, -h * 0.12, w * 0.14], [w * 0.8, h * 0.76, w * 0.33]), spot(INK, [0, h * 0.1, w * 0.26], [w * 0.62, h * 0.62, w * 0.29]),
-  spot(0xfff6e6, [-w * 0.26, h * 0.36, w * 0.46], [w * 0.25, h * 0.23, w * 0.1]),
-];
+/** The color of eyes, mouths and other small marks on a face. */
+export const MARK = 0x5f3f48;
+/** Catches the light evenly, so that no hard edge of shade runs across a face. `share` is how evenly, from 0 to 1. */
+export function even(shape: THREE.BufferGeometry, share = 0.75) {
+  const n = shape.getAttribute('normal'), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n.count; i++) { v.fromBufferAttribute(n, i).lerp(up, share).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+  return shape;
+}
+/** One eye around 0: almost all pupil, with a thin white rim. `w` and `h` are the room it has from its middle, and it fills two thirds of that. */
+export function eye(w: number, h: number): THREE.BufferGeometry[] {
+  const wide = w * 0.65, high = h * 0.66, rim = high * 0.17;
+  const flat = (color: number, z: number, size: Three) => bare(even(piece(ball(28, 18), color, [0, 0, z], FLAT, size), 0.9));
+  return [flat(0xffffff, wide * 0.05, [wide, high, wide * 0.2]), flat(MARK, wide * 0.12, [wide - rim, high - rim, wide * 0.24])];
+}
+/** A small, soft brow over the eye of what is cross, in a color close to its own. `side` is -1 or 1, and `cross` tilts it further. */
+export const softBrow = (w: number, h: number, side: number, color: number, cross: boolean) => piece(petal(), color, [side * w * 0.56, h * (cross ? 1.02 : 0.98), w * 0.2], [-0.12, 0, side * (cross ? 2.05 : 1.82)], [w * 0.17, w * 1.12, w * 0.17]);
 /** A petal along +y from 0, one long and two wide before `size`. */
 export const petal = (sides = 10, rows = 6) => new THREE.SphereGeometry(1, sides, rows).translate(0, 1, 0).scale(1, 0.5, 1);

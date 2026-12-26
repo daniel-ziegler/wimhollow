@@ -1,9 +1,9 @@
 // How the Grumblehive looks and moves: a fallen beehive with legs, a honey dipper and three bees. From the concept art.
 import * as THREE from 'three';
 import { CROWDED, HIVE } from '../../../rules/features/kinds/hive';
-import { eye, onEgg, petal, piece, spot } from '../face';
+import { softBrow, even, eye, MARK, onEgg, petal, piece, spot } from '../face';
 import type { SeenImp } from '../../fight';
-import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { dark, inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
 
@@ -66,14 +66,13 @@ function shapes() {
     const size: P = [0.32, 0.29, 0.21], egg = { at: O, size }, sore = kind === 'sore', angry = kind === 'angry', [w, h] = [0.083, 0.098];
     const on = (x: number, y: number, out: number, parts: THREE.BufferGeometry[]) => onEgg(egg, x, y, out, parts);
     const both = (fn: (s: number) => THREE.BufferGeometry[]) => [-1, 1].flatMap(fn);
-    const shut = (s: number) => [-1, 1].map(q => bare(piece(new THREE.CapsuleGeometry(0.018, 0.1, 4, 8), INK, [0, q * 0.032, 0], [0, 0, Math.PI / 2 + s * q * 0.62])));
+    const shut = (s: number) => [-1, 1].map(q => bare(piece(new THREE.CapsuleGeometry(0.018, 0.1, 4, 8), MARK, [0, q * 0.032, 0], [0, 0, Math.PI / 2 + s * q * 0.62])));
     // Petal brows as on the other creatures, but like drops of wax. Tilted down when it is about to throw.
-    const brow = (s: number) => piece(petal(), woods[1], [s * w * 0.86, h * (angry ? 0.98 : 1.18), w * 0.42], [-0.12, 0, s * (angry ? 2.12 : 1.86)], [w * 0.36, w * 1.75, w * 0.34]);
     const mouth = angry || sore ? [...on(0, -0.145, 0, [spot(0x5a1f48, O, [0.053, sore ? 0.03 : 0.04, 0.014]), spot(pinks[2], [0, -0.018, 0.006], [0.031, 0.017, 0.012])])]
-      : both(s => on(s * 0.016, -0.14, 0.003, [bare(piece(new THREE.CapsuleGeometry(0.009, 0.032, 4, 8), INK, O, [0, 0, s * 0.95]))]));
+      : both(s => on(s * 0.016, -0.14, 0.003, [bare(piece(new THREE.CapsuleGeometry(0.009, 0.032, 4, 8), MARK, O, [0, 0, s * 0.95]))]));
     const parts = [
-      bare(piece(ball(22, 14), 0xf3cf94, O, O, size)), ...mouth,
-      ...both(s => [...on(s * 0.141, 0.023, sore ? 0.012 : -0.004, sore ? shut(s) : eye(w, h, 0xc8661a, 0xffc75a)), ...on(s * 0.141, 0.023, 0, [brow(s)]), ...on(s * 0.243, -0.093, 0, [spot(0xec8f6a, O, [0.046, 0.027, 0.008])])]),
+      even(bare(piece(ball(22, 14), 0xf3cf94, O, O, size))), ...mouth,
+      ...both(s => [...on(s * 0.141, 0.023, sore ? 0.012 : -0.004, sore ? shut(s) : eye(w, h)), ...on(s * 0.141, 0.023, 0, [softBrow(w, h, s, woods[1], angry)]), ...on(s * 0.243, -0.093, 0, [spot(0xec8f6a, O, [0.046, 0.027, 0.008])])]),
     ];
     return join(parts.map(p => put(p, DOOR, [TILT, 0, 0])));
   };
@@ -92,7 +91,7 @@ function shapes() {
   for (const q of [-1, 1]) bee.add(petal(6, 6), 0xeaf7ff, [q * 0.02, 0.045, 0], [0.1, 0, -q * 0.9], [0.045, 0.14, 0.012]).spot(INK, [q * 0.028, 0.015, 0.075], 0.014);
 
   const whole = (m: Model) => join(m.parts);
-  return { body: whole(body), calm: look('calm'), angry: look('angry'), sore: look('sore'), arm: whole(arm), dip: whole(dip), legs: legs.map(whole), bee: whole(bee), palm, tip };
+  return { body: whole(body), calm: look('calm'), angry: look('angry'), sore: look('sore'), arm: dark(whole(arm)), dip: whole(dip), legs: legs.map(l => dark(whole(l))), bee: whole(bee), palm, tip };
 }
 let made: ReturnType<typeof shapes> | null = null;
 
@@ -101,7 +100,7 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) =
 const REST = 0, BACK = -2.05, OVER = 0.55;
 
 // Marked like people, so that nobody's see-through version shows on top of it.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID));
+const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 export class HiveFigure {
   readonly group = new THREE.Group();

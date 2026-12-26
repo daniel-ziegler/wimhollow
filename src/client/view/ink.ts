@@ -90,10 +90,17 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard; vec3 at = 
 const lines: THREE.Material[] = [];
 /** Leaves out every ink line, for the speed test. */
 export const showLines = (shown: boolean) => { for (const paint of lines) paint.visible = shown; };
-/** The back of each part, a little bigger, in its own color darkened toward ink. `fine` in shapes.ts makes it finer and paler. */
-export const inkLine = (extra?: THREE.ShaderMaterialParameters) => { const paint = make(/* glsl */`in vec3 color, aOut; out vec3 vColor; out float vFine;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide; gl_Position = projectionMatrix*viewMatrix*w; }`,
-/* glsl */`in vec3 vColor; in float vFine; ${LINE_GLSL} void main() { o = vec4(screen(mix(lineOf(uInk, vColor), vColor*.42, vFine)*uTint), 1.); }`, { side: THREE.BackSide, ...extra }); lines.push(paint); return paint; };
+/** The back of each part, a little bigger, in its own color darkened toward ink. `fine` in shapes.ts makes it finer and paler.
+ * `soft` is the line of all creatures: finer than the world's, and only a shade darker than the part itself, except where `dark` marked it. */
+export const inkLine = (extra?: THREE.ShaderMaterialParameters, soft = false) => {
+  const paint = make(/* glsl */`in vec3 color, aOut; out vec3 vColor; out float vFine, vDark;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vDark = step(1.5, length(aOut)); vColor = color; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide${soft ? '*mix(.62, 1.15, vDark)' : ''}; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  /* glsl */`in vec3 vColor; in float vFine, vDark; ${LINE_GLSL} void main() { o = vec4(screen(${soft ? 'vColor*mix(.66, .34, vDark)' : 'mix(lineOf(uInk, vColor), vColor*.42, vFine)'}*uTint), 1.); }`, { side: THREE.BackSide, ...extra });
+  lines.push(paint);
+  return paint;
+};
+/** For a dark part of a creature in front of another dark one: its soft line gets darker and a little wider. */
+export function dark(shape: THREE.BufferGeometry) { const out = shape.getAttribute('aOut').array as Float32Array; for (let i = 0; i < out.length; i++) out[i]! *= 2; return shape; }
 /** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
 export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3) => {
   const paint = make(/* glsl */`out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
@@ -101,12 +108,12 @@ export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, f
   paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFrom: { value: from } };
   return paint;
 };
-/** Around the whole figure, in one color, and also where something hides it. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. */
+/** Around a figure in one color, but only where something hides it, because out in the open creatures have only their soft line. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. */
 export const HIDDEN = 8;
 export const inkHalo = (color: number, wide: number) => {
   const paint = make(/* glsl */`in vec3 aOut; uniform float uWide; out float vUp;
 void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    /* glsl */`in float vUp; uniform vec3 uColor; void main() { if (vUp < .1) discard; o = vec4(screen(uColor), 1.); }`, { side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
+    /* glsl */`in float vUp; uniform vec3 uColor; void main() { if (vUp < .1) discard; o = vec4(screen(uColor), 1.); }`, { side: THREE.BackSide, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth,
       stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc });
   paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide } };
   return paint;
@@ -151,7 +158,7 @@ export class Batch {
   private moved = false;
   /** Which thing each copy is, if they are things. */
   private ids: readonly number[] = [];
-  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false) {}
+  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line) {}
 
   /** ids: the numbers of the things that these are, in the same order, so that the one you can use gets its white line. */
   place(places: readonly THREE.Matrix4[], ids: readonly number[] = []) {
@@ -169,7 +176,7 @@ export class Batch {
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
     this.all = new Float32Array(room * 16);
-    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, line, shadow].map(paint => {
+    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, this.outline, shadow].map(paint => {
       const mesh = new THREE.InstancedMesh(this.shape, paint, room);
       mesh.frustumCulled = false; mesh.count = 0;
       this.group.add(mesh);

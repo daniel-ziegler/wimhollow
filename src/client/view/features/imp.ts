@@ -1,10 +1,10 @@
-// The thistle imp: a plum bud with a big pink thistle for hair, blue eyes and petals for eyebrows. It moves as in the combat prototype.
+// The thistle imp: a plum bud with a big pink thistle for hair and small cross brows. It moves as in the combat prototype.
 import * as THREE from 'three';
 import { IMP, windOf } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
-import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { ball, even, eye, onEgg, petal, piece, softBrow, spot } from '../face';
+import { dark, inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { COLORS, INK } from '../palette';
-import { ball, eye, onEgg, petal, piece, spot } from '../face';
 import { bare, join } from '../shapes';
 
 const { plums, violets, pinks, woods } = COLORS;
@@ -19,29 +19,28 @@ const spike = () => petal(6, 6);
 
 /** The body is an egg, and the face lies on it. */
 const EGG = { at: [0, 12.5, 0], size: [10.4, 10.2, 9.4] } as const;
-const IRIS = 0x5b86dc, GLINT = 0xb4dcfa, LIP = 0x5a1f48, CHEEK = 0xd69ac0;
+const LIP = 0x5a1f48, CHEEK = 0xd69ac0;
 const fang = (x: number, y: number) => onEgg(EGG, x, y, 0.15, [piece(new THREE.ConeGeometry(0.62, 1.2, 8), 0xfffaf0, [0, -0.6, 0], [Math.PI, 0, 0])]);
-/** Petals for eyebrows and puffed cheeks. They stay when the eyes squeeze shut. */
-const brows = (angry: boolean) => [-1, 1].flatMap(s => [
-  ...onEgg(EGG, s * 4.4, angry ? 4.5 : 5.2, 0.3, [piece(petal(), violets[2], [s * 2.6, 0.5, 0], [0, 0, s * (angry ? 2.15 : 1.85)], [1.05, 5, 1.1])]),
+/** Puffed cheeks, which stay when the eyes squeeze shut. */
+const cheeks = () => [-1, 1].flatMap(s => [
   ...onEgg(EGG, s * 5.6, -2.3, -0.7, [piece(ball(), CHEEK, FLAT, FLAT, [2.3, 1.8, 1.4])]),
 ]);
-/** Wide-set blue eyes and a tiny mouth, which opens when it is about to pounce. */
+/** Wide-set eyes and a tiny mouth, which opens when it is about to pounce. */
 function face(angry: boolean) {
-  const eyes = [-1, 1].flatMap(s => onEgg(EGG, s * 5, 1.2, -0.1, eye(3, 3.6, IRIS, GLINT)));
+  const eyes = [-1, 1].flatMap(s => onEgg(EGG, s * 5, 1.2, -0.1, [...eye(3, 3.6), softBrow(3, 3.6, s, violets[2], true)]));
   const mouth = angry ? onEgg(EGG, 0, -2.5, 0, [spot(LIP, FLAT, [1.5, 1.6, 0.5]), spot(pinks[2], [0, -0.72, 0.2], [0.9, 0.64, 0.42])])
     : [-1, 1].flatMap(s => onEgg(EGG, s * 0.5, -2.05, 0.05, [bare(piece(new THREE.CapsuleGeometry(0.28, 0.95, 4, 8), INK, FLAT, [0, 0, s * 0.95]))]));
-  return [...eyes, ...brows(angry), ...mouth, ...fang(0, angry ? -1.2 : -1.9)];
+  return [...eyes, ...cheeks(), ...mouth, ...fang(0, angry ? -1.2 : -1.9)];
 }
 /** Eyes squeezed shut, > <, and a small open mouth. */
 const sore = () => [
   ...[-1, 1].flatMap(s => onEgg(EGG, s * 4.9, 1.3, 0.1, [-1, 1].map(q => bare(piece(new THREE.CapsuleGeometry(0.75, 3.6, 4, 8), INK, [0, q * 1.15, 0], [0, 0, Math.PI / 2 + s * q * 0.62]))))),
-  ...brows(false), ...onEgg(EGG, 0, -2.5, 0, [spot(LIP, FLAT, [1.2, 1.2, 0.5])]),
+  ...cheeks(), ...onEgg(EGG, 0, -2.5, 0, [spot(LIP, FLAT, [1.2, 1.2, 0.5])]),
 ];
 
 function shapes() {
   const torso = [
-    piece(ball(32, 24), plums[2], EGG.at, FLAT, EGG.size),
+    even(piece(ball(32, 24), plums[2], EGG.at, FLAT, EGG.size), 0.5),
     piece(ball(), plums[0], [0, 20, -1.6], FLAT, [6.8, 3, 6]),
   ];
   for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) {
@@ -58,18 +57,18 @@ function shapes() {
       return piece(spike(), color, [Math.sin(a) * (4 - k * 0.8), k * 0.5, Math.cos(a) * (4 - k * 0.8)], [Math.PI / 2 - up, a, 0], [1.75, long * short * (0.92 + (i * 7 % 5) * 0.04), 1]);
     });
   });
-  const arm = (s: number) => join([
+  const arm = (s: number) => dark(join([
     piece(new THREE.CapsuleGeometry(1.4, 6, 3, 7), plums[0], [s * 3.6, 0, 0], [0, 0, Math.PI / 2]),
     ...[-0.65, 0, 0.65].map(q => piece(spike(), plums[1], [s * 6.4, 0, 0], [Math.PI / 2, s * Math.PI / 2 + q, 0], [1.3, 5.6, 0.8])),
-  ]);
-  return { torso: join(torso), calm: join(calm), angry: join(angry), ouch: join(ouch), tuft: join(tuft), foot: piece(ball(10, 7), woods[0], [0, 1.7, 1.4], FLAT, [3.1, 2, 4.4]), left: arm(1), right: arm(-1) };
+  ]));
+  return { torso: join(torso), calm: join(calm), angry: join(angry), ouch: join(ouch), tuft: join(tuft), foot: dark(piece(ball(10, 7), woods[0], [0, 1.7, 1.4], FLAT, [3.1, 2, 4.4])), left: arm(1), right: arm(-1) };
 }
 let made: ReturnType<typeof shapes> | null = null;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3;
 
 // Marked like people, so that nobody's see-through version shows on top of an imp.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID));
+const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 export class ImpFigure {
   readonly group = new THREE.Group();
