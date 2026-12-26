@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
 import { deckAt } from '../../../rules/decks';
 import { perchHigh } from '../../../rules/waterfall';
-import { MOST_PEOPLE } from './plants';
 import { stanceOf, TRUNK_LOOKS, wideAt } from './trunks';
 
 const OUT = 0.6; // how far it reaches past the foot, more or less
@@ -112,7 +111,7 @@ void main() { vec4 w = instanceMatrix*vec4(position, 1.); vAt = w.xz; vSoil = aS
   vec2 out2 = w.xz - instanceMatrix[3].xz; vSunAt = w.xz + out2/max(length(out2), .01)*(aSoil.x > 1.5 ? 0. : aSoil.x*.15);
   vLight = vec4(lightOn(w.xyz), mistOn(w.xyz)); vGround = w.xz + normalize(uUp.xz)*w.y*uUp.y/length(uUp.xz); gl_Position = projectionMatrix*viewMatrix*w; }`;
 export const SOIL_FRAGMENT = /* glsl */`
-in vec2 vSoil, vGround, vSunAt, vAt; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}];
+in vec2 vSoil, vGround, vSunAt, vAt; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength;
 float tone(float d) { return smoothstep(-.075, .075, d); }
 /** The ground behind this point on the screen, as it is painted there, more or less. */
 vec3 floorAt(vec2 p, vec4 g, float stroke, bool dusk) { vec3 c = turf(p, stroke); if (dusk) c = mix(c, uGround[7], smoothstep(.5, .56, g.b + stroke*.14)*.75); c *= 1. + stroke*uBladeStrength;
@@ -139,5 +138,4 @@ void main() {
     c = mix(c, mix(grass, c, .45), smoothstep(.95, .5, near + clod*.2)*.8); c = mix(mix(grass, c, .5), c, smoothstep(.55, .58, torn)); c = mix(grass, c, smoothstep(.4, .42, torn));
   }
   // The small shadow right under everyone, as on the ground.
-  if (vSoil.x < 1.5) for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.29, .25, length(vAt - uPeople[i]));
-  o = shown(inMist(inLight(lit(c, sunny(vSunAt, ground(vSunAt).r)), vLight.rgb), vLight.a), 1.); }`;
+  o = shown(inMist(inLight(lit(c, sunny(vSunAt, ground(vSunAt).r)), vLight.rgb), vLight.a)); }`;
