@@ -56,7 +56,7 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   bluebell: charm(1, 'Everything you do builds 20% more grudge. Turned over, 20% less.'),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
   // Bosses
-  golden_thimble: opens('the Seamantis', 'Your map shows her glade.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether'),
+  golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether'),
   living_thread: partOf('Life Pendant'), ember: partOf('Fire Pendant'), storm_pearl: partOf('Lightning Pendant'),
   // Materials: only where to get more.
   gem_seed: from('Lies in the forest. Plant it to grow gem fruit.'), glow_gem: from('Grows on gem plants.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
