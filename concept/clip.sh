@@ -1,3 +1,6 @@
 # bash clip.sh SHOTS OUT : the three trails side by side, moving. It loops every 4 seconds and is played twice
 S=$1; F=$(dirname "$0")/fredoka.ttf; V="pad=664:740:12:88:color=0xfbf2dc"; T="drawtext=fontfile=$F:fontsize=44:fontcolor=0x2a5f52:x=22:y=24:text"
-ffmpeg -y -loglevel error -framerate 24 -i $S/clip-t0-%03d.jpg -framerate 24 -i $S/clip-t1-%03d.jpg -framerate 24 -i $S/clip-t2-%03d.jpg -filter_complex "[0]$V,$T='A  Flamelets'[a];[1]$V,$T='B  Fire ribbon'[b];[2]$V,$T='C  Curling wisps'[c];[a][b][c]hstack=3,loop=1:96:0,format=yuv420p" -c:v libx264 -crf 17 -movflags +faststart $2/round-2-wisp-trails-moving.mp4
+[ -f $S/clip-t0-000.jpg ] && ffmpeg -y -loglevel error -framerate 24 -i $S/clip-t0-%03d.jpg -framerate 24 -i $S/clip-t1-%03d.jpg -framerate 24 -i $S/clip-t2-%03d.jpg -filter_complex "[0]$V,$T='A  Flamelets'[a];[1]$V,$T='B  Fire ribbon'[b];[2]$V,$T='C  Curling wisps'[c];[a][b][c]hstack=3,loop=1:96:0,format=yuv420p" -c:v libx264 -crf 17 -movflags +faststart $2/round-2-wisp-trails-moving.mp4
+# The third round: 6 seconds of 20 frames each, played once, because the player does not end as they began
+W="drawtext=fontfile=$F:fontsize=44:fontcolor=0x2a5f52:x=22:y=24:text"
+[ -f $S/slow-t0-000.jpg ] && ffmpeg -y -loglevel error -framerate 20 -i $S/slow-t0-%03d.jpg -framerate 20 -i $S/slow-t1-%03d.jpg -framerate 20 -i $S/slow-t2-%03d.jpg -filter_complex "[0]$V,$W='A  Loose licks'[a];[1]$V,$W='B  Spirit breath'[b];[2]$V,$W='C  Flitting shreds'[c];[a][b][c]hstack=3,format=yuv420p" -c:v libx264 -crf 17 -movflags +faststart $2/round-3-wisp-bobbing.mp4

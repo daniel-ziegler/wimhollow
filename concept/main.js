@@ -5,7 +5,7 @@ import { chance, noise } from '../src/rules/forest';
 import { View } from '../src/client/view/view';
 import { STYLE } from '../src/client/view/forest/style';
 import { makeCritter } from './critters.js';
-import { LOOP, makeTrail, makeWim, makeWisp, setView } from './wim.js';
+import { SHEDS, SLOW, makeSpirit, tipOf, LOOP, makeTrail, makeWim, makeWisp, setView } from './wim.js';
 
 const SIZE = 96, C = 48, A = 42 * Math.PI / 180, R = { x: Math.cos(A), z: -Math.sin(A) }, D = { x: Math.sin(A), z: Math.cos(A) };
 /** From tiles across and down the screen to a place in the world, and back. */
@@ -26,12 +26,19 @@ const body = { x: C, z: C, facing: 0 }, me = { id: 1, name: '', look: 0, samples
 /** Sets up one picture. wims: [which, u, v, height, turn from the camera, bigger, the path it came along as [u, v, height], how many orbs]. kites: [kind, color, u, v, height, turn, time]. */
 let shown = [], lamps = [];
 const things = view.things.frame.bind(view.things); view.things.frame = list => { things(list); view.things.lamps = lamps; };
-window.__c = { show({ time = 'day', you, wims = [], kites = [], wisps = [], at: [u, v, tall], quick = false }) {
+window.__c = { show({ time = 'day', you, wims = [], kites = [], wisps = [], spirits = [], at: [u, v, tall], quick = false }) {
   now = middleOf(time); for (const o of shown) { view.scene.remove(o); o.traverse(m => { m.geometry?.dispose(); }); } shown = []; lamps = [];
   const put = o => { view.scene.add(o); shown.push(o); return o; }, face = Math.atan2(D.x, D.z);
   { const p = at(u, v); view.focus.set(p.x, 0, p.z); view.tall = tall; view.aim(); setView(view.camera); }
   if (you) { Object.assign(body, at(you[0], you[1])); body.facing = face + you[2]; } me.shown = you ? body : { ...body, x: 6, z: 6 };
   for (const [kind, color, u, v, y, turn = 0, t = 0] of kites) { const f = makeCritter(kind, color), p = at(u, v); f.group.position.set(p.x, y, p.z); f.group.rotation.y = face + turn; f.pose(t); put(f.group); }
+  // [color, what comes off it, u, v, height, turn, its time]: it bobs in place, slowly
+  for (const [color, shed, cu, cv, cy, turn, t] of spirits) {
+    const w = s => s / SLOW * Math.PI * 2, pose = s => { const p = at(cu + .13 * Math.sin(w(s)), cv + .05 * Math.cos(w(s))), g = new THREE.Object3D(); g.position.set(p.x, cy + .075 * Math.sin(w(s) * 2 + .5), p.z); g.rotation.order = 'YXZ'; g.rotation.set(-.07 * Math.cos(w(s) * 2 + .5), face + turn + .07 * Math.cos(w(s)), -.07 * Math.cos(w(s))); return g; };
+    const tip = (i, s) => { const g = pose(s), b = new THREE.Object3D(); b.rotation.set(-.1, 0, 0); b.scale.setScalar(.25); g.add(b); g.updateMatrixWorld(true); return tipOf(i, s).applyMatrix4(b.matrixWorld); };
+    const f = makeSpirit(color, t), g = pose(t), all = put(new THREE.Group()); f.group.position.copy(g.position); f.group.rotation.copy(g.rotation); all.add(f.group); f.ground(all, g.position.x, g.position.z);
+    lamps.push({ x: g.position.x, y: g.position.y * .6, z: g.position.z, wide: 2, color: f.lamp.map(c => c * .15) });
+    const now = [0, 1, 2].map(i => tip(i, t)); if (shed !== null) all.add(makeTrail(SHEDS[shed], color, g.position.clone(), (i, s) => now[i].clone().lerp(tip(i, s), .5), t)); }
   // [color, trail, middle of its round as u, v, height, its time, no trail]: it flies a small round beside the character
   for (const [color, trail, cu, cv, cy, t] of wisps) {
     const round = s => { const a = s / LOOP * Math.PI * 2 - 1.05; return [cu + .52 * Math.cos(a), cv + .4 * Math.sin(a), cy + .1 * Math.sin(a * 2 + .6)]; }, spot = s => { const [u, v, y] = round(s), p = at(u, v); return new THREE.Vector3(p.x, y, p.z); };

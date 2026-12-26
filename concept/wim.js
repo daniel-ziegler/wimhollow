@@ -115,7 +115,7 @@ export function makeWim(n, big = 1) {
     ground(to, x, z, r = 1.25) { const o = new THREE.Mesh(card, pool(w.glow)); o.rotation.x = -PI / 2; o.position.set(x, .03, z); o.scale.setScalar(r); o.renderOrder = 3; to.add(o); } };
 }
 
-// ---- Second round: the Wisp in six colors, with an even glow, a thicker line, and flames behind it that merge, split and fade ----
+// ---- Second and third round: the Wisp in six colors, with an even glow, a thicker line, and flames behind it that merge, split and fade ----
 export const COLORS = [
   { id: 'Gold', a: 0xffe09a, b: 0xffb040, glow: 0xffcf6e, lamp: [1.5, 1.0, .42] }, { id: 'Ember', a: 0xffc4a0, b: 0xff7a55, glow: 0xff9c78, lamp: [1.6, .75, .5] }, { id: 'Rose', a: 0xffbfd8, b: 0xf26ea8, glow: 0xff9cc6, lamp: [1.55, .65, 1.05] },
   { id: 'Lilac', a: 0xd2c2ff, b: 0x9678ee, glow: 0xb9a2ff, lamp: [1.0, .72, 1.65] }, { id: 'Sky', a: 0xb9e0ff, b: 0x55a8f2, glow: 0x8fccff, lamp: [.55, 1.0, 1.6] }, { id: 'Mint', a: 0xc2f5dc, b: 0x3fc9ae, glow: 0x86ecc8, lamp: [.5, 1.35, 1.0] },
@@ -160,16 +160,55 @@ export const TRAILS = [
 ];
 /** Draws drops as one liquid shape on a card that faces the camera. */
 export function makeTrail(kind, color, middle, from, now) {
-  const c = COLORS[color], T = TRAILS[kind], list = () => Array.from({ length: MOST }, () => new THREE.Vector4(9, 9, 0, 0)), at = list(), to = list(), v = new THREE.Vector3();
+  const c = COLORS[color], T = typeof kind === 'object' ? kind : TRAILS[kind], soft = T.soft ?? 0, list = () => Array.from({ length: MOST }, () => new THREE.Vector4(9, 9, 0, 0)), at = list(), to = list(), v = new THREE.Vector3();
   const flat = ([p, x, y, r, clear]) => { v.copy(p).sub(middle); return [v.dot(RIGHT.value) + x, v.dot(UP.value) + y, r, clear]; }; let N = 0;
   for (const strand of T.strands(from, now)) { const q = strand.map(flat); for (let i = 1; i < q.length; i++) if (max(q[i][2], q[i - 1][2]) > .002 && N < MOST) { at[N].set(...q[i - 1]); to[N++].set(...q[i]); } }
-  const m = new THREE.Mesh(card, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uR: RIGHT, uU: UP, uV: VIEW, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uAt: { value: at }, uTo: { value: to }, uN: { value: N }, uMelt: { value: T.melt }, uTime: { value: now * TURN }, uA: { value: rgb(c.a) }, uB: { value: rgb(c.b) }, uG: { value: rgb(c.glow) } },
+  const m = new THREE.Mesh(card, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uR: RIGHT, uU: UP, uV: VIEW, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uAt: { value: at }, uTo: { value: to }, uN: { value: N }, uMelt: { value: T.melt }, uSoft: { value: soft }, uEdge: { value: T.line ?? 1 }, uTime: { value: now * TURN }, uA: { value: rgb(c.a) }, uB: { value: rgb(c.b) }, uG: { value: rgb(c.glow) } },
     vertexShader: /* glsl */`uniform vec3 uR, uU, uV; out vec2 vAt; void main() { vAt = position.xy*1.6; gl_Position = projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz + uR*vAt.x + uU*vAt.y + uV*.25, 1.); }`,
-    fragmentShader: /* glsl */`in vec2 vAt; uniform vec4 uAt[${MOST}], uTo[${MOST}]; uniform int uN; uniform float uMelt, uTime, uDark, uLine; uniform vec3 uA, uB, uG; out vec4 o;
+    fragmentShader: /* glsl */`in vec2 vAt; uniform vec4 uAt[${MOST}], uTo[${MOST}]; uniform int uN; uniform float uSoft, uEdge, uMelt, uTime, uDark, uLine; uniform vec3 uA, uB, uG; out vec4 o;
       void main() { vec2 p = vAt + .0035*vec2(sin(vAt.y*34. - uTime*6.), sin(vAt.x*29. + uTime*4.)); float sum = 0., clear = 0., near = 0.;
         for (int i = 0; i < uN; i++) { vec4 q0 = uAt[i], q1 = uTo[i]; vec2 l = q1.xy - q0.xy; vec4 q = mix(q0, q1, clamp(dot(p - q0.xy, l)/max(dot(l, l), 1e-7), 0., 1.)); float d = length(p - q.xy) - q.z, w = exp(-d*uMelt); sum += w; clear += w*q.w; near += q.w*q.z*q.z*exp(-dot(p - q.xy, p - q.xy)*90.); }
-        if (sum < 1e-6 && near < 1e-6) discard; float d = -log(max(sum, 1e-9))/uMelt, k = clear/max(sum, 1e-9), px = max(fwidth(d), 1e-4), in1 = smoothstep(px, -px, d)*k*.95, line = smoothstep(-uLine*1.5 - px, -uLine*1.5 + px, d);
-        vec3 c = mix(mix(uA, vec3(1.), .28), uB, smoothstep(-.02, .002, d)*.6); vec3 rim = mix(uB*mix(vec3(1.), uB, .6)*.93, uB, uDark); c = mix(c, rim, line*(1. - .35*uDark));
+        if (sum < 1e-6 && near < 1e-6) discard; float d = -log(max(sum, 1e-9))/uMelt, k = clear/max(sum, 1e-9), px = max(fwidth(d), 1e-4), in1 = smoothstep(px + uSoft, -px - uSoft, d)*k*.95, line = smoothstep(-uLine*1.5 - px, -uLine*1.5 + px, d);
+        vec3 c = mix(mix(uA, vec3(1.), .28), uB, smoothstep(-.02, .002, d)*.6); vec3 rim = mix(uB*mix(vec3(1.), uB, .6)*.93, uB, uDark); c = mix(c, rim, line*(1. - .35*uDark)*uEdge);
         float g = min(.6, near*(24. + 14.*uDark)); vec3 h = mix(uG, vec3(1.), .4 - .2*uDark); o = vec4(mix(h*g, c, in1), max(in1, g*mix(1., .55, uDark)*(1. - in1) + in1)); }`, ...KEEP }));
   m.position.copy(middle); m.renderOrder = 5; m.frustumCulled = false; return m;
 }
+
+// ---- Third round: wings that stay clear of the tails, a slow bob, and spirit stuff that comes off the tips of the three tails ----
+export const SLOW = 6, SWAY = 2 * PI / SLOW;
+const TAILS3 = [
+  [[0, .04, .74], [0, .07, .4], [0, .1, .02], [0, .2, -.45], [.05, .42, -.95], [-.03, .78, -1.38], [-.14, 1.16, -1.6], [-.1, 1.5, -1.72]],
+  [[.18, .12, .05], [.33, .18, -.4], [.5, .34, -.78], [.47, .58, -1.06], [.6, .88, -1.22]],
+  [[-.16, .12, .05], [-.32, .16, -.38], [-.5, .28, -.72], [-.58, .5, -.98], [-.52, .8, -1.14]],
+];
+const swayed = (p, t, k) => { const q = max(0, -p[2] - .1); return new THREE.Vector3(p[0] + sin(t * SWAY * 3 + p[2] * 2.4 + k) * .13 * q, p[1] + sin(t * SWAY * 2 + p[2] * 2 + k) * .07 * q, p[2]); };
+/** Where the tip of a tail is, in the body's own units. */
+export const tipOf = (i, t) => swayed(TAILS3[i].at(-1), t, i * .3);
+const line3 = (i, t) => TAILS3[i].map(p => swayed(p, t, i * .3).toArray());
+export function makeSpirit(color, t) {
+  const c = COLORS[color], { a, b } = c, beat = sin(t * SWAY * 6), lick = i => stroke(line3(i, t), t => .14 * sin(min(1, t / .3) * PI / 2) * max(0, 1 - max(0, t - .3) / .7) ** .9 + .004, t => melt(a, b, t, .15, .95), 1, 60, 18);
+  const geo = join([
+    stroke(line3(0, t), t => t < .2 ? .42 * sqrt(max(0, 1 - (1 - t / .2) ** 2)) : .42 * max(0, 1 - (t - .2) / .8) ** 1.25 + .005, t => melt(a, b, t, .2, .9), .92, 110, 32), lick(1), lick(2),
+    // the wings start further forward and reach out to the sides, well below the tails
+    ...sides.map(s => wing(s, [[.2, .32, .14], [.55, .46, .04], [.95, .44, .05], [1.28, .32, .13], [1.62, .16, .28]], [[.2, .12, .34], [.55, .04, .44], [.95, .02, .48], [1.28, .06, .43], [1.62, .16, .28]], (p, u, w) => { p.y += -.07 * sin(w * PI) * u + (beat * .8 + .1) * .4 * u ** 1.4; }, u => melt(a, b, u, .35, 1), .03, 70, 26)),
+  ]), p = geo.getAttribute('position'), fade = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) fade[i] = 1 - .55 * smooth(.45, 1.45, p.getY(i)) * smooth(-.6, -1, p.getZ(i)); geo.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
+  const g = new THREE.Group(), body = new THREE.Group(); body.rotation.set(-.1, 0, 0); body.scale.setScalar(.25); g.add(body);
+  for (const [paint, order] of [[veil, 6], [rim, 7], [calm, 8]]) { const o = new THREE.Mesh(geo, paint); o.renderOrder = order; o.frustumCulled = false; body.add(o); }
+  for (const [x, y, z, r, k] of [[0, .1, .3, 2.6, .28], [0, .3, -.5, 2.8, .32], [0, .8, -1.3, 2.3, .26], [.85, .2, .4, 1.9, .2], [-.85, .2, .4, 1.9, .2]]) { const o = new THREE.Mesh(card, light(c.glow, { strong: k, soft: 1.7 })); o.position.set(x, y, z); o.scale.setScalar(r); o.renderOrder = 4; o.frustumCulled = false; body.add(o); }
+  return { group: g, body, lamp: c.lamp, ground(to, x, z) { const o = new THREE.Mesh(card, pool(c.glow)); o.rotation.x = -PI / 2; o.position.set(x, .03, z); o.scale.setScalar(1.2); o.renderOrder = 3; to.add(o); } };
+}
+/** Goes through what came off the three tips lately: use(tail, number, age, share of its life). `many` come off in one round, a multiple of 3. */
+const lately = (many, life, now, use) => { const each = SLOW / many; for (let n = Math.floor(now / each); n * each > now - life; n--) { const i = ((n % many) + many) % many; use(i % 3, i, now - n * each, (now - n * each) / life, n * each); } };
+/** from(tail, t): where that tail's tip was at t, mostly carried along with Wim. soft: how blurred the edge is, in tiles. */
+export const SHEDS = [
+  // The tip stretches, a small lick of flame lets go, sways up and thins to nothing
+  { id: 'Loose licks', melt: 130, soft: .004, line: .55, strands(from, now) { const out = []; lately(18, 2.3, now, (tail, i, age, k, born) => { const own1 = own(i, 1), free = smooth(.18, .5, k), big = (.017 + .007 * own1) * smooth(0, .2, k) * (1 - k) ** .7, long = (.1 + .06 * own1) * smooth(0, .3, k) * (1 + .3 * k), side = own(i, 2) - .5, x = side * .16 * free * k + sin(age * 2.4 + i) * .035 * free, y = .26 * free * k + .012;
+      out.push(Array.from({ length: 10 }, (_, j) => { const q = j / 9; return [from(tail, born), x + sin(age * 3 + i * 1.7 - q * 3.2) * .03 * (q + .2 * free), y + q * long - .02 * (1 - free), big * sin(PI * min(1, .5 - .42 * free + q * (.5 + .42 * free))) ** .9 * (1 - .25 * q), .62 * (1 - smooth(.5, 1, k))]; })); }); return out; } },
+  // Soft mist that breathes out of the tips, folds over itself and melts into the air
+  { id: 'Spirit breath', melt: 60, soft: .026, line: 0, strands(from, now) { const out = []; lately(18, 2.7, now, (tail, i, age, k, born) => { const own1 = own(i, 1), big = (.004 + .026 * smooth(0, .5, k)) * (.8 + .4 * own1) * smooth(0, .15, k), long = .13 + .15 * smooth(0, .8, k), way = i % 2 ? 1 : -1, x = way * .05 * k + sin(age * 1.7 + i) * .03 * k, y = .24 * k;
+      out.push(Array.from({ length: 9 }, (_, j) => { const q = j / 8, a = age * 1.6 + i * 1.3 - q * 3.6; return [from(tail, born), x + sin(a) * .055 * q * (.3 + k), y - .02 * (1 - k) + q * long + cos(a) * .02 * q, big * sin(PI * (.03 + .94 * q)) ** 1.5, .7 * (1 - smooth(.3, 1, k))]; })); }); return out; } },
+  // The tips fray into small shreds of light, no two alike, that flit up on their own ways
+  { id: 'Flitting shreds', melt: 210, soft: .003, line: .4, strands(from, now) { const out = []; lately(66, 2.3, now, (tail, i, age, k, born) => { const o1 = own(i, 1), o2 = own(i, 2), o3 = own(i, 3), way = s => { const f = s / 2.3; return [(o1 - .5) * .3 * f + sin(s * (2.6 + 2 * o2) + i * 2.1) * .04 * smooth(0, .5, f), .34 * f * (.65 + .6 * o3) + sin(s * 3.1 + i) * .012]; }, big = (.0055 + .0095 * o2 ** 2) * smooth(0, .12, k) * (1 - k) ** .5 * (.75 + .25 * sin(age * 6 + i));
+      out.push(Array.from({ length: 4 }, (_, j) => { const q = j / 3, [x, y] = way(max(0, age - q * (.16 + .2 * o3))); return [from(tail, born), x, y, big * (1 - q) ** .7, .85 * (1 - smooth(.5, 1, k))]; })); }); return out; } },
+];
