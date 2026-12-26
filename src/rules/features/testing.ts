@@ -16,7 +16,7 @@ export const WAS_RESET = 'The world was reset. Everything is new again.';
 /** Whether an `ask` for this feature is that one. */
 export const asksReset = (feature: string, ask: Record<string, unknown>) => feature === 'testing' && ask.world === RESET_WORD;
 
-const LAMP_MS = 60_000, MOST_THINGS = 600;
+const LAMP_MS = 60_000, MOST_THINGS = 300;
 
 export const testing: Feature = {
   testing: true,

@@ -13,8 +13,8 @@ import { mistAt } from './mist';
 interface Spot { x: number; z: number }
 /** Distances are in tiles, times in milliseconds. */
 export const DENS = {
-  /** From one home to the next in the forest and in the Hollow. When the Hollow got three times the ground, Becca asked for no more enemies there, only more room between them. The forest that grew around it got no more either. */
-  apart: 21.5, inHollow: 26,
+  /** From one home to the next in the forest and in the Hollow. */
+  apart: 16.5, inHollow: 14,
   /** No home is closer to the start, to the ruin, to the way to the fence gardens, to the boss or to the chest in the Hollow. `arena` is from the edge of the open ground beside the boss. */
   start: 9, ruin: 8, grove: 3, boss: 10, arena: 3, chest: 6,
   /** Only where there is less mist than this. */
