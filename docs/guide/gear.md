@@ -40,7 +40,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - **Shield** (`GUARD` in `features/shield.ts`, the rest in `guard.ts`): right click raises and lowers it. Raised less than a second before a blow, it stops all of it, after that half. To balance it, change only `GUARD`.
 - **Blows that a shield can stop** go through `hurtPlayer(…, foe)` with the enemy's id. Without the last argument nothing stops them, which is right for poison and fire on the ground.
 - **Glow** (`features/glow.ts`): 25% more damage for 4 seconds for someone who was healed by a friend's weapon or light. Multiply new kinds of damage by `glowOf(adventure, player)`.
-- **The Wartlock** has a health of its own here (`gear` in `TOAD`) and holds grudges as number `TOAD_ID`. The bosses in `bosses/` pass `BOSS_ID`, so a shield stops their blows, but they hold no grudges yet: they choose whom to go for by themselves. For that, give each one a number of its own, call `resent` in its `hit`, and use `against` where it picks someone.
+- **Bosses:** everything in `bosses/boss.ts` already goes for its biggest grudge, obeys taunts, and is shaken by a clean block. A new kind only needs a number of its own in `BOSS_IDS` (`grudges.ts`), and `fight.boss.name` in the browser must be the same word. `pick()`, for several blows in a row, still takes anybody, unless somebody taunts. Any other `Foe` can do the same with a `mind`, as the Wartlock does in `toad.ts`. The Wartlock's health here is in `TOAD.gear`.
 - **Drawing:** `client/view/features/guard.ts` and `healing.ts`. The shield of light and the fireflies are the ones in `client/pack/`. To use fireflies, push a function to `elementsOf(game).life` that draws with the effects it gets.
 
 ## The patchwork board

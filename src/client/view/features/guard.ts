@@ -1,6 +1,6 @@
 // The shield on someone's arm with its light, a taunt, and the red line from an enemy to whoever it turns to.
 import * as THREE from 'three';
-import { TAUNT, TOAD_ID } from '../../../rules/features/grudges';
+import { BOSS_IDS, TAUNT } from '../../../rules/features/grudges';
 import type { GuardNews } from '../../../rules/features/guard';
 import { GUARD } from '../../../rules/features/shield';
 import { fightOf } from '../../fight';
@@ -100,7 +100,7 @@ function live(game: Game): Scene {
       }
       // It flashes toward whoever an enemy may turn to next, stays while it turns, and is gone until the next time.
       for (const [foe, { to, sure, since, line }] of lines) {
-        const big = foe === TOAD_ID, at = big ? fight.boss : fight.imps.get(foe), feet = game.people.get(to)?.shown, age = now - since;
+        const big = foe <= 0, at = big ? (fight.boss && BOSS_IDS[fight.boss.name] === foe ? fight.boss : null) : fight.imps.get(foe), feet = game.people.get(to)?.shown, age = now - since;
         line.mesh.visible = false;
         if (!at || !feet || (!sure && age % FLASH > FLASH * 0.55)) continue;
         const from = new THREE.Vector3(at.x, big ? 2.1 : 0.9, at.z), end = new THREE.Vector3(feet.x, 0.75, feet.z), high = 0.5 + from.distanceTo(end) * 0.16;

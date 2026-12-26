@@ -25,6 +25,8 @@ const OUCH = 90, HEAVY = 1.4;
 const SLOW = 0.6;
 /** How far from you an imp has to be for a tap or key to aim at it. */
 const HELP = 2.6;
+/** How near something that rolls by has to be for the same help. */
+const ROLLS = 2;
 /** How near a boss you are in its fight, in tiles. */
 const BOSS_NEAR = 16;
 /** An attack pulls you only to enemies this near to your aim, in radians, and stops this far from their edge, in tiles. */
@@ -65,10 +67,12 @@ export type Happening =
   | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
   | { t: 'grumble' | 'roar'; x: number; z: number }
+  /** Something on the mountain, by the name of its sound. */
+  | { t: 'crag'; sound: 'rise' | 'crumble' | 'crack' | 'note' | 'bounce' | 'bat' | 'pop'; x: number; z: number }
   /** Something that one of the later bosses does, by the name of its sound. */
   | { t: 'boss'; sound: string; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number; item: ItemId }
-  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned'); kind: ImpKind; x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'flee' | 'dress' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const weaponIn = (m: Record<string, unknown>): WeaponName => (isWeapon(m.weapon) ? m.weapon : 'fists');
@@ -150,6 +154,8 @@ export class Fight {
     for (const who of raised) if (!this.raised.has(who) && who !== this.game.you) this.cutShort(who, now);
     this.raised = raised; this.offhand = offhand;
   }
+  /** What someone's last punch does. */
+  private blowOf(who: number) { const swing = this.swings.get(who); return swing ? this.moveOf(swing) : { damage: 1, push: 0 }; }
   /** Whether the picture of the fight holds still just now, because of a blow. */
   get frozen() { return this.stop !== null; }
   get isDown() { return this.down.has(this.game.you); }
@@ -210,6 +216,9 @@ export class Fight {
   }
 
   private mark(imp: SeenImp, dir: number, by: number, now: number, far = false) {
+    // It bounces off a kind that is hard on this side.
+    const { damage, push } = this.blowOf(by);
+    if (kindOf(imp).takes?.(imp, dir, { damage, push, far }) === 0) { imp.hitAt = now; imp.hitDir = dir; this.news_.push({ t: 'clink', by, x: imp.x - Math.sin(dir) * kindOf(imp).target, z: imp.z - Math.cos(dir) * kindOf(imp).target, dir, weapon: this.weaponOf(by), heavy: false }); return; }
     imp.hitAt = now; imp.hitDir = dir; imp.gentle = this.game.gear && (far || !!elementsOf(this.game).calm(by));
     this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by), far });
   }
@@ -318,6 +327,15 @@ export class Fight {
     return best;
   }
 
+  /** Things that roll by and can be knocked back. Whoever draws them keeps this up to date. */
+  rolling: readonly { x: number; z: number }[] = [];
+  /** The closest of those, if one is in reach. */
+  rollsBy(x: number, z: number): { x: number; z: number } | null {
+    let best: { x: number; z: number } | null = null, within = ROLLS;
+    for (const at of this.rolling) { const gap = Math.hypot(at.x - x, at.z - z); if (gap < within) { best = at; within = gap; } }
+    return best;
+  }
+
   /** Whether an enemy is after this person, or a boss fights near them. */
   hunted(who: number, x: number, z: number): boolean {
     for (const imp of this.imps.values()) if (imp.after === who && this.standing(imp)) return true;
@@ -358,6 +376,8 @@ export class Fight {
     // A little help with aiming. With keys it looks further to the sides, and all around for the boss or an imp in reach.
     const imp = staff ? null : this.nearest(position.x, position.z, HELP);
     if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + ('kind' in imp ? kindOf(imp).target : imp.radius); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close || imp === this.boss ? 4 : 1.9)) dir = to; }
+    const ball = imp ? null : this.rollsBy(position.x, position.z);
+    if (ball) { const to = Math.atan2(ball.x - position.x, ball.z - position.z); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : 4)) dir = to; }
     const quick = (this.built.get(you)?.quick ?? 1) * (this.isUp(you) ? GUARD.swings : 1);
     const move = last && now <= over + HERO.chain ? (last.move + 1) % WEAPONS[this.weapon].moves.length : 0;
     this.looks.set(you, dir);
