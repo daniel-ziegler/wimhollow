@@ -24,6 +24,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | XP | `gainXp(adventure, player, amount, why)` in `features/levels.ts`, with the amounts in `XP`. Picking up what grows back, harvests, crafting, enemies and the Wartlock give it already. A puzzle needs nothing either: when a thing's `solved` turns true, whoever is beside it gets 50 and everyone else 25. Call `madeMove(adventure, player, thing)` at each move, and the 50 goes to exactly those who made one |
 | Someone's level | `levelOf` and `pocketsOf` in the rules, `standingOf(game)` from `client/levels.ts` in the browser |
 | Shrines in a new biome | A line in `BIOMES` in `features/shrine-spots.ts` that says where the biome is. Three shrines then come by themselves, also into worlds that people already play in, and the highest level rises by three, up to 10. Where a biome has no tiles, as on the mountain, `at` lists the spots. `SHOW=shrine WORLD=gear DEV=1 npm run try` begins beside one |
+| How a shrine looks | `client/view/features/levels.ts`: the ring of stones, its marks, and `WHIRL`, the light in it, drawn with the paint of Wim (`STUFF` in `wim.ts`) but mint and never with a body, so that nobody takes it for Wim. `LYING` says where the upper stones lie once you have used it |
 | A tooltip for something that isn't an item | `MORE_TIPS.set('word', () => html)` from `client/ui/tip.ts`, and `data-tip="word"` on the element |
 | What puzzles teach or give | `rules/teaches.ts`. Each solved puzzle teaches everyone one recipe: those of `FIRST` in their order, whichever puzzle it is, then any other at random. `KNOWN` are there from the start, `FROM_BOSSES` come with what a boss drops, and `LATE` wait for the way to the mountain. Only the chest's garden has a recipe of its own. `teach(adventure, puzzle)` in `features/teaching.ts` picks. A new recipe joins the random ones by itself, so add a puzzle with it: if there are more recipes than puzzles, some puzzles teach two |
 | Another puzzle | A line in `EXTRA` or `CAIRN_PLACES` in `features/puzzle-places.ts`. At all stones but the first, every step that is no `warmup` is a puzzle of its own |
@@ -36,6 +37,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | A place on the map, such as a shrine, a boss or a puzzle | One function in `PLACES` in `client/ui/features/map-places.ts`: its spot, icon, name and at most one short line. `boss: true` makes the icon bigger, `faded` is for what is solved or used up, and `found: true` hides it until someone has been there, as with the shrines. The big map shows every place from the start, the small one only those in its range. A new icon goes into `client/ui/features/map-icons.ts`. Mark it from the start, also before people can use or fight it, unless finding it is the surprise |
 | Crops that grow wild, and where | `WILD` in `rules/crops.ts` and `features/wild-crops.ts`. How crops look, from the seed to ripe: `client/view/crops.ts` |
 | What grows in planters, how long, and what water does | `CROPS` and `WATER` in `rules/crops.ts`. Planters, garden plots and the pail are in `features/farming.ts`, their shapes in `client/view/planter.ts`. `WORLD=gear SHOW=farm npm run try` begins in a garden, and the test tools can make everything ready |
+| A character who answers what people type | `askingFor` in `rules/talks.ts`, once for each message. It gives null without a key on the server and after too many messages, so have written words for that too, and a way to judge without Claude. An answer may only pick between things that the rules allow anyway. The moth and the heron do it like this: `rules/folk/talks.ts`, with who they are in `story.ts` and their written words in `written.ts`. Keep their story out of tasks and pull requests |
 | How the kind of an item shows | Nothing, for a new item. `client/ui/kinds.ts` works it out from the rules, and `picture()` puts it into every picture: a stitched patch in the shape of its pockets for what goes on the board, a badge with the slot for what people wear, a round medal for keys and what belongs to a boss, and nothing for materials and tools. Recipes are sorted by it (`recipe-list.ts`), and patches have a tab of their own in the bag. `picture(item, false, true)` is without it, where the place says it already |
 | How an item looks | Its shape in one of the files in `client/view/gear/`, listed in `client/view/gear-items.ts`. Then `node scripts/items/paint.mjs <id>` paints its bag picture from that shape. How it is turned for that is in `scripts/items/poses.ts`. Charms have a small gold ring, connectors a teal band, pendants share the gold drop, and materials have none of these, so that people see what kind an item is |
 
@@ -72,13 +74,13 @@ The page "Board" in the bag. `rules/patchwork.ts` has all its rules and changes 
 | on use | Each time the button does its thing. For a shield, each time it stops a whole blow |
 | on hit | Each time a main hand hits an enemy, or heals |
 | damage, healing | Each with a number or a percentage: "+20% damage and healing" |
-| speed | Swings are faster and waits shorter: "+20% speed" |
+| speed | Swings are faster and cooldowns shorter: "+20% speed" |
 | range | How far and how wide: "+30% range" |
 | grudge | How much enemies go for you |
 | You: | For the person and not for one piece: "You: +20% grudge" |
 
 - **A patch's own text** says its one effect in these words, with number, target, and range or wait only if they matter: "Attached ability: heals you and friends within 2 tiles for 8 on use." It never lists what it does with certain pieces.
-- **What it does to one piece** is said only once it is attached, by the board, with that piece's button and the real numbers: "Dash (Space) heals you for 8".
+- **What it does to one piece** is said only once it is attached, by `client/ui/board-text.ts`, with that piece's button and the real numbers: "Dash (Space) heals you and friends within 2 tiles for 8 on use." That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
 
 **To try things** (`?dev`): "Board: Tank" and so on lay a whole board for level 4 and give you its pieces. "Board: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
@@ -93,10 +95,12 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 5. **What else it does:** at most two more short sentences.
 6. **What people make from it,** which `usesOf` adds by itself.
 
-- **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that a sword it touches burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.
+- **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that an attached sword burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.
 - Every item needs a text: the type checker asks for it.
-- Always the same words: health, damage, stronger, quicker, bigger, grudge, touches. Seconds as "4 s".
+- Always the same words: health, damage, healing, speed, range, cooldown, grudge, attached. What each means is under "The words for patches". Seconds as "4 s".
 - Say what happens, not how it works inside. No story, no "allows you to".
 - Leave out what people see anyway, or learn by using it once, such as that the shield slows them down.
 - If three sentences aren't enough, make the item simpler, not the text longer.
 - Read a number from the rules, also inside a sentence. Don't type it.
+
+**The first workbench:** in the world with gear it is crafted anywhere, straight from the bag (`byHand` in `rules/features/crafting.ts`), and everything else at a workbench. Its card is first among the recipes until you have put one down. Whoever makes one gets no free one with the first puzzle.

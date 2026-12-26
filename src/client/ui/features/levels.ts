@@ -8,12 +8,12 @@ import './levels.css';
 import { DEV, side, type StartScreen } from './screen';
 
 /** From how far away a shrine can be used, in tiles, how close an enemy keeps you from it, and how high over it the words are. */
-const REACH = 2.6, ANGRY = 5, OVER = 1.75;
+const REACH = 2.6, ANGRY = 5, OVER = 2.55;
 /** Room between them and the edge of the screen, in points. */
 const EDGE = 8;
 /** How long the words about a new level stay, and what you just got, in milliseconds. */
 const STAYS = 3200, GOT = 1500;
-const FLOWER = `<svg viewBox="-24 -24 48 48" aria-hidden="true">${[0, 60, 120, 180, 240, 300].map(turn => `<path d="M0 -3C-9 -9 -8 -18 0 -22 8 -18 9 -9 0 -3Z" transform="rotate(${turn})" fill="#e4daf9" stroke="#1d1830" stroke-width="2.2" stroke-linejoin="round"/>`).join('')}<circle r="5.5" fill="#ffdf86" stroke="#1d1830" stroke-width="2.2"/></svg>`;
+const RING = `<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="15" fill="#3fc7b4"/><path d="M10 0Q9 -10 -1 -10Q5 -6 2 -1ZM-10 0Q-9 10 1 10Q-5 6 -2 1Z" fill="#e4fff7"/>${Array.from({ length: 10 }, (_, i) => `<rect x="-5" y="-22" width="10" height="7.5" rx="2.2" transform="rotate(${i * 36})" fill="#e6d9ba" stroke="#1d1830" stroke-width="2.2"/>`).join('')}</svg>`;
 
 export const levels: StartScreen = app => {
   const { game } = app;
@@ -68,7 +68,7 @@ export const levels: StartScreen = app => {
       if ('up' in (news as object)) {
         const { up, level } = news as LevelUpNews;
         if (up !== game.me?.id) return;
-        moment.innerHTML = `${FLOWER}<h2>Level ${level}</h2><p>+1 pocket</p>`;
+        moment.innerHTML = `${RING}<h2>Level ${level}</h2><p>+1 pocket</p>`;
         newAt = performance.now();
         return;
       }
@@ -92,8 +92,10 @@ export const levels: StartScreen = app => {
       const over = { x: near.x, y: OVER, z: near.z };
       app.pin(card, over);
       // On a small screen it moves in from the edges.
-      const { x } = app.onScreen(over), half = card.offsetWidth / 2;
+      const { x, y } = app.onScreen(over), half = card.offsetWidth / 2;
       card.style.marginLeft = `${(Math.max(0, EDGE + half - x) - Math.max(0, x + half + EDGE - innerWidth)).toFixed(1)}px`;
+      // Close up, the ring reaches so high that it would go off the top.
+      card.style.marginTop = `${Math.max(0, EDGE + card.offsetHeight - y).toFixed(1)}px`;
     },
     offer() {
       const shrine = beside();

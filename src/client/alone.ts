@@ -18,6 +18,8 @@ import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
+import { thinkHere } from './think';
+import { moment } from './view/sky';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
@@ -55,7 +57,7 @@ export class Alone {
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
-      now: () => Date.now(), random: Math.random, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
+      now: () => Date.now(), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },

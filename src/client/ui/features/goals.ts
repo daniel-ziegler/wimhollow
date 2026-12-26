@@ -1,4 +1,5 @@
 // The goals from the ruin's tablet, at the top right above the recipes you gather for. They come once you have read it, and stay.
+// In worlds with gear they are there from the start, because the first of them is how to get a workbench.
 // The first time, the box pops up in its place once the view is back out.
 import type { GoalsNews } from '../../../rules/features/goals';
 import { goalsOf } from '../../goals';
@@ -28,7 +29,7 @@ export const goals: StartScreen = app => {
   function draw(now: number) {
     const reading = document.body.classList.contains('reading');
     if (reading) { readAt = now; if (AGAIN) fresh = true; }
-    const show = told.read && !reading && !(fresh && now - readAt < WAITS), all = show ? goalsOf(game, told) : [], text = JSON.stringify(all);
+    const show = (told.read || game.gear) && !reading && !(fresh && now - readAt < WAITS), all = show ? goalsOf(game, told) : [], text = JSON.stringify(all);
     if (text === drawn) return;
     drawn = text;
     box.hidden = !show;

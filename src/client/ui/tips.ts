@@ -4,15 +4,17 @@
 // - `is`: what kind of thing it is, and what it takes: "Charm · 1 pocket". What people wear gets its slot and button by itself.
 // - The numbers of what people wear, and of seeds, come from the rules by themselves (stats.ts), as a table. Don't write them here again. Another number that belongs in a sentence is read from the rules too.
 // - `does`: at most three lines, the most important first: for what people wear, what it is for. Each is short. Say what happens, not how it works inside.
-// - Always the same words: health, damage, stronger, quicker, bigger, grudge, touches. Seconds as "4 s". No "you can", no "allows", no story.
+// - Always the same words: health, damage, healing, speed, range, grudge, attached. Seconds as "4 s". No "you can", no "allows", no story.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import type { ItemId } from '../../rules/items';
 import { PAIL, WATER } from '../../rules/crops';
 import { TRAIL } from '../../rules/features/boots';
 import { FIRE, LIFE, LIGHTNING } from '../../rules/features/elements';
-import { LANTERN } from '../../rules/features/healing';
+import { BORROW } from '../../rules/features/buckle';
+import { BALM, LANTERN } from '../../rules/features/healing';
 import { GUARD } from '../../rules/features/shield';
+import { PIECES, type Change } from '../../rules/patchwork';
 import { percent, seconds } from './stats';
 
 export interface TipText { is?: string; does: readonly string[] }
@@ -24,45 +26,48 @@ const opens = (boss: string, where?: string): TipText => ({ is: 'Opens a boss', 
 const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${boss}.`] });
 const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 
+/** What a charm changes, with one of whatever it counts beside it: "+20%". */
+const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1, bugs: 1, element: true }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
+
 /** What fire and lightning do to the other pieces. */
-const hurts = () => `Boots it touches deal ${TRAIL.damage} damage, and a lantern ${LANTERN.damage}.`;
+const hurts = () => `Attached boots deal ${TRAIL.damage} damage, and an attached lantern ${LANTERN.damage}.`;
 
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
   thorn_sword: { does: ['For fighting: strong and quick, with a bigger third hit.'] },
-  bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse strengthens them. Aimed at nobody, it heals you for half.'] },
-  harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and strengthens the friend.'] },
+  bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse also raises their damage. Aimed at nobody, it heals you for half.'] },
+  harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and raises the friend’s damage.'] },
   acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow, once every ${seconds(GUARD.wait)}.`] },
-  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'Friends who touch it are strengthened.'] },
+  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },
   // Boots
   leather_boots: { does: ['For getting away: a quick dash.'] },
   clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.'] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
-  fire_pendant: { does: ['For more damage: throws a ball of fire.', `A weapon it touches burns for ${percent(FIRE.part)} more damage. Each third hit deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
-  lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `A weapon it touches jumps to ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. Each third hit deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `Each third hit of a weapon it touches deals ${LIFE.bloom} more, and heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}.`, `Boots it touches deal ${TRAIL.damage} damage, and a lantern heals one more.`] },
+  fire_pendant: { does: ['For more damage: throws a ball of fire.', `An attached main hand burns enemies for ${percent(FIRE.part)} more damage. The last hit of its combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
+  lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its combo deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
+  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `The last hit of an attached main hand’s combo deals ${LIFE.bloom} more, and heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
   // Connectors
-  buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', 'Each one ends with a small move of the other, every 3 s.'),
-  forked_twig: joins(4, 'Passes one arrow on to two pieces, at full strength.'),
-  root_knot: joins(1, 'The piece it touches takes 2 more arrows.', 'A pendant gets arrows on all four sides.'),
-  raindrop: joins(1, 'Copies the charm behind it.'),
-  twine: joins(2, 'Carries whatever points at it on to where its own arrow points.'),
-  // Charms
-  bramble_thorn: charm(1, 'What it touches is 20% stronger.'),
-  quick_feather: charm(1, 'What it touches is 20% quicker.'),
-  puffcap: charm(2, 'What its two arrows touch is 30% bigger.'),
-  twin_cherry: charm(3, 'What it touches happens twice, the second time at half strength.'),
-  grumpy_stone: charm(2, 'What it touches is 45% stronger, but 20% slower.'),
-  magpie_nest: charm(4, 'What it touches is 7% stronger and bigger for each charm or connector beside the nest.'),
-  ladybird: charm(1, 'What its two arrows touch is 10% stronger.'),
-  shy_snail: charm(1, 'What it touches is 10% stronger for each empty pocket beside the snail.'),
-  queen_bee: charm(2, 'What it touches is 12% quicker for each other bug beside her.'),
-  firefly: charm(1, 'What it touches is 30% stronger if it has an element.'),
-  balm_leaf: charm(1, 'Attached ability: heals you and friends within 2 tiles for 8 on use.'),
-  acorn_rattle: charm(1, 'What it touches builds 20% more grudge. Turned over, 20% less.'),
-  bluebell: charm(1, 'Everything you do builds 20% more grudge. Turned over, 20% less.'),
+  buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', `Each one ends with a small move of the other, once every ${seconds(BORROW)}.`),
+  forked_twig: joins(4, 'Attaches whatever points at it to two pieces, at full strength.'),
+  root_knot: joins(1, 'Attached piece: 2 more patches can be attached to it.'),
+  raindrop: joins(1, 'Does the same as the charm behind it.'),
+  twine: joins(2, 'Attaches whatever points at it to the piece at its other end.'),
+  // Charms. The words are explained in docs/guide/gear.md. What a charm does to a certain piece is said by board-text.ts, once it is attached.
+  bramble_thorn: charm(1, `Attached ability: ${by('bramble_thorn', 'stronger')} damage and healing.`),
+  quick_feather: charm(1, `Attached ability: ${by('quick_feather', 'quicker')} speed.`),
+  puffcap: charm(2, `Both attached abilities: ${by('puffcap', 'bigger')} range.`),
+  twin_cherry: charm(3, 'Attached ability: happens a second time, at half strength.'),
+  grumpy_stone: charm(2, `Attached ability: ${by('grumpy_stone', 'stronger')} damage and healing, but ${by('grumpy_stone', 'quicker')} speed.`),
+  magpie_nest: charm(4, `Attached ability: ${by('magpie_nest', 'stronger')} damage, healing and range for each charm or connector beside the nest.`),
+  ladybird: charm(1, `Both attached abilities: ${by('ladybird', 'stronger')} damage and healing.`),
+  shy_snail: charm(1, `Attached ability: ${by('shy_snail', 'stronger')} damage and healing for each empty pocket beside the snail.`),
+  queen_bee: charm(2, `Attached ability: ${by('queen_bee', 'quicker')} speed for each other bug beside her.`),
+  firefly: charm(1, `Attached ability: ${by('firefly', 'stronger')} damage and healing, if a pendant is attached to it too.`),
+  balm_leaf: charm(1, `Attached ability: heals you and friends within ${BALM.reach} tiles for ${BALM.heals} on use.`),
+  acorn_rattle: charm(1, 'Attached ability: +20% grudge. Turned over: −20%.'),
+  bluebell: charm(1, 'You: +20% grudge from everything you do. Turned over: −20%.'),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
   // Bosses
   golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether', 'Your map shows where it is.'),
@@ -75,7 +80,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
-  pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} quicker for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
+  pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} faster for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
   dewberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
   bellsquash_seed: { is: 'Seed', does: ['Grows in a planter.'] },
   moonmorel_seed: { is: 'Seed', does: ['Grows in a planter.'] },

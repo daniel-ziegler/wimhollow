@@ -27,7 +27,7 @@ import { Loading } from './ui/loading';
 import { hurry } from './view/ahead';
 import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
-import { keepTime } from './view/sky';
+import { keepTime, startTime } from './view/sky';
 import { View } from './view/view';
 import { finish } from './view/wear';
 
@@ -51,6 +51,7 @@ const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX
 // With ?dev, &time=night keeps that time of day on this screen, and &time=130 the moment that many seconds after dawn begins.
 const time = DEV || __TRY__ ? query.get('time') : null, phase = PHASES.find(p => p === time);
 if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
+if (__TRY__ && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 // Inside another page, such as an artifact, keys only arrive while this one has the focus. The puzzles and the wand stop the presses that would
