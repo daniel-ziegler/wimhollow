@@ -1,8 +1,8 @@
 // Turns a drawn place into pictures to walk in: its colors, how far away every spot is, and a map of the ground for whoever walks.
-import { at, P3, SUN, T, TOCAM, un, V } from './engine.js';
+import { at, lin, P3, RIGHT, singles, solids, SUN, T, TOCAM, un, UPS, V } from './engine.js';
 import { GRID, PICTURE, SWAY } from './picture.js';
 const COT = Math.cos(40 * Math.PI / 180) / Math.sin(40 * Math.PI / 180);
-export const baker = ({ height, brink, faces, treads, solid, bridges, stairs, snowAt, start, HOME }) => ({ renderer, world, casters, cam, sunCam, depth, u, POST, H: _, scale, make }) => {
+export const baker = ({ height, brink, faces, treads, solid, bridges, stairs, snowAt, start, HOME }) => ({ renderer, world, loose, casters, cam, sunCam, depth, u, POST, H: _, scale, make }) => {
   const { left, right, top, bottom, px, cols, rows, pad } = PICTURE, across = (right - left) * px / cols, W = across + pad * 2, H = (top - bottom) * px / rows, gl = renderer.getContext(); renderer.setSize(W, H, false);
   const buf = new T.WebGLRenderTarget(W * scale, H * scale, { count: 2, type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); buf.textures[0].type = T.HalfFloatType;
   const none = { value: new T.Vector4(0, 0, 0, 0) }, quadOf = (fragment, uniforms) => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.RawShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, uniforms, vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: fragment })), s = new T.Scene(); m.frustumCulled = false; s.add(m); return s; };
@@ -21,6 +21,19 @@ export const baker = ({ height, brink, faces, treads, solid, bridges, stairs, sn
     draw(1); renderer.render(post, flat); out.color = copy('image/webp'); renderer.render(deep, flat); out.depth = copy('image/png');
     draw(0); renderer.render(post, flat); out.plants = copy('image/png'); renderer.render(deep, flat); out.front = copy('image/png');
     draw(2); renderer.render(bent, flat); out.bent = copy('image/png'); u.uPass.value = 0; return out; };
+  // The small plants side by side in one picture, and where each of them stands.
+  window.__flowers = () => {
+    const p = solids.p.done(), index = solids.i.done(), wide = 1024, gap = 3; let x = 0, y = 0, row = 0;
+    const list = singles.map(({ root, from, count, stiff }) => { let l = 9, r = -9, d = 9, u = -9; for (let i = from; i < from + count; i++) { const k = index[i] * 3, q = V(p[k], p[k + 1], p[k + 2]).sub(root), a = q.dot(RIGHT), b = q.dot(UPS); l = Math.min(l, a); r = Math.max(r, a); d = Math.min(d, b); u = Math.max(u, b); } return { root, from, count, stiff, l: l - gap / px, d: d - gap / px, w: Math.ceil((r - l) * px) + gap * 2, h: Math.ceil((u - d) * px) + gap * 2 }; }).sort((a, b) => b.h - a.h);
+    for (const s of list) { if (x + s.w > wide) { x = 0; y += row; row = 0; } s.x = x; s.y = y; x += s.w; row = Math.max(row, s.h); } const high = y + row;
+    renderer.setSize(wide, high, false); const to = new T.WebGLRenderTarget(wide * scale, high * scale, { count: 2, type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); to.textures[0].type = T.HalfFloatType;
+    const turf = V(...lin('#5a9a62')), inked = quadOf(POST, { uColor: { value: to.textures[0] }, uData: { value: to.textures[1] }, uSize: { value: new T.Vector2(wide * scale, high * scale) }, uScale: { value: scale }, uSkyHigh: { value: turf }, uSkyLow: { value: turf }, uWide: { value: 1.15 * scale * .85 * px / 82 }, uHaze: none, uHaze2: none }), cover = quadOf('precision highp float; uniform sampler2D uData; uniform float uScale; out vec4 o; void main() { int n = int(uScale); ivec2 p = ivec2(gl_FragCoord.xy)*n; float k = 0.; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) k += step(1e-4, texelFetch(uData, p + ivec2(x, y), 0).y); o = vec4(vec3(k/float(n*n)), 1.); }', { uData: { value: to.textures[1] }, uScale: { value: scale } });
+    const take = () => { const c = Object.assign(document.createElement('canvas'), { width: wide, height: high }); c.getContext('2d').drawImage(renderer.domElement, 0, 0); return c.toDataURL('image/png'); }, geometry = loose.children[0].geometry, middles = [-26, -12, 2, 16, 32];
+    u.uPass.value = 0; renderer.setRenderTarget(to); renderer.setClearColor(0, 0); renderer.clear(); renderer.autoClear = false;
+    middles.forEach((v, k) => { const mine = list.filter(s => { const b = un(s.root.x, s.root.z)[1]; return middles.every(m => Math.abs(m - b) >= Math.abs(v - b)) && !s.done; }); if (!mine.length) return; geometry.setDrawRange(0, Infinity); renderer.autoClear = true; sunFor(P3(0, 0, v), 27); renderer.autoClear = false;
+      for (const s of mine) { s.done = true; geometry.setDrawRange(s.from, s.count); cam.left = s.l; cam.right = s.l + s.w / px; cam.bottom = s.d; cam.top = s.d + s.h / px; cam.position.copy(s.root).addScaledVector(TOCAM, 50); cam.up.set(0, 1, 0); cam.lookAt(s.root); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); to.viewport.set(s.x * scale, (high - s.y - s.h) * scale, s.w * scale, s.h * scale); renderer.setRenderTarget(to); renderer.render(loose, cam); } });
+    geometry.setDrawRange(0, Infinity); renderer.autoClear = true; renderer.setRenderTarget(null); renderer.render(inked, flat); const color = take(); renderer.render(cover, flat); const r = n => Math.round(n * 1000) / 1000;
+    return { color, cover: take(), list: { px, wide, high, plants: list.map(s => { const [a, b] = un(s.root.x, s.root.z); return [r(a), r(b), r(s.root.y), s.x, s.y, s.w, s.h, r(s.l), r(s.d), s.stiff]; }).sort((a, b) => a[1] - b[1]) } }; };
   window.__ground = () => {
     const { left: L, back, each, wide, deep: D } = GRID, n = wide * D, Y = new Float32Array(n), Top = new Float32Array(n).fill(-99), stop = new Uint8Array(n), cell = (a, b) => { const i = Math.floor((a - L) / each), j = Math.floor((b - back) / each); return i < 0 || j < 0 || i >= wide || j >= D ? -1 : j * wide + i; };
     for (let k = 0; k < faces.length; k += 3) { const [a, b] = un(faces[k], faces[k + 2]), i = cell(a, b); if (i >= 0) Top[i] = Math.max(Top[i], faces[k + 1]); }

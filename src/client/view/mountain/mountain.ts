@@ -7,6 +7,8 @@ import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
 import { Breeze, BREEZE_GLSL } from './breeze';
 import { groundReady, hasGround } from './ground';
+import type { Tread } from '../forest/tread';
+import { Flowers } from './flowers';
 import { Kitelets } from './kitelets';
 import { PICTURE, SIN, SNOWLIGHT_GLSL, SWAY, type Seen } from './picture';
 import { Footprints } from './prints';
@@ -33,6 +35,9 @@ float brink(float u) { return ${n(GATE.v)} + (ns(vec2(u*.7, 3.)) - .5)*.7 + (ns(
 /** Colors of a picture in the light of the day. By day they are as they were painted. */
 vec3 lit(vec3 c, vec3 at) { if (uDark <= 0.) return c; vec3 l = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)); return screen(mountainLight(l, lightOn(at))); }`;
 
+/** The grass up here is a little bluer than in the forest. Only what is green in the picture changes, and not the trees and flowers. */
+const COOL = /* glsl */`vec3 cool(vec3 c) { float green = smoothstep(.02, .14, c.g - max(c.r, c.b)); return mix(c, vec3(c.r*.80, c.g*.965, c.b + (c.g - c.b)*.34), green); }`;
+
 interface Tile { x: number; y: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shown: number; loading: Promise<void> | null; ready: boolean }
 
 export class Mountain {
@@ -51,10 +56,13 @@ export class Mountain {
   private kitelets: Kitelets | null = null;
   private gone = false;
 
-  constructor() {
+  private readonly flowers: Flowers;
+
+  constructor(tread: Tread) {
+    this.flowers = new Flowers(tread, this.wind, this.plot, LAND);
     this.back = new THREE.Mesh(this.quad(-AROUND, AROUND, -(GATE.v + 2) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
       /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { if (vAt.y > brink(vAt.x)) discard; o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
-    this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.snow.group);
+    this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.flowers.mesh, this.snow.group);
     this.tiles = Array.from({ length: cols * rows }, (_, i) => this.tile(i));
     void groundReady().then(() => { if (!this.gone && hasGround()) { this.kitelets = new Kitelets(this.breeze); this.group.add(this.kitelets.group); } });
     this.group.visible = false;
@@ -76,11 +84,11 @@ export class Mountain {
     const x = left + (i % cols) * WIDE, y = top - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uWind: this.wind, uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uPlant: { value: null }, uMove: { value: null } };
     const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;
 void main() { vUv = uv; vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
-    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth, uPlant, uMove; uniform vec3 uFrom, uPlot; uniform float uShown; ${BREEZE_GLSL} ${LAND}
+    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth, uPlant, uMove; uniform vec3 uFrom, uPlot; uniform float uShown; ${BREEZE_GLSL} ${LAND} ${COOL}
 void main() {
   // How finely to read the pictures is worked out before the wind moves anything. Where only some of a few neighboring points move, it would come out wrong and draw dotted lines around plants.
   vec2 along = dFdx(vUv), up = dFdy(vUv); vec3 m = texture(uMove, vUv).rgb; vec4 leaf = vec4(0.); vec2 d = texture(uDepth, vUv).rg;
-  if (m.r + m.g > 0.) { // this spot shows the part of the trees and flowers that the wind has carried here
+  if (m.r + m.g > 0.) { // this spot shows the part of the trees that the wind has carried here
     float t = uWind.x, gust = breezeAt(vAt.x), high = -vAt.y*${n(SIN)}, far = m.b*${SWAY}; far *= 1.7 - 1.4*far;
     float to = far*(gust + .07*sin(t*1.1 + vAt.x*.7 + high*.2)) + min(far, .1)*(gust*.9 + .06)*.45*sin(t*7. + vAt.x*4.1 + high*6.3);
     vec2 from = vUv - vec2(to*uWind.w*${px}./${n(WIDE * px + pad * 2)}, 0.); leaf = textureGrad(uPlant, from, along, up);
@@ -94,7 +102,7 @@ void main() {
   if (vAt.y > brink(vAt.x) && near < .06 && leaf.a < .5) discard;
   // Around the end of the forest the clouds lie over what is left of its ground.
   if (vAt.y > ${n(CUT - 0.4)}) near = max(near, .03);
-  vec3 c = leaf.rgb + textureGrad(uColor, vUv, along, up).rgb*(1. - leaf.a); float edge = min(vAt.x - ${n(left)}, ${n(right)} - vAt.x), high = ${n(top)} + vAt.y*${n(SIN)};
+  vec3 c = leaf.rgb + cool(textureGrad(uColor, vUv, along, up).rgb)*(1. - leaf.a); float edge = min(vAt.x - ${n(left)}, ${n(right)} - vAt.x), high = ${n(top)} + vAt.y*${n(SIN)};
   float thick = max(1. - uShown, 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55)); if (thick > 0.) c = mix(c, clouds(vAt), thick);
   o = vec4(lit(c, vWorld + uFrom*near), 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, uniforms, { stencilWrite: false });
     const mesh = new THREE.Mesh(this.quad(x, x + WIDE, y - TALL, y), paint);
@@ -133,7 +141,7 @@ void main() {
       else if (far > DROP && tile.ready) this.drop(tile);
       if (far < 0 && !tile.ready) this.missing++;
       tile.shown = tile.ready ? (hurried || far > 0 ? 1 : Math.min(1, tile.shown + elapsed * 2)) : 0;
-      tile.mesh.material.uniforms.uShown!.value = tile.shown;
+      tile.mesh.material.uniforms.uShown!.value = this.flowers.shown.value[i] = tile.shown;
       tile.mesh.visible = tile.ready && far < 0;
     });
     this.group.visible = s + tall / 2 > -(GATE.v + 2) * SIN;
@@ -149,7 +157,7 @@ void main() {
   dispose() {
     this.gone = true;
     for (const tile of this.tiles) { this.drop(tile); tile.mesh.geometry.dispose(); tile.mesh.material.dispose(); }
-    this.back.geometry.dispose(); this.back.material.dispose(); this.snow.dispose(); this.prints.dispose(); this.kitelets?.dispose();
+    this.back.geometry.dispose(); this.back.material.dispose(); this.snow.dispose(); this.flowers.dispose(); this.prints.dispose(); this.kitelets?.dispose();
   }
 }
 

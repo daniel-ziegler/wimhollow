@@ -1,5 +1,5 @@
 # python3 pack.py FOLDER [GAME] : makes what bake.cjs drew ready for the page. With the game's folder it also puts the pictures and where people can walk there.
-# plant-N is the trees and flowers alone. depth-N and move-N have half the pixels: how near the ground and the plants are, exact to 4 hundredths of a tile, and in blue how far the wind moves a plant.
+# flowers is the small plants side by side, which the game draws one by one, and flowers.json where they stand. plant-N is the trees alone. depth-N and move-N have half the pixels: how near the ground and the plants are, exact to 4 hundredths of a tile, and in blue how far the wind moves a plant.
 import sys, glob, numpy as np
 from PIL import Image, ImageFilter
 from concurrent.futures import ThreadPoolExecutor
@@ -28,6 +28,7 @@ if len(sys.argv) > 2:
     __import__('os').makedirs(to, exist_ok=True)
     for k in ('color', 'plant', 'depth', 'move'):
         for f in glob.glob(f'{D}/{k}-*.webp'): shutil.copy(f, to)
+    c = Image.open(f'{D}/flowers-color.png').convert('RGB'); c.putalpha(Image.open(f'{D}/flowers-cover.png').convert('L').filter(ImageFilter.MaxFilter(3))); c.save(f'{to}/flowers.webp', quality=90, alpha_quality=95, method=5, exact=True); shutil.copy(f'{D}/flowers.json', f'{to}/../flowers.json')
     g = Image.open(f'{D}/ground.png').convert('RGB'); g.save(f'{to}/ground.webp', lossless=True, method=6)
     # Half as fine is enough for walking. Letters say how much room there is, in steps, and numbers how often in a row.
     r = np.asarray(g)[:int(grid['deep']), :, 2].astype(float) / 200; r = r.reshape(r.shape[0] // 2, 2, r.shape[1] // 2, 2).mean((1, 3)); step = .06; q = np.clip(np.floor(r / step + .3), 0, 15).astype(int).ravel()
