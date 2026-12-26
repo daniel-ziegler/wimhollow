@@ -12,6 +12,7 @@ import { Sting } from '../../pack/sting';
 import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, ON_GROUND } from '../ink';
+import { aboveYou } from '../mountain/ground';
 import { footingAt } from '../forest/soil';
 import { BLADE, CARRY, onBlade } from '../people';
 import { FIGURES, type Figure } from './figures';
@@ -63,6 +64,8 @@ const YELLOW = 0xffd23f;
 const PIP = new THREE.PlaneGeometry(0.075, 0.1), BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
 /** One mark on an imp's health bar is what a fist takes away. */
 const EACH = WEAPONS.fists.moves[0].damage;
+/** Attacks of the mountain's enemies that are on their way. */
+const COMING: ReadonlySet<SeenImp['state']> = new Set(['snarl', 'brace', 'crouch']);
 class Marks {
   readonly group = new THREE.Group();
   private readonly pips: THREE.Mesh[] = [];
@@ -90,7 +93,7 @@ class Marks {
     this.pips.forEach((pip, i) => { pip.visible = i < count; pip.position.x = (i + 0.5) * this.each - wide / 2; });
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell');
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
     const { tall, hp } = FIGURES[this.kind].size?.(imp) ?? { tall: FIGURES[this.kind].tall, hp: this.most };
     this.lay(hp);
     this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && !(imp.state === 'peek' && !imp.mad));
@@ -121,7 +124,9 @@ class Foe {
   }
   frame(imp: SeenImp, now: number, seconds: number) {
     if (this.sting) this.sting.pose(imp, now, seconds, elementsOf(this.game).ails.get(imp.id)); else this.figure.pose(imp, now, seconds);
-    if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves
+    // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
+    if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
+    else if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves
     this.lane.show(imp); this.marks.show(imp, now);
   }
   get steps() { return this.figure.steps; }
@@ -336,6 +341,7 @@ function star(): THREE.Group {
   return group;
 }
 
+const SOIL = [0x8a5f48, 0x74503f, 0xa07355];
 const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
 /** How long after the end of a fight the sword goes back into its sheath, in milliseconds. */
@@ -534,7 +540,16 @@ class CombatScene implements Scene {
         break;
       }
       case 'rush': case 'scoot': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t !== 'lurk'); break;
-      case 'cast': case 'taunt': case 'healed': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': break;
+      case 'cast': case 'taunt': case 'healed': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'dress': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
+      case 'snap': case 'crouch': case 'spring': case 'flee': bits.throw(5, h.x, h.z, 0, Math.PI, 1.8, DUST, true); break;
+      case 'peel': bits.throw(22, h.x, h.z, 0, Math.PI, 3.2, FIGURES[h.kind].fluff); break;
+      case 'blow': case 'topple': bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
+      case 'emerge': case 'dive': bits.throw(18, h.x, h.z, 0, Math.PI, 3, SOIL); bits.throw(8, h.x, h.z, 0, Math.PI, 2.2, DUST, true); break;
+      case 'slap': {
+        const { x, z } = this.game.position, away = Math.hypot(x - h.x, z - h.z);
+        if (away < 8) this.jolt(Math.atan2(x - h.x, z - h.z), 0.22 * (1 - away / 8), now);
+        bits.throw(14, h.x, h.z, 0, Math.PI, 3.2, DUST, true); break;
+      }
     }
   }
 }
