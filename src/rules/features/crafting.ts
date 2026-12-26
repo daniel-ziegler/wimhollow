@@ -56,15 +56,24 @@ function firstBench(adventure: Adventure, player: Player) {
   adventure.news('bag', { got: 'workbench' }, player);
 }
 
+/** What can be made anywhere, straight from the bag: the workbench itself, in worlds where everyone knows it from the start. */
+export const byHand = (gear: boolean, recipe: RecipeId) => gear && recipe === 'workbench';
+
 const atWorkbench = (adventure: Adventure, player: Player) =>
   adventure.thingsOf('workbench').some(t => Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK);
 
 function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
   if (!adventure.knows(recipe)) return false;
-  if (!atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
+  const hand = byHand(adventure.gear, recipe);
+  if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count });
   madeFirst(adventure, player, recipe);
+  if (hand) {
+    // Theirs is made, so the first puzzle doesn't bring another.
+    adventure.remember(`crafting:bench:${adventure.key(player)}`, true);
+    if (!atWorkbench(adventure, player)) adventure.news('bag', { got: recipe, made: true }, player);
+  }
   return true;
 }
 

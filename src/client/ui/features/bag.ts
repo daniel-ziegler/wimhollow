@@ -1,4 +1,5 @@
 // The bar of nine items, the full-screen bag with its recipes, and the list of what you still gather for the recipes you chose.
+import { byHand } from '../../../rules/features/crafting';
 import { arrange, EMPTY_BAR, MOST_CHOSEN, SLOTS, type Bar, type Packed } from '../../../rules/features/bag';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown } from '../../../rules/features/storage';
@@ -154,13 +155,22 @@ export const bag: StartScreen = app => {
         return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
       }).join('')}${empty(mine.length, POCKETS)}</div></section>`;
   }
+  /** The recipes that need no workbench, with a button to make them right here. First of all until you have put one down. */
+  function handmade(pocket: (id: RecipeId) => string) {
+    return [...game.recipes].filter(id => byHand(game.gear, id)).map(id => {
+      const ready = holds(game.bag, RECIPES[id].needs), missing = listItems(RECIPES[id].needs).filter(([item, wanted]) => count(item) < wanted).map(([item, wanted]) => `${wanted - count(item)} × ${ITEMS[item].name}`);
+      return `<h3>Craft it right here</h3><div class="by-hand">${pocket(id)}<div><p>Craft everything else at it.</p><ul>${needs(id)}</ul><button type="button" data-at="make" data-make="${id}" ${ready ? '' : 'disabled'}>${ready ? 'Craft' : `Still missing: ${missing.join(', ')}`}</button></div></div>`;
+    }).join('');
+  }
+  /** Whether you have a workbench, or put one down before. */
+  const hasBench = () => count('workbench') > 0 || (placed?.includes('workbench') ?? false);
   function recipes() {
-    const isNew = fresh(), rest = [...game.recipes].filter(id => !isNew.includes(id)), known = [...isNew, ...rest];
+    const isNew = fresh().filter(id => !byHand(game.gear, id)), rest = [...game.recipes].filter(id => !isNew.includes(id) && !byHand(game.gear, id)), known = [...isNew, ...rest];
     const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], on = chosen.includes(id), mark = isNew.includes(id);
       return `<button type="button" class="pocket ${on ? 'chosen' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-pressed="${on}">${mark ? GLOW : ''}${picture(makes, true)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Selected</em>' : ''}</button>`;
     };
-    return `<section class="recipes"><h2>Recipes</h2><div class="pockets">${game.gear && known.length ? byKind(rest, pocket, { name: 'New', recipes: isNew }) : `${known.map(pocket).join('')}${empty(known.length, RECIPE_POCKETS)}`}</div></section>`;
+    return `<section class="recipes"><h2>Recipes</h2><div class="pockets">${game.gear && game.recipes.size ? `${hasBench() ? '' : handmade(pocket)}${byKind(rest, pocket, { name: 'New', recipes: isNew })}${hasBench() ? handmade(pocket) : ''}` : `${known.map(pocket).join('')}${empty(known.length, RECIPE_POCKETS)}`}</div></section>`;
   }
   /** The outfit that the big picture shows, how long it has shown it, and the small pictures, made again when your look changes. */
   let seen: Clothes = null, seenFor = 0;
@@ -217,12 +227,12 @@ export const bag: StartScreen = app => {
   function point() {
     // Not part of the page's HTML, so that pointing at a recipe doesn't replace what you are about to click.
     for (const p of pack.querySelectorAll<HTMLElement>('[data-recipe]')) p.classList.toggle('shown', p.dataset.recipe === shown);
-    const aside = pack.querySelector('aside'), pocket = shown && page === 'recipes' ? pack.querySelector(`[data-recipe="${shown}"]`) : null;
+    const aside = pack.querySelector('aside'), pocket = shown && page === 'recipes' && !byHand(game.gear, shown) ? pack.querySelector(`[data-recipe="${shown}"]`) : null;
     if (!aside) return;
     aside.hidden = !pocket;
     if (!pocket || !shown) return;
     const on = chosen.includes(shown);
-    aside.innerHTML = `${game.gear ? tipText(RECIPES[shown].makes) : `<h2>${ITEMS[RECIPES[shown].makes].name}</h2>`}<ul>${needs(shown)}</ul>${touch ? `<button type="button" data-at="choose" data-choose="${shown}">${on ? 'Stop gathering' : 'Select'}</button>` : `<p>${on ? 'Selected. Click again to clear it.' : 'Click to select this recipe.'}</p>`}`;
+    aside.innerHTML = `${game.gear ? tipText(RECIPES[shown].makes) : `<h2>${ITEMS[RECIPES[shown].makes].name}</h2>`}<ul>${needs(shown)}</ul>${touch ? `<button type="button" data-at="choose" data-choose="${shown}">${on ? 'Stop gathering' : 'Select'}</button>` : `<p>${on ? 'Selected. Click again to clear it.' : 'Click to select this recipe.'}</p>`}${game.gear ? '<p class="where">Craft it at a workbench.</p>' : ''}`;
     aside.classList.toggle('touch', touch);
     const at = pocket.getBoundingClientRect(), wide = aside.offsetWidth, tall = aside.offsetHeight, gap = pocket.classList.contains('new') ? 40 : 16;
     const right = at.right + gap + wide < innerWidth, left = at.left - gap - wide > 0;
@@ -303,8 +313,9 @@ export const bag: StartScreen = app => {
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
     else if (data.page) { if (data.page === 'outfits') { seen = clad(); seenFor = 0; } page = data.page === 'recipes' || data.page === 'outfits' || data.page === 'board' ? data.page : 'items'; picked = null; shown = null; }
     else if (isTab(data.group)) { group = data.group; picked = null; }
+    else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
-    else if (isRecipeId(data.recipe)) { shown = data.recipe; if (!touch) { choose(data.recipe); return; } }
+    else if (isRecipeId(data.recipe)) { shown = data.recipe; if (!touch || byHand(game.gear, data.recipe)) { choose(data.recipe); return; } }
     else if (isItemId(data.item)) picked = picked?.item === data.item ? null : { item: data.item, from: null };
     else if (data.wear) {
       if (picked) wear(picked.item, data.wear); else if (Object.values(game.worn).some(item => item && slotFor(item) === data.wear)) app.ask('gear', { off: data.wear });
@@ -408,8 +419,11 @@ export const bag: StartScreen = app => {
       draw();
     },
     news(news) {
-      const { got, soon } = news as { got?: unknown; soon?: boolean };
-      if (isItemId(got)) { gifts.push(got); cardAt = performance.now() + (soon ? 0 : CARD_AFTER_MS); draw(); return; }
+      const { got, soon, made } = news as { got?: unknown; soon?: boolean; made?: boolean };
+      if (isItemId(got)) {
+        // Made in the bag: back to the world, where it goes.
+        if (made) show(false);
+        gifts.push(got); cardAt = performance.now() + (soon ? 0 : CARD_AFTER_MS); draw(); return; }
       if (!('bar' in (news as object))) return;
       const packed = news as Packed;
       ({ bar, chosen, placed } = packed);
