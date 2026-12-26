@@ -1,4 +1,4 @@
-// How the Oompaw looks and moves: a very round marmot with a hat, behind an alphorn on a small sled. From the concept art.
+// How the Oompaw looks and moves: a small, very round marmot with a big head and a hat, behind an alphorn on a small sled. From the concept art.
 import * as THREE from 'three';
 import { HORN, OOMPAW } from '../../../rules/features/kinds/oompaw';
 import type { SeenImp } from '../../fight';
@@ -10,10 +10,13 @@ import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 const FUR = 0xb5703f, DARK = 0x7c4a35, BELLY = 0xf0d3a2, MUZZLE = 0xf4dcb4, HAT = 0x3c8f88, BAND = 0x24595f, CHEEKS = 0xd49a64, WOOD = [0xc98d4c, 0xdba862, 0x9c6438] as const, BLUSH = 0xee8f74, BROW = 0x7c4a35;
 const HEAD: Egg = { at: O, size: [0.33, 0.29, 0.29] };
 /** Where the mouthpiece is, from the middle of its feet. */
-const LIPS: P = [0, 0.93, 0.5];
+const LIPS: P = [0, 0.86, 0.55];
+/** How big its head is for its body. */
+const BIG = 1.2;
 
 function face(mood: Mood, puffed: boolean) {
-  const parts = faceOn(HEAD, mood, { apart: 0.14, eyes: 0.045, w: 0.076, h: 0.086, brow: BROW, blush: BLUSH, cheek: [0.235, -0.06, 0.055] });
+  // Its cheeks bring their own blush, see `shapes`.
+  const parts = faceOn(HEAD, mood, { apart: 0.15, eyes: 0.03, w: 0.092, h: 0.108, brow: BROW, blush: BLUSH, cheek: [0.245, -0.075, 0.001] });
   // Two big front teeth, unless its lips are on the horn.
   if (!puffed) { for (const k of [-1, 1]) parts.push(part(put(new THREE.BoxGeometry(0.034, 0.062, 0.018), [k * 0.019, -0.155, 0.315], [0.1, 0, 0]), 0xfffaf0), strokeOf([[k * 0.004, -0.105, 0.342], [k * 0.05, -0.135, 0.325], [k * 0.095, -0.108, 0.3]], 0.009)); }
   else parts.push(spot(MARK, [0, -0.115, 0.34], [0.03, 0.026, 0.012]));
@@ -21,25 +24,25 @@ function face(mood: Mood, puffed: boolean) {
 }
 function shapes() {
   const body = new Model();
-  body.add(ball(28, 20), FUR, [0, 0.47, 0], O, [0.52, 0.48, 0.47]); even(body.parts[0]!, 0.45);
-  body.mark(ball(26, 18), BELLY, [0, 0.43, 0.13], O, [0.37, 0.38, 0.365]); even(body.parts[1]!, 0.45);
+  body.add(ball(28, 20), FUR, [0, 0.42, 0], O, [0.46, 0.43, 0.42]); even(body.parts[0]!, 0.45);
+  body.mark(ball(26, 18), BELLY, [0, 0.385, 0.115], O, [0.33, 0.34, 0.325]); even(body.parts[1]!, 0.45);
   for (const k of [-1, 1]) {
     // Its feet stick out in front, with the soles up.
-    body.add(ball(14, 10), FUR, [k * 0.33, 0.2, 0.26], O, [0.18, 0.17, 0.22]).add(ball(14, 10), DARK, [k * 0.35, 0.13, 0.47], [-0.5, k * 0.25, 0], [0.09, 0.13, 0.055]);
-    for (const x of [-0.045, 0, 0.045]) body.add(ball(8, 6), DARK, [k * 0.36 + x, 0.25 - Math.abs(x) * 0.4, 0.465], O, 0.03);
+    body.add(ball(14, 10), FUR, [k * 0.3, 0.17, 0.24], O, [0.155, 0.145, 0.18]).add(ball(14, 10), DARK, [k * 0.32, 0.125, 0.41], [-0.5, k * 0.25, 0], [0.095, 0.12, 0.05]);
+    for (const x of [-0.045, 0, 0.045]) body.add(ball(8, 6), DARK, [k * 0.33 + x, 0.235 - Math.abs(x) * 0.4, 0.4], O, 0.029);
   }
-  body.add(petal(12, 8), DARK, [0, 0.18, -0.38], [-1.05, 0, 0.35], [0.12, 0.44, 0.1]);
+  body.add(petal(12, 8), DARK, [0, 0.17, -0.34], [-0.95, 0, 0.35], [0.14, 0.4, 0.12]);
   const head = new Model();
   head.add(ball(28, 20), FUR, O, O, HEAD.size); even(head.parts[0]!, 0.7);
   head.mark(ball(20, 14), MUZZLE, [0, -0.09, 0.19], O, [0.165, 0.115, 0.135]); even(head.parts[1]!, 0.7);
   head.mark(ball(12, 8), 0x4c3040, [0, -0.045, 0.325], O, [0.045, 0.032, 0.024]);
-  for (const k of [-1, 1]) head.add(ball(12, 10), FUR, [k * 0.27, 0.18, -0.03], O, [0.08, 0.085, 0.05]).mark(ball(10, 8), DARK, [k * 0.275, 0.182, 0.008], O, [0.047, 0.052, 0.025]);
+  for (const k of [-1, 1]) head.add(ball(12, 10), FUR, [k * 0.28, 0.17, -0.02], O, [0.095, 0.1, 0.055]).mark(ball(10, 8), 0xd98a72, [k * 0.286, 0.172, 0.022], O, [0.056, 0.061, 0.027]);
   const hat = new Model();
   hat.add(lathe([[0, 0.02], [0.29, 0.005], [0.31, 0.03], [0.27, 0.052], [0.19, 0.045]], 30), HAT).add(lathe([[0.2, 0.03], [0.185, 0.16], [0.15, 0.215], [0.06, 0.205], [0, 0.185]], 28), HAT).mark(lathe([[0.206, 0.045], [0.202, 0.095]], 28), BAND);
   hat.in([0.19, 0.08, 0.02], [-0.35, 0, -0.5], () => hat.add(petal(10, 8), 0xf3e2c0, O, O, [0.05, 0.32, 0.018]).mark(petal(8, 6), 0xd5895a, [0, 0.17, 0.004], O, [0.036, 0.14, 0.02]));
   const cheek = new Model(); cheek.add(ball(20, 14), CHEEKS, O, O, 1); even(cheek.parts[0]!, 0.75); cheek.mark(ball(12, 8), BLUSH, [0, 0.05, 0.87], O, [0.42, 0.32, 0.18]);
   // The long horn runs down from the lips to its bell, which looks up a little from the sled.
-  const horn = new Model(), way: P[] = [O, [0, -0.23, 0.34], [0, -0.5, 0.72], [0, -0.68, 0.98]];
+  const horn = new Model(), way: P[] = [O, [0, -0.2, 0.27], [0, -0.44, 0.57], [0, -0.6, 0.78]];
   horn.add(tube(way, t => 0.036 + 0.062 * t ** 1.3, 20, 14), WOOD[0]);
   for (const t of [0.04, 0.36, 0.66, 0.92]) { const at = new THREE.CatmullRomCurve3(way.map(p => new THREE.Vector3(...p))), p = at.getPointAt(t), d = at.getTangentAt(t); horn.add(new THREE.TorusGeometry(0.04 + 0.066 * t ** 1.3, 0.016, 6, 20), WOOD[2], [p.x, p.y, p.z], [Math.asin(-d.y), 0, 0]); }
   const bell = new Model();
@@ -56,7 +59,7 @@ function shapes() {
   return { body: join(body.parts), head: join(head.parts), hat: join(hat.parts), cheek: join(cheek.parts), horn: join(horn.parts), bell: join(bell.parts), sled: join(sled.parts), arms: [-1, 1].map(arm), faces: { calm: face('calm', false), puff: face('calm', true), cross: face('cross', true), ouch: face('ouch', false) } };
 }
 let made: ReturnType<typeof shapes> | null = null;
-const SIZE = 1.13;
+const SIZE = 1.04;
 
 export class OompawFigure extends Beast {
   private readonly whole; private readonly body; private readonly head; private readonly hat; private readonly cheeks; private readonly horn; private readonly bell; private readonly sled; private readonly arms; private readonly faces;
@@ -67,13 +70,13 @@ export class OompawFigure extends Beast {
     const s = made ??= shapes();
     this.whole = this.joint(this.group); this.body = this.joint(this.whole);
     this.add(s.body, this.body);
-    this.head = this.joint(this.body, [0, 1.03, 0.13]); this.add(s.head, this.head);
+    this.head = this.joint(this.body, [0, 0.98, 0.13]); this.head.scale.setScalar(BIG); this.add(s.head, this.head);
     this.hat = this.add(s.hat, this.head, [0.02, 0.235, -0.03]); this.hat.rotation.z = -0.12;
     this.cheeks = [-1, 1].map(k => this.add(s.cheek, this.head, [k * 0.19, -0.1, 0.16]));
     this.faces = { calm: this.add(s.faces.calm, this.head), puff: this.add(s.faces.puff, this.head), cross: this.add(s.faces.cross, this.head), ouch: this.add(s.faces.ouch, this.head) };
-    this.arms = s.arms.map((shape, i) => this.add(shape, this.body, [i ? 0.38 : -0.38, 0.74, 0.12]));
-    this.horn = this.joint(this.whole, LIPS); this.add(s.horn, this.horn); this.bell = this.add(s.bell, this.horn, [0, -0.68, 0.96]);
-    this.sled = this.add(s.sled, this.whole, [0, 0, 1.36]);
+    this.arms = s.arms.map((shape, i) => this.add(shape, this.body, [i ? 0.36 : -0.36, 0.7, 0.14]));
+    this.horn = this.joint(this.whole, LIPS); this.add(s.horn, this.horn); this.bell = this.add(s.bell, this.horn, [0, -0.6, 0.76]);
+    this.sled = this.add(s.sled, this.whole, [0, 0, 1.2]);
   }
 
   pose(imp: SeenImp, now: number, seconds: number) {
@@ -113,7 +116,7 @@ export class OompawFigure extends Beast {
     this.body.position.set(sx, y, -back); this.body.rotation.set(pitch, 0, roll); this.body.scale.set(wide, tall, wide);
     this.head.rotation.set(nod, look, 0);
     this.hat.position.y = 0.235 + hatUp; this.hat.rotation.z = hatTilt;
-    this.cheeks.forEach((c, i) => { const r = mix(0.1, 0.235, this.puffed), k = i ? 1 : -1; c.scale.setScalar(r); c.position.set(k * mix(0.17, 0.25, this.puffed), mix(-0.1, -0.155, this.puffed), mix(0.15, 0.17, this.puffed)); c.rotation.y = k * 0.75; });
+    this.cheeks.forEach((c, i) => { const r = mix(0.112, 0.235, this.puffed), k = i ? 1 : -1; c.scale.setScalar(r); c.position.set(k * mix(0.18, 0.25, this.puffed), mix(-0.1, -0.155, this.puffed), mix(0.15, 0.17, this.puffed)); c.rotation.y = k * 0.75; });
     this.arms.forEach((arm, i) => { arm.rotation.set(-armsUp, 0, (i ? 1 : -1) * armsUp * 0.35); });
     const lying = state === 'topple' || state === 'dead' ? clamp(t / 250) : 0;
     this.horn.position.set(LIPS[0] + sx, LIPS[1] - 0.42 * lying, LIPS[2]); this.horn.rotation.x = -0.42 * lying; this.bell.scale.setScalar(bell);
