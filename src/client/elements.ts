@@ -2,6 +2,7 @@
 // view/features/elements.ts keeps it up to date. The fight and the enemies look things up here.
 import type { Blade, Game } from './game';
 import type { Element } from '../rules/features/build';
+import type { Effects } from './pack/fx';
 import type { Stance } from './view/features/combat';
 
 /** What an enemy goes through because of an element, by this browser's clock. A stun is a state of its own. */
@@ -15,10 +16,13 @@ export class Elements {
   /** The cuts that began since the last picture, and the stance that each began in. */
   cuts: { who: number; move: number; from: Stance; fromBlade: Blade }[] = [];
 
+  /** What others want drawn with the effects of life, such as a healer's beam. It ends by itself. */
+  life: ((effects: Effects) => void)[] = [];
+
   /** Whether this person's blows neither push nor stop an enemy. The rules say the same in combat.ts. */
   calm(who: number) { const e = this.edges.get(who); return e === 'fire' || e === 'lightning'; }
   ail(id: number): Ail { return this.ails.get(id) ?? this.ails.set(id, { twitch: -1e9, burn: -1e9, burnt: -1e9 }).get(id)!; }
-  clear() { this.edges.clear(); this.ails.clear(); this.cuts = []; }
+  clear() { this.edges.clear(); this.ails.clear(); this.cuts = []; this.life = []; }
 }
 
 const all = new WeakMap<Game, Elements>();
