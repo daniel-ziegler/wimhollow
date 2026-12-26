@@ -17,6 +17,8 @@ sunny.needsUpdate = true;
 export const INK_VALUES = {
   ...SKY, ...HEIGHTS,
   uMap: { value: sunny as THREE.Texture }, uMapBox: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** The top of the rock where newcomers stand. The sun reaches it, though the ground below it lies in shade. The last number is 1 on land that has it. */
+  uPerch: { value: new THREE.Vector3() },
   uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
 };
 /** Call when a land appears. Without a ground map the sun shines everywhere, and Three.js draws the shadows. */
@@ -41,7 +43,8 @@ export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, 
 export const ON_GROUND = { depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | TREE, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc } as const;
 
 const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uSun, uShade, uInk; uniform float uLine;${SKY_GLSL}
-float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return sunOn(at, texture(uMap, at).r, 0., .36, .5); }
+uniform vec3 uPerch;
+float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return max(sunOn(at, texture(uMap, at).r, 0., .36, .5), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }`;
 const VERTEX = /* glsl */`${START}
 #ifdef PARTS
@@ -168,12 +171,15 @@ export const inkFlash = (color: number) => {
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-const pressed = () => make(/* glsl */`${HEIGHTS_GLSL} out vec2 vAt;
-void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz); w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.); w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
+const pressed = (onto = SOLID) => make(/* glsl */`${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} out vec2 vAt;
+void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.); w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`in vec2 vAt; void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-  stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
+  stencilWrite: true, stencilRef: 0, stencilFuncMask: onto | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
 export const shadow = pressed();
+/** The same for someone who stands on the rock by the waterfall: it lies on its top, and past its edge on the ground below. */
+export const shadowOnRock = pressed(PERSON);
+shadowOnRock.uniforms = { ...INK_VALUES, uHigh: { value: 0 } };
 /** The same for a Batch. Three.js looks up its shader again each time that one paint goes from a single shape to many copies or back, which takes longer than drawing it. */
 const shadows = pressed();
 /** For a flat shape on the ground right below something high up: dark in the sun and in the shade, so you can tell that it is off the ground. */

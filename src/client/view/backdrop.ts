@@ -67,6 +67,9 @@ void main() { ivec2 at = ivec2(gl_FragCoord.xy + uFrom); float d = texelFetch(uD
     return Math.abs(x) <= spare && Math.abs(y) <= spare ? { x: x + spare, y: y + spare, closer: -step.dot(this.away) / (camera.far - camera.near) } : null;
   }
 
+  /** The graphics chip lost both pictures, so the next one is drawn all at once. */
+  renew() { this.shown.at.set(1e9, 0, 0); this.shares = []; }
+
   /** Draws a share and shows the last finished one. time: the seconds that its paint goes by. */
   frame(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, land: Behind, time: { value: number }, elapsedMs: number) {
     camera.matrixWorld.extractBasis(this.right, this.up, this.away); this.away.negate();

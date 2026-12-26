@@ -35,7 +35,8 @@ export class Joined {
     if (own) this.paints.push(all);
     mesh.renderOrder = order;
     if (order === 1) mesh.updateMatrixWorld = force => { usual.call(mesh, force); this.place(); };
-    mesh.onBeforeRender = () => { all.uniforms.uParts!.value = this.places; all.uniformsNeedUpdate = true; };
+    // Its paint can change later, as the shadow's does on the rock at the waterfall.
+    mesh.onBeforeRender = () => { const now = mesh.material as THREE.ShaderMaterial; now.uniforms.uParts!.value = this.places; now.uniformsNeedUpdate = true; };
     return mesh;
   }
   dispose() { this.shape.dispose(); for (const paint of this.paints) paint.dispose(); }

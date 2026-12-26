@@ -230,6 +230,12 @@ export class ForestView implements LandView {
   }
 
   private dirtAt(x: number, z: number) { const { earthen, path, shore } = this.wild; return fromPath((earthen ?? path)(x, z), shore(x, z)) * 255; }
+  /** The graphics chip lost everything. Three.js sends most of it again by itself, and this sees to the rest. */
+  renew() {
+    for (const map of [this.map, this.lateMap]) { map.clearUpdateRanges(); map.needsUpdate = true; }
+    this.tread.renew(); this.mountain?.renew();
+  }
+
   /** The path to the mountain, on land that has one. */
   showPath(open: boolean) {
     const { map } = this.land;

@@ -84,13 +84,42 @@ function solidsOf({ u, v, wide, deep }: Boulder) {
   return spots.map(([du, dv]) => ({ ...fallsAt(u + du, v + dv), radius: spots.length > 1 ? r : Math.max(wide, deep) * 0.88 }));
 }
 
-/** On the grass right beside the rocks at the foot of the falling water, which newcomers see first. */
+/** On the grass right beside the rocks at the foot of the falling water. */
 const ARRIVAL = { u: 4.48, v: -0.72 };
-/** Where people first arrive, and wake up after a defeat: beside the waterfall, on land that has one. `spawn` on the map stays the middle of the start, which older saves and places are measured from. */
+/** Where people wake up after a defeat, and what newcomers walk down to: beside the waterfall, on land that has one. `spawn` on the map stays the middle of the start, which older saves and places are measured from. */
 export function arrivalOn({ spawn, wild }: Pick<WorldMap, 'spawn' | 'wild'>): { x: number; z: number } {
   if (!wild?.falls) return spawn;
   const { x, z } = fallsAt(ARRIVAL.u, ARRIVAL.v);
   return { x: x + wild.falls.x, z: z + wild.falls.z };
+}
+
+/** The top of the mossy rock beside there, where newcomers stand. `PERCH` is as far as they can go on it, up to `off`, where they step down to the grass. Nobody climbs back up. */
+const PERCH = { u: 3.4, v: -0.92, left: 3, off: 4.2, back: -1.2, front: -0.65 } as const;
+const onRock = (falls: Shift, x: number, z: number) => fromFalls(x - falls.x, z - falls.z);
+/** Where newcomers first stand: on that rock, on land that has it. */
+export function landingOn(map: Pick<WorldMap, 'spawn' | 'wild'>): { x: number; z: number } {
+  const falls = map.wild?.falls;
+  if (!falls) return arrivalOn(map);
+  const { x, z } = fallsAt(PERCH.u, PERCH.v);
+  return { x: x + falls.x, z: z + falls.z };
+}
+/** Whether someone here stands on the rock. From the grass nobody gets this far, because the rock is solid. */
+export function isPerched({ wild }: Pick<WorldMap, 'wild'>, x: number, z: number): boolean {
+  if (!wild?.falls) return false;
+  const { u, v } = onRock(wild.falls, x, z);
+  return u > PERCH.left - 0.01 && u < PERCH.off && v > PERCH.back - 0.01 && v < PERCH.front + 0.01;
+}
+/** Where a step from the rock leads: along its edges, and down only on the side of the grass. */
+export function alongPerch({ falls }: Pick<Wild, 'falls'>, x: number, z: number): { x: number; z: number } {
+  const { u, v } = onRock(falls!, x, z), at = fallsAt(Math.max(PERCH.left, u), Math.min(PERCH.front, Math.max(PERCH.back, v)));
+  return { x: at.x + falls!.x, z: at.z + falls!.z };
+}
+/** How high the rock is drawn there, as its picture has it. Only for looks. */
+export function perchHigh({ wild }: Pick<WorldMap, 'wild'>, x: number, z: number): number {
+  if (!wild?.falls) return 0;
+  const { u, v } = onRock(wild.falls, x, z);
+  if (u < PERCH.left - 0.1 || u > 4.2 || v < PERCH.back - 0.1 || v > PERCH.front + 0.1) return 0;
+  return (0.66 - 0.13 * ease((v + 0.9) / 0.5)) * (1 - ease((u - 3.7) / 0.5));
 }
 
 /** The same land with the waterfall, its stream and its spring. Everything that stays keeps its place and number. */

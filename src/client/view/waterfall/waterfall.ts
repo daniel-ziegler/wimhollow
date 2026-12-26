@@ -21,7 +21,7 @@ const spring_ = (u: number, v: number): readonly [number, number] => [u + SPRING
 const PADS_APART = 0.72;
 /** Plants that always stand there. */
 const PLANTED: readonly (readonly [kind: PlantKind, u: number, v: number, color?: number])[] = [
-  ['fern', -4.7, -1.3], ['fern', 5.9, -1.5], ['broad', -3.4, -4.1], ['fern', 3.9, -4.1], ['fern', -2.1, -4.9], ['broad', 4.4, -3.7], ['fern', 2.6, -5.6], ['fern', -4.6, -5.8], ['broad', -2.2, -6.9], ['fern', 5.6, -6.3], ['fern', -5.7, -5], ['broad', 3.4, -7.8],
+  ['fern', -4.7, -1.3], ['fern', 5.9, -1.5], ['fern', 4.25, -1.9], ['broad', -3.4, -4.1], ['fern', 3.9, -4.1], ['fern', -2.1, -4.9], ['broad', 4.4, -3.7], ['fern', 2.6, -5.6], ['fern', -4.6, -5.8], ['broad', -2.2, -6.9], ['fern', 5.6, -6.3], ['fern', -5.7, -5], ['broad', 3.4, -7.8],
   ['iris', ...spring_(-3.9, 1), 1], ['iris', ...spring_(-3.7, 1.6), 0], ['iris', ...spring_(4.2, 0.4), 1], ['fern', ...spring_(-2.6, -3.1)], ['fern', ...spring_(2.6, -2.9)], ['broad', ...spring_(0.2, -2.9)], ['reed', ...spring_(2.4, 2.3)], ['reed', ...spring_(2.7, 2)],
   ['pad', ...spring_(-1.75, -0.6)], ['pad', ...spring_(-1.2, -0.85)], ['pad', ...spring_(1.75, 0.95)],
   // Tufts at the foot of the two rocks on the crest and of those before the bank.
