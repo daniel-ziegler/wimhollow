@@ -264,6 +264,8 @@ function plot(fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<
       return rests;
     },
     onLand(land: ForestView) { dispose(); floor = land.plot(plotOf(garden)); group.add(floor.group); },
+    /** Its ground, without taking it away from here. */
+    floor: () => floor?.group.clone(),
     welcome() { wasSolved = wasOpen = null; },
     frame(now: number, elapsed: number) {
       const { fence, part: piece, solved, raid } = fencing;
@@ -342,7 +344,7 @@ function live(game: Things): Scene {
   let land: ForestView | null = null;
   group.add(...plots.map(p => p.scene.group), hedge.group);
   return {
-    group, leafy: hedge.leafy!, welcome() { for (const p of plots) p.scene.welcome(); hedge.welcome?.(); },
+    group, leafy: hedge.leafy!, first: () => { const floor = plots[0]?.scene.floor(); return floor ? [floor] : []; }, welcome() { for (const p of plots) p.scene.welcome(); hedge.welcome?.(); },
     onLand(now) { land = now; for (const p of plots) p.scene.onLand(now); },
     frame(now, elapsed, near) {
       // Only a page for trying other boards changes one.

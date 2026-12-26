@@ -103,6 +103,7 @@ function live(game: Game): Scene {
 
   return {
     group,
+    first: () => [new THREE.Mesh(area(), wisps())],
     welcome() { for (const id of [...clouds.keys()]) drop(id); darts.clear(); sick.clear(); splashes = []; slams = []; },
     news(message) {
       const m = message as BellstiltNews, now = performance.now();

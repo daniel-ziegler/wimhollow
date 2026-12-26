@@ -361,6 +361,7 @@ class CombatScene implements Scene {
     this.wave.mesh.renderOrder = 3;
     this.group.add(this.wave.mesh, this.bits.mesh, ...this.stars.map(s => s.mesh));
   }
+  first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp').group]; }
   welcome() { this.fight.welcome(); }
   get walkers() {
     return [...this.fight.imps.values()].filter(imp => imp.state !== 'dead').flatMap(imp => this.foes.get(imp.id)?.steps ?? [{ x: imp.x, z: imp.z, r: FIGURES[imp.kind].wide }]);

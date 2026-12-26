@@ -17,9 +17,11 @@ export class FightSounds {
   constructor() { try { this.on = localStorage.getItem('sound') !== 'off'; } catch { /* private browsing */ } }
   toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } }
 
-  wake() {
-    if (this.audio) { if (this.audio.state === 'suspended') void this.audio.resume(); return; }
-    if (typeof AudioContext === 'undefined') return;
+  /** Call for any press. */
+  wake() { this.prepare(); if (this.audio?.state === 'suspended') void this.audio.resume(); }
+  /** Starting the sound can stop the picture for a tenth of a second, so it happens behind the loading screen. It stays silent until the first press. */
+  prepare() {
+    if (this.audio || typeof AudioContext === 'undefined') return;
     const a = this.audio = new AudioContext();
     this.out = a.createGain(); this.out.gain.value = 0.4;
     this.out.connect(a.createDynamicsCompressor()).connect(a.destination);

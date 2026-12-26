@@ -125,6 +125,8 @@ export function explorer(outfit: Outfit): Record<Part | 'armSword', THREE.Buffer
   return {
     left: boot(), right: boot(), armL: arm(-1), armSword: arm(-1, true), armR: arm(1), tail: ribbons(ends),
     body: join([part(folded(), red), part(put(hem, [0, -0.2, -1]), trim), part(put(new THREE.TorusGeometry(4.4, 2, 12, 32), [0, 25.4, 0.4], [Math.PI / 2 - 0.12, 0, 0], [1, 1, 0.95]), scarf)].map(lined)),
-    head: join([...hoodShape(outfit.hood).map(shape => lined(part(shape, red))), lined(part(new THREE.TorusGeometry(6.3, 1.1, 10, 40), trim, 0, -0.6, 4.6)), ...face(outfit)]),
+    head: headIn(outfit),
   };
 }
+/** Only the head, with its hood and face. */
+export const headIn = (outfit: Outfit) => join([...hoodShape(outfit.hood).map(shape => lined(part(shape, outfit.cloak))), lined(part(new THREE.TorusGeometry(6.3, 1.1, 10, 40), outfit.rim, 0, -0.6, 4.6)), ...face(outfit)]);
