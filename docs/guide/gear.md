@@ -9,7 +9,9 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | To add | Do this |
 | --- | --- |
 | What an off-hand piece or a pendant does | Put `{ wait, use }` into `ABILITIES` in `features/abilities.ts`. The press, the wait and the button that fills up are done. Import only types from there in a file that it imports. The Fire Pendant keeps its own way in `fireball.ts` |
-| Something on top of a weapon's blow, such as an element or grudge | Add a function to `STRUCK` in `features/combat.ts`. It is called after each blow that landed, only here |
+| Something on top of a weapon's blow, such as an element or grudge | Add a function to `STRUCK` in `features/combat.ts`. It is called after each blow that landed, only here. `SWUNG` is called once for each swing after that, also for one that hit nobody |
+| What fire, lightning or life does | `features/elements.ts`: the numbers are at the top, `BLOWS` has what each adds to a blow, and `cast` what the pendants throw. `harm`, `stun`, `heal` and `enemiesNear` in `combat.ts` do the rest |
+| How an element looks | Only `client/pack/look.ts`. Its settings are final and shared with the effects playground, so ask before you change them. `client/pack/fx.ts` has the effects, `pack/sting.ts` how enemies react, and `view/features/elements.ts` draws what the server tells |
 | How a charm or the board changes anything | Never look at the board. Ask `buildOf(adventure, player)` in `features/build.ts`: for each slot its `element`, `stronger`, `quicker`, `bigger`, `grudge`, `twice` and `mends`, and `health`, `grudge` and `buckled` for the person. |
 | A piece for the board, or what one does | Its line in `PIECES` in `rules/patchwork.ts`, and its text in `client/ui/tips.ts`. A new kind of change also needs a field in `SlotBuild` and a line in `factsOf` in `client/ui/board-text.ts` |
 | A number that the board shows, such as a weapon's damage or a wait | `NUMBERS` in `client/ui/board-text.ts`, together with the rule and `tips.ts` |

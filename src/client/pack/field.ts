@@ -40,12 +40,15 @@ const PUFF_FRAGMENT = /* glsl */`in vec2 vAt, vHeat; in float vFar, vDown; flat 
 void main() { float f = 1. - length(vAt); if (f <= 0.) discard; float n = ns(vAt*2.1 + vHeat.y*41. - vec2(0., uTime*5.)), h = vHeat.x*smoothstep(0., .95, f + (n - .5)*mix(.75, .3, uCalm))*smoothstep(0., .3, f); 
   // What burns on the ground lies as deep as the ground does, so that whoever stands in it stays in front. Everything else is drawn half a tile closer than it is.
   float far = vFar + vLow*(.42 + min(0., vDown)*uUp.y/max(.1, sqrt(1. - uUp.y*uUp.y))); o = vec4(h, h*far, 0., 0.); }`;
+const LIGHT = `float light = 0.; for (int i = 0; i < ${LIGHTS}; i++) if (uLights[i].w > 0.) { vec2 d = vUv*uSize - uLights[i].xy; float r = dot(d, d); light += uLights[i].w*(.36*exp(-r*uLights[i].z*2.8) + .09*exp(-r*uLights[i].z*.6)); } light = (1. - exp(-light))*uGlow;`;
+/** The light around the flames, on everything, also on what stands in front of them. It only adds, and shadow takes light away. */
+const GLOW_FRAGMENT = `in vec2 vUv; out vec4 o; uniform vec2 uSize; uniform float uGlow; uniform int uKind; uniform vec3 uLight; uniform vec4 uLights[${LIGHTS}];
+void main() { ${LIGHT} o = uKind == 4 ? vec4(uLight*light*.3, light*.62) : vec4(uLight*light, 0.); }`;
 const FLAME_FRAGMENT = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uHeat; uniform vec2 uSize, uPan, uDepth; uniform float uCalm, uTime, uTear, uBands, uGrain, uCore, uSolid, uGlow; uniform int uKind; uniform vec3 uColors[4], uLight; uniform vec4 uLights[${LIGHTS}]; ${NOISE}
 vec3 smoothFlame(float x) { vec3 c = mix(uColors[0]*.32, uColors[0], smoothstep(.06, .3, x)); c = mix(c, uColors[1], smoothstep(.26, .52, x)); c = mix(c, uColors[2], smoothstep(.5, .85, x)); return mix(c, uColors[3], smoothstep(.85, 1.45, x)); }
 vec3 flatFlame(float x) { const float e = .025; vec3 c = uColors[0]; c = mix(c, uColors[1], smoothstep(.36 - e, .36 + e, x)); c = mix(c, uColors[2], smoothstep(.62 - e, .62 + e, x)); return mix(c, uColors[3], smoothstep(.98 - e, .98 + e, x)); }
 void main() {
-  float light = 0.; for (int i = 0; i < ${LIGHTS}; i++) if (uLights[i].w > 0.) { vec2 d = vUv*uSize - uLights[i].xy; float r = dot(d, d); light += uLights[i].w*(.36*exp(-r*uLights[i].z*2.8) + .09*exp(-r*uLights[i].z*.6)); }
-  light = (1. - exp(-light))*uGlow; vec3 c = vec3(0.); float a = 0., far = 0.;
+  ${LIGHT} vec3 c = vec3(0.); float a = 0., far = 0.;
   vec2 e = .2/uSize; float any = texture(uHeat, vUv).r; for (int i = 0; i < 8; i++) { float k = float(i)*.7854; any += texture(uHeat, vUv + e*vec2(cos(k), sin(k))*(i%2 == 0 ? 1. : .5)).r; }
   if (any > .004) {
     vec2 at = vUv*uSize + uPan, q = at*.8*uGrain; float x = 0.;
@@ -67,10 +70,10 @@ void main() {
     }
     a = mix(smoothstep(.05, .27, x), smoothstep(.105, .155, x), uBands); x = x < .36 ? x : .36 + (x - .36)*uCore; c = mix(smoothFlame(x), flatFlame(x), uBands);
   }
-  a *= uSolid;
-  // Flames cover what is behind them. The light around them only adds, and shadow takes light away.
-  if (uKind == 4) o = vec4(screen(c)*a + uLight*light*.3*(1. - a), a + light*.62*(1. - a)); else o = vec4(screen(c)*a + uLight*light*(1. - a*.8), a);
-  gl_FragDepth = a > .01 ? clamp((far - .5 + uDepth.x)/uDepth.y, 0., 1.) : 0.;
+  a *= uSolid; if (a < .004) discard;
+  // Flames cover what is behind them, and a little of their own light lies on them.
+  o = vec4(screen(c)*a + (uKind == 4 ? vec3(0.) : uLight*light*.2*a), a);
+  gl_FragDepth = clamp((far - .5 + uDepth.x)/uDepth.y, 0., 1.);
 }`;
 /** A color as the shaders count it. */
 export const linear = (c: string) => { const { r, g, b } = new THREE.Color(c); return new THREE.Vector3(r, g, b); };
@@ -100,12 +103,16 @@ export class Field {
     this.paint = new THREE.ShaderMaterial({ ...adds, vertexShader: PUFF_VERTEX, fragmentShader: `precision highp float; ${PUFF_FRAGMENT}`, uniforms: { uRight: { value: this.right }, uUp: { value: this.up }, uMiddle: { value: 0 }, uTime: { value: 0 }, uCalm: { value: 0 } } });
     const puffs = new THREE.Mesh(this.shape, this.paint); puffs.frustumCulled = false; this.heatScene.add(puffs);
     const u = (value: unknown) => ({ value });
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      ...adds, depthTest: true, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
+    const over = { ...adds, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }' }, screen = new THREE.PlaneGeometry(2, 2);
+    this.mesh = new THREE.Mesh(screen, new THREE.ShaderMaterial({
+      ...over, depthTest: true, fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
       uniforms: { uHeat: u(null), uSize: u(new THREE.Vector2()), uPan: u(new THREE.Vector2()), uDepth: u(new THREE.Vector2()), uTime: u(0), uTear: u(0), uCalm: u(0), uBands: u(0), uGrain: u(1), uCore: u(1), uSolid: u(1), uGlow: u(1), uKind: u(0), uLight: u(new THREE.Vector3()), uColors: u(Array.from({ length: 4 }, () => new THREE.Vector3())), uLights: u(Array.from({ length: LIGHTS }, () => new THREE.Vector4())) },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.visible = false;
-    this.mesh.onBeforeRender = (renderer, _, camera) => this.drawHeat(renderer, camera as THREE.OrthographicCamera);
+    const light = new THREE.Mesh(screen, new THREE.ShaderMaterial({ ...over, fragmentShader: `precision highp float; ${GLOW_FRAGMENT}`, uniforms: this.mesh.material.uniforms }));
+    light.frustumCulled = false; light.renderOrder = 9.9; this.mesh.add(light);
+    // The light is drawn first, so the heat is made ready there, for both.
+    light.onBeforeRender = (renderer, _, camera) => this.drawHeat(renderer, camera as THREE.OrthographicCamera);
   }
   private get motion() { return MOTION[this.element]; }
   private get look() { return LOOK[this.element]; }

@@ -31,7 +31,7 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   leather_boots: { does: ['A quick dash.', 'With a pendant, it leaves a trail that deals 6 damage.'], wait: '4 s' },
   clover_boots: { does: ['A quick dash that ends in a burst: 4 health for everyone near you.', 'With a pendant, the burst deals 6 damage.'], wait: '5 s' },
   // Pendants
-  fire_pendant: { does: ['Throws fire: 14 damage.', 'What it touches burns enemies. Every third hit deals 6 more.'], wait: '4 s' },
+  fire_pendant: { does: ['Throws fire: 14 damage.', 'What it touches burns enemies. Every third hit deals 6 more and sends fire along the ground.'], wait: '4 s' },
   lightning_pendant: { does: ['Throws lightning: 14 damage.', 'What it touches jumps to 2 more enemies. Every third hit stuns.'], wait: '4 s' },
   life_pendant: { does: ['A beam: 14 damage, and it heals a friend for 4.', 'With what it touches, every third hit heals you and a friend for 4.'], wait: '4 s' },
   // Connectors
