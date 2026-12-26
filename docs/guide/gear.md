@@ -20,7 +20,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | Something when a shield stops a whole blow | Add a function to `BLOCKED` in `features/combat.ts` |
 | What a weapon does that isn't a blow | `CASTS` in `features/combat.ts`, as for the Bloom Staff |
 | A piece for the board, or what one does | Its line in `PIECES` in `rules/patchwork.ts`, and its text in `client/ui/tips.ts`. A new kind of change also needs a field in `SlotBuild` and a line in `factsOf` in `client/ui/board-text.ts` |
-| A number that the board shows, such as a weapon's damage or a wait | `NUMBERS` in `client/ui/board-text.ts`, together with the rule and `tips.ts` |
+| A number that the board shows, such as a weapon's damage or a wait | The rule itself. `client/ui/numbers.ts` reads it, for the board and the tooltips |
 | XP | `gainXp(adventure, player, amount, why)` in `features/levels.ts`, with the amounts in `XP`. Picking up what grows back, harvests, crafting, enemies and the Wartlock give it already. A puzzle needs nothing either: when a thing's `solved` turns true, whoever is beside it gets 50 and everyone else 25. Call `madeMove(adventure, player, thing)` at each move, and the 50 goes to exactly those who made one |
 | Someone's level | `levelOf` and `pocketsOf` in the rules, `standingOf(game)` from `client/levels.ts` in the browser |
 | Shrines in a new biome | A line in `BIOMES` in `features/shrine-spots.ts` that says where the biome is. Three shrines then come by themselves, also into worlds that people already play in, and the highest level rises by three, up to 10. Where a biome has no tiles, as on the mountain, `at` lists the spots. `SHOW=shrine WORLD=gear DEV=1 npm run try` begins beside one |
@@ -91,7 +91,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | You: | For the person and not for one piece: "You: +20% grudge" |
 
 - **A patch's own text** says its one effect in these words, with number, target, and range or wait only if they matter: "Attached ability: heals you and friends within 2 tiles for 8 on use." It never lists what it does with certain pieces.
-- **What it does to one piece** is said only once it is attached, by `client/ui/board-text.ts`, with that piece's button and the real numbers: "Dash (Space) heals you and friends within 2 tiles for 8 on use." That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
+- **What it does to one piece** is said only once it is attached, by `client/ui/board-text.ts`, with that piece's button and the real numbers: "Dash (Space) heals you and friends within 2 tiles for 8 on use." For what is in the piece's own numbers already, it says how much of them comes from this patch: "The last hit does 5 more." That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
 
 **To try things** (`?dev`): "Patchwork: Tank" and so on lay a whole board for level 4 and give you its pieces. "Patchwork: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
@@ -102,7 +102,7 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 1. **The name.**
 2. **What it is:** its slot and button, or "Charm · 1 pocket".
 3. **What it is for,** in one sentence.
-4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same.
+4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same. For something that people wear, these are the real numbers with everything attached to it: the last hit of a combo shows its whole damage, burn and pendant included, and what changed is green, or red if it got worse. `client/ui/numbers.ts` works them out, also for the board, and `tests/shown-numbers.test.ts` compares them with what the game does. When a pendant or patch does something else than before, change it there.
 5. **What else it does:** at most two more short sentences.
 6. **What people make from it,** which `usesOf` adds by itself.
 
