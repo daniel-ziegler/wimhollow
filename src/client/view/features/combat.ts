@@ -1,5 +1,6 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
+import { BOW_CARRY, BOW_READY, BOW_READY_BLADE, drawing } from './bow-pose';
 import { windOf, wrap } from '../../../rules/features/imps';
 import { fullHealth, kindOf } from '../../../rules/features/kinds';
 import { HERO, WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
@@ -412,15 +413,15 @@ class CombatScene implements Scene {
         held.was = ms;
         if (swing.weapon !== 'fists') {
           person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-          const { stance, blade, spin: turned = 0 } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
+          const { stance, blade, spin: turned = 0 } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : swing.weapon === 'willow_bow' ? { ...drawing(swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
           held.stance = stance; held.blade = blade; spin = turned;
           if (!held.thrown && ms >= contact) { held.thrown = true; this.land(person.id, shown, swing, now); }
         } else held.stance = punching(swing.move, ms, held.from);
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
       } else {
-        const bob = Math.sin(now / 170) * held.ready, rest = (sword ? READY : GUARD).map((v, i) => v * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
+        const bob = Math.sin(now / 170) * held.ready, rest = (weapon === 'willow_bow' ? BOW_READY : sword ? READY : GUARD).map((v, i) => v * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
         held.stance = held.stance.map((v, i) => mix(v, rest[i]!, ease(sword ? 11 : 18))) as Stance;
-        held.blade = blend(held.blade, blend(CARRY, READY_BLADE, held.ready), ease(11));
+        held.blade = blend(held.blade, blend(weapon === 'willow_bow' ? BOW_CARRY : CARRY, weapon === 'willow_bow' ? BOW_READY_BLADE : READY_BLADE, held.ready), ease(11));
       }
       held.streak.frame(now);
       // Turns quickly into a punch, and gently back to the way you walk.
@@ -431,7 +432,7 @@ class CombatScene implements Scene {
         if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
       }
       if (swing && WAYS[swing.weapon] && !down && !element) held.slash.frame(swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, (now - swing.at) * swing.quick, held.from, held.fromBlade);
-      const calm = (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
+      const calm = weapon === 'willow_bow' ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, spin ? (held.turn ?? shown.facing) + spin : held.turn, held.lie);
       this.reel(person, now);
     }
@@ -477,7 +478,7 @@ class CombatScene implements Scene {
         if (h.by === this.game.you) this.jolt(h.dir + (across ?? 0) * 0.6, heavy ? 0.14 : 0.11, now);
         throwOff(bits, h, move, calm && !h.far);
         // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.
-        if (calm || h.far) break;
+        if (calm || h.far || h.weapon === 'willow_bow') break;
         const x = h.x - Math.sin(h.dir) * 0.4, z = h.z - Math.cos(h.dir) * 0.4, blade = h.weapon === 'thorn_sword' || h.weapon === 'harvest_sickle';
         this.star(x, 0.62, z, h.weapon === 'acorn_maul' ? 0.78 : blade ? 0.46 : 0.54, now);
         if (blade && across !== 0) this.gashes.show(h.x - Math.sin(h.dir) * 0.15, 0.62, h.z - Math.cos(h.dir) * 0.15, h.dir, across, heavy ? 1.15 : 0.95, FACING, now);
@@ -514,6 +515,23 @@ class CombatScene implements Scene {
       }
       case 'rush': case 'scoot': case 'lurk': if (h.kind !== 'fleecer') bits.throw(h.t === 'lurk' ? 'petal' : 'dust', 6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST); break;
       case 'boom': this.stir.ring(h.x, h.z, 2.4, 1, now); break;
+      case 'bow': {
+        const mine = h.by === this.game.you, back = h.dir + Math.PI;
+        if (h.does === 'pierce' || h.does === 'stitch') {
+          if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, h.does === 'stitch' ? 0.85 : 0.5, now);
+          bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
+          if (mine) { this.jolt(h.dir, h.does === 'stitch' ? 0.24 : 0.09 + Math.min(0.1, h.n * 0.03), now); this.fight.halt(h.does === 'stitch' ? 85 : h.n === 1 ? 32 : 0); }
+        } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); bits.throw('petal', 1, h.x, h.z, back, 0.7, 2, FRESH); }
+        else if (h.does === 'fan' || h.does === 'volley') {
+          const hard = h.does === 'volley';
+          bits.throw('dust', hard ? 16 : 7, h.x, h.z, hard ? 0 : back, hard ? Math.PI : 0.8, hard ? 3.4 : 2.2, DUST);
+          if (hard) this.stir.ring(h.x, h.z, 3, 1.3, now);
+          if (mine) this.jolt(back, hard ? 0.3 : 0.15, now);
+        } else if (h.does === 'quick') { if (mine) this.jolt(back, 0.05, now); }
+        else if (h.does === 'catch') { this.star(h.x, 0.75, h.z, 0.3 + Math.min(0.3, h.n * 0.03), now); if (mine) this.jolt(h.n * 2.4, 0.05, now); }
+        else if (h.does === 'nocked') bits.throw('petal', 10, h.x, h.z, 0, Math.PI, 2.6, [0xffdf86, 0xffc93d, CREAM]);
+        break;
+      }
       case 'cast': case 'taunt': case 'healed': case 'swing': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
       case 'snap': case 'crouch': case 'spring': bits.throw('dust', 5, h.x, h.z, 0, Math.PI, 1.8, DUST); break;
       case 'peel': bits.throw('petal', 22, h.x, h.z, 0, Math.PI, 3.2, FIGURES[h.kind].fluff); break;

@@ -65,6 +65,8 @@ export class FightSounds {
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         else if (h.weapon === 'bloom_staff') [523, 659, 784].forEach((f, i) => tone(t + [0.42, 0.92, 1.5][i]!, 0.3, f, f * 1.01, 0.09, 'triangle'));
+        // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
+        else if (h.weapon === 'willow_bow') { if (h.move === 2) { tone(t + 0.04, 0.42, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, 0.46, 380, 1500, 0.14, 0.38); } else hiss(t, 0.13, 500 * p, 1300 * p, 0.13, 0.09); }
         else if (h.weapon === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }
         else if (h.weapon === 'harvest_sickle' && h.move === 2) hiss(t + 0.18, 0.34, 600 * p, 3000 * p, 0.6, 0.14);
         else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.34, 0.2, 400 * p, 1900 * p, 0.65, 0.12); tone(t + 0.48, 0.24, 130, 38, 0.8); hiss(t + 0.48, 0.16, 900, 200, 0.4, 0.004); }
@@ -72,6 +74,23 @@ export class FightSounds {
         break;
       case 'cast': hiss(t, 0.26, 300 * p, 1500 * p, 0.28, 0.05); tone(t, 0.18, 240 * p, 560 * p, 0.09, 'triangle'); break;
       case 'boom': tone(t, 0.26, 130 * p, 44, 0.5); hiss(t, 0.26, 1000, 200, 0.36, 0.01); break;
+      case 'bow': {
+        const step = (n: number) => 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, n - 1)]! / 12);
+        switch (h.does) {
+          // A string that hums on, and the air behind the arrow.
+          case 'quick': tone(t, 0.16, 330 * p, 150 * p, 0.5, 'triangle'); tone(t, 0.05, 1100 * p, 500, 0.2, 'square'); hiss(t, 0.17, 3600 * p, 900, 0.45, 0.004); break;
+          case 'fan': tone(t, 0.3, 230 * p, 95, 0.75, 'triangle'); tone(t, 0.07, 900 * p, 320, 0.25, 'square'); [0, 0.018, 0.036].forEach(d => hiss(t + d, 0.26, 4200 * p, 700, 0.42, 0.004)); break;
+          case 'volley': tone(t, 0.5, 120, 34, 1.2); tone(t, 0.34, 260 * p, 90, 0.8, 'triangle'); hiss(t, 0.45, 5200, 420, 0.95, 0.004); [523, 784, 1047].forEach((f, i) => tone(t + i * 0.025, 0.4, f, f * 1.01, 0.12, 'triangle')); break;
+          case 'pierce': if (h.n < 5) { tone(t, 0.09, 420 * p * step(h.n), 170, 0.6, 'triangle'); hiss(t, 0.05, 5200, 1800, 0.6, 0.002); } break;
+          case 'stitch': tone(t, 0.26, 150, 44, 1); hiss(t, 0.1, 5600, 900, 0.8, 0.002); tone(t, 0.3, 988, 990, 0.18, 'triangle'); tone(t + 0.05, 0.3, 1319, 1320, 0.14, 'triangle'); break;
+          case 'stick': tone(t, 0.07, 250 * p, 110, 0.28, 'triangle'); hiss(t, 0.04, 1500, 500, 0.16, 0.002); break;
+          // The thread goes tight, and then everything comes at once.
+          case 'call': tone(t, 0.14, 440 * p, 1250 * p, 0.2, 'triangle'); hiss(t + 0.1, 0.38, 700, 4600, 0.6, 0.24); break;
+          case 'catch': tone(t, 0.14, 523 * step(h.n), 527 * step(h.n), 0.24, 'triangle'); hiss(t, 0.03, 4200, 2400, 0.24, 0.002); break;
+          case 'nocked': tone(t, 0.32, 1047, 1050, 0.16, 'triangle'); tone(t + 0.06, 0.4, 1568, 1572, 0.13, 'triangle'); break;
+        }
+        break;
+      }
       case 'dash': hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
       case 'thud': case 'hit':

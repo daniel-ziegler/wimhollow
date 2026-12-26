@@ -1,0 +1,16 @@
+// What this browser knows about the Willow Bow and the Spool Quiver: whose next shot looses many, and which arrows are where. view/features/bow.ts fills it in.
+import type { Element } from '../rules/features/build';
+import type { Game } from './game';
+
+export interface SeenArrow {
+  id: number; by: number; element: Element | null; hot: boolean;
+  /** Where it began, which way, how far, and when. */
+  x: number; z: number; dir: number; far: number; at: number;
+  /** When it came down, or 0, and when it fades. */
+  down: number; until: number;
+  /** When it was called, or 0, and where it was then. */
+  called: number; from: { x: number; y: number; z: number };
+}
+export interface BowState { readonly nocked: Map<number, { count: number; at: number }>; arrows: SeenArrow[] }
+const all = new WeakMap<Game, BowState>();
+export const bowOf = (game: Game): BowState => all.get(game) ?? all.set(game, { nocked: new Map(), arrows: [] }).get(game)!;

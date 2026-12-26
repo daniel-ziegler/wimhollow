@@ -13,6 +13,8 @@ export const GEAR_ITEMS = {
   // Drafts for a damage off-hand, see features/offhand-ideas.ts. They have no recipe.
   pincushion: { name: 'Pincushion', group: 'weapons', wear: 'offhand' },
   swallowtail: { name: 'Swallowtail', group: 'weapons', wear: 'offhand' },
+  willow_bow: { name: 'Willow Bow', group: 'weapons', wear: 'weapon' },
+  spool_quiver: { name: 'Spool Quiver', group: 'weapons', wear: 'offhand' },
   fiddlehead: { name: 'Fiddlehead', group: 'weapons', wear: 'offhand' },
   clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 5000 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },

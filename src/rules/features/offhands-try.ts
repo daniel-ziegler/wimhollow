@@ -20,8 +20,8 @@ export const FOES = { imps: ['imp', 'imp', 'imp', 'imp', 'imp', 'imp', 'imp'], m
 export type FoesName = keyof typeof FOES;
 /** What can be chosen. null: nothing there. */
 export const CHOICES = {
-  offhand: ['pincushion', 'swallowtail', 'fiddlehead', null],
-  weapon: ['thorn_sword', 'acorn_maul', 'harvest_sickle', 'bloom_staff'],
+  offhand: ['spool_quiver', 'pincushion', 'swallowtail', 'fiddlehead', null],
+  weapon: ['willow_bow', 'thorn_sword', 'acorn_maul', 'harvest_sickle', 'bloom_staff'],
   pendant: [null, 'fire_pendant', 'lightning_pendant', 'life_pendant'],
   patch: [null, 'bramble_thorn', 'quick_feather', 'puffcap', 'twin_cherry', 'balm_leaf'],
 } as const satisfies Record<string, readonly (ItemId | null)[]>;

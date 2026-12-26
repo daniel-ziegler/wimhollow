@@ -25,6 +25,8 @@ export const LENT = {
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
     pincushion: { damage: 5, reach: 1.8, arc: Math.PI, push: 0, stagger: 4 },
     swallowtail: { damage: 9, reach: 1.9, arc: 0.9, push: 1, stagger: 5 },
+    willow_bow: { damage: 6, reach: 4, arc: 0.3, push: 1.4, stagger: 4 },
+    spool_quiver: { damage: 5, reach: 2.6, arc: 0.7, push: 0, stagger: 4 },
     fiddlehead: { damage: 5, reach: 2.6, arc: 0.7, push: -4, stagger: 4 },
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
   } as { readonly [I in ItemId]?: Hit },

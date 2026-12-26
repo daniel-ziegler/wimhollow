@@ -112,6 +112,38 @@ export function swallowtail(): Shape {
   ]) };
 }
 
+/** A bow of two bent willow switches. Its string is on the side of -x. Whoever holds it has a string that moves instead, see features/bow.ts. */
+export function willowBow(string = true): Shape {
+  const y = 0.16, limb = (s: 1 | -1) => [
+    rod([[0.03, y, 0], [0.045, y + s * 0.16, 0], [-0.015, y + s * 0.36, 0], [-0.125, y + s * 0.53, 0], [-0.17, y + s * 0.58, 0], [-0.165, y + s * 0.66, 0]], t => 0.046 - 0.026 * t, woods[2], 22),
+    piece(ball(), golds[1], [-0.165, y + s * 0.67, 0], O, 0.03),
+    piece(leaf(0.2, 0.1, 0.35), leaves[3], [0.055, y + s * 0.25, 0.02], [0.3, 0.4, s > 0 ? -0.7 : -2.4]), piece(leaf(0.15, 0.08, 0.3), leaves[2], [-0.02, y + s * 0.4, 0.02], [0.4, 0.2, s > 0 ? -0.2 : -2.9]),
+  ];
+  return { solid: join([
+    ...limb(1), ...limb(-1), ...Array.from({ length: 5 }, (_, i) => piece(new THREE.TorusGeometry(0.05, 0.015, 6, 14), i % 2 ? teals[2] : teals[1], [0.034, y - 0.064 + i * 0.032, 0], [1.571, 0, 0])),
+    ...(string ? [rod([[-0.17, y + 0.58, 0], [-0.17, y - 0.58, 0]], 0.009, CREAM, 2, 5)] : []),
+  ]) };
+}
+/** An arrow along y, from its feathers at 0 to its tip at 0.78. color: all of it in one, for one that shines. */
+export function willowArrow(color?: number): THREE.BufferGeometry {
+  const { corals } = COLORS, c = (own: number) => color ?? own;
+  return join([
+    rod([[0, 0, 0], [0, 0.66, 0]], 0.018, c(woods[3]), 1, 6), piece(new THREE.ConeGeometry(0.048, 0.15, 4), c(EDGE), [0, 0.705, 0], O, [1, 1, 0.55]),
+    ...Array.from({ length: 3 }, (_, i) => { const a = i / 3 * TAU; return piece(new THREE.BoxGeometry(0.075, 0.17, 0.012), c(i ? CREAM : corals[2]), [Math.sin(a) * 0.045, 0.11, Math.cos(a) * 0.045], [0, a + Math.PI / 2, 0]); }),
+  ]);
+}
+/** A quiver made of a big spool, with arrows in the middle and the thread that they hang on wound around it. */
+export function spoolQuiver(): Shape {
+  const { corals } = COLORS, arrows = [[0, 0.02, 0.05, 0], [0.055, -0.03, -0.1, 1], [-0.055, -0.02, 0.12, 2], [0.01, -0.055, 0, 3]] as const;
+  return { solid: join([
+    piece(new THREE.CylinderGeometry(0.105, 0.105, 0.44, 18), woods[1], [0, 0.26, 0]),
+    ...[0.04, 0.48].flatMap(h => [piece(new THREE.CylinderGeometry(0.175, 0.175, 0.055, 22), woods[2], [0, h, 0]), piece(new THREE.TorusGeometry(0.172, 0.014, 6, 24), golds[1], [0, h, 0], [1.571, 0, 0])]),
+    ...Array.from({ length: 9 }, (_, i) => piece(new THREE.TorusGeometry(0.124 + 0.014 * Math.sin((i + 0.5) / 9 * Math.PI), 0.024, 7, 20), i % 3 === 1 ? teals[2] : teals[1], [0, 0.09 + i * 0.042, 0], [1.571 + (i % 2 ? 0.06 : -0.06), 0, 0])),
+    ...arrows.flatMap(([x, z, lean, i]) => [rod([[x, 0.45, z], [x - lean * 0.3, 0.8, z]], 0.014, woods[3], 1, 6), ...[0, 1, 2].map(k => { const a = k / 3 * TAU + i; return piece(new THREE.BoxGeometry(0.07, 0.16, 0.014), k ? CREAM : [corals[2], golds[2], ROSE, teals[3]][i]!, [x - lean * 0.28 + Math.sin(a) * 0.04, 0.74, z + Math.cos(a) * 0.04], [0, a + 1.571, lean * 0.3]); })]),
+    rod([[0.12, 0.2, 0.06], [0.2, 0.08, 0.09], [0.17, -0.04, 0.08], [0.23, -0.1, 0.07]], 0.012, teals[2], 12, 6),
+  ]) };
+}
+
 /** The curled tip of a young fern, on a wound grip. It unrolls when it is thrown. */
 export function fiddlehead(): Shape {
   const { corals } = COLORS, turns = 1.75, middle = [0.02, 0.62] as const, wide = 0.21;

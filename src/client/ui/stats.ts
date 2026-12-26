@@ -1,5 +1,6 @@
 // The numbers of an item, in worlds with gear: a small table for the tooltip, the bag's recipes and the workbench, and how it compares to what you wear.
 // What you wear shows what it really does, with everything that is attached to it (numbers.ts). Every number comes from the rules, so nothing here gets old. What a number can't say is in tips.ts.
+import { QUIVER } from '../../rules/features/bow';
 import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import { DASH } from '../../rules/config';
 import { cropFrom, cropInfo } from '../../rules/crops';
@@ -46,7 +47,7 @@ function gear(piece: SlotBuild): Stat[] {
     const combo = (name: string, value: string, much: number, before: number): Stat => ({ name, value: `${value} <small>(${mark(`${Math.round(much)} a second`, much, before)})</small>`, much: Math.round(much) });
     // What comes bit by bit doesn't add up from one combo to the next, and stolen life has its limit.
     const healed = a(sum(heals) - (n.grows ?? 0) - (n.stolen ?? 0)) + (n.grows ? Math.min(a(n.grows), 1000 / LIFE.every) : 0) + (n.stolen ? Math.min(a(n.stolen), LIFE.steal.most) : 0), once = heals.slice(0, -1).every(h => !h);
-    const reaches = staff ? `one friend, ${long(reach)} away` : ahead ? `all in a circle ${long(reach * 2)} wide` : (last.arc ?? arc) >= Math.PI ? `${long(reach)}, then all around` : `${long(reach)} in front of you`;
+    const reaches = item === 'willow_bow' ? `all in a line ${long(reach)} long` : staff ? `one friend, ${long(reach)} away` : ahead ? `all in a circle ${long(reach * 2)} wide` : (last.arc ?? arc) >= Math.PI ? `${long(reach)}, then all around` : `${long(reach)} in front of you`;
     return [
       combo(DAMAGE, list(n.deals!, was.deals), a(sum(n.deals!)), a(sum(was.deals!), was.time)), ...jumps,
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} with the last hit` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
@@ -61,6 +62,7 @@ function gear(piece: SlotBuild): Stat[] {
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
     case 'glow_lantern': return [...damage(' to each enemy'), ...healing(element === 'life' ? ` for <b class="better">2 people</b>` : ''), ...balm('around you'), { name: REACH, value: tiles(LANTERN.reach) }, glow, { name: 'Shines', value: `for ${seconds(LANTERN.lasts)}${bigger === 1 ? '' : `, ${long(LANTERN.near * 2)} wide`}` }, cooldown()];
     case 'pincushion': return [{ name: DAMAGE, value: `${list(n.deals!, was.deals)} for each pin, up to ${round(n.deals![0]! * PINS.most + PINS.full * piece.stronger)}`, much: n.deals![0]! }, ...balm('around you'), { name: REACH, value: long(PINS.reach) }, cooldown()];
+    case 'spool_quiver': return [{ name: DAMAGE, value: `${list(n.deals!, was.deals)} for each arrow, and ${percent(QUIVER.again)} of that from each further one`, much: n.deals![0]! }, ...balm('around you'), cooldown()];
     case 'swallowtail': return [{ name: DAMAGE, value: `${round(n.deals![0]!)}, or ${round(n.deals![1]!)}`, much: n.deals![0]! }, ...balm('around you'), { name: REACH, value: long(LEAP.reach) }, cooldown()];
     case 'fiddlehead': return [...damage(), ...balm('around you'), { name: REACH, value: long(VINE.reach) }, cooldown()];
     case 'leather_boots': return [...damage(), ...(n.deals ? [{ name: REACH, value: `${long(TRAIL.wide * 2)} wide` }] : []), ...balm('around you'), ...dash()];

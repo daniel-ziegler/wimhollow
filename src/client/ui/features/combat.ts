@@ -73,7 +73,7 @@ export const combat: StartScreen = app => {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       if (held.size && !fight.busy(app.game.you, now)) fight.want(now);
       go(now, aim());
-      const word = fight.weapon === 'fists' ? 'Punch' : fight.weapon === 'bloom_staff' ? 'Heal' : 'Swing';
+      const word = fight.weapon === 'fists' ? 'Punch' : fight.weapon === 'bloom_staff' ? 'Heal' : fight.weapon === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         sounds.play(h, app.game);

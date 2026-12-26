@@ -1,5 +1,6 @@
 // What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7.2, 7.2, 19.4 damage", with everything attached), and what every attached patch does to it
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
+import { QUIVER } from '../../rules/features/bow';
 import { buildFrom, ELEMENTS, type Build, type Element, type SlotBuild } from '../../rules/features/build';
 import { BORROW } from '../../rules/features/buckle';
 import { isWeapon } from '../../rules/features/combat';
@@ -12,7 +13,7 @@ import { aroundFriend, LAST, lentBy, numbersOf, plain } from './numbers';
 import { percent as part, seconds } from './stats';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
-const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', acorn_shield: 'Shield', glow_lantern: 'Light', pincushion: 'Pull', swallowtail: 'Leap', fiddlehead: 'Vine', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Beam' };
+const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', acorn_shield: 'Shield', glow_lantern: 'Light', pincushion: 'Pull', swallowtail: 'Leap', fiddlehead: 'Vine', willow_bow: 'Shoot', spool_quiver: 'Call back', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Beam' };
 /** "Dash (Space)". On a phone there are no keys. */
 export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
@@ -47,6 +48,7 @@ function elementOn(piece: SlotBuild, element: Element): string {
   if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
   if (item === 'glow_lantern') return element === 'life' ? 'heals one more friend, or you for half more if you are alone' : `does ${n.deals![0]} damage to each enemy who touches the light`;
   if (item === 'pincushion') return element === 'fire' ? 'leaves pins that burn for as long as they stick' : element === 'lightning' ? 'sends lightning between all enemies with pins, and each feels the pins of the others' : `heals you or a friend for ${PINS.heals} for each pin`;
+  if (item === 'spool_quiver') return element === 'fire' ? 'makes arrows burn where they lie, and hurts whoever stands near them' : element === 'lightning' ? 'runs lightning between arrows that lie close together, which hurts whoever crosses it' : `heals you or a friend for ${QUIVER.heals} for each hit on the way back, up to ${QUIVER.healsMost}`;
   if (item === 'swallowtail') return element === 'fire' ? 'leaves fire along its way' : element === 'lightning' ? `goes on to ${LEAP.more} more enemies for ${part(LEAP.part)} of the damage` : `heals you for ${part(LEAP.steals)} of its damage`;
   if (item === 'fiddlehead') return element === 'fire' ? `ends in a blast that does ${VINE.blast} damage where they land` : element === 'lightning' ? `ties them together for ${seconds(VINE.tied)}, and each feels ${part(VINE.shares)} of the hits on the others` : `also pulls a friend to you and heals them for ${VINE.friend}, or you for ${VINE.each} for each enemy`;
   if (item === 'leather_boots') return `leaves a trail that does ${n.deals![0]} damage`;

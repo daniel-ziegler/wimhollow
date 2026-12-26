@@ -1,6 +1,7 @@
 // What a piece really does with everything that is attached to it: each hit of a combo as an enemy feels it, each heal, each cooldown.
 // The tooltips (stats.ts) and the board (board-text.ts) both read it, so they always say the same. Every number comes from the rules, and tests/shown-numbers.test.ts compares them with what the game does.
 import { CLOVER, TRAIL } from '../../rules/features/boots';
+import { QUIVER } from '../../rules/features/bow';
 import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, WEAPONS } from '../../rules/features/combat';
@@ -72,6 +73,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
     }
     case 'glow_lantern': return { ...all, wait: LANTERN.wait / quicker, heals: again(LANTERN.heals * stronger, twice), ...(element && element !== 'life' && { deals: [tenth(LANTERN.damage * stronger)] }) };
     case 'pincushion': return { ...all, wait: PINS.wait / quicker, deals: [tenth(PINS.damage * power)] };
+    case 'spool_quiver': return { ...all, wait: QUIVER.wait / quicker, deals: [tenth(QUIVER.damage * power)] };
     case 'swallowtail': return { ...all, wait: LEAP.wait / quicker, deals: [tenth(LEAP.damage * power), tenth(LEAP.open * power)] };
     case 'fiddlehead': return { ...all, wait: VINE.wait / quicker, deals: [tenth(VINE.damage * power)] };
     case 'leather_boots': return { ...all, ...dash, ...(element && { deals: [tenth(TRAIL.damage * stronger)] }) };

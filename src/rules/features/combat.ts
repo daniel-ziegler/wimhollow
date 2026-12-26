@@ -57,6 +57,12 @@ export const WEAPONS = {
     { time: 240, contact: 130, damage: 4, stagger: 4, push: 1.7, pull: 0.15 },
     { time: 690, contact: 380, damage: 8, stagger: 14, push: 3, pull: 0.25, reach: 1.8, arc: Math.PI, charges: true },
   ] },
+  /** A draft, see bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
+  willow_bow: { reach: 6.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+    { time: 390, contact: 160, damage: 7, stagger: 4, push: 2.2, pull: 0, charges: true },
+    { time: 390, contact: 160, damage: 7, stagger: 4, push: 2.2, pull: 0, charges: true },
+    { time: 820, contact: 470, damage: 7, stagger: 6, push: 4, pull: 0, charges: true },
+  ] },
   acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 2.6, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
@@ -117,8 +123,8 @@ export interface Foe { /** For a boss that holds grudges. */ readonly mind?: Min
 export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
-/** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. */
-export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number) => void } = {};
+/** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. move: which one of its combo. */
+export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number, dir: number, move: number) => void } = {};
 /** Called once for each swing after that, also for one that hit nobody. */
 export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
@@ -290,7 +296,7 @@ class Fight {
     hero.healAt = Math.max(hero.healAt, now + HERO.rest);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }) });
     const cast = CASTS[name];
-    if (cast) cast(adventure, player, at, quick);
+    if (cast) cast(adventure, player, at, quick, dir, hero.move);
     else if (move.charges) hero.blow = { at: now + move.contact / quick, dir, seen: seen + move.contact / quick, weapon, move };
     else {
       const from = { x: player.x, z: player.z, facing: 0 };

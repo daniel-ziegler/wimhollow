@@ -12,6 +12,7 @@ const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main
 const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 /** What to do, and when. */
 const HOW: Record<string, string> = {
+  spool_quiver: 'Hold left click to shoot: two quick shots, then a fan of three. Your arrows stay in the ground. Stand so that enemies are between you and them, then PRESS to call them all back. Your next shot looses every arrow you caught.',
   pincushion: 'Hit an enemy to stick pins in it, then PRESS to pull them all out. Wait for all 8 and it’s stunned, but don’t wait too long: they fall out.',
   swallowtail: 'PRESS to leap past an enemy and cut it from behind. A gold fork over its head means the cut hurts almost three times as much. Beat it and you can leap again.',
   fiddlehead: 'Line enemies up, then PRESS to pull them all to you. Your next hit is stronger for each one you caught.',
@@ -20,7 +21,7 @@ const HOW: Record<string, string> = {
 
 function page(app: App) {
   const fight = fightOf(app.game), touch = matchMedia('(pointer: coarse)').matches, small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
-  const choice: Choice = { offhand: 'pincushion', weapon: 'thorn_sword', pendant: null, patch: null };
+  const choice: Choice = { offhand: 'spool_quiver', weapon: 'willow_bow', pendant: null, patch: null };
   let foes: FoesName = 'imps', from = 0, over = true, friend = false;
   document.body.classList.add('trying-offhands');
   const box = document.createElement('div'); box.className = 'offhand-try'; box.hidden = small;
@@ -29,7 +30,7 @@ function page(app: App) {
   how.className = 'how'; does.className = 'does';
   const start = () => {
     for (const mark of marks) mark();
-    how.textContent = HOW[choice.offhand ?? 'none']!.replace('PRESS', touch ? 'tap the round off-hand button' : 'right click');
+    how.textContent = (choice.offhand === 'spool_quiver' && choice.weapon !== 'willow_bow' ? 'PRESS to throw three arrows, then again to call them back through your enemies. It’s made for the Willow Bow.' : HOW[choice.offhand ?? 'none']!.replace('Hold left click', touch ? 'Hold Shoot' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click');
     // What the pendant and the patch do to it, in the words of the board.
     const said = attachedOn(boardFor(choice)).filter(a => a.item === choice.offhand).map(a => `${ITEMS[a.patch].name}: ${a.after}.`);
     does.textContent = said.join(' '); does.hidden = !said.length;

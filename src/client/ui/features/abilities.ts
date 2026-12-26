@@ -5,6 +5,8 @@ import type { AbilityNews, PressSlot } from '../../../rules/features/abilities';
 import { ITEMS, type ItemId } from '../../../rules/items';
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
+import { QUIVER } from '../../../rules/features/bow';
+import { bowOf } from '../../bow';
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
@@ -80,7 +82,9 @@ export const abilities: StartScreen = app => {
       const { offhand, pendant } = game.worn, shield = offhand === 'acorn_shield', up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);
       slots.offhand.button.classList.toggle('up', up);
       signs.show('weapon', swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
-      signs.show('offhand', { ...waitOf(offhand, now), on: up, taunts: shield && now >= fight.tauntAt });
+      // One dot for two arrows, or they wouldn't fit.
+      const lying = offhand === 'spool_quiver' ? bowOf(game).arrows.filter(a => a.by === game.you && a.down && !a.called).length : 0;
+      signs.show('offhand', { ...waitOf(offhand, now), on: up, ...(offhand === 'spool_quiver' && { charges: [Math.ceil(lying / 2), QUIVER.most / 2] as const }), taunts: shield && now >= fight.tauntAt });
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
       signs.show('pendant', pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : waitOf(pendant, now));
     },
