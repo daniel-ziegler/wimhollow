@@ -6,7 +6,7 @@ import { fromMountain, hasRoom, onMountain } from '../mountain';
 import type { ThingKind } from '../things';
 import { arrivalOn } from '../waterfall';
 import type { Region } from '../wide-map';
-import { hedgeOf, toGrove } from './grove';
+import { toGrove } from './grove';
 import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import type { Habit } from './kinds/kind';
@@ -57,7 +57,7 @@ const TRIES = 9000, THICK = 235, MEADOW = 0.35;
 const WIDE = {
   apart: 31, inHollow: 35, /** From the edge of an area to the next home outside it. */ off: 12,
   /** Darts for each area, and for the rest of the land. */ tries: 700, rest: 22_000,
-  /** The first imps, in the last clearing of the first trail. */ first: [0, 1] as readonly number[],
+  /** The first imps, close to where the first trail ends. */ first: [0, 1] as readonly number[],
 } as const;
 
 export interface Den extends Spot {
@@ -77,7 +77,7 @@ export interface Den extends Spot {
 
 export class Dens {
   readonly all: Den[] = [];
-  /** The one on the first trail, if there is one. */
+  /** The first one that people come by, on land with a first trail. */
   private first: Den | null = null;
   private readonly trees = new Map<string, Spot[]>();
 
@@ -164,10 +164,10 @@ export class Dens {
     for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); }
     if (map.mountain && adventure.gear) this.planUp();
   }
-  /** The homes in each area, all of one kind and close together, and the first imps on the first trail. */
+  /** The homes in each area, all of one kind and close together, and the first imps, close to where the first trail ends. */
   private planAreas(regions: readonly Region[]) {
-    const { adventure } = this, { land } = adventure, first = hedgeOf(land.map).clearings.find(c => c.stage === 3), rest = { left: 0, due: 0, used: false };
-    if (first) this.all.push(this.first = { x: first.x, z: first.z, kind: 'imp', inHollow: false, group: WIDE.first, ...rest });
+    const { adventure } = this, { land } = adventure, first = land.map.places?.firstImps, rest = { left: 0, due: 0, used: false };
+    if (first) this.all.push(this.first = { x: first[0], z: first[1], kind: 'imp', inHollow: false, group: WIDE.first, ...rest });
     for (const region of regions) {
       const inHollow = (land.map.wild?.hollow?.(region.x, region.z) ?? 0) >= 1, room = kindOf(region).room ?? 0, here: Spot[] = [];
       for (let i = 0; i < WIDE.tries; i++) {

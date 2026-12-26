@@ -11,7 +11,8 @@ import { LAMPLIGHT, SKY } from '../sky';
 import type { FeatureView, Scene } from './scene';
 import { between as smooth } from '../../../rules/numbers';
 
-const PALE = 0xd8f0ff, BLUE = 0x86c4fb, GLOW = 0xa6d6ff, LANTERN = 0x5fb0ff;
+export const PALE = 0xd8f0ff, BLUE = 0x86c4fb, GLOW = 0xa6d6ff;
+const LANTERN = 0x5fb0ff;
 /** How high it floats, how far it goes up and down, and how large it is drawn, in tiles. */
 export const WIM = { high: 0.95, bob: 0.06, size: 1.7 } as const;
 /** Seconds until everything about it is back where it was. */

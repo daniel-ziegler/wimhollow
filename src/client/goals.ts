@@ -7,6 +7,7 @@ import { CAIRNS } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
+import { GARDENS } from '../rules/features/puzzle-board';
 import { gatesOf } from '../rules/features/grove';
 import { GUIDE_STEPS, type GuideStep } from '../rules/features/guide-steps';
 import { canSew, hasSewn } from './sewing';
@@ -29,14 +30,17 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
   const needs = listItems(RECIPES.thorn_sword.needs), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of);
   const all: { readonly [S in GuideStep]?: () => Goal } = {
     lantern: () => ({ text: 'Light the lantern beside the old ruin', done: at > 0, places: () => thing('wim_lantern', 1.2) }),
-    puzzle: () => ({ text: 'Follow the dirt path and solve the fence puzzle', done: at > 1, places: () => { const { garden } = FENCINGS[0]!; return [...gate('bench'), { x: garden.x, z: garden.z, wide: garden.wide, deep: garden.deep, tall: 1.2, count: 9 }]; } }),
+    puzzle: () => {
+      const row = GARDENS.map(g => things.find(t => t.kind === 'garden' && t.state.board === g.id)), solved = row.filter(t => t?.state.solved === true).length, next = GARDENS.find((_, i) => row[i]?.state.solved !== true);
+      return { text: 'Solve the three fence puzzles', done: at > 1, count: `${solved}/${GARDENS.length}`, places: () => (next ? [...(solved ? [] : gate('bench')), { x: next.x, z: next.z, wide: next.wide, deep: next.deep, tall: 1.2, count: Math.round(next.wide * 2.5) }] : []) };
+    },
     bench: () => benchGoal(game, at > 2),
-    seed: () => ({ text: bag.gem_seed || at > 3 ? 'Plant a gem seed in the grass' : 'Find a gem seed in the next glade', done: at > 3, places: () => (bag.gem_seed ? [] : clearing(2)) }),
-    tuft: () => ({ text: 'Beat an imp for its thistle tuft', done: at > 4, places: () => clearing(3) }),
+    seed: () => ({ text: bag.gem_seed || at > 3 ? 'Plant a gem seed in the grass' : 'Find a gem seed near the third puzzle', done: at > 3, places: () => (bag.gem_seed ? [] : clearing(3)) }),
+    tuft: () => ({ text: 'Beat an imp for its thistle tuft', done: at > 4, places: () => { const imps = map.places?.firstImps; return imps ? [{ x: imps[0], z: imps[1], wide: 6, deep: 4, tall: 0.8, count: 12 }] : []; } }),
     sword: () => ({
       text: at > 5 ? 'Craft a Thorn Sword' : missing.length ? `For a sword, find ${listed(missing.map(([item, of]) => named(item, of - (bag[item] ?? 0))))}` : 'Craft a Thorn Sword at your workbench', done: at > 5,
-      // In the glade, unless only branches are missing.
-      places: () => (!missing.length ? thing('workbench', 1.8) : missing.some(([item]) => item === 'glow_gem' || item === 'glowcap') ? clearing(2) : []),
+      // Around the last puzzle, unless only branches are missing.
+      places: () => (!missing.length ? thing('workbench', 1.8) : missing.some(([item]) => item === 'glow_gem' || item === 'glowcap') ? clearing(3) : []),
     }),
   };
   return [GUIDE_STEPS[at - 1], now].flatMap(step => { const goal = step && all[step]?.(); return goal ? [{ ...goal, step }] : []; });

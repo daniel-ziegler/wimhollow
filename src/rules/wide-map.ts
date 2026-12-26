@@ -64,13 +64,13 @@ export interface Hedge {
   /** Pieces of the hedge itself that open: around a spot, on the way `to` another. */
   readonly doors: readonly { readonly gate: string; readonly at: Point; readonly to: Point; readonly reach: number }[];
 }
-/** The first trail. People come out of it once they have seen what the game is about: gather, craft, solve, plant, fight. */
+/** The first trail. It holds the start and the first three puzzles, one behind the other. */
 export const FIRST_TRAIL: Hedge = {
   planted: 101,
   clearings: [
     // The waterfall with its pond and spring, and the ruin.
     { x: 50, z: 75.4, reach: 13.6, stage: 0 }, { x: 41, z: 62.4, reach: 13.4, stage: 0 }, { x: 56.4, z: 61.4, reach: 8.6, stage: 0 },
-    // The first garden, a small glade with gem plants, and the clearing with the first imps.
+    // The three gardens. What the first sword takes lies around the last one.
     { x: 72.4, z: 49.4, reach: 5.8, stage: 1 }, { x: 82.9, z: 39.4, reach: 4.8, stage: 2 }, { x: 98, z: 28, reach: 9, stage: 3 },
   ],
   trails: [
@@ -92,11 +92,12 @@ export const FIRST_TRAIL: Hedge = {
 
 /** Where the puzzles lie, by the id of a garden's board in puzzle-board.ts and more-gardens.json, or by the name of a place with cairns. Those that aren't here lie where they do elsewhere. */
 export const WIDE_GARDENS: { readonly [board: string]: Point } = {
-  // The one with the Golden Thimble comes first, right beside the stone path.
-  pen: [120.6, 52.6], grove: [213, 92],
   'more-2': [96, 108], 'mole-small': [160, 48], 'hogs-small': [64, 128], 'more-1': [30, 186], 'hogs-1': [140, 196], 'mole-2': [296, 72], 'hogs-2': [112, 300],
   'mole-3': [267.8, 179.6], 'hogs-3': [313.5, 172.5], 'both-1': [201.5, 297.5], 'both-2': [316.1, 228.1],
 };
+/** The first imps live in a clearing right beside the stone path. Two of the three first puzzles were in these clearings once, and the trees still leave them open. */
+export const FIRST_IMPS = { x: 120.6, z: 52.6 };
+export const CLEARED: readonly (readonly [x: number, z: number, radius: number])[] = [[FIRST_IMPS.x, FIRST_IMPS.z, 5], [213, 92, 8]];
 export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns2: [290.5, 206.5], cairns3: [232.5, 287.5], cairns5: [176, 196] };
 
 /** An area with a character of its own, where one kind of enemy is at home. */
@@ -121,5 +122,5 @@ export const REGIONS: readonly Region[] = [
   { id: 'bells', name: 'The Bell Marsh', line: 'Hold your breath.', x: 318, z: 268, radius: 18, kind: 'bellstilt', apart: 12, group: [1], open: 0 },
 ];
 /** What only the wide land has. */
-export interface Places { readonly hedge: Hedge; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[] }
-export const WIDE_PLACES: Places = { hedge: FIRST_TRAIL, gardens: WIDE_GARDENS, cairns: WIDE_CAIRNS, regions: REGIONS };
+export interface Places { readonly hedge: Hedge; readonly firstImps: Point; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[] }
+export const WIDE_PLACES: Places = { hedge: FIRST_TRAIL, firstImps: [FIRST_IMPS.x, FIRST_IMPS.z], gardens: WIDE_GARDENS, cairns: WIDE_CAIRNS, regions: REGIONS };
