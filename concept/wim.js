@@ -212,3 +212,44 @@ export const SHEDS = [
   { id: 'Flitting shreds', melt: 210, soft: .003, line: .4, strands(from, now) { const out = []; lately(66, 2.3, now, (tail, i, age, k, born) => { const o1 = own(i, 1), o2 = own(i, 2), o3 = own(i, 3), way = s => { const f = s / 2.3; return [(o1 - .5) * .3 * f + sin(s * (2.6 + 2 * o2) + i * 2.1) * .04 * smooth(0, .5, f), .34 * f * (.65 + .6 * o3) + sin(s * 3.1 + i) * .012]; }, big = (.0055 + .0095 * o2 ** 2) * smooth(0, .12, k) * (1 - k) ** .5 * (.75 + .25 * sin(age * 6 + i));
       out.push(Array.from({ length: 4 }, (_, j) => { const q = j / 3, [x, y] = way(max(0, age - q * (.16 + .2 * o3))); return [from(tail, born), x, y, big * (1 - q) ** .7, .85 * (1 - smooth(.5, 1, k))]; })); }); return out; } },
 ];
+
+// ---- Fourth round: the back half is a living flame. Body and flame are one liquid shape, that bends, forks, lets pieces go and throws small sparks ----
+/** high: how tall in tiles. stir: how far its edge moves. sway: how far it bends. thin: how narrow its tongues are. rise: how fast shapes climb, in rows of noise for one round. sparks: how many in one round. */
+export const FLAMES = [
+  { id: 'Soft billow', high: .5, stir: .056, sway: .055, thin: 8, rise: 7, sparks: 15 },
+  { id: 'Licking flame', high: .52, stir: .07, sway: .075, thin: 12, rise: 9, sparks: 24 },
+  { id: 'Crackling flame', high: .54, stir: .088, sway: .08, thin: 15, rise: 13, sparks: 48 },
+];
+const faint = rim.clone(); faint.uniforms = rim.uniforms; faint.vertexShader = rim.vertexShader.replace('uLine*1.9', 'uLine*1.6'); faint.fragmentShader = rim.fragmentShader.replace('mix(vec3(1.), vC, .75)*.86', 'mix(vec3(1.), vC, .4)*.95').replace('vC*vC*.95', 'vC*.97');
+/** bend: how far the top hangs behind to the side, lean: how far the body tilts. */
+export function makeEmber(color, kind, t, bend = 0, lean = 0) {
+  const c = COLORS[color], { a, b } = c, F = FLAMES[kind], beat = sin(t * SWAY * 6), g = new THREE.Group(), body = new THREE.Group(); body.rotation.set(-.1, 0, 0); body.scale.setScalar(.25); g.add(body);
+  const geo = join(sides.map(s => wing(s, [[.16, .3, .14], [.55, .46, .06], [.95, .44, .07], [1.28, .32, .15], [1.62, .16, .28]], [[.16, .12, .36], [.55, .04, .46], [.95, .02, .5], [1.28, .06, .44], [1.62, .16, .28]], (p, u, w) => { p.y += -.07 * sin(w * PI) * u + (beat * .8 + .1) * .4 * u ** 1.4; }, u => melt(a, b, u, .35, 1), .03, 70, 26)));
+  geo.setAttribute('aFade', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count).fill(1), 1));
+  for (const [paint, order] of [[veil, 6], [faint, 7], [calm, 8]]) { const o = new THREE.Mesh(geo, paint); o.renderOrder = order; o.frustumCulled = false; body.add(o); }
+  for (const [x, y, z, r, k] of [[0, .1, .3, 2.6, .28], [0, .3, -.5, 2.8, .32], [0, .8, -1.3, 2.3, .22], [.85, .2, .4, 1.9, .2], [-.85, .2, .4, 1.9, .2]]) { const o = new THREE.Mesh(card, light(c.glow, { strong: k, soft: 1.7 })); o.position.set(x, y, z); o.scale.setScalar(r); o.renderOrder = 4; o.frustumCulled = false; body.add(o); }
+  const m = new THREE.Mesh(card, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uR: RIGHT, uU: UP, uV: VIEW, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uT: { value: t / SLOW }, uF: { value: new THREE.Vector4(F.high, F.stir, F.sway, F.thin) }, uRise: { value: F.rise }, uBend: { value: bend }, uLean: { value: lean }, uA: { value: rgb(a) }, uB: { value: rgb(b) } },
+    vertexShader: /* glsl */`uniform vec3 uR, uU, uV; out vec2 vAt; void main() { vAt = position.xy*2.; gl_Position = projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz + uR*vAt.x + uU*vAt.y + uV*.3, 1.); }`,
+    fragmentShader: /* glsl */`in vec2 vAt; uniform vec4 uF; uniform float uT, uRise, uBend, uLean, uDark, uLine; uniform vec3 uA, uB; out vec4 o;
+      float dot2(vec2 i, vec2 f, float rows, float s) { i.y = mod(i.y, rows); float a = fract(sin(dot(i + s, vec2(127.1, 311.7)))*43758.5453)*6.2832; return dot(vec2(cos(a), sin(a)), f); }
+      // noise that climbs, and is back where it was after a round
+      float climb(vec2 p, float rows, float s) { p.y -= uT*rows; vec2 i = floor(p), f = p - i, k = f*f*f*(f*(f*6. - 15.) + 10.); return 1.5*mix(mix(dot2(i, f, rows, s), dot2(i + vec2(1, 0), f - vec2(1, 0), rows, s), k.x), mix(dot2(i + vec2(0, 1), f - vec2(0, 1), rows, s), dot2(i + vec2(1), f - vec2(1), rows, s), k.x), k.y); }
+      const float R = .116;
+      void main() { float s = sin(uLean), q = cos(uLean); vec2 p = mat2(q, s, -s, q)*vAt; float h = p.y/uF.x, up = max(h, 0.), free = smoothstep(.1, .8, h);
+        p.x -= uBend*up*up; p.x += uF.z*free*(climb(vec2(1.7, p.y*4.5), uRise, 3.) + .25*sin(6.2832*(uT*3. - up*.55)));
+        float wide = h < 0. ? R : h < 1. ? R*pow(1. - h, 1.05)*(1. + .1*sin(3.1416*min(1., h*1.6))) : -(h - 1.)*.17;
+        float d = p.y < 0. ? length(p) - R : (abs(p.x) - wide)*mix(1., .86, smoothstep(0., .05, p.y));
+        // two smaller tongues beside the big one, that grow and shrink in turn
+        for (float e = -1.; e < 2.; e += 2.) { float tall = .62 + .13*sin(6.2832*(uT*4. + e*.21)) + .06*sin(6.2832*(uT*7. - e*.3)), k = p.y/(uF.x*tall), mid = e*(.046 + .15*k - .045*k*k + .016*sin(6.2832*(uT*3. - k*.7 + e*.2))), w = k < 1. ? .054*pow(max(1. - k, 0.), .8) : -(k - 1.)*.12, side = (abs(p.x - mid) - w)*.86; if (p.y < 0.) side = 1.; float m = clamp(.5 + .5*(side - d)/.016, 0., 1.); d = mix(side, d, m) - .016*m*(1. - m); }
+        float n = climb(vec2(p.x*uF.w + 4.3, p.y*uF.w*.42), uRise, 11.) + .42*climb(vec2(p.x*uF.w*2. + 8.1, p.y*uF.w*.85), uRise*2., 29.);
+        d -= uF.y*n*free*(1. + .5*up); d += .004*climb(vec2(p.x*9., p.y*9.), uRise, 41.)*(1. - free);
+        float px = max(fwidth(d), 1e-4), soft = .002 + .007*smoothstep(.5, 1.3, h), in1 = smoothstep(px + soft, -px - soft, d), clear = 1. - smoothstep(.95, 1.62, h); if (in1*clear < .004) discard;
+        vec3 deep = mix(uA, vec3(1.), .24 + .06*uDark), c = mix(uB, deep, mix(.62, 1., smoothstep(-.02, .085, -d))*(1. - .55*smoothstep(.2, 1.05, h)));
+        float line = smoothstep(-uLine*1.5 - px, -uLine*.6 + px, d); c = mix(c, uB*mix(vec3(1.), uB, .5)*.95, line*.62*(1. - .75*smoothstep(.1, .9, h))*(1. - .3*uDark));
+        float a = in1*clear*mix(.96, .74, smoothstep(.4, 1.1, h)); o = vec4(c*a, a); }`, ...KEEP }));
+  m.position.set(0, .1, .3).multiplyScalar(.25); m.renderOrder = 9; m.frustumCulled = false; g.add(m);
+  return { group: g, lamp: c.lamp, ground(to, x, z) { const o = new THREE.Mesh(card, pool(c.glow)); o.rotation.x = -PI / 2; o.position.set(x, .03, z); o.scale.setScalar(1.2); o.renderOrder = 3; to.add(o); } };
+}
+/** Small sparks that jump out of the flame, drift on their own ways and go out. from(t): where the body was at t. */
+export const sparks = kind => { const F = FLAMES[kind]; return { melt: 260, soft: .002, line: 0, strands(from, now) { const out = [], each = SLOW / F.sparks, life = 1.9; for (let n = Math.floor(now / each); n * each > now - life; n--) { const i = ((n % F.sparks) + F.sparks) % F.sparks, age = now - n * each, k = age / life, o1 = own(i, 1), o2 = own(i, 2), o3 = own(i, 3), way = s => { const f = s / life; return [(o1 - .5) * (.12 + .42 * f ** .8) + sin(s * (3 + 2 * o2) + i * 2.1) * .03 * f, F.high * (.45 + .5 * o3) + .42 * f ** .85 * (.7 + .6 * o2)]; }, big = (.0045 + .0065 * o2 ** 2) * smooth(0, .1, k) * (1 - k) ** .4 * (.8 + .2 * sin(age * 9 + i));
+  out.push(Array.from({ length: 3 }, (_, j) => { const q = j / 2, [x, y] = way(max(0, age - q * .09)); return [from(n * each), x, y, big * (1 - q) ** .8, 1 - smooth(.55, 1, k)]; })); } return out; } }; };
