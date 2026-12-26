@@ -5,7 +5,7 @@ import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
 /** The width of an ink line, in points of the screen. It stays the same however far you zoom. */
-const LINE = 0.875;
+export const INK_LINE = 0.875;
 /** The color of the ink line around something: its own color, darkened toward ink. */
 export const LINE_GLSL = /* glsl */`vec3 lineOf(vec3 ink, vec3 color) { return mix(ink, color*.29, .67); }`;
 
@@ -25,7 +25,7 @@ export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4 } | 
   shadow.visible = map !== null;
 }
 /** Call for each picture: how many tiles one point of the screen covers. */
-export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * LINE; };
+export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * INK_LINE; };
 
 /** Marks left on each point of the picture. A person's mark keeps their see-through version off themselves. */
 export const PERSON = 1, SOLID = 4;
