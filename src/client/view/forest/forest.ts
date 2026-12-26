@@ -495,6 +495,7 @@ export class ForestView implements LandView {
   strike(item: Scenery, way: number, hard: number) {
     if (item.kind === 'pine') { this.mountain?.strike(item, way, hard); return; }
     if (item.kind === 'mushroom' || item.kind === 'odd') { this.hollow?.strike(item, way, hard); return; }
+    if (item.kind === 'grand') { this.areas?.strike(item, way, hard); return; }
     const own = isTree(item) ? SHAKES.tree : item.kind === 'bush' ? SHAKES.bush : null;
     if (!own) return;
     let shaken = this.struck.get(item.id);

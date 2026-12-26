@@ -31,6 +31,8 @@ export const STYLE = {
   /** The Mushroom Hollow, where it differs from the woods around it. In the same order as above. */
   hollow: {
     grass: [0x816ab1, 0x9d84c4, 0x6f5aa1, 0x604e91], cleared: 0xa388b7, bank: 0x9678b2,
+    /** Its dirt paths are a dusky plum, which suits the violet grass. */
+    earth: [0x8a6480, 0xa67f95, 0x553a5e, 0x7d649f, 0x966474, 0x9a90aa],
     water: { shallow: 0x2f9a92, middle: 0x15757c, deep: 0x0b4c5c, glint: 0x7fd6cc, shoreLine: 0xbdf5e4 },
     /** Two shades that its trees mix, each from the sunniest leaves to the darkest. */
     pink: [0xd291c6, 0xb566ae, 0x924996, 0x70307c, 0x521f62, 0x371547], violet: [0xb193da, 0x8f69bf, 0x7049a4, 0x533583, 0x3b2566, 0x271749],
