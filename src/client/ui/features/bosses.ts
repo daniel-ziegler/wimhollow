@@ -1,26 +1,46 @@
-// The health of the Seamantis, her name as she comes out of her silk, and what the browser needs to know to walk near her.
+// The health of the bosses after the Wartlock, their names as they wake up, and what the browser needs to know to walk near them.
 import './toad.css';
 import './bosses.css';
-import { BOSS, type BossNews } from '../../../rules/features/bosses';
+import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../../rules/features/bosses';
+import { RAM } from '../../../rules/features/bosses/bellwether';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
 import { side, type StartScreen } from './screen';
 
-/** A page made for trying her. */
-const TRYING = __TRY__.includes('show=seamantis');
+/** A page made for trying one of them. */
+const TRYING = BOSS_KINDS.some(kind => __TRY__.includes(`show=${kind}`));
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 14;
-const NAME = 'The Seamantis';
-/** What helps most in her fight. Said once, when the first one begins. */
-const HINT = 'When you are tied, lay the thread across her stitches. Gold means it will jam her.';
+const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
+/** What helps most in each fight. Said once, when the first one begins. */
+const HINTS: Record<BossKind, string> = {
+  seamantis: 'When you are tied, lay the thread across her stitches. Gold means it will jam her.',
+  bellwether: 'Boulders stop its charge and its lightning. A strong blow knocks a lamb into it.',
+};
+
+interface Tie { a: number; b: number; button: [number, number] | null }
 
 export const bosses: StartScreen = app => {
   const hud = document.getElementById('hud')!, bar = document.createElement('div'), title = document.createElement('div');
   bar.id = 'boss-bar'; bar.hidden = true; bar.innerHTML = '<strong></strong><div class="health"><b></b><i></i></div><div class="stagger"><i></i></div>';
-  title.className = 'boss-title'; title.hidden = true; title.setAttribute('role', 'status'); title.innerHTML = '<span>Boss fight</span><strong>' + NAME + '</strong>';
+  title.className = 'boss-title'; title.hidden = true; title.setAttribute('role', 'status'); title.innerHTML = '<span>Boss fight</span><strong></strong>';
   hud.append(bar, title);
+  // The light goes dim while the Bellwether's storm is out.
+  const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement], name = bar.querySelector('strong')!, lost = bar.querySelector('b')!;
-  let rising = false, hinted = false, named = 0, before = 0, calming = false, since = 0;
+  const hinted = new Set<BossKind>();
+  /** Whose health the bar shows. */
+  let shown: BossKind | null = null, rising = false, named = 0, before = 0, calming = false, since = 0;
+  const hide = (kind: BossKind) => { if (shown !== kind) return; shown = null; bar.hidden = true; storm.classList.remove('on'); calm(); };
   const calm = () => { if (rising) app.look(null); rising = false; title.hidden = true; clearTimeout(named); };
+
+  // Who is tied can only go so far from the other end, here as on the server.
+  const tied = (tie: Tie | null | undefined) => {
+    const { land: { tethers }, position: me, you, people } = app.game;
+    tethers.clear();
+    if (!tie || (tie.a !== you && tie.b !== you)) return;
+    const other = tie.b ? people.get(tie.a === you ? tie.b : tie.a)?.samples.at(-1) : { x: tie.button![0], z: tie.button![1] };
+    if (other) tethers.set(me, { x: other.x, z: other.z, long: MANTIS.tie.long });
+  };
 
   if (TRYING) {
     let players = 1;
@@ -30,38 +50,38 @@ export const bosses: StartScreen = app => {
     side().append(crowd);
   }
   return {
-    welcome() { calm(); app.game.land.tethers.clear(); bar.hidden = true; },
+    welcome() { calm(); app.game.land.tethers.clear(); if (shown) hide(shown); },
     news(news) {
-      const m = news as BossNews;
+      const m = news as BossNews, { kind } = m;
       if (m.t === 'boss') {
         // The browser walks you by the same rules as the server, so it has to know what is in the way.
-        app.game.land.setBodies('bosses', m.act === 'beaten' || m.more.air ? [] : [{ x: m.x, z: m.z, radius: MANTIS.body }]);
-        // Who is tied can only go so far from the other end, here as on the server.
-        const { tethers } = app.game.land, me = app.game.position, tie = m.more.thread as { a: number; b: number; button: [number, number] | null } | null | undefined, { you, people } = app.game;
-        tethers.clear();
-        if (tie && (tie.a === you || tie.b === you)) {
-          const other = tie.b ? people.get(tie.a === you ? tie.b : tie.a)?.samples.at(-1) : { x: tie.button![0], z: tie.button![1] };
-          if (other) tethers.set(me, { x: other.x, z: other.z, long: MANTIS.tie.long });
-        }
+        const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
+        app.game.land.setBodies(bodiesOf(kind), [...rocks, ...(m.act === 'beaten' || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: (kind === 'bellwether' ? RAM : MANTIS).body }])]);
+        if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined);
         const near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
-        if (m.act === 'rise' && !rising && near && m.age < 1) {
+        if (!near) { hide(kind); return; }
+        shown = kind;
+        if (m.act === 'rise' && !rising && m.age < 1) {
           rising = true; since = 0;
+          title.querySelector('strong')!.textContent = NAMES[kind];
           app.look({ x: m.x - 0.6, z: m.z - 0.6, wide: 11, deep: 9 });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, 500);
-          if (!hinted) { hinted = true; setTimeout(() => app.say(HINT), BOSS.rise * 1000); }
+          if (!hinted.has(kind)) { hinted.add(kind); setTimeout(() => app.say(HINTS[kind]), BOSS.rise * 1000); }
         } else if (rising && m.act !== 'rise') { rising = false; app.look(null); }
-        bar.hidden = !near || m.act === 'beaten' || m.act === 'rise' || m.act === 'silk';
+        bar.hidden = m.act === 'beaten' || m.act === 'rise' || m.act === 'home';
+        storm.classList.toggle('on', m.more.dark === true && !bar.hidden);
         fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
         stagger.style.width = `${m.stagger * 100}%`;
-        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.stunned ? 'Stunned!' : NAME;
+        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.act === 'stuck' ? 'Stuck!' : m.stunned ? 'Stunned!' : NAMES[kind];
         // It only goes down by itself when nobody has hit it for a while.
         calming = !m.stunned && m.stagger > 0 && (m.stagger < before || (calming && m.stagger === before)); before = m.stagger;
         bar.classList.toggle('calming', calming); bar.classList.toggle('dizzy', m.stunned);
       } else if (m.t === 'hit') {
+        if (kind !== shown) return;
         since ||= performance.now();
         if (!m.blocked) bar.querySelector('.health')!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
-      } else if (m.t === 'beaten' && TRYING) app.say(`You beat her in ${Math.round((performance.now() - since) / 1000)} seconds!`);
-      else if (m.t === 'gone') { app.game.land.setBodies('bosses', []); app.game.land.tethers.clear(); calm(); bar.hidden = true; }
+      } else if (m.t === 'beaten' && TRYING) app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
+      else if (m.t === 'gone') { app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') app.game.land.tethers.clear(); hide(kind); }
     },
   };
 };

@@ -1,4 +1,4 @@
-// What the Seamantis sounds like. Made in code, as all sounds of a fight: see combat-sounds.ts.
+// What the Bellwether and the Seamantis sound like. Made in code, as all sounds of a fight: see combat-sounds.ts.
 interface Tools {
   /** When it begins, and a little chance for the pitch. */
   t: number; p: number;
@@ -7,8 +7,19 @@ interface Tools {
 }
 export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   swoosh: ({ t, p, hiss }) => hiss(t, 0.22, 380 * p, 1500 * p, 0.5, 0.06),
+  // A big ram, deep and shaky, and its bell.
+  bleat: ({ t, tone }) => { for (let i = 0; i < 9; i++) tone(t + i * 0.085, 0.1, 176 - i * 5, 150 - i * 4, 0.34, 'sawtooth'); BELL.forEach(([f, v]) => tone(t + 1.1, 1.5, f, f, v * 0.5)); },
+  bell: ({ t, tone }) => { BELL.forEach(([f, v]) => tone(t, 1.9, f, f * 0.998, v)); tone(t, 0.3, 110, 42, 0.7); },
+  gallop: ({ t, tone, hiss }) => { for (let i = 0; i < 6; i++) { tone(t + i * 0.13, 0.12, 120, 46, 0.6); hiss(t + i * 0.13, 0.07, 700, 260, 0.35, 0.004); } },
+  skid: ({ t, hiss }) => hiss(t, 0.4, 900, 260, 0.5, 0.03),
+  crash: ({ t, tone, hiss }) => { tone(t, 0.5, 105, 30, 1.2); hiss(t, 0.4, 1500, 200, 0.95, 0.004); hiss(t + 0.12, 0.5, 700, 180, 0.4, 0.03); BELL.forEach(([f, v]) => tone(t + 0.03, 0.8, f * 1.01, f, v * 0.45)); },
+  rumble: ({ t, tone, hiss }) => { hiss(t, 0.45, 320, 140, 0.55, 0.05); tone(t, 0.3, 80, 40, 0.5); },
+  storm: ({ t, hiss }) => { hiss(t, 1.4, 160, 90, 0.8, 0.25); hiss(t + 0.5, 1.1, 240, 100, 0.5, 0.2); },
+  zap: ({ t, p, tone, hiss }) => { hiss(t, 0.16, 5200, 900, 0.6, 0.002); tone(t, 0.1, 1500 * p, 160, 0.16, 'square'); hiss(t + 0.04, 0.4, 420, 120, 0.5, 0.02); },
+  crackle: ({ t, p, tone, hiss }) => { for (let i = 0; i < 6; i++) { hiss(t + i * 0.045, 0.05, 4200 * p - i * 300, 1500, 0.4, 0.002); tone(t + i * 0.045, 0.04, 900 - i * 90, 220, 0.12, 'square'); } hiss(t + 0.05, 0.5, 300, 110, 0.5, 0.02); },
   leap: ({ t, tone, hiss }) => { hiss(t, 0.35, 260, 1300, 0.45, 0.08); tone(t, 0.25, 90, 210, 0.4, 'triangle'); },
   thud: ({ t, tone, hiss }) => { tone(t, 0.45, 95, 28, 1.3); hiss(t, 0.35, 600, 130, 0.8, 0.004); },
+  baa: ({ t, p, tone }) => { for (let i = 0; i < 5; i++) tone(t + i * 0.06, 0.07, (560 - i * 14) * p, (500 - i * 14) * p, 0.16, 'sawtooth'); },
   // Scissors, needles and thread.
   snips: ({ t, hiss, tone }) => { for (const d of [0.7, 1.35]) { hiss(t + d, 0.07, 3200, 6400, 0.5, 0.02); tone(t + d + 0.05, 0.12, 2900, 2700, 0.12, 'triangle'); } },
   snip: ({ t, tone, hiss }) => { hiss(t, 0.1, 2600, 6800, 0.8, 0.02); tone(t + 0.04, 0.22, 2500, 2350, 0.2, 'triangle'); tone(t + 0.04, 0.09, 420, 180, 0.4); },
@@ -19,3 +30,5 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   shade: ({ t, tone, hiss }) => { hiss(t, 0.5, 2400, 500, 0.4, 0.05); tone(t, 0.6, 330, 165, 0.2, 'triangle'); },
   soft: ({ t, p, tone, hiss }) => { tone(t, 0.12, 260 * p, 110, 0.6, 'triangle'); hiss(t, 0.08, 1400, 500, 0.35, 0.003); },
 };
+/** The tones that make a big bell, and how loud each is. */
+const BELL = [[196, 0.42], [392, 0.26], [467, 0.2], [588, 0.14], [784, 0.12], [1046, 0.06]] as const;

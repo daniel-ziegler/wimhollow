@@ -21,7 +21,7 @@ export const TAUNT = { lasts: 4000, wait: 10_000, reach: 7 } as const;
 const NEAR = 0.9, LATELY = 2500, STILL = 0.8;
 
 /** The number of each boss here. Other enemies have their own, which start at 1. */
-export const BOSS_IDS = { wartlock: 0, seamantis: -1 } as const;
+export const BOSS_IDS = { wartlock: 0, seamantis: -1, bellwether: -2 } as const;
 export const TOAD_ID = BOSS_IDS.wartlock;
 /** What a boss tells about itself, so that it can be taunted, blocked and angry at a healer. It is part of its `Foe`. */
 export interface Mind {
