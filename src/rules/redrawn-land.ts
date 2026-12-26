@@ -46,11 +46,30 @@ class Grid {
   }
 }
 
-/** How far a straight piece is, in tiles times tiles. */
-function apart([ax, az]: Point, [bx, bz]: Point, x: number, z: number) {
-  const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+/** A straight piece from a, `d` long each way. `long` is its length times itself. */
+interface Piece { readonly ax: number; readonly az: number; readonly dx: number; readonly dz: number; readonly long: number }
+const piece = ([ax, az]: Point, [bx, bz]: Point): Piece => { const dx = bx - ax, dz = bz - az; return { ax, az, dx, dz, long: dx * dx + dz * dz || 1 }; };
+/** How far a straight piece is, in tiles times tiles. This runs millions of times while a land is made, so it takes plain numbers. */
+function apart({ ax, az, dx, dz, long }: Piece, x: number, z: number) {
+  let t = ((x - ax) * dx + (z - az) * dz) / long;
+  if (t < 0) t = 0; else if (t > 1) t = 1;
   const offX = ax + dx * t - x, offZ = az + dz * t - z;
   return offX * offX + offZ * offZ;
+}
+/** Pieces of a line that lie together, and the box around them. */
+interface Stretch { west: number; east: number; north: number; south: number; readonly pieces: Piece[] }
+const TOGETHER = 6;
+/** Lines in stretches, so that whoever looks for the nearest piece can pass over those that are far away. */
+function stretches(lines: readonly (readonly Point[])[]): Stretch[] {
+  const all: Stretch[] = [];
+  for (const line of lines) for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!, b = line[i]!;
+    if (i % TOGETHER === 1) all.push({ west: 1e9, east: -1e9, north: 1e9, south: -1e9, pieces: [] });
+    const last = all.at(-1)!;
+    last.west = Math.min(last.west, a[0], b[0]); last.east = Math.max(last.east, a[0], b[0]); last.north = Math.min(last.north, a[1], b[1]); last.south = Math.max(last.south, a[1], b[1]);
+    last.pieces.push(piece(a, b));
+  }
+  return all;
 }
 
 /** How far it is to the water's edge. Below 0 is water. */
@@ -60,8 +79,8 @@ function waterOf(ponds: Layout['ponds'], size: number): Grid {
   for (const points of ponds) {
     const ring = along(points, PIECES, true);
     ring.forEach((a, n) => {
-      const b = ring[(n + 1) % ring.length]!;
-      water.near(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), FAR, (i, x, z) => { values[i] = Math.min(values[i]!, apart(a, b, x, z)); });
+      const b = ring[(n + 1) % ring.length]!, straight = piece(a, b);
+      water.near(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), FAR, (i, x, z) => { const far = apart(straight, x, z); if (far < values[i]!) values[i] = far; });
       // Each piece turns around everything to the right of it. What was turned an odd number of times is inside.
       const [top, low] = a[1] < b[1] ? [a, b] : [b, a];
       for (let j = Math.max(0, Math.ceil((top[1] + PAST) / FINE)); j < across && j * FINE - PAST < low[1]; j++) {
@@ -76,11 +95,12 @@ function waterOf(ponds: Layout['ponds'], size: number): Grid {
 
 /** The same land with its water, dirt paths and openings as in `layout`. Whatever stays keeps its place and number, and so does the path of stones. */
 export function withLayout(land: WorldMap, layout: Layout, stonesAlong = TO_HOLLOW): WorldMap {
-  const old = land.wild!, { size } = land, water = waterOf(layout.ponds, size), stones = trailTo(stonesAlong), dirt = layout.dirt.map(points => along(points, PIECES));
+  const old = land.wild!, { size } = land, water = waterOf(layout.ponds, size), stones = trailTo(stonesAlong), dirt = stretches(layout.dirt.map(points => along(points, PIECES)));
   const shore = (x: number, z: number) => water.at(x, z) + (noise(x * 0.8, z * 0.8, 981) - 0.5) * 0.4;
   const earthen = (x: number, z: number) => {
     let near = 99 * 99;
-    for (const line of dirt) for (let i = 1; i < line.length; i++) near = Math.min(near, apart(line[i - 1]!, line[i]!, x, z));
+    // Past 8 tiles nobody asks how far it is, so stretches further away than that don't count.
+    for (const { west, east, north, south, pieces } of dirt) if (x > west - 8.1 && x < east + 8.1 && z > north - 8.1 && z < south + 8.1) for (const one of pieces) { const far = apart(one, x, z); if (far < near) near = far; }
     return near > 64 || shore(x, z) < 0.9 ? 99 : Math.sqrt(near) * 0.85;
   };
   const path = (x: number, z: number) => Math.min(earthen(x, z), shore(x, z) < 0.9 ? 99 : stones(x, z));
@@ -91,7 +111,7 @@ export function withLayout(land: WorldMap, layout: Layout, stonesAlong = TO_HOLL
   const dry = (s: Scenery) => s.kind === 'vine' || (shore(s.x, s.z) > (isTree(s) ? 0.7 : s.kind === 'rock' ? 0.35 : 0.6) && path(s.x, s.z) >= (isTree(s) ? 1.5 : 1.2));
   // The map shows no bushes. Those in a new opening go with the trees around them.
   const left = land.scenery.filter(s => isTree(s) && !removed.has(s.id) && dry(s));
-  const nearest = (trees: readonly Scenery[], { x, z }: Scenery) => trees.reduce((near, s) => Math.min(near, length(s.x - x, s.z - z)), 99);
+  const nearest = (trees: readonly Scenery[], { x, z }: Scenery) => { let near = 99; for (const s of trees) { const far = length(s.x - x, s.z - z); if (far < near) near = far; } return near; };
   const gone = new Set(land.scenery.filter(s => !dry(s) || removed.has(s.id) || (s.kind === 'bush' && nearest(felled, s) < Math.min(4, nearest(left, s)))).map(s => s.id));
   const oaks = layout.oaks.map(([x, z, size], i): Scenery => ({ id: FIRST + i, kind: 'oak', x, z, radius: 0.3 + ((size - 0.8) / 0.45) * 0.1, size }));
   const scenery = [...land.scenery.filter(s => !gone.has(s.id)), ...oaks];

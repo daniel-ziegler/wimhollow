@@ -1,0 +1,19 @@
+/* What covers everything until the world is ready: a picture of the forest at night, taken in the game, with a bar that fills. The styles are in the page itself, so it shows before any script runs.
+   What moves here only changes transform and opacity. Browsers go on with those by themselves while the page is busy, so it never looks stuck. */
+#loading { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #17363c url(./loading.webp) 42% 50% / cover; transition: opacity .5s; touch-action: none; user-select: none; -webkit-user-select: none; }
+#loading.gone { opacity: 0; pointer-events: none; }
+#loading::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(12 26 40 / .1) 40%, rgb(12 26 40 / .82)); }
+#loading .box { position: absolute; left: 50%; bottom: max(9vh, calc(env(safe-area-inset-bottom) + 2rem)); width: min(25rem, calc(100vw - 3rem)); translate: -50% 0; text-align: center; }
+#loading h2 { margin: 0 0 .9rem; font: 600 clamp(2.5rem, 8vh, 4rem)/1 Fredoka, ui-rounded, system-ui, sans-serif; color: #fbf3dc; text-shadow: 0 .2rem 0 rgb(29 24 48 / .6); }
+#loading .bar { position: relative; height: 1.35rem; padding: 0; border: 3px solid #1d1830; border-radius: 1rem; background: #184557; box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); overflow: hidden; }
+#loading .bar i { position: absolute; inset: 0; border-radius: .7rem; background: linear-gradient(var(--button-top) 35%, var(--button) 35%); translate: -88% 0; will-change: translate; }
+#loading .say { margin: .8rem 0 0; min-height: 1.5em; font: 800 1rem/1.5 Nunito, ui-rounded, system-ui, sans-serif; color: #fbf3dc; text-shadow: 0 1px 3px rgb(12 26 40 / .8); }
+/* While someone types their name, only the bar is left of it. */
+#door:not([hidden]) ~ #loading h2 { display: none; }
+#door { z-index: 50; }
+#door:not(:has(~ #loading.gone)):has(~ #loading) { background: none; }
+
+#loading .fly { position: absolute; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: radial-gradient(#fffbe0 12%, var(--c) 24%, transparent 70%); animation: fly 7s ease-in-out infinite alternate, glint 2.6s ease-in-out infinite alternate; will-change: transform, opacity; }
+@keyframes fly { to { transform: translate(var(--x), var(--y)); } }
+@keyframes glint { from { opacity: .15; } to { opacity: .95; } }
+@media (prefers-reduced-motion: reduce) { #loading .fly { animation: none; opacity: .6; } }
