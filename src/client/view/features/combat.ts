@@ -140,9 +140,9 @@ const PUNCHES: readonly (readonly [Stance, Stance, Stance])[] = [
 ];
 /** Where the body is `ms` into a punch that began from the stance `from`. It flows from one punch into the next without going back to rest. */
 function punching(move: number, ms: number, from: Stance): Stance {
-  const { contact, time } = WEAPONS.fists.moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.45, follow = contact * 1.9;
+  const { contact, time } = WEAPONS.fists.moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.62, follow = contact * 1.9;
   const [a, b, t] = ms < wind ? [from, back, out3(ms / wind)] as const
-    : ms < contact ? [back, land, smooth((ms - wind) / (contact - wind))] as const
+    : ms < contact ? [back, land, ((ms - wind) / (contact - wind)) ** 1.5] as const
     : ms < follow ? [land, end, out3((ms - contact) / (follow - contact))] as const
     : [end, GUARD, smooth(clamp((ms - follow) / (time - follow)))] as const;
   return a.map((v, i) => mix(v, b[i]!, t)) as Stance;
@@ -177,21 +177,23 @@ function smashing(t: number): Blade {
 /** Two wide cuts from side to side. Then the sword gathers light, drawn far back over the shoulder, and comes over beside the head and down in front. */
 export const CUTS: readonly Cut[] = [
   { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
-    blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 95, for: 118, rest: 262 },
+    blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 45, for: 50, rest: 150 },
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
-    blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 70, for: 112, rest: 232 },
+    blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 76, for: 50, rest: 180 },
   { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
-    blade: [smashing(0), smashing(1), { ...smashing(1), far: 1.3 }], arc: smashing, from: 350, for: 65, rest: 560 },
+    blade: [smashing(0), smashing(1), { ...smashing(1), far: 1.3 }], arc: smashing, from: 345, for: 45, rest: 500 },
 ];
 /** The sickle's third: everything around is mown down, in one turn of the whole body. */
 const SWEEP: Cut = {
   body: [[-0.9, 0.05, 2.2, -0.6, 0, 0, 0.7, 0.2], [0.4, 0.2, 2.6, 0.9, 0, 0, 0.3, -0.6], [0.6, 0.18, 2.2, 0.9, 0, 0, 0.3, -0.6]],
   blade: [{ yaw: -2.2, elev: 0.1, wrist: 0, roll: 0, far: 1.1 }, { yaw: -0.5, elev: -0.12, wrist: 0, roll: 0, far: 1.3 }, { yaw: 0.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }],
-  spin: Math.PI * 2, from: 190, for: 250, rest: 560,
+  spin: Math.PI * 2, from: 285, for: 165, rest: 570,
 };
 /** The maul's stamp is the sword's smash without the light, and a little later. */
-const STAMP: Cut = { ...CUTS[2]!, from: 365, rest: 590 };
-const WAYS: { readonly [W in WeaponName]?: readonly Cut[] } = { thorn_sword: CUTS, harvest_sickle: [CUTS[0]!, CUTS[1]!, SWEEP], acorn_maul: [STAMP, STAMP] };
+const STAMP: Cut = { ...CUTS[2]!, from: 385, rest: 590 };
+/** The sickle's cuts to the side are the sword's, drawn back for longer. */
+const REAP: readonly Cut[] = [{ ...CUTS[0]!, from: 125, for: 60, rest: 255 }, { ...CUTS[1]!, from: 98, for: 58, rest: 225 }];
+const WAYS: { readonly [W in WeaponName]?: readonly Cut[] } = { thorn_sword: CUTS, harvest_sickle: [...REAP, SWEEP], acorn_maul: [STAMP, STAMP] };
 /** The staff points ahead while its beam flows, and dips a little with each pulse. */
 const CASTING: Stance = [0.25, 0.1, 1, 0.6, 0, 0, 0.55, 0.1], CASTING_BLADE: Blade = { yaw: 0.05, elev: 0.1, wrist: 0.85, roll: 0, far: 1.1 };
 function casting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
@@ -220,7 +222,9 @@ function swinging(weapon: WeaponName, move: number, ms: number, from: Stance, fr
   if (ms < cut.from) {
     // The hips are already on their way when the blade is still going back.
     const t = out3(ms / cut.from), lead = clamp((ms - cut.from + 25) / 25) * 0.12;
-    return { stance: each(each(from, cut.body[0], t), cut.body[1], lead), blade: blend(fromBlade, cut.blade[0], t) };
+    // From the other side it goes back over the head, because in front it would look like another cut.
+    const blade = blend(fromBlade, cut.blade[0], t), across = clamp(Math.abs(fromBlade.yaw - cut.blade[0].yaw) - 2.2);
+    return { stance: each(each(from, cut.body[0], t), cut.body[1], lead), blade: { ...blade, elev: blade.elev + 1.15 * across * Math.sin(Math.PI * t) } };
   }
   const glow = cut.arc ? shines * (1 - clamp((ms - end) / 160)) : 0;
   if (cut.arc && ms < end) {

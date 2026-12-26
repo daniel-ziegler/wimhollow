@@ -32,6 +32,8 @@ export interface Weapon {
   from: number;
   /** The blow goes around a spot this far in front of them, in tiles, and not around themselves. */
   ahead?: number;
+  /** With this, only someone who holds the button, or presses again within so many milliseconds, goes on with the combo. Any slower press is the first move again. */
+  hurry?: number;
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
    * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. */
@@ -44,10 +46,11 @@ export const WEAPONS = {
     { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.1 },
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
-  thorn_sword: { reach: 1.54, arc: 1.75, most: 8, hearts: 1, from: 2.6, moves: [
-    { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.6, pull: 0.15 },
-    { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.7, pull: 0.15 },
-    { time: 760, contact: 410, damage: 12, stagger: 20, push: 5.25, pull: 0.25, reach: 1.925, charges: true },
+  // The first slash is over at once and can be thrown again and again. The combo as a whole does no more in the same time, but it staggers and pushes more.
+  thorn_sword: { reach: 1.54, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, moves: [
+    { time: 210, contact: 75, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },
+    { time: 220, contact: 105, damage: 5, stagger: 4, push: 1.7, pull: 0.15 },
+    { time: 650, contact: 390, damage: 14, stagger: 22, push: 5.25, pull: 0.25, reach: 1.925, charges: true },
   ] },
   // The ones from here on are only in worlds with gear.
   /** It heals, see healing.ts. The numbers here are for one whole beam of three pulses. */
@@ -287,12 +290,12 @@ class Fight {
     hero.free = now + sleep; hero.safeUntil = now + sleep + calm; hero.move = -1; hero.blow = null; hero.bites = [];
   }
 
-  /** pull: how far their browser pulls them with it, along x and z. Those steps are still on their way. */
-  punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0], at: { x: number; z: number } | null = null) {
+  /** first: they pressed too late for the combo to go on, see `hurry`. pull: how far their browser pulls them with it, along x and z. Those steps are still on their way. */
+  punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0], at: { x: number; z: number } | null = null, first = false) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
     // Presses can arrive unevenly, so one may come a little early.
     if (hero.downUntil || now < hero.free - 120) return;
-    hero.move = now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
+    hero.move = !(first && weapon.hurry) && now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
     const move = weapon.moves[hero.move]!, quick = hero.quick * (isRaised(adventure, player) ? GUARD.swings : 1);
     hero.free = Math.max(now, hero.free) + move.time / quick; hero.cut = false;
     hero.look = { dir, x: player.x, z: player.z };
@@ -524,10 +527,10 @@ export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, 
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },
   joined(adventure, player) { fightIn(adventure).joined(player); },
-  ask(adventure, player, { punch, seen, pull, at }) {
+  ask(adventure, player, { punch, seen, pull, at, first }) {
     if (typeof punch !== 'number' || !Number.isFinite(punch) || typeof seen !== 'number' || !Number.isFinite(seen)) return;
     const far = Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) ? [pull[0] as number, pull[1] as number] as const : undefined;
     const aim = Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)) ? { x: at[0] as number, z: at[1] as number } : null;
-    fightIn(adventure).punch(player, wrap(punch), seen, far, aim);
+    fightIn(adventure).punch(player, wrap(punch), seen, far, aim, first === true);
   },
 };
