@@ -10,13 +10,11 @@ import { gardenAt, gardensIn, wrap, type GardenSpot } from './imps';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const HOG = {
-  count: 4, radius: 0.32, speed: 0.95,
-  /** They begin this far from where people start, and this far from each other. */
-  nearest: 4, farthest: 15, apart: 5,
-  /** The first one stays closer, so that newcomers meet it. */
-  first: 6,
-  /** More live in pairs all over the forest: this many pairs, this far from the start and from each other. Where they live, no enemies do. */
-  pairs: 7, fromStart: 35, between: 26, peace: 8,
+  radius: 0.32, speed: 0.95,
+  /** One lives this far from where people start, so that newcomers meet it. */
+  nearest: 4, first: 6,
+  /** This many more live alone, spread over the rest of the forest: this far from the start, and as far from each other as the land allows, down to `between`. Where they live, no enemies do. */
+  others: 3, fromStart: 35, widest: 110, between: 30, peace: 8,
   /** How far they wander from where they began. */
   roam: 5,
   /** Someone this close is greeted for `greet`, and again after `shy`. */
@@ -67,12 +65,16 @@ class Hogs {
 
   step() {
     this.gardens = gardensIn(this.adventure.things.values());
-    if (this.all.length < HOG.count) this.settle(); else if (!this.spread) this.pairUp();
+    if (!this.all.length) this.settle(); else if (!this.spread) this.spreadOut();
     for (const hog of this.all) this.live(hog);
     if (++this.steps % SHARE_EVERY === 0) this.share();
   }
 
-  private may(at: { x: number; z: number }) { return this.adventure.land.isFree(at.x, at.z, HOG.radius) && !gardenAt(this.gardens, at); }
+  /** Whether one may live or walk here. The Mushroom Hollow has none. */
+  private may(at: { x: number; z: number }) {
+    const { land } = this.adventure;
+    return land.isFree(at.x, at.z, HOG.radius) && !gardenAt(this.gardens, at) && !((land.map.wild?.hollow?.(at.x, at.z) ?? 0) > 0);
+  }
 
   /** One more, at home in this spot. */
   begin(spot: { x: number; z: number }, facing: number) {
@@ -90,22 +92,20 @@ class Hogs {
     hog.until = now + HOG.pet;
   }
 
-  /** Tries one place for a new one. */
+  /** Tries one place for the one near the start. */
   private settle() {
     const { adventure } = this, { land } = adventure, { spawn } = land.map;
-    const a = adventure.random() * Math.PI * 2, r = HOG.nearest + adventure.random() * ((this.all.length ? HOG.farthest : HOG.first) - HOG.nearest), spot = { x: spawn.x + Math.sin(a) * r, z: spawn.z + Math.cos(a) * r };
-    if (!this.may(spot) || this.all.some(o => far(o.home, spot) < HOG.apart)) return;
-    this.begin(spot, a);
+    const a = adventure.random() * Math.PI * 2, r = HOG.nearest + adventure.random() * (HOG.first - HOG.nearest), spot = { x: spawn.x + Math.sin(a) * r, z: spawn.z + Math.cos(a) * r };
+    if (this.may(spot)) this.begin(spot, a);
   }
 
-  /** The pairs far from the start, all at once. */
-  private pairUp() {
+  /** The others, all at once. It asks for less room between them until all have a place. */
+  private spreadOut() {
     this.spread = true;
-    const { adventure } = this;
-    for (const { x, z } of densOf(adventure).quiet(HOG.pairs, HOG.fromStart, HOG.between, HOG.peace)) {
-      const a = adventure.random() * Math.PI * 2;
-      for (const side of [-0.6, 0.6]) { const spot = { x: x + Math.sin(a) * side, z: z + Math.cos(a) * side }; if (this.may(spot)) this.begin(spot, a + side); }
-    }
+    const { adventure } = this, dens = densOf(adventure);
+    let homes: { x: number; z: number }[] = [];
+    for (let apart: number = HOG.widest; homes.length < HOG.others && apart >= HOG.between; apart -= 10) homes = dens.quiet(HOG.others, HOG.fromStart, apart, HOG.peace);
+    for (const home of homes) this.begin(home, adventure.random() * Math.PI * 2);
   }
 
   private set(hog: Hog, state: HogState, lasts: number) { const { now } = this.adventure; hog.state = state; hog.since = now; hog.until = now + lasts; }
