@@ -62,6 +62,7 @@ export class Alone {
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
       now: () => Date.now(), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
+      failed: (what, error) => console.error(`Error in ${what}`, error),
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
     }, extra.testing, extra.gear) : null;

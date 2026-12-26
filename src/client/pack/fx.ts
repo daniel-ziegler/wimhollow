@@ -120,20 +120,21 @@ export class Effects {
     }
   }
   /** A slash that flies `far` tiles. */
-  slash(e: Element, x: number, z: number, dir: number, size: number, far: number, life: number) {
+  /** `own`: how big it is drawn, if not as big as the element is everywhere. */
+  slash(e: Element, x: number, z: number, dir: number, size: number, far: number, life: number, own = LOOK[e].size) {
     if (is(e, 10, 15)) { for (let k = 0; k < 3; k++) this.puffs(e, x, z, dir, 0.55 + 0.1 * k, 0.6 * size, far * (1 - 0.22 * k), 4 - k, 0.95 * size, life * 1.15); return; }
     if (is(e, 23)) { // A fan of ice that flies side by side.
       const n = Math.round(5 * Math.min(1.4, Math.sqrt(size))), arc = 1.1 * LOOK.moves.slashArc, R = 1.3 * size;
-      for (let i = 0; i < n; i++) { const v = n > 1 ? i / (n - 1) * 2 - 1 : 0, a = dir + v * arc, { s, show } = this.chunk(e, (1.3 - 0.6 * Math.abs(v)) * Math.sqrt(size)), way = { x: Math.sin(dir + v * 0.45), y: 0, z: Math.cos(dir + v * 0.45) };
+      for (let i = 0; i < n; i++) { const v = n > 1 ? i / (n - 1) * 2 - 1 : 0, a = dir + v * arc, { s, show } = this.chunk(e, (1.3 - 0.6 * Math.abs(v)) * Math.sqrt(size), own), way = { x: Math.sin(dir + v * 0.45), y: 0, z: Math.cos(dir + v * 0.45) };
         this.add(life, (q, age) => { const go = far * Effects.gone(q) - R, r = R * Math.min(1, 0.45 + q * 5); show({ x: x + Math.sin(dir) * go + Math.sin(a) * r, y: 0.5, z: z + Math.cos(dir) * go + Math.cos(a) * r }, way, age, q > 0.85 ? (1 - q) / 0.15 : Math.min(1, 0.4 + age / 60)); }, this.drop(s)); }
       return;
     }
     const s = this.skin('band', e, 20), l = LOOK[e], R = 1.3 * size, half = 1.12 * LOOK.moves.slashArc, wide = 0.46 * size * l.thick;
-    if (is(e, 13, 22, 40, 43, 46, 44)) { const n = Math.round((is(e, 13) ? 9 : 6) * Math.sqrt(size) * Math.max(0.3, l.left)), lag = Array.from({ length: n }, () => 0.05 + Math.random() * 0.55); this.carried(e, n, life, is(e, 43, 46) ? 0.13 : 0.21, (i, age) => { const a = ((i * 5 % n + 0.5) / n * 2 - 1) * half * 0.85, go = far * Effects.gone(age / life) - lag[i]! * size * Math.min(1, age / 200), r = R * l.size * Math.min(1, 0.45 + age / life * 5); return { x: x + Math.sin(dir) * (go - r) + Math.sin(dir + a) * r, z: z + Math.cos(dir) * (go - r) + Math.cos(dir + a) * r, dir }; }); }
+    if (is(e, 13, 22, 40, 43, 46, 44)) { const n = Math.round((is(e, 13) ? 9 : 6) * Math.sqrt(size) * Math.max(0.3, l.left)), lag = Array.from({ length: n }, () => 0.05 + Math.random() * 0.55); this.carried(e, n, life, is(e, 43, 46) ? 0.13 : 0.21, (i, age) => { const a = ((i * 5 % n + 0.5) / n * 2 - 1) * half * 0.85, go = far * Effects.gone(age / life) - lag[i]! * size * Math.min(1, age / 200), r = R * own * Math.min(1, 0.45 + age / life * 5); return { x: x + Math.sin(dir) * (go - r) + Math.sin(dir + a) * r, z: z + Math.cos(dir) * (go - r) + Math.cos(dir + a) * r, dir }; }); }
     s.box(-R - 0.3 - wide * 3, wide, -R * 1.5, R * 1.5); s.set({ uR: R, uHalf: Math.min(3, half), uCount: Math.max(4, Math.round(22 * l.grain * Math.sqrt(size))) });
     this.add(life, (q, age, seconds) => {
       const go = far * Effects.gone(q), grow = Math.min(1, 0.45 + q * 5), gone = q > 0.8 ? (1 - q) / 0.2 : 1, cx = x + Math.sin(dir) * go, cz = z + Math.cos(dir) * go;
-      this.flat(s, cx, 0.55, cz, dir, l.size * grow); s.set({ uTime: this.time(e, age), uWide: Math.max(0.01, wide * gone * Math.min(1, 0.5 + q * 6)) });
+      this.flat(s, cx, 0.55, cz, dir, own * grow); s.set({ uTime: this.time(e, age), uWide: Math.max(0.01, wide * gone * Math.min(1, 0.5 + q * 6)) });
       for (const a of [-0.6, 0, 0.6]) this.field.glow({ x: cx + Math.sin(dir + Math.PI / 2) * a * R, y: 0.5, z: cz + Math.cos(dir + Math.PI / 2) * a * R }, 0.5 * gone);
       const side = (Math.random() * 2 - 1) * half * 0.8, ex = cx + Math.sin(dir + side) * R - Math.sin(dir) * R, ez = cz + Math.cos(dir + side) * R - Math.cos(dir) * R;
       this.shed(e, ex, 0.55, ez, dir, far / life * 1000, seconds * 2.4);
@@ -174,16 +175,16 @@ export class Effects {
     }, () => { this.group.remove(c.mesh); c.dispose(); });
   }
   /** Something of ice that flies, with powder behind it. */
-  private chunk(e: Element, size: number) {
+  private chunk(e: Element, size: number, own = LOOK[e].size) {
     const c = aside(() => new Crystal(3)), l = LOOK[e], turn = Math.random() * 6.283; let next = 0; this.group.add(c.mesh);
     const show = (at: THREE.Vector3Like, way: THREE.Vector3Like, age: number, by = 1, _wide = 1, tail = 1, thick = 1) => {
-      const w = new THREE.Vector3().copy(way).normalize(), long = 0.7 * size * by * l.size * thick; c.set({ x: at.x - w.x * long * 0.62, y: at.y - w.y * long * 0.62, z: at.z - w.z * long * 0.62 }, w, turn + age / 130 * l.speed, 0.85 * size * by * l.size * l.thick, long);
+      const w = new THREE.Vector3().copy(way).normalize(), long = 0.7 * size * by * own * thick; c.set({ x: at.x - w.x * long * 0.62, y: at.y - w.y * long * 0.62, z: at.z - w.z * long * 0.62 }, w, turn + age / 130 * l.speed, 0.85 * size * by * own * l.thick, long);
       if (tail > 0.3 && age >= next) { next = age + 26; const a = Math.random() * 6.283; this.powder(e, at.x - w.x * 0.3 * size, at.y - w.y * 0.3 * size - 0.05, at.z - w.z * 0.3 * size, w.x * 2 + Math.sin(a) * 0.8, w.z * 2 + Math.cos(a) * 0.8, 0.19 * size * by * (0.7 + 0.6 * Math.random()), 300 * LOOK.moves.ballTail + 40); }
     };
     return { s: c as unknown as Skin, show };
   }
-  private comet(e: Element, size: number, long = 1) { if (is(e, 23)) return this.chunk(e, size); const s = this.skin('ball', e, 21); s.box(-7.6, 2.3, -2.6, 2.6); s.set({ uNear: 0.5 * Math.max(1, size) }); return { s, show: (at: THREE.Vector3Like, way: THREE.Vector3Like, age: number, by = 1, wide = 1, tail = 1, thick = 1) => {
-    const r = 0.25 * size * by * LOOK[e].size;
+  private comet(e: Element, size: number, long = 1, own = LOOK[e].size) { if (is(e, 23)) return this.chunk(e, size, own); const s = this.skin('ball', e, 21); s.box(-7.6, 2.3, -2.6, 2.6); s.set({ uNear: 0.5 * Math.max(1, size) }); return { s, show: (at: THREE.Vector3Like, way: THREE.Vector3Like, age: number, by = 1, wide = 1, tail = 1, thick = 1) => {
+    const r = 0.25 * size * by * own;
     const { right, up } = this, w = new THREE.Vector3().copy(way), a = w.dot(right), b = w.dot(up), n = Math.hypot(a, b) || 1, A = right.clone().multiplyScalar(a / n * r * thick).addScaledVector(up, b / n * r * thick), B = right.clone().multiplyScalar(-b / n * r * wide).addScaledVector(up, a / n * r * wide);
     s.lay(at, A, B); s.set({ uTime: this.time(e, age), uLong: Math.max(0.05, Math.min(1, 0.25 + (age / 200) / size) * LOOK.moves.ballTail * long * tail) });
   } }; }
@@ -208,12 +209,12 @@ export class Effects {
     }, this.drop(s));
   }
   /** What a ball turns into where it hits: its own fire, thrown on in the way it flew and to all sides. `others`: whoever it reaches as well. */
-  open(e: Element, where: () => End, dir: number | null, size: number, r: number, others: readonly Spot[]) {
+  open(e: Element, where: () => End, dir: number | null, size: number, r: number, others: readonly Spot[], own = LOOK[e].size) {
     const at = where(), { x, y, z } = at, l = LOOK[e], on = dir === null ? { x: 0, z: 0 } : { x: Math.sin(dir), z: Math.cos(dir) }, to = dir ?? 0;
     this.field.flash(at, 1.7 * size, 0.42);
-    if (is(e, 1, 8, 9)) { this.slivers.burst(x, y, z, to, 1.4 * size, 8 + l.slivers); for (const o of others) this.arcTo(e, where, () => ({ x: o.x, y: 0.6, z: o.z }), 280);
+    if (is(e, 1, 8, 9)) { this.slivers.burst(x, y, z, to, 1.4 * size, 8 + l.slivers); for (const o of others) this.arcTo(e, where, () => ({ x: o.x, y: 0.6, z: o.z }), 280, 1, undefined, { jump: true });
       // It earths itself around whoever it hit.
-      for (const side of dir === null ? [-1, 1.4] : [-1, 0.15, 1.2]) { const a = to + side * (1.1 + 0.4 * Math.random()), far = r * (0.6 + 0.15 * Math.random()); this.arcTo(e, where, () => ({ x: x + on.x * 0.3 + Math.sin(a) * far, y: 0.05, z: z + on.z * 0.3 + Math.cos(a) * far }), 230, 0.9, 0.06); } return; }
+      for (const side of dir === null ? [-1, 1.4] : [-1, 0.15, 1.2]) { const a = to + side * (1.1 + 0.4 * Math.random()), far = r * (0.6 + 0.15 * Math.random()); this.arcTo(e, where, () => ({ x: x + on.x * 0.3 + Math.sin(a) * far, y: 0.05, z: z + on.z * 0.3 + Math.cos(a) * far }), 230, 0.9, 0.06, { own }); } return; }
     if (is(e, 2, 11)) { this.slivers.burst(x, y, z, to, 1.9 * size, 10 + l.slivers); return; }
     if (is(e, 23)) { // It breaks on them, and the ice goes on growing where it broke.
       this.slivers.burst(x, y, z, to, 1.9 * size, 10 + l.slivers); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, v = 3.4 * r; this.powder(e, x, y - 0.2, z, Math.sin(a) * v + on.x * 3, Math.cos(a) * v + on.z * 3, 0.3 * size * (0.7 + 0.6 * Math.random()), 480); }
@@ -386,7 +387,7 @@ export class Effects {
     this.add(wait + life, (_, age) => { const t = (age - wait) / life; shade.mesh.visible = t >= 0; this.flat(shade, x, 0.04, z, 0, 0.25 + 0.75 * clamp(t)); }, this.drop(shade));
     const high = LOOK.moves.rainHigh, { right } = this, at = (t: number) => ({ x: x - right.x * (1 - t) * 1.6 * high, y: 0.25 + 6 * high * (1 - t ** 1.4), z: z - right.z * (1 - t) * 1.6 * high });
     if (!e) { const nut = aside(() => new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 9), new THREE.MeshBasicMaterial({ color: 0xb0714a }))); this.group.add(nut); this.add(wait + life, (_, age) => { nut.visible = age >= wait; nut.position.copy(at(clamp((age - wait) / life))); }, () => { this.group.remove(nut); nut.geometry.dispose(); nut.material.dispose(); }); return; }
-    const { s, show } = this.comet(e, 1.35 * size, 0.85), way = { x: right.x * 1.6, y: -6, z: right.z * 1.6 };
+    const { s, show } = this.comet(e, 1.35 * size, 0.85, LOOK[e].rain), way = { x: right.x * 1.6, y: -6, z: right.z * 1.6 };
     this.add(wait + life, (_, age, seconds) => { const t = clamp((age - wait) / life); s.mesh.visible = age >= wait; if (age < wait) return; const p = at(t); show(p, way, age - wait + 60); this.field.glow(p, 0.6); this.shed(e, p.x, p.y + 0.5, p.z, Math.random() * 6, 1, seconds); }, this.drop(s));
   }
   /** A breath out of a flower. */
@@ -413,14 +414,14 @@ export class Effects {
   /** Seeds that circle someone. `turn` gives the angle of the first. */
   orbit(e: Element | null, at: () => Spot, r: number, count: number, size: number, life: number, turn: (age: number) => number) {
     for (let n = 0; n < count; n++) {
-      const { s, show } = this.comet(e ?? 'wind', (e ? 1.05 : 0.7) * size * LOOK.moves.seedSize, 0.7);
+      const { s, show } = this.comet(e ?? 'wind', (e ? 1.05 : 0.7) * size, 0.7, LOOK[e ?? 'wind'].seeds);
       this.add(life, (q, age, seconds) => { const a = turn(age) + n / count * Math.PI * 2, { x, z } = at(), out = Math.max(0.01, Math.min(1, age / 260) * (q > 0.93 ? (1 - q) / 0.07 : 1)), p = { x: x + Math.sin(a) * r * out, y: 0.6, z: z + Math.cos(a) * r * out }; show(p, { x: Math.cos(a), y: 0, z: -Math.sin(a) }, age); if (e) { this.field.glow(p, 0.5); this.shed(e, p.x, p.y, p.z, a + Math.PI / 2, 5, seconds * 0.6); } }, this.drop(s));
     }
   }
   /** Lightning that leaps through the air from one to the other, over the ground between them. */
-  arcTo(e: Element, a: () => End, b: () => End, life: number, size = 1, bow = 0.2, { punch = 1.9, still = false, wild = 1 }: { punch?: number; still?: boolean; wild?: number } = {}) {
+  arcTo(e: Element, a: () => End, b: () => End, life: number, size = 1, bow = 0.2, { punch = 1.9, still = false, wild = 1, jump = false, own = jump ? LOOK[e].jump : LOOK[e].size }: { punch?: number; still?: boolean; wild?: number; /** From one enemy to the next. */ jump?: boolean; own?: number } = {}) {
     const l = LOOK[e], bold = is(e, 8), soft = is(e, 9), colors = [l.deep, bold ? l.middle : l.bright, l.core];
-    const bolts = (still ? [0] : [0, 1, 2]).map(() => { const dice = Array.from({ length: 146 }, () => Math.random()), o = aside(() => new Bolt(colors, dice, (bold ? 0.1 : 0.068) * l.thick * l.size * size, (bold ? 0.26 : soft ? 0.14 : 0.24) * l.rough * (0.7 + 0.3 * size) * wild, (bold ? 1.7 : soft ? 1.6 : 2.6) * l.grain / wild ** 0.7, soft)); this.group.add(o.mesh); return o; });
+    const bolts = (still ? [0] : [0, 1, 2]).map(() => { const dice = Array.from({ length: 146 }, () => Math.random()), o = aside(() => new Bolt(colors, dice, (bold ? 0.1 : 0.068) * l.thick * own * size, (bold ? 0.26 : soft ? 0.14 : 0.24) * l.rough * (0.7 + 0.3 * size) * wild, (bold ? 1.7 : soft ? 1.6 : 2.6) * l.grain / wild ** 0.7, soft)); this.group.add(o.mesh); return o; });
     const eye = new THREE.Vector3(0, 0, -1).applyQuaternion(this.facing), run = still ? 60 : 22;
     this.add(life, (q, age) => {
       const p = a(), t = b(), far = Math.hypot(t.x - p.x, t.z - p.z), head = Math.min(1, age / run + 0.1), beat = 42 / Math.max(0.3, l.speed), now = still ? 0 : Math.min(2, Math.floor(age / beat)),

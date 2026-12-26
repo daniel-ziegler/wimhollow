@@ -1,1 +1,1 @@
-{ "extends": "../tsconfig.base.json", "compilerOptions": { "types": ["node"], "lib": ["es2023", "dom"] }, "include": [".", "../vite.config.ts", "../vitest.config.ts"] }
+{ "extends": "../tsconfig.base.json", "compilerOptions": { "types": ["node"], "lib": ["es2023", "dom"] }, "include": ["../src/client/build.d.ts", ".", "../vite.config.ts", "../vitest.config.ts"] }

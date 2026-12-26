@@ -11,8 +11,16 @@ import type { AdventureSave } from './adventure-save';
 import type { Database, Save } from './save';
 import type { WildSave } from './wild-save';
 
-/** Which land may follow which. The new one has to keep the numbers of every tree, bush and rock that it shares with the old one. */
-const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-2': ['forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-3': ['forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-4': ['forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-5': ['forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-6': ['forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-7': ['forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-8': ['forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-9': ['forest-10', 'forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-10': ['forest-11', 'forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-11': ['forest-12', 'forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-12': ['forest-13', 'forest-14', 'forest-15', 'forest-16'], 'forest-13': ['forest-14', 'forest-15', 'forest-16', 'gear-1', 'gear-2'], 'forest-14': ['forest-15', 'forest-16'], 'forest-15': ['forest-16'], 'gear-1': ['gear-2'] };
+/**
+ * Whether a save may go from one land to another: forward among those with the same name before the number, over as many as there are,
+ * and from the forest to the land with gear only where BRANCHES says so. So a new land has to keep the numbers of every tree, bush
+ * and rock that it shares with those before it. One that can't needs another name.
+ */
+export function mayFollow(from: LandName, to: LandName) {
+  const [family, number] = from.split('-'), [next, later] = to.split('-');
+  return family === next ? Number(later) > Number(number) : BRANCHES[from]?.includes(to) ?? false;
+}
+const BRANCHES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-13': ['gear-1', 'gear-2'] };
 const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built
 
 /** What belongs to the Hollow itself: the cairn puzzle, the chest that needs the key, and glowcaps that grow there. */
@@ -42,7 +50,8 @@ function moveHollow({ wild: was }: WorldMap, map: WorldMap, shared: ReadonlySet<
  */
 export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave) {
   const from = wild.land;
-  if (from === to || !MOVES[from]?.includes(to)) return;
+  if (from === to) return;
+  if (!mayFollow(from, to)) { console.error(`This world stays on ${from}: nothing says that ${to} may follow it (mayFollow in move-land.ts)`); return; }
   try {
     db.together(() => {
       const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), were = new Map(before.scenery.map(s => [s.id, s]));
