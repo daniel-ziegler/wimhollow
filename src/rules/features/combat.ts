@@ -119,8 +119,8 @@ export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player,
 /** Called once for each swing after that, also for one that hit nobody. */
 export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
-/** Called when a shield stopped a whole blow of this enemy. */
-export const BLOCKED: ((adventure: Adventure, player: Player, foe: number) => void)[] = [];
+/** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
+export const BLOCKED: ((adventure: Adventure, player: Player, foe: number, dir: number) => void)[] = [];
 
 export interface Blow { damage: number; stagger: number; push: number }
 /** An explosion. `damage` is for what it hit first, and `near` for whatever else is within `blast` tiles. */
@@ -244,7 +244,7 @@ class Fight {
     if (foe !== undefined && adventure.gear) {
       const stopped = now < hero.free && !hero.cut ? null : stops(adventure, player, this.looks(player), dir, buildOf(adventure, player).slots.offhand?.quicker ?? 1);
       if (stopped) adventure.news('guard', { block: player.id, dir: tidy(dir), clean: stopped === 'clean' });
-      if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; for (const heard of BLOCKED) heard(adventure, player, foe); return false; }
+      if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }
     }
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;

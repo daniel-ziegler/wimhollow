@@ -4,6 +4,7 @@ import type { Land } from '../land';
 import { tileAt } from '../map';
 import type { Thing, ThingKind } from '../things';
 import { hasPlaced } from './bag';
+import { emptyPlanterAt, sow } from './farming';
 import type { Feature } from './feature';
 import { gardensOn } from './gathering';
 
@@ -48,6 +49,8 @@ export const plants: Feature = {
   },
   useItem: {
     gem_seed(adventure, player, { x, z }) {
+      const planter = emptyPlanterAt(adventure.land, x, z);
+      if (planter) { sow(adventure, player, planter, 'gem_seed'); return; }
       const why = whyNotPlant(adventure.land, x, z);
       if (why) { adventure.say(player, why); return; }
       if (!adventure.take(player, { gem_seed: 1 })) return;

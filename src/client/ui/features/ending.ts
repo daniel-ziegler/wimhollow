@@ -1,5 +1,5 @@
 // The ending: once the Wartlock has fallen you choose an outfit, if you have none, and then a screen says the playthrough is complete. Going on puts you back where you were.
-import type { EndingNews } from '../../../rules/features/ending';
+import type { EndingNews, PathNews } from '../../../rules/features/ending';
 import { REWARD } from '../../../rules/features/outfits';
 import { TOAD } from '../../../rules/features/toad';
 import { fightOf } from '../../fight';
@@ -88,6 +88,7 @@ export const ending: StartScreen = app => {
       if (trying) setTimeout(() => { app.ask('testing', { give: 'thorn_sword' }); fight(); app.say(`The Wartlock is almost beaten. ${matchMedia('(pointer: coarse)').matches ? 'Tap to walk, and hold Punch to hit it.' : 'Walk with WASD, and hold the mouse to hit it.'}`); }, 600);
     },
     news(news) {
+      if ((news as EndingNews | PathNews).t !== 'won') return;
       const { late, outfit, ending } = news as EndingNews;
       waits = { outfit, ending };
       if (outfit) REWARD.forEach(isReady); // begins with them

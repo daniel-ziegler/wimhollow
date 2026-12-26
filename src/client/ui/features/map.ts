@@ -1,5 +1,6 @@
 // The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big.
 import { ahead } from '../../view/ahead';
+import type { PathNews } from '../../../rules/features/ending';
 import { middleOfSquare, type MapNews, SQUARE, squareAt } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
@@ -24,7 +25,7 @@ const RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 const INK = '#1d1830', CREAM = '#fff3c0', WOOD = '#dba468';
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
-const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant']), APART = 8, ENOUGH = 6;
+const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter']), APART = 8, ENOUGH = 6;
 interface Spot { x: number; z: number }
 
 /** The middle of each base. */
@@ -44,7 +45,7 @@ export function basesIn(things: Iterable<Thing>): Spot[] {
     }
     if (parts.length < ENOUGH && !parts.some(p => p.kind === 'workbench')) continue;
     // Plants can lie far around it, so the building itself says where it is.
-    const solid = parts.filter(p => p.kind !== 'gem_plant'), of = solid.length ? solid : parts;
+    const solid = parts.filter(p => p.kind !== 'gem_plant' && p.kind !== 'planter'), of = solid.length ? solid : parts;
     bases.push({ x: of.reduce((sum, p) => sum + p.x, 0) / of.length, z: of.reduce((sum, p) => sum + p.z, 0) / of.length });
   }
   return bases;
@@ -70,14 +71,15 @@ export const map: StartScreen = app => {
   // Worlds with gear have one for everything on the screen, see bag.ts.
   if (!game.gear) new Tip(box, hud);
 
-  let picture: MapPicture | null = null, big = false, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
+  let picture: MapPicture | null = null, pathed = false, big = false, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
   const seen = new Set<number>(), arrows = new Map<number, HTMLElement>();
 
   /** Painting the land takes a moment, so it is done behind the loading screen. */
   function prepare(land: WorldMap) {
-    if (picture?.map === land) return;
-    picture = null;
-    const paint = () => ahead(() => { if (game.land.map !== land || picture?.map === land) return; picture = new MapPicture(land); picture.reveal([...seen]); drawnAt = 0; });
+    const done = () => picture?.map === land && picture.pathed === pathed;
+    if (done()) return;
+    if (picture?.map !== land) picture = null;
+    const paint = () => ahead(() => { if (game.land.map !== land || done()) return; picture = new MapPicture(land, pathed); picture.reveal([...seen]); drawnAt = 0; });
     if (land.mountain) void groundReady().then(paint); else paint();
   }
   function grow(to: boolean) {
@@ -239,6 +241,7 @@ export const map: StartScreen = app => {
     welcome() { for (const arrow of arrows.values()) arrow.remove(); arrows.clear(); stale = true; prepare(game.land.map); },
     changed() { stale = true; },
     news(news) {
+      if ('t' in (news as MapNews | PathNews)) { pathed = (news as PathNews).open; prepare(game.land.map); return; }
       const m = news as MapNews;
       if (m.all) { seen.clear(); picture?.forget(); }
       for (const square of m.seen) seen.add(square);

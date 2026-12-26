@@ -28,6 +28,7 @@ import { PIECES } from '../waterfall/picture';
 import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
 import { cutGround, Mountain } from '../mountain/mountain';
+import { MOUNTAIN_PATH, withMountainPath } from '../../../rules/mountain-path';
 import { usualSettings, type ForestSettings } from './style';
 
 const DOTS = 4; // points of the ground map along each tile
@@ -61,7 +62,8 @@ export class ForestView implements LandView {
   /** While nobody sees the picture, everything grows as fast as it can. */
   hurried = false;
 
-  private readonly wild;
+  private wild;
+  private pathed = false;
   private readonly around: number; // chunks along the ground map
   private readonly dots: Uint8Array<ArrayBuffer>;
   private readonly map: THREE.DataTexture;
@@ -128,8 +130,8 @@ export class ForestView implements LandView {
     this.moons = moonsIn(land.map);
     this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh, this.flapkins.group);
-    const place = new Uint8Array(tiles * tiles * 4), { earthen = this.wild.path, shore, hollow, hollowAt, stony } = this.wild;
-    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = fromPath(earthen(x, z), shore(x, z)) * 255; }
+    const place = new Uint8Array(tiles * tiles * 4), { hollow, hollowAt, stony } = this.wild;
+    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = this.dirtAt(x, z); }
     this.brighten();
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
@@ -187,7 +189,8 @@ export class ForestView implements LandView {
     // Before whatever stands on it, so that shadows fall on both.
     ground.renderOrder = plants.renderOrder = -1;
     group.add(ground, plants);
-    return { group, dispose: () => { ground.geometry.dispose(); this.release(blades); picture.dispose(); paint.ground.dispose(); paint.plants.dispose(); } };
+    const rim = Math.max(...plot.rim.map(([a, b]) => Math.hypot(a - plot.x, b - plot.z))), giveBack = this.land.beyond(plot.x, plot.z) ? this.mountain?.makeRoom(plot.x, plot.z, rim + 0.3) : undefined;
+    return { group, dispose: () => { giveBack?.(); ground.geometry.dispose(); this.release(blades); picture.dispose(); paint.ground.dispose(); paint.plants.dispose(); } };
   }
 
   // ---- changes ----
@@ -211,6 +214,23 @@ export class ForestView implements LandView {
       this.shade(chunk.cx, chunk.cz);
       this.plant(chunk);
     }
+  }
+
+  private dirtAt(x: number, z: number) { const { earthen, path, shore } = this.wild; return fromPath((earthen ?? path)(x, z), shore(x, z)) * 255; }
+  /** The path to the mountain, on land that has one. */
+  showPath(open: boolean) {
+    const { map } = this.land;
+    if (!map.mountain || open === this.pathed) return;
+    this.pathed = open;
+    this.wild = open ? withMountainPath(map.wild!) : map.wild!;
+    const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = MARGIN * CHUNK, chunks = new Set<Chunk>();
+    for (const [x, z] of MOUNTAIN_PATH) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
+      const tx = Math.floor(x) + a, tz = Math.floor(z) + b, chunk = this.chunks.get(this.key(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK)));
+      data[((tz + start) * width + tx + start) * 4 + 2] = this.dirtAt(tx + 0.5, tz + 0.5);
+      if (chunk) chunks.add(chunk);
+    }
+    this.place.needsUpdate = true;
+    for (const chunk of chunks) { this.shade(chunk.cx, chunk.cz); this.plant(chunk); }
   }
 
   /** Oaks that are only drawn, on top of those that grow here. */

@@ -42,6 +42,10 @@ export const GEAR_ITEMS = {
   living_thread: { name: 'Living Thread', group: 'tools', own: true },
   ember: { name: 'Ember', group: 'tools', own: true },
   storm_pearl: { name: 'Storm Pearl', group: 'tools', own: true },
+  // For the garden, see features/farming.ts.
+  planter: { name: 'Planter', group: 'tools', use: 'Place' },
+  garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
+  pail: { name: 'Pail', group: 'tools' },
   // What people find, and what enemies drop.
   reed: { name: 'Reed', group: 'plants' },
   moon_moss: { name: 'Moon moss', group: 'plants' },
@@ -62,9 +66,12 @@ export type GearItemId = keyof typeof GEAR_ITEMS;
 /**
  * Never rename an id, because saves hold it. The Forked Twig, Acorn Rattle and Bluebell have no recipe: people win those.
  * Until the farm's crops are in, gem fruit stands in for them: dewberries in balm_leaf and twin_cherry, moonmorels in raindrop, bellsquash in
- * quilted_heart, and cloudberries in queen_bee and gem_heart. Until the mountain is, lightning_pendant does without its ice and horn.
+ * quilted_heart, and cloudberries in queen_bee and gem_heart.
  */
 export const GEAR_RECIPES = {
+  planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
+  pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
+  garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
   leather_boots: { makes: 'leather_boots', needs: { thistle_tuft: 2, reed: 2 } },
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3 } },
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 4, glow_gem: 3, amber: 1 } },
@@ -73,7 +80,7 @@ export const GEAR_RECIPES = {
   acorn_shield: { makes: 'acorn_shield', needs: { branch: 4, stone: 2, amber: 1 } },
   glow_lantern: { makes: 'glow_lantern', needs: { glow_gem: 2, reed: 3, amber: 1 } },
   clover_boots: { makes: 'clover_boots', needs: { soft_fur: 3, moon_moss: 2, reed: 3 } },
-  lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, glow_gem: 3, whirl_feather: 2 } },
+  lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, ice_shard: 3, horn_chip: 1 } },
   life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 3, reed: 2 } },
   buckle: { makes: 'buckle', needs: { stone: 4, wobble_stone: 2, beeswax: 1 } },
   root_knot: { makes: 'root_knot', needs: { branch: 5, moon_moss: 2 } },
