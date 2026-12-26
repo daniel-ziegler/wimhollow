@@ -14,7 +14,9 @@ def one(n):
     p = Image.open(f'{D}/plants-{n}.png').convert('RGB'); p.putalpha(cover.filter(ImageFilter.MaxFilter(3))); p.save(f'{D}/plant-{n}.webp', quality=88, alpha_quality=90, method=4)
     m = np.asarray(cover)[::2, ::2] > 40; q = np.where(m, near(f'{D}/front-{n}.png'), 0); s = np.where(m, np.asarray(sway)[::2, ::2], 0).astype(np.int32)
     # spread both past the edges, as far as the wind can carry a leaf
-    for _ in range(15):
+    for _ in range(25):
         grown = lambda a: np.maximum.reduce([np.roll(np.roll(a, y, 0), x, 1) for x, y in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]); has = q > 0; q, s = np.where(has, q, grown(q)), np.where(has, s, grown(s))
+    # evenly from one leaf to the next, or edges would tear where a plant bends more than the one beside it
+    blur = lambda a: np.asarray(Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(7))).astype(np.float32); s = np.where(q > 0, np.clip(blur(s) * 255 / np.maximum(blur((q > 0) * 255), 1) + .5, 0, 255), 0).astype(np.int32)
     save(f'move-{n}', q, s)
 with ThreadPoolExecutor(4) as p: list(p.map(one, [f.split('-')[-1][:-4] for f in glob.glob(D + '/bent-*.png')]))
