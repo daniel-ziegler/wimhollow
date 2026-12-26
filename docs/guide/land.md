@@ -41,4 +41,5 @@ Read this before you change the map, or how the ground, water, trees, plants, pa
 - **Heights** are only for the drawing (`heightAt` in `client/view/mountain/ground.ts`). Whatever a feature draws is lifted by the height that you yourself stand at (`View.lift`), so it need not know.
 - **Open ground:** the plateau has a clearing about 20 tiles wide around `u` 3, `v` -13. Three smaller open spots are at `u`, `v` = -9, -13 and 13.5, -12.5 on the plateau, and 0, 4 on the level below.
 - **The mist** draws aside before the bridge as you come near (`PARTS` in `client/view/features/mist.ts`), and sends nobody back there (`clearing` in `mountain.ts`).
+- **A dirt path to the bridge** (`rules/mountain-path.ts`) appears for everyone once someone has beaten the Wartlock. It is saved as `mountain-path` and only for the eye (`showPath` in `forest.ts`, and the small map). To see it: "Show the ending" in the test tools.
 - **Footprints** in the snow last a minute (`prints.ts`). Each browser draws its own.
