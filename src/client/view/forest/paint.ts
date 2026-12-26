@@ -5,7 +5,7 @@ import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stam
 import { clouds, EARTH } from './earth';
 import { INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
 import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
-import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
+import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES, STONE } from './plants';
 import { BARK } from './bark';
 import { rockPictures, SHORE } from './rocks';
 import { slabPictures, SLABS } from './slabs';
@@ -152,7 +152,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
       float shining(vec3 p) { if (uDark <= 0.) return 0.; for (int i = 0; i < uLampCount; i++) { if (uLampColors[i].w > .5 && length(p.xz - uLamps[i].xz) < uLamps[i].w*.65) return uDark*uDark; } return 0.; }
       void main() {
         vec3 at = (modelMatrix*vec4(aPlant.x/65535.*${CHUNK}., 0., aPlant.y/65535.*${CHUNK}., 1.)).xyz; int k = int(aPlant.z)/4, petal = int(aPlant.z) - k*4; float r = aPlant.w/65535., r2 = fract(r*37.);
-        bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(.78 + .44*r); vTip = k > 0 ? 1. : r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.; vLeaf = k == 0 ? turf(at.xz, 0.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
+        bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(k == SHORE ? ${STONE.least} + ${STONE.more}*r*r : .78 + .44*r); vTip = k > 0 ? 1. : r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.; vLeaf = k == 0 ? turf(at.xz, 0.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
         // Beside a dirt path they thin out toward it, as the grass painted there does, and stay low.
         if (k == 0 && stony(at.xz) < .1) { float far = fromPath(at.xz); if (far < 2.1) size *= hash(at.xz*7.) > pow(greenAt(swept(onScreen(at.xz)), far), 1.8)*mix(.8, 1., smoothstep(1.4, 2., far)) ? 0. : far < 1.6 ? .55 + .35*r2 : 1.; }
         // Nothing grows out of the stones of a path.
