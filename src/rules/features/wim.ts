@@ -1,6 +1,7 @@
 // Wim, the light blue spirit beside the ruin. It comes out of a lantern when someone lights it, and from then on it floats there for everyone.
 // Talk to it, and it says the first step that you haven't done yet. Only the lantern is saved.
 // client/wim.ts knows how far out of it Wim is, client/view/features/wim.ts draws both, and client/ui/features/wim.ts shows what Wim says.
+import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
 import type { Thing } from '../things';
@@ -55,6 +56,7 @@ const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, n
 function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
   const how = (item: ItemId) => (adventure.gear && item === 'glowcap' ? 'Look around the first fence puzzle' : HOW[item] ?? '');
   const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes);
+  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return says(`You have all you need! Open your bag and craft the ${name} under Recipes.`);
   if (holds(bag, needs)) return says(`You have all you need! Go to a workbench and craft the ${name}.`);
   return says(`Gather this for the ${name}:`, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => ({ item, have: bag[item] ?? 0, of, how: how(item) })));
 }
@@ -67,8 +69,8 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
     if (bag.sky_bell) return says('Your Sky Bell wakes the Bellwether. It sleeps on the mountain, where your map shows it.');
     return says('You beat the Wartlock! Follow the new dirt path to the mountain, and solve the fence puzzle there for a Sky Bell.');
   }
-  if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches a recipe.');
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
+  if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches a recipe.');
   if (!armed) return make(adventure, player, 'thorn_sword');
   if (bag.golden_thimble && !bag.living_thread && !bag.life_pendant) return says('Your Golden Thimble wakes the Seamantis. She hangs in a clearing in the forest, where your map shows her.');
   if (!row.every(g => g?.state.solved)) return says('Solve the next fence puzzle, further into the forest. It teaches another recipe.');

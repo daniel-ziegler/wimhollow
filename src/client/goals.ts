@@ -2,7 +2,7 @@
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import type { GoalsNews } from '../rules/features/goals';
 import type { BossKind } from '../rules/features/bosses/boss';
-import { itemInfo, listItems, type ItemId } from '../rules/items';
+import { itemInfo, listItems, RECIPES, type ItemId } from '../rules/items';
 import { CAIRNS } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
@@ -25,7 +25,15 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     if (!game.gear || !(game.bag[key] || done)) return [];
     return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
   };
+  /** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
+  const bench = (): Goal[] => {
+    if (!game.gear) return [];
+    const done = things.some(t => t.kind === 'workbench'), needs = listItems(RECIPES.workbench.needs), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, game.bag[item] ?? 0), 0);
+    const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
+    return [{ text, done, ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] }];
+  };
   return [
+    ...bench(),
     {
       text: 'Solve the puzzles', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,
       places: () => puzzles.flatMap(({ kind, x, z, state }): Place[] => {
