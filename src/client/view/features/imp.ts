@@ -97,6 +97,7 @@ export class ImpFigure {
     this.body.rotation.order = 'YXZ';
     this.group.scale.setScalar(UNIT);
   }
+  get bare() { return [this.calm, this.angry, this.ouch]; }
   dispose() { this.flash.dispose(); }
 
   /** The poses follow the prototype, state by state. Heights are in the model's units. */
@@ -141,7 +142,7 @@ export class ImpFigure {
     const w = Math.sin(this.stride) * walk, air = y > 1 ? y * 0.8 : 0, under = state === 'sprout' ? y : 0;
     this.feet[0]!.position.set(4.4, Math.max(0, w) * 3 + air + under, w * 5); this.feet[1]!.position.set(-4.4, Math.max(0, -w) * 3 + air + under, -w * 5);
     // Also when it is too mad to stop, or those hits would seem to do nothing.
-    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25;
+    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!imp.wince;
     const angry = !sore && (state === 'wind' || state === 'pounce');
     this.ouch.visible = sore; this.angry.visible = angry; this.calm.visible = !sore && !angry;
     const blink = 1.6 - sinceHit * 11;

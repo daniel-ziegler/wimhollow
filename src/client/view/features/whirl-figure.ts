@@ -91,6 +91,7 @@ export class WhirlFigure {
     this.arms = s.arms.map((shape, i) => { const arm = add(shape, this.body); arm.position.set(i ? 0.2 : -0.2, 0.33, 0.03); return arm; });
     for (const shape of s.streaks) { const m = new THREE.Mesh(shape, STREAK); m.renderOrder = 2; this.streaks.add(m); }
   }
+  get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
 
   pose(top: SeenImp, now: number, seconds: number) {
@@ -128,7 +129,7 @@ export class WhirlFigure {
     this.body.rotation.y = spins ? top.facing + this.turned : extra;
     this.arms.forEach((arm, i) => { arm.rotation.z = (i ? 1 : -1) * arms * 0.75; });
     this.streaks.visible = this.whir > 0.05; this.streaks.rotation.y = this.turned * 1.35; this.streaks.scale.setScalar(0.6 + 0.4 * this.whir);
-    const dizzy = state === 'hurt' || state === 'dead' || state === 'slash' || (state === 'tired' && t < WHIRLIGILL.tired * 0.85) || sinceHit < 0.2, angry = !dizzy && (state === 'wind' || state === 'rush');
+    const dizzy = state === 'hurt' || state === 'dead' || state === 'slash' || (state === 'tired' && t < WHIRLIGILL.tired * 0.85) || sinceHit < 0.2 || !!top.wince, angry = !dizzy && (state === 'wind' || state === 'rush');
     this.faces.dizzy.visible = dizzy; this.faces.angry.visible = angry; this.faces.calm.visible = !dizzy && !angry;
     const white = 1.6 - sinceHit * 11;
     this.flash.color.set(COLORS.golds[3]); this.flash.opacity = clamp(white); this.flash.visible = white > 0.01;
