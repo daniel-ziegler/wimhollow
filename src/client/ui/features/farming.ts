@@ -5,6 +5,7 @@ import { byWater, isThirsty, type FarmingNews } from '../../../rules/features/fa
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
+import { SCOOP } from '../../view/features/farming';
 import { NOW_LOOKS } from '../pictures';
 import { NOW } from '../tip';
 import type { Offer, StartScreen } from './screen';
@@ -27,11 +28,12 @@ export const farming: StartScreen = app => {
   const { game } = app, fight = fightOf(game), sign = document.createElement('div');
   sign.id = 'crop-sign'; sign.hidden = true;
   document.getElementById('hud')!.prepend(sign);
-  let water = 0;
+  /** water: as the rules say. fills: until when a scoop with the pail takes. */
+  let water = 0, fills = 0;
   // The pail as you see it: it fills when the scoop comes out of the water.
   const seen = () => game.people.get(game.you)?.water ?? 0;
   if (game.gear) {
-    NOW_LOOKS.pail = () => ({ file: seen() ? 'pail-full' : 'pail', over: `<span class="pours" role="img" aria-label="${left(seen())}">${`<i class="on"></i>`.repeat(seen())}${'<i></i>'.repeat(PAIL.pours - seen())}</span>` });
+    NOW_LOOKS.pail = () => ({ file: seen() ? 'pail-full' : 'pail', over: `<div class="pours" role="img" aria-label="${left(seen())}">${`<i class="on"></i>`.repeat(seen())}${'<i></i>'.repeat(PAIL.pours - seen())}</div>` });
     NOW.push(item => (item === 'pail' ? `<p class="water">${left(seen())}</p>` : null));
   }
   const busy = () => { const { x, z } = game.position; return fight.isDown || fight.nearest(x, z, ANGRY, true) !== null; };
@@ -42,7 +44,7 @@ export const farming: StartScreen = app => {
     return best;
   }
   function offer(): Offer | null {
-    if (!game.gear || !game.bag.pail || busy() || app.aimed) return null;
+    if (!game.gear || !game.bag.pail || busy() || app.aimed || performance.now() < fills) return null;
     const held = app.held === 'pail', now = Date.now(), { x, z } = game.position;
     const dry = water > 0 ? nearest(USE_REACH, p => cropOf(p) !== null && !isRipe(p) && isThirsty(bedOf(game.land.things.values(), p), now)) : null;
     // With the pail in hand it comes before anything else that E does.
@@ -51,7 +53,7 @@ export const farming: StartScreen = app => {
     return null;
   }
   return {
-    news(news) { const { who, water: now } = news as FarmingNews; if (who === game.you) water = now; },
+    news(news) { const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
     offer,
     press() { const mine = app.held === 'pail' ? offer() : null; mine?.use(); return mine !== null; },
     tap() { const mine = app.held === 'pail' ? offer() : null; mine?.use(); return mine !== null; },

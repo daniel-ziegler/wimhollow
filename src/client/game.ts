@@ -21,7 +21,7 @@ export interface Person { id: number; name: string; look: number; /** What they 
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** How far what they carry tips forward, in radians. */ tip?: number }
+export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** How far what they carry tips forward, in radians. */ tip?: number; /** How far they step forward for as long as it lasts, in tiles. */ step?: number }
 export interface Arm { up: number; out: number }
 /** The arm with a sword, seen from the way the person faces, however far the body has turned. yaw: to the side, and less than 0 is the sword's own side.
  * elev: up from level. wrist: how far the blade is folded up from the arm. roll: turned about its own length. far: how much the arm stretches, 1 is not at all. glow: how much it shines, up to 1, and light: in which color. */

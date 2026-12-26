@@ -39,7 +39,8 @@ import { toad } from './toad';
 import { waves } from './waves';
 import { wim } from './wim';
 
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, farming, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, elements, bellstilt, crags, ending, goals, wim, folk, food, guard, healing, levels, testing, buckle };
+/** In this order. Combat sets how people stand, so whatever else holds them comes after it. */
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, combat, farming, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, elements, bellstilt, crags, ending, goals, wim, folk, food, guard, healing, levels, testing, buckle };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
   ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...regions.shapes, ...testing.shapes, ...wim.shapes, ...levels.shapes,

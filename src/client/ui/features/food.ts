@@ -1,5 +1,4 @@
 // Eating: E or a click with food in hand, or the button in the bag. What it does is shown when you eat it, and then a small sign counts down.
-import { USE_REACH } from '../../../rules/config';
 import type { FoodNews } from '../../../rules/features/food';
 import { FOODS, foodSays, isFood, type FoodId } from '../../../rules/food';
 import { ITEMS } from '../../../rules/items';
@@ -35,10 +34,10 @@ export const food: StartScreen = app => {
       says.innerHTML = `${picture(item, false, true)}<div><h2>${ITEMS[item].name}</h2><p>${foodSays(item)}</p></div>`;
       says.classList.add('on'); read = at + READ_MS;
     },
-    /** Anything else that is close by comes before it. */
+    /** With food in hand it comes before anything else that E does, until it works. */
     offer(): Offer | null {
       const item = mine();
-      return item && { word: 'Eat', name: ITEMS[item].name, far: USE_REACH, at: { x: game.position.x, y: 1.9, z: game.position.z }, use: () => eat(item) };
+      return item && { word: 'Eat', name: ITEMS[item].name, far: 0, at: { x: game.position.x, y: 1.9, z: game.position.z }, use: () => eat(item) };
     },
     press() { const item = mine(); if (item) eat(item); return item !== null; },
     frame(now) {

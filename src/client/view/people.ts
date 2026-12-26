@@ -261,7 +261,8 @@ export class PeopleView {
       if (perch) shadowOnRock.uniforms.uHigh!.value = high;
       if (perch || figure.perched) figure.group.traverse(o => { if (o instanceof THREE.Mesh && o.material === from) o.material = to; });
       figure.perched = perch;
-      const { turn = facing, lie = 0 } = person.pose ?? {};
+      const { turn = facing, lie = 0, step = 0 } = person.pose ?? {};
+      if (step) { figure.group.position.x += Math.sin(turn) * step; figure.group.position.z += Math.cos(turn) * step; }
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
       figure.stride += seconds * 13 * figure.sway;

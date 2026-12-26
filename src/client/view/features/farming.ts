@@ -15,14 +15,18 @@ import { growing, type Growing } from './plants';
 import type { FeatureView, Scene } from './scene';
 
 /** In milliseconds: a scoop with the pail, from when to when it is in the water, and how long the splash and a ripple take. */
-const SCOOP = 1150, IN = 330, OUT = 640, SPLASH = 520, RIPPLE = 800;
+export const SCOOP = 1150;
+const IN = 330, OUT = 640, SPLASH = 520, RIPPLE = 800;
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-/** The way to the nearest water from here. */
-function toWater(game: Game, { x, z, facing }: { x: number; z: number; facing: number }): number {
+/** The way to the nearest water from here, and how far it is. */
+function toWater(game: Game, { x, z, facing }: { x: number; z: number; facing: number }): { way: number; far: number } {
   const { wild } = game.land.map;
-  let best = facing, least = Infinity;
-  if (wild) for (let i = 0; i < 24; i++) { const way = facing + i / 24 * Math.PI * 2, far = wild.shore(x + Math.sin(way) * 0.9, z + Math.cos(way) * 0.9); if (far < least - 0.01) { least = far; best = way; } }
-  return best;
+  if (wild) for (let far = 0.5; far < 1.8; far += 0.1) for (let i = 0; i < 32; i++) {
+    // First where they look, then further and further to both sides.
+    const way = facing + (i % 2 ? 1 : -1) * Math.ceil(i / 2) / 16 * Math.PI;
+    if (wild.shore(x + Math.sin(way) * far, z + Math.cos(way) * far) < -0.12) return { way, far: Math.max(0.75, far + 0.2) };
+  }
+  return { way: facing, far: 0.8 };
 }
 const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 
@@ -33,8 +37,8 @@ function live(game: Game): Scene {
   /** When each planter's soil dries, and when someone poured. */
   let wets = new Map<number, number>(), poured = new Map<number, number>(), arrived = true;
   /** Everyone's water, and who scoops some up right now. */
-  const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; had: number }>(), fight = fightOf(game);
-  const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.035, 4, 40).rotateX(Math.PI / 2), 0xd8f6f2)), true);
+  const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; far: number; had: number }>(), fight = fightOf(game);
+  const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
   group.add(drops.group, ripples.group);
   /** Down into the water with the pail, and up again with the water in it. */
   function scoop(now: number, falling: THREE.Matrix4[]) {
@@ -44,17 +48,17 @@ function live(game: Game): Scene {
       if (s && (ms > SCOOP + RIPPLE || person.walking || fight.busy(person.id, now))) { scoops.delete(person.id); if (person.shows === 'pail') person.shows = null; }
       person.water = s && ms < OUT - 90 ? s.had : water.get(person.id) ?? 0;
       if (!s || !scoops.has(person.id)) continue;
-      const { x, z } = person.shown, y = aboveYou(x, z), far = 0.78, ax = x + Math.sin(s.way) * far, az = z + Math.cos(s.way) * far;
+      const { x, z } = person.shown, y = aboveYou(x, z), ax = x + Math.sin(s.way) * s.far, az = z + Math.cos(s.way) * s.far;
       if (ms < SCOOP) {
         const down = smooth(0, IN, ms) * (1 - smooth(OUT, SCOOP - 120, ms)), dip = smooth(80, IN, ms) * (1 - smooth(IN + 60, OUT, ms)), was = person.pose, ends = 1 - smooth(SCOOP - 200, SCOOP, ms), begins = smooth(0, 160, ms), wrap = Math.atan2(Math.sin(s.way - person.shown.facing), Math.cos(s.way - person.shown.facing));
         person.shows = 'pail';
-        person.pose = { ...was, turn: person.shown.facing + wrap * begins * ends, lean: 0.62 * down, drop: 3.4 * down, twist: 0.3 * down, stride: -0.8 * down, tip: 1.25 * dip, arms: [{ up: 0.35 * down, out: 0 }, { up: 0.3 * down + 0.35 * smooth(OUT - 80, OUT + 120, ms) * ends, out: 0.55 * down }] };
+        person.pose = { ...was, turn: person.shown.facing + wrap * begins * ends, lean: 0.55 * down, drop: 3.6 * down, twist: 0.35 * down, stride: -0.9 * down, tip: 1.5 * dip + 0.5 * down, step: Math.min(0.5, s.far - 0.6) * down, arms: [{ up: 0.35 * down, out: 0 }, { up: 0.62 * down + 0.3 * smooth(OUT, OUT + 160, ms) * ends, out: 1.25 * down }] };
       } else if (person.shows === 'pail') person.shows = null;
       // Drops fly up where it goes in and comes out, and rings run over the water.
       for (const [begin, many, high] of [[IN - 60, 8, 0.5], [OUT - 60, 14, 0.85]] as const) {
         const t = (ms - begin) / SPLASH, r = (ms - begin) / RIPPLE;
-        if (t > 0 && t < 1) for (let i = 0; i < many; i++) { const a = i * 2.4 + begin, out = (0.12 + 0.3 * ((i * 0.618) % 1)) * (0.4 + t), up = high * (0.6 + 0.4 * ((i * 0.38) % 1)); falling.push(new THREE.Matrix4().makeTranslation(ax + Math.sin(a) * out, y + 4 * up * t * (1 - t), az + Math.cos(a) * out)); }
-        if (r > 0 && r < 1) { const wide = 0.15 + 0.5 * Math.sqrt(r); rings.push(new THREE.Matrix4().makeScale(wide, 1 - r, wide).setPosition(ax, y - 0.02, az)); }
+        if (t > 0 && t < 1) for (let i = 0; i < many; i++) { const a = i * 2.4 + begin, out = (0.1 + 0.26 * ((i * 0.618) % 1)) * (0.4 + t), up = high * (0.6 + 0.4 * ((i * 0.38) % 1)); falling.push(new THREE.Matrix4().makeTranslation(ax + Math.sin(a) * out, y + 4 * up * t * (1 - t), az + Math.cos(a) * out)); }
+        if (r > 0 && r < 1) { const wide = 0.1 + 0.3 * Math.sqrt(r); rings.push(new THREE.Matrix4().makeScale(wide, 1 - r, wide).setPosition(ax, y + 0.02, az)); }
       }
     }
     ripples.place(rings);
@@ -63,7 +67,7 @@ function live(game: Game): Scene {
     group,
     news(news) {
       const { who, water: now, fills } = news as FarmingNews, person = game.people.get(who);
-      if (fills && person) scoops.set(who, { at: performance.now(), way: toWater(game, person.shown), had: water.get(who) ?? 0 });
+      if (fills && person) scoops.set(who, { at: performance.now(), ...toWater(game, person.shown), had: water.get(who) ?? 0 });
       water.set(who, now);
     },
     welcome() { water.clear(); scoops.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },

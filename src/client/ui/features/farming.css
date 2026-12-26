@@ -6,5 +6,5 @@
 .pours { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(5 * var(--p)); display: flex; justify-content: center; gap: max(1px, calc(1.5 * var(--p))); pointer-events: none; }
 .pours i { width: max(5.5px, calc(10 * var(--p))); height: max(5.5px, calc(10 * var(--p))); border: max(1.2px, calc(1.8 * var(--p))) solid #1d1830; border-radius: 0 60% 60% 60%; rotate: 45deg; background: #8d8794; }
 .pours i.on { background: #6fe3ff; }
-:is(#bag, #bench) .pocket .pours { bottom: calc(44 * var(--p)); }
+:is(#bag, #bench) .pocket .pours { bottom: 29%; }
 #tip .water { margin: .4rem 0 0; color: #14708c; font-weight: 700; }
