@@ -63,6 +63,8 @@ const BUILT = 1;
 const STONES = 'ruin:stones';
 /** The first of these with room for it. The start is at 64, 64. */
 export const SPOTS: readonly Spot[] = [{ x: 55.5, z: 60.5 }, { x: 73, z: 52 }, { x: 80, z: 77.5 }, { x: 48.5, z: 77.5 }];
+/** On land with places of its own it has one there. */
+const spotsOn = ({ map: { places } }: Land): readonly Spot[] => (places ? [{ x: places.ruin[0], z: places.ruin[1] }, ...SPOTS] : SPOTS);
 
 const covers = (ruin: Spot, spot: Spot, more = 0) => {
   const { x, z } = toRuin(ruin, spot);
@@ -76,7 +78,7 @@ export function hasRoom({ map, objects, things, felled }: Land, ruin: Spot): boo
 
 /** Whether something on an older land took the ruin's first spot, or pushed some of its stones aside, and that spot is free now. */
 function pushedOut(adventure: Adventure) {
-  const [first] = SPOTS, stands = ruinOf(adventure.thingsOf('ruin')), stones = [...adventure.thingsOf('ruin_stone')];
+  const [first] = spotsOn(adventure.land), stands = ruinOf(adventure.thingsOf('ruin')), stones = [...adventure.thingsOf('ruin_stone')];
   if (!stands || !hasRoom(adventure.land, first!)) return false;
   return Math.hypot(stands.x - first!.x, stands.z - first!.z) > 0.1 || SOLID.some(([x, z]) => { const spot = fromRuin(first!, x, z); return !stones.some(s => Math.hypot(s.x - spot.x, s.z - spot.z) < 0.1); });
 }
@@ -91,7 +93,7 @@ function addStones(adventure: Adventure, ruin: Spot) {
 function build(adventure: Adventure) {
   for (const old of [...adventure.thingsOf('ruin'), ...adventure.thingsOf('ruin_stone')]) adventure.remove(old);
   adventure.remember('ruin:built', BUILT); adventure.remember(STONES, true);
-  const ruin = SPOTS.find(spot => hasRoom(adventure.land, spot));
+  const ruin = spotsOn(adventure.land).find(spot => hasRoom(adventure.land, spot));
   if (!ruin) return;
   for (const lying of adventure.thingsOf('pickup')) if (covers(ruin, lying, 0.3)) adventure.remove(lying);
   // Only the paving, so that grass grows up to the walls. Each call clears three tiles by three.
