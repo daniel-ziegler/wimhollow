@@ -41,7 +41,7 @@ export const ending: StartScreen = app => {
     leaves.burst(x + width / 2, y + height / 2, { count, speed, from, front, size, unit: width / 440, seconds: 3 });
   };
   /** Whether you are looking at something else that fills the screen, or lie knocked out. */
-  const busy = () => fightOf(app.game).isDown || document.body.classList.contains('at-garden') || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden])') !== null;
+  const busy = () => fightOf(app.game).isDown || document.body.classList.contains('at-garden') || document.body.classList.contains('picking') || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden])') !== null;
   const hide = () => { all.hidden = true; all.classList.remove('going'); hud.classList.remove('at-ending'); leaves.clear(); };
   const show = () => {
     due = null; age = 0; bursts = 0; left = null;

@@ -14,7 +14,8 @@ import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
 import { Recorder } from './playtest/recorder';
-import { Colors, type Picks } from './ui/colors';
+import type { LookNews } from '../rules/features/look';
+import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
 import { SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
@@ -72,9 +73,14 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 }) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
-/** The screen for a player's own colors, so far only to try with SHOW=colors. It stays day there, to judge them by. */
+/** The screen for your own look. In a world that runs alone it only opens with SHOW=colors, because that one forgets what you picked. */
+const picksLook = adventuring !== null && (!alone || query.get('show') === 'colors');
 let colors: Colors | null = null;
-if (alone && query.get('show') === 'colors') keepTime(middleOf('day'));
+const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
+  opened: () => { connection?.send({ t: 'ask', feature: 'look', ask: { open: true } }); },
+  done: picks => { connection?.send({ t: 'ask', feature: 'look', ask: { picks } }); },
+  steady: time !== null,
+}, kept));
 /** Only listens, and only while someone has turned a playtest's recording on. */
 const recorder = new Recorder({
   game, alone, world, zoomed: () => view.zoomed, say: text => hud.notice(text),
@@ -94,10 +100,10 @@ if (alone) {
   document.getElementById('door')!.hidden = true;
   hud.show(true);
   // When a new version of a tried-out page replaces this one, you stay where you were and keep the sliders you moved.
-  type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings>; colors?: Partial<Picks> };
+  type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings>; colors?: Partial<KeptLook> };
   const hot = window.claude?.hot, start = (kept: unknown) => {
     const { at, moved, colors: picks } = (kept ?? {}) as Kept;
-    if (query.get('show') === 'colors') colors = new Colors(game, view, picks);
+    if (picksLook) pickLook(picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
     connection = heard(new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
@@ -114,7 +120,7 @@ if (alone) {
       message: receive,
       waiting: () => { online = false; recorder.link('lost'); complaint ||= window.setTimeout(() => { liftPicture(); hud.notice('Lost the connection. Trying again…', true); }, PATIENCE_MS); },
       ended: why => {
-        online = false; connection = null; recorder.link('ended'); calm(); liftPicture();
+        online = false; connection = null; colors?.shut(); recorder.link('ended'); calm(); liftPicture();
         // A new page, so that nothing of the old world is left on it.
         if (why === 'fresh') { sessionStorage.setItem('was-reset', 'yes'); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
         hud.show(false); void door.open(ENDINGS[why]);
@@ -138,9 +144,12 @@ function receive(message: ServerMessage) {
     case 'refused': hud.notice(REFUSALS[message.why]); break;
     case 'say': hud.notice(message.text); break;
     case 'thing': case 'thingGone': view.forest?.furnished(); break;
-    case 'tick': case 'bag': case 'learned': case 'news': break;
+    case 'news': if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
+    case 'tick': case 'bag': case 'learned': break;
   }
 }
+/** Your look is asked for once. With ?dev the button to change it is there from the start. */
+function meetLook({ choose }: LookNews) { if (choose) pickLook().open(true); else if (DEV) pickLook(); }
 function calm() { clearTimeout(complaint); complaint = 0; }
 /** What to say to someone whose world was just reset, once. */
 function resetNotice() {

@@ -167,8 +167,8 @@ export class PeopleView {
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
     this.time += seconds;
-    // Someone who puts on another hood gets a new figure.
-    for (const [id, figure] of this.figures) if (!people.has(id) || (figure.dress && figure.dress.hood !== people.get(id)!.outfit?.hood)) {
+    // Someone who picked their look, or puts on another hood, gets a new figure.
+    for (const [id, figure] of this.figures) if (!people.has(id) || figure.dress?.hood !== people.get(id)!.outfit?.hood) {
       figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.cloth.dispose(); figure.dress?.dispose(); this.figures.delete(id);
     }
     for (const person of people.values()) {
