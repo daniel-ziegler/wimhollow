@@ -8,9 +8,9 @@ import { HIGH, HIGH_GLSL } from './rocks.js';
 
 const chance = (i, k) => roll(i, k, 41);
 const col = hex => ({ value: new THREE.Color(hex) }), w = STYLE.water;
-/** With ?clear the water's colors change over a shorter way, halfway between clean steps and one long blend. */
-export const CLEAR = new URLSearchParams(location.search).has('clear');
-export const BLEND = `float m = (a + b)*.5, h = (b - a)*.5*${CLEAR ? '.32' : '1.'}; return smoothstep(m - h, m + h, v);`;
+/** 0 is one long blend of the water's colors. With ?clear=1 they change over a shorter way, and with ?clear=2 the steps are nearly clean, with only a narrow soft edge. */
+export const CLEAR = +(new URLSearchParams(location.search).get('clear') ?? 0);
+export const BLEND = `float m = (a + b)*.5, h = (b - a)*.5*${['1.', '.32', '.11'][CLEAR]}; return smoothstep(m - h, m + h, v);`;
 export const TIME = { value: 3.2 };
 const COLORS = { uPale: { value: 0 }, uShallow: col(w.shallow), uMiddle: col(w.middle), uDeep: col(w.deep), uGlint: col(w.glint), uWhite: col(0xf2fbf2) };
 /** Other colors for all flowing water and foam. */
@@ -41,7 +41,7 @@ void main() { float s = vFlow.x, t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), fo
   float shallow = .27 + (ns(vec2(m*1.1, side + 9.)) - .5)*.16;
   vec3 calm = mix(uShallow, uMiddle, blend(shallow - .2, shallow + .16, edge)); calm = mix(calm, uDeep, blend(shallow, shallow + .55, edge)*.8);
   // Open water is smooth: broad, soft changes of tone that drift along, and now and then a small glint.
-  float swell = ns(vec2((t + bend)*3.6, run*.9))*.65 + ns(vec2((t + bend)*8., run*1.9 + 50.))*.35; calm = mix(calm, uShallow, blend(.45, .85, swell)*.6); calm *= 1.04 - ${CLEAR ? '.1' : '.22'}*(1. - blend(.2, .55, swell));
+  float swell = ns(vec2((t + bend)*3.6, run*.9))*.65 + ns(vec2((t + bend)*8., run*1.9 + 50.))*.35; calm = mix(calm, uShallow, blend(.45, .85, swell)*.6); calm *= 1.04 - ${['.22', '.1', '.05'][CLEAR]}*(1. - blend(.2, .55, swell));
   calm = mix(calm, uMiddle*.86, vRock.w*smoothstep(.25, .75, vRock.w + (a - .5)*.3));
   // The same water bends over an edge. As it gets steeper, its strands show one by one, each from a place of its own, so no line runs across.
   float falls = smoothstep(.12, .62, steep + (b - .5)*.3), late = (1. - falls)*.55; vec3 color = calm;
