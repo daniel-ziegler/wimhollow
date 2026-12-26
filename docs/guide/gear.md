@@ -72,13 +72,13 @@ The page "Board" in the bag. `rules/patchwork.ts` has all its rules and changes 
 | on use | Each time the button does its thing. For a shield, each time it stops a whole blow |
 | on hit | Each time a main hand hits an enemy, or heals |
 | damage, healing | Each with a number or a percentage: "+20% damage and healing" |
-| speed | Swings are faster and waits shorter: "+20% speed" |
+| speed | Swings are faster and cooldowns shorter: "+20% speed" |
 | range | How far and how wide: "+30% range" |
 | grudge | How much enemies go for you |
 | You: | For the person and not for one piece: "You: +20% grudge" |
 
 - **A patch's own text** says its one effect in these words, with number, target, and range or wait only if they matter: "Attached ability: heals you and friends within 2 tiles for 8 on use." It never lists what it does with certain pieces.
-- **What it does to one piece** is said only once it is attached, by the board, with that piece's button and the real numbers: "Dash (Space) heals you for 8".
+- **What it does to one piece** is said only once it is attached, by `client/ui/board-text.ts`, with that piece's button and the real numbers: "Dash (Space) heals you and friends within 2 tiles for 8 on use." That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
 
 **To try things** (`?dev`): "Board: Tank" and so on lay a whole board for level 4 and give you its pieces. "Board: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
@@ -93,9 +93,9 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 5. **What else it does:** at most two more short sentences.
 6. **What people make from it,** which `usesOf` adds by itself.
 
-- **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that a sword it touches burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.
+- **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that an attached sword burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.
 - Every item needs a text: the type checker asks for it.
-- Always the same words: health, damage, stronger, quicker, bigger, grudge, touches. Seconds as "4 s".
+- Always the same words: health, damage, healing, speed, range, cooldown, grudge, attached. What each means is under "The words for patches". Seconds as "4 s".
 - Say what happens, not how it works inside. No story, no "allows you to".
 - Leave out what people see anyway, or learn by using it once, such as that the shield slows them down.
 - If three sentences aren't enough, make the item simpler, not the text longer.
