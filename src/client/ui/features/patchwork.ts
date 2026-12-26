@@ -154,7 +154,7 @@ export const patchwork: StartScreen = app => {
   const spare = () => listItems(game.bag).flatMap(([item, n]) => { const left = pieceOf(item) ? Math.min(n, mostOf(item)) - onBoard(item) : 0; return left > 0 ? [{ item, left }] : []; })
     .sort((a, b) => rank(a.item) - rank(b.item));
   /** Patches in the bag that don't fit on the board, because one of that kind is all it takes. */
-  const extra = () => listItems(game.bag).flatMap(([item, n]) => (isPatch(item) && n > mostOf(item) ? [`${n - mostOf(item)} × ${ITEMS[item].name}`] : []));
+  const extra = () => listItems(game.bag).flatMap(([item, n]) => (isPatch(item) && n > mostOf(item) ? [{ item, n: n - mostOf(item) }] : []));
   const rank = (item: ItemId) => { const info = pieceOf(item)!; return wornIn(item) ? 0 : info.charm ? 1 : info.health ? 3 : 2; };
   const settled = (b: Board) => settle(b, game.bag, wornOn(b), pockets);
 
@@ -296,7 +296,7 @@ export const patchwork: StartScreen = app => {
 
     const chosenItem = h?.what === 'piece' && h.from < 0 ? h.item : null, newPocket = h?.what === 'space' && h.from < 0;
     const buttons = `${fresh ? `<button type="button" class="new ${newPocket ? 'on' : ''}" data-new aria-label="New pocket"><svg viewBox="-36 -36 136 136" aria-hidden="true">${pouch([[0, 0]])}</svg><span>New pocket</span>${fresh > 1 ? `<b class="count">${fresh}</b>` : ''}</button>` : ''}${spare().map(({ item, left }) => `<button type="button" class="${chosenItem === item ? 'on' : ''}" data-spare="${item}" ${touch ? '' : `data-tip="${item}"`}>${alone(item, turns.get(item), overs.has(item))}<span>${ITEMS[item].name}</span>${left > 1 ? `<b class="count">${left}</b>` : ''}</button>`).join('')}`, more = extra();
-    const html = `${buttons || '<p>Every piece you can use is on the patchwork.</p>'}${more.length ? `<p class="extra"><b>Only one of each fits.</b> Still in your bag: ${more.join(', ')}.</p>` : ''}`;
+    const html = `${buttons || '<p>Every piece you can use is on the patchwork.</p>'}${more.length ? `<p class="extra"><b>Only one of each fits.</b> Still in your bag: ${more.length > 2 ? `${more.reduce((sum, { n }) => sum + n, 0)} more patches` : more.map(({ item, n }) => `${n} × ${ITEMS[item].name}`).join(', ')}.</p>` : ''}`;
     if (html !== drawnTray) { const at = [tray.scrollLeft, tray.scrollTop] as const; tray.innerHTML = drawnTray = html; [tray.scrollLeft, tray.scrollTop] = at; }
   }
 
