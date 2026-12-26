@@ -1,4 +1,4 @@
-// Shows what would stop you close by while leaves hide it, also the solid middle of a bush: a faint shade in the color of stone, without an outline, so that it doesn't look like something to find.
+// Shows what would stop you close by while leaves hide it, also the solid middle of a bush: a soft shade in the color of stone, without an outline, so that it doesn't look like something to find.
 import * as THREE from 'three';
 import { PLAYER_RADIUS } from '../../../rules/config';
 import type { Land } from '../../../rules/land';
@@ -64,7 +64,7 @@ export class Unseen {
   readonly group = new THREE.Group();
   private readonly paints = [
     paint('SEEN', 0, 0, { colorWrite: false, stencilRef: DRAWN, stencilZPass: THREE.ReplaceStencilOp }),
-    paint('HIDDEN', STYLE.rock[2], 0.4, BEHIND),
+    paint('HIDDEN', STYLE.rock[2], 0.6, BEHIND),
   ];
   private readonly kinds = new Map<THREE.BufferGeometry, Kind>();
   private readonly spot = new THREE.Matrix4();

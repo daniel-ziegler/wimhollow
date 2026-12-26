@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ruinOf, TURN } from '../../../rules/features/ruin';
 import type { Game } from '../../game';
-import { Batch, inkFade, inkLine, inkPicture, marks, shadow, SOLID } from '../ink';
+import { Batch, inkFade, inkFadePicture, inkLine, inkPicture, marks, shadow, SOLID } from '../ink';
 import { FRAMES, RIGHT, ruinPictures, UP } from '../ruin/picture';
 import { buildRuin, leafShape, type RuinShapes } from '../ruin/ruin';
 import type { FeatureView, Scene } from './scene';
@@ -18,8 +18,8 @@ function live(game: Game): Scene {
   const group = new THREE.Group(), earth = new THREE.Mesh();
   group.visible = false; earth.frustumCulled = false; earth.renderOrder = -1; // before the stones, so that shadows fall on it
   let work: ReturnType<typeof buildRuin> | null = null, shapes: RuinShapes | null = null, pictures: Awaited<ReturnType<typeof ruinPictures>> | null = null, ready = false, last = 0, shown = 0;
-  const words = inkFade(), scribbles = inkFade();
-  const show = ({ walls, floor, tablet: standing, glow, leaves, earth: ground, words: text, scribbles: worn, bearer }: RuinShapes, painted: NonNullable<typeof pictures>) => {
+  const words = inkFadePicture(), scribbles = inkFade();
+  const show = ({ walls, floor, tablet: standing, glow, leaves, earth: ground, words: text, carving, scribbles: worn, bearer }: RuinShapes, painted: NonNullable<typeof pictures>) => {
     ready = true;
     const lay = (shape: THREE.BufferGeometry, paint: THREE.Material, order = 0) => { const mesh = new THREE.Mesh(shape, paint); mesh.renderOrder = order; group.add(mesh); };
     const picture = (name: keyof typeof painted, extra?: THREE.ShaderMaterialParameters) => { const paint = inkPicture({ right: RIGHT, up: UP, middle: group.position, frame: FRAMES[name].frame }, extra); paint.uniforms.uPicture!.value = painted[name]; return paint; };
@@ -30,6 +30,7 @@ function live(game: Game): Scene {
     lay(floor, picture('floor'), -1);
     const gem = new Batch(glow, true); gem.place([new THREE.Matrix4()]); group.add(gem.group);
     for (const [color, places] of leaves) { const b = new Batch(leafShape(color)); b.place(places); group.add(b.group); }
+    words.uniforms.uPicture!.value = carving;
     for (const [shape, paint] of [[text, words], [worn, scribbles]] as const) group.add(new THREE.Mesh(shape, paint));
     // Only for its white line. It is there already, so it isn't drawn again.
     const stone = new THREE.Mesh(bearer, inkLine());
