@@ -5,6 +5,9 @@
 #hud.with-abilities #worn .slot { width: calc(120 * var(--p)); height: calc(120 * var(--p)); }
 .with-abilities #worn .slot > :is(img, .no-picture) { left: calc(13 * var(--p)); top: calc(18 * var(--p)); width: calc(90 * var(--p)) !important; height: calc(90 * var(--p)) !important; }
 
+/* Its keys stay with it, and don't lie on top of the workbench. */
+.with-abilities #worn { z-index: 1; }
+
 /* A shade that uncovers the picture like the hand of a clock. */
 #worn .wait { --full: inherit; position: absolute; z-index: 1; inset: 0; border-radius: inherit; pointer-events: none; }
 #worn .slot.waiting .wait { background: conic-gradient(transparent calc(var(--full) * 1turn), rgb(29 24 48 / .62) 0); }

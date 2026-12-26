@@ -2,17 +2,25 @@
 // What it says is in tips.ts.
 import { isItemId, itemInfo, ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
+import { statTable, usesOf } from './stats';
 import { TIPS } from './tips';
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 
-/** The text alone, for a panel that has more to say, such as what a recipe needs. */
-export function tipText(item: ItemId): string {
-  const { wear } = itemInfo(item), { is, does = [], wait } = TIPS[item] ?? {}, kind = wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : is;
-  return `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${kind || wait ? `<p class="kind"><span>${mark(item)}${kind ?? ''}</span>${wait ? `<b>Every ${wait}</b>` : ''}</p>` : ''}${does.map(line => `<p>${line}</p>`).join('')}</div>`;
+/** "Main hand · Left click", or "Charm · 1 pocket". */
+export function kindLine(item: ItemId): string {
+  const { wear } = itemInfo(item);
+  return wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : TIPS[item].is ?? '';
 }
+/** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
+export function tipBody(item: ItemId, kind = true): string {
+  const { does: [first, ...rest] } = TIPS[item], uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
+  return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${uses ? line(uses) : ''}`;
+}
+/** The text alone, for a panel that has more to say, such as what a recipe needs. */
+export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${tipBody(item)}</div>`;
 
 /** Tooltips for what isn't an item, by the word in its data-tip. */
 export const MORE_TIPS = new Map<string, () => string>();
@@ -41,7 +49,7 @@ export class Tip {
     const item = (on as HTMLElement | null)?.dataset.tip;
     if (on === this.on) return;
     this.on = on;
-    this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || (isItemId(item) && TIPS[item]));
+    this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) return;
     this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? tipText(item as ItemId);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
