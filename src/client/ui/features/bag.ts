@@ -180,7 +180,7 @@ export const bag: StartScreen = app => {
   function draw() {
     if (drag?.moving) return; // The finger is on something that this would replace.
     put(hotbar, open ? '' : slots());
-    put(worn, open ? '' : gearSlots(game.worn, null, 'Press to open the bag', game.gear));
+    put(worn, open ? '' : gearSlots(game.worn, null, 'Press to open the bag', game.gear, game.gear));
     const isNew = fresh().length;
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');

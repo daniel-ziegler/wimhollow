@@ -1,0 +1,49 @@
+// In worlds with gear: what each slot left of the bar says about its ability, and how long until it is ready again.
+// features/abilities.ts works that out for each picture, and gearSlots() in features/gear.ts puts slotSigns() into the slots.
+import type { WearSlot } from '../../rules/items';
+import './slot-waits.css';
+
+const mouse = (button: string) => `<svg viewBox="0 0 20 26" aria-hidden="true"><path d="${button}" fill="#f0634a"/><path d="M10 2a7 7 0 0 1 7 7v8a7 7 0 0 1-14 0V9a7 7 0 0 1 7-7ZM10 2v9M3 11h14" fill="none" stroke="#1d1830" stroke-width="2.4"/></svg>`;
+const KEYS: Record<WearSlot, string> = { weapon: mouse('M10 2v9H3V9a7 7 0 0 1 7-7Z'), offhand: mouse('M10 2v9h7V9a7 7 0 0 0-7-7Z'), boots: 'Space', pendant: 'Shift' };
+/** What lies over the picture of a slot. An empty slot has no key, because there is nothing to press. */
+export const slotSigns = (slot: WearSlot, empty: boolean) => `<i class="wait"></i><b class="left" aria-hidden="true"></b><i class="charges"></i>${empty ? '' : `<kbd aria-hidden="true">${KEYS[slot]}</kbd>`}`;
+
+export interface SlotState {
+  /** Milliseconds until it is ready, and how long the whole wait is. */
+  left: number; every: number;
+  /** It is in use right now, such as a raised shield. */ on?: boolean;
+  /** The red dot: raising the shield will taunt. */ taunts?: boolean;
+  /** How many are ready, for boots with more than one dash. */ charges?: readonly [ready: number, most: number];
+}
+/** Milliseconds: from this long on, a wait has a number and a small glow when it is over. Shorter ones are only the end of a swing. */
+const LONG = 2000;
+
+export class SlotWaits {
+  private readonly shown = new Map<WearSlot, { slot: HTMLElement; text: string; waits: boolean }>();
+  constructor(private readonly within: HTMLElement) {}
+
+  show(slot: WearSlot, state: SlotState) {
+    let old = this.shown.get(slot);
+    // The bag draws the slots again whenever something changes.
+    if (!old?.slot.isConnected) {
+      const found = this.within.querySelector<HTMLElement>(`#worn [data-wear="${slot}"]`);
+      if (!found) return;
+      this.shown.set(slot, old = { slot: found, text: '', waits: old?.waits ?? false });
+    }
+    const { on = false, taunts = false, charges } = state, waits = state.left > 0, long = state.every >= LONG;
+    const full = waits ? Math.round((1 - Math.min(1, state.left / state.every)) * 100) / 100 : 1, seconds = waits && long ? Math.ceil(state.left / 1000) : '';
+    const text = [full, seconds, on, taunts, charges].join();
+    if (text !== old.text) {
+      old.text = text;
+      const { slot: at } = old;
+      at.style.setProperty('--full', String(full));
+      at.classList.toggle('waiting', waits); at.classList.toggle('up', on); at.classList.toggle('taunts', taunts);
+      at.querySelector('.left')!.textContent = String(seconds);
+      at.querySelector('.charges')!.innerHTML = charges && charges[1] > 1 ? Array.from({ length: charges[1] }, (_, i) => `<i class="${i < charges[0] ? 'has' : ''}"></i>`).join('') : '';
+    }
+    if (old.waits && !waits && long) {
+      old.slot.querySelector('.wait')!.animate([{ boxShadow: 'inset 0 0 0 3px #ffdf86, 0 0 10px 3px #ffdf86' }, { boxShadow: 'inset 0 0 0 3px #ffdf8600, 0 0 10px 3px #ffdf8600' }], { duration: 700, easing: 'ease-out' });
+    }
+    old.waits = waits;
+  }
+}
