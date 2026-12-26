@@ -32,11 +32,11 @@ const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU
 
 export const FLEECER: Kind = {
   one: 'Fleecer', many: 'Fleecers', some: 'A Fleecer',
-  hp: 85, radius: 0.45, target: 0.75, speed: 3.6, stroll: 0.8, sight: 7.5, lose: 14, roam: 15, sprout: 600,
+  hp: 85, radius: 0.45, target: 0.75, speed: 3.6, stroll: 0.8, sight: 7.5, lose: 14, roam: 10, sprout: 600,
   // Its attacks are its own, so `leap` and `bite` are 0.
   range: FLEECE.around, wind: FLEECE.zigzag.crouch, lock: FLEECE.zigzag.lock, pounce: FLEECE.zigzag.spring, leap: 0, tired: FLEECE.zigzag.pants, bite: 0, damage: FLEECE.zigzag.damage,
   hurt: 280, dead: 800, temper: Infinity, madPush: 0, killPush: 6, together: 1, tufts: false,
-  forest: null, form: COAT,
+  forest: null, mountain: { share: 1, group: [1], nearest: 0 }, form: COAT,
   takes: ({ form }, _angle, hit) => (form === COAT && !isHeavy(hit) ? Math.ceil(hit.damage * FLEECE.soaks) : hit.damage),
   struck: (imp, angle, was, hit) => {
     const { memory } = imp;

@@ -532,8 +532,7 @@ class CombatScene implements Scene {
         break;
       }
       case 'rush': case 'scoot': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t !== 'lurk'); break;
-<<<<<<< HEAD
-      case 'cast': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'dress': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
+      case 'cast': case 'taunt': case 'healed': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'dress': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
       case 'snap': case 'crouch': case 'spring': case 'flee': bits.throw(5, h.x, h.z, 0, Math.PI, 1.8, DUST, true); break;
       case 'peel': bits.throw(22, h.x, h.z, 0, Math.PI, 3.2, FIGURES[h.kind].fluff); break;
       case 'blow': case 'topple': bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
@@ -543,9 +542,6 @@ class CombatScene implements Scene {
         if (away < 8) this.jolt(Math.atan2(x - h.x, z - h.z), 0.22 * (1 - away / 8), now);
         bits.throw(14, h.x, h.z, 0, Math.PI, 3.2, DUST, true); break;
       }
-=======
-      case 'cast': case 'taunt': case 'healed': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': break;
->>>>>>> origin/prototype
     }
   }
 }

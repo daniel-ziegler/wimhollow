@@ -69,6 +69,8 @@ export interface Kind {
   forest: Habit | null;
   /** The same for the Mushroom Hollow, wherever the land has one. */
   hollow?: Habit;
+  /** The same for the mountain. Only worlds with gear have anyone living there. */
+  mountain?: Habit;
   /** One whose home is in the Hollow never leaves it, and gives up on people who do. */
   staysInHollow?: boolean;
   /** For one that is made of parts: what it begins with. Its drawing gets this number, and it may change. */

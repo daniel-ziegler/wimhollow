@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { STEP_MS } from '../config';
 import type { Player } from '../world';
-import { addFoe, blast, canBeHurt, foesIn, hurtPlayer, removeFoe } from './combat';
+import { addFoe, blast, canBeHurt, impsIn, hurtPlayer, removeFoe } from './combat';
 import { CRAGS, cragsIn, roll, stoneAt, tell, tidy, type Note, type Stone } from './crag-stones';
 import type { Feature } from './feature';
 import { kindOf } from './kinds';
@@ -27,7 +27,7 @@ function rise(adventure: Adventure, stone: Stone) {
   for (const p of adventure.players.values()) if (far(p, stone) < STONE.hits && canBeHurt(adventure, p)) hurtPlayer(adventure, p, STONE.damage, far(p, stone) > 0.05 ? Math.atan2(p.x - stone.x, p.z - stone.z) : 0, STONE.push);
 }
 /** People broke it. A Moletain next to it flinches. */
-function shake(adventure: Adventure, stone: Stone) { for (const o of foesIn(adventure)) if (o.kind === 'moletain' && o.state !== 'dead' && o.state !== 'sprout' && far(o, stone) < DIG.flinch) o.memory.shaken = 1; }
+function shake(adventure: Adventure, stone: Stone) { for (const o of impsIn(adventure).values()) if (o.kind === 'moletain' && o.state !== 'dead' && o.state !== 'sprout' && far(o, stone) < DIG.flinch) o.memory.shaken = 1; }
 
 function drop(adventure: Adventure, note: Note, hit: boolean) {
   if (note.foe) removeFoe(adventure, note.foe);
@@ -35,7 +35,7 @@ function drop(adventure: Adventure, note: Note, hit: boolean) {
 }
 /** Someone hits it back, towards an enemy if one is about there. */
 function bat(adventure: Adventure, note: Note, player: Player, dir: number) {
-  const { batted } = NOTE, aims = [...foesIn(adventure)].filter(o => o.state !== 'dead' && o.state !== 'sprout' && !(o.kind === 'moletain' && isUnder(o.state)))
+  const { batted } = NOTE, aims = [...impsIn(adventure).values()].filter(o => o.state !== 'dead' && o.state !== 'sprout' && !(o.kind === 'moletain' && isUnder(o.state)))
     // Straight into the horn, if it is one with a horn.
     .map(o => (o.kind === 'oompaw' ? hornOf(o) : o)).map(o => ({ way: Math.atan2(o.x - note.x, o.z - note.z), gap: far(o, note) })).filter(o => o.gap < 11 && Math.abs(wrap(o.way - dir)) < batted.aims).sort((a, b) => a.gap - b.gap)[0];
   note.dir = aims?.way ?? dir; note.speed = batted.speed; note.batted = player; note.bounces = 0;
@@ -62,13 +62,13 @@ function fly(adventure: Adventure, note: Note): boolean {
   for (let i = 0; i < parts; i++) {
     if (bounce(adventure, note)) { if (note.bounces > NOTE.bounces) { drop(adventure, note, false); return false; } roll(adventure, note, 'bounce'); }
     note.x += Math.sin(note.dir) * far_ / parts; note.z += Math.cos(note.dir) * far_ / parts;
-    if (now - note.from > NOTE.leaves || note.batted) for (const o of foesIn(adventure)) if (o.kind === 'oompaw' && hornOpen(o) && far(hornOf(o), note) < HORN.mouth && Math.cos(note.dir - o.facing) < 0) {
+    if (now - note.from > NOTE.leaves || note.batted) for (const o of impsIn(adventure).values()) if (o.kind === 'oompaw' && hornOpen(o) && far(hornOf(o), note) < HORN.mouth && Math.cos(note.dir - o.facing) < 0) {
       o.memory.plugged = 1;
       drop(adventure, note, true);
       return false;
     }
     if (note.batted) {
-      const { target, damage, push } = NOTE.batted, hit = [...foesIn(adventure)].find(o => o.state !== 'dead' && o.state !== 'sprout' && far(o, note) < kindOf(o).target + target - 0.3);
+      const { target, damage, push } = NOTE.batted, hit = [...impsIn(adventure).values()].find(o => o.state !== 'dead' && o.state !== 'sprout' && far(o, note) < kindOf(o).target + target - 0.3);
       if (hit) { blast(adventure, note.batted, note, note.dir, hit, { damage, stagger: 0, push, near: 0, blast: -9 }); drop(adventure, note, true); return false; }
     } else {
       const hit = [...adventure.players.values()].find(p => far(p, note) < NOTE.hits && canBeHurt(adventure, p));
@@ -87,7 +87,7 @@ export const crags: Feature = {
   },
   step(adventure) {
     const here = cragsIn(adventure), { now } = adventure, { land } = adventure;
-    if (here.coats.size) { const all = new Set(foesIn(adventure)); for (const [id, coat] of here.coats) if (!all.has(coat.by)) { here.coats.delete(id); tell(adventure, { t: 'coat', by: id, at: null }); } }
+    if (here.coats.size) { const all = new Set(impsIn(adventure).values()); for (const [id, coat] of here.coats) if (!all.has(coat.by)) { here.coats.delete(id); tell(adventure, { t: 'coat', by: id, at: null }); } }
     here.notes = here.notes.filter(note => {
       if (!note.foe) addFoe(adventure, note.foe = { get x() { return note.x; }, get z() { return note.z; }, radius: NOTE.radius + 0.15, hit: (player, _damage, dir) => bat(adventure, note, player, dir) });
       if (now < note.ends) return fly(adventure, note);
@@ -101,12 +101,12 @@ export const crags: Feature = {
       tell(adventure, { t: 'crumble', id: s.id, by: s.hp > 0 ? 0 : s.hitBy });
       return false;
     });
-    const bodies = bodiesOf(here.stones.filter(s => s.up), foesIn(adventure));
+    const bodies = bodiesOf(here.stones.filter(s => s.up), impsIn(adventure).values());
     land.setBodies('crags', bodies);
     if (!bodies.length) return;
     for (const p of adventure.players.values()) { const at = { x: p.x, z: p.z }; if (land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
     // Enemies go around stones too, except one that digs under them or flies.
-    for (const o of foesIn(adventure)) {
+    for (const o of impsIn(adventure).values()) {
       if (o.kind === 'moletain' || o.state === 'pounce' || o.state === 'spring' || o.state === 'dead') continue;
       const stone = stoneAt(adventure, o, kindOf(o).radius);
       if (!stone) continue;

@@ -3,7 +3,7 @@ import type { Adventure } from '../adventure';
 import type { Land } from '../land';
 import type { WorldMap } from '../map';
 import type { Player } from '../world';
-import { foesIn, isDown, removeImp, spawnFoe } from './combat';
+import { impsIn, isDown, removeImp, spawnFoe } from './combat';
 import { cragsIn } from './crag-stones';
 import type { ImpKind } from './kinds';
 
@@ -27,7 +27,7 @@ const back = (adventure: Adventure, player: Player) => { const spot = adventure.
 const now = new WeakMap<Adventure, { name: FightName; down: boolean }>();
 /** Starts one of the fights anew. */
 export function tryFight(adventure: Adventure, player: Player, name: FightName) {
-  for (const foe of [...foesIn(adventure)]) removeImp(adventure, foe);
+  for (const foe of [...impsIn(adventure).values()]) removeImp(adventure, foe);
   const here = cragsIn(adventure);
   for (const s of here.stones) s.hp = 0;
   for (const n of here.notes) n.bounces = 99;

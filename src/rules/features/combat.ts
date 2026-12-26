@@ -439,8 +439,6 @@ function fightIn(adventure: Adventure): Fight {
 /** Puts an enemy of any kind in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. */
 export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null) => fightIn(adventure).imps.spawn(x, z, orders, kind);
 export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => spawnFoe(adventure, 'imp', x, z, orders);
-/** Every enemy there is, also the dead ones that still lie there. */
-export const foesIn = (adventure: Adventure): Iterable<Imp> => fightIn(adventure).imps.all.values();
 /** Where the wild ones of this world live. */
 export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens;
 /** Every enemy that is an imp or like one, by its number. */

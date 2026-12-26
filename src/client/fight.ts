@@ -123,11 +123,6 @@ export class Fight {
   get weapon(): WeaponName { return weaponOf(this.game.worn); }
   /** What someone holds. Yours changes with your bag at once. */
   weaponOf(who: number): WeaponName { return who === this.game.you ? this.weapon : this.armed.get(who) ?? 'fists'; }
-<<<<<<< HEAD
-  private moveOf(swing: Swing) { return (WEAPONS[swing.weapon] as Weapon).moves[swing.move]!; }
-  /** What someone's last punch does. */
-  private blowOf(who: number) { const swing = this.swings.get(who); return swing ? this.moveOf(swing) : { damage: 1, push: 0 }; }
-=======
   private moveOf(swing: Swing) {
     const move = (WEAPONS[swing.weapon] as Weapon).moves[swing.move]!, { quick } = swing;
     return quick === 1 ? move : { ...move, time: move.time / quick, contact: move.contact / quick };
@@ -157,7 +152,8 @@ export class Fight {
     for (const who of raised) if (!this.raised.has(who) && who !== this.game.you) this.cutShort(who, now);
     this.raised = raised; this.offhand = offhand;
   }
->>>>>>> origin/prototype
+  /** What someone's last punch does. */
+  private blowOf(who: number) { const swing = this.swings.get(who); return swing ? this.moveOf(swing) : { damage: 1, push: 0 }; }
   /** Whether the picture of the fight holds still just now, because of a blow. */
   get frozen() { return this.stop !== null; }
   get isDown() { return this.down.has(this.game.you); }
@@ -378,14 +374,10 @@ export class Fight {
     // A little help with aiming. With keys it looks further to the sides, and all around for the boss or an imp in reach.
     const imp = staff ? null : this.nearest(position.x, position.z, HELP);
     if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + ('kind' in imp ? kindOf(imp).target : imp.radius); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close || imp === this.boss ? 4 : 1.9)) dir = to; }
-<<<<<<< HEAD
     const ball = imp ? null : this.rollsBy(position.x, position.z);
     if (ball) { const to = Math.atan2(ball.x - position.x, ball.z - position.z); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : 4)) dir = to; }
-    const move = now <= over + HERO.chain ? (last!.move + 1) % WEAPONS[this.weapon].moves.length : 0;
-=======
     const quick = (this.built.get(you)?.quick ?? 1) * (this.isUp(you) ? GUARD.swings : 1);
     const move = last && now <= over + HERO.chain ? (last.move + 1) % WEAPONS[this.weapon].moves.length : 0;
->>>>>>> origin/prototype
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });

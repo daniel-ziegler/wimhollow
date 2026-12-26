@@ -26,10 +26,10 @@ export const isUnder = (state: ImpState) => state === 'sprout' || state === 'idl
 
 export const MOLETAIN: Kind = {
   one: 'Moletain', many: 'Moletains', some: 'A Moletain',
-  hp: 100, radius: 0.85, target: 1, speed: 2.9, stroll: 0.5, sight: 7.5, lose: 14, roam: 15, sprout: 700,
+  hp: 100, radius: 0.85, target: 1, speed: 2.9, stroll: 0.5, sight: 7.5, lose: 14, roam: 10, sprout: 700,
   range: DIG.far, wind: DIG.raises, lock: DIG.lock, pounce: 0, leap: 0, tired: DIG.up, bite: 0, damage: 24,
   hurt: 300, dead: 900, temper: Infinity, madPush: 0, killPush: 1.5, together: 1, tufts: false,
-  forest: null,
+  forest: null, mountain: { share: 1, group: [1], nearest: 0 },
   takes: ({ state, facing }, angle, { damage }) => (isUnder(state) || state === 'dive' || Math.abs(wrap(angle + Math.PI - facing)) > DIG.front && state !== 'dizzy' ? 0 : damage),
   // It is far too heavy to push.
   struck: imp => { imp.vx = imp.vz = 0; return true; },

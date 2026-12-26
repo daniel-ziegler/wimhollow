@@ -26,10 +26,10 @@ export const hornOpen = ({ state }: Pick<Imp, 'state'>) => state !== 'plug' && s
 
 export const OOMPAW: Kind = {
   one: 'Oompaw', many: 'Oompaws', some: 'An Oompaw',
-  hp: 75, radius: 0.6, target: 0.8, speed: 1.1, stroll: 0.4, sight: 9, lose: 14, roam: 15, sprout: 600,
+  hp: 75, radius: 0.6, target: 0.8, speed: 1.1, stroll: 0.4, sight: 9, lose: 14, roam: 10, sprout: 600,
   range: HORN.notes.from, wind: HORN.notes.warns, lock: HORN.notes.lock, pounce: 0, leap: 0, tired: HORN.notes.rests, bite: 0, damage: 20,
   hurt: 330, dead: 800, temper: 3, madPush: 2, killPush: 5, strikesBack: 'brace', together: 1, tufts: false,
-  forest: null,
+  forest: null, mountain: { share: 1, group: [1], nearest: 0 },
   // Only a heavy blow stops its tune, and nothing does while it can't move anyway.
   struck: (_imp, _angle, was, hit) => (was === 'plug' || was === 'topple' || was === 'scoot' || was === 'toot' || ((was === 'wind' || was === 'blow' || was === 'brace') && !isHeavy(hit)) ? true : null),
   think,
