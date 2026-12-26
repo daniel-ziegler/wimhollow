@@ -1,4 +1,5 @@
 // Which worlds exist, and the land each one is made of.
+import { withClusters } from './hollow-clusters';
 import { forest } from './forest';
 import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
@@ -72,6 +73,8 @@ export const LANDS = {
   'forest-13': () => withSolidRocks(furtherHollow(), GAPS_FURTHER),
   /** The same with the mountain past its first corner, up the screen from the start, and a glade where the bridge to it begins. */
   'forest-14': () => withMountain(withSolidRocks(furtherHollow(), GAPS_FURTHER)),
+  /** The same, where the Hollow's strange plants stand in little clusters. */
+  'forest-15': () => withClusters(withMountain(withSolidRocks(furtherHollow(), GAPS_FURTHER))),
   /** Only for the world with gear: the same with the glade where the Seamantis hangs. */
   'gear-1': () => withGlade(withSolidRocks(furtherHollow(), GAPS_FURTHER)),
   /** The same with the mountain. */

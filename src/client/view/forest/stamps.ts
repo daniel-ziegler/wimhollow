@@ -227,20 +227,25 @@ export function drawStamps(): HTMLCanvasElement {
       });
       fill(1.15, 0.5); dot(256, 345, 34, 26); g.fill();
     },
-    /** One broad, pointed leaf with veins, growing down from the middle of the top. The Hollow's trees are made of these. */
+    /** One broad, pointed leaf, growing down from the middle of the top. The Hollow's trees are made of these. */
     platter() {
       const long = 484, wide = 330, shape = () => {
         g.beginPath(); g.moveTo(0, 0);
         for (const [a, b, c, d, e, f] of [[0.08, -0.4, 0.3, -0.56, 0.5, -0.48], [0.72, -0.4, 0.82, -0.14, 1, 0], [0.82, 0.14, 0.72, 0.4, 0.5, 0.48], [0.3, 0.56, 0.08, 0.4, 0, 0]] as const) g.bezierCurveTo(a * long, b * wide, c * long, d * wide, e * long, f * wide);
       };
-      g.translate(256, 14); g.rotate(Math.PI / 2); pen(5.5, 0.95);
-      fill(1); shape(); outline(0); g.fill();
-      g.save(); shape(); g.clip(); fill(0.8); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(long * 0.5, wide * 0.07, long, 0); g.lineTo(long, wide); g.lineTo(0, wide); g.fill();
-      g.strokeStyle = `rgb(120,0,${0.95 * 255})`; g.lineCap = 'round'; g.lineWidth = 4 * LINES;
-      const vein = (a: number, b: number, c: number, d: number) => { g.beginPath(); g.moveTo(a * long, b * wide); g.lineTo(c * long, d * wide); g.stroke(); };
-      vein(0.06, 0, 0.86, 0);
-      for (let i = 1; i <= 6; i++) { const t = (i / 7) * 0.72 + 0.04; for (const side of [-1, 1]) vein(t, 0, t + 0.17, side * 0.33 * Math.sin(Math.PI * (t * 0.9 + 0.12))); }
-      g.restore();
+      g.translate(256, 14); g.rotate(Math.PI / 2);
+      // Soft light instead of veins: dark where it leaves the middle, one shaded half, and folds so faint that they only show as light and dark.
+      g.strokeStyle = `rgb(112,0,${0.8 * 255})`; g.lineWidth = 4.2; g.lineJoin = 'round'; shape(); g.stroke();
+      const up = g.createLinearGradient(0, 0, long, 0);
+      g.fillStyle = shades(up, 0, [0, 0.46], [0.3, 0.74], [0.6, 1.04], [0.88, 1.28], [1, 1.36]); shape(); g.fill();
+      g.save(); shape(); g.clip();
+      const across = g.createLinearGradient(0, -wide * 0.5, 0, wide * 0.5);
+      for (const [at, c] of [[0, 'rgba(56,0,0,.34)'], [0.2, 'rgba(70,0,0,.04)'], [0.4, 'rgba(160,0,0,.16)'], [0.5, 'rgba(110,0,0,.05)'], [0.56, 'rgba(52,0,0,.4)'], [0.78, 'rgba(60,0,0,.2)'], [1, 'rgba(46,0,0,.46)']] as const) across.addColorStop(at, c);
+      g.fillStyle = across; g.fillRect(0, -wide, long, wide * 2);
+      g.filter = 'blur(20px)';
+      for (const t of [0.16, 0.36, 0.56]) for (const side of [-1, 1]) for (const [slip, c] of [[0, 'rgba(48,0,0,.2)'], [0.1, 'rgba(176,0,0,.14)']] as const) {
+        const w = 0.44; g.strokeStyle = c; g.lineWidth = 34; g.lineCap = 'round'; g.beginPath(); g.moveTo((t + slip) * long, side * 20); g.quadraticCurveTo((t + slip + 0.06) * long, side * w * wide * 0.5, (t + slip + 0.2) * long, side * w * wide); g.stroke(); }
+      g.filter = 'none'; g.restore();
     },
     /** An open wild rose of five notched petals. What is drawn on top makes its middle. */
     rose() {
