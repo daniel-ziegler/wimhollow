@@ -37,6 +37,12 @@ export const BALM = { heals: 5, wait: 4000, reach: 2 } as const;
 export interface Healed { player: Player; friend: Player; /** How much they really got. */ much: number; /** From 0. */ pulse: number }
 export const HEALED: ((adventure: Adventure, healed: Healed) => void)[] = [];
 
+/** Called when someone's staff ends with its last pulse. */
+export const CAST: ((adventure: Adventure, player: Player, dir: number) => void)[] = [];
+/** Called where a lantern's light is set. */
+export const LIT: ((adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number) => void)[] = [];
+
+type HealFrom = 'staff' | 'sickle' | 'lantern' | 'balm' | 'clover' | 'lent';
 /** What the browser hears. */
 export type HealingNews =
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
@@ -44,7 +50,7 @@ export type HealingNews =
   /** It ends early. */
   | { ends: number }
   /** Someone got health. from: what gave it. */
-  | { heal: number; to: number; much: number; from: 'staff' | 'sickle' | 'lantern' | 'balm' }
+  | { heal: number; to: number; much: number; from: HealFrom }
   | { glow: number; ms: number }
   /** A light, set or still there. by: who set it. */
   | { light: number; by: number; x: number; z: number; element: Element | null; near: number; left: number }
@@ -64,7 +70,7 @@ const tidy = (n: number) => Math.round(n * 10) / 10;
 const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
 
 /** Someone heals someone. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
-function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: 'staff' | 'sickle' | 'lantern' | 'balm', piece: SlotBuild | null): number {
+export function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
   const got = giveHealth(adventure, to, tidy(much));
   if (!got) return 0;
   tell(adventure, { heal: healer.id, to: to.id, much: tidy(got), from });
@@ -81,7 +87,7 @@ function glow(adventure: Adventure, healer: Player, to: Player) {
   tell(adventure, { glow: to.id, ms: GLOW.lasts });
 }
 /** Whoever needs it most of the people this near, and the closest of those who need it equally. */
-function neediest(adventure: Adventure, at: { x: number; z: number }, reach: number, without: readonly Player[]): Player | undefined {
+export function neediest(adventure: Adventure, at: { x: number; z: number }, reach: number, without: readonly Player[]): Player | undefined {
   const share = (p: Player) => { const { health, most } = healthOf(adventure, p); return health / most; };
   return [...adventure.players.values()].filter(p => !without.includes(p) && !isDown(adventure, p) && gap(p, at) <= reach).sort((a, b) => share(a) - share(b) || gap(a, at) - gap(b, at))[0];
 }
@@ -119,7 +125,12 @@ function closest(adventure: Adventure, at: { x: number; z: number }, reach: numb
 }
 const gone = (adventure: Adventure, who: Imp | Foe) => ('id' in who ? who.hp <= 0 || !impsIn(adventure).has(who.id) : !foesIn(adventure).has(who));
 
-function pulse(adventure: Adventure, { player, to, foe }: Cast, heals: number, nth: number) {
+function pulse(adventure: Adventure, cast: Cast, heals: number, nth: number) {
+  const { player, to, foe } = cast, other = to ?? foe;
+  beat(adventure, cast, heals, nth);
+  if (nth === STAFF.pulses.length - 1) for (const heard of CAST) heard(adventure, player, other && other !== player ? Math.atan2(other.x - player.x, other.z - player.z) : player.facing);
+}
+function beat(adventure: Adventure, { player, to, foe }: Cast, heals: number, nth: number) {
   const piece = buildOf(adventure, player).slots.weapon, stronger = (piece?.stronger ?? 1) * twice(piece);
   if (foe) {
     const dir = Math.atan2(foe.x - player.x, foe.z - player.z), damage = tidy(STAFF.damage * stronger * glowOf(adventure, player));
@@ -151,23 +162,26 @@ STRUCK.push((adventure, { player, move }) => {
   glow(adventure, player, friend);
 });
 
+/** Sets a light on the ground. */
+export function setLight(adventure: Adventure, owner: Player, { x, z }: { x: number; z: number }, heals: number, piece: SlotBuild) {
+  const mine = healingIn(adventure), light: Light = { id: mine.next++, owner, x: tidy(x), z: tidy(z), near: LANTERN.near * piece.bigger, heals, ends: adventure.now + LANTERN.lasts, element: piece.element, piece, met: new Set() };
+  mine.lights.push(light); show(adventure, light);
+}
 /** Right click sets a light on the ground. */
 export const setLantern: Ability = {
   wait: LANTERN.wait,
   use(adventure, player, { dir, at }, piece) {
-    const mine = healingIn(adventure), way = at && gap(at, player) > 0.1 ? Math.atan2(at.x - player.x, at.z - player.z) : dir, far = Math.min(LANTERN.reach, at ? gap(at, player) : LANTERN.ahead);
+    const way = at && gap(at, player) > 0.1 ? Math.atan2(at.x - player.x, at.z - player.z) : dir, far = Math.min(LANTERN.reach, at ? gap(at, player) : LANTERN.ahead);
     // It stops in front of a wall, a tree or deep water, so that everyone can get to it.
     const spot = (long: number, side = 0) => {
       const body = { x: player.x, z: player.z, facing: way }, parts = Math.ceil(long / 0.1);
       for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(way + side) * long / parts, dz: Math.cos(way + side) * long / parts });
       return { x: tidy(body.x), z: tidy(body.z) };
     };
-    const set = (place: { x: number; z: number }, share: number) => {
-      const light: Light = { id: mine.next++, owner: player, ...place, near: LANTERN.near * piece.bigger, heals: LANTERN.heals * piece.stronger * share, ends: adventure.now + LANTERN.lasts, element: piece.element, piece, met: new Set() };
-      mine.lights.push(light); show(adventure, light);
-    };
-    set(spot(far), 1);
-    if (piece.twice) set(spot(Math.max(1.2, far), 0.5), 0.5);
+    const first = spot(far), much = LANTERN.heals * piece.stronger;
+    setLight(adventure, player, first, much, piece);
+    if (piece.twice) setLight(adventure, player, spot(Math.max(1.2, far), 0.5), much * 0.5, piece);
+    for (const heard of LIT) heard(adventure, player, first, way);
     return true;
   },
 };

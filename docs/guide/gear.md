@@ -14,6 +14,9 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | How an element looks | Only `client/pack/look.ts`. Its settings are final and shared with the effects playground, so ask before you change them. `client/pack/fx.ts` has the effects, `pack/sting.ts` how enemies react, and `view/features/elements.ts` draws what the server tells |
 | How a charm or the board changes anything | Never look at the board. Ask `buildOf(adventure, player)` in `features/build.ts`: for each slot its `element`, `stronger`, `quicker`, `bigger`, `grudge`, `twice` and `mends`, and `health`, `grudge` and `buckled` for the person. |
 | Something on top of a heal by a weapon or a light | Add a function to `HEALED` in `features/healing.ts`. `heal` in `combat.ts` only gives health: no grudge, no glow |
+| What a piece lends through the Buckle | `LENT` in `features/buckle.ts`. A new weapon or off-hand needs a line there. When a slot has ended its own move, call `borrow(adventure, player, slot, at, dir)`: weapons, shield, lantern and dashes do it already |
+| What boots do at the end of a dash | `landed` in `features/boots.ts`, which also makes the dash quicker or gives a second one |
+| Whether numbers still fit together | `npm run balance`: computer players fight the Wartlock with boards for levels 1, 4, 7 and 10, by the real rules, in about a minute. `npm run balance -- 4 10` does ten fights of level 4 only. Compare its numbers with each other: people are slower. Around 40 seconds at level 4 is the aim, for every group. The boards are in `scripts/balance/boards.mjs` |
 | Something when a shield stops a whole blow | Add a function to `BLOCKED` in `features/combat.ts` |
 | What a weapon does that isn't a blow | `CASTS` in `features/combat.ts`, as for the Bloom Staff |
 | A piece for the board, or what one does | Its line in `PIECES` in `rules/patchwork.ts`, and its text in `client/ui/tips.ts`. A new kind of change also needs a field in `SlotBuild` and a line in `factsOf` in `client/ui/board-text.ts` |
@@ -35,7 +38,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - **The red line** flashes from an enemy to whoever has nearly caught up, and is solid for the second before it turns. Nothing else shows who is after whom.
 - **Shield** (`GUARD` in `features/shield.ts`, the rest in `guard.ts`): right click raises and lowers it. Raised less than a second before a blow, it stops all of it, after that half. To balance it, change only `GUARD`.
 - **Blows that a shield can stop** go through `hurtPlayer(…, foe)` with the enemy's id. Without the last argument nothing stops them, which is right for poison and fire on the ground.
-- **Glow** (`features/glow.ts`): 25% more damage for 4 seconds for someone who was healed by a friend's weapon or light. Multiply new kinds of damage by `glowOf(adventure, player)`.
+- **Glow** (`features/glow.ts`): 40% more damage for 4 seconds for someone who was healed by a friend's weapon or light. Multiply new kinds of damage by `glowOf(adventure, player)`.
 - **The Wartlock** has a health of its own here (`gear` in `TOAD`) and holds grudges as number `TOAD_ID`. The bosses in `bosses/` pass `BOSS_ID`, so a shield stops their blows, but they hold no grudges yet: they choose whom to go for by themselves. For that, give each one a number of its own, call `resent` in its `hit`, and use `against` where it picks someone.
 - **Drawing:** `client/view/features/guard.ts` and `healing.ts`, the fireflies in `client/view/fireflies.ts`.
 

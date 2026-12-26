@@ -21,7 +21,7 @@ export const TOAD = {
   /** For someone alone. */
   health: 256,
   /** The same in worlds with gear, where people deal more damage, and what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`. */
-  gear: { health: 600, stunned: 1.25 },
+  gear: { health: 850, stunned: 1.25 },
   /** Each further person near adds `more` of that, 0.8 for 80%. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
   group: { more: 0.8, gone: 30 },

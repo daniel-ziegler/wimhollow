@@ -1,0 +1,107 @@
+// The Buckle joins two of main hand, off-hand and boots on the board. Each of them then ends with a small move of the other. Only in worlds with gear.
+// Nothing here sets off another borrowed move, because these hits don't count as blows.
+import { STEP_MS, WALK_SPEED } from '../config';
+import type { Adventure, Note } from '../adventure';
+import type { ItemId, WearSlot } from '../items';
+import type { Player } from '../world';
+import { buildOf, type Element, type SlotBuild } from './build';
+import { BLOCKED, enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
+import { add } from './elements';
+import type { Feature } from './feature';
+import { wornBy } from './gear';
+import { glowOf } from './glow';
+import { CAST, heal, LIT, neediest, setLight } from './healing';
+import { wrap } from './imps';
+
+/** Each of the two borrows a move this often at most, in milliseconds. */
+export const BORROW = 3000;
+/** Distances in tiles. arc: how far to each side it hits, and Math.PI is all around. push: about 6.5 for each tile. */
+interface Hit { damage: number; reach: number; arc: number; push: number; stagger: number; daze?: number }
+export const LENT = {
+  hits: {
+    thorn_sword: { damage: 8, reach: 1.9, arc: 1.2, push: 1.6, stagger: 6 },
+    acorn_maul: { damage: 8, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 8 },
+    harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
+    acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
+  } as { readonly [I in ItemId]?: Hit },
+  /** For the person and for the friend within `near` who needs it most. */
+  heals: { bloom_staff: 4, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
+  /** What a small light heals, and how far ahead it is set. */
+  light: 4, ahead: 1,
+  /** The leap: how far, how far away the enemy can be, and how much room it leaves. */
+  leap: 2, sees: 5, room: 0.7,
+} as const;
+
+/** What the browser hears, to draw it: a sweep of this shape around a spot. arc: to each side of dir. */
+export interface BuckleNews { by: number; x: number; z: number; dir: number; reach: number; arc: number; element: Element | null; heals: boolean }
+const tidy = (n: number) => Math.round(n * 100) / 100;
+export const showSweep = (adventure: Adventure, news: BuckleNews) => adventure.news('buckle', { ...news, x: tidy(news.x), z: tidy(news.z), dir: tidy(news.dir), reach: tidy(news.reach), arc: tidy(news.arc) } satisfies BuckleNews as unknown as Note);
+
+/** When each slot of someone can borrow again. */
+const waits = new WeakMap<Adventure, Map<string, number>>();
+const waitsIn = (adventure: Adventure) => waits.get(adventure) ?? waits.set(adventure, new Map()).get(adventure)!;
+
+function leap(adventure: Adventure, player: Player) {
+  const to = enemiesNear(adventure, player, LENT.sees)[0];
+  if (!to) return;
+  const dx = to.x - player.x, dz = to.z - player.z, gap = Math.hypot(dx, dz), far = Math.min(LENT.leap, gap - LENT.room - ('radius' in to ? to.radius : 0.3));
+  if (far < 0.2) return;
+  const body = { x: player.x, z: player.z, facing: 0 }, stride = WALK_SPEED * STEP_MS / 1000, parts = Math.ceil(far / stride);
+  for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: dx / gap * far / parts / stride, dz: dz / gap * far / parts / stride });
+  adventure.moveTo(player, body.x, body.z);
+}
+
+function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSlot, at: { x: number; z: number }, dir: number) {
+  const { item, element, stronger, bigger, twice } = piece, power = stronger * (twice ? 1.5 : 1);
+  if (piece.item === 'glow_lantern') {
+    // On the way to it nothing is in between, so that a light never lies in a wall.
+    const body = { x: at.x, z: at.z, facing: 0 };
+    if (at === player) for (let i = 0; i < 10; i++) adventure.land.walk(body, { dx: Math.sin(dir) * LENT.ahead / 10 / (WALK_SPEED * STEP_MS / 1000), dz: Math.cos(dir) * LENT.ahead / 10 / (WALK_SPEED * STEP_MS / 1000) });
+    setLight(adventure, player, body, LENT.light * power, piece);
+    return;
+  }
+  if (piece === buildOf(adventure, player).slots.boots) {
+    if (to === 'weapon') leap(adventure, player);
+    else { player.charge = player.boots?.charges ?? player.charge; adventure.news('dash', { ready: true }, player); }
+    return;
+  }
+  const hit = LENT.hits[item], heals = LENT.heals[item];
+  if (heals) {
+    heal(adventure, player, player, heals * power, 'lent', piece);
+    const friend = neediest(adventure, player, LENT.near, [player]);
+    if (friend) heal(adventure, player, friend, heals * power, 'lent', piece);
+  }
+  const reach = (hit?.reach ?? 1.4) * bigger, arc = at === player ? hit?.arc ?? Math.PI : Math.PI;
+  showSweep(adventure, { by: player.id, x: at.x, z: at.z, dir, reach, arc, element, heals: !hit });
+  if (!hit) return;
+  const found = enemiesNear(adventure, at, reach + 1.5).filter(who => {
+    const dx = who.x - at.x, dz = who.z - at.z, gap = Math.hypot(dx, dz) - ('radius' in who ? who.radius : 0.3);
+    return gap <= reach && (gap < 0.2 || Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc);
+  });
+  const damage = Math.round(hit.damage * power * glowOf(adventure, player) * 10) / 10;
+  for (const who of found) {
+    const way = Math.atan2(who.x - at.x, who.z - at.z);
+    // Before the blow, which could throw it out of reach.
+    if (hit.daze) stun(adventure, who, hit.daze);
+    zap(adventure, player, who, way, { damage, stagger: hit.stagger, push: hit.push });
+  }
+  if (element && found.length) add(adventure, player, element, found, damage);
+}
+
+/** The piece in this slot has just ended its own move. at: where, which is the person themselves unless it is a light. */
+export function borrow(adventure: Adventure, player: Player, slot: WearSlot, at: { x: number; z: number }, dir: number) {
+  if (!adventure.gear || isDown(adventure, player)) return;
+  const { buckled, slots } = buildOf(adventure, player);
+  if (!buckled?.includes(slot)) return;
+  const piece = slots[buckled[0] === slot ? buckled[1] : buckled[0]], all = waitsIn(adventure), key = `${adventure.key(player)}:${slot}`;
+  if (!piece || adventure.now < (all.get(key) ?? 0)) return;
+  all.set(key, adventure.now + BORROW);
+  lend(adventure, player, piece, slot, at, dir);
+}
+
+SWUNG.push((adventure, { player, dir, move }) => { if (move === WEAPONS[weaponOf(wornBy(adventure, player))].moves.length - 1) borrow(adventure, player, 'weapon', player, dir); });
+CAST.push((adventure, player, dir) => { borrow(adventure, player, 'weapon', player, dir); });
+BLOCKED.push((adventure, player, _foe, dir) => { borrow(adventure, player, 'offhand', player, dir + Math.PI); });
+LIT.push((adventure, player, at, dir) => { borrow(adventure, player, 'offhand', at, dir); });
+
+export const buckle: Feature = { gear: true };
