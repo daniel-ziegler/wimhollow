@@ -1,6 +1,6 @@
 // Sewn looks for the patchwork board, to choose one from. Only ?dev shows them, with the switch at the foot of the page "Board". Everyone else sees the board as it was.
-// The canvas is plain cloth in all of them, and nothing on it is only for show: the kind of stitch says what a patch does (STITCHES), and the color says
-// either whose gear it helps right now, or once more what it does. keyOf() explains that beside the board. patchwork.ts draws the arrows, the light and what is gray.
+// The canvas is plain cloth in all of them, and nothing on it is only for show: the kind of stitch says what a patch does (WORKS), and the color says
+// whose gear it helps right now. keyOf() explains that beside the board. patchwork.ts draws the arrows, the light and what is gray.
 import { WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
 import { FIELD, wornIn, type Cell } from '../../../rules/patchwork';
 import { around, SLOT_COLORS } from '../kinds';
@@ -19,8 +19,8 @@ export interface SewnLook {
   thread(helps: Helps): string;
   /** The ground is light, so what lights up on it is dark. */
   readonly pale?: true;
-  /** Color says what a patch does, not what it helps. */
-  readonly byWork?: true;
+  /** Smaller drawings, and a strip of cloth sewn over each seam that holds. */
+  readonly small?: true;
 }
 
 // ---- what stitches and colors mean ----
@@ -31,9 +31,9 @@ const WORK: { readonly [I in ItemId]?: Work } = {
   balm_leaf: 'health', cloth_heart: 'health', quilted_heart: 'health', gem_heart: 'health',
 };
 const workOf = (item: ItemId): Work => WORK[item] ?? 'link';
-const WORKS: Record<Work, readonly [says: string, stitch: string, color: string]> = {
-  stronger: ['Stronger', 'zigzag', '#d9573f'], faster: ['Faster', 'slanted', '#3f8fce'], wider: ['Bigger reach', 'reaching out', '#8f6cc6'], twice: ['Happens twice', 'double', '#e88a2e'],
-  health: ['Health', 'crosses', '#4f9d5b'], grudge: ['Grudge', 'knots', '#d5608f'], link: ['Passes it on', 'chain', '#8a5a37'],
+const WORKS: Record<Work, string> = {
+  stronger: 'Stronger', faster: 'Faster', wider: 'Bigger reach', twice: 'Happens twice',
+  health: 'Health', grudge: 'Grudge', link: 'Passes it on',
 };
 /** What helps the person and no piece of gear is sewn on in gold. */
 const colorOf = (helps: Helps) => (helps === 'you' ? '#d99a1f' : helps ? SLOT_COLORS[helps] : '#a08c68');
@@ -103,7 +103,7 @@ function sewn(work: Work, cells: readonly Cell[], gap: number, round: number, co
 const pouch = (cells: readonly Cell[], cloth: string, hem: string, stitch: string) => `${flat(around(cells, Q, 3, 12), cloth, `stroke="${INK}" stroke-opacity=".55" stroke-width="2.4"`)}${cells.map(([cx, cy]) => { const x = cx * Q, y = cy * Q; return `<path d="M${x + 11} ${y + 14}Q${x + 32} ${y + 20} ${x + 53} ${y + 14}" fill="none" stroke="${hem}" stroke-width="5" stroke-linecap="round"/>${thread(`M${x + 11} ${y + 23}V${y + 43}Q${x + 11} ${y + 53} ${x + 21} ${y + 53}H${x + 43}Q${x + 53} ${y + 53} ${x + 53} ${y + 43}V${y + 23}`, stitch, 2.2, '5.5 5')}`; }).join('')}`;
 
 // ---- thick felt, cut with scissors and sewn on by hand ----
-const CREAM = '#fff6e2', UNDYED = '#efe2c6';
+const CREAM = '#fff6e2';
 /** Gear is one thick piece with a waved edge in the color of its slot. */
 const gear = (cells: readonly Cell[], color: string, inner = CREAM) => `${lie(scalloped(along(cells, 5.5, 14, 11.6)), color)}${flat(around(cells, Q, 11.5, 11), inner, `stroke="${dark(color, 0.45)}" stroke-width="2"`)}`;
 const canvas = (cloth: string, seam: string) => `${inkBox(-11, 30, cloth)}${thread(roundBox(-4, 24), seam, 2.6, '9 7')}`;
@@ -111,50 +111,54 @@ const roundBox = (i: number, r: number) => `M${i + r} ${i}H${S - i - r}Q${S - i}
 
 /** Cream patches on undyed wool. Only the thread has a color. */
 const thread1 = (): SewnLook => ({
-  name: 'Felt, colored thread', pale: true, thread: threadOf, ground: canvas('#e6d6b4', '#b79f74'),
+  name: 'Felt, as before', pale: true, thread: threadOf, ground: canvas('#e6d6b4', '#b79f74'),
   pocket: cells => pouch(cells, '#cfbb92', '#a8925f', '#fff6e2'),
   back: (item, cells, helps) => { const slot = wornIn(item); return slot ? gear(cells, SLOT_COLORS[slot]) : `${lie(around(cells, Q, 4, 13), CREAM)}${sewn(workOf(item), cells, 10, 9, threadOf(helps))}`; },
 });
-/** Patches are cut from the same felt as the gear that they help. */
-const cloth1 = (): SewnLook => ({
-  name: 'Felt, matching cloth', thread: helps => light(colorOf(helps), 0.55), ground: canvas('#2f4a58', '#6f93a0'),
-  pocket: cells => pouch(cells, '#45697a', '#223844', '#a9c8cf'),
-  back: (item, cells, helps) => { const slot = wornIn(item), color = helps ? light(colorOf(helps), 0.38) : UNDYED; return slot ? gear(cells, SLOT_COLORS[slot]) : `${lie(around(cells, Q, 4, 13), color)}${sewn(workOf(item), cells, 10, 9, helps ? dark(colorOf(helps), 0.42) : '#a08c68')}`; },
-});
-/** A color of felt for each thing that patches do. Gear is plain. */
-const work1 = (): SewnLook => ({
-  name: 'Felt, color by effect', pale: true, byWork: true, thread: () => '#6b4a34', ground: canvas('#e6d6b4', '#b79f74'),
-  pocket: cells => pouch(cells, '#cfbb92', '#a8925f', '#fff6e2'),
-  back: (item, cells) => { const color = WORKS[workOf(item)][2]; return wornIn(item) ? gear(cells, '#8b6f58') : `${lie(around(cells, Q, 4, 13), light(color, 0.45))}${sewn(workOf(item), cells, 10, 9, dark(color, 0.22))}`; },
-});
-
-// ---- white linen in a wooden hoop ----
-const hoop = `${inkBox(-13, 62, '#c98d57')}${box(-10, 59, 'none', 'stroke="#e6b77d" stroke-width="3"')}<g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M${S / 2 - 24} -22h14v16h-14zM${S / 2 + 10} -22h14v16h-14z" fill="#e6b77d"/><path d="M${S / 2 - 12} -18h24v7h-24z" fill="#f2b63d"/><path d="M${S / 2 + 24} -21h9v13h-9z" fill="#ffdf86"/></g>${inkBox(0, 48, '#f6eedc', 3)}`;
-/** A thick edge of threads, one beside the other. */
-const satin = (cells: readonly Cell[], gap: number, round: number, wide: number, color: string) => `<path d="${around(cells, Q, gap, round)}" fill="none" stroke="${INK}" stroke-width="${wide + 4}"/><path class="cloth" d="${around(cells, Q, gap, round)}" fill="none" stroke="${color}" stroke-width="${wide}"/><path d="${ticks(along(cells, gap, round, 4.2), wide / 2 - 0.5, wide / 2 - 0.5, 0.8)}" stroke="${dark(color, 0.3)}" stroke-width="1.2"/>`;
-/** Only the outline of a pocket is on the linen. */
-const drawn = (cells: readonly Cell[]) => `${flat(around(cells, Q, 4, 13), '#e9ddc2')}${thread(around(cells, Q, 5, 12), '#a8946c', 2.4, '7 4.5')}`;
-/** Everything is embroidered right onto the linen: no cloth, only thread. */
-const hoop1 = (): SewnLook => ({
-  name: 'Hoop, colored thread', pale: true, thread: threadOf, ground: hoop, pocket: drawn,
-  back: (item, cells, helps) => { const slot = wornIn(item); return slot ? `${flat(around(cells, Q, 7, 12), '#fffaf0')}${satin(cells, 8, 12, 8, SLOT_COLORS[slot])}` : `${flat(around(cells, Q, 4, 13), '#fffaf0')}${sewn(workOf(item), cells, 9, 10, threadOf(helps), 3.2)}`; },
-});
-/** Patches filled with a pale color of what they do, with an edge of the same thread. */
-const hoop2 = (): SewnLook => ({
-  name: 'Hoop, color by effect', pale: true, byWork: true, thread: () => '#6b4a34', ground: hoop, pocket: drawn,
-  back: (item, cells) => { const color = WORKS[workOf(item)][2]; return wornIn(item) ? `${flat(around(cells, Q, 7, 12), '#fffaf0')}${satin(cells, 8, 12, 8, '#a98a6b')}` : `${flat(around(cells, Q, 4, 13), light(color, 0.72))}${sewn(workOf(item), cells, 9, 10, dark(color, 0.1), 3.2)}`; },
+// ---- the same, woven ----
+let looms: SVGSVGElement | null = null;
+const woven = new Set<string>();
+/** Cloth woven from two threads, one over and one under the other. Every picture on the page can use it, so it is kept in one place of its own. */
+function weave(down: string, across: string, size = 5): string {
+  const id = `weave-${[down, across].map(c => c.slice(1)).join('-')}-${String(size).replace('.', '_')}`;
+  if (!woven.has(id)) {
+    woven.add(id);
+    if (!looms) {
+      looms = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      looms.setAttribute('aria-hidden', 'true');
+      looms.style.cssText = 'position:absolute;width:0;height:0';
+      document.body.append(looms);
+    }
+    const over = (x: number, y: number, up: boolean) => { const c = up ? down : across, w = size - 0.5; return `<rect x="${x + 0.25}" y="${y + 0.25}" width="${w}" height="${w}" rx="${size * 0.3}" fill="${c}"/><path d="${up ? `M${x + size * 0.32} ${y + size * 0.25}v${size * 0.5}` : `M${x + size * 0.25} ${y + size * 0.32}h${size * 0.5}`}" stroke="${light(c, 0.55)}" stroke-width="${size * 0.2}" stroke-linecap="round"/>`; };
+    looms.insertAdjacentHTML('beforeend', `<pattern id="${id}" width="${size * 2}" height="${size * 2}" patternUnits="userSpaceOnUse"><rect width="${size * 2}" height="${size * 2}" fill="${dark(mix(down, across, 0.5), 0.26)}"/>${over(0, 0, true)}${over(size, 0, false)}${over(0, size, false)}${over(size, size, true)}</pattern>`);
+  }
+  return `url(#${id})`;
+}
+/** Gear is a badge: woven cloth with a thick edge of thread, one turn beside the other, in the color of its slot. */
+const badge = (cells: readonly Cell[], color: string) => `${lie(around(cells, Q, 3, 17), color)}${flat(around(cells, Q, 11, 11), weave(light(color, 0.72), light(color, 0.5)), `stroke="${dark(color, 0.42)}" stroke-width="2"`)}<path d="${ticks(along(cells, 7, 14, 4.6), 3.4, 3.2, 1)}" stroke="${dark(color, 0.28)}" stroke-width="1.5" stroke-linecap="round"/><path d="${ticks(along(cells, 7, 14, 4.6).map(([x, y, a, b]) => [x + b * 1.7, y - a * 1.7, a, b] as const), 2.4, 2, 1)}" stroke="${light(color, 0.35)}" stroke-width="1.1" stroke-linecap="round"/>`;
+/** Woven patches on plain linen. tinted: the threads across have the color of the gear that a patch helps, too. */
+const weave1 = (name: string, tinted: boolean) => (): SewnLook => ({
+  name, pale: true, small: true, thread: threadOf,
+  ground: `${inkBox(-11, 30, '#e6d6b4')}${thread(roundBox(-3, 24), '#b79f74', 2.8, '9 7')}`,
+  pocket: cells => pouch(cells, weave('#cdb88d', '#c6b083'), '#a08a58', '#fff6e2'),
+  back: (item, cells, helps) => {
+    const slot = wornIn(item);
+    if (slot) return badge(cells, SLOT_COLORS[slot]);
+    const cloth = weave('#fff3da', helps && tinted ? light(colorOf(helps), 0.5) : '#f3e3c2');
+    return `${lie(around(cells, Q, 4, 13), '#fff3da')}${flat(around(cells, Q, 6, 11), cloth)}${sewn(workOf(item), cells, 11, 9, threadOf(helps), 3.2)}`;
+  },
 });
 
 /** What the thread says, for a card beside the board. */
-export function keyOf(look: SewnLook): string {
+export function keyOf(): string {
   const strip = (work: Work, color: string) => { const id = `<svg viewBox="0 6 64 20" aria-hidden="true"><svg x="0" y="0" width="64" height="64" viewBox="0 0 64 64">${sewn(work, [[-1, 0], [0, 0], [1, 0]], 16, 4, color, 3.4)}</svg></svg>`; return id; };
-  const stitches = (Object.keys(WORKS) as Work[]).map(work => `<span>${strip(work, look.byWork ? dark(WORKS[work][2], 0.1) : '#6b4a34')}${WORKS[work][0]}</span>`).join('');
-  const colors = look.byWork ? '' : `<h3>Color: what it helps</h3><p class="colors">${WEAR_SLOTS.map(slot => `<span><i style="background:${SLOT_COLORS[slot]}"></i>${WEAR[slot]}</span>`).join('')}<span><i style="background:${colorOf('you')}"></i>You</span></p>`;
-  return `<section class="stitch-key"><div><h3>${look.byWork ? 'Stitch and color' : 'Stitch'}: what it does</h3><p>${stitches}</p>${colors}</div></section>`;
+  const stitches = (Object.keys(WORKS) as Work[]).map(work => `<span>${strip(work, '#6b4a34')}${WORKS[work]}</span>`).join('');
+  const colors = `<h3>Color: what it helps</h3><p class="colors">${WEAR_SLOTS.map(slot => `<span><i style="background:${SLOT_COLORS[slot]}"></i>${WEAR[slot]}</span>`).join('')}<span><i style="background:${colorOf('you')}"></i>You</span></p>`;
+  return `<section class="stitch-key"><div><h3>Stitch: what it does</h3><p>${stitches}</p>${colors}</div></section>`;
 }
 
 // ---- which one ----
-const KEPT = 'board-look-2', MAKE = { thread: thread1, cloth: cloth1, work: work1, hoop: hoop1, hoopwork: hoop2 };
+const KEPT = 'board-look-3', MAKE = { weave: weave1('Woven', false), tint: weave1('Woven, colored threads', true), thread: thread1 };
 type LookId = keyof typeof MAKE;
 const IDS = Object.keys(MAKE) as LookId[];
 const made = new Map<LookId, SewnLook>();

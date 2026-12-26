@@ -25,9 +25,7 @@
 [data-board-look] #hud #bag .patchwork .tray .new { background: var(--strap); }
 [data-board-look] #bag .lining.has-board { background: var(--behind); }
 
-[data-board-look=thread] #bag, [data-board-look=work] #bag { --sewn: #c9ad7a; --sewn2: #ecdcb6; --scrap: #7a6350; --scrap-lit: #937a64; --t3: #f3e3c4; --behind: #5b4a45; }
-[data-board-look=cloth] #bag { --sewn: #7fa0ab; --sewn2: #a9c8cf; --scrap: #3d5f6e; --scrap-lit: #4d7484; --t3: #cfe3e6; --behind: #20343f; }
-[data-board-look=hoop] #bag, [data-board-look=hoopwork] #bag { --sewn: #c98d57; --sewn2: #f0d4ad; --scrap: #3f7774; --scrap-lit: #4f8c88; --t3: #cdebe2; --behind: #2c5654; }
+[data-board-look] #bag { --sewn: #c9ad7a; --sewn2: #ecdcb6; --scrap: #7a6350; --scrap-lit: #937a64; --t3: #f3e3c4; --behind: #5b4a45; }
 /* What stitches and colors mean. */
 .patchwork .stitch-key { order: -1; }
 .patchwork .stitch-key h3:not(:first-child) { margin-top: .6rem; }
