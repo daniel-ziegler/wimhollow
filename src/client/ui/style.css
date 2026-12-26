@@ -7,6 +7,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; ove
 /* Under the names lies a soft tone over the whole picture: warm light from the upper left, and slightly darker edges. */
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; background: radial-gradient(circle at 18% 8%, rgb(255 236 170 / .10), transparent 55%), radial-gradient(ellipse at center, transparent 62%, rgb(12 34 58 / .16) 115%); }
 #labels span { position: absolute; left: 0; top: 0; padding: .05rem .5rem; border-radius: 1rem; background: rgb(29 24 48 / .62); font-size: .82rem; font-weight: 600; white-space: nowrap; }
+/* A friend's health, while some of it is missing. */
+#labels .hurt::after { content: ''; display: block; height: .32rem; margin: .1rem 0 .15rem; border-radius: 1rem; background: linear-gradient(90deg, #f0634a calc(var(--well) * 100%), rgb(255 255 255 / .28) 0); }
 #labels .you { background: rgb(255 243 192 / .92); color: #1d1830; }
 
 #door { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; overflow: auto; background: rgb(18 40 48 / .5); }

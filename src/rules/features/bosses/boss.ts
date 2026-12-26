@@ -4,6 +4,7 @@ import type { Adventure, Note } from '../../adventure';
 import { STEP_MS, WALK_SPEED } from '../../config';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
+import { BOSS_ID } from '../grudges';
 import { gainXp } from '../levels';
 import { easeOut } from '../kinds/roomy';
 import { wayAround } from '../way';
@@ -146,7 +147,7 @@ export abstract class Boss {
   protected wait(act: string, again: number) { this.ready.set(act, this.step + steps(again / this.pace)); }
   protected look(most = 0.2) { if (this.target) this.face(wayTo(this, this.target), most); }
   protected face(way: number, most: number) { this.facing += Math.min(most, Math.max(-most, turnTo(this.facing, way))); }
-  protected hurt(p: Player, damage: number, from: Spot, push: number): boolean { return hurtPlayer(this.adventure, p, damage, wayTo(from, p), push); }
+  protected hurt(p: Player, damage: number, from: Spot, push: number): boolean { return hurtPlayer(this.adventure, p, damage, wayTo(from, p), push, BOSS_ID); }
   protected hurtIn(mark: Mark, damage: number, push: number, from: Spot = this) { for (const p of this.people) if (isIn(mark, p)) this.hurt(p, damage, from, push); }
   private placed({ mark, turns }: Warned): Mark { return turns && 'way' in mark ? { ...mark, x: this.x, z: this.z, way: this.facing + mark.way } : mark; }
   /** Shows where something will hit, and does it when the time is up. */
