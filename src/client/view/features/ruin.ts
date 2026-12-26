@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { ruinOf, TURN } from '../../../rules/features/ruin';
 import type { Game } from '../../game';
-import { Batch, inkFade, inkFill, inkLine } from '../ink';
+import { Batch, inkFade, inkLine, inkPicture, marks, shadow, SOLID } from '../ink';
+import { FRAMES, RIGHT, ruinPictures, UP } from '../ruin/picture';
 import { buildRuin, leafShape, type RuinShapes } from '../ruin/ruin';
 import type { FeatureView, Scene } from './scene';
 
@@ -16,17 +17,21 @@ const nothing = { look: () => null, draw: () => ({}) };
 function live(game: Game): Scene {
   const group = new THREE.Group(), earth = new THREE.Mesh();
   group.visible = false; earth.frustumCulled = false; earth.renderOrder = -1; // before the stones, so that shadows fall on it
-  let work: ReturnType<typeof buildRuin> | null = null, ready = false, last = 0, shown = 0;
+  let work: ReturnType<typeof buildRuin> | null = null, shapes: RuinShapes | null = null, pictures: Awaited<ReturnType<typeof ruinPictures>> | null = null, ready = false, last = 0, shown = 0;
   const words = inkFade(), scribbles = inkFade();
-  const show = ({ solid, glow, floor, leaves, earth: ground, words: text, scribbles: worn, bearer }: RuinShapes) => {
+  const show = ({ walls, floor, tablet: standing, glow, leaves, earth: ground, words: text, scribbles: worn, bearer }: RuinShapes, painted: NonNullable<typeof pictures>) => {
     ready = true;
-    const one = [new THREE.Matrix4()];
-    for (const [shape, bright] of [[solid, false], [glow, true]] as const) { const b = new Batch(shape, bright); b.place(one); group.add(b.group); }
+    const lay = (shape: THREE.BufferGeometry, paint: THREE.Material, order = 0) => { const mesh = new THREE.Mesh(shape, paint); mesh.renderOrder = order; group.add(mesh); };
+    const picture = (name: keyof typeof painted, extra?: THREE.ShaderMaterialParameters) => { const paint = inkPicture({ right: RIGHT, up: UP, middle: group.position, frame: FRAMES[name].frame }, extra); paint.uniforms.uPicture!.value = painted[name]; return paint; };
+    // Left out when it is far away, with some room for its shadows.
+    for (const shape of [walls, floor, standing]) { shape.computeBoundingSphere(); shape.boundingSphere!.radius += 3; }
+    for (const [shape, name] of [[walls, 'walls'], [standing, 'tablet']] as const) { lay(shape, picture(name, marks(SOLID))); lay(shape, shadow); }
     // Not marked as something solid, so that shadows fall on the paving too.
-    for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(floor, paint); mesh.renderOrder = -1; group.add(mesh); }
+    lay(floor, picture('floor'), -1);
+    const gem = new Batch(glow, true); gem.place([new THREE.Matrix4()]); group.add(gem.group);
     for (const [color, places] of leaves) { const b = new Batch(leafShape(color)); b.place(places); group.add(b.group); }
     for (const [shape, paint] of [[text, words], [worn, scribbles]] as const) group.add(new THREE.Mesh(shape, paint));
-    // Only for its white line. It is in `solid` already, so it isn't drawn again.
+    // Only for its white line. It is there already, so it isn't drawn again.
     const stone = new THREE.Mesh(bearer, inkLine());
     stone.layers.disableAll(); group.add(stone); tablet.figure = stone;
     earth.geometry = ground;
@@ -43,9 +48,10 @@ function live(game: Game): Scene {
       shown = Math.max(0, Math.min(1, shown + (tablet.read ? 1 : -1) * passed / FADE_MS));
       words.uniforms.uShow!.value = shown; scribbles.uniforms.uShow!.value = 1 - shown;
       if (!ready) {
-        work ??= buildRuin();
+        if (!work) { work = buildRuin(); void ruinPictures().then(all => { pictures = all; }); }
         const long = Math.max(WORK_MS, passed * SHARE);
-        while (performance.now() - began < long) { const { done, value } = work.next(); if (done) { show(value); break; } }
+        while (!shapes && performance.now() - began < long) { const { done, value } = work.next(); if (done) shapes = value; }
+        if (shapes && pictures) show(shapes, pictures);
       }
       if (group.position.x === ruin.x && group.position.z === ruin.z) return;
       group.position.set(ruin.x, 0, ruin.z); group.rotation.y = TURN;

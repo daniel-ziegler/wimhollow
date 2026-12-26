@@ -1,4 +1,4 @@
-// "node scripts/rocks/paint.mjs" paints rocks.webp, shore.webp, the bag's stone.webp and the path's slabs.webp and slab-ids.png again, or only those you name: "paint.mjs slabs ids". It needs Playwright with Chromium, which cloud sessions have.
+// "node scripts/rocks/paint.mjs" paints rocks.webp, shore.webp, the bag's stone.webp the path's slabs.webp and slab-ids.png, and the ruin's walls.webp, floor.webp and tablet.webp again, or only those you name: "paint.mjs slabs ids". It needs Playwright with Chromium, which cloud sessions have.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url)), find = createReq
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 
-const FILES = { rocks: 'src/client/view/forest/rocks.webp', shore: 'src/client/view/forest/shore.webp', stone: 'src/client/ui/items/stone.webp', slabs: 'src/client/view/forest/slabs.webp', ids: 'src/client/view/forest/slab-ids.png' }, named = process.argv.slice(2);
+const FILES = { rocks: 'src/client/view/forest/rocks.webp', shore: 'src/client/view/forest/shore.webp', stone: 'src/client/ui/items/stone.webp', slabs: 'src/client/view/forest/slabs.webp', ids: 'src/client/view/forest/slab-ids.png', walls: 'src/client/view/ruin/walls.webp', floor: 'src/client/view/ruin/floor.webp', tablet: 'src/client/view/ruin/tablet.webp' }, named = process.argv.slice(2);
 const made = await build({ root, configFile: false, logLevel: 'warn', build: { write: false, target: 'es2022', lib: { entry: `${root}scripts/rocks/page.js`, formats: ['iife'], name: 'rocks' } }, plugins: [{ name: 'no-pictures-yet', enforce: 'pre', resolveId: id => (/\.(webp|png)$/.test(id) ? '\0none' : null), load: id => (id === '\0none' ? 'export default ""' : null) }] });
 const code = [made].flat()[0].output[0].code, browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), page = await browser.newPage();
 page.on('pageerror', e => { throw e; }); page.on('console', m => { if (m.type() === 'error' || m.type() === 'log') console.log(m.text()); });
