@@ -53,7 +53,7 @@ const LAID = {
     ['thorn_sword', 4, 5, 3], ['leather_boots', 0, 4, 0], ['lightning_pendant', 5, 4, 3],
     ['root_knot', 5, 6, 3], ['firefly', 6, 6, 3], ['bramble_thorn', 6, 4, 1], ['quick_feather', 3, 5, 0], ['cloth_heart', 4, 4, 0]] },
   fire: { name: 'Fire sword', patch: [5, 6, 0], pieces: [
-    ['thorn_sword', 4, 5, 3], ['leather_boots', 0, 4, 0], ['fire_pendant', 5, 4, 3],
+    ['thorn_sword', 4, 5, 3], ['leather_boots', 0, 4, 0], ['fire_pendant', 5, 4, 1],
     ['root_knot', 5, 6, 3], ['firefly', 6, 6, 3], ['bramble_thorn', 6, 4, 1], ['quick_feather', 3, 5, 0], ['cloth_heart', 4, 4, 0]] },
   alone: { name: 'On your own', patch: [4, 3, 0], pieces: [
     ['thorn_sword', 4, 4, 1], ['acorn_shield', 1, 4, 0], ['leather_boots', 3, 5, 3], ['life_pendant', 5, 5, 3], ['buckle', 3, 4, 2],
