@@ -5,10 +5,12 @@ import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
 import type { Person } from '../../game';
 import { groundReady } from '../../view/mountain/ground';
-import { hasUsed } from '../../levels';
 import { COLORS } from '../../view/palette';
 import { FINE, MapPicture } from './map-picture';
+import { drawIcon } from './map-icons';
+import { placesOn, type MapPlace } from './map-places';
 import './map.css';
+import { MORE_TIPS, Tip } from '../tip';
 import { side, type StartScreen } from './screen';
 
 /** An arrow points to a friend who is up to this many tiles away. It goes once they are `more` further, so that it doesn't flicker. */
@@ -49,8 +51,7 @@ export function basesIn(things: Iterable<Thing>): Spot[] {
 }
 const colorOf = (person: Person) => `#${(person.outfit?.cloak ?? COLORS.cloaks[person.look % COLORS.cloaks.length]!).toString(16).padStart(6, '0')}`;
 
-const HOUSE = new Path2D('M-8 0 0 -8 8 0H5.5V7H-5.5V0Z'), DOOR = new Path2D('M-1.8 7V2.2H1.8V7Z'), CHEST = new Path2D('M-5 4.5V-1Q-5 -4.5 -1.5 -4.5H1.5Q5 -4.5 5 -1V4.5Z'), BAND = new Path2D('M-5 0H5M0 -1V1.6'), SPOOL = new Path2D('M-6 -8H6V-5H4V5H6V8H-6V5H-4V-5H-6Z'), THREAD = new Path2D('M-5 -4.5H5V4.5H-5Z'), PETALS = new Path2D(), ARROW = new Path2D('M0 -8 6 6.5 0 3.4 -6 6.5Z');
-for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; PETALS.moveTo(0, 0); PETALS.arc(Math.sin(a) * 4, -Math.cos(a) * 4, 2.9, 0, 7); }
+const HOUSE = new Path2D('M-8 0 0 -8 8 0H5.5V7H-5.5V0Z'), DOOR = new Path2D('M-1.8 7V2.2H1.8V7Z'), CHEST = new Path2D('M-5 4.5V-1Q-5 -4.5 -1.5 -4.5H1.5Q5 -4.5 5 -1V4.5Z'), BAND = new Path2D('M-5 0H5M0 -1V1.6'), ARROW = new Path2D('M0 -8 6 6.5 0 3.4 -6 6.5Z');
 
 export const map: StartScreen = app => {
   const { game } = app, box = document.createElement('button'), canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!, friends = document.createElement('div');
@@ -58,10 +59,16 @@ export const map: StartScreen = app => {
   box.setAttribute('aria-keyshortcuts', 'M');
   const key = document.createElement('kbd');
   key.textContent = 'M'; key.ariaHidden = 'true';
-  box.append(canvas, key);
+  /** Over the icons of places, for their names. */
+  const names = document.createElement('span');
+  names.id = 'map-names';
+  box.append(canvas, names, key);
   side().prepend(box);
   friends.id = 'friends'; friends.ariaHidden = 'true';
-  document.getElementById('hud')!.prepend(friends);
+  const hud = document.getElementById('hud')!;
+  hud.prepend(friends);
+  // Worlds with gear have one for everything on the screen, see bag.ts.
+  if (!game.gear) new Tip(box, hud);
 
   let picture: MapPicture | null = null, big = false, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
   const seen = new Set<number>(), arrows = new Map<number, HTMLElement>();
@@ -75,11 +82,13 @@ export const map: StartScreen = app => {
   }
   function grow(to: boolean) {
     big = to; drawnAt = 0;
+    names.replaceChildren(); // This also puts their tooltip away.
     box.classList.toggle('big', big);
     box.setAttribute('aria-label', big ? 'Make the map small' : 'Make the map big');
     box.setAttribute('aria-expanded', String(big));
   }
-  box.addEventListener('click', () => { grow(!big); box.blur(); });
+  // A tap on an icon only says what it is.
+  box.addEventListener('click', e => { if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); box.blur(); });
   grow(false);
 
   const isSeen = ({ x, z }: Spot) => seen.has(squareAt(x, z));
@@ -94,10 +103,23 @@ export const map: StartScreen = app => {
     }
   }
 
-  /** What the big map shows: all that you have seen, seen from the side of the camera. */
-  function whole(me: Spot, wide: number, high: number) {
+  /** Puts a spot with its name over each icon that shows. Only what changed is touched, so that a tooltip stays. */
+  function name(shown: readonly { place: MapPlace; x: number; y: number; wide: number }[]) {
+    while (names.childElementCount > shown.length) names.lastElementChild!.remove();
+    shown.forEach(({ place, x, y, wide }, i) => {
+      const spot = (names.children[i] ?? names.appendChild(document.createElement('i'))) as HTMLElement, at = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      const tip = `place: ${place.name} ${place.line ?? ''}`;
+      if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.line ? `<p>${place.line}</p>` : ''}</div>`);
+      if (spot.dataset.tip !== tip) spot.dataset.tip = tip;
+      if (spot.style.transform !== at) spot.style.transform = at;
+      if (spot.style.width !== `${wide}px`) spot.style.width = spot.style.height = `${wide}px`;
+    });
+  }
+
+  /** What the big map shows: all that you have seen and every place, seen from the side of the camera. */
+  function whole(me: Spot, places: readonly Spot[], wide: number, high: number) {
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-    for (const { x, z } of [me, ...[...seen].map(middleOfSquare)]) {
+    for (const { x, z } of [me, ...places, ...[...seen].map(middleOfSquare)]) {
       const a = x * RIGHT.x + z * RIGHT.z, b = x * DOWN.x + z * DOWN.z;
       left = Math.min(left, a); right = Math.max(right, a); top = Math.min(top, b); bottom = Math.max(bottom, b);
     }
@@ -110,7 +132,7 @@ export const map: StartScreen = app => {
     if (!me || !wide) return;
     if (stale) look();
     if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(high * sharp)) { canvas.width = Math.round(wide * sharp); canvas.height = Math.round(high * sharp); }
-    const middle = big ? whole(me.shown, wide, high) : { ...me.shown, scale: wide / ACROSS }, k = middle.scale;
+    const places = placesOn(game).filter(place => !place.found || isSeen(place)), middle = big ? whole(me.shown, places, wide, high) : { ...me.shown, scale: wide / ACROSS }, k = middle.scale;
     const spot = ({ x, z }: Spot) => { const dx = x - middle.x, dz = z - middle.z; return { x: (dx * RIGHT.x + dz * RIGHT.z) * k, y: (dx * DOWN.x + dz * DOWN.z) * k }; };
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, canvas.width, canvas.height);
@@ -135,7 +157,22 @@ export const map: StartScreen = app => {
       paint();
     };
     const solid = (path: Path2D, color: string, line = 2.4) => { pen.lineWidth = line * 2; pen.stroke(path); pen.fillStyle = color; pen.fill(path); };
-    const at = me.shown;
+    const at = me.shown, shown: { place: MapPlace; x: number; y: number; wide: number }[] = [];
+    // Fewer icons are easier to read, so one that would lie on another isn't drawn.
+    for (const place of places) {
+      let p = inside(spot(place), place.boss ? 14 : 11);
+      const size = (place.boss ? 1.1 : 0.85) * (big ? 1.15 : p.out ? 0.8 : 0.9);
+      if (p.out && !big && !place.boss) continue;
+      const wide = 24 * size * small;
+      const taken = () => shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (p.out ? 0.52 : 0.42));
+      // Two bosses the same way: the second one moves along the edge until it has room.
+      if (p.out && !big) for (let i = 1, { x, y } = p; i < 13 && taken(); i++) { const turn = Math.ceil(i / 2) * (i % 2 ? 0.15 : -0.15), c = Math.cos(turn), s = Math.sin(turn); p = { x: x * c - y * s, y: x * s + y * c, out: true }; }
+      if (taken()) continue;
+      shown.push({ place, x: p.x, y: p.y, wide });
+    }
+    // The first ones last, so that they lie on top.
+    for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => drawIcon(pen, place.icon, place.faded));
+    name(shown);
     const houses = bases.map(base => {
       const p = spot(base), edge = inside(p, 11);
       // Above the building, so that what is in it stays in sight.
@@ -152,18 +189,6 @@ export const map: StartScreen = app => {
       // Where the sign of a house would lie under it, it stands beside the house.
       const house = houses.find(h => Math.hypot(h.x - p.x, h.y - p.y) < 13 * small);
       sign(house ? { x: house.x + 12 * small, y: house.y + 3 * small } : p, big ? 1.1 : 0.85, 0, () => { solid(CHEST, found ? '#f2b63d' : '#b0714a', 1.6); pen.lineWidth = 1.4; pen.stroke(BAND); });
-    }
-    // Shrines that you have come across: bright while you can still use them, and gray after that.
-    for (const thing of game.land.things.values()) {
-      if (thing.kind !== 'shrine' || !isSeen(thing)) continue;
-      const p = spot(thing), used = hasUsed(game, thing);
-      if (!inside(p, 4).out) sign(p, big ? 1.1 : 0.85, 0, () => { solid(PETALS, used ? '#8d889c' : '#e4daf9', 1.6); pen.beginPath(); pen.arc(0, 0, 2.3, 0, 7); pen.fillStyle = used ? '#5a547a' : '#f2b63d'; pen.fill(); });
-    }
-    // Where the Seamantis hangs, for whoever can wake her.
-    const { mantis } = game.land.map;
-    if (mantis && game.gear && (game.bag.golden_thimble ?? 0) > 0) {
-      const p = inside(spot(mantis), 11);
-      sign(p, p.out ? 0.8 : 1, 0, () => { solid(SPOOL, CREAM, 1.8); pen.fillStyle = '#e23a42'; pen.fill(THREAD); pen.lineWidth = 1.2; pen.stroke(THREAD); });
     }
     for (const person of game.people.values()) {
       if (person === me) continue;

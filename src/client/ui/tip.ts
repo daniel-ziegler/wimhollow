@@ -21,9 +21,10 @@ export class Tip {
   private readonly card = document.createElement('div');
   private on: Element | null = null;
 
-  constructor(within: HTMLElement) {
+  /** within: what it listens to. home: where the card goes. */
+  constructor(within: HTMLElement, home = within) {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
-    within.append(this.card);
+    home.append(this.card);
     const over = (e: Event) => { this.show((e.target as Element).closest('[data-tip]')); };
     within.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) over(e); });
     within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) over(e); });
