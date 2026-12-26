@@ -24,7 +24,7 @@ const LIES: { readonly [I in ItemId]?: readonly [back: number, roll: number] } =
 /** Branches lie flat on the ground, so that they can point any way and still look right. The shape stands around a middle at this height. */
 const FLAT = -1.3, MIDDLE = 0.21, THICK = 0.09;
 /** These sparkle although nothing about them shines. */
-const SPARKLING: readonly ItemId[] = ['gem_seed', 'reed', 'amber', 'golden_acorn', 'rose_truffle'];
+const SPARKLING: readonly ItemId[] = ['gem_seed', 'reed', 'amber', 'edelweiss', 'ice_shard', 'golden_acorn', 'rose_truffle'];
 const place = (x: number, y: number, z: number, turn: number, size: number, [back, roll]: readonly [number, number] = [0, 0]) =>
   new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(back, turn, roll, 'YXZ')).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z);
 const turnOf = (item: ItemId, id: number) => (LIES[item] ? FACING_YOU + Math.sin(id * 2.4) * 0.28 : id * 2.4);

@@ -42,6 +42,8 @@ export class Mountain {
   missing = 0;
   private readonly tiles: Tile[];
   private readonly back: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** Where a garden has its own ground: its middle, in the mountain's tiles, and its radius. */
+  private readonly plot = { value: new THREE.Vector3(0, 0, 0) };
   private readonly wind = { value: new THREE.Vector4(0, -99, 0, 1) };
   private readonly seen = { value: new THREE.Vector4(0, 0, 1, 1) };
   private readonly snow = new Snow(this.breeze, this.seen);
@@ -71,10 +73,10 @@ export class Mountain {
   }
 
   private tile(i: number): Tile {
-    const x = left + (i % cols) * WIDE, y = top - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uWind: this.wind, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uPlant: { value: null }, uMove: { value: null } };
+    const x = left + (i % cols) * WIDE, y = top - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uWind: this.wind, uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uPlant: { value: null }, uMove: { value: null } };
     const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;
 void main() { vUv = uv; vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
-    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth, uPlant, uMove; uniform vec3 uFrom; uniform float uShown; ${BREEZE_GLSL} ${LAND}
+    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth, uPlant, uMove; uniform vec3 uFrom, uPlot; uniform float uShown; ${BREEZE_GLSL} ${LAND}
 void main() {
   // How finely to read the pictures is worked out before the wind moves anything. Where only some of a few neighboring points move, it would come out wrong and draw dotted lines around plants.
   vec2 along = dFdx(vUv), up = dFdy(vUv); vec3 m = texture(uMove, vUv).rgb; vec4 leaf = vec4(0.); vec2 d = texture(uDepth, vUv).rg;
@@ -85,6 +87,10 @@ void main() {
     if (leaf.a > .5) { vec2 q = texture(uMove, from).rg; if (q.r + q.g > 0.) d = q; }
   }
   d = floor(d*255. + .5); float near = (d.x*256. + d.y - 2000.)/100.;
+  if (uPlot.z > 0.) { // a garden's ground shows instead of the grass and flowers here, up to a ragged edge, and nothing of it past that
+    float past = distance(vAt, uPlot.xy) - uPlot.z + (ns(vAt*vec2(9., 5.)) - .5)*.22;
+    if (past < 0. && near < 1.4) { near = -.5; leaf = vec4(0.); } else if (past < 2.5) near = max(near, .05);
+  }
   if (vAt.y > brink(vAt.x) && near < .06 && leaf.a < .5) discard;
   // Around the end of the forest the clouds lie over what is left of its ground.
   if (vAt.y > ${n(CUT - 0.4)}) near = max(near, .03);
@@ -112,6 +118,9 @@ void main() {
     for (const name of ['uColor', 'uDepth', 'uPlant', 'uMove']) { const u = tile.mesh.material.uniforms[name]!; (u.value as THREE.Texture | null)?.dispose(); u.value = null; }
     tile.ready = false; tile.loading = null; tile.shown = 0;
   }
+
+  /** Makes room for the ground of a garden, which lies flat. One at a time. Returns how to take it back. */
+  makeRoom(x: number, z: number, radius: number) { const { u, v } = onMountain(x, z), { value } = this.plot; value.set(u, v, radius); return () => { value.z = 0; }; }
 
   /** look.focus is the place on the flat ground in the middle of the screen. at: where you really are. hurried: nobody sees the picture yet. */
   frame(look: Look, hurried: boolean) {

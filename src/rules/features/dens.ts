@@ -43,6 +43,8 @@ const MOUNTAIN = {
   from: { u: -21, v: -26 }, to: { u: 21, v: 17 },
   /** The clearing for a boss, the three open spots for shrines, and where the last bridge arrives. */
   quiet: [{ u: 4, v: 19, far: 9 }, { u: 3, v: -13, far: 14 }, { u: -9, v: -13, far: 7 }, { u: 13.5, v: -12.5, far: 7 }, { u: 0, v: 4, far: 7 }],
+  /** From the middle of a stone puzzle. */
+  cairns: 9,
   /** So much of the ground this far around has to be free, or a fight there is all corners. */
   around: 2.6, free: 0.75,
 } as const;
@@ -83,6 +85,8 @@ export class Dens {
   private isGoodUp(at: Spot): boolean {
     const { u, v } = onMountain(at.x, at.z), { from, to, quiet, around, free } = MOUNTAIN;
     if (u < from.u || u > to.u || v < from.v || v > to.v || !this.adventure.land.isFree(at.x, at.z, 0.85) || quiet.some(q => Math.hypot(u - q.u, v - q.v) < q.far)) return false;
+    const things = [...this.adventure.things.values()];
+    if (gardenAt(gardensIn(things), at) !== null || things.some(t => t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns)) return false;
     let open = 0;
     for (let i = 0; i < 12; i++) { const a = i / 6 * Math.PI; if (hasRoom(at.x + Math.sin(a) * around, at.z + Math.cos(a) * around, 0.5)) open++; }
     return open >= 12 * free;

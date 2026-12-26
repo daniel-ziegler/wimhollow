@@ -10,8 +10,8 @@ export const TEACHES = {
   garden3: { recipes: ['quick_feather', 'puffcap', 'balm_leaf', 'cloth_heart', 'builders_wand'] },
   garden4: { recipes: ['ladybird', 'shy_snail', 'grumpy_stone'] },
   garden5: { recipes: ['acorn_maul', 'twin_cherry'] },
-  // The Mushroom Hollow. The first also has the Lightning Pendant until the mountain is there.
-  cairns1: { recipes: ['buckle', 'quilted_heart', 'fire_pendant', 'lightning_pendant'], gives: 'waking_coal' },
+  // The Mushroom Hollow
+  cairns1: { recipes: ['buckle', 'quilted_heart', 'fire_pendant'], gives: 'waking_coal' },
   cairns2: { recipes: ['clover_boots', 'root_knot', 'firefly'] },
   cairns3: { recipes: ['raindrop', 'twine'] },
   // The mountain

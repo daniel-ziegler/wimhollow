@@ -189,7 +189,8 @@ export class ForestView implements LandView {
     // Before whatever stands on it, so that shadows fall on both.
     ground.renderOrder = plants.renderOrder = -1;
     group.add(ground, plants);
-    return { group, dispose: () => { ground.geometry.dispose(); this.release(blades); picture.dispose(); paint.ground.dispose(); paint.plants.dispose(); } };
+    const rim = Math.max(...plot.rim.map(([a, b]) => Math.hypot(a - plot.x, b - plot.z))), giveBack = this.land.beyond(plot.x, plot.z) ? this.mountain?.makeRoom(plot.x, plot.z, rim + 0.3) : undefined;
+    return { group, dispose: () => { giveBack?.(); ground.geometry.dispose(); this.release(blades); picture.dispose(); paint.ground.dispose(); paint.plants.dispose(); } };
   }
 
   // ---- changes ----
