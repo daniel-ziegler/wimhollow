@@ -1,4 +1,5 @@
-:root { color-scheme: dark; font: 16px/1.4 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; color: #fff8e4; }
+/* Buttons are light beige, never yellow, because Becca asked for that: the button, its light edge or chosen look, and under the mouse. */
+:root { --button: #e5cea8; --button-top: #f5e9d2; --button-lit: #eedcbd; color-scheme: dark; font: 16px/1.4 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; color: #fff8e4; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; overscroll-behavior: none; }
@@ -14,7 +15,7 @@ h1 { margin: 0; font-size: 2.1rem; letter-spacing: .01em; }
 label { display: grid; gap: .3rem; font-size: .9rem; }
 input, button { font: inherit; border-radius: .7rem; border: 2px solid transparent; min-height: 2.9rem; padding: .4rem .8rem; }
 input { width: 100%; background: #fff8e4; color: #1d1830; }
-button { background: #f2b63d; color: #1d1830; font-weight: 700; cursor: pointer; }
+button { background: var(--button); color: #1d1830; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid #8ff5df; outline-offset: 2px; }
 #door-note { margin: 0; min-height: 1.4em; font-size: .92rem; color: #ffdf86; }
@@ -25,7 +26,7 @@ button:disabled { opacity: .55; cursor: default; }
 #notice { position: absolute; z-index: 1; margin: 0; top: max(3.4rem, calc(env(safe-area-inset-top) + 3rem)); left: 50%; transform: translateX(-50%); padding: .45rem 1rem; border-radius: 1rem; background: rgb(24 28 52 / .92); text-align: center; width: max-content; max-width: 90vw; }
 #tools { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: .4rem; padding: .4rem; border-radius: 1rem; background: rgb(24 28 52 / .82); pointer-events: auto; }
 #tools button { background: transparent; color: inherit; font-size: .88rem; min-width: 4.3rem; padding: .3rem .6rem; }
-#tools button[aria-pressed="true"] { background: #ffdf86; color: #1d1830; }
+#tools button[aria-pressed="true"] { background: var(--button-top); color: #1d1830; }
 #hint { position: absolute; margin: 0; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.3rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; text-align: center; font-size: .85rem; text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / .6); }
 
 #lab { position: absolute; top: max(.7rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .5rem; pointer-events: auto; }
@@ -39,8 +40,8 @@ button:disabled { opacity: .55; cursor: default; }
 
 /* Over something you can use, with a tip that points down at it. `now` is the one that E would use. */
 .over { position: absolute; left: 0; top: 0; min-height: 2.9rem; margin: 0; padding: .3rem 1.2rem; border-radius: 1.5rem; box-shadow: 0 .25rem .8rem rgb(0 0 0 / .35); pointer-events: auto; white-space: nowrap; animation: over-in .14s; }
-.over::after { content: ''; position: absolute; left: 50%; bottom: -.5rem; border: .55rem solid transparent; border-top-color: #f2b63d; border-bottom: 0; transform: translateX(-50%); }
-.over kbd { display: none; min-width: 1.75em; margin: 0 .55rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fff3c0; box-shadow: 0 .16rem 0 #b8743c; font: inherit; line-height: 1.5; text-align: center; }
+.over::after { content: ''; position: absolute; left: 50%; bottom: -.5rem; border: .55rem solid transparent; border-top-color: var(--button); border-bottom: 0; transform: translateX(-50%); }
+.over kbd { display: none; min-width: 1.75em; margin: 0 .55rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fbf3dc; box-shadow: 0 .16rem 0 #a87748; font: inherit; line-height: 1.5; text-align: center; }
 .over.now kbd { display: inline-block; }
 body.at-garden .over { display: none; }
 @media (pointer: coarse) { .over.now kbd { display: none; } }
