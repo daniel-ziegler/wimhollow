@@ -1,13 +1,22 @@
 // Pictures of the items for bags and menus. A file in items/ is found by its name: `<item id>.webp`, and `<item id>-line.webp`
 // for the white outline that an unmade recipe shows.
 import { ITEMS, type ItemId } from '../../rules/items';
+import { isPatch, layers } from './kinds';
 
 const FILES = import.meta.glob('./items/*.webp', { eager: true, import: 'default' });
 const file = (name: string) => FILES[`./items/${name}.webp`] as string | undefined;
 
-/** The picture of an item as HTML. An item that has none yet shows its name. */
-export function picture(item: ItemId, outline = false): string {
+/** Whether pictures show what kind of thing an item is. Only in worlds with gear. */
+let kinds = false;
+export const showKinds = (on: boolean) => { kinds = on; };
+const NOTHING = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E";
+
+/** The picture of an item as HTML. An item that has none yet shows its name. plain: without its kind, where that is said already. */
+export function picture(item: ItemId, outline = false, plain = false): string {
   const src = (outline && file(`${item}-line`)) || file(item);
+  // Still one <img>, so that every list can size it as before: the picture and what is behind it are its background.
+  const back = src && kinds && !plain ? layers(item, src, outline) : null;
+  if (back) return `<img class="${isPatch(item) ? 'patch' : 'marked'}" src="${NOTHING}" style="background:${back}" alt="" draggable="false">`;
   return src ? `<img src="${src}" alt="" draggable="false">` : `<span class="no-picture">${ITEMS[item].name}</span>`;
 }
 /** Where it is, for a drawing of your own. Undefined if there is none yet. */
