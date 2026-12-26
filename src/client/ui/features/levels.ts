@@ -13,7 +13,7 @@ const REACH = 2.6, ANGRY = 5, OVER = 2.55;
 const EDGE = 8;
 /** How long the words about a new level stay, and what you just got, in milliseconds. */
 const STAYS = 3200, GOT = 1500;
-const RING = `<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="15" fill="#a996f7"/><path d="M10 0Q9 -10 -1 -10Q5 -6 2 -1ZM-10 0Q-9 10 1 10Q-5 6 -2 1Z" fill="#efe9ff"/>${Array.from({ length: 10 }, (_, i) => `<rect x="-5" y="-22" width="10" height="7.5" rx="2.2" transform="rotate(${i * 36})" fill="#e6d9ba" stroke="#1d1830" stroke-width="2.2"/>`).join('')}</svg>`;
+const RING = `<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="15" fill="#3fc7b4"/><path d="M10 0Q9 -10 -1 -10Q5 -6 2 -1ZM-10 0Q-9 10 1 10Q-5 6 -2 1Z" fill="#e4fff7"/>${Array.from({ length: 10 }, (_, i) => `<rect x="-5" y="-22" width="10" height="7.5" rx="2.2" transform="rotate(${i * 36})" fill="#e6d9ba" stroke="#1d1830" stroke-width="2.2"/>`).join('')}</svg>`;
 
 export const levels: StartScreen = app => {
   const { game } = app;
