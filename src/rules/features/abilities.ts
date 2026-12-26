@@ -6,6 +6,8 @@ import type { Player } from '../world';
 import { buildOf, type Build, type SlotBuild } from './build';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { raiseShield } from './guard';
+import { setLantern } from './healing';
 import { wrap } from './imps';
 
 export type PressSlot = 'offhand' | 'pendant';
@@ -18,7 +20,7 @@ export interface Ability {
   use(adventure: Adventure, player: Player, aim: Aim, piece: SlotBuild, build: Build): boolean;
 }
 /** The Fire Pendant isn't here, because fireball.ts has had its own message and button since before there were slots. */
-export const ABILITIES: { readonly [I in ItemId]?: Ability } = {};
+export const ABILITIES: { readonly [I in ItemId]?: Ability } = { acorn_shield: raiseShield, glow_lantern: setLantern };
 
 /** What the browser hears: this slot is ready again in `ready` of `every` milliseconds. */
 export interface AbilityNews { slot: PressSlot; ready: number; every: number }

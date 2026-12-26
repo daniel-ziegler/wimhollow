@@ -31,6 +31,8 @@ export interface Player extends Body {
   face: number | null;
   /** How far attacks may still pull them now, in tiles. */
   pull: number;
+  /** The longest step they may take, 1 for a whole one. Their browser slows down by itself, so this only holds back one that doesn't. */
+  stride: number;
 }
 
 const MAX_CREDIT = 10; // half a second of catching up after a network hiccup
@@ -76,7 +78,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
     const spot = this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most, stride: 1 };
     this.players.set(player.id, player);
     return player;
   }
@@ -116,6 +118,8 @@ export class World {
     if (starts) { player.charge--; player.dodge = DASH.dodge; player.dashes++; }
     if (starts || (dash > 1 && dash === player.dash + 1)) { player.dash = dash; return move; }
     player.dash = 0;
+    const long = Math.hypot(dx, dz);
+    if (player.stride < 1 && long > player.stride) return { dx: dx / long * player.stride, dz: dz / long * player.stride, ...(pull && { pull }) };
     const far = pull ? Math.hypot(...pull) : 0;
     if (!pull || dash || far > player.pull) return { dx, dz };
     player.pull -= far;

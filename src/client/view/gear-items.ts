@@ -1,18 +1,18 @@
-// Plain stand-ins for the items of worlds with gear, until each one is drawn: a colored ball, a stick for weapons, a disc for what goes in the off-hand.
+// Plain stand-ins for the items of worlds with gear, until each one is drawn: a colored ball, a stick for weapons. The Acorn Shield is drawn already.
 // To draw one, give it a shape of its own here, as in items.ts, and a picture in client/ui/items/.
 import * as THREE from 'three';
 import type { GearItemId } from '../../rules/gear-items';
+import { acornShield } from './acorn-shield';
 import type { Shape } from './items';
 import { join, part, put } from './shapes';
 
 const WOOD = 0x8a5a3c;
 const ball = (color: number, size = 0.15) => (): Shape => ({ solid: part(put(new THREE.SphereGeometry(size, 14, 10), [0, size, 0]), color) });
 const stick = (color: number) => (): Shape => ({ solid: join([part(put(new THREE.CylinderGeometry(0.035, 0.04, 0.8, 9), [0, 0.4, 0]), WOOD), part(put(new THREE.SphereGeometry(0.11, 14, 10), [0, 0.84, 0]), color)]) });
-const disc = (color: number) => (): Shape => ({ solid: part(put(new THREE.CylinderGeometry(0.24, 0.24, 0.07, 20), [0, 0.26, 0], [1.571, 0, 0]), color) });
 
 export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   bloom_staff: stick(0x8fc95a), harvest_sickle: stick(0xe3b34a), acorn_maul: stick(0xb9763f),
-  acorn_shield: disc(0xb9763f), glow_lantern: ball(0xffdc7a, 0.2),
+  acorn_shield: () => ({ solid: acornShield().translate(0, 0.42, 0) }), glow_lantern: ball(0xffdc7a, 0.2),
   clover_boots: ball(0x5fa85a), lightning_pendant: ball(0x8b7ff0), life_pendant: ball(0x7ed07a),
   buckle: ball(0xe0ab3c), forked_twig: ball(0x9a6a45), root_knot: ball(0x7d5638), raindrop: ball(0x74c3e8), twine: ball(0xe6d9ba),
   bramble_thorn: ball(0x7b4a8f), quick_feather: ball(0x5fc2b0), puffcap: ball(0xd975ae), twin_cherry: ball(0xe24a4a), grumpy_stone: ball(0x8d8794), magpie_nest: ball(0x8a6a4a),
