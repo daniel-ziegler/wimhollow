@@ -1,5 +1,5 @@
-// "npm run balance": computer players fight the Wartlock with the boards for levels 1, 4, 7 and 10.
-// "npm run balance -- 4 10 0.4" does only level 4, ten fights each, with players who are awake 40% of the time.
+// "npm run balance": computer players fight each boss with the boards for the level where people meet it.
+// "npm run balance -- wartlock 10 0.4" does only that one, ten fights each, with players who are awake 40% of the time.
 import { build } from 'rolldown';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
