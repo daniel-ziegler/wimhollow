@@ -68,7 +68,7 @@ export class Land {
   private key(tx: number, tz: number) { return (tz + PAST) * (this.map.size + PAST * 2) + tx + PAST; }
   private known(tx: number, tz: number) { const end = this.map.size + PAST; return tx >= -PAST && tz >= -PAST && tx < end && tz < end; }
   /** Whether a place is on the mountain, or in the clouds around it. */
-  private beyond(x: number, z: number) { return this.map.mountain !== undefined && isBeyond(x, z); }
+  beyond(x: number, z: number) { return this.map.mountain !== undefined && isBeyond(x, z); }
   objectAt(tx: number, tz: number) { return this.byTile.get(this.key(tx, tz)); }
 
   add(object: PlacedObject) {
@@ -275,7 +275,7 @@ export class Land {
     return moved;
   }
 
-  /** One step of walking. Changes the body. person: enemies and animals stay in the forest and never go up the mountain. */
+  /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. */
   walk(body: Body, move: Move, person = false) {
     if (move.pull) {
       // Also in pieces. It never turns anyone.
@@ -307,8 +307,9 @@ export class Land {
       const dx = x - s.x, dz = z - s.z, gap = Math.hypot(dx, dz), need = s.radius + PLAYER_RADIUS;
       if (gap < need && gap > 1e-6) { x = s.x + (dx / gap) * need; z = s.z + (dz / gap) * need; }
     }
-    if (this.beyond(x, z)) {
-      if (!person) return;
+    const beyond = this.beyond(x, z);
+    if (!person && beyond !== this.beyond(body.x, body.z)) return;
+    if (beyond) {
       const at = { x, z };
       keepClear(at);
       ({ x, z } = at);

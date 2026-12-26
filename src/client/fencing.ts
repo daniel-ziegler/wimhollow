@@ -1,6 +1,8 @@
 // The fence puzzles in this browser: each fence as you draw it, ahead of the server, or as someone else does.
 // The screen (ui/features/puzzle.ts) moves it, and the drawing (view/features/puzzle.ts) shows it.
-import { GARDENS, hogWay, isFinished, lineBetween, nextCorners, pulledBack, raids, readFence, type Board, type Garden, type Raid, type Stride } from '../rules/features/puzzle-board';
+import { hogWay, isFinished, lineBetween, nextCorners, pulledBack, raids, readFence, type Board, type Garden, type Raid, type Stride } from '../rules/features/puzzle-board';
+
+import { ALL_GARDENS } from '../rules/features/puzzle-places';
 
 export type Spot = [x: number, y: number];
 const far = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -77,7 +79,7 @@ export class Fencing {
   fence: number[];
   part: Part | null = null;
   solved = false;
-  /** Whether the gardens before it are solved, so that the flag is here. */
+  /** Whether the gardens before it are solved, so that the flag is here. One that stands alone is open wherever it exists. */
   open = false;
   /** What a finished fence that doesn't hold leads to. hog: the way that the fence stops the thistlehog on, if it does. pulled: whether the fence went back already. The mice may still be on their way home. */
   raid: { began: number; raids: Raid[]; hog: { way: Stride[]; free: number } | null; pulled: boolean } | null = null;
@@ -193,5 +195,5 @@ export class Fencing {
     }
   }
 }
-/** One for each garden, in the order they are solved. */
-export const FENCINGS = GARDENS.map(garden => new Fencing(garden));
+/** One for each garden, in the order they are solved, and then those that stand alone and that only some worlds have. */
+export const FENCINGS = ALL_GARDENS.map(garden => new Fencing(garden));

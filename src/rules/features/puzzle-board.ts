@@ -170,6 +170,8 @@ export interface Garden {
   x: number; z: number; wide: number; deep: number;
   /** Whether its fence ends at a chest. */
   chest: boolean;
+  /** Open from the start, whatever else is solved. */
+  alone?: true;
 }
 /** In the order they are solved. The first lies by the road, and the way from each to the next is in grove.ts. The flag that you draw with stands in the first unsolved one, and hops on to the next. */
 export const GARDENS: readonly Garden[] = [

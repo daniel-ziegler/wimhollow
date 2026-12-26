@@ -1,6 +1,6 @@
 // The fights with the Seamantis and the Bellwether: how they wait at home, where they will hit, and everything that flies, falls and grows around them.
 import * as THREE from 'three';
-import { BOSS_KINDS, type BossKind, type BossNews } from '../../../rules/features/bosses';
+import { BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { RAM, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, far, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
@@ -9,6 +9,7 @@ import type { Game } from '../../game';
 import { hex, LOOK } from '../../pack/look';
 import { explorer, JOINTS, outfitOf } from '../explorer';
 import { Batch } from '../ink';
+import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { join, put } from '../shapes';
 import { BellwetherFigure, boulderShape, chunk, lambShape } from './bellwether-figure';
@@ -37,7 +38,7 @@ const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: ()
   bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => new BellwetherFigure() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: () => new SeamantisFigure() },
 };
 /** The silk bursts this long after she has begun to move in it, in seconds. */
-const BURSTS = 0.35, SEEN = 40, SIDES = 96, BOLT = hex(LOOK.lightning.middle);
+const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96, BOLT = hex(LOOK.lightning.middle);
 const painted = (shape: THREE.BufferGeometry, color: number) => { const c = shape.getAttribute('color'), to = new THREE.Color(color); for (let i = 0; i < c.count; i++) c.setXYZ(i, to.r, to.g, to.b); return shape; };
 /** Someone's shadow that stands up: the shape of a player, all dark but for pale eyes. */
 function shadeShape() {
@@ -55,6 +56,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
+  /** How high you stand, followed as View.lift does. Everything here is lifted by that, but the ram's clearing stays where it is while you are on the stairs below. */
+  let lift = 0;
   const nearest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
   const between = (now: number) => { const t = Math.min(1, (now - heard) / gap), to = news ?? before; return { x: before.x + (to.x - before.x) * t, z: before.z + (to.z - before.z) * t, facing: before.facing + nearest(to.facing - before.facing) * t }; };
   const bits: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], waves: { mesh: THREE.Mesh; age: number; size: number; lasts: number }[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
@@ -236,7 +239,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       }
     },
     frame(now, elapsed) {
-      const seconds = Math.min(elapsed, 100) / 1000, seen = figure !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
+      const seconds = Math.min(elapsed, 100) / 1000, home = homeOf(game.land.map, kind), me = game.people.get(game.you)?.shown;
+      if (home && me) { const under = heightAt(me.x, me.z), floor = heightAt(home.x, home.z); lift += (under - lift) * (Math.abs(under - lift) > 3 ? 1 : 1 - Math.exp(-elapsed / 70)); group.position.y = floor ? floor + OVER - lift : 0; }
+      const seen = figure !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
       if (figure) figure.group.visible = seen && (open || !silk);
       if (silk) silk.group.visible = seen && !open;
       if (!seen && fight.boss?.name === kind) fight.boss = null;

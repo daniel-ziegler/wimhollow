@@ -1,6 +1,5 @@
 // The places that the map marks from the start, each with an icon and a short name: bosses, puzzles and big landmarks.
 // To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
-import { cairnsSpot } from '../../../rules/features/cairns';
 import { ruinOf } from '../../../rules/features/ruin';
 import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
@@ -28,20 +27,15 @@ export interface MapPlace {
 export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'A Golden Thimble wakes her.', boss: true }] : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Bellwether', line: 'A Sky Bell wakes it.', boss: true }] : []),
-  ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'A sword wakes it.', boss: true }] : []),
+  ({ gear, land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: gear ? 'A Waking Coal wakes it.' : 'A sword wakes it.', boss: true }] : []),
   // The gardens in the forest stay a surprise until the way there opens.
   ({ land: { things } }) => {
     const boards = new Set<unknown>();
     for (const thing of things.values()) if (thing.kind === 'garden') boards.add(thing.state.board);
     return FENCINGS.filter(f => f.open && boards.has(f.garden.id)).map(({ garden: { x, z }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }));
   },
-  ({ land: { map, things } }) => {
-    const spot = cairnsSpot(map);
-    if (!spot) return [];
-    let solved = false;
-    for (const thing of things.values()) if (thing.kind === 'cairns') solved = thing.state.solved === true;
-    return [{ ...spot, icon: 'cairns', name: 'Stone puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }];
-  },
+  // Worlds with gear have several.
+  ({ land: { things } }) => [...things.values()].filter(t => t.kind === 'cairns').map(({ x, z, state: { solved } }) => ({ x, z, icon: 'cairns', name: 'Stone puzzle', faded: solved === true, ...(solved === true && { line: 'Solved.' }) })),
   // Bright while you can still use them, and pale after that.
   game => [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', found: true, faded: used }; }),
   ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),

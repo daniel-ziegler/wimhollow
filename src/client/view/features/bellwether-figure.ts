@@ -109,7 +109,7 @@ export class BellwetherFigure extends BossFigure {
     }
     if (act === 'home') {
       // Asleep: it lies with its chin down, and its fleece goes slowly up and down.
-      const slow = Math.sin(time * 1.1); low = 1.15; neckX = 0.8 + slow * 0.035; neckY = 0.25; neckZ = 0.1; puff = 1.02 + slow * 0.03; y = slow * 0.03; roll = 0; pitch = 0; quick = 7;
+      const slow = Math.sin(time * 1.1); low = 0.8; neckX = 0.2 + slow * 0.035; neckY = 0.25; neckZ = 0.1; puff = 1.02 + slow * 0.03; y = slow * 0.03; roll = 0; pitch = 0; quick = 7;
     } else if (act === 'rise') {
       // It shakes the rain out of its fleece, rears and strikes its bell.
       const shake = over(age, 0.05, 0.35) * (1 - over(age, 0.8, 1.05)), rear = over(age, 0.95, 1.35) * (1 - over(age, 1.6, 1.82));

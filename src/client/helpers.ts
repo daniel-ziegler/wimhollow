@@ -61,7 +61,7 @@ export class Helpers {
   private play(h: Helper, i: number, now: number) {
     const { adventure, leader } = this, me = h.player, boss = toadOf(adventure);
     if (isDown(adventure, me)) return;
-    const mine = weaponOf(wornBy(adventure, me)), wanted = weaponOf(wornBy(adventure, leader));
+    const mine = weaponOf(wornBy(adventure, me)), wanted = weaponOf(wornBy(adventure, leader)) === 'fists' ? 'fists' : 'thorn_sword';
     if (mine !== wanted) { if (wanted === 'thorn_sword') adventure.give(me, { thorn_sword: 1 }); else adventure.take(me, { thorn_sword: 1 }); }
     if (Math.hypot(me.x - leader.x, me.z - leader.z) > FAR) { adventure.moveTo(me, leader.x + 1.5, leader.z + 0.5); return; }
 
