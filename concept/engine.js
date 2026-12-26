@@ -128,6 +128,10 @@ void main() { vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFa
   else if (mode == 3) { float sh = sunlit(vP + uToSun*.5, .1); c = c*mix(uShade*vec3(.95, .92, 1.), uSun, sh); if (abs(vU.x) < .012 + .02*(1. - vU.y) && vA.y > .7) c *= .9; }
   else if (mode == 2) { float sh = sunlit(vP + n*.05, .06); float a = vU.x*6.2832, g = n3(vec3(cos(a)*2.6, vU.y*5., sin(a)*2.6) + vA.x)*.6 + n3(vec3(cos(a)*7., vU.y*9., sin(a)*7.) + vA.x)*.4; t += (g - .5)*.55; c = toned(c, t, sh, .1); float groove = edge(.66, n3(vec3(cos(a)*8., vU.y*4.5, sin(a)*8.) + vA.x*3.)); c *= mix(vec3(1.), vec3(.8, .76, .84), groove); }
   else if (mode == 7) { float sh = sunlit(vP + n*.1, .3); t = t + (n3(vP*1.3) - .5)*.12; t = mix(min(t, .1*t + .02), t, sh); vec3 dk = c*vec3(.74, .73, .93), md = c*vec3(.92, .9, 1.), lt = min(c*1.12 + .05, vec3(1.)); c = mix(dk, md, smoothstep(-.12, .1, t)); c = mix(c, lt, smoothstep(.42, .56, t)); }
+  else if (mode == 9) { // ice: deep blue between its strands, pale where they are thick
+    float sh = sunlit(vP + n*.08, .1), g = vU.y + (n3(vP*vec3(5., 1.4, 5.)) - .5)*.35; vec3 dp = c*vec3(.34, .60, .76), hi = mix(c, vec3(.93, .99, 1.), .68);
+    c = mix(dp, c*vec3(.80, .93, .98), smoothstep(.08, .34, g)); c = mix(c, hi, smoothstep(.02, .22, t*sh + .5*g - .42)); float st = n3(vec3(vP.x*13., vP.y*1.1, vP.z*13.)); c = mix(c, vec3(.97, 1., 1.), smoothstep(.66, .72, st)*smoothstep(.3, .6, g)*(.35 + .5*sh));
+    c *= mix(mix(uShade, vec3(1.), .42), uSun, sh); float k = n.y + (fbm(vP*2.6) - .5)*.6; if (vA.w > 0. && k > 1. - vA.w) c = mix(uCapShade, uCap, step(.2, t*sh))*mix(uShade, uSun, sh); }
   else { // rock, and rock in layers
     float sh = sunlit(vP + n*.07, .07); vec3 q = vP + vU.x*7.31; float rough = fbm(q*1.7) - .5;
     if (mode == 6) { float y = vP.y*1.55 + (n3(vec3(vP.x*.35, vP.y*.2, vP.z*.35)) - .5)*1.1 + (n3(q*2.2) - .5)*.16, i = floor(y), f = y - i, own = h3(vec3(i, 3., 7.)); int k = int(own*6.99); vec3 a = uStrata[k], b = uStrata[(k + 2)%7]; c = mix(a, b, step(.55 + .3*h3(vec3(i, 9., 2.)), f)); c *= 1. - .16*step(f, .07); }
@@ -137,7 +141,7 @@ void main() { vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFa
     c *= 1. - .09*edge(.6, fbm(q*.8 + 5.)); // broad worn patches
     if (vU.y > .5) { float w = fbm(q*.62 + 21.) - .5, where = n3(q*.55 + 40.); float cr = abs(w + (n3(q*3.) - .5)*.05); c = mix(c, c*vec3(.55, .5, .6), smoothstep(.011, .006, cr)*edge(.52, where)); }
     c *= mix(uShade, uSun, smoothstep(-.1, .2, s)*.8 + .2*sh);
-    float cap = vA.w; if (cap > 0.) { float k = n.y + (fbm(q*1.9 + 3.) - .5)*.85 + (n3(q*9.) - .5)*.1, e = 1. - cap; if (k > e) { vec3 m = mix(uCapShade, uCap, smoothstep(.2, .27, mix(-.1, t + rough*.25, sh))); if (k < e + .05) m *= .86; c = m*mix(uShade, uSun, sh); } }
+    float cap = vA.w; if (cap != 0.) { float k = n.y + (fbm(q*1.9 + 3.) - .5)*.85 + (n3(q*9.) - .5)*.1, e = 1. - cap; if (k > e) { vec3 m = mix(uCapShade, uCap, smoothstep(.2, .27, mix(-.1, t + rough*.25, sh))); if (k < e + .05) m *= .86; c = m*mix(uShade, uSun, sh); } }
     flag = 2.; }
   vec2 e = n.xy; c = misty(c, vP.y); o0 = vec4(c, clamp(line, 0., 1.)*(1. - .8*smoothstep(uMist.a, uMistTo, vP.y)) + flag); o1 = vec4(vA.x, vZ, n.x, n.y); if (mode == 3) o1.zw = vec2(0.); }`;
 const GROUND_V = `in vec4 aAux; out vec4 vAux; out vec3 vP, vN; out float vZ; void main() { vAux = aAux; vP = position; vN = normal; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
