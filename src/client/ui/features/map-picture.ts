@@ -5,6 +5,7 @@ import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
 import { MIST } from '../../../rules/features/mist';
 import { isBeyond, onMountain, roomIn } from '../../../rules/mountain';
 import { MOUNTAIN_PATH } from '../../../rules/mountain-path';
+import { waterIn } from '../../view/mountain/areas';
 import { highIn, snowIn } from '../../view/mountain/ground';
 
 /** Points for each tile. */
@@ -38,12 +39,12 @@ function spots(pen: CanvasRenderingContext2D, color: string, all: readonly (read
 }
 
 /** Snow, meadows, cliffs and the clouds below, from what the mountain's ground is like. */
-function paintMountain(pen: CanvasRenderingContext2D) {
+function paintMountain(pen: CanvasRenderingContext2D, size: number) {
   const fine = 0.5;
-  for (let z = -PAST; z < 40; z += fine) for (let x = -PAST; x < 40; x += fine) {
+  for (let z = -PAST; z < 40; z += fine) for (let x = -PAST; x < size; x += fine) {
     if (!isBeyond(x, z)) continue;
     const { u, v } = onMountain(x, z), high = highIn(u, v);
-    pen.fillStyle = COLORS[high < -1.5 || Math.abs(u) > 29 ? 'cloud' : roomIn(u, v) <= 0 ? 'cliff' : snowIn(u, v) ? 'snow' : 'meadow'];
+    pen.fillStyle = COLORS[high < -1.5 ? 'cloud' : roomIn(u, v) <= 0 ? (waterIn(u, v) ? 'water' : 'cliff') : snowIn(u, v) ? 'snow' : 'meadow'];
     pen.fillRect(x, z, fine * 1.5, fine * 1.5);
   }
 }
@@ -81,7 +82,7 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
     if (foot > 0 && of) spots(pen, of[s.look! % of.length]!, [[s.x, s.z, Math.max(0.9, foot > 1 ? foot : room * 0.7)]]);
   }
   if (wild) { pen.strokeStyle = COLORS.mist; pen.lineWidth = MIST.begins; pen.strokeRect(0, 0, size, size); }
-  if (map.mountain) paintMountain(pen);
+  if (map.mountain) paintMountain(pen, size);
   return picture;
 }
 

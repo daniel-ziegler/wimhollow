@@ -1,31 +1,40 @@
-// The mountain past the first corner of the forest. Its land is painted ahead as the camera sees it (`concept/`, see docs/guide/land.md): 16 pictures, each with how near
+// The mountain past the first corner of the forest. Its land is painted ahead as the camera sees it (`concept/`, see docs/guide/land.md): 16 pictures, and 12 for each of the areas around it (areas.ts), each with how near
 // every spot is, so that people walk in front of cliffs and behind them. Its trees (trees.ts) and flowers (flowers.ts) stand on it one by one. Only the pictures near you are kept.
 import * as THREE from 'three';
 import { fromMountain, GATE, isBeyond, onMountain } from '../../../rules/mountain';
+import { PLAYER_RADIUS } from '../../../rules/config';
 import { custom } from '../ink';
 import type { Scenery } from '../../../rules/map';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
 import { fetchMountain } from '../pictures';
+import { AREAS, fileOf, type MountainArea } from './areas';
 import { Breeze } from './breeze';
-import { groundReady, hasGround } from './ground';
+import { groundReady, hasGround, heightAt } from './ground';
 import type { Tread } from '../forest/tread';
 import { Flowers } from './flowers';
+import flowerList from './flowers.json';
 import { Kitelets } from './kitelets';
-import { PICTURE, SIN, SNOWLIGHT_GLSL, type Seen } from './picture';
+import flowerPicture from './pictures/flowers.webp';
+import { FIRST, SIN, SNOWLIGHT_GLSL, type Seen, type Sheet } from './picture';
 import { Footprints } from './prints';
 import { Snow } from './snow';
 import { Trees } from './trees';
+import treeList from './trees.json';
+import { Vapor, waterGlsl } from './water';
 
-const FILES = import.meta.glob('./pictures/*.webp', { eager: true, query: '?url', import: 'default' });
-const KINDS = ['color', 'depth'] as const;
-const { left, top, right, bottom, px, cols, rows, pad } = PICTURE, WIDE = (right - left) / cols, TALL = (top - bottom) / rows;
+const FILES: Record<string, string> = import.meta.glob('./pictures/*.webp', { eager: true, query: '?url', import: 'default' });
+const fileFor = ({ name }: Sheet, picture: string) => (name ? fileOf(name, picture) : FILES[`./pictures/${picture}.webp`]);
+const KINDS = ['color', 'depth', 'water'] as const;
+const { left, top, right } = FIRST, wideOf = (s: Sheet) => (s.right - s.left) / s.cols, tallOf = (s: Sheet) => (s.top - s.bottom) / s.rows;
 /** In tiles from the edge of the screen: when a picture is loaded, and when it is given back. */
 const LOAD = 12, DROP = 18;
 /** How far from the end of the forest the browser fetches all that is still missing: about 10 seconds of walking. */
 const SOON = 45;
-/** The clouds are drawn this far around it. Under them the picture's edge disappears. */
-const AROUND = 110;
+/** The clouds are drawn this far around it, and further to the right, where the areas lie. Under them the picture's edge disappears. */
+const AROUND = 110, EAST = 260, LOW = 110;
+/** Along the side of the forest that faces the areas, clouds begin this far past its edge, inside the mist there. */
+export const FOREST_ENDS = -16;
 /** A little of the clouds covers the end of the forest's ground, which is cut straight. */
 export const CUT = GATE.v - 0.5;
 
@@ -37,6 +46,7 @@ float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return 
 vec3 clouds(vec2 p) { p.y -= 10.73; float w = ns(p*vec2(.16, .42) + 3.)*.62 + ns(p*vec2(.5, 1.1) + 8.)*.28 + ns(p*2.1)*.1; return mix(mix(vec3(.898, .922, .941), vec3(.949, .957, .953), smoothstep(.408, .432, w)), vec3(.980, .984, .965), smoothstep(.538, .562, w)); }
 /** Down the screen from here the forest begins. */
 float brink(float u) { return ${n(GATE.v)} + (ns(vec2(u*.7, 3.)) - .5)*.7 + (ns(vec2(u*3.1, 9.)) - .5)*.16; }
+bool inForest(float u, float v, vec3 at) { return v > brink(u) && at.z > ${n(FOREST_ENDS + 2)}; }
 /** Colors of a picture in the light of the day. By day they are as they were painted. */
 vec3 lit(vec3 c, vec3 at) { if (uDark <= 0.) return c; vec3 l = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)); return screen(mountainLight(l, lightOn(at))); }`;
 
@@ -46,7 +56,7 @@ export const COOL = /* glsl */`vec3 cool(vec3 c) { float green = smoothstep(.02,
 /** The pieces of the painted ground, for what bends and breaks it, see turf.ts. */
 export const painted: { tiles: readonly Tile[] } = { tiles: [] };
 
-interface Tile { x: number; y: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shown: number; loading: Promise<void> | null; ready: boolean }
+interface Tile { readonly sheet: Sheet; readonly number: number; readonly wide: number; readonly tall: number; x: number; y: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shown: number; loading: Promise<void> | null; ready: boolean }
 
 export class Mountain {
   readonly group = new THREE.Group();
@@ -65,35 +75,37 @@ export class Mountain {
   private gone = false;
 
   private readonly flowers: Flowers;
-  private readonly trees = new Trees(this.wind, LAND);
+  private readonly trees = new Trees(this.wind, LAND, { px: treeList.px, pages: treeList.pages.map((page, i) => ({ ...page, file: FILES[`./pictures/trees-${i}.webp`]! })) });
+  /** What grows in each area around it, and the mist over its water. */
+  private readonly areas: { readonly area: MountainArea; readonly flowers: Flowers; readonly trees: Trees; readonly vapor: Vapor | null }[];
 
   constructor(tread: Tread) {
-    this.flowers = new Flowers(tread, this.wind, this.plot, LAND);
-    this.back = new THREE.Mesh(this.quad(-AROUND, AROUND, -(GATE.v + 2) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
-      /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { if (vAt.y > brink(vAt.x)) discard; o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
+    this.flowers = new Flowers(tread, this.wind, this.plot, LAND, { ...flowerList, file: flowerPicture }, FIRST);
+    this.areas = AREAS.map(area => ({ area, flowers: new Flowers(tread, this.wind, this.plot, LAND, area.flowers, area), trees: new Trees(this.wind, LAND, area.trees, area), vapor: area.water && new Vapor(area, this.wind, LAND) }));
+    for (const { flowers, trees, vapor } of this.areas) { this.group.add(flowers.mesh, trees.group); if (vapor) this.group.add(vapor.mesh); }
+    this.back = new THREE.Mesh(this.quad(-AROUND, EAST, -(GATE.v + LOW) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
+      /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { if (inForest(vAt.x, vAt.y, vWorld)) discard; o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
     this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.flowers.mesh, this.trees.group, this.snow.group);
-    this.tiles = Array.from({ length: cols * rows }, (_, i) => this.tile(i)); painted.tiles = this.tiles;
+    this.tiles = [FIRST, ...AREAS].flatMap(sheet => Array.from({ length: sheet.cols * sheet.rows }, (_, i) => this.tile(sheet, i))); painted.tiles = this.tiles.filter(t => t.sheet === FIRST);
     void groundReady().then(() => { if (!this.gone && hasGround()) { this.kitelets = new Kitelets(this.breeze); this.group.add(this.kitelets.group); } });
     this.group.visible = false;
   }
 
-  /** A piece of the flat ground that fills this much of the screen: from left to right, and from low to high. */
-  private quad(from: number, to: number, low: number, high: number) {
+  /** A piece of the flat ground that fills this much of the screen: from left to right, and from low to high. side: how much of a picture at its sides belongs to its neighbors, for what the wind moves across. */
+  private quad(from: number, to: number, low: number, high: number, side = 0) {
     const shape = new THREE.BufferGeometry(), corners = [[from, high], [from, low], [to, low], [to, high]] as const;
     shape.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([u, s]) => { const { x, z } = fromMountain(u, -s / SIN); return [x, 0, z]; }), 3));
     shape.setAttribute('aAt', new THREE.Float32BufferAttribute(corners.flatMap(([u, s]) => [u, -s / SIN]), 2));
-    // The pictures have a little of their neighbors at their sides, for what the wind moves across.
-    const side = pad / (WIDE * px + pad * 2);
     shape.setAttribute('uv', new THREE.Float32BufferAttribute([side, 0, side, 1, 1 - side, 1, 1 - side, 0], 2));
     shape.setIndex([0, 1, 2, 0, 2, 3]);
     return shape;
   }
 
-  private tile(i: number): Tile {
-    const x = left + (i % cols) * WIDE, y = top - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null } };
+  private tile(sheet: Sheet, i: number): Tile {
+    const area = AREAS.find(a => a === sheet), WIDE = wideOf(sheet), TALL = tallOf(sheet), { px, pad, cols } = sheet, x = sheet.u + sheet.left + (i % cols) * WIDE, y = sheet.top - sheet.v * SIN - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uWater: { value: null }, uWind: this.wind };
     const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;
 void main() { vUv = uv; vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
-    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth; uniform vec3 uFrom, uPlot; uniform float uShown; ${LAND} ${COOL}
+    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth; uniform vec3 uFrom, uPlot; uniform float uShown; ${LAND} ${COOL} ${area?.water ? waterGlsl(area) : ''}
 void main() {
   vec2 d = texture(uDepth, vUv).rg;
   d = floor(d*255. + .5); float near = (d.x*256. + d.y - 2000.)/100.;
@@ -101,23 +113,28 @@ void main() {
     float past = distance(vAt, uPlot.xy) - uPlot.z + (ns(vAt*vec2(9., 5.)) - .5)*.22;
     if (past < 0. && near < 1.4) near = -.5; else if (past < 3.6) near = max(near, .05);
   }
-  if (vAt.y > brink(vAt.x) && near < .06) discard;
+  if (near < .06 && inForest(vAt.x, vAt.y, vWorld)) discard;
+${area ? /* glsl */`
+  // An area ends in the mist, and past that others show, or only clouds. Where nothing was painted it says 20.9.
+  if (near < -13.4 || near > 20.) discard;
+  vec3 c = cool(texture(uColor, vUv).rgb);${area.water ? ' vec4 wet = texture(uWater, vUv); if (wet.g > .02) c = flowing(c, wet, vAt);' : ''}
+  float thick = max(1. - uShown, smoothstep(-4.5, -10., near)); if (thick > 0.) c = mix(c, clouds(vAt), thick);` : /* glsl */`
   // Around the end of the forest the clouds lie over what is left of its ground.
   if (vAt.y > ${n(CUT - 0.4)}) near = max(near, .03);
   vec3 c = cool(texture(uColor, vUv).rgb); float edge = min(vAt.x - ${n(left)}, ${n(right)} - vAt.x), high = ${n(top)} + vAt.y*${n(SIN)};
-  float thick = max(1. - uShown, 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55)); if (thick > 0.) c = mix(c, clouds(vAt), thick);
+  float thick = max(1. - uShown, 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55)); if (thick > 0.) c = mix(c, clouds(vAt), thick);`}
   o = vec4(lit(c, vWorld + uFrom*near), 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, uniforms, { stencilWrite: false });
-    const mesh = new THREE.Mesh(this.quad(x, x + WIDE, y - TALL, y), paint);
+    const mesh = new THREE.Mesh(this.quad(x, x + WIDE, y - TALL, y, pad / (WIDE * px + pad * 2)), paint);
     mesh.renderOrder = -3; mesh.visible = false; this.group.add(mesh);
-    return { x, y, mesh, shown: 0, loading: null, ready: false };
+    return { sheet, number: i, wide: WIDE, tall: TALL, x, y, mesh, shown: 0, loading: null, ready: false };
   }
 
-  private async load(tile: Tile, i: number) {
-    const images = await Promise.all(KINDS.map(async kind => createImageBitmap(await (await fetch(FILES[`./pictures/${kind}-${i}.webp`]!)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })));
+  private async load(tile: Tile) {
+    const kinds = KINDS.filter(kind => fileFor(tile.sheet, `${kind}-${tile.number}`)), images = await Promise.all(kinds.map(async kind => createImageBitmap(await (await fetch(fileFor(tile.sheet, `${kind}-${tile.number}`)!)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })));
     if (this.gone) { for (const image of images) image.close(); return; }
-    KINDS.forEach((kind, k) => {
-      const texture = new THREE.Texture(images[k]!), painted = kind === 'color';
-      Object.assign(texture, { flipY: false, colorSpace: THREE.NoColorSpace, unpackAlignment: 1, generateMipmaps: painted, minFilter: painted ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter, magFilter: painted ? THREE.LinearFilter : THREE.NearestFilter });
+    kinds.forEach((kind, k) => {
+      const texture = new THREE.Texture(images[k]!), painted = kind === 'color', soft = kind !== 'depth';
+      Object.assign(texture, { flipY: false, colorSpace: THREE.NoColorSpace, unpackAlignment: 1, generateMipmaps: painted, minFilter: painted ? THREE.LinearMipmapLinearFilter : soft ? THREE.LinearFilter : THREE.NearestFilter, magFilter: soft ? THREE.LinearFilter : THREE.NearestFilter });
       texture.needsUpdate = true;
       texture.onUpdate = () => { images[k]!.close(); texture.onUpdate = null; };
       tile.mesh.material.uniforms[`u${kind[0]!.toUpperCase()}${kind.slice(1)}`]!.value = texture;
@@ -125,36 +142,45 @@ void main() {
     tile.ready = true;
   }
   private drop(tile: Tile) {
-    for (const name of ['uColor', 'uDepth']) { const u = tile.mesh.material.uniforms[name]!; (u.value as THREE.Texture | null)?.dispose(); u.value = null; }
+    for (const name of ['uColor', 'uDepth', 'uWater']) { const u = tile.mesh.material.uniforms[name]!; (u.value as THREE.Texture | null)?.dispose(); u.value = null; }
     tile.ready = false; tile.loading = null; tile.shown = 0;
   }
 
   /** The graphics chip lost its pictures, and once it had them they weren't kept here. They load again. */
-  renew() { for (const tile of this.tiles) if (tile.ready) this.drop(tile); this.trees.renew(); }
+  renew() { for (const tile of this.tiles) if (tile.ready) this.drop(tile); this.trees.renew(); for (const { trees } of this.areas) trees.renew(); }
 
   /** Makes room for the ground of a garden, which lies flat. One at a time. Returns how to take it back. */
   makeRoom(x: number, z: number, radius: number) { const { u, v } = onMountain(x, z), { value } = this.plot; value.set(u, v, radius); return () => { value.z = 0; }; }
 
-  firsNear(x: number, z: number, far: number) { return this.trees.near(x, z, far); }
+  firsNear(x: number, z: number, far: number) { return [this.trees, ...this.areas.map(a => a.trees)].flatMap(trees => trees.near(x, z, far)); }
   /** Someone strikes one of its firs. way: which way it is pushed. */
-  strike(fir: Scenery, way: number, hard: number) { this.trees.strike(fir, way, hard); }
+  strike(fir: Scenery, way: number, hard: number) { for (const trees of [this.trees, ...this.areas.map(a => a.trees)]) if (trees.has(fir)) trees.strike(fir, way, hard); }
 
   /** look.focus is the place on the flat ground in the middle of the screen. at: where you really are. hurried: nobody sees the picture yet. */
   frame(look: Look, hurried: boolean) {
     const { u, v } = onMountain(look.focus.x, look.focus.z), s = -v * SIN, { wide, tall, elapsed } = look, seen: Seen = { u, s, wide, tall };
-    const off = (t: Tile) => Math.max(t.x - u - wide / 2, u - wide / 2 - t.x - WIDE, s - tall / 2 - t.y, t.y - TALL - s - tall / 2);
+    const off = (t: Tile) => Math.max(t.x - u - wide / 2, u - wide / 2 - t.x - t.wide, s - tall / 2 - t.y, t.y - t.tall - s - tall / 2);
     if (v < GATE.v + SOON) { fetchMountain(); this.flowers.load(); }
     this.missing = hasGround() || v > GATE.v + 40 ? 0 : 1;
-    this.tiles.forEach((tile, i) => {
+    for (const tile of this.tiles) {
       const far = off(tile);
-      if (far < LOAD) tile.loading ??= this.load(tile, i).catch(error => { console.error('A picture of the mountain did not load', error); setTimeout(() => { tile.loading = null; }, 4000); });
+      if (far < LOAD) tile.loading ??= this.load(tile).catch(error => { console.error('A picture of the mountain did not load', error); setTimeout(() => { tile.loading = null; }, 4000); });
       else if (far > DROP && tile.ready) this.drop(tile);
       if (far < 0 && !tile.ready) this.missing++;
       tile.shown = tile.ready ? (hurried || far > 0 ? 1 : Math.min(1, tile.shown + elapsed * 2)) : 0;
-      tile.mesh.material.uniforms.uShown!.value = this.flowers.shown.value[i] = tile.shown;
+      tile.mesh.material.uniforms.uShown!.value = (this.areas.find(a => a.area === tile.sheet)?.flowers ?? this.flowers).shown.value[tile.number] = tile.shown;
       tile.mesh.visible = tile.ready && far < 0;
-    });
+    }
     this.trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += this.trees.missing;
+    for (const { area, flowers, trees, vapor } of this.areas) {
+      const far = Math.max(area.u + area.left - u - wide / 2, u - wide / 2 - area.u - area.right, area.bottom - area.v * SIN - s - tall / 2, s - tall / 2 - area.top + area.v * SIN);
+      trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += trees.missing;
+      if (far < LOAD) flowers.load();
+      flowers.near = far < 0; if (vapor) vapor.mesh.visible = far < 0;
+    }
+    const spot = look.me && isBeyond(look.me.x, look.me.z) ? look.me : null, you = spot && { ...onMountain(spot.x, spot.z), y: heightAt(spot.x, spot.z) };
+    const there = look.walkers.filter(w => isBeyond(w.x, w.z)); if (spot) there.push({ ...spot, r: PLAYER_RADIUS });
+    for (const trees of [this.trees, ...this.areas.map(a => a.trees)]) { trees.bump(there); trees.open(you, elapsed); }
     this.group.visible = s + tall / 2 > -(GATE.v + 2) * SIN;
     if (!this.group.visible) return;
     this.breeze.frame(elapsed, u - wide / 2);
@@ -167,7 +193,8 @@ void main() {
 
   dispose() {
     this.gone = true;
-    if (painted.tiles === this.tiles) painted.tiles = [];
+    if (painted.tiles[0] === this.tiles[0]) painted.tiles = [];
+    for (const { flowers, trees, vapor } of this.areas) { flowers.dispose(); trees.dispose(); vapor?.dispose(); }
     for (const tile of this.tiles) { this.drop(tile); tile.mesh.geometry.dispose(); tile.mesh.material.dispose(); }
     this.back.geometry.dispose(); this.back.material.dispose(); this.snow.dispose(); this.flowers.dispose(); this.trees.dispose(); this.prints.dispose(); this.kitelets?.dispose();
   }

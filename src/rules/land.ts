@@ -26,7 +26,7 @@ export const chunkNumber = (cx: number, cz: number) => (cx < ACROSS && cz < ACRO
 export const chunkOf = (number: number): readonly [cx: number, cz: number] =>
   number < OUTSIDE ? [number % ACROSS, Math.floor(number / ACROSS)] : [number % OUTSIDE, Math.floor(number / OUTSIDE) - 1];
 const chunkAt = (tx: number, tz: number) => chunkNumber(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK));
-const PAST = 100; // tiles past the edge of the map where things can lie too, as on the mountain
+const PAST = 160; // tiles past the edge of the map where things can lie too, as on the mountain
 const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 
 /**
