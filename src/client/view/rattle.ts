@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 
 /** lean: how far one hard blow tips it, in radians. most: however hard it was. quick: how fast it swings to and fro. slows: how soon that is over. */
-const WAYS = { stiff: { lean: 0.075, most: 0.13, quick: 46, slows: 11 }, soft: { lean: 0.42, most: 0.55, quick: 17, slows: 5.5 } } as const;
+const WAYS = { stiff: { lean: 0.075, most: 0.13, quick: 34, slows: 12 }, soft: { lean: 0.42, most: 0.55, quick: 17, slows: 5.5 } } as const;
 const LASTS = 900; // milliseconds
 interface Blow { at: number; way: number; hard: number }
 

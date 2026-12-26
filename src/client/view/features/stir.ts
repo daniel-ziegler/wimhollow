@@ -31,7 +31,7 @@ const FORCE: Record<WeaponName, { hard: number; wind: number; halt: number }> = 
 };
 const SMASH = 1.6; // how much harder the sword's last cut strikes
 /** How fast a full gust bends stems, in the units of `Tread`. They come to about a fourteenth of it. */
-const GUST = 9.5;
+const GUST = 14;
 /** How long a ring of wind runs, in milliseconds. */
 const RING = 260;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -76,9 +76,9 @@ export class Stir {
       for (const s of near) { this.strike(who, s, from, Math.atan2(s.x - from.x, s.z - from.z), weapon, force.hard * (own.ahead || weapon === 'fists' ? 1 : SMASH), now); this.met(done, s, 0); }
     }
     // Wood and stone hold the blade for a moment, unless an enemy did already.
-    // From stone it springs back, unless it went into an enemy.
-    if (lands && done.stone && !(who === this.game.you && this.fight.frozen)) this.fight.bounce(who);
-    if (lands && done.hard && who === this.game.you) this.fight.halt(force.halt);
+    // Stone that you aim at throws the blade back. With an enemy near, what stands around neither holds the blade nor throws it back, or every fight beside a rock would stutter.
+    if (lands && done.stone && !this.fighting(at)) this.fight.bounce(who);
+    if (lands && done.hard && !this.fighting(at) && who === this.game.you) this.fight.halt(force.halt);
   }
 
   /** An arrow leaves the bow, and takes the air along. hard: 1 for a quick shot. */
@@ -88,11 +88,12 @@ export class Stir {
     const met = this.around(at, 0.3).sort((a, b) => gapTo(a, at) - gapTo(b, at))[0];
     if (met) this.strike(who, met, { x: at.x - Math.sin(dir), z: at.z - Math.cos(dir) }, dir, 'willow_bow', 0.6, now);
   }
+  private fighting({ x, z }: At) { return this.fight.nearest(x, z, 3.5) !== null; }
 
   /** Remembers what a swing met that holds it. off: how far to the side of the blow it stood, in radians. */
   private met(done: { hard: boolean; stone: boolean }, { what }: Target, off: number) {
     if (what === 'wood' || what === 'stone') done.hard = true;
-    if (what === 'stone' && Math.abs(wrap(off)) < 1.1) done.stone = true;
+    if (what === 'stone' && Math.abs(wrap(off)) < 0.45) done.stone = true;
   }
 
   /** A ring of wind that runs out over the plants, from something heavy that came down. */
@@ -151,7 +152,7 @@ export class Stir {
     const x = s.x - Math.sin(to) * s.radius, z = s.z - Math.cos(to) * s.radius, more = (n: number) => Math.max(1, Math.round(n * hard)), solid = what === 'wood' || what === 'stone';
     this.shake(s, way, hard);
     this.fight.note({ t: 'struck', by: who, what, x: s.x, z: s.z, weapon });
-    if (who === this.game.you && solid && weapon !== 'willow_bow') this.jolt(back, 0.05 + 0.04 * hard, now);
+    if (who === this.game.you && solid && weapon !== 'willow_bow' && !this.fighting(from)) this.jolt(back, 0.05 + 0.04 * hard, now);
     const green = kind === 'hollowtree' ? [...hollow.pink.slice(0, 3), ...hollow.violet.slice(0, 2)] : kind === 'bush' && item?.look !== undefined ? hollow.bushes[item.look % hollow.bushes.length]!.slice(0, 3) : FRESH;
     switch (what) {
       case 'wood': {

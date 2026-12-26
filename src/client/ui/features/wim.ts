@@ -4,7 +4,8 @@ import { wimIn, type WimSays } from '../../../rules/features/wim';
 import { itemInfo } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { WIM } from '../../view/features/wim';
-import { isOut } from '../../wim';
+import { gatesOf } from '../../../rules/features/grove';
+import { isOut, OUT_AFTER, sinceLit } from '../../wim';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
 import './wim.css';
@@ -21,12 +22,15 @@ const OVER = WIM.high + 1.4;
 const EDGE = 10;
 /** Something this much higher looks like one tile farther up the ground. */
 const UP = 0.8391;
+/** Once Wim is out, the view shows the roses that clear away in front of the first puzzle, from when to when, in milliseconds after the lantern was lit. Only for whoever is this close. */
+const SHOWS = { from: OUT_AFTER - 700, to: OUT_AFTER + 3200, near: 14 } as const;
 /** Down the screen, along the ground. */
 const DOWN = { x: 0.6691, z: 0.7431 };
 
 export const wim: StartScreen = app => {
   const { game } = app, fight = fightOf(game), bubble = document.createElement('div');
   /** Whether you want to hear from it, whether its answer is here, and what you had when you last asked. */
+  let showing = false;
   let asked = false, open = false, had = '';
   bubble.id = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
@@ -69,6 +73,9 @@ export const wim: StartScreen = app => {
     },
     key(code) { if (!open || code !== 'Escape') return false; close(); return true; },
     frame() {
+      const lit = sinceLit(game), gate = lit > SHOWS.from && lit < SHOWS.to && game.land.map.places ? gatesOf(game.land.map).find(g => g.gate === 'bench')?.at : undefined;
+      const shows = gate !== undefined && !fight.isDown && Math.hypot(gate.x - game.position.x, gate.z - game.position.z) < SHOWS.near;
+      if (shows !== showing) { showing = shows; app.look(shows ? { x: gate.x, z: gate.z, wide: 9, deep: 9, pace: 420, opens: true } : null); }
       if (!open) return;
       const at = spot();
       if (!at || away() > LEAVES || fight.isDown) { close(); return; }

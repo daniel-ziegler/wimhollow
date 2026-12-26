@@ -54,16 +54,16 @@ export const WEAPONS = {
   /** Players see it as the Short Sword. */
   // The first slash is over at once, and clicks at a calm pace repeat it, good for hitting something at the right moment. Because of its pause that does only about half as much harm in the same time as the combo.
   thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 450, moves: [
-    { time: 210, contact: 75, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },
-    { time: 220, contact: 105, damage: 5, stagger: 4, push: 1.7, pull: 0.15 },
-    { time: 760, contact: 390, damage: 14, stagger: 22, push: 5.25, pull: 0.25, reach: 1.69, charges: true },
+    { time: 250, contact: 105, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },
+    { time: 255, contact: 118, damage: 5, stagger: 4, push: 1.7, pull: 0.15 },
+    { time: 800, contact: 400, damage: 14, stagger: 22, push: 5.25, pull: 0.25, reach: 1.69, charges: true },
   ] },
   // The ones from here on are only in worlds with gear.
   /** A draft. It takes both hands. The special's blow is here, and the thorns it raises are in greatsword.ts. */
   greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 2.8, moves: [
     { time: 480, contact: 270, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
     { time: 460, contact: 240, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
-    { time: 900, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.2, reach: 2.3, arc: Math.PI, charges: true },
+    { time: 960, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.2, reach: 2.3, arc: Math.PI, charges: true },
   ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
   /** It heals, see healing.ts. The numbers here are for one whole beam of three pulses. */
   bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true }] },

@@ -26,11 +26,11 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
   const thing = (kind: string, wide: number): Place[] => { const t = things.find(t => t.kind === kind); return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
   const gate = (name: string): Place[] => { const g = gatesOf(map).find(g => g.gate === name); return g ? [{ ...g.at, wide: 2.6, deep: 1.4, tall: 1.6, count: 9, front: 0.8 }] : []; };
   const clearing = (stage: number): Place[] => { const c = map.places?.hedge.clearings.find(c => c.stage === stage); return c ? [{ x: c.x, z: c.z, wide: c.reach * 1.4, deep: c.reach, tall: 0.8, count: 12 }] : []; };
-  const needs = listItems(RECIPES.thorn_sword.needs), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
+  const needs = listItems(RECIPES.thorn_sword.needs), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of);
   const all: { readonly [S in GuideStep]?: () => Goal } = {
     lantern: () => ({ text: 'Light the lantern beside the old ruin', done: at > 0, places: () => thing('wim_lantern', 1.2) }),
-    bench: () => benchGoal(game, at > 1),
-    puzzle: () => ({ text: 'Follow the dirt path and solve the fence puzzle', done: at > 2, places: () => { const { garden } = FENCINGS[0]!; return [...gate('bench'), { x: garden.x, z: garden.z, wide: garden.wide, deep: garden.deep, tall: 1.2, count: 9 }]; } }),
+    puzzle: () => ({ text: 'Follow the dirt path and solve the fence puzzle', done: at > 1, places: () => { const { garden } = FENCINGS[0]!; return [...gate('bench'), { x: garden.x, z: garden.z, wide: garden.wide, deep: garden.deep, tall: 1.2, count: 9 }]; } }),
+    bench: () => benchGoal(game, at > 2),
     seed: () => ({ text: bag.gem_seed || at > 3 ? 'Plant a gem seed in the grass' : 'Find a gem seed in the next glade', done: at > 3, places: () => (bag.gem_seed ? [] : clearing(2)) }),
     tuft: () => ({ text: 'Beat an imp for its thistle tuft', done: at > 4, places: () => clearing(3) }),
     sword: () => ({
@@ -38,7 +38,6 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
       // In the glade, unless only branches are missing.
       places: () => (!missing.length ? thing('workbench', 1.8) : missing.some(([item]) => item === 'glow_gem' || item === 'glowcap') ? clearing(2) : []),
     }),
-    briar: () => ({ text: armed ? 'Cut the roses past the imps with your sword' : 'Craft a sword, and cut the roses past the imps', done: false, places: () => gate('briar') }),
   };
   return [GUIDE_STEPS[at - 1], now].flatMap(step => { const goal = step && all[step]?.(); return goal ? [{ ...goal, step }] : []; });
 }
@@ -64,7 +63,6 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
   };
   return [
-    ...(game.gear ? [benchGoal(game, things.some(t => t.kind === 'workbench'))] : []),
     {
       text: 'Solve the puzzles', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,
       places: () => puzzles.flatMap(({ kind, x, z, state }): Place[] => {
@@ -75,6 +73,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
         return garden ? [{ x: garden.x, z: garden.z, wide: garden.wide, deep: garden.deep, tall: 1.2, count: Math.round(garden.wide * 2) }] : [];
       }),
     },
+    ...(game.gear ? [benchGoal(game, things.some(t => t.kind === 'workbench'))] : []),
     {
       text: 'Forge the weapon', done: listItems(game.bag).some(([item]) => itemInfo(item).wear === 'weapon'),
       // Only once it can be made there, and only the closest one, because everyone has their own.
