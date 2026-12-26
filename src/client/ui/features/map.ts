@@ -47,7 +47,7 @@ export function basesIn(things: Iterable<Thing>): Spot[] {
 }
 const colorOf = (person: Person) => `#${(person.outfit?.cloak ?? COLORS.cloaks[person.look % COLORS.cloaks.length]!).toString(16).padStart(6, '0')}`;
 
-const HOUSE = new Path2D('M-8 0 0 -8 8 0H5.5V7H-5.5V0Z'), DOOR = new Path2D('M-1.8 7V2.2H1.8V7Z'), CHEST = new Path2D('M-5 4.5V-1Q-5 -4.5 -1.5 -4.5H1.5Q5 -4.5 5 -1V4.5Z'), BAND = new Path2D('M-5 0H5M0 -1V1.6'), ARROW = new Path2D('M0 -8 6 6.5 0 3.4 -6 6.5Z');
+const HOUSE = new Path2D('M-8 0 0 -8 8 0H5.5V7H-5.5V0Z'), DOOR = new Path2D('M-1.8 7V2.2H1.8V7Z'), CHEST = new Path2D('M-5 4.5V-1Q-5 -4.5 -1.5 -4.5H1.5Q5 -4.5 5 -1V4.5Z'), BAND = new Path2D('M-5 0H5M0 -1V1.6'), SPOOL = new Path2D('M-6 -8H6V-5H4V5H6V8H-6V5H-4V-5H-6Z'), THREAD = new Path2D('M-5 -4.5H5V4.5H-5Z'), ARROW = new Path2D('M0 -8 6 6.5 0 3.4 -6 6.5Z');
 
 export const map: StartScreen = app => {
   const { game } = app, box = document.createElement('button'), canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!, friends = document.createElement('div');
@@ -148,6 +148,12 @@ export const map: StartScreen = app => {
       // Where the sign of a house would lie under it, it stands beside the house.
       const house = houses.find(h => Math.hypot(h.x - p.x, h.y - p.y) < 13 * small);
       sign(house ? { x: house.x + 12 * small, y: house.y + 3 * small } : p, big ? 1.1 : 0.85, 0, () => { solid(CHEST, found ? '#f2b63d' : '#b0714a', 1.6); pen.lineWidth = 1.4; pen.stroke(BAND); });
+    }
+    // Where the Seamantis hangs, for whoever can wake her.
+    const { mantis } = game.land.map;
+    if (mantis && game.gear && (game.bag.golden_thimble ?? 0) > 0) {
+      const p = inside(spot(mantis), 11);
+      sign(p, p.out ? 0.8 : 1, 0, () => { solid(SPOOL, CREAM, 1.8); pen.fillStyle = '#e23a42'; pen.fill(THREAD); pen.lineWidth = 1.2; pen.stroke(THREAD); });
     }
     for (const person of game.people.values()) {
       if (person === me) continue;
