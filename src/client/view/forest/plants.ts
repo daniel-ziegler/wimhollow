@@ -88,7 +88,7 @@ const FRONT = { x: 0.67 * 0.65, z: 0.74 * 0.65 }; // this far down the screen, g
 const spotOf = (x: number, z: number, layer: number) => { const salt = 100 + layer * 4; return { dx: chance(x, z, salt), dz: chance(x, z, salt + 1), roll: chance(x, z, salt + 2), size: chance(x, z, salt + 3) }; };
 const rockyAt = (x: number, z: number) => noise(x * 0.35, z * 0.35, 63);
 /** Stones along the shore lie in groups with bare stretches between them. This is 0 on those and 1 in the middle of a group. */
-const strewnAt = (x: number, z: number) => Math.min(1, Math.max(0, (noise(x * 0.3, z * 0.3, 64) - 0.5) * 6));
+const strewnAt = (x: number, z: number) => Math.min(1, Math.max(0, (noise(x * 0.3, z * 0.3, 64) - 0.54) * 6));
 /** How big a stone is for its random number: mostly small, and now and then twice or three times as wide. paint.ts asks the same. */
 export const STONE = { least: 0.5, more: 1.05 } as const;
 const stoneWide = (roll: number) => SIZES.boulder[0] * 0.45 * (STONE.least + STONE.more * roll * roll);
@@ -102,7 +102,7 @@ function shoreStones(wild: Wild, cx: number, cz: number): Stone[] {
     if (strewn <= 0 || inHollow(wild, x + 0.5, z + 0.5) || Math.abs(wild.shore(x + 0.5, z + 0.5)) > 2) continue;
     for (let layer = 0; layer < LEADING; layer++) {
       const { dx, dz, roll, size } = spotOf(x, z, layer), shore = wild.shore(x + dx, z + dz);
-      if (roll < 0.34 * strewn && shore < 0.2 && shore > -0.45) found.push({ x: x + dx, z: z + dz, r: stoneWide(size), layer });
+      if (roll < 0.09 * strewn && shore < 0.2 && shore > -0.45) found.push({ x: x + dx, z: z + dz, r: stoneWide(size), layer });
     }
   }
   return found.filter(s => !found.some(o => o.r > s.r && Math.hypot(o.x - s.x, o.z - s.z) < (o.r + s.r) * BURIED));
