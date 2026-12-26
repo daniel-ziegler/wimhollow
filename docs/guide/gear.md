@@ -59,6 +59,27 @@ The page "Board" in the bag. `rules/patchwork.ts` has all its rules and changes 
 - Nobody changes their board or their gear until 6 seconds after their last blow (`inFight` in `features/patchwork.ts`).
 - `buildOf` gives the same object until something changes, so it is fine to ask at every step.
 
+- A charm that would do nothing for a piece isn't attached to it: its arrow stays gray and takes none of the piece's arrows. `helps` in `rules/patchwork.ts` decides that, for example for the Leather Boots, which have no damage without a pendant.
+- A Balm Leaf heals each time its piece is used: a dash, a pendant, a light, a blow that the shield stops whole. On a main hand it heals on a hit, every 4 s at most.
+
+**The words for patches.** Each means one thing. Use these everywhere, also in tooltips, and no others:
+
+| Word | Means |
+| --- | --- |
+| patch | Whatever lies in a pocket: a charm, a connector or a heart |
+| attached | The patch's arrow points at a piece that people wear, and the arrow is gold. Not "touches" |
+| Attached ability | What that piece does with its button: left click, right click, Space or Shift |
+| on use | Each time the button does its thing. For a shield, each time it stops a whole blow |
+| on hit | Each time a main hand hits an enemy, or heals |
+| damage, healing | Each with a number or a percentage: "+20% damage and healing" |
+| speed | Swings are faster and waits shorter: "+20% speed" |
+| range | How far and how wide: "+30% range" |
+| grudge | How much enemies go for you |
+| You: | For the person and not for one piece: "You: +20% grudge" |
+
+- **A patch's own text** says its one effect in these words, with number, target, and range or wait only if they matter: "Attached ability: heals you and friends within 2 tiles for 8 on use." It never lists what it does with certain pieces.
+- **What it does to one piece** is said only once it is attached, by the board, with that piece's button and the real numbers: "Dash (Space) heals you for 8".
+
 **To try things** (`?dev`): "Board: Tank" and so on lay a whole board for level 4 and give you its pieces. "Board: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
 ## Tooltips

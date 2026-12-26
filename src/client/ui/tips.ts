@@ -60,7 +60,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   shy_snail: charm(1, 'What it touches is 10% stronger for each empty pocket beside the snail.'),
   queen_bee: charm(2, 'What it touches is 12% quicker for each other bug beside her.'),
   firefly: charm(1, 'What it touches is 30% stronger if it has an element.'),
-  balm_leaf: charm(1, 'What it touches also heals you and friends it reaches for 5, every 4 s.'),
+  balm_leaf: charm(1, 'Attached ability: heals you and friends within 2 tiles for 8 on use.'),
   acorn_rattle: charm(1, 'What it touches builds 20% more grudge. Turned over, 20% less.'),
   bluebell: charm(1, 'Everything you do builds 20% more grudge. Turned over, 20% less.'),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
