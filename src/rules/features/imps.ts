@@ -17,7 +17,7 @@ import { far } from '../numbers';
 export { IMP } from './kinds/imp';
 
 /** The browser gets the place in this list, so add new ones at the end. */
-export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot', 'stunned', 'crouch', 'spring', 'snarl', 'snap', 'peel', 'flee', 'dress', 'brace', 'toot', 'blow', 'plug', 'topple', 'emerge', 'slap', 'dive', 'dizzy'] as const;
+export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot', 'stunned', 'crouch', 'spring', 'snarl', 'snap', 'peel', 'brace', 'toot', 'blow', 'plug', 'topple', 'emerge', 'slap', 'dive', 'dizzy'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
 
 /** What a feature can tell an imp to do. */
@@ -118,6 +118,8 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
   [...things].flatMap(t => { const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
 const KEEP_TRAIL = 700;
+/** How near someone has to come to an imp for that, in tiles. */
+const BUMPS = 3.2;
 /** How far to each side of straight ahead someone sees, in radians. */
 const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
@@ -201,6 +203,7 @@ export class Imps {
 
   /** Harm that comes on top of a blow, such as a burn. It pushes nobody and stops nothing. Returns whether that was the end of it. */
   sting(imp: Imp, damage: number): boolean {
+    if (kindOf(imp).covered?.(imp)) return false;
     imp.hp = Math.max(0, Math.round((imp.hp - damage) * 10) / 10);
     imp.returning = false; imp.provoked = this.adventure.now;
     if (imp.hp > 0) return false;
@@ -307,8 +310,10 @@ export class Imps {
     const turn = (angle: number, rate: number) => { imp.facing += wrap(angle - imp.facing) * Math.min(1, STEP * rate); };
     const to = (at: { x: number; z: number }) => Math.atan2(at.x - imp.x, at.z - imp.z);
     const goal = imp.orders?.goal ?? null;
-    if (own.sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
-      imp.target = this.prey(imp, own.sight)?.id ?? null;
+    // Where the world is wide, an imp also goes for whoever walks right into it.
+    const sight = own.sight || (imp.kind === 'imp' && this.adventure.land.map.places ? BUMPS : 0);
+    if (sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
+      imp.target = this.prey(imp, sight)?.id ?? null;
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
     }
     if (own.think && imp.state !== 'sprout' && (imp.state !== 'hurt' || own.thinksHurt) && imp.state !== 'dead' && imp.state !== 'stunned') {

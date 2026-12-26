@@ -49,7 +49,7 @@ const versionFile: Plugin = {
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
 // WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
-// WORLD=gear SHOW=board DEV=1 begins at the patchwork board in the bag, with patches on it, free pockets and the switch between its sewn looks.
+// WORLD=gear SHOW=board DEV=1 begins at the patchwork board in the bag, with patches on it, and a free pocket.
 // SHOW=worn begins with a sword, boots and the wand.
 // SHOW=uses begins with one of everything that E can use.
 // SHOW=shrine with WORLD=gear begins next to a shrine, and DEV=1 adds a button for XP.
@@ -59,6 +59,7 @@ const versionFile: Plugin = {
 // SHOW=goals makes the list of goals pop up every time you have read the tablet. With AT=56.3,62.4 you begin next to it.
 // SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=187,168 the Wartlock.
 // SHOW=colors begins with the screen for your own look, which everyone else sees once, when they first come.
+// WORLD=wide SHOW=trail begins the first trail as someone new does, and SHOW=trail-seed at that step of it (GUIDE_STEPS in guide-steps.ts). SHOW=opened has all its gates open, with a sword and boots, for a look at any place with AT.
 // AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.
 // SHOW=folk leaves the Wartlock at home, for the moth and the heron by the ponds (AT=59,71 begins by the heron, AT=75.5,91.5 by the moth).

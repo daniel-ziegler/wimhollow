@@ -19,7 +19,7 @@ export interface Step {
 /** The biggest stone that fits on a small slab. */
 export const SMALL = 2;
 
-/** Two small ones that show how it goes, and then the real one. tests/cairns.test.ts checks that each can be won, and in how many moves. */
+/** Two small ones that show how it goes, and then the real one. tests/cairns.test.ts checks that each can be won. */
 export const STEPS: readonly Step[] = [
   { marks: 1, sizes: 3, spots: [[1, 3], [2], []] },
   { marks: 2, sizes: 3, spots: [[2, 11], [1, 13], [12, 3]] },

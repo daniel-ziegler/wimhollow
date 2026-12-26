@@ -3,7 +3,10 @@
 import type { Adventure } from '../adventure';
 import { wildCrop } from '../crops';
 import type { Spot } from '../hollow';
-import type { Thing, ThingKind } from '../things';
+import type { Land } from '../land';
+import type { WorldMap } from '../map';
+import type { Places } from '../wide-map';
+import type { ThingKind } from '../things';
 import { CAIRN_POOL, CAIRN_WARMUPS } from './cairn-pool';
 import { STEPS, type Step } from './cairn-stones';
 import { MORE_GARDENS } from './more-gardens';
@@ -40,12 +43,20 @@ const EXTRA: readonly { place: PuzzlePlace; board: string; x: number; z: number;
 export const GEAR_GARDENS: readonly Garden[] = EXTRA.map(({ board: id, x, z, size }) => ({ id, board: MORE_GARDENS.find(g => g.id === id)!.board, x, z, wide: size, deep: size, chest: false, alone: true }));
 /** Those of worlds with gear too. A garden of theirs has no thing in any other world. */
 export const ALL_GARDENS: readonly Garden[] = [...GARDENS, ...GEAR_GARDENS];
-export const gardensOf = (gear: boolean) => (gear ? ALL_GARDENS : GARDENS);
+const moved = new WeakMap<Places, readonly Garden[]>();
+/** Every garden of a land, in the order they are solved. On land with places of its own, all but the first lie elsewhere and are open from the start. */
+export function gardensOf({ places }: Pick<WorldMap, 'places'>, gear: boolean): readonly Garden[] {
+  if (!gear) return GARDENS;
+  if (!places) return ALL_GARDENS;
+  let gardens = moved.get(places);
+  if (!gardens) moved.set(places, gardens = ALL_GARDENS.map(garden => { const at = places.gardens[garden.id]; return at ? { ...garden, x: at[0], z: at[1], alone: true } : garden; }));
+  return gardens;
+}
 export const placeOfGarden = (id: string): PuzzlePlace | undefined => FIRST_THREE[id] ?? EXTRA.find(e => e.board === id)?.place;
-/** Those that lie on this land. */
-export const gearGardensOn = (things: ReadonlyMap<number, Thing>) => {
+/** Those that lie on this land, besides GARDENS, which it has at any rate. */
+export const gardensLaid = ({ map, things }: Pick<Land, 'map' | 'things'>) => {
   const boards = new Set([...things.values()].flatMap(t => (t.kind === 'garden' ? [t.state.board] : [])));
-  return GEAR_GARDENS.filter(g => boards.has(g.id));
+  return gardensOf(map, map.places !== undefined || boards.size > GARDENS.length).filter(g => boards.has(g.id) || GARDENS.some(o => o.id === g.id));
 };
 
 /** `at`: the middle of the piles. The first lies where the Hollow has room for it, see cairnsSpot. */
@@ -62,6 +73,8 @@ export const CAIRN_PLACES = {
 export type CairnPlace = keyof typeof CAIRN_PLACES;
 export const CAIRN_PLACE_IDS = Object.keys(CAIRN_PLACES) as CairnPlace[];
 export const isCairnPlace = (value: unknown): value is CairnPlace => typeof value === 'string' && Object.hasOwn(CAIRN_PLACES, value);
+/** Where the piles of a place are on this land. null: see cairnsSpot. */
+export function cairnsPlace({ places }: Pick<WorldMap, 'places'>, place: CairnPlace): Spot | null { const at = places?.cairns[place]; return at ? { x: at[0], z: at[1] } : CAIRN_PLACES[place].at; }
 export const stepsAt = (place: CairnPlace): readonly Step[] => CAIRN_PLACES[place].steps;
 /** Which puzzle ends with this step of a place, if one does. The first place is one puzzle, and its steps teach how it goes. */
 export function puzzleOfStep(place: CairnPlace, step: number): PuzzlePlace | null {

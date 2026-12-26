@@ -13,6 +13,7 @@ import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
+import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
 import type { OutfitNews } from '../rules/features/outfits';
@@ -24,6 +25,7 @@ import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
 import { Loading } from './ui/loading';
+import { canDraw, Lost } from './ui/lost';
 import { hurry } from './view/ahead';
 import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
@@ -85,7 +87,15 @@ const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (
 await loading.step('Growing the forest…', 0.3, 1);
 const game = new Game(WORLDS[world], message => connection?.send(message) ?? false, ADVENTURES[world]?.gear);
 await loading.step('Growing the forest…', 0.55, 1.5);
-const view = new View(canvas, document.getElementById('labels')!, game.land);
+const lost = new Lost(canvas, alone);
+const view = await (async () => {
+  try { return new View(canvas, document.getElementById('labels')!, game.land); } catch (error) {
+    if (canDraw()) throw error;
+    // The browser gives no 3D right now. The page loads itself again once it does.
+    lost.show();
+    return new Promise<never>(() => {});
+  }
+})();
 await loading.step('Waking the creatures…', 0.65, 0.8);
 const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
@@ -94,6 +104,7 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
   restMouse: () => mouse.rest(),
 }) : null;
+const hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 hiddenSwitch(document.getElementById('who')!, DEV, on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
@@ -246,7 +257,7 @@ const input = new Input({
   axes: () => view.axes,
   zoom: factor => view.zoom(factor),
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
-  key: code => { if (online && loaded && !colors?.isOpen && !adventuring?.key(code)) hud.key(code); },
+  key: code => { if (online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.key(code)) hud.key(code); },
   press(x, z) {
     if (!adventuring) return 'walk';
     return online && !hud.tool ? adventuring.press(x, z) : 'tap';
@@ -286,6 +297,7 @@ function preview() {
 
 // F2, or ?stats in the address, shows how fast the game runs here. With ?dev there is also a preset speed test.
 const meter = new Meter(view.renderer.getContext() as WebGL2RenderingContext);
+canvas.addEventListener('webglcontextrestored', () => meter.renew());
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
 let last = performance.now();
@@ -305,11 +317,12 @@ view.renderer.setAnimationLoop(() => {
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {
-    const move = online && loaded && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
+    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;
   });
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
+  if (loaded) hover?.frame(now, elapsed);
   if (view.forest) {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);

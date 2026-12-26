@@ -216,7 +216,7 @@ function family(garden: Garden, fencing: Fencing, middle: (bed: number) => THREE
 }
 
 /** One garden. `before` is the one that the flag comes from. */
-function plot(fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>) {
+function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>) {
   const { garden } = fencing, { board } = garden, here = hereIn(garden), place = placeIn(garden), middle = (bed: number) => here([...board.beds[bed]!.middle]);
   const group = new THREE.Group(), base = fixtures(garden), still = new THREE.Group();
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
@@ -228,7 +228,7 @@ function plot(fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<
   const woven = new Map<string, Batch>(), homes = board.mice.map(middle), beds = board.seeds.map(middle);
   const facing = homes.map((_, i) => FACING_YOU + [-0.45, 0.35, 0.6][i % 3]!);
   // The flag comes from the last post of the garden before, along the path.
-  const way = before ? flagWay(before.garden, garden) : [], hops = Math.ceil(tilesOf(way) / FLAG.far);
+  const way = before ? flagWay(map, before.garden, garden) : [], hops = Math.ceil(tilesOf(way) / FLAG.far);
   let floor: ReturnType<ForestView['plot']> | null = null;
   let solvedAt = 0, wasSolved: boolean | null = null, comesAt = -1e9, wasOpen: boolean | null = null, tip = here([...board.at[board.start]!]), rested = false;
 
@@ -265,6 +265,8 @@ function plot(fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<
       return rests;
     },
     onLand(land: ForestView) { dispose(); floor = land.plot(plotOf(garden)); group.add(floor.group); },
+    /** Its ground, without taking it away from here. */
+    floor: () => floor?.group.clone(),
     welcome() { wasSolved = wasOpen = null; },
     frame(now: number, elapsed: number) {
       const { fence, part: piece, solved, raid } = fencing;
@@ -339,11 +341,11 @@ function plot(fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<
 }
 
 function live(game: Things): Scene {
-  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
+  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game.land.map, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
   let land: ForestView | null = null;
   group.add(...plots.map(p => p.scene.group), hedge.group);
   return {
-    group, grounded: true, leafy: hedge.leafy!, welcome() { for (const p of plots) p.scene.welcome(); hedge.welcome?.(); },
+    group, grounded: true, leafy: hedge.leafy!, first: () => { const floor = plots[0]?.scene.floor(); return floor ? [floor] : []; }, welcome() { for (const p of plots) p.scene.welcome(); hedge.welcome?.(); },
     onLand(now) { land = now; for (const p of plots) p.scene.onLand(now); },
     frame(now, elapsed, near) {
       // Only a page for trying other boards changes one.

@@ -24,6 +24,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `puzzles.md` | Fence gardens, cairns, hints, the ruin and its tablet, goals, Wim |
 | `fighting.md` | Enemies, the Wartlock, weapons, health, the dash, the ending |
 | `gear.md` | Anything of Alpha 1.0, in the world `gear`: roles through gear, the board, elements, levels, tooltips |
+| `wide.md` | Anything only in the world `wide`: the bigger land, the first trail, the areas with one kind of enemy |
 | `items.md` | Items, recipes, the bag and bar, equipment, placing, building, the small map, what E does |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
 | `live-game.md` | Anything on `main` |
@@ -57,7 +58,9 @@ New lines about one part go into its page, not here. If your branch is older tha
 
 Merge `prototype` into your branch only if GitHub reports a conflict, and then run `npm run check` once more. Don't start over just because `prototype` moved.
 
-**Don't wait for the rest of the tests before you merge.** GitHub runs all of them on `prototype` after each merge, in a few minutes. If one fails after yours, look at which is wrong: fix the game, or change the test if the game is meant to be so now. You don't need to write new ones unless your person asks, except for a save. One file by itself, such as `npx vitest run tests/cairns.test.ts`, is there when it helps you. `tests/roles.test.ts` has the rules of Alpha 1.0, and `tests/anything.test.ts` sends random messages to both worlds and tries what any new feature listens to by itself. Keep the save tests working above all, because undoing a merge can't repair a saved world.
+**Don't wait for the rest of the tests before you merge.** GitHub runs all of them on `prototype` after each merge, in a few minutes. If one fails after yours, look at which is wrong: fix the game, or change the test if the game is meant to be so now. One file by itself, such as `npx vitest run tests/cairns.test.ts`, is there when it helps you. `tests/roles.test.ts` has the rules of Alpha 1.0, and `tests/anything.test.ts` sends random messages to both worlds and tries what any new feature listens to by itself. Keep the save tests working above all, because undoing a merge can't repair a saved world.
+
+**Most changes need no new test.** Two thirds of them were taken out once, because they only repeated the numbers, words and layouts of the game and failed whenever somebody tuned something. Write one only for a break that is serious or that nobody would see while trying the change: a save or a land that people live in, getting in without the code, messages that cheat or crash the server, things lost or made twice, browser and server walking differently, a puzzle without exactly one answer, a place nobody can get to, or a real bug that could come back. Don't test the values of settings, texts, counts, looks or where something stands, and add to a test that is there before you write another.
 
 After the merge, you can tell your person right away that it is merged and online in a minute or so. Then open the prototype's address once and see that it starts: `npm run look` with `--url` and `--commit` waits for it (`docs/guide/pictures.md`). Write again only if something is wrong. `/version.json` shows which commit is there. The same check and every test then run on `prototype` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `prototype` or `main` directly, so that every change can be undone by itself.
 
@@ -141,6 +144,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Wim, the light blue spirit beside the ruin. It comes out of a lantern once someone lights it, and then says your next step when you talk to it (`AT=59.1,63.7 npm run try` begins beside the lantern) | `wim.ts` | `wim.ts` | `wim.ts` |
 | The moth and the heron by the ponds, who answer what people type, only in the world `gear` (`WORLD=gear SHOW=folk AT=59,71 FROM=560 npm run try` begins beside the heron shortly before dusk) | `folk.ts`, what they say and know in `rules/folk/` | `folk.ts` | `folk.ts`, `ui/reunion.ts` |
 | The goals at the top right, for whoever has read the tablet. The first time, the box pops up once the tablet is closed (`SHOW=goals AT=56.3,62.4 npm run try` to see it after every reading) | `goals.ts` | `goals.ts`, the stars around what a goal is about | `goals.ts` |
+| Pointing at things with the mouse: a soft line around them and a small card at the top. New enemies, things and characters need a line in `info.ts` | | `client/hover/line.ts` | `client/hover/`, what the card says in `info.ts` |
 | The small map, and arrows to friends who are close | `map.ts` | | `map.ts`, its picture of the land in `map-picture.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Thistlehogs, which are friendly and can be petted | `hogs.ts` | `hogs.ts` | `hogs.ts` |
@@ -152,6 +156,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons, lantern | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
+| The first trail, only in the world `wide` | `guide.ts`, `guide-steps.ts` | | `goals.ts` |
+| Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | `regions.ts` |
 | Farming, only in the world `gear`: planters, garden plots, the pail, crops and where they grow wild | `farming.ts`, `wild-crops.ts`, `../crops.ts` | `farming.ts`, `../planter.ts`, `../crops.ts` | `farming.ts` |
 | Alpha 1.0, only in the world `gear`: off-hand and pendant buttons, the board, levels and shrines | `abilities.ts`, `build.ts`, `levels.ts`, `shrine-spots.ts` | `levels.ts` | `abilities.ts`, `levels.ts`, `ui/tip.ts` |
 

@@ -34,9 +34,7 @@ export type CragNews =
   | { t: 'crack'; by: number; path: number[]; in: number }
   /** Where the blast of the Oompaw `by` will go, now that it doesn't turn any more: x and z of each point of its way. Then the blast itself. */
   | { t: 'aim' | 'blast'; by: number; way: readonly number[] }
-  /** The two places where a Fleecer lands, one after the other. */
-  | { t: 'spots'; by: number; at: readonly [x: number, z: number, x2: number, z2: number]; radius: number; first: number; second: number }
-  /** Its coat lies here. null: it has it on again. */
+  /** The coat of the Fleecer `by` lies here. null: it has it on again. */
   | { t: 'coat'; by: number; at: readonly [number, number] | null };
 
 interface Crags { stones: Stone[]; blasts: Blast[]; readonly coats: Map<number, { by: Imp; x: number; z: number }>; next: number; readonly turns: WeakMap<Player, { by: Imp; until: number }> }

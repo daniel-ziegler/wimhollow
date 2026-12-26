@@ -20,7 +20,7 @@ export const goals: StartScreen = app => {
   box.id = 'goals'; box.hidden = true;
   box.setAttribute('aria-label', 'Goals');
   document.getElementById('tracks')!.prepend(box);
-  let told: GoalsNews = { read: false, won: false }, drawn = '', before: readonly boolean[] | null = null;
+  let told: GoalsNews = { read: false, won: false }, drawn = '', before: Readonly<Record<string, boolean>> | null = null;
   /** Whether the rules have said anything since you arrived, and whether you read the tablet for the first time since then and haven't seen the goals come yet. */
   let heard = false, fresh = false;
   /** When you last had the tablet open. */
@@ -36,8 +36,8 @@ export const goals: StartScreen = app => {
     if (!show) box.classList.remove('pop');
     else if (fresh) { fresh = false; box.classList.add('pop'); }
     // A goal that you reach while it shows gets a moment of its own.
-    box.innerHTML = `<h2>${STONE}Goals</h2><ul>${all.map(({ text, done, count }, i) => `<li class="${done ? 'done' : ''} ${done && before?.[i] === false ? 'fresh' : ''}"><i>${done ? TICK : ''}</i><span>${text}${done ? '<em>, done</em>' : ''}</span>${count && !done ? `<b>${count}</b>` : ''}</li>`).join('')}</ul>`;
-    before = show ? all.map(goal => goal.done) : null;
+    box.innerHTML = `<h2>${STONE}Goals</h2><ul>${all.map(({ text, done, count, step }, i) => `<li class="${done ? 'done' : ''} ${done && before?.[step ?? i] === false ? 'fresh' : ''}"><i>${done ? TICK : ''}</i><span>${text}${done ? '<em>, done</em>' : ''}</span>${count && !done ? `<b>${count}</b>` : ''}</li>`).join('')}</ul>`;
+    before = show ? Object.fromEntries(all.map((goal, i) => [goal.step ?? i, goal.done])) : null;
   }
   return {
     welcome() { told = { read: false, won: false }; heard = fresh = false; before = null; readAt = -Infinity; draw(performance.now()); },

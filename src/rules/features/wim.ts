@@ -11,6 +11,7 @@ import { hasWon } from './ending';
 import type { Feature } from './feature';
 import { canLevelUp } from './levels';
 import { hasSewn } from './patchwork';
+import { guideStep, isGuided, type GuideStep } from './guide-steps';
 import { GARDENS } from './puzzle-board';
 import { fromRuin, ruinOf, type Spot } from './ruin';
 import { lampSpot } from './testing';
@@ -55,18 +56,37 @@ const HOW: { readonly [I in ItemId]?: string } = {
 /** Where that is different or can be said better in worlds with gear. */
 const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { glowcap: 'Look around the first fence puzzle', thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
 
+/** On land with a first trail, where some of each waits in the glade. */
+const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glowcap: 'Pick one in the little glade past the first fence puzzle', glow_gem: 'Pick it from the gem plants in the little glade, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
+
 const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, needs });
 /** To gather for a recipe, or to make it once you have everything. */
 function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
-  const how = (item: ItemId) => (adventure.gear ? HOW_WITH_GEAR[item] : undefined) ?? HOW[item] ?? '';
+  const how = (item: ItemId) => (adventure.land.map.places ? HOW_ON_TRAIL[item] : undefined) ?? (adventure.gear ? HOW_WITH_GEAR[item] : undefined) ?? HOW[item] ?? '';
   const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes);
   if (byHand(adventure.gear, recipe) && holds(bag, needs)) return says(`You have all you need! Open your bag and craft the ${name} under Recipes.`);
   if (holds(bag, needs)) return says(`You have all you need! Go to a workbench and craft the ${name}.`);
   return says(`Gather this for the ${name}:`, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => ({ item, have: bag[item] ?? 0, of, how: how(item) })));
 }
 
+/** On the first trail: what the group is learning now. */
+function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
+  const bag = adventure.bag(player);
+  switch (step) {
+    case 'bench': return bag.workbench ? says('Put your workbench down somewhere nice. That opens the roses beside the dirt path.') : make(adventure, player, 'workbench');
+    case 'puzzle': return says('The roses beside the dirt path have opened! Follow the path and solve the fence puzzle there. Every puzzle here teaches a recipe.');
+    case 'seed': return says(bag.gem_seed ? 'Plant your gem seed in the grass. In two minutes it grows gem fruit.' : 'Go on past the fence puzzle to the little glade. Pick the ripe gem fruit, take a gem seed and plant it.');
+    case 'tuft': return says('Two imps live in the clearing past the glade. Beat one for its thistle tuft. Step out of the way when it jumps!');
+    case 'sword': return make(adventure, player, 'thorn_sword');
+    case 'briar': return says('You have a sword! Go to the end of the clearing where the imps live, and cut your way through the roses.');
+    default: return null;
+  }
+}
+
 /** The same where puzzles teach what the chest does elsewhere, and the cairns give each person what wakes the Wartlock. */
 function nextWithGear(adventure: Adventure, player: Player): WimSays {
+  const step = guideStep(adventure), trail = step && nextOnTrail(adventure, player, step);
+  if (trail) return trail;
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches a recipe.');
@@ -92,7 +112,7 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   if (adventure.gear) {
     const next = nextWithGear(adventure, player);
     // Shrines can be far away, so what comes next is said along with it.
-    return canLevelUp(adventure, player) ? { ...next, text: `You can level up at a shrine! Your map shows them. ${next.text}` } : next;
+    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, text: `You can level up at a shrine! Your map shows them. ${next.text}` } : next;
   }
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
   if (hasWon(adventure, player)) return says('You did it all! The forest is safe. Stay and play as long as you like.');

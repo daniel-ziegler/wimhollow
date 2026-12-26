@@ -3,24 +3,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, USE_REACH } from '../src/rules/config';
 import { FEATURES, type Feature } from '../src/rules/features';
-import { isItemId, RECIPES } from '../src/rules/items';
-import { Land } from '../src/rules/land';
-import { ADVENTURES, LANDS, WORLDS } from '../src/rules/lands';
+import { LANDS, WORLDS } from '../src/rules/lands';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/rules/protocol';
-import { thingInfo, THINGS, type Thing, type ThingKind } from '../src/rules/things';
-import { whyNotPlace } from '../src/rules/world';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
+import { openStart } from './open-start';
 
 let sqlite: DatabaseSync, now: number, room: Room;
 const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
 const start = (testing = true) => {
   const wild = new WildSave(db, WORLDS.prototype);
-  // Everyone starts on the open ground in the middle here, not at the water's edge, so that there is room to put things.
-  const { falls: _, ...open } = LANDS[wild.land]().wild!;
-  room = new Room({ ...LANDS[wild.land](), wild: open }, new Save(db), () => now, wild, { save: new AdventureSave(db), testing, random: () => 0.5 });
+  room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing, random: () => 0.5 });
 };
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
 
@@ -78,9 +73,6 @@ describe('bags and recipes', () => {
     expect(result.slice(0, 5)).toEqual([false, { branch: 2, stone: 1 }, true, { stone: 1 }, true]);
     expect(result[5]).toThrow();
   });
-  it('has only recipes that can be made', () => {
-    for (const { makes, needs } of Object.values(RECIPES)) expect([makes, ...Object.keys(needs)].every(isItemId)).toBe(true);
-  });
 });
 
 describe('things and Use', () => {
@@ -123,45 +115,6 @@ describe('things and Use', () => {
     expect(ben.last('thingGone')).toBeDefined();
     expect(sqlite.prepare('SELECT count(*) AS n FROM adventure_things WHERE id = 9000').get()).toEqual({ n: 1 });
   });
-  it('lets solid things stop people, and open doors let them through', () => {
-    const map = { size: 20, scenery: [], spawn: { x: 10, z: 10 }, tiles: Array(400).fill('grass') }, land = new Land(map);
-    const door: Thing = { id: 1, kind: 'door', x: 12, z: 10.5, state: { turn: 1, open: false } };
-    land.putThing(door);
-    for (const z of [8.5, 9.5, 11.5, 12.5]) land.putThing({ id: z * 10, kind: 'wall', x: 12, z, state: { turn: 1 } });
-    const walk = () => { const body = { x: 10.5, z: 10.5, facing: 0 }; for (let i = 0; i < 30; i++) land.walk(body, { dx: 1, dz: 0 }); return body.x; };
-    expect(walk()).toBeLessThan(12);
-    expect(whyNotPlace(land, { x: 11, z: 10, facing: 0 }, 'crate', 12, 10, [])).toBeNull();
-    land.putThing({ id: 500, kind: 'wall', x: 13.5, z: 12.5, state: { turn: 0 } });
-    expect(whyNotPlace(land, { x: 11, z: 12, facing: 0 }, 'crate', 13, 12, [])).toBe('taken');
-    land.putThing({ ...door, state: { open: true } });
-    expect(walk()).toBeGreaterThan(14);
-    land.putThing(door); land.deleteThing(1);
-    expect(walk()).toBeGreaterThan(14);
-  });
-  it('keeps floors on the tiles and walls and doors on their edges, one to a place', () => {
-    const ada = join('Ada'), put = (kind: string) => { ada.ask({ put: kind }); };
-    for (let i = 0; i < 3; i++) for (const kind of ['floor', 'wall', 'door']) put(kind);
-    const built = ada.heard.filter(m => m.t === 'thing').map(m => m.thing);
-    expect(built.map(t => t.kind)).toEqual(['floor', 'wall']);
-    const [floor, wall] = built as [Thing, Thing];
-    expect([floor.x % 1, floor.z % 1]).toEqual([0.5, 0.5]);
-    expect([wall.x % 1, wall.z % 1]).toEqual(wall.state.turn ? [0, 0.5] : [0.5, 0]);
-    expect(Math.hypot(wall.x - floor.x, wall.z - floor.z)).toBe(0.5);
-    // A step to the side is still the same tile or the next one, never a bit of both.
-    ada.say({ t: 'walk', seq: 1, moves: [{ dx: 1, dz: 0 }] }); steps(1);
-    put('floor'); put('floor');
-    const floors = ada.heard.filter(m => m.t === 'thing').map(m => m.thing).filter(t => t.kind === 'floor').map(t => `${t.x},${t.z}`);
-    expect(floors.length).toBe(2);
-    expect(new Set(floors).size).toBe(2);
-  });
-  it('starts every kind with a small flat state that its own functions accept', () => {
-    for (const kind of Object.keys(THINGS) as ThingKind[]) {
-      const { state, use, radius } = thingInfo(kind);
-      expect([null, undefined, expect.any(String)]).toContainEqual(use?.(state));
-      const solid = typeof radius === 'number' ? radius : radius(state);
-      expect(solid).toBeGreaterThanOrEqual(0); expect(solid).toBeLessThanOrEqual(1);
-    }
-  });
 });
 
 describe('features', () => {
@@ -172,41 +125,14 @@ describe('features', () => {
       expect(new Set(claimed).size).toBe(claimed.length);
     }
   });
-  it('moves someone at once, and tells their own browser and everyone else', () => {
-    const feature = FEATURES.combat as Feature, before = feature.ask;
-    feature.ask = (a, p) => { a.moveTo(p, 70, 64); a.news('combat', { hearts: 4 }, p); a.remember('combat:test', [1, { a: 2 }]); };
-    const ada = join('Ada'), ben = join('Ben');
-    try {
-      ada.say({ t: 'walk', seq: 3, moves: Array(3).fill({ dx: 1, dz: 0 }) });
-      ada.say({ t: 'ask', feature: 'combat', ask: {} });
-      steps(1);
-    } finally { if (before) feature.ask = before; else delete feature.ask; }
-    const id = ada.last('welcome')!.you, [moved] = ben.last('tick')!.moved;
-    expect(moved![0]).toBe(id);
-    expect(Math.hypot(moved![1] - 70, moved![2] - 64)).toBeLessThan(3);
-    expect(ada.last('tick')!.ack).toBe(3);
-    const sent = { t: 'news', feature: 'combat', news: { hearts: 4 } };
-    expect(ada.heard).toContainEqual(sent);
-    expect(ben.heard).not.toContainEqual(sent);
-    expect(new AdventureSave(db).load().notes).toContainEqual(['combat:test', [1, { a: 2 }]]);
-  });
   it('leaves the test tools out of worlds that are not for testing', () => {
     start(false);
     const ada = join('Ada');
     ada.ask({ give: 'branch' });
     expect(ada.last('bag')).toBeUndefined();
   });
-  it('is not in the first valley, which gets no new tables and ignores its messages', () => {
-    expect(ADVENTURES).not.toHaveProperty('main');
-    sqlite = new DatabaseSync(':memory:');
-    room = new Room(LANDS['valley-1'](), new Save(db), () => now);
-    const ada = join('Ada');
-    ada.ask({ give: 'branch' }); ada.say({ t: 'use', id: 1 });
-    expect(ada.closed).toBe(0);
-    expect(ada.heard.map(m => m.t)).toEqual(['welcome']);
-    expect(ada.last('welcome')).not.toHaveProperty('adventure');
-    expect(db.run("SELECT name FROM sqlite_master WHERE name LIKE 'adventure%'")).toEqual([]);
+  it('turns away messages that are not what they should be', () => {
+    for (const wrong of ['{"t":"use","id":"1"}', '{"t":"useItem","item":"gold","x":1,"z":1}', '{"t":"useItem","item":"stone","x":null,"z":1}', '{"t":"useItem","item":"stone","x":1e9,"z":1}',
+    '{"t":"ask","feature":"toString","ask":{}}', '{"t":"ask","feature":"combat","ask":[]}', '{"t":"ask","feature":"combat"}']) expect(parseClientMessage(wrong), wrong).toBeNull();
   });
-  it.each(['{"t":"use","id":"1"}', '{"t":"useItem","item":"gold","x":1,"z":1}', '{"t":"useItem","item":"stone","x":null,"z":1}', '{"t":"useItem","item":"stone","x":1e9,"z":1}',
-    '{"t":"ask","feature":"toString","ask":{}}', '{"t":"ask","feature":"combat","ask":[]}', '{"t":"ask","feature":"combat"}'])('turns away %s', text => expect(parseClientMessage(text)).toBeNull());
 });

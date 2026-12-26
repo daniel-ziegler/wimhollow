@@ -8,11 +8,14 @@ import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game, Person } from '../../game';
 import { Coat, Trails } from '../../pack/edge';
+import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
+import { Ripples } from '../../pack/ripples';
 import { sample } from '../../pack/sting';
 import { tileAt } from '../../../rules/map';
 import { freeFist } from '../people';
 import { FACING } from './combat';
+import type { ForestView } from '../forest/forest';
 import type { FeatureView, Scene } from './scene';
 
 interface Spot { x: number; z: number }
@@ -41,10 +44,13 @@ class ElementScene implements Scene {
   /** Whom a vine of light holds already, and until when. */
   private readonly held = new Map<number, number>();
   private now = performance.now(); private warm = true;
+  /** What the effects do to plants, trees and stones. */
+  private readonly ripples: Ripples;
 
   constructor(private readonly game: Game) {
     this.fight = fightOf(game); this.elements = elementsOf(game); this.casts = fireballsOf(game);
     const { map } = game.land;
+    this.ripples = new Ripples({ standing: (x, z) => game.land.standing(x, z) }); this.group.add(this.ripples.group);
     for (const e of ['fire', 'lightning', 'life'] as const) {
       const effects = new Effects(); effects.element = e;
       effects.grows = (x, z) => tileAt(map, x, z) === 'grass' && (map.wild?.stony?.(x, z) ?? 0) < 0.3;
@@ -56,7 +62,11 @@ class ElementScene implements Scene {
     spare.visible = false; spare.add(coat); this.group.add(spare);
     bolts.arcTo('lightning', under, under, 1e6); life.strand('life', under, under, { stay: 1e6 }); life.coil('life', under, 1e6); life.bloom('life', under, 0.1, 1e6, true);
   }
+  /** The picture of heat that every flame starts as. */
+  first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh]; }
+  onLand(land: ForestView) { this.ripples.view = land; }
   welcome() {
+    this.ripples.clear();
     this.elements.clear(); this.growing.clear(); this.held.clear(); this.later.length = 0;
     for (const id of [...this.blades.keys()]) this.drop(id);
   }
@@ -64,7 +74,7 @@ class ElementScene implements Scene {
 
   /** The effects of an element, which are drawn for as long as this needs. */
   private use(e: Element, ms: number): Effects {
-    if (this.warm) { this.warm = false; for (const { effects } of this.fx.values()) effects.clear(); }
+    if (this.warm) { this.warm = false; for (const { effects } of this.fx.values()) { effects.clear(); effects.land = this.ripples; } }
     const f = this.fx.get(e)!; f.until = Math.max(f.until, this.now + ms + LINGER); return f.effects;
   }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
@@ -114,7 +124,7 @@ class ElementScene implements Scene {
 
   news(message: unknown) {
     const m = message as ElementNews, now = performance.now(); this.now = now;
-    if (m.t === 'edge') { if (m.element) this.elements.edges.set(m.who, m.element); else this.elements.edges.delete(m.who); return; }
+    if (m.t === 'edge') { if (m.element) this.elements.edges.set(m.who, m.element); else this.elements.edges.delete(m.who); if (m.ethereal) this.elements.ethereal.add(m.who); else this.elements.ethereal.delete(m.who); return; }
     if (m.t === 'throw') { this.thrown(m); return; }
     // The server decides a blow before it lands on this screen.
     const wait = this.fight.untilContact(m.by, now);
@@ -134,6 +144,8 @@ class ElementScene implements Scene {
         }));
         break;
       }
+      // Nobody casts it, and it comes with every blow. So it is only a firefly or two that rise from them.
+      case 'steal': for (const id of m.to) this.use('life', 800).lift('life', this.person(id, 0.05), m.big ? 2 : 1, 700); break;
       case 'bloom': this.in(wait, () => {
         const { x, z } = this.seen(m.at)(); this.use('life', 900).bloom('life', () => ({ x, y: 0.05, z }), 1.05, 900, true);
         // The friend first, then whoever struck.
@@ -165,11 +177,12 @@ class ElementScene implements Scene {
     for (const o of this.later.filter(o => o.at <= now)) { this.later.splice(this.later.indexOf(o), 1); o.run(); }
     for (const id of elements.ails.keys()) if (!fight.imps.has(id)) { elements.ails.delete(id); this.held.delete(id); }
     for (const h of fight.happened) {
-      if (h.t === 'hit' && !h.far) { const e = elements.edges.get(h.by), at: Mark = [h.imp, h.x, h.z]; if (e === 'lightning') this.zap(at); else if (e === 'life') this.tangle(at); }
+      if (h.t === 'hit' && !h.far) { if (elements.edges.get(h.by) === 'lightning') this.zap([h.imp, h.x, h.z]); }
       else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
     }
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
     this.people(now, ms);
+    if (!this.warm) this.ripples.frame(ms / 1000);
     for (const [, f] of this.fx) {
       const on = this.warm || now < f.until || f.effects.busy > 0;
       f.effects.group.visible = on;

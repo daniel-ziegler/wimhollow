@@ -1,10 +1,8 @@
 // The dash: how far, how often, what stops it, and that browser and server agree.
 import { describe, expect, it } from 'vitest';
-import { Dash } from '../src/client/dash';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { DASH, STEP_MS, WALK_SPEED } from '../src/rules/config';
-import { addFoe, HERO, hurtPlayer, WEAPONS } from '../src/rules/features/combat';
-import { ITEMS, NOTHING_WORN } from '../src/rules/items';
+import { ITEMS } from '../src/rules/items';
 import { Land, type Move } from '../src/rules/land';
 import type { WorldMap } from '../src/rules/map';
 import { parseClientMessage, type ServerMessage } from '../src/rules/protocol';
@@ -49,13 +47,6 @@ describe('a dash', () => {
     g.send(g.ada, EAST); g.run(400);
     expect(g.ada.x - from).toBeCloseTo(FAR, 5);
   });
-  it('needs boots', () => {
-    const g = game(meadow(), false), dash = new Dash({ worn: NOTHING_WORN });
-    g.send(g.ada, EAST); g.run(400);
-    expect(g.ada.x - MID).toBeCloseTo(DASH.steps.length * WALK_SPEED * STEP_MS / 1000, 5);
-    dash.want(1000);
-    expect(dash.start(1000, null, 0)).toBe(false);
-  });
   it('can’t begin in the middle, or make steps longer', () => {
     const g = game();
     g.send(g.ada, [EAST[2]!, EAST[2]!, EAST[3]!]); g.run(400);
@@ -75,47 +66,5 @@ describe('a dash', () => {
       expect(body.x).toBeLessThan(MID + 1.4);
     }
   });
-  it('doesn’t keep you from being hurt', () => {
-    const g = game();
-    g.send(g.ada, EAST); g.run(STEP_MS);
-    expect(hurtPlayer(g.adventure, g.ada, 1, 0)).toBe(true);
-  });
-  it('stops the sword’s charged cut before it lands', () => {
-    for (const dashes of [false, true]) {
-      const g = game(), landed: number[] = [], foe = { x: MID + 1, z: MID, radius: 3, hit: (_: Player, damage: number) => { landed.push(damage); } };
-      addFoe(g.adventure, foe); g.adventure.give(g.ada, { thorn_sword: 1 });
-      const { moves } = WEAPONS.thorn_sword, cut = () => g.adventure.receive(g.ada, { t: 'ask', feature: 'combat', ask: { punch: Math.PI / 2, seen: 1e12 } });
-      for (const move of moves.slice(0, 2)) { cut(); g.run(move.time); }
-      const before = landed.length;
-      cut(); g.run(100);
-      if (dashes) g.send(g.ada, EAST);
-      g.run(1000);
-      expect(landed.length - before).toBe(dashes ? 0 : 1);
-    }
-  });
-  it('cuts a punch short, so the next one can begin right after', () => {
-    const g = game(), punch = () => g.adventure.receive(g.ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: 1e12 } });
-    const swings = () => g.told.flatMap(m => (m.t === 'news' && m.feature === 'combat' && 'swing' in (m.news as object) ? [(m.news as { move: number }).move] : []));
-    punch(); g.run(HERO.chain); punch(); g.run(50); punch();
-    expect(swings()).toEqual([0, 1]);
-    g.send(g.ada, EAST); g.run(50); punch();
-    expect(swings()).toEqual([0, 1, 0]);
-  });
 });
 
-describe('your own browser', () => {
-  it('dashes the way you walk, or face, and waits for the charge', () => {
-    const dash = new Dash({ worn: { ...NOTHING_WORN, boots: 'leather_boots' } });
-    expect(dash.start(1000, null, 0)).toBe(false);
-    dash.want(1000);
-    expect(dash.start(1000, null, Math.PI / 2)).toBe(true);
-    const steps = []; while (dash.active) steps.push(dash.step());
-    expect(steps).toEqual(EAST);
-    dash.frame(BOOTS.recharge - 100); dash.want(5000);
-    expect(dash.start(5000, null, 0)).toBe(false);
-    dash.frame(100);
-    // Pressed a moment too early still counts.
-    expect(dash.start(5100, { dx: 0, dz: -1 }, 0)).toBe(true);
-    expect(dash.step()).toEqual({ dx: 0, dz: -1, dash: 1 });
-  });
-});

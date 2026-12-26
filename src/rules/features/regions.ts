@@ -1,0 +1,88 @@
+// The areas of a wide land (REGIONS in rules/wide-map.ts), each with one kind of enemy: what stands in them, and the chests that the imps in the camps guard.
+// Who lives there is in dens.ts, and client/ui/features/regions.ts says an area's name as you walk in.
+import type { Adventure } from '../adventure';
+import type { ItemId } from '../items';
+import { far } from '../numbers';
+import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
+import type { Player } from '../world';
+import type { Region } from '../wide-map';
+import { impsIn } from './combat';
+import { luckyFind } from './drops';
+import type { Feature } from './feature';
+import { hides } from './gathering';
+
+/** One thing to stand in an area: its look, how far from the middle, which way in radians, and its quarter turns. */
+type Mark = readonly [look: LandmarkLook, out: number, way: number, turn?: number];
+const ring = (look: LandmarkLook, count: number, out: number, from = 0): Mark[] => Array.from({ length: count }, (_, i): Mark => [look, out + ((i * 7) % 3 - 1) * 0.7, from + (i / count) * Math.PI * 2, i % 4]);
+/** Short stretches of palisade around a camp, with wide gaps between them. */
+const palisade = (stretches: number, each: number, out: number, from: number): Mark[] => Array.from({ length: stretches * each }, (_, i): Mark => ['stakes', out, from + Math.floor(i / each) / stretches * Math.PI * 2 + (i % each) * 0.98 / out]);
+const camp = (out: number, tents: number, from: number): Mark[] => [['fire', 0, 0], ...ring('tent', tents, out * 0.52, from + 0.5).map(([look, far, way, turn = 0]): Mark => [look, far, way, turn % 2]), ...palisade(5, 5, out, from), ['banner', out, from - 0.32], ['banner', out, from + 5 * 0.98 / out + 0.32]];
+/** Spread over the whole area, as seeds sit in a sunflower. */
+const strewn = (looks: readonly LandmarkLook[], count: number, out: number): Mark[] => Array.from({ length: count }, (_, i): Mark => [looks[i % looks.length]!, Math.sqrt((i + 0.6) / count) * out, i * 2.4, i % 4]);
+const STANDS: { readonly [region: string]: readonly Mark[] } = {
+  camp: camp(10.4, 4, -1.2), camp2: camp(9.6, 5, 2.2),
+  down: strewn(['thistle', 'thistle', 'thistles'], 24, 14), down2: strewn(['thistle', 'thistles', 'thistle'], 22, 14),
+  honey: strewn(['honeypot', 'skep', 'honeypot'], 15, 12), caps: strewn(['caps', 'caps', 'smallcaps'], 17, 14),
+  spin: strewn(['whorl', 'whorl', 'pinwheel'], 18, 15), bells: strewn(['bellflower'], 18, 16),
+};
+/** What each camp's chest gives everyone near it, and where it stands, in tiles from the middle. */
+const CHESTS: { readonly [region: string]: { readonly x: number; readonly z: number; readonly gives: { readonly [I in ItemId]?: number } } } = {
+  camp: { x: 2.6, z: -3.2, gives: { golden_acorn: 1, gem_seed: 2, amber: 1, stone: 4, branch: 6 } },
+  camp2: { x: -2.4, z: -3, gives: { golden_acorn: 2, gem_seed: 3, amber: 3, moon_moss: 2, soft_fur: 2 } },
+};
+/** Nobody opens it while an imp is this close to it. `shares`: who stands this near gets as much as whoever opens it. */
+const CHEST = { guards: 11, shares: 14, back: 10 * 60_000 } as const;
+
+const areasOf = (adventure: Adventure): readonly Region[] => (adventure.gear ? adventure.land.map.places?.regions ?? [] : []);
+
+function furnish(adventure: Adventure, region: Region) {
+  const { land } = adventure, { scenery } = land.map, near = scenery.filter(s => far(s, region) < region.radius + 9), stood: { x: number; z: number; r: number }[] = [];
+  const fits = (x: number, z: number, r: number, gap: number) => land.isFree(x, z, r + 0.15) && !near.some(s => hides(s, x, z)) && stood.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + gap) && (land.map.wild?.path(x, z) ?? 9) > r + 0.6;
+  const chest = CHESTS[region.id];
+  if (chest) {
+    const { x, z } = land.nearestFree(region.x + chest.x, region.z + chest.z);
+    adventure.clearGround(x, z);
+    adventure.add('camp_chest', x, z, { region: region.id });
+    stood.push({ x, z, r: 0.5 });
+  }
+  for (const [look, out, way, turn = 0] of STANDS[region.id] ?? []) {
+    const x = Math.round((region.x + Math.sin(way) * out) * 100) / 100, z = Math.round((region.z + Math.cos(way) * out) * 100) / 100, r = LANDMARK_RADIUS[look];
+    // Stakes stand side by side. Between all others people can walk.
+    if (!fits(x, z, r, look === 'stakes' ? -0.1 : 0.9)) continue;
+    for (const [dx, dz] of r > 0.6 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const : [[0, 0]] as const) adventure.clearGround(x + dx, z + dz);
+    adventure.add('landmark', x, z, { look, turn });
+    stood.push({ x, z, r });
+  }
+}
+
+export const regions: Feature = {
+  gear: true,
+  open(adventure) {
+    for (const region of areasOf(adventure)) {
+      const note = `regions:${region.id}`;
+      if (adventure.recall(note)) continue;
+      furnish(adventure, region);
+      adventure.remember(note, true);
+    }
+  },
+  step(adventure) {
+    for (const thing of adventure.things.values()) if (thing.kind === 'camp_chest' && thing.state.open && adventure.now >= Number(thing.state.until)) adventure.change(thing, { open: false, until: 0 });
+  },
+  use: {
+    camp_chest(adventure, player, chest) {
+      const what = CHESTS[String(chest.state.region)];
+      if (!what || chest.state.open) return;
+      const guards = [...impsIn(adventure).values()].filter(imp => imp.kind === 'imp' && imp.state !== 'dead' && far(imp, chest) < CHEST.guards).length;
+      if (guards) { adventure.say(player, guards === 1 ? 'An imp still guards this chest.' : `${guards} imps still guard this chest.`); return; }
+      adventure.change(chest, { open: true, until: adventure.now + CHEST.back });
+      for (const one of adventure.players.values()) if (far(one, chest) < CHEST.shares) share(adventure, one, String(chest.state.region), what.gives);
+    },
+  },
+};
+/** The first time there is something rare in it for each person, if there is any that they don't have. */
+function share(adventure: Adventure, player: Player, region: string, gives: { readonly [I in ItemId]?: number }) {
+  const note = `regions:opened:${region}:${adventure.key(player)}`, rare = adventure.recall(note) ? null : luckyFind(adventure, player);
+  adventure.remember(note, true);
+  adventure.give(player, { ...gives, ...(rare && { [rare]: 1 }) });
+  adventure.news('bag', { got: rare ?? 'golden_acorn' }, player);
+}

@@ -4,12 +4,12 @@ import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
-import { arrivalOn } from '../../rules/waterfall';
+import { isPerched, landingOn, perchHigh } from '../../rules/waterfall';
 import type { Game } from '../game';
 import { footingAt } from './forest/soil';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { ForestView } from './forest/forest';
-import { cullBatches, lightFrom, setLine, showLines } from './ink';
+import { type Batch, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
 import { ObjectsView } from './objects';
 import { Outline } from './outline';
@@ -51,6 +51,10 @@ export class View {
   readonly leafy: THREE.Mesh[] = [];
   /** Elements that stay over a point of the world, see `App.pin`. */
   readonly pins = new Map<HTMLElement, { x: number; y: number; z: number }>();
+  /** The line around what the mouse points at (client/hover/): hears of every batch, and draws over the finished picture before its edges are smoothed. */
+  over: { see(batch: Batch): void; draw(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, width: number, height: number): void } | null = null;
+  /** How someone is drawn right now. */
+  figureOf(who: number): THREE.Object3D | null { return this.people.figureOf(who); }
   private readonly people: PeopleView;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
@@ -81,10 +85,11 @@ export class View {
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
     this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group, this.outline.group);
     this.showLand(land);
-    const start = arrivalOn(land.map);
+    const start = landingOn(land.map);
     this.focus.set(start.x, 0, start.z);
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
+    canvas.addEventListener('webglcontextlost', () => this.forest?.renew());
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }
@@ -95,6 +100,9 @@ export class View {
   showLand(land: Land) {
     this.people.wading = (x, z) => land.wading(x, z);
     this.people.footing = (x, z) => footingAt(land.map, x, z);
+    const top = landingOn(land.map), high = perchHigh(land.map, top.x, top.z);
+    INK_VALUES.uPerch.value.set(top.x, top.z, high > 0 ? 1 : 0);
+    this.people.perch = (x, z) => (isPerched(land.map, x, z) ? high : null);
     if (this.map === land.map) { this.land.reset(land); return; }
     if (this.map) { this.scene.remove(this.land.group); this.land.dispose(); }
     this.map = land.map;
@@ -139,6 +147,8 @@ export class View {
     await Promise.race([Promise.allSettled(this.preparing), new Promise(done => setTimeout(done, most))]);
     this.preparing = [];
   }
+  /** Samples of what people get only later, see `Scene.first`. */
+  first() { return this.people.first(); }
   /** Draws these once, tiny, while something covers the picture, so that their shapes are on the graphics chip before they are first seen. */
   glimpse(groups: readonly THREE.Object3D[]) {
     const all = new THREE.Group(), size = this.renderer.getSize(new THREE.Vector2());
@@ -266,8 +276,9 @@ export class View {
     if (this.portrait && me) {
       const { x, y, tile, share } = this.portrait, { right, down } = this.axes;
       this.tall = tall * (this.height / tile / tall) ** share;
+      const perchOf = this.map ? perchHigh(this.map, me.shown.x, me.shown.z) : 0;
       const across = (x - this.width / 2) / this.height * this.tall * share, along = (y - this.height / 2) / this.height * this.tall * share / this.land.lookFrom.y;
-      this.focus.set(me.shown.x - right.x * across - down.x * along, this.lift, me.shown.z - right.z * across - down.z * along);
+      this.focus.set(me.shown.x - right.x * across - down.x * along, this.lift + perchOf * share, me.shown.z - right.z * across - down.z * along);
       // Treetops and anything else in front of you are cut away: the picture begins where the ground does at its lower edge. Nobody else is in it.
       const { lookFrom } = this.land;
       near = 1 + share * (DISTANCE - 1 - (this.tall / 2 / lookFrom.y) * Math.hypot(lookFrom.x, lookFrom.z) - 0.5);
@@ -297,8 +308,8 @@ export class View {
     this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
-    cullBatches(this.scene, this.camera, batch => this.outline.see(batch));
-    if (!this.blind) { this.renderer.render(this.scene, this.camera); this.edges.smooth(this.renderer); }
+    cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
+    if (!this.blind) { this.renderer.render(this.scene, this.camera); this.over?.draw(this.renderer, this.camera, this.width, this.height); this.edges.smooth(this.renderer); }
     this.tall = tall;
     this.focus.copy(usual);
   }

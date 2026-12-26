@@ -4,7 +4,7 @@ import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
 import { fromMountain } from '../mountain';
 import { hides, keepOut } from './gathering';
-import { toGrove } from './grove';
+import { hedgeOf, toGrove } from './grove';
 import { mistAt } from './mist';
 import { GARDENS } from './puzzle-board';
 import { far } from '../numbers';
@@ -39,9 +39,9 @@ const ENDS = [0, -0.95, 0.95].map(side => ({ x: side * 0.743, z: side * -0.669 }
 const TRIES = 4000;
 const tidy = ({ x, z }: Spot): Spot => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
 
-/** Every tile that people can walk to from the start. */
-function walkable(land: Land): (at: Spot) => boolean {
-  const { size, spawn } = land.map, been = new Uint8Array(size * size), next = [Math.floor(spawn.z) * size + Math.floor(spawn.x)];
+/** Every tile that people can walk to from the start, or from another spot. */
+function walkable(land: Land, from: Spot = land.map.spawn): (at: Spot) => boolean {
+  const { size } = land.map, spawn = land.nearestFree(from.x, from.z), been = new Uint8Array(size * size), next = [Math.floor(spawn.z) * size + Math.floor(spawn.x)];
   been[next[0]!] = 1;
   for (let at = next.pop(); at !== undefined; at = next.pop()) for (const step of [1, -1, size, -size]) {
     const to = at + step, x = to % size, z = Math.floor(to / size);
@@ -51,23 +51,30 @@ function walkable(land: Land): (at: Spot) => boolean {
   return ({ x, z }) => been[Math.floor(z) * size + Math.floor(x)] === 1;
 }
 
+/** Just past the last gate of the first trail, which is still shut when a world begins. */
+function beyondHedge(map: Land['map']): Spot | undefined {
+  const door = map.places && hedgeOf(map).doors.find(d => d.gate === 'briar');
+  return door && { x: door.at[0] + (door.to[0] - door.at[0]) * 3, z: door.at[1] + (door.to[1] - door.at[1]) * 3 };
+}
+
 /** New spots for a biome's shrines. `others` are the shrines that stand already. */
 export function shrineSpots(adventure: Adventure, biome: Biome, others: readonly Spot[]): Spot[] {
   if (biome.at) return biome.at.map(tidy);
-  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, reachable = walkable(land), shut = keepOut(adventure);
+  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = walkable(land, beyondHedge(map)), shut = keepOut(adventure);
   const things = [...adventure.things.values()], brambles = things.some(t => t.kind === 'bramble'), lying = things.filter(t => t.kind === 'pickup'), big = things.filter(t => t.kind !== 'pickup' && t.kind !== 'bramble');
   const trees = new Map<string, Scenery[]>(), cell = (n: number) => n >> 3;
   for (const s of map.scenery) { const key = `${cell(s.x)},${cell(s.z)}`, list = trees.get(key); if (list) list.push(s); else trees.set(key, [s]); }
   const covered = (at: Spot) => { for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const s of trees.get(`${cell(at.x) + a},${cell(at.z) + b}`) ?? []) if (!land.felled.has(s.id) && (hides(s, at.x, at.z) || hides(s, at.x + TALL * 0.669, at.z + TALL * 0.743))) return true; return false; };
   const fits = (at: Spot) => land.isFree(at.x, at.z, OPEN) && biome.holds(land, at) && mistAt(map, at.x, at.z) < MOST_MIST && tileAt(map, at.x, at.z) === 'grass'
     && (!wild || (wild.path(at.x, at.z) > FROM_PATH && wild.shore(at.x, at.z) > FROM_WATER)) && (!boss || far(at, boss) > FROM_BOSS) && (!arena || far(at, arena) > arena.radius + FROM_ARENA) && (!mantis || far(at, mantis) > mantis.radius + FROM_ARENA) && (!keyChest || far(at, keyChest) > FROM_THINGS)
-    && (!brambles || toGrove(at) > 2) && !shut.some(k => far(k, at) < k.radius + 1.5) && !lying.some(t => far(t, at) < 1.5) && !big.some(t => far(t, at) < (t.kind === 'cairn_slab' || t.kind === 'cairns' || t.kind === 'ruin' ? FROM_THINGS : 5)) && reachable(at) && ENDS.every(end => { const there = { x: at.x + end.x, z: at.z + end.z }; return land.isFree(there.x, there.z, 0.4) && !covered(there); });
+    && (!brambles || toGrove(map, at) > 2) && !shut.some(k => far(k, at) < k.radius + 1.5) && !lying.some(t => far(t, at) < 1.5) && !big.some(t => far(t, at) < (t.kind === 'cairn_slab' || t.kind === 'cairns' || t.kind === 'ruin' ? FROM_THINGS : 5)) && reachable(at) && ENDS.every(end => { const there = { x: at.x + end.x, z: at.z + end.z }; return land.isFree(there.x, there.z, 0.4) && !covered(there); });
   const found: Spot[] = [];
   const throwDarts = (dart: () => Spot, apart: number, most: number) => {
     for (let i = 0; i < TRIES && found.length < most; i++) { const at = dart(); if (at.x > 1 && at.z > 1 && at.x < size - 1 && at.z < size - 1 && ![...others, ...found].some(o => far(o, at) < apart) && fits(at)) found.push(at); }
   };
-  const { near } = biome;
+  // On the wide land the first one waits outside the first trail, and they stand twice as far apart.
+  const near = out ? { x: out.at[0], z: out.at[1], from: 6, to: 22 } : biome.near;
   if (near) throwDarts(() => { const way = adventure.random() * Math.PI * 2, r = near.from + adventure.random() * (near.to - near.from); return { x: near.x + Math.sin(way) * r, z: near.z + Math.cos(way) * r }; }, 0, 1);
-  for (let apart = APART; apart > 8 && found.length < SHRINES_EACH; apart *= 0.8) throwDarts(() => ({ x: adventure.random() * size, z: adventure.random() * size }), apart, SHRINES_EACH);
+  for (let apart = map.places ? APART * 2.6 : APART; apart > 8 && found.length < SHRINES_EACH; apart *= 0.8) throwDarts(() => ({ x: adventure.random() * size, z: adventure.random() * size }), apart, SHRINES_EACH);
   return found.map(tidy);
 }

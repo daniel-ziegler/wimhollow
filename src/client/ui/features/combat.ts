@@ -1,6 +1,7 @@
 // Hearts, the Punch button and the sounds of a fight.
 import { fightOf } from '../../fight';
 import './combat.css';
+import { ahead } from '../../view/ahead';
 import { FightSounds } from './combat-sounds';
 import { Hearts } from './hearts';
 import { LowHealth } from './low-health';
@@ -9,6 +10,8 @@ import { clickless, DEV, keyAim, side, type StartScreen } from './screen';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
+/** Whoever still presses after so many milliseconds is holding, and not just clicking. */
+const HOLD = 250;
 
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
@@ -26,9 +29,11 @@ export const combat: StartScreen = app => {
   window.addEventListener('blur', () => held.clear());
   /** What is held down to punch: keys by their code, the button or the mouse. Holding goes on punching. */
   const held = new Set<string>();
+  /** When the last of them went down. */
+  let since = 0;
   /** Punches at once if you are free to, and otherwise as soon as you are. */
   const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at); if (ask) app.ask('combat', ask); };
-  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); using = by; fight.want(now); go(now, at); };
+  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); since = now; using = by; fight.want(now); go(now, at); };
   /** What you punched with last, which says where the next punch aims. */
   let using = '';
   const aim = () => (using === 'mouse' ? app.pointer : using === 'Period' ? keyAim(app) : null);
@@ -37,6 +42,15 @@ export const combat: StartScreen = app => {
   label();
   hud.prepend(low.element, hurt, knocked); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
 
+  ahead(() => sounds.prepare());
+  // The browser prepares the round shade over a slot that waits, and a wide soft glow, only when it first paints one, which can stop the picture for up to 0.3 seconds.
+  // So it paints them now, in colors far too faint to see. A faint `opacity` would not do, because then it paints nothing.
+  ahead(() => {
+    for (const look of ['width: 60px; height: 60px; border-radius: 12px; background: conic-gradient(transparent .3turn, rgb(29 24 48 / .004) 0)', 'inset: 0; box-shadow: inset 0 0 6rem 1rem rgb(196 82 74 / .004)']) {
+      const e = make('', 'i'); e.style.cssText = `position: absolute; z-index: 99; pointer-events: none; ${look}`;
+      document.body.append(e); setTimeout(() => e.remove(), 2000);
+    }
+  });
   // Someone who is hurt before their first punch hears it too.
   for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => sounds.wake(), { once: true });
 
@@ -61,7 +75,7 @@ export const combat: StartScreen = app => {
     },
     frame(now) {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
-      if (held.size && !fight.busy(app.game.you, now)) fight.want(now);
+      if (held.size && now - since > HOLD && !fight.busy(app.game.you, now)) fight.want(now, true);
       go(now, aim());
       const word = fight.weapon === 'fists' ? 'Punch' : fight.weapon === 'bloom_staff' ? 'Heal' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
