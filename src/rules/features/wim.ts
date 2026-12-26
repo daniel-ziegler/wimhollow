@@ -76,7 +76,7 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
     case 'bench': return bag.workbench ? says('Put your workbench down somewhere nice. That opens the roses beside the dirt path.') : make(adventure, player, 'workbench');
     case 'puzzle': return says('The roses beside the dirt path have opened! Follow the path and solve the fence puzzle there. Every puzzle here teaches a recipe.');
     case 'seed': return says(bag.gem_seed ? 'Plant your gem seed in the grass. In two minutes it grows gem fruit.' : 'Go on past the fence puzzle to the little glade. Pick the ripe gem fruit, take a gem seed and plant it.');
-    case 'tuft': return says('Two imps live in the clearing past the glade. Beat one for its thistle tuft. You can dash out of the way when it jumps!');
+    case 'tuft': return says('Two imps live in the clearing past the glade. Beat one for its thistle tuft. Step out of the way when it jumps!');
     case 'sword': return make(adventure, player, 'thorn_sword');
     case 'briar': return says('You have a sword! Go to the end of the clearing where the imps live, and cut your way through the roses.');
     default: return null;

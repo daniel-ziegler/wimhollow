@@ -23,7 +23,7 @@ const IDS = [...new Set([...Object.keys(ITEMS), ...Object.keys(RECIPES), ...Obje
 const ODD = [null, true, false, 0, 1, -1, 2, 0.5, 7, 1e9, -1e9, 1e300, 2 ** 53, '', 'x', '__proto__', 'constructor', [], {}, [[]], [null], [0, 0], [1, 2, 3], ['a'], { x: 1 }, 'a'.repeat(300)];
 const MESSAGES = 4000;
 
-it.each([[WORLDS.prototype, 'prototype', 1], [WORLDS.prototype, 'prototype', 2], [WORLDS.gear, 'gear', 3], [WORLDS.gear, 'gear', 4]] as const)('on %s nothing that is sent breaks the world (%s, chance %i)', (land, name, seed) => {
+it.each([[WORLDS.prototype, 'prototype', 1], [WORLDS.prototype, 'prototype', 2], [WORLDS.gear, 'gear', 3], [WORLDS.gear, 'gear', 4], [WORLDS.wide, 'wide', 5]] as const)('on %s nothing that is sent breaks the world (%s, chance %i)', (land, name, seed) => {
   let roll = seed * 7919, now = 1e12;
   const random = () => (roll = (roll * 16807) % 2147483647) / 2147483647, pick = <T>(all: readonly T[]): T => all[Math.floor(random() * all.length)]!, map = LANDS[land]();
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };

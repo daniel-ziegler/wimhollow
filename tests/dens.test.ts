@@ -30,7 +30,7 @@ it('homes keep away from the start, the puzzles, the ruin, the boss and the ches
     const { map, adventure } = world(seed), homes = densOf(adventure).all, things = [...adventure.things.values()], gardens = gardensIn(things);
     for (const h of homes) {
       expect(far(h, map.spawn)).toBeGreaterThanOrEqual(DENS.start);
-      expect(gardenAt(gardens, h)).toBe(null); expect(toGrove(h)).toBeGreaterThan(0);
+      expect(gardenAt(gardens, h)).toBe(null); expect(toGrove(map, h)).toBeGreaterThan(0);
       expect(far(h, map.boss!)).toBeGreaterThanOrEqual(DENS.boss); expect(far(h, map.keyChest!)).toBeGreaterThanOrEqual(DENS.chest);
       for (const t of things) if (t.kind === 'ruin') expect(far(h, t)).toBeGreaterThanOrEqual(DENS.ruin);
     }
