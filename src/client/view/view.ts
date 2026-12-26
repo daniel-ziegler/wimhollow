@@ -139,6 +139,8 @@ export class View {
     await Promise.race([Promise.allSettled(this.preparing), new Promise(done => setTimeout(done, most))]);
     this.preparing = [];
   }
+  /** Samples of what people get only later, see `Scene.first`. */
+  first() { return this.people.first(); }
   /** Draws these once, tiny, while something covers the picture, so that their shapes are on the graphics chip before they are first seen. */
   glimpse(groups: readonly THREE.Object3D[]) {
     const all = new THREE.Group(), size = this.renderer.getSize(new THREE.Vector2());

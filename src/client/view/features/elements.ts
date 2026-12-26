@@ -8,6 +8,7 @@ import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game, Person } from '../../game';
 import { Coat, Trails } from '../../pack/edge';
+import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
 import { sample } from '../../pack/sting';
 import { tileAt } from '../../../rules/map';
@@ -56,6 +57,8 @@ class ElementScene implements Scene {
     spare.visible = false; spare.add(coat); this.group.add(spare);
     bolts.arcTo('lightning', under, under, 1e6); life.strand('life', under, under, { stay: 1e6 }); life.coil('life', under, 1e6); life.bloom('life', under, 0.1, 1e6, true);
   }
+  /** The picture of heat that every flame starts as. */
+  first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh]; }
   welcome() {
     this.elements.clear(); this.growing.clear(); this.held.clear(); this.later.length = 0;
     for (const id of [...this.blades.keys()]) this.drop(id);

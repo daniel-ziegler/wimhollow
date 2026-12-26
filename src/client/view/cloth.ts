@@ -18,6 +18,10 @@ const BACK = [[9.9, 5], [9.4, 7.3], [7.6, 13], [6.5, 18], [5.7, 22], [5.2, 25], 
 const LONGEST = 0.1;
 
 interface Loose { rest: Float32Array; which: number[]; much: number[] }
+/** For each corner of the scarf's flat ends, which place along them it hangs on. Many share one. */
+interface Hung { which: Uint16Array; places: { end: number; t: number; at: THREE.Vector3; along: THREE.Vector3; across: THREE.Vector3; out: THREE.Vector3 }[] }
+/** Both are the same for everyone in the same clothes, so they are worked out once for each shape. */
+const looseIn = new WeakMap<object, Loose>(), hungIn = new WeakMap<object, Hung>();
 interface Link { p: THREE.Vector3; v: THREE.Vector3 }
 interface Spring { at: number; v: number }
 /** How someone moves right now. ahead and side: which way they go, seen from the way they look. */
@@ -46,7 +50,7 @@ export class Cloth {
   readonly shapes: Record<'head' | 'body' | 'tail', THREE.BufferGeometry>;
   private readonly hood: Loose;
   private readonly skirt: Loose;
-  private readonly scarf: Record<'position' | 'normal' | 'aOut', ArrayLike<number>>;
+  private readonly scarf: Record<'position' | 'normal' | 'aOut', ArrayLike<number>> & { hung: Hung };
   private readonly springs = { x: { at: 0, v: 0 }, z: { at: 0, v: 0 }, hemX: { at: 0, v: 0 }, hemZ: { at: 0, v: 0 }, swing: { at: 0, v: 0 } };
   private chains: Link[][] | null = null;
   private readonly was = { x: 0, z: 0, turn: 0 };
@@ -56,7 +60,7 @@ export class Cloth {
     const head = this.copy(shapes.head, ['position']), body = this.copy(shapes.body, ['position']), tail = this.copy(shapes.tail, ['position', 'normal', 'aOut']);
     this.shapes = { head, body, tail };
     this.hood = this.loosen(shapes.head, looseOf(hood)); this.skirt = this.loosen(shapes.body, SKIRT);
-    this.scarf = { position: shapes.tail.getAttribute('position').array, normal: shapes.tail.getAttribute('normal').array, aOut: shapes.tail.getAttribute('aOut').array };
+    this.scarf = { position: shapes.tail.getAttribute('position').array, normal: shapes.tail.getAttribute('normal').array, aOut: shapes.tail.getAttribute('aOut').array, hung: hang(shapes.tail) };
     tail.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 40);
   }
   dispose() { for (const shape of Object.values(this.shapes)) shape.dispose(); }
@@ -68,10 +72,15 @@ export class Cloth {
     return out.setIndex(shape.index);
   }
   private loosen(shape: THREE.BufferGeometry, loose: (x: number, y: number, z: number) => number): Loose {
-    const at = shape.getAttribute('position'), which: number[] = [], much: number[] = [];
+    const at = shape.getAttribute('position'), which: number[] = [], much: number[] = [], known = looseIn.get(at);
+    if (known) return known;
     for (let i = 0; i < at.count; i++) { const k = loose(at.getX(i), at.getY(i), at.getZ(i)); if (k > 0.005) { which.push(i); much.push(k); } }
-    return { rest: at.array as Float32Array, which, much };
+    const found = { rest: at.array as Float32Array, which, much };
+    looseIn.set(at, found);
+    return found;
   }
+  /** For someone nobody sees right now. Their scarf hangs down afresh when they come back. */
+  rest() { this.chains = null; }
 
   /** Call after the pose is set. */
   move(group: THREE.Object3D, motion: Motion) {
@@ -83,17 +92,21 @@ export class Cloth {
     const step = Math.sin(stride) * sway, bob = Math.cos(stride * 2) * sway;
     const x = follow(c.x, step * SWAY.hood - side * sway * SWAY.hoodTrail + spun * SWAY.turn, seconds, 15, 0.35), z = follow(c.z, -ahead * sway * SWAY.hoodTrail, seconds, 12, 0.35);
     const hemX = follow(c.hemX, step * SWAY.hem - side * sway * SWAY.hemTrail - spun * SWAY.turn * 0.4, seconds, 18, 0.4), hemZ = follow(c.hemZ, -ahead * sway * SWAY.hemTrail, seconds, 14, 0.4);
-    this.bend(this.shapes.head, this.hood, (at, k) => { at.x += x * k; at.y += (bob * SWAY.hoodBob + z * 0.25) * k; at.z += z * k; });
-    // Each side of the skirt goes along with the leg behind it.
-    this.bend(this.shapes.body, this.skirt, (at, k) => {
-      const legs = -limit(at.x / 4, 1) * step * ahead * SWAY.hemLegs, front = smooth(-4, 4, at.z);
-      at.x += hemX * k; at.y += bob * SWAY.hemBob * k; at.z += (hemZ * (1 - front * 0.7) + legs * (0.8 + front * 0.8)) * k;
-    });
-  }
-  private bend(shape: THREE.BufferGeometry, { rest, which, much }: Loose, by: (at: THREE.Vector3, loose: number) => void) {
-    const p = shape.getAttribute('position');
-    which.forEach((i, k) => { v.fromArray(rest, i * 3); by(v, much[k]!); p.setXYZ(i, v.x, v.y, v.z); });
-    p.needsUpdate = true;
+    // These write straight into the lists for the graphics chip, because a group has tens of thousands of corners in every picture.
+    const { head, body } = this.shapes, headAt = head.getAttribute('position'), bodyAt = body.getAttribute('position');
+    {
+      const { rest, which, much } = this.hood, to = headAt.array as Float32Array, y = bob * SWAY.hoodBob + z * 0.25;
+      for (let n = 0; n < which.length; n++) { const i = which[n]! * 3, k = much[n]!; to[i] = rest[i]! + x * k; to[i + 1] = rest[i + 1]! + y * k; to[i + 2] = rest[i + 2]! + z * k; }
+    }
+    {
+      // Each side of the skirt goes along with the leg behind it.
+      const { rest, which, much } = this.skirt, to = bodyAt.array as Float32Array;
+      for (let n = 0; n < which.length; n++) {
+        const i = which[n]! * 3, k = much[n]!, legs = -limit(rest[i]! / 4, 1) * step * ahead * SWAY.hemLegs, front = smooth(-4, 4, rest[i + 2]!);
+        to[i] = rest[i]! + hemX * k; to[i + 1] = rest[i + 1]! + bob * SWAY.hemBob * k; to[i + 2] = rest[i + 2]! + (hemZ * (1 - front * 0.7) + legs * (0.8 + front * 0.8)) * k;
+      }
+    }
+    headAt.needsUpdate = bodyAt.needsUpdate = true;
   }
 
   private hang(group: THREE.Object3D, { seconds, stride, sway, turn }: Motion, whole: number, swing: number) {
@@ -138,20 +151,39 @@ export class Cloth {
   }
   /** Bends the two flat shapes along their chains. */
   private drape(chains: Link[][]) {
-    const curves = chains.map(chain => new THREE.CatmullRomCurve3(chain.map(q => q.p.clone().applyMatrix4(back)))), { tail } = this.shapes, { position, normal, aOut } = this.scarf;
-    const p = tail.getAttribute('position'), n = tail.getAttribute('normal'), o = tail.getAttribute('aOut'), known = new Map<number, { at: THREE.Vector3; along: THREE.Vector3; across: THREE.Vector3; out: THREE.Vector3 }>();
-    for (let i = 0; i < p.count; i++) {
-      const c = position[i * 3]! > 0 ? 1 : 0, { long } = ENDS[c]!, y = -position[i * 3 + 1]!, t = Math.min(1, Math.max(0, y / long)), key = c * 1000 + Math.round(t * 500);
-      let f = known.get(key);
-      if (!f) {
-        const at = curves[c]!.getPoint(t), way = curves[c]!.getTangent(t), out = new THREE.Vector3(at.x, 0, (at.z + 0.5) / 0.88).normalize(), across = new THREE.Vector3().crossVectors(way, out).normalize();
-        out.crossVectors(across, way).normalize(); known.set(key, f = { at, along: way, across: across.negate(), out });
-      }
-      const turned = (x: number, down: number, z: number) => v.set(0, 0, 0).addScaledVector(f.across, x).addScaledVector(f.along, down).addScaledVector(f.out, z);
-      turned(position[i * 3]! - (c ? APART : -APART), Math.max(0, y - long), position[i * 3 + 2]!).add(f.at).sub(joint); p.setXYZ(i, v.x, v.y, v.z);
-      turned(normal[i * 3]!, -normal[i * 3 + 1]!, normal[i * 3 + 2]!); n.setXYZ(i, v.x, v.y, v.z);
-      turned(aOut[i * 3]!, -aOut[i * 3 + 1]!, aOut[i * 3 + 2]!); o.setXYZ(i, v.x, v.y, v.z);
+    chains.forEach((chain, c) => chain.forEach((q, i) => CURVES[c]!.points[i]!.copy(q.p).applyMatrix4(back)));
+    const { tail } = this.shapes, { position, normal, aOut, hung: { which, places } } = this.scarf, p = tail.getAttribute('position'), n = tail.getAttribute('normal'), o = tail.getAttribute('aOut');
+    for (const { end, t, at, along: way, across, out } of places) {
+      CURVES[end]!.getPoint(t, at); CURVES[end]!.getTangent(t, way);
+      out.set(at.x, 0, (at.z + 0.5) / 0.88).normalize(); across.crossVectors(way, out).normalize();
+      out.crossVectors(across, way).normalize(); across.negate();
+    }
+    const toP = p.array as Float32Array, toN = n.array as Float32Array, toO = o.array as Float32Array;
+    for (let i = 0, k = 0; i < which.length; i++, k += 3) {
+      const { end, at, along: d, across: a, out: u } = places[which[i]!]!;
+      let x = position[k]! - (end ? APART : -APART), y = Math.max(0, -position[k + 1]! - ENDS[end]!.long), z = position[k + 2]!;
+      toP[k] = a.x * x + d.x * y + u.x * z + at.x - joint.x; toP[k + 1] = a.y * x + d.y * y + u.y * z + at.y - joint.y; toP[k + 2] = a.z * x + d.z * y + u.z * z + at.z - joint.z;
+      x = normal[k]!; y = -normal[k + 1]!; z = normal[k + 2]!;
+      toN[k] = a.x * x + d.x * y + u.x * z; toN[k + 1] = a.y * x + d.y * y + u.y * z; toN[k + 2] = a.z * x + d.z * y + u.z * z;
+      x = aOut[k]!; y = -aOut[k + 1]!; z = aOut[k + 2]!;
+      toO[k] = a.x * x + d.x * y + u.x * z; toO[k + 1] = a.y * x + d.y * y + u.y * z; toO[k + 2] = a.z * x + d.z * y + u.z * z;
     }
     p.needsUpdate = n.needsUpdate = o.needsUpdate = true;
   }
+}
+/** The way each end hangs right now, seen from the figure. */
+const CURVES = ENDS.map(() => new THREE.CatmullRomCurve3(Array.from({ length: SCARF.links + 1 }, () => new THREE.Vector3())));
+function hang(tail: THREE.BufferGeometry): Hung {
+  const position = tail.getAttribute('position'), known = hungIn.get(position);
+  if (known) return known;
+  const places: Hung['places'] = [], numbers = new Map<number, number>();
+  const which = Uint16Array.from({ length: position.count }, (_, i) => {
+    const end = position.getX(i) > 0 ? 1 : 0, t = Math.min(1, Math.max(0, -position.getY(i) / ENDS[end]!.long)), key = end * 1000 + Math.round(t * 500);
+    let number = numbers.get(key);
+    if (number === undefined) { numbers.set(key, number = places.length); places.push({ end, t, at: new THREE.Vector3(), along: new THREE.Vector3(), across: new THREE.Vector3(), out: new THREE.Vector3() }); }
+    return number;
+  });
+  const found = { which, places };
+  hungIn.set(position, found);
+  return found;
 }
