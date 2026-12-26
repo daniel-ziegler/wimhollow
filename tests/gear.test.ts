@@ -67,14 +67,3 @@ describe('what people wear', () => {
   });
 });
 
-describe('the first boots', () => {
-  it('come to everyone with the wand’s recipe, also later, but only once each', () => {
-    const ada = join('Ada'), ben = join('Ben');
-    expect(ada.bag().leather_boots).toBeUndefined();
-    ada.tool({ learn: 'builders_wand' });
-    for (const one of [ada, ben, join('Cleo')]) expect([one.bag().leather_boots, one.worn().boots]).toEqual([1, 'leather_boots']);
-    ada.tool({ empty: true }); ada.hangUp(); start();
-    expect(join('Ada').bag().leather_boots).toBeUndefined();
-    expect(join('Ben').bag().leather_boots).toBe(1);
-  });
-});

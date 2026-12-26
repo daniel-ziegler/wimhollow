@@ -1,6 +1,6 @@
 // The Bellstilt: a bellflower that hangs under three long stilts. The bell turns, and the stilts don't: each foot stays where
 // it was put until it takes its next step. Every part keeps to its own ring around the middle, so that none can touch another:
-// the bell stays inside BELL, and shins and feet outside it. tests/bellstilt-figure.test.ts measures that in every pose.
+// the bell stays inside BELL, and shins and feet outside it.
 import * as THREE from 'three';
 import { BELLSTILT } from '../../../rules/features/bellstilt-cloud';
 import { wrap } from '../../../rules/features/imps';

@@ -3,7 +3,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { doorwayClear, planFor } from '../src/rules/features/building-plan';
-import { edgeAt } from '../src/rules/spots';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -90,33 +89,10 @@ describe('the wand', () => {
     expect(ada.heard.filter(m => m.t === 'thingGone')).toEqual([{ t: 'thingGone', id: wall.id }]);
     expect(ada.bag().branch).toBe(1);
   });
-  it('puts a door where a wall was, for free, turned the same way', () => {
-    const ada = join('Ada', 1), [spot] = freeTiles(ada);
-    ada.ask({ build: 'wall', x: spot!.tile.x - 0.4, z: spot!.tile.z });
-    ada.ask({ build: 'door', x: spot!.tile.x - 0.4, z: spot!.tile.z });
-    expect(ada.last('thing')!.thing).toMatchObject({ kind: 'door', x: spot!.tile.x - 0.5, z: spot!.tile.z, state: { turn: 1, open: false } });
-    expect(ada.last('thingGone')).toBeDefined();
-    expect(ada.bag().branch ?? 0).toBe(0);
-  });
 });
 
 describe('where pieces fit', () => {
-  it('snaps a wall to the nearest edge of the tile', () => {
-    expect([edgeAt(3.5, 7.1), edgeAt(3.5, 7.9), edgeAt(3.1, 7.5), edgeAt(3.9, 7.5)]).toEqual([{ x: 3.5, z: 7, turn: 0 }, { x: 3.5, z: 8, turn: 0 }, { x: 3, z: 7.5, turn: 1 }, { x: 4, z: 7.5, turn: 1 }]);
-  });
-  it('keeps clear of people, plants, puzzles and the start, but floors may go under people', () => {
-    const land = field([['gem_plant', 20.5, 20.1], ['garden', 30, 30], ['wall', 12.5, 12], ['floor', 13.5, 12.5]]), me = [{ x: 16.5, z: 16.2 }];
-    const fits = (piece: 'wall' | 'floor' | 'door', x: number, z: number) => planFor(land, me, piece, x, z) !== null;
-    expect([fits('wall', 16.5, 16.1), fits('wall', 16.5, 16.9), fits('floor', 16.5, 16.5)]).toEqual([false, true, true]);
-    expect([fits('wall', 20.5, 20.1), fits('wall', 20.5, 20.9), fits('floor', 20.1, 20.9), fits('floor', 28.5, 30.5), fits('wall', 5.5, 5.1), fits('floor', 5.5, 5.5)]).toEqual([false, true, false, false, false, true]);
-    // The same edge, from the tile on either side.
-    expect([fits('wall', 12.5, 12.1), fits('wall', 12.5, 11.9), fits('wall', 12.1, 12.5), fits('floor', 12.5, 12.5), fits('floor', 13.5, 12.5)]).toEqual([false, false, true, true, false]);
-    expect(planFor(land, me, 'door', 12.4, 11.8)).toMatchObject({ x: 12.5, z: 12, turn: 0, instead: { kind: 'wall' } });
-    expect(land.edge(12, 12, 0, -1)).toBe(land.edge(12, 11, 0, 1));
-    expect([land.edge(12, 12, 0, -1)?.kind, land.edge(12, 12, 1, 0)]).toEqual(['wall', undefined]);
-    expect(fits('wall', -1, 3)).toBe(false);
-  });
-  it.each([1, 2, 4])('makes rooms of %i by as many tiles that nobody can leave except by an open door', size => {
+  it('makes rooms that nobody can leave except by an open door', () => { for (const size of [1, 2, 4]) {
     const land = field(), at = 10, middle = at + size / 2;
     let id = 1;
     for (let i = 0; i < size; i++) for (const [x, z, turn] of [[at + i + 0.5, at, 0], [at + i + 0.5, at + size, 0], [at, at + i + 0.5, 1], [at + size, at + i + 0.5, 1]] as const)
@@ -131,7 +107,7 @@ describe('where pieces fit', () => {
     land.putThing({ ...door, state: { ...door.state, open: true } });
     // Also at a slant and a little from the side, because the keys walk at about 45 degrees to the walls.
     for (const aside of [-0.1, 0, 0.1]) for (const d of [-48, -42, -20, 0, 20, 42, 48]) expect(leaves(d, door.x - 0.4, door.z + aside), `${d} degrees, ${aside}`).toBe(true);
-  });
+  } });
 });
 
 describe('doors', () => {

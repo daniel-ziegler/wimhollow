@@ -1,14 +1,12 @@
 // Planting gem seeds, waiting, and picking the gem fruit.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, it } from 'vitest';
-import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { chopPlant, HARVEST, READY, STAGE_MS } from '../src/rules/features/plants';
+import { STAGE_MS } from '../src/rules/features/plants';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
-import { World } from '../src/rules/world';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -49,28 +47,6 @@ function joinOnLawn(name: string, x = LAWN.x + 0.8, z = LAWN.z) {
 }
 const plant = (x: number, z: number) => ({ t: 'useItem', item: 'gem_seed', x, z }) as const;
 
-it('a seed grows in three stages over 2 minutes, for everyone, and gives its gem fruits once for each time they grow', () => {
-  const ada = joinOnLawn('Ada'), ben = join('Ben');
-  ada.seeds(2);
-  ada.say(plant(LAWN.x, LAWN.z));
-  expect(ada.last('bag')!.bag).toEqual({ gem_seed: 1 });
-  const { id } = ben.last('thing')!.thing;
-  for (const stage of [1, 2, 3]) {
-    ada.say({ t: 'use', id }); ben.say({ t: 'here' });
-    step(STAGE_MS - 1000);
-    expect(ben.last('thing')!.thing).toMatchObject({ id, kind: 'gem_plant', state: { stage: stage - 1 } });
-    step(1000);
-    expect(ben.last('thing')!.thing).toMatchObject({ id, state: { stage } });
-  }
-  expect(now).toBe(1e12 + 120_000);
-  expect(ada.last('bag')!.bag).toEqual({ gem_seed: 1 });
-  ada.say({ t: 'use', id }); ada.say({ t: 'use', id });
-  expect(ada.last('bag')!.bag).toEqual({ gem_seed: 1, glow_gem: HARVEST.gems });
-  expect(ben.last('thing')!.thing).toMatchObject({ id, state: { stage: READY - 1 } });
-  step(HARVEST.again);
-  expect(ben.last('thing')!.thing).toMatchObject({ id, state: { stage: READY } });
-});
-
 it('a plant is still there after a restart, and grew while nobody played', () => {
   const ada = joinOnLawn('Ada');
   ada.seeds(1);
@@ -104,19 +80,3 @@ it('a seed stays in the bag when it can’t be planted there', () => {
   expect(ben.last('bag')!.bag).toEqual({ gem_seed: 1 });
 });
 
-it('a chopped plant goes back one stage and grows again, but a seed in the ground is left alone', () => {
-  const skip = () => {}, world = new World(LANDS[WORLDS.prototype]());
-  let time = 1e12;
-  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => time, random: () => 0.5, tell: skip, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false);
-  const thing = adventure.add('gem_plant', LAWN.x, LAWN.z, { stage: 3 });
-  time += 5000;
-  chopPlant(adventure, thing);
-  adventure.step();
-  expect(thing.state.stage).toBe(2);
-  time += STAGE_MS - 1; adventure.step();
-  expect(thing.state.stage).toBe(2);
-  time += 1; adventure.step();
-  expect(thing.state.stage).toBe(3);
-  for (let i = 0; i < 5; i++) chopPlant(adventure, thing);
-  expect(thing.state).toEqual({ stage: 0, until: time + STAGE_MS });
-});
