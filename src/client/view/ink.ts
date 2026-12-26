@@ -178,7 +178,7 @@ export const shadow = pressed();
 const shadows = pressed();
 /** For a flat shape on the ground right below something high up: dark in the sun and in the shade, so you can tell that it is off the ground. */
 export const underneath = make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*(PLACE*vec4(position, 1.) + vec4(0., .012, 0., 0.)); gl_Position.z += projectionMatrix[2][2]*.45; }`,
-/* glsl */`void main() { o = vec4(.5, .46, .66, 1.); }`, {
+/* glsl */`void main() { o = vec4(.6, .59, .8, 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
 const solid = marks(SOLID);
