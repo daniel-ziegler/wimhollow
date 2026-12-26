@@ -4,7 +4,7 @@ import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { CASTS, curePlayer, foesIn, healthOf, impsIn, isDown, STRUCK, touched, WEAPONS, zap, type Foe } from './combat';
+import { CASTS, foesIn, harm, heal as giveHealth, healthOf, impsIn, isDown, STRUCK, touched, WEAPONS, zap, type Foe } from './combat';
 import type { Feature } from './feature';
 import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf, TOAD_ID } from './grudges';
@@ -65,7 +65,7 @@ const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
 
 /** Someone heals someone. Every enemy that is after either of them holds it against the healer. */
 function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: 'staff' | 'sickle' | 'lantern' | 'balm', piece: SlotBuild | null): number {
-  const got = curePlayer(adventure, to, tidy(much));
+  const got = giveHealth(adventure, to, tidy(much));
   if (!got) return 0;
   tell(adventure, { heal: healer.id, to: to.id, much: tidy(got), from });
   const grudges = grudgesOf(adventure), boss = toadOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
@@ -193,7 +193,7 @@ function shine(adventure: Adventure, light: Light): boolean {
     for (const foe of [...foes, ...foesIn(adventure)]) {
       if (light.met.has(foe) || gap(foe, light) > light.near + ('radius' in foe ? foe.radius : 0.3)) continue;
       light.met.add(foe);
-      zap(adventure, owner, foe, Math.atan2(foe.x - light.x, foe.z - light.z), { damage: tidy(LANTERN.damage * piece.stronger), stagger: 0, push: 0 });
+      harm(adventure, owner, foe, tidy(LANTERN.damage * piece.stronger));
     }
   }
   return false;

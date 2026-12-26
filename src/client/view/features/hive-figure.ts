@@ -129,6 +129,7 @@ export class HiveFigure {
     this.legs = s.legs.map((leg, i) => { const l = add(leg, this.group), [x, , z] = FEET[i]!; l.position.set(x * 0.8, HIP, z * 0.8); return l; });
     this.bees = [0, 1, 2].map(() => add(s.bee, this.group));
   }
+  get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
 
   pose(hive: SeenImp, now: number, seconds: number) {
@@ -164,7 +165,7 @@ export class HiveFigure {
       const w = Math.sin(this.stride + (i === 0 || i === 3 ? 0 : Math.PI)) * sp;
       leg.position.y = HIP + Math.max(0, w) * 0.09 + (state === 'sprout' || state === 'dead' || (state === 'scoot' && t < 260) ? y : 0); leg.rotation.x = -w * 0.4;
     });
-    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25, angry = !sore && (state === 'wind' || state === 'pounce' || state === 'swell');
+    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!hive.wince, angry = !sore && (state === 'wind' || state === 'pounce' || state === 'swell');
     this.faces.sore.visible = sore; this.faces.angry.visible = angry; this.faces.calm.visible = !sore && !angry;
     // The bees go round, wider and faster while it is upset.
     const upset = sore || angry ? 1 : 0;
