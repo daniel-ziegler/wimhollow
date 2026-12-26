@@ -5,3 +5,5 @@
 #hud .tip-text p { margin: .3rem 0 0; font: 700 .95rem/1.35 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; }
 #hud .tip-text .kind { display: flex; justify-content: space-between; gap: 1.2rem; margin: 0 0 .45rem; font-size: .82rem; color: #7a5130; }
 #hud .tip-text .kind b { white-space: nowrap; font: inherit; }
+#hud .tip-text .kind span { display: flex; align-items: center; gap: .4rem; }
+#hud .tip-text .kind svg { flex: none; width: 1.55rem; height: 1.55rem; }

@@ -5,7 +5,9 @@ import { canPutDown } from '../../../rules/features/storage';
 import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, type Group, type ItemId, type RecipeId } from '../../../rules/items';
 import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
-import { picture, SATCHEL } from '../pictures';
+import { byKind } from '../recipe-list';
+import { isPatch, kindOf } from '../kinds';
+import { picture, SATCHEL, showKinds } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
 import { gearSlots, slotFor } from './gear';
 import { boardPage } from './patchwork';
@@ -24,7 +26,11 @@ const ICONS: Record<Group, string> = {
   tools: line('<path d="M8 16 20 5l14 3 7 8-6 6-6-5-4 4-7-7-5 6Z"/><path d="m21 20 5 5L13 43l-7-6Z"/>'),
 };
 const CROSS = line('<path d="m9 9 30 30M39 9 9 39"/>', 7), TICK = line('<path d="m8 26 11 11L40 11"/>', 8);
-const isGroup = (value: unknown): value is Group => typeof value === 'string' && Object.hasOwn(GROUPS, value);
+/** The tabs beside the items. In worlds with gear, patches have one of their own. */
+type Tab = Group | 'patches';
+const PATCHES = line('<path d="M8 8h32v32H8Z"/><path d="M15 15h18v18H15Z" stroke-dasharray="4 5.2" stroke-width="3"/>');
+const PATCH_ORDER = ['charm', 'connector', 'heart'];
+const isTab = (value: unknown): value is Tab => typeof value === 'string' && (value === 'patches' || Object.hasOwn(GROUPS, value));
 /** Empty pockets are drawn up to these many, so that the bag looks like a bag. */
 const POCKETS = 24, RECIPE_POCKETS = 10;
 /** How far a press moves before it is a drag, in pixels. */
@@ -60,7 +66,7 @@ export const bag: StartScreen = app => {
   let hand: number | null = null, told: ItemId | null = null;
   /** Tells everyone what you hold. */
   const tell = () => { const item = hand === null ? null : bar[hand] ?? null; if (item !== told) app.ask('bag', { hand: told = item }); app.hold(item); };
-  let open = false, page: 'items' | 'board' | 'recipes' | 'outfits' = 'items', group: Group = 'plants', shown: RecipeId | null = null, note = '';
+  let open = false, page: 'items' | 'board' | 'recipes' | 'outfits' = 'items', group: Tab = 'plants', shown: RecipeId | null = null, note = '';
   /** Tapped, and waiting for a tap on a slot. from is its slot if it came from the bar. */
   let picked: { item: ItemId; from: number | null } | null = null;
   let drag: { item: ItemId; from: number | null; id: number; x: number; y: number; /** How big its picture is where it comes from, in pixels. */ wide: number; moving: boolean } | null = null;
@@ -86,6 +92,7 @@ export const bag: StartScreen = app => {
   const comes = (item: ItemId) => !open && (gift.item === item || gifts.includes(item)) && count(item) === 1;
   hud.append(gift.element, card.element, leaves.front);
   // It watches everything with a `data-tip` on the whole screen, not only the bag.
+  showKinds(game.gear);
   if (game.gear) new Tip(hud);
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
@@ -136,19 +143,22 @@ export const bag: StartScreen = app => {
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 
   function items() {
-    const mine = listItems(game.bag).filter(([item]) => itemInfo(item).group === group);
-    return `<nav aria-label="Kinds of items">${Object.entries(GROUPS).map(([id, name]) => `<button type="button" data-at="group-${id}" data-group="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === group}">${ICONS[id as Group]}</button>`).join('')}</nav>
-      <section class="with-gear ${game.gear ? 'whole-names' : ''}"><h2>${GROUPS[group]}</h2>${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${mine.map(([item, n]) => {
+    const tabOf = (item: ItemId): Tab => (game.gear && isPatch(item) ? 'patches' : itemInfo(item).group), mine = listItems(game.bag).filter(([item]) => tabOf(item) === group);
+    if (group === 'patches') mine.sort(([a], [b]) => PATCH_ORDER.indexOf(kindOf(a)) - PATCH_ORDER.indexOf(kindOf(b)));
+    const tabs = Object.entries(GROUPS).flatMap(([id, name]) => [{ id, name, icon: ICONS[id as Group] }, ...(game.gear && id === 'weapons' ? [{ id: 'patches', name: 'Patches', icon: PATCHES }] : [])]);
+    return `<nav aria-label="Kinds of items">${tabs.map(({ id, name, icon }) => `<button type="button" data-at="group-${id}" data-group="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === group}">${icon}</button>`).join('')}</nav>
+      <section class="with-gear ${game.gear ? 'whole-names' : ''}"><h2>${tabs.find(tab => tab.id === group)?.name ?? ''}</h2>${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${mine.map(([item, n]) => {
         const at = bar.indexOf(item);
         return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
       }).join('')}${empty(mine.length, POCKETS)}</div></section>`;
   }
   function recipes() {
-    const isNew = fresh(), known = [...isNew, ...[...game.recipes].filter(id => !isNew.includes(id))];
-    return `<section class="recipes"><h2>Recipes</h2><div class="pockets">${known.map(id => {
+    const isNew = fresh(), rest = [...game.recipes].filter(id => !isNew.includes(id)), known = [...isNew, ...rest];
+    const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], on = chosen.includes(id), mark = isNew.includes(id);
       return `<button type="button" class="pocket ${on ? 'chosen' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-pressed="${on}">${mark ? GLOW : ''}${picture(makes, true)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Selected</em>' : ''}</button>`;
-    }).join('')}${empty(known.length, RECIPE_POCKETS)}</div></section>`;
+    };
+    return `<section class="recipes"><h2>Recipes</h2><div class="pockets">${game.gear && known.length ? byKind(rest, pocket, { name: 'New', recipes: isNew }) : `${known.map(pocket).join('')}${empty(known.length, RECIPE_POCKETS)}`}</div></section>`;
   }
   /** The outfit that the big picture shows, how long it has shown it, and the small pictures, made again when your look changes. */
   let seen: Clothes = null, seenFor = 0;
@@ -290,7 +300,7 @@ export const bag: StartScreen = app => {
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
     else if (data.page) { if (data.page === 'outfits') { seen = clad(); seenFor = 0; } page = data.page === 'recipes' || data.page === 'outfits' || data.page === 'board' ? data.page : 'items'; picked = null; shown = null; }
-    else if (isGroup(data.group)) { group = data.group; picked = null; }
+    else if (isTab(data.group)) { group = data.group; picked = null; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (isRecipeId(data.recipe)) { shown = data.recipe; if (!touch) { choose(data.recipe); return; } }
     else if (isItemId(data.item)) picked = picked?.item === data.item ? null : { item: data.item, from: null };

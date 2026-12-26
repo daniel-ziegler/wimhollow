@@ -2,18 +2,14 @@
 // And a small sign for the first boots and the Wartlock's pendant.
 import type { GearNews } from '../../../rules/features/gear';
 import { itemInfo, ITEMS, slotsOf, WEAR, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
+import { SLOT_ICONS } from '../kinds';
 import { picture } from '../pictures';
 import './gear.css';
 import type { StartScreen } from './screen';
 
 const line = (paths: string) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 /** What an empty slot is for. */
-const ICONS: Record<WearSlot, string> = {
-  weapon: line('<path d="M42 6 30 8 15 26l7 7L40 18Z"/><path d="m11 23 14 14M17 31 7 41"/>'),
-  offhand: line('<path d="M24 5c6 4 11 5 16 5 0 16-4 27-16 33C12 37 8 26 8 10c5 0 10-1 16-5Z"/><path d="M24 14v20"/>'),
-  boots: line('<path d="M13 6h15v19c0 4 13 4 13 12v4H11c2-10 2-24 2-35Z"/><path d="M12 14h16M11 36h30"/>'),
-  pendant: line('<path d="M8 6c0 14 7 19 16 21 9-2 16-7 16-21"/><path d="m24 27 7 7-7 9-7-9Z"/>'),
-};
+const ICONS = Object.fromEntries(Object.entries(SLOT_ICONS).map(([slot, paths]) => [slot, line(paths)])) as Record<WearSlot, string>;
 /** Which slot an item is worn in, if any. */
 export const slotFor = (item: ItemId): WearSlot | undefined => itemInfo(item).wear;
 
@@ -21,7 +17,7 @@ export const slotFor = (item: ItemId): WearSlot | undefined => itemInfo(item).we
 export function gearSlots(worn: Worn, picked: ItemId | null, press = 'Press to take it off', withGear = false): string {
   return `<div class="gear" role="group" aria-label="What you wear">${slotsOf(withGear).map(slot => {
     const item = worn[slot], lit = picked !== null && slotFor(picked) === slot;
-    return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item ? '' : 'bare'}" data-at="wear-${slot}" data-wear="${slot}" ${item ? `data-tip="${item}"` : ''} aria-label="${WEAR[slot]}: ${item ? `${ITEMS[item].name}. ${press}` : 'empty'}">${item ? picture(item) : ICONS[slot]}</button><span>${WEAR[slot]}</span></div>`;
+    return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item ? '' : 'bare'}" data-at="wear-${slot}" data-wear="${slot}" ${item ? `data-tip="${item}"` : ''} aria-label="${WEAR[slot]}: ${item ? `${ITEMS[item].name}. ${press}` : 'empty'}">${item ? picture(item, false, true) : ICONS[slot]}</button><span>${WEAR[slot]}</span></div>`;
   }).join('')}</div>`;
 }
 
