@@ -71,12 +71,19 @@ export const inkFade = () => {
   paint.uniforms = { ...INK_VALUES, uShow: { value: 0 } };
   return paint;
 };
-/** Solid things painted ahead, just as the camera sees them. The picture lies across the whole view: `right` and `up` are those of the screen, `middle` is the point of the world that they are measured from, and `frame` says how far the picture reaches from there: left, bottom, right and top. The shape under it may be a little wider. */
+/** Solid things painted ahead, just as the camera sees them. The picture lies across the whole view: `right` and `up` are those of the screen, `middle` is the point of the world that they are measured from, and `frame` says how far the picture reaches from there: left, bottom, right and top. The shape under it may be a little wider. With NEAR defined it may also be a flat card: then a second picture says how near each point is, from -NEAR to NEAR tiles. */
 export const inkPicture = ({ right, up, middle, frame }: { right: THREE.Vector3; up: THREE.Vector3; middle: THREE.Vector3; frame: readonly [number, number, number, number] }, extra?: THREE.ShaderMaterialParameters) => {
-  const paint = make(/* glsl */`uniform vec3 uRight, uUp, uMiddle; uniform vec4 uFrame; out vec3 vAt; out vec2 vUv;
-void main() { vec4 w = PLACE*vec4(position, 1.); vAt = w.xyz; vec3 d = vAt - uMiddle; vUv = (vec2(dot(d, uRight), dot(d, uUp)) - uFrame.xy)/(uFrame.zw - uFrame.xy); gl_Position = projectionMatrix*viewMatrix*w; }`,
+  const paint = make(/* glsl */`uniform vec3 uRight, uUp, uMiddle; uniform vec4 uFrame; out vec3 vAt; out vec2 vUv, vDepth;
+void main() { vec4 w = PLACE*vec4(position, 1.); vAt = w.xyz; vec3 d = vAt - uMiddle; vUv = (vec2(dot(d, uRight), dot(d, uUp)) - uFrame.xy)/(uFrame.zw - uFrame.xy); gl_Position = projectionMatrix*viewMatrix*w; vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
   /* glsl */`in vec3 vAt; in vec2 vUv; uniform sampler2D uPicture;
-void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard; o = vec4(screen(inMist(inLight(c.rgb/pow(c.a, 2.2), lightOn(vAt)), mistOn(vAt))), 1.); }`, extra);
+#ifdef NEAR
+uniform sampler2D uNear; uniform vec3 uFrom; in vec2 vDepth;
+#endif
+void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard; vec3 at = vAt;
+#ifdef NEAR
+  float near = (texture(uNear, vUv).r - .5)*2.*float(NEAR); at += uFrom*near; gl_FragDepth = (vDepth.x + (near + .12)*vDepth.y)*.5 + .5;
+#endif
+  o = vec4(screen(inMist(inLight(c.rgb/pow(c.a, 2.2), lightOn(at)), mistOn(at))), 1.); }`, extra);
   paint.uniforms = { ...INK_VALUES, uRight: { value: right }, uUp: { value: up }, uMiddle: { value: middle }, uFrame: { value: new THREE.Vector4(...frame) }, uPicture: { value: null } };
   return paint;
 };
