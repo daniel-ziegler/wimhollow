@@ -388,7 +388,7 @@ export const bag: StartScreen = app => {
   addEventListener('pointercancel', e => { if (drag?.id === e.pointerId) { drop(); draw(); } });
   // While the bag is open, the keys for walking and fighting must not reach the world behind it.
   addEventListener('keydown', e => {
-    if (open && page === 'board' && boardPage()?.key(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (open && page === 'board' && !(e.ctrlKey || e.metaKey || e.altKey) && boardPage()?.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (open && !/^(KeyI|Escape|Digit[1-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation();
   }, true);
 
