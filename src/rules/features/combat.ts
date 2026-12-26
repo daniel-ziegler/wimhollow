@@ -5,7 +5,7 @@ import type { ItemId, Worn } from '../items';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { Dens } from './dens';
-import { buildOf } from './build';
+import { buildOf, type SlotBuild } from './build';
 import { dropsFor } from './drops';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -462,9 +462,11 @@ export const healthOf = (adventure: Adventure, player: Player): { readonly healt
 export const zap = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow) => { fightIn(adventure).zap(player, who, dir, blow); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };
+/** The piece that harm() is for, while it is at work. */
+let using: SlotBuild | null = null;
 /** An enemy lost health to someone, and holds it against them. Whatever goes through a blow, a blast or zap() is counted already. */
 export function resent(adventure: Adventure, player: Player, foe: number, damage: number, far: boolean) {
-  const { slots, grudge } = buildOf(adventure, player), piece = far ? slots.pendant : slots.weapon;
+  const { slots, grudge } = buildOf(adventure, player), piece = using ?? (far ? slots.pendant : slots.weapon);
   grudgesOf(adventure).add(player, foe, damage * grudge * (piece?.grudge ?? 1) * (!far && slots.offhand?.item === 'acorn_shield' ? GRUDGE.shielded : GRUDGE.damage));
 }
 /** Takes an enemy away without a drop. */
@@ -495,9 +497,11 @@ export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure
 export const touched = (adventure: Adventure, at: { x: number; z: number }, radius: number) => fightIn(adventure).touched(at, radius);
 /** An explosion that someone made. It never hurts people. first: what it hit, from touched(). */
 export const blast = (adventure: Adventure, player: Player, at: { x: number; z: number }, way: number, first: ReturnType<typeof touched>, power: Blast) => { fightIn(adventure).blast(player, at, way, first, power); };
-/** Harm that comes on top of a blow, such as a burn or a jump of lightning. It counts as this person's, but pushes nobody and stops nothing. */
-export const harm = (adventure: Adventure, player: Player, who: Imp | Foe, damage: number) => {
+/** Harm that comes on top of a blow, such as a burn or a jump of lightning. It counts as this person's, but pushes nobody and stops nothing. piece: what did it, if that is neither the main hand nor the pendant. */
+export const harm = (adventure: Adventure, player: Player, who: Imp | Foe, damage: number, piece: SlotBuild | null = null) => {
+  using = piece;
   if ('kind' in who) fightIn(adventure).sting(player, who, damage); else if (who.harm) who.harm(player, damage); else who.hit(player, damage, 0, 0, true);
+  using = null;
 };
 /** Holds a small enemy on the spot for so long. Returns false for a big one, and for one that was stunned less than STUN_AGAIN ago. */
 export const stun = (adventure: Adventure, who: Imp | Foe, ms: number): boolean => 'kind' in who && fightIn(adventure).imps.stun(who, ms);

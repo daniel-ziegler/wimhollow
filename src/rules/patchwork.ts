@@ -169,6 +169,10 @@ export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: S
 
 interface Reach { from: number; nth: number; x: number; y: number; way: number; to: number | null; via: number[] }
 
+/** Whether a charm does anything for this piece. If not, it isn't attached. Leather Boots only dash: without a pendant they have no damage, no healing and no reach. */
+function helps({ item, element }: Core, { stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends }: Change): boolean {
+  return quicker > 0 || !!twice || !!mends || ((item !== 'leather_boots' || element) && (stronger > 0 || bigger > 0 || grudge !== 0));
+}
 /** Everything that the pieces on a board do for each other. */
 export function work(board: Board): Working {
   const { pieces } = board, infos = pieces.map(p => PIECES[p.item]!), cells = pieces.map(cellsOf), pockets = pocketsIn(board), owner = new Map<number, number>();
@@ -242,7 +246,7 @@ export function work(board: Board): Working {
   };
   run(reaches(helpers.filter(id => !knots.includes(id))), true, false, (core, from) => {
     const by = does(from), change = by === null ? undefined : infos[by]!.change?.({ ...beside(from), element: core.element });
-    if (!change) return false;
+    if (!change || !helps(core, change)) return false;
     core.stronger += change.stronger ?? 0; core.quicker += change.quicker ?? 0; core.bigger += change.bigger ?? 0;
     core.grudge += (change.grudge ?? 0) * (pieces[by!]!.over ? -1 : 1);
     core.twice ||= !!change.twice; core.mends ||= !!change.mends;

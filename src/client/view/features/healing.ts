@@ -11,6 +11,10 @@ import type { FeatureView, Scene } from './scene';
 const GOLD = 0xffdc7a, COLOR = { life: 0x83ea3e, fire: 0xff8a3c, lightning: 0x8b7ff0 } as const;
 /** In milliseconds: a light grows, and goes out. */
 const GROWS = 260, OUT = 320;
+/** In milliseconds: how long a number stays, and how long a new heal still adds to the last one. */
+const COUNTS = 1100, ADDS = 250;
+/** Health that somebody just got, over their head. */
+interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite }
 interface Light { x: number; z: number; group: THREE.Group; orb: THREE.Mesh; pool: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>; at: number; ends: number; gone: number; /** Who took it. */ to: number | null }
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
 const REACHES = 220, LETS_GO = 180, WAVE = 260;
@@ -41,11 +45,31 @@ function live(game: Game): Scene {
       return g ? clamp((now - g.at) / 200) * clamp((g.ends - now) / 500) : null;
     }));
   };
+  const counts: Count[] = [], words = new Map<string, THREE.SpriteMaterial>();
+  const written = (text: string) => {
+    let paint = words.get(text);
+    if (!paint) {
+      const c = document.createElement('canvas'), pen = c.getContext('2d')!; c.width = 192; c.height = 96;
+      pen.font = '800 68px Nunito, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'round';
+      pen.lineWidth = 16; pen.strokeStyle = '#1c2340'; pen.strokeText(text, 96, 50); pen.fillStyle = '#b6f28a'; pen.fillText(text, 96, 50);
+      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+      words.set(text, paint = new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
+    }
+    return paint;
+  };
+  /** Small heals that come together make one number. */
+  const count = (who: number, much: number, now: number) => {
+    const at = game.people.get(who)?.shown, had = counts.find(c => c.who === who && now - c.at < ADDS);
+    if (had) { had.much += much; had.sprite.material = written(`+${Math.max(1, Math.round(had.much))}`); return; }
+    if (!at) return;
+    const sprite = new THREE.Sprite(written(`+${Math.max(1, Math.round(much))}`)); sprite.renderOrder = 7; group.add(sprite);
+    counts.push({ who, much, at: now, x: at.x, z: at.z, sprite });
+  };
   const drop = (id: number) => { const l = lights.get(id); if (l) { group.remove(l.group); l.pool.material.dispose(); lights.delete(id); } };
   const orbs = new Map<number, THREE.MeshBasicMaterial>(), ball = new THREE.SphereGeometry(0.15, 16, 12), disc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), core = new THREE.MeshBasicMaterial({ color: 0xfffbe6 });
   return {
     group,
-    welcome() { beams.clear(); glows.clear(); for (const id of [...lights.keys()]) drop(id); },
+    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); glows.clear(); for (const id of [...lights.keys()]) drop(id); },
     news(news) {
       const m = news as HealingNews, now = performance.now();
       if ('light' in m) {
@@ -58,7 +82,8 @@ function live(game: Game): Scene {
         lights.set(m.light, { x: m.x, z: m.z, group: place, orb, pool, at: now, ends: now + m.left, gone: 0, to: null });
       } else if ('out' in m) { const l = lights.get(m.out); if (l) { l.gone = now; l.to = m.to; } }
       else if ('well' in m) for (const [who, health, most] of m.well) { const person = game.people.get(who); if (person) person.well = health / most; }
-      else if ('heal' in m) { if (m.from !== 'staff') fight.note({ t: 'healed', who: m.to }); }
+      else if ('balm' in m) for (const who of m.to) { let last = { x: 0, z: 0 }; const at = () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; }; elements.life.push(fx => { fx.coil('life', at, 900, { r: 0.45, high: 1.4, loose: 0.3, turns: 2 }); fx.lift('life', at, 6, 900); }); }
+      else if ('heal' in m) { count(m.to, m.much, now); if (m.from !== 'staff') fight.note({ t: 'healed', who: m.to }); }
       else if ('ends' in m) { const b = beams.get(m.ends); if (b && !b.ended) b.ended = now; }
       else if ('glow' in m) { if (m.ms) { const had = glows.get(m.glow); glows.set(m.glow, { at: had?.at ?? now, ends: now + m.ms }); if (!had) swarm(m.glow); } else glows.delete(m.glow); }
       else if ('beam' in m) {
@@ -77,6 +102,13 @@ function live(game: Game): Scene {
         if (at) b.last = { x: at.x, z: at.z };
         if (!game.people.has(who) || !b.last || now - (b.ended || b.at + b.ms) >= LETS_GO) beams.delete(who);
         else if (!b.drawn) { b.drawn = true; shine(who, b.since); }
+      }
+      for (const c of [...counts]) {
+        const t = (now - c.at) / COUNTS, at = game.people.get(c.who)?.shown;
+        if (t >= 1) { group.remove(c.sprite); counts.splice(counts.indexOf(c), 1); continue; }
+        if (at) { c.x = at.x; c.z = at.z; }
+        const size = 0.75 * Math.min(1, t * 9) * (1 - clamp((t - 0.8) / 0.2));
+        c.sprite.position.set(c.x, 2.15 + 0.5 * (1 - (1 - t) ** 2), c.z); c.sprite.scale.set(size * 2, size, 1);
       }
       for (const [who, g] of glows) if (!game.people.has(who) || now >= g.ends) glows.delete(who);
       for (const [id, l] of lights) {

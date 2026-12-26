@@ -15,7 +15,7 @@ import { balm, heal } from './healing';
 export const TRAIL = { damage: 6, wide: 0.6, lasts: 1500 } as const;
 export const CLOVER = { heals: 4, damage: 6, reach: 3 } as const;
 
-interface Trail { by: Player; x: number; z: number; dir: number; far: number; ends: number; damage: number; wide: number; element: Element; met: Set<unknown> }
+interface Trail { by: Player; x: number; z: number; dir: number; far: number; ends: number; damage: number; wide: number; element: Element; piece: SlotBuild; met: Set<unknown> }
 interface Run { x: number; z: number; seen: number; going: boolean }
 interface Boots { trails: Trail[]; runs: WeakMap<Player, Run>; told: WeakMap<Player, string> }
 const all = new WeakMap<Adventure, Boots>();
@@ -37,13 +37,13 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
     for (const p of adventure.players.values()) if (Math.hypot(p.x - player.x, p.z - player.z) <= reach && !isDown(adventure, p)) heal(adventure, player, p, CLOVER.heals * stronger, 'clover', piece);
     showSweep(adventure, { by: player.id, x: player.x, z: player.z, dir, reach, arc: Math.PI, element, heals: true });
     const found = element ? enemiesNear(adventure, player, reach) : [], damage = Math.round(CLOVER.damage * stronger * glowOf(adventure, player) * 10) / 10;
-    for (const who of found) harm(adventure, player, who, damage);
+    for (const who of found) harm(adventure, player, who, damage, piece);
     if (element && found.length) add(adventure, player, element, found, damage);
   } else if (element && far > 0.5) {
-    bootsIn(adventure).trails.push({ by: player, ...from, dir, far, ends: adventure.now + TRAIL.lasts, damage: TRAIL.damage * stronger * glowOf(adventure, player), wide: TRAIL.wide * bigger, element, met: new Set() });
+    bootsIn(adventure).trails.push({ by: player, ...from, dir, far, ends: adventure.now + TRAIL.lasts, damage: TRAIL.damage * stronger * glowOf(adventure, player), wide: TRAIL.wide * bigger, element, piece, met: new Set() });
     showTrail(adventure, player, element, from, dir, far);
   }
-  if (piece.mends) balm(adventure, player, player);
+  if (piece.mends) balm(adventure, player);
   borrow(adventure, player, 'boots', player, dir);
 }
 
@@ -53,7 +53,7 @@ function burns(adventure: Adventure, t: Trail): boolean {
     const x = who.x - t.x, z = who.z - t.z, along = x * Math.sin(t.dir) + z * Math.cos(t.dir), off = Math.abs(x * Math.cos(t.dir) - z * Math.sin(t.dir)), wider = 'radius' in who ? who.radius : 0;
     if (t.met.has(who) || along < -t.wide - wider || along > t.far + t.wide + wider || off > t.wide + wider) continue;
     t.met.add(who);
-    harm(adventure, t.by, who, Math.round(t.damage * 10) / 10);
+    harm(adventure, t.by, who, Math.round(t.damage * 10) / 10, t.piece);
   }
   return adventure.now < t.ends;
 }

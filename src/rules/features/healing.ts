@@ -1,6 +1,7 @@
 // Healing: the Bloom Staff, the Harvest Sickle's sweep, the Glow Lantern and the Balm Leaf. Only in worlds with gear.
 // Whoever gets health from a friend's weapon or light also glows for a while, see glow.ts.
 import type { Adventure, Note } from '../adventure';
+import { STEP_MS, WALK_SPEED } from '../config';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
@@ -26,13 +27,14 @@ export const LANTERN = {
   /** How far away you can set it, and how close someone has to come to it, in tiles. */
   reach: 5, near: 0.75,
   /** With a life pendant it heals one more person this near, and with another pendant it hurts each enemy who touches it once. */
-  shares: 5, damage: 8,
+  shares: 5, damage: 8, /** The part of that health for whoever took it, if nobody else is near. */ alone: 0.5,
   /** Without a mouse it is set this far ahead. */
   ahead: 2,
 } as const;
-export const BALM = { heals: 5, wait: 4000, reach: 2 } as const;
+/** The Balm Leaf heals each time the piece it is attached to is used. wait: for a main hand, which hits all the time. */
+export const BALM = { heals: 8, wait: 4000, reach: 2 } as const;
 
-/** Called for every pulse and sweep of a weapon that heals a friend, also one with full health. Elements that a healed friend carries add themselves here. */
+/** Called for every pulse and sweep of a weapon that heals a friend, also one with full health, and for every pulse on yourself. */
 export interface Healed { player: Player; friend: Player; /** How much they really got. */ much: number; /** From 0. */ pulse: number }
 export const HEALED: ((adventure: Adventure, healed: Healed) => void)[] = [];
 
@@ -50,6 +52,8 @@ export type HealingNews =
   | { ends: number }
   /** Someone got health. from: what gave it. */
   | { heal: number; to: number; much: number; from: HealFrom }
+  /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
+  | { balm: number; to: number[] }
   | { glow: number; ms: number }
   /** A light, set or still there. by: who set it. */
   | { light: number; by: number; x: number; z: number; element: Element | null; near: number; left: number }
@@ -90,18 +94,25 @@ export function neediest(adventure: Adventure, at: { x: number; z: number }, rea
   const share = (p: Player) => { const { health, most } = healthOf(adventure, p); return health / most; };
   return [...adventure.players.values()].filter(p => !without.includes(p) && !isDown(adventure, p) && gap(p, at) <= reach).sort((a, b) => share(a) - share(b) || gap(a, at) - gap(b, at))[0];
 }
-/** The Balm Leaf: whoever uses the piece it touches, and friends around `at`. */
-export function balm(adventure: Adventure, player: Player, at: { x: number; z: number }, reach: number = BALM.reach) {
-  const { balms } = healingIn(adventure), { now } = adventure;
-  for (const p of adventure.players.values()) {
-    const key = adventure.key(p);
-    if (p !== player && gap(p, at) > reach || now < (balms.get(key) ?? 0) || isDown(adventure, p)) continue;
-    if (heal(adventure, player, p, BALM.heals, 'balm', null)) balms.set(key, now + BALM.wait);
-  }
+/** The Balm Leaf: whoever uses the piece it is attached to, and friends around `at`. */
+export function balm(adventure: Adventure, player: Player, at: { x: number; z: number } = player) {
+  const to = [...adventure.players.values()].filter(p => (p === player || gap(p, at) <= BALM.reach) && !isDown(adventure, p));
+  if (!to.length) return;
+  tell(adventure, { balm: player.id, to: to.map(p => p.id) });
+  for (const p of to) heal(adventure, player, p, BALM.heals, 'balm', null);
+}
+/** On a main hand it waits, because that hits all the time. */
+function balmOnHit(adventure: Adventure, player: Player, at?: { x: number; z: number }) {
+  const { balms } = healingIn(adventure), key = adventure.key(player);
+  if (adventure.now < (balms.get(key) ?? 0)) return;
+  balms.set(key, adventure.now + BALM.wait);
+  balm(adventure, player, at);
 }
 
+/** How much further a staff reaches with its board. */
+const bigOf = (adventure: Adventure, player: Player) => buildOf(adventure, player).slots.weapon?.bigger ?? 1;
 CASTS.bloom_staff = (adventure, player, at, quick) => {
-  const { reach, aim } = STAFF, friends = [...adventure.players.values()].filter(p => p !== player && !isDown(adventure, p) && gap(p, player) <= reach);
+  const { aim } = STAFF, reach = STAFF.reach * bigOf(adventure, player), friends = [...adventure.players.values()].filter(p => p !== player && !isDown(adventure, p) && gap(p, player) <= reach);
   const { health, most } = healthOf(adventure, player);
   let to: Player | null = null, foe: Imp | Foe | null = null;
   if (at) {
@@ -139,8 +150,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, heals: number, nt
   }
   if (!to) return;
   const last = nth === STAFF.pulses.length - 1, much = heal(adventure, player, to, heals * stronger * (to === player ? STAFF.self : 1), 'staff', piece);
-  if (piece?.mends) balm(adventure, player, to);
-  if (to === player) return;
+  if (piece?.mends) balmOnHit(adventure, player, to);
   for (const heard of HEALED) heard(adventure, { player, friend: to, much, pulse: nth });
   if (last) glow(adventure, player, to);
 }
@@ -149,8 +159,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, heals: number, nt
 const swept = new WeakMap<Player, number>();
 STRUCK.push((adventure, { player, move }) => {
   const piece = buildOf(adventure, player).slots.weapon;
-  // The staff does this itself, for the ones it heals.
-  if (piece?.mends && piece.item !== 'bloom_staff') balm(adventure, player, player);
+  if (piece?.mends) balmOnHit(adventure, player);
   if (piece?.item !== 'harvest_sickle' || move !== WEAPONS.harvest_sickle.moves.length - 1 || swept.get(player) === adventure.now) return;
   swept.set(player, adventure.now);
   const much = SICKLE.heals * piece.stronger * twice(piece), friend = neediest(adventure, player, SICKLE.reach, [player]);
@@ -173,8 +182,8 @@ export const setLantern: Ability = {
     const way = at && gap(at, player) > 0.1 ? Math.atan2(at.x - player.x, at.z - player.z) : dir, far = Math.min(LANTERN.reach, at ? gap(at, player) : LANTERN.ahead);
     // It stops in front of a wall, a tree or deep water, so that everyone can get to it.
     const spot = (long: number, side = 0) => {
-      const body = { x: player.x, z: player.z, facing: way }, parts = Math.ceil(long / 0.1);
-      for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(way + side) * long / parts, dz: Math.cos(way + side) * long / parts });
+      const body = { x: player.x, z: player.z, facing: way }, parts = Math.ceil(long / 0.1), step = long / parts / (WALK_SPEED * STEP_MS / 1000);
+      for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(way + side) * step, dz: Math.cos(way + side) * step });
       return { x: tidy(body.x), z: tidy(body.z) };
     };
     const first = spot(far), much = LANTERN.heals * piece.stronger;
@@ -197,7 +206,8 @@ function shine(adventure: Adventure, light: Light): boolean {
     if (!heal(adventure, owner, p, heals, 'lantern', piece)) continue;
     const more = element === 'life' ? neediest(adventure, light, LANTERN.shares, [p]) : undefined;
     if (more) { heal(adventure, owner, more, heals, 'lantern', piece); glow(adventure, owner, more); }
-    if (piece.mends) balm(adventure, owner, light);
+    // With nobody else there, whoever took it gets some of that.
+    else if (element === 'life') heal(adventure, owner, p, heals * LANTERN.alone, 'lantern', piece);
     tell(adventure, { out: light.id, to: p.id });
     return true;
   }
@@ -206,7 +216,7 @@ function shine(adventure: Adventure, light: Light): boolean {
     for (const foe of [...foes, ...foesIn(adventure)]) {
       if (light.met.has(foe) || gap(foe, light) > light.near + ('radius' in foe ? foe.radius : 0.3)) continue;
       light.met.add(foe);
-      harm(adventure, owner, foe, tidy(LANTERN.damage * piece.stronger));
+      harm(adventure, owner, foe, tidy(LANTERN.damage * piece.stronger), piece);
     }
   }
   return false;
@@ -240,7 +250,7 @@ export const healing: Feature = {
     for (const player of adventure.players.values()) if (glowLeft(adventure, player) && isDown(adventure, player)) { dimGlow(adventure, player); tell(adventure, { glow: player.id, ms: 0 }); }
     mine.casts = mine.casts.filter(cast => {
       const { player, to, foe } = cast, other = to ?? foe!;
-      if (isDown(adventure, player) || player.dash || isRaised(adventure, player) || (to ? isDown(adventure, to) : gone(adventure, foe!)) || gap(player, other) > STAFF.holds) { tell(adventure, { ends: player.id }); return false; }
+      if (isDown(adventure, player) || player.dash || isRaised(adventure, player) || (to ? isDown(adventure, to) : gone(adventure, foe!)) || gap(player, other) > STAFF.holds * bigOf(adventure, player)) { tell(adventure, { ends: player.id }); return false; }
       while (cast.pulses.length && cast.pulses[0]!.at <= now) { const { heals, nth } = cast.pulses.shift()!; pulse(adventure, cast, heals, nth); }
       return cast.pulses.length > 0;
     });

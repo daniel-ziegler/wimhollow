@@ -60,7 +60,7 @@ BLOCKED.push((adventure, player, foe) => {
     if (imp.state === 'dead' || imp.state === 'sprout' || Math.hypot(imp.x - player.x, imp.z - player.z) > reach) continue;
     zap(adventure, player, imp, Math.atan2(imp.x - player.x, imp.z - player.z), { damage, stagger: 0, push: GUARD.push });
   }
-  if (piece.mends) balm(adventure, player, player, reach);
+  if (piece.mends) balm(adventure, player);
 });
 
 export const guard: Feature = {
