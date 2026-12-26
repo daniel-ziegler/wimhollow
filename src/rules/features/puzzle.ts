@@ -8,7 +8,7 @@ import { openChest } from './chest';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, isShutIn, lengthOf, PLANTED, spotAlong, trailFrom } from './grove';
 import { drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
-import { ALL_GARDENS, gardensOf, isBuiltOn, placeOfGarden, shrinesAside } from './puzzle-places';
+import { ALL_GARDENS, clearFinds, gardensOf, isBuiltOn, placeOfGarden, shrinesAside } from './puzzle-places';
 import { teach } from './teaching';
 
 /** What everyone hears: someone is drawing, or a finished fence doesn't hold and is about to be pulled back. */
@@ -57,8 +57,7 @@ function show(adventure: Adventure, { id, board }: Garden, thing: Thing, to?: Pl
 /** Puts a garden where GARDENS says. `old` is the same one from a save in which it lay elsewhere: it keeps its fence. The chest comes along. */
 function lay(adventure: Adventure, garden: Garden, old?: Thing) {
   const { id, board, wide, deep } = garden, [endX, endY] = board.at[board.end]!;
-  // In a world that people have played in, something to pick up may lie here already.
-  for (const lying of adventure.thingsOf('pickup')) if (Math.hypot(lying.x - garden.x, lying.z - garden.z) < reachOf(garden) + 0.5) adventure.remove(lying);
+  clearFinds(adventure, garden, reachOf(garden) + 0.5);
   if (garden.alone) shrinesAside(adventure, garden, reachOf(garden) + 2);
   if (old) adventure.remove(old);
   adventure.add('garden', garden.x, garden.z, old?.state ?? { board: id, fence: fenceText([board.start]) });

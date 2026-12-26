@@ -1,6 +1,7 @@
 // Where every puzzle of a world with gear lies, and which board is there. What they teach is in rules/teaches.ts.
 // To swap a board, change its line here and nothing else: the world lays the new one the next time it starts, and what people learned stays.
 import type { Adventure } from '../adventure';
+import { wildCrop } from '../crops';
 import type { Spot } from '../hollow';
 import type { Thing, ThingKind } from '../things';
 import { CAIRN_POOL, CAIRN_WARMUPS } from './cairn-pool';
@@ -73,6 +74,10 @@ export const puzzlesAt = (place: CairnPlace): PuzzlePlace[] => stepsAt(place).fl
 /** Whether people built something where a new puzzle would go. It then waits until that is gone, and the other puzzles teach its recipe. */
 export const isBuiltOn = (adventure: Adventure, at: Spot, radius: number) =>
   [...adventure.things.values()].some(t => BUILT.includes(t.kind) && Math.hypot(t.x - at.x, t.z - at.z) < radius);
+/** Takes away what lies or grows wild where a new puzzle goes, in a world that people have played in. */
+export function clearFinds(adventure: Adventure, at: Spot, radius: number) {
+  for (const thing of [...adventure.things.values()]) if ((thing.kind === 'pickup' || wildCrop(thing)) && Math.hypot(thing.x - at.x, thing.z - at.z) < radius) adventure.remove(thing);
+}
 /** Moves a shrine that stands where a new puzzle goes, in a world that people have played in. It keeps its name, so whoever used it still has the level. */
 export function shrinesAside(adventure: Adventure, at: Spot, radius: number) {
   for (const shrine of adventure.thingsOf('shrine')) {
