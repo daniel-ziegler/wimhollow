@@ -2,6 +2,7 @@
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
 import feet from './area-feet.json';
+import solid from './area-solids.json';
 import { AREAS, FILL, FORDS, GATES, GLOW_POOLS, GRANDS, LINKS, NEW_DIRT, NEW_STONES, RIVER, type Grand } from './areas-map';
 import { chance, CHUNK, noise, type Wild } from './forest';
 import { GREEN_TOP, seenFrom, TREE_LOOKS } from './hollow';
@@ -83,7 +84,8 @@ const FIRST = 700_000;
 const RUINS_APART = 46, RUINS = 7;
 
 /** The same land with the areas, and everything between them. */
-export function withAreas(land: WorldMap): WorldMap {
+/** whole: everything stops people as wide as it is, down to its roots and up to a person's height. On `wide-2` people could walk into some of it. */
+export function withAreas(land: WorldMap, whole = false): WorldMap {
   const old = land.wild!, { size } = land, chunks = size / CHUNK, { boss, arena, mantis } = land;
   const kept = [...REGIONS.map(({ x, z, radius }) => ({ x, z, radius: radius + 8 })), { x: 56, z: 66, radius: 60 }, { ...boss!, radius: 40 }];
   const known = zones(old, size, kept), dirt = toLines(NEW_DIRT), stones = toLines(NEW_STONES), river = toLines([RIVER]);
@@ -160,7 +162,12 @@ export function withAreas(land: WorldMap): WorldMap {
   const put = (look: number, x: number, z: number, scale = 1) => {
     const { key, foot, room } = GRANDS[look]!, id = FIRST + found.length, cell = Math.floor(z / CELL) * 1000 + Math.floor(x / CELL), list = byCell.get(cell), circles = key === 'log' ? LOG : (feet as unknown as Record<string, readonly (readonly [number, number, number])[]>)[key];
     found.push({ id, kind: 'grand', x, z, radius: circles ? 0 : Math.min(WIDEST, foot * scale), size: scale, look });
-    if (circles) for (const [a, b, r] of circles) solids.push(...(r > WIDEST ? disc(x + a, z + b, r, id) : [{ x: x + a, z: z + b, radius: r, of: id, ...(r > 0.45 && { tall: true as const }) }])); else solids.push(...disc(x, z, foot * scale, id));
+    if (whole) for (const [a, b, r] of (solid as unknown as Record<string, readonly (readonly [number, number, number])[]>)[key]!) {
+      const at = { x: x + a * scale, z: z + b * scale }, wide = r * scale;
+      // A root never closes a path.
+      if (foot > 2 && a !== 0 && Math.min(old.path(at.x, at.z), added(at.x, at.z)) < wide + 0.9) continue;
+      solids.push(...(wide > WIDEST ? disc(at.x, at.z, wide, id) : [{ ...at, radius: wide, of: id, ...((GRANDS[look]!.tall > 2 || circles) && wide > 0.45 && { tall: true as const }) }]));
+    } else if (circles) for (const [a, b, r] of circles) solids.push(...(r > WIDEST ? disc(x + a, z + b, r, id) : [{ x: x + a, z: z + b, radius: r, of: id, ...(r > 0.45 && { tall: true as const }) }])); else solids.push(...disc(x, z, foot * scale, id));
     const spot = { x, z, room: room * scale, ruin: circles !== undefined };
     if (list) list.push(spot); else byCell.set(cell, [spot]);
   };
