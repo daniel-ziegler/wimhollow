@@ -19,6 +19,8 @@ import { FADE, LAMPLIGHT, lightLamps, moment, shine, showMoons, type Lamp } from
 import { ThingsView } from './things';
 
 const DISTANCE = 60, SHADOW_REACH = 17;
+/** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
+const SOON = 20;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
@@ -226,6 +228,14 @@ export class View {
     showMoons(forest.moonsNear(x, z));
   }
 
+  /** The middle of the last picture, and how far from it the ground still showed. Until the first one, everything counts as near. */
+  private readonly seen = { x: 0, z: 0, far: Infinity };
+  /** Whether something this wide around a place shows in this picture, or could within a few steps. */
+  near(x: number, z: number, radius: number, me?: { x: number; z: number }) {
+    // The picture jumps at once to a place that is far off, so where it goes counts too.
+    return [this.seen, this.look ?? me].some(at => at && Math.hypot(at.x - x, at.z - z) < this.seen.far + radius + SOON);
+  }
+
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
@@ -264,6 +274,7 @@ export class View {
     // Moves in whole tiles, so shadow edges don't shimmer as you walk.
     // The place on the flat ground that shows in the middle, behind the mountain where you stand high up.
     const { lookFrom } = this.land, middle = { x: this.focus.x - lookFrom.x / lookFrom.y * this.focus.y, z: this.focus.z - lookFrom.z / lookFrom.y * this.focus.y };
+    if (me) { this.seen.x = middle.x; this.seen.z = middle.z; this.seen.far = Math.hypot(this.tall * this.width / this.height, this.tall / lookFrom.y) / 2; }
     this.sun.target.position.set(Math.round(this.focus.x), 0, Math.round(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);

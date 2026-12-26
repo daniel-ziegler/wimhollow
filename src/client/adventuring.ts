@@ -20,7 +20,7 @@ import { ahead } from './view/ahead';
 import { keepFor } from './pack/kept';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
-import type { Scene } from './view/features/scene';
+import type { Near, Scene } from './view/features/scene';
 import type { Look, View } from './view/view';
 
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
@@ -120,7 +120,9 @@ export class Adventuring implements App {
     if (this.offer) this.target = null;
     this.offer?.sign?.classList.add('now');
     this.mark(elapsed);
-    for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
+    const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
+    for (const [, scene] of this.scenes) scene.frame?.(now, elapsed, near);
+    for (const [, screen] of this.screens) screen.frame?.(now, elapsed);
     this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
     this.view.lamps = this.scenes.flatMap(([, { lamps }]) => lamps ?? []);
     for (const [, { group }] of this.scenes) group.position.y = this.view.lift;

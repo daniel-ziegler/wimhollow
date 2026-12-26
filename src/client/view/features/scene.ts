@@ -17,6 +17,8 @@ export interface ThingShape {
   draw(look: string): { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry };
 }
 
+export type Near = (x: number, z: number, radius: number) => boolean;
+
 /** For what isn't a thing with a state: enemies, swings, sparks. */
 export interface Scene {
   /** Add your meshes to it. */
@@ -39,8 +41,8 @@ export interface Scene {
   welcome?(): void;
   /** Your rules file sent this with adventure.news(). */
   news?(news: unknown): void;
-  /** Runs for every picture drawn. */
-  frame?(now: number, elapsedMs: number): void;
+  /** Runs for every picture drawn. `near` says whether something this wide around a place shows now or could soon, so that what is far away can rest. */
+  frame?(now: number, elapsedMs: number, near?: Near): void;
 }
 
 /** One feature's drawing. It reads the game and never changes it. */
