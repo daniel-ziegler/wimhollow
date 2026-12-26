@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { PLAYER_RADIUS } from '../../../rules/config';
 import { FAMILIES, HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along, type Spot } from '../../../rules/hollow';
 import { BEYOND_FIRST, SWARMS_BEYOND } from '../../../rules/hollow-beyond';
+import { CLUSTER_FIRST } from '../../../rules/hollow-clusters';
 import { partsOf, SWARMS_WIDER } from '../../../rules/hollow-wide';
 import { chance, type Wild } from '../../../rules/forest';
 import { seeded, type Scenery } from '../../../rules/map';
@@ -12,18 +13,20 @@ import { Batch, underneath } from '../ink';
 import type { Look } from '../land';
 import { tintOf } from './night';
 import { LAMPLIGHT, SKY, type Lamp } from '../sky';
-import { bare, boulder, join, part } from '../shapes';
+import { bare, join, part } from '../shapes';
+import { soft, times, toward, type Corner } from '../soft';
 
 type Three = readonly [number, number, number];
 const v = (p: Three) => new THREE.Vector3(...p);
 const UP = new THREE.Vector3(0, 1, 0);
 const place = ([x, y, z]: Three = [0, 0, 0], [rx, ry, rz]: Three = [0, 0, 0], size: Three | number = 1) =>
   new THREE.Matrix4().compose(v([x, y, z]), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), typeof size === 'number' ? new THREE.Vector3().setScalar(size) : v(size));
-const ball = (a = 12, b = 8) => new THREE.SphereGeometry(1, a, b);
-const lathe = (points: readonly (readonly [number, number])[], sides = 18) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), sides);
+const ball = (a = 12, b = 8) => new THREE.SphereGeometry(1, Math.round(a * 1.4), Math.round(b * 1.4));
+const lathe = (points: readonly (readonly [number, number])[], sides = 18) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), Math.round(sides * 1.6));
 
 /** A bending tube through some points, open at both ends. */
 function tube(points: readonly THREE.Vector3[], wide: (t: number) => number, rows: number, sides: number) {
+  if (sides > 5) { rows = Math.round(rows * 1.3); sides = Math.max(10, Math.round(sides * 1.3)); }
   const curve = new THREE.CatmullRomCurve3([...points]), frame = curve.computeFrenetFrames(rows), at: number[] = [], index: number[] = [];
   for (let i = 0; i <= rows; i++) {
     const p = curve.getPointAt(i / rows), r = wide(i / rows);
@@ -40,8 +43,8 @@ function tube(points: readonly THREE.Vector3[], wide: (t: number) => number, row
 const horn = (points: readonly Three[], wide: (t: number) => number, rows: number, sides: number) => tube(points.map(v), wide, rows, sides);
 
 /** A thick leaf that rises from its foot and bends over, toward +z. */
-function blade(long: number, wide: number) {
-  const shape = ball(8, 8).rotateX(Math.PI / 2), p = shape.getAttribute('position');
+function blade(long: number, wide: number, shape: THREE.BufferGeometry = ball(8, 8)) {
+  const p = shape.rotateX(Math.PI / 2).getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const t = (p.getZ(i) + 1) / 2, k = Math.sqrt(Math.max(0, Math.sin(Math.PI * t ** 0.8))), x = p.getX(i);
     p.setXYZ(i, x * wide * k, p.getY(i) * 0.02 + x * x * wide * 0.25 + Math.sin(t * 2.6) * long * 0.32, t * long);
@@ -49,19 +52,44 @@ function blade(long: number, wide: number) {
   return shape;
 }
 
+// ---- soft tones ----
+const grainy = (x: number, y: number) => { const h = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, i = Math.floor(x), j = Math.floor(y), u = x - i, w = y - j, f = u * u * (3 - 2 * u), g = w * w * (3 - 2 * w); return (h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g; };
+/** Shade goes toward the Hollow's violet and light toward a warm pale tone, so that every plant shares the light of its trees. */
+function tonesOf(color: number, light = 1): [number, number, number] {
+  const c = new THREE.Color(color), deep = c.clone().multiplyScalar(0.3).lerp(new THREE.Color(0x2a1a58), 0.42), pale = c.clone().multiplyScalar(1.25).lerp(new THREE.Color(0xffe6e0), 0.2 * light);
+  return [deep.getHex(), c.clone().lerp(new THREE.Color(0x5a3c98), 0.07).getHex(), pale.getHex()];
+}
+type Paint = (c: Corner) => void;
+/** Marks tones for the Hollow's light in ink.ts: 2, or 4 for cleaner steps. */
+function hollowLight(shape: THREE.BufferGeometry, how: 2 | 4) { const pale = shape.getAttribute('aPale').array as Float32Array; for (let i = 0; i < pale.length; i += 3) pale[i] = Math.min(1.4, pale[i]!) + how; return shape; }
+/** Darker toward the foot of the part and a little uneven. */
+const usual = (shape: THREE.BufferGeometry): Paint => { shape.computeBoundingBox(); const { min, max } = shape.boundingBox!, tall = Math.max(0.05, max.y - min.y); return c => { const up = (c.p.y - min.y) / tall, k = (0.57 + 0.57 * THREE.MathUtils.smoothstep(up, 0, 0.85)) * (0.94 + 0.12 * grainy(c.p.x * 6 + c.p.z * 5, c.p.y * 5)); times(c, k, k, k ** 0.8); }; };
+
+/** A broad leaf for the vine, folded a little along its middle, toward +z. */
+const leafy = (long: number, wide: number) => { const g = blade(long, wide, new THREE.SphereGeometry(1, 8, 5)), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.abs(p.getX(i)) * 0.35); return g; };
+
 /** Collects the parts of one shape. Bright parts shine in the shade too. */
 class Sculpt {
   private readonly solid: THREE.BufferGeometry[] = [];
   private readonly bright: THREE.BufferGeometry[] = [];
   private readonly nightly: THREE.BufferGeometry[] = [];
   constructor(private readonly base = new THREE.Matrix4()) {}
-  add(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(this.made(shape, color, at)); }
+  add(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4, paint?: Paint) { this.solid.push(this.made(shape, color, at, paint)); }
   glow(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.bright.push(this.made(shape, color, at)); }
+  /** A large round part, in clean steps with only a little shading in between. Becca found smooth ones too realistic for this world. */
+  round(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) {
+    if (at) shape.applyMatrix4(at);
+    const g = part(shape.applyMatrix4(this.base), color), [deep, main, pale] = tonesOf(color).map(c => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
+    g.computeBoundingBox(); const { min, max } = g.boundingBox!;
+    this.solid.push(hollowLight(soft(g, [deep.lerp(main, 0.42).getHex(), main.getHex(), pale.lerp(main, 0.5).getHex()], c => { const k = 0.88 + 0.14 * THREE.MathUtils.smoothstep((c.p.y - min.y) / (max.y - min.y), 0, 0.6); times(c, k, k, k ** 0.8); }), 4));
+  }
+  /** A shape that brings its own normals. `paint` gets its corners in their order. */
+  smooth(shape: THREE.BufferGeometry, color: number, paint: Paint) { this.solid.push(hollowLight(soft(shape.applyMatrix4(this.base), tonesOf(color), paint), 2)); }
   /** A mark on a surface, without an ink line. */
-  mark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(bare(this.made(shape, color, at))); }
+  mark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.solid.push(bare(this.made(shape, color, at, () => {}))); }
   /** A mark that shines at night. */
   nightMark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.nightly.push(bare(this.made(shape, color, at))); }
-  private made(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { if (at) shape.applyMatrix4(at); return part(shape.applyMatrix4(this.base), color); }
+  private made(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4, paint?: Paint) { if (at) shape.applyMatrix4(at); const g = part(shape.applyMatrix4(this.base), color); return hollowLight(soft(g, tonesOf(color), paint ?? usual(g)), 2); }
   batches() { return [...(this.solid.length ? [new Batch(join(this.solid))] : []), ...(this.bright.length ? [new Batch(join(this.bright), true)] : []), ...(this.nightly.length ? [new Batch(join(this.nightly), 'night')] : [])]; }
 }
 
@@ -71,13 +99,13 @@ const CAPS = [0xe8647c, 0xee7488, 0xe05c78] as const;
 function mushroom(look: number, tall: number, big: boolean) {
   const s = new Sculpt(), random = seeded(300 + look), between = (a: number, b: number) => a + (b - a) * random();
   const lean = between(-0.1, 0.1) * tall, dome = between(0.64, 0.78), stem = big ? 0.23 : 0.27, spots = big ? 22 : 11;
-  s.add(horn([[0, -0.1, 0], [lean * 0.1, tall * 0.35, 0], [lean * 0.6, tall * 0.72, 0], [lean, tall + 0.12, 0]], t => stem * (1.35 - 1.1 * t + 0.62 * t * t + (t < 0.12 ? (0.12 - t) * 2.2 : 0)), big ? 12 : 7, big ? 14 : 9), 0xf0dcdc);
+  s.round(horn([[0, -0.1, 0], [lean * 0.1, tall * 0.35, 0], [lean * 0.6, tall * 0.72, 0], [lean, tall + 0.12, 0]], t => stem * (1.35 - 1.1 * t + 0.62 * t * t + (t < 0.12 ? (0.12 - t) * 2.2 : 0)), big ? 12 : 7, big ? 14 : 9), 0xf0dcdc);
   const cap = place([lean, tall, 0], [between(0, 0.14), 0, between(-0.12, 0.12)]), sides = big ? 30 : 18;
-  if (big) s.add(lathe([[0.24, -0.3], [0.37, -0.37], [0.39, -0.34], [0.25, -0.2]], 18), 0xfbe9dc, cap);
-  s.add(lathe([[0, 0.1], [0.3, 0.08], [0.7, 0.02], [0.95, -0.07]].map(([x, y]) => [x!, y!] as const).reverse(), sides), 0xa8466c, cap);
+  if (big) s.round(lathe([[0.24, -0.3], [0.37, -0.37], [0.39, -0.34], [0.25, -0.2]], 18), 0xfbe9dc, cap);
+  s.round(lathe([[0, 0.1], [0.3, 0.08], [0.7, 0.02], [0.95, -0.07]].map(([x, y]) => [x!, y!] as const).reverse(), sides), 0xa8466c, cap);
   const rim: [number, number][] = [[0.95, -0.07], [1, -0.05]], steps = big ? 10 : 7;
   for (let i = 0; i <= steps; i++) { const a = (i / steps) * Math.PI / 2; rim.push([Math.max(0, Math.cos(a) + (i ? 0 : 0.01)), Math.sin(a) * dome]); }
-  s.add(lathe(rim, sides), CAPS[look % CAPS.length]!, cap);
+  s.round(lathe(rim, sides), CAPS[look % CAPS.length]!, cap);
   const used: { at: THREE.Vector3; r: number }[] = [];
   for (let i = 0; i < spots; i++) {
     const a = Math.asin(Math.min(0.98, 0.1 + (1 - (i + 0.4) / spots) * 0.92)), turn = i * 2.39996 + between(-0.3, 0.3), r = (big ? 0.115 : 0.16) * between(0.65, 1.3);
@@ -111,8 +139,8 @@ const strange: Record<(typeof ODD)[number], () => Batch[]> = {
   /** A round-bellied pitcher with a lit mouth and curling feelers. */
   gulpbell() {
     const s = new Sculpt(place([0, 0, 0], [0, 0.73, 0]));
-    s.add(lathe(new THREE.SplineCurve([[0, -0.05], [0.3, 0], [0.47, 0.24], [0.5, 0.46], [0.4, 0.74], [0.27, 0.98], [0.29, 1.12], [0.45, 1.24]].map(p => new THREE.Vector2(...p))).getPoints(18).map(p => [Math.max(0, p.x), p.y] as const), 22), 0xc2549c);
-    s.add(lathe([[0.44, 1.22], [0.53, 1.24], [0.545, 1.3], [0.47, 1.33], [0.4, 1.28]], 22), 0xffd98a);
+    s.round(lathe(new THREE.SplineCurve([[0, -0.05], [0.3, 0], [0.47, 0.24], [0.5, 0.46], [0.4, 0.74], [0.27, 0.98], [0.29, 1.12], [0.45, 1.24]].map(p => new THREE.Vector2(...p))).getPoints(18).map(p => [Math.max(0, p.x), p.y] as const), 22), 0xc2549c);
+    s.round(lathe([[0.44, 1.22], [0.53, 1.24], [0.545, 1.3], [0.47, 1.33], [0.4, 1.28]], 22), 0xffd98a);
     s.glow(lathe([[0.42, 1.28], [0.26, 1.13], [0, 1.08]], 18), 0x3fb5a6);
     for (let i = 0; i < 17; i++) { const y = 0.16 + (i / 17) * 0.66, a = i * 2.39996, q = y < 0.46 ? 0.42 + Math.sin(y * 3.4) * 0.085 : 0.5 - (y - 0.46) * 0.4, big = 0.05 + 0.02 * (i % 3); s.mark(ball(8, 5), 0xf6b3d4, place([Math.sin(a) * q, y, Math.cos(a) * q], [0, a, 0], [big, big + 0.01, 0.03])); }
     for (let i = 0; i < 7; i++) {
@@ -160,57 +188,83 @@ const strange: Record<(typeof ODD)[number], () => Batch[]> = {
 };
 
 // ---- the giant vine ----
-/** Old stems wound around each other, with knots, hooked thorns, roots, leaves and curling tips. In world places, around `from`. */
+/** Old stems grown into each other, with thorns, roots, leaves and curling tips. Each stem is smooth, with long grain, dark where it lies against its neighbors, and stained by the ground where it touches it. In world places, around `from`. */
 function vine(at: Spot, from: Spot, points: typeof VINE, wide: number, taper: readonly [number, number], detail: number) {
   const s = new Sculpt(place([-from.x, 0, -from.z])), random = seeded(points.length), between = (a: number, b: number) => a + (b - a) * random();
   const line = new THREE.CatmullRomCurve3(Array.from({ length: 121 }, (_, i) => v(along(at, points, i / 120)))); line.arcLengthDivisions = 600;
   const side = (c: THREE.Curve<THREE.Vector3>, t: number) => new THREE.Vector3().crossVectors(c.getTangentAt(t), UP).normalize();
-  const around = (c: THREE.Curve<THREE.Vector3>, t: number, a: number, far: number) => { const x = side(c, t), y = new THREE.Vector3().crossVectors(x, c.getTangentAt(t)).normalize(); return x.multiplyScalar(Math.cos(a) * far).addScaledVector(y, Math.sin(a) * far); };
-  // The middle line itself is crooked, by less than walking into it would show.
-  const long = line.getLength(), bends = Math.round(long * 1.6);
-  const curve = new THREE.CatmullRomCurve3(Array.from({ length: bends + 1 }, (_, i) => line.getPointAt(i / bends).add(around(line, i / bends, i * 2.3 + between(-0.9, 0.9), wide * between(0.05, 0.45))))); curve.arcLengthDivisions = 600;
-  const lump = (t: number, k: number) => 1 + 0.13 * Math.sin(t * long * 1.9 + k) + 0.09 * Math.sin(t * long * 4.3 + k * 2) + 0.06 * Math.sin(t * long * 9 + k * 5);
-  const thin = (t: number) => taper[0] + (taper[1] - taper[0]) * t, radius = (t: number) => wide * lump(t, 0) * thin(t);
-  const strand = (at: (t: number) => THREE.Vector3, r: (t: number) => number, rows: number, sides: number, color: number) => s.add(tube(Array.from({ length: rows / 2 + 1 }, (_, i) => at((i * 2) / rows)), r, rows, sides), color);
-  const rows = Math.round(long * detail / 2) * 2;
-  strand(t => curve.getPointAt(t), radius, rows, 9, 0x2a6f70);
-  for (const [twist, start, thick, out, color] of [[3.1, 0, 0.5, 0.92, 0x3a8a80], [-4.4, 2, 0.34, 1.08, 0x235c64], [5.6, 4, 0.24, 1.12, 0x5fae98]] as const)
-    strand(t => curve.getPointAt(t).add(around(curve, t, start + (t * long / twist) * 6.283 + 0.7 * Math.sin(t * long * 0.9 + start), radius(t) * out * (1 + 0.16 * Math.sin(t * long * 1.3 + start)))), t => wide * thick * lump(t, start + 1) * thin(t), rows, 6, color);
-
-  /** Turns a shape's top along y and its front near z. */
+  /** Off to one side of a line. A quarter turn is always up. */
+  const beside = (c: THREE.Curve<THREE.Vector3>, t: number, a: number, far: number) => { const x = side(c, t), y = new THREE.Vector3().crossVectors(x, c.getTangentAt(t)).normalize(); return x.multiplyScalar(Math.cos(a) * far).addScaledVector(y, Math.sin(a) * far); };
+  const long = line.getLength(), thin = (t: number) => taper[0] + (taper[1] - taper[0]) * t;
+  // The middle line itself is a little crooked, by less than walking into it would show. Directions around it (`spun`) never flip where the vine climbs.
+  const K = Math.round(long * 1.1), curve = new THREE.CatmullRomCurve3(Array.from({ length: K + 1 }, (_, i) => line.getPointAt(i / K).add(beside(line, i / K, i * 2.3 + between(-0.7, 0.7), wide * between(0.05, 0.3))))); curve.arcLengthDivisions = 600;
+  const F = 400, ways: THREE.Vector3[][] = [];
+  for (let i = 0; i <= F; i++) { const way = curve.getTangentAt(i / F), last = ways[i - 1]?.[0], x = last ? last.clone().addScaledVector(way, -last.dot(way)).normalize() : new THREE.Vector3().crossVectors(way, UP).normalize(); ways.push([x, new THREE.Vector3().crossVectors(x, way).normalize()]); }
+  const frameAt = (t: number) => { const k = Math.min(F - 0.001, Math.max(0, t * F)), i = Math.floor(k); return [0, 1].map(n => ways[i]![n]!.clone().lerp(ways[i + 1]![n]!, k - i).normalize()) as [THREE.Vector3, THREE.Vector3]; };
+  const spun = (t: number, a: number, far: number) => { const [x, y] = frameAt(t); return x.multiplyScalar(Math.cos(a) * far).addScaledVector(y, Math.sin(a) * far); };
+  const lump = (t: number, k: number) => 1 + 0.07 * Math.sin(t * long * 1.3 + k) + 0.05 * Math.sin(t * long * 3.1 + k * 2), radius = (t: number) => wide * lump(t, 0) * thin(t);
+  const twists = [[4.6, 0, 0.56, 0.72, 0x34837a], [5.4, 2.4, 0.44, 0.84, 0x2c7076], [-7, 4, 0.27, 1.02, 0x4a9c8c], [-9.5, 1, 0.15, 1.14, 0x66ad98]] as const;
+  const angle = (t: number, twist: number, start: number) => start + ((t * long) / twist) * 6.283 + 0.7 * Math.sin(t * long * 0.9 + start), soil = new THREE.Color(0x3a2670), moss = new THREE.Color(0x8a6cc0);
+  const N = 300, middle = Array.from({ length: N + 1 }, (_, i) => curve.getPointAt(i / N)), axis = (t: number) => { const k = Math.min(N - 0.001, Math.max(0, t * N)), i = Math.floor(k); return middle[i]!.clone().lerp(middle[i + 1]!, k - i); };
+  const stained = (c: Corner) => { const y = c.p.y; if (y < 0.55) { const k = 1 - THREE.MathUtils.smoothstep(y + 0.12 * grainy(c.p.x * 5, c.p.z * 5), 0.05, 0.5); toward(c, soil, 0.62 * k); times(c, 1 - 0.28 * k); } };
+  /** `own` is false for the stem in the middle, which the others lie around. */
+  const grown = (at: (t: number) => THREE.Vector3, r: (t: number) => number, color: number, sides: number, own: boolean, k: number) => {
+    const R = Math.round(long * detail * 1.5), path = new THREE.CatmullRomCurve3(Array.from({ length: Math.round(long * 3) + 1 }, (_, i, a = Math.round(long * 3)) => at(i / a))), pos: number[] = [], idx: number[] = [], tones: [number, number, number][] = [];
+    for (let i = 0; i <= R; i++) {
+      const t = i / R, p = path.getPoint(t), way = path.getTangent(t), x0 = frameAt(t)[0], x = x0.addScaledVector(way, -x0.dot(way)).normalize(), y = new THREE.Vector3().crossVectors(x, way).normalize(), center = axis(t), out = p.clone().sub(center), far = out.length() || 1;
+      for (let j = 0; j < sides; j++) {
+        const a = (j / sides) * Math.PI * 2, dir = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a));
+        const g = grainy(t * long * 1.1 + k * 9, (j < sides / 2 ? j : sides - j) * (5.2 / sides) * 4 + k * 3), g2 = grainy(t * long * 1.5 + k * 5, (j < sides / 2 ? j : sides - j) * (own ? 0.55 : 0.5) + 40);
+        const ridge = 1 + 0.07 * Math.cos(a * 5 + t * long * 0.8 + k) + 0.05 * (g - 0.5), q = p.clone().addScaledVector(dir, r(t) * ridge);
+        pos.push(q.x, q.y, q.z);
+        let dark = 1;
+        if (own) dark = 0.42 + 0.58 * THREE.MathUtils.smoothstep(dir.dot(out) / far, -0.75, 0.35);
+        else for (const [twist, start, thick] of twists) { const b = angle(t, twist, start), d = Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); dark = Math.min(dark, 0.45 + 0.55 * THREE.MathUtils.smoothstep(d, thick * 0.75, thick * 0.75 + 0.75)); }
+        tones.push([dark * (0.76 + 0.48 * g) * (0.74 + 0.5 * g2), dir.y, g]);
+      }
+    }
+    for (let i = 0; i < R; i++) for (let j = 0; j < sides; j++) { const a = i * sides + j, b = i * sides + ((j + 1) % sides); idx.push(a, a + sides, b, a + sides, b + sides, b); }
+    const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); shape.setIndex(idx); shape.computeVertexNormals();
+    let corner = 0;
+    s.smooth(shape, color, c => { const [light, up, g] = tones[corner++]!; times(c, light, light, light ** 0.75); if (up > 0.35) toward(c, moss, 0.16 * THREE.MathUtils.smoothstep(up, 0.35, 0.9) * THREE.MathUtils.smoothstep(g, 0.45, 0.75)); stained(c); });
+  };
+  grown(t => curve.getPointAt(t), t => radius(t) * 0.86, 0x2b6c70, 24, false, 0);
+  for (const [twist, start, thick, out, color] of twists) grown(t => curve.getPointAt(t).add(spun(t, angle(t, twist, start), radius(t) * out * (1 + 0.1 * Math.sin(t * long * 1.3 + start)))), t => wide * thick * lump(t, start + 1) * thin(t), color, thick > 0.4 ? 14 : 10, true, start + 1);
   const facing = (at: THREE.Vector3, y: THREE.Vector3, z: THREE.Vector3, size = 1) => { const top = y.clone().normalize(), x = new THREE.Vector3().crossVectors(top, z).normalize(), front = new THREE.Vector3().crossVectors(x, top); return new THREE.Matrix4().makeBasis(x.multiplyScalar(size), top.multiplyScalar(size), front.multiplyScalar(size)).setPosition(at); };
-  const small = Math.min(1, wide * 2.6), spread = (each: number, draw: (t: number, i: number) => void) => { const n = Math.floor(long * each); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (curve.getPointAt(t).y > 0) draw(t, i); } };
-  spread(0.3, t => {
-    const way = around(curve, t, between(0.1, 1.5), 1), m = facing(curve.getPointAt(t).addScaledVector(way, radius(t) * 0.8), way, curve.getTangentAt(t), wide * thin(t) * between(0.45, 0.85));
-    s.add(boulder(1, random() * 9), 0x2f7a76, m.clone().multiply(place([0, 0, 0], [0, 0, 0], [1, 0.8, 1])));
-    s.add(new THREE.TorusGeometry(0.42, 0.13, 5, 12), 0x6db79d, m.clone().multiply(place([0, 0.72, 0], [Math.PI / 2, 0, 0]))); s.mark(ball(8, 5), 0x173f4c, m.clone().multiply(place([0, 0.7, 0], [0, 0, 0], [0.3, 0.1, 0.3])));
+  const small = Math.min(1, wide * 2.6), n = (each: number, draw: (t: number, i: number) => void) => { const m = Math.floor(long * each); for (let i = 0; i < m; i++) { const t = (i + 0.2 + 0.6 * random()) / m; if (curve.getPointAt(t).y > 0) draw(t, i); } };
+  // Small thorns in the stem's own color with a dusty pink tip.
+  n(0.9, t => { const way = beside(curve, t, between(0.2, 2.9), 1), size = between(0.45, 0.85) * small, m = facing(curve.getPointAt(t).addScaledVector(way, radius(t) * 0.98), way, curve.getTangentAt(t), size), tip = new THREE.Color(0xc98fb8), root = new THREE.Vector3().setFromMatrixPosition(m); root.x -= from.x; root.z -= from.z;
+    s.add(horn([[0, -0.05, 0], [0, 0.17, 0.01], [0, 0.32, 0.08], [0, 0.38, 0.2]], k => 0.11 * (1 - k) + 0.004, 4, 5), 0x3f8a80, m, c => toward(c, tip, 0.85 * THREE.MathUtils.smoothstep(c.p.distanceTo(root) / size, 0.08, 0.34))); });
+  // Leaves in twos and threes, each dark at its foot and lighter at its tip.
+  n(0.62, (t, i) => {
+    const count = 2 + (i % 2);
+    for (let q = 0; q < count; q++) {
+      const way = beside(curve, t, between(0.9, 2.7), 1), out = way.clone().addScaledVector(curve.getTangentAt(t), (q - (count - 1) / 2) * 1.5 + between(-0.3, 0.3)).normalize(), size = between(0.42, 0.85) * small, foot = curve.getPointAt(t).addScaledVector(way, radius(t) * 0.92), own = foot.clone(); own.x -= from.x; own.z -= from.z;
+      s.add(leafy(size, size * 0.42), i % 3 ? 0x43958c : 0x6fae9f, facing(foot, UP.clone().addScaledVector(out, -out.y), out), c => { const k = c.p.distanceTo(own) / size, d = 0.55 + 0.62 * THREE.MathUtils.smoothstep(k, 0, 0.85); times(c, d, d, d ** 0.8); });
+    }
   });
-  spread(0.8, t => { const way = around(curve, t, between(0.2, 2.9), 1); s.add(horn([[0, 0, 0], [0, 0.17, 0.01], [0, 0.32, 0.08], [0, 0.38, 0.2]], k => 0.1 * (1 - k) + 0.004, 5, 6), 0xd9a3c4, facing(curve.getPointAt(t).addScaledVector(way, radius(t) * 0.95), way, curve.getTangentAt(t), between(0.6, 1.25) * small)); });
-  spread(0.5, (t, i) => {
-    const way = around(curve, t, between(1.8, 2.6), 1), out = way.clone().addScaledVector(curve.getTangentAt(t), between(-0.6, 0.6)).normalize(), size = between(0.5, 1) * small;
-    s.add(blade(size, size * 0.32), i % 3 ? 0x3d9088 : 0x69b8a0, facing(curve.getPointAt(t).addScaledVector(way, radius(t) * 0.9), UP.clone().addScaledVector(out, -out.y), out));
-  });
-  // Roots grip the ground, and shoots with glowing tips hang from the high arches.
   let rooted = -9, hung = -9;
   for (let i = 6; i <= 294; i++) {
     const t = i / 300, p = curve.getPointAt(t), far = t * long;
-    if (p.y > 0 && p.y < 0.6 && far - rooted > 1.1) {
+    if (p.y > 0 && p.y < 0.75 && far - rooted > 0.75) {
       rooted = far;
       for (const e of [-1, 1]) {
-        const x = side(curve, t).multiplyScalar(e), k = between(0.5, 0.8), slip = between(-0.4, 0.4), along2 = curve.getTangentAt(t), a = p.clone().addScaledVector(x, wide * 0.6), b = p.clone().addScaledVector(x, wide + 0.2 * k).addScaledVector(along2, slip * 0.4).setY(0.2), c = p.clone().addScaledVector(x, wide + 0.6 * k).addScaledVector(along2, slip).setY(-0.06);
-        s.add(tube([a, b, c], q => wide * 0.3 * (1 - q * 0.8), 6, 6), e > 0 ? 0x2a6f70 : 0x3a8a80);
+        const x = side(curve, t).multiplyScalar(e), k = between(0.5, 0.95), slip = between(-0.5, 0.5), way = curve.getTangentAt(t), a = p.clone().addScaledVector(x, wide * 0.55), b = p.clone().addScaledVector(x, wide + 0.2 * k).addScaledVector(way, slip * 0.4).setY(0.17), c = p.clone().addScaledVector(x, wide + 0.65 * k).addScaledVector(way, slip).setY(-0.08);
+        s.add(tube([a, b, c], q => wide * 0.33 * (1 - q * 0.75), 5, 7), e > 0 ? 0x2a6a70 : 0x34807a, undefined, stained);
       }
     }
-    if (p.y > 2.6 && far - hung > 1.3) {
+    if (p.y > 1.7 && far - hung > 0.8) {
       hung = far;
-      const drop = between(0.35, 0.6), sway = between(-0.12, 0.12), top = p.y - radius(t) * 0.9;
-      s.add(horn([[p.x, top + 0.1, p.z], [p.x + sway, top - drop * 0.5, p.z], [p.x + sway * 0.4, top - drop, p.z + 0.04]], q => 0.05 * (1 - q * 0.6), 5, 5), 0x3a8a80); s.glow(ball(8, 6), DEW, place([p.x + sway * 0.4, top - drop - 0.05, p.z + 0.04], [0, 0, 0], [0.075, 0.1, 0.075]));
+      const drop = between(0.35, 0.85), sway = between(-0.16, 0.16), top = p.y - radius(t) * 0.9;
+      s.add(horn([[p.x, top + 0.12, p.z], [p.x + sway, top - drop * 0.5, p.z], [p.x + sway * 0.4, top - drop, p.z + 0.04]], q => 0.045 * (1 - q * 0.6), 7, 5), 0x3a8a80);
+      for (const q of [0.35, 0.62]) { const l = 0.2; s.add(leafy(l, l * 0.5), 0x5aa596, place([p.x + sway * 0.9, top - drop * q, p.z], [0.9, q > 0.5 ? 1.9 : -0.5, 0])); }
+      s.glow(new THREE.SphereGeometry(1, 8, 6), DEW, place([p.x + sway * 0.4, top - drop - 0.05, p.z + 0.04], [0, 0, 0], [0.065, 0.09, 0.065]));
     }
   }
-  if (wide > 0.3) for (const t of [0.14, 0.33, 0.44, 0.88]) {
-    const o = curve.getPointAt(t).addScaledVector(around(curve, t, 1.57, 1), radius(t) * 0.8), curl: Three[] = [[0, 0, 0], [0.05, 0.35, 0]];
+  if (wide > 0.3) for (const t of [0.14, 0.33, 0.44, 0.6, 0.88]) {
+    const o = curve.getPointAt(t).addScaledVector(beside(curve, t, 1.57, 1), radius(t) * 0.8), curl: Three[] = [[0, -0.1, 0], [0.05, 0.35, 0]], big = between(0.75, 1.1);
     for (let i = 0; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI * 2.7, k = 0.3 * (1 - (i / 12) * 0.75); curl.push([0.36 + Math.cos(a) * k, 0.62 + Math.sin(a) * k, i * 0.01]); }
-    s.add(horn(curl, k => 0.062 * (1 - k * 0.6), 30, 6), 0x5fae98, place([o.x, o.y, o.z], [0, 0.733, 0], 1.05));
+    s.add(horn(curl, k => 0.066 * (1 - k * 0.65), 34, 7), 0x4f9f90, place([o.x, o.y, o.z], [0, 0.733, 0], big));
   }
   return s.batches();
 }
@@ -246,7 +300,7 @@ const LAMPS: readonly (readonly [right: number, up: number, high: number, wide: 
 /** Those of the newer part follow what stands there: the light on the ground, how high the lamp hangs, how far it reaches, and its color. */
 const SHINES: Record<(typeof ODD)[number], readonly [ground: number, high: number, wide: number, color: keyof typeof LAMPLIGHT]> =
   { lullcoil: [0x50c0a0, 1.7, 2.8, 'mint'], gulpbell: [0xe0a060, 1.2, 2.9, 'gold'], moonreed: [0x60b0d0, 1.6, 3.1, 'blue'], pipes: [0xe0a050, 1, 2.8, 'gold'], starmaw: [0xe070b0, 0.5, 2.4, 'pink'] };
-const oddBeyond = (scenery: readonly Scenery[]) => scenery.filter(s => s.kind === 'odd' && s.id >= BEYOND_FIRST);
+const oddBeyond = (scenery: readonly Scenery[]) => scenery.filter(s => s.kind === 'odd' && s.id >= BEYOND_FIRST && s.id < CLUSTER_FIRST); // one light for each cluster
 const lampsOf = (at: Spot, scenery: readonly Scenery[]): Lamp[] => [
   ...LAMPS.map(([right, up, y, wide, color]) => ({ ...spotAt(at, right, up), y, wide, color: LAMPLIGHT[color] })),
   ...scenery.filter(s => s.kind === 'mushroom' && s.look === 0).map(s => ({ x: s.x, y: 0.5, z: s.z, wide: 1.6 + s.size * 1.05, color: LAMPLIGHT.rose })),

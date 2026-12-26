@@ -75,11 +75,12 @@ function seedSpots(adventure: Adventure): Spot[] {
   return found;
 }
 
-const FIRST_SEEDS = 4;
+const FIRST_SEEDS = 4, FIRST_CAPS = 3;
 /** On open grass around the first garden, a few steps apart. */
-function firstSeeds(adventure: Adventure): Spot[] {
+const firstSeeds = (adventure: Adventure) => nearFirstGarden(adventure, FIRST_SEEDS);
+function nearFirstGarden(adventure: Adventure, most: number): Spot[] {
   const { land } = adventure, { x: midX, z: midZ } = GARDENS[0]!, closed = closedWithGear(adventure), found: Spot[] = [];
-  for (let i = 0; i < 400 && found.length < FIRST_SEEDS; i++) {
+  for (let i = 0; i < 400 && found.length < most; i++) {
     const far = reachOf(GARDENS[0]!) + 1.5 + i * 0.02, turn = i * 2.4, x = midX + Math.sin(turn) * far, z = midZ + Math.cos(turn) * far;
     if (tileAt(land.map, x, z) !== 'grass' || !land.isFree(x, z, 0.6) || closed.some(g => Math.hypot(g.x - x, g.z - z) < g.radius) || land.map.scenery.some(s => hides(s, x, z))) continue;
     if (found.every(s => Math.hypot(s.x - x, s.z - z) >= SEED_GAP * 2)) found.push({ x, z });
@@ -101,6 +102,11 @@ export const gathering: Feature = {
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
       adventure.remember(key, true);
+    }
+    // The first garden teaches the sword, which takes a glowcap. The others grow in the Hollow, too far to go without a weapon.
+    if (adventure.gear && !adventure.recall('gathering:first_glowcap')) {
+      for (const { x, z } of nearFirstGarden(adventure, FIRST_CAPS)) { adventure.clearGround(x, z); adventure.add('pickup', x, z, { item: 'glowcap' }); }
+      adventure.remember('gathering:first_glowcap', true);
     }
   },
   step(adventure) {
