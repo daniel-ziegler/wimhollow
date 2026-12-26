@@ -1,4 +1,5 @@
 /* Covers everything while the browser can't draw the world. Its picture is the loading screen's, in loading.css. */
+#lost::before { content: ''; position: fixed; inset: 0; z-index: -1; background: rgb(12 26 40 / .6); }
 #lost { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1rem; overflow: auto; touch-action: none; }
 #lost section { width: min(26rem, 100%); display: grid; gap: .8rem; padding: 1.6rem; border-radius: 1.2rem; background: rgb(24 28 52 / .92); box-shadow: 0 1rem 3rem rgb(0 0 0 / .35); text-align: center; }
 #lost h2 { margin: 0; font: 600 1.7rem/1.15 Fredoka, ui-rounded, system-ui, sans-serif; color: #fbf3dc; }

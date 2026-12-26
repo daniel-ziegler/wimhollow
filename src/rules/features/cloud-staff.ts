@@ -1,5 +1,5 @@
 // The Cloud Staff puts a small rain cloud over a spot. Three times it heals everyone below it, and hurts the enemies there a little. It stays where it is, so people have to stand together.
-// A draft of the second tier to try out, see tiers.ts. Its numbers are CLOUD in healing.ts.
+// It is of the second tier, see tiers.ts. Its numbers are CLOUD in healing.ts.
 import type { Adventure } from '../adventure';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';

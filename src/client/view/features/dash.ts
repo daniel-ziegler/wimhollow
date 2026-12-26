@@ -6,9 +6,10 @@ import { fightOf } from '../../fight';
 import { COLORS } from '../palette';
 import type { FeatureView, Scene } from './scene';
 
-const LASTS = DASH.steps.length * STEP_MS, FADE = 130, LONGEST = 1.7;
+export const LASTS = DASH.steps.length * STEP_MS;
+const FADE = 130, LONGEST = 1.7;
 /** Others are drawn a moment behind the news. */
-const LATER = 2.5 * STEP_MS;
+export const LATER = 2.5 * STEP_MS;
 
 /** One tile long, from a thin tail to a round front at 0,0, lying flat. */
 function ribbon(wide: number, color: number, order: number) {

@@ -4,7 +4,7 @@ import { byHand } from '../../../rules/features/crafting';
 import { arrange, EMPTY_BAR, MOST_CHOSEN, SLOTS, type Bar, type Packed } from '../../../rules/features/bag';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown } from '../../../rules/features/storage';
-import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { GROUPS, holds, isItemId, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, SPACES, spacesUsed, STACK, type Group, type ItemId, type RecipeId } from '../../../rules/items';
 import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
 import { byKind } from '../recipe-list';
@@ -36,8 +36,10 @@ type Tab = Group | 'patches';
 const PATCHES = line('<path d="M8 8h32v32H8Z"/><path d="M15 15h18v18H15Z" stroke-dasharray="4 5.2" stroke-width="3"/>');
 const PATCH_ORDER = ['charm', 'connector', 'heart'];
 const isTab = (value: unknown): value is Tab => typeof value === 'string' && (value === 'patches' || Object.hasOwn(GROUPS, value));
-/** Empty pockets are drawn up to these many, so that the bag looks like a bag. */
-const POCKETS = 24, RECIPE_POCKETS = 10;
+/** Empty pockets fill this many rows, however wide the screen is, so that the bag looks like a bag. More things than that get more rows. */
+const ROWS = 2;
+/** Enough empty pockets for ROWS on the widest screen. trim() hides the rest. */
+const POCKETS = 40, RECIPE_POCKETS = 10;
 /** How far a press moves before it is a drag, in pixels. */
 const DRAG = 7;
 /** How long a chest gets to open before the card of its recipe comes up, and how long after closing something else, in milliseconds. */
@@ -153,15 +155,30 @@ export const bag: StartScreen = app => {
   }).join('');
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 
+  /** Whether this page's items take up spaces, as isLoose says. */
+  const limited = () => group === 'plants' || group === 'gems' || group === 'materials';
+  /** Leaves only as many empty pockets as ROWS need. How many fit in a row is up to the screen. */
+  function trim() {
+    // The pages of small finds show exactly the spaces there are.
+    const pockets = page === 'items' && !limited() ? pack.querySelector<HTMLElement>('.pockets') : null;
+    if (!pockets) return;
+    const wide = getComputedStyle(pockets).gridTemplateColumns.split(' ').length, all = [...pockets.querySelectorAll<HTMLElement>('.pocket')];
+    const full = all.filter(p => !p.classList.contains('none')).length, most = wide * Math.max(ROWS, Math.ceil(full / wide));
+    all.forEach((p, i) => { p.hidden = i >= most; });
+  }
+  addEventListener('resize', () => { if (open) trim(); });
   function items() {
     const tabOf = (item: ItemId): Tab => (canSew(game) && isPatch(item) ? 'patches' : itemInfo(item).group), mine = listItems(game.bag).filter(([item]) => tabOf(item) === group);
     if (group === 'patches') mine.sort(([a], [b]) => PATCH_ORDER.indexOf(kindOf(a)) - PATCH_ORDER.indexOf(kindOf(b)));
     const tabs = Object.entries(GROUPS).flatMap(([id, name]) => [{ id, name, icon: ICONS[id as Group] }, ...(game.gear && canSew(game) && id === 'weapons' ? [{ id: 'patches', name: 'Patches', icon: PATCHES }] : [])]);
+    const used = spacesUsed(game.bag), spaces = limited() ? `<small class="spaces ${used >= SPACES ? 'full' : ''}">${used} of ${SPACES} spaces full</small>` : '';
+    // One pocket for each space that an item takes.
+    const stacks = mine.flatMap(([item, n]) => (isLoose(item) ? Array.from({ length: Math.ceil(n / STACK) }, (_, i) => [item, Math.min(STACK, n - i * STACK), i] as const) : [[item, n, 0] as const]));
     return `<nav aria-label="Kinds of items">${tabs.map(({ id, name, icon }) => `<button type="button" data-at="group-${id}" data-group="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === group}">${icon}</button>`).join('')}</nav>
-      <section class="with-gear ${game.gear ? 'whole-names' : ''}"><h2>${tabs.find(tab => tab.id === group)?.name ?? ''}</h2>${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${mine.map(([item, n]) => {
-        const at = bar.indexOf(item);
-        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
-      }).join('')}${empty(mine.length, POCKETS)}</div></section>`;
+      <section class="with-gear ${game.gear ? 'whole-names' : ''}"><h2>${tabs.find(tab => tab.id === group)?.name ?? ''}${spaces}</h2>${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${stacks.map(([item, n, nth]) => {
+        const at = nth ? -1 : bar.indexOf(item);
+        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
+      }).join('')}${limited() ? empty(used, SPACES) : empty(mine.length, POCKETS)}</div></section>`;
   }
   /** The recipes that need no workbench, with a button to make them right here. First of all until you have put one down. */
   function handmade(pocket: (id: RecipeId) => string) {
@@ -214,6 +231,7 @@ export const bag: StartScreen = app => {
     put(pack, `<div class="tabs ${board ? 'four' : ''}" role="tablist">${(board ? ['items', 'board', 'recipes', 'outfits'] as const : ['items', 'recipes', 'outfits'] as const).map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${id === 'items' ? 'Items' : id === 'board' ? `Patchwork${waits ? sign(waits) : ''}` : id === 'outfits' ? 'Outfits' : `Recipes${isNew ? sign(isNew) : ''}`}</button>`).join('')}</div>
       <button type="button" class="shut" data-at="shut" data-shut aria-label="Close the bag">${CROSS}</button>
       <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' ? '' : slots()}<div class="page">${page === 'items' ? items() : page === 'board' ? '' : page === 'recipes' ? recipes() : outfits()}<p class="hint" role="status">${hint()}</p></div></div><aside hidden></aside>`);
+    trim();
     if (board) { const on = page === 'board', place = pack.querySelector('.page')!; if (on && board.element.parentElement !== place) place.prepend(board.element); if (on !== showsBoard) board.show(showsBoard = on); }
     point();
   }

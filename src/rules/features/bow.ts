@@ -1,4 +1,4 @@
-// The Willow Bow and the Spool Quiver: a pair for damage from afar. This is a draft to try out, and nobody can craft them yet.
+// The Willow Bow and the Spool Quiver: a pair for damage from afar. The Ramhorn Bow shoots the same way, and its arrows go through one enemy.
 // - The bow: two quick shots, then a longer draw that looses three in a fan. Each arrow stops in the first enemy it meets and stays there, or in the ground. None of them pushes anybody.
 // - The quiver: right click winds all of them back at once, out of whoever they are stuck in and through whoever stands in between. Your next shot then looses them all.
 // So enemies and the ground fill up with arrows while you shoot, and the question is where you stand when you call them.

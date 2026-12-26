@@ -1,5 +1,5 @@
 // The Greatsword takes both hands, so the right mouse button belongs to it too: it drives the blade into the ground, and thorns come up in a line ahead.
-// Frostfang does the same with ice, which bursts at the end. Both are drafts to try out, and nobody can craft them yet. Their blows are in WEAPONS in combat.ts.
+// Frostfang does the same with ice, which bursts at the end. Their blows are in WEAPONS in combat.ts.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import { round } from '../numbers';

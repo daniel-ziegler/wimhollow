@@ -63,7 +63,7 @@ export const WEAPONS = {
     { time: 800, contact: 400, damage: 14, stagger: 22, push: 5.25, pull: 0.25, reach: 1.69, charges: true },
   ] },
   // The ones from here on are only in worlds with gear.
-  /** A draft. It takes both hands. The special's blow is here, and the thorns it raises are in greatsword.ts. */
+  /** It takes both hands. The special's blow is here, and the thorns it raises are in greatsword.ts. */
   greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 2.8, moves: [
     { time: 480, contact: 270, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
     { time: 460, contact: 240, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
@@ -76,7 +76,7 @@ export const WEAPONS = {
     { time: 240, contact: 130, damage: 4, stagger: 4, push: 1.7, pull: 0.15 },
     { time: 690, contact: 380, damage: 8, stagger: 14, push: 3, pull: 0.25, reach: 1.8, arc: Math.PI, charges: true },
   ] },
-  /** A draft, see bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
+  /** See bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
   willow_bow: { reach: 6.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
@@ -86,7 +86,7 @@ export const WEAPONS = {
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
   ] },
-  // The second tier: each of them fights the way of an older one, harder, and does one thing more, see tiers.ts. They are drafts too.
+  // The second tier: each of them fights the way of an older one, harder, and does one thing more, see tiers.ts.
   moonsliver: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 495, moves: [
     { time: 250, contact: 105, damage: 6.5, stagger: 5, push: 1.6, pull: 0.15 },
     { time: 255, contact: 118, damage: 6.5, stagger: 5, push: 1.7, pull: 0.15 },

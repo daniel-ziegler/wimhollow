@@ -38,10 +38,12 @@ export class View {
   look: Look | null = null;
   /** Works out each picture but doesn't draw it, for while something covers it and the ground still grows. */
   blind = false;
+  /** Something covers the whole world, such as the open bag. Everything goes on, but the graphics chip doesn't draw what nobody sees. */
+  covered = false;
   /** The height in view while it moves toward `look` or back. */
   private easing: number | null = null;
-  /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. */
-  portrait: { x: number; y: number; tile: number; share: number } | null = null;
+  /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. unseen: without you in it. */
+  portrait: { x: number; y: number; tile: number; share: number; unseen?: boolean } | null = null;
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
   readonly things = new ThingsView();
@@ -283,7 +285,7 @@ export class View {
       // Treetops and anything else in front of you are cut away: the picture begins where the ground does at its lower edge. Nobody else is in it.
       const { lookFrom } = this.land;
       near = 1 + share * (DISTANCE - 1 - (this.tall / 2 / lookFrom.y) * Math.hypot(lookFrom.x, lookFrom.z) - 0.5);
-      if (share > 0.5) people = new Map([[game.you, me]]);
+      if (share > 0.5) people = new Map(this.portrait.unseen ? [] : [[game.you, me]]);
     }
     this.aim(near);
     setLine(this.tall / this.height);
@@ -310,7 +312,7 @@ export class View {
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
-    if (!this.blind) { this.renderer.render(this.scene, this.camera); this.over?.draw(this.renderer, this.camera, this.width, this.height); this.edges.smooth(this.renderer); }
+    if (!this.blind && !this.covered) { this.renderer.render(this.scene, this.camera); this.over?.draw(this.renderer, this.camera, this.width, this.height); this.edges.smooth(this.renderer); }
     this.tall = tall;
     this.focus.copy(usual);
   }

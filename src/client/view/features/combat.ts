@@ -21,6 +21,7 @@ import { fuse } from '../fused';
 import { tip } from '../rattle';
 import { Bits } from './bits';
 import { BlowSparks, PALE } from './blow-sparks';
+import { LATER } from './dash';
 import { FIGURES, type Figure } from './figures';
 import { HealthBar } from './health-bar';
 import { acrossOf, drivenBy, Gashes, throwOff } from './hit-marks';
@@ -582,6 +583,7 @@ class CombatScene implements Scene {
       case 'dash': {
         const at = this.game.people.get(h.who)?.shown;
         if (at) bits.throw('dust', 7, at.x, at.z, 0, Math.PI, 2, DUST);
+        this.stir.dashed(h.who, h.who === this.game.you ? now : now + LATER);
         break;
       }
       case 'rush': case 'scoot': case 'lurk': if (h.kind !== 'fleecer') bits.throw(h.t === 'lurk' ? 'petal' : 'dust', 6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST); break;

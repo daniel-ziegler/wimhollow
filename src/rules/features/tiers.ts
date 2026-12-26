@@ -1,5 +1,5 @@
 // What the weapons of the second tier do on top of their blows. Moonsliver's third cut sends a crescent of moonlight ahead, and every second blow of the Bellringer tolls.
-// The ice of Frostfang is in greatsword.ts, the Ramhorn Bow's arrows in bow.ts, the Cloud Staff's rain in cloud-staff.ts, and the Edelweiss Spear's line and tip in combat.ts. All of them are drafts to try out, and nobody can craft them yet. Their blows are in WEAPONS in combat.ts.
+// The ice of Frostfang is in greatsword.ts, the Ramhorn Bow's arrows in bow.ts, the Cloud Staff's rain in cloud-staff.ts, and the Edelweiss Spear's line and tip in combat.ts. Their blows are in WEAPONS in combat.ts.
 import type { Adventure } from '../adventure';
 import { round } from '../numbers';
 import type { Player } from '../world';
