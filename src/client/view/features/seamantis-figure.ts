@@ -120,68 +120,70 @@ export class SeamantisFigure extends BossFigure {
 
   protected move(act: string, age: number, seconds: number, more: Record<string, unknown>) {
     const { time, going, stride, jolt } = this, breath = Math.sin(time * 1.6), side = more.side === -1 ? -1 : 1;
-    let y = breath * 0.03 + Math.abs(Math.sin(stride * 1.5)) * 0.13 * going, lean = 0.16 * going, twist = Math.sin(stride * 1.5) * 0.14 * going, spin = 0, bodyX = 0, bank = -this.turning * 0.06, tuck = 0, headX = 0.12 + breath * 0.03, headY = Math.sin(time * 0.6) * 0.15 * (1 - going), headZ = Math.sin(time * 0.9) * 0.08, spread = 1 + breath * 0.02, low = 0, fast = 9;
+    let y = breath * 0.04 + Math.sin(stride * 1.5) ** 2 * 0.2 * going, lean = 0.24 * going, twist = Math.sin(stride * 1.5) * 0.24 * going, spin = 0, bodyX = Math.sin(stride * 1.5) * 0.1 * going, bodyZ = 0, tall = 0, part = '', quick = 14, bank = -this.turning * 0.09, tuck = 0, headX = 0.12 + breath * 0.03, headY = Math.sin(time * 0.6) * 0.15 * (1 - going), headZ = Math.sin(time * 0.9) * 0.08, spread = 1 + breath * 0.02, low = 0, fast = 9;
     let open = 0.34 + Math.sin(time * 1.6) * 0.06, px = 0, py = 1.95 + breath * 0.04, pz = 1.35, rx = 0.32, ry = 0, rz = 0, shake = 0, down = 0;
     const raised = [0, 0, 0, 0];
     if (act === 'wait') {
       // She rocks from side to side, as a mantis does, and clicks her scissors now and then.
-      bodyX = Math.sin(time * 2.6) * 0.2; bank += Math.sin(time * 2.6 + 0.5) * 0.07; headZ -= Math.sin(time * 2.6) * 0.12; y += Math.abs(Math.cos(time * 2.6)) * 0.07; const t = time % 2.9; if (t < 0.45) { open = 0.15 + Math.abs(Math.sin(t * 14)) * 0.5; fast = 26; }
+      const calm = 1 - going; bodyX += Math.sin(time * 2.4) * 0.34 * calm; bank += Math.sin(time * 2.4 + 0.5) * 0.11 * calm; headZ -= Math.sin(time * 2.4) * 0.2 * calm; twist += Math.sin(time * 2.4 - 0.6) * 0.14 * calm; y += Math.cos(time * 2.4) ** 2 * 0.12 * calm; spread += Math.cos(time * 4.8) * 0.04 * calm; const t = time % 2.9; if (t < 0.45) { open = 0.15 + Math.abs(Math.sin(t * 14)) * 0.5; fast = 26; }
     }
-    const sweep = (t: number, lands: number, from: number, rest = 0) => { const back = over(t, lands - 0.42, lands - 0.17), hit = over(t, lands - 0.15, lands + 0.06); return from * (-0.85 * back * (1 - hit) + 0.95 * hit) * (1 - rest); };
+    const sweep = (t: number, lands: number, from: number, rest = 0) => { const back = over(t, lands - 0.42, lands - 0.17), hit = over(t, lands - 0.15, lands + 0.06); return from * (-1.1 * back * (1 - hit) + 1.15 * hit) * (1 - rest); };
     if (act === 'slash') {
       // Left, right, and then all the way around.
       const { lands, lasts } = MANTIS.slash, [a, b, c] = lands, n = age < a + 0.12 ? 0 : age < b + 0.12 ? 1 : 2, at = lands[n]!, rest = over(age, c + 0.22, lasts), hit = over(age, at - 0.15, at + 0.04), after = Math.exp(-Math.max(0, age - at) * 7) * (age > at ? 1 : 0);
-      open = 0.05; fast = 30; twist = sweep(age, at, n === 1 ? -1 : 1, rest); ry = twist * 1.2; px = Math.sin(twist * 1.2) * 1.15; pz = 1.45 - Math.abs(twist) * 0.2; py = 1.75 + (n === 2 ? over(age, b + 0.12, c - 0.2) * 0.5 * (1 - hit) : 0) - hit * 0.3 * (1 - rest); lean = 0.12 + hit * 0.2 * (1 - rest); bodyX = twist * 0.22; bank = -twist * 0.16;
-      y += (n === 2 ? 0.45 : 0.16) * Math.sin(over(age, at - 0.34, at + 0.02) * Math.PI) - after * 0.13; if (n === 2) { spin = over(age, c - 0.32, c + 0.05) * Math.PI * 2; spread += hit * 0.3 * (1 - rest); }
+      open = 0.05; fast = 30; part = String(n); quick = 20; twist = sweep(age, at, n === 1 ? -1 : 1, rest); ry = twist * 1.15; px = Math.sin(twist * 1.1) * 1.3; pz = 1.45 - Math.abs(twist) * 0.2; py = 1.75 + (n === 2 ? over(age, b + 0.12, c - 0.2) * 0.5 * (1 - hit) : 0) - hit * 0.3 * (1 - rest); lean = 0.12 + hit * 0.34 * (1 - rest); bodyX = twist * 0.36; bodyZ = (hit * 0.6 - over(age, at - 0.45, at - 0.2) * 0.3 * (1 - hit)) * (1 - rest); bank = -twist * 0.24; tall = -after * 0.1;
+      y += (n === 2 ? 0.85 : 0.32) * Math.sin(over(age, at - 0.34, at + 0.02) * Math.PI) - after * 0.13; if (n === 2) { spin = over(age, c - 0.43, c + 0.1) * Math.PI * 2; spread += Math.sin(over(age, c - 0.35, c + 0.5) * Math.PI) * 0.45; }
     } else if (act === 'pounce') {
       // Down into her legs, up with the scissors over her head, and point first onto you.
       const { up, lands, ends } = MANTIS.pounce, t = this.flown, flies = this.high > 0 ? 1 : 0, squat = flies ? 0 : over(age, 0.05, up - 0.1) * (1 - over(age, up - 0.06, up + 0.02)), thud = age >= lands ? Math.exp(-(age - lands) * 7) * Math.cos((age - lands) * 14) : 0, falls = over(t, 0.5, 0.85) * flies;
-      low = squat * 0.55 + Math.max(0, thud) * 0.55; y += Math.max(0, -thud) * 0.3; lean = squat * 0.3 + flies * (0.1 + falls * 0.35) + thud * 0.3; tuck = flies * Math.sin(Math.min(1, t * 1.15) * Math.PI); spread += flies * 0.4 - squat * 0.1 + Math.max(0, thud) * 0.35; spin = flies ? over(t, 0.05, 0.6) * Math.PI * 2 : 0;
+      part = String(flies + (age >= lands ? 2 : 0)); quick = age >= lands ? 34 : flies ? 22 : 14; low = squat * 0.75 + Math.max(0, thud) * 0.7; y += Math.max(0, -thud) * 0.45; tall = -squat * 0.1 - thud * 0.18 + flies * Math.abs(Math.cos(t * Math.PI)) * 0.2; lean = squat * 0.4 + flies * (falls * 0.6 - 0.1) + thud * 0.4; tuck = flies * Math.sin(Math.min(1, t * 1.15) * Math.PI); spread += flies * 0.55 - squat * 0.15 + Math.max(0, thud) * 0.5; spin = flies ? over(t, 0, 0.65) * Math.PI * 2 : 0;
       open = flies ? 0.08 : age >= lands ? 0.08 + over(age, lands + 0.2, lands + ends) * 0.25 : 0.7 * squat + 0.2; py = 1.95 - squat * 0.5 + flies * (1.15 * (1 - falls) - falls * 0.75) - (age >= lands ? (1 - over(age, lands + 0.15, lands + ends)) * 0.95 : 0); pz = 1.3 - flies * (1 - falls) * 0.5; rx = 0.32 - flies * (1 - falls) * 1.3 + falls * 1.05 + (age >= lands ? (1 - over(age, lands + 0.15, lands + ends)) * 0.9 : 0); headX += falls * 0.35; fast = 26;
     } else if (act === 'hop') {
-      const { up, lands, lasts } = MANTIS.hop, flies = this.high > 0 ? 1 : 0; low = over(age, 0, up) * (1 - over(age, up, up + 0.06)) * 0.35 + over(age, lands - 0.02, lands + 0.05) * (1 - over(age, lands + 0.05, lasts)) * 0.35; tuck = flies * this.high * 0.8; spread += flies * 0.28; bank += flies * Math.sin(this.flown * Math.PI) * 0.3; spin = over(this.flown, 0, 1) * Math.PI * 2 * flies; py += flies * 0.25; fast = 22;
+      const { up, lands, lasts } = MANTIS.hop, flies = this.high > 0 ? 1 : 0; part = String(flies); quick = 24; low = over(age, 0, up) * (1 - over(age, up, up + 0.06)) * 0.5 + over(age, lands - 0.02, lands + 0.05) * (1 - over(age, lands + 0.05, lasts)) * 0.5; tall = flies * Math.abs(Math.cos(this.flown * Math.PI)) * 0.12; tuck = flies * this.high * 0.8; spread += flies * 0.5; bank += flies * Math.sin(this.flown * Math.PI) * 0.38; spin = over(this.flown, 0, 1) * Math.PI * 2 * flies; py += flies * 0.25; fast = 22;
     }
     if (act === 'rise') {
       // She lifts her scissors, snips the air twice, and tips her head.
-      const up = over(age, 0.1, 0.5) * (1 - over(age, 1.7, 2.1)); py += up * 0.9; px += up * 0.95; rz -= up * 0.5; pz -= up * 0.45; rx -= up * 1.35; const snips = Math.max(0, Math.sin((age - 0.6) * 9)) * (age > 0.6 && age < 1.65 ? 1 : 0); open = 0.25 + snips * 0.75; fast = 26; headZ += up * 0.28; spread += up * 0.12;
+      const up = over(age, 0.1, 0.5) * (1 - over(age, 1.7, 2.1)); py += up * 0.9; px += up * 0.95; rz -= up * 0.5; pz -= up * 0.45; rx -= up * 1.35; const snips = Math.max(0, Math.sin((age - 0.6) * 9)) * (age > 0.6 && age < 1.65 ? 1 : 0); open = 0.25 + snips * 0.75; fast = 26; headZ += up * 0.35; spread += up * 0.25; spin = over(age, 0.05, 0.75) * Math.PI * 2; y += Math.sin(over(age, 0.05, 0.75) * Math.PI) * 0.6;
     } else if (act === 'swat') {
       const { lands, lasts } = MANTIS.swat, back = over(age, 0, lands - 0.2), hit = over(age, lands - 0.17, lands + 0.07), rest = over(age, lands + 0.25, lasts);
-      open = 0.06; twist = (-0.75 * back * (1 - hit) + 0.85 * hit) * (1 - rest); ry = twist * 1.15; px = Math.sin(twist * 1.2) * 1.1; pz = 1.3 - Math.abs(twist) * 0.25 + hit * 0.25 * (1 - rest); py = 1.8 + back * 0.15 * (1 - hit) - hit * 0.35 * (1 - rest); rx = 0.3; lean = hit * 0.12 * (1 - rest); fast = 24;
+      open = 0.06; bodyZ = (hit * 0.6 - back * 0.35 * (1 - hit)) * (1 - rest); y += Math.sin(over(age, lands - 0.25, lands + 0.1) * Math.PI) * 0.3; quick = 20; twist = (-1 * back * (1 - hit) + 1.1 * hit) * (1 - rest); bodyX = twist * 0.3; bank = -twist * 0.2; ry = twist * 1.15; px = Math.sin(twist * 1.2) * 1.1; pz = 1.3 - Math.abs(twist) * 0.25 + hit * 0.25 * (1 - rest); py = 1.8 + back * 0.15 * (1 - hit) - hit * 0.35 * (1 - rest); rx = 0.3; lean = hit * 0.3 * (1 - rest); fast = 28;
     } else if (act === 'snip') {
       // The blades open along the two lines of stitches, she leans in, and they close.
       const cut = typeof more.cut === 'number' ? more.cut : 0, t = age - cut, { apart } = MANTIS.snip, lands = cut ? MANTIS.snip.second - 0.1 : MANTIS.snip.lands, wide = over(t, 0, 0.4), shut = over(t, lands - 0.07, lands + 0.04), rest = over(t, lands + 0.3, lands + 0.7), back = over(t, lands - 0.4, lands - 0.12) * (1 - shut);
-      open = shut ? 0.04 + 1.0 * (1 - shut) : 0.34 + wide * (apart + 0.1 - 0.34); ry = side * apart / 2 * wide * (1 - rest); twist = ry * 0.35; px = Math.sin(ry) * 1; rx = 0.32 - wide * 0.1 + shut * 0.2 * (1 - rest); py = 1.8 - shut * 0.25 * (1 - rest); pz = 1.35 - back * 0.4 + shut * 0.5 * (1 - rest); lean = -back * 0.12 + shut * 0.22 * (1 - rest); fast = 26; headX += shut * 0.1;
+      open = shut ? 0.04 + 1.0 * (1 - shut) : 0.34 + wide * (apart + 0.1 - 0.34); ry = side * apart / 2 * wide * (1 - rest); twist = ry * 0.35; px = Math.sin(ry) * 1; rx = 0.32 - wide * 0.1 + shut * 0.2 * (1 - rest); py = 1.8 - shut * 0.25 * (1 - rest); pz = 1.35 - back * 0.4 + shut * 0.5 * (1 - rest); part = String(cut > 0); bodyZ = -back * 0.5 + shut * 0.65 * (1 - rest); y += -back * 0.2 + Math.sin(over(t, lands - 0.12, lands + 0.2) * Math.PI) * 0.35; spread += back * 0.15 + shut * 0.3 * (1 - rest); tall = -back * 0.07; bank = -ry * 0.12; lean = -back * 0.25 + shut * 0.4 * (1 - rest); fast = 26; headX += shut * 0.15;
     } else if (act === 'sew') {
       // Up with the closed blades, and into the ground.
       const { lands: first, second, lasts } = MANTIS.sew, next = age > first + 0.16, lands = next ? first + second : first, up = over(age, next ? first + 0.16 : 0.1, lands - 0.2), hit = over(age, lands - 0.14, lands), rest = over(age, lands + 0.3, lasts);
-      y += Math.sin(over(age, lands - 0.4, lands) * Math.PI) * 0.4 - hit * (1 - rest) * 0.15; spread += up * 0.12;
-      open = 0.05; py += up * 0.75 * (1 - hit) - hit * 0.55 * (1 - rest); rx = 0.32 - up * 0.75 * (1 - hit) + hit * 1 * (1 - rest); pz += hit * 0.15 * (1 - rest); lean = -up * 0.13 * (1 - hit) + hit * 0.26 * (1 - rest); fast = 24;
+      part = String(next); quick = 20; y += Math.sin(over(age, lands - 0.45, lands) * Math.PI) * 0.95 - hit * (1 - rest) * 0.3; tuck = Math.sin(over(age, lands - 0.45, lands) * Math.PI) * 0.5; tall = up * (1 - hit) * 0.08 - hit * (1 - rest) * 0.1; bodyZ = hit * 0.35 * (1 - rest); spread += up * 0.3 * (1 - rest);
+      open = 0.05; py += up * 0.75 * (1 - hit) - hit * 0.55 * (1 - rest); rx = 0.32 - up * 0.75 * (1 - hit) + hit * 1 * (1 - rest); pz += hit * 0.15 * (1 - rest); lean = -up * 0.25 * (1 - hit) + hit * 0.48 * (1 - rest); fast = 26;
     } else if (act === 'tie') {
       const { throws, lasts } = MANTIS.tie, back = over(age, 0, throws - 0.15), cast = over(age, throws - 0.13, throws + 0.08), rest = over(age, throws + 0.2, lasts);
-      twist = (0.55 * back * (1 - cast) - 0.55 * cast) * (1 - rest); ry = -twist; rz = twist * 0.6; px = -Math.sin(twist) * 0.9; py += back * 0.3 * (1 - cast); headZ += 0.2 * back * (1 - rest); fast = 18;
+      twist = (0.85 * back * (1 - cast) - 0.9 * cast) * (1 - rest); spin = -over(age, 0.12, throws + 0.05) * Math.PI * 2; y += Math.sin(over(age, 0.12, throws + 0.1) * Math.PI) * 0.45; spread += Math.sin(over(age, 0.12, lasts) * Math.PI) * 0.4; bodyZ = cast * 0.4 * (1 - rest); bank = -twist * 0.2; ry = -twist; rz = twist * 0.6; px = -Math.sin(twist) * 0.9; py += back * 0.3 * (1 - cast); headZ += 0.2 * back * (1 - rest); fast = 18;
     } else if (act === 'shade') {
       // Low along the ground, as if it were cloth.
       const { cuts, lasts } = MANTIS.shade, bow = over(age, 0, 0.5) * (1 - over(age, cuts + 0.15, lasts)); down = bow; lean = bow * 0.5; py -= bow * 1.25; pz += bow * 0.55; rx = 0.32 - bow * 0.26; open = 0.1 + (0.5 + 0.5 * Math.cos(age * 14)) * 0.65; if (age > cuts) open = 0.05; fast = 26;
     } else if (act === 'jammed') {
       // Thread between the blades: she pulls at them and can't get them shut or open.
-      const free = over(age, BOSS.stunned - 0.25, BOSS.stunned), pull = Math.sin(age * 15); shake = (1 - free) * 0.5; open = 0.3 + Math.max(0, pull) * 0.08 + free * 0.5; rz = pull * 0.16 * (1 - free); px = pull * 0.06; py = 1.75; pz = 1.25; headX += 0.28 * (1 - free); headZ = Math.sin(age * 5) * 0.14 * (1 - free); lean = 0.1 * (1 - free); spread += Math.sin(age * 15) * 0.03; fast = 30;
+      const free = over(age, BOSS.stunned - 0.25, BOSS.stunned), pull = Math.sin(age * 15); shake = (1 - free) * 0.5; open = 0.3 + Math.max(0, pull) * 0.08 + free * 0.5; rz = pull * 0.16 * (1 - free); px = pull * 0.06; py = 1.75; pz = 1.25; headX += 0.28 * (1 - free); headZ = Math.sin(age * 5) * 0.14 * (1 - free); lean = 0.1 * (1 - free); spread += Math.sin(age * 15) * 0.05; bodyZ = -Math.max(0, pull) * 0.18 * (1 - free); bodyX = Math.sin(age * 5) * 0.16 * (1 - free); bank = Math.sin(age * 5) * 0.1 * (1 - free); fast = 30;
     } else if (act === 'stunned') {
-      const d = over(age, 0, 0.35) * (1 - over(age, BOSS.stunned - 0.4, BOSS.stunned)); low = d * 0.5; down = d; headX += d * 0.4; headZ = Math.sin(time * 3.2) * 0.32 * d; headY = Math.cos(time * 3.2) * 0.25 * d; py -= d * 1.0; pz += 0.15 * d; rx = 0.32 + d * 0.5; open = 0.2; lean = d * 0.2;
+      const d = over(age, 0, 0.35) * (1 - over(age, BOSS.stunned - 0.4, BOSS.stunned)); low = d * 0.5; down = d; headX += d * 0.4; headZ = Math.sin(time * 3) * 0.42 * d; headY = Math.cos(time * 3) * 0.35 * d; bodyX = Math.sin(time * 3 - 0.8) * 0.16 * d; py -= d * 1.0; pz += 0.15 * d; rx = 0.32 + d * 0.5; open = 0.2; lean = d * 0.2;
     } else if (act === 'beaten') {
       // She sinks into her petals, and the scissors slip out of her hands.
       const d = over(age, 0.1, BOSS.falls); low = d * 0.92; headX += d * 0.75; headZ = d * 0.25; lean = d * 0.22 + Math.sin(age * 8) * 0.06 * (1 - d); py = 1.95 - 1.85 * over(age, 0.35, BOSS.falls); pz = 1.35 + d * 0.35; rx = 0.32 - d * 0.32; open = 0.9 * d; spread += d * 0.22; down = d; fast = 14;
       this.whole.position.y = -3.2 * over(age, BOSS.beaten - 1.3, BOSS.beaten); this.calm();
     }
-    y -= low + down * 0.22;
+    [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall] = this.joined.to(act + part, [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall], seconds, quick, 0) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+    y -= low + down * 0.22; pz += bodyZ * 0.8;
+    this.whole.scale.set(SCALE * (1 - tall * 0.45), SCALE * (1 + tall), SCALE * (1 - tall * 0.45));
     const soft = 1 - Math.exp(-seconds * fast);
     // The petals come after her, and open when she falls.
-    const late = Math.max(-0.3, Math.min(0.3, this.drift.to(y + this.high * 1.4, seconds) - y - this.high * 1.4)); spread = this.flare.to(spread, seconds);
+    const late = Math.max(-0.45, Math.min(0.45, this.drift.to(y + this.high * 1.4, seconds) - y - this.high * 1.4)); spread = this.flare.to(spread, seconds);
     this.whole.rotation.set(0, spin, bank);
-    this.body.position.set(WAIST[0] + bodyX, WAIST[1] + y - jolt * 0.05, WAIST[2]); this.chest.rotation.set(lean - jolt * 0.12, twist, 0, 'YXZ');
+    this.body.position.set(WAIST[0] + bodyX, WAIST[1] + y - jolt * 0.05, WAIST[2] + bodyZ); this.chest.rotation.set(lean - jolt * 0.12, twist, 0, 'YXZ');
     this.skirt.rotation.set(Math.sin(time * 1.6) * 0.03 - low * 0.12 + jolt * 0.06 + late * 0.8 + going * 0.1, -twist * 0.35 + Math.sin(stride) * 0.05 * going, 0); this.skirt.scale.set(spread, 1 + jolt * 0.04, 1 + (spread - 1) * 0.4);
     this.head.rotation.set(headX, headY - twist * 0.6, headZ, 'YXZ');
     this.tapes.forEach((t, i) => { t.rotation.set(0.75 + i * -0.35 + Math.sin(time * 2.1 + i) * 0.09 + going * 0.35 + this.high * 0.8 - late * 1.4, i ? -0.5 : 0.7, Math.sin(time * 1.7 + i * 2) * 0.1); });
-    this.place.lerp(new THREE.Vector3(px, py + Math.min(0, y) * 0.5, pz), soft); this.turn.lerp(new THREE.Vector3(rx, ry, rz), soft); this.open += (open - this.open) * Math.min(1, soft * 1.5);
+    this.place.lerp(new THREE.Vector3(px, py + (y < 0 ? y * 0.5 : y * 0.7), pz), soft); this.turn.lerp(new THREE.Vector3(rx, ry, rz), soft); this.open += (open - this.open) * Math.min(1, soft * 1.5);
     this.scissors.position.copy(this.place); this.scissors.rotation.set(this.turn.x, this.turn.y, this.turn.z + shake * Math.sin(time * 40) * 0.05, 'YXZ');
     this.halves[0]!.rotation.y = this.open / 2; this.halves[1]!.rotation.y = -this.open / 2;
     this.whole.updateMatrixWorld(true);

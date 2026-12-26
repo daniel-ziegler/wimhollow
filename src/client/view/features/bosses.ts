@@ -62,13 +62,17 @@ function runShapes(wide: number) {
   });
 }
 /** How high each jump goes, in tiles. */
-const HIGH: Record<string, number> = { leap: RAM.leap.high, pounce: 3.8, hop: 1.2 };
+const HIGH: Record<string, number> = { leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), marks = new Marks(), sparks = new BlowSparks(), fight = fightOf(game), calm = matchMedia('(prefers-reduced-motion: reduce)'), nudge = { x: 0, z: 0 };
   group.add(marks.group, sparks.mesh);
-  let figure: BossFigure | null = null, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
+  let figure: BossFigure | null = null, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '';
+  // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
+  let before = { x: 0, z: 0, facing: 0 }, gap = 100;
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
+  const nearest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+  const between = (now: number) => { const t = Math.min(1, (now - heard) / gap), to = news ?? before; return { x: before.x + (to.x - before.x) * t, z: before.z + (to.z - before.z) * t, facing: before.facing + nearest(to.facing - before.facing) * t }; };
   const bits: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], bolts: { mesh: THREE.Mesh; age: number }[] = [], waves: { mesh: THREE.Mesh; age: number; size: number; lasts: number }[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
   let thread: Thread | null = null, tied = 0, shade: Shade | null = null, shadeAt: Shade | null = null, shadeHurt = 9;
 
@@ -200,7 +204,7 @@ function live(game: Game): Scene {
       case 'lambgone': burst('dust', x, 0.4, z, 14, 2.2, 1.5); burst('ember', x, 0.5, z, 5, 2.4, 0.9); note('baa'); break;
       case 'lambburst': shake(0.14); bolt(x, z, 0.4); wave(roundShape, golds[3], x, 0.6, z, 2.4, 0, 0.35); burst('ember', x, 1, z, 26, 4.4, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
       // The Seamantis
-      case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0; wave(sliceSweeps[n ? 1 : 0]!, 0xfff8ee, x, 0.85, z, MANTIS.slash.radius[n]!, at.facing, n ? 0.34 : 0.24); note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
+      case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0; wave(sliceSweeps[n ? 1 : 0]!, 0xfff8ee, x, 0.85, z, MANTIS.slash.radius[n]!, at.facing, n ? 0.4 : 0.3); note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
       case 'pounce': shake(0.18); note('thud'); note('snip'); burst('dust', x, 0.15, z, 26, 4, 1.8); burst('petal', x, 0.6, z, 14, 3, 1.3); wave(roundShape, 0xfff8ee, x, 0.1, z, MANTIS.pounce.radius + 0.4, 0, 0.32); break;
       case 'hop': note('swoosh'); burst('petal', x, 0.5, z, 7, 2, 1.1); burst('dust', x, 0.12, z, 8, 2, 1.2); break;
       case 'swat': wave(swatSweep, 0xfff8ee, x, 0.8, z, MANTIS.swat.radius, at.facing); note('swoosh'); break;
@@ -233,7 +237,7 @@ function live(game: Game): Scene {
       const m = message as BossNews;
       switch (m.t) {
         case 'boss': {
-          if (!figure || news?.kind !== m.kind) { clear(); figure = SIZE[m.kind].make(); group.add(figure.group); at = { x: m.x, z: m.z, facing: m.facing }; burst('dust', m.x, 0.2, m.z, 20, 3, 1.8); }
+          if (!figure || news?.kind !== m.kind) { clear(); figure = SIZE[m.kind].make(); group.add(figure.group); at = { x: m.x, z: m.z, facing: m.facing }; burst('dust', m.x, 0.2, m.z, 20, 3, 1.8); before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
           news = m; heard = performance.now();
           const list = (m.more.boulders ?? []) as [number, number, number][];
           for (const [id, x, z] of list) { const b = boulders.get(id); if (!b || b.broke >= 0 && far(b, { x, z }) > 0.1 || b.broke < 0 && far(b, { x, z }) > 0.1) boulders.set(id, { x, z, age: 0, broke: -1, lean: id * 1.9 }); }
@@ -260,11 +264,15 @@ function live(game: Game): Scene {
       if (figure) figure.group.visible = seen;
       if (!seen) fight.boss = null;
       if (figure && news && seen) {
-        const { act, kind } = news, age = news.age + Math.min(0.3, (now - heard) / 1000), runs = news.more.runs === true, share = 1 - Math.exp(-seconds * (runs || news.more.air ? 26 : 12)), was = { ...at };
-        at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
+        const { act, kind } = news, runs = news.more.runs === true, share = fight.frozen && !runs ? 0 : 1 - Math.exp(-seconds * (runs || news.more.air ? 60 : 18)), was = { ...at }, goal = between(now);
+        // Its own clock, so that news which comes a little early or late doesn't make a move jump.
+        const told = news.age + Math.min(0.3, (now - heard) / 1000), key = `${act} ${news.more.again === true}`, still = fight.frozen; if (!still) clock += seconds;
+        if (key !== clocked || Math.abs(told - clock) > 0.3) { clocked = key; clock = told; } else if (!still) clock += (told - clock) * Math.min(1, seconds * 7);
+        const age = clock;
+        at.x += (goal.x - at.x) * share; at.z += (goal.z - at.z) * share;
         // Beaten, it turns to the camera, so that its face shows as it goes down.
-        const facing = act === 'beaten' ? 0.75 : news.facing;
-        at.facing += Math.atan2(Math.sin(facing - at.facing), Math.cos(facing - at.facing)) * (act === 'beaten' ? 1 - Math.exp(-seconds * 3) : share);
+        const facing = act === 'beaten' ? 0.75 : goal.facing;
+        at.facing += nearest(facing - at.facing) * (act === 'beaten' ? 1 - Math.exp(-seconds * 3) : share);
         if (act === 'beaten' && !fell && age >= 1.05) { fell = true; shake(0.16); fight.dropped(at.x, at.z, 1); burst('dust', at.x, 0.2, at.z, 30, 3.6, 2); if (kind === 'seamantis') burst('petal', at.x, 0.8, at.z, 26, 2.6, 1.4); }
         fight.boss = act === 'beaten' ? null : { x: at.x, z: at.z, radius: kind === 'bellwether' ? RAM.radius : MANTIS.radius, resting: false };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
@@ -272,7 +280,7 @@ function live(game: Game): Scene {
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         const air = news.more.air as [number, number] | null | undefined, t = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0;
         // Up fast, a moment at the top, and down faster.
-        const high = (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.5 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
+        const high = (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
         shadow.visible = high > 0.05; shadow.position.set(at.x, 0.06, at.z); shadow.scale.setScalar(SIZE[kind].wide * (1 - high * 0.07)); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.min(1, high);
         figure.group.position.set(at.x + shove.x * shove.size + trembles, high, at.z + shove.z * shove.size); figure.group.rotation.y = at.facing;
         if (act !== shown) {
@@ -394,7 +402,7 @@ function live(game: Game): Scene {
 
       for (let i = waves.length - 1; i >= 0; i--) {
         const w = waves[i]!, t = (w.age += seconds) / w.lasts, paint = w.mesh.material as THREE.MeshBasicMaterial;
-        w.mesh.scale.setScalar(w.size * (0.6 + 0.4 * (1 - (1 - Math.min(1, t)) ** 2))); paint.opacity = 0.9 * Math.max(0, 1 - t);
+        w.mesh.scale.setScalar(w.size * (0.75 + 0.25 * (1 - (1 - Math.min(1, t)) ** 2))); paint.opacity = 0.9 * Math.max(0, 1 - t);
         if (t > 1) { group.remove(w.mesh); paint.dispose(); waves.splice(i, 1); }
       }
     },

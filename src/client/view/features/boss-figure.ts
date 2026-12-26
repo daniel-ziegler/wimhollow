@@ -41,6 +41,27 @@ export class Springy {
   to(goal: number, seconds: number) { for (let left = Math.min(seconds, 0.1); left > 0; left -= 0.016) { const s = Math.min(left, 0.016); this.speed += ((goal - this.at) * this.stiff - this.speed * this.damp) * s; this.at += this.speed * s; } return this.at; }
 }
 
+/** Joins one move to the next. When `key` changes, all numbers go on from where they are, as fast as they were going, and meet the new move soon after. */
+export class Joined {
+  private key = ''; private shown: number[] | null = null; private readonly pace: number[] = []; private readonly off: number[] = []; private readonly drift: number[] = [];
+  /** `quick`: how soon they meet, about 3 / quick seconds. `angle`: which number is an angle, for which a whole turn is nothing. */
+  to(key: string, goal: readonly number[], seconds: number, quick: number, angle = -1): number[] {
+    const { off, drift, pace, shown } = this;
+    if (!shown) { this.key = key; for (let i = 0; i < goal.length; i++) off[i] = drift[i] = pace[i] = 0; return this.shown = [...goal]; }
+    if (key !== this.key) {
+      this.key = key;
+      goal.forEach((g, i) => { const d = shown[i]! - g; off[i] = i === angle ? Math.atan2(Math.sin(d), Math.cos(d)) : d; drift[i] = Math.max(-6, Math.min(6, pace[i]!)); });
+    }
+    const fade = Math.exp(-quick * seconds);
+    return this.shown = goal.map((g, i) => {
+      const c = drift[i]! + quick * off[i]!;
+      off[i] = (off[i]! + c * seconds) * fade; drift[i] = (drift[i]! - quick * c * seconds) * fade;
+      const at = g + off[i]!; if (seconds > 0.001) pace[i] = i === angle ? 0 : (at - shown[i]!) / seconds;
+      return at;
+    });
+  }
+}
+
 export abstract class BossFigure {
   /** Put it where the boss is. */
   readonly group = new THREE.Group();
@@ -49,6 +70,7 @@ export abstract class BossFigure {
   private readonly red: THREE.Mesh[] = []; private readonly flashes: THREE.Mesh[] = [];
   private readonly flash = inkFlash(0xfff8e4);
   private since = 1e9; private strong = 0; private bright = 0;
+  protected readonly joined = new Joined();
   /** How much a blow still shakes it. */
   protected jolt = 0; protected time = 0; protected stride = 0; protected going = 0;
   /** How fast it turns, softened: more than 0 to its left. And how high it is in the air, from 0 to 1 and back, and how much of the way is behind it. */
@@ -80,7 +102,7 @@ export abstract class BossFigure {
   }
   pose(act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>) {
     this.time += seconds; this.stride += moved * 2.6;
-    this.going += ((moved > 0.0008 ? 1 : 0) - this.going) * Math.min(1, seconds * 8);
+    if (seconds > 0) this.going += (Math.min(1, moved / seconds / 1.1) - this.going) * Math.min(1, seconds * 8);
     this.jolt *= Math.exp(-seconds * 8);
     const turn = this.group.rotation.y - this.looked; this.looked = this.group.rotation.y;
     if (seconds > 0) this.turning += (Math.max(-4, Math.min(4, Math.atan2(Math.sin(turn), Math.cos(turn)) / seconds)) - this.turning) * Math.min(1, seconds * 7);

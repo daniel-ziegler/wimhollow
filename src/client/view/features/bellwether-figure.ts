@@ -86,67 +86,79 @@ export class BellwetherFigure extends BossFigure {
   strike(strong: number) { this.speed += strong * 9; }
 
   protected move(act: string, age: number, seconds: number, more: Record<string, unknown>) {
-    const { time, going, jolt, stride } = this, breath = Math.sin(time * 1.7);
-    let y = breath * 0.025 + Math.abs(Math.sin(stride)) * 0.15 * going, pitch = Math.sin(stride * 2 + 0.6) * 0.045 * going, roll = Math.sin(stride) * 0.06 * going - this.turning * 0.05, neckX = 0.12 + breath * 0.02 + Math.sin(stride * 2) * 0.04 * going, neckZ = 0, neckY = Math.sin(time * 0.7) * 0.12 * (1 - going) + this.turning * 0.12, low = 0, forward = 0;
-    const lift = [0, 0, 0, 0], swing = this.legs.map((_, i) => Math.sin(stride + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.6 * going);
-    let puff = 1 + breath * 0.012, storm = more.dark === true ? 1 : 0, spread = 0;
+    const { time, going, jolt, stride } = this, breath = Math.sin(time * 1.7), step = Math.sin(stride) ** 2;
+    let y = breath * 0.035 + step * 0.22 * going, pitch = Math.sin(stride * 2 + 0.6) * 0.075 * going, roll = Math.sin(stride) * 0.1 * going - this.turning * 0.08 + Math.sin(time * 0.9) * 0.025 * (1 - going);
+    let neckX = 0.12 + breath * 0.03 + Math.sin(stride * 2) * 0.08 * going, neckZ = 0, neckY = Math.sin(time * 0.7) * 0.18 * (1 - going) + this.turning * 0.16, low = 0, forward = 0;
+    // How far it is up on its hind legs, as an angle. tall: stretched when above 0, squashed below.
+    let rears = 0, tall = 0, part = '', quick = 13;
+    const lift = [0, 0, 0, 0], swing = this.legs.map((_, i) => Math.sin(stride + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.8 * going);
+    let puff = 1 + breath * 0.015, storm = more.dark === true ? 1 : 0, spread = 0;
     if (act === 'wait') {
       // It can't stand still: now and then it paws the ground and tosses its head.
-      const t = time % 3.4, toss = over(t, 0.2, 0.45) * (1 - over(t, 0.6, 0.95)), paw = over(t, 1.7, 1.8) * (1 - over(t, 2.4, 2.5));
-      neckX -= toss * 0.45; y += toss * 0.07; swing[0] = Math.sin(t * 15) * 0.5 * paw; lift[0] = Math.max(0, Math.cos(t * 15)) * 0.25 * paw;
+      const t = time % 3.4, toss = over(t, 0.15, 0.5) * (1 - over(t, 0.55, 1.05)), paw = over(t, 1.6, 1.85) * (1 - over(t, 2.35, 2.6));
+      neckX += -toss * 0.75 + paw * 0.25; neckZ = Math.sin(t * 9) * 0.16 * toss; y += toss * 0.12; pitch -= toss * 0.08; swing[0]! += Math.sin(t * 13) * 0.7 * paw; lift[0] = Math.max(0, Math.cos(t * 13)) * 0.35 * paw;
     }
     if (act === 'rise') {
       // It shakes the rain out of its fleece, rears and strikes its bell.
-      const shake = over(age, 0.1, 0.35) * (1 - over(age, 0.9, 1.1)), rear = over(age, 1, 1.35) * (1 - over(age, 1.6, 1.8));
-      roll += Math.sin(age * 34) * 0.07 * shake; puff += 0.05 * shake; pitch -= rear * 0.34; y += rear * 0.25; neckX -= rear * 0.5; lift[0] = lift[1] = rear * 0.9;
+      const shake = over(age, 0.05, 0.35) * (1 - over(age, 0.8, 1.05)), rear = over(age, 0.95, 1.35) * (1 - over(age, 1.6, 1.82));
+      roll += Math.sin(age * 30) * 0.12 * shake; neckY += Math.sin(age * 30 + 1.4) * 0.3 * shake; puff += 0.09 * shake; rears = rear * 0.72; neckX -= rear * 0.35; lift[0] = lift[1] = rear;
     } else if (act === 'butt') {
-      // Down to one side, and up across in one swing.
-      const { lands, lasts } = RAM.butt, back = over(age, 0, lands - 0.18), hit = over(age, lands - 0.16, lands + 0.05), rest = over(age, lands + 0.25, lasts);
-      neckX += back * 0.55 * (1 - hit) - hit * 0.35 * (1 - rest); neckY = (back * -0.75 * (1 - hit) + hit * 0.8 * (1 - rest)); forward = -back * 0.22 * (1 - hit) + hit * 0.42 * (1 - rest); pitch += back * 0.08 * (1 - hit) - hit * 0.07 * (1 - rest); neckZ = neckY * 0.3;
+      // Down to one side, and up across in one swing, with all of its weight behind it.
+      const { lands, lasts } = RAM.butt, back = over(age, 0, lands - 0.18), hit = over(age, lands - 0.17, lands + 0.05), rest = over(age, lands + 0.15, lasts), wind = back * (1 - hit), swung = hit * (1 - rest);
+      neckX += wind * 0.7 - swung * 0.55; neckY = wind * -1 + swung * 1.05; forward = -wind * 0.6 + swung * 0.8; pitch += -wind * 0.06 + swung * 0.12; roll += wind * 0.16 - swung * 0.2; neckZ = neckY * 0.35;
+      y += Math.sin(over(age, lands - 0.2, lands + 0.12) * Math.PI) * 0.3 - wind * 0.16; tall = -wind * 0.07 + Math.sin(hit * Math.PI) * 0.08; swing[0]! += swung * 0.6 - wind * 0.4; swing[1]! += swung * 0.6 - wind * 0.4;
     } else if (act === 'charge') {
-      const again = more.again === true, { goes } = again ? RAM.charge.next : RAM.charge, run = more.runs === true ? 1 : 0, down = over(age, 0, again ? 0.15 : 0.35);
+      const again = more.again === true, { goes } = again ? RAM.charge.next : RAM.charge, run = more.runs === true ? 1 : 0, down = over(age, 0, again ? 0.18 : 0.4);
       // One hoof scrapes the ground, twice, and then all of it leans back before it goes.
-      const scrape = over(age, 0.1, 0.2) * (1 - over(age, goes - 0.3, goes - 0.15)), back = over(age, goes - 0.35, goes - 0.05) * (1 - run);
-      neckX += down * 0.62; pitch += down * 0.07 + run * 0.06; forward = -back * 0.35; y -= back * 0.1;
-      if (scrape) { swing[1] = Math.sin(age * 13) * 0.65 * scrape; lift[1] = Math.max(0, Math.cos(age * 13)) * 0.25 * scrape; }
-      if (run) { y += Math.abs(Math.sin(stride * 0.8)) * 0.34; pitch += Math.sin(stride * 1.6) * 0.15; for (let i = 0; i < 4; i++) swing[i] = Math.sin(stride * 0.8 + (i > 1 ? 2.4 : 0)) * 1.05; }
+      const scrape = over(age, 0.08, 0.25) * (1 - over(age, goes - 0.38, goes - 0.18)), back = over(age, goes - 0.42, goes - 0.04) * (1 - run);
+      part = `${again} ${run}`; quick = run ? 24 : 13;
+      neckX += down * 0.66; pitch += down * 0.08; forward = -back * 0.75; y -= back * 0.24; tall = -back * 0.12;
+      swing[1]! += Math.sin(age * 12) * 0.85 * scrape; lift[1] = Math.max(0, Math.cos(age * 12)) * 0.38 * scrape;
+      // Long bounds: it gathers its legs under it, and throws them out.
+      if (run) { const g = stride * 0.36, bound = Math.sin(g) ** 2; y += bound * 0.55; pitch += Math.sin(g * 2 + 0.5) * 0.24; tall = Math.cos(g * 2) * 0.06; neckX -= Math.sin(g * 2) * 0.12; for (let i = 0; i < 4; i++) { swing[i] = Math.sin(g * 2 + (i > 1 ? 2.5 : 0) + (i % 2) * 0.35) * 1.2; lift[i] = bound * 0.35; } }
     } else if (act === 'toll') {
       // It rears up and comes down for each stroke.
       const { lands, second } = RAM.toll, strokes = typeof more.strokes === 'number' ? more.strokes : 1, n = Math.min(strokes - 1, Math.max(0, Math.floor((age - lands - 0.12) / second) + 1)), after = n > 0 ? age - lands - 0.12 - (n - 1) * second : -1, wind = after >= 0 ? second - 0.12 : lands, t = after >= 0 ? after : age;
-      const rear = over(t, 0.1, wind - 0.22) * (1 - over(t, wind - 0.12, wind + 0.02));
-      pitch -= rear * 0.42; y += rear * 0.36; neckX -= rear * 0.35; lift[0] = lift[1] = rear * 1.15; const thud = Math.max(0, 1 - Math.abs(t - wind - 0.06) * 6); y -= thud * 0.1; neckX += thud * 0.3;
+      const rear = over(t, 0.02, wind - 0.2) * (1 - over(t, wind - 0.16, wind + 0.02)), thud = t > wind ? Math.exp(-(t - wind) * 7) : 0;
+      part = String(n); rears = rear * 0.8; neckX -= rear * 0.35; neckZ = Math.sin(t * 5) * 0.1 * rear; lift[0] = lift[1] = rear; y -= thud * 0.2; tall = rear * 0.07 - thud * 0.16; neckX += thud * 0.5; spread = thud * 0.12;
     } else if (act === 'burst') {
-      const up = over(age, 0, 0.5); neckX -= up * 0.42; puff += up * 0.06 + up * Math.sin(time * 5) * 0.015; spread = up * 0.1; y -= up * 0.06;
+      // It bleats at the sky, and swells and stamps as each cloud lets go.
+      const up = over(age, 0, 0.55), beat = Math.sin(age * 6.5); neckX -= up * 0.65; neckZ = Math.sin(age * 3.2) * 0.2 * up; puff += up * 0.08 + up * beat * 0.03; roll += Math.sin(age * 3.25) * 0.08 * up; spread = up * 0.1; y += up * (beat * 0.07 - 0.06); tall = up * beat * 0.04; lift[0] = Math.max(0, Math.sin(age * 3.25)) * 0.4 * up; lift[1] = Math.max(0, -Math.sin(age * 3.25)) * 0.4 * up;
     } else if (act === 'fork') {
       // Up on its hind legs with its horns to the sky, and then they come down on the ground, twice.
-      const { lands, second } = RAM.fork, next = age > lands + 0.14, t = next ? age - lands : age, wind = next ? second : lands, rear = over(t, next ? 0.14 : 0.05, wind - 0.3) * (1 - over(t, wind - 0.14, wind)), hit = over(t, wind - 0.12, wind) * (1 - over(t, wind + 0.16, wind + 0.45)), most = next ? 0.7 : 1;
-      pitch += -rear * 0.5 * most + hit * 0.16; y += rear * 0.42 * most - hit * 0.12; neckX += -rear * 0.75 * most + hit * 0.75; lift[0] = lift[1] = rear * 1.2 * most; forward += -rear * 0.2 + hit * 0.35; puff += rear * 0.05; spread = hit * 0.14;
+      const { lands, second } = RAM.fork, next = age > lands + 0.14, t = next ? age - lands : age, wind = next ? second : lands, rear = over(t, next ? 0.14 : 0.03, wind - 0.26) * (1 - over(t, wind - 0.17, wind)), hit = over(t, wind - 0.12, wind) * (1 - over(t, wind + 0.14, wind + 0.5)), most = next ? 0.75 : 1;
+      part = String(next); rears = rear * 0.95 * most; pitch += hit * 0.2; y -= hit * 0.2; neckX += -rear * 0.6 * most + hit * 0.85; lift[0] = lift[1] = rear; forward += hit * 0.55; puff += rear * 0.07; tall = rear * 0.1 * most - hit * 0.1; spread = hit * 0.18; swing[0]! += Math.sin(age * 11) * 0.25 * rear; swing[1]! -= Math.sin(age * 11) * 0.25 * rear;
     } else if (act === 'leap') {
       // It sinks down, shoots up with its legs tucked in, and drops on you with all four.
-      const { up, lands, ends } = RAM.leap, air = this.flown, squat = over(age, 0.05, up - 0.12) * (1 - over(age, up - 0.1, up + 0.02)), flies = age > up && age < lands ? 1 : 0, thud = age >= lands ? Math.exp(-(age - lands) * 7) * Math.cos((age - lands) * 13) : 0;
-      y += -squat * 0.42 - thud * 0.5; puff += squat * 0.07 + thud * 0.14; neckX += squat * 0.35 + flies * (air < 0.5 ? -0.55 : 0.5) * Math.sin(air * Math.PI) + thud * 0.35; pitch += flies * (air - 0.42) * 0.85;
-      for (let i = 0; i < 4; i++) { lift[i] = flies * Math.sin(Math.min(1, air * 1.25) * Math.PI) * 0.75; swing[i] = flies * (i < 2 ? 0.7 : -0.8) * Math.sin(air * Math.PI); }
-      spread = squat * 0.12 + Math.max(0, thud) * 0.3 * (1 - over(age, lands + ends - 0.2, lands + ends));
+      const { up, lands, ends } = RAM.leap, air = this.flown, squat = over(age, 0.02, up - 0.1) * (1 - over(age, up - 0.09, up + 0.03)), flies = age > up && age < lands ? 1 : 0, since = age - lands, thud = since >= 0 ? Math.exp(-since * 5.5) * Math.cos(since * 11) : 0, arch = Math.sin(air * Math.PI) * flies;
+      part = String(flies + (since >= 0 ? 2 : 0)); quick = since >= 0 ? 38 : flies ? 20 : 13;
+      y += -squat * 0.6 - thud * 0.55; puff += squat * 0.08 + thud * 0.14; tall = -squat * 0.16 - thud * 0.2 + flies * Math.abs(Math.cos(air * Math.PI)) * 0.16; neckX += squat * 0.45 + flies * -Math.sin(air * Math.PI * 2) * 0.65 + thud * 0.45; pitch -= Math.sin(air * Math.PI * 2) * 0.55 * flies; roll += Math.sin(air * Math.PI * 2) * 0.22 * flies;
+      for (let i = 0; i < 4; i++) { lift[i] = arch * 0.9; swing[i] = (i < 2 ? 0.9 : -1) * arch; }
+      spread = squat * 0.16 + Math.max(0, thud) * 0.42 * (1 - over(age, lands + ends - 0.2, lands + ends));
     } else if (act === 'shed') {
       // It shakes itself like a wet dog, hops, and the lambs fly out of its fleece.
-      const { shakes, lasts } = RAM.shed, shake = over(age, 0.05, 0.25) * (1 - over(age, shakes, shakes + 0.15)), hop = over(age, shakes - 0.2, shakes) * (1 - over(age, shakes, lasts - 0.1));
-      roll += Math.sin(age * 32) * 0.15 * shake; neckY += Math.sin(age * 32 + 1.4) * 0.35 * shake; puff += 0.1 * shake + hop * 0.12; y += hop * 0.4 - shake * 0.08; neckX -= hop * 0.45; spread = shake * 0.12; for (let i = 0; i < 4; i++) lift[i] = hop * 0.35;
+      const { shakes, lasts } = RAM.shed, shake = over(age, 0.02, 0.3) * (1 - over(age, shakes - 0.12, shakes + 0.05)), hop = Math.sin(over(age, shakes - 0.12, lasts - 0.08) * Math.PI), thud = age > lasts - 0.12 ? 1 - over(age, lasts - 0.12, lasts) : 0;
+      roll += Math.sin(age * 28) * 0.22 * shake; neckY += Math.sin(age * 28 + 1.4) * 0.5 * shake; neckZ = Math.sin(age * 28 + 0.7) * 0.2 * shake; puff += 0.13 * shake + hop * 0.16; y += hop * 0.85 - shake * 0.16; tall = hop * 0.1 - shake * 0.06 - thud * 0.08; neckX -= hop * 0.5; spread = shake * 0.16; for (let i = 0; i < 4; i++) { lift[i] = hop * 0.6; swing[i] = (i < 2 ? 0.7 : -0.7) * hop; }
     } else if (act === 'wheel') {
       // Head up high, it stamps around with the lightning.
-      const { starts, spins, ends } = RAM.wheel, up = over(age, 0.05, 0.6) * (1 - over(age, starts + spins, starts + spins + ends)), kick = over(age, starts - 0.25, starts - 0.08) * (1 - over(age, starts - 0.06, starts + 0.05)), on = age > starts && age < starts + spins ? 1 : 0;
-      neckX -= up * 0.55; pitch -= up * 0.07 + kick * 0.3; y += kick * 0.35 + on * Math.abs(Math.sin(age * 7)) * 0.13; puff += up * 0.05 + on * Math.sin(age * 14) * 0.02; roll += on * Math.sin(age * 7) * 0.05; lift[0] = lift[1] = kick * 0.9;
-      if (on) for (let i = 0; i < 4; i++) lift[i] = Math.max(0, Math.sin(age * 7 + (i === 0 || i === 3 ? 0 : Math.PI))) * 0.32;
+      const { starts, spins, ends } = RAM.wheel, up = over(age, 0.05, 0.6) * (1 - over(age, starts + spins, starts + spins + ends)), kick = over(age, 0.35, starts - 0.14) * (1 - over(age, starts - 0.12, starts + 0.05)), on = over(age, starts, starts + 0.3) * (1 - over(age, starts + spins - 0.3, starts + spins)), beat = age * 6.3;
+      neckX -= up * 0.6 - on * Math.sin(beat * 2) * 0.1; neckZ = Math.sin(beat) * 0.18 * on; rears = kick * 0.7; y += on * Math.sin(beat) ** 2 * 0.26; puff += up * 0.06 + on * Math.sin(beat * 2) * 0.03; tall = -on * Math.cos(beat * 2) * 0.05; roll += on * Math.sin(beat) * 0.12; lift[0] = lift[1] = kick;
+      for (let i = 0; i < 4; i++) lift[i]! += on * Math.max(0, Math.sin(beat + (i === 0 || i === 3 ? 0 : Math.PI))) * 0.5;
     } else if (act === 'stuck') {
       // Its horns are in the boulder. It pulls and pulls, and comes loose at the end.
-      const out = over(age, BOSS.stunned - 0.22, BOSS.stunned), pull = Math.max(0, Math.sin(age * 5.2)) ** 2, shock = Math.exp(-age * 7);
-      neckX += 0.6 * (1 - out); forward = 0.28 * (1 - out) - pull * 0.16 * (1 - out) - out * 0.3; pitch += 0.09 * (1 - out) + shock * Math.sin(age * 50) * 0.05; roll += Math.sin(age * 10.4) * 0.04 * pull; spread = 0.16 * (1 - out); y -= 0.12 * (1 - out); swing[0] = swing[1] = 0.35 * pull; swing[2] = swing[3] = -0.25 - pull * 0.1;
+      const out = over(age, BOSS.stunned - 0.3, BOSS.stunned), pull = Math.max(0, Math.sin(age * 5.2)) ** 2 * (1 - out), shock = Math.exp(-age * 6); quick = 34;
+      neckX += 0.6 * (1 - out) - pull * 0.12; forward = 0.28 * (1 - out) - pull * 0.42 - out * 0.45; pitch += 0.09 * (1 - out) + shock * Math.sin(age * 42) * 0.09 - pull * 0.1; roll += Math.sin(age * 10.4) * 0.09 * pull; spread = 0.18 * (1 - out); tall = -shock * 0.16 + pull * 0.05; y -= 0.14 * (1 - out); swing[0] = swing[1] = 0.6 * pull; swing[2] = swing[3] = -0.25 - pull * 0.25;
     } else if (act === 'stunned') {
-      const down = over(age, 0, 0.35) * (1 - over(age, BOSS.stunned - 0.45, BOSS.stunned)); low = down; neckX += down * 0.55; neckZ = Math.sin(time * 3.4) * 0.16 * down; roll += Math.sin(time * 3.4 + 1) * 0.03 * down;
+      const down = over(age, 0, 0.35) * (1 - over(age, BOSS.stunned - 0.45, BOSS.stunned)); low = down; neckX += down * (0.55 + Math.cos(time * 3) * 0.12); neckZ = Math.sin(time * 3) * 0.3 * down; neckY += Math.cos(time * 3) * 0.2 * down; roll += Math.sin(time * 3 + 1) * 0.07 * down;
     } else if (act === 'beaten') {
       // Its knees give way, it lies down, and the cloud drifts off.
-      const down = over(age, 0.15, BOSS.falls), sway = Math.sin(age * 6) * 0.08 * (1 - down); low = down * 1.15; roll += sway; neckX += down * 0.62; storm = 0; const thud = age > BOSS.falls ? Math.exp(-(age - BOSS.falls) * 6) : 0; y -= thud * 0.06; puff += thud * 0.05;
+      const down = over(age, 0.15, BOSS.falls), sways = Math.sin(age * 6) * 0.16 * (1 - down); low = down * 1.15; roll += sways; neckZ = -sways * 1.4; neckX += down * 0.62 - Math.sin(over(age, 0, 0.5) * Math.PI) * 0.6; storm = 0; const thud = age > BOSS.falls ? Math.exp(-(age - BOSS.falls) * 6) : 0; y -= thud * 0.1; tall = -thud * 0.1; puff += thud * 0.08;
       const gone = over(age, BOSS.beaten - 1.3, BOSS.beaten); this.whole.position.y = -3.4 * gone; this.calm();
     }
+    // Up on its hind legs: its hips stay where they are, and the rest goes up around them.
+    pitch -= rears; y += 1 - Math.cos(rears) + 0.78 * Math.sin(rears); forward += Math.sin(rears) - 0.78 * (1 - Math.cos(rears));
+    [y, pitch, roll, neckX, neckY, neckZ, low, forward, tall, puff, spread, lift[0], lift[1], lift[2], lift[3], swing[0], swing[1], swing[2], swing[3]] = this.joined.to(act + part, [y, pitch, roll, neckX, neckY, neckZ, low, forward, tall, puff, spread, ...lift, ...swing], seconds, quick) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+    this.whole.scale.set(1 - tall * 0.45, 1 + tall, 1 - tall * 0.45);
     this.storm += (storm - this.storm) * Math.min(1, seconds * 6);
     const dark = this.storm > 0.5; for (const o of this.pale) o.visible = !dark; for (const o of this.dark) o.visible = dark;
     // The change of color comes with one soft swell of the fleece.
@@ -154,7 +166,7 @@ export class BellwetherFigure extends BossFigure {
     this.sparks.visible = dark ? Math.sin(time * 9) > -0.55 : Math.sin(time * 1.3) > 0.1;
     y -= low * 0.72;
     // The fleece and the head come after the body, and swing a little too far.
-    const lagY = Math.max(-0.3, Math.min(0.3, this.bob.to(y + this.high * 1.2, seconds) - y - this.high * 1.2)), lagX = Math.max(-0.22, Math.min(0.22, this.nod.to(pitch, seconds) - pitch)), lagZ = Math.max(-0.22, Math.min(0.22, this.sway.to(roll, seconds) - roll));
+    const lagY = Math.max(-0.42, Math.min(0.42, this.bob.to(y + this.high * 1.2, seconds) - y - this.high * 1.2)), lagX = Math.max(-0.32, Math.min(0.32, this.nod.to(pitch, seconds) - pitch)), lagZ = Math.max(-0.32, Math.min(0.32, this.sway.to(roll, seconds) - roll));
     this.wool.position.set(BODY[0], BODY[1] + lagY * 0.45, BODY[2]); this.wool.rotation.set(lagX * 0.8, 0, lagZ * 0.9);
     this.tilt.position.set(0, y - jolt * 0.05, forward); this.tilt.rotation.set(pitch - jolt * 0.06, 0, roll, 'YXZ');
     this.wool.scale.set(puff + jolt * 0.03, puff - jolt * 0.05 - low * 0.05 + lagY * 0.35, puff); this.tail.rotation.y = Math.sin(time * 6) * 0.25;
@@ -162,10 +174,13 @@ export class BellwetherFigure extends BossFigure {
     this.ring += (Math.sin(this.stride * 1) * going - this.ring) * Math.min(1, seconds * 6);
     this.speed += (-this.swing * 90 - this.speed * 2.6) * seconds; this.swing += this.speed * seconds;
     this.bell.rotation.set(-this.head.rotation.x - pitch + this.swing + this.ring * 0.25, 0, -neckZ - roll + this.swing * 0.3);
+    const cos = Math.cos(pitch), sin = Math.sin(pitch);
     this.legs.forEach((l, i) => {
-      const hip = HIPS[i]!, s = i % 2 ? 1 : -1, high = Math.max(0.35, hip[1] + Math.min(0, y) * 0.95);
-      l.position.set(hip[0], high + lift[i]! * 0.75 + Math.max(0, y) * 0.3 * (i < 2 ? 1 : 0), hip[2] + (i < 2 ? forward * 0.4 : 0));
-      l.scale.y = high / hip[1]; l.rotation.set(-swing[i]! - lift[i]! * 0.7, 0, s * (spread + low * 0.42));
+      // On the ground a leg stays below its hip. The more it is lifted, the more it goes along with the body.
+      const hip = HIPS[i]!, s = i % 2 ? 1 : -1, high = Math.max(0.35, hip[1] + Math.min(0, y) * 0.95), up = Math.min(1, Math.max(0, lift[i]!)), tuck = up * (i < 2 ? 0.75 : 0.35);
+      const upY = hip[1] * cos - hip[2] * sin + y, upZ = hip[1] * sin + hip[2] * cos + forward;
+      l.position.set(hip[0], high + (upY + up * 0.15 - high) * up, hip[2] + (i < 2 ? forward * 0.4 : 0) + (upZ - hip[2] - (i < 2 ? forward * 0.4 : 0)) * up);
+      l.scale.y = high / hip[1] * (1 - up) + up; l.rotation.set(-swing[i]! - tuck + pitch * up * 0.6, 0, s * (spread + low * 0.42));
     });
   }
 }

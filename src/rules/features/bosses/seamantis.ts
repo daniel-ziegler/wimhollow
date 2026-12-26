@@ -17,7 +17,7 @@ export const MANTIS = {
   /** She jumps up out of reach and comes down on you, and bounces off to come down again `next` later, once more below half her health. */
   pounce: { up: 0.45, lands: 1.25, next: 0.85, ends: 0.6, radius: 2.3, most: 8, again: 6 },
   /** A quick hop to another side of someone, in place of the pause after about every `often`th attack. It hurts nobody. */
-  hop: { up: 0.12, lands: 0.5, lasts: 0.62, often: 0.5, away: 3.1, most: 6 },
+  hop: { up: 0.14, lands: 0.62, lasts: 0.76, often: 0.5, away: 3.1, most: 6 },
   /** Two lines of stitches where the blades come down, `apart` from each other. One is always meant for you, and between them it is safe. She stops turning at `aims`. Below half her health she cuts again right away, `second` later, to the other side. */
   snip: { aims: 0.45, lands: 1, second: 1.05, lasts: 1.7, from: 0.9, long: 7.5, wide: 0.6, apart: 0.95 },
   /** Needles come up out of the ground in three straight seams, one after another. Then she turns to you once more, and sews between them `second` later.
