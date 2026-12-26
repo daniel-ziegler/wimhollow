@@ -419,7 +419,7 @@ void main() {
   a *= uSolid; o = vec4(screen(mix(soft, flat1, smoothstep(0., .8, uFlat))), a);
 }`;
 /** Two that are made of others: a gale is clear blades of air that carry leaves, and sunlit halos are halos with beams. */
-const drawnAs = (kind: number, shape: keyof typeof SHAPES) => kind === 22 ? (shape === 'bit' ? 13 : 14) : kind === 21 ? 19 : kind;
+const drawnAs = (kind: number, shape: keyof typeof SHAPES) => kind === 22 ? (shape === 'bit' ? 13 : 14) : kind === 21 ? 19 : kind === 47 ? 43 : kind;
 const sheet = new THREE.PlaneGeometry(1, 1);
 /** The game's fireball is a little lighter than its flames. */
 const LIFT = [[1.0875, 1.69, 1.5], [1, 1.5, 1.875], [1, 1.276, 2.67], [1, 1.02, 1.2]] as const;
