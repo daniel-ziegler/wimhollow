@@ -6,6 +6,7 @@ import type { Cleared } from '../rules/land';
 import { asksReset } from '../rules/features/testing';
 import type { WorldMap } from '../rules/map';
 import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
+import type { Think } from '../rules/talks';
 import { World, type Player } from '../rules/world';
 import type { AttemptSave } from './attempt-save';
 import type { AdventureSave } from './adventure-save';
@@ -57,10 +58,10 @@ export class Room {
 
   constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave,
     /** startOver: makes the whole world new, and calls end() here. */
-    private readonly extra?: { save: AdventureSave; testing: boolean; gear?: boolean; random: () => number; attempts?: AttemptSave; startOver?: () => void }) {
+    private readonly extra?: { save: AdventureSave; testing: boolean; gear?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; startOver?: () => void }) {
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
-      now, random: extra.random, keep: extra.save, attempts: extra.attempts,
+      now, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think,
       cleared: chunks => this.shareCleared(chunks),
       tell: (message, to) => {
         if (!to) { this.sendAll(message); return; }

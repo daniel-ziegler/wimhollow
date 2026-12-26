@@ -1,6 +1,7 @@
 // The places that the map marks from the start, each with an icon and a short name: bosses, puzzles and big landmarks.
 // To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
 import { placeOf } from '../../../rules/features/cairns';
+import { HOMES } from '../../../rules/features/folk';
 import { puzzlesAt } from '../../../rules/features/puzzle-places';
 import { ruinOf } from '../../../rules/features/ruin';
 import { fromMountain } from '../../../rules/mountain';
@@ -44,6 +45,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Bright while you can still use them, and pale after that.
   game => [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', found: true, faded: used }; }),
   ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),
+  ({ gear, land: { map: { wild } } }) => (gear && wild?.falls ? [{ ...HOMES.moth, icon: 'moth', name: 'Moth', line: 'You can talk to her.' }, { ...HOMES.heron, icon: 'heron', name: 'Heron', line: 'You can talk to him.' }] : []),
   ({ land: { things } }) => { const ruin = ruinOf(things.values()); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },
   ({ land: { map: { wild } } }) => { if (!wild?.falls) return []; const { x, z } = fallsAt(0, -3); return [{ x: x + wild.falls.x, z: z + wild.falls.z, icon: 'waterfall', name: 'Waterfall', line: 'You wake up here after a defeat.' }]; },
   ({ land: { map: { mountain } } }) => (mountain ? [{ ...fromMountain(-2, -14), icon: 'mountain', name: 'Snowy mountain', found: true }] : []),
