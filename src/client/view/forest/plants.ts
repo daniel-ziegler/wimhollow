@@ -1,4 +1,5 @@
 // Which small plants grow where. They're only for looks, so unlike trees they can be changed at any time.
+import { NEW } from './new';
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
 import type { Scenery } from '../../../rules/map';
 import type { PlantKind } from './style';
@@ -78,7 +79,7 @@ export const wornAt = (x: number, z: number, bareness: number) => bareness * Mat
 export interface Solid { x: number; z: number; r: number }
 /** The spots under each kind of scenery at size 1, as shapes.ts draws them. trunks.ts knows them for oaks. A felled tree leaves a stump, so its spot stays. */
 const UNDER: Record<Scenery['kind'], readonly (readonly [x: number, z: number, r: number])[]> = {
-  hollowtree: [[0, 0, 0.8]], mushroom: [[0, 0, 1.05]], odd: [[0, 0, 0.85]], vine: [[0, 0, 0.62]],
+  hollowtree: [[0, 0, NEW ? 0.62 : 0.8]], mushroom: [[0, 0, 1.05]], odd: [[0, 0, 0.85]], vine: [[0, 0, NEW ? 0.4 : 0.62]],
   well: [[0, 0, 0.75]], oak: [], pine: [[0, 0, 0.5]], boulder: [[0, 0, 0.55]], rock: [[0, 0, 0.7], [0.5, 0.22, 0.35], [-0.32, 0.45, 0.27]],
   bush: [[0, 0, 0.74], [0.66, 0, 0.5], [-0.6, 0, 0.5], [0, 0.62, 0.5]],
 };

@@ -1,6 +1,7 @@
 // The official look for anything solid: flat color in clean steps, a thin ink line around each part, and a crisp shadow.
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
+import { NEW } from './forest/new';
 import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
@@ -51,23 +52,23 @@ const VERTEX = /* glsl */`${START}
 const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${GRAIN_GLSL}${START}out vec4 o;${fragment}`, ...extra });
 
-const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; flat out float vSun;
-void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vSun = sunAt(place[3].xz); vec4 w = place*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
+const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; ${NEW ? '' : 'flat '}out float vSun;
+void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSun = sunAt(place[3].xz);${NEW ? ' if (aDeep.r > 0.) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5));' : ''} gl_Position = projectionMatrix*viewMatrix*w; }`;
 /** What the light by day is for solid things, whatever the time is. */
 const per = (a: readonly number[], day: readonly number[]) => `vec3(${a.map((n, i) => (n / day[i]!).toFixed(5)).join(', ')})`;
 /** For parts from soft.ts, whose own tones blend into each other. A part without them has zeros there, also where its shape doesn't have the attribute at all. */
 const SOFT = /* glsl */`in vec3 vDeep, vPale;
 vec3 toned(float t) { return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), vPale, smoothstep(.55, .9, t)); }`;
 /** Two clean steps of light: turned to the sun, and facing it. */
-const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; flat in float vSun; ${SOFT}
-vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, .12*t - .08), t, vSun);
+const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; ${NEW ? '' : 'flat '}in float vSun; ${SOFT}
+vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, ${NEW ? '.62*t - .02' : '.12*t - .08'}), t, vSun);
     return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), lightOn(vAt)); }
   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
   return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)); }`;
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
 /** For gems and flames: as bright in the shade as in the sun. */
-export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; flat in float vSun; ${SOFT}
+export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; ${NEW ? '' : 'flat '}in float vSun; ${SOFT}
 void main() { float d = dot(normalize(vNormal), uToSun); if (vDeep.r > 0.) { o = vec4(screen(toned(max(d, d*.4))), 1.); return; } o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, extra);
 /** Solid by day, and shining by itself at night. */
 const nightGlow = make(FILL, /* glsl */`${STEPS}

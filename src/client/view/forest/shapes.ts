@@ -79,6 +79,15 @@ export class Builder {
     }
     for (const from of [first, first + p.count]) for (let i = 0; i < index.count; i++) this.index.push(from + index.getX(i));
   }
+  /** Concept art: a Hollow tree's wood. */
+  dusk({ at, n, uv, color, index }: { at: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; n: number[]; uv: number[]; color: number[]; index: THREE.BufferAttribute }) {
+    const first = this.offset.length / 3;
+    for (const part of [BARK, BARK_LINE]) for (let i = 0; i < at.count; i++) {
+      const c = this.corner(new THREE.Vector3().fromBufferAttribute(at, i), part, new THREE.Color(color[i * 3]!, 1, color[i * 3 + 2]!), n[i * 3]!, n[i * 3 + 1]!, 0.5, 0.5, n[i * 3 + 2]!);
+      this.uv[c * 2] = uv[i * 2]!; this.uv[c * 2 + 1] = uv[i * 2 + 1]!;
+    }
+    for (const from of [first, first + at.count]) for (let i = 0; i < index.count; i++) this.index.push(from + index.getX(i));
+  }
   build() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.offset, 3)); g.setAttribute('aAt', new THREE.Float32BufferAttribute(this.at, 4));
