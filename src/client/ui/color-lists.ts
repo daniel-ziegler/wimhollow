@@ -1,4 +1,17 @@
-// Every color that a player can pick for skin, cloak, rim and scarf.
+// Everything that a player can pick: the color of skin, cloak, rim and scarf, and the shape of the hood.
+import type { HoodId } from '../view/hoods';
+
+/** The outline of each hood in its button, in a square of 40, around a face at 20, 25. Those whose tip hangs behind are seen a little from the side. */
+export const HOOD_LINES: Record<HoodId, string> = {
+  pointed: 'M20 3C24 9 33 14 33 25A13 12 0 0 1 7 25C7 14 16 9 20 3Z',
+  round: 'M20 11A13.5 13 0 0 1 20 37A13.5 13 0 0 1 20 11Z',
+  points: 'M6 4C10 9 15 12 20 12C25 12 30 9 34 4C35 11 33 18 33 25A13 12 0 0 1 7 25C7 18 5 11 6 4Z',
+  wide: 'M20 13C31 13 38 18 38 25C38 32 31 37 20 37C9 37 2 32 2 25C2 18 9 13 20 13Z',
+  long: 'M18 10C29 7 39 14 37 32C35 27 34 24 32 23C33 32 27 37 19 37A13 12 0 0 1 6 25C6 17 11 12 18 10Z',
+  tall: 'M23 1C24 8 33 15 33 25A13 12 0 0 1 7 25C7 15 15 9 17 4C18 2 21 0 23 1Z',
+  curl: 'M17 11C23 10 26 7 27 4C31 0 38 3 37 8C36 11 32 11 32 8C31 14 33 19 32 25A13 12 0 0 1 6 25C6 17 10 12 17 11Z',
+  ears: 'M12 14A5 5 0 1 1 17 11.5A15 15 0 0 1 23 11.5A5 5 0 1 1 28 14A13 12.5 0 1 1 12 14Z',
+};
 export interface Skin { name: string; c: number; /** Eyes, cheeks and nose, which go with the skin. */ eye: number; blush: number; nose: number }
 const s = (name: string, c: number, eye: number, blush: number, nose: number): Skin => ({ name, c, eye, blush, nose });
 export const SKINS = {

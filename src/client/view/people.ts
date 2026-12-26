@@ -148,7 +148,7 @@ export class PeopleView {
     if (!dress) this.looks.set(look, shapes);
     const group = new THREE.Group(), up = new THREE.Group(), parts = {} as Record<Part, THREE.Group>;
     const flash = inkFlash(0xfff8e4), flashes: THREE.Mesh[] = [], lids = new THREE.Mesh(dress?.lids ?? (this.lids ??= closedEyes(outfitOf(COLORS.cloaks[0]))), this.fill);
-    const cloth = new Cloth(shapes), own = { ...shapes, ...cloth.shapes };
+    const cloth = new Cloth(shapes, dress?.hood ?? 'pointed'), own = { ...shapes, ...cloth.shapes };
     group.scale.setScalar(SIZE); group.add(up);
     for (const name of PARTS) {
       const joint = parts[name] = new THREE.Group();
@@ -167,7 +167,8 @@ export class PeopleView {
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
     this.time += seconds;
-    for (const [id, figure] of this.figures) if (!people.has(id)) {
+    // Someone who puts on another hood gets a new figure.
+    for (const [id, figure] of this.figures) if (!people.has(id) || (figure.dress && figure.dress.hood !== people.get(id)!.outfit?.hood)) {
       figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.cloth.dispose(); figure.dress?.dispose(); this.figures.delete(id);
     }
     for (const person of people.values()) {

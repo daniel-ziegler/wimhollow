@@ -1,16 +1,17 @@
-// The screen where a player picks the colors of their skin, cloak, rim and scarf, right in the world and up close.
+// The screen where a player picks a hood and the colors of their skin, cloak, rim and scarf, right in the world and up close.
 // So far it only runs in worlds without a server, with SHOW=colors (see main.ts): nothing is sent or saved.
 import './colors.css';
 import * as THREE from 'three';
 import type { Game } from '../game';
 import { blended, type Outfit } from '../view/explorer';
+import { HOOD_IDS, HOODS } from '../view/hoods';
 import type { View } from '../view/view';
 import { side } from './features/screen';
-import { CLOAKS, RIMS, SCARVES, SKINS } from './color-lists';
+import { CLOAKS, HOOD_LINES, RIMS, SCARVES, SKINS } from './color-lists';
 
 const skins = [...SKINS.natural, ...SKINS.otherworldly];
-type Kind = 'skin' | 'cloak' | 'rim' | 'scarf';
-const LISTS: Record<Kind, { title: string; all: readonly { name: string; c: number | null }[] }> = { skin: { title: 'Skin', all: skins }, cloak: { title: 'Cloak', all: CLOAKS }, rim: { title: 'Rim', all: RIMS }, scarf: { title: 'Scarf', all: SCARVES } };
+type Kind = 'skin' | 'hood' | 'cloak' | 'rim' | 'scarf';
+const LISTS: Record<Kind, { title: string; all: readonly { name: string; c: number | null }[] }> = { skin: { title: 'Skin', all: skins }, hood: { title: 'Hood', all: HOOD_IDS.map(id => ({ name: HOODS[id].name, c: null })) }, cloak: { title: 'Cloak', all: CLOAKS }, rim: { title: 'Rim', all: RIMS }, scarf: { title: 'Scarf', all: SCARVES } };
 const KINDS = Object.keys(LISTS) as Kind[];
 /** What is picked in each list, and which part a phone shows. */
 export type Picks = Record<Kind, number> & { tab: Kind; open: boolean };
@@ -21,10 +22,12 @@ const PACE = { open: 900, leave: 1500 };
 
 const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const arrow = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+/** A hood in the player's own colors, which come from the page's styles. */
+const hood = (i: number) => `<svg viewBox="-1 -2 42 42" aria-hidden="true"><path d="${HOOD_LINES[HOOD_IDS[i]!]}"/><circle cx="20" cy="25" r="7.6"/></svg>`;
 const other = (many: number, not: number) => (not + 1 + Math.floor(Math.random() * (many - 1))) % many;
 
 export class Colors {
-  readonly picks: Picks = { skin: 3, cloak: 0, rim: 0, scarf: 6, tab: 'skin', open: true };
+  readonly picks: Picks = { skin: 3, hood: 0, cloak: 0, rim: 0, scarf: 6, tab: 'skin', open: true };
   private readonly box = document.createElement('div');
   private readonly panel: HTMLElement;
   private readonly turner: HTMLElement;
@@ -41,13 +44,13 @@ export class Colors {
     if (kept?.tab && KINDS.includes(kept.tab)) picks.tab = kept.tab;
     box.id = 'colors';
     box.innerHTML = `<div class="turn"><button type="button" aria-label="Turn left">${arrow('M15 5l-7 7 7 7')}</button><button type="button" aria-label="Turn right">${arrow('M9 5l7 7-7 7')}</button></div>
-      <section class="panel-box" aria-label="Your colors"><form class="lining"><h1>Choose your colors</h1>
+      <section class="panel-box" aria-label="Your look"><form class="lining"><h1>Choose your look</h1>
         <nav class="tabs">${KINDS.map(kind => `<button type="button" data-kind="${kind}"><i></i>${LISTS[kind].title}</button>`).join('')}</nav>
         <div class="parts">${KINDS.map(kind => `<fieldset class="${kind}"><legend><h2>${LISTS[kind].title}</h2><span></span></legend><div class="colors">${LISTS[kind].all.map((_, i) => this.swatch(kind, i)).join('')}</div></fieldset>`).join('')}</div>
         <footer><button type="button" class="mix">Surprise me</button><button type="submit" class="go">Continue</button></footer></form></section>`;
     this.panel = box.querySelector('.panel-box')!; this.turner = box.querySelector('.turn')!;
     const again = document.createElement('button');
-    again.id = 'recolor'; again.type = 'button'; again.textContent = 'Change colors';
+    again.id = 'recolor'; again.type = 'button'; again.textContent = 'Change look';
     document.body.append(box); side().append(again);
 
     const form = box.querySelector('form')!, [left, right] = this.turner.querySelectorAll('button');
@@ -55,7 +58,7 @@ export class Colors {
     form.addEventListener('submit', event => { event.preventDefault(); this.open(false); });
     box.querySelector('.tabs')!.addEventListener('click', event => { const tab = (event.target as HTMLElement).closest('button'); if (tab) { picks.tab = tab.dataset.kind as Kind; this.show(); } });
     box.querySelector('.mix')!.addEventListener('click', () => {
-      picks.skin = other(skins.length, picks.skin); picks.cloak = other(CLOAKS.length, picks.cloak); picks.scarf = other(SCARVES.length, picks.cloak); picks.rim = Math.random() < 0.4 ? 0 : other(RIMS.length, 0);
+      picks.skin = other(skins.length, picks.skin); picks.hood = other(HOOD_IDS.length, picks.hood); picks.cloak = other(CLOAKS.length, picks.cloak); picks.scarf = other(SCARVES.length, picks.cloak); picks.rim = Math.random() < 0.4 ? 0 : other(RIMS.length, 0);
       this.show();
     });
     left!.addEventListener('click', () => { this.turnTo -= Math.PI / 4; }); right!.addEventListener('click', () => { this.turnTo += Math.PI / 4; });
@@ -80,6 +83,7 @@ export class Colors {
   }
   private swatch(kind: Kind, i: number) {
     const { name, c } = LISTS[kind].all[i]!, skin = kind === 'skin' ? skins[i]! : null;
+    if (kind === 'hood') return `<label title="${name}"><input type="radio" name="hood" value="${i}" aria-label="${name}"><i>${hood(i)}</i></label>`;
     return `<label title="${name}"><input type="radio" name="${kind}" value="${i}" aria-label="${name}"><i style="--c:${css(c ?? 0)}${skin ? `;--e:${css(skin.eye)};--b:${css(skin.blush)}` : ''}"></i></label>`;
   }
   private colorOf(kind: Kind) { return LISTS[kind].all[this.picks[kind]]!.c ?? blended(CLOAKS[this.picks.cloak]!.c!); }
@@ -87,13 +91,14 @@ export class Colors {
   private show() {
     const { box, picks } = this, cloak = this.colorOf('cloak'), scarf = this.colorOf('scarf'), { c, eye, blush, nose } = skins[picks.skin]!;
     const ends = new THREE.Color(scarf), { h, s, l } = ends.getHSL({ h: 0, s: 0, l: 0 });
-    this.outfit = { cloak, rim: this.colorOf('rim'), scarf, ends: ends.setHSL(h, s, l * 0.74).getHex(), skin: c, eye, blush, nose };
+    this.outfit = { cloak, rim: this.colorOf('rim'), scarf, ends: ends.setHSL(h, s, l * 0.74).getHex(), skin: c, eye, blush, nose, hood: HOOD_IDS[picks.hood]! };
+    for (const [name, color] of [['--cloak', cloak], ['--rim', this.outfit.rim], ['--skin', c]] as const) box.style.setProperty(name, css(color));
     for (const kind of KINDS) {
       const part = box.querySelector(`fieldset.${kind}`)!, tab = box.querySelector<HTMLElement>(`[data-kind=${kind}]`)!;
       part.classList.toggle('shown', kind === picks.tab);
       part.querySelector('legend span')!.textContent = LISTS[kind].all[picks[kind]]!.name;
       part.querySelectorAll('input')[picks[kind]]!.checked = true;
-      tab.setAttribute('aria-pressed', String(kind === picks.tab)); tab.style.setProperty('--c', css(this.colorOf(kind)));
+      tab.setAttribute('aria-pressed', String(kind === picks.tab)); if (kind === 'hood') tab.querySelector('i')!.innerHTML = hood(picks.hood); else tab.style.setProperty('--c', css(this.colorOf(kind)));
     }
     box.querySelector<HTMLElement>('.rim i')!.style.setProperty('--c', css(blended(cloak)));
   }

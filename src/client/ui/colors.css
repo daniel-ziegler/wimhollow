@@ -1,4 +1,4 @@
-/* The screen where a new player picks their colors, in front of the world. It has the leather and lining of the bag, and its fonts come from bag.css. */
+/* The screen where a new player picks their hood and colors, in front of the world. It has the leather and lining of the bag, and its fonts come from bag.css. */
 #colors { --ink: #1d1830; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --t3: #8fd8c4; --paper: #fbf3dc; --gold: #f2b63d; --gold2: #ffdf86; --tan: #d9ae78; --stitch: #a87748;
   position: fixed; inset: 0; z-index: 9; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; font: 800 16px/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: var(--paper); }
 #colors:active { cursor: grabbing; }
@@ -13,7 +13,7 @@
 #side #recolor:hover { background: #ffdf86; }
 
 /* The leather of the bag around the same blue-green lining. */
-#colors .panel-box { --s: clamp(29px, min(5.1vh, 3.5vw), 48px); position: fixed; right: clamp(12px, 3vw, 48px); top: 50%; translate: 0 -50%; max-height: calc(100% - 20px); padding: 13px; border: 3px solid var(--ink); border-radius: 34px; background: var(--tan); box-shadow: 0 7px 0 rgb(29 24 48 / .42); transition: transform .5s, opacity .4s, visibility .5s; display: flex; }
+#colors .panel-box { --s: clamp(27px, min(4.7vh, 3.5vw), 48px); position: fixed; right: clamp(12px, 3vw, 48px); top: 50%; translate: 0 -50%; max-height: calc(100% - 20px); padding: 13px; border: 3px solid var(--ink); border-radius: 34px; background: var(--tan); box-shadow: 0 7px 0 rgb(29 24 48 / .42); transition: transform .5s, opacity .4s, visibility .5s; display: flex; }
 #colors .panel-box::before { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--stitch); border-radius: 27px; pointer-events: none; }
 #colors .lining { position: relative; display: flex; flex-direction: column; gap: calc(var(--s) * .3); padding: calc(var(--s) * .42) calc(var(--s) * .5) calc(var(--s) * .5); border: 3px solid var(--ink); border-radius: 22px; background: var(--t0); overflow: auto; }
 #colors h1 { font-size: calc(var(--s) * .74); }
@@ -33,6 +33,12 @@
 #colors .skin i { border-radius: 50%; }
 #colors .skin i::before { content: ""; position: absolute; left: 50%; top: 50%; width: 11%; height: 17%; margin: -9% 0 0 -5.5%; border-radius: 50%; background: transparent; box-shadow: calc(var(--s) * -.17) 0 0 var(--e), calc(var(--s) * .17) 0 0 var(--e); }
 #colors .skin i::after { content: ""; position: absolute; left: 50%; top: 61%; width: 15%; height: 9%; margin-left: -7.5%; border-radius: 50%; box-shadow: calc(var(--s) * -.26) 0 0 var(--b), calc(var(--s) * .26) 0 0 var(--b); }
+/* Hoods: a drawing of each in the player's own colors. */
+#colors .hood i { pointer-events: none; border: 0; border-radius: 26%; background: var(--t3); }
+#colors .colors svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#colors .tabs svg { display: block; width: 100%; height: 100%; }
+#colors :is(.hood, .tabs) path { fill: var(--cloak); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+#colors :is(.hood, .tabs) circle { fill: var(--skin); stroke: var(--rim); stroke-width: 3.6; }
 /* Cloth: stitched patches. The scarf's hang down, and the rim's are rings. */
 #colors :is(.cloak, .scarf) i { border-radius: 26%; }
 #colors .scarf i { border-radius: 14% 14% 46% 46%; }
@@ -55,9 +61,10 @@
 
 /* Taller than wide, such as a phone: the character above, and one part at a time below. */
 @media (max-aspect-ratio: 1/1), (max-height: 540px) {
-  #colors .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; width: 100%; max-width: calc(var(--s) * 9.12); }
+  #colors .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; max-width: calc(var(--s) * 9.12); }
   #colors .tabs button { display: grid; justify-items: center; gap: 4px; padding: 7px 0 6px; min-height: 58px; border-radius: 14px; background: var(--t1); color: var(--paper); font-size: 16px; }
   #colors .tabs i { width: 26px; height: 16px; border: 2px solid var(--ink); border-radius: 8px; background: var(--c); }
+  #colors .tabs [data-kind=hood] i { width: 24px; height: 24px; margin: -4px 0; border: 0; background: none; }
   #colors .tabs [aria-pressed=true] { background: var(--gold2); color: var(--ink); }
   #colors fieldset:not(.shown) { display: none; }
   #colors legend { margin-bottom: 8px; }

@@ -1,13 +1,14 @@
 // The clothes and skin of someone who chose their own colors. Their shapes are made once, and choosing another color only paints them again.
 import * as THREE from 'three';
-import { closedEyes, explorer, outfitOf, type Outfit } from './explorer';
+import { closedEyes, explorer, outfitOf, type Outfit, type Paints } from './explorer';
 import { COLORS } from './palette';
 
 /** Every part has a color of its own here, so that each corner tells which part it belongs to. */
-const PATTERN = outfitOf(COLORS.cloaks[0]), PARTS = Object.keys(PATTERN) as (keyof Outfit)[];
+const PATTERN = outfitOf(COLORS.cloaks[0]), PARTS = (Object.keys(PATTERN) as (keyof Outfit)[]).filter((p): p is keyof Paints => p !== 'hood');
 
 export class Dress {
-  readonly shapes = explorer(PATTERN);
+  readonly hood: Outfit['hood'];
+  readonly shapes: ReturnType<typeof explorer>;
   readonly lids = closedEyes(PATTERN);
   private readonly painted: { color: THREE.BufferAttribute; parts: Int8Array }[];
   private readonly now = PARTS.map(p => new THREE.Color(PATTERN[p]));
@@ -15,6 +16,7 @@ export class Dress {
   private left = 0;
 
   constructor(outfit: Outfit) {
+    this.hood = outfit.hood; this.shapes = explorer({ ...PATTERN, hood: outfit.hood });
     const known = this.now.map(c => c.clone());
     this.painted = [...Object.values(this.shapes), this.lids].map(shape => {
       const color = shape.getAttribute('color') as THREE.BufferAttribute;

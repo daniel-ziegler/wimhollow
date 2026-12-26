@@ -2,6 +2,7 @@
 // Everything is in the figure's own units, 42 tall. people.ts joins the parts and moves them, and cloth.ts sways the hood, the skirt and the scarf.
 import * as THREE from 'three';
 import { onEgg } from './face';
+import { hoodShape, type HoodId } from './hoods';
 import { COLORS } from './palette';
 import { bare, fine, join, part, put } from './shapes';
 
@@ -17,14 +18,15 @@ export const ENDS = [{ at: [-1.7, 24.6, -5.6], long: 11, lean: -1 }, { at: [1.9,
 export const APART = 50;
 
 /** Everything about a player that has a color of its own. `ends`: the two ends of the scarf on the back. */
-export interface Outfit { cloak: number; rim: number; scarf: number; ends: number; skin: number; eye: number; blush: number; nose: number }
+export interface Paints { cloak: number; rim: number; scarf: number; ends: number; skin: number; eye: number; blush: number; nose: number }
+export interface Outfit extends Paints { hood: HoodId }
 /** A rim that goes with a cloak: its own color, mixed with gold. */
 export const blended = (cloak: number) => mixed(cloak, COLORS.golds[2], 0.42);
 /** What someone wears who hasn't chosen anything. */
 export function outfitOf(cloak: number): Outfit {
   const { h } = new THREE.Color(cloak).getHSL({ h: 0, s: 0, l: 0 }), cool = h > 0.35 && h < 0.6; // a teal cloak gets a gold scarf
   const [scarf, ends] = cool ? [COLORS.golds[1], COLORS.golds[0]] : [COLORS.teals[2], COLORS.teals[1]];
-  return { cloak, rim: blended(cloak), scarf, ends, skin: COLORS.skin, eye: 0x5f3537, blush: 0xd4775c, nose: 0xb06a48 };
+  return { cloak, rim: blended(cloak), scarf, ends, skin: COLORS.skin, eye: 0x5f3537, blush: 0xd4775c, nose: 0xb06a48, hood: 'pointed' };
 }
 
 type Three = [number, number, number];
@@ -120,14 +122,9 @@ export function explorer(outfit: Outfit): Record<Part | 'armSword', THREE.Buffer
     ...(back ? [lined(part(put(new THREE.CylinderGeometry(1.15, 1.3, 4.4, 12), [s * 0.4, -6.4, 2.4], [-0.42, 0, 0]), skin))] : []),
     lined(part(put(ball(back ? 2 : 1.6), [s * FIST[0], FIST[1], FIST[2]]), skin))]);
   const hem = lathe([[9.5, 5.2], [9.9, 5.4], [9.3, 7.3], [8, 7]]).scale(1.03, 1, 0.92);
-  const hood = ball(1, 40, 30), q = hood.getAttribute('position');
-  for (let i = 0; i < q.count; i++) { // drawn out to a point behind, and open in front
-    const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = Math.max(0, -z * 0.8 + y * 0.5) ** 2.6;
-    q.setXYZ(i, x * 8.4 * (1 - k * 0.32), (y + k * 0.3) * 8.2, Math.min((z - k * 1.05) * 7.8, 4.6));
-  }
   return {
     left: boot(), right: boot(), armL: arm(-1), armSword: arm(-1, true), armR: arm(1), tail: ribbons(ends),
     body: join([part(folded(), red), part(put(hem, [0, -0.2, -1]), trim), part(put(new THREE.TorusGeometry(4.4, 2, 12, 32), [0, 25.4, 0.4], [Math.PI / 2 - 0.12, 0, 0], [1, 1, 0.95]), scarf)].map(lined)),
-    head: join([lined(part(hood, red)), lined(part(new THREE.TorusGeometry(6.3, 1.1, 10, 40), trim, 0, -0.6, 4.6)), ...face(outfit)]),
+    head: join([...hoodShape(outfit.hood).map(shape => lined(part(shape, red))), lined(part(new THREE.TorusGeometry(6.3, 1.1, 10, 40), trim, 0, -0.6, 4.6)), ...face(outfit)]),
   };
 }
