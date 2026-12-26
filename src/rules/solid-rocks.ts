@@ -18,9 +18,11 @@ export function clumpOf({ id, size }: Scenery, inHollow: boolean): number {
 
 /** Gaps between rocks, trees and water that nobody could get out of now. They are filled. */
 const GAPS: readonly (readonly [number, number])[] = [[56.8, 33.3], [118.2, 46.3], [4.4, 49.7], [4.1, 49.9], [152.1, 123.3], [178.2, 135.8], [149.2, 147.3], [185.8, 157.9], [50.7, 180.3], [122.9, 210.2], [16.1, 211.2], [180.2, 212.4], [214.8, 214.1], [101.8, 217.4], [57, 33.6], [179.4, 49.2], [166.3, 52.8], [59.3, 90.2], [194.2, 94.7], [136.5, 121.1], [115.7, 167.3], [212.7, 209.7], [40.1, 222.2], [5.9, 50.1], [9.8, 161.9], [89.7, 209.9], [49.4, 93.8], [194.8, 94.5]];
+/** The same on the land with the widest Hollow, where the trees at two of those are gone. */
+export const GAPS_WIDER: typeof GAPS = [...GAPS.filter(([x, z]) => !((x === 180.2 && z === 212.4) || (x === 214.8 && z === 214.1))), [209, 111.2], [251.8, 114.2], [246, 174.4], [89.4, 230.4], [234.2, 241.2], [169.4, 243.8]];
 
 /** The same land, where nobody walks into the sides of a rock. All scenery keeps its place and number. */
-export function withSolidRocks(land: WorldMap): WorldMap {
+export function withSolidRocks(land: WorldMap, gaps = GAPS): WorldMap {
   const solids: Solid[] = [], by = land.wild?.falls ?? { x: 0, z: 0 };
   for (const s of land.scenery) {
     if (s.kind !== 'rock') continue;
@@ -29,6 +31,6 @@ export function withSolidRocks(land: WorldMap): WorldMap {
   }
   for (const [rocks, circles] of [[FALLS, feet.falls], [AROUND_SPRING, feet.spring]] as const)
     rocks.forEach(({ u, v }, i) => { const at = fallsAt(u, v); for (const [x, z, r] of circles[i]!) solids.push({ x: at.x + by.x + x!, z: at.z + by.z + z!, radius: r! }); });
-  for (const [x, z] of GAPS) solids.push({ x, z, radius: 0.15 });
+  for (const [x, z] of gaps) solids.push({ x, z, radius: 0.15 });
   return { ...land, solids };
 }

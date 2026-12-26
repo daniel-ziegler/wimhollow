@@ -4,12 +4,13 @@ import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
 import { withArena } from './hollow-arena';
 import { withHollowBeyond } from './hollow-beyond';
+import { withWiderHollow } from './hollow-wide';
 import { valley, type WorldMap } from './map';
 import { withLayout } from './redrawn-land';
 import { REDRAWN } from './redrawn-map';
 import { withShoreRocks } from './shore-rocks';
 import { BY_THE_WATER } from './shore-rocks-map';
-import { withSolidRocks } from './solid-rocks';
+import { GAPS_WIDER, withSolidRocks } from './solid-rocks';
 import { withTrail } from './trail';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { wider, withoutLake } from './wider-land';
@@ -23,6 +24,8 @@ const redrawn = () => withLayout(biggerArena(), REDRAWN);
 const BY_THE_START = [[53, 65.38], [49.1, 79.13]], WITHOUT_THEM = { ...REDRAWN, ponds: REDRAWN.ponds.filter(([first]) => !BY_THE_START.some(([x, z]) => first![0] === x && first![1] === z)) };
 const withRocks = () => withShoreRocks(redrawn(), BY_THE_WATER);
 const pondsMoved = () => withWaterfall(withPondsMoved(withShoreRocks(withLayout(biggerArena(), WITHOUT_THEM), BY_THE_WATER), withRocks()), FURTHER_LEFT, 150_000);
+
+const widestHollow = () => withWiderHollow(wider(pondsMoved(), 256, 170_000, 16));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -50,6 +53,8 @@ export const LANDS = {
   'forest-11': pondsMoved,
   /** The same, where rocks stop people as wide as they are drawn. */
   'forest-12': () => withSolidRocks(pondsMoved()),
+  /** A wider map again, and a Hollow with three times the ground. It reaches further down the screen and to both sides, and everything that was in it stays where it is. */
+  'forest-13': () => withSolidRocks(widestHollow(), GAPS_WIDER),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);

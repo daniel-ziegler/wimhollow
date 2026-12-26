@@ -26,6 +26,8 @@ export interface Wild {
   earthen?(x: number, z: number): number;
   /** The middle of its newer part, on land where the Hollow has grown. */
   hollowBeyond?: { readonly x: number; readonly z: number };
+  /** What the third and largest part of the Hollow is measured from, on land that has it. */
+  hollowWider?: { readonly x: number; readonly z: number };
   /** Ground that is bare by itself, from 0 to 1. Its edge is at a half. */
   bare?(x: number, z: number): number;
   /** How high the ground is drawn, on land with a steep bank. Nobody can walk there. */
