@@ -5,7 +5,7 @@ import { tileAt } from '../map';
 import type { Thing, ThingKind } from '../things';
 import { hasPlaced } from './bag';
 import type { Feature } from './feature';
-import { KEEP_OUT } from './gathering';
+import { gardensOn } from './gathering';
 
 /** From a planted seed (stage 0) to a plant that is ready (stage 3) takes three of these, 2 minutes in all. */
 export const STAGE_MS = 40_000;
@@ -21,7 +21,7 @@ export function whyNotPlant(land: Land, x: number, z: number): string | null {
   if (tileAt(land.map, x, z) !== 'grass') return 'Seeds only grow in grass.';
   if (thingsOf('floor').some(f => Math.floor(f.x) === Math.floor(x) && Math.floor(f.z) === Math.floor(z))) return 'Seeds only grow in grass.';
   if (thingsOf('gem_plant').some(p => near(p, PLANT_GAP))) return 'That’s too close to another plant.';
-  if (!land.isFree(x, z, 0.4) || thingsOf('pickup').some(p => near(p, ITEM_GAP)) || KEEP_OUT.some(g => near(g, g.radius))) return 'There’s no room to plant here.';
+  if (!land.isFree(x, z, 0.4) || thingsOf('pickup').some(p => near(p, ITEM_GAP)) || gardensOn(land).some(g => near(g, g.radius))) return 'There’s no room to plant here.';
   return null;
 }
 

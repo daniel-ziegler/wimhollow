@@ -4,13 +4,12 @@ import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { CASTS, foesIn, harm, heal as giveHealth, healthOf, impsIn, isDown, STRUCK, touched, WEAPONS, zap, type Foe } from './combat';
+import { CASTS, foesIn, harm, heal as giveHealth, healthOf, impsIn, isDown, mindsIn, STRUCK, touched, WEAPONS, zap, type Foe } from './combat';
 import type { Feature } from './feature';
 import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
-import { GRUDGE, grudgesOf, TOAD_ID } from './grudges';
+import { GRUDGE, grudgesOf } from './grudges';
 import type { Imp } from './imps';
 import { isRaised } from './shield';
-import { isFighting, toadOf } from './toad';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. */
 export const STAFF = {
@@ -74,10 +73,10 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
   const got = giveHealth(adventure, to, tidy(much));
   if (!got) return 0;
   tell(adventure, { heal: healer.id, to: to.id, much: tidy(got), from });
-  const grudges = grudgesOf(adventure), boss = toadOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
+  const grudges = grudgesOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
   const size = got * GRUDGE.heal * buildOf(adventure, healer).grudge * (piece?.grudge ?? 1);
   for (const imp of impsIn(adventure).values()) if (imp.state !== 'dead' && imp.state !== 'sprout' && !imp.returning && minds(imp.id, imp.target)) { grudges.add(healer, imp.id, size); imp.hitBy.add(adventure.key(healer)); }
-  if (boss && isFighting(boss.act) && minds(TOAD_ID, boss.target)) { grudges.add(healer, TOAD_ID, size); boss.hitBy.add(healer.id); }
+  for (const { mind } of mindsIn(adventure)) if (minds(mind.id, mind.target)) { grudges.add(healer, mind.id, size); mind.hitBy.add(healer.id); }
   return got;
 }
 /** Nobody makes themselves glow. */
@@ -117,7 +116,7 @@ CASTS.bloom_staff = (adventure, player, at, quick) => {
   if (!to && !foe) to = player;
   const mine = healingIn(adventure), { now } = adventure;
   mine.casts.push({ player, to, foe, pulses: STAFF.pulses.map((p, nth) => ({ at: now + p.at / quick, heals: p.heals, nth })) });
-  tell(adventure, { beam: player.id, to: to?.id ?? null, foe: foe ? ('id' in foe ? foe.id : TOAD_ID) : null, ms: Math.round(WEAPONS.bloom_staff.moves[0].time / quick) });
+  tell(adventure, { beam: player.id, to: to?.id ?? null, foe: foe ? ('id' in foe ? foe.id : foe.mind?.id ?? null) : null, ms: Math.round(WEAPONS.bloom_staff.moves[0].time / quick) });
 };
 function closest(adventure: Adventure, at: { x: number; z: number }, reach: number): Imp | Foe | null {
   const foes: (Imp | Foe)[] = [...[...impsIn(adventure).values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout'), ...foesIn(adventure)];

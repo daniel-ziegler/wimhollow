@@ -7,10 +7,12 @@ import { STAFF } from '../../../rules/features/healing';
 import { elementsOf } from '../../elements';
 import { fightOf, type SeenImp, type Swing } from '../../fight';
 import type { Blade, Game, Person, Pose } from '../../game';
+import type { ItemId } from '../../../rules/items';
 import { Sting } from '../../pack/sting';
 import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, ON_GROUND } from '../ink';
+import { aboveYou } from '../mountain/ground';
 import { footingAt } from '../forest/soil';
 import { BLADE, CARRY, onBlade } from '../people';
 import { FIGURES, type Figure } from './figures';
@@ -62,6 +64,8 @@ const YELLOW = 0xffd23f;
 const PIP = new THREE.PlaneGeometry(0.075, 0.1), BANG = [new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), new THREE.PlaneGeometry(0.1, 0.1)];
 /** One mark on an imp's health bar is what a fist takes away. */
 const EACH = WEAPONS.fists.moves[0].damage;
+/** Attacks of the mountain's enemies that are on their way. */
+const COMING: ReadonlySet<SeenImp['state']> = new Set(['snarl', 'brace', 'crouch']);
 class Marks {
   readonly group = new THREE.Group();
   private readonly pips: THREE.Mesh[] = [];
@@ -89,7 +93,7 @@ class Marks {
     this.pips.forEach((pip, i) => { pip.visible = i < count; pip.position.x = (i + 0.5) * this.each - wide / 2; });
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell');
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
     const { tall, hp } = FIGURES[this.kind].size?.(imp) ?? { tall: FIGURES[this.kind].tall, hp: this.most };
     this.lay(hp);
     this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && !(imp.state === 'peek' && !imp.mad));
@@ -120,7 +124,9 @@ class Foe {
   }
   frame(imp: SeenImp, now: number, seconds: number) {
     if (this.sting) this.sting.pose(imp, now, seconds, elementsOf(this.game).ails.get(imp.id)); else this.figure.pose(imp, now, seconds);
-    if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves
+    // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
+    if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
+    else if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves
     this.lane.show(imp); this.marks.show(imp, now);
   }
   get steps() { return this.figure.steps; }
@@ -335,6 +341,7 @@ function star(): THREE.Group {
   return group;
 }
 
+const SOIL = [0x8a5f48, 0x74503f, 0xa07355];
 const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
 /** How long after the end of a fight the sword goes back into its sheath, in milliseconds. */
@@ -353,8 +360,8 @@ class CombatScene implements Scene {
   private nextStar = 0;
   /** The ring that runs out from where the last cut goes into the ground. */
   private readonly wave = { at: -1e9, size: GROWN, mesh: new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, ...ON_GROUND })) };
-  private readonly tufts: { spot: THREE.Object3D; who: number; x: number; z: number; at: number }[] = [];
-  private readonly tuft = new Batch(ITEM_SHAPES.thistle_tuft().solid!);
+  private readonly tufts: { spot: THREE.Object3D; who: number; x: number; z: number; at: number; item: ItemId }[] = [];
+  private readonly won = new Map<ItemId, Batch[]>();
   private readonly held = new Map<number, Held>();
   /** Moves the picture for a moment when you hit or are hit. */
   readonly nudge = { x: 0, z: 0 };
@@ -365,7 +372,7 @@ class CombatScene implements Scene {
     this.fight = fightOf(game);
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
     this.wave.mesh.renderOrder = 3;
-    this.group.add(this.wave.mesh, this.tuft.group, this.bits.mesh, ...this.stars.map(s => s.mesh));
+    this.group.add(this.wave.mesh, this.bits.mesh, ...this.stars.map(s => s.mesh));
   }
   welcome() { this.fight.welcome(); }
   get walkers() {
@@ -395,7 +402,7 @@ class CombatScene implements Scene {
       s.mesh.visible = q < 1;
       s.mesh.scale.setScalar(s.size * (q < 0.35 ? 0.55 + q * 1.6 : 1.1 - (q - 0.35) * 0.55));
     }
-    // A won tuft hops from the imp to whoever won it.
+    // What someone won hops from the imp to whoever won it.
     for (const tuft of [...this.tufts]) {
       const q = (now - tuft.at) / 900, to = game.people.get(tuft.who)?.shown;
       if (q >= 1 || !to) { this.tufts.splice(this.tufts.indexOf(tuft), 1); continue; }
@@ -403,7 +410,11 @@ class CombatScene implements Scene {
       tuft.spot.position.set(tuft.x + (to.x - tuft.x) * e, 0.3 + Math.sin(Math.min(1, q * 1.4) * Math.PI) * 0.9 + e * 0.4, tuft.z + (to.z - tuft.z) * e);
       tuft.spot.rotation.y = q * 9; tuft.spot.scale.setScalar(1.7 * (1 - e * 0.6)); tuft.spot.updateMatrix();
     }
-    this.tuft.place(this.tufts.map(t => t.spot.matrix));
+    for (const { item } of this.tufts) if (!this.won.has(item)) {
+      const { solid, glow } = ITEM_SHAPES[item](), made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])];
+      this.won.set(item, made); this.group.add(...made.map(b => b.group));
+    }
+    for (const [item, made] of this.won) for (const b of made) b.place(this.tufts.filter(t => t.item === item).map(t => t.spot.matrix));
   }
 
   private people(now: number, seconds: number) {
@@ -518,7 +529,7 @@ class CombatScene implements Scene {
         break;
       }
       case 'tuft': {
-        this.tufts.push({ spot: new THREE.Object3D(), who: h.who, x: h.x, z: h.z, at: now });
+        this.tufts.push({ spot: new THREE.Object3D(), who: h.who, x: h.x, z: h.z, at: now, item: h.item });
         break;
       }
       // Its own drawing does the rest.
@@ -529,7 +540,16 @@ class CombatScene implements Scene {
         break;
       }
       case 'rush': case 'scoot': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t !== 'lurk'); break;
-      case 'cast': case 'taunt': case 'healed': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': break;
+      case 'cast': case 'taunt': case 'healed': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'dress': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
+      case 'snap': case 'crouch': case 'spring': case 'flee': bits.throw(5, h.x, h.z, 0, Math.PI, 1.8, DUST, true); break;
+      case 'peel': bits.throw(22, h.x, h.z, 0, Math.PI, 3.2, FIGURES[h.kind].fluff); break;
+      case 'blow': case 'topple': bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
+      case 'emerge': case 'dive': bits.throw(18, h.x, h.z, 0, Math.PI, 3, SOIL); bits.throw(8, h.x, h.z, 0, Math.PI, 2.2, DUST, true); break;
+      case 'slap': {
+        const { x, z } = this.game.position, away = Math.hypot(x - h.x, z - h.z);
+        if (away < 8) this.jolt(Math.atan2(x - h.x, z - h.z), 0.22 * (1 - away / 8), now);
+        bits.throw(14, h.x, h.z, 0, Math.PI, 3.2, DUST, true); break;
+      }
     }
   }
 }

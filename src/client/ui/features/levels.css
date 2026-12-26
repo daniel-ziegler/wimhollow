@@ -1,17 +1,21 @@
-/* The level and the XP bar hang under the hearts, see #hearts in combat.css. */
-#level { position: relative; display: flex; align-items: center; margin-top: .25rem; border-radius: 1rem; pointer-events: auto; font: 800 .8rem/1 Nunito, ui-rounded, system-ui, sans-serif; }
-#level > b { z-index: 1; display: grid; place-items: center; width: 1.85rem; height: 1.85rem; margin-right: -.6rem; border: 2.5px solid #1d1830; border-radius: 50%; background: #e4daf9; color: #1d1830; font: 600 1.05rem/1 Fredoka, sans-serif; }
-#level .xp { position: relative; width: 9.2rem; height: 1.2rem; overflow: hidden; border: 2.5px solid #1d1830; border-radius: 1rem; background: #38335c; }
-#level .xp i { position: absolute; inset: 0; background: #8b78d8; box-shadow: inset 0 .22rem 0 #b3a4ee; transform-origin: 0 50%; transition: transform .5s ease-out; }
-#level .xp em { position: absolute; inset: 0; display: grid; place-items: center; padding-left: .4rem; color: #fff8e4; font-style: normal; font-variant-numeric: tabular-nums; -webkit-text-stroke: .2rem #1d1830; paint-order: stroke fill; }
+/* The level and the XP: a thin line right below the bar, which moves up a little for it. All that stands on the floor of the screen follows, see --floor in bag.css. */
+#hud:has(#level) { --floor: max(20px, calc(env(safe-area-inset-bottom) + 15px)); }
+#level { position: absolute; left: 50%; bottom: max(5px, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; width: calc(1276 * var(--bar)); height: 9px; border: 2px solid #1d1830; border-radius: 9px; background: #38335c; pointer-events: auto; transition: opacity .3s; font: 800 .78rem/1 Nunito, ui-rounded, system-ui, sans-serif; }
+/* Easier to point at than so thin a line. */
+#level::before { content: ""; position: absolute; inset: -4px 0 -7px -12px; }
+#level .xp { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+#level .xp i { position: absolute; inset: 0; background: #8b78d8; box-shadow: inset 0 2px 0 #b3a4ee; transform-origin: 0 50%; transition: transform .5s ease-out; }
+#level > b { position: absolute; left: -9px; top: 50%; translate: 0 -50%; box-sizing: border-box; display: grid; place-items: center; min-width: 18px; height: 18px; border: 2px solid #1d1830; border-radius: 9px; background: #e4daf9; color: #1d1830; font: 600 .75rem/1 Fredoka, sans-serif; }
+#level > em { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 2px .6rem; border-radius: 1rem; background: #1d1830; color: #fff8e4; font-style: normal; white-space: nowrap; }
+#level > em:empty { display: none; }
+#level.full > em { color: #ffdf86; }
+#level.full { animation: level-full 1.2s ease-in-out infinite alternate; }
 #level.full > b { background: #ffdf86; }
-#level.full .xp i { background: #f2b63d; box-shadow: inset 0 .22rem 0 #ffdf86; }
-#level u { position: absolute; right: 100%; margin-right: .4rem; color: #e4daf9; font-size: .95rem; white-space: nowrap; text-decoration: none; -webkit-text-stroke: .25rem #1d1830; paint-order: stroke fill; }
-#level u[hidden] { display: none; }
-@media (max-width: 600px) { #level .xp { width: 7.4rem; } }
-/* What stands under the hearts makes room. */
-#hud:has(#hearts #level) #tracks { top: max(5.8rem, calc(env(safe-area-inset-top) + 5.4rem)); }
-@media (max-width: 600px) { #hud:has(#hearts #level):has(#hearts svg:nth-child(6)) #tracks { top: max(7.5rem, calc(env(safe-area-inset-top) + 7.1rem)); } }
+#level.full .xp i { background: #f2b63d; box-shadow: inset 0 2px 0 #ffdf86; }
+@keyframes level-full { to { box-shadow: 0 0 0 2px #ffdf86; } }
+@media (prefers-reduced-motion: reduce) { #level.full { animation: none; box-shadow: 0 0 0 2px #ffdf86; } }
+/* It goes wherever the bar goes. */
+body.at-garden #level, #hud:has(#unlocked:not([hidden])) #level { opacity: 0; pointer-events: none; }
 
 /* The words over a shrine, on the same paper as the tooltips. */
 #shrine { position: absolute; left: 0; top: 0; box-sizing: border-box; width: max-content; max-width: min(19rem, calc(100vw - 16px)); display: grid; justify-items: center; gap: .3rem; padding: .6rem 1rem .75rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); text-align: center; }

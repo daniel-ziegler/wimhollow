@@ -3,6 +3,7 @@ import { middleOfSquare, PAST, SQUARE } from '../../../rules/features/map';
 import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
 import { MIST } from '../../../rules/features/mist';
 import { isBeyond, onMountain, roomIn } from '../../../rules/mountain';
+import { MOUNTAIN_PATH } from '../../../rules/mountain-path';
 import { highIn, snowIn } from '../../view/mountain/ground';
 
 /** Points for each tile. */
@@ -44,7 +45,7 @@ function paintMountain(pen: CanvasRenderingContext2D) {
 /** On land with the mountain the picture begins this many tiles before the land. */
 const before = (map: WorldMap) => (map.mountain ? PAST : 0);
 
-function paint(map: WorldMap): HTMLCanvasElement {
+function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
   const { size, wild } = map, picture = canvas((size + before(map)) * FINE), pen = picture.getContext('2d')!;
   pen.scale(FINE, FINE);
   pen.translate(before(map), before(map));
@@ -57,6 +58,7 @@ function paint(map: WorldMap): HTMLCanvasElement {
   }
   const tiles = (wanted: readonly Tile[], radius: number) => map.tiles.flatMap((tile, i) => (wanted.includes(tile) ? [[i % size + 0.5, Math.floor(i / size) + 0.5, radius] as const] : []));
   spots(pen, COLORS.path, tiles(['path', 'bridge'], 0.95));
+  if (pathed) spots(pen, COLORS.path, MOUNTAIN_PATH.map(([x, z]) => [x, z, 1.15]));
   spots(pen, COLORS.shore, tiles(['water'], 1.3));
   spots(pen, COLORS.water, tiles(['water'], 0.8));
   // The light comes from the left of the screen, which is this way on the land.
@@ -74,8 +76,8 @@ export class MapPicture {
   readonly start: number;
   private readonly whole: HTMLCanvasElement;
 
-  constructor(readonly map: WorldMap) {
-    this.whole = paint(map); this.start = -before(map);
+  constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed = false) {
+    this.whole = paint(map, pathed); this.start = -before(map);
     this.shown = canvas(this.whole.width);
   }
 

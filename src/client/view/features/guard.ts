@@ -1,16 +1,19 @@
 // The shield on someone's arm with its light, a taunt, and the red line from an enemy to whoever it turns to.
 import * as THREE from 'three';
-import { TAUNT, TOAD_ID } from '../../../rules/features/grudges';
+import { BOSS_IDS, TAUNT } from '../../../rules/features/grudges';
 import type { GuardNews } from '../../../rules/features/guard';
 import { GUARD } from '../../../rules/features/shield';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
-import { Ribbon, Shell, SHIELDS } from '../grudge-effects';
+import { Shell } from '../../pack/guard';
+import { LOOK } from '../../pack/look';
+import { Ribbon } from '../../pack/vine';
 import type { FeatureView, Scene } from './scene';
 
 /** The line, from its edge in. */
 const RED = ['#1d1830', '#e8322b', '#ff8069'];
-const ENERGY = ['#17697c', '#3dbcc4', '#a6f3e8', '#ffffff'], ANGER = ['#f0634a', '#ffe28a'];
+/** The shield that was picked in the effects playground. */
+const PICKED = LOOK.shield, ENERGY = [PICKED.deep, PICKED.middle, PICKED.bright, PICKED.core], ANGER = ['#f0634a', '#ffe28a'];
 /** From the camera into the world. */
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ')));
 /** In milliseconds: the light rises, and after a clean block it holds and bursts. */
@@ -72,7 +75,7 @@ function live(game: Game): Scene {
         person.lantern = item === 'glow_lantern';
         if (item !== 'acorn_shield') { person.shield = null; continue; }
         let s = shields.get(person.id);
-        if (!s) { shields.set(person.id, s = { shell: new Shell(SHIELDS.leaves, ENERGY), lift: 0, open: 0, struck: -1e9, hit: -1e9, dir: 0, time: 0, since: 0 }); group.add(s.shell.mesh); }
+        if (!s) { shields.set(person.id, s = { shell: new Shell(PICKED.kind, ENERGY, { grain: PICKED.grain, thick: PICKED.thick, core: PICKED.coreSize, solid: PICKED.opacity }), lift: 0, open: 0, struck: -1e9, hit: -1e9, dir: 0, time: 0, since: 0 }); group.add(s.shell.mesh); }
         // In front while it is raised, aside while they swing, and else at their side. people.ts straps it to the arm.
         const up = fight.isUp(person.id), swings = fight.busy(person.id, now);
         s.lift += ((up ? (swings ? ASIDE : 1) : 0) - s.lift) * k;
@@ -97,7 +100,7 @@ function live(game: Game): Scene {
       }
       // It flashes toward whoever an enemy may turn to next, stays while it turns, and is gone until the next time.
       for (const [foe, { to, sure, since, line }] of lines) {
-        const big = foe === TOAD_ID, at = big ? fight.boss : fight.imps.get(foe), feet = game.people.get(to)?.shown, age = now - since;
+        const big = foe <= 0, at = big ? (fight.boss && BOSS_IDS[fight.boss.name] === foe ? fight.boss : null) : fight.imps.get(foe), feet = game.people.get(to)?.shown, age = now - since;
         line.mesh.visible = false;
         if (!at || !feet || (!sure && age % FLASH > FLASH * 0.55)) continue;
         const from = new THREE.Vector3(at.x, big ? 2.1 : 0.9, at.z), end = new THREE.Vector3(feet.x, 0.75, feet.z), high = 0.5 + from.distanceTo(end) * 0.16;

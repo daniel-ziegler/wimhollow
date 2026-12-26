@@ -1,15 +1,16 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
 import { PULL, STEP_MS, WALK_SPEED } from '../config';
-import type { Worn } from '../items';
+import type { ItemId, Worn } from '../items';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { Dens } from './dens';
 import { buildOf } from './build';
+import { dropsFor } from './drops';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { GRUDGE, grudgesOf } from './grudges';
+import { GRUDGE, grudgesOf, type Mind } from './grudges';
 import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
@@ -107,7 +108,7 @@ interface Hero {
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
-export interface Foe { readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
+export interface Foe { /** For a boss that holds grudges. */ readonly mind?: Mind; readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
 
 /** A blow of someone's weapon that landed. move: which one of its combo, from 0. */
 export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number }
@@ -363,7 +364,7 @@ class Fight {
   private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push'>, far = false, calm = false) {
     const { adventure } = this, had = imp.hp;
     imp.hitBy.add(adventure.key(player));
-    if (calm && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move);
+    if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
     imp.target = this.mind(player, imp, had, far);
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: tidy(dir), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
@@ -378,7 +379,13 @@ class Fight {
     // One in parts is beaten with its last part.
     const den = this.dens.all.find(d => d === imp.troupe.band);
     if (den && !this.imps.kin(imp).length) this.dens.beaten(den);
-    for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) this.reward(p, imp);
+    // Its other parts keep in mind who helped, because the drops come with the last one.
+    const parts = adventure.gear ? this.imps.kin(imp) : [];
+    for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);
+    for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) {
+      this.reward(p, imp);
+      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
+    }
     imp.orders?.died?.(imp);
   }
 
@@ -410,8 +417,10 @@ class Fight {
     adventure.remember(note, lucky ? 0 : dry);
     if (!lucky) return;
     adventure.give(player, { thistle_tuft: 1 });
-    adventure.news('combat', { tuft: player.id, x: tidy(imp.x), z: tidy(imp.z) });
+    this.won(player, imp);
   }
+  /** Everyone sees it hop to whoever won it. Without an item it is a thistle tuft. */
+  private won(player: Player, imp: Imp, item?: ItemId) { this.adventure.news('combat', { tuft: player.id, x: tidy(imp.x), z: tidy(imp.z), ...(item && { item }) }); }
 
   /** Tells each person about the imps they could see. */
   private share() {
@@ -445,6 +454,8 @@ export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens;
 export const impsIn = (adventure: Adventure): ReadonlyMap<number, Imp> => fightIn(adventure).imps.all;
 /** Everything else that can be hit. */
 export const foesIn = (adventure: Adventure): ReadonlySet<Foe> => fightIn(adventure).foes;
+/** Every boss that holds grudges and fights now, and where it is. */
+export const mindsIn = (adventure: Adventure) => [...foesIn(adventure)].flatMap(({ mind, x, z }) => (mind?.fights ? [{ mind, x, z }] : []));
 /** How much health someone has, and the most they can have. */
 export const healthOf = (adventure: Adventure, player: Player): { readonly health: number; readonly most: number } => fightIn(adventure).hero(player);
 /** Hits one enemy from afar. It never hurts people. */

@@ -6,6 +6,7 @@ import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
 import { hasUsed, hearLevels, standingOf } from '../../levels';
 import { Batch } from '../ink';
+import { heightAt } from '../mountain/ground';
 import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
 import { join, put } from '../shapes';
 import { LAMPLIGHT, SKY } from '../sky';
@@ -107,16 +108,18 @@ function live(game: Game): Scene {
       glow.begin();
       for (const { id, x, z, ...rest } of shrines) {
         const used = hasUsed(game, { id, x, z, ...rest }), mine = ups.find(u => u.shrine === id && u.who === me), age = mine ? (now - mine.at) / 1000 : Infinity, closing = used ? smooth(0.2, CLOSES, age) : 0, light = shrineLight(id);
-        const at = new THREE.Matrix4().makeRotationY(id * 1.7).setPosition(x, HIGH, z), shows = 1 - closing;
+        // All of this is lifted to where you stand, and on the mountain a shrine can be higher or lower than that.
+        const up = heightAt(x, z) - group.position.y;
+        const at = new THREE.Matrix4().makeRotationY(id * 1.7).setPosition(x, up + HIGH, z), shows = 1 - closing;
         // It draws its petals together, and then it is a bud.
         if (shows > 0.02) opened.push(at.multiply(new THREE.Matrix4().makeScale(0.35 + 0.65 * shows, 1 + 0.25 * closing, 0.35 + 0.65 * shows))); else closed.push(at);
         const strong = shows * (ready || mine ? 1 : 0.55);
         LAMPLIGHT.gold.forEach((c, i) => { light[i] = c * strong; });
-        glow.add(x, HIGH + 0.2, z, 0.95, 0.42 * strong, 0);
+        glow.add(x, up + HIGH + 0.2, z, 0.95, 0.42 * strong, 0);
         if (used || !ready) continue;
         for (let i = 0; i < DRIFT; i++) {
           const turn = i / DRIFT * TAU + (calm.matches ? 0 : t * (0.16 + 0.1 * own(i, 1))), out = 0.55 + 0.4 * own(i, 2);
-          glow.add(x + Math.sin(turn) * out, 0.55 + 0.9 * own(i, 3) + 0.1 * Math.sin(t * 0.8 + i), z + Math.cos(turn) * out, 0.15, 0.55 + 0.35 * Math.sin(t * 1.2 + i * 2.1), 1);
+          glow.add(x + Math.sin(turn) * out, up + 0.55 + 0.9 * own(i, 3) + 0.1 * Math.sin(t * 0.8 + i), z + Math.cos(turn) * out, 0.15, 0.55 + 0.35 * Math.sin(t * 1.2 + i * 2.1), 1);
         }
       }
       // Lights that wind slowly up around whoever levelled up, for everyone who is near.
