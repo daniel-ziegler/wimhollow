@@ -253,20 +253,7 @@ ${HIGH_GLSL}${SLOPE}
         if (foot.a > .15) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
         o = shown(inMist(plant, vMist)); }`, true, extra);
 
-  return {
-    values: u,
-    ground: ground({}), plants: plants(),
-    /** For the bank at the waterfall. Nothing else has to work out heights. */
-    bank: ground({ defines: HILL }), bankPlants: plants({ defines: HILL }),
-
-    /** For the ground and the short grass of one fence garden, see plot.ts. */
-    plot(picture: THREE.Texture, box: THREE.Vector4) {
-      const both = { ground: ground({ defines: { PLOT: '' } }), plants: plants({ defines: { PLOT: '' } }) };
-      both.ground.uniforms = { ...u, uPlot: { value: picture }, uPlotBox: { value: box } };
-      return both;
-    },
-
-    trees: make(/* glsl */`
+  const trees = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
       in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vInk, vTree, vDusk; out vec4 vLight;
       void main() {
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); vOpen = 0.;
@@ -296,7 +283,23 @@ ${HIGH_GLSL}${SLOPE}
         if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*under*vColor;
           // Earth clings to the lowest part.
           float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(inLight(c, vLight.rgb), vLight.a)); return; }
-        leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, platter(vUv)*.75); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a)); }`, true, { ...marks(TREE), defines: { KEPT: '.5' } }),
+        leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, platter(vUv)*.75); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a)); }`, true, { ...marks(TREE), ...extra });
+
+  return {
+    values: u,
+    ground: ground({}), plants: plants(),
+    /** For the bank at the waterfall. Nothing else has to work out heights. */
+    bank: ground({ defines: HILL }), bankPlants: plants({ defines: HILL }),
+
+    /** For the ground and the short grass of one fence garden, see plot.ts. */
+    plot(picture: THREE.Texture, box: THREE.Vector4) {
+      const both = { ground: ground({ defines: { PLOT: '' } }), plants: plants({ defines: { PLOT: '' } }) };
+      both.ground.uniforms = { ...u, uPlot: { value: picture }, uPlotBox: { value: box } };
+      return both;
+    },
+
+    /** For backdrop.ts, which finds trees by what the picture keeps. `leaves` is for all that is drawn right on the page. */
+    trees: trees({ defines: { KEPT: '.5' } }), leaves: trees(),
 
     /** Marks on the ground show on it as they do on the ground itself. */
     soil: make(SOIL_VERTEX, SOIL_FRAGMENT, true, { ...UNMARKED, stencilRef: HEAP, stencilWriteMask: TREE | HEAP }),

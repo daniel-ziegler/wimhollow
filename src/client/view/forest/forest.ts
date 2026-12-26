@@ -187,7 +187,7 @@ export class ForestView implements LandView {
   get clock(): { value: number } { return this.paint.values.uTime; }
   /** For ground that isn't flat. */
   get groundPaint(): THREE.Material { return this.paint.ground; }
-  get treePaint(): THREE.Material { return this.paint.trees; }
+  get treePaint(): THREE.Material { return this.paint.leaves; }
 
   /** The ground of a fence garden, in the paint of this land. */
   plot(plot: Plot) {
@@ -608,7 +608,7 @@ export class ForestView implements LandView {
     this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
-    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
+    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.leaves.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }
 }
 
