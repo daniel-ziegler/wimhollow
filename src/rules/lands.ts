@@ -4,14 +4,15 @@ import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
 import { withArena } from './hollow-arena';
 import { withHollowBeyond } from './hollow-beyond';
+import { FURTHER, withHollowFurther } from './hollow-further';
 import { withWiderHollow } from './hollow-wide';
 import { valley, type WorldMap } from './map';
-import { withLayout } from './redrawn-land';
-import { REDRAWN } from './redrawn-map';
+import { withLayout, type Layout } from './redrawn-land';
+import { FURTHER_OUT, REDRAWN } from './redrawn-map';
 import { withShoreRocks } from './shore-rocks';
 import { BY_THE_WATER } from './shore-rocks-map';
-import { GAPS_WIDER, withSolidRocks } from './solid-rocks';
-import { withTrail } from './trail';
+import { GAPS_FURTHER, withSolidRocks } from './solid-rocks';
+import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { wider, withoutLake } from './wider-land';
 
@@ -23,9 +24,21 @@ const redrawn = () => withLayout(biggerArena(), REDRAWN);
 /** The two ponds beside the start, the big one first. */
 const BY_THE_START = [[53, 65.38], [49.1, 79.13]], WITHOUT_THEM = { ...REDRAWN, ponds: REDRAWN.ponds.filter(([first]) => !BY_THE_START.some(([x, z]) => first![0] === x && first![1] === z)) };
 const withRocks = () => withShoreRocks(redrawn(), BY_THE_WATER);
-const pondsMoved = () => withWaterfall(withPondsMoved(withShoreRocks(withLayout(biggerArena(), WITHOUT_THEM), BY_THE_WATER), withRocks()), FURTHER_LEFT, 150_000);
+const pondsMoved = (land = biggerArena()) => withWaterfall(withPondsMoved(withShoreRocks(withLayout(land, WITHOUT_THEM), BY_THE_WATER), withShoreRocks(withLayout(land, REDRAWN), BY_THE_WATER)), FURTHER_LEFT, 150_000);
 
-const widestHollow = () => withWiderHollow(wider(pondsMoved(), 256, 170_000, 16));
+/** The Hollow with three times the ground, where it was before. Nobody has been there. */
+const widestHollow = (first: WorldMap) => withWiderHollow(wider(pondsMoved(first), 256, 170_000, 16));
+/** The same forest without a Hollow, and wider again. Its ponds that lay in the Hollow are gone, and there are new ones further out. */
+const allGreen = (first: WorldMap, widest: WorldMap) => {
+  const covered = (x: number, z: number) => first.wild!.hollow!(x, z) > 0.9 || widest.wild!.hollow!(x - FURTHER.x, z - FURTHER.z) > 0.3;
+  const ponds = [...WITHOUT_THEM.ponds.filter(points => points.filter(([x, z]) => covered(x, z)).length < points.length / 2), ...FURTHER_OUT];
+  const layout = { ...REDRAWN, ponds: [...ponds, ...REDRAWN.ponds.filter(p => !WITHOUT_THEM.ponds.includes(p))] };
+  const land = wider(wider(withTrail(wider(withoutLake(withClearing(forest(20261225)), NEAR), 184), TO_FURTHER_HOLLOW), 224, 60_000, 16), 304, 160_000, 16);
+  const rocks = (kept: Layout) => withShoreRocks(withLayout(land, kept, TO_FURTHER_HOLLOW), BY_THE_WATER);
+  return withWaterfall(withPondsMoved(rocks({ ...layout, ponds }), rocks(layout)), FURTHER_LEFT, 150_000);
+};
+
+const furtherHollow = () => { const first = biggerHollow(), widest = widestHollow(first); return withHollowFurther(allGreen(first, widest), widest, trailTo(TO_FURTHER_HOLLOW)); };
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -53,8 +66,8 @@ export const LANDS = {
   'forest-11': pondsMoved,
   /** The same, where rocks stop people as wide as they are drawn. */
   'forest-12': () => withSolidRocks(pondsMoved()),
-  /** A wider map again, and a Hollow with three times the ground. It reaches further down the screen and to both sides, and everything that was in it stays where it is. */
-  'forest-13': () => withSolidRocks(widestHollow(), GAPS_WIDER),
+  /** A wider map again, with more forest on every side of a Hollow that has three times the ground. It lies further from the start, with everything that was in it, and the Wartlock's home is deeper in it. */
+  'forest-13': () => withSolidRocks(furtherHollow(), GAPS_FURTHER),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);

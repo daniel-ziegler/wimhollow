@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cairnsSpot } from '../src/rules/features/cairns';
 import { FAR, HOLLOW_FIRST, hollowness, NEAR, placesIn, spotAt } from '../src/rules/hollow';
 import { BEYOND_FIRST } from '../src/rules/hollow-beyond';
+import { FURTHER } from '../src/rules/hollow-further';
 import { WIDER_FIRST } from '../src/rules/hollow-wide';
 import { Land } from '../src/rules/land';
 import { LANDS, type LandName } from '../src/rules/lands';
@@ -222,26 +223,35 @@ describe('moving a saved world to the land with the Hollow', () => {
     const { you, players } = welcome(after.room, 'Ada') as unknown as { you: number; players: { id: number; x: number; z: number }[] }, ada = players.find(p => p.id === you)!;
     expect(land.isFree(ada.x, ada.z)).toBe(true);
   });
-  it('moves to the widest Hollow with everything people made, and glowcaps grow in all of it', () => {
-    const { save, adventure, wild } = start('forest-12'), before = LANDS['forest-12'](), map = LANDS['forest-13'](), old = new Map(before.scenery.map(s => [s.id, s])), land = new Land(map);
-    for (const s of map.scenery) { const was = old.get(s.id); if (was) expect(s).toMatchObject({ kind: was.kind, x: was.x, z: was.z, size: was.size }); else expect(s.id).toBeGreaterThanOrEqual(170_000); }
-    expect(map).toMatchObject({ spawn: before.spawn, keyChest: before.keyChest, boss: before.boss, arena: before.arena });
-    const tree = map.scenery.find(s => s.id >= WIDER_FIRST && s.kind === 'hollowtree' && s.x < before.size && s.z < before.size)!, pool = spotAt(map.wild!.hollowWider!, 19, -29);
-    expect(new Land(before).isFree(pool.x, pool.z)).toBe(true); expect(tileAt(map, pool.x, pool.z)).toBe('water');
+  it('moves to the wider forest with everything people made, and takes the Hollow along to where it is now', () => {
+    const { save, adventure, wild } = start('forest-12'), before = LANDS['forest-12'](), map = LANDS['forest-13'](), old = new Map(before.scenery.map(s => [s.id, s])), land = new Land(map), by = FURTHER;
+    const isMoved = ({ id }: { id: number }) => id >= HOLLOW_FIRST && id < 120_000;
+    expect(new Set(map.scenery.map(s => s.id)).size).toBe(map.scenery.length);
+    for (const s of map.scenery) { const was = old.get(s.id); if (was) expect(s).toMatchObject({ kind: was.kind, x: isMoved(s) ? expect.closeTo(was.x + by.x, 9) : was.x, z: isMoved(s) ? expect.closeTo(was.z + by.z, 9) : was.z, size: was.size }); else expect(isMoved(s) || s.id >= WIDER_FIRST || s.look === undefined).toBe(true); }
+    expect(map.spawn).toEqual(before.spawn);
+    const has = new Map(map.scenery.map(s => [s.id, s])), green = before.scenery.find(s => s.id >= 120_000 && s.id < 121_000 && has.has(s.id))!, purple = before.scenery.find(s => s.kind === 'hollowtree' && has.has(s.id))!;
+    const tree = map.scenery.find(s => s.id >= WIDER_FIRST && s.kind === 'hollowtree' && s.x < before.size && s.z < before.size)!, pool = [[-14, -34], [-49, -4]].map(([right, up]) => spotAt(map.wild!.hollowWider!, right!, up!)).find(({ x, z }) => new Land(before).isFree(x, z))!;
+    expect(tileAt(map, pool.x, pool.z)).toBe('water');
     save.putPlayer('ada', { name: 'Ada', look: 2, ...pool, facing: 0 }, now);
     adventure.thing({ id: 7001, kind: 'floor', x: Math.floor(tree.x) + 0.5, z: Math.floor(tree.z) + 0.5, state: {} });
     adventure.thing({ id: 7002, kind: 'loot', ...pool, state: { items: { branch: 3 } } });
     adventure.bag('ada', 'branch', 7);
-    const kept = before.scenery.find(s => s.kind === 'hollowtree')!;
-    wild.fell(kept.id);
-    const isCap = (t: Thing) => t.kind === 'pickup' && t.state.item === 'glowcap', was = new AdventureSave(db).load().things, then = everything(), after = start('forest-13'), is = everything();
+    wild.fell(green.id); wild.fell(purple.id);
+    const grows = (t: Thing) => t.kind === 'pickup' && (t.state.item === 'glowcap' || t.state.item === 'rose_truffle'), was = new AdventureSave(db).load().things, then = everything(), after = start('forest-13'), is = everything();
     expect(after.wild.land).toBe('forest-13');
     for (const table of ['players', 'objects', 'adventure_bags', 'adventure_recipes']) expect(is[table]).toEqual(then[table]);
-    const things = after.adventure.load().things, byId = new Map(things.map(t => [t.id, t])), loot = byId.get(7002)!;
-    for (const t of was) if (!isCap(t) && t.id !== 7002) expect(byId.get(t.id)).toMatchObject({ kind: t.kind, x: t.x, z: t.z });
-    expect(things.filter(isCap).length).toBeGreaterThan(was.filter(isCap).length + 8);
+    const things = after.adventure.load().things, byId = new Map(things.map(t => [t.id, t])), loot = byId.get(7002)!, cairns = cairnsSpot(map)!;
+    const goes = (t: Thing) => t.kind === 'cairns' || t.kind === 'cairn_slab' || (t.kind === 'chest' && t.state.recipe === 'thorn_sword');
+    expect(was.filter(goes).length).toBeGreaterThan(1);
+    for (const t of was) if (goes(t)) { expect(byId.get(t.id)!.x).toBeCloseTo(t.x + by.x, 6); expect(byId.get(t.id)!.z).toBeCloseTo(t.z + by.z, 6); }
+    expect(things.find(t => t.kind === 'cairns')).toMatchObject({ x: expect.closeTo(cairns.x, 6), z: expect.closeTo(cairns.z, 6) });
+    // Something loose may have to make way for a tree or a pond. Nothing is lost.
+    for (const t of was) if (!grows(t) && !goes(t) && t.id !== 7002) { const now = byId.get(t.id)!; expect(now.kind).toBe(t.kind); if (now.x !== t.x || now.z !== t.z) expect(new Land(map).isFree(t.x, t.z)).toBe(false); }
+    const wild13 = map.wild!;
+    for (const item of ['glowcap', 'rose_truffle']) { const all = things.filter(t => t.kind === 'pickup' && t.state.item === item); expect(all.length).toBeGreaterThan(4); for (const t of all) expect(wild13.hollow!(t.x, t.z)).toBeGreaterThan(0.3); }
     expect(land.isFree(loot.x, loot.z)).toBe(true);
-    expect(after.wild.changes().felled).toEqual(expect.arrayContaining([kept.id, tree.id]));
+    const { felled } = after.wild.changes();
+    expect([...felled]).toEqual(expect.arrayContaining([green.id, tree.id])); expect([...felled]).not.toContain(purple.id);
     const { you, players } = welcome(after.room, 'Ada') as unknown as { you: number; players: { id: number; x: number; z: number }[] }, ada = players.find(p => p.id === you)!;
     expect(land.isFree(ada.x, ada.z)).toBe(true);
   });

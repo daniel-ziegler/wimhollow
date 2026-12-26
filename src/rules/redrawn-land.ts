@@ -75,8 +75,8 @@ function waterOf(ponds: Layout['ponds'], size: number): Grid {
 }
 
 /** The same land with its water, dirt paths and openings as in `layout`. Whatever stays keeps its place and number, and so does the path of stones. */
-export function withLayout(land: WorldMap, layout: Layout): WorldMap {
-  const old = land.wild!, { size } = land, water = waterOf(layout.ponds, size), stones = trailTo(TO_HOLLOW), dirt = layout.dirt.map(points => along(points, PIECES));
+export function withLayout(land: WorldMap, layout: Layout, stonesAlong = TO_HOLLOW): WorldMap {
+  const old = land.wild!, { size } = land, water = waterOf(layout.ponds, size), stones = trailTo(stonesAlong), dirt = layout.dirt.map(points => along(points, PIECES));
   const shore = (x: number, z: number) => water.at(x, z) + (noise(x * 0.8, z * 0.8, 981) - 0.5) * 0.4;
   const earthen = (x: number, z: number) => {
     let near = 99 * 99;
