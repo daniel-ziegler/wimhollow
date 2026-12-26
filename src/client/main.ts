@@ -64,7 +64,7 @@ let reloading = false;
 let drawn = 0;
 let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: number } | null = null;
 
-const game = new Game(WORLDS[world], message => connection?.send(message) ?? false);
+const game = new Game(WORLDS[world], message => connection?.send(message) ?? false, ADVENTURES[world]?.gear);
 const view = new View(canvas, document.getElementById('labels')!, game.land);
 const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },

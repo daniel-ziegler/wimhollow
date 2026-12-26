@@ -1,5 +1,5 @@
 // Tools for trying things out, and a lamp that shows how a feature is made: it is added once, has a state, and changes with time.
-import { isItemId, isRecipeId, ITEM_IDS, RECIPE_IDS } from '../items';
+import { isItemId, isRecipeId, itemsOf, recipesOf } from '../items';
 import type { Adventure } from '../adventure';
 import { isThingKind } from '../things';
 import { topple } from './cairns';
@@ -42,13 +42,13 @@ export const testing: Feature = {
   },
   ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, ending }) {
     if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
-    if (isItemId(give)) adventure.give(player, { [give]: 1 });
+    if (isItemId(give) && itemsOf(adventure.gear).includes(give)) adventure.give(player, { [give]: 1 });
     if (isItemId(take)) adventure.take(player, { [take]: 1 });
     if (kit === true) adventure.give(player, adventure.bag(player).builders_wand ? { branch: 40 } : { builders_wand: 1, branch: 40 });
-    if (isRecipeId(learn)) adventure.learn(learn);
+    if (isRecipeId(learn) && recipesOf(adventure.gear).includes(learn)) adventure.learn(learn);
     if (all === true) {
-      adventure.give(player, Object.fromEntries(ITEM_IDS.map((id, i) => [id, 1 + (i % 3)])));
-      for (const id of RECIPE_IDS) adventure.learn(id);
+      adventure.give(player, Object.fromEntries(itemsOf(adventure.gear).map((id, i) => [id, 1 + (i % 3)])));
+      for (const id of recipesOf(adventure.gear)) adventure.learn(id);
     }
     if (empty === true) adventure.take(player, adventure.bag(player));
     if (grow === 1 || grow === 10 || grow === -1 || grow === -10) growHealth(adventure, player, grow);

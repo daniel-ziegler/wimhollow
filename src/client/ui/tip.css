@@ -1,0 +1,7 @@
+/* The tooltip of an item, on the same paper as the recipe's panel in the bag. */
+#tip { position: fixed; z-index: 30; box-sizing: border-box; width: max-content; max-width: min(19rem, calc(100vw - 16px)); padding: .7rem .95rem .8rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); pointer-events: none; }
+#tip[hidden] { display: none; }
+#hud .tip-text h2 { margin: 0; font: 600 1.2rem/1.2 Fredoka, sans-serif; color: #1d1830; }
+#hud .tip-text p { margin: .3rem 0 0; font: 700 .95rem/1.35 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; }
+#hud .tip-text .kind { display: flex; justify-content: space-between; gap: 1.2rem; margin: 0 0 .45rem; font-size: .82rem; color: #7a5130; }
+#hud .tip-text .kind b { white-space: nowrap; font: inherit; }
