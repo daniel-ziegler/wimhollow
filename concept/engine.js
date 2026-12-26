@@ -27,9 +27,11 @@ class Row {
   done() { return this.a.subarray(0, this.length); }
 }
 class Buf {
-  constructor() { this.p = new Row(Float32Array); this.n = new Row(Float32Array); this.c = new Row(Float32Array); this.a = new Row(Float32Array); this.u = new Row(Float32Array); this.i = new Row(Uint32Array); this.count = 0; }
-  vert(x, y, z, nx, ny, nz, c, id, line, mode, extra, u = 0, v = 0) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(c[0], c[1], c[2]); this.a.push(id, line, mode, extra); this.u.push(u, v); return this.count++; }
+  constructor() { this.p = new Row(Float32Array); this.n = new Row(Float32Array); this.c = new Row(Float32Array); this.a = new Row(Float32Array); this.u = new Row(Float32Array); this.s = new Row(Float32Array); this.i = new Row(Uint32Array); this.count = 0; }
+  vert(x, y, z, nx, ny, nz, c, id, line, mode, extra, u = 0, v = 0) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(c[0], c[1], c[2]); this.a.push(id, line, mode, extra); this.u.push(u, v); this.s.push(moves ? Math.max(.002, moves(x, y, z)) : 0); return this.count++; }
 }
+/** How far the wind moves a point of what is made next, in tiles, or null for what keeps still. */
+let moves = null; export const windy = (f, make) => { moves = f; make(); moves = null; };
 let ids = 1; export const newId = () => ++ids;
 export const solids = new Buf();
 const m3 = new THREE.Matrix3(), v = V(), w = V();
@@ -114,7 +116,7 @@ vec2 seen(vec2 p) { return vec2(dot(p, AX), dot(p, AY)); }
 /** How far a value is past an edge, as clean as the picture allows. */
 float edge(float e, float v) { return smoothstep(e - .012, e + .012, v); }
 `;
-const HEAD = `precision highp float; precision highp sampler2D; uniform sampler2D uSunMap, uAo; uniform mat4 uSunAt; uniform vec3 uToSun, uSun, uShade, uCap, uCapShade, uStrata[7]; uniform vec4 uHaze, uMist; uniform float uSunTexel, uMistTo; ${GLSL_NOISE}
+const HEAD = `precision highp float; precision highp sampler2D; uniform sampler2D uSunMap, uAo; uniform mat4 uSunAt; uniform vec3 uToSun, uSun, uShade, uCap, uCapShade, uStrata[7]; uniform vec4 uHaze, uMist; uniform float uSunTexel, uMistTo; uniform int uPass; ${GLSL_NOISE}
 float sunlit(vec3 p, float bias) { vec4 q = uSunAt*vec4(p, 1.); vec3 c = q.xyz*.5 + .5; if (c.x < 0. || c.y < 0. || c.x > 1. || c.y > 1.) return 1.; float s = 0.; for (int i = 0; i < 9; i++) s += step(c.z - bias/80., texture(uSunMap, c.xy + vec2(i%3 - 1, i/3 - 1)*uSunTexel*.75).r); return smoothstep(.3, .7, s/9.); }
 float under(vec2 p) { return texture(uAo, vec2(p.x/${AO_S}. + .5, .5 - p.y/${AO_S}.)).r; }
 vec3 misty(vec3 c, float y) { return mix(c, uMist.rgb, smoothstep(uMist.a, uMistTo, y)*.97); }
@@ -123,12 +125,12 @@ const glsl3 = c => { const [r, g, b] = lin(c); return `vec3(${r.toFixed(5)}, ${g
 export const G = glsl3;
 const OUT = `layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;`;
 
-const SOLID_V = `in vec3 color; in vec4 aA; in vec2 uv; out vec3 vC, vN, vP; out vec2 vU; flat out vec4 vA; out float vZ; out float vL;
-void main() { vC = color; vN = normal; vP = position; vU = uv; vA = aA; vL = aA.y; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
-const solidF = body => `in vec3 vC, vN, vP; in vec2 vU; flat in vec4 vA; in float vZ, vL; ${OUT} ${body}
+const SOLID_V = `in vec3 color; in vec4 aA; in vec2 uv; in float aS; out float vS; out vec3 vC, vN, vP; out vec2 vU; flat out vec4 vA; out float vZ; out float vL;
+void main() { vS = aS; vC = color; vN = normal; vP = position; vU = uv; vA = aA; vL = aA.y; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
+const solidF = body => `in float vS; in vec3 vC, vN, vP; in vec2 vU; flat in vec4 vA; in float vZ, vL; ${OUT} ${body}
 vec3 toned(vec3 c, float t, float sh, float soft) { t = mix(min(t, .12*t - .06), t, sh); float e = mix(.03, .16, soft);
   vec3 dk = c*vec3(.60, .57, .74), md = c, lt = min(c*1.13 + .02, vec3(1.)); vec3 k = mix(dk*mix(.8, 1., smoothstep(-.55, -.2, t)), md, smoothstep(.06 - e, .06 + e, t)); k = mix(k, lt, smoothstep(.62 - e, .62 + e, t)); return k*mix(uShade, uSun, smoothstep(-.05, .2, t)*.75 + .25*sh); }
-void main() { vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFacing && mode != 3) n = -n; float t = dot(n, uToSun); vec3 c = vC; float line = vL, flag = 0., edgeId = vA.x;
+void main() { if (uPass == 1 && vS > 0.) discard; if (uPass == 2) { o0 = vec4(vS, 0., 0., 1.); o1 = vec4(0.); return; } vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFacing && mode != 3) n = -n; float t = dot(n, uToSun); vec3 c = vC; float line = vL, flag = 0., edgeId = vA.x;
   if (mode == 0 || mode == 8) { float sh = sunlit(vP + n*.05, .06); c = toned(c, t, sh, mode == 8 ? 1. : .25); }
   else if (mode == 4) { c = c*(.9 + .2*step(.3, t)); }
   else if (mode == 3) { float sh = sunlit(vP + uToSun*.5, .1); c = c*mix(uShade*vec3(.95, .92, 1.), uSun, sh); if (abs(vU.x) < .012 + .02*(1. - vU.y) && vA.y > .7) c *= .9; }
@@ -151,15 +153,15 @@ void main() { vec3 n = normalize(vN); int mode = int(vA.z + .5); if (!gl_FrontFa
     flag = 2.;
     if (mode == 10) { // grass that grows over the rim, hangs down in tongues and sits on the upper ledges
       float hang = .04 + .5*pow(n3(vec3(vP.x*1.5, 4., vP.z*1.5)), 2.2) + .16*n3(vec3(vP.x*7., vP.y*1.5, vP.z*7.)), rag = (n3(q*2.3) - .5)*.8 + (n3(q*11.) - .5)*.25; line *= mix(.35, 1., smoothstep(-.4, -1.4, vP.y));
-      if (vP.y > -hang || (vP.y > -2.6 && n.y + rag > 1.02 + .12*max(0., -vP.y))) { vec3 g = ground(vec3(vP.x, 0., vP.z), vec3(0., 1., 0.), vec4(.5, 0., -1., 9.)).rgb; float low = smoothstep(-hang + .07, -hang + .02, vP.y), k = mix(.8, 1., smoothstep(-.2, -.1, vP.y)); c = g*mix(k, .62, low*step(vP.y, -.05))*mix(uShade, uSun, sh); flag = 0.; if (vP.y > -.12) edgeId = .5; n = vec3(0.); } } }
+      if (vP.y > -hang || (vP.y > -2.6 && n.y + rag > 1.02 + .12*max(0., -vP.y))) { vec3 g = ground(vec3(vP.x, 0., vP.z), vec3(0., 1., 0.), vec4(.5, 0., -1., -1.)).rgb; float low = smoothstep(-hang + .07, -hang + .02, vP.y), k = mix(.8, 1., smoothstep(-.2, -.1, vP.y)); c = g*mix(k, .62, low*step(vP.y, -.05))*mix(uShade, uSun, sh); flag = 0.; if (vP.y > -.12) edgeId = .5; n = vec3(0.); } } }
   vec2 e = n.xy; c = misty(c, vP.y); o0 = vec4(c, clamp(line, 0., 1.)*(1. - .8*smoothstep(uMist.a, uMistTo, vP.y)) + flag); o1 = vec4(edgeId, vZ, n.x, n.y); if (mode == 3) o1.zw = vec2(0.); }`;
 const GROUND_V = `in vec4 aAux; out vec4 vAux; out vec3 vP, vN; out float vZ; void main() { vAux = aAux; vP = position; vN = normal; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
 const groundF = body => `in vec4 vAux; in vec3 vP, vN; in float vZ; ${OUT} ${body}
-void main() { vec3 n = normalize(vN); vec4 g = ground(vP, n, vAux); if (g.a < -.5) discard; float t = dot(n, uToSun); vec2 j = (vec2(ns(vP.xz*4.), ns(vP.xz*4. + 9.)) - .5)*.22; float sh = sunlit(vP + vec3(j.x, .03, j.y) + n*.08, .22); if (g.a > 1.7 && g.a < 1.9) sh = 1.; vec3 c = g.rgb*mix(uShade, uSun, sh); if (g.a < 1.5) c *= mix(vec3(.45, .47, .62), vec3(1.), smoothstep(.35, .95, under(vP.xz))); o0 = vec4(c, 0.); o1 = vec4(g.a > .5 && g.a < 1.5 ? .5 : 0., vZ, 0., 0.); }`;
+void main() { if (uPass == 2) { o0 = o1 = vec4(0.); return; } vec3 n = normalize(vN); vec4 g = ground(vP, n, vAux); if (g.a < -.5) discard; float t = dot(n, uToSun); vec2 j = (vec2(ns(vP.xz*4.), ns(vP.xz*4. + 9.)) - .5)*.22; float sh = sunlit(vP + vec3(j.x, .03, j.y) + n*.08, .22); if (g.a > 1.7 && g.a < 1.9) sh = 1.; vec3 c = g.rgb*mix(uShade, uSun, sh); if (g.a < 1.5) c *= mix(vec3(.45, .47, .62), vec3(1.), smoothstep(.35, .95, under(vP.xz))); o0 = vec4(c, 0.); o1 = vec4(g.a > .5 && g.a < 1.5 ? .5 : 0., vZ, 0., 0.); }`;
 /** Blades of grass that take the ground's own color where they grow. */
 const TUFT_V = `in vec4 aAux; in vec4 aRoot; in vec3 aTint; out vec3 vC; out vec3 vP; out float vZ; `;
 const tuftV = body => TUFT_V + body + `void main() { vec3 root = vec3(aRoot.x, position.y - aRoot.z, aRoot.y); vec4 g = ground(root, vec3(0., 1., 0.), aAux); float up = aRoot.w; vC = g.rgb*mix(1., 1.2, up)*mix(vec3(1.), aTint, smoothstep(.1, .7, up)); vC *= mix(mix(vec3(.6, .62, .75), vec3(1.), smoothstep(.35, .95, under(root.xz))), vec3(1.), up*.5); vP = root + vec3(0., .05, 0.); vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; if (g.a < -.5 || g.a > 1.5) gl_Position = vec4(3., 3., 3., 1.); }`;
-const TUFT_F = `in vec3 vC, vP; in float vZ; ${OUT} void main() { float sh = sunlit(vP, .06); o0 = vec4(vC*mix(uShade, uSun, sh), 0.); o1 = vec4(0., vZ, 0., 0.); }`;
+const TUFT_F = `in vec3 vC, vP; in float vZ; ${OUT} void main() { if (uPass == 2) { o0 = o1 = vec4(0.); return; } float sh = sunlit(vP, .06); o0 = vec4(vC*mix(uShade, uSun, sh), 0.); o1 = vec4(0., vZ, 0., 0.); }`;
 export const POST = `precision highp float; uniform sampler2D uColor, uData; uniform vec4 uHaze, uHaze2; uniform vec2 uSize; uniform vec3 uSkyHigh, uSkyLow; uniform float uScale, uWide; out vec4 o;
 vec3 lineOf(vec3 c) { return mix(vec3(.018, .012, .03), c*vec3(.44, .4, .48), .86); }
 vec3 one(ivec2 p) { vec4 c = texelFetch(uColor, p, 0), d = texelFetch(uData, p, 0); vec3 col = d.y == 0. ? mix(uSkyLow, uSkyHigh, float(p.y)/uSize.y) : c.rgb; float best = 0.; vec3 ink = col; float lip = 0.;
@@ -180,10 +182,10 @@ export async function draw(scene, W, H, scale = 2) {
   const depth = new THREE.WebGLRenderTarget(SM, SM, { depthTexture: new THREE.DepthTexture(SM, SM, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RedFormat });
   const ao = new THREE.CanvasTexture(AO); ao.colorSpace = THREE.NoColorSpace; ao.generateMipmaps = false; ao.minFilter = THREE.LinearFilter;
   const strata = (scene.strata ?? Array(7).fill('#888')).map(k => V(...lin(k))), hz = a => new THREE.Vector4(...(a ? [...['r', 'g', 'b'].map(k => new THREE.Color().setStyle(a[0], THREE.LinearSRGBColorSpace)[k]), a[1]] : [0, 0, 0, 0]));
-  const u = { uSunMap: { value: depth.depthTexture }, uAo: { value: ao }, uSunAt: { value: new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse) }, uToSun: { value: SUN }, uSun: { value: V(...(scene.sun ?? [1.16, 1.09, .93])) }, uShade: { value: V(...(scene.shade ?? [.42, .6, .735])) }, uCap: { value: V(...lin(scene.cap ?? '#a3c25a')) }, uCapShade: { value: V(...lin(scene.capShade ?? '#6f9d48')) }, uStrata: { value: strata }, uSunTexel: { value: 1 / SM }, uMist: { value: new THREE.Vector4(...(scene.mist ? lin(scene.mist[0]) : [0, 0, 0]), scene.mist?.[1] ?? -90) }, uMistTo: { value: scene.mist?.[2] ?? -99 } };
+  const u = { /** 0 draws everything, 1 leaves out what the wind moves, 2 shows only how far it moves it. */ uPass: { value: 0 }, uSunMap: { value: depth.depthTexture }, uAo: { value: ao }, uSunAt: { value: new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse) }, uToSun: { value: SUN }, uSun: { value: V(...(scene.sun ?? [1.16, 1.09, .93])) }, uShade: { value: V(...(scene.shade ?? [.42, .6, .735])) }, uCap: { value: V(...lin(scene.cap ?? '#a3c25a')) }, uCapShade: { value: V(...lin(scene.capShade ?? '#6f9d48')) }, uStrata: { value: strata }, uSunTexel: { value: 1 / SM }, uMist: { value: new THREE.Vector4(...(scene.mist ? lin(scene.mist[0]) : [0, 0, 0]), scene.mist?.[1] ?? -90) }, uMistTo: { value: scene.mist?.[2] ?? -99 } };
   const make = (vs, fs, more = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, side: THREE.DoubleSide, vertexShader: HEAD + 'uniform mat4 viewMatrix, projectionMatrix; in vec3 position, normal; ' + vs, fragmentShader: HEAD + fs, ...more });
   const world = new THREE.Scene(), casters = new THREE.Scene(), b = solids, sg = new THREE.BufferGeometry();
-  sg.setAttribute('position', new THREE.BufferAttribute(b.p.done(), 3)); sg.setAttribute('normal', new THREE.BufferAttribute(b.n.done(), 3)); sg.setAttribute('color', new THREE.BufferAttribute(b.c.done(), 3)); sg.setAttribute('aA', new THREE.BufferAttribute(b.a.done(), 4)); sg.setAttribute('uv', new THREE.BufferAttribute(b.u.done(), 2)); sg.setIndex(new THREE.BufferAttribute(b.i.done(), 1));
+  sg.setAttribute('position', new THREE.BufferAttribute(b.p.done(), 3)); sg.setAttribute('normal', new THREE.BufferAttribute(b.n.done(), 3)); sg.setAttribute('color', new THREE.BufferAttribute(b.c.done(), 3)); sg.setAttribute('aA', new THREE.BufferAttribute(b.a.done(), 4)); sg.setAttribute('uv', new THREE.BufferAttribute(b.u.done(), 2)); sg.setAttribute('aS', new THREE.BufferAttribute(b.s.done(), 1)); sg.setIndex(new THREE.BufferAttribute(b.i.done(), 1));
   const flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }), put = (to, g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; to.add(o); return o; };
   put(world, sg, make(SOLID_V, solidF(scene.ground))); put(casters, sg, flat);
   // the ground, as fine as the picture needs
