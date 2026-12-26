@@ -9,7 +9,7 @@ import { BLOCKED, enemiesNear, harm, heal, isDown, STRUCK, stun, SWUNG, touched,
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { HEALED, STAFF } from './healing';
+import { HEALED, heal as healWith, neediest, SICKLE, STAFF } from './healing';
 import type { Imp } from './imps';
 import { GUARD } from './shield';
 import { round } from '../numbers';
@@ -32,8 +32,10 @@ export const FIRE = {
   stream: { far: 4.5, wide: 0.4, run: 55, burn: 1700, every: 340 },
 } as const;
 export const LIFE = {
-  /** The third blow blooms for this much, and gives back 1 health every `every`, so many times. */
-  bloom: 5, health: 4, every: 1000,
+  /** A main hand steals life: this part of what a blow does to everyone it hits comes back as health, and never more than `most` in a second. */
+  steal: { part: 0.15, most: 4 },
+  /** Elsewhere it blooms, and gives back 1 health every `every`, so many times. */
+  health: 4, every: 1000,
   /** How far a friend can be. */
   reach: 7,
 } as const;
@@ -61,6 +63,8 @@ export type ElementNews =
   | { t: 'burn'; by: number; who: Mark[]; big: boolean }
   /** Fire runs along the ground, for `far` tiles. */
   | { t: 'stream'; by: number; x: number; z: number; dir: number; far: number }
+  /** Life goes from an enemy to these people, whom it just healed. */
+  | { t: 'steal'; by: number; from: Mark; to: number[]; big: boolean }
   /** A flower of light opens at `at`, and goes over to these people. */
   | { t: 'bloom'; by: number; at: Mark; to: number[] }
   /** A pendant's spell gets to the first, and from there to the others. to: whom it heals. */
@@ -76,9 +80,11 @@ interface World {
   streams: Stream[];
   /** Who gets health back bit by bit, how often still, and when next. */
   growing: Map<Player, { left: number; next: number }>;
+  /** How much life each person could steal at that moment. It fills up again within a second. */
+  stolen: Map<Player, { room: number; at: number }>;
 }
 const worlds = new WeakMap<Adventure, World>();
-const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { blows: new Map(), later: [], edges: new Map(), streams: [], growing: new Map() }).get(adventure)!;
+const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { blows: new Map(), later: [], edges: new Map(), streams: [], growing: new Map(), stolen: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: ElementNews, player?: Player) => { adventure.news('elements', news as unknown as Note, player); };
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const markOf = (who: Enemy): Mark => ['kind' in who ? who.id : 0, round(who.x), round(who.z)];
@@ -135,12 +141,16 @@ function grow(adventure: Adventure, who: Player) {
   growing.set(who, { left: LIFE.health, next: now?.next ?? adventure.now + LIFE.every });
 }
 
+/** The first two blows are decided when someone presses, and land a little later. */
+function landsIn(adventure: Adventure, player: Player, move: number): number {
+  const blow = WEAPONS[weaponOf(wornBy(adventure, player))].moves[move];
+  return blow && !('charges' in blow) ? blow.contact : 0;
+}
 /** What one blow sets off, once all that it hit is known. The first is the nearest. */
 const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, hit: readonly Struck[]) => void } = {
   lightning(adventure, player, hit) {
     const { who, damage, move } = hit[0]!, third = isLast(adventure, player, move), next = chain(adventure, who, new Set(hit.map(o => o.who)));
-    // The first two blows are decided when someone presses, and land a little later.
-    const blow = WEAPONS[weaponOf(wornBy(adventure, player))].moves[move], wait = blow && !('charges' in blow) ? blow.contact : 0;
+    const wait = landsIn(adventure, player, move);
     if (third) { harm(adventure, player, who, LIGHTNING.bolt); tell(adventure, { t: 'bolt', by: player.id, at: markOf(who) }); }
     if (next.length) { jump(adventure, player, next, damage * LIGHTNING.part, wait); tell(adventure, { t: 'jump', by: player.id, path: [who, ...next].map(markOf) }); }
   },
@@ -153,12 +163,19 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
     stream(adventure, player, dir, damage, new Set(hit.map(o => o.who)));
   },
   life(adventure, player, hit) {
-    const { who, move } = hit[0]!;
-    if (!isLast(adventure, player, move)) return;
-    harm(adventure, player, who, LIFE.bloom);
-    const to = [player, friendOf(adventure, player)].filter(o => o !== null);
-    for (const o of to) grow(adventure, o);
-    tell(adventure, { t: 'bloom', by: player.id, at: markOf(who), to: to.map(o => o.id) });
+    const { who, move } = hit[0]!, { stolen, later } = worldOf(adventure), { part, most } = LIFE.steal, had = stolen.get(player), room = had ? Math.min(most, had.room + (adventure.now - had.at) / 1000 * most) : most;
+    const much = Math.min(room, hit.reduce((sum, o) => sum + o.damage, 0) * part), big = isLast(adventure, player, move), from = markOf(who);
+    if (much < 0.05) return;
+    stolen.set(player, { room: room - much, at: adventure.now });
+    // It comes when the blow lands.
+    later.push({ at: adventure.now + landsIn(adventure, player, move), run: () => {
+      const piece = buildOf(adventure, player).slots.weapon;
+      if (!adventure.players.has(player.id) || isDown(adventure, player)) return;
+      // The sickle is for healing friends too, so it shares.
+      const friend = piece?.item === 'harvest_sickle' ? neediest(adventure, player, SICKLE.reach, [player]) : null;
+      const to = [player, friend].filter(o => !!o).filter(o => healWith(adventure, player, o, much, 'steal', piece) > 0);
+      if (to.length) tell(adventure, { t: 'steal', by: player.id, from, to: to.map(o => o.id), big });
+    } });
   },
 };
 function stream(adventure: Adventure, by: Player, dir: number, damage: number, but: ReadonlySet<Enemy>) {
@@ -256,7 +273,7 @@ Object.assign(ABILITIES, { lightning_pendant: spell('lightning'), life_pendant: 
 export const elements: Feature = {
   gear: true,
   joined(adventure, player) { for (const [who, element] of worldOf(adventure).edges) if (element) tell(adventure, { t: 'edge', who, element }, player); },
-  left(adventure, player) { const world = worldOf(adventure); world.edges.delete(player.id); world.blows.delete(player); world.growing.delete(player); },
+  left(adventure, player) { const world = worldOf(adventure); world.edges.delete(player.id); world.blows.delete(player); world.growing.delete(player); world.stolen.delete(player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, due = world.later.filter(o => o.at <= now);
     if (due.length) { world.later = world.later.filter(o => o.at > now); for (const o of due) o.run(); }

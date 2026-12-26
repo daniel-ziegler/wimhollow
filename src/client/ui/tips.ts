@@ -50,7 +50,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Pendants. What they do to other pieces stands here, and never on those pieces.
   fire_pendant: { does: ['For more damage: throws a ball of fire.', `An attached main hand burns enemies for ${percent(FIRE.part)} more damage. The last hit of its combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
   lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its combo deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `The last hit of an attached main hand’s combo deals ${LIFE.bloom} more, and heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
+  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `An attached main hand steals life: it heals you for ${percent(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
   // Connectors
   buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', `Each one ends with a small move of the other, once every ${seconds(BORROW)}.`),
   forked_twig: joins(4, 'Attaches whatever points at it to two pieces, at full strength.'),
