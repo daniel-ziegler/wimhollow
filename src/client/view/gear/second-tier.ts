@@ -1,0 +1,93 @@
+// The weapons of the second tier. All of them are made of one metal, see dawnsilver.ts, on plum wood with cream thread, and carry a small rising sun, so that they look like one family. They stand along y like the others.
+import * as THREE from 'three';
+import type { Shape } from '../items';
+import { half } from '../thorn-sword';
+import { DAWN } from './dawnsilver';
+import { ball, bare, flank, join, lathe, O, piece, rod, TAU, wound, type Flat } from './pieces';
+import type { Three } from '../soft';
+
+const { shade, body, light, edge } = DAWN, WOOD = 0x5f4672, CREAM = 0xfff0d4, SUN = 0xffd27a;
+/** A half sun with its rays, which looks both ways. */
+const sun = (at: Three, size: number, rays = 5, turn = 0) => [
+  piece(ball(), SUN, at, O, [size, size, size * 0.6]),
+  ...Array.from({ length: rays }, (_, i) => { const a = turn + (rays > 1 ? (i / (rays - 1) - 0.5) * 2.7 : 0), far = size * 1.62; return piece(new THREE.ConeGeometry(size * 0.3, size * (i % 2 ? 0.75 : 1.05), 6), i % 2 ? light : edge, [at[0] + Math.sin(a) * far, at[1] + Math.cos(a) * far, at[2]], [0, 0, -a], [1, 1, 0.6]); }),
+];
+const knob = (y: number, size: number) => [piece(ball(), body, [0, y, 0], O, [size, size * 0.7, size]), piece(ball(), edge, [0, y - size * 0.6, 0], O, size * 0.5)];
+/** The bright line down the middle of a blade, on both sides. */
+const ridge = (from: number, to: number, wide: number, deep: number, x = 0) => [1, -1].map(f => bare(piece(new THREE.BoxGeometry(wide, to - from, 0.012), edge, [x, (from + to) / 2, f * deep])));
+
+/** Dawnfeather: a light, straight blade like the feather of a wing, smooth on one side and parted on the other. */
+export function moonsliver(): Shape {
+  const smooth = [[0.045, 0.3], [0.095, 0.42], [0.1, 0.7], [0.07, 0.94], [0, 1.17]] as const, parted = [[0.045, 0.3], [0.1, 0.4], [0.13, 0.58], [0.075, 0.6], [0.115, 0.78], [0.065, 0.8], [0.09, 0.94], [0.045, 0.96], [0, 1.17]] as const;
+  return { solid: join([
+    piece(half(-1, parted, 0.04), light), piece(half(1, smooth, 0.04), body), ...ridge(0.34, 0.98, 0.022, 0.036),
+    ...sun([0, 0.29, 0], 0.058, 5),
+    ...[1, -1].map(s => rod([[0, 0.27, 0], [s * 0.1, 0.25, 0], [s * 0.17, 0.3, 0]], t => 0.036 * (1 - t * 0.6), shade, 8)),
+    rod([[0, -0.02, 0], [0, 0.26, 0]], 0.043, WOOD, 6), ...wound(0.05, 5, 0.047, CREAM), ...knob(-0.04, 0.056),
+  ]) };
+}
+
+/** Daybreak: a long blade that grows wide toward its end, with the sun coming up over the guard. Held like the Greatsword. */
+export function frostfang(): Shape {
+  const left = [[0.09, 0.62], [0.12, 0.8], [0.115, 1.15], [0.17, 1.5], [0.25, 1.72], [0.12, 1.86], [0, 2.0]] as const, right = [[0.09, 0.62], [0.12, 0.8], [0.115, 1.15], [0.17, 1.5], [0.25, 1.72], [0.12, 1.86], [0, 2.0]] as const;
+  return { solid: join([
+    piece(half(-1, left, 0.062), light), piece(half(1, right, 0.062), body), ...ridge(0.84, 1.62, 0.034, 0.056),
+    ...sun([0, 0.62, 0], 0.1, 7),
+    ...[1, -1].map(s => rod([[0, 0.58, 0], [s * 0.16, 0.55, 0], [s * 0.29, 0.62, 0], [s * 0.33, 0.72, 0]], t => 0.052 * (1 - t * 0.65), shade, 12)),
+    rod([[0, 0, 0], [0, 0.57, 0]], 0.05, WOOD, 8), ...wound(0.08, 4, 0.055, CREAM), ...wound(0.3, 6, 0.055, CREAM), ...knob(0, 0.076),
+  ]) };
+}
+
+/** Morning Bell: a bell on its side for a head, whose mouth strikes, with the sun inside it. */
+export function bellringer(): Shape {
+  const y = 1.0, lies = [0, 0, Math.PI / 2] as const;
+  const ring = (x: number, wide: number, thick: number, color: number) => piece(new THREE.TorusGeometry(wide, thick, 7, 26), color, [x, y, 0], [0, Math.PI / 2, 0]);
+  return { solid: join([
+    rod([[0, -0.16, 0], [0, 0.3, 0], [0, 0.85, 0]], t => 0.052 + 0.008 * t, WOOD, 12), piece(ball(), body, [0, -0.17, 0], O, [0.074, 0.055, 0.074]),
+    ...wound(0.07, 6, 0.058, CREAM), ...wound(0.66, 3, 0.064, edge, 0.036),
+    lathe([[0, 0.27], [0.1, 0.262], [0.19, 0.2], [0.225, 0.08], [0.25, -0.1], [0.3, -0.24], [0.375, -0.33], [0.36, -0.36], [0.27, -0.3], [0, -0.28]], body, [-0.05, y, 0], lies, 1, 26),
+    ring(0.27, 0.365, 0.028, edge), ring(0.07, 0.264, 0.026, light), ring(-0.12, 0.234, 0.02, light),
+    ...Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU; return bare(piece(new THREE.ConeGeometry(0.03, 0.13, 6), edge, [0.13, y + Math.cos(a) * 0.29, Math.sin(a) * 0.29], [0, 0, -Math.PI / 2])); }),
+    piece(ball(), SUN, [0.26, y, 0], O, [0.1, 0.17, 0.17]),
+    piece(new THREE.ConeGeometry(0.1, 0.2, 8), shade, [-0.4, y, 0], [0, 0, Math.PI / 2]), piece(ball(), edge, [-0.5, y, 0], O, 0.045),
+  ]) };
+}
+
+/** First Light: two blades of metal like wings, bound to a grip. The string is tied where the Willow Bow's is. */
+export function ramhornBow(string = true): Shape {
+  const y = 0.16, limb = (s: 1 | -1) => {
+    const way: Flat = [[0.03, y + s * 0.03], [0.1, y + s * 0.2], [0.05, y + s * 0.39], [-0.07, y + s * 0.51], [-0.17, y + s * 0.59], [-0.21, y + s * 0.7], [-0.16, y + s * 0.8]], wide = (t: number) => 0.075 * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.8)) ** 0.7 + 0.006, thick = (t: number) => 0.045 * (1 - t * 0.7);
+    return [piece(flank(way, wide, thick, -1), s > 0 ? light : body), piece(flank(way, wide, thick, 1), s > 0 ? body : light),
+      // Two feathers that stand off each wing.
+      ...([[0.12, 0.28, 0.24, -1.05], [0.05, 0.44, 0.19, -0.75]] as const).map(([x, up, long, a]) => piece(new THREE.ConeGeometry(0.036, long, 6), edge, [x + 0.05, y + s * up, 0], [0, 0, s > 0 ? a : Math.PI - a], [1, 1, 0.5]))];
+  };
+  return { solid: join([
+    ...limb(1), ...limb(-1), rod([[0.03, y - 0.1, 0], [0.045, y, 0], [0.03, y + 0.1, 0]], 0.05, WOOD, 6), ...Array.from({ length: 5 }, (_, i) => piece(new THREE.TorusGeometry(0.056, 0.014, 6, 14), CREAM, [0.036, y - 0.064 + i * 0.032, 0], [1.571, 0, 0])),
+    piece(ball(), SUN, [0.095, y, 0], O, [0.04, 0.05, 0.05]),
+    ...(string ? [rod([[-0.17, y + 0.58, 0], [-0.17, y - 0.58, 0]], 0.009, CREAM, 2, 5)] : []),
+  ]) };
+}
+
+/** Sunrise Staff: the sun comes up out of a bowl of metal at its end. */
+export function cloudStaff(): Shape {
+  const y = 1.04;
+  return { solid: join([
+    rod([[0, -0.3, 0], [0.012, 0.2, 0], [-0.012, 0.55, 0], [0, 0.84, 0]], t => 0.045 - 0.006 * t, WOOD, 16), piece(ball(), body, [0, -0.31, 0], O, [0.058, 0.05, 0.058]),
+    ...wound(0.09, 5, 0.047, CREAM), ...wound(0.62, 3, 0.044, light, 0.034),
+    lathe([[0, -0.2], [0.09, -0.19], [0.2, -0.12], [0.27, -0.01], [0.285, 0.03], [0.25, 0.03], [0.17, -0.06], [0, -0.1]], body, [0, y, 0], O, 1, 26), piece(new THREE.TorusGeometry(0.268, 0.022, 7, 28), edge, [0, y + 0.03, 0], [Math.PI / 2, 0, 0]),
+    ...[1, -1].map(s => rod([[s * 0.24, y - 0.02, 0], [s * 0.36, y + 0.1, 0], [s * 0.33, y + 0.27, 0]], t => 0.036 * (1 - t * 0.75), shade, 10)),
+    ...sun([0, y + 0.08, 0], 0.17, 7),
+  ]) };
+}
+
+/** Sunbeam Spear: one long ray between two short ones. It is held at 0.16, a third of the way up. */
+export function edelweissSpear(): Shape {
+  const y = 1.2, blade = (t: number) => 0.088 * Math.sin(Math.PI * Math.min(1, 0.28 + t * 0.72)) ** 0.8 + 0.004, thick = (t: number) => 0.036 * Math.max(0.05, 1 - t ** 3), way: Flat = [[0, y], [0, y + 0.3], [0, 1.92]];
+  return { solid: join([
+    rod([[0, -0.62, 0], [0, 0.4, 0], [0, 1.2, 0]], 0.036, WOOD, 10), piece(new THREE.ConeGeometry(0.05, 0.16, 8), body, [0, -0.69, 0], [Math.PI, 0, 0]),
+    ...wound(0.05, 7, 0.041, CREAM), ...wound(0.96, 4, 0.041, light),
+    piece(flank(way, blade, thick, -1), body), piece(flank(way, blade, thick, 1), light), ...ridge(y + 0.1, 1.7, 0.02, 0.034),
+    ...([1, -1] as const).flatMap(s => { const ray: Flat = [[s * 0.03, y - 0.02], [s * 0.15, y + 0.07], [s * 0.21, y + 0.28]], wide = (t: number) => 0.046 * (1 - t) ** 0.7 + 0.003, deep = (t: number) => 0.03 * (1 - t * 0.9); return [piece(flank(ray, wide, deep, -1), s > 0 ? light : body), piece(flank(ray, wide, deep, 1), s > 0 ? body : light)]; }),
+    piece(ball(), SUN, [0, y, 0], O, [0.075, 0.075, 0.055]), piece(ball(), shade, [0, y - 0.09, 0], O, [0.058, 0.05, 0.058]),
+  ]) };
+}

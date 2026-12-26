@@ -11,9 +11,12 @@ import { LAMPLIGHT, SKY } from '../sky';
 import type { FeatureView, Scene } from './scene';
 import { between as smooth } from '../../../rules/numbers';
 
-const PALE = 0xd8f0ff, BLUE = 0x86c4fb, GLOW = 0xa6d6ff, LANTERN = 0x5fb0ff;
+export const PALE = 0xd8f0ff, BLUE = 0x86c4fb, GLOW = 0xa6d6ff;
+const LANTERN = 0x5fb0ff;
 /** How high it floats, how far it goes up and down, and how large it is drawn, in tiles. */
 export const WIM = { high: 0.95, bob: 0.06, size: 1.7 } as const;
+/** Someone new hears it before they wake up (client/ui/waking.ts): then it floats here for them alone, wherever it is in the world. grown: from 0 to 1. */
+export const CALLING: { at: { x: number; z: number } | null; grown: number } = { at: null, grown: 0 };
 /** Seconds until everything about it is back where it was. */
 const ROUND = 6, TURN = 2 * Math.PI / ROUND;
 /** The most pieces that can be loose at once. */
@@ -180,8 +183,8 @@ function live(game: Game): Scene {
   return {
     group: all, early: true,
     frame(now) {
-      const things = [...game.land.things.values()], from = lanternOf(things), at = wimIn(things), lit = sinceLit(game) / 1000;
-      all.visible = at !== null;
+      const calls = CALLING.at, things = [...game.land.things.values()], from = calls ?? lanternOf(things), at = calls ?? wimIn(things), lit = calls ? 1000 : sinceLit(game) / 1000;
+      all.visible = at !== null; lantern.visible = !calls;
       if (!at || !from) return;
       const t = now / 1000 % ROUND;
       time.uT.value = t / ROUND; time.uBeat.value = t * TURN * 5; time.uBend.value = 0.04 * sin(t * TURN);
@@ -193,12 +196,12 @@ function live(game: Game): Scene {
       wisps.count.value = setWisps(lit, wisps.pos, wisps.form); wisps.mesh.visible = wisps.count.value > 0;
 
       const grown = smooth(...GROWS, lit), thin = 1 - smooth(GROWS[0] + 0.3, GROWS[1] + 0.4, lit), open = smooth(...OPENS, lit), gone = smooth(...GOES, lit);
-      shineAt(WIM_LIGHT.lantern, 0.5 * burning); shineAt(WIM_LIGHT.wim, grown);
+      if (!calls) { shineAt(WIM_LIGHT.lantern, 0.5 * burning); shineAt(WIM_LIGHT.wim, grown); }
       group.visible = grown > 0;
       group.position.set(at.x, 0, at.z); pool.scale.setScalar(0.01 + 1.3 * gone);
       // From over the lantern to its place, in a low arc along the screen.
       const back = 1 - gone, rest = WIM.high * UP.y + (at.x - from.x) * UP.x + (at.z - from.z) * UP.z, aside = (at.x - from.x) * RIGHT.x + (at.z - from.z) * RIGHT.z;
-      flame.scale.setScalar(WIM.size * (0.12 + 0.88 * grown));
+      flame.scale.setScalar(WIM.size * (0.12 + 0.88 * grown) * (calls ? 0.05 + 0.95 * CALLING.grown : 1));
       flame.position.set(0, WIM.high + WIM.bob * sin(t * TURN * 2), 0).addScaledVector(RIGHT, -aside * back).addScaledVector(UP, ((MEET - 0.08 * (1 - grown)) * WIM.size - rest) * back + 0.16 * sin(Math.PI * gone));
       body.shape.set(1 - 0.3 * thin, 1 + 0.4 * thin);
       // They open a little too wide, and then settle.

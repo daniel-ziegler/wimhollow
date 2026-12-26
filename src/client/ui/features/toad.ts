@@ -48,7 +48,7 @@ export const toad: StartScreen = app => {
   const show = (on: boolean) => { bar.hidden = !on; if (call) call.hidden = on; };
   return {
     welcome() { calm(); show(false); since = 0; setTimeout(begin, 600); },
-    changed() { if (arm) arm.textContent = HOME && !sword() ? 'Take the Thorn Sword' : sword() ? 'Weapon: Thorn Sword' : 'Weapon: fists'; },
+    changed() { if (arm) arm.textContent = HOME && !sword() ? 'Take the Short Sword' : sword() ? 'Weapon: Short Sword' : 'Weapon: fists'; },
     news(news) {
       const m = news as ToadNews;
       if (m.t === 'toad') {

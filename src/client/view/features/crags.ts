@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
+import { FLEECE } from '../../../rules/features/kinds/fleecer';
 import { isUnder } from '../../../rules/features/kinds/moletain';
 import { HORN, hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
@@ -16,7 +17,7 @@ import { COLORS } from '../palette';
 import { join, part } from '../shapes';
 import { hump, past, TAU } from './beast';
 import { FACING } from './combat';
-import { coatShape } from './fleecer-figure';
+import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
 import type { FeatureView, Scene } from './scene';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
@@ -109,7 +110,7 @@ function live(game: Game): Scene {
 
   // The Moletain under the ground: a hump of turf that moves with it, and the ground that it has pushed up behind it.
   interface Tunnel { hp: number; up: number; deep: number; way: { x: number; z: number; at: number }[] }
-  const tunnels = new Map<number, Tunnel>(), TRAIL = 3600, HUMP = [0.001, 0.2, 0.4, 0.58, 0.74, 0.88, 1.02, 1.18, 1.4];
+  const tunnels = new Map<number, Tunnel>(), /** How long its path of earth lies there, and how long it then takes to turn back into grass. */ TRAIL = 3200, FADES = 2600, HUMP = [0.001, 0.3, 0.58, 0.82, 1.1];
   function dig(imp: SeenImp, now: number, seconds: number) {
     const under = isUnder(imp.state) || imp.state === 'dive', t = tunnels.get(imp.id) ?? { hp: imp.hp, up: under ? 0 : 1, deep: 0, way: [] }, there = imp.state === 'dead' || imp.state === 'sprout' ? 0 : 1, last = t.way.at(-1);
     tunnels.set(imp.id, t);
@@ -117,23 +118,49 @@ function live(game: Game): Scene {
     t.hp = imp.hp;
     t.up += ((under ? 0 : 1) - t.up) * Math.min(1, seconds * (under ? 7 : 16)); t.deep += (there - t.deep) * Math.min(1, seconds * 6);
     if (isUnder(imp.state) && there && (!last || Math.hypot(last.x - imp.x, last.z - imp.z) > 0.16)) t.way.push({ x: imp.x, z: imp.z, at: now });
-    while (t.way[0] && now - t.way[0].at > TRAIL) t.way.shift();
-    drawTrail(t, now);
+    while (t.way[0] && now - t.way[0].at > TRAIL + FADES) t.way.shift();
+    drawTrail(t, imp, now);
     const go = clamp(imp.speed / 2.5), back = { x: -Math.sin(imp.facing), z: -Math.cos(imp.facing) };
-    if (t.deep > 0.02) turf.round(imp.x, imp.z, HUMP, 26, (r, px, pz) => {
+    if (t.deep > 0.02) turf.round(imp.x, imp.z, HUMP, 13, (r, px, pz) => {
       // Lumps stay where they are in the ground, so it heaves as the mole goes along below.
-      const rough = 0.68 + 0.64 * lump(px * 2.3, pz * 2.3), slope = 1 - smooth(clamp((r - 0.1) / 1.18)), behind = clamp(((px - imp.x) * back.x + (pz - imp.z) * back.z) / 1.2), heave = 1 + 0.12 * Math.sin(now * 0.017 - r * 4) * go;
-      const heap = clamp(1 - r / 0.62), mound = (0.5 * slope * rough + heap * (0.16 + 0.2 * lump(px * 6.1, pz * 6.1))) * heave * (1 - 0.25 * behind * go), rim = 0.34 * hump(clamp((r - 0.55) / 0.8)) * rough;
-      return { lift: (mix(mound, rim, t.up) + 0.012) * t.deep, torn: clamp(1.6 - r * 1.25) * t.deep, soil: clamp(mix(1.25, 2.1, t.up) - r * 1.75) * t.deep, hot: 0 };
+      const rough = 0.8 + 0.4 * lump(px * 1.7, pz * 1.7), slope = 1 - smooth(clamp((r - 0.1) / 0.98)), behind = clamp(((px - imp.x) * back.x + (pz - imp.z) * back.z) / 1.2), heave = 1 + 0.12 * Math.sin(now * 0.017 - r * 4) * go;
+      const heap = clamp(1 - r / 0.62), mound = (0.5 * slope * rough + heap * 0.24) * heave * (1 - 0.25 * behind * go), rim = 0.34 * hump(clamp((r - 0.4) / 0.7)) * rough;
+      return { lift: (mix(mound, rim, t.up) + 0.012) * t.deep, torn: 0, soil: Math.max((mix(1.35, 1.75, t.up) - r * 1.2) * t.deep, r > 0.7 && t.way.some(p => now - p.at < TRAIL && Math.hypot(p.x - px, p.z - pz) < 0.45) ? 0.95 : 0), hot: 0, plain: 1 };
     });
   }
-  function drawTrail(t: Tunnel, now: number) {
+  function drawTrail(t: Tunnel, imp: SeenImp, now: number) {
     if (t.way.length < 3) return;
-    const old = t.way.map(p => 1 - smooth(clamp((now - p.at) / TRAIL)));
-    turf.band(t.way.map(p => [p.x, p.z] as const), [-0.72, -0.5, -0.32, -0.15, 0, 0.15, 0.32, 0.5, 0.72], (d, i, x, z) => {
-      const e = old[i]! * Math.min(1, i / 2, (t.way.length - 1 - i) / 2 + 0.4), across = 1 - smooth(clamp(Math.abs(d) / 0.7));
-      return { lift: 0.3 * e * across * (0.5 + 0.6 * lump(x * 2.9, z * 2.9) + 0.4 * lump(x * 6.1, z * 6.1)) + 0.008, torn: clamp(1.25 - Math.abs(d) * 1.7) * Math.min(1, e * 1.6), soil: clamp(1.15 - Math.abs(d) * 2.6) * Math.min(1, e * 2), hot: 0 };
+    // It reaches right under the mound.
+    const way = isUnder(imp.state) ? [...t.way, { x: imp.x, z: imp.z, at: now }] : t.way;
+    const left = way.map(p => 1 - smooth(clamp((now - p.at - TRAIL) / FADES)));
+    turf.band(way.map(p => [p.x, p.z] as const), [-0.8, -0.52, -0.2, 0.16, 0.5, 0.8], (d, i, x, z) => {
+      // It is round at the old end, sinks back, and gets paler until only grass is left.
+      const e = left[i]!, across = 1 - smooth(clamp(Math.abs(d) / 0.75)), end = Math.max(0, 1 - i / 4);
+      return { lift: 0.17 * e * across * (0.6 + 0.8 * lump(x * 2.3, z * 2.3)) + 0.008, torn: 0, soil: (1.12 - Math.hypot(d * 1.45, end * 0.9)) * (0.72 + 0.28 * e), hot: 0, plain: Math.max(0.004, e) };
     });
+  }
+
+  // What a bite of the Fleecer can reach: a wedge of ground in front of it, in the colors of the strips that others leap along. It fills up, and the wolf bites when it is full.
+  const jaws = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
+  function jaw(imp: SeenImp) {
+    const { bite } = FLEECE; let m = jaws.get(imp.id);
+    if (!m) {
+      m = new THREE.Mesh(new THREE.PlaneGeometry(bite.shows * 2 + 0.2, bite.shows + 0.2).rotateX(-Math.PI / 2).translate(0, 0, bite.shows / 2), new THREE.ShaderMaterial({
+        transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 } },
+        vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+        fragmentShader: `varying vec2 vP; uniform float uFill, uShow;
+void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, vP.y)), d = min(${bite.shows.toFixed(3)} - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
+  float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*${bite.shows.toFixed(3)});
+  gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
+  #include <colorspace_fragment>
+}`,
+      }));
+      m.renderOrder = 3; m.frustumCulled = false; group.add(m); jaws.set(imp.id, m);
+    }
+    const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', u = m.material.uniforms;
+    // It stays where it was when the wolf stopped turning.
+    if (winds) { m.position.set(imp.x, 0.05 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; }
+    u.uFill!.value = winds ? clamp(imp.t / warns) : 1; u.uShow!.value = winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140);
   }
 
   // The way of a blast: five fine lines, as music is written on, which fill up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
@@ -311,9 +338,11 @@ function live(game: Game): Scene {
         if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) {
           gust(imp);
         }
+        if (imp.kind === 'fleecer' && (imp.state === 'snarl' || imp.state === 'snap')) { loud.add(imp.id); jaw(imp); }
         const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.state === 'topple' ? 1 : imp.kind === 'fleecer' ? 1.45 : 1.75;
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }
       }
+      for (const [id, m] of jaws) if (!loud.has(id)) { m.geometry.dispose(); m.material.dispose(); group.remove(m); jaws.delete(id); }
       for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) clear(leg.group); group.remove(s.group); staves.delete(id); charging.delete(id); }
       wisps.instanceMatrix.needsUpdate = true;
       if (effects) {

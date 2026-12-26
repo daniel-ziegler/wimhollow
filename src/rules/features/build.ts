@@ -86,7 +86,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();
-const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'harvest_sickle', 'acorn_maul']);
+const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'moonsliver', 'harvest_sickle', 'acorn_maul', 'bellringer', 'edelweiss_spear']);
 const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; build: Build }>();
 /** What someone's gear and board do right now. */
 export function buildOf(adventure: Adventure, player: Player): Build {

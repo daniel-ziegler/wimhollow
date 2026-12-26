@@ -2,7 +2,7 @@
 // What it says is in tips.ts.
 import { isItemId, itemInfo, ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
-import { isPatch } from '../../rules/patchwork';
+import { isPatch, mostOf } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
 import './tip.css';
@@ -16,11 +16,13 @@ export function kindLine(item: ItemId): string {
   return wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? '';
 }
 /** A patch that someone finds before they have a needle. */
-const EARLY = { does: ['You need a needle to sew this onto your gear. Keep it until then.'] } as const;
+const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
+/** Whether a second one is of no use, because only one fits on the patchwork. */
+export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
   const { does: [first, ...others] } = sews() || !isPatch(item) ? TIPS[item] : EARLY, rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
-  return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${uses ? line(uses) : ''}`;
+  return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) ? `<p class="only">Only one fits on ${sews() ? 'your patchwork' : 'the cloth'}.</p>` : ''}${uses ? line(uses) : ''}`;
 }
 /** The text alone, for a panel that has more to say, such as what a recipe needs. */
 export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${tipBody(item)}</div>`;

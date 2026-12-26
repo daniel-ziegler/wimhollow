@@ -16,15 +16,18 @@ import { Mouse } from './mouse';
 import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
+import { lanternOf } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
-import { SpeedPanel } from './ui/speed';
+import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
+import { SpeedWatch } from './speed-watch';
 import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
 import { Loading } from './ui/loading';
+import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
 import { hurry } from './view/ahead';
 import { awaitingPictures, fetchPictures } from './view/pictures';
@@ -97,14 +100,16 @@ const view = await (async () => {
   }
 })();
 await loading.step('Waking the creatures…', 0.65, 0.8);
+let hover: Hover | null = null;
 const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
   say: text => hud.notice(text),
   dropTool: () => hud.choose(null),
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
+  pointedAt: () => hover?.person ?? null,
   restMouse: () => mouse.rest(),
 }) : null;
-const hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
+hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 hiddenSwitch(document.getElementById('who')!, DEV, on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
@@ -113,8 +118,10 @@ hiddenSwitch(document.getElementById('who')!, DEV, on => {
 });
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
-const picksLook = adventuring !== null && (__TRY__ ? query.get('show') === 'colors' : !query.has('speed-test'));
-let colors: Colors | null = null;
+const picksLook = adventuring !== null && (__TRY__ ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
+let colors: Colors | null = null, waking: Waking | null = null;
+/** Shows the beginning again to someone who has a look: ?wake. */
+const wakes = query.has('wake') || query.get('show') === 'waking';
 /** Your look is still to be picked, once the loading screen is gone. */
 let picksFirst = false;
 const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
@@ -201,7 +208,7 @@ function receive(message: ServerMessage) {
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
-function meetLook({ choose }: LookNews) { if (choose) { picksFirst = true; if (loaded) pickLook().open(true); } else if (DEV) pickLook(); }
+function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) pickLook().open(true); } else if (DEV) pickLook(); }
 function calm() { clearTimeout(complaint); complaint = 0; }
 /** What the server said when it put another world in place of the last one, once. */
 function resetNotice() {
@@ -240,7 +247,11 @@ function settle(elapsed: number) {
   loading.fill(1);
   if (smooth < 6 && drawnFor < LONGEST.smooth) return;
   after = 0;
-  if (picksFirst) pickLook().open(true);
+  if (!picksFirst) return;
+  // Wim calls whoever is new first, on land where it lives.
+  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
+  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
+  pickLook().open(true, waking);
 }
 function reveal() {
   loaded = true;
@@ -298,15 +309,26 @@ function preview() {
 // F2, or ?stats in the address, shows how fast the game runs here. With ?dev there is also a preset speed test.
 const meter = new Meter(view.renderer.getContext() as WebGL2RenderingContext);
 canvas.addEventListener('webglcontextrestored', () => meter.renew());
+const chip = device(view);
+lost.tell = () => {
+  const { info } = view.renderer, { x, z } = game.position;
+  return [`World ${world}, at ${x.toFixed(0)}, ${z.toFixed(0)}, ${loaded ? 'playing' : 'loading'}, ${game.people.size} people`,
+    `Drawn: ${info.render.calls} calls, ${info.render.triangles} triangles, ${info.memory.geometries} shapes, ${info.memory.textures} pictures, ${info.programs?.length ?? 0} shaders`, ...chip];
+};
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
+/** Tells the server how smoothly the shared worlds run here. */
+const watch = alone || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
 let last = performance.now();
+/** What fills the whole window while it is open. */
+const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
   const now = performance.now(), elapsed = now - last;
   last = now;
   // Before you are in, the loading screen covers everything.
   if (!loaded && !game.me) return;
+  if (!lost.shown) lost.drew(elapsed);
   meter.begin(elapsed);
   // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.
   if (!online || !mouse.at || !mouse.follows(now)) game.face = null;
@@ -314,6 +336,7 @@ view.renderer.setAnimationLoop(() => {
     const to = view.ground(mouse.at.x, mouse.at.y), { shown } = game.me ?? { shown: game.position }, dx = to.x - shown.x, dz = to.z - shown.z;
     if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
   }
+  if (loaded) waking?.frame(elapsed);
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {
@@ -327,10 +350,13 @@ view.renderer.setAnimationLoop(() => {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
   }
+  // A picture for a reload needs the world, even then.
+  view.covered = !reloading && covers.some(c => c && !c.hidden);
   view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed));
   if (!loaded && online) settle(elapsed);
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();
   speed.frame(now);
   recorder.frame(now, elapsed, online);
+  watch?.frame(elapsed, performance.now() - now, online && loaded && !lost.shown && !view.covered && !colors?.isOpen);
 });

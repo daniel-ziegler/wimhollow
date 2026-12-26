@@ -29,6 +29,8 @@ export interface App {
   dropTool(): void;
   /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */
   readonly pointer: { x: number; z: number } | null;
+  /** The friend that the mouse or a tap is on, who has a line around them, or yourself. null for anything else. */
+  readonly pointedAt: number | null;
   /** Lets go of the mouse, such as after a puzzle: people look where they walk until they use it again. */
   restMouse(): void;
   /** The point on the ground under a point on the screen. high: how high the ground is there, if not as high as where you stand. */

@@ -6,6 +6,7 @@ import { Batch } from '../ink';
 import { COLORS } from '../palette';
 import { boulder, join, leaf, part, put } from '../shapes';
 import { sparkle } from './gathering';
+import { rattleOf, type Rattle } from '../rattle';
 import type { FeatureView, Scene } from './scene';
 
 const { woods, teals, golds } = COLORS;
@@ -87,7 +88,7 @@ export interface Growing<K extends string> { id: number; crop: K; stage: number;
 interface Seen<K extends string> extends Growing<K> { since: number; isNew: boolean }
 
 /** Draws plants that pop up when they grow, shrink away when they go, and sparkle when they are ready. */
-export function growing<K extends string>(group: THREE.Group, stagesOf: (crop: K) => Stages) {
+export function growing<K extends string>(group: THREE.Group, stagesOf: (crop: K) => Stages, rattle: Rattle) {
   const stars = new Batch(sparkle(), true), looks = new Map<string, Batch[]>();
   let seen = new Map<number, Seen<K>>(), leaving: Seen<K>[] = [], arrived = true;
   group.add(stars.group);
@@ -98,7 +99,7 @@ export function growing<K extends string>(group: THREE.Group, stagesOf: (crop: K
     return batches;
   };
   const place = ({ id, x, y, z }: Growing<K>, size: number) =>
-    new THREE.Matrix4().makeRotationY(FRONT + Math.sin(id * 2.4) * 0.3).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z);
+    rattle.apply(new THREE.Matrix4().makeRotationY(FRONT + Math.sin(id * 2.4) * 0.3).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z), id, 'soft');
 
   return {
     /** You arrived: what is there now doesn't pop up. */
@@ -135,7 +136,7 @@ export function growing<K extends string>(group: THREE.Group, stagesOf: (crop: K
 }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), plants = growing(group, () => GEM_STAGES);
+  const group = new THREE.Group(), plants = growing(group, () => GEM_STAGES, rattleOf(game));
   return {
     group,
     welcome: plants.welcome,

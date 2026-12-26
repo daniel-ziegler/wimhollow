@@ -21,6 +21,13 @@ export const STAFF = {
   /** Tiles. A beam that has begun holds a little further, and a mouse picks a friend this near to where it points. */
   reach: WEAPONS.bloom_staff.reach, holds: 9, aim: 3,
 } as const;
+/** The Sunrise Staff's sunrise: the same pulses for everyone in its light, see cloud-staff.ts. wide: from its middle to its edge. */
+export const CLOUD = { pulses: STAFF.pulses, damage: STAFF.damage, self: STAFF.self, reach: WEAPONS.cloud_staff.reach, wide: 1.8 } as const;
+/** Its chime, before that: it flies to a friend or an enemy and jumps on to the next, `most` in all and `hop` tiles at the furthest, and does something for each of them. aim: a mouse picks whoever is this near to where it points. */
+export const CHIME = { heals: 6, damage: 6, most: 4, hop: 4.5, speed: 13, aim: 1.5 } as const;
+/** What a staff that heals does, pulse by pulse over its whole combo. Null for any other item. */
+const SUNRISE = [CHIME, CHIME, ...CLOUD.pulses.map(({ heals }) => ({ heals, damage: CLOUD.damage }))], BEAM = STAFF.pulses.map(({ heals }) => ({ heals, damage: STAFF.damage }));
+export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? { pulses: BEAM } : item === 'cloud_staff' ? { pulses: SUNRISE } : null);
 /** For you and for the friend within `reach` tiles who needs it most, once for each sweep that hits. */
 export const SICKLE = { heals: 2, reach: 5 } as const;
 export const LANTERN = {
@@ -44,7 +51,7 @@ export const CAST: ((adventure: Adventure, player: Player, dir: number) => void)
 /** Called where a lantern's light is set. */
 export const LIT: ((adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number) => void)[] = [];
 
-type HealFrom = 'staff' | 'sickle' | 'lantern' | 'balm' | 'clover' | 'lent' | 'steal' | 'ethereal';
+type HealFrom = 'staff' | 'sickle' | 'lantern' | 'balm' | 'clover' | 'lent' | 'steal' | 'ethereal' | 'pendant';
 /** What the browser hears. */
 export type HealingNews =
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
@@ -84,7 +91,7 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
   return got;
 }
 /** Nobody makes themselves glow. */
-function glow(adventure: Adventure, healer: Player, to: Player) {
+export function glow(adventure: Adventure, healer: Player, to: Player) {
   if (healer === to || isDown(adventure, to)) return;
   giveGlow(adventure, to);
   tell(adventure, { glow: to.id, ms: GLOW.lasts });
@@ -102,7 +109,7 @@ export function balm(adventure: Adventure, player: Player, at: { x: number; z: n
   for (const p of to) heal(adventure, player, p, BALM.heals, 'balm', null);
 }
 /** On a main hand it waits, because that hits all the time. */
-function balmOnHit(adventure: Adventure, player: Player, at?: { x: number; z: number }) {
+export function balmOnHit(adventure: Adventure, player: Player, at?: { x: number; z: number }) {
   const { balms } = healingIn(adventure), key = adventure.key(player);
   if (adventure.now < (balms.get(key) ?? 0)) return;
   balms.set(key, adventure.now + BALM.wait);

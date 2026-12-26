@@ -19,6 +19,9 @@ export function picture(item: ItemId, outline = false, plain = false): string {
   if (back) return `<img class="${isPatch(item) ? 'patch' : 'marked'}" src="${NOTHING}" style="background:${back}" alt="" draggable="false">`;
   return src ? `<img src="${src}" alt="" draggable="false">` : `<span class="no-picture">${ITEMS[item].name}</span>`;
 }
+const COPIES = import.meta.glob('./items/cloth/*.webp', { eager: true, import: 'default' });
+/** Its picture on the patchwork: what people wear has a sewn copy there, in items/cloth/. Patches are cloth everywhere, because they are for nothing else. */
+export const clothUrl = (item: ItemId): string | undefined => (COPIES[`./items/cloth/${item}.webp`] as string | undefined) ?? file(item);
 /** Where it is, for a drawing of your own. Undefined if there is none yet. */
 export const pictureUrl = (item: ItemId): string | undefined => file(item);
 export const SATCHEL = file('satchel')!;

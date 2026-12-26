@@ -11,6 +11,7 @@ import { stanceOf, trunkCovers } from '../forest/trunks';
 import { shadow } from '../ink';
 import { COLORS, LIGHT } from '../palette';
 import { LOOK_FROM, RIGHT } from '../ruin/picture';
+import { Bits } from './bits';
 import type { Scene, ThingShape } from './scene';
 import { far } from '../../../rules/numbers';
 
@@ -18,6 +19,8 @@ const { pinks, golds } = COLORS;
 /** Leaves from the sunniest to the darkest, and the roses. */
 const LEAVES = [0xa9c55f, 0x82ad58, 0x579552, 0x387a4c, 0x265f48, 0x1b4a40, 0x133a39], ROSES = [pinks[3], pinks[2], 0xf8c9d6, 0xfdf0ea];
 const DUCK_MS = 850, EACH_MS = 90, ARCH_MS = 1200, ARCH_WAIT = 700;
+/** On land with a first trail, bushes shake this long and lose leaves before they go. Many that go at once wait for each other only up to `QUEUE`. */
+const RUSTLE = 1100, QUEUE = 10, SHEDS_EVERY = 150;
 const AWAY = LOOK_FROM.clone().negate(), SUN = new THREE.Vector3(...LIGHT.from).normalize(), NEAR = new THREE.Vector3(-AWAY.x, 0, -AWAY.z).normalize();
 type Three = readonly [across: number, up: number, near: number];
 /** A spot as you see it: across the screen, up, and toward you along the ground. */
@@ -182,22 +185,32 @@ export function gates(game: Things): Scene {
     return { id, at: a, copies: new Copies(growArch(side, 600 + i), group, 1) };
   });
   /** When each open one began to duck away. */
+  const rustle = game.land.map.places ? RUSTLE : 0, bits = new Bits();
+  group.add(bits.mesh);
+  let before = 0, shed = 0, flying = 0;
   let openedAt = new Map<number, number>(), closed = new Set<number>(), planted: Stand[] = [], key = '', still = false, from: Spot = { x: NaN, z: NaN };
+  /** From 0 to 1, how far the hedge beside an arch is gone, and the arch with it. Only the hedge of a first trail ever goes. */
+  const fallen = (at: Spot, now: number) => {
+    if (!rustle) return 0;
+    const beside = [...game.land.things.values()].filter(t => t.kind === 'bramble' && !t.state.gate).reduce<Bush | null>((a, b) => (a && far(a, at) <= far(b, at) ? a : b), null);
+    return beside?.state.open ? Math.max(0, Math.min(1, (now - (openedAt.get(beside.id) ?? -1e9) - rustle) / DUCK_MS)) : 0;
+  };
   return {
     group, leafy: [...bushes, ...arches.map(a => a.copies)].map(c => c.leaves),
     welcome() { openedAt = new Map(); closed = new Set(); still = false; },
     frame(now) {
+      if (now < flying) bits.frame(Math.min(0.1, (now - before) / 1000));
+      before = now;
       let order = 0, moving = false, open = '', count = 0;
       const gone = new Map<string, number>();
       for (const { id, kind, state } of game.land.things.values()) {
         if (kind !== 'bramble') continue;
         count++;
-        if (!state.gate) continue;
         if (!state.open) { closed.add(id); openedAt.delete(id); continue; }
-        if (closed.delete(id)) openedAt.set(id, now + order++ * EACH_MS);
+        if (closed.delete(id)) openedAt.set(id, now + Math.min(order++, QUEUE) * EACH_MS);
         const since = now - (openedAt.get(id) ?? -1e9), gate = String(state.gate);
-        gone.set(gate, Math.max(gone.get(gate) ?? 0, since));
-        if (since < ARCH_WAIT + ARCH_MS + DUCK_MS) moving = true;
+        if (gate) gone.set(gate, Math.max(gone.get(gate) ?? 0, since));
+        if (since < rustle + ARCH_WAIT + ARCH_MS + DUCK_MS) moving = true;
         open += `${id},`;
       }
       const now_ = `${count} ${open}`;
@@ -207,18 +220,24 @@ export function gates(game: Things): Scene {
       key = now_; still = !moving;
       if (walked) from = { x: position.x, z: position.z };
 
+      const sheds = rustle > 0 && now - shed > SHEDS_EVERY;
+      if (sheds) shed = now;
       const leafy: THREE.Matrix4[][] = bushes.map(() => []);
       const put = (x: number, y: number, z: number, size: number) => new THREE.Matrix4().makeScale(size, size, size).setPosition(x, y, z);
       for (const { bush, x, z, look, size } of planted) {
         if (position && far(from, { x, z }) > SEEN) continue;
-        const t = bush.state.gate && game.land.things.get(bush.id)?.state.open ? (now - (openedAt.get(bush.id) ?? -1e9)) / DUCK_MS : 0;
+        const since = game.land.things.get(bush.id)?.state.open ? now - (openedAt.get(bush.id) ?? -1e9) : 0, t = (since - rustle) / DUCK_MS;
         if (t >= 1) continue;
+        if (sheds && since > 0 && Math.random() < 0.5) {
+          bits.throw('leaf', 2, x, z, 0, Math.PI, 1.6, LEAVES.slice(0, 4), 0.7 * size, 0.4); bits.throw('petal', 1, x, z, 0, Math.PI, 1.3, ROSES, 0.7 * size, 0.4);
+          flying = now + 1800;
+        }
         // A shiver first, and then down into the ground.
-        const down = Math.max(0, t - 0.25) / 0.75, left = Math.max(0.001, 1 - down * down), shiver = t > 0 ? Math.sin(now / 24) * 0.05 * left : 0;
+        const down = Math.max(0, t - 0.25) / 0.75, left = Math.max(0.001, 1 - down * down), shiver = since > 0 ? Math.sin(now / 24 + x * 3) * (rustle ? 0.09 : 0.05) * left : 0;
         leafy[look]!.push(put(x + RIGHT.x * shiver, -0.5 * (1 - left), z + RIGHT.z * shiver, size * (0.3 + left * 0.7)));
       }
       bushes.forEach((b, i) => b.place(leafy[i]!));
-      for (const { id, at, copies } of arches) { const grown = pop(((gone.get(id) ?? 0) - ARCH_WAIT) / ARCH_MS); copies.place(grown > 0 ? [put(at.x, 0, at.z, grown)] : []); }
+      for (const { id, at, copies } of arches) { const fell = fallen(at, now), grown = pop(((gone.get(id) ?? 0) - rustle - ARCH_WAIT) / ARCH_MS) * (1 - fell * fell); copies.place(grown > 0 ? [put(at.x, 0, at.z, grown)] : []); }
     },
   };
 }

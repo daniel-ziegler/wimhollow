@@ -5,14 +5,14 @@ import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element } from './build';
-import { BLOCKED, enemiesNear, harm, heal, isDown, STRUCK, stun, SWUNG, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
+import { BLOCKED, enemiesNear, harm, heal, healthOf, isDown, STRUCK, stun, SWUNG, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { HEALED, heal as healWith, neediest, SICKLE, STAFF } from './healing';
+import { HEALED, heal as healWith, neediest, SICKLE, staffOf } from './healing';
 import type { Imp } from './imps';
 import { GUARD } from './shield';
-import { round } from '../numbers';
+import { far, round } from '../numbers';
 
 /** Distances in tiles, times in milliseconds. */
 export const LIGHTNING = {
@@ -38,13 +38,15 @@ export const LIFE = {
   health: 4, every: 1000,
   /** How far a friend can be. */
   reach: 7,
+  /** What the pendant's own spell gives at once, before it blooms. It comes when the beam gets there. */
+  heals: 6, lands: 210,
 } as const;
 /** What every pendant throws. `near` is for the others that it gets to. */
 export const THROW = { every: 4000, range: 9, radius: 0.3, damage: 14, near: 8, blast: 1.6, stagger: 10 } as const;
 /** What a pendant does for a shield's clean block and a staff's last pulse is as strong as for a blow with this much damage. */
 export const STRENGTH = 12;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
-const isLast = (adventure: Adventure, player: Player, move: number) => move === (weaponOf(wornBy(adventure, player)) === 'bloom_staff' ? STAFF.pulses.length : WEAPONS[weaponOf(wornBy(adventure, player))].moves.length) - 1;
+const isLast = (adventure: Adventure, player: Player, move: number) => { const name = weaponOf(wornBy(adventure, player)); return move === (staffOf(name)?.pulses.length ?? WEAPONS[name].moves.length) - 1; };
 /** Around whom a staff heals, enemies this near feel what its pendant does. */
 const AROUND = 2;
 /** The second throw of a piece that does everything twice: how much later, and how strong. */
@@ -67,8 +69,10 @@ export type ElementNews =
   | { t: 'steal'; by: number; to: number[]; big: boolean }
   /** A flower of light opens at `at`, and goes over to these people. */
   | { t: 'bloom'; by: number; at: Mark; to: number[] }
-  /** A pendant's spell gets to the first, and from there to the others. to: whom it heals. */
-  | { t: 'throw'; by: number; element: Element; dir: number; path: Mark[]; to: number[] };
+  /** A pendant's spell gets to the first, and from there to the others. */
+  | { t: 'throw'; by: number; dir: number; path: Mark[] }
+  /** The Life Pendant's spell goes to somebody, or stays with whoever cast it. */
+  | { t: 'mend'; by: number; to: number; dir: number };
 
 type Enemy = Imp | Foe;
 interface Stream { by: Player; x: number; z: number; dir: number; far: number; at: number; next: number; damage: number; /** Those that the blow itself hit, which burn already. */ but: ReadonlySet<Enemy> }
@@ -186,6 +190,12 @@ function stream(adventure: Adventure, by: Player, dir: number, damage: number, b
   worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but });
   tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
 }
+/** Fire on the ground from here, for whoever stands in it afterwards. */
+export function burnAlong(adventure: Adventure, by: Player, { x, z }: { x: number; z: number }, dir: number, far: number, damage: number) {
+  const { every, burn: lasts } = FIRE.stream;
+  worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but: new Set() });
+  tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
+}
 /** The small thing that an element does, for hits that aren't a weapon's own: a move that the Buckle lends, or the burst of the Clover Boots. The first is the nearest. */
 export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number) {
   const first = hit[0]!;
@@ -216,7 +226,8 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
 // The last pulse of a staff on somebody. Life gives them more health, and the others go to the enemies around them.
 HEALED.push((adventure, { player, friend, pulse }) => {
   const piece = buildOf(adventure, player).slots.weapon;
-  if (piece?.item !== 'bloom_staff' || !piece.element || pulse !== STAFF.pulses.length - 1) return;
+  const staff = staffOf(piece?.item);
+  if (!staff || !piece?.element || pulse !== staff.pulses.length - 1) return;
   if (piece.element === 'life') { grow(adventure, friend); tell(adventure, { t: 'bloom', by: player.id, at: [0, round(friend.x), round(friend.z)], to: [friend.id] }); return; }
   const found = enemiesNear(adventure, friend, AROUND * piece.bigger);
   if (!found.length) return;
@@ -248,15 +259,29 @@ function along(adventure: Adventure, from: { x: number; z: number }, dir: number
 function strike(adventure: Adventure, player: Player, who: Enemy, damage: number, dir: number, stagger = 0) {
   if ('kind' in who) harm(adventure, player, who, tenth(damage)); else who.hit(player, tenth(damage), dir, stagger, true);
 }
-/** One throw of a pendant, for this part of its damage. */
-function cast(adventure: Adventure, player: Player, element: Element, dir: number, part: number, bigger: number) {
+/** One throw of the Lightning Pendant, for this part of its damage. */
+function cast(adventure: Adventure, player: Player, dir: number, part: number, bigger: number) {
   part *= glowOf(adventure, player);
-  const first = along(adventure, player, dir, THROW.range * bigger, THROW.radius * bigger), { who } = first, to: Player[] = [];
-  const others = !who ? [] : element === 'lightning' ? chain(adventure, who, new Set()) : enemiesNear(adventure, who, THROW.blast * bigger).filter(o => o !== who);
+  const first = along(adventure, player, dir, THROW.range * bigger, THROW.radius * bigger), { who } = first, others = who ? chain(adventure, who, new Set()) : [];
   if (who) strike(adventure, player, who, THROW.damage * part, dir, THROW.stagger * part);
   jump(adventure, player, others, THROW.near * part, 0);
-  if (element === 'life') { const friend = friendOf(adventure, player); if (friend) { grow(adventure, friend); to.push(friend); } }
-  tell(adventure, { t: 'throw', by: player.id, element, dir: round(dir), path: [who ? markOf(who) : [0, round(first.x), round(first.z)], ...others.map(markOf)], to: to.map(o => o.id) });
+  tell(adventure, { t: 'throw', by: player.id, dir: round(dir), path: [who ? markOf(who) : [0, round(first.x), round(first.z)], ...others.map(markOf)] });
+}
+const isHurt = (adventure: Adventure, who: Player) => { const { health, most } = healthOf(adventure, who); return !isDown(adventure, who) && most - health >= 0.1; };
+/** Whom the Life Pendant heals: whoever they point at, or else the one with the least of their health left, themselves included. Null if nobody in reach is hurt. */
+function patient(adventure: Adventure, player: Player, who: Player | null, reach: number): Player | null {
+  if (who && isHurt(adventure, who) && far(who, player) <= reach) return who;
+  const most = neediest(adventure, player, reach, []);
+  return most && isHurt(adventure, most) ? most : null;
+}
+/** The Life Pendant only heals. part: how much of its health it gives, 1 for all. */
+function mend(adventure: Adventure, player: Player, to: Player, part: number) {
+  tell(adventure, { t: 'mend', by: player.id, to: to.id, dir: round(to === player ? player.facing : Math.atan2(to.x - player.x, to.z - player.z)) });
+  worldOf(adventure).later.push({ at: adventure.now + LIFE.lands, run: () => {
+    if (!adventure.players.has(to.id) || isDown(adventure, to)) return;
+    healWith(adventure, player, to, LIFE.heals * part, 'pendant', buildOf(adventure, player).slots.pendant);
+    grow(adventure, to);
+  } });
 }
 /** What the Fire Pendant's ball does where it bursts, in worlds with gear. It burns, and throws nobody back. first: what it hit. */
 export function scorch(adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number, first: Enemy | null, part = 1) {
@@ -267,15 +292,28 @@ export function scorch(adventure: Adventure, player: Player, at: { x: number; z:
   const all = first ? [first, ...others] : others;
   if (all.length) tell(adventure, { t: 'burn', by: player.id, who: all.map(markOf), big: false });
 }
-const spell = (element: Element): Ability => ({
+/** The second time of a piece that does everything twice. */
+const again = (adventure: Adventure, player: Player, run: () => void) => { worldOf(adventure).later.push({ at: adventure.now + TWICE.after, run: () => { if (adventure.players.has(player.id) && !isDown(adventure, player)) run(); } }); };
+const lightningPendant: Ability = {
   wait: THROW.every,
   use(adventure, player, { dir }, { stronger, bigger, twice }) {
-    cast(adventure, player, element, dir, stronger, bigger);
-    if (twice) worldOf(adventure).later.push({ at: adventure.now + TWICE.after, run: () => { if (adventure.players.has(player.id) && !isDown(adventure, player)) cast(adventure, player, element, dir, stronger * TWICE.part, bigger); } });
+    cast(adventure, player, dir, stronger, bigger);
+    if (twice) again(adventure, player, () => { cast(adventure, player, dir, stronger * TWICE.part, bigger); });
     return true;
   },
-});
-Object.assign(ABILITIES, { lightning_pendant: spell('lightning'), life_pendant: spell('life') });
+};
+const lifePendant: Ability = {
+  wait: THROW.every,
+  use(adventure, player, { who }, { stronger, bigger, twice }) {
+    const reach = THROW.range * bigger, to = patient(adventure, player, who, reach);
+    // It stays ready for when somebody needs it.
+    if (!to) { adventure.say(player, 'Nobody near you is hurt.'); return false; }
+    mend(adventure, player, to, stronger);
+    if (twice) again(adventure, player, () => { mend(adventure, player, patient(adventure, player, to, reach) ?? to, stronger * TWICE.part); });
+    return true;
+  },
+};
+Object.assign(ABILITIES, { lightning_pendant: lightningPendant, life_pendant: lifePendant });
 
 export const elements: Feature = {
   gear: true,

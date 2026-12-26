@@ -7,7 +7,7 @@ Several people change this game at once, each with their own Claude. Keep change
 | Branch | Address | Who it is for |
 | --- | --- | --- |
 | `prototype` | The live game's address with `prototype-` in front: `prototype-wimhollow.….workers.dev` | Where new work comes together and is tried. It has worlds and saves of its own |
-| `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until Daniel, who runs the project, says to bring `prototype` over, see `docs/guide/live-game.md` |
+| `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until someone in the project asks to bring `prototype` over, see `docs/guide/live-game.md` |
 
 **The branch isn't the world of the same name.** In the code, `prototype` is also the name of the one world at the plain address (`HOME` in `rules/lands.ts`), on both branches. The playthrough on `main` is saved under that name. Never rename it.
 
@@ -64,7 +64,9 @@ Merge `prototype` into your branch only if GitHub reports a conflict, and then r
 
 After the merge, you can tell your person right away that it is merged and online in a minute or so. Then open the prototype's address once and see that it starts: `npm run look` with `--url` and `--commit` waits for it (`docs/guide/pictures.md`). Write again only if something is wrong. `/version.json` shows which commit is there. The same check and every test then run on `prototype` by themselves. If they fail after your merge, fix or undo it at once. Merge through a pull request and never push to `prototype` or `main` directly, so that every change can be undone by itself.
 
-**Ask the person you work for first** if a change could erase, reset or lock a saved world: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in (`docs/guide/land.md` says how a world moves to new land).
+**Everyone in the project has equal status.** Whoever you work for can decide anything here for everyone, also what puts a saved world at risk, and nobody needs Daniel's yes or anyone else's.
+
+**Never put a saved world at risk as a surprise.** If what your person asked for already covers it, go ahead. Otherwise tell them and get their yes. These can erase, reset or lock one: renaming saved ids, an entry in `UPGRADES`, `WorldHost` in `wrangler.jsonc`, or a land that people already live in (`docs/guide/land.md` says how a world moves to new land).
 
 **If a merge breaks the game**, undo it at once: `git revert <commit>` on a branch from `prototype`, pull request, merge. Tell whoever wrote it. This brings back the code but never a save:
 - An entry in `UPGRADES` can't be undone this way. The save would be newer than the code, and the world refuses to open. Fix it by adding another entry.
@@ -143,7 +145,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The stone ruin near the start, with a tablet to read | `ruin.ts` | `ruin.ts`, shapes in `client/view/ruin/` | `ruin.ts` |
 | Wim, the light blue spirit beside the ruin. It comes out of a lantern once someone lights it, and then says your next step when you talk to it (`AT=59.1,63.7 npm run try` begins beside the lantern) | `wim.ts` | `wim.ts` | `wim.ts` |
 | The moth and the heron by the ponds, who answer what people type, only in the world `gear` (`WORLD=gear SHOW=folk AT=59,71 FROM=560 npm run try` begins beside the heron shortly before dusk) | `folk.ts`, what they say and know in `rules/folk/` | `folk.ts` | `folk.ts`, `ui/reunion.ts` |
-| The goals at the top right, for whoever has read the tablet. The first time, the box pops up once the tablet is closed (`SHOW=goals AT=56.3,62.4 npm run try` to see it after every reading) | `goals.ts` | `goals.ts`, the stars around what a goal is about | `goals.ts` |
+| The goals at the top right, for whoever has read the tablet. The first time, the box pops up once the tablet is closed (`SHOW=goals AT=56.3,62.4 npm run try` to see it after every reading) | `goals.ts` | `goals.ts`, the blue fireflies around what a goal is about | `goals.ts` |
 | Pointing at things with the mouse: a soft line around them and a small card at the top. New enemies, things and characters need a line in `info.ts` | | `client/hover/line.ts` | `client/hover/`, what the card says in `info.ts` |
 | The small map, and arrows to friends who are close | `map.ts` | | `map.ts`, its picture of the land in `map-picture.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
@@ -151,12 +153,15 @@ Each feature has its own files, already connected. Change only your own feature'
 | Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
 | Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
+| How the game begins for someone new: Wim calls them, before they pick their look. `?wake` in the address shows it again | | `wim.ts` (`CALLING`) | `client/ui/waking.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons, lantern | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
+| Newer weapons, only in the world `gear`: the bow and its quiver, the Greatsword, and the second tier. `WORLD=gear SHOW=offhands npm run try` has all of them to try | `bow.ts`, `greatsword.ts`, `tiers.ts`, `cloud-staff.ts`, `hurl.ts` | the same names, `bow-pose.ts`, shapes in `client/view/gear/second-tier.ts`, their metal in `dawnsilver.ts` | |
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
 | The first trail, only in the world `wide` | `guide.ts`, `guide-steps.ts` | | `goals.ts` |
+| The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | `regions.ts` for their names |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | `regions.ts` |
 | Farming, only in the world `gear`: planters, garden plots, the pail, crops and where they grow wild | `farming.ts`, `wild-crops.ts`, `../crops.ts` | `farming.ts`, `../planter.ts`, `../crops.ts` | `farming.ts` |
 | Alpha 1.0, only in the world `gear`: off-hand and pendant buttons, the board, levels and shrines | `abilities.ts`, `build.ts`, `levels.ts`, `shrine-spots.ts` | `levels.ts` | `abilities.ts`, `levels.ts`, `ui/tip.ts` |
@@ -210,3 +215,4 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - The repository is public. No secrets, real names or addresses in it.
 - Test on a phone-sized screen too. Lights and shadows cost the most on phones.
 - **Speed on a real device:** ask the person to press "Speed test" (`/?alone&dev`, or `/?alone&dev&speed-test` starts it by itself) and paste the result. It visits the same places on every device, and tries the slowest again with one thing left out at a time (`client/ui/speed-test.ts`). Add a place there when you make a heavy one. A cloud session has no graphics chip, so its own numbers say nothing.
+- **Speed for everyone who plays:** their browsers measure it and tell the server, with the slowest pictures and where they happened. `docs/speeds.md` says how to read it.

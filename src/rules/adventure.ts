@@ -3,7 +3,8 @@
 import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
-import { holds, listItems, type ItemId, type Items, type RecipeId } from './items';
+import { leave } from './features/storage';
+import { holds, listItems, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
@@ -96,8 +97,17 @@ export class Adventure {
   key(player: Player) { return nameKey(player.name); }
 
   bag(player: Player): Readonly<Items> { return this.bags.get(this.key(player)) ?? {}; }
-  /** With take(), the only way that a bag changes. */
-  give(player: Player, items: Items) { this.changeBag(player, items, 1); }
+  /** With take(), the only way that a bag changes. What doesn't fit lands on the ground beside them, so nothing is lost. */
+  give(player: Player, items: Items) {
+    const fits: Items = {}, rest: Items = {}, bag = { ...this.bag(player) };
+    for (const [item, count] of listItems(items)) {
+      const some = Math.min(count, roomFor(bag, item));
+      if (some > 0) { fits[item] = some; bag[item] = (bag[item] ?? 0) + some; }
+      if (some < count) rest[item] = count - some;
+    }
+    this.changeBag(player, fits, 1);
+    if (listItems(rest).length) leave(this, player, rest);
+  }
   /** Takes all of it and returns true, or takes nothing and returns false. */
   take(player: Player, items: Items): boolean {
     if (!holds(this.bag(player), items)) return false;

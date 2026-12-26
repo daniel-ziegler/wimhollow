@@ -1,19 +1,20 @@
 // What an element does to the blade itself, and what the blade leaves in the air. Each element has a trail of its own kind: a tongue of fire, a jagged bolt,
 // a row of ice, thin streams of wind, three dark claws, a crown of rays, or something that grows.
 import * as THREE from 'three';
-import { BLADE, onBlade } from '../view/people';
+import { onBlade, tipOf } from '../view/people';
 import type { Blade, Pose } from '../game';
-import { CUTS, cutting, poseOf } from '../view/features/combat';
-import { WEAPONS } from '../../rules/features/combat';
+import { cutOf, cutting, poseOf } from '../view/features/combat';
+import { WEAPONS, type WeaponName } from '../../rules/features/combat';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { LOOK, type Element } from './look';
 import { TOKEN } from './skins';
 import { clamp } from '../../rules/numbers';
 
-type Stance = Parameters<typeof cutting>[2];
+type Stance = Parameters<typeof cutting>[3];
 interface Spot { x: number; z: number }
-const GROWN = WEAPONS.thorn_sword.reach / 1.4;
+/** How long the Short Sword's blade is from the hand, and how much further than it and the arm its cuts reach. */
+const BLADE = tipOf('thorn_sword'), GROWN = WEAPONS.thorn_sword.reach / (BLADE + 0.3);
 /** For each element: how long its trail is and how long it takes to go, in milliseconds, how much the blade itself shines, and which color it shines in. */
 const EDGE: Record<Element, { tail: number; fade: number; glow: number; light: 'deep' | 'middle' | 'bright' | 'core' }> = {
   fire: { tail: 210, fade: 230, glow: 0.6, light: 'bright' }, lightning: { tail: 170, fade: 130, glow: 0.6, light: 'core' }, frost: { tail: 240, fade: 300, glow: 0.75, light: 'bright' },
@@ -151,18 +152,18 @@ class Trail {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; e: Element = 'fire';
   private readonly paints = new Paints(TRAIL_VERTEX, TRAIL);
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 6), 3); private readonly way = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 4), 2);
-  private move = -1; private from!: Stance; private fromBlade!: Blade; private ms = 0; private where: Spot & { turn: number } = { x: 0, z: 0, turn: 0 }; private readonly spot = new THREE.Vector3();
+  private move = -1; private weapon: WeaponName = 'thorn_sword'; private from!: Stance; private fromBlade!: Blade; private ms = 0; private where: Spot & { turn: number } = { x: 0, z: 0, turn: 0 }; private readonly spot = new THREE.Vector3();
   constructor() {
     const shape = new THREE.BufferGeometry(), index: number[] = []; for (let i = 0; i < STEPS; i++) index.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
     shape.setAttribute('position', this.at); shape.setAttribute('aWay', this.way); shape.setIndex(index);
     this.mesh = new THREE.Mesh(shape, this.paints.of('fire')); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 8;
   }
-  begin(e: Element, move: number, from: Stance, fromBlade: Blade) { this.e = e; this.move = move; this.from = from; this.fromBlade = fromBlade; this.ms = 0; }
+  begin(e: Element, weapon: WeaponName, move: number, from: Stance, fromBlade: Blade) { this.e = e; this.weapon = weapon; this.move = move; this.from = from; this.fromBlade = fromBlade; this.ms = 0; }
   stop() { this.move = -1; this.mesh.visible = false; }
   /** Moves it on, and says where its light is and how strong. */
   frame(ms: number, now: number, me: Spot, turn: number) {
     if (this.move < 0) return null;
-    this.ms += ms; const cut = CUTS[this.move]!, end = cut.from + cut.for, { tail, fade } = EDGE[this.e], t = this.ms;
+    this.ms += ms; const cut = cutOf(this.weapon, this.move), end = cut.from + cut.for, { tail, fade } = EDGE[this.e], t = this.ms;
     if (t < end) this.where = { x: me.x, z: me.z, turn };
     if (t > end + fade) { this.stop(); return null; }
     this.mesh.visible = t > cut.from + 8; if (!this.mesh.visible) return null;
@@ -171,7 +172,7 @@ class Trail {
     let along = 0, px = 0, py = 0, pz = 0, from = 0;
     for (let i = 0; i <= STEPS; i++) {
       // The way is always cut into the same parts, so that nothing in it slides while it grows.
-      const held = cutting(this.move, cut.from + (last - 0.01 - cut.from) * i / STEPS, this.from, this.fromBlade), pose = poseOf(held.stance, held.blade, this.where.turn);
+      const held = cutting(this.weapon, this.move, cut.from + (last - 0.01 - cut.from) * i / STEPS, this.from, this.fromBlade), pose = poseOf(held.stance, held.blade, this.where.turn);
       [-OUT, IN].forEach((y, k) => { onBlade(this.where, pose, BLADE + 0.03 - y / GROWN, this.spot); const qx = x + (this.spot.x - x) * GROWN, qy = Math.max(0.03, this.spot.y), qz = z + (this.spot.z - z) * GROWN; this.at.setXYZ(i * 2 + k, qx, qy, qz); });
       onBlade(this.where, pose, BLADE + 0.03, this.spot); const qx = x + (this.spot.x - x) * GROWN, qy = this.spot.y, qz = z + (this.spot.z - z) * GROWN;
       if (i) along += Math.hypot(qx - px, qy - py, qz - pz); px = qx; py = qy; pz = qz;

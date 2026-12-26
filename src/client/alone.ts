@@ -4,8 +4,10 @@ import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
+import { CLEARING, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
+import { tryBoard } from '../rules/features/board-try';
 import { tryFarm } from '../rules/features/farm-try';
 import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
@@ -29,7 +31,7 @@ const LOOK = 'look-alone';
 const BOSS = BOSS_KINDS.find(kind => __TRY__.includes(`show=${kind}`));
 /** SHOW=seamantis-ends: one blow beats it. */
 const ENDS = BOSS !== undefined && __TRY__.includes(`show=${BOSS}-ends`);
-const MOUNTAIN = __TRY__.includes('show=mountain');
+const MOUNTAIN = __TRY__.includes('show=mountain'), OFFHANDS = __TRY__.includes('show=offhands');
 type Notes = SavedAdventure['notes'];
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
@@ -58,6 +60,7 @@ export class Alone {
     if (home) at ??= { x: home.x + 5.5, z: home.z + 5.5 };
     this.world = new World(this.map);
     if (MOUNTAIN) at ??= BEGIN;
+    if (OFFHANDS) at ??= CLEARING;
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
@@ -69,12 +72,13 @@ export class Alone {
     }, extra.testing, extra.gear) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
+    if (OFFHANDS && this.adventure) prepareOffhands(this.adventure, this.you);
     const { id, look, x, z, facing } = this.you;
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
     const from = GUIDE_STEPS.find(step => __TRY__.includes(`show=trail-${step}`));
-    if (this.adventure && from) { openTrail(this.adventure, from); this.adventure.give(this.you, from === 'sword' ? { glow_gem: 3, branch: 2, glowcap: 1, thistle_tuft: 1 } : from === 'briar' ? { thorn_sword: 1 } : {}); }
+    if (this.adventure && from) { openTrail(this.adventure, from); this.adventure.give(this.you, from === 'sword' ? { glow_gem: 3, branch: 2, thistle_tuft: 1 } : {}); }
     if (this.adventure && __TRY__.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); }
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
@@ -90,6 +94,7 @@ export class Alone {
       this.adventure.add('gem_plant', x + 2.2, z - 1.8, { stage: 3 }); this.adventure.add('gem_plant', x + 3.6, z - 0.6, { stage: 1 });
       this.adventure.add('workbench', x - 1.5, z - 3);
     }
+    if (this.adventure && __TRY__.includes('show=board')) tryBoard(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=farm')) tryFarm(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=sparkles')) {
       giveGoals(this.adventure, this.you);
@@ -110,6 +115,7 @@ export class Alone {
     this.adventure?.step();
     if (ENDS && this.adventure) for (const boss of bossesOf(this.adventure)) if (boss.act !== 'home' && boss.act !== 'rise') boss.health = Math.min(boss.health, 1);
     if (MOUNTAIN && this.adventure) keepTrying(this.adventure, this.you);
+    if (OFFHANDS && this.adventure) keepTryingOffhand(this.adventure, this.you);
     if (moved.length) this.tell({ t: 'tick', tick: this.world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing]), ack: this.you.ack });
   }
 
@@ -140,6 +146,7 @@ export class Alone {
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.practice === 'boolean') { if (this.helpers) { this.helpers.practice = m.ask.practice; this.helpers.set(m.ask.practice ? 2 : 0); } }
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
         else if (MOUNTAIN && m.t === 'ask' && m.feature === 'testing' && isFight(m.ask.fight)) { if (this.adventure) tryFight(this.adventure, you, m.ask.fight); }
+        else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
         else if (__TRY__.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);

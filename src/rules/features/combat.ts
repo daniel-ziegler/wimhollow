@@ -33,14 +33,20 @@ export interface Weapon {
   from: number;
   /** The blow goes around a spot this far in front of them, in tiles, and not around themselves. */
   ahead?: number;
+  /** It hits whoever is in a line ahead, this far to each side, and `arc` doesn't count. */
+  line?: number;
+  /** Whoever is at least this part of its reach away is hit by the tip, which does so many times the damage. */
+  tip?: { from: number; harder: number };
   /** With this, only someone who holds the button, or presses again within so many milliseconds, goes on with the combo. Any slower press is the first move again. */
   hurry?: number;
   /** So many milliseconds have to pass from the beginning of any move until the first one can begin again. Going on with the combo needs no such wait. */
   pause?: number;
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
-   * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. */
-  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; charges?: boolean }[];
+   * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. line and ahead: instead of the weapon's own, and 0 for none. */
+  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; charges?: boolean }[];
+  /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
+  special?: Weapon['moves'][number];
 }
 /** Every number about hitting. A foe with armor takes that much off each hit. */
 export const WEAPONS = {
@@ -49,13 +55,20 @@ export const WEAPONS = {
     { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.1 },
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
+  /** Players see it as the Short Sword. */
   // The first slash is over at once, and clicks at a calm pace repeat it, good for hitting something at the right moment. Because of its pause that does only about half as much harm in the same time as the combo.
-  thorn_sword: { reach: 1.54, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 450, moves: [
-    { time: 210, contact: 75, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },
-    { time: 220, contact: 105, damage: 5, stagger: 4, push: 1.7, pull: 0.15 },
-    { time: 760, contact: 390, damage: 14, stagger: 22, push: 5.25, pull: 0.25, reach: 1.925, charges: true },
+  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 495, moves: [
+    { time: 250, contact: 105, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },
+    { time: 255, contact: 118, damage: 5, stagger: 4, push: 1.7, pull: 0.15 },
+    { time: 800, contact: 400, damage: 14, stagger: 22, push: 5.25, pull: 0.25, reach: 1.69, charges: true },
   ] },
   // The ones from here on are only in worlds with gear.
+  /** It takes both hands. The special's blow is here, and the thorns it raises are in greatsword.ts. */
+  greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 2.8, moves: [
+    { time: 480, contact: 270, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
+    { time: 460, contact: 240, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
+    { time: 960, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.2, reach: 2.3, arc: Math.PI, charges: true },
+  ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
   /** It heals, see healing.ts. The numbers here are for one whole beam of three pulses. */
   bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true }] },
   harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 2.6, moves: [
@@ -63,14 +76,70 @@ export const WEAPONS = {
     { time: 240, contact: 130, damage: 4, stagger: 4, push: 1.7, pull: 0.15 },
     { time: 690, contact: 380, damage: 8, stagger: 14, push: 3, pull: 0.25, reach: 1.8, arc: Math.PI, charges: true },
   ] },
+  /** See bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
+  willow_bow: { reach: 6.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+    { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
+  ] },
   acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 2.6, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
   ] },
+  // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
+  /** Two cuts, a quick stab, and a wide cut that sends feathers of light ahead. */
+  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 495, moves: [
+    { time: 240, contact: 105, damage: 6.5, stagger: 5, push: 1.4, pull: 0.15 },
+    { time: 240, contact: 112, damage: 6.5, stagger: 5, push: 1.4, pull: 0.15 },
+    { time: 270, contact: 110, damage: 8, stagger: 6, push: 1, pull: 0.25, reach: 1.85, line: 0.35 },
+    { time: 740, contact: 350, damage: 15, stagger: 22, push: 4.5, pull: 0.2, reach: 1.6, arc: 2, charges: true },
+  ] },
+  /** Down in front, up again across everyone, and two whirls, one each way. The special throws it, see hurl.ts. */
+  frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 2.8, moves: [
+    { time: 690, contact: 390, damage: 20, stagger: 18, push: 1.5, pull: 0.3, reach: 2.6, line: 0.6, charges: true },
+    { time: 500, contact: 250, damage: 14, stagger: 11, push: 2.6, pull: 0.2, charges: true },
+    { time: 520, contact: 270, damage: 13, stagger: 12, push: 1.5, pull: 0.3, reach: 2.3, arc: Math.PI, charges: true },
+    { time: 900, contact: 380, damage: 21, stagger: 24, push: 5, pull: 0.2, reach: 2.4, arc: Math.PI, charges: true },
+  ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
+  /** Two wide swings that push everyone away, and then a blow on the ground that rings twice. */
+  bellringer: { reach: 1.9, arc: 1.9, most: 12, hearts: 0, from: 2.6, moves: [
+    { time: 590, contact: 310, damage: 14, stagger: 12, push: 5, pull: 0.25, charges: true },
+    { time: 570, contact: 290, damage: 14, stagger: 12, push: 5, pull: 0.25, charges: true },
+    { time: 1040, contact: 560, damage: 22, stagger: 28, push: 2, pull: 0.3, reach: 1.6, arc: Math.PI, ahead: 0.8, charges: true },
+  ] },
+  /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
+  ramhorn_bow: { reach: 7.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+    { time: 380, contact: 95, damage: 11, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 430, contact: 120, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 1040, contact: 600, damage: 23, stagger: 16, push: 0, pull: 0, reach: 9.5, charges: true },
+  ] },
+  /** It heals, see cloud-staff.ts. Two chimes that jump from one to the next, and then a small sunrise. */
+  cloud_staff: { reach: 6, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+    { time: 620, contact: 230, damage: 6, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 620, contact: 230, damage: 6, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true },
+  ] },
+  /** A stab, a sweep with the whole shaft that makes room, two quick jabs and a lunge. Stabs are best from as far away as they reach. */
+  edelweiss_spear: { reach: 2.7, arc: 1.7, most: 8, hearts: 0, from: 3.2, line: 0.4, tip: { from: 0.6, harder: 1.5 }, moves: [
+    { time: 420, contact: 170, damage: 10, stagger: 6, push: 1, pull: 0, charges: true },
+    { time: 500, contact: 230, damage: 10, stagger: 9, push: 5.5, pull: 0, reach: 2.4, line: 0, charges: true },
+    { time: 240, contact: 100, damage: 7, stagger: 4, push: 0.6, pull: 0, charges: true },
+    { time: 260, contact: 100, damage: 7, stagger: 4, push: 0.6, pull: 0, charges: true },
+    { time: 920, contact: 420, damage: 23, stagger: 22, push: 4.5, pull: 0.5, reach: 3.5, charges: true },
+  ] },
 } as const satisfies Record<string, Weapon>;
+/** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
+const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
+/** A weapon with ways of its own. */
+export type Kin = Exclude<WeaponName, keyof typeof KIN>;
+export function kinOf(name: WeaponName): Kin;
+export function kinOf(name: string): string;
+export function kinOf(name: string): string { return (KIN as Record<string, string>)[name] ?? name; }
 /** A blade melded with a Life Pendant passes through enemies: this part of its damage, and no push. Friends it touches get `heals` of what a blow would do, up to `wide` tiles beyond its reach. */
 export const ETHEREAL = { damage: 0.2, heals: 0.4, wide: 0.4 } as const;
 export type WeaponName = keyof typeof WEAPONS;
+/** One move of a weapon. The one after its combo is its special. */
+export const moveIn = (name: WeaponName, move: number): Weapon['moves'][number] => { const { moves, special }: Weapon = WEAPONS[name]; return moves[move] ?? special ?? moves[0]!; };
 /** What someone fights with. */
 export const isWeapon = (name: unknown): name is WeaponName => typeof name === 'string' && Object.hasOwn(WEAPONS, name);
 export const weaponOf = ({ weapon }: Worn): WeaponName => (isWeapon(weapon) ? weapon : 'fists');
@@ -117,27 +186,30 @@ interface Hero {
   /** What their board makes of it, and whether the shield cut their last blow short. */
   quick: number; big: number; cut: boolean;
   /** A blow on its way that is decided when it lands. */
-  blow: { at: number; dir: number; seen: number; weapon: Weapon; move: Weapon['moves'][number] } | null;
+  blow: { at: number; dir: number; seen: number; weapon: Weapon; move: Weapon['moves'][number]; /** What it does instead of a blow. */ run?: () => void } | null;
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
 export interface Foe { /** For a boss that holds grudges. */ readonly mind?: Mind; readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
 
 /** A blow of someone's weapon that landed. move: which one of its combo, from 0. */
-export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number }
+export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
-/** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. */
-export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number) => void } = {};
+/** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. move: which one of its combo. */
+export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number, dir: number, move: number) => void } = {};
 /** Called once for each swing after that, also for one that hit nobody. */
 export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
 /** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
 export const BLOCKED: ((adventure: Adventure, player: Player, foe: number, dir: number) => void)[] = [];
 
-export interface Blow { damage: number; stagger: number; push: number }
+/** still: it never pushes, however angry or beaten its enemy is. */
+export interface Blow { damage: number; stagger: number; push: number; still?: boolean }
 /** An explosion. `damage` is for what it hit first, and `near` for whatever else is within `blast` tiles. */
 export interface Blast extends Blow { near: number; blast: number }
+/** How far something is along a line this way, and how far beside it. */
+export const alongLine = (dx: number, dz: number, dir: number) => ({ on: dx * Math.sin(dir) + dz * Math.cos(dir), off: Math.abs(dx * Math.cos(dir) - dz * Math.sin(dir)) });
 interface Target { who: Imp | Foe; x: number; z: number; radius: number; hit(dir: number, blow: Blow): void }
 
 class Fight {
@@ -232,7 +304,7 @@ class Fight {
     if (player.dodge) hero.bites = [];
     if (player.dashes !== hero.dashes) { hero.dashes = player.dashes; hero.move = -1; hero.free = Math.min(hero.free, now); hero.blow = null; }
     const { blow } = hero;
-    if (blow && now >= blow.at) { hero.blow = null; this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move); }
+    if (blow && now >= blow.at) { hero.blow = null; if (blow.run) blow.run(); else this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || this.hunted(player)))) hero.mendAt = now + HERO.mend;
@@ -309,13 +381,23 @@ class Fight {
     hero.healAt = Math.max(hero.healAt, now + HERO.rest);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }) });
     const cast = CASTS[name];
-    if (cast) cast(adventure, player, at, quick);
+    if (cast) cast(adventure, player, at, quick, dir, hero.move);
     else if (move.charges) hero.blow = { at: now + move.contact / quick, dir, seen: seen + move.contact / quick, weapon, move };
     else {
       const from = { x: player.x, z: player.z, facing: 0 };
       if (Math.hypot(...pull) <= Math.min(PULL.step * 3, move.pull * MOST_PULL)) adventure.land.walk(from, { dx: 0, dz: 0, pull });
       this.strike(player, dir, seen, weapon, move, from);
     }
+  }
+
+  /** The special of what they hold. It breaks off a swing. run: what happens when it lands. Returns false while they can't. */
+  special(player: Player, dir: number, run: () => void): boolean {
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name], move = weapon.special;
+    if (!move || hero.downUntil) return false;
+    hero.move = -1; hero.free = now + move.time / hero.quick; hero.cut = false; hero.look = { dir, x: player.x, z: player.z }; hero.healAt = Math.max(hero.healAt, now + HERO.rest);
+    adventure.news('combat', { swing: player.id, dir: round(dir), move: weapon.moves.length, weapon: name, ...(hero.quick !== 1 && { quick: round(hero.quick) }) });
+    hero.blow = { at: now + move.contact / hero.quick, dir, seen: now, weapon, move, run };
+    return true;
   }
 
   /** Their shield went up, which ends a blow of theirs. The next one still takes as long to begin. */
@@ -330,19 +412,24 @@ class Fight {
 
   /** Hits whatever is in reach. seen: the moment that the player saw as they did it. */
   private strike(player: Player, dir: number, seen: number, weapon: Weapon, move: Weapon['moves'][number], from: { x: number; z: number } = player) {
-    const { adventure } = this, { now } = adventure, long = (move.reach ?? weapon.reach) * this.hero(player).big, arc = move.arc ?? weapon.arc, blow = { ...move, damage: round(move.damage * this.might(player)) };
-    if (weapon.ahead) from = { x: from.x + Math.sin(dir) * weapon.ahead, z: from.z + Math.cos(dir) * weapon.ahead };
+    const { adventure } = this, { now } = adventure, long = (move.reach ?? weapon.reach) * this.hero(player).big, arc = move.arc ?? weapon.arc, ahead = move.ahead ?? weapon.ahead, line = move.line ?? weapon.line, blow = { ...move, damage: round(move.damage * this.might(player)) };
+    if (ahead) from = { x: from.x + Math.sin(dir) * ahead, z: from.z + Math.cos(dir) * ahead };
     const when = Math.min(now, Math.max(now - LATE, seen));
     const { element, ethereal } = (adventure.gear && buildOf(adventure, player).slots.weapon) || { element: null }, calm = element === 'fire' || element === 'lightning' || !!ethereal;
     const swing = { player, damage: blow.damage, dir, move: weapon.moves.indexOf(move) };
-    const landed = (who: Imp | Foe) => { if (adventure.gear) for (const heard of STRUCK) heard(adventure, { ...swing, who }); };
-    const reached = (at: { x: number; z: number }, radius: number, hit: () => void, wide = 0) => {
+    const landed = (who: Imp | Foe, damage: number, tip: boolean) => { if (adventure.gear) for (const heard of STRUCK) heard(adventure, { ...swing, damage, who, ...(tip && { tip }) }); };
+    const harder = (tip: boolean) => (tip ? round(blow.damage * weapon.tip!.harder) : blow.damage);
+    const reached = (at: { x: number; z: number }, radius: number, hit: (tip: boolean) => void, wide = 0) => {
       const dx = at.x - from.x, dz = at.z - from.z, gap = Math.hypot(dx, dz) - radius;
-      return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc + wide || gap < 0.14) ? [{ gap, hit }] : [];
+      if (line) {
+        const { on, off } = alongLine(dx, dz, dir), tip = weapon.tip !== undefined && on - radius + 0.3 >= long * weapon.tip.from;
+        return on > 0 && on - radius <= long + SLACK && off <= line + radius ? [{ gap: on - radius, hit: () => hit(tip) }] : [];
+      }
+      return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc + wide || gap < 0.14) ? [{ gap, hit: () => hit(false) }] : [];
     };
     [
-      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), kindOf(imp).target, () => { this.hit(player, imp, dir, blow, false, calm); landed(imp); })),
-      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => { foe.hit(player, blow.damage, dir, ethereal ? 0 : move.stagger); landed(foe); }, breadth(player, foe))),
+      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), kindOf(imp).target, tip => { this.hit(player, imp, dir, { ...blow, damage: harder(tip) }, false, calm); landed(imp, harder(tip), tip); })),
+      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, tip => { foe.hit(player, harder(tip), dir, ethereal ? 0 : move.stagger); landed(foe, harder(tip), tip); }, breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
     if (adventure.gear) for (const heard of SWUNG) heard(adventure, swing);
   }
@@ -383,7 +470,7 @@ class Fight {
     return (adventure.gear ? grudgesOf(adventure).against(imp.id) ?? player : player).id;
   }
   /** far: with something thrown and not with what they hold. calm: it neither pushes an enemy nor stops it, as with fire and lightning. */
-  private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push'>, far = false, calm = false) {
+  private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still'>, far = false, calm = false) {
     const { adventure } = this, had = imp.hp;
     imp.hitBy.add(adventure.key(player));
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
@@ -480,6 +567,8 @@ export const mindsIn = (adventure: Adventure) => [...foesIn(adventure)].flatMap(
 /** How much health someone has, and the most they can have. */
 export const healthOf = (adventure: Adventure, player: Player): { readonly health: number; readonly most: number } => fightIn(adventure).hero(player);
 /** Hits one enemy from afar. It never hurts people. */
+/** Begins the special of what someone holds, see Weapon. */
+export const special = (adventure: Adventure, player: Player, dir: number, run: () => void): boolean => fightIn(adventure).special(player, dir, run);
 export const zap = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow) => { fightIn(adventure).zap(player, who, dir, blow); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };

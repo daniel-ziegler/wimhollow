@@ -14,7 +14,7 @@ export const CRAGS = {
     /** How wide one is for walking, for hits, and for blasts and leaps. Two cuts break one. */
     radius: 0.5, target: 0.55, hp: 12, lasts: 10_000,
     /** Whoever's middle is this near when it comes up is hurt. */
-    hits: 0.85, damage: 24, push: 1.3,
+    hits: 0.85, damage: 48, push: 1.3,
     /** The most that can stand at once. The oldest go first. */
     most: 18,
   },

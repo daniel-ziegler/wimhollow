@@ -42,7 +42,6 @@ class ElementScene implements Scene {
   /** Until when each person gets health back. */
   private readonly growing = new Map<number, number>();
   /** Whom a vine of light holds already, and until when. */
-  private readonly held = new Map<number, number>();
   private now = performance.now(); private warm = true;
   /** What the effects do to plants, trees and stones. */
   private readonly ripples: Ripples;
@@ -67,7 +66,7 @@ class ElementScene implements Scene {
   onLand(land: ForestView) { this.ripples.view = land; }
   welcome() {
     this.ripples.clear();
-    this.elements.clear(); this.growing.clear(); this.held.clear(); this.later.length = 0;
+    this.elements.clear(); this.growing.clear(); this.later.length = 0;
     for (const id of [...this.blades.keys()]) this.drop(id);
   }
   private drop(id: number) { const b = this.blades.get(id); if (b) this.group.remove(b.trails.group, b.coat.group); this.blades.delete(id); }
@@ -103,12 +102,6 @@ class ElementScene implements Scene {
     if (id) { const ail = this.elements.ail(id), again = this.now < ail.burnt; if (!again) ail.burn = this.now; ail.burnt = Math.max(ail.burnt, this.now + long); if (again) return; }
     this.use('fire', 850).mark('fire', 0, 0.3, 0, 0.5, 850, 0, this.seen(mark));
   }
-  /** A vine of light winds around it. */
-  private tangle(mark: Mark) {
-    if (mark[0] && (this.held.get(mark[0]) ?? 0) > this.now) return;
-    if (mark[0]) this.held.set(mark[0], this.now + 800);
-    this.use('life', 800).coil('life', this.seen(mark), 800, { r: 0.42, high: 0.85 });
-  }
   /** Health comes back bit by bit. A new beam only keeps it going. */
   private mend(id: number) {
     const at = this.person(id, 0.05), long = LIFE.every * LIFE.health, going = (this.growing.get(id) ?? 0) > this.now;
@@ -126,6 +119,7 @@ class ElementScene implements Scene {
     const m = message as ElementNews, now = performance.now(); this.now = now;
     if (m.t === 'edge') { if (m.element) this.elements.edges.set(m.who, m.element); else this.elements.edges.delete(m.who); if (m.ethereal) this.elements.ethereal.add(m.who); else this.elements.ethereal.delete(m.who); return; }
     if (m.t === 'throw') { this.thrown(m); return; }
+    if (m.t === 'mend') { this.healed(m); return; }
     // The server decides a blow before it lands on this screen.
     const wait = this.fight.untilContact(m.by, now);
     switch (m.t) {
@@ -153,21 +147,19 @@ class ElementScene implements Scene {
       }); break;
     }
   }
-  private thrown({ by, element, dir, path, to }: Extract<ElementNews, { t: 'throw' }>) {
+  private thrown({ by, dir, path }: Extract<ElementNews, { t: 'throw' }>) {
     this.casts.cast(by, dir, this.now);
     const hand = this.hand(by), first = path[0]!, hits = first[0] !== 0 || path.length > 1 || this.bossAt(first), aim = hits ? this.chest(first) : (): End => ({ x: first[1], y: 0.05, z: first[2] });
-    if (element === 'lightning') this.in(OUT, () => {
+    this.in(OUT, () => {
       const fx = this.use('lightning', 1600); fx.arcTo('lightning', hand, aim, 230, 1.3, 0.12);
       if (hits) { this.zap(first); this.leap(path, 30); } else fx.earth('lightning', first[1], first[2], 0.5);
     });
-    if (element === 'life') this.in(OUT, () => {
-      this.use('life', 1100).strand('life', hand, aim, { run: 150, stay: 480, size: 1.1, bow: 0.03, many: 3 });
-      this.in(150, () => {
-        if (hits) this.tangle(first);
-        for (const other of path.slice(1)) { this.use('life', 700).strand('life', aim, this.chest(other), { run: 90, stay: 260, size: 0.8, bow: 0.08, many: 2 }); this.in(90, () => this.tangle(other)); }
-        for (const id of to) this.reach(hits ? aim : hand, id);
-      });
-    });
+  }
+  /** The Life Pendant's beam goes to a friend, and its light on around them. On yourself it is only as long as your arm, so that light is nearly all of it. */
+  private healed({ by, to, dir }: Extract<ElementNews, { t: 'mend' }>) {
+    this.casts.cast(by, dir, this.now);
+    this.in(OUT, () => { this.use('life', 1100).strand('life', this.hand(by), this.person(to, 0.75), { run: 150, stay: 480, size: 1.1, bow: 0.05, many: by === to ? 1 : 3 }); });
+    this.in(LIFE.lands, () => this.mend(to));
   }
   private bossAt([, x, z]: Mark) { const { boss } = this.fight; return !!boss && Math.hypot(boss.x - x, boss.z - z) < boss.radius + 0.5; }
 
@@ -175,7 +167,7 @@ class ElementScene implements Scene {
     this.now = now;
     const { fight, elements } = this, ms = Math.min(elapsedMs, 100);
     for (const o of this.later.filter(o => o.at <= now)) { this.later.splice(this.later.indexOf(o), 1); o.run(); }
-    for (const id of elements.ails.keys()) if (!fight.imps.has(id)) { elements.ails.delete(id); this.held.delete(id); }
+    for (const id of elements.ails.keys()) if (!fight.imps.has(id)) { elements.ails.delete(id); }
     for (const h of fight.happened) {
       if (h.t === 'hit' && !h.far) { if (elements.edges.get(h.by) === 'lightning') this.zap([h.imp, h.x, h.z]); }
       else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
@@ -194,7 +186,7 @@ class ElementScene implements Scene {
   private people(now: number, ms: number) {
     const { game, elements } = this, seconds = ms / 1000;
     for (const id of this.blades.keys()) if (!game.people.has(id)) this.drop(id);
-    for (const { who, move, from, fromBlade } of elements.cuts) { const e = elements.edges.get(who); if (e) { this.bladeOf(who).trails.begin(e, move, from, fromBlade); this.use(e, 900); } }
+    for (const { who, weapon, move, from, fromBlade } of elements.cuts) { const e = elements.edges.get(who); if (e) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade); this.use(e, 900); } }
     elements.cuts = [];
     for (const [id, blade] of this.blades) if (!elements.edges.has(id)) blade.coat.group.visible = false;
     for (const [id, e] of elements.edges) {

@@ -90,7 +90,7 @@ export class Hover {
 
   // ---- which one the mouse means ----
   /** How far the mouse is from something in points, less than 0 inside it. The shape is a rounded post from its feet to its head. */
-  private gap(t: Target, at: { x: number; y: number }, perTile: number) {
+  private gap(t: Pick<Target, 'x' | 'z' | 'tall' | 'wide' | 'low'>, at: { x: number; y: number }, perTile: number) {
     const r = Math.max(LEAST - SPARE, t.wide * perTile), a = this.view.onScreen({ x: t.x, y: t.low, z: t.z }), b = this.view.onScreen({ x: t.x, y: t.tall, z: t.z });
     const from = a.y - r * 0.55, to = Math.min(from, b.y + r * 0.7), y = Math.max(to, Math.min(from, at.y));
     return { gap: Math.hypot(at.x - a.x, at.y - y) - r, r, front: a.y };
@@ -107,6 +107,15 @@ export class Hover {
       if (far < least) { least = far; best = t; }
     }
     return best;
+  }
+
+  /** The friend that it is on, or yourself. You get no line and no card, but healing can mean you. */
+  get person(): number | null {
+    const { current, game } = this, at = this.away ? null : this.mouse.at;
+    if (current) return current.side === 'friend' ? current.id : null;
+    if (!at || this.view.look) return null;
+    const { x, z } = game.position, me: Pick<Target, 'x' | 'z' | 'tall' | 'wide' | 'low'> = { x, z, tall: 1.35, wide: 0.36, low: 0 };
+    return this.gap(me, at, innerHeight / this.view.zoomed).gap < SPARE ? game.you : null;
   }
 
   /** Call for each picture, after the game's own. */

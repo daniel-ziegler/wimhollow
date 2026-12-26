@@ -12,6 +12,7 @@ import { hasGround, heightAt, yours } from './mountain/ground';
 import { ForestView } from './forest/forest';
 import { type Batch, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
+import { shareOf } from './areas/flora';
 import { ObjectsView } from './objects';
 import { Outline } from './outline';
 import { COLORS } from './palette';
@@ -19,6 +20,7 @@ import { PeopleView } from './people';
 import { FADE, LAMPLIGHT, lightLamps, moment, shine, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
 import { ThingsView } from './things';
+import { rattleOf } from './rattle';
 
 const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
@@ -31,7 +33,7 @@ const SHARPEST_LAND = 1.5;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
-export interface Look { x: number; z: number; wide: number; deep: number; /** Milliseconds it takes to get most of the way there. */ pace?: number; /** Hides everyone, so that nobody stands in front of what you look at. */ alone?: boolean }
+export interface Look { x: number; z: number; wide: number; deep: number; /** Milliseconds it takes to get most of the way there. */ pace?: number; /** Hides everyone, so that nobody stands in front of what you look at. */ alone?: boolean; /** Opens treetops in front of its middle, as they do in front of you. */ opens?: boolean }
 
 /** What the speed test can leave out, to see what it costs. 'page' is everything that lies over the picture. */
 export type Part = 'plants' | 'trees' | 'ground' | 'things' | 'lines' | 'sharpness' | 'page';
@@ -43,10 +45,12 @@ export class View {
   look: Look | null = null;
   /** Works out each picture but doesn't draw it, for while something covers it and the ground still grows. */
   blind = false;
+  /** Something covers the whole world, such as the open bag. Everything goes on, but the graphics chip doesn't draw what nobody sees. */
+  covered = false;
   /** The height in view while it moves toward `look` or back. */
   private easing: number | null = null;
-  /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. */
-  portrait: { x: number; y: number; tile: number; share: number } | null = null;
+  /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. unseen: without you in it. */
+  portrait: { x: number; y: number; tile: number; share: number; unseen?: boolean } | null = null;
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
   readonly things = new ThingsView();
@@ -72,6 +76,8 @@ export class View {
   private map: WorldMap | null = null;
   /** How far you are in the Mushroom Hollow, from 0 to 1. It follows slowly, so that the light doesn't jump at its edge. */
   private inHollow: number | null = null;
+  /** The same for the Glowing Deeps. */
+  private deeps: number | null = null;
   private readonly edges = new Edges();
   private readonly backdrop = new Backdrop();
   private sharpness = 1;
@@ -98,6 +104,7 @@ export class View {
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
     canvas.addEventListener('webglcontextlost', () => this.forest?.renew());
     canvas.addEventListener('webglcontextrestored', () => this.backdrop.renew());
+    canvas.addEventListener('draw-whole', () => this.backdrop.renew()); // from scripts/look.mjs, which leaves out the pictures that the backdrop is drawn in
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }
@@ -249,7 +256,9 @@ export class View {
   private light(people: readonly { x: number; z: number }[], elapsedMs: number) {
     const { forest, focus: { x, z } } = this, hollow = this.map?.wild?.hollow?.(x, z) ?? 0;
     this.inHollow = this.inHollow === null ? hollow : hollow + (this.inHollow - hollow) * Math.exp(-elapsedMs / 1500);
-    shine(forest ? moment() : null, this.inHollow);
+    const deeps = shareOf(this.map?.wild, 'glow', x, z);
+    this.deeps = this.deeps === null ? deeps : deeps + (this.deeps - deeps) * Math.exp(-elapsedMs / 1500);
+    shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
     const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
@@ -299,7 +308,7 @@ export class View {
       // Treetops and anything else in front of you are cut away: the picture begins where the ground does at its lower edge. Nobody else is in it.
       const { lookFrom } = this.land;
       near = 1 + share * (DISTANCE - 1 - (this.tall / 2 / lookFrom.y) * Math.hypot(lookFrom.x, lookFrom.z) - 0.5);
-      if (share > 0.5) people = new Map([[game.you, me]]);
+      if (share > 0.5) people = new Map(this.portrait.unseen ? [] : [[game.you, me]]);
     }
     this.aim(near);
     setLine(this.tall / this.height);
@@ -311,7 +320,7 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { this.things.frame(game.land.things.values()); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
     this.movePins();
@@ -322,11 +331,11 @@ export class View {
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
-    if (!this.blind) {
+    if (!this.blind && !this.covered) {
       const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
       if (this.forest) this.backdrop.frame(this.renderer, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
       this.renderer.render(this.scene, this.camera);

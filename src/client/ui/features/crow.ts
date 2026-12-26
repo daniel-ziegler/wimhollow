@@ -16,6 +16,8 @@ import type { StartScreen } from './screen';
 const NEAR = 1.7, OVER = 1.2;
 /** Nobody means to feed it twice this fast, in milliseconds. */
 const PAUSE = 700;
+/** Undo jumps three times, each lower than the last. `translate`, because its slow glow already uses `scale`. */
+const BOUNCE = [0, -1.5, 0, -0.9, 0, -0.4, 0].map((up, i) => ({ translate: `0 ${up}rem`, easing: i % 2 ? 'ease-in' : 'ease-out' })), BOUNCE_MS = 1100;
 
 export const crow: StartScreen = app => {
   const { game } = app, bubble = document.createElement('button');
@@ -41,10 +43,15 @@ export const crow: StartScreen = app => {
   /** Which crow you can feed from here, if it still has something to say. */
   function place(): string | null {
     const { x, z } = game.position;
-    if (stacking.near && stacking.place === 'cairns1' && crows.has('cairns')) return stacking.hasHints && stacking.ready && !stacking.tip && !stuck ? 'cairns' : null;
+    if (stacking.near && stacking.place === 'cairns1' && crows.has('cairns')) return stacking.hasHints && stacking.ready && !stacking.tip ? 'cairns' : null;
     // Only in the closer view.
     if (!document.body.classList.contains('at-garden')) return null;
     return FENCINGS.map(f => f.garden).find(g => crows.has(g.id) && Math.hypot(x - g.x, z - g.z) < reachOf(g) + NEAR && Number(garden(g.id)?.state.clues) < CLUES[g.id]!.order.length)?.id ?? null;
+  }
+  /** At every refusal, also when Undo is lit already. */
+  function bounceUndo() {
+    if (!stacking.hasHints || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelector('#cairn-buttons button')?.animate(BOUNCE, BOUNCE_MS);
   }
   const isStuck = () => stacking.hasHints && !stacking.solved && solve(stacking.board, stacking.stones) === null;
 
@@ -63,7 +70,7 @@ export const crow: StartScreen = app => {
 
   return {
     welcome() { stuck = false; },
-    news(news) { const said = news as CrowNews; if ('stuck' in said) { stuck = true; stacking.stuck = true; } },
+    news(news) { const said = news as CrowNews; if ('stuck' in said) { stuck = true; stacking.stuck = true; bounceUndo(); } },
     changed() { if (stuck) { stuck = isStuck(); if (stuck) stacking.stuck = true; } },
     frame() {
       stacking.tip = stacking.hasHints && stacking.ready ? hintFor(stacking.stones, cairns()?.state.hint) : null;

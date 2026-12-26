@@ -175,6 +175,7 @@ export class FleecerFigure extends Beast {
   }
 
   pose(imp: SeenImp, now: number, seconds: number) {
+    biteOf(imp);
     const { state, t } = imp, { leap, bite } = FLEECE, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, dressed = imp.form === COAT, ease = Math.min(1, seconds * 14);
     const go = clamp(imp.speed / 1.6), runs = imp.speed > 2.6;
     this.gallops += ((runs ? 1 : 0) - this.gallops) * Math.min(1, seconds * 9);
@@ -211,7 +212,13 @@ export class FleecerFigure extends Beast {
         const high = 0.4 * up; still([mix(0.3, 0.62, out), high + 0.24 * out, 0.4], [mix(0.2, 0.52, out), high + 0.16 * out, 0.4], [mix(0.35, -0.62, out), high + 0.14, 1.2], [mix(0.25, -0.5, out), high + 0.08, 1.2]);
         break;
       }
-      case 'snarl': { const q = clamp(t / bite.warns); low = 0.4; nod = -0.25 + Math.sin(t * 0.09) * 0.03; tilt = Math.sin(t * 0.08) * 0.05; face = 'cross'; earsBack = 1; y -= 0.06; tailUp = 0.1; hot = q > 0.45 ? 0.3 : 0; break; }
+      case 'snarl': {
+        // It rears back on its hind legs with its jaws wide open, and holds still just before it bites. Before the third bite it rears up higher.
+        const n = biteOf(imp), hard = n === 2 ? 1 : 0, warns = bite.warns[n]!, e = out3(clamp(t / (warns - bite.lock[n]!))), held = t > warns - bite.lock[n]!;
+        shift = -0.24 * e; pitch = -(0.24 + 0.2 * hard) * e; y = 0.02 * e + 0.1 * hard * e; bend = -0.12 * e; low = -0.35 * e; nod = -0.12 * e; tilt = held ? 0 : Math.sin(t * 0.08) * 0.05; face = t > warns * 0.25 ? 'bite' : 'cross'; earsBack = 1; tailUp = 0.15; hot = held ? 0.35 : 0.1 * e;
+        if (held || go < 0.4) still([0.24 * e, (0.2 + 0.2 * hard) * e, 0.9 * e], [0.06 + 0.1 * hard * e, 0.26 * hard * e, 0.9 * hard * e], [0.1 * e], [-0.08 * e]);
+        break;
+      }
       case 'snap': {
         // Its head shoots forward, shuts, and shakes.
         const q = clamp(t / bite.snaps), e = hump(clamp(q * 1.15 + 0.1)), shut = q > 0.42;
@@ -266,6 +273,14 @@ export class FleecerFigure extends Beast {
     const set = (g: THREE.Object3D, py: number, pz: number, r: number) => { g.position.set(x, py, pz); g.rotation.x = r; };
     set(bones[0]!, top.y, top.z, turnTo(kz - top.z, ky - top.y)); set(bones[1]!, ky, kz, turnTo(jz - kz, jy - ky)); set(bones[2]!, jy, jz, turnTo(z - jz, y + 0.05 - jy)); set(paw, y, z, to.bend * 0.9);
   }
+}
+const bites = new Map<number, { n: number; state: SeenImp['state'] }>();
+/** Which of its three bites it is at, 0 to 2. Ask in every frame while it bites. */
+export function biteOf({ id, state }: SeenImp) {
+  let b = bites.get(id);
+  if (!b) bites.set(id, b = { n: 0, state });
+  if (b.state !== state) { if (state === 'snarl') b.n = b.state === 'snap' ? Math.min(2, b.n + 1) : 0; b.state = state; }
+  return b.n;
 }
 /** The strip of ground that it leaps along. It lights up fully once it doesn't turn any more. */
 export function leapStrip(imp: SeenImp): Strip | null {

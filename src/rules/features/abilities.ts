@@ -1,7 +1,7 @@
 // What the off-hand and the pendant do when their button is pressed, in worlds with gear. Each piece adds its own line to ABILITIES.
 // This file checks the press, keeps the waits, and tells the browser, whose slots show them (ui/features/abilities.ts).
 import type { Adventure, Note } from '../adventure';
-import { itemInfo, type ItemId } from '../items';
+import { itemInfo, takesBoth, type ItemId } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Build, type SlotBuild } from './build';
 import { isDown } from './combat';
@@ -11,8 +11,8 @@ import { balm, setLantern } from './healing';
 import { wrap } from './imps';
 
 export type PressSlot = 'offhand' | 'pendant';
-/** dir: which way. at: the spot that the mouse points at, or the enemy that a key or a tap went for. Null when there is neither. */
-export interface Aim { dir: number; at: { x: number; z: number } | null }
+/** dir: which way. at: the spot that the mouse points at, or the enemy that a key or a tap went for. Null when there is neither. who: whom they point at, themselves included, or null. */
+export interface Aim { dir: number; at: { x: number; z: number } | null; who: Player | null }
 export interface Ability {
   /** Milliseconds until it is ready again. The board can make it shorter. 0 for something without a wait, such as a toggle. */
   wait: number;
@@ -33,17 +33,25 @@ const waits = new WeakMap<Adventure, Map<string, number>>();
 const waitsIn = (adventure: Adventure) => waits.get(adventure) ?? waits.set(adventure, new Map()).get(adventure)!;
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
+/** Makes what someone has in a slot ready at once. */
+export function readyAgain(adventure: Adventure, player: Player, slot: PressSlot) {
+  const piece = buildOf(adventure, player).slots[slot];
+  if (!piece) return;
+  waitsIn(adventure).delete(`${adventure.key(player)}:${piece.item}`);
+  adventure.news('abilities', { slot, ready: 0, every: 0 } satisfies AbilityNews as Note, player);
+}
+
 export const abilities: Feature = {
   gear: true,
-  ask(adventure, player, { press, dir, x, z }) {
+  ask(adventure, player, { press, dir, x, z, who }) {
     if ((press !== 'offhand' && press !== 'pendant') || !number(dir) || isDown(adventure, player)) return;
-    const build = buildOf(adventure, player), piece = build.slots[press];
+    const build = buildOf(adventure, player), { weapon } = build.slots, piece = build.slots[press] ?? (press === 'offhand' && weapon && takesBoth(weapon.item) ? weapon : null);
     if (!piece) return;
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
     if (now < ready - EARLY) return;
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
-    if (!ability.use(adventure, player, { dir: wrap(dir), at }, piece, build) || !ability.wait) return;
+    if (!ability.use(adventure, player, { dir: wrap(dir), at, who: (number(who) && adventure.players.get(who)) || null }, piece, build) || !ability.wait) return;
     // The shield has no wait: it does this when it blocks, see guard.ts.
     if (piece.mends) balm(adventure, player);
     const every = ability.wait / piece.quicker;
