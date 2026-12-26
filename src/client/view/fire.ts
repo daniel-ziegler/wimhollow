@@ -3,6 +3,7 @@
 //
 // Every picture: say what burns (`hold`, `ground`), then call `update`. `burst` and `wrap` are called once and burn out by themselves.
 import * as THREE from 'three';
+import { BOX_VERTEX, FlameBox, sendFirst } from './flame-box';
 
 const MOST = 1500, LIGHTS = 8, WRAP = 1.05, WARM = 1;
 /** How the flames behave. rate: puffs a second. tear: how ragged they are. bands: 0 is smooth, 1 is flat color. */
@@ -64,6 +65,8 @@ export class Fire {
   private readonly paint: THREE.ShaderMaterial;
   private readonly heatScene = new THREE.Scene();
   private readonly right = new THREE.Vector3(1, 0, 0); private readonly up = new THREE.Vector3(0, 1, 0);
+  /** Where in the picture the flames and their light are. */
+  private readonly lit = new THREE.Vector4(); private readonly box = new FlameBox();
 
   constructor() {
     const square = new THREE.PlaneGeometry(1, 1);
@@ -76,8 +79,8 @@ export class Fire {
     const puffs = new THREE.Mesh(this.shape, this.paint);
     puffs.frustumCulled = false; this.heatScene.add(puffs);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      ...adds, depthTest: true, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
-      uniforms: { uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uTime: { value: 0 }, uTear: { value: LOOK.tear }, uBands: { value: LOOK.bands }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
+      ...adds, depthTest: true, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: BOX_VERTEX, fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
+      uniforms: { uBox: { value: this.lit }, uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uTime: { value: 0 }, uTear: { value: LOOK.tear }, uBands: { value: LOOK.bands }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.visible = false;
     this.mesh.onBeforeRender = (renderer, _, camera) => this.drawHeat(renderer, camera as THREE.OrthographicCamera);
@@ -176,7 +179,7 @@ export class Fire {
       return true;
     });
     this.shape.instanceCount = count;
-    aPuff.needsUpdate = aHeat.needsUpdate = aLong.needsUpdate = true;
+    sendFirst(count, aPuff, aHeat, aLong);
     this.mesh.visible = count > 0 || this.lights.length > 0;
     this.shown = this.lights.slice(0, LIGHTS).map(l => ({ ...l, power: l.power * flicker }));
     this.cores = []; this.lights = [];
@@ -196,6 +199,8 @@ export class Fire {
     renderer.setRenderTarget(was); renderer.setClearColor(color, alpha); renderer.shadowMap.autoUpdate = shadows;
 
     tiles.uHeat!.value = heat!.texture; tiles.uSize!.value.set(wide, tall); tiles.uDepth!.value.set(middle - camera.near, camera.far - camera.near);
+    const { box, aPuff, aLong } = this;
+    box.begin(camera); box.puffs(this.shape.instanceCount, aPuff.array, aLong.array); for (const l of this.shown) box.light(l); box.to(this.lit);
     // The noise stays with the land when the camera moves.
     tiles.uPan!.value.set(camera.position.dot(right), camera.position.dot(up));
     const at = new THREE.Vector3();

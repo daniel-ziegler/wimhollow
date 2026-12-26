@@ -1,6 +1,7 @@
 // The game's living fire (view/fire.ts), for every element. Small puffs are thrown off and added up into one picture of heat, and a last step turns the heat
 // into flat colors. Fire is just as it is in the game. The others keep the puffs, the four colors and the light, and only move and tear in their own way.
 import * as THREE from 'three';
+import { BOX_VERTEX, FlameBox, sendFirst } from '../view/flame-box';
 import { ALL, LOOK, type Stuff } from './look';
 
 const MOST = 2600, LIGHTS = 10;
@@ -94,6 +95,9 @@ export class Field {
   private readonly paint: THREE.ShaderMaterial; private readonly heatScene = new THREE.Scene();
   private readonly right = new THREE.Vector3(1, 0, 0); private readonly up = new THREE.Vector3(0, 1, 0);
 
+  /** Where in the picture the flames are, and where their light is. */
+  private readonly burning = new THREE.Vector4(); private readonly lit = new THREE.Vector4(); private readonly box = new FlameBox();
+
   constructor() {
     const square = new THREE.PlaneGeometry(1, 1);
     this.shape.setIndex(square.index); this.shape.setAttribute('position', square.getAttribute('position'));
@@ -103,13 +107,13 @@ export class Field {
     this.paint = new THREE.ShaderMaterial({ ...adds, vertexShader: PUFF_VERTEX, fragmentShader: `precision highp float; ${PUFF_FRAGMENT}`, uniforms: { uRight: { value: this.right }, uUp: { value: this.up }, uLift: { value: 0 }, uMiddle: { value: 0 }, uTime: { value: 0 }, uCalm: { value: 0 } } });
     const puffs = new THREE.Mesh(this.shape, this.paint); puffs.frustumCulled = false; this.heatScene.add(puffs);
     const u = (value: unknown) => ({ value });
-    const over = { ...adds, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }' }, screen = new THREE.PlaneGeometry(2, 2);
+    const over = { ...adds, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: BOX_VERTEX }, screen = new THREE.PlaneGeometry(2, 2);
     this.mesh = new THREE.Mesh(screen, new THREE.ShaderMaterial({
       ...over, depthTest: true, fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
-      uniforms: { uHeat: u(null), uSize: u(new THREE.Vector2()), uPan: u(new THREE.Vector2()), uDepth: u(new THREE.Vector2()), uTime: u(0), uTear: u(0), uCalm: u(0), uBands: u(0), uGrain: u(1), uCore: u(1), uSolid: u(1), uGlow: u(1), uKind: u(0), uLight: u(new THREE.Vector3()), uColors: u(Array.from({ length: 4 }, () => new THREE.Vector3())), uLights: u(Array.from({ length: LIGHTS }, () => new THREE.Vector4())) },
+      uniforms: { uBox: u(this.burning), uHeat: u(null), uSize: u(new THREE.Vector2()), uPan: u(new THREE.Vector2()), uDepth: u(new THREE.Vector2()), uTime: u(0), uTear: u(0), uCalm: u(0), uBands: u(0), uGrain: u(1), uCore: u(1), uSolid: u(1), uGlow: u(1), uKind: u(0), uLight: u(new THREE.Vector3()), uColors: u(Array.from({ length: 4 }, () => new THREE.Vector3())), uLights: u(Array.from({ length: LIGHTS }, () => new THREE.Vector4())) },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.visible = false;
-    const light = new THREE.Mesh(screen, new THREE.ShaderMaterial({ ...over, fragmentShader: `precision highp float; ${GLOW_FRAGMENT}`, uniforms: this.mesh.material.uniforms }));
+    const light = new THREE.Mesh(screen, new THREE.ShaderMaterial({ ...over, fragmentShader: `precision highp float; ${GLOW_FRAGMENT}`, uniforms: { ...this.mesh.material.uniforms, uBox: u(this.lit) } }));
     light.frustumCulled = false; light.renderOrder = 9.9; this.mesh.add(light);
     // The light is drawn first, so the heat is made ready there, for both.
     light.onBeforeRender = (renderer, _, camera) => this.drawHeat(renderer, camera as THREE.OrthographicCamera);
@@ -221,7 +225,7 @@ export class Field {
       show(c.x + Math.sin(a) * r, c.y + Math.cos(a * 1.3) * r, c.z + Math.cos(a) * r, motion.core * c.size * l.size * (k ? 0.82 : 1.15) * (1 + Math.sin(time * 27 * (1 - 0.6 * calm) + k * 2) * 0.08 * l.flicker), k ? 0.4 : 0.57, 0.13 * k + (c.low ? 2 : 0));
     }
     for (const p of this.puffs) { const u = p.age / p.life, stretch = p.spark ? 0.55 : 0; show(p.x, p.y, p.z, p.size * (1 - p.shrink * u) * Math.min(1, 0.55 + u * 5), p.heat * (1 - u) ** (p.spark ? 0.6 : 1.25) * (p.spark ? 1 : 1 - calm * Math.max(0, 1 - u / 0.14)), p.seed + (p.low ? 2 : 0), (p.vx * right.x + p.vy * right.y + p.vz * right.z) * stretch, (p.vx * up.x + p.vy * up.y + p.vz * up.z) * stretch); }
-    this.shape.instanceCount = count; aPuff.needsUpdate = aHeat.needsUpdate = aLong.needsUpdate = true;
+    this.shape.instanceCount = count; sendFirst(count, aPuff, aHeat, aLong);
     this.mesh.visible = count > 0 || this.shown.length > 0;
     const u = this.mesh.material.uniforms, colors = u.uColors!.value as THREE.Vector3[];
     [l.deep, l.middle, l.bright, l.core].forEach((c, i) => colors[i]!.copy(linear(c)));
@@ -242,6 +246,9 @@ export class Field {
     renderer.render(this.heatScene, camera);
     renderer.setRenderTarget(was); renderer.setClearColor(color, alpha); renderer.shadowMap.autoUpdate = shadows;
     tiles.uHeat!.value = heat!.texture; tiles.uSize!.value.set(wide, tall); tiles.uDepth!.value.set(middle - camera.near, camera.far - camera.near);
+    const { box, aPuff, aLong, shown, look } = this;
+    box.begin(camera, lift); box.puffs(this.shape.instanceCount, aPuff.array, aLong.array); box.to(this.burning);
+    box.begin(camera, lift); for (const f of shown) box.light(f, look.light); box.to(this.lit);
     // The noise stays with the land when the camera moves.
     tiles.uPan!.value.set(camera.position.dot(right), camera.position.dot(up));
     const at = new THREE.Vector3();
