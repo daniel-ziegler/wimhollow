@@ -6,9 +6,12 @@
 #bag .has-board .hint { display: none; }
 .patchwork { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto / minmax(13rem, 1fr) auto minmax(15rem, 1.15fr); grid-template-areas: "tray field sum" "tray told sum"; gap: calc(16 * var(--p)) calc(34 * var(--p)); }
 .patchwork > * { min-width: 0; min-height: 0; }
-.patchwork .field { grid-area: field; height: 100%; aspect-ratio: 1; justify-self: center; }
+.patchwork .field { position: relative; grid-area: field; height: 100%; aspect-ratio: 1; justify-self: center; }
 .patchwork .field > svg { display: block; width: 100%; height: 100%; touch-action: none; }
 .patchwork text { font-family: Nunito, ui-rounded, system-ui, sans-serif; font-weight: 800; fill: var(--ink); text-anchor: middle; pointer-events: none; }
+/* The needle on its way around, the first time. */
+.patchwork .sews { position: absolute; inset: 0; pointer-events: none; }
+.patchwork .sews svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .patchwork .piece { cursor: grab; outline: none; }
 .patchwork .piece:hover rect { filter: brightness(1.04); }
 .patchwork .piece:focus-visible, .patchwork .piece.held { filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 3px #fff3c0); }

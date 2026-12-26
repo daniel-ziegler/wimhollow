@@ -4,11 +4,13 @@
 import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
+import { isPatch } from '../patchwork';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { hasWon } from './ending';
 import type { Feature } from './feature';
 import { canLevelUp } from './levels';
+import { hasSewn } from './patchwork';
 import { GARDENS } from './puzzle-board';
 import { fromRuin, ruinOf, type Spot } from './ruin';
 import { lampSpot } from './testing';
@@ -72,7 +74,11 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches a recipe.');
   if (!armed) return make(adventure, player, 'thorn_sword');
-  if (bag.golden_thimble && !bag.living_thread && !bag.life_pendant) return says('Your Golden Thimble wakes the Seamantis. She hangs in a clearing in the forest, where your map shows her.');
+  if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. Your map shows where she hangs. Beat her, and she gives you a needle to sew patches onto your gear.');
+  if (bag.needle && !hasSewn(adventure, player)) {
+    if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open your bag, go to Board, and put a patch in a pocket.');
+    if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
+  }
   if (!row.every(g => g?.state.solved)) return says('Solve the next fence puzzle, further into the forest. It teaches another recipe.');
   if (!bag.waking_coal) return says('Follow the stone path to the Mushroom Hollow. Solve the first puzzle of stacked stones for a Waking Coal.');
   return says('Your Waking Coal wakes the Wartlock. Craft better gear first, then go to its shell in the Mushroom Hollow.');

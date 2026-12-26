@@ -6,6 +6,7 @@ import { BOSS_KINDS, hurryBoss } from './bosses';
 import { topple } from './cairns';
 import { growHealth, spawnFoe } from './combat';
 import { forgetEnding } from './ending';
+import { giveNeedle } from './patchwork';
 import type { Feature } from './feature';
 import { IMP_KIND_IDS, IMP_KINDS } from './kinds';
 import { startOver } from './puzzle';
@@ -43,7 +44,7 @@ export const testing: Feature = {
   },
   ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns }) {
     if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
-    if (isItemId(give) && itemsOf(adventure.gear).includes(give)) adventure.give(player, { [give]: 1 });
+    if (isItemId(give) && itemsOf(adventure.gear).includes(give)) { if (give === 'needle') giveNeedle(adventure, player); else adventure.give(player, { [give]: 1 }); }
     if (isItemId(take)) adventure.take(player, { [take]: 1 });
     if (kit === true) adventure.give(player, adventure.bag(player).builders_wand ? { branch: 40 } : { builders_wand: 1, branch: 40 });
     if (isRecipeId(learn) && recipesOf(adventure.gear).includes(learn)) adventure.learn(learn);

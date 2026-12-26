@@ -4,9 +4,11 @@
 import type { ItemId, RecipeId } from './items';
 
 /** The plain ones, which everyone knows from the start. */
-export const KNOWN: readonly RecipeId[] = ['workbench', 'planter', 'pail', 'garden_plot', 'bramble_thorn'];
-/** A sword and a dash, then a shield for whoever protects the others and a staff for whoever heals them, then more health. */
-export const FIRST: readonly RecipeId[] = ['thorn_sword', 'leather_boots', 'acorn_shield', 'bloom_staff', 'cloth_heart'];
+export const KNOWN: readonly RecipeId[] = ['workbench', 'planter', 'pail', 'garden_plot'];
+/** A sword and a dash, then a shield for whoever protects the others, and a staff and a light for whoever heals them. */
+export const FIRST: readonly RecipeId[] = ['thorn_sword', 'leather_boots', 'acorn_shield', 'bloom_staff', 'glow_lantern'];
+/** Patches are of no use without a needle. So the first Needle that anyone in the group gets brings these, and puzzles teach patches only after that. */
+export const WITH_NEEDLE: readonly RecipeId[] = ['bramble_thorn', 'cloth_heart'];
 /** What a boss drops teaches the pendant that is made of it. */
 export const FROM_BOSSES: { readonly [I in ItemId]?: RecipeId } = { living_thread: 'life_pendant', ember: 'fire_pendant', storm_pearl: 'lightning_pendant' };
 /** These take something that only the mountain has, so they come once the way there is open. */

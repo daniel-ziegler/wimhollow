@@ -4,20 +4,22 @@
 // - What opens a boss, or comes from one, and keys: a round medal behind it.
 // - Everything else is plain. pictures.ts puts these into every picture of an item.
 import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
-import { pieceOf, type Cell } from '../../rules/patchwork';
+import { isPatch, pieceOf, type Cell } from '../../rules/patchwork';
+import { sews } from './stats';
 import { TIPS } from './tips';
+export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
 export function kindOf(item: ItemId): Kind {
   const { wear, own, group } = itemInfo(item), piece = pieceOf(item);
   return wear ? 'gear' : piece ? piece.charm ? 'charm' : piece.health ? 'heart' : 'connector' : own ? 'boss' : group === 'tools' ? 'tool' : 'material';
 }
-export const isPatch = (item: ItemId) => ['charm', 'connector', 'heart'].includes(kindOf(item));
 /** The headings of a list of recipes, in their order. */
 export const KIND_NAMES: Record<Kind, string> = { gear: 'Gear', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', tool: 'Tools', boss: 'Bosses', material: 'Materials' };
 /** The word for one of them: "Charm", or "Main hand". Nothing for materials, which are most of what people find. */
 export function kindWord(item: ItemId): string {
   const { wear } = itemInfo(item);
+  if (isPatch(item) && !sews()) return 'Patch';
   return wear ? WEAR[wear] : kindOf(item) === 'material' ? '' : TIPS[item]?.is?.split(' · ')[0] ?? '';
 }
 
