@@ -22,7 +22,7 @@ import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { corals, golds } = COLORS, EARTH = 0x5d3d38, CREAM = golds[3];
 type Point = readonly [x: number, z: number];
-const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, ...ON_GROUND });
+const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND });
 /** A band along a line on the ground, as wide as `wide` says from 0 at its start to 1 at its end. */
 function band(points: readonly Point[], wide: (t: number) => number) {
   const at: number[] = [], many = points.length - 1, side = points.map((_, i) => { const a = points[Math.max(0, i - 1)]!, b = points[Math.min(many, i + 1)]!, long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / long, (b[0] - a[0]) / long] as const; });
@@ -116,7 +116,7 @@ function live(game: Game): Scene {
   const staves = new Map<number, Stave>();
   function stave(id: number) {
     const holder = new THREE.Group(), { wide } = BLAST, plane = (w: number) => new THREE.PlaneGeometry(w, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
-    const legs = [1, 0.62].map(strong => {
+    const legs = [1, 0.5].map(strong => {
       const leg = new THREE.Group(); holder.add(leg);
       lay(leg, plane(wide * 2 + 0.2), corals[2], 0.26 * strong, -6);
       const fill = lay(leg, plane(wide * 2 + 0.2), corals[2], 0.38 * strong, -5);
@@ -148,10 +148,10 @@ function live(game: Game): Scene {
   const effects = game.gear || __TRY__.includes('show=mountain') ? new Effects() : null;
   if (effects) { effects.element = 'lightning'; group.add(effects.group); }
   let busy = 0;
-  interface Ring { x: number; y: number; z: number; dir: number; at: number; size: number; life: number; /** It closes instead of opening. */ closes?: boolean; /** It flies along this fast, in tiles per second. */ speed?: number }
+  interface Ring { x: number; y: number; z: number; dir: number; at: number; size: number; life: number; /** It closes instead of opening. */ closes?: boolean; /** It flies along this fast, in tiles per second. */ speed?: number; /** How thick it is, 1 if left out. */ thick?: number }
   let rings: Ring[] = []; const glowing: { x: number; z: number; dir: number; size: number }[] = []; const later: { at: number; run: () => void }[] = [];
   const hoops = [[LOOK.lightning.deep, 0.095], [LOOK.lightning.core, 0.042]].map(([color, thick]) => { const m = new THREE.InstancedMesh(new THREE.TorusGeometry(1, thick as number, 6, 40), new THREE.MeshBasicMaterial({ color: color as string }), RINGS); m.count = 0; m.frustumCulled = false; group.add(m); return m; });
-  // The ball of light in the horn: a bright heart in a violet rim.
+  // The ball of light in the horn: a bright heart in a deeper rim.
   const orb = [[LOOK.lightning.middle, 1], [LOOK.lightning.bright, 0.78], [LOOK.lightning.core, 0.5]].map(([color, size], i) => { const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(size as number, 2), new THREE.MeshBasicMaterial({ color: color as string, transparent: true, depthWrite: false }), 8); m.count = 0; m.frustumCulled = false; m.renderOrder = 7 + i; group.add(m); return m; });
   /** The light that gathers in the horn: sparks jump into it from all sides, more and more of them, and rings close around it. */
   const charging = new Map<number, number>();
@@ -171,24 +171,54 @@ function live(game: Game): Scene {
     const start = way[0]!, { speed } = BLAST, base = aboveYou(start.x, start.z), high = (x: number, z: number) => aboveYou(x, z) - base;
     lift(start); let wait = 0;
     way.slice(1).forEach((b, i) => {
-      const a = way[i]!, far = Math.hypot(b.x - a.x, b.z - a.z), dir = Math.atan2(b.x - a.x, b.z - a.z), run = far / speed * 1000, big = i ? 0.75 : 1, begins = now + wait, last = i === way.length - 2;
+      const a = way[i]!, far = Math.hypot(b.x - a.x, b.z - a.z), dir = Math.atan2(b.x - a.x, b.z - a.z), run = far / speed * 1000, big = i ? 0.55 : 1, begins = now + wait, last = i === way.length - 2;
       const end = (y: number) => () => { const q = clamp((performance.now() - begins) / run), x = mix(a.x, b.x, q), z = mix(a.z, b.z, q); return { x, y: y + high(x, z), z }; }, from = (y: number) => () => ({ x: a.x, y: y + high(a.x, a.z), z: a.z });
       later.push({ at: begins, run() {
         busy = Math.max(busy, now + wait + 1600);
         effects.arcTo('lightning', from(0.55), end(0.5), run + 270, 4.2 * big, 0.01, { punch: 1.6, wild: 0.75 }); effects.arcTo('lightning', from(0.45), end(0.45), run + 210, 2 * big, 0.02, { wild: 1.9 }); effects.arcTo('lightning', from(0.65), end(0.6), run + 150, 1.2 * big, 0.04, { wild: 2.6 });
-        effects.flash(a.x, 0.6, a.z, i ? 2 : 3, 0.35);
-        if (i) { effects.open('lightning', from(0.5), dir, 1.15, 1.35, []); sound('bounce', a); }
+        effects.flash(a.x, 0.6, a.z, i ? 1.4 : 3, 0.35);
+        if (i) { effects.open('lightning', from(0.5), dir, 0.9, 1, []); sound('bounce', a); }
       } });
-      // Four waves of sound fly out one behind the other, and more of them stay where it broke through the air, and open.
-      for (let k = 0; k < 4; k++) rings.push({ x: a.x, y: 0.55, z: a.z, dir, at: begins + k * 26, size: (0.92 - 0.13 * k) * big, life: run, speed });
-      for (let d = i ? 0.45 : 0.05, k = 0; d < far; d += 1.15, k++) rings.push({ x: a.x + Math.sin(dir) * d, y: 0.55, z: a.z + Math.cos(dir) * d, dir, at: begins + d / speed * 1000, size: big * (i || k ? 0.88 + 0.14 * (k % 2) : 1.45), life: 380 });
+      // Waves of sound fly out one behind the other, and more of them stay where it broke through the air, and open.
+      // After the bounce it has lost much of its strength: fewer, smaller and thinner ones.
+      const thick = i ? 0.6 : 1, apart = i ? 1.6 : 1.15;
+      for (let k = 0; k < (i ? 2 : 4); k++) rings.push({ x: a.x, y: 0.55, z: a.z, dir, at: begins + k * 26, size: (0.92 - 0.13 * k) * big, life: run, speed, thick });
+      for (let d = i ? 0.45 : 0.05, k = 0; d < far; d += apart, k++) rings.push({ x: a.x + Math.sin(dir) * d, y: 0.55, z: a.z + Math.cos(dir) * d, dir, at: begins + d / speed * 1000, size: big * (i || k ? 0.88 + 0.14 * (k % 2) : 1.45), life: i ? 280 : 380, thick });
       wait += run;
-      if (last) later.push({ at: now + wait, run() { const at = { x: b.x, y: 0.4 + high(b.x, b.z), z: b.z }; effects.open('lightning', () => at, dir, 0.8, 0.9, []); } });
+      if (last) later.push({ at: now + wait, run() { const at = { x: b.x, y: 0.4 + high(b.x, b.z), z: b.z }; effects.open('lightning', () => at, dir, 0.8 * big, 0.9 * big, []); } });
     });
   }
-  // The blast from the horn that pushes: pale rings that run out of it.
-  const gusts = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]>();
-  const arc = new THREE.TorusGeometry(1, 0.055, 6, 26, HORN.toot.arc * 2).rotateZ(Math.PI / 2 - HORN.toot.arc).rotateX(Math.PI / 2);
+  // The burst of air: gusts that run out over the ground, and wisps that shoot out between them. First the same air comes in.
+  /** A ring of gusts, each with a sharp front that fades away behind it and thin ends. */
+  function gustShape() {
+    const at: number[] = [], colors: number[] = [], MANY = 5, PARTS = 14;
+    for (let g = 0; g < MANY; g++) for (let i = 0; i < PARTS; i++) {
+      const long = 0.86 + 0.24 * ((g * 0.618) % 1), corner = (k: number, front: number) => { const q = k / PARTS, a = (g + q * long) / MANY * TAU, r = front ? 1 - 0.05 * q : 1 - 0.05 * q - 0.24 * Math.sin(Math.PI * q) ** 0.8; return [Math.sin(a) * r, front * 0.07, Math.cos(a) * r] as const; };
+      for (const [k, front] of [[i, 0], [i, 1], [i + 1, 1], [i, 0], [i + 1, 1], [i + 1, 0]] as const) { at.push(...corner(k, front)); colors.push(1, 1, 1, front); }
+    }
+    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  }
+  const WISPS = 26, gustRing = gustShape(), gusts = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(gustRing, new THREE.MeshBasicMaterial({ color: 0xf6fbff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.frustumCulled = false; m.renderOrder = 2; group.add(m); return m; });
+  const wisp = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, -0.6], [0.06, 0.03, -0.15], [0.02, 0.05, 0.25], [-0.13, 0.1, 0.47], [-0.22, 0.2, 0.42]].map(p => new THREE.Vector3(...p as [number, number, number]))), 18, 0.05, 5);
+  // Thin at both ends.
+  { const p = wisp.getAttribute('position'), rounds = 6; for (let i = 0; i <= 18; i++) { const middle = new THREE.Vector3(), v = new THREE.Vector3(), thin = Math.sin(Math.PI * (0.04 + 0.92 * i / 18)); for (let k = 0; k < 5; k++) middle.add(v.fromBufferAttribute(p, i * rounds + k)); middle.divideScalar(5); for (let k = 0; k < rounds; k++) { v.fromBufferAttribute(p, i * rounds + k).sub(middle).multiplyScalar(thin).add(middle); p.setXYZ(i * rounds + k, v.x, v.y, v.z); } } }
+  const wisps = new THREE.InstancedMesh(wisp, new THREE.MeshBasicMaterial({ color: 0xf6fbff, transparent: true, opacity: 0.9, depthWrite: false }), 4 * WISPS); wisps.count = 0; wisps.frustumCulled = false; wisps.renderOrder = 2; group.add(wisps);
+  let blowing = 0;
+  /** Everything about it follows from how long the Oompaw has been at it. */
+  function gust(imp: SeenImp) {
+    const { toot } = HORN, out = imp.state === 'toot', q = clamp(imp.t / (out ? toot.blows : toot.breath)), reach = toot.reach + 0.7;
+    for (let i = 0; i < 4; i++) {
+      const k = out ? clamp(q * 1.4 - i * 0.13) : 1 - ((q * 1.4 + i / 4) % 1), far = out ? 0.5 + out3(k) * reach * (1 - i * 0.1) : 0.7 + k * 1.9, m = gusts[blowing];
+      if (!m || k <= 0 || k >= 1) continue;
+      blowing++; m.visible = true; m.position.set(imp.x, 0.12 + i * 0.16 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = i * 1.9 + imp.id + (out ? 0.9 : -0.5) * k; m.scale.set(far, 1 + 3 * k, far); m.material.opacity = out ? 0.95 * (1 - k ** 2.2) : 0.5 * hump(k) * q;
+    }
+    for (let i = 0; i < WISPS; i++) {
+      const a = i / WISPS * TAU + Math.sin(i * 7.7) * 0.12, late = 0.16 * ((i * 0.618) % 1), k = clamp((q - late) / (1 - late)), far = out ? 0.7 + out3(k) * reach * (0.75 + 0.35 * ((i * 0.382) % 1)) : 3 - 2.2 * smooth(k), big = hump(out ? 0.12 + 0.88 * k : k) * (out ? 1 : 0.55), way = a + (out ? 0.35 * k : 0);
+      if (big <= 0.02 || wisps.count >= 4 * WISPS) continue;
+      const x = imp.x + Math.sin(way) * far, z = imp.z + Math.cos(way) * far;
+      wisps.setMatrixAt(wisps.count++, new THREE.Matrix4().compose(spot.set(x, 0.22 + 0.75 * ((i * 0.755) % 1) + aboveYou(x, z), z), turn.setFromEuler(euler.set(0, way + (out ? 0 : Math.PI), 0)), scale.set(big, big, big * (out ? 2.1 - 0.9 * k : 1))));
+    }
+  }
 
   const burst = (list: Bit[], x: number, y: number, z: number, count: number, speed: number, size: number, life: number) => { for (let i = 0; i < count; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.7); list.push({ x, y, z, vx: Math.sin(a) * v, vy: speed * (0.4 + Math.random() * 0.8), vz: Math.cos(a) * v, at: performance.now(), life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8) }); } };
   const turn = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), spot = new THREE.Vector3(), scale = new THREE.Vector3();
@@ -239,26 +269,19 @@ function live(game: Game): Scene {
         const q = clamp((now - c.at) / 460), owner = fight.imps.get(by), worn = owner?.state === 'dress' && owner.t > FLEECE.bare.dress * 0.55;
         if (!worn) lying.push(matrix(mix(c.from.x, c.x, q), mix(0.75, 0.17, q) + hump(q) * 0.95, mix(c.from.z, c.z, q), [q * TAU * (q < 1 ? 1 : 0), by * 1.7, 0], 1.12, 1.12 * (q < 1 ? 1 : 0.72 + 0.16 * Math.exp(-(now - c.at - 460) / 130))));
       }
-      const loud = new Set<number>(), blown = new Set<number>();
+      const loud = new Set<number>(); wisps.count = blowing = 0; for (const m of gusts) m.visible = false;
       for (const imp of fight.imps.values()) {
         if (imp.kind === 'oompaw' && (imp.state === 'wind' || imp.state === 'blow')) {
           loud.add(imp.id); showStave(imp, now); if (imp.state === 'wind') charge(imp, now);
         }
         if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) {
-          blown.add(imp.id);
-          let mine = gusts.get(imp.id);
-          if (!mine) gusts.set(imp.id, mine = [0, 1, 2].map(() => { const m = new THREE.Mesh(arc, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); m.renderOrder = 2; group.add(m); return m; }));
-          mine.forEach((m, i) => {
-            // It draws the air in first, and then lets it all out.
-            const q = imp.state === 'toot' ? clamp(imp.t / HORN.toot.blows * 1.5 - i * 0.22) : clamp(1 - ((imp.t / HORN.toot.breath + i / 3) % 1)), far = imp.state === 'toot' ? HORN.long + out3(q) * (HORN.toot.reach - HORN.long + 0.5) : HORN.long + q * 0.9;
-            m.visible = q > 0 && q < 1; m.position.set(imp.x, 0.5 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; m.scale.set(far, 1 + 2.5 * q, far); m.material.opacity = (imp.state === 'toot' ? 0.95 : 0.4) * (1 - q ** 2);
-          });
+          gust(imp);
         }
         const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.state === 'topple' ? 1 : 1.75;
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }
       }
       for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) clear({ group: leg.group } as Warning); group.remove(s.group); staves.delete(id); charging.delete(id); }
-      for (const [id, mine] of gusts) if (!blown.has(id)) { for (const m of mine) { group.remove(m); m.material.dispose(); } gusts.delete(id); }
+      wisps.instanceMatrix.needsUpdate = true;
       if (effects) {
         for (const o of later.filter(o => o.at <= now)) { later.splice(later.indexOf(o), 1); o.run(); }
         effects.group.visible = now < busy || effects.busy > 0;
@@ -271,7 +294,7 @@ function live(game: Game): Scene {
         if (q < 0) continue;
         const wide = r.size * (r.closes ? 1 - 0.8 * q : r.speed ? 0.6 + 0.4 * out3(clamp(q * 4)) : 0.3 + 0.7 * out3(q)), left = r.closes ? 0.55 * hump(q) : r.speed ? 1.2 : 1 - q ** 1.6, on = (r.speed ?? 0) * (now - r.at) / 1000, x = r.x + Math.sin(r.dir) * on, z = r.z + Math.cos(r.dir) * on;
         // It gets thinner as it opens.
-        hoops.forEach((m, i) => m.setMatrixAt(shown, new THREE.Matrix4().compose(spot.set(x, r.y + aboveYou(x, z), z), turn.setFromEuler(euler.set(0, r.dir, 0)), scale.set(wide, wide, Math.max(0.01, left) * (i ? 0.9 : 1.6)))));
+        hoops.forEach((m, i) => m.setMatrixAt(shown, new THREE.Matrix4().compose(spot.set(x, r.y + aboveYou(x, z), z), turn.setFromEuler(euler.set(0, r.dir, 0)), scale.set(wide, wide, Math.max(0.01, left * (r.thick ?? 1)) * (i ? 0.9 : 1.6)))));
         shown++;
       }
       orb.forEach((m, i) => { m.count = Math.min(8, glowing.length); for (let k = 0; k < m.count; k++) { const o = glowing[k]!; m.setMatrixAt(k, new THREE.Matrix4().compose(spot.set(o.x, 0.48 + aboveYou(o.x, o.z), o.z), turn.identity(), scale.setScalar(Math.max(0.001, o.size * (1 + 0.08 * Math.sin(now * 0.07 + i * 2)))))); } m.instanceMatrix.needsUpdate = true; });

@@ -53,7 +53,7 @@ function live(game: Game): Scene {
   const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, ...ON_GROUND });
   const under = (shape: THREE.BufferGeometry, paint: THREE.Material, order: number) => { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.visible = false; group.add(m); return m; };
   const wedge = (from: number, to: number) => new THREE.RingGeometry(from, to, 40, 1, Math.PI / 2 - TOAD.slash.arc, TOAD.slash.arc * 2).rotateX(Math.PI / 2);
-  const both = (paint: THREE.MeshBasicMaterial) => { paint.side = THREE.DoubleSide; return paint; };
+  const both = (paint: THREE.MeshBasicMaterial) => { paint.side = THREE.DoubleSide; paint.forceSinglePass = true; return paint; };
   const spot = under(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), flat(corals[2], 0.28), -3), full = under(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), flat(corals[2], 0.4), -2), edge = under(new THREE.RingGeometry(0.955, 1.02, 56).rotateX(-Math.PI / 2), flat(golds[3], 0.95), -1);
   /** How far the shockwave will go: a paler circle around the first one. */
   const outer = under(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), flat(corals[3], 0.16), -5), outerEdge = under(new THREE.RingGeometry(0.98, 1.005, 64).rotateX(-Math.PI / 2), flat(golds[3], 0.6), -4);
@@ -83,7 +83,7 @@ function live(game: Game): Scene {
     }
   };
   const wave = (shape: THREE.BufferGeometry, color: number, x: number, y: number, z: number, size: number, turn = 0) => {
-    const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
     mesh.position.set(x, y, z); mesh.rotation.y = turn; mesh.renderOrder = 3; group.add(mesh); waves.push({ mesh, age: 0, size });
   };
   const slivers = new BlowSparks();

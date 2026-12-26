@@ -211,8 +211,9 @@ export class View {
 
   /** high: how high the ground is there, if not as high as where you stand. */
   ground(clientX: number, clientY: number, high = this.lift) {
-    const box = this.canvas.getBoundingClientRect(), hit = new THREE.Vector3();
-    this.ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera);
+    // The canvas always fills the page, see the constructor. Asking the browser for its place would make it lay out the page once more in every picture.
+    const hit = new THREE.Vector3();
+    this.ray.setFromCamera(new THREE.Vector2((clientX / this.width) * 2 - 1, 1 - (clientY / this.height) * 2), this.camera);
     this.floor.constant = -high;
     this.ray.ray.intersectPlane(this.floor, hit);
     return { x: hit.x, z: hit.z };
@@ -235,7 +236,8 @@ export class View {
   /** Whether something this wide around a place shows in this picture, or could within a few steps. */
   near(x: number, z: number, radius: number, me?: { x: number; z: number }) {
     // The picture jumps at once to a place that is far off, so where it goes counts too.
-    return [this.seen, this.look ?? me].some(at => at && Math.hypot(at.x - x, at.z - z) < this.seen.far + radius + SOON);
+    const { seen } = this, to = this.look ?? me, reach = seen.far + radius + SOON;
+    return Math.hypot(seen.x - x, seen.z - z) < reach || (to !== undefined && Math.hypot(to.x - x, to.z - z) < reach);
   }
 
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */

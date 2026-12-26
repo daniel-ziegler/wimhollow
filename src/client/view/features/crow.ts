@@ -169,7 +169,7 @@ function live(game: Game): Scene {
       if (from) flying.push({ item: place.food, from: new THREE.Vector3(from.x, 0.7 + heightAt(from.x, from.z), from.z), bird: place.bird, began: performance.now() });
       place.bird.add({ what: 'wait', ms: FOOD_MS }, { what: 'gulp', ms: GULP_MS });
     },
-    frame(now, elapsed) {
+    frame(now, elapsed, near) {
       for (const place of places) {
         const { id, bird } = place, at = place.now(), was = here.get(id);
         if (at && was !== true) { bird.sit(at.rest); if (was === false) { bird.at.add(new THREE.Vector3(-3.4, 4.5, -3.4)); bird.flyTo(at.rest); } }
@@ -184,6 +184,7 @@ function live(game: Game): Scene {
         if (at) crow.stump.position.set(at.perch.x, at.perch.y - PERCH, at.perch.z);
         crow.stump.visible = at !== null;
         if (crow.group.visible) bird.frame(now, elapsed, 1);
+        if (near && !near(bird.at.x, bird.at.z, 3)) crow.group.visible = crow.stump.visible = false;
         if (at) crows.set(id, { figure: crow.figure, x: at.perch.x, z: at.perch.z, busy: bird.busy }); else crows.delete(id);
       }
       const lists = new Map<ItemId, THREE.Matrix4[]>([...meals.keys()].map(k => [k, []]));

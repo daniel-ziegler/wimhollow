@@ -106,7 +106,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const roundShape = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), sweep = (from: number, arc: number) => new THREE.RingGeometry(from, 1, 40, 1, Math.PI / 2 - arc, arc * 2).rotateX(Math.PI / 2);
   const buttSweep = sweep(0.5, RAM.butt.arc), swatSweep = sweep(0.62, MANTIS.swat.arc), shadeSweep = sweep(0.5, MANTIS.shade.arc), sliceSweeps = [sweep(0.6, MANTIS.slash.arc[0]), sweep(0.55, MANTIS.slash.arc[2])];
   const wave = (shape: THREE.BufferGeometry, color: number, x: number, y: number, z: number, size: number, turn = 0, lasts = 0.28) => {
-    const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
     mesh.position.set(x, y, z); mesh.rotation.y = turn; mesh.renderOrder = 3; group.add(mesh); waves.push({ mesh, age: 0, size, lasts });
   };
   /** The two cuts of the scissors: a thin bright sliver along each line. */

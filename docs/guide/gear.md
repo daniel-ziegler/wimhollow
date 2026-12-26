@@ -56,14 +56,14 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 
 **It begins with the Needle**, which the Seamantis throws to each person who beats her for the first time (`gifts` in `bosses/seamantis.ts`). `canSew` says whether someone has one, in the rules and in `client/sewing.ts`. Until then:
 
-- There is no page "Board" and no tab for patches, and tooltips leave out every sentence with "attached". What people wear works as it is, through the slots.
+- There is no page "Patchwork" and no tab for patches, and tooltips leave out every sentence with "attached". What people wear works as it is, through the slots.
 - Puzzles teach no patches. The first Needle in the group brings `WITH_NEEDLE` (`rules/teaches.ts`), and one patch more for each puzzle that had nothing left to teach. If all puzzles are solved, it brings all the rest.
 - Patches that people win early wait in the bag, and pockets from levels are saved up.
 - Whoever had beaten her or used their board before there was a Needle gets one when they join (`makeUp`).
 
 The ready-made boards of the test tools give a Needle too, and "+1 Needle" gives only that.
 
-The page "Board" in the bag. `rules/patchwork.ts` has all its rules and changes nothing, so the browser can show what a move does before the server knows of it. `settle()` turns any board into one that can be: only what someone has, everything they wear, and no more pockets than `pocketsOf` says. What doesn't fit goes back in the bag. `work()` says what every arrow does.
+The page "Patchwork" in the bag. Players only ever read "patchwork" for it, while the code calls it the board. `rules/patchwork.ts` has all its rules and changes nothing, so the browser can show what a move does before the server knows of it. `settle()` turns any board into one that can be: only what someone has, everything they wear, and no more pockets than `pocketsOf` says. What doesn't fit goes back in the bag. `work()` says what every arrow does.
 
 - What people wear lies on the board itself and never in a pocket. Charms, hearts and connectors lie in pockets, except for the Buckle.
 - Putting a weapon on the board wears it, and wearing one puts it on the board. `gear.ts` still says what is worn.
@@ -91,7 +91,7 @@ The page "Board" in the bag. `rules/patchwork.ts` has all its rules and changes 
 - **A patch's own text** says its one effect in these words, with number, target, and range or wait only if they matter: "Attached ability: heals you and friends within 2 tiles for 8 on use." It never lists what it does with certain pieces.
 - **What it does to one piece** is said only once it is attached, by `client/ui/board-text.ts`, with that piece's button and the real numbers: "Dash (Space) heals you and friends within 2 tiles for 8 on use." That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
 
-**To try things** (`?dev`): "Board: Tank" and so on lay a whole board for level 4 and give you its pieces. "Board: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
+**To try things** (`?dev`): "Patchwork: Tank" and so on lay a whole board for level 4 and give you its pieces. "Patchwork: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
 ## Tooltips
 

@@ -90,7 +90,7 @@ export class OompawFigure extends Beast {
         // All of it at once. It is thrown back behind the horn, and its hat flies up.
         const e = Math.exp(-t / 210); puff = 1.35 * Math.exp(-t / 90) + 0.05; pitch = 0.34 * Math.exp(-t / 70) - 0.3 * hump(t / 520); back = 0.34 * e; tall = 1 - 0.2 * e; hatUp = hump(t / 640) * 0.75; hatTilt = -0.12 + smooth(clamp(t / 640)) * 6.283; bell = 1 + 0.75 * e * (1 + 0.2 * Math.sin(t * 0.09)); shake = 0.03 * e; hot = 0.3 * e; mood = t < 420 ? 'cross' : 'calm'; break;
       }
-      case 'toot': { const q = clamp(t / toot.blows), e = Math.exp(-q * 2.4); puff = 1.1 * (1 - q); pitch = 0.2 * e; back = 0.22 * e; tall = 1 - 0.13 * e; hatUp = hump(q) * 0.35; hatTilt = -0.12 + q * 6.28; bell = 1 + 0.42 * e * (1 + 0.25 * Math.sin(t * 0.08)); shake = 0.014 * e; mood = 'cross'; break; }
+      case 'toot': { const q = clamp(t / toot.blows), e = Math.exp(-q * 2.4); puff = 1.1 * (1 - q); pitch = -0.5 * e; y = 0.22 * hump(q * 1.6); tall = 1 + 0.16 * hump(q * 2) - 0.1 * e; hatUp = hump(q) * 0.35; hatTilt = -0.12 + q * 6.28; bell = 1 + 0.42 * e * (1 + 0.25 * Math.sin(t * 0.08)); shake = 0.014 * e; mood = 'cross'; break; }
       // Belly on the horn, holding on tight.
       case 'scoot': { const e = smooth(clamp(t / 130)) * (1 - smooth(clamp((t - slide.time + 150) / 150))); pitch = 0.62 * e; y = 0.17 * e; tip = 0.0; nod = -0.5 * e; roll = Math.sin(t * 0.03) * 0.07 * e; hatUp = 0.06 * e; hatTilt = -0.12 - 0.35 * e; armsUp = -0.2 * e; mood = 'calm'; back = -0.32 * e; break; }
       case 'tired': { const e = 1 - smooth(clamp((t / blast.rests - 0.7) / 0.3)); nod = 0.16 * e; tall = 1 - 0.05 * e + Math.sin(time * 9) * 0.02 * e; back = 0.08 * e; break; }
