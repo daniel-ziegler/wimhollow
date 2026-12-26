@@ -6,7 +6,7 @@ import { nearestOn, solidRadius, type Thing } from '../things';
 import type { Feature } from './feature';
 
 export interface Spot { x: number; z: number }
-/** What the tablet says, line by line. client/view/ruin/letters.ts holds the shapes of these letters and of no others. */
+/** What the tablet says, line by line. client/view/ruin/letters.ts has every letter, digit and common mark. */
 export const TABLET = ['Solve the puzzles.', 'Forge the weapon.', 'Defeat the crusty one.'] as const;
 
 // Around the ruin's middle, x runs right along the back wall and z toward whoever reads the tablet.
