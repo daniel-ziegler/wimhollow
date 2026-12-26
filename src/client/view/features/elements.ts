@@ -10,10 +10,12 @@ import type { Game, Person } from '../../game';
 import { Coat, Trails } from '../../pack/edge';
 import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
+import { Ripples } from '../../pack/ripples';
 import { sample } from '../../pack/sting';
 import { tileAt } from '../../../rules/map';
 import { freeFist } from '../people';
 import { FACING } from './combat';
+import type { ForestView } from '../forest/forest';
 import type { FeatureView, Scene } from './scene';
 
 interface Spot { x: number; z: number }
@@ -42,10 +44,13 @@ class ElementScene implements Scene {
   /** Whom a vine of light holds already, and until when. */
   private readonly held = new Map<number, number>();
   private now = performance.now(); private warm = true;
+  /** What the effects do to plants, trees and stones. */
+  private readonly ripples: Ripples;
 
   constructor(private readonly game: Game) {
     this.fight = fightOf(game); this.elements = elementsOf(game); this.casts = fireballsOf(game);
     const { map } = game.land;
+    this.ripples = new Ripples({ standing: (x, z) => game.land.standing(x, z) }); this.group.add(this.ripples.group);
     for (const e of ['fire', 'lightning', 'life'] as const) {
       const effects = new Effects(); effects.element = e;
       effects.grows = (x, z) => tileAt(map, x, z) === 'grass' && (map.wild?.stony?.(x, z) ?? 0) < 0.3;
@@ -59,7 +64,9 @@ class ElementScene implements Scene {
   }
   /** The picture of heat that every flame starts as. */
   first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh]; }
+  onLand(land: ForestView) { this.ripples.view = land; }
   welcome() {
+    this.ripples.clear();
     this.elements.clear(); this.growing.clear(); this.held.clear(); this.later.length = 0;
     for (const id of [...this.blades.keys()]) this.drop(id);
   }
@@ -67,7 +74,7 @@ class ElementScene implements Scene {
 
   /** The effects of an element, which are drawn for as long as this needs. */
   private use(e: Element, ms: number): Effects {
-    if (this.warm) { this.warm = false; for (const { effects } of this.fx.values()) effects.clear(); }
+    if (this.warm) { this.warm = false; for (const { effects } of this.fx.values()) { effects.clear(); effects.land = this.ripples; } }
     const f = this.fx.get(e)!; f.until = Math.max(f.until, this.now + ms + LINGER); return f.effects;
   }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
@@ -175,6 +182,7 @@ class ElementScene implements Scene {
     }
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
     this.people(now, ms);
+    if (!this.warm) this.ripples.frame(ms / 1000);
     for (const [, f] of this.fx) {
       const on = this.warm || now < f.until || f.effects.busy > 0;
       f.effects.group.visible = on;
