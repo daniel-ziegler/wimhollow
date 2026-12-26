@@ -1,6 +1,6 @@
 // The cairn puzzle in this browser: the stones as you move them, ahead of the server, and stones that show the way by themselves.
 // The screen (ui/features/cairns.ts) moves them, and the drawing (view/features/cairns.ts) shows them.
-import { after, allowed, fresh, isWon, landed, liftable, locks, movesText, perched, readMoves, showing, solve, type Move, type Step, type Stones } from '../rules/features/cairn-stones';
+import { after, allowed, fresh, isWon, landed, liftable, locks, movesText, perched, readMoves, showing, solve, withMove, type Move, type Step, type Stones } from '../rules/features/cairn-stones';
 import { CAIRN_STEP } from '../rules/features/crow';
 import { CAIRN_PLACE_IDS, stepsAt, type CairnPlace } from '../rules/features/puzzle-places';
 
@@ -89,7 +89,7 @@ export class Stacking {
   /** Shows a move: the stones land, lock, and a finished cairn goes to its place. */
   private show(by: Move, next?: () => void) {
     const half = landed(this.stones, by), pile = half.spots[by[2]]!, at = pile.length - by[1];
-    this.moves.push(by); this.shown = half;
+    this.moves = withMove(this.board, this.moves, by); this.shown = half;
     const end = this.stones, finished = end.gone.length > half.gone.length;
     if (finished || locks(pile[at]!, pile[at - 1])) this.act('lock', pile.slice(-liftable(pile)), LAND_MS - 60);
     this.callAt = this.now + FINISH_MS;
