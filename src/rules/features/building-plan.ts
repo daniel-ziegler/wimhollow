@@ -32,9 +32,9 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: num
   if (there?.kind === 'wall') return { ...place, instead: there };
   const spot = spotFor(land, people, piece, place.x, place.z);
   if (!spot) return null;
-  const { spawn, boss, arena } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
+  const { spawn, boss, arena, mantis } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
   if (piece !== 'floor' && Math.hypot(spawn.x - spot.x, spawn.z - spot.z) < START_ROOM) return null;
-  for (const open of [boss, arena]) if (open && Math.hypot(open.x - spot.x, open.z - spot.z) < open.radius + 0.5) return null;
+  for (const open of [boss, arena, mantis]) if (open && Math.hypot(open.x - spot.x, open.z - spot.z) < open.radius + 0.5) return null;
   // Under a treetop nobody would find it again.
   if (piece === 'storage_chest' && land.map.scenery.some(s => !land.felled.has(s.id) && hides(s, spot.x, spot.z))) return null;
   for (const t of land.things.values()) {

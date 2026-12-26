@@ -255,4 +255,18 @@ describe('moving a saved world to the land with the Hollow', () => {
     const { you, players } = welcome(after.room, 'Ada') as unknown as { you: number; players: { id: number; x: number; z: number }[] }, ada = players.find(p => p.id === you)!;
     expect(land.isFree(ada.x, ada.z)).toBe(true);
   });
+  it('moves to the land with the glade of the Seamantis, where only trees, bushes and rocks go', () => {
+    const { save, adventure, wild } = start('forest-13'), before = LANDS['forest-13'](), map = LANDS['gear-1'](), glade = map.mantis!, stays = new Set(map.scenery.map(s => s.id)), gone = before.scenery.filter(s => !stays.has(s.id));
+    expect(gone.length).toBeGreaterThan(5); expect(gone.length).toBeLessThan(40);
+    for (const s of gone) expect(Math.hypot(s.x - glade.x, s.z - glade.z)).toBeLessThan(glade.radius + 10);
+    expect(map.scenery).toEqual(before.scenery.filter(s => stays.has(s.id)));
+    save.putPlayer('ada', { name: 'Ada', look: 2, x: glade.x + 4, z: glade.z + 4, facing: 0 }, now);
+    adventure.thing({ id: 7001, kind: 'floor', x: Math.floor(glade.x) + 5.5, z: Math.floor(glade.z) + 0.5, state: {} });
+    adventure.bag('ada', 'branch', 7);
+    wild.fell(gone[0]!.id); wild.fell(map.scenery.find(s => s.kind === 'oak')!.id);
+    const then = everything(), after = start('gear-1'), is = everything();
+    expect(after.wild.land).toBe('gear-1');
+    for (const table of ['players', 'objects', 'wild_felled', 'wild_cleared', 'adventure_things', 'adventure_bags', 'adventure_recipes', 'adventure_notes']) expect(is[table]).toEqual(then[table]);
+    expect(welcome(after.room, 'Ada').players.length).toBe(1);
+  });
 });
