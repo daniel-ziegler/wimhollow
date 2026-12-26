@@ -177,8 +177,10 @@ export const GARDENS: readonly Garden[] = [
 export const REPLACED: { readonly [id: string]: string } = { second: 'pen', thicket: 'grove' };
 /** How far the garden reaches from its middle. */
 export const reachOf = ({ wide, deep }: Garden) => Math.max(wide, deep) / 2;
-/** How near someone has to come before the view moves in, and to stay to keep it there. You see the last garden from far out until you are right beside it. */
-export const nearEnough = (garden: Garden, here: boolean) => reachOf(garden) + (garden.chest ? (here ? 1.7 : 0.8) : here ? 2.2 : 1.6);
+/** How near someone has to come before the view moves in, and to stay to keep it there. You see the last garden from far out until you are beside it. */
+export const nearEnough = (garden: Garden, here: boolean) => reachOf(garden) + (garden.chest ? (here ? 1.7 : 1.3) : here ? 2.2 : 1.6);
+/** How near someone has to be to draw. The last garden shows as a whole from anywhere in its clearing, so its fence can be drawn from there too, before the view moves in. */
+export const drawsFrom = (garden: Garden) => (garden.chest ? CLEARING.reach - 0.3 : nearEnough(garden, true));
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
 const RIGHT = [0.7431, -0.6691] as const, DOWN = [0.6691, 0.7431] as const;
 export function toLand(garden: Garden, [x, y]: Point) {

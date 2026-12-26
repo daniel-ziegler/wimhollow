@@ -7,7 +7,7 @@ import type { Player } from '../world';
 import { openChest } from './chest';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, isShutIn, lengthOf, PLANTED, spotAlong, trailFrom } from './grove';
-import { fenceText, GARDENS, isFence, isFinished, nearEnough, pulledBack, raids, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
+import { drawsFrom, fenceText, GARDENS, isFence, isFinished, nearEnough, pulledBack, raids, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
 
 /** What everyone hears: someone is drawing, or a finished fence let mice through and is about to be pulled back. */
 export type PuzzleNews = { garden: string } & ({ drawing: number[]; by: number } | { raid: number[] });
@@ -111,7 +111,7 @@ export function startOver(adventure: Adventure) {
     const thing = thingOf(adventure, garden);
     if (!thing) continue;
     adventure.attempts.over('fence', garden.id, 'reset');
-    adventure.change(thing, { fence: fenceText([garden.board.start]), solved: false });
+    adventure.change(thing, { fence: fenceText([garden.board.start]), solved: false, clues: 0 });
     show(adventure, garden, thing);
   }
   handsOf(adventure).clear();
@@ -166,7 +166,7 @@ export const puzzle: Feature = {
     return GARDENS.flatMap(garden => {
       const thing = thingOf(adventure, garden), { id, board, x, z } = garden;
       if (!thing || thing.state.solved || !isOpen(adventure, garden)) return [];
-      return [{ puzzle: 'fence', board: id, x, z, come: nearEnough(garden, false), go: nearEnough(garden, true), layout: board, moves: movesOf(readFence(board, thing.state.fence)) }];
+      return [{ puzzle: 'fence', board: id, x, z, come: nearEnough(garden, false), go: drawsFrom(garden), layout: board, moves: movesOf(readFence(board, thing.state.fence)) }];
     });
   },
   /** { garden, fence, done }: where the fence goes now, and whether the hand let go of it. { from, trail }: how it got there, see track. */

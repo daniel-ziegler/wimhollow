@@ -5,20 +5,22 @@ import { FAMILIES_BEYOND } from '../hollow-beyond';
 import { isItemId, type ItemId } from '../items';
 import { tileAt, type Scenery } from '../map';
 import { keyTaken } from './chest';
+import { acornSpots, truffleSpots } from './crow';
 import type { Feature } from './feature';
 import { branchSpots, stoneSpots, type Spot } from './gathering-spots';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf } from './puzzle-board';
 
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
-export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000 };
+export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000, golden_acorn: 5 * 60_000, rose_truffle: 5 * 60_000 };
 
 /** Low items that tall grass would hide. Seeds are taller, and look better standing in it. */
-const LOW: readonly string[] = ['branch', 'stone', 'glowcap'] satisfies ItemId[];
+const LOW: readonly string[] = ['branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
 
 /** Where each item lies in a new world. An older world gets the items that it never had. */
 const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
   gem_seed: seedSpots, branch: a => branchSpots(a.land, keepOut(a)), stone: a => stoneSpots(a.land, keepOut(a)),
+  golden_acorn: a => acornSpots(a.land, [...keepOut(a), ...a.thingsOf('ruin').map(({ x, z }) => ({ x, z, radius: 6 }))], hides), rose_truffle: a => truffleSpots(a.land),
   glowcap: ({ land }) => {
     const { hollowAt, hollowBeyond } = land.map.wild ?? {}, isFree = (x: number, z: number) => land.isFree(x, z, 0.35);
     return [...(hollowAt ? glowcapSpots(hollowAt, isFree) : []), ...(hollowBeyond ? glowcapSpots(hollowBeyond, isFree, FAMILIES_BEYOND) : [])];

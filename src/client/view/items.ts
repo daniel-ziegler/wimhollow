@@ -4,6 +4,7 @@ import type { ItemId } from '../../rules/items';
 import { seeded } from '../../rules/map';
 import { workbench } from './features/crafting';
 import { gemFruit, gemSeed } from './gem';
+import { goldenAcorn, roseTruffle } from './finds';
 import { COLORS } from './palette';
 import { rockShape } from './forest/rocks';
 import { bare, block, fine, join, leaf, part, put } from './shapes';
@@ -75,6 +76,8 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
     part(put(round(0.12), [0, 0.13, 0], [0, 0, 0], [1, 1.05, 1]), leaves[2]), ...[0, 1, 2, 3, 4, 5].map(i => part(put(new THREE.ConeGeometry(0.03, 0.1, 5).translate(0, 0.16, 0), [0, 0.13, 0], [1.35, i * 1.05, 0]), leaves[1])),
     ...[[9, 0.62, plums[2]], [6, 0.3, 0xb079c4], [1, 0, plums[3]]].flatMap(([n, lean, color]) => Array.from({ length: n! }, (_, i) => part(put(new THREE.ConeGeometry(0.045, 0.24, 5).translate(0, 0.12, 0), [0, 0.2, 0], [lean!, i * 6.283 / n! + lean!, 0]), color!))),
   ]) }),
+  golden_acorn: () => ({ solid: goldenAcorn() }),
+  rose_truffle: () => ({ solid: roseTruffle() }),
   branch: () => ({ solid: join([
     part(new THREE.CylinderGeometry(0.05, 0.065, 0.85, 9).rotateZ(1.5), woods[1], 0, 0.07), part(new THREE.CylinderGeometry(0.047, 0.047, 0.02, 9).rotateZ(1.5), woods[3], -0.43, 0.1), part(new THREE.CylinderGeometry(0.052, 0.052, 0.02, 9).rotateZ(1.5), woods[3], 0.43, 0.04),
     part(put(new THREE.CylinderGeometry(0.025, 0.035, 0.32, 8), [0.1, 0.13, 0.14], [1.1, 0.3, 0]), woods[1]), part(put(leaf(0.2, 0.12, 0.3), [0.14, 0.18, 0.26], [0.8, 0.4, 0]), leaves[3]), part(put(leaf(0.16, 0.1, 0.3), [0.12, 0.18, 0.25], [0.7, -1, 0]), leaves[2]),

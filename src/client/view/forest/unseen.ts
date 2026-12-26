@@ -1,4 +1,4 @@
-// Shows what would stop you close by while leaves hide it, also the solid middle of a bush: a pale shape with a thin rim, much calmer than the one of a person.
+// Shows what would stop you close by while leaves hide it, also the solid middle of a bush: a faint shade in the color of stone, without an outline, so that it doesn't look like something to find.
 import * as THREE from 'three';
 import { PLAYER_RADIUS } from '../../../rules/config';
 import type { Land } from '../../../rules/land';
@@ -32,14 +32,9 @@ function middle() {
 }
 
 const VERTEX = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox;${SKY_GLSL}
-in vec4 aAt; in vec3 aShow; uniform float uLine; out float vShow, vUp; flat out float vLow; out vec3 vLight;
+in vec4 aAt; in vec3 aShow; out float vShow, vUp; flat out float vLow; out vec3 vLight;
 void main() { bool line = aAt.w > 2.5; vec3 w = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; vShow = aShow.x; vLow = aShow.y; vUp = w.y; vLight = lightOn(w);
-#ifdef RIM
-  bool mine = line; w += normalize(mat3(instanceMatrix)*position)*uLine*3.1;
-#else
-  bool mine = !line;
-#endif
-  gl_Position = mine ? projectionMatrix*viewMatrix*vec4(w, 1.) : vec4(2., 2., 2., 1.);
+  gl_Position = line ? vec4(2., 2., 2., 1.) : projectionMatrix*viewMatrix*vec4(w, 1.);
 #ifdef SEEN
   gl_Position.z -= .0004*gl_Position.w;
 #else
@@ -54,7 +49,7 @@ void main() {
 #endif
   vec3 c = clamp(inLight(uColor, vLight), 0., 1.); o = vec4(mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN, uStrength*vShow*(1. - smoothstep(1.1, 1.9, vUp))); }`;
 
-const paint = (part: 'SEEN' | 'INSIDE' | 'RIM', color: number, strength: number, extra: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({
+const paint = (part: 'SEEN' | 'HIDDEN', color: number, strength: number, extra: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, defines: { [part]: '' }, vertexShader: VERTEX, fragmentShader: FRAGMENT,
   uniforms: { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uStrength: { value: strength } },
   transparent: true, depthWrite: false, stencilWrite: true, stencilWriteMask: DRAWN, ...extra });
@@ -69,8 +64,7 @@ export class Unseen {
   readonly group = new THREE.Group();
   private readonly paints = [
     paint('SEEN', 0, 0, { colorWrite: false, stencilRef: DRAWN, stencilZPass: THREE.ReplaceStencilOp }),
-    paint('INSIDE', STYLE.rock[0], 0.4, BEHIND),
-    paint('RIM', 0xf3ead6, 0.9, BEHIND),
+    paint('HIDDEN', STYLE.rock[2], 0.4, BEHIND),
   ];
   private readonly kinds = new Map<THREE.BufferGeometry, Kind>();
   private readonly spot = new THREE.Matrix4();

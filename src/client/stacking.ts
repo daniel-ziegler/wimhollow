@@ -27,6 +27,8 @@ class Stacking {
   acts: Act[] = [];
   /** The next step can't be won from here, so undoing is worth a look. */
   stuck = false;
+  /** The move that the crow showed for the stones as they lie, see ui/features/crow.ts. */
+  tip: Move | null = null;
   private moves: Move[] = [];
   private saved = '';
   /** Moves already shown here that the server hasn't confirmed yet. */

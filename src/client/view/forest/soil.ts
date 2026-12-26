@@ -1,0 +1,92 @@
+// The soil that an oak's roots push up around its foot, and the grass on its slope. Each tree turns, stretches and colors it with its trunk.
+import * as THREE from 'three';
+import type { Scenery, WorldMap } from '../../../rules/map';
+import { stanceOf, TRUNK_LOOKS, wideAt } from './trunks';
+
+const OUT = 0.6; // how far it reaches past the foot, more or less
+const IN = 0.2; // and how far under the bark
+const footAt = (look: number, a: number) => wideAt(look, 0.17, a);
+const POINTS = 72;
+const feet = Array.from({ length: TRUNK_LOOKS }, (_, look) => Array.from({ length: POINTS }, (_, i) => footAt(look, (i / POINTS) * Math.PI * 2)));
+
+/** How far out the heap goes: a rounder shape than the roots, so that it doesn't look like a star. */
+function reachAt(look: number, a: number) {
+  let sum = 0, all = 0;
+  feet[look]!.forEach((w, i) => { const n = Math.exp(4 * (Math.cos(a - (i / POINTS) * Math.PI * 2) - 1)); sum += w * n; all += n; });
+  return Math.max(footAt(look, a) + 0.3, sum / all + OUT + 0.06 * Math.sin(a * 5 + look) + 0.05 * Math.sin(a * 8 + look * 2));
+}
+/** Highest just outside the bark, and lumpy, with the lumps gone where it runs out into the ground. off is how far from the bark, and wide how far it goes. */
+function highAt(look: number, a: number, off: number, wide: number) {
+  const r = footAt(look, a) + off, x = Math.cos(a) * r, z = Math.sin(a) * r, down = Math.min(1, Math.max(0, (off - 0.05) / (wide - 0.05))), slope = (1 - down) ** 2 * (1 + 0.9 * down), s = look * 1.7;
+  const lumps = 0.042 * Math.sin(x * 9.1 + 1.3 + s) * Math.sin(z * 8.3 + 0.4 + s) + 0.02 * Math.sin(x * 17 + z * 6 + s) * Math.sin(z * 15 - x * 5 + 2), uneven = 0.035 * Math.cos(a * 3 + 2 + s) + 0.025 * Math.cos(a * 7 + 1 + s);
+  return -0.012 + (0.28 + uneven + lumps * (1.5 + down)) * slope - 0.2 * Math.max(0, 0.05 - off);
+}
+
+/** aSoil says for the soil how close to the bark a point is, from 0 to 1. For grass it is 2 at the foot and 3 at the top, plus 2 for every row that lets more blades grow, and then how far around a point is. */
+export function growSoil(look: number) {
+  const SIDES = 48, RINGS = 8, at: number[] = [], soil: number[] = [], index: number[] = [];
+  for (let i = 0; i <= RINGS; i++) for (let j = 0; j < SIDES; j++) {
+    const a = (j / SIDES) * Math.PI * 2, foot = footAt(look, a), wide = reachAt(look, a) - foot, off = -IN + ((IN + wide) * i) / RINGS, r = foot + off;
+    at.push(Math.cos(a) * r, highAt(look, a, off, wide), Math.sin(a) * r); soil.push(1 - Math.max(0, off) / wide, 0);
+  }
+  for (let i = 0; i < RINGS; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, b = i * SIDES + ((j + 1) % SIDES), c = a + SIDES, d = b + SIDES; index.push(a, b, c, c, b, d); }
+  ([[0.36, 0.2], [0.55, 0.27], [0.74, 0.31], [0.93, 0.31]] as const).forEach(([share, tall], row) => {
+    const first = at.length / 3; let long = row * 23.7 + look * 5.3, before: [number, number] | null = null;
+    for (let j = 0; j <= SIDES; j++) {
+      const a = (j / SIDES) * Math.PI * 2, foot = footAt(look, a), wide = reachAt(look, a) - foot, off = wide * (share + 0.07 * Math.sin(a * 11 + row * 2)), r = foot + off, x = Math.cos(a) * r, z = Math.sin(a) * r, y = highAt(look, a, off, wide) - 0.02;
+      if (before) long += Math.hypot(x - before[0], z - before[1]);
+      before = [x, z]; at.push(x, y, z, x * 1.02, y + tall, z * 1.02); soil.push(2 + row * 2, long, 3 + row * 2, long);
+      if (j) { const b = first + j * 2; index.push(b - 2, b - 1, b, b, b - 1, b + 1); }
+    }
+  });
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('aSoil', new THREE.Float32BufferAttribute(soil, 2)); shape.setIndex(index); shape.computeVertexNormals();
+  return shape;
+}
+
+const heights = new WeakMap<WorldMap, Map<string, number>>();
+const heapAt = (tree: Scenery, x: number, z: number) => {
+  const { look, turn, thick, heap } = stanceOf(tree), dx = (x - tree.x) / tree.size / thick, dz = (z - tree.z) / tree.size / thick, a = Math.atan2(dz, dx) + turn, foot = footAt(look, a), wide = reachAt(look, a) - foot, off = Math.hypot(dx, dz) - foot;
+  return off < wide ? Math.max(0, highAt(look, a, Math.max(0, off), wide)) * tree.size * heap : 0;
+};
+/** How high the soil is at a spot, for things that lie on it. */
+export function soilAt(map: WorldMap, x: number, z: number) {
+  let known = heights.get(map);
+  if (!known) heights.set(map, known = new Map());
+  const key = `${x},${z}`, high = known.get(key) ?? (map.wild ? Math.max(0, ...map.scenery.filter(s => s.kind === 'oak' && Math.hypot(s.x - x, s.z - z) < 3).map(s => heapAt(s, x, z))) : 0);
+  known.set(key, high);
+  return high;
+}
+
+/** Soil is light where it faces the sun, crumbly, and torn at its edge, where grass takes over. Needs the paint's TURF, VIEW and light. */
+export const SOIL_VERTEX = /* glsl */`
+in vec2 aSoil; out vec2 vSoil, vGround; out vec3 vWay; out vec4 vLight; flat out float vTree;
+void main() { vec4 w = instanceMatrix*vec4(position, 1.); vSoil = aSoil; vWay = mat3(instanceMatrix)*normal; if (vWay.y < 0.) vWay = -vWay; vTree = hash(floor(instanceMatrix[3].xz*8.));
+  vLight = vec4(lightOn(w.xyz), mistOn(w.xyz)); vGround = w.xz + normalize(uUp.xz)*w.y*uUp.y/length(uUp.xz); gl_Position = projectionMatrix*viewMatrix*w; }`;
+export const SOIL_FRAGMENT = /* glsl */`
+in vec2 vSoil, vGround; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength;
+float tone(float d) { return smoothstep(-.075, .075, d); }
+/** The ground behind this point on the screen, as it is painted there, more or less. */
+vec3 floorAt(vec2 p, vec4 g, float stroke, bool dusk) { vec3 c = turf(p, stroke); if (dusk) c = mix(c, uGround[7], smoothstep(.5, .56, g.b + stroke*.14)*.75); c *= 1. + stroke*uBladeStrength;
+  if (!dusk && g.b > .02) { vec4 dirt = earth(p, c, stroke, fromPatch(g.b)); c = mix(c, dirt.rgb, dirt.a); }
+  c = mix(c, uGround[0], smoothstep(.44, .455, g.g + stroke*.1)); return mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, g.a*8. - 4. + stroke*.05)); }
+void main() {
+  vec2 p = vGround; vec4 g = ground(p); bool dusk = hollow(p) > .5; float a = fract(vTree*23.9), b = fract(vTree*57.1); vec3 c;
+  if (vSoil.x > 1.5) {
+    // Blades of grass, cut out of a row.
+    if (g.b > .46 || g.g > .4 || g.a < .53) discard;
+    float row = floor((vSoil.x - 2.)*.5 + .001), up = clamp(vSoil.x - 2. - row*2., 0., 1.), tint = 1.; bool cut = true;
+    for (int i = 0; i < 2; i++) { float x = vSoil.y*(i == 0 ? 31. : 23.) + float(i)*7.3, own = hash(vec2(floor(x), 3. + float(i))), some = ns(vec2(vSoil.y*2.3 + float(i)*9. + a*50., 1.)) + row*.17 + (b - .5)*.3, tall = (.35 + .65*own)*smoothstep(.34, .6, some);
+      if (up < tall && abs(fract(x) - .5 - (own - .5)*.9*up*up) < .42*pow(1. - up/tall, .7)) { cut = false; tint = own > .6 ? 1.06 : own < .25 ? .92 : 1.; } }
+    if (cut) discard; c = turf(p, 0.)*tint;
+  } else {
+    vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1., clod = ns(p*7.) - .5, crumb = ns(p*19.) - .5;
+    // Some trees show more bare soil than others.
+    float near = vSoil.x, torn = near + stroke*.5*smoothstep(0., .3, near) + clod*.36*smoothstep(.05, .4, near) + crumb*.12 + (a - .6)*.24; if (torn < .4) discard;
+    float light = dot(normalize(vWay), uToSun) + clod*.4 + crumb*.2; vec3 grass = floorAt(p, g, stroke, dusk);
+    c = mix(uGround[dusk ? 7 : 2], dusk ? vec3(.12, .06, .14) : vec3(.2, .095, .045), .38 + .26*b)*mix(.62, mix(.8, mix(1., 1.2, tone(light - .78)), tone(light - .56)), tone(light - .3));
+    c *= 1. - .24*smoothstep(.86, 1., near + clod*.12);
+    // Grass comes in little by little: first a green tint, then thin strokes of it, then all of it.
+    c = mix(c, mix(grass, c, .45), smoothstep(.9, .5, near + clod*.2)*.7); c = mix(mix(grass, c, .5), c, smoothstep(.55, .58, torn)); c = mix(grass, c, smoothstep(.4, .42, torn));
+  }
+  o = shown(inMist(inLight(lit(c, sunny(p, g.r)), vLight.rgb), vLight.a), 1.); }`;
