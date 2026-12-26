@@ -63,8 +63,8 @@ export type ElementNews =
   | { t: 'burn'; by: number; who: Mark[]; big: boolean }
   /** Fire runs along the ground, for `far` tiles. */
   | { t: 'stream'; by: number; x: number; z: number; dir: number; far: number }
-  /** Life goes from an enemy to these people, whom it just healed. */
-  | { t: 'steal'; by: number; from: Mark; to: number[]; big: boolean }
+  /** Someone's blow healed these people. */
+  | { t: 'steal'; by: number; to: number[]; big: boolean }
   /** A flower of light opens at `at`, and goes over to these people. */
   | { t: 'bloom'; by: number; at: Mark; to: number[] }
   /** A pendant's spell gets to the first, and from there to the others. to: whom it heals. */
@@ -165,8 +165,8 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
   life(adventure, player, hit) {
     // An ethereal blade gives and doesn't take.
     if (buildOf(adventure, player).slots.weapon?.ethereal) return;
-    const { who, move } = hit[0]!, { stolen, later } = worldOf(adventure), { part, most } = LIFE.steal, had = stolen.get(player), room = had ? Math.min(most, had.room + (adventure.now - had.at) / 1000 * most) : most;
-    const much = Math.min(room, hit.reduce((sum, o) => sum + o.damage, 0) * part), big = isLast(adventure, player, move), from = markOf(who);
+    const { move } = hit[0]!, { stolen, later } = worldOf(adventure), { part, most } = LIFE.steal, had = stolen.get(player), room = had ? Math.min(most, had.room + (adventure.now - had.at) / 1000 * most) : most;
+    const much = Math.min(room, hit.reduce((sum, o) => sum + o.damage, 0) * part), big = isLast(adventure, player, move);
     if (much < 0.05) return;
     stolen.set(player, { room: room - much, at: adventure.now });
     // It comes when the blow lands.
@@ -176,7 +176,7 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
       // The sickle is for healing friends too, so it shares.
       const friend = piece?.item === 'harvest_sickle' ? neediest(adventure, player, SICKLE.reach, [player]) : null;
       const to = [player, friend].filter(o => !!o).filter(o => healWith(adventure, player, o, much, 'steal', piece) > 0);
-      if (to.length) tell(adventure, { t: 'steal', by: player.id, from, to: to.map(o => o.id), big });
+      if (to.length) tell(adventure, { t: 'steal', by: player.id, to: to.map(o => o.id), big });
     } });
   },
 };
