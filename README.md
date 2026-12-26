@@ -20,4 +20,4 @@ Open http://localhost:8787. The family code is `local-test-code`. Open a second 
 ## More
 
 - [Putting it online, the family code, costs and backups](docs/deploy.md)
-- [How the code is laid out, and rules for changing it](CLAUDE.md)
+- [How the code is laid out, and rules for changing it](CLAUDE.md), with more about each part in [docs/guide](docs/guide)

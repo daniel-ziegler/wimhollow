@@ -1,5 +1,6 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
+import type * as THREE from 'three';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
@@ -55,8 +56,12 @@ export class Adventuring implements App {
       if (screen) this.screens.push([name as FeatureName, screen]);
     }
     ahead(() => view.prepare(view.outline.group));
-    for (const make of CREATURES) ahead(() => view.prepare(make().group));
+    for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); view.prepare(group); });
   }
+  /** One of each creature, until `warm`. */
+  private figures: THREE.Group[] = [];
+  /** Call once, behind the loading screen, when everything is prepared: the first creature that anyone meets is then no surprise for the graphics chip. */
+  warm() { this.view.glimpse(this.figures); this.figures = []; }
 
   // ---- what screens may do ----
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }

@@ -14,8 +14,8 @@
 #bench .recipes .pocket > span:not(.no-picture) { bottom: calc(16 * var(--p)); font-size: max(19 * var(--p), .66rem); }
 /* Recipes you have enough for are lit. The others stay as in the bag. */
 #bench .recipes .pocket.ready { background: var(--t1); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--t2), inset 0 calc(20 * var(--p)) 0 var(--ink); }
-#bench .recipes .pocket.chosen { background: var(--strap); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--gold), inset 0 calc(20 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--gold2); }
-#bench .made { position: absolute; z-index: 3; left: 50%; top: 0; translate: -50% 0; width: max-content; max-width: 100%; display: flex; align-items: center; gap: calc(12 * var(--p)); padding: calc(3 * var(--p)) max(24 * var(--p), .7rem) calc(3 * var(--p)) max(12 * var(--p), .4rem); border: max(4 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--gold2); color: var(--ink); font: 600 max(29 * var(--p), .85rem)/1.1 Fredoka, sans-serif; box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .42); }
+#bench .recipes .pocket.chosen { background: var(--strap); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--button), inset 0 calc(20 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--button-top); }
+#bench .made { position: absolute; z-index: 3; left: 50%; top: 0; translate: -50% 0; width: max-content; max-width: 100%; display: flex; align-items: center; gap: calc(12 * var(--p)); padding: calc(3 * var(--p)) max(24 * var(--p), .7rem) calc(3 * var(--p)) max(12 * var(--p), .4rem); border: max(4 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button-top); color: var(--ink); font: 600 max(29 * var(--p), .85rem)/1.1 Fredoka, sans-serif; box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .42); }
 #bench .made:empty { display: none; }
 #bench .made > :is(img, .no-picture) { flex: none; width: max(58 * var(--p), 1.7rem); height: max(58 * var(--p), 1.7rem); }
 
@@ -38,7 +38,7 @@
 #bench .amount p { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 1em; font-size: calc(24 * var(--c)); }
 #bench .amount b { color: #7a5130; text-align: right; }
 #bench :is(.less, .more) { width: max(60 * var(--c), 2.4rem); height: max(60 * var(--c), 2.4rem); display: grid; place-items: center; border: max(4 * var(--c), 2px) solid var(--ink); border-radius: 50%; background: var(--tan); font: 600 max(40 * var(--c), 1.5rem)/1 Fredoka, sans-serif; }
-#bench :is(.less, .more):hover:not(:disabled) { background: var(--gold2); }
+#bench :is(.less, .more):hover:not(:disabled) { background: var(--button-top); }
 #bench :is(.less, .more):disabled { opacity: .4; }
 #bench .rail { position: relative; height: calc(68 * var(--c)); cursor: pointer; touch-action: none; }
 #bench .rail:focus-visible { outline: 3px solid var(--t1); outline-offset: 2px; border-radius: 2rem; }
@@ -47,11 +47,11 @@
 #bench .rail u { position: absolute; top: calc(28 * var(--c)); width: calc(12 * var(--c)); height: calc(12 * var(--c)); margin-left: calc(-6 * var(--c)); border-radius: 50%; background: #5f3943; }
 #bench .rail strong { position: absolute; left: var(--at); top: 0; min-width: calc(68 * var(--c)); height: calc(68 * var(--c)); padding: 0 calc(10 * var(--c)); translate: -50% 0; display: grid; place-items: center; border: max(4 * var(--c), 2px) solid var(--ink); border-radius: 2rem; background: var(--t2); color: #fff; font: 600 calc(35 * var(--c))/1 Fredoka, sans-serif; -webkit-text-stroke: max(7 * var(--c), 3px) var(--ink); paint-order: stroke fill; box-shadow: inset 0 calc(7 * var(--c)) 0 var(--t3); }
 #bench .rail.none { cursor: default; opacity: .45; }
-#bench .go { flex: none; display: flex; align-items: center; justify-content: center; gap: calc(18 * var(--c)); height: max(98 * var(--c), 3rem); margin-top: calc(14 * var(--c)); border: max(4 * var(--c), 2px) solid var(--ink); border-radius: calc(30 * var(--c)) calc(30 * var(--c)) calc(46 * var(--c)) calc(46 * var(--c)); background: var(--gold); font: 600 calc(44 * var(--c))/1 Fredoka, sans-serif; box-shadow: inset 0 calc(13 * var(--c)) 0 var(--gold2), 0 calc(7 * var(--c)) 0 var(--ink); }
+#bench .go { flex: none; display: flex; align-items: center; justify-content: center; gap: calc(18 * var(--c)); height: max(98 * var(--c), 3rem); margin-top: calc(14 * var(--c)); border: max(4 * var(--c), 2px) solid var(--ink); border-radius: calc(30 * var(--c)) calc(30 * var(--c)) calc(46 * var(--c)) calc(46 * var(--c)); background: var(--button); font: 600 calc(44 * var(--c))/1 Fredoka, sans-serif; box-shadow: inset 0 calc(13 * var(--c)) 0 var(--button-top), 0 calc(7 * var(--c)) 0 var(--ink); }
 #bench .go svg { width: calc(48 * var(--c)); height: calc(48 * var(--c)); }
-#bench .go:hover:not(:disabled) { background: #ffc94f; }
-#bench .go:active:not(:disabled) { transform: translateY(calc(5 * var(--c))); box-shadow: inset 0 calc(13 * var(--c)) 0 var(--gold2), 0 calc(2 * var(--c)) 0 var(--ink); }
-#bench .go:disabled { opacity: 1; background: #d8c9a4; color: #7c7185; box-shadow: inset 0 calc(13 * var(--c)) 0 #e6dabb, 0 calc(7 * var(--c)) 0 var(--ink); }
+#bench .go:hover:not(:disabled) { background: var(--button-lit); }
+#bench .go:active:not(:disabled) { transform: translateY(calc(5 * var(--c))); box-shadow: inset 0 calc(13 * var(--c)) 0 var(--button-top), 0 calc(2 * var(--c)) 0 var(--ink); }
+#bench .go:disabled { opacity: 1; border-color: #a39a9c; background: #ece4d3; color: #7c7185; box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) { #bench .made > img { animation: made .3s ease-out; } @keyframes made { from { transform: scale(.4); } } }
 
 /* A tall window: the recipes above, the card below. */

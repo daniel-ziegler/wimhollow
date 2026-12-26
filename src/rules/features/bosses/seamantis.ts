@@ -1,6 +1,6 @@
-// The Seamantis, the third boss: an orchid mantis who sews, with one pair of scissors for two arms.
+// The Seamantis, the first boss in worlds with gear: an orchid mantis who sews, with one pair of scissors for two arms.
 // She ties people together with red thread. If she cuts that thread herself, her scissors jam.
-import type { Adventure } from '../../adventure';
+import { ITEMS } from '../../items';
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
@@ -9,6 +9,8 @@ import { ahead, cross, far, inLane, isIn, turnTo, wayTo, type Spot } from './mar
 
 /** Everything to tune about her fight, in seconds and tiles. */
 export const MANTIS = {
+  /** For whoever has her thread already. */
+  gems: 3,
   health: 450, radius: 2, body: 1.15, pace: 0.65, stagger: 110,
   /** One quick sweep with the closed scissors, for whoever is close. */
   swat: { lands: 0.75, lasts: 1.3, radius: 3.4, arc: 1.15 },
@@ -46,7 +48,15 @@ export class Seamantis extends Boss {
   private bounces = 0; private hops = false;
   private seams: { way: number; from: Spot; at: number; met: Set<number> }[] = [];
 
-  constructor(adventure: Adventure, home: Spot, facing: number) { super(adventure, home, facing); }
+  protected readonly locked = 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.';
+  protected opens(p: Player) { return (this.adventure.bag(p).golden_thimble ?? 0) > 0; }
+  /** Everyone gets a Living Thread of their own, and gem fruit once they have one or made it into the pendant. */
+  protected reward(p: Player) {
+    const { adventure } = this, bag = adventure.bag(p), has = (bag.living_thread ?? 0) > 0 || (bag.life_pendant ?? 0) > 0;
+    adventure.give(p, has ? { glow_gem: MANTIS.gems } : { living_thread: 1 });
+    if (!has) adventure.news('bag', { got: 'living_thread' }, p);
+    adventure.say(p, has ? `You beat the Seamantis! She dropped ${MANTIS.gems} × ${ITEMS.glow_gem.name}.` : 'You beat the Seamantis! Her Living Thread makes a Life Pendant at a workbench.');
+  }
   protected override more() {
     const { thread, shade } = this;
     return { low: this.bounces, side: this.side, cut: this.cutFrom, thread: thread && { a: thread.a.id, b: thread.b?.id ?? 0, button: thread.button && [round(thread.button.x), round(thread.button.z)], left: round((thread.until - this.step) / steps(1)) },

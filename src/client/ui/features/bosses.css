@@ -5,6 +5,3 @@
   /* On a phone the buttons for trying it would cover the fight. */
   #hud:has(#boss-bar:not([hidden])) .call-boss { display: none; }
 }
-
-#boss-storm { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s; background: radial-gradient(ellipse at center, rgb(60 44 104 / 12%) 30%, rgb(44 32 84 / 46%)); }
-#boss-storm.on { opacity: 1; }

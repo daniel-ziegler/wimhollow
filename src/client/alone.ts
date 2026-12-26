@@ -2,8 +2,7 @@
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
-import { isBossKind, bossOf } from '../rules/features/bosses';
-import { ARENA, inTheWay, keepTrying, tryBoss, withArenaFree } from '../rules/features/bosses-try';
+import { hurryMantis } from '../rules/features/bosses';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { bringHog } from '../rules/features/hogs';
@@ -11,7 +10,8 @@ import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { isLook } from '../rules/features/look';
-import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
+import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
+import type { WorldMap } from '../rules/map';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
@@ -19,7 +19,6 @@ import { Helpers } from './helpers';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
-const BOSSES = __TRY__.includes('show=bosses');
 type Notes = SavedAdventure['notes'];
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
@@ -34,7 +33,8 @@ export class Alone {
   private helpers!: Helpers | null;
   private last = performance.now();
 
-  constructor(private readonly name: WorldName, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
+  /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
+  constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
     this.begin(at);
     window.setInterval(() => this.step(), STEP_MS);
   }
@@ -42,9 +42,10 @@ export class Alone {
   /** A new world, also in place of the one before. */
   private begin(at?: { x: number; z: number }) {
     const { name, tell } = this;
-    const map = LANDS[WORLDS[name]]();
-    this.world = new World(BOSSES ? withArenaFree(map) : map);
-    if (BOSSES) { for (const id of inTheWay(this.world.land)) this.world.land.felled.add(id); at ??= { x: ARENA.x + 5, z: ARENA.z + 5 }; }
+    const { mantis } = this.map;
+    // Down the screen from her, just too far away to wake her.
+    if (mantis && __TRY__.includes('show=seamantis')) at ??= { x: mantis.x + 5.5, z: mantis.z + 5.5 };
+    this.world = new World(this.map);
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
@@ -52,7 +53,7 @@ export class Alone {
       // Copied, as a connection would, so that the page can't share memory with the rules.
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
-    }, extra.testing) : null;
+    }, extra.testing, extra.gear) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     const { id, look, x, z, facing } = this.you;
@@ -76,7 +77,7 @@ export class Alone {
     }
     if (this.adventure && __TRY__.includes('show=hints')) tryHints(this.adventure, this.you, 'grove');
     if (this.adventure && __TRY__.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
-    if (BOSSES) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
+    if (__TRY__.includes('show=seamantis')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1 });
     if (__TRY__.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
   }
 
@@ -85,7 +86,6 @@ export class Alone {
     const now = performance.now(), moved = this.world.step(now - this.last);
     this.last = now;
     this.adventure?.step();
-    if (BOSSES && this.adventure) keepTrying(this.adventure);
     if (moved.length) this.tell({ t: 'tick', tick: this.world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing]), ack: this.you.ack });
   }
 
@@ -96,8 +96,8 @@ export class Alone {
     const called = !toadOf(this.adventure)?.home;
     // At home it comes back by itself.
     if (endToad(this.adventure) && called) wakeToad(this.adventure, this.you);
-    const boss = bossOf(this.adventure);
-    if (BOSSES && boss) tryBoss(this.adventure, this.you, boss.kind);
+    // She starts over in her silk, with as many players as there are now.
+    hurryMantis(this.adventure);
   }
 
   send(m: ClientMessage): boolean {
@@ -114,7 +114,6 @@ export class Alone {
         if (m.t === 'ask' && asksReset(m.feature, m.ask)) { keepLook(null); this.begin(); this.tell({ t: 'say', text: WAS_RESET }); }
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.helpers === 'number') this.bring(m.ask.helpers);
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
-        else if (BOSSES && m.t === 'ask' && m.feature === 'testing' && isBossKind(m.ask.boss)) { if (this.adventure) tryBoss(this.adventure, you, m.ask.boss); }
         else if (__TRY__.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);

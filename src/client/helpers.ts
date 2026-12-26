@@ -77,7 +77,7 @@ export class Helpers {
       if ((alive.act === 'slash' || alive.act === 'double') && age > NOTICES && age < sweeps * 1000 && near(alive, TOAD.slash.radius)) flee(alive);
     }
     // The later bosses say themselves what is about to hurt.
-    const later = bossOf(adventure), other = later && later.act !== 'beaten' && later.act !== 'rise' ? later : null, foe = alive ? { x: alive.x, z: alive.z, radius: TOAD.radius, near: 1.9 } : other && { x: other.x, z: other.z, radius: other.radius, near: other.body + 0.55 };
+    const later = bossOf(adventure), other = later && later.act !== 'beaten' && later.act !== 'rise' && later.act !== 'silk' ? later : null, foe = alive ? { x: alive.x, z: alive.z, radius: TOAD.radius, near: 1.9 } : other && { x: other.x, z: other.z, radius: other.radius, near: other.body + 0.55 };
     for (const { mark, since } of other?.dangers ?? []) {
       if (since * 1000 < NOTICES || !isIn(mark, me, 0.45)) continue;
       // Behind a boulder if one is close, and else straight out.
@@ -85,7 +85,7 @@ export class Helpers {
       const way = rock && Math.hypot(rock.x - me.x, rock.z - me.z) < 3.5 ? Math.atan2(rock.x - me.x, rock.z - me.z) : outOf(mark, me);
       dx += Math.sin(way); dz += Math.cos(way); flees = true;
     }
-    // Its lambs first, when one is close.
+    // What it called first, when one is close.
     const small = other?.small.filter(l => Math.hypot(l.x - me.x, l.z - me.z) < 2.6).sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z))[0], aim = small ?? foe;
     const busy = now < h.freeAt;
     if (!flees) {

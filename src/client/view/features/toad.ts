@@ -181,7 +181,7 @@ function live(game: Game): Scene {
         thump += seconds;
         const push = calm.matches || thump > 0.5 || Math.hypot(game.position.x - at.x, game.position.z - at.z) > 14 ? 0 : 0.16 * Math.exp(-thump * 9) * Math.cos(thump * 38);
         nudge.x = nudge.z = push * 0.7;
-        fight.boss = act === 'beaten' ? null : { x: at.x, z: at.z, radius: TOAD.radius, resting: isTucked(act) };
+        fight.boss = act === 'beaten' ? null : { name: 'wartlock', x: at.x, z: at.z, radius: TOAD.radius, resting: isTucked(act) };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
         // The picture holds still for a moment when a blow lands, and it only trembles.
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);

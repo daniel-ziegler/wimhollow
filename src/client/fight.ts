@@ -95,7 +95,7 @@ export class Fight {
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
 
   /** The boss, while there is one. Its own drawing keeps this up to date. */
-  boss: { x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
+  boss: { name: 'wartlock' | 'seamantis'; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
 
   /** What you fight with. */
   get weapon(): WeaponName { return weaponOf(this.game.worn); }

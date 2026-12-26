@@ -4,11 +4,16 @@ import type { Adventure, Note } from '../../adventure';
 import { STEP_MS, WALK_SPEED } from '../../config';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
+import { gainXp } from '../levels';
 import { easeOut } from '../kinds/roomy';
 import { wayAround } from '../way';
 import { ahead, far, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 
-export type BossKind = 'bellwether' | 'seamantis';
+export type BossKind = 'seamantis';
+/** The note that says when a beaten boss is back, which outlasts a restart. */
+export const backAt = (kind: BossKind) => `${kind}:back`;
+/** At home it looks at whoever watches the screen. */
+const HOMEWARD = Math.PI / 4;
 export const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 /** In seconds, tiles and health. */
 export const BOSS = {
@@ -18,13 +23,17 @@ export const BOSS = {
   /** Its stagger bar for each person. After `waits` without a blow it goes down, a full one in `lasts`. When it is full, the boss is stunned. */
   stagger: 90, calms: { waits: 5, lasts: 8 }, stunned: 3,
   speed: 2, runs: 3.8, sees: 12,
-  /** It fights up to `reach` from where it began and lets go of whoever is `loses` away. After `looks` with nobody it gets its strength back in `heals`, and after `leaves` it goes. */
-  chase: { reach: 16, loses: 16, looks: 2, heals: 8, leaves: 30 },
+  /** It fights up to `reach` from where it began and lets go of whoever is `loses` away. After `looks` with nobody it gets its strength back in `heals` and goes home, where it waits for the next try. */
+  chase: { reach: 16, loses: 16, looks: 2, heals: 8 },
   /** The pause after an attack: `from` to `to`, below half its health `hurries` times as long. At a `pace` of 0.5 it attacks half as often. A long attack counts as `most` seconds for that. */
   rest: { from: 0.4, to: 0.85, hurries: 0.6, most: 2 }, pace: 0.5,
   /** It makes its entrance, and nothing hurts it until then. */
   rise: 2.2,
   falls: 1.1, beaten: 5,
+  /** At home nothing hurts it until someone who carries its item comes this near. Beaten, it is back after so many minutes, and not while someone stands `clear` from there. */
+  home: { wakes: 6, returns: 5, clear: 3 },
+  /** Everyone who hit it or is this near when it is beaten gets what it drops. So does whoever only healed the others. */
+  shares: 18, xp: 100,
 } as const;
 /** What a hit costs. The same as the Wartlock's, because a stronger boss doesn't hit harder. */
 export const HEAVY = 22, LIGHT = 11;
@@ -58,7 +67,8 @@ export abstract class Boss {
   protected readonly stuns: ReadonlySet<string> = new Set(['stunned']);
 
   x: number; z: number; facing: number;
-  act = 'rise';
+  /** 'silk' is what it does at home, before a fight. */
+  act = 'silk';
   protected age = 0; protected rest = 0; protected last = ''; protected step = 0;
   private began = 0;
   health = 0;
@@ -74,9 +84,14 @@ export abstract class Boss {
   private foe: Foe | null = null;
   gone = false;
 
-  constructor(protected readonly adventure: Adventure, readonly home: Spot, facing: number) { this.x = home.x; this.z = home.z; this.facing = facing; }
+  constructor(protected readonly adventure: Adventure, readonly home: Spot) { this.x = home.x; this.z = home.z; this.facing = HOMEWARD; }
 
   // ---- What each kind has of its own ----
+  /** Whether this person can wake it, and what it says to whoever tries without. */
+  protected abstract opens(p: Player): boolean;
+  protected abstract readonly locked: string;
+  /** It was beaten: what someone gets who took part. */
+  protected abstract reward(p: Player): void;
   /** Picks what to do next with someone this far away: each as likely as its number. */
   protected abstract choices(away: number): Record<string, number>;
   /** One step of an attack. */
@@ -158,7 +173,7 @@ export abstract class Boss {
   arrive() {
     const { adventure } = this;
     for (let dz = -12; dz <= 12; dz += 2) for (let dx = -12; dx <= 12; dx += 2) if (Math.hypot(dx, dz) < 13) adventure.clearGround(this.x + dx, this.z + dz);
-    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = this.full;
+    this.health = this.full;
     const boss = this;
     this.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: this.radius, hit: (player, damage, _dir, stagger, thrown) => this.hit(player, damage, stagger, thrown ?? false) };
     addFoe(adventure, this.foe);
@@ -184,6 +199,12 @@ export abstract class Boss {
   }
 
   private hit(player: Player, damage: number, stagger: number, thrown: boolean) {
+    if (this.act === 'silk') {
+      this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by: player.id, big: false, blocked: true, far: thrown });
+      if (this.opens(player)) this.wake();
+      else if (this.quiet > steps(4)) { this.quiet = 0; this.adventure.say(player, this.locked); }
+      return;
+    }
     if (this.act === 'beaten' || this.act === 'rise' || this.away) return;
     this.hitBy.add(player.id); this.quiet = 0;
     this.suffer(player.id, damage, stagger, thrown);
@@ -196,7 +217,9 @@ export abstract class Boss {
     this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown });
     if (this.health === 0) {
       this.call(true); this.ends(); this.begin('beaten');
+      this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
+      for (const p of this.adventure.players.values()) if (this.hitBy.has(p.id) || far(p, this) < BOSS.shares) { gainXp(this.adventure, p, BOSS.xp, 'fight'); this.reward(p); }
     } else if (!stunned && this.stagger >= full) this.stun();
     this.share();
   }
@@ -206,7 +229,7 @@ export abstract class Boss {
     this.age++; this.step++; this.quiet++;
     const before = this.act, full = this.bar * this.crowd;
     if (!this.stunned && this.quiet > steps(BOSS.calms.waits)) this.stagger = Math.max(0, this.stagger - full / steps(BOSS.calms.lasts));
-    if (this.act !== 'beaten') { this.fit(); this.always(); }
+    if (this.act !== 'beaten' && this.act !== 'silk') { this.fit(); this.always(); }
     this.soar();
     const due: Warned[] = [];
     this.warned = this.warned.filter(w => { w.since++; if (--w.left > 0) return true; due.push(w); return false; });
@@ -215,11 +238,17 @@ export abstract class Boss {
     if (this.gone) return;
     adventure.land.setBodies('bosses', [...this.solids(), ...(this.act === 'beaten' || this.light ? [] : [{ x: this.x, z: this.z, radius: this.body }])]);
     for (const p of adventure.players.values()) { const at = { x: p.x, z: p.z }; if (adventure.land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
-    if (this.act !== before || this.step % 2 === 0) this.share();
+    if (this.act !== before || this.step % (this.act === 'silk' ? 20 : 2) === 0) this.share();
   }
 
+  /** The fight begins, with as many players as are near. */
+  private wake() {
+    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = this.full; this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear();
+    this.begin('rise');
+  }
   private play() {
     const { now, act } = this;
+    if (act === 'silk') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p))) this.wake(); return; }
     if (act === 'beaten') { if (now >= BOSS.beaten) this.leave(); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
     if (this.stunned) { if (now >= BOSS.stunned) { this.stagger = 0; this.done(0); } return; }
@@ -251,11 +280,12 @@ export abstract class Boss {
   /** Nobody is there to fight. */
   private idle() {
     this.bored++;
-    if (this.bored > steps(BOSS.chase.leaves)) { this.leave(); return; }
     if (this.bored < steps(BOSS.chase.looks)) { if (this.act !== 'wait') this.begin('wait'); return; }
     this.stagger = 0;
     this.health = Math.min(this.full, round(this.health + this.full / steps(BOSS.chase.heals)));
-    if (far(this, this.home) > 0.3) { if (this.act !== 'walk') this.begin('walk'); const way = this.toward(this.home); this.go(way, BOSS.speed); this.face(way, 0.13); } else if (this.act !== 'wait') this.begin('wait');
+    if (far(this, this.home) > 0.3) { if (this.act !== 'walk') this.begin('walk'); const way = this.toward(this.home); this.go(way, BOSS.speed); this.face(way, 0.13); return; }
+    if (this.health < this.full) { if (this.act !== 'wait') this.begin('wait'); return; }
+    this.x = this.home.x; this.z = this.home.z; this.facing = HOMEWARD; this.begin('silk');
   }
 
   private toward(to: Spot) {

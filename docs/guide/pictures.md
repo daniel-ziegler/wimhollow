@@ -1,0 +1,25 @@
+# Taking pictures of the game quickly
+
+Read this before you take a picture of the game or play through something in a browser.
+
+A cloud session has no graphics chip, so the game draws only about 3 pictures a second there and a script of your own mostly waits. `npm run look` lets the game run without drawing, draws only the picture you want, and holds the game still while it is taken. Use it instead of writing a new script with fixed waits.
+
+- **What it takes:** `npm run look` builds the page of `npm run try` and saves `/tmp/look/desk.png` and `/tmp/look/phone.png`, both in about 25 seconds. `--on desk` or `--on phone,wide` takes only those, about 12 seconds each, and `--out folder` puts them elsewhere. Errors in the page are printed, and then it ends with an error.
+- **What is on it:** the same words as for `npm run try`, all listed in `vite.config.ts`: `AT=57.6,62.6 SHOW=hog TIME=night npm run look`. It is day unless you say otherwise.
+- **Doing something first:** `npm run look -- --do steps.mjs`, where that file has `export default async ({ page, frames, shot, size }) => { ... }`. `page` is Playwright's, `await frames(20)` lets the game go on for 20 pictures' worth, and `await shot('bag-open')` saves one. Take several in one run, because opening the page is what takes long. Wait with `frames` or for something on the page, not for a number of seconds.
+- **After a merge:** `npm run look -- --on desk --url "https://<the prototype's address>/?alone&dev&time=day" --commit <commit>` waits until that commit is online, then takes the picture. The loading screen and "Choose your look" are passed by themselves. With `--do`, call `pastLook()` for that.
+- **Two players:** start `npm run dev`, then in a script of your own:
+
+```js
+import { open } from '/path/to/wimhollow/scripts/look.mjs';
+const game = await open('http://localhost:8787/?dev');
+const ann = await game.player('Ann'), bo = await game.player('Bo', 'phone');
+await ann.join(); await bo.join();
+await ann.frames(20);
+await ann.shot('ann-sees'); await bo.shot('bo-sees');
+await game.close();
+```
+
+Stop `npm run dev` with Ctrl+C or `kill -INT` on `scripts/dev.mjs` afterwards. While it runs, `npm run check` ends with "Found another Vite build process".
+
+It can't show how smooth something is or how it moves between two pictures. For that the person tries it, or you take a few pictures in a row.

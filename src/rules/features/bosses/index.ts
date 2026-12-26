@@ -1,26 +1,36 @@
-// The bosses after the Wartlock. For now they only come when a page made for trying things calls one: no land has a home for them yet.
+// The bosses after the Wartlock, only in worlds with gear. So far that is the Seamantis: she hangs in her silk where the land has a place for her.
 import type { Adventure } from '../../adventure';
 import type { Feature } from '../feature';
-import { Bellwether } from './bellwether';
-import type { Boss, BossKind } from './boss';
-import { wayTo, type Spot } from './marks';
+import { backAt, BOSS, type Boss } from './boss';
+import { far } from './marks';
 import { Seamantis } from './seamantis';
 
 export { BOSS, type BossKind, type BossNews } from './boss';
-const KINDS = { bellwether: Bellwether, seamantis: Seamantis } as const satisfies Record<BossKind, new (adventure: Adventure, home: Spot, facing: number) => Boss>;
-export const isBossKind = (value: unknown): value is BossKind => typeof value === 'string' && Object.hasOwn(KINDS, value);
 
 const here = new WeakMap<Adventure, Boss>();
 export const bossOf = (adventure: Adventure): Boss | null => { const boss = here.get(adventure); return boss && !boss.gone ? boss : null; };
-/** Brings one to a place, instead of the one that was there. */
-export function callBoss(adventure: Adventure, kind: BossKind, at: Spot, from: Spot) {
-  bossOf(adventure)?.leave();
-  const boss = new KINDS[kind](adventure, at, wayTo(at, from));
+
+const BACK = backAt('seamantis');
+/** Lets her live where the land has a place for her, and never appear on top of someone. */
+function settle(adventure: Adventure) {
+  const { mantis: home } = adventure.land.map;
+  if (!home || adventure.now < Number(adventure.recall(BACK) ?? 0) || [...adventure.players.values()].some(p => far(p, home) < BOSS.home.clear)) return;
+  const boss = new Seamantis(adventure, { x: home.x, z: home.z });
   here.set(adventure, boss);
   boss.arrive();
 }
+/** For trying it: she is back home at once, also in the middle of a fight. */
+export function hurryMantis(adventure: Adventure) {
+  if (adventure.recall(BACK)) adventure.remember(BACK, 0);
+  bossOf(adventure)?.leave();
+}
 
 export const bosses: Feature = {
+  gear: true,
   joined(adventure, player) { bossOf(adventure)?.share(player); },
-  step(adventure) { bossOf(adventure)?.tick(); },
+  step(adventure) {
+    const boss = bossOf(adventure);
+    if (!boss) { settle(adventure); return; }
+    boss.tick();
+  },
 };

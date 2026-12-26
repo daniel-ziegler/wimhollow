@@ -1,5 +1,6 @@
-// Wim, the light blue spirit that floats beside the ruin. Talk to it, and it says the first step that you haven't done yet.
-// Nothing about it is saved. client/view/features/wim.ts draws it, and client/ui/features/wim.ts shows what it says.
+// Wim, the light blue spirit beside the ruin. It comes out of a lantern when someone lights it, and from then on it floats there for everyone.
+// Talk to it, and it says the first step that you haven't done yet. Only the lantern is saved.
+// client/wim.ts knows how far out of it Wim is, client/view/features/wim.ts draws both, and client/ui/features/wim.ts shows what Wim says.
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
 import type { Thing } from '../things';
@@ -7,18 +8,37 @@ import type { Player } from '../world';
 import { hasWon } from './ending';
 import type { Feature } from './feature';
 import { fromRuin, ruinOf, type Spot } from './ruin';
+import { lampSpot } from './testing';
 
 /** What Wim says. `needs`: what you still have to find for it, with how you get each. */
 export interface WimSays { text: string; needs: readonly { item: ItemId; have: number; of: number; how: string }[] }
 
-/** Where it floats, measured from the ruin's middle. Nobody bumps into it. */
-const BESIDE_RUIN = { x: 3.4, z: 3.5 } as const;
+/** Where the lantern stands, measured from the ruin's middle: the first of these with room for it. */
+const BESIDE_RUIN = [[3.1, 3.6], [2.3, 4], [3.6, 4.6], [1.2, 4.3], [2.4, 5.2]] as const;
+/** Where Wim floats, measured from the lantern: right of it on the screen. Nobody bumps into it. */
+const BESIDE_LANTERN = { x: 0.86, z: -0.77 } as const;
 /** From how far away it can be talked to, in tiles, with some room for a message that comes late. */
 const NEAR = 8;
-/** Where Wim is, if this land has a ruin. */
+/** The lantern, on a land with a ruin. */
+export const lanternOf = (things: Iterable<Thing>): Thing | undefined => { for (const t of things) if (t.kind === 'wim_lantern') return t; return undefined; };
+/** Where Wim is, once someone has lit its lantern. */
 export function wimIn(things: Iterable<Thing>): Spot | null {
-  const ruin = ruinOf(things);
-  return ruin ? fromRuin(ruin, BESIDE_RUIN.x, BESIDE_RUIN.z) : null;
+  const lantern = lanternOf(things);
+  return lantern?.state.lit ? { x: lantern.x + BESIDE_LANTERN.x, z: lantern.z + BESIDE_LANTERN.z } : null;
+}
+
+/** Puts the lantern beside the ruin. When the ruin has moved it goes along, and stays lit. */
+function putLantern(adventure: Adventure) {
+  const ruin = ruinOf(adventure.thingsOf('ruin')), old = lanternOf(adventure.thingsOf('wim_lantern'));
+  if (!ruin) return;
+  const spots = BESIDE_RUIN.map(([x, z]) => fromRuin(ruin, x, z)), far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+  if (old && spots.some(s => far(s, old) < 0.1)) return;
+  const at = spots.find(s => adventure.spotFor('wim_lantern', s.x, s.z)) ?? spots[0]!;
+  adventure.clearGround(at.x, at.z);
+  adventure.add('wim_lantern', at.x, at.z, { lit: old?.state.lit === true });
+  if (old) adventure.remove(old);
+  // The lamp of the test tools stood close by and looked the same.
+  for (const lamp of adventure.thingsOf('test_lamp')) if (far(lamp, lampSpot(adventure)) < 0.1) adventure.remove(lamp);
 }
 
 /** How you get what the recipes need. */
@@ -56,6 +76,10 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
 }
 
 export const wim: Feature = {
+  open: putLantern,
+  use: {
+    wim_lantern(adventure, _player, lantern) { if (!lantern.state.lit) adventure.change(lantern, { lit: true }); },
+  },
   /** { talk: true }: they talk to it. */
   ask(adventure, player, { talk }) {
     const at = wimIn(adventure.things.values());

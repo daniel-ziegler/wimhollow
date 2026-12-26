@@ -72,7 +72,7 @@ export class Game {
 
   private map: WorldMap;
 
-  constructor(public landName: LandName, private readonly send: (message: ClientMessage) => boolean) {
+  constructor(public landName: LandName, private readonly send: (message: ClientMessage) => boolean, /** Whether this world has gear, roles and levels. */ readonly gear = false) {
     this.map = LANDS[landName]();
     this.land = new Land(this.map);
   }

@@ -11,7 +11,7 @@ import type { Scenery } from '../map';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { after, allowed, isWon, move as moved, readMoves, STEPS, type Move, type Stones } from './cairn-stones';
-import { beside, boardOf } from './cairns';
+import { beside, boardOf, cairnsSpot } from './cairns';
 import type { Feature } from './feature';
 import type { Spot } from './gathering-spots';
 import { GARDENS, lineBetween, reachOf, toLand, type Garden } from './puzzle-board';
@@ -111,7 +111,9 @@ export const crow: Feature = {
 
 // ---- where its food lies ----
 const ACORNS = 6, ACORN_GAP = 9, ACORN_NEAR = 7, ACORN_FAR = 34;
-const TRUFFLES = 5, TRUFFLE_GAP = 9;
+const TRUFFLES = 5, TRUFFLES_CLOSE = 3, TRUFFLE_GAP = 9;
+/** In tiles: the close ones lie at least this far from the cairns, so that they are still something to find, and from the Wartlock's home. */
+const CLOSE_FROM = 12, OFF_BOSS = 12;
 /** Spread out, taking what comes first. */
 function apart(spots: readonly Spot[], most: number, gap: number): Spot[] {
   const kept: Spot[] = [];
@@ -130,10 +132,18 @@ export function acornSpots(land: Land, keepOut: readonly (Spot & { radius: numbe
   }
   return apart(spots.sort((a, b) => a.order - b.order), ACORNS, ACORN_GAP).map(({ x, z }) => ({ x, z }));
 }
-/** Beside the mushroom families of the Hollow, a little farther out than the glowcaps. */
-export function truffleSpots(land: Land): Spot[] {
-  const found: Spot[] = [];
-  for (const { at, families } of partsOf(land.map.wild)) for (const [r, u] of families)
-    for (const [dr, du] of [[-2.2, -1.9], [2.3, -1.7], [0.6, -2.7]] as const) { const spot = spotAt(at, r + dr, u + du); if (land.isFree(spot.x, spot.z, 0.35)) { found.push(spot); break; } }
-  return apart(found.map((spot, i) => ({ spot, order: chance(i, 7, 33) })).sort((a, b) => a.order - b.order).map(f => f.spot), TRUFFLES, TRUFFLE_GAP);
+type Hides = (s: Scenery, x: number, z: number) => boolean;
+/** Nobody sees one that lies behind the great vine. */
+export const behindVine = ({ map }: Land, { x, z }: Spot, hides: Hides) => map.scenery.some(s => s.kind === 'vine' && hides(s, x, z));
+/** Beside the mushroom families of the Hollow, a little farther out than the glowcaps: some all over it, then a few in plain sight, as close to the cairns as they may be. */
+export function truffleSpots(land: Land, hides: Hides): Spot[] {
+  const all: Spot[] = [], found: Spot[] = [], cairns = cairnsSpot(land.map), { boss } = land.map;
+  for (const { at, families } of partsOf(land.map.wild)) for (const [r, u] of families) {
+    const free = ([[-2.2, -1.9], [2.3, -1.7], [0.6, -2.7]] as const).map(([dr, du]) => spotAt(at, r + dr, u + du)).filter(({ x, z }) => land.isFree(x, z, 0.35));
+    all.push(...free); if (free.length) found.push(free[0]!);
+  }
+  const spread = apart(found.map((spot, i) => ({ spot, order: chance(i, 7, 33) })).sort((a, b) => a.order - b.order).map(f => f.spot).filter(s => !behindVine(land, s, hides)), TRUFFLES, TRUFFLE_GAP);
+  if (!cairns) return spread;
+  const close = all.filter(s => far(s, cairns) >= CLOSE_FROM && (!boss || far(s, boss) >= OFF_BOSS) && !land.map.scenery.some(tree => hides(tree, s.x, s.z))).sort((a, b) => far(a, cairns) - far(b, cairns));
+  return apart([...spread, ...close], spread.length + TRUFFLES_CLOSE, TRUFFLE_GAP);
 }

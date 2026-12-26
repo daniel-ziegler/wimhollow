@@ -1,6 +1,8 @@
 // Tools for trying things out, and a lamp that shows how a feature is made: it is added once, has a state, and changes with time.
-import { isItemId, isRecipeId, ITEM_IDS, RECIPE_IDS } from '../items';
+import { isItemId, isRecipeId, itemsOf, recipesOf } from '../items';
+import type { Adventure } from '../adventure';
 import { isThingKind } from '../things';
+import { hurryMantis } from './bosses';
 import { topple } from './cairns';
 import { growHealth, spawnFoe } from './combat';
 import { finish, forgetEnding } from './ending';
@@ -16,14 +18,18 @@ export const WAS_RESET = 'The world was reset. Everything is new again.';
 /** Whether an `ask` for this feature is that one. */
 export const asksReset = (feature: string, ask: Record<string, unknown>) => feature === 'testing' && ask.world === RESET_WORD;
 
-const LAMP_MS = 60_000, MOST_THINGS = 300;
+const LAMP_MS = 60_000, MOST_THINGS = 600;
+
+/** Where the lamp stands in a new world. */
+export const lampSpot = ({ land: { map: { spawn } } }: Adventure) => ({ x: spawn.x - 1, z: spawn.z - 2.5 });
 
 export const testing: Feature = {
   testing: true,
 
   open(adventure) {
-    const { spawn } = adventure.land.map;
-    if (!adventure.thingsOf('test_lamp').length) adventure.add('test_lamp', spawn.x - 1, spawn.z - 2.5);
+    const { x, z } = lampSpot(adventure);
+    // Not where Wim's lantern stands, because people would take one for the other.
+    if (!adventure.thingsOf('test_lamp').length && !adventure.thingsOf('wim_lantern').length) adventure.add('test_lamp', x, z);
   },
   step(adventure) {
     for (const lamp of adventure.thingsOf('test_lamp'))
@@ -37,13 +43,13 @@ export const testing: Feature = {
   },
   ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, ending }) {
     if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
-    if (isItemId(give)) adventure.give(player, { [give]: 1 });
+    if (isItemId(give) && itemsOf(adventure.gear).includes(give)) adventure.give(player, { [give]: 1 });
     if (isItemId(take)) adventure.take(player, { [take]: 1 });
     if (kit === true) adventure.give(player, adventure.bag(player).builders_wand ? { branch: 40 } : { builders_wand: 1, branch: 40 });
-    if (isRecipeId(learn)) adventure.learn(learn);
+    if (isRecipeId(learn) && recipesOf(adventure.gear).includes(learn)) adventure.learn(learn);
     if (all === true) {
-      adventure.give(player, Object.fromEntries(ITEM_IDS.map((id, i) => [id, 1 + (i % 3)])));
-      for (const id of RECIPE_IDS) adventure.learn(id);
+      adventure.give(player, Object.fromEntries(itemsOf(adventure.gear).map((id, i) => [id, 1 + (i % 3)])));
+      for (const id of recipesOf(adventure.gear)) adventure.learn(id);
     }
     if (empty === true) adventure.take(player, adventure.bag(player));
     if (grow === 1 || grow === 10 || grow === -1 || grow === -10) growHealth(adventure, player, grow);
@@ -55,6 +61,7 @@ export const testing: Feature = {
     }
     if (ending === true) finish(adventure, player, true);
     if (boss === 'home') hurryToad(adventure);
+    if (boss === 'mantis' && adventure.gear) hurryMantis(adventure);
     const kind = IMP_KIND_IDS.find(id => id === foe);
     if (kind) {
       // First from the top of the screen, where trees don't hide it.

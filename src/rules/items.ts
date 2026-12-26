@@ -1,13 +1,17 @@
-// What people can carry, and what they can craft from it.
+// What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
+import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
+
 /** The bag's pages, in order. */
 export const GROUPS = { plants: 'Plants', gems: 'Gems', weapons: 'Equipment', materials: 'Materials', tools: 'Tools' } as const;
 export type Group = keyof typeof GROUPS;
 /** What people can wear, one item each. features/gear.ts keeps track of it. */
-export const WEAR = { weapon: 'Main hand', boots: 'Boots', pendant: 'Pendant' } as const;
+export const WEAR = { weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant' } as const;
 export type WearSlot = keyof typeof WEAR;
 export const WEAR_SLOTS = Object.keys(WEAR) as WearSlot[];
+/** The slots of a world. Only worlds with gear have an off-hand. */
+export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => gear || slot !== 'offhand');
 export type Worn = Readonly<Record<WearSlot, ItemId | null>>;
-export const NOTHING_WORN: Worn = { weapon: null, boots: null, pendant: null };
+export const NOTHING_WORN: Worn = { weapon: null, offhand: null, boots: null, pendant: null };
 /** How often someone can dash. recharge: milliseconds until a dash is back. */
 export interface Dashing { charges: number; recharge: number }
 export interface ItemInfo {
@@ -20,6 +24,8 @@ export interface ItemInfo {
   wear?: WearSlot;
   /** For boots: the dash they give. */
   dash?: Dashing;
+  /** Everyone has their own, so nobody can put it down. */
+  own?: true;
 }
 
 /**
@@ -37,7 +43,7 @@ export const ITEMS = {
   /** What the crow at the puzzles wants for a hint, one kind for each part of the world. See features/crow.ts. */
   golden_acorn: { name: 'Golden acorn', group: 'plants' },
   rose_truffle: { name: 'Rose truffle', group: 'plants' },
-  chest_key: { name: 'Chest key', group: 'tools' },
+  chest_key: { name: 'Chest key', group: 'tools', own: true },
   spark: { name: 'Spark', group: 'materials' },
   /** Whoever has it can throw a fireball, see features/fireball.ts. */
   fire_pendant: { name: 'Fire Pendant', group: 'weapons', wear: 'pendant' },
@@ -47,12 +53,15 @@ export const ITEMS = {
   leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
   /** Placed on the ground, where it becomes the thing `workbench`. */
   workbench: { name: 'Workbench', group: 'tools', use: 'Place' },
+  ...GEAR_ITEMS,
 } as const satisfies Record<string, ItemInfo>;
 
 export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
+/** The items of a world. */
+export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => gear || !Object.hasOwn(GEAR_ITEMS, id));
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 
@@ -68,8 +77,11 @@ export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
   thorn_sword: { makes: 'thorn_sword', needs: { glow_gem: 3, branch: 2, thistle_tuft: 1, glowcap: 1 } },
   workbench: { makes: 'workbench', needs: { branch: 6, stone: 3 } },
+  ...GEAR_RECIPES,
 } as const satisfies Record<string, Recipe>;
 
 export type RecipeId = keyof typeof RECIPES;
 export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
 export const isRecipeId = (value: unknown): value is RecipeId => typeof value === 'string' && Object.hasOwn(RECIPES, value);
+/** The recipes that a world can teach. */
+export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => gear || !Object.hasOwn(GEAR_RECIPES, id));

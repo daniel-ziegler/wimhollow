@@ -8,6 +8,8 @@ export type Pointed = { thing: number } | { figure: THREE.Object3D };
 
 /** All in points of the screen, outward from the ink line: how wide the clear line is, how strong its white, how far the glow reaches and how strong it begins. */
 const LINE = 1.1, STRENGTH = 0.7, REACH = 12, GLOW = 0.46;
+/** How much of the white the line and the glow lose at night, when they stand out more. */
+const LINE_AT_NIGHT = 0.15, GLOW_AT_NIGHT = 0.35;
 /** The glow is drawn as this many rings, each a little wider and fainter than the last: close enough together that none of them shows. */
 const RINGS = 14;
 /** The milliseconds it takes to come up. */
@@ -24,9 +26,9 @@ const VERTEX = /* glsl */`precision highp float; in vec3 aOut; uniform float uLi
 void main() { vec2 n = (mat3(viewMatrix)*(mat3(modelMatrix)*aOut)).xy; vec4 v = viewMatrix*(modelMatrix*vec4(position, 1.)); v.xy += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut));
   gl_Position = projectionMatrix*v; gl_Position.z += projectionMatrix[2][2]*${NEARER.toFixed(2)}; }`;
 /** wide: in points, together with the ink line. */
-const paint = (wide: number, show: { value: number }, strength: number, extra: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: 'precision highp float; uniform float uShow, uStrength; out vec4 o; void main() { o = vec4(1., 1., 1., uShow*uStrength); }',
-  uniforms: { ...INK_VALUES, uWide: { value: wide / INK_LINE }, uShow: show, uStrength: { value: strength } },
+const paint = (wide: number, show: { value: number }, strength: number, atNight: number, extra: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: 'precision highp float; uniform float uShow, uStrength, uAtNight, uDark; out vec4 o; void main() { o = vec4(1., 1., 1., uShow*uStrength*(1. - uAtNight*uDark)); }',
+  uniforms: { ...INK_VALUES, uWide: { value: wide / INK_LINE }, uShow: show, uStrength: { value: strength }, uAtNight: { value: atNight } },
   side: THREE.DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilWriteMask: COVERED, ...extra });
 
 export class Outline {
@@ -38,10 +40,10 @@ export class Outline {
   private readonly show = { value: 0 };
   /** First what the thing covers itself, then the rings from the inside out. Each point of the picture is painted by the first ring that reaches it, which turns its mark over. */
   private readonly paints = [
-    paint(INK_LINE, this.show, 0, { colorWrite: false, depthTest: false, stencilRef: COVERED, stencilZPass: THREE.ReplaceStencilOp }),
+    paint(INK_LINE, this.show, 0, 0, { colorWrite: false, depthTest: false, stencilRef: COVERED, stencilZPass: THREE.ReplaceStencilOp }),
     ...Array.from({ length: RINGS + 1 }, (_, i) => {
       const step = (REACH - LINE) / RINGS, out = LINE + step * i;
-      return paint(INK_LINE + out, this.show, strengthAt(i ? out - step / 2 : out), { stencilRef: 0, stencilFuncMask: COVERED | PERSON, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
+      return paint(INK_LINE + out, this.show, strengthAt(i ? out - step / 2 : out), i ? GLOW_AT_NIGHT : LINE_AT_NIGHT, { stencilRef: 0, stencilFuncMask: COVERED | PERSON, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
     }),
   ];
   private readonly parts: THREE.Mesh[][] = [];

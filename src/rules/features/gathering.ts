@@ -6,7 +6,7 @@ import { isItemId, type ItemId } from '../items';
 import { tileAt, type Scenery } from '../map';
 import { hasTaken } from './bag';
 import { keyTaken } from './chest';
-import { acornSpots, truffleSpots } from './crow';
+import { acornSpots, behindVine, truffleSpots } from './crow';
 import type { Feature } from './feature';
 import { branchSpots, stoneSpots, type Spot } from './gathering-spots';
 import { bramblesOn, toGrove, trailFrom } from './grove';
@@ -21,7 +21,7 @@ const LOW: readonly string[] = ['branch', 'stone', 'glowcap', 'golden_acorn', 'r
 /** Where each item lies in a new world. An older world gets the items that it never had. */
 const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
   gem_seed: seedSpots, branch: a => branchSpots(a.land, keepOut(a)), stone: a => stoneSpots(a.land, keepOut(a)),
-  golden_acorn: a => acornSpots(a.land, [...keepOut(a), ...a.thingsOf('ruin').map(({ x, z }) => ({ x, z, radius: 6 }))], hides), rose_truffle: a => truffleSpots(a.land),
+  golden_acorn: a => acornSpots(a.land, [...keepOut(a), ...a.thingsOf('ruin').map(({ x, z }) => ({ x, z, radius: 6 }))], hides), rose_truffle: a => truffleSpots(a.land, hides),
   glowcap: ({ land }) => {
     const isFree = (x: number, z: number) => land.isFree(x, z, 0.35);
     return partsOf(land.map.wild).flatMap(({ at, families }) => glowcapSpots(at, isFree, families));
@@ -31,7 +31,7 @@ const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
 /** Whether a treetop or bush stands between a spot and the camera, which looks at the land turned by 42 degrees. */
 export function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: number) {
   const dx = x - spotX, dz = z - spotZ, nearer = dx * 0.669 + dz * 0.743, aside = Math.abs(dx * 0.743 - dz * 0.669);
-  return kind === 'oak' ? nearer > -1 && nearer < 6.5 * size && aside < 2.6 * size : nearer > 0 && nearer < 2 * size && aside < 1.3 * size;
+  return kind === 'oak' || kind === 'hollowtree' ? nearer > -1 && nearer < 6.5 * size && aside < 2.6 * size : nearer > 0 && nearer < 2 * size && aside < 1.3 * size;
 }
 
 const SEEDS = 10, SEED_GAP = 1.6;
@@ -66,8 +66,11 @@ export const gathering: Feature = {
     if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
     for (const [item, spots] of Object.entries(LYING)) {
       const key = `gathering:${item}`;
-      if (adventure.recall(key)) continue;
-      const found = spots(adventure);
+      if (adventure.recall(key) && item !== 'rose_truffle') continue;
+      // Some truffles came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
+      const lying = adventure.recall(key) ? adventure.thingsOf('pickup').filter(t => t.state.item === item) : [];
+      for (const t of [...lying]) if (behindVine(adventure.land, t, hides)) { adventure.remove(t); lying.splice(lying.indexOf(t), 1); }
+      const all = spots(adventure), found = all.filter(s => lying.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4)).slice(0, Math.max(0, all.length - lying.length));
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
       adventure.remember(key, true);
