@@ -33,6 +33,14 @@ const waits = new WeakMap<Adventure, Map<string, number>>();
 const waitsIn = (adventure: Adventure) => waits.get(adventure) ?? waits.set(adventure, new Map()).get(adventure)!;
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
+/** Makes what someone has in a slot ready at once. */
+export function readyAgain(adventure: Adventure, player: Player, slot: PressSlot) {
+  const piece = buildOf(adventure, player).slots[slot];
+  if (!piece) return;
+  waitsIn(adventure).delete(`${adventure.key(player)}:${piece.item}`);
+  adventure.news('abilities', { slot, ready: 0, every: 0 } satisfies AbilityNews as Note, player);
+}
+
 export const abilities: Feature = {
   gear: true,
   ask(adventure, player, { press, dir, x, z }) {

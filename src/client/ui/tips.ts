@@ -7,6 +7,7 @@
 // - Always the same words: health, damage, healing, speed, range, grudge, attached. Seconds as "4 s". No "you can", no "allows", no story.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
+import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import type { ItemId } from '../../rules/items';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
@@ -44,6 +45,10 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow, once every ${seconds(GUARD.wait)}.`] },
   glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },
+  // Drafts for a damage off-hand
+  pincushion: { does: [`For fighting: each hit of your main hand leaves a pin in the enemy, and a heavy one ${PINS.heavy}. Pull them all out at once.`, `Each pin deals ${PINS.damage} damage. All ${PINS.most} in one enemy deal ${PINS.full} more and stun it. They fall out after ${seconds(PINS.falls)} without a hit.`] },
+  swallowtail: { does: ['For fighting: you leap past an enemy and cut it from behind.', `${LEAP.open} damage in place of ${LEAP.damage} while it attacks or is after somebody else. If you beat it, you can leap again at once.`] },
+  fiddlehead: { does: ['For groups: a vine unrolls and pulls every small enemy on it to you. A big one pulls you to it.', `Your next hit deals ${percent(VINE.harder)} more damage for each enemy, for up to ${VINE.most}.`] },
   // Boots
   leather_boots: { does: ['For getting away: a quick dash.'] },
   clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.'] },

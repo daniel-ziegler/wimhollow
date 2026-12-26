@@ -49,6 +49,7 @@ const versionFile: Plugin = {
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
 // WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
+// WORLD=gear SHOW=offhands begins in a meadow with three drafts of a damage off-hand to try, on any main hand, pendant and patch.
 // SHOW=worn begins with a sword, boots and the wand.
 // SHOW=uses begins with one of everything that E can use.
 // SHOW=shrine with WORLD=gear begins next to a shrine, and DEV=1 adds a button for XP.

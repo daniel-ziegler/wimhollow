@@ -167,6 +167,12 @@ function stream(adventure: Adventure, by: Player, dir: number, damage: number, b
   worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but });
   tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
 }
+/** Fire on the ground from here, for whoever stands in it afterwards. */
+export function burnAlong(adventure: Adventure, by: Player, { x, z }: { x: number; z: number }, dir: number, far: number, damage: number) {
+  const { every, burn: lasts } = FIRE.stream;
+  worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but: new Set() });
+  tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
+}
 /** The small thing that an element does, for hits that aren't a weapon's own: a move that the Buckle lends, or the burst of the Clover Boots. The first is the nearest. */
 export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number) {
   const first = hit[0]!;

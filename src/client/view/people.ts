@@ -245,7 +245,7 @@ export class PeopleView {
       for (const over of figure.flashes) over.visible = person.flash > 0.01;
       figure.lids.visible = person.pose?.asleep ?? false;
       this.hold(figure, person.holds);
-      this.carry(figure, person.hand && person.hand !== person.holds ? person.hand : person.lantern ? 'glow_lantern' : null);
+      this.carry(figure, person.hand && person.hand !== person.holds ? person.hand : person.off);
       this.strap(figure, person.shield !== null);
       const swordArm = figure.swordArms[person.holds && person.drawn > 0 ? 1 : 0];
       for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;

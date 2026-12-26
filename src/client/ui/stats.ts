@@ -1,5 +1,6 @@
 // The numbers of an item, in worlds with gear: a small table for the tooltip, the bag's recipes and the workbench, and how it compares to what you wear.
 // Every number comes from the rules, so nothing here gets old. What a number can't say is in tips.ts.
+import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import { DASH } from '../../rules/config';
 import { cropFrom, cropInfo } from '../../rules/crops';
 import { CLOVER } from '../../rules/features/boots';
@@ -48,6 +49,9 @@ const OTHERS: { readonly [I in ItemId]?: () => Stat[] } = {
   acorn_shield: () => [health(GUARD.health), { name: 'Blocks', value: `everything for ${seconds(GUARD.clean)}, then ${percent(1 - GUARD.half)}` },
     { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }],
   glow_lantern: () => [{ name: HEALING, value: String(LANTERN.heals), much: LANTERN.heals }, { name: REACH, value: tiles(LANTERN.reach) }, glow(''), { name: 'Shines', value: `for ${seconds(LANTERN.lasts)}` }, cooldown(LANTERN.wait)],
+  pincushion: () => [{ name: DAMAGE, value: `${PINS.damage} for each pin, up to ${PINS.most * PINS.damage + PINS.full}`, much: PINS.most * PINS.damage + PINS.full }, { name: REACH, value: tiles(PINS.reach) }, cooldown(PINS.wait)],
+  swallowtail: () => [{ name: DAMAGE, value: `${LEAP.damage}, or ${LEAP.open}`, much: LEAP.damage }, { name: REACH, value: tiles(LEAP.reach) }, cooldown(LEAP.wait)],
+  fiddlehead: () => [{ name: DAMAGE, value: String(VINE.damage), much: VINE.damage }, { name: REACH, value: tiles(VINE.reach) }, cooldown(VINE.wait)],
   leather_boots: () => dash('leather_boots'),
   clover_boots: () => [{ name: HEALING, value: `${CLOVER.heals}, within ${tiles(CLOVER.reach)}`, much: CLOVER.heals }, ...dash('clover_boots')],
   fire_pendant: () => thrown(), lightning_pendant: () => thrown(), life_pendant: () => thrown(LIFE.health),

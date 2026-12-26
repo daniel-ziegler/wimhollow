@@ -10,6 +10,10 @@ export const GEAR_ITEMS = {
   acorn_maul: { name: 'Acorn Maul', group: 'weapons', wear: 'weapon' },
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand' },
   glow_lantern: { name: 'Glow Lantern', group: 'weapons', wear: 'offhand' },
+  // Drafts for a damage off-hand, see features/offhand-ideas.ts. They have no recipe.
+  pincushion: { name: 'Pincushion', group: 'weapons', wear: 'offhand' },
+  swallowtail: { name: 'Swallowtail', group: 'weapons', wear: 'offhand' },
+  fiddlehead: { name: 'Fiddlehead', group: 'weapons', wear: 'offhand' },
   clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 5000 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
   life_pendant: { name: 'Life Pendant', group: 'weapons', wear: 'pendant' },

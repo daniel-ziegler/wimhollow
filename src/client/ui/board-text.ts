@@ -6,13 +6,14 @@ import { BORROW } from '../../rules/features/buckle';
 import { isWeapon, WEAPONS } from '../../rules/features/combat';
 import { FIRE, LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { BALM, LANTERN, SICKLE, STAFF } from '../../rules/features/healing';
+import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { pieceOf, work, wornIn, wornOn, type Added, type Board, type Working } from '../../rules/patchwork';
 import { percent as part, seconds } from './stats';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
-const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', acorn_shield: 'Shield', glow_lantern: 'Light', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Beam' };
+const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', acorn_shield: 'Shield', glow_lantern: 'Light', pincushion: 'Pull', swallowtail: 'Leap', fiddlehead: 'Vine', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Beam' };
 /** "Dash (Space)". On a phone there are no keys. */
 export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
@@ -24,6 +25,9 @@ function numbersOf(item: ItemId, element: Element | null): { deals?: readonly nu
     case 'harvest_sickle': return { deals: WEAPONS[item].moves.map(m => m.damage), heals: [SICKLE.heals] };
     case 'acorn_shield': return { deals: [GUARD.damage], wait: GUARD.wait };
     case 'glow_lantern': return { heals: [LANTERN.heals], wait: LANTERN.wait, ...(element && element !== 'life' && { deals: [LANTERN.damage] }) };
+    case 'pincushion': return { deals: [PINS.damage], wait: PINS.wait };
+    case 'swallowtail': return { deals: [LEAP.damage, LEAP.open], wait: LEAP.wait };
+    case 'fiddlehead': return { deals: [VINE.damage], wait: VINE.wait };
     case 'leather_boots': return { wait: wait!, ...(element && { deals: [TRAIL.damage] }) };
     case 'clover_boots': return { heals: [CLOVER.heals], wait: wait!, ...(element && { deals: [CLOVER.damage] }) };
     case 'fire_pendant': case 'lightning_pendant': case 'life_pendant': return { deals: [THROW.damage], wait: THROW.every };
@@ -54,6 +58,9 @@ function elementOn(item: ItemId, element: Element): string {
   if (item === 'bloom_staff') return element === 'life' ? `heals for ${LIFE.health} more with its last pulse` : `${element === 'fire' ? 'burns' : 'strikes'} enemies around whoever it heals, with its last pulse`;
   if (item === 'acorn_shield') return element === 'life' ? `${friend} ${blocks}` : `${element === 'fire' ? 'burns' : 'strikes'} enemies close by ${blocks}`;
   if (item === 'glow_lantern') return element === 'life' ? 'heals one more friend, or you for half more if you are alone' : `deals ${LANTERN.damage} damage to each enemy who touches the light`;
+  if (item === 'pincushion') return element === 'fire' ? 'leaves pins that burn for as long as they stick' : element === 'lightning' ? 'sends lightning between all enemies with pins, and each feels the pins of the others' : `heals you or a friend for ${PINS.heals} for each pin`;
+  if (item === 'swallowtail') return element === 'fire' ? 'leaves fire along its way' : element === 'lightning' ? `goes on to ${LEAP.more} more enemies for ${part(LEAP.part)} of the damage` : `heals you for ${part(LEAP.steals)} of its damage`;
+  if (item === 'fiddlehead') return element === 'fire' ? `ends in a blast that deals ${VINE.blast} damage where they land` : element === 'lightning' ? `ties them together for ${seconds(VINE.tied)}, and each feels ${part(VINE.shares)} of the hits on the others` : `also pulls a friend to you and heals them for ${VINE.friend}, or you for ${VINE.each} for each enemy`;
   if (item === 'leather_boots') return `leaves a trail that deals ${TRAIL.damage} damage`;
   if (item === 'clover_boots') return `ends in a burst that deals ${CLOVER.damage} damage${element === 'fire' ? ' and burns enemies' : element === 'lightning' ? ' and jumps on to more enemies' : `. If it hits, it ${friend}`}`;
   if (element === 'fire') return `burns enemies for ${part(FIRE.part)} more damage. The last hit of a combo deals ${FIRE.third} more and sends fire along the ground`;
@@ -69,7 +76,7 @@ function addedTo(item: ItemId, added: Added, board: Board, element: Element | nu
   if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : item === 'acorn_shield' ? 'when it stops a whole blow' : 'on use'}`;
   if (change.twice) {
     if (isWeapon(item) || item === 'acorn_shield') return `: ${signed(0.5)} ${both}`;
-    return itemInfo(item).dash ? 'has one more charge' : item === 'glow_lantern' ? 'sets a second light with half the healing' : 'throws a second time, at half strength';
+    return itemInfo(item).dash ? 'has one more charge' : item === 'glow_lantern' ? 'sets a second light with half the healing' : item === 'pincushion' || item === 'swallowtail' ? 'hits a second time, at half strength' : item === 'fiddlehead' ? `: ${signed(0.5)} damage` : 'throws a second time, at half strength';
   }
   // Leather Boots without a pendant have only their speed.
   const all = item !== 'leather_boots' || element;

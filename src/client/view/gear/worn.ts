@@ -78,6 +78,55 @@ export function glowLantern(): Shape {
   };
 }
 
+/** A tomato of cloth, full of pins, on a gold band for the wrist. */
+export function pincushion(): Shape {
+  const y = 0.2, wide = 0.23, tall = 0.17, { corals, violets } = COLORS, heads = [golds[2], teals[3], CREAM, ROSE, violets[2]];
+  // Six threads pull it in from top to bottom, as on a sewn one.
+  const body = ball(36, 16), at = body.getAttribute('position');
+  for (let i = 0; i < at.count; i++) { const x = at.getX(i), z = at.getZ(i), k = 1 - 0.13 * (0.5 + 0.5 * Math.cos(Math.atan2(x, z) * 6)) ** 5; at.setXYZ(i, x * k, at.getY(i), z * k); }
+  body.computeVertexNormals();
+  const pin = (up: number, around: number, color: number, long = 0.15) => {
+    const way = new THREE.Vector3(Math.sin(around) * Math.cos(up), Math.sin(up), Math.cos(around) * Math.cos(up)), from = way.clone().multiply(new THREE.Vector3(wide, tall, wide)), to = from.clone().addScaledVector(way, long);
+    return [rod([[from.x, y + from.y, from.z], [to.x, y + to.y, to.z]], 0.011, EDGE, 1, 5), piece(ball(12, 9), color, [to.x, y + to.y, to.z], O, 0.042)];
+  };
+  return { solid: join([
+    piece(body, corals[2], [0, y, 0], O, [wide, tall, wide]),
+    ...Array.from({ length: 6 }, (_, i) => { const a = i / 6 * TAU; return bare(rod(Array.from({ length: 7 }, (_, k) => { const up = -0.3 + k * 0.27; return [Math.sin(a) * Math.cos(up) * wide * 0.89, y + Math.sin(up) * tall * 1.02, Math.cos(a) * Math.cos(up) * wide * 0.89] as const; }), 0.008, corals[0], 8, 5)); }),
+    ...Array.from({ length: 6 }, (_, i) => piece(petal({ long: 0.16, wide: 0.075, thick: 0.014, bend: -0.7, tip: 1.8 }).rotateX(1.25), i % 2 ? leaves[2] : leaves[1], [0, y + tall * 0.97, 0], [0, (i + 0.5) / 6 * TAU, 0])),
+    rod([[0, y + tall * 0.9, 0], [0.01, y + tall + 0.06, 0.005]], 0.017, leaves[1], 3, 6),
+    ...pin(0.75, 0.55, heads[0]!), ...pin(0.45, -0.35, heads[1]!, 0.17), ...pin(0.85, 2.2, heads[2]!), ...pin(0.35, 1.5, heads[3]!, 0.14), ...pin(0.5, 3.5, heads[4]!), ...pin(0.9, -1.4, heads[0]!, 0.16), ...pin(0.12, 0.35, heads[2]!, 0.12), ...pin(0.3, -1.9, heads[3]!),
+    piece(new THREE.CylinderGeometry(0.15, 0.135, 0.06, 22), teals[1], [0, 0.045, 0]), piece(new THREE.TorusGeometry(0.143, 0.014, 7, 24).rotateX(Math.PI / 2), golds[1], [0, 0.018, 0]),
+  ]) };
+}
+
+/** A dagger that forks like a swallow's tail, in a swallow's colors. */
+export function swallowtail(): Shape {
+  const { corals, violets } = COLORS, swell = (t: number) => Math.min(1, 0.55 + t * 2) * Math.max(0, 1 - t ** 2.4), thick = (t: number) => 0.032 * Math.max(0.05, 1 - t ** 4);
+  const fork = (s: 1 | -1) => { const way: Flat = [[s * 0.03, 0.24], [s * 0.07, 0.4], [s * 0.105, 0.58], [s * 0.2, 0.86]]; return [piece(flank(way, t => 0.078 * swell(t), thick, s), violets[0]), piece(flank(way, t => 0.05 * swell(t), thick, s === 1 ? -1 : 1), CREAM)]; };
+  return { solid: join([
+    ...fork(1), ...fork(-1),
+    rod([[0, -0.09, 0], [0, 0.22, 0]], 0.04, woods[1], 6), piece(ball(), golds[1], [0, -0.1, 0], O, [0.055, 0.05, 0.055]), ...wound(0.0, 5, 0.043),
+    // Two small wings are the guard, and the throat of the bird is where they meet.
+    ...([1, -1] as const).map(s => piece(petal({ long: 0.21, wide: 0.1, thick: 0.026, bend: 0.45, tip: 1.6 }).rotateX(0.2), violets[1], [s * 0.02, 0.23, 0], [0, s * Math.PI / 2, 0])).map((g, i) => put(g, O, [0, 0, i ? 0.2 : -0.2])),
+    piece(ball(16, 11), corals[2], [0, 0.245, 0], O, [0.066, 0.06, 0.055]), bare(piece(ball(8, 6), golds[3], [-0.018, 0.268, 0.047], O, [0.015, 0.012, 0.008])),
+  ]) };
+}
+
+/** The curled tip of a young fern, on a wound grip. It unrolls when it is thrown. */
+export function fiddlehead(): Shape {
+  const { corals } = COLORS, turns = 1.75, middle = [0.02, 0.62] as const, wide = 0.21;
+  const curl = (t: number) => { const a = Math.PI - t * turns * TAU, r = wide * (1 - t * 0.86); return [middle[0] + Math.cos(a) * r, middle[1] + Math.sin(a) * r, 0.02 * Math.sin(t * 9)] as const; };
+  const way = [[0.02, -0.1, 0], [-0.02, 0.12, 0], [-0.1, 0.36, 0], ...Array.from({ length: 26 }, (_, i) => curl(i / 25))] as const;
+  return { solid: join([
+    rod(way, t => 0.05 * (1 - t * 0.5), 0xd8793f, 70, 9),
+    // Small leaves along its outside, still rolled up.
+    ...Array.from({ length: 11 }, (_, i) => { const t = i / 14, [x, y, z] = curl(t), a = Math.PI - t * turns * TAU, k = 1 - t * 0.6; return piece(ball(10, 7), i % 2 ? leaves[3] : teals[2], [x + Math.cos(a) * 0.05 * k, y + Math.sin(a) * 0.05 * k, z], [0, 0, a], [0.05 * k, 0.034 * k, 0.05 * k]); }),
+    piece(ball(14, 10), golds[2], [curl(1)[0], curl(1)[1], 0], O, 0.042),
+    piece(new THREE.CylinderGeometry(0.063, 0.06, 0.05, 14), teals[1], [-0.05, 0.235, 0], [0, 0, 0.25]), piece(ball(), golds[1], [0.02, -0.11, 0], O, [0.063, 0.05, 0.063]), ...wound(0.0, 5, 0.053),
+    piece(leaf(0.15, 0.09, 0.35), corals[3], [-0.06, 0.26, 0.04], [0.4, 0.4, -1.2]),
+  ]) };
+}
+
 /** Four heart-shaped leaves around 0, facing +z. */
 const clover = (size: number, color: number): THREE.BufferGeometry[] => Array.from({ length: 4 }, (_, i) => {
   const a = i * TAU / 4 + TAU / 8, heart = new THREE.Shape();
