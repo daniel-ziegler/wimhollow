@@ -12,15 +12,16 @@ import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
+import { openStart } from './open-start';
 
 let sqlite: DatabaseSync, now: number, room: Room, world: 'prototype' | 'gear';
 const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
 const start = () => {
   const wild = new WildSave(db, WORLDS[world]);
-  room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, gear: world === 'gear', random: () => 0.5 });
+  room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, gear: world === 'gear', random: () => 0.5 });
 };
 /** Where people arrive, and the tests' workbench: a few steps away, where the ground is open all the way. */
-const map = LANDS[WORLDS.prototype](), spawn = arrivalOn(map), open = new Land(map);
+const map = openStart(LANDS[WORLDS.prototype]()), spawn = arrivalOn(map), open = new Land(map);
 const BENCH = Array.from({ length: 24 }, (_, i) => i / 24 * Math.PI * 2).map(a => ({ x: spawn.x + Math.sin(a) * 5.4, z: spawn.z + Math.cos(a) * 5.4, a }))
   .find(({ a }) => Array.from({ length: 12 }, (_, i) => i / 2).every(far => open.isFree(spawn.x + Math.sin(a) * far, spawn.z + Math.cos(a) * far, 0.9)))!;
 const putBench = (id = 9001) => new AdventureSave(db).thing({ id, kind: 'workbench', x: BENCH.x, z: BENCH.z, state: {} });
