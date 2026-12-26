@@ -1,5 +1,5 @@
 // The reward for beating the Wartlock: three outfits on cards, each on your own character. You take one, and put it on right away.
-// It comes after the Wartlock's fall and before the ending, which opens it.
+// It comes after the Wartlock's fall. ending.ts opens it.
 import { healthOf, OUTFITS, REWARD, type OutfitId } from '../../../rules/features/outfits';
 import { studio, type Clothes } from '../../view/studio';
 import { Leaves, star } from '../leaves';
@@ -27,8 +27,7 @@ export class Reward {
   private readonly stages: Map<OutfitId, HTMLCanvasElement>;
   private readonly go: HTMLButtonElement;
 
-  /** `done` runs once they have taken one and seen themselves in it. */
-  constructor(private readonly app: App, hud: HTMLElement, private readonly done: () => void) {
+  constructor(private readonly app: App, hud: HTMLElement) {
     const all = this.element;
     all.id = 'reward'; all.hidden = true;
     all.setAttribute('role', 'dialog'); all.setAttribute('aria-modal', 'true'); all.setAttribute('aria-labelledby', 'reward-title');
@@ -53,17 +52,17 @@ export class Reward {
       else if (/^(Enter|NumpadEnter|Space)$/.test(e.code)) this.take();
     }, true);
   }
-  /** From when it comes up until the ending may. Nobody walks until then. */
+  /** Until they have taken one and seen themselves in it. Nobody walks until then. */
   get isOpen() { return !this.element.hidden || this.late > 0; }
 
   open() {
     this.age = 0; this.left = null; this.late = 0; this.picked = null; this.spun.clear();
     this.element.classList.remove('going'); this.element.hidden = false; this.mark();
-    document.getElementById('hud')!.classList.add('at-ending');
+    document.getElementById('hud')!.classList.add('at-reward');
     window.dispatchEvent(new Event('blur')); // lets go of every key and press
     (document.activeElement as HTMLElement | null)?.blur();
   }
-  hide() { if (this.late > 0) this.app.look(null); this.element.hidden = true; this.late = 0; document.getElementById('hud')!.classList.remove('at-ending'); }
+  hide() { if (this.late > 0) this.app.look(null); this.element.hidden = true; this.late = 0; document.getElementById('hud')!.classList.remove('at-reward'); }
 
   private mark() {
     const { picked, go } = this;
@@ -90,7 +89,7 @@ export class Reward {
 
   frame(seconds: number) {
     this.leaves.frame(Math.min(0.05, seconds));
-    if (this.late > 0) { this.late -= seconds; if (this.late <= 0) { this.late = 0; this.app.look(null); this.done(); } return; }
+    if (this.late > 0) { this.late -= seconds; if (this.late <= 0) { this.late = 0; this.app.look(null); } return; }
     if (this.element.hidden) return;
     this.age += Math.min(0.25, seconds);
     const { age } = this;
