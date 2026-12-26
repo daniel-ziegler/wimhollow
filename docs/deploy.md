@@ -28,6 +28,8 @@ From then on, merging to `main` updates the live game. Everyone reconnects by th
 
 **Other saves.** `/?world=main` opens the first valley, which was the family's world until 25 December 2026. Its save is kept and nobody lands there by default. `/?world=forest` is for tuning how the forest looks. Both use the same code, and their running time and requests come out of the same daily allowance. To make another world the one at the plain address, change `HOME` in `src/rules/lands.ts`. No save is changed by that.
 
+**Characters who answer live.** In the world with gear, characters can answer with Claude. That needs an API key from the [Claude Console](https://platform.claude.com) and costs money for each answer, so it is off until the key's owner sets it, and until then they say written words. For the prototype, run `npx wrangler preview secret put ANTHROPIC_API_KEY --name prototype` in this folder and paste the key when it asks. Set a spending limit in the Console too. Deleting the secret turns live answers off again. The limits on how many answers there are in a day are in `TALK` in `src/rules/talks.ts`, and the model is in `src/server/claude.ts`. What someone types to a character is sent to Anthropic.
+
 ## What keeps strangers out
 
 - Anyone can open the page, but joining needs the family code. The server checks it, and without a code set, nobody gets in.

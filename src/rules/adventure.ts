@@ -7,6 +7,7 @@ import { holds, listItems, type ItemId, type Items, type RecipeId } from './item
 import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
+import type { Think } from './talks';
 import { thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import type { Player, World } from './world';
 
@@ -38,6 +39,8 @@ export interface Host {
   };
   /** Writes down how people go about the puzzles. Without it nobody does. */
   attempts?: AttemptKeep;
+  /** Asks Claude, where that is possible. Use talkWith() in talks.ts, which knows the limits. */
+  think?: Think;
 }
 
 export class Adventure {
@@ -66,6 +69,8 @@ export class Adventure {
   get now() { return this.host.now(); }
   /** 0 to 1, like Math.random, which rules may not use. */
   random() { return this.host.random(); }
+  /** Only for talks.ts. */
+  get think() { return this.host.think; }
   get land(): Land { return this.world.land; }
   get players(): ReadonlyMap<number, Player> { return this.world.players; }
   get things(): ReadonlyMap<number, Thing> { return this.land.things; }

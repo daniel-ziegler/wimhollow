@@ -5,7 +5,9 @@ import { STEP_MS } from '../rules/config';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { ADVENTURES, isWorldName, LANDS, WORLDS, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
+import type { Think } from '../rules/talks';
 import { AdventureSave } from './adventure-save';
+import { thinkWith } from './claude';
 import type { Env } from './index';
 import { moveLand } from './move-land';
 import { Room } from './room';
@@ -34,10 +36,19 @@ export class WorldHost extends DurableObject<Env> {
 
   private open(name: WorldName, db: Database): Room {
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), startOver: () => this.startOver(name, db) };
+    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, startOver: () => this.startOver(name, db) };
     const save = new Save(db);
     if (wild) moveLand(db, WORLDS[name], wild, save, adventure?.save);
     return new Room(LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
+  }
+
+  /** An answer comes back later. If the world was reset meanwhile, nobody waits for it, and it must not reach the new save. */
+  private think(): Think | undefined {
+    const think = thinkWith(this.env.ANTHROPIC_API_KEY);
+    return think && ((talk, done) => {
+      const asked = this.room;
+      think(talk, says => { if (this.room === asked) this.safely(() => done(says)); });
+    });
   }
 
   /** The test tools' reset. The old room is over before anyone can come in again, so nothing from it reaches the new save. */
