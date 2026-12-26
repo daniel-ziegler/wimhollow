@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ducking } from '../../rules/hollow';
 import type { ItemId } from '../../rules/items';
 import type { Blade, Person, Pose } from '../game';
-import { acornShield, straps } from './acorn-shield';
+import { shieldOnArm, straps } from './acorn-shield';
 import { Cloth } from './cloth';
 import { Dress } from './dress';
 import { closedEyes, explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
@@ -180,7 +180,7 @@ export class PeopleView {
     if (figure.shield) figure.up.remove(figure.shield.joint, figure.shield.straps);
     figure.shield = null;
     if (!has) return;
-    const [shape, bands] = this.shield ??= [acornShield().scale(SHIELD.size / SIZE, SHIELD.size / SIZE, SHIELD.size / SIZE), straps()], joint = new THREE.Group(), around = new THREE.Group();
+    const [shape, bands] = this.shield ??= [shieldOnArm().scale(SHIELD.size / SIZE, SHIELD.size / SIZE, SHIELD.size / SIZE), straps()], joint = new THREE.Group(), around = new THREE.Group();
     this.paint(joint, shape); this.paint(around, bands);
     figure.up.add(joint, around);
     figure.shield = { joint, straps: around };

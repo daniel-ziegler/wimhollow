@@ -4,6 +4,7 @@ import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
 import { nearestOn, solidRadius } from './things';
+import { arrivalOn } from './waterfall';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
 
@@ -76,7 +77,7 @@ export class World {
     if (map.wild) for (const item of map.scenery) if (item.kind === 'oak' || item.kind === 'hollowtree' || item.kind === 'bush') this.choppable.set(item.id, item);
   }
 
-  join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
+  join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...arrivalOn(this.land.map), facing: 0 }): Player {
     const spot = this.land.nearestFree(at.x, at.z);
     const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most, stride: 1 };
     this.players.set(player.id, player);
