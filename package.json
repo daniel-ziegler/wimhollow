@@ -15,7 +15,7 @@
     "playtest": "node scripts/playtest/read.mjs",
     "types": "tsc -p src/rules && tsc -p src/server && tsc -p src/client",
     "test": "tsc -p tests && vitest run",
-    "test:saves": "node scripts/test-saves.mjs"
+    "test:saves": "vitest run old-save room move-land lands start-over attempts adventure"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

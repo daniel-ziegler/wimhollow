@@ -48,6 +48,8 @@ export interface SeenImp extends Omit<Sample, 'at'> {
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
 export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number }
+/** What things that stand around are made of. */
+export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
 export type Happening =
   | { t: 'swing'; who: number; move: number; weapon: WeaponName }
@@ -55,6 +57,8 @@ export type Happening =
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. A shield that stops half a blow sounds the same, and `block` is one that stops all of it. */
   | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
+  /** A blow on a tree, a bush, a rock or a mushroom, which only shows and sounds. */
+  | { t: 'struck'; by: number; what: Matter; x: number; z: number; weapon: WeaponName }
   /** Something heavy comes down on the ground. weight: 1 for the whole boss. */
   | { t: 'drop'; x: number; z: number; weight: number }
   | { t: 'bit' | 'fell'; who: number; dir: number }
@@ -71,7 +75,7 @@ export type Happening =
   /** Something that one of the later bosses does, by the name of its sound. */
   | { t: 'boss'; sound: string; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number; item: ItemId }
-  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'flee' | 'dress' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const weaponIn = (m: Record<string, unknown>): WeaponName => (isWeapon(m.weapon) ? m.weapon : 'fists');
@@ -343,6 +347,9 @@ export class Fight {
     return { left: swing ? Math.max(0, swing.at + every - now) : 0, every };
   }
   get pace() { return this.busy(this.game.you, this.now) ? SLOW : this.isUp(this.game.you) ? GUARD.pace : 1; }
+
+  /** Your blow meets a tree or a rock, which holds it for a moment. An enemy that it hit too has done so already. */
+  halt(ms: number) { this.stop ??= { left: ms, imps: [] }; }
 
   /** Someone dashes, which cuts their punch short. */
   dashed(who: number, now: number) {

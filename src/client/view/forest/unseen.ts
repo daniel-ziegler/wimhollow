@@ -70,7 +70,8 @@ export class Unseen {
   private readonly spot = new THREE.Matrix4();
   private readonly bush = middle();
 
-  constructor(private readonly looksLike: LooksLike) {}
+  // The first is made at once, so that its paint is ready before anyone comes near a tree.
+  constructor(private readonly looksLike: LooksLike) { this.kind(this.bush); }
 
   private kind(shape: THREE.BufferGeometry): Kind {
     const known = this.kinds.get(shape);

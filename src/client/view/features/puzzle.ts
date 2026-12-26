@@ -6,7 +6,7 @@ import { along, FENCINGS, furrow, HOG_MS, MICE_MS, type Fencing, type Spot } fro
 import { ball, even, eye, onEgg, piece } from '../face';
 import { Batch, inkFill, inkLine } from '../ink';
 import { COLORS } from '../palette';
-import { AROUND, type Plot } from '../forest/plot';
+import { AROUND, GARDEN_HEIGHT, type Plot } from '../forest/plot';
 import type { ForestView } from '../forest/forest';
 import { STYLE } from '../forest/style';
 import { bare, join, leaf, part, put } from '../shapes';
@@ -224,6 +224,7 @@ function plot(fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<
   const mice = new Batch(shapes.mouse), seeds = new Batch(shapes.seed), flowers = new Batch(shapes.sunflower), ends = new Batch(shapes.flag, true), moles = new Batch(shapes.mole), hogs = board.hogs ? family(garden, fencing, middle) : null;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[3], transparent: true, depthWrite: false }));
   group.add(still, mice.group, seeds.group, flowers.group, ends.group, moles.group, ring, ...(hogs ? [hogs.group] : []));
+  group.position.y = GARDEN_HEIGHT;
   const woven = new Map<string, Batch>(), homes = board.mice.map(middle), beds = board.seeds.map(middle);
   const facing = homes.map((_, i) => FACING_YOU + [-0.45, 0.35, 0.6][i % 3]!);
   // The flag comes from the last post of the garden before, along the path.
@@ -264,6 +265,8 @@ function plot(fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<
       return rests;
     },
     onLand(land: ForestView) { dispose(); floor = land.plot(plotOf(garden)); group.add(floor.group); },
+    /** Its ground, without taking it away from here. */
+    floor: () => floor?.group.clone(),
     welcome() { wasSolved = wasOpen = null; },
     frame(now: number, elapsed: number) {
       const { fence, part: piece, solved, raid } = fencing;
@@ -342,7 +345,7 @@ function live(game: Things): Scene {
   let land: ForestView | null = null;
   group.add(...plots.map(p => p.scene.group), hedge.group);
   return {
-    group, leafy: hedge.leafy!, welcome() { for (const p of plots) p.scene.welcome(); hedge.welcome?.(); },
+    group, grounded: true, leafy: hedge.leafy!, first: () => { const floor = plots[0]?.scene.floor(); return floor ? [floor] : []; }, welcome() { for (const p of plots) p.scene.welcome(); hedge.welcome?.(); },
     onLand(now) { land = now; for (const p of plots) p.scene.onLand(now); },
     frame(now, elapsed, near) {
       // Only a page for trying other boards changes one.

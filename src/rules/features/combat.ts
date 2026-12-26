@@ -62,6 +62,8 @@ export const WEAPONS = {
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
   ] },
 } as const satisfies Record<string, Weapon>;
+/** A blade melded with a Life Pendant passes through enemies: this part of its damage, and no push. Friends it touches get `heals` of what a blow would do, up to `wide` tiles beyond its reach. */
+export const ETHEREAL = { damage: 0.2, heals: 0.4, wide: 0.4 } as const;
 export type WeaponName = keyof typeof WEAPONS;
 /** What someone fights with. */
 export const isWeapon = (name: unknown): name is WeaponName => typeof name === 'string' && Object.hasOwn(WEAPONS, name);
@@ -73,12 +75,14 @@ export const HERO = {
   safe: 300, knock: 0.6,
   /** Out of a fight for `rest`, you get `heals` of your greatest health back every `heal`. */
   rest: 6000, heal: 1000, heals: 0.02,
-  /** Until then you still get `mends` health back every `mend`. Items could add to it. */
+  /** Until then you still get `mends` health back every `mend`, but not in worlds with gear: there, only weapons, pendants and food heal in a fight. */
   mend: 2000, mends: 1,
   down: 2200, safeAwake: 2500,
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,
 } as const;
+/** A boss that fights within so many tiles keeps people from resting. */
+const BOSS_NEAR = 16;
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
@@ -223,7 +227,7 @@ class Fight {
     if (blow && now >= blow.at) { hero.blow = null; this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
-    if (hero.health >= hero.most) hero.mendAt = now + HERO.mend;
+    if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || this.hunted(player)))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt) {
       hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals)); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
       this.tell(player);
@@ -231,6 +235,13 @@ class Fight {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
       this.tell(player);
     }
+  }
+
+  /** Whether an enemy is after them, or a boss fights near them. Nobody rests then, also while they only dodge. */
+  private hunted(player: Player): boolean {
+    for (const imp of this.imps.all.values()) if (imp.target === player.id && !imp.returning && imp.state !== 'dead' && imp.state !== 'sprout') return true;
+    for (const { mind, x, z } of this.foes) if (mind?.fights && Math.hypot(x - player.x, z - player.z) < BOSS_NEAR) return true;
+    return false;
   }
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
@@ -303,8 +314,8 @@ class Fight {
   private might(player: Player): number {
     const { adventure } = this;
     if (!adventure.gear) return 1;
-    const { stronger = 1, twice = false } = buildOf(adventure, player).slots.weapon ?? {};
-    return stronger * (twice ? 1.5 : 1) * glowOf(adventure, player);
+    const { stronger = 1, twice = false, ethereal } = buildOf(adventure, player).slots.weapon ?? {};
+    return stronger * (twice ? 1.5 : 1) * glowOf(adventure, player) * (ethereal ? ETHEREAL.damage : 1);
   }
 
   /** Hits whatever is in reach. seen: the moment that the player saw as they did it. */
@@ -312,7 +323,7 @@ class Fight {
     const { adventure } = this, { now } = adventure, long = (move.reach ?? weapon.reach) * this.hero(player).big, arc = move.arc ?? weapon.arc, blow = { ...move, damage: round(move.damage * this.might(player)) };
     if (weapon.ahead) from = { x: from.x + Math.sin(dir) * weapon.ahead, z: from.z + Math.cos(dir) * weapon.ahead };
     const when = Math.min(now, Math.max(now - LATE, seen));
-    const element = adventure.gear ? buildOf(adventure, player).slots.weapon?.element : null, calm = element === 'fire' || element === 'lightning';
+    const { element, ethereal } = (adventure.gear && buildOf(adventure, player).slots.weapon) || { element: null }, calm = element === 'fire' || element === 'lightning' || !!ethereal;
     const swing = { player, damage: blow.damage, dir, move: weapon.moves.indexOf(move) };
     const landed = (who: Imp | Foe) => { if (adventure.gear) for (const heard of STRUCK) heard(adventure, { ...swing, who }); };
     const reached = (at: { x: number; z: number }, radius: number, hit: () => void, wide = 0) => {
@@ -321,7 +332,7 @@ class Fight {
     };
     [
       ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), kindOf(imp).target, () => { this.hit(player, imp, dir, blow, false, calm); landed(imp); })),
-      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => { foe.hit(player, blow.damage, dir, move.stagger); landed(foe); }, breadth(player, foe))),
+      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => { foe.hit(player, blow.damage, dir, ethereal ? 0 : move.stagger); landed(foe); }, breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
     if (adventure.gear) for (const heard of SWUNG) heard(adventure, swing);
   }

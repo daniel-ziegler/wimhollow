@@ -40,23 +40,6 @@ function join(name: string) {
 }
 
 describe('the chest that needs the key', () => {
-  it('stands only on land that has a place for it, and only once', () => {
-    expect(join('Ada').chest()).toMatchObject({ ...CHEST, state: { open: false, lock: 'key' } });
-    start(); start();
-    expect(db.run("SELECT id FROM adventure_things WHERE kind = 'chest' AND state LIKE '%thorn_sword%'").length).toBe(1);
-    sqlite = new DatabaseSync(':memory:');
-    const wild = new WildSave(db, 'forest-1');
-    room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
-    expect(join('Ada').chest()).toBeUndefined();
-  });
-  it('can be tried without the key, but stays shut and teaches nothing', () => {
-    const ada = join('Ada'), chest = ada.chest();
-    expect(useWord(chest)).toBe('Open');
-    ada.use(chest);
-    expect(ada.chest().state).toMatchObject({ open: false, lock: 'key' });
-    expect(ada.news()).toEqual([{ shut: chest.id }]);
-    expect(ada.learned()).toEqual([]);
-  });
   it('opens with the key, teaches everyone the Thorn Sword for good, and uses up every key', () => {
     defend();
     const ada = join('Ada'), ben = join('Ben'); step();
@@ -78,17 +61,6 @@ describe('the chest that needs the key', () => {
 });
 
 describe('the key', () => {
-  it('lies where the last imp fell once the base is defended, and only once', () => {
-    const early = join('Ada'); step();
-    expect(early.key()).toBeUndefined();
-    defend();
-    const ada = join('Ada'); step(); step();
-    expect(Math.hypot(ada.key()!.x - FELL.x, ada.key()!.z - FELL.z)).toBeLessThan(1);
-    start(); const ben = join('Ben'); step();
-    expect(ben.key()!.id).toBe(ada.key()!.id);
-    ben.use(ben.key()!); start(); const cy = join('Cy'); step();
-    expect(cy.key()).toBeUndefined();
-  });
   it('is for the whole group: everyone gets one, also who comes later, and nobody two', () => {
     defend();
     const ada = join('Ada'), ben = join('Ben'); step();

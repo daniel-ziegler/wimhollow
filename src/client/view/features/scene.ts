@@ -23,8 +23,12 @@ export type Near = (x: number, z: number, radius: number) => boolean;
 export interface Scene {
   /** Add your meshes to it. */
   readonly group: THREE.Group;
+  /** It draws everything at its real height, with `heightAt`, for what stays in one place. Otherwise the whole group is lifted to the ground that you stand on, which is wrong for anything on another level of the mountain. */
+  readonly grounded?: boolean;
   /** Gets it ready soon after the page opens, so that no picture waits when it first shows. For shaders of its own. */
   readonly early?: boolean;
+  /** Samples of what you make only later, such as the mark of an enemy. They are drawn once, tiny, behind the loading screen, so that no picture waits when the first real one shows. Never dispose their materials: a shader goes away with the last one that uses it. */
+  first?(): readonly THREE.Object3D[];
   /** Ground of your own, such as a mound. It gets the paint of the land, so that no edge shows. Add it to the group too. */
   readonly earth?: THREE.Mesh;
   /** Shapes made with the forest's `Builder`. They get the paint of its treetops. Add them to the group too. */

@@ -20,7 +20,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | Something when a shield stops a whole blow | Add a function to `BLOCKED` in `features/combat.ts` |
 | What a weapon does that isn't a blow | `CASTS` in `features/combat.ts`, as for the Bloom Staff |
 | A piece for the board, or what one does | Its line in `PIECES` in `rules/patchwork.ts`, and its text in `client/ui/tips.ts`. A new kind of change also needs a field in `SlotBuild` and a line in `factsOf` in `client/ui/board-text.ts` |
-| A number that the board shows, such as a weapon's damage or a wait | `NUMBERS` in `client/ui/board-text.ts`, together with the rule and `tips.ts` |
+| A number that the board shows, such as a weapon's damage or a wait | The rule itself. `client/ui/numbers.ts` reads it, for the board and the tooltips |
 | XP | `gainXp(adventure, player, amount, why)` in `features/levels.ts`, with the amounts in `XP`. Picking up what grows back, harvests, crafting, enemies and the Wartlock give it already. A puzzle needs nothing either: when a thing's `solved` turns true, whoever is beside it gets 50 and everyone else 25. Call `madeMove(adventure, player, thing)` at each move, and the 50 goes to exactly those who made one |
 | Someone's level | `levelOf` and `pocketsOf` in the rules, `standingOf(game)` from `client/levels.ts` in the browser |
 | Shrines in a new biome | A line in `BIOMES` in `features/shrine-spots.ts` that says where the biome is. Three shrines then come by themselves, also into worlds that people already play in, and the highest level rises by three, up to 10. Where a biome has no tiles, as on the mountain, `at` lists the spots. `SHOW=shrine WORLD=gear DEV=1 npm run try` begins beside one |
@@ -48,6 +48,8 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - **The red line** flashes from an enemy to whoever has nearly caught up, and is solid for the second before it turns. Nothing else shows who is after whom.
 - **Shield** (`GUARD` in `features/shield.ts`, the rest in `guard.ts`): right click raises and lowers it. Raised less than a second before a blow, it stops all of it, after that half. To balance it, change only `GUARD`.
 - **Blows that a shield can stop** go through `hurtPlayer(…, foe)` with the enemy's id. Without the last argument nothing stops them, which is right for poison and fire on the ground.
+- **Life steal:** a Life Pendant attached to a main hand gives back part of the damage of its blows, with a limit for each second (`LIFE.steal` in `features/elements.ts`). Nobody casts it, so it shows only a firefly or two on whoever is healed. The beam is for heals that someone casts. A combination should join what both things are for, as here, and not add a second effect beside the first.
+- **The ethereal sword** is only to try, with `?alone&dev` and the button "Try the ethereal sword": a Life Pendant fully melded into a main hand (`ETHEREAL` in `features/combat.ts`, `ethereal` in `SlotBuild`). It does little damage, pushes nobody, and heals every friend it touches. No item gives it yet.
 - **Glow** (`features/glow.ts`): 40% more damage for 4 seconds for someone who was healed by a friend's weapon or light. Multiply new kinds of damage by `glowOf(adventure, player)`.
 - **Bosses:** everything in `bosses/boss.ts` already goes for its biggest grudge, obeys taunts, and is shaken by a clean block. A new kind only needs a number of its own in `BOSS_IDS` (`grudges.ts`), and `fight.boss.name` in the browser must be the same word. `pick()`, for several blows in a row, still takes anybody, unless somebody taunts. Any other `Foe` can do the same with a `mind`, as the Wartlock does in `toad.ts`. The Wartlock's health here is in `TOAD.gear`.
 - **Drawing:** `client/view/features/guard.ts` and `healing.ts`. The shield of light and the fireflies are the ones in `client/pack/`. To use fireflies, push a function to `elementsOf(game).life` that draws with the effects it gets.
@@ -67,6 +69,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 
 - What people wear lies on the board itself and never in a pocket. Charms, hearts and connectors lie in pockets, except for the Buckle.
 - Putting a weapon on the board wears it, and wearing one puts it on the board. `gear.ts` still says what is worn.
+- R or the scroll wheel turns a piece, and F turns over one that has `over`: in hand, or what the mouse points at.
 - Nobody changes their board or their gear until 6 seconds after their last blow (`inFight` in `features/patchwork.ts`).
 - `buildOf` gives the same object until something changes, so it is fine to ask at every step.
 
@@ -89,7 +92,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | You: | For the person and not for one piece: "You: +20% grudge" |
 
 - **A patch's own text** says its one effect in these words, with number, target, and range or wait only if they matter: "Attached ability: heals you and friends within 2 tiles for 8 on use." It never lists what it does with certain pieces.
-- **What it does to one piece** is said only once it is attached, by `client/ui/board-text.ts`, with that piece's button and the real numbers: "Dash (Space) heals you and friends within 2 tiles for 8 on use." That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
+- **What it does to one piece** is said only once it is attached, by `client/ui/board-text.ts`, with that piece's button and the real numbers: "Dash (Space) heals you and friends within 2 tiles for 8 on use." For what is in the piece's own numbers already, it says how much of them comes from this patch: "The last hit does 5 more." That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
 
 **To try things** (`?dev`): "Patchwork: Tank" and so on lay a whole board for level 4 and give you its pieces. "Patchwork: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
@@ -100,7 +103,7 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 1. **The name.**
 2. **What it is:** its slot and button, or "Charm · 1 pocket".
 3. **What it is for,** in one sentence.
-4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same.
+4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same. For something that people wear, these are the real numbers with everything attached to it: the last hit of a combo shows its whole damage, burn and pendant included, and what changed is green, or red if it got worse. `client/ui/numbers.ts` works them out, also for the board, and `tests/shown-numbers.test.ts` compares some of them with what the game does. When a pendant or patch does something else than before, change it there.
 5. **What else it does:** at most two more short sentences.
 6. **What people make from it,** which `usesOf` adds by itself.
 

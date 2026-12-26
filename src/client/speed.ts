@@ -57,7 +57,7 @@ const TIME_ELAPSED = 0x88bf, DISJOINT = 0x8fbb, MOST_WAITING = 8;
 export class Meter {
   /** Each gets every picture. Without any, nothing is timed. */
   readonly listeners = new Set<(picture: Picture) => void>();
-  private readonly timed: boolean;
+  private timed: boolean;
   private readonly waiting: { query: WebGLQuery; picture: Picture }[] = [];
   private readonly spare: WebGLQuery[] = [];
   private now: { picture: Picture; since: number; query: WebGLQuery | null } | null = null;
@@ -67,6 +67,12 @@ export class Meter {
     this.timed = gl.getExtension('EXT_disjoint_timer_query_webgl2') !== null;
     // A hidden page draws nothing, and that wait is not a slow picture.
     document.addEventListener('visibilitychange', () => { this.skip = true; });
+  }
+
+  /** The graphics chip was lost and is back. What was asked of it before never gets an answer. */
+  renew() {
+    this.waiting.length = this.spare.length = 0; this.now = null; this.skip = true;
+    this.timed = this.gl.getExtension('EXT_disjoint_timer_query_webgl2') !== null;
   }
 
   begin(gap: number) {
