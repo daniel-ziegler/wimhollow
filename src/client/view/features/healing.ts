@@ -16,7 +16,7 @@ interface Light { x: number; z: number; group: THREE.Group; orb: THREE.Mesh; poo
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ')));
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
 const REACHES = 220, LETS_GO = 180, WAVE = 260;
-interface Beam { to: number | null; foe: number | null; at: number; ms: number; ended: number; /** Where it last went. */ last: { x: number; z: number } | null }
+interface Beam { to: number | null; foe: number | null; at: number; /** Since when it is on this one. It stays while somebody goes on. */ since: number; ms: number; ended: number; /** Where it last went. */ last: { x: number; z: number } | null }
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 function live(game: Game): Scene {
@@ -43,7 +43,8 @@ function live(game: Game): Scene {
       else if ('ends' in m) { const b = beams.get(m.ends); if (b && !b.ended) b.ended = now; }
       else if ('glow' in m) { if (m.ms) glows.set(m.glow, { at: now, ends: now + m.ms }); else glows.delete(m.glow); }
       else if ('beam' in m) {
-        if (m.to !== m.beam) beams.set(m.beam, { to: m.to, foe: m.foe, at: now, ms: m.ms, ended: 0, last: null }); else beams.delete(m.beam);
+        const had = beams.get(m.beam), goes = had !== undefined && !had.ended && had.to === m.to && had.foe === m.foe;
+        if (m.to !== m.beam) beams.set(m.beam, { to: m.to, foe: m.foe, at: now, since: goes ? had.since : now, ms: m.ms, ended: 0, last: null }); else beams.delete(m.beam);
         if (m.beam !== game.you) return;
         // Turn to whoever the staff picked.
         const at = m.to === game.you ? null : m.to !== null ? game.people.get(m.to)?.shown : m.foe === 0 ? fight.boss : fight.imps.get(m.foe!), me = game.position;
@@ -60,7 +61,7 @@ function live(game: Game): Scene {
         if (!from || !b.last || left <= 0) { beams.delete(who); continue; }
         const way = Math.atan2(b.last.x - from.x, b.last.z - from.z), quick = b.ms / WEAPONS.bloom_staff.moves[0].time, high = b.to === null && b.foe === 0 ? 0.9 : 0.6;
         const wave = STAFF.pulses.map(p => (now - b.at - p.at * quick + WAVE) / WAVE).find(k => k >= 0 && k <= 1) ?? -1;
-        flies.stream({ x: from.x + Math.sin(way) * 0.42, y: 1, z: from.z + Math.cos(way) * 0.42 }, { ...b.last, y: high }, now, clamp((now - b.at) / REACHES) * left, wave, who * 1.7);
+        flies.stream({ x: from.x + Math.sin(way) * 0.72, y: 1.15, z: from.z + Math.cos(way) * 0.72 }, { ...b.last, y: high }, now, clamp((now - b.since) / REACHES) * left, wave, who * 1.7);
       }
       for (const [who, g] of glows) {
         const at = game.people.get(who)?.shown;
