@@ -22,7 +22,7 @@ const SPARE = 9, LEAST = 19, MAGNET = 110, SPELL = 60;
 /** In points: so much better another one has to be before it takes over. */
 const HOLDS = 7;
 /** In milliseconds: how long a target stays after the mouse slid off, how long the mouse rests before the ribbon unfolds. */
-const LINGERS = 320, UNFOLDS = 420;
+const LINGERS = 160, UNFOLDS = 420;
 /** How far spells reach, in tiles, how long they take to come back, and how far a remembered target may go. */
 const REACH = 8.5, WAIT = { mend: 1400, seek: 900 }, FORGETS = 16;
 type Spell = 'mend' | 'seek';
@@ -210,7 +210,7 @@ export class Hover {
       // A resting hand trembles a little.
       if (Math.hypot(at.x - this.restAt.x, at.y - this.restAt.y) > 14) { this.restAt = { ...at }; if (!this.unfolded) this.rest = now; }
     }
-    if (this.current && now - this.seen > (at ? LINGERS : 120)) this.current = null;
+    if (this.current && now - this.seen > (at ? LINGERS : 60)) this.current = null;
     if (aim === 'keeps') {
       if (this.current?.side === 'friend') this.friend = this.current;
       if (this.current?.side === 'foe') this.foe = this.current;
@@ -247,7 +247,7 @@ export class Hover {
       const had = this.drawn.get(key);
       if (had) { had.shape = t.shape!; had.far = (t.side === 'foe' || t.side === 'friend') && this.far(t); had.stays = 1; } else this.drawn.set(key, { key, shape: t.shape!, side: t.side, far: false, since: now, sent: -1e9, stays: 1 });
     }
-    for (const [key, line] of this.drawn) if (!want.has(key) && (line.stays -= elapsed / 130) <= 0) this.drawn.delete(key);
+    for (const [key, line] of this.drawn) if (!want.has(key) && (line.stays -= elapsed / 65) <= 0) this.drawn.delete(key);
     this.lines.look = this.mix.look; this.lines.all = [...this.drawn.values()]; this.lines.begin();
     // The game's own white line around what E uses makes room.
     const { current } = this; if (current) { const { shape } = current; if (shape && !('soft' in shape)) this.view.outline.hush(shape); }
