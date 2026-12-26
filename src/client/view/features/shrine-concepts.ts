@@ -12,11 +12,11 @@ import { SKY } from '../sky';
 import { board, hoop, petal, rings, soft, times, TONES, toward, tube, turned, veined, type Corner, type Three, type Tones } from '../soft';
 import { glows, STONE, worn } from './levels';
 import type { Scene } from './scene';
-import { BODY, card, FACING, LIGHT, PAINT, PIECES, POOL, rgb, setPieces, setWisps, WINGS, WISPS, type Loose } from './wim';
+import { BODY, card, FACING, LIGHT, PAINT, PIECES, POOL, rgb, setPieces, setWisps, STUFF, WINGS, WISPS, type Loose } from './wim';
 
 export const CONCEPTS = __TRY__.includes('show=shrines');
 type State = 'ready' | 'up' | 'used';
-interface Ask { design: number; state: State; age: number }
+interface Ask { design: number; state: State; age: number; heart?: number; hue?: 'lilac' | 'mint' | 'gold' | 'blue' }
 const TAU = Math.PI * 2, { sin, cos, PI } = Math;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const own = (i: number, k: number) => { const s = sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -262,14 +262,58 @@ function makeWisp(tint: keyof typeof TINTS) {
   };
 }
 
+/** Lights for the ring: relatives of Wim in the same paint, without its body and wings. They lie in the ring's own plane, and `Q` is the point in it, with the inside of the ring at .47. */
+const HEARTS = [
+  // Comets of light that chase each other around, with an open middle.
+  `float d = 1., away = .5; for (int i = 0; i < 6; i++) { float f = float(i), big = mod(f, 2.) < .5 ? 1. : .62, turn = 6.2832*(f/6. + uT) + .2*sin(6.2832*(uT*2. + f*.37)), long1 = 2.35*big;
+    float a = mod(atan(p.x, p.y) - turn + 3.1416, 6.2832) - 3.1416, r = length(p), u = -a/long1, home = (big > .9 ? .33 : .17) + .02*sin(6.2832*(uT*3. + f*.21));
+    float in1 = clamp(u, 0., 1.), k = r - home - .07*in1*in1 - .022*sin(in1*7. - 6.2832*uT*3. + f)*in1, w = .105*big*pow(1. - in1, .75)*(1. - .22*exp(-in1*9.));
+    vec2 head = home*vec2(sin(turn), cos(turn)); float e = u < 0. ? length(p - head) - .105*big*.78 : u > 1. ? length(vec2(k, (u - 1.)*long1*r)) : (abs(k) - w)*.9;
+    e -= .05*climb(vec2(k*16. + f*3.1, in1*3.2), 6., f)*smoothstep(.12, .7, in1); if (e < d) away = mix(away, .12 + .8*in1, .9); d = melt(e, d, .02); }
+  show(d, away, climb(p*vec2(11., 6.), 5., 51.), 1.);`,
+  // A thin veil that rises from the foot of the ring and frays at the top.
+  `float r = length(p), h = (p.y + .47)/.94, n = climb(vec2(p.x*7. + 2.3, p.y*2.2), 6., 5.) + .35*climb(vec2(p.x*15., p.y*4.5), 13., 9.);
+  float lean = p.x + .035*sin(6.2832*(uT*2. - h*1.1)), top = .06 + .13*sin(lean*21. + 6.2832*uT) *cos(lean*9. - 6.2832*uT*2.) + .2*(1. - abs(lean)/.47) + .2*n;
+  float d = max(r - .49, (p.y - top)*.42), away = clamp(h*1.05 - .1, 0., 1.), gone = .92 - .3*smoothstep(.35, .9, h); gone *= 1.;
+  float fold = climb(vec2(lean*13., p.y*1.6), 5., 51.)*1.5 + .3*sin(lean*34. + 6.2832*uT*2.); show(d, away, fold, gone);`,
+  // A few small flames that drift around each other.
+  `float d = 1., away = .5; for (int i = 0; i < 5; i++) { float f = float(i), size = i == 0 ? 1.55 : .84 + .16*mod(f*1.7, 2.), a = 6.2832*(f*.25 + uT);
+    vec2 c = i == 0 ? vec2(.012*sin(6.2832*uT), -.13 + .02*sin(6.2832*uT*2.)) : vec2(.31*sin(a), .24*cos(a) - .09 + .025*sin(6.2832*(uT*3. + f*.3))); vec2 q = (p - c)/size; float h = q.y/.3, up = max(h, 0.);
+    q.x -= .085*up*up*sin(6.2832*(uT*3. - up*.5 + f*.3)) + (i == 0 ? 0. : .06*cos(a)*up); float e = q.y < 0. ? length(q) - .072 : (abs(q.x) - (h < 1. ? .072*pow(1. - h, 1.1)*(1. + .25*sin(3.1416*min(1., h*1.7))) : -(h - 1.)*.1))*.86;
+    float k2 = q.y/.2, side = i % 2 == 0 ? 1. : -1.; e = melt(e, q.y < 0. ? 1. : (abs(q.x - side*(.035 + .05*k2)) - (k2 < 1. ? .036*(1. - k2) : -(k2 - 1.)*.1))*.86, .02);
+    e = (e - .034*climb(q*vec2(11., 6.) + f*4., 6., f)*smoothstep(.2, 1., up))*size; if (e < d) away = .08 + .8*clamp(up, 0., 1.); d = min(d, e); }
+  show(d, away, climb(p*vec2(13., 5.), 5., 51.), 1.);`,
+  // A flower of flames that turns slowly and breathes.
+  `float r = length(p), breath = 1. + .07*sin(6.2832*uT*2.), d = 1., away = clamp(r/.42, 0., 1.);
+  for (int j = 0; j < 2; j++) { float s = float(j), long1 = (j == 0 ? .44 : .27)*breath, a = atan(p.x, p.y) - 6.2832*uT/5. - s*.6283 - 1.9*r*(1. + .3*sin(6.2832*uT)) - .12*climb(vec2(r*5., s), 6., s + 3.); float cell = 6.2832/5.; a = mod(a + cell*.5, cell) - cell*.5;
+    float t = r/long1, w = (j == 0 ? .135 : .085)*pow(max(sin(3.1416*pow(clamp(t, 0., 1.), .72)), 0.), .85)*(1. - .2*t), e = t < 1. ? (abs(a)*r - w)*.85 : length(vec2(a*r, r - long1)); d = melt(e, d, .014); }
+  d = melt(d, r - .085, .03); d -= .02*climb(p*vec2(9., 6.), 6., 7.)*smoothstep(.1, .4, r); show(d, away*.9, climb(p*vec2(12., 8.), 5., 51.) + .4*smoothstep(.16, .0, r), 1.);`,
+] as const;
+/** Pale and strong color of each, and what glows around it. */
+const HUES = { lilac: [0xefe9ff, 0xa996f7, 0xcabdff], mint: [0xe2fff4, 0x6fd8c0, 0xaaf3df], gold: [0xfff6d8, 0xf7bd55, 0xffdf9a], blue: [0xd8f0ff, 0x86c4fb, 0xa6d6ff] } as const;
+type Hue = keyof typeof HUES;
+const HEART_SIZE = 1.72;
+function makeHeart(look: string) {
+  const uA = rgb(0), uB = rgb(0), uC = rgb(0), uK = { value: 0.5 }, time = { uT: { value: 0 }, uBeat: { value: 0 }, uBend: { value: 0 } }, group = new THREE.Group();
+  const none = { value: Array.from({ length: PIECES }, () => new THREE.Vector4()) }, plane = new THREE.PlaneGeometry(1.2, 1.2);
+  const mesh = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...PAINT, side: THREE.DoubleSide, uniforms: { ...time, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uA, uB, uPos: none, uForm: none, uPieces: { value: 0 } },
+    vertexShader: 'out vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: `${STUFF} void main() { vec2 p = vAt; ${look} }` }));
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...PAINT, uniforms: { ...FACING, uShape: { value: new THREE.Vector2(1, 1) }, uDark: SKY.uDark, uC, uK }, vertexShader: card('-.1'), fragmentShader: LIGHT }));
+  mesh.renderOrder = 15; halo.renderOrder = 14; mesh.frustumCulled = halo.frustumCulled = false; group.add(mesh, halo); mesh.scale.setScalar(HEART_SIZE); halo.scale.setScalar(1.35);
+  return { group, show(place: THREE.Matrix4, hue: Hue, seconds: number) { const [a, b, c] = HUES[hue]; uA.value = rgb(a).value; uB.value = rgb(b).value; uC.value = rgb(c).value; time.uT.value = seconds % 6 / 6; group.visible = true; group.position.setFromMatrixPosition(place); group.quaternion.setFromRotationMatrix(place); } };
+}
+
 export function shrineConcepts(game: Game): Scene {
-  const group = new THREE.Group(), ask = (window as unknown as { __shrine: Ask }).__shrine ??= { design: 0, state: 'ready', age: 1.5 };
+  const group = new THREE.Group(), ask = (window as unknown as { __shrine: Ask }).__shrine ??= { design: 2, state: 'ready', age: 1.5, heart: 0, hue: 'lilac' };
   const kits = Object.fromEntries((['blue', 'gold', 'rose'] as const).map(tint => {
     const wisps = Array.from({ length: 5 }, () => makeWisp(tint)), dots = glows(...TINTS[tint].dots);
     const ground = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...PAINT, uniforms: { uC: rgb(TINTS[tint].glow), uDark: SKY.uDark }, vertexShader: 'out vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position, 1.); }', fragmentShader: POOL, ...ON_GROUND })); m.rotation.x = -PI / 2; m.renderOrder = 3; m.frustumCulled = false; return m; });
     group.add(...wisps.map(w => w.group), dots.mesh, ...ground);
     return [tint, { wisps, dots, ground }];
   }));
+  const hearts = HEARTS.map(makeHeart);
+  for (const heart of hearts) group.add(heart.group);
+  panel(ask);
   const made = new Map<string, { look: Look; solid: Batch; glow: Batch | null }>();
   return {
     group,
@@ -277,23 +321,25 @@ export function shrineConcepts(game: Game): Scene {
       const shrine = [...game.land.things.values()].find(t => t.kind === 'shrine');
       for (const { solid, glow } of made.values()) { solid.place([]); glow?.place([]); }
       for (const { wisps, dots, ground } of Object.values(kits)) { dots.begin(); dots.end(); for (const g of [...wisps.map(w => w.group), ...ground]) g.visible = false; }
+      for (const heart of hearts) heart.group.visible = false;
       if (!shrine) return;
-      const design = DESIGNS[ask.design] ?? lantern, key = `${design.name} ${ask.state}`, { wisps, dots, ground } = kits[design.tint]!;
+      const design = DESIGNS[ask.design] ?? lantern, ring = design === gate && ask.heart !== undefined, hue = ask.hue ?? 'lilac', key = `${design.name} ${ask.state} ${ring ? hue : ''}`, { wisps, dots, ground } = kits[design.tint]!;
       let one = made.get(key);
       if (!one) {
-        const look = design.draw(ask.state); one = { look, solid: new Batch(join(look.solid)), glow: look.glow?.length ? new Batch(join(look.glow), true) : null };
+        const look = design.draw(ask.state); one = { look, solid: new Batch(join(look.solid)), glow: look.glow?.length ? new Batch(ring ? tinted(join(look.glow), hue) : join(look.glow), true) : null };
         made.set(key, one); group.add(one.solid.group); if (one.glow) group.add(one.glow.group);
       }
       const place = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(42)).setPosition(shrine.x, 0, shrine.z), at = (x: number, y: number, z: number) => V(x, y, z).applyMatrix4(place), t = now / 1000;
       one.solid.place([place]); one.glow?.place([place]);
       const { look } = one;
       let next = 0;
-      for (const { at: w, size, plain } of look.wisps ?? []) { wisps[next]!.burn(at(...w), size, t + next * 1.7, plain); next++; }
+      if (ring && ask.state !== 'used') hearts[ask.heart!]!.show(place.clone().multiply(new THREE.Matrix4().makeTranslation(0, 1.22, 0.02)), hue, t);
+      for (const { at: w, size, plain } of ring ? [] : look.wisps ?? []) { wisps[next]!.burn(at(...w), size, t + next * 1.7, plain); next++; }
       for (const s of look.streams ?? []) wisps[next++]!.pour(at(...s.at), s.size, s.t);
       dots.begin();
-      for (const [x, y, z, size, strong, core] of look.lights ?? []) { const p = at(x, y, z); dots.add(p.x, p.y, p.z, size, strong, core); }
+      for (const [x, y, z, size, strong, core] of ring ? [] : look.lights ?? []) { const p = at(x, y, z); dots.add(p.x, p.y, p.z, size, strong, core); }
       const lie = (n: number, x: number, z: number, wide: number) => { ground[n]!.visible = true; ground[n]!.position.set(x, 0.03, z); ground[n]!.scale.setScalar(wide); };
-      if (look.pool) { const p = at(look.pool[0], 0, look.pool[1]); lie(0, p.x, p.z, look.pool[2]); }
+      if (look.pool && !ring) { const p = at(look.pool[0], 0, look.pool[1]); lie(0, p.x, p.z, look.pool[2]); }
       if (ask.state === 'up') {
         // The same for every design: the light winds up around whoever levels up.
         const { x, z } = game.position;
@@ -305,4 +351,26 @@ export function shrineConcepts(game: Game): Scene {
       dots.end();
     },
   };
+}
+
+/** The marks on the stones, in the color of the light. */
+function tinted(shape: THREE.BufferGeometry, hue: Hue) {
+  const [a, b] = HUES[hue], tones = { aDeep: new THREE.Color(b), color: new THREE.Color(b).lerp(new THREE.Color(a), 0.45), aPale: new THREE.Color(a) };
+  for (const [name, c] of Object.entries(tones)) { const list = shape.getAttribute(name); for (let i = 0; i < list.count; i++) list.setXYZ(i, c.r, c.g, c.b); }
+  return shape;
+}
+/** Buttons to go through the lights and colors. */
+function panel(ask: Ask) {
+  const box = document.createElement('div'); box.id = 'ring-choice';
+  box.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:auto';
+  const row = <T,>(names: readonly (readonly [T, string])[], now: () => T, pick: (to: T) => void) => {
+    const line = document.createElement('div'); line.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;justify-content:center';
+    const all = names.map(([value, name]) => { const b = document.createElement('button'); b.textContent = name; b.style.cssText = 'padding:7px 13px;font-size:15px'; b.onclick = () => { pick(value); b.blur(); mark(); }; line.append(b); return [b, value] as const; });
+    const mark = () => { for (const [b, value] of all) { b.style.outline = value === now() ? '3px solid #1d1830' : 'none'; b.setAttribute('aria-pressed', String(value === now())); } };
+    mark(); box.append(line);
+  };
+  row([[0, 'Whirl'], [1, 'Veil'], [2, 'Little flames'], [3, 'Fire flower']], () => ask.heart ?? 0, to => { ask.heart = to; });
+  row([['lilac', 'Lilac'], ['mint', 'Mint'], ['gold', 'Gold'], ['blue', 'Blue']] as const, () => ask.hue ?? 'lilac', to => { ask.hue = to; });
+  const style = document.createElement('style'); style.textContent = '#shrine{display:none!important}@media(max-width:700px){#ring-choice{top:auto!important;bottom:165px;width:96vw}}';
+  document.body.append(style, box);
 }
