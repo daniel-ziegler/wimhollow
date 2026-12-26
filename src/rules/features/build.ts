@@ -1,7 +1,7 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
 import type { ItemId, WearSlot, Worn } from '../items';
-import { cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, unpack, work, wornIn, type Board } from '../patchwork';
+import { BETWEEN, cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, unpack, work, wornIn, type Board, type Moment } from '../patchwork';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -38,7 +38,14 @@ export interface Build {
   readonly grudge: number;
   /** The two slots that a Buckle joins. */
   readonly buckled: readonly [WearSlot, WearSlot] | null;
+  /** Only while other rules are tried, see BETWEEN in patchwork.ts. */
+  readonly moments: readonly Moment[];
 }
+/** Called when someone's piece in this slot has done its thing: a combo has ended, a shield has stopped a whole blow, a dash is over, a spell is thrown. */
+export const USED: ((adventure: Adventure, player: Player, slot: WearSlot) => void)[] = [];
+export const used = (adventure: Adventure, player: Player, slot: WearSlot) => { for (const heard of USED) heard(adventure, player, slot); };
+/** Changes what someone's board does for a moment. */
+export const FOR_NOW: ((adventure: Adventure, player: Player, build: Build) => Build)[] = [];
 
 /** Boards for level 4 with 5 pockets, about where people meet the Wartlock, to try things with. The item list has their pictures. */
 const LAID = {
@@ -74,7 +81,7 @@ export function laidBoard(id: BoardId): Board {
 const PLAIN = { element: null, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, grudge, buckled } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
+  const { cores, health, grudge, buckled, moments } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     if (!item) return null;
@@ -82,20 +89,20 @@ export function buildFrom(board: Board, worn: Worn): Build {
     const { stronger, quicker, bigger, twice, mends } = core;
     return { item, element: core.element ? passes : null, stronger, quicker, bigger, grudge: core.grudge, twice, mends };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, grudge, buckled };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, grudge, buckled, moments };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();
 const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'moonsliver', 'harvest_sickle', 'acorn_maul', 'bellringer', 'edelweiss_spear']);
-const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; build: Build }>();
+const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; version: number; build: Build }>();
 /** What someone's gear and board do right now. */
 export function buildOf(adventure: Adventure, player: Player): Build {
-  const worn = wornBy(adventure, player), board = boardOf(adventure, player), meld = melded.has(player), last = made.get(player);
-  if (last && last.board === board && last.worn === worn && last.meld === meld) return last.build;
+  const worn = wornBy(adventure, player), board = boardOf(adventure, player), meld = melded.has(player), last = made.get(player), now = (build: Build) => FOR_NOW.reduce((b, change) => change(adventure, player, b), build);
+  if (last && last.board === board && last.worn === worn && last.meld === meld && last.version === BETWEEN.version) return now(last.build);
   const plain = buildFrom(board, worn), { weapon } = plain.slots;
   const build = meld && weapon?.element === 'life' && BLADES.has(weapon.item) ? { ...plain, slots: { ...plain.slots, weapon: { ...weapon, ethereal: true as const } } } : plain;
-  made.set(player, { board, worn, meld, build });
-  return build;
+  made.set(player, { board, worn, meld, version: BETWEEN.version, build });
+  return now(build);
 }
 
 /** Test tools. */

@@ -17,6 +17,8 @@ export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(place
   switch (placed.item) {
     // The leaves are in the corner, and a cherry hangs in each of the other two. They stay upright.
     case 'twin_cherry': {
+      // The draft in rules/features/between.ts has it on two squares in a line.
+      if (cells.length === 2) return `${part(cherry, 0, q * 0.7, 1)}${part(cherry, 1, q * 0.7, 1)}`;
       const [lx, ly] = mid(1), stem = [0, 2].map(i => { const [x, y] = mid(i), top = y - q * 0.27 * scale; return `M${lx} ${ly + 5}Q${(lx + x) / 2} ${Math.min(ly + 5, top) - (Math.abs(lx - x) > 1 ? 7 : 0)} ${x} ${top}`; }).join('');
       return `<path d="${stem}" fill="none" stroke="${LINE}" stroke-width="6.4" stroke-linecap="round"/><path d="${stem}" fill="none" stroke="#80502f" stroke-width="4" stroke-linecap="round"/>${part(cherry, 0, q * 0.74, 1)}${part(cherry, 2, q * 0.74, 1)}${part(leaves, 1, q * 0.7)}`;
     }

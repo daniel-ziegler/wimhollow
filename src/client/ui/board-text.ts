@@ -3,12 +3,13 @@
 import { QUIVER } from '../../rules/features/bow';
 import { buildFrom, ELEMENTS, type Build, type Element, type SlotBuild } from '../../rules/features/build';
 import { BORROW } from '../../rules/features/buckle';
+import { MOMENT } from '../../rules/features/between';
 import { isWeapon } from '../../rules/features/combat';
 import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
 import { BALM, staffOf } from '../../rules/features/healing';
 import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
-import { pieceOf, work, wornIn, wornOn, type Added, type Board, type Working } from '../../rules/patchwork';
+import { pieceOf, PRICE, work, wornIn, wornOn, type Added, type Board, type Working } from '../../rules/patchwork';
 import { aroundFriend, LAST, lentBy, numbersOf, plain } from './numbers';
 import { percent as part, seconds } from './stats';
 
@@ -65,11 +66,23 @@ function lentText(other: SlotBuild, to: WearSlot): string {
   const does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
   return `ends with a small move of the ${name}, ${often}. It ${does.join(' and ')}`;
 }
+// The draft in rules/features/between.ts: a patch between two pieces.
+const WHEN: Record<WearSlot, (name: string) => string> = { weapon: name => `a combo of your ${name} ends`, offhand: name => (name === ITEMS.acorn_shield.name ? `your ${name} stops a whole blow` : `you use your ${name}`), boots: () => 'you dash', pendant: name => `you use your ${name}` };
+function betweenText({ item }: SlotBuild, { does, pays, sets, setBy }: Added, slots: Build['slots']): string {
+  const other = ITEMS[slots[(pays ?? sets ?? setBy)!]!.item].name, often = `once every ${seconds(MOMENT.every)} at most`;
+  if (pays) return isWeapon(item) ? `: ${signed(PRICE.stronger)} damage and healing, to pay for the ${other}` : `: ready half again as late, to pay for the ${other}`;
+  if (sets) return `: sets off the ${other}, ${often}`;
+  const when = WHEN[setBy!](other), gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null;
+  if (what === 'sooner') return `: ready ${seconds(MOMENT.sooner)} sooner whenever ${when}, ${often}`;
+  if (what === 'mends') return `: ${isWeapon(item) ? 'the next hit' : 'the next use'} also heals you and friends close by for ${BALM.heals} whenever ${when}, ${often}`;
+  return `: ${isWeapon(item) ? 'the next combo' : 'the next use'} is ${part(MOMENT.stronger - 1)} stronger whenever ${when}, ${often}`;
+}
 /** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
 function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
   // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
   const { item, element } = piece, { change = {}, room, joins } = added, { deals, heals = [], grows = 0 } = numbersOf(piece), said: string[] = [], both = heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
   if (added.element) return elementOn(piece, ELEMENTS[added.does]!);
+  if (added.pays || added.sets || added.setBy) return betweenText(piece, added, slots);
   if (joins) return lentText(slots[joins]!, wornIn(item)!);
   if (room) return `: ${room} more patches can be attached${wornIn(item) === 'pendant' ? ', and it has arrows on all four sides' : ''}`;
   if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : item === 'acorn_shield' ? 'when it stops a whole blow' : 'on use'}`;
@@ -99,6 +112,17 @@ export function attachedOn(board: Board, does: Working = work(board)): Attached[
 /** Why a patch does nothing. Null if it does something, or if it needs no piece, such as a heart. */
 export function whyNot(board: Board, id: number, does: Working = work(board)): string | null {
   const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id);
+  if (placed && info?.sewn) {
+    if ('touching' in info.sewn) return does.health ? null : 'Not attached: put it beside your gear. It gives more health for each piece that it touches.';
+    if (mine.some(a => a.state === 'on')) return null;
+    const front = mine.find(a => !a.back), behind = mine.find(a => a.back), nameOf = (to: number) => ITEMS[board.pieces[to]!.item].name;
+    if (front?.state === 'full') return `Not attached: the ${nameOf(front.to!)} takes no more patches.`;
+    if (!front || front.to === null) return 'Not attached: point its arrow at a piece you wear.';
+    if (behind && behind.to === null) return `Not attached: it needs a piece of gear behind it too, to ${behind.back === 'pays' ? 'pay for it' : 'set it off'}.`;
+    if (placed.item === 'queen_bee' && wornIn(board.pieces[front.to]!.item) === 'weapon') return 'Not attached: a main hand has nothing to wait for.';
+    if (behind && Object.values(does.cores).some(c => c.placed === behind.to && c.added.some(a => a.pays))) return `Not attached: the ${nameOf(behind.to!)} already pays for another patch.`;
+    return `Not attached: it does nothing for the ${nameOf(front.to)}.`;
+  }
   if (!placed || !info || wornIn(placed.item) || !info.arrows.length || mine.some(a => a.state === 'on')) return null;
   const at = mine.find(a => a.to !== null), name = at ? `the ${ITEMS[board.pieces[at.to!]!.item].name}` : '', full = mine.some(a => a.state === 'full');
   if (info.joins) return full ? 'Not attached: one of the two takes no more patches.' : 'Not attached: it has to lie between two of your main hand, off-hand and boots.';

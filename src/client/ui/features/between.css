@@ -1,0 +1,34 @@
+#side .between-try { display: grid; gap: .6rem; width: 19rem; max-width: calc(100vw - 1.6rem); position: fixed; right: max(.8rem, env(safe-area-inset-right)); top: 6.2rem; z-index: 4; max-height: calc(100dvh - 13rem); overflow-y: auto; box-sizing: border-box; padding: .8rem; border-radius: 14px; background: #1d1830ec; color: #fff3c0; pointer-events: auto; }
+#side .between-try[hidden] { display: none; }
+.between-try strong { display: block; font-size: .85rem; margin-bottom: .25rem; }
+.between-try p { margin: 0; font-size: .85rem; line-height: 1.35; text-align: left; }
+.between-try .picks { display: flex; flex-wrap: wrap; gap: .35rem; }
+#side .between-try .picks button { min-height: 2.1rem; padding: .3rem .6rem; font-size: .85rem; }
+#side .between-try button[aria-pressed='true'] { outline: 3px solid #8fd8c4; outline-offset: -1px; }
+.between-try summary { cursor: pointer; font-weight: 800; font-size: .85rem; }
+#side .between-try .switch { display: grid; grid-template-columns: 1fr auto; width: 100%; margin-top: .4rem; padding: .4rem .6rem; text-align: left; font-size: .82rem; align-items: center; column-gap: .6rem; }
+.between-try .switch span { grid-column: 1; font-weight: 600; opacity: .85; }
+.between-try .switch i { grid-area: 1 / 2 / 3 / 3; position: relative; width: 2.3rem; height: 1.3rem; border-radius: 1rem; background: #9a90a8; }
+.between-try .switch i::after { content: ''; position: absolute; left: .15rem; top: .15rem; width: 1rem; height: 1rem; border-radius: 50%; background: #fff; transition: translate .15s; }
+.between-try .switch[aria-checked='true'] i { background: #2f9f8b; }
+.between-try .switch[aria-checked='true'] i::after { translate: 1rem 0; }
+.between-try .switch:disabled { opacity: .5; }
+.trying-between #goals { display: none; }
+/* What a piece will do stronger the next time, or with a bit of healing. */
+#hud #worn .slot.set-off { box-shadow: 0 0 0 3px #4fc4b0, 0 0 14px 5px #4fc4b0aa; }
+.between-spark { position: fixed; left: -8px; top: -8px; z-index: 6; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(#fff 20%, #7fe8d4 50%, #4fc4b000 72%); box-shadow: 0 0 12px 5px #4fc4b0aa; pointer-events: none; }
+@media (max-width: 740px) { #side .between-try { right: .8rem; top: auto; bottom: 11rem; max-height: calc(100dvh - 18rem); } }
+@media (max-height: 500px) { #side .between-try { right: auto; left: 8.8rem; top: .5rem; bottom: auto; max-height: calc(100dvh - 6.5rem); width: 21rem; } }
+#side .between-try .see { width: 100%; background: #ffc93d; }
+@media (min-width: 741px) and (min-height: 501px) { body:not(.in-bag) #side .between-toggle { display: none; } }
+/* Over the bag: a button in the corner, and all of it above that. */
+#hud:has(#bag:not([hidden])) #side:has(.between-try) { z-index: 7; pointer-events: none; }
+.in-bag #side > :not(.between-try, .between-toggle) { visibility: hidden; }
+.in-bag #side .between-toggle { position: fixed; z-index: 7; left: 50%; translate: -50% 0; bottom: 1.4rem; background: #ffc93d; }
+.in-bag #side .between-try { z-index: 7; left: 50%; translate: -50% 0; right: auto; top: auto; bottom: 5rem; max-height: calc(100dvh - 7rem); }
+.between-try .marks, .between-key { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.between-try .marks span, .between-key span { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; }
+:is(.marks, .between-key) i { display: inline-block; flex: none; }
+:is(.marks, .between-key) .gains { border: .42rem solid transparent; border-left: .7rem solid #ffc93d; border-right: 0; }
+:is(.marks, .between-key) .pays { width: .4rem; height: 1rem; border-radius: .2rem; background: #ff7f6b; }
+:is(.marks, .between-key) .sets { width: .75rem; height: .75rem; border-radius: 50%; background: #4fc4b0; }

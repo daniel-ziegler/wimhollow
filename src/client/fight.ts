@@ -100,6 +100,8 @@ export class Fight {
   /** What everyone has in their off-hand, and whose shield is up. guard's drawing keeps these up to date. */
   offhand: ReadonlyMap<number, ItemId> = new Map();
   raised: ReadonlySet<number> = new Set();
+  /** Only while the draft in rules/features/between.ts is tried: when your shield can stop a whole blow again. */
+  shieldAgain: { until: number; every: number } | null = null;
   /** Your own shield as you last pressed it, and until when that counts. */
   private pressed = { up: false, until: -1e9 };
   /** When you can taunt again, by this browser's clock. */

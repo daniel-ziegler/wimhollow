@@ -56,12 +56,21 @@ export function prepareOffhands(adventure: Adventure, player: Player) {
   for (const shrine of adventure.thingsOf('shrine')) if (far(shrine, CLEARING) < 14) adventure.remove(shrine);
 }
 
-const now = new WeakMap<Adventure, { trial: Trial; down: boolean; foes: readonly (Imp | null)[] }>();
+const now = new WeakMap<Adventure, { again: () => void; boss: boolean; down: boolean; foes: (Imp | null)[] }>();
 /** Puts everything on and starts the fight anew. */
 export function tryOffhand(adventure: Adventure, player: Player, trial: Trial) {
-  const { choice, foes } = trial;
   liftPockets(adventure, player, 4);
-  lay(adventure, player, boardFor(choice));
+  lay(adventure, player, boardFor(trial.choice));
+  meet(adventure, player, trial.foes, () => tryOffhand(adventure, player, trial));
+}
+/** Sends everyone else away. */
+export function leaveInPeace(adventure: Adventure) {
+  for (const foe of [...impsIn(adventure).values()]) removeImp(adventure, foe);
+  endToad(adventure);
+  now.delete(adventure);
+}
+/** Puts them in the clearing across from these enemies. again: what happens when they are knocked out. */
+export function meet(adventure: Adventure, player: Player, foes: FoesName, again: () => void) {
   for (const foe of [...impsIn(adventure).values()]) removeImp(adventure, foe);
   endToad(adventure);
   const { x, z } = CLEARING;
@@ -76,15 +85,25 @@ export function tryOffhand(adventure: Adventure, player: Player, trial: Trial) {
   const everyone = [player, ...[...adventure.players.values()].filter(p => p !== player)], grudges = grudgesOf(adventure);
   all.forEach((foe, i) => { const who = everyone[i % everyone.length]!; if (foe) { foe.hitBy.add(adventure.key(who)); foe.target = who.id; grudges.add(who, foe.id, 1); } });
   if (foes === 'wartlock') wakeToad(adventure, { x: x - 2, z: z - 2 }, true);
-  now.set(adventure, { trial, down: false, foes: all });
+  now.set(adventure, { again, boss: foes === 'wartlock', down: false, foes: all });
 }
+/** One more enemy comes running from somewhere around them. */
+export function another(adventure: Adventure, player: Player, kind: ImpKind) {
+  const at = now.get(adventure), way = adventure.random() * Math.PI * 2, foe = at && spawnFoe(adventure, kind, player.x + Math.sin(way) * 6, player.z + Math.cos(way) * 6);
+  if (!foe) return false;
+  foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1);
+  at.foes.push(foe);
+  return true;
+}
+/** How many of them still stand. */
+export const standing = (adventure: Adventure): number => now.get(adventure)?.foes.filter(foe => foe && foe.state !== 'dead').length ?? 0;
 /** Whoever is knocked out begins the same fight again. Call it once for each step. */
 export function keepTryingOffhand(adventure: Adventure, player: Player) {
   const at = now.get(adventure);
   if (!at) return;
   // Nobody who lives around there joins in. The Wartlock calls its own.
-  if (at.trial.foes !== 'wartlock') for (const foe of [...impsIn(adventure).values()]) if (!at.foes.includes(foe)) removeImp(adventure, foe);
+  if (!at.boss) for (const foe of [...impsIn(adventure).values()]) if (!at.foes.includes(foe)) removeImp(adventure, foe);
   // Imps are peaceful until someone hits them, but not here.
   for (const foe of at.foes) if (foe && foe.state === 'idle' && foe.target !== null) { foe.state = 'chase'; foe.since = foe.provoked = adventure.now; }
-  if (isDown(adventure, player)) at.down = true; else if (at.down) tryOffhand(adventure, player, at.trial);
+  if (isDown(adventure, player)) at.down = true; else if (at.down) at.again();
 }

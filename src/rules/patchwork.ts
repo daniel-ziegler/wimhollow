@@ -40,7 +40,14 @@ export interface PieceInfo {
   passes?: { in?: number };
   /** The Buckle. */
   joins?: true;
+  /** How many of it one board takes, where that isn't the usual number. */
+  most?: number;
+  /** Only while a draft of other rules is tried, see BETWEEN: what it does between the piece behind it and the piece in front. */
+  sewn?: Sewn;
 }
+/** pull: the piece in front gains `change`, and the piece behind pays. free: what the front gains with nothing behind. Null for nothing.
+ * moment: whenever the piece behind does its thing, the one in front gets something once. */
+export type Sewn = { pull: Change; free: Change | null } | { moment: 'stronger' | 'sooner' | 'mends' } | { touching: number };
 const R = 0, D = 1, L = 2, U = 3;
 const one: readonly Cell[] = [[0, 0]], two: readonly Cell[] = [[0, 0], [1, 0]], three: readonly Cell[] = [[0, 0], [0, 1], [0, 2]], four: readonly Cell[] = [[0, 0], [1, 0], [0, 1], [1, 1]], both: readonly Cell[] = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 2]];
 const wear = (cells: readonly Cell[], links: number, arrows: readonly Arrow[] = []): PieceInfo => ({ cells, arrows, links, free: true });
@@ -79,7 +86,11 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
 };
 export const pieceOf = (item: ItemId): PieceInfo | null => PIECES[item] ?? null;
 /** One of each, except for hearts. */
-export const mostOf = (item: ItemId) => (PIECES[item]?.health ? Infinity : 1);
+export const mostOf = (item: ItemId) => PIECES[item]?.most ?? (PIECES[item]?.health ? Infinity : 1);
+/** A draft of other rules for patches, which between.ts turns on in a page made for trying. Everywhere else `on` stays false, and nothing changes. version: goes up with each change of the rules. */
+export const BETWEEN = { on: false, version: 0 };
+/** What the piece behind a patch pays: a main hand this much of its strength, and anything else waits this many times as long. */
+export const PRICE = { stronger: -0.25, wait: 1.5 } as const;
 /** How many pockets it takes. */
 export const roomOf = (item: ItemId) => { const piece = PIECES[item]; return !piece || piece.free ? 0 : piece.cells.length; };
 export const wornIn = (item: ItemId): WearSlot | null => itemInfo(item).wear ?? null;
@@ -168,11 +179,13 @@ export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && !wornIn(ite
 
 /** on: it works. full: what it points at takes no more, or the Twine or Forked Twig carries something else already. off: it touches nothing it could help. */
 export type ArrowState = 'on' | 'full' | 'off';
-export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** Carries the pendant's element. */ element: boolean; /** The worn piece that it points at in the end, by its place in board.pieces, also where it does nothing for it. */ to: number | null }
+export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** Carries the pendant's element. */ element: boolean; /** The worn piece that it points at in the end, by its place in board.pieces, also where it does nothing for it. */ to: number | null; /** The end behind a patch, see BETWEEN. */ back?: 'pays' | 'sets' }
 /** What one patch, or the pendant, does for the piece it is attached to. does: whose work it does, which for a Raindrop is that of the charm it copies. */
-export interface Added { from: number; does: ItemId; change?: Change; room?: number; element?: true; joins?: WearSlot }
+export interface Added { from: number; does: ItemId; change?: Change; room?: number; element?: true; joins?: WearSlot; /** See BETWEEN: this piece pays for that slot, sets something off in it, or has it set off by it. */ pays?: WearSlot; sets?: WearSlot; setBy?: WearSlot }
+/** While it is tried: when the piece in `back` does its thing, the one in `front` gets `gives`. */
+export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'sooner' | 'mends'; back: WearSlot; front: WearSlot }
 export interface Core { placed: number; item: ItemId; links: number; used: number; element: boolean; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; added: Added[] }
-export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; grudge: number; buckled: readonly [WearSlot, WearSlot] | null }
+export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; grudge: number; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[] }
 
 interface Reach { from: number; nth: number; x: number; y: number; way: number; to: number | null; via: number[] }
 
@@ -229,7 +242,7 @@ export function work(board: Board): Working {
   };
 
   const all = pieces.map((_, id) => id), pendant = all.find(id => wornIn(pieces[id]!.item) === 'pendant') ?? null;
-  const helpers = all.filter(id => infos[id]!.charm || infos[id]!.room || infos[id]!.copies), knots = helpers.filter(id => { const d = does(id); return d !== null && infos[d]!.room; });
+  const helpers = all.filter(id => !infos[id]!.sewn && (infos[id]!.charm || infos[id]!.room || infos[id]!.copies)), knots = helpers.filter(id => { const d = does(id); return d !== null && infos[d]!.room; });
   // Root Knots first, since they make room. Then the pendant's element, the Buckle, and the charms from top to bottom.
   let around = false;
   run(reaches(knots), false, false, (core, from) => { const room = infos[does(from)!]!.room!; core.links += room; core.added.push({ from, does: pieces[does(from)!]!.item, room }); if (core.placed === pendant) around = true; return true; });
@@ -260,13 +273,39 @@ export function work(board: Board): Working {
     core.added.push({ from, does: pieces[by!]!.item, change: { ...change, ...(change.grudge && { grudge: change.grudge * (pieces[by!]!.over ? -1 : 1) }) } });
     return true;
   });
+  const moments: Moment[] = [], touched = new Map<number, number>();
+  if (BETWEEN.on) {
+    const paid = new Set<number>(), slotOf = (id: number) => wornIn(pieces[id]!.item)!;
+    for (const id of all.filter(i => infos[i]!.sewn).sort((a, b) => cells[a]![0]![1] - cells[b]![0]![1] || cells[a]![0]![0] - cells[b]![0]![0])) {
+      const sewn = infos[id]!.sewn!, does = pieces[id]!.item, ahead = pointsAt(id, [infos[id]!.cells.length - 1, R]), behind = pointsAt(id, [0, L]);
+      const reach = (p: typeof ahead, nth: number): Reach => ({ from: id, nth, x: p.x, y: p.y, way: p.way, to: p.to, via: [] }), core = (at: number | null) => (at === null ? undefined : cores.get(at));
+      if ('touching' in sewn) { touched.set(id, new Set(WAYS.map((_, w) => pointsAt(id, [0, w]).to).filter(to => core(to))).size * sewn.touching); continue; }
+      const front = core(ahead.to), back = behind.to === ahead.to ? undefined : core(behind.to), change = 'pull' in sewn ? back ? sewn.pull : sewn.free : null;
+      const canPay = !back || !('pull' in sewn) || !paid.has(back.placed), works = front && canPay && ('pull' in sewn ? change && helps(front, change) : back && helps(front, sewn.moment === 'stronger' ? { stronger: 1 } : sewn.moment === 'sooner' ? (slotOf(front.placed) === 'weapon' ? {} : { quicker: 1 }) : { mends: true }));
+      const kind = 'pull' in sewn ? 'pays' : 'sets', end = (state: ArrowState) => { show(reach(ahead, 0), state, false); if (!('pull' in sewn) || back || !sewn.free) shown.set(`${id}:1`, { from: id, x: behind.x, y: behind.y, way: behind.way, state: back ? state : 'off', element: false, to: back?.placed ?? null, back: kind }); };
+      if (!works) { end('off'); continue; }
+      if (front.used >= front.links) { end('full'); continue; }
+      front.used++; end('on');
+      if (!('pull' in sewn)) {
+        moments.push({ from: id, item: does, gives: sewn.moment, back: slotOf(back!.placed), front: slotOf(front.placed) });
+        front.added.push({ from: id, does, setBy: slotOf(back!.placed) }); back!.added.push({ from: id, does, sets: slotOf(front.placed) });
+        continue;
+      }
+      front.stronger += change!.stronger ?? 0; front.quicker *= 1 + (change!.quicker ?? 0); front.twice ||= !!change!.twice;
+      front.added.push({ from: id, does, change: change! });
+      if (!back) continue;
+      paid.add(back.placed);
+      if (slotOf(back.placed) === 'weapon') back.stronger += PRICE.stronger; else back.quicker /= PRICE.wait;
+      back.added.push({ from: id, does, pays: slotOf(front.placed) });
+    }
+  }
   for (const id of all) if (infos[id]!.passes) infos[id]!.arrows.forEach((a, nth) => { const p = pointsAt(id, a); if (!shown.has(`${id}:${nth}`)) show({ from: id, nth, x: p.x, y: p.y, way: p.way, to: null, via: [] }, 'off', false); });
 
   let health = 0, grudge = 1;
-  for (const id of all) { const by = does(id); health += infos[id]!.health ?? 0; if (by !== null) grudge += (infos[by]!.grudge ?? 0) * (pieces[by]!.over ? -1 : 1); }
+  for (const id of all) { const by = does(id); health += touched.get(id) ?? infos[id]!.health ?? 0; if (by !== null) grudge += (infos[by]!.grudge ?? 0) * (pieces[by]!.over ? -1 : 1); }
   const tidy = (n: number) => Math.round(n * 1000) / 1000, out: { [S in WearSlot]?: Core } = {};
   for (const core of cores.values()) out[wornIn(core.item)!] = { ...core, stronger: tidy(core.stronger), quicker: tidy(core.quicker), bigger: tidy(core.bigger), grudge: tidy(core.grudge) };
-  return { cores: out, arrows: [...shown.values()], health, grudge: tidy(grudge), buckled };
+  return { cores: out, arrows: [...shown.values()], health, grudge: tidy(grudge), buckled, moments };
 }
 
 // ---- as a message and in the save ----

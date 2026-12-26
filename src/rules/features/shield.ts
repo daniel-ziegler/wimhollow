@@ -40,3 +40,6 @@ export function stops(adventure: Adventure, player: Player, looks: number, dir: 
   shield.ready = now + GUARD.wait / quicker;
   return 'clean';
 }
+/** How long until it can stop a whole blow again, in milliseconds, and making that sooner. */
+export const cleanIn = (adventure: Adventure, player: Player): number => Math.max(0, of(adventure, player).ready - adventure.now);
+export function cleanSooner(adventure: Adventure, player: Player, ms: number) { of(adventure, player).ready -= ms; }
