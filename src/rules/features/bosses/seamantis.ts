@@ -3,6 +3,7 @@
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
+import { canSew } from '../patchwork';
 import { Boss, HEAVY, LIGHT, round, steps } from './boss';
 import { ahead, cross, far, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
 
@@ -27,6 +28,8 @@ export const MANTIS = {
   tie: { throws: 0.7, lasts: 1.2, holds: 11, shares: 0.5, long: 4.5, reels: 3, button: 3.6, again: 8 },
   /** Below half her health: she cuts someone's shadow loose. It strikes when they do, wherever it stands. */
   shade: { cuts: 0.9, lasts: 1.4, radius: 0.45, health: 15, speed: 2.4, near: 1.5, waits: 1.5, lands: 0.65, reach: 2, arc: 1, fades: 14, again: 13 },
+  /** Beaten, she isn't dead. She drops to her knees, says her line, throws everyone their part, and flies away. */
+  farewell: { kneels: 0.4, says: 0.85, quiet: 3.05, gives: 3.6, stands: 3.9, flies: 3.9, lasts: 6.7 },
 } as const;
 interface Thread { a: Player; b: Player | null; button: Spot | null; until: number }
 interface Shade extends Spot { of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe }
@@ -48,6 +51,9 @@ export class Seamantis extends Boss {
   protected readonly key = 'golden_thimble';
   protected readonly locked = 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.';
   protected readonly gift = { item: 'living_thread', makes: 'life_pendant', says: 'Her Living Thread makes a Life Pendant at a workbench.' } as const;
+  protected override readonly farewell = MANTIS.farewell;
+  /** Each person's first time brings the Needle that begins their patchwork. */
+  protected override gifts(p: Player) { const all = super.gifts(p); return canSew(this.adventure, p) ? all : { ...all, items: { ...all.items, needle: 1 } }; }
   protected override more() {
     const { thread, shade } = this;
     return { low: this.bounces, side: this.side, cut: this.cutFrom, thread: thread && { a: thread.a.id, b: thread.b?.id ?? 0, button: thread.button && [round(thread.button.x), round(thread.button.z)], left: round((thread.until - this.step) / steps(1)) },

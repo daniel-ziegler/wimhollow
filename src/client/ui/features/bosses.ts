@@ -18,13 +18,21 @@ const HINTS: Record<BossKind, string> = {
   bellwether: 'Boulders stop its charge and its lightning. A strong blow knocks a lamb into it.',
 };
 
+/** What the Seamantis says when she gives up, and how high over the ground the tip of its bubble is. */
+const LINE = 'Fine, you got me… for now! Next time I’ll sew tighter.', OVER = 3.75, /** Room beside it, in points. */ EDGE = 10;
+/** "Boss defeated!" comes once she has flown out of the picture. */
+const AFTER = MANTIS.farewell.flies + 2;
+
 interface Tie { a: number; b: number; button: [number, number] | null }
 
 export const bosses: StartScreen = app => {
   const hud = document.getElementById('hud')!, bar = document.createElement('div'), title = document.createElement('div');
   bar.id = 'boss-bar'; bar.hidden = true; bar.innerHTML = '<strong></strong><div class="health"><b></b><i></i></div><div class="stagger"><i></i></div>';
   title.className = 'boss-title'; title.hidden = true; title.setAttribute('role', 'status'); title.innerHTML = '<span>Boss fight</span><strong></strong>';
-  hud.append(bar, title);
+  const says = document.createElement('div'); says.id = 'boss-says'; says.hidden = true; says.setAttribute('role', 'status'); says.textContent = LINE;
+  hud.append(bar, title, says);
+  /** Where she kneels, and when she was beaten. */
+  let yields: { x: number; z: number; at: number } | null = null;
   // The light goes dim while the Bellwether's storm is out.
   const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement], name = bar.querySelector('strong')!, lost = bar.querySelector('b')!;
@@ -51,13 +59,14 @@ export const bosses: StartScreen = app => {
     side().append(crowd);
   }
   return {
-    welcome() { calm(); app.game.land.tethers.clear(); if (shown) hide(shown); },
+    welcome() { calm(); yields = null; app.pin(says, null); app.game.land.tethers.clear(); if (shown) hide(shown); },
     news(news) {
       const m = news as BossNews, { kind } = m;
       if (m.t === 'boss') {
         // The browser walks you by the same rules as the server, so it has to know what is in the way.
         const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
-        app.game.land.setBodies(bodiesOf(kind), [...rocks, ...(m.act === 'beaten' || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: (kind === 'bellwether' ? RAM : MANTIS).body }])]);
+        app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: (kind === 'bellwether' ? RAM : MANTIS).body }])]);
+        if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
         if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined);
         const near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
         if (!near) { hide(kind); return; }
@@ -83,9 +92,18 @@ export const bosses: StartScreen = app => {
         if (!m.blocked) bar.querySelector('.health')!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
       } else if (m.t === 'beaten') {
         // Everyone this near gets a share.
-        if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(NAMES[kind]);
-        if (TRYING) app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
-      } else if (m.t === 'gone') { app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') app.game.land.tethers.clear(); hide(kind); }
+        if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(NAMES[kind], kind === 'seamantis' ? AFTER : undefined);
+        if (TRYING && kind !== 'seamantis') app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
+      } else if (m.t === 'gone') { app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { app.game.land.tethers.clear(); yields = null; app.pin(says, null); } hide(kind); }
+    },
+    frame(now) {
+      if (!yields) return;
+      const { farewell } = MANTIS, age = (now - yields.at) / 1000, over = { x: yields.x, y: OVER, z: yields.z };
+      if (age < farewell.says || age > farewell.quiet || Math.hypot(yields.x - app.game.position.x, yields.z - app.game.position.z) > BOSS.shares) { if (!says.hidden) app.pin(says, null); return; }
+      app.pin(says, over);
+      // On a small screen it moves in from the edges, and its tip stays over her.
+      const { x, y } = app.onScreen(over), half = says.offsetWidth / 2, aside = Math.max(0, EDGE + half - x) - Math.max(0, x + half + EDGE - innerWidth);
+      says.style.marginTop = `${Math.max(0, EDGE + says.offsetHeight - y).toFixed(1)}px`; says.style.marginLeft = `${aside.toFixed(1)}px`; says.style.setProperty('--tip', `${(-aside).toFixed(1)}px`);
     },
   };
 };

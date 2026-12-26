@@ -36,6 +36,7 @@ export function hurryBoss(adventure: Adventure, kind: BossKind) {
 export const bosses: Feature = {
   gear: true,
   joined(adventure, player) { for (const boss of bossesOf(adventure)) boss.share(player); },
+  left(adventure, player) { for (const boss of bossesOf(adventure)) boss.settle(player); },
   step(adventure) {
     for (const kind of BOSS_KINDS) { const boss = all(adventure).get(kind); if (boss && !boss.gone) boss.tick(); else settle(adventure, kind); }
   },

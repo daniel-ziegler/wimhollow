@@ -6,8 +6,7 @@ import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
 import { gainXp } from '../levels';
-import { giveNeedle } from '../patchwork';
-import { ITEMS, type ItemId } from '../../items';
+import { ITEMS, type Items, type ItemId } from '../../items';
 import { easeOut } from '../kinds/roomy';
 import { wayAround } from '../way';
 import { ahead, far, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
@@ -34,7 +33,7 @@ export const BOSS = {
   rest: { from: 0.4, to: 0.85, hurries: 0.6, most: 2 }, pace: 0.5,
   /** It makes its entrance, and nothing hurts it until then. */
   rise: 2.2,
-  falls: 1.1, beaten: 5,
+  falls: 1.1, beaten: 5, toss: 0.55,
   /** At home nothing hurts it until someone who carries its item comes this near. Beaten, it is back after so many minutes, and not while someone stands `clear` from there. */
   home: { wakes: 6, returns: 5, clear: 3 },
   /** Everyone who hit it or is this near when it is beaten gets what it drops. So does whoever only healed the others. */
@@ -56,6 +55,8 @@ type Told =
   /** Something of its own happened. */
   | { t: 'did'; what: string; x: number; z: number; way?: number; long?: number }
   | { t: 'beaten'; x: number; z: number }
+  /** It throws everyone what they get, which is theirs `BOSS.toss` seconds later. */
+  | { t: 'gives'; to: { who: number; items: ItemId[] }[] }
   | { t: 'gone' };
 
 interface Warned { id: number; mark: Mark; turns: boolean; left: number; since: number; then: (mark: Mark) => void; /** It goes on when the boss is stunned. */ loose: boolean }
@@ -86,6 +87,10 @@ export abstract class Boss {
   private warned: Warned[] = [];
   private nextMark = 1;
   readonly hitBy = new Set<number>();
+  /** Who still gets their part, once it is beaten. */
+  private owed = new Set<Player>();
+  /** What they are told about it, once nothing is left to watch. */
+  private words = new Map<Player, string>();
   /** How often it attacks, and how long its stagger bar is for each person. */
   protected readonly pace: number = BOSS.pace; protected readonly bar: number = BOSS.stagger;
   private foe: Foe | null = null;
@@ -114,6 +119,8 @@ export abstract class Boss {
   /** What else nobody can walk into. */
   protected solids(): readonly Rock[] { return []; }
   protected ends() {}
+  /** How long it is still there once it is beaten, when everyone gets their part, and until when nobody can walk through it. Without `gives` they get it at once. */
+  protected readonly farewell: { readonly gives: number; readonly stands: number; readonly lasts: number } = { gives: 0, stands: 0, lasts: BOSS.beaten };
   /** Whether its own body is out of the way, as in the middle of a charge. */
   protected get light() { return false; }
   /** A jump through the air: where from and where to, and between which two seconds of the attack. No blow reaches it up there. */
@@ -195,20 +202,29 @@ export abstract class Boss {
   leave() {
     if (this.gone) return;
     this.gone = true;
+    for (const p of this.owed) this.reward(p);
+    for (const [p, words] of this.words) this.adventure.say(p, words);
     this.call(true); this.ends();
     if (this.foe) removeFoe(this.adventure, this.foe);
     this.adventure.land.setBodies(bodiesOf(this.kind), []);
     this.tell({ t: 'gone' });
   }
   private opens(p: Player) { return (this.adventure.bag(p)[this.key] ?? 0) > 0; }
-  /** Everyone gets a part of their own, and gem fruit once they have one or made it into something. */
-  private reward(p: Player) {
-    const { adventure } = this, { item, makes, says } = this.gift, bag = adventure.bag(p), has = (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0, beat = `You beat ${this.name.replace('The', 'the')}!`;
-    adventure.give(p, has ? { glow_gem: BOSS.gems } : { [item]: 1 });
-    if (!has) adventure.news('bag', { got: item }, p);
-    if (this.kind === 'seamantis') giveNeedle(adventure, p);
-    adventure.say(p, has ? `${beat} You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` : `${beat} ${says}`);
+  /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
+  protected gifts(p: Player): { items: Items; says: string } {
+    const { item, makes, says } = this.gift, bag = this.adventure.bag(p);
+    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { glow_gem: BOSS.gems }, says: `You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` } : { items: { [item]: 1 }, says };
   }
+  private reward(p: Player) {
+    if (!this.owed.delete(p)) return;
+    const { adventure } = this, { items, says } = this.gifts(p);
+    adventure.give(p, items);
+    for (const item of Object.keys(items) as ItemId[]) if (item !== 'glow_gem') adventure.news('bag', { got: item }, p);
+    const words = `You beat ${this.name.replace('The', 'the')}! ${says}`;
+    if (this.farewell.gives) this.words.set(p, words); else adventure.say(p, words);
+  }
+  /** Someone goes before it was handed out. */
+  settle(p: Player) { this.reward(p); this.words.delete(p); }
   private near(within: number) { return [...this.adventure.players.values()].filter(p => far(p, this) < within).length; }
   /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. */
   private fit() {
@@ -253,7 +269,8 @@ export abstract class Boss {
       this.call(true); this.ends(); this.begin('beaten');
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
-      for (const p of this.adventure.players.values()) if (this.hitBy.has(p.id) || far(p, this) < BOSS.shares) { gainXp(this.adventure, p, BOSS.xp, 'fight'); this.reward(p); }
+      for (const p of this.adventure.players.values()) if (this.hitBy.has(p.id) || far(p, this) < BOSS.shares) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
+      if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
     } else if (!stunned && this.stagger >= full) this.stun();
     this.share();
   }
@@ -267,10 +284,10 @@ export abstract class Boss {
     this.soar();
     const due: Warned[] = [];
     this.warned = this.warned.filter(w => { w.since++; if (--w.left > 0) return true; due.push(w); return false; });
-    for (const w of due) if (!this.gone && (this.act === before || w.loose)) w.then(this.placed(w));
+    for (const w of due) if (!this.gone && this.act !== 'beaten' && (this.act === before || w.loose)) w.then(this.placed(w));
     if (this.act === before) this.play();
     if (this.gone) return;
-    adventure.land.setBodies(bodiesOf(this.kind), [...this.solids(), ...(this.act === 'beaten' || this.light ? [] : [{ x: this.x, z: this.z, radius: this.body }])]);
+    adventure.land.setBodies(bodiesOf(this.kind), [...this.solids(), ...((this.act === 'beaten' && this.now >= this.farewell.stands) || this.light ? [] : [{ x: this.x, z: this.z, radius: this.body }])]);
     for (const p of adventure.players.values()) { const at = { x: p.x, z: p.z }; if (adventure.land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
     if (this.act !== before || this.step % (this.act === 'home' ? 20 : 2) === 0) this.share();
   }
@@ -283,7 +300,7 @@ export abstract class Boss {
   private play() {
     const { now, act } = this;
     if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p))) this.wake(); return; }
-    if (act === 'beaten') { if (now >= BOSS.beaten) this.leave(); return; }
+    if (act === 'beaten') { this.goodbye(now); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
     if (this.stunned) { if (now >= BOSS.stunned) { this.stagger = 0; this.done(0); } return; }
     if (act !== 'wait' && act !== 'walk') { this.run(now); return; }
@@ -299,6 +316,13 @@ export abstract class Boss {
       this.go(this.toward(who), Math.min(BOSS.runs, Math.max(BOSS.speed, BOSS.speed + away - 8)));
     } else if (act !== 'wait') this.begin('wait');
     this.face(wayTo(this, who), 0.13);
+  }
+  /** Beaten: it hands out what everyone gets, and goes. */
+  private goodbye(now: number) {
+    const { gives, lasts } = this.farewell;
+    if (gives && this.at(gives - BOSS.toss)) this.tell({ t: 'gives', to: [...this.owed].map(p => ({ who: p.id, items: Object.keys(this.gifts(p).items) as ItemId[] })) });
+    if (now >= gives) for (const p of this.owed) this.reward(p);
+    if (now >= lasts) this.leave();
   }
   private choose(target: Player, away: number): boolean {
     this.target = target;

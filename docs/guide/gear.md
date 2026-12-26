@@ -54,7 +54,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 
 ## The patchwork board
 
-**It begins with the Needle**, which the Seamantis gives to each person who beats her (`giveNeedle` in `features/patchwork.ts`). `canSew` says whether someone has one, in the rules and in `client/sewing.ts`. Until then:
+**It begins with the Needle**, which the Seamantis throws to each person who beats her for the first time (`gifts` in `bosses/seamantis.ts`). `canSew` says whether someone has one, in the rules and in `client/sewing.ts`. Until then:
 
 - There is no page "Board" and no tab for patches, and tooltips leave out every sentence with "attached". What people wear works as it is, through the slots.
 - Puzzles teach no patches. The first Needle in the group brings `WITH_NEEDLE` (`rules/teaches.ts`), and one patch more for each puzzle that had nothing left to teach. If all puzzles are solved, it brings all the rest.

@@ -8,8 +8,9 @@ let shown: HTMLElement | null = null, until = 0;
 /** From the last blow until it has gone. What someone got waits for it. */
 export const isVictory = () => performance.now() < until;
 
-export function showVictory(name: string) {
-  until = performance.now() + (VICTORY.waits + VICTORY.lasts) * 1000;
+/** `waits`: for a boss that takes longer to go. */
+export function showVictory(name: string, waits: number = VICTORY.waits) {
+  until = performance.now() + (waits + VICTORY.lasts) * 1000;
   setTimeout(() => {
     shown?.remove();
     const all = document.createElement('div'), leaves = new Leaves();
@@ -29,5 +30,5 @@ export function showVictory(name: string) {
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);
-  }, VICTORY.waits * 1000);
+  }, waits * 1000);
 }
