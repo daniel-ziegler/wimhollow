@@ -1,5 +1,5 @@
 // "node scripts/items/paint.mjs bloom_staff twine" draws the bag pictures of those items from their shapes, and the white outline of any that have a recipe.
-// Without names it draws all items of worlds with gear, except for patches, what people wear and the needle: their pictures are drawn by hand (docs/guide/gear.md). It needs Playwright with Chromium, which cloud sessions have.
+// Without names it draws all items of worlds with gear, except for patches: their pictures are drawn by hand (docs/guide/gear.md). It needs Playwright with Chromium, which cloud sessions have.
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,7 +16,7 @@ const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--u
 page.on('pageerror', e => { throw e; }); page.on('console', m => { if (m.type() === 'error') console.log(m.text()); });
 await page.addScriptTag({ content: [made].flat()[0].output[0].code });
 const named = process.argv.slice(2), made2 = new Set(Object.values(GEAR_RECIPES).map(r => r.makes));
-for (const item of named.length ? named : Object.keys(GEAR_ITEMS).filter(i => GEAR_ITEMS[i].group !== 'weapons' && !GEAR_ITEMS[i].wear && i !== 'needle')) {
+for (const item of named.length ? named : Object.keys(GEAR_ITEMS).filter(i => GEAR_ITEMS[i].group !== 'weapons' || GEAR_ITEMS[i].wear)) {
   for (const outlined of made2.has(item) ? [false, true] : [false]) {
     const url = await page.evaluate(([i, o]) => window.draw(i, o), [item, outlined]);
     writeFileSync(`${root}src/client/ui/items/${item}${outlined ? '-line' : ''}.webp`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
