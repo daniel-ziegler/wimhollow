@@ -2,6 +2,7 @@
 // Going back to older code doesn't undo it.
 import { beside, cairnsSpot } from '../rules/features/cairns';
 import { HOLLOW_FIRST } from '../rules/hollow';
+import { partsOf } from '../rules/hollow-wide';
 import { Land } from '../rules/land';
 import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
@@ -11,7 +12,7 @@ import type { Database, Save } from './save';
 import type { WildSave } from './wild-save';
 
 /** Which land may follow which. The new one has to keep the numbers of every tree, bush and rock that it shares with the old one. */
-const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12'], 'forest-2': ['forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12'], 'forest-3': ['forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12'], 'forest-4': ['forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12'], 'forest-5': ['forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12'], 'forest-6': ['forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12'], 'forest-7': ['forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12'], 'forest-8': ['forest-9', 'forest-10', 'forest-11', 'forest-12'], 'forest-9': ['forest-10', 'forest-11', 'forest-12'], 'forest-10': ['forest-11', 'forest-12'], 'forest-11': ['forest-12'] };
+const MOVES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-1': ['forest-2', 'forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13'], 'forest-2': ['forest-3', 'forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13'], 'forest-3': ['forest-4', 'forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13'], 'forest-4': ['forest-5', 'forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13'], 'forest-5': ['forest-6', 'forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13'], 'forest-6': ['forest-7', 'forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13'], 'forest-7': ['forest-8', 'forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13'], 'forest-8': ['forest-9', 'forest-10', 'forest-11', 'forest-12', 'forest-13'], 'forest-9': ['forest-10', 'forest-11', 'forest-12', 'forest-13'], 'forest-10': ['forest-11', 'forest-12', 'forest-13'], 'forest-11': ['forest-12', 'forest-13'], 'forest-12': ['forest-13'] };
 const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built
 
 /** What belongs to the Hollow itself: the cairn puzzle, the chest that needs the key, and glowcaps that grow there. */
@@ -46,7 +47,7 @@ export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save,
     db.together(() => {
       const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), hollowMoved = moveHollow(before, map, wild, adventure);
       // Glowcaps grow again in all of it, also in a part that is new.
-      if (adventure && !hollowMoved && before.wild?.hollow && map.wild?.hollowBeyond && !before.wild.hollowBeyond) {
+      if (adventure && !hollowMoved && before.wild?.hollow && partsOf(map.wild).length > partsOf(before.wild).length) {
         for (const { id, kind, state, x, z } of adventure.load().things) if (kind === 'pickup' && state.item === 'glowcap' && before.wild.hollow(x, z) > 0) adventure.thingGone(id);
         adventure.note('gathering:glowcap', false);
       }

@@ -122,12 +122,12 @@ export class ForestView implements LandView {
     this.moons = moonsIn(land.map);
     this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh, this.flapkins.group);
-    const place = new Uint8Array(tiles * tiles * 4), { earthen = this.wild.path, shore, hollow, hollowAt, hollowBeyond, stony } = this.wild;
+    const place = new Uint8Array(tiles * tiles * 4), { earthen = this.wild.path, shore, hollow, hollowAt, stony } = this.wild;
     for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = fromPath(earthen(x, z), shore(x, z)) * 255; }
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
     this.place.needsUpdate = true;
-    this.hollow = hollowAt ? new HollowThings(hollowAt, hollowBeyond, land.map.scenery, { right: this.right, up: this.up }) : null;
+    this.hollow = hollowAt ? new HollowThings(this.wild, land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
     this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });

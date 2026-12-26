@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { PLAYER_RADIUS } from '../../../rules/config';
 import { FAMILIES, HEADROOM, ODD, SHOOT, spotAt, VINE, VINE_WIDE, along, type Spot } from '../../../rules/hollow';
-import { BEYOND_FIRST, SWARMS_BEYOND, VINE_BEYOND } from '../../../rules/hollow-beyond';
-import { chance } from '../../../rules/forest';
+import { BEYOND_FIRST, SWARMS_BEYOND } from '../../../rules/hollow-beyond';
+import { partsOf, SWARMS_WIDER } from '../../../rules/hollow-wide';
+import { chance, type Wild } from '../../../rules/forest';
 import { seeded, type Scenery } from '../../../rules/map';
 import { ahead } from '../ahead';
 import { Batch, underneath } from '../ink';
@@ -253,11 +254,11 @@ const lampsOf = (at: Spot, scenery: readonly Scenery[]): Lamp[] => [
   ...oddBeyond(scenery).map(s => { const [, y, wide, color] = SHINES[ODD[s.look!]!]; return { x: s.x, y, z: s.z, wide, color: LAMPLIGHT[color] }; }),
   ...scenery.filter(s => s.kind === 'mushroom' && s.look !== 0 && s.size > 0.34 && s.id >= BEYOND_FIRST).map(s => ({ x: s.x, y: 0.3, z: s.z, wide: 1.1 + s.size * 1.9, color: LAMPLIGHT.rose })),
 ];
-function lights(at: Spot, beyond: Spot | undefined, scenery: readonly Scenery[], right: THREE.Vector3, up: THREE.Vector3) {
+function lights(at: Spot, wild: Wild, scenery: readonly Scenery[], right: THREE.Vector3, up: THREE.Vector3) {
   const random = seeded(41), spots: number[] = [], colors: number[] = [];
   for (const [r, u, wide, color] of LIGHTS) { const { x, z } = spotAt(at, r, u); spots.push(x, 0.02, z, -wide); colors.push(...new THREE.Color(color).convertLinearToSRGB().toArray()); }
   for (const s of oddBeyond(scenery)) { spots.push(s.x, 0.02, s.z, -1.9); colors.push(...new THREE.Color(SHINES[ODD[s.look!]!][0]).convertLinearToSRGB().toArray()); }
-  for (const [from, swarms] of [[at, SWARMS], [beyond, SWARMS_BEYOND]] as const) for (const [r, u, count, spread] of from ? swarms : []) for (let i = 0; i < count; i++) { const { x, z } = spotAt(from!, r + (random() * 2 - 1) * spread, u + (random() * 2 - 1) * spread * 0.75); spots.push(x, 0.6 + random() * 1.5, z, 0.3 + random() * 0.16); colors.push(...tintOf(chance(i, Math.round(r * 10 + u), 93))); }
+  for (const [from, swarms] of [[at, SWARMS], [wild.hollowBeyond, SWARMS_BEYOND], [wild.hollowWider, SWARMS_WIDER]] as const) for (const [r, u, count, spread] of from ? swarms : []) for (let i = 0; i < count; i++) { const { x, z } = spotAt(from!, r + (random() * 2 - 1) * spread, u + (random() * 2 - 1) * spread * 0.75); spots.push(x, 0.6 + random() * 1.5, z, 0.3 + random() * 0.16); colors.push(...tintOf(chance(i, Math.round(r * 10 + u), 93))); }
   const card = new THREE.PlaneGeometry(2, 2), shape = new THREE.InstancedBufferGeometry(), time = { value: 0 };
   shape.index = card.index; shape.setAttribute('position', card.getAttribute('position'));
   shape.setAttribute('aSpot', new THREE.InstancedBufferAttribute(new Float32Array(spots), 4)); shape.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(colors), 3));
@@ -329,22 +330,22 @@ export class HollowThings {
   private readonly glow;
   private readonly under;
 
-  constructor(at: Spot, beyond: Spot | undefined, scenery: readonly Scenery[], { right, up }: { right: THREE.Vector3; up: THREE.Vector3 }) {
+  constructor(wild: Wild, scenery: readonly Scenery[], { right, up }: { right: THREE.Vector3; up: THREE.Vector3 }) {
+    const at = wild.hollowAt!, [, ...newer] = partsOf(wild);
     const kind = (items: readonly Scenery[], make: () => Batch[]) => {
       const places = items.map(s => place([s.x, 0, s.z], [0, s.kind === 'mushroom' ? (s.id * 2.4) % 6.283 : 0, 0], s.size));
       if (items.length) this.kinds.push({ at: items.map(s => ({ x: s.x, z: s.z, r: 4 })), places, swaying: items.map((s, i) => swaying(s, places[i]!.clone())), make, batches: null });
     };
     for (const [look, tall, big] of [[0, 1.75, true], [1, 1.5, false], [2, 1.2, false], [3, 0.95, false]] as const) kind(scenery.filter(s => s.kind === 'mushroom' && s.look === look), () => mushroom(look, tall, big));
     ODD.forEach((name, look) => kind(scenery.filter(s => s.kind === 'odd' && s.look === look), strange[name]));
-    for (const [middle, points, wide, taper, detail] of [[at, VINE, VINE_WIDE, [1.2, 0.75], 3.4], [at, SHOOT, 0.22, [1.1, 0.45], 6], [beyond, VINE_BEYOND, VINE_WIDE, [0.9, 1.1], 3.4]] as const) {
-      if (!middle) continue;
+    for (const [middle, points, wide, taper, detail] of [[at, VINE, VINE_WIDE, [1.2, 0.75], 3.4], [at, SHOOT, 0.22, [1.1, 0.45], 6], ...newer.map(part => [part.at, part.vine, VINE_WIDE, [0.9, 1.1], 3.4] as const)] as const) {
       // In a sunny spot, because the light on all of it is that of the place it stands.
-      const from = middle === at ? spotAt(at, 0.3, 3.8) : spotAt(middle, 9, -10.5);
+      const from = middle === at ? spotAt(at, 0.3, 3.8) : spotAt(middle, 9, middle === wild.hollowBeyond ? -10.5 : -13.5);
       this.kinds.push({ at: points.map(p => ({ ...spotAt(middle, p[0], p[1]), r: 6 })), places: [place([from.x, 0, from.z])], swaying: [], make: () => vine(middle, from, points, wide, taper, detail), batches: null });
     }
     this.lamps = lampsOf(at, scenery);
-    this.glow = lights(at, beyond, scenery, right, up);
-    this.under = [shadeUnder(at, VINE), ...(beyond ? [shadeUnder(beyond, VINE_BEYOND)] : [])];
+    this.glow = lights(at, wild, scenery, right, up);
+    this.under = partsOf(wild).map(part => shadeUnder(part.at, part.vine));
     this.group.add(this.glow.mesh, ...this.under);
     for (const kind of this.kinds) ahead(() => this.ready(kind));
   }
