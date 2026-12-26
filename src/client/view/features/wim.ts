@@ -10,25 +10,25 @@ import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
 import { LAMPLIGHT, SKY } from '../sky';
 import type { FeatureView, Scene } from './scene';
 
-const PALE = 0xd8f0ff, BLUE = 0x86c4fb, GLOW = 0xa6d6ff, LANTERN = 0x5fb0ff;
+export const PALE = 0xd8f0ff, BLUE = 0x86c4fb, GLOW = 0xa6d6ff, LANTERN = 0x5fb0ff;
 /** How high it floats, how far it goes up and down, and how large it is drawn, in tiles. */
 export const WIM = { high: 0.95, bob: 0.06, size: 1.7 } as const;
 /** Seconds until everything about it is back where it was. */
 const ROUND = 6, TURN = 2 * Math.PI / ROUND;
 /** The most pieces that can be loose at once. */
-const PIECES = 14;
+export const PIECES = 14;
 
 const { sin } = Math;
-const rgb = (hex: number) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return { value: new THREE.Vector3(r, g, b) }; };
+export const rgb = (hex: number) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return { value: new THREE.Vector3(r, g, b) }; };
 const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 /** Always the same number from 0 to 1 for a piece. */
 const own = (i: number, k: number) => { const s = sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /** Its colors are ready for the screen and already multiplied by how solid they are. */
-const PAINT = { glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
-const FACING = { uR: { value: RIGHT }, uU: { value: UP }, uV: { value: LOOK_FROM } };
+export const PAINT = { glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
+export const FACING = { uR: { value: RIGHT }, uU: { value: UP }, uV: { value: LOOK_FROM } };
 /** Turns a card to the camera. uShape stretches it across and up. near: how far it moves toward it, so that the ground doesn't cut through. */
-const card = (near: string) => /* glsl */`uniform vec3 uR, uU, uV; uniform vec2 uShape; out vec2 vAt; void main() { vAt = position.xy; float s = length(modelMatrix[0].xyz);
+export const card = (near: string) => /* glsl */`uniform vec3 uR, uU, uV; uniform vec2 uShape; out vec2 vAt; void main() { vAt = position.xy; float s = length(modelMatrix[0].xyz);
   gl_Position = projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz + (uR*vAt.x*uShape.x + uU*vAt.y*uShape.y + uV*${near})*s, 1.); }`;
 
 const STUFF = /* glsl */`in vec2 vAt; uniform float uT, uBend, uBeat, uDark, uLine; uniform vec3 uA, uB; uniform vec4 uPos[${PIECES}], uForm[${PIECES}]; uniform int uPieces; out vec4 o;
@@ -55,7 +55,7 @@ void show(float d, float away, float fold, float gone) {
   vec3 c = mix(mix(uA, vec3(1.), .3), uB, clamp(.1 + .55*smoothstep(.1, 1., away) - .26*smoothstep(-.15, .75, fold), 0., 1.)); c = mix(uB, c, mix(.5, 1., smoothstep(-.01, .05, -d)));
   float line = smoothstep(-uLine*1.5 - px, -uLine*.6 + px, d); c = mix(c, uB*mix(vec3(1.), uB, .7)*.9, line*.8*(1. - .15*smoothstep(.5, 1.2, away))*(1. - .3*uDark));
   float a = inside*gone*mix(.95, .86, smoothstep(.25, 1.05, away)); o = vec4(c*a, a); }`;
-const BODY = /* glsl */`${STUFF}
+export const BODY = /* glsl */`${STUFF}
 void main() { const float R = .114, H = .56; vec2 p = vAt; float h = p.y/H, up = max(h, 0.), free = smoothstep(.1, .85, h);
   // Long bends that travel up through it, so that the ends curl over.
   float way = p.x - uBend*up*up*1.2 - free*(.05*sin(6.2832*(uT*2. - up*.8)) + .07*climb(vec2(1.7, p.y*3.6), 6., 3.));
@@ -69,7 +69,7 @@ void main() { const float R = .114, H = .56; vec2 p = vAt; float h = p.y/H, up =
   float n = climb(vec2(p.x*8. + 4.3, p.y*3.4), 6., 11.) + .2*climb(vec2(p.x*15. + 8.1, p.y*7.), 13., 29.); d -= .058*n*free*(1. + .3*up);
   float gone = 1. - smoothstep(.95, 1.55, h), away = h*.95 + .04; d = loose(d, gone, away);
   show(d, away, climb(vec2(way*13. + 2.2, p.y*3.), 5., 51.) + .15*(1. - free), gone); }`;
-const WINGS = /* glsl */`${STUFF}
+export const WINGS = /* glsl */`${STUFF}
 void main() { vec2 p = vAt - vec2(0., .022); float e = p.x < 0. ? -1. : 1., u = (abs(p.x) - .03)/.38, out1 = max(u, 0.), s = e*7.3 + 20., free = smoothstep(.3, 1.05, u);
   // They lift and fall slowly, the end later than the root, and curl up at the end.
   float middle = .03*sin(3.1416*min(out1, 1.)) + (.075*sin(uBeat - out1*1.1) + .012)*pow(out1, 1.4) + .085*pow(max(out1 - .62, 0.), 1.5) + free*.03*climb(vec2(s, u*2.2), 6., s);
@@ -81,17 +81,17 @@ void main() { vec2 p = vAt - vec2(0., .022); float e = p.x < 0. ? -1. : 1., u = 
   float gone = 1. - smoothstep(1.05, 1.6, u), away = u*.92 + .06; d = loose(d, gone, away);
   show(d, away, climb(vec2(y*20. + s, u*1.4), 5., s + 51.), gone); }`;
 /** Pieces and nothing else, as they come out of the lantern. */
-const WISPS = /* glsl */`${STUFF}
+export const WISPS = /* glsl */`${STUFF}
 void main() { float gone = 0., away = .5, d = loose(1., gone, away); show(d, away, climb(vAt*vec2(13., 3.), 5., 51.), gone); }`;
 /** One smooth light, with no rings: as wide as its card, or lying on the ground. */
-const LIGHT = /* glsl */`in vec2 vAt; uniform vec3 uC; uniform float uK, uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard; float a = pow(1. - d, 1.7)*uK; o = vec4(mix(uC, vec3(1.), .5 - .3*uDark)*a, a*mix(1., .55, uDark)); }`;
-const POOL = /* glsl */`in vec2 vAt; uniform vec3 uC; uniform float uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard; float a = .17*pow(1. - d*d, 2.)*(1. - .6*uDark); o = vec4(mix(uC, vec3(1.), .55)*a, a*.75); }`;
+export const LIGHT = /* glsl */`in vec2 vAt; uniform vec3 uC; uniform float uK, uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard; float a = pow(1. - d, 1.7)*uK; o = vec4(mix(uC, vec3(1.), .5 - .3*uDark)*a, a*mix(1., .55, uDark)); }`;
+export const POOL = /* glsl */`in vec2 vAt; uniform vec3 uC; uniform float uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard; float a = .17*pow(1. - d*d, 2.)*(1. - .6*uDark); o = vec4(mix(uC, vec3(1.), .55)*a, a*.75); }`;
 
 /** How big each piece is, one after the other: big ones, small ones and some in between, never two alike in a row. */
 const SIZES = [1.3, 0.55, 0.9, 0.42, 1.2, 0.65, 1.4, 0.48, 0.8, 1, 0.4, 1.25, 0.6, 1.35, 0.5];
-interface Loose { value: THREE.Vector4[] }
+export interface Loose { value: THREE.Vector4[] }
 /** Sets the pieces that are loose now, and returns how many. Each stretches out of an end, lets go, then rises slower and slower and strolls from side to side. clear: 0 hides them all. */
-function setPieces(now: number, many: number, life: number, wing: boolean, pos: Loose, form: Loose, clear: number): number {
+export function setPieces(now: number, many: number, life: number, wing: boolean, pos: Loose, form: Loose, clear: number): number {
   const each = ROUND / many;
   let count = 0;
   for (let n = Math.floor(now / each); n * each > now - life && count < PIECES; n--) {
@@ -121,7 +121,7 @@ function winding(i: number, k: number) {
   return { x: wide * sin(turn), y: FLAME + (MEET - FLAME) * smooth(-0.15, 1, k) + 0.09 * wide / 0.31 * Math.cos(turn) };
 }
 /** The same as setPieces, for the wisps from the lantern. */
-function setWisps(t: number, pos: Loose, form: Loose): number {
+export function setWisps(t: number, pos: Loose, form: Loose): number {
   let count = 0;
   const put = (x: number, y: number, turn: number, clear: number, long: number, thick: number, bent: number, id: number) => { if (count < PIECES) { pos.value[count]!.set(x, y, turn, clear); form.value[count++]!.set(long, thick, bent, id); } };
   for (let i = 0; i < POUR.many; i++) {

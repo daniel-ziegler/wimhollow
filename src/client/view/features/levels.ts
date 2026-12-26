@@ -12,15 +12,16 @@ import { join, put } from '../shapes';
 import { LAMPLIGHT, SKY } from '../sky';
 import { board, petal, rings, soft, times, TONES, toward, turned, veined, type Tones } from '../soft';
 import type { FeatureView, Scene } from './scene';
+import { CONCEPTS, shrineConcepts } from './shrine-concepts';
 
-const STONE: Tones = [0x5a547a, 0xa9a0a6, 0xe6d9ba], PALE_STONE: Tones = [0x6b6385, 0xc3b8ae, 0xf0e5c9], MOSS = new THREE.Color(0x7ba35c);
+export const STONE: Tones = [0x5a547a, 0xa9a0a6, 0xe6d9ba], PALE_STONE: Tones = [0x6b6385, 0xc3b8ae, 0xf0e5c9], MOSS = new THREE.Color(0x7ba35c);
 const OPEN: Tones = [0x8f7fd0, 0xd9cdf6, 0xffffff], INNER: Tones = [0xa58fdc, 0xebe2fb, 0xffffff], SHUT: Tones = [0x4d4a74, 0x857fa6, 0xa9a5bf];
 /** How high the flower sits. */
 const HIGH = 0.72;
 const TAU = Math.PI * 2;
 
 /** Moss lies where stone faces up, in patches. */
-const worn = (c: Parameters<NonNullable<Parameters<typeof soft>[2]>>[0]) => {
+export const worn = (c: Parameters<NonNullable<Parameters<typeof soft>[2]>>[0]) => {
   const patch = Math.sin(c.p.x * 9 + 1) + Math.sin(c.p.z * 8 - c.p.y * 5) + Math.sin(c.p.y * 11 + c.p.x * 4);
   times(c, 0.94 + 0.06 * Math.sin(c.p.x * 23 + c.p.y * 17 + c.p.z * 19));
   if (patch > 0.9) toward(c, MOSS, Math.min(0.6, (patch - 0.9) * 0.8));
@@ -60,7 +61,7 @@ const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math
 const own = (i: number, k: number) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /** Soft round lights that face the camera and fade out evenly. The third number of the color says how bright the middle is. */
-function glows() {
+export function glows(outer = 'vec3(1., .87, .52)', inner = 'vec3(1., .97, .82)') {
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     uniforms: { uR: { value: RIGHT }, uU: { value: UP }, uV: { value: LOOK_FROM }, uDark: SKY.uDark },
@@ -68,7 +69,7 @@ function glows() {
       gl_Position = projectionMatrix*viewMatrix*vec4(instanceMatrix[3].xyz + (uR*vAt.x + uU*vAt.y)*s + uV*.3, 1.); }`,
     // aShow: how strong it is, and how much of it is a small clear middle.
     fragmentShader: /* glsl */`in vec2 vAt; flat in vec2 vShow; uniform float uDark; out vec4 o; void main() { float d = length(vAt); if (d > 1.) discard;
-      float a = pow(1. - d, 1.8)*vShow.x, core = smoothstep(.34, .2, d)*vShow.y*vShow.x; vec3 c = mix(vec3(1., .87, .52), vec3(1., .97, .82), max(core, .35)); a = max(a*mix(.75, 1., uDark), core); o = vec4(c*a, a*mix(1., .6, uDark)); }`,
+      float a = pow(1. - d, 1.8)*vShow.x, core = smoothstep(.34, .2, d)*vShow.y*vShow.x; vec3 c = mix(${outer}, ${inner}, max(core, .35)); a = max(a*mix(.75, 1., uDark), core); o = vec4(c*a, a*mix(1., .6, uDark)); }`,
   }), MOST);
   const show = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2);
   mesh.geometry.setAttribute('aShow', show);
@@ -87,6 +88,7 @@ function glows() {
 }
 
 function live(game: Game): Scene {
+  if (CONCEPTS) return shrineConcepts(game);
   const group = new THREE.Group();
   if (!game.gear) return { group };
   const flower = new Batch(open()), middle = new Batch(heart(), true), bud = new Batch(shut()), glow = glows(), calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -141,4 +143,4 @@ function live(game: Game): Scene {
   };
 }
 
-export const levels = { shapes: { shrine: { draw: () => ({ solid: stones() }) } }, live } satisfies FeatureView;
+export const levels = { shapes: { shrine: { look: () => (CONCEPTS ? null : 'all'), draw: () => ({ solid: stones() }) } }, live } satisfies FeatureView;
