@@ -93,9 +93,9 @@ void main() { vUv = uv; vAt = aAt; vWorld = position; gl_Position = projectionMa
 void main() {
   vec2 d = texture(uDepth, vUv).rg;
   d = floor(d*255. + .5); float near = (d.x*256. + d.y - 2000.)/100.;
-  if (uPlot.z > 0.) { // a garden's ground shows instead of the grass and flowers here, up to a ragged edge, and nothing of it past that
+  if (uPlot.z > 0.) { // a garden's ground shows instead of the grass and flowers here, up to a ragged edge, and nothing of it past that, as far as the corners of its square
     float past = distance(vAt, uPlot.xy) - uPlot.z + (ns(vAt*vec2(9., 5.)) - .5)*.22;
-    if (past < 0. && near < 1.4) near = -.5; else if (past < 2.5) near = max(near, .05);
+    if (past < 0. && near < 1.4) near = -.5; else if (past < 3.6) near = max(near, .05);
   }
   if (vAt.y > brink(vAt.x) && near < .06) discard;
   // Around the end of the forest the clouds lie over what is left of its ground.

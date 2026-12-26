@@ -13,6 +13,8 @@ export interface Plot {
   sitting: readonly Solid[];
 }
 
+/** How high every garden lies. The mountain's painted ground makes room for one only here (`makeRoom`): any higher, and the square that a garden is painted on would show. */
+export const GARDEN_HEIGHT = 0;
 /** Half the width of the earth where a fence can go, and how far around the garden it reaches, up to the palisade. */
 export const LANE = 0.155, AROUND = 0.36;
 const PER = 20; // points of the picture along each tile
@@ -22,8 +24,8 @@ const TALL = 0.36; // how tall grass is here, as a share of what grows elsewhere
 const UP: Point = [-0.6691, -0.7431]; // up the screen, along the ground
 const EVERY = 0.17; // tiles between tufts
 
-/** What the paint needs to know about one garden, the shape to paint, and its grass. */
-export function layOut({ x, z, lanes, rim, sitting }: Plot) {
+/** What the paint needs to know about one garden, the shape to paint, and its grass. painted: the grass around it is in the mountain's picture, so it grows none of its own there. */
+export function layOut({ x, z, lanes, rim, sitting }: Plot, painted = false) {
   const wide = Math.ceil(2 * (Math.max(...rim.map(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - z)))) + REACH)), side = wide * PER, x0 = x - wide / 2, z0 = z - wide / 2;
   const toLane = new Float32Array(side * side).fill(NEAR), toRim = new Float32Array(side * side).fill(OUT);
   /** Only what is close to each piece of line is looked at, which is far quicker than asking every point about every line. */
@@ -61,7 +63,7 @@ export function layOut({ x, z, lanes, rim, sitting }: Plot) {
     const roll = (salt: number) => chance(i + Math.floor(x) * 100, j + Math.floor(z) * 100, 700 + salt), a = cx + (i + roll(0)) * EVERY, b = cz + (j + roll(1)) * EVERY, out = at(toRim, a, b), flower = roll(2) > 0.935;
     const free = (far: number, up: number) => at(toLane, a, b) > far && at(toLane, a + UP[0] * up, b + UP[1] * up) > LANE;
     if (out < 0 ? !free(flower ? 0.3 : LANE + 0.02, flower ? 0.3 : 0.19) || sitting.some(s => Math.hypot(a - s.x, b - s.z) < s.r + (flower ? 0.22 : 0))
-      : flower || out < AROUND + 0.1 || at(toRim, a + UP[0] * 0.2, b + UP[1] * 0.2) < AROUND + 0.04 || roll(3) > (out - AROUND) * 1.6) continue;
+      : painted || flower || out < AROUND + 0.1 || at(toRim, a + UP[0] * 0.2, b + UP[1] * 0.2) < AROUND + 0.04 || roll(3) > (out - AROUND) * 1.6) continue;
     grass.push(((a - cx) / CHUNK) * 65535, ((b - cz) / CHUNK) * 65535, flower ? plantCode('daisy', 0) : plantCode('grass', 0), roll(4) * 65535);
   }
   return { picture, box: new THREE.Vector4(x0, z0, 1 / wide, 1 / wide), wide, grass: Uint16Array.from(grass), corner: new THREE.Vector3(cx, 0, cz), count: grass.length / NUMBERS };

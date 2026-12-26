@@ -67,6 +67,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 
 - What people wear lies on the board itself and never in a pocket. Charms, hearts and connectors lie in pockets, except for the Buckle.
 - Putting a weapon on the board wears it, and wearing one puts it on the board. `gear.ts` still says what is worn.
+- R or the scroll wheel turns a piece, and F turns over one that has `over`: in hand, or what the mouse points at.
 - Nobody changes their board or their gear until 6 seconds after their last blow (`inFight` in `features/patchwork.ts`).
 - `buildOf` gives the same object until something changes, so it is fine to ask at every step.
 

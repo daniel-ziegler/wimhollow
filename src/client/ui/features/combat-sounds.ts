@@ -87,7 +87,7 @@ export class FightSounds {
       case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
       case 'wind': if (h.kind === 'oompaw') { // A long breath in, a hum that climbs in the horn, and sparks that come faster and faster.
-        hiss(t, 1.45, 300, 2100, 0.36, 1.2); tone(t, 1.55, 70, 210, 0.16, 'triangle'); tone(t + 0.7, 0.85, 140, 420, 0.07, 'sawtooth'); [0.5, 0.8, 1.02, 1.18, 1.3, 1.39, 1.46, 1.52].forEach(d => tone(t + d, 0.03, 2300 * p, 900, 0.07, 'square')); break; }
+        hiss(t, 1.13, 300, 2100, 0.36, 0.94); tone(t, 1.21, 70, 210, 0.16, 'triangle'); tone(t + 0.55, 0.66, 140, 420, 0.07, 'sawtooth'); [0.39, 0.62, 0.8, 0.92, 1.01, 1.08, 1.14, 1.19].forEach(d => tone(t + d, 0.03, 2300 * p, 900, 0.07, 'square')); break; }
         tone(t, kindOf(h).wind / 1200, 170 * VOICE[h.kind], 520 * VOICE[h.kind], 0.12, 'sawtooth'); break;
       case 'pounce': tone(t, 0.2, 700 * VOICE[h.kind], 260 * VOICE[h.kind], 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
       case 'tired': tone(t, 0.12, 120, 50, 0.45); hiss(t, 0.1, 700, 250, 0.25); break;
@@ -123,8 +123,8 @@ export class FightSounds {
       case 'flee': for (let i = 0; i < 6; i++) tone(t + i * 0.085, 0.045, (i % 2 ? 260 : 220) * p, 150, 0.12, 'triangle'); break;
       case 'dress': hiss(t + 0.1, 0.5, 900, 1900, 0.3, 0.15); [523, 659].forEach((f, i) => tone(t + 0.6 + i * 0.1, 0.12, f, f, 0.12, 'triangle')); break;
       // The Oompaw: it breathes in, one big toot, and a long sad one when it is plugged.
-      case 'brace': hiss(t, 0.42, 500, 1700, 0.3, 0.3); break;
-      case 'toot': for (const f of [110, 165, 220]) tone(t, 0.55, f, f * 0.94, 0.3, 'sawtooth'); hiss(t, 0.4, 700, 250, 0.6, 0.03); break;
+      case 'brace': hiss(t, 0.36, 500, 1900, 0.34, 0.28); break;
+      case 'toot': for (const f of [110, 165, 220]) tone(t, 0.5, f, f * 0.94, 0.2, 'triangle'); hiss(t, 0.5, 2600, 380, 0.85, 0.02); hiss(t + 0.06, 0.8, 900, 3000, 0.26, 0.12); break;
       case 'plug': tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
       case 'topple': tone(t, 0.09, 900, 300, 0.5, 'square'); [196, 185, 175, 147].forEach((f, i) => tone(t + 0.16 + i * 0.17, i === 3 ? 0.5 : 0.16, f, f * 0.97, 0.22, 'sawtooth')); tone(t + 0.4, 0.2, 110, 45, 0.7); break;
       case 'blow': break;

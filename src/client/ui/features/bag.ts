@@ -436,8 +436,6 @@ export const bag: StartScreen = app => {
         if (made) show(false);
         if (got === 'needle') { begins = true; anyBoard()?.begin(); }
         gifts.push(got); cardAt = performance.now() + (soon ? 0 : CARD_AFTER_MS); draw(); return; }
-      // A page made for trying that begins at the board.
-      if ((news as { opens?: unknown }).opens === 'board') { page = 'board'; show(true); return; }
       if (!('bar' in (news as object))) return;
       const packed = news as Packed;
       ({ bar, chosen, placed } = packed);
