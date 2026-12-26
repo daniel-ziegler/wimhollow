@@ -1,4 +1,4 @@
-// Your level and the XP bar under the hearts, the few words over a shrine, and the moment you level up. The rules are in rules/features/levels.ts.
+// Your level and the XP bar, a thin line below the item bar, the few words over a shrine, and the moment you level up. The rules are in rules/features/levels.ts.
 import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
@@ -20,13 +20,13 @@ export const levels: StartScreen = app => {
   if (!game.gear) return {};
   const hud = document.getElementById('hud')!, bar = document.createElement('div'), card = document.createElement('div'), moment = document.createElement('div');
   bar.id = 'level'; bar.tabIndex = 0; bar.dataset.tip = 'level';
-  bar.innerHTML = '<b></b><div class="xp"><i></i><em></em></div><u hidden></u>';
-  const [number, xp, got] = bar.children as unknown as [HTMLElement, HTMLElement, HTMLElement], [fill, words] = xp.children as unknown as [HTMLElement, HTMLElement];
+  bar.innerHTML = '<div class="xp"><i></i></div><em></em><b></b>';
+  const [xp, words, number] = bar.children as unknown as [HTMLElement, HTMLElement, HTMLElement], fill = xp.firstElementChild as HTMLElement;
   card.id = 'shrine'; card.hidden = true;
   card.innerHTML = '<h2>Shrine</h2><p></p><button type="button"><kbd aria-hidden="true">E</kbd>Level up</button>';
   const text = card.querySelector('p')!, button = card.querySelector('button')!;
   moment.id = 'level-up'; moment.hidden = true; moment.setAttribute('role', 'status');
-  hud.append(card, moment);
+  hud.append(bar, card, moment);
 
   let drawn = '', sum = 0, gotAt = -Infinity, newAt = -Infinity, near: Thing | null = null;
   const say = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
@@ -44,7 +44,6 @@ export const levels: StartScreen = app => {
     drawn = now;
     say(number, String(level));
     fill.style.transform = `scaleX(${top ? 1 : Math.min(1, have / needs).toFixed(3)})`;
-    say(words, top ? 'Highest level' : ready ? 'Go to a shrine' : `${have} / ${needs} XP`);
     bar.classList.toggle('full', ready > 0);
     bar.setAttribute('aria-label', top ? `Level ${level}, the highest` : `Level ${level}, ${have} of ${needs} XP`);
   }
@@ -78,13 +77,11 @@ export const levels: StartScreen = app => {
       if (!gain) return;
       const now = performance.now();
       sum = now - gotAt < GOT ? sum + gain : gain; gotAt = now;
-      say(got, `+${sum} XP`);
     },
     frame(now) {
-      // The hearts come a moment later than this.
-      if (!bar.isConnected) document.getElementById('hearts')?.append(bar);
       draw();
-      got.hidden = now - gotAt > GOT;
+      // On the line: what you just got, or where to go once it is full.
+      say(words, now - gotAt < GOT ? `+${sum} XP` : bar.classList.contains('full') ? 'Go to a shrine' : '');
       moment.hidden = now - newAt > STAYS;
       near = beside();
       // The words about the new level are enough while they show.
