@@ -201,6 +201,7 @@ export class Imps {
 
   /** Harm that comes on top of a blow, such as a burn. It pushes nobody and stops nothing. Returns whether that was the end of it. */
   sting(imp: Imp, damage: number): boolean {
+    if (kindOf(imp).covered?.(imp)) return false;
     imp.hp = Math.max(0, Math.round((imp.hp - damage) * 10) / 10);
     imp.returning = false; imp.provoked = this.adventure.now;
     if (imp.hp > 0) return false;

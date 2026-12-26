@@ -522,7 +522,9 @@ class CombatScene implements Scene {
         const { x, z } = this.game.position, away = Math.hypot(x - h.x, z - h.z);
         if (away < 8) this.jolt(Math.atan2(x - h.x, z - h.z), 0.22 * (1 - away / 8), now);
         this.stir.ring(h.x, h.z, 2.6, 1, now);
-        bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 3.2, DUST); break;
+        bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 3.2, DUST);
+        const facing = [...this.fight.imps.values()].find(i => i.kind === h.kind && Math.hypot(i.x - h.x, i.z - h.z) < 0.6)?.facing ?? 0, front = { x: h.x + Math.sin(facing) * 1.3, z: h.z + Math.cos(facing) * 1.3 };
+        bits.throw('petal', 16, front.x, front.z, facing, 1.3, 4, SOIL); bits.throw('dust', 12, front.x, front.z, facing, 1.6, 3.4, DUST); break;
       }
     }
   }

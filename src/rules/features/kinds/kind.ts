@@ -78,6 +78,8 @@ export interface Kind {
   form?: number;
   /** Its health when nothing has hurt it, for one whose parts can be gone. Otherwise `hp`. */
   full?(imp: { readonly form: number }): number;
+  /** Whether it is out of reach even for what harms without a blow, such as a burn. */
+  covered?(imp: Imp): boolean;
   /** Whether hits don't stop it just now. */
   steady?(imp: Imp): boolean;
   /**

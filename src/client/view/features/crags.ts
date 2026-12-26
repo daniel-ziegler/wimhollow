@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
 import { FLEECE } from '../../../rules/features/kinds/fleecer';
+import { isUnder } from '../../../rules/features/kinds/moletain';
 import { HORN, hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
 import type { Game } from '../../game';
@@ -11,16 +12,17 @@ import { Effects } from '../../pack/fx';
 import { LOOK } from '../../pack/look';
 import { Batch, ON_GROUND } from '../ink';
 import { aboveYou } from '../mountain/ground';
+import { Turf, type Seats } from '../mountain/turf';
 import { COLORS } from '../palette';
-import { join, part, put } from '../shapes';
+import { join, part } from '../shapes';
 import { hump, past, TAU } from './beast';
 import { FACING } from './combat';
 import { coatShape } from './fleecer-figure';
-import { ROCK, SNOW } from './moletain-figure';
+import { ROCK } from './moletain-figure';
 import type { FeatureView, Scene } from './scene';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
-const { corals, golds } = COLORS, EARTH = 0x5d3d38, CREAM = golds[3];
+const { corals, golds } = COLORS, EARTH = 0x7d5646, CREAM = golds[3];
 type Point = readonly [x: number, z: number];
 const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND });
 /** A band along a line on the ground, as wide as `wide` says from 0 at its start to 1 at its end. */
@@ -34,27 +36,36 @@ function band(points: readonly Point[], wide: (t: number) => number) {
 function split(path: readonly number[]): Point[] {
   const points: Point[] = [];
   for (let i = 0; i + 3 < path.length; i += 2) {
-    const [ax, az, bx, bz] = path.slice(i, i + 4) as [number, number, number, number], long = Math.hypot(bx - ax, bz - az) || 1, parts = Math.max(2, Math.round(long / 0.32));
+    const [ax, az, bx, bz] = path.slice(i, i + 4) as [number, number, number, number], long = Math.hypot(bx - ax, bz - az) || 1, parts = Math.max(2, Math.round(long / 0.2));
     for (let k = 0; k < parts; k++) { const t = k / parts, off = k ? ((Math.sin((i + k) * 91.7 + ax * 13) * 43758.5) % 1) * 0.13 : 0; points.push([ax + (bx - ax) * t - (bz - az) / long * off, az + (bz - az) * t + (bx - ax) / long * off]); }
   }
   points.push([path.at(-2)!, path.at(-1)!]);
   return points;
 }
 
-/** A sharp stone with two small ones beside it, in flat faces, with a dusting of snow. */
+/** What the Moletain breaks out of the mountain: one tall splinter of rock and smaller ones that lean away from it, with hard edges, a snapped-off top and earth still on them. */
 function stoneShape(seed: number) {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const [x, z, r, h, lean, turn] of [[0, 0, 0.42, 1.25, 0.05, seed], [0.32, 0.16, 0.2, 0.55, -0.32, seed + 1], [-0.3, 0.2, 0.17, 0.42, 0.36, seed + 2]] as const) {
-    const spike = new THREE.LatheGeometry([[r * 0.95, -0.25], [r, h * 0.22], [r * 0.66, h * 0.62], [0, h]].map(p => new THREE.Vector2(...p as [number, number])), 6), at = spike.getAttribute('position');
-    for (let i = 0; i < at.count; i++) if (at.getY(i) > 0 && at.getY(i) < h * 0.9) at.setX(i, at.getX(i) + Math.sin(at.getZ(i) * 9 + seed) * 0.045);
-    parts.push(part(put(spike, [x, 0, z], [0, turn, lean]), ROCK[turn === seed ? 0 : seed % 2 ? 1 : 2]));
-    if (r > 0.4) parts.push(part(put(new THREE.ConeGeometry(r * 0.3, h * 0.24, 6), [-0.045, h * 0.895, 0], [0, turn, lean], [1.12, 1, 1.12]), SNOW));
+  const parts: THREE.BufferGeometry[] = [], random = (n: number) => { const v = Math.sin(seed * 91.7 + n * 47.3) * 43758.5; return v - Math.floor(v); }, light = new THREE.Color(0xb9bfd2), shade = new THREE.Color(0x474c74), soil = new THREE.Color(EARTH), sun = new THREE.Vector3(-0.45, 0.62, 0.64).normalize(), n = new THREE.Vector3(), e = new THREE.Vector3(), c = new THREE.Color();
+  for (const [i, [far, wide, high, lean]] of ([[0, 0.25, 1.2, 0.1], [0.24, 0.17, 0.74, 0.42], [0.24, 0.14, 0.5, 0.62], [0.2, 0.12, 0.36, 0.7]] as const).entries()) {
+    const sides = 5 + (i + seed) % 2, a = seed * 2.1 + i * 2.2 + random(i) * 0.7, grow = random(i + 30) * TAU, points: number[] = [];
+    // Five rings: far under the ground, at the ground, two up the rock, and the slanting break at the top.
+    const spot = (ring: number, k: number) => { const w = (k % sides + 0.55 * random(i * 9 + k % sides)) / sides * TAU, r = wide * [0.8, 1, 0.92, 0.62, 0.17][ring]! * (0.85 + 0.35 * random(i * 31 + ring * 7 + k % sides)), y = high * [-1, 0, 0.42, 0.78, 1][ring]! + (ring > 1 ? high * 0.09 * Math.cos(w - grow) * ring / 2 : 0); return new THREE.Vector3(Math.sin(w) * r + (ring > 1 ? Math.sin(grow) * wide * 0.12 * ring : 0), y, Math.cos(w) * r + (ring > 1 ? Math.cos(grow) * wide * 0.12 * ring : 0)); };
+    const face = (...p: THREE.Vector3[]) => p.forEach(q => points.push(q.x, q.y, q.z)), tip = [...Array(sides)].reduce((m: THREE.Vector3, _, k) => m.addScaledVector(spot(4, k), 1 / sides), new THREE.Vector3());
+    for (let k = 0; k < sides; k++) { for (let ring = 0; ring < 4; ring++) { const p = spot(ring, k), q = spot(ring, k + 1), u = spot(ring + 1, k), v = spot(ring + 1, k + 1); face(p, q, u); face(q, v, u); } face(spot(4, k), spot(4, k + 1), tip); }
+    const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.Float32BufferAttribute(points, 3)); shape.rotateZ(-lean).rotateY(a).translate(Math.cos(a) * far, 0, -Math.sin(a) * far); shape.computeVertexNormals();
+    const at = shape.getAttribute('position'), normals = shape.getAttribute('normal'), colors = new Float32Array(at.count * 3);
+    for (let k = 0; k < at.count; k++) {
+      n.fromBufferAttribute(normals, k); e.fromBufferAttribute(at, k); const lit = n.dot(sun) + (random(Math.floor(k / 6) + i * 40) - 0.5) * 0.18;
+      c.set(ROCK[i % 2 ? 1 : 0]); if (lit > 0.35) c.lerp(light, 0.85 * clamp((lit - 0.35) * 1.7)); else c.lerp(shade, 0.7 * clamp(0.35 - lit));
+      c.lerp(soil, 0.9 * clamp(1 - e.y / 0.24)).toArray(colors, k * 3);
+    }
+    shape.setAttribute('color', new THREE.BufferAttribute(colors, 3)); parts.push(shape);
   }
   return join(parts);
 }
 const starShape = () => { const s = new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, r = i % 2 ? 0.055 : 0.13; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); })); return part(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false }), 0xffd85e); };
 
-interface Stone { x: number; z: number; rises: number; ends: number; hit: number; told: boolean; seed: number }
+interface Stone { /** Whether it comes out of a crack. Others break the ground by themselves. */ cracked: boolean; seats: Seats; x: number; z: number; rises: number; ends: number; hit: number; told: boolean; seed: number }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number; life: number; size: number }
 /** The most rings of a blast at once. */
 const RINGS = 72;
@@ -63,9 +74,9 @@ interface Warning { by: number; group: THREE.Group; from: number; lands: number;
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), stones = new Map<number, Stone>(), coats = new Map<number, { x: number; z: number; from: { x: number; z: number }; at: number }>();
-  let warnings: Warning[] = [], bits: Bit[] = [];
-  const spikes = [new Batch(stoneShape(1)), new Batch(stoneShape(2)), new Batch(stoneShape(4))], rubble = new Batch(part(new THREE.DodecahedronGeometry(1, 0), ROCK[2])), stars = new Batch(starShape(), true), wool = new Batch(coatShape());
-  const drawn = [...spikes, rubble, stars, wool];
+  let warnings: Warning[] = [], bits: Bit[] = [], crumbs: Bit[] = [], heals: { x: number; z: number; at: number }[] = [];
+  const spikes = [new Batch(stoneShape(1)), new Batch(stoneShape(2)), new Batch(stoneShape(4))], rubble = new Batch(part(new THREE.DodecahedronGeometry(1, 0), ROCK[2])), plus = new Batch(join([part(new THREE.BoxGeometry(0.2, 0.07, 0.05), 0x86e27c), part(new THREE.BoxGeometry(0.07, 0.2, 0.05), 0x86e27c)])), dirt = new Batch(part(new THREE.IcosahedronGeometry(1, 0), EARTH)), stars = new Batch(starShape(), true), wool = new Batch(coatShape());
+  const drawn = [...spikes, rubble, stars, wool, dirt, plus];
   const sound = (name: Extract<Happening, { t: 'crag' }>['sound'], at: { x: number; z: number }) => fight.note({ t: 'crag', sound: name, x: at.x, z: at.z });
 
   const lay = (to: THREE.Group, shape: THREE.BufferGeometry, color: number, opacity: number, order: number) => { const mesh = new THREE.Mesh(shape, flat(color, opacity)); mesh.renderOrder = order; mesh.frustumCulled = false; to.add(mesh); return mesh; };
@@ -73,21 +84,66 @@ function live(game: Game): Scene {
   const clear = (w: Warning) => { group.remove(w.group); for (const m of w.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) { m.geometry.dispose(); m.material.dispose(); } };
   const warn = (w: Warning) => { warnings.push(w); group.add(w.group); };
 
+  // How the ground breaks: cracks that run out, the places where stones come up, and what the Moletain does to it.
+  const turf = new Turf(); group.add(turf.group);
+  interface Crack { line: Point[]; /** How near each point is to a place where a stone comes up, 0 to 1, and when that is. */ gapes: { much: number; at: number }[]; seats: { left: Seats; right: Seats }; /** How far along the whole crack it begins, 0 to 1, and how wide it gets. */ after: number; wide: number; from: number; lands: number; ends: number }
+  let cracks: Crack[] = [], scars: { x: number; z: number; seats: Seats; at: number }[] = [];
+  const HEALS = 1400;
   function crack({ path, in: wait }: Extract<CragNews, { t: 'crack' }>, now: number) {
-    const line = split(path), holder = new THREE.Group(), many = (line.length - 1) * 6;
-    const dark = lay(holder, band(line, t => 0.3 * (1 - t * 0.55) + 0.05), EARTH, 0.95, -4), hot = lay(holder, band(line, t => 0.15 * (1 - t * 0.5) + 0.03), corals[3], 0.95, -3), side: THREE.Mesh[] = [];
-    // Small cracks to both sides.
-    for (let i = 3; i < line.length - 1; i += 3) { const [x, z] = line[i]!, [nx, nz] = line[i + 1]!, a = Math.atan2(nx - x, nz - z) + (i % 2 ? 1 : -1) * 0.95, long = 0.45 + 0.25 * ((i * 0.618) % 1); side.push(lay(holder, band([[x, z], [x + Math.sin(a) * long * 0.5 + 0.04, z + Math.cos(a) * long * 0.5], [x + Math.sin(a + 0.3) * long, z + Math.cos(a + 0.3) * long]], t => 0.1 * (1 - t) + 0.012), EARTH, 0.85, -4)); }
+    const line = split(path), long = line.length - 1, add = (points: Point[], after: number, wide: number) => cracks.push({ line: points, gapes: points.map(([x, z]) => { let much = 0, at = 0; for (const s of after ? [] : own) { const q = 1 - smooth(clamp((Math.hypot(s.x - x, s.z - z) - 0.08) / 0.42)); if (q > much) { much = q; at = s.rises; } } return { much, at }; }), seats: { left: [], right: [] }, after, wide, from: now, lands: now + wait, ends: now + wait + (after ? 5200 : 9800) }), own = [...stones.values()].filter(s => s.rises > now && line.some(([x, z]) => Math.hypot(s.x - x, s.z - z) < 0.3));
+    for (const s of own) s.cracked = true;
+    add(line, 0, 0.13);
+    // Smaller ones to both sides.
+    for (let i = 3; i < long; i += 6) { const [x, z] = line[i]!, [nx, nz] = line[i + 1]!, a = Math.atan2(nx - x, nz - z) + (i % 12 === 3 ? 1 : -1) * 0.95, far = 0.55 + 0.35 * ((i * 0.618) % 1); add([0, 1, 2, 3, 4].map(k => { const w = a + 0.35 * Math.sin(k * 2.4), d = 0.08 + far * k / 4; return [x + Math.sin(w) * d, z + Math.cos(w) * d] as const; }), i / long, 0.06); }
     sound('crack', { x: path[0]!, z: path[1]! });
-    warn({ by: 0, group: holder, from: now, lands: now + wait, ends: now + wait + 6500, frame(at, left) {
-      holder.position.y = 0.045 + aboveYou(path[0]!, path[1]!);
-      // It runs out fast, then glows more and more until the stones come.
-      const q = clamp((at - now) / wait), run = out3(clamp(q / 0.38)), reach = Math.ceil(run * (line.length - 1));
-      dark.geometry.setDrawRange(0, Math.min(many, reach * 6)); hot.geometry.setDrawRange(0, Math.min(many, Math.ceil(smooth(clamp((q - 0.15) / 0.8)) * (line.length - 1)) * 6));
-      side.forEach((m, i) => { m.visible = reach > 3 + i * 3; });
-      fade(holder, left);
-      hot.material.opacity = 0.95 * (at < now + wait ? 0.55 + 0.45 * Math.sin(at * 0.012 + q * 14) ** 2 : 1 - clamp((at - now - wait) / 400));
-    } });
+  }
+  function drawCracks(now: number) {
+    cracks = cracks.filter(c => now < c.ends + HEALS);
+    for (const c of cracks) {
+      // It tears along the ground at once, and gapes when the stones come. In the end the ground closes again.
+      const q = clamp((now - c.from) / (c.lands - c.from)), run = out3(clamp(q / 0.45)) * 1.15, gapes = 0.8 + 0.2 * past(clamp((now - c.lands) / 160 + 0.35)), closed = 1 - smooth(clamp((now - c.ends) / HEALS)), many = c.line.length - 1;
+      const open = (i: number) => { const t = i / many, along = c.after || t, tip = c.after ? Math.sin(Math.PI * clamp(0.5 + t / 2)) : Math.min(1, (1 - t) * 5 + 0.15) * Math.min(1, t * 8 + 0.4); const g = c.gapes[i]!, swell = g.much * past(clamp((now - g.at) / 170 + 0.55)); return Math.max(0.0001, (c.wide + 0.2 * swell) * tip * (0.75 + 0.25 * Math.sin(i * 2.1)) * clamp((run - along) * 6) * gapes * closed); };
+      turf.split(c.line, open, { lift: (c.after ? 0.05 : 0.15) * closed, raised: i => { const g = c.gapes[i]!; return 1 + g.much * (0.9 * clamp((now - g.at) / 560 + 1) ** 1.6 + (now > g.at ? 0.5 : 0)); }, hot: now < c.lands ? q * (0.6 + 0.4 * Math.sin(now * 0.02)) : 1 - clamp((now - c.lands) / 500) }, c.seats);
+    }
+  }
+  /** Where a stone comes up: the turf swells and tears first, and then lies in clods around it. */
+  const RINGS_OF = [0.001, 0.14, 0.26, 0.36, 0.47, 0.6, 0.78, 1];
+  function drawPit(x: number, z: number, near: number, up: number, left: number, seats: Seats) {
+    turf.round(x, z, RINGS_OF, 18, (r, px, pz) => {
+      const rough = 0.7 + 0.6 * lump(px * 3.1, pz * 3.1), swell = 0.34 * near ** 1.6 * (1 - smooth(clamp(r / 0.8))), rim = 0.25 * hump(clamp((r - 0.2) / 0.72)) * rough;
+      return { lift: (mix(swell, rim, up) + 0.012) * left, torn: clamp(1.5 - r * 1.45) * Math.max(near, up) * left, soil: up * clamp(1.35 - r * 1.9) * left, hot: near * (1 - up) };
+    }, seats);
+  }
+  /** Uneven like clods, from 0 to 1, and always the same in one place. */
+  const lump = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z), a = smooth(x - i), b = smooth(z - j), of = (p: number, q: number) => { const v = Math.sin(p * 127.1 + q * 311.7) * 43758.5; return v - Math.floor(v); }; return mix(mix(of(i, j), of(i + 1, j), a), mix(of(i, j + 1), of(i + 1, j + 1), a), b); };
+
+  // The Moletain under the ground: a hump of turf that moves with it, and the ground that it has pushed up behind it.
+  interface Tunnel { hp: number; up: number; deep: number; way: { x: number; z: number; at: number }[] }
+  const tunnels = new Map<number, Tunnel>(), TRAIL = 3600, HUMP = [0.001, 0.2, 0.4, 0.58, 0.74, 0.88, 1.02, 1.18, 1.4];
+  function dig(imp: SeenImp, now: number, seconds: number) {
+    const under = isUnder(imp.state) || imp.state === 'dive', t = tunnels.get(imp.id) ?? { hp: imp.hp, up: under ? 0 : 1, deep: 0, way: [] }, there = imp.state === 'dead' || imp.state === 'sprout' ? 0 : 1, last = t.way.at(-1);
+    tunnels.set(imp.id, t);
+    if (imp.hp > t.hp && under) for (let i = 0; i < 5; i++) heals.push({ x: imp.x + Math.sin(i * 2.5) * 0.55, z: imp.z + Math.cos(i * 2.5) * 0.4, at: now + i * 90 });
+    t.hp = imp.hp;
+    t.up += ((under ? 0 : 1) - t.up) * Math.min(1, seconds * (under ? 7 : 16)); t.deep += (there - t.deep) * Math.min(1, seconds * 6);
+    if (isUnder(imp.state) && there && (!last || Math.hypot(last.x - imp.x, last.z - imp.z) > 0.16)) t.way.push({ x: imp.x, z: imp.z, at: now });
+    while (t.way[0] && now - t.way[0].at > TRAIL) t.way.shift();
+    drawTrail(t, now);
+    const go = clamp(imp.speed / 2.5), back = { x: -Math.sin(imp.facing), z: -Math.cos(imp.facing) };
+    if (t.deep > 0.02) turf.round(imp.x, imp.z, HUMP, 26, (r, px, pz) => {
+      // Lumps stay where they are in the ground, so it heaves as the mole goes along below.
+      const rough = 0.68 + 0.64 * lump(px * 2.3, pz * 2.3), slope = 1 - smooth(clamp((r - 0.1) / 1.18)), behind = clamp(((px - imp.x) * back.x + (pz - imp.z) * back.z) / 1.2), heave = 1 + 0.12 * Math.sin(now * 0.017 - r * 4) * go;
+      const heap = clamp(1 - r / 0.62), mound = (0.5 * slope * rough + heap * (0.16 + 0.2 * lump(px * 6.1, pz * 6.1))) * heave * (1 - 0.25 * behind * go), rim = 0.34 * hump(clamp((r - 0.55) / 0.8)) * rough;
+      return { lift: (mix(mound, rim, t.up) + 0.012) * t.deep, torn: clamp(1.6 - r * 1.25) * t.deep, soil: clamp(mix(1.25, 2.1, t.up) - r * 1.75) * t.deep, hot: 0 };
+    });
+  }
+  function drawTrail(t: Tunnel, now: number) {
+    if (t.way.length < 3) return;
+    const old = t.way.map(p => 1 - smooth(clamp((now - p.at) / TRAIL)));
+    turf.band(t.way.map(p => [p.x, p.z] as const), [-0.72, -0.5, -0.32, -0.15, 0, 0.15, 0.32, 0.5, 0.72], (d, i, x, z) => {
+      const e = old[i]! * Math.min(1, i / 2, (t.way.length - 1 - i) / 2 + 0.4), across = 1 - smooth(clamp(Math.abs(d) / 0.7));
+      return { lift: 0.3 * e * across * (0.5 + 0.6 * lump(x * 2.9, z * 2.9) + 0.4 * lump(x * 6.1, z * 6.1)) + 0.008, torn: clamp(1.25 - Math.abs(d) * 1.7) * Math.min(1, e * 1.6), soil: clamp(1.15 - Math.abs(d) * 2.6) * Math.min(1, e * 2), hot: 0 };
+    });
   }
   function spots({ by, at, radius, first, second }: Extract<CragNews, { t: 'spots' }>, now: number) {
     // The same two circles move along with you until it has made up its mind.
@@ -227,17 +283,17 @@ function live(game: Game): Scene {
 
   return {
     group,
-    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); warnings.forEach(clear); warnings = []; bits = []; },
+    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); warnings.forEach(clear); warnings = []; bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();
       switch (m.t) {
-        case 'stone': stones.set(m.id, { x: m.x, z: m.z, rises: now + m.in, ends: now + m.left, hit: -1e9, told: m.in <= 0, seed: m.id }); break;
+        case 'stone': stones.set(m.id, { cracked: false, seats: [], x: m.x, z: m.z, rises: now + m.in, ends: now + m.left, hit: -1e9, told: m.in <= 0, seed: m.id }); break;
         case 'chip': case 'crumble': {
           const s = stones.get(m.id);
           if (!s) break;
           if (m.by) hitBy(m.by, s);
           s.hit = now; burst(bits, s.x, 0.6, s.z, m.t === 'chip' ? 6 : 14, m.t === 'chip' ? 2.4 : 3, m.t === 'chip' ? 0.08 : 0.15, 520);
-          if (m.t === 'crumble') { stones.delete(m.id); sound('crumble', s); }
+          if (m.t === 'crumble') { stones.delete(m.id); if (!s.cracked) scars.push({ x: s.x, z: s.z, seats: s.seats, at: now }); sound('crumble', s); }
           break;
         }
         case 'crack': crack(m, now); break;
@@ -252,17 +308,27 @@ function live(game: Game): Scene {
     },
     frame(now, elapsedMs) {
       const seconds = Math.min(100, elapsedMs) / 1000;
-      const places: THREE.Matrix4[][] = spikes.map(() => []), chunks: THREE.Matrix4[] = [], around: THREE.Matrix4[] = [], lying: THREE.Matrix4[] = [];
+      const places: THREE.Matrix4[][] = spikes.map(() => []), chunks: THREE.Matrix4[] = [], around: THREE.Matrix4[] = [], lying: THREE.Matrix4[] = [], loose: THREE.Matrix4[] = [];
+      turf.begin();
+      if (turf.ready) {
+        for (const imp of fight.imps.values()) if (imp.kind === 'moletain') dig(imp, now, seconds);
+        for (const id of tunnels.keys()) if (!fight.imps.has(id)) tunnels.delete(id);
+        drawCracks(now);
+        scars = scars.filter(s => now - s.at < HEALS);
+        for (const s of scars) drawPit(s.x, s.z, 0, 1, 1 - smooth((now - s.at) / HEALS), s.seats);
+      }
       for (const s of stones.values()) {
         const to = s.rises - now;
         if (to > 0) {
-          // Pebbles hop higher and higher where one is about to come up.
-          const near = clamp(1 - to / 900);
-          for (let i = 0; i < 5; i++) { const a = i * 1.257 + s.seed, hop = Math.abs(Math.sin(now * 0.013 + i * 1.7)) * 0.3 * near ** 2; chunks.push(matrix(s.x + Math.sin(a) * 0.27, 0.05 + hop, s.z + Math.cos(a) * 0.27, [now * 0.004 * near + i, a, 0], (0.05 + 0.07 * ((i * 0.618) % 1)) * smooth(clamp(near * 2)) + 0.001)); }
+          // The ground swells and crumbs of it hop higher and higher where one is about to come up.
+          const near = clamp(1 - to / 560);
+          if (turf.ready && !s.cracked) drawPit(s.x, s.z, near, 0, 1, s.seats);
+          for (let i = 0; i < 5; i++) { const a = i * 1.257 + s.seed, hop = Math.abs(Math.sin(now * 0.016 + i * 1.7)) * 0.4 * near ** 2; loose.push(matrix(s.x + Math.sin(a) * 0.27, 0.05 + 0.25 * near ** 2 + hop, s.z + Math.cos(a) * 0.27, [now * 0.004 * near + i, a, 0], (0.05 + 0.07 * ((i * 0.618) % 1)) * smooth(clamp(near * 2)) + 0.001)); }
           continue;
         }
-        if (!s.told) { s.told = true; sound('rise', s); burst(bits, s.x, 0.15, s.z, 6, 2.6, 0.1, 480); }
+        if (!s.told) { s.told = true; sound('rise', s); burst(crumbs, s.x, 0.2, s.z, 11, 3, 0.1, 560); }
         const up = past(clamp(-to / 170)), sinks = clamp((s.ends - now) / 500), since = now - s.hit, shake = since < 260 ? Math.sin(since * 0.09) * 0.13 * (1 - since / 260) : 0, kind = s.seed % spikes.length;
+        if (turf.ready && !s.cracked) drawPit(s.x, s.z, 1, clamp(up), sinks, s.seats);
         places[kind]!.push(matrix(s.x, -1.25 * (1 - up) - (1 - sinks) * 1.1, s.z, [shake, s.seed * 2.4, shake], 1.04 + 0.12 * ((s.seed * 0.618) % 1), 0.92 + 0.35 * ((s.seed * 0.382) % 1)));
       }
       for (const [by, c] of coats) {
@@ -311,7 +377,11 @@ function live(game: Game): Scene {
       });
       const move = (list: Bit[], falls: number, put_: (b: Bit, q: number) => void) => list.filter(b => { const q = (now - b.at) / b.life; if (q >= 1) return false; b.vy -= falls * seconds; b.x += b.vx * seconds; b.z += b.vz * seconds; b.y += b.vy * seconds; if (b.y < 0.05) { b.y = 0.05; b.vy *= -0.4; b.vx *= 0.6; b.vz *= 0.6; } put_(b, q); return true; });
       bits = move(bits, 11, (b, q) => chunks.push(matrix(b.x, b.y, b.z, [q * 7, b.size * 90, q * 5], b.size * (1 - q ** 3))));
-      [...places, chunks, around, lying].forEach((list, i) => { const batch = drawn[i]!; if (!batch.group.parent) { if (!list.length) return; group.add(batch.group); } batch.place(list); });
+      crumbs = move(crumbs, 11, (b, q) => loose.push(matrix(b.x, b.y, b.z, [q * 7, b.size * 90, q * 5], b.size * (1 - q ** 3))));
+      turf.end();
+      heals = heals.filter(h => now - h.at < 1000);
+      const cures = heals.map(h => { const q = clamp((now - h.at) / 1000); return matrix(h.x, 0.7 + 1.1 * q, h.z, [0, 0.733, 0], 1.25 * hump(Math.min(1, q * 0.85 + 0.1)) ** 0.5 * (now < h.at ? 0 : 1)); });
+      [...places, chunks, around, lying, loose, cures].forEach((list, i) => { const batch = drawn[i]!; if (!batch.group.parent) { if (!list.length) return; group.add(batch.group); } batch.place(list); });
     },
   };
 }

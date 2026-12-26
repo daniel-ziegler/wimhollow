@@ -31,7 +31,7 @@ export const CUT = GATE.v - 0.5;
 
 const n = (value: number) => value.toFixed(3);
 /** The end of the forest, and the clouds. Both are the same as in the pictures. */
-const LAND = /* glsl */`${SNOWLIGHT_GLSL}
+export const LAND = /* glsl */`${SNOWLIGHT_GLSL}
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
 vec3 clouds(vec2 p) { p.y -= 10.73; float w = ns(p*vec2(.16, .42) + 3.)*.62 + ns(p*vec2(.5, 1.1) + 8.)*.28 + ns(p*2.1)*.1; return mix(mix(vec3(.898, .922, .941), vec3(.949, .957, .953), smoothstep(.408, .432, w)), vec3(.980, .984, .965), smoothstep(.538, .562, w)); }
@@ -41,7 +41,10 @@ float brink(float u) { return ${n(GATE.v)} + (ns(vec2(u*.7, 3.)) - .5)*.7 + (ns(
 vec3 lit(vec3 c, vec3 at) { if (uDark <= 0.) return c; vec3 l = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)); return screen(mountainLight(l, lightOn(at))); }`;
 
 /** The grass up here is a little bluer than in the forest. Only what is green in the picture changes, and not the trees and flowers. */
-const COOL = /* glsl */`vec3 cool(vec3 c) { float green = smoothstep(.02, .14, c.g - max(c.r, c.b)); return mix(c, vec3(c.r*.80, c.g*.965, c.b + (c.g - c.b)*.34), green); }`;
+export const COOL = /* glsl */`vec3 cool(vec3 c) { float green = smoothstep(.02, .14, c.g - max(c.r, c.b)); return mix(c, vec3(c.r*.80, c.g*.965, c.b + (c.g - c.b)*.34), green); }`;
+
+/** The pieces of the painted ground, for what bends and breaks it, see turf.ts. */
+export const painted: { tiles: readonly Tile[] } = { tiles: [] };
 
 interface Tile { x: number; y: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shown: number; loading: Promise<void> | null; ready: boolean }
 
@@ -69,7 +72,7 @@ export class Mountain {
     this.back = new THREE.Mesh(this.quad(-AROUND, AROUND, -(GATE.v + 2) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
       /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { if (vAt.y > brink(vAt.x)) discard; o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
     this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.flowers.mesh, this.trees.group, this.snow.group);
-    this.tiles = Array.from({ length: cols * rows }, (_, i) => this.tile(i));
+    this.tiles = Array.from({ length: cols * rows }, (_, i) => this.tile(i)); painted.tiles = this.tiles;
     void groundReady().then(() => { if (!this.gone && hasGround()) { this.kitelets = new Kitelets(this.breeze); this.group.add(this.kitelets.group); } });
     this.group.visible = false;
   }
@@ -161,6 +164,7 @@ void main() {
 
   dispose() {
     this.gone = true;
+    if (painted.tiles === this.tiles) painted.tiles = [];
     for (const tile of this.tiles) { this.drop(tile); tile.mesh.geometry.dispose(); tile.mesh.material.dispose(); }
     this.back.geometry.dispose(); this.back.material.dispose(); this.snow.dispose(); this.flowers.dispose(); this.trees.dispose(); this.prints.dispose(); this.kitelets?.dispose();
   }
