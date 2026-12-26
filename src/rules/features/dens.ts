@@ -2,7 +2,6 @@
 // (`forest` and `hollow` in kinds/). Nothing here is saved: after a restart the homes are somewhere else.
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
 import type { Adventure } from '../adventure';
-import { placesIn } from '../hollow';
 import type { ThingKind } from '../things';
 import { toGrove } from './grove';
 import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
@@ -14,8 +13,8 @@ import { mistAt } from './mist';
 interface Spot { x: number; z: number }
 /** Distances are in tiles, times in milliseconds. */
 export const DENS = {
-  /** From one home to the next in the forest and in the Hollow. When the Hollow got three times the ground, Becca asked for no more enemies there, only more room between them. */
-  apart: 16.5, inHollow: 26,
+  /** From one home to the next in the forest and in the Hollow. When the Hollow got three times the ground, Becca asked for no more enemies there, only more room between them. The forest that grew around it got no more either. */
+  apart: 21.5, inHollow: 26,
   /** No home is closer to the start, to the ruin, to the way to the fence gardens, to the boss or to the chest in the Hollow. `arena` is from the edge of the open ground beside the boss. */
   start: 9, ruin: 8, grove: 3, boss: 10, arena: 3, chest: 6,
   /** Only where there is less mist than this. */
@@ -72,8 +71,8 @@ export class Dens {
     if (wild) {
       const share = wild.hollow?.(at.x, at.z) ?? 0;
       if (mistAt(map, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
-      if (wild.hollowAt && far(at, placesIn(wild.hollowAt).boss) < DENS.boss) return false;
     }
+    if (map.boss && far(at, map.boss) < DENS.boss) return false;
     if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;
     if (keyChest && far(at, keyChest) < DENS.chest) return false;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.

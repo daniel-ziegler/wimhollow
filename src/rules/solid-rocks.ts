@@ -18,8 +18,8 @@ export function clumpOf({ id, size }: Scenery, inHollow: boolean): number {
 
 /** Gaps between rocks, trees and water that nobody could get out of now. They are filled. */
 const GAPS: readonly (readonly [number, number])[] = [[56.8, 33.3], [118.2, 46.3], [4.4, 49.7], [4.1, 49.9], [152.1, 123.3], [178.2, 135.8], [149.2, 147.3], [185.8, 157.9], [50.7, 180.3], [122.9, 210.2], [16.1, 211.2], [180.2, 212.4], [214.8, 214.1], [101.8, 217.4], [57, 33.6], [179.4, 49.2], [166.3, 52.8], [59.3, 90.2], [194.2, 94.7], [136.5, 121.1], [115.7, 167.3], [212.7, 209.7], [40.1, 222.2], [5.9, 50.1], [9.8, 161.9], [89.7, 209.9], [49.4, 93.8], [194.8, 94.5]];
-/** The same on the land with the widest Hollow, where the trees at two of those are gone. */
-export const GAPS_WIDER: typeof GAPS = [...GAPS.filter(([x, z]) => !((x === 180.2 && z === 212.4) || (x === 214.8 && z === 214.1))), [209, 111.2], [251.8, 114.2], [246, 174.4], [89.4, 230.4], [234.2, 241.2], [169.4, 243.8]];
+/** The same on forest-13, where the Hollow lies further away. */
+export const GAPS_FURTHER: typeof GAPS = [[4.4, 49.7], [4.1, 49.9], [168.1, 139.3], [201.8, 173.9], [138.9, 226.2], [194.2, 94.7], [115.7, 167.3], [40.1, 222.2], [5.9, 50.1], [9.8, 161.9], [89.7, 209.9], [49.4, 93.8], [194.8, 94.5], [225, 127.2], [89.4, 230.4], [243.2, 4.2], [263.2, 6.6], [286.2, 15.6], [286.4, 15.8], [254.4, 38.6], [266.2, 60], [147.8, 89.2], [134.8, 102.2], [281.4, 122], [121.8, 146], [122, 146.2], [290.8, 162.6], [250.6, 170.8], [274.1, 185.6], [292, 225.8], [252.4, 252.6], [286.4, 254.6], [299, 260.2], [276.2, 266.6], [4.4, 280], [210, 290.6], [226, 298]];
 
 /** The same land, where nobody walks into the sides of a rock. All scenery keeps its place and number. */
 export function withSolidRocks(land: WorldMap, gaps = GAPS): WorldMap {

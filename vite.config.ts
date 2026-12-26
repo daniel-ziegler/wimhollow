@@ -52,9 +52,9 @@ const versionFile: Plugin = {
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.
 // SHOW=goals makes the list of goals pop up every time you have read the tablet. With AT=56.3,62.4 you begin next to it.
-// SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=151,133 the Wartlock.
+// SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=187,168 the Wartlock.
 // SHOW=colors begins with the screen for your own look, which everyone else sees once, when they first come.
-// AT says where you begin, such as AT=140,116.
+// AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.
 // TIME=night keeps that time of day.
 // With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.

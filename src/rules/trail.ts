@@ -8,6 +8,8 @@ import type { Scenery, Tile, WorldMap } from './map';
 export const TO_HOLLOW: readonly (readonly [x: number, z: number])[] = [
   [64.5, 64.5], [68.6, 69.2], [71.6, 74.8], [73.4, 80.6], [78.4, 85.2], [85.4, 85.4], [91.6, 83.6], [97.6, 86.2], [101.4, 92.4], [106, 98], [112.6, 99.6], [118.6, 101.4], [123.4, 105], [128, 109.4],
 ];
+/** The same on forest-13, where the Hollow is further away. */
+export const TO_FURTHER_HOLLOW: typeof TO_HOLLOW = [...TO_HOLLOW.slice(0, 10), [111.4, 102.6], [115.4, 108.6], [121.4, 113], [128.6, 115.8], [134.6, 117.4], [139.4, 121], [144, 125.4]];
 const PIECES = 5; // straight pieces between two of those
 const NARROWS = 5; // tiles over which its end gets thin
 const CROWN = 1.7; // a treetop whose middle is this close to the path hides most of it
