@@ -148,9 +148,9 @@ describe('the short sword', () => {
     const game = new Game('valley-1', () => true), fight = fightOf(game), m = meadow(), ada = m.join('Ada');
     Object.defineProperty(game, 'worn', { value: { ...game.worn, weapon: 'thorn_sword' } });
     m.adventure.give(ada, { thorn_sword: 1 }); m.run(500);
-    const mine: number[] = [];
+    const mine: number[] = [], { moves } = WEAPONS.thorn_sword;
     let next = 0;
-    for (let t = 0; t < 2400; t += STEP_MS) {
+    for (let t = 0; t < 12_000; t += STEP_MS) {
       const now = 1000 + t;
       if (t >= next && !(held && t)) { fight.want(now); next += every; } else if (held && !fight.busy(game.you, now)) fight.want(now, true);
       const ask = fight.punch(now, null);
@@ -158,12 +158,16 @@ describe('the short sword', () => {
       m.run(STEP_MS);
     }
     expect(m.news('swing').map(n => n.move)).toEqual(mine);
-    return mine;
+    return { mine, harm: mine.reduce((sum, i) => sum + moves[i]!.damage, 0) };
   };
   it('repeats its first slash for quick clicks, and goes on with the combo for a hurry or a held button', () => {
-    for (const every of [200, 250, 400]) { const moves = clicks(every); expect(new Set(moves)).toEqual(new Set([0])); expect(moves.length).toBeGreaterThanOrEqual(6); }
-    expect(clicks(100).slice(0, 4)).toEqual([0, 1, 2, 0]);
-    expect(clicks(1, true).slice(0, 4)).toEqual([0, 1, 2, 0]);
+    for (const every of [200, 250, 400, 500]) expect(new Set(clicks(every).mine)).toEqual(new Set([0]));
+    expect(clicks(100).mine.slice(0, 4)).toEqual([0, 1, 2, 0]);
+    expect(clicks(1, true).mine.slice(0, 4)).toEqual([0, 1, 2, 0]);
+  });
+  it('does much less harm with first slashes alone than with the combo, however fast someone clicks', () => {
+    const combo = clicks(1, true).harm;
+    for (const every of [200, 250, 300, 450]) expect(clicks(every).harm, `every ${every} ms`).toBeLessThan(combo * 0.65);
   });
 });
 
