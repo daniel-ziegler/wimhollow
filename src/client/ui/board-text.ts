@@ -1,50 +1,127 @@
-// What a board comes to, in words and numbers: "7, 7, 14 damage", "Every 3.3 s". Beside the board for each piece, and as "before → after" while something is moved.
-import { buildFrom, type Element, type SlotBuild } from '../../rules/features/build';
-import { ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
-import { wornOn, type Board } from '../../rules/patchwork';
+// What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7, 7, 14 damage"), and what every attached patch does to it
+// ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
+import { CLOVER, TRAIL } from '../../rules/features/boots';
+import { buildFrom, ELEMENTS, type Element, type SlotBuild } from '../../rules/features/build';
+import { BORROW } from '../../rules/features/buckle';
+import { isWeapon, WEAPONS } from '../../rules/features/combat';
+import { FIRE, LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
+import { BALM, LANTERN, SICKLE, STAFF } from '../../rules/features/healing';
+import { GUARD } from '../../rules/features/shield';
+import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
+import { pieceOf, work, wornIn, wornOn, type Added, type Board, type Working } from '../../rules/patchwork';
+import { percent as part, seconds } from './stats';
 
-/** The numbers of a piece that get stronger, and its wait in seconds. When a number changes in the rules, change it here and in tips.ts. */
-const NUMBERS: { readonly [I in ItemId]?: { deals?: readonly number[]; heals?: readonly number[]; wait?: number } } = {
-  thorn_sword: { deals: [6, 6, 12] }, bloom_staff: { heals: [4, 4, 8] }, harvest_sickle: { deals: [4, 4, 8] }, acorn_maul: { deals: [14, 14] },
-  glow_lantern: { heals: [10], wait: 6 }, leather_boots: { wait: 4 }, clover_boots: { heals: [4], wait: 5 },
-  fire_pendant: { deals: [14], wait: 4 }, lightning_pendant: { deals: [14], wait: 4 }, life_pendant: { deals: [14], wait: 4 },
-};
-export const ELEMENT_NAMES: Record<Element, string> = { fire: 'Fire', lightning: 'Lightning', life: 'Life' };
+export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
+const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', acorn_shield: 'Shield', glow_lantern: 'Light', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Beam' };
+/** "Dash (Space)". On a phone there are no keys. */
+export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
+
+/** The numbers of a piece that patches change, and its cooldown in milliseconds. */
+function numbersOf(item: ItemId, element: Element | null): { deals?: readonly number[]; heals?: readonly number[]; wait?: number } {
+  const wait = itemInfo(item).dash?.recharge;
+  switch (item) {
+    case 'bloom_staff': return { heals: STAFF.pulses.map(p => p.heals) };
+    case 'harvest_sickle': return { deals: WEAPONS[item].moves.map(m => m.damage), heals: [SICKLE.heals] };
+    case 'acorn_shield': return { deals: [GUARD.damage], wait: GUARD.wait };
+    case 'glow_lantern': return { heals: [LANTERN.heals], wait: LANTERN.wait, ...(element && element !== 'life' && { deals: [LANTERN.damage] }) };
+    case 'leather_boots': return { wait: wait!, ...(element && { deals: [TRAIL.damage] }) };
+    case 'clover_boots': return { heals: [CLOVER.heals], wait: wait!, ...(element && { deals: [CLOVER.damage] }) };
+    case 'fire_pendant': case 'lightning_pendant': case 'life_pendant': return { deals: [THROW.damage], wait: THROW.every };
+  }
+  return isWeapon(item) ? { deals: WEAPONS[item].moves.map(m => m.damage) } : {};
+}
 
 /** One thing to know. sort: what is compared before and after. word: comes after the value. */
 export interface Fact { sort: string; value: string; word: string; /** It isn't as the piece is by itself. */ changed: boolean }
-const percent = (n: number) => `${n > 1 ? '+' : '−'}${Math.round(Math.abs(n - 1) * 100)}%`;
+const signed = (n: number) => `${n > 0 ? '+' : '−'}${part(Math.abs(n))}`;
 
-function factsOf(slot: WearSlot, piece: SlotBuild): Fact[] {
-  const { deals, heals, wait } = NUMBERS[piece.item] ?? {}, { stronger, quicker, bigger, grudge, element } = piece, facts: Fact[] = [];
-  const by = (all: readonly number[]) => all.map(n => Math.round(n * stronger)).join(', ');
+function factsOf(piece: SlotBuild): Fact[] {
+  const { deals, heals, wait } = numbersOf(piece.item, piece.element), { quicker, bigger, grudge } = piece, facts: Fact[] = [];
+  // A weapon that does everything twice just hits harder.
+  const stronger = piece.stronger * (piece.twice && (isWeapon(piece.item) || piece.item === 'acorn_shield') ? 1.5 : 1), by = (all: readonly number[]) => all.map(n => Math.round(n * stronger * 10) / 10).join(', ');
   if (deals) facts.push({ sort: 'damage', value: by(deals), word: 'damage', changed: stronger !== 1 });
-  if (heals) facts.push({ sort: 'health', value: by(heals), word: 'health', changed: stronger !== 1 });
-  if (!deals && !heals && stronger !== 1) facts.push({ sort: 'stronger', value: percent(stronger), word: 'strength', changed: true });
-  if (wait) facts.push({ sort: 'wait', value: `${Math.round(wait / quicker * 10) / 10} s`, word: 'wait', changed: quicker !== 1 });
-  else if (quicker !== 1) facts.push({ sort: 'quicker', value: percent(quicker), word: 'speed', changed: true });
-  if (bigger !== 1) facts.push({ sort: 'bigger', value: percent(bigger), word: 'size', changed: true });
-  if (grudge !== 1) facts.push({ sort: 'grudge', value: percent(grudge), word: 'grudge', changed: true });
-  if (element && slot !== 'pendant') facts.push({ sort: 'element', value: ELEMENT_NAMES[element], word: '', changed: true });
-  if (piece.twice) facts.push({ sort: 'twice', value: 'Happens twice', word: '', changed: true });
-  if (piece.mends) facts.push({ sort: 'mends', value: 'Also heals', word: '', changed: true });
+  if (heals) facts.push({ sort: 'healing', value: by(heals), word: 'healing', changed: stronger !== 1 });
+  if (wait) facts.push({ sort: 'wait', value: seconds(wait / quicker), word: 'cooldown', changed: quicker !== 1 });
+  else if (quicker !== 1) facts.push({ sort: 'speed', value: signed(quicker - 1), word: 'speed', changed: true });
+  if (bigger !== 1) facts.push({ sort: 'range', value: signed(bigger - 1), word: 'range', changed: true });
+  if (grudge !== 1) facts.push({ sort: 'grudge', value: signed(grudge - 1), word: 'grudge', changed: true });
   return facts;
 }
-export interface Sum { slots: { slot: WearSlot; item: ItemId; element: Element | null; facts: Fact[] }[]; whole: Fact[] }
-/** Everything that a board does. */
-export function sumOf(board: Board): Sum {
-  const { slots, health, grudge, buckled } = buildFrom(board, wornOn(board)), whole: Fact[] = [];
-  if (health) whole.push({ sort: 'health', value: `+${health}`, word: 'health', changed: true });
-  if (grudge !== 1) whole.push({ sort: 'grudge', value: percent(grudge), word: 'grudge from everything', changed: true });
-  if (buckled) whole.push({ sort: 'buckled', value: `${WEAR[buckled[0]]} + ${WEAR[buckled[1]].toLowerCase()}`, word: 'joined', changed: true });
-  return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, element: piece.element, facts: factsOf(slot, piece) }] : []; }), whole };
+
+/** What a pendant does to the piece it is attached to. Its damage is among the piece's numbers. */
+function elementOn(item: ItemId, element: Element): string {
+  const friend = `heals you and a friend for ${LIFE.health}`, blocks = 'when it stops a whole blow';
+  if (item === 'bloom_staff') return element === 'life' ? `heals for ${LIFE.health} more with its last pulse` : `${element === 'fire' ? 'burns' : 'strikes'} enemies around whoever it heals, with its last pulse`;
+  if (item === 'acorn_shield') return element === 'life' ? `${friend} ${blocks}` : `${element === 'fire' ? 'burns' : 'strikes'} enemies close by ${blocks}`;
+  if (item === 'glow_lantern') return element === 'life' ? 'heals one more friend, or you for half more if you are alone' : `deals ${LANTERN.damage} damage to each enemy who touches the light`;
+  if (item === 'leather_boots') return `leaves a trail that deals ${TRAIL.damage} damage`;
+  if (item === 'clover_boots') return `ends in a burst that deals ${CLOVER.damage} damage${element === 'fire' ? ' and burns enemies' : element === 'lightning' ? ' and jumps on to more enemies' : `. If it hits, it ${friend}`}`;
+  if (element === 'fire') return `burns enemies for ${part(FIRE.part)} more damage. The last hit of a combo deals ${FIRE.third} more and sends fire along the ground`;
+  if (element === 'lightning') return `also hits ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage. The last hit of a combo deals ${LIGHTNING.bolt} more and stuns`;
+  return `${friend} with the last hit of a combo, which deals ${LIFE.bloom} more`;
 }
-const said = ({ value, word }: Fact) => (word ? `${value} ${word}` : value);
+/** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
+function addedTo(item: ItemId, added: Added, board: Board, element: Element | null): string {
+  const { change = {}, room, joins } = added, { deals, heals } = numbersOf(item, element), worn = wornOn(board), said: string[] = [], both = deals && heals ? 'damage and healing' : heals ? 'healing' : 'damage';
+  if (added.element) return elementOn(item, ELEMENTS[added.does]!);
+  if (joins) return `ends with a small move of the ${ITEMS[worn[joins]!].name}, once every ${seconds(BORROW)}`;
+  if (room) return `: ${room} more patches can be attached${wornIn(item) === 'pendant' ? ', and it has arrows on all four sides' : ''}`;
+  if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : item === 'acorn_shield' ? 'when it stops a whole blow' : 'on use'}`;
+  if (change.twice) {
+    if (isWeapon(item) || item === 'acorn_shield') return `: ${signed(0.5)} ${both}`;
+    return itemInfo(item).dash ? 'has one more charge' : item === 'glow_lantern' ? 'sets a second light with half the healing' : 'throws a second time, at half strength';
+  }
+  // Leather Boots without a pendant have only their speed.
+  const all = item !== 'leather_boots' || element;
+  if (change.stronger && all) said.push(`${signed(change.stronger)} ${both}`);
+  if (change.quicker) said.push(`${signed(change.quicker)} speed`);
+  if (change.bigger && all) said.push(`${signed(change.bigger)} range`);
+  if (change.grudge && all) said.push(`${signed(change.grudge)} grudge`);
+  return `: ${said.join(', ')}`;
+}
+
+/** One patch on one piece. from, to: their places in board.pieces. text: a whole sentence without its full stop. after: only what comes after the ability's name. */
+export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string }
+/** Everything that is attached to something. */
+export function attachedOn(board: Board, does: Working = work(board)): Attached[] {
+  const { slots } = buildFrom(board, wornOn(board));
+  return WEAR_SLOTS.flatMap(slot => {
+    const core = does.cores[slot];
+    return core ? core.added.map(added => { const text = addedTo(core.item, added, board, slots[slot]?.element ?? null), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1) }; }) : [];
+  });
+}
+/** Why a patch does nothing. Null if it does something, or if it needs no piece, such as a heart. */
+export function whyNot(board: Board, id: number, does: Working = work(board)): string | null {
+  const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id);
+  if (!placed || !info || wornIn(placed.item) || !info.arrows.length || mine.some(a => a.state === 'on')) return null;
+  const at = mine.find(a => a.to !== null), name = at ? `the ${ITEMS[board.pieces[at.to!]!.item].name}` : '', full = mine.some(a => a.state === 'full');
+  if (info.joins) return full ? 'Not attached: one of the two takes no more patches.' : 'Not attached: it has to lie between two of your main hand, off-hand and boots.';
+  if (info.passes) return 'Not attached: point a charm at it, and its own arrow at a piece you wear.';
+  if (full) return `Not attached: ${name || 'that piece'} takes no more patches.`;
+  if (!at) return 'Not attached: point its arrow at a piece you wear.';
+  if (info.copies) return `Not attached: it needs a charm behind it that helps ${name}.`;
+  if (placed.item === 'firefly') return `Not attached: first attach a pendant to ${name}.`;
+  if (placed.item !== 'queen_bee' && does.cores.boots?.placed === at.to && !does.cores.boots.element && board.pieces[at.to!]!.item === 'leather_boots') return 'Not attached: the Leather Boots only dash. They have no damage, healing or range.';
+  if (placed.item === 'shy_snail') return 'Not attached: it needs an empty pocket beside it.';
+  if (placed.item === 'queen_bee') return 'Not attached: it needs another bug beside it.';
+  if (placed.item === 'magpie_nest') return 'Not attached: it needs a charm or connector beside it.';
+  return `Not attached: it does nothing for ${name}.`;
+}
+
+export interface Sum { slots: { slot: WearSlot; item: ItemId; facts: Fact[] }[]; whole: Fact[] }
+/** The numbers of everything on a board. */
+export function sumOf(board: Board): Sum {
+  const { slots, health, grudge } = buildFrom(board, wornOn(board)), whole: Fact[] = [];
+  if (health) whole.push({ sort: 'health', value: `+${health}`, word: 'health', changed: true });
+  if (grudge !== 1) whole.push({ sort: 'grudge', value: signed(grudge - 1), word: 'grudge from everything you do', changed: true });
+  return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, facts: factsOf(piece) }] : []; }), whole };
+}
+const said = ({ value, word }: Fact) => `${value} ${word}`;
 function turns(before: readonly Fact[], after: readonly Fact[]): string[] {
   const all = after.flatMap(a => { const b = before.find(f => f.sort === a.sort); return !b ? [said(a)] : b.value === a.value ? [] : [`${b.value} → ${said(a)}`]; });
-  return [...all, ...before.filter(b => !after.some(a => a.sort === b.sort)).map(b => `no more ${b.word || b.value.toLowerCase()}`)];
+  return [...all, ...before.filter(b => !after.some(a => a.sort === b.sort)).map(b => `no more ${b.word}`)];
 }
-/** What changes from one board to another, a line for each piece. */
+/** Which numbers change from one board to another, a line for each piece. */
 export function changes(before: Sum, after: Sum): string[] {
   const lines = after.slots.flatMap(a => {
     const b = before.slots.find(s => s.slot === a.slot);

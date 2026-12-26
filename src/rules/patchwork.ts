@@ -163,8 +163,10 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
 
 /** on: it works. full: what it points at takes no more, or the Twine or Forked Twig carries something else already. off: it touches nothing it could help. */
 export type ArrowState = 'on' | 'full' | 'off';
-export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** Carries the pendant's element. */ element: boolean }
-export interface Core { placed: number; item: ItemId; links: number; used: number; element: boolean; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean }
+export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** Carries the pendant's element. */ element: boolean; /** The worn piece that it points at in the end, by its place in board.pieces, also where it does nothing for it. */ to: number | null }
+/** What one patch, or the pendant, does for the piece it is attached to. does: whose work it does, which for a Raindrop is that of the charm it copies. */
+export interface Added { from: number; does: ItemId; change?: Change; room?: number; element?: true; joins?: WearSlot }
+export interface Core { placed: number; item: ItemId; links: number; used: number; element: boolean; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; added: Added[] }
 export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; grudge: number; buckled: readonly [WearSlot, WearSlot] | null }
 
 interface Reach { from: number; nth: number; x: number; y: number; way: number; to: number | null; via: number[] }
@@ -202,10 +204,10 @@ export function work(board: Board): Working {
     ids.flatMap(id => arrows(id).flatMap((a, nth) => follow(pointsAt(id, a), id, nth))).sort((a, b) => a.y - b.y || a.x - b.x || a.way - b.way);
 
   const cores = new Map<number, Core>(), shown = new Map<string, Shown>(), carries = new Map<number, string>(), fed = new Set<string>();
-  pieces.forEach(({ item }, id) => { const { links } = infos[id]!; if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false }); });
+  pieces.forEach(({ item }, id) => { const { links } = infos[id]!; if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, added: [] }); });
   const show = (r: Reach, state: ArrowState, element: boolean) => {
     const key = `${r.from}:${r.nth}`, old = shown.get(key), better = old && (old.state === 'on' || (old.state === 'full' && state === 'off'));
-    if (!better) shown.set(key, { from: r.from, x: r.x, y: r.y, way: r.way, state, element });
+    if (!better) shown.set(key, { from: r.from, x: r.x, y: r.y, way: r.way, state, element, to: r.to !== null && r.to !== r.from && cores.has(r.to) ? r.to : null });
   };
   /** Lets arrows work one after another. links: whether each needs one. then: returns false if it can do nothing there. */
   const run = (list: Reach[], links: boolean, element: boolean, then: (core: Core, from: number) => boolean) => {
@@ -225,16 +227,16 @@ export function work(board: Board): Working {
   const helpers = all.filter(id => infos[id]!.charm || infos[id]!.room || infos[id]!.copies), knots = helpers.filter(id => { const d = does(id); return d !== null && infos[d]!.room; });
   // Root Knots first, since they make room. Then the pendant's element, the Buckle, and the charms from top to bottom.
   let around = false;
-  run(reaches(knots), false, false, (core, from) => { core.links += infos[does(from)!]!.room!; if (core.placed === pendant) around = true; return true; });
+  run(reaches(knots), false, false, (core, from) => { const room = infos[does(from)!]!.room!; core.links += room; core.added.push({ from, does: pieces[does(from)!]!.item, room }); if (core.placed === pendant) around = true; return true; });
   if (pendant !== null) {
     cores.get(pendant)!.element = true;
-    run(reaches([pendant], id => (around ? [[0, R], [0, D], [0, L], [0, U]] : infos[id]!.arrows)), true, true, core => !core.element && (core.element = true));
+    run(reaches([pendant], id => (around ? [[0, R], [0, D], [0, L], [0, U]] : infos[id]!.arrows)), true, true, (core, from) => { if (core.element) return false; core.added.push({ from, does: pieces[from]!.item, element: true }); return core.element = true; });
   }
   let buckled: Working['buckled'] = null;
   for (const id of all.filter(i => infos[i]!.joins)) {
     const ends = infos[id]!.arrows.map(a => pointsAt(id, a)), two = ends.map(e => (e.to !== null && e.to !== pendant ? cores.get(e.to) : undefined)), [a, b] = two;
     const ok = !!a && !!b && a !== b, room = ok && a.used < a.links && b.used < b.links;
-    if (room) { a.used++; b.used++; const slots = WEAR_SLOTS.filter(s => s === wornIn(a.item) || s === wornIn(b.item)); buckled = [slots[0]!, slots[1]!]; }
+    if (room) { a.used++; b.used++; const slots = WEAR_SLOTS.filter(s => s === wornIn(a.item) || s === wornIn(b.item)); buckled = [slots[0]!, slots[1]!]; for (const [one, other] of [[a, b], [b, a]] as const) one.added.push({ from: id, does: 'buckle', joins: wornIn(other.item)! }); }
     ends.forEach((e, nth) => show({ from: id, nth, x: e.x, y: e.y, way: e.way, to: e.to, via: [] }, room ? 'on' : ok ? 'full' : 'off', false));
   }
   const beside = (id: number) => {
@@ -250,6 +252,7 @@ export function work(board: Board): Working {
     core.stronger += change.stronger ?? 0; core.quicker += change.quicker ?? 0; core.bigger += change.bigger ?? 0;
     core.grudge += (change.grudge ?? 0) * (pieces[by!]!.over ? -1 : 1);
     core.twice ||= !!change.twice; core.mends ||= !!change.mends;
+    core.added.push({ from, does: pieces[by!]!.item, change: { ...change, ...(change.grudge && { grudge: change.grudge * (pieces[by!]!.over ? -1 : 1) }) } });
     return true;
   });
   for (const id of all) if (infos[id]!.passes) infos[id]!.arrows.forEach((a, nth) => { const p = pointsAt(id, a); if (!shown.has(`${id}:${nth}`)) show({ from: id, nth, x: p.x, y: p.y, way: p.way, to: null, via: [] }, 'off', false); });

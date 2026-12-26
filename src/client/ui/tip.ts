@@ -25,6 +25,10 @@ export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${IT
 /** Tooltips for what isn't an item, by the word in its data-tip. */
 export const MORE_TIPS = new Map<string, () => string>();
 
+/** What else to say about an item because of where it is now, such as on the board. Null for nothing. */
+export const NOW: ((item: ItemId) => string | null)[] = [];
+const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
+
 const GAP = 12, WIDE = 300;
 export class Tip {
   private readonly card = document.createElement('div');
@@ -51,7 +55,7 @@ export class Tip {
     this.on = on;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) return;
-    this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? tipText(item as ItemId);
+    this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it where the screen is narrow, so that a finger doesn't cover it, and above something long.
     const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && at.width < WIDE && (right || left);
