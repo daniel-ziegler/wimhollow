@@ -18,7 +18,7 @@ export interface Paint {
 export interface Moves {
   slashFast: number; slashArc: number; ballFast: number; ballTail: number; ringFast: number; lineFast: number; breathLast: number; breathWide: number;
   rainHigh: number; rainFall: number; rainGap: number; orbitFast: number; third: number;
-  star: number; number: number; push: number; shake: number; stop: number; react: number;
+  star: number; number: number; push: number; shake: number; stop: number; react: number; /** How strongly the land answers: grass, flowers, bushes, trees and rocks. 0 is not at all. */ world: number;
 }
 /** What an effect can be made of: an element, or the plain energy of a shield that no pendant reaches. */
 export type Stuff = Element | 'shield';
@@ -76,7 +76,7 @@ export const VARIATIONS: Record<Stuff, Variation[]> = {
     ['Clear bubble', 'Only a bright rim and a glint.', 32, ENERGY, { light: 0.5, slivers: 6, embers: 0.2 }],
   ]),
 };
-const moves: Moves = { slashFast: 1, slashArc: 1, ballFast: 1, ballTail: 1, ringFast: 1, lineFast: 1, breathLast: 1, breathWide: 1, rainHigh: 1, rainFall: 1, rainGap: 1, orbitFast: 1, third: 1, star: 0.8, number: 1, push: 1, shake: 0, stop: 0, react: 1 };
+const moves: Moves = { slashFast: 1, slashArc: 1, ballFast: 1, ballTail: 1, ringFast: 1, lineFast: 1, breathLast: 1, breathWide: 1, rainHigh: 1, rainFall: 1, rainGap: 1, orbitFast: 1, third: 1, star: 0.8, number: 1, push: 1, shake: 0, stop: 0, react: 1, world: 1 };
 export const ORIGINAL = { ...Object.fromEntries((Object.keys(VARIATIONS) as Stuff[]).map(e => [e, VARIATIONS[e][0]!.paint])), moves } as Look;
 export const copy = (l: Look): Look => JSON.parse(JSON.stringify(l)) as Look;
 /** What is drawn now. */
