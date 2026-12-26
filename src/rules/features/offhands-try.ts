@@ -1,6 +1,6 @@
 // A clearing for trying the drafts of a damage off-hand alone, with any main hand, pendant and patch. A server never calls this.
 import type { Adventure } from '../adventure';
-import type { ItemId } from '../items';
+import { takesBoth, type ItemId } from '../items';
 import type { Board, Placed } from '../patchwork';
 import { far } from '../numbers';
 import { WITH_NEEDLE } from '../teaches';
@@ -21,7 +21,7 @@ export type FoesName = keyof typeof FOES;
 /** What can be chosen. null: nothing there. */
 export const CHOICES = {
   offhand: ['spool_quiver', 'pincushion', 'swallowtail', 'fiddlehead', null],
-  weapon: ['willow_bow', 'thorn_sword', 'acorn_maul', 'harvest_sickle', 'bloom_staff'],
+  weapon: ['greatsword', 'thorn_sword', 'willow_bow', 'acorn_maul', 'harvest_sickle', 'bloom_staff'],
   pendant: [null, 'fire_pendant', 'lightning_pendant', 'life_pendant'],
   patch: [null, 'bramble_thorn', 'quick_feather', 'puffcap', 'twin_cherry', 'balm_leaf'],
 } as const satisfies Record<string, readonly (ItemId | null)[]>;
@@ -37,8 +37,9 @@ export function trialOf(value: unknown): Trial | null {
 const HOW: { readonly [I in ItemId]?: Omit<Placed, 'item'> } = { puffcap: { x: 3, y: 2, turn: 2 }, twin_cherry: { x: 3, y: 2, turn: 3 } };
 /** The pendant and the patch work on the off-hand and on nothing else, so that you see what they do to it. */
 export function boardFor({ offhand, weapon, pendant, patch }: Choice): Board {
-  const pieces: Placed[] = [{ item: weapon, x: 0, y: 0, turn: 0 }, { item: 'leather_boots', x: 5, y: 4, turn: 0 }];
-  if (offhand) pieces.push({ item: offhand, x: 3, y: 1, turn: 0 });
+  // A weapon for both hands lies where the off-hand would.
+  const pieces: Placed[] = [takesBoth(weapon) ? { item: weapon, x: 3, y: 0, turn: 3 } : { item: weapon, x: 0, y: 0, turn: 0 }, { item: 'leather_boots', x: 5, y: 4, turn: 0 }];
+  if (offhand && !takesBoth(weapon)) pieces.push({ item: offhand, x: 3, y: 1, turn: 0 });
   if (pendant) pieces.push({ item: pendant, x: 2, y: 1, turn: 0 });
   if (patch) pieces.push({ item: patch, ...(HOW[patch] ?? { x: 3, y: 2, turn: 3 }) });
   return { patch: { x: 3, y: 2, turn: 0 }, spaces: [[3, 3], [4, 3]], pieces };

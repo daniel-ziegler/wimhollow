@@ -36,6 +36,8 @@ export interface Weapon {
    * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
    * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. */
   moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; charges?: boolean }[];
+  /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
+  special?: Weapon['moves'][number];
 }
 /** Every number about hitting. A foe with armor takes that much off each hit. */
 export const WEAPONS = {
@@ -44,12 +46,19 @@ export const WEAPONS = {
     { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.1 },
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
-  thorn_sword: { reach: 1.54, arc: 1.75, most: 8, hearts: 1, from: 2.6, moves: [
+  /** Players see it as the Short Sword. */
+  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 2.6, moves: [
     { time: 270, contact: 160, damage: 6, stagger: 5, push: 1.6, pull: 0.15 },
     { time: 240, contact: 130, damage: 6, stagger: 5, push: 1.7, pull: 0.15 },
-    { time: 760, contact: 410, damage: 12, stagger: 20, push: 5.25, pull: 0.25, reach: 1.925, charges: true },
+    { time: 760, contact: 410, damage: 12, stagger: 20, push: 5.25, pull: 0.25, reach: 1.69, charges: true },
   ] },
   // The ones from here on are only in worlds with gear.
+  /** A draft. It takes both hands. The special's blow is here, and the thorns it raises are in greatsword.ts. */
+  greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 2.8, moves: [
+    { time: 480, contact: 270, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
+    { time: 460, contact: 240, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
+    { time: 900, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.2, reach: 2.3, arc: Math.PI, charges: true },
+  ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
   /** It heals, see healing.ts. The numbers here are for one whole beam of three pulses. */
   bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true }] },
   harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 2.6, moves: [
@@ -71,6 +80,8 @@ export const WEAPONS = {
 /** A blade melded with a Life Pendant passes through enemies: this part of its damage, and no push. Friends it touches get `heals` of what a blow would do, up to `wide` tiles beyond its reach. */
 export const ETHEREAL = { damage: 0.2, heals: 0.4, wide: 0.4 } as const;
 export type WeaponName = keyof typeof WEAPONS;
+/** One move of a weapon. The one after its combo is its special. */
+export const moveIn = (name: WeaponName, move: number): Weapon['moves'][number] => { const { moves, special }: Weapon = WEAPONS[name]; return moves[move] ?? special ?? moves[0]!; };
 /** What someone fights with. */
 export const isWeapon = (name: unknown): name is WeaponName => typeof name === 'string' && Object.hasOwn(WEAPONS, name);
 export const weaponOf = ({ weapon }: Worn): WeaponName => (isWeapon(weapon) ? weapon : 'fists');
@@ -113,7 +124,7 @@ interface Hero {
   /** What their board makes of it, and whether the shield cut their last blow short. */
   quick: number; big: number; cut: boolean;
   /** A blow on its way that is decided when it lands. */
-  blow: { at: number; dir: number; seen: number; weapon: Weapon; move: Weapon['moves'][number] } | null;
+  blow: { at: number; dir: number; seen: number; weapon: Weapon; move: Weapon['moves'][number]; /** What it does instead of a blow. */ run?: () => void } | null;
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
@@ -229,7 +240,7 @@ class Fight {
     if (player.dodge) hero.bites = [];
     if (player.dashes !== hero.dashes) { hero.dashes = player.dashes; hero.move = -1; hero.free = Math.min(hero.free, now); hero.blow = null; }
     const { blow } = hero;
-    if (blow && now >= blow.at) { hero.blow = null; this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move); }
+    if (blow && now >= blow.at) { hero.blow = null; if (blow.run) blow.run(); else this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
     if (hero.health >= hero.most) hero.mendAt = now + HERO.mend;
@@ -304,6 +315,16 @@ class Fight {
       if (Math.hypot(...pull) <= Math.min(PULL.step * 3, move.pull * MOST_PULL)) adventure.land.walk(from, { dx: 0, dz: 0, pull });
       this.strike(player, dir, seen, weapon, move, from);
     }
+  }
+
+  /** The special of what they hold. It breaks off a swing. run: what happens when it lands. Returns false while they can't. */
+  special(player: Player, dir: number, run: () => void): boolean {
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name], move = weapon.special;
+    if (!move || hero.downUntil) return false;
+    hero.move = -1; hero.free = now + move.time / hero.quick; hero.cut = false; hero.look = { dir, x: player.x, z: player.z }; hero.healAt = Math.max(hero.healAt, now + HERO.rest);
+    adventure.news('combat', { swing: player.id, dir: round(dir), move: weapon.moves.length, weapon: name, ...(hero.quick !== 1 && { quick: round(hero.quick) }) });
+    hero.blow = { at: now + move.contact / hero.quick, dir, seen: now, weapon, move, run };
+    return true;
   }
 
   /** Their shield went up, which ends a blow of theirs. The next one still takes as long to begin. */
@@ -468,6 +489,8 @@ export const mindsIn = (adventure: Adventure) => [...foesIn(adventure)].flatMap(
 /** How much health someone has, and the most they can have. */
 export const healthOf = (adventure: Adventure, player: Player): { readonly health: number; readonly most: number } => fightIn(adventure).hero(player);
 /** Hits one enemy from afar. It never hurts people. */
+/** Begins the special of what someone holds, see Weapon. */
+export const special = (adventure: Adventure, player: Player, dir: number, run: () => void): boolean => fightIn(adventure).special(player, dir, run);
 export const zap = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow) => { fightIn(adventure).zap(player, who, dir, blow); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };

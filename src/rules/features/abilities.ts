@@ -1,7 +1,7 @@
 // What the off-hand and the pendant do when their button is pressed, in worlds with gear. Each piece adds its own line to ABILITIES.
 // This file checks the press, keeps the waits, and tells the browser, whose slots show them (ui/features/abilities.ts).
 import type { Adventure, Note } from '../adventure';
-import { itemInfo, type ItemId } from '../items';
+import { itemInfo, takesBoth, type ItemId } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Build, type SlotBuild } from './build';
 import { isDown } from './combat';
@@ -45,7 +45,7 @@ export const abilities: Feature = {
   gear: true,
   ask(adventure, player, { press, dir, x, z }) {
     if ((press !== 'offhand' && press !== 'pendant') || !number(dir) || isDown(adventure, player)) return;
-    const build = buildOf(adventure, player), piece = build.slots[press];
+    const build = buildOf(adventure, player), { weapon } = build.slots, piece = build.slots[press] ?? (press === 'offhand' && weapon && takesBoth(weapon.item) ? weapon : null);
     if (!piece) return;
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }

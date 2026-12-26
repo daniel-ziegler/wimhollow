@@ -1,7 +1,7 @@
 // The slots for what you wear, beside the pockets of the bag and left of the bar. bag.ts puts them there and hears the presses.
 // And a small sign for the first boots and the Wartlock's pendant.
 import type { GearNews } from '../../../rules/features/gear';
-import { itemInfo, ITEMS, slotsOf, WEAR, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
+import { heldIn, itemInfo, ITEMS, slotsOf, WEAR, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import { SLOT_ICONS } from '../kinds';
 import { slotSigns } from '../slot-waits';
 import { picture } from '../pictures';
@@ -19,7 +19,8 @@ export const slotFor = (item: ItemId): WearSlot | undefined => itemInfo(item).we
  * abilities: with what each slot's ability is up to, for the slots beside the bar. Without a weapon that is your fist. */
 export function gearSlots(worn: Worn, picked: ItemId | null, press = 'Press to take it off', withGear = false, abilities = false): string {
   return `<div class="gear" role="group" aria-label="What you wear">${slotsOf(withGear).map(slot => {
-    const item = worn[slot], lit = picked !== null && slotFor(picked) === slot, fist = abilities && slot === 'weapon' && !item;
+    // A weapon for both hands is in both slots.
+    const item = heldIn(worn, slot), lit = picked !== null && slotFor(picked) === slot, fist = abilities && slot === 'weapon' && !item;
     return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item || fist ? '' : 'bare'}" data-at="wear-${slot}" data-wear="${slot}" ${item || fist ? `data-tip="${item ?? 'fists'}"` : ''} aria-label="${WEAR[slot]}: ${item ? `${ITEMS[item].name}. ${press}` : fist ? `Fists. ${press}` : 'empty'}">${item ? picture(item, false, true) : fist ? FIST : ICONS[slot]}${abilities ? slotSigns(slot, !item && !fist) : ''}</button><span>${WEAR[slot]}</span></div>`;
   }).join('')}</div>`;
 }

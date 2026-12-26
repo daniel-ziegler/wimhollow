@@ -23,6 +23,7 @@ const DUST = [0xe6d9ba];
 export function acrossOf(weapon: WeaponName, move: number): 1 | -1 | 0 | null {
   if (weapon === 'acorn_maul') return null;
   if (weapon === 'thorn_sword') return move === 2 ? null : move ? -1 : 1;
+  if (weapon === 'greatsword') return move >= 3 ? null : move === 1 ? -1 : 1;
   if (weapon === 'harvest_sickle') return move === 1 ? -1 : 1;
   return 0;
 }

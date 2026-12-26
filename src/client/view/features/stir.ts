@@ -1,6 +1,6 @@
 // What a swing does to the land around it: the air it moves bends grass and flowers, trees shudder and lose leaves, bushes toss, stone gives sparks.
 // Every browser works it out by itself from the swings it draws anyway, so nothing of this is sent or saved, and the rules know nothing about it.
-import { WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
+import { moveIn, WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { wrap } from '../../../rules/features/imps';
 import type { Scenery, SceneryKind } from '../../../rules/map';
 import type { Fight, Matter, Swing } from '../../fight';
@@ -18,7 +18,7 @@ const DUST = [0xe6d9ba], FRESH = [0xcfe07c, ...leaves.slice(0, 2)], CHIPS = [woo
 
 /** How hard each weapon strikes what stands around, how wide its wind is beyond its reach, in tiles, and how long your own swing halts in wood or stone, in milliseconds. */
 const FORCE: Record<WeaponName, { hard: number; wind: number; halt: number }> = {
-  fists: { hard: 0.55, wind: 0.5, halt: 35 }, thorn_sword: { hard: 1, wind: 0.75, halt: 45 }, harvest_sickle: { hard: 0.8, wind: 0.75, halt: 35 }, acorn_maul: { hard: 1.9, wind: 1.3, halt: 80 }, bloom_staff: { hard: 0, wind: 0, halt: 0 }, willow_bow: { hard: 0, wind: 0, halt: 0 },
+  fists: { hard: 0.55, wind: 0.5, halt: 35 }, thorn_sword: { hard: 1, wind: 0.75, halt: 45 }, greatsword: { hard: 1.5, wind: 1.1, halt: 60 }, harvest_sickle: { hard: 0.8, wind: 0.75, halt: 35 }, acorn_maul: { hard: 1.9, wind: 1.3, halt: 80 }, bloom_staff: { hard: 0, wind: 0, halt: 0 }, willow_bow: { hard: 0, wind: 0, halt: 0 },
 };
 const SMASH = 1.6; // how much harder the sword's last cut strikes
 /** How fast a full gust bends stems, in the units of `Tread`. They come to about a fourteenth of it. */
@@ -40,7 +40,7 @@ export class Stir {
 
   /** One picture of someone's swing, from `was` to `ms` milliseconds into it. yaw: which way the blade points, seen from the way of the blow, for a cut from side to side. */
   swing(who: number, at: At, swing: Swing, was: number, ms: number, now: number, yaw: ((ms: number) => number) | null) {
-    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact } = own.moves[move]!, far = reach * this.fight.bigOf(who), force = FORCE[weapon];
+    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[weapon];
     if (!force.hard) return;
     let done = this.done.get(who);
     if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false });
@@ -112,7 +112,7 @@ export class Stir {
 
   /** A blow lands on something that stands here. way: where it is pushed. Returns whether it is hard. */
   private strike(who: number, s: Scenery, from: At, way: number, weapon: WeaponName, hard: number, now: number): boolean {
-    const what = MADE_OF[s.kind]!, { bits } = this, blade = weapon === 'thorn_sword' || weapon === 'harvest_sickle', to = Math.atan2(s.x - from.x, s.z - from.z), back = to + Math.PI;
+    const what = MADE_OF[s.kind]!, { bits } = this, blade = weapon === 'thorn_sword' || weapon === 'greatsword' || weapon === 'harvest_sickle', to = Math.atan2(s.x - from.x, s.z - from.z), back = to + Math.PI;
     // Where the blow meets it: at its edge, on your side.
     const x = s.x - Math.sin(to) * s.radius, z = s.z - Math.cos(to) * s.radius, more = (n: number) => Math.max(1, Math.round(n * hard)), solid = what === 'wood' || what === 'stone';
     this.land?.strike(s, way, hard);

@@ -4,7 +4,9 @@ import type { ItemInfo } from './items';
 
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
-  // Main hand, off-hand, boots and pendants. The Thorn Sword, Leather Boots and Fire Pendant are in items.ts.
+  // Main hand, off-hand, boots and pendants. The Short Sword, Leather Boots and Fire Pendant are in items.ts.
+  /** A draft without a recipe, see features/greatsword.ts. */
+  greatsword: { name: 'Greatsword', group: 'weapons', wear: 'weapon', both: true },
   bloom_staff: { name: 'Bloom Staff', group: 'weapons', wear: 'weapon' },
   harvest_sickle: { name: 'Harvest Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Acorn Maul', group: 'weapons', wear: 'weapon' },

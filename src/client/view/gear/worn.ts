@@ -1,4 +1,4 @@
-// What people hold and wear in worlds with gear: weapons, the off-hand, boots and pendants. Weapons stand along y and are held at 0.16, like the Thorn Sword.
+// What people hold and wear in worlds with gear: weapons, the off-hand, boots and pendants. Weapons stand along y and are held at 0.16, like the Short Sword.
 import * as THREE from 'three';
 import { COLORS } from '../palette';
 import { leaf, put } from '../shapes';

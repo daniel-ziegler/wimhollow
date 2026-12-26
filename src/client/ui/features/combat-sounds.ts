@@ -68,6 +68,11 @@ export class FightSounds {
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
         else if (h.weapon === 'willow_bow') { if (h.move === 2) { tone(t + 0.03, 0.34, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, 0.37, 380, 1500, 0.14, 0.31); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         else if (h.weapon === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }
+        // Big and slow: more air, and lower.
+        else if (h.weapon === 'greatsword') {
+          if (h.move === 3) { tone(t + 0.04, 0.36, 160 * p, 420 * p, 0.1, 'triangle'); hiss(t + 0.3, 0.2, 260 * p, 1500 * p, 0.7, 0.12); }
+          else { const at = [0.12, 0.09, 0.2][h.move]!, long = h.move === 2 ? 0.36 : 0.24; hiss(t + at, long, (h.move === 1 ? 420 : 340) * p, 1900 * p, 0.7, long * 0.5); tone(t + at, long, 95 * p, 180 * p, 0.25, 'triangle'); }
+        }
         else if (h.weapon === 'harvest_sickle' && h.move === 2) hiss(t + 0.18, 0.34, 600 * p, 3000 * p, 0.6, 0.14);
         else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.34, 0.2, 400 * p, 1900 * p, 0.65, 0.12); tone(t + 0.48, 0.24, 130, 38, 0.8); hiss(t + 0.48, 0.16, 900, 200, 0.4, 0.004); }
         else hiss(t + 0.06, 0.18, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.06);
@@ -91,12 +96,14 @@ export class FightSounds {
         }
         break;
       }
+      // The blade goes into the ground, and one thorn after the other breaks out of it.
+      case 'rift': if (h.n) break; tone(t, 0.42, 120, 30, 1.2); hiss(t, 0.2, 900, 160, 0.6, 0.003); [0, 1, 2, 3, 4].forEach(i => { tone(t + 0.03 + i * 0.05, 0.1, (170 + i * 26) * p, 70, 0.4, 'triangle'); hiss(t + 0.03 + i * 0.05, 0.08, 2600 + i * 300, 700, 0.4, 0.002); }); break;
       case 'dash': hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
       case 'thud': case 'hit':
         // The boss is big, so a blow on it has a deep thump under it.
         if (h.t === 'thud') { tone(t, h.heavy ? 0.34 : 0.2, h.heavy ? 120 : 140, 38, h.heavy ? 1 : 0.7); hiss(t, 0.09, 1300, 260, h.heavy ? 0.7 : 0.45, 0.002); }
-        if (h.weapon === 'thorn_sword' || h.weapon === 'harvest_sickle') { tone(t, 0.16, 210 * p, 60, 0.9); tone(t, 0.05, 900 * p, 300, 0.25, 'triangle'); hiss(t, 0.07, 4200, 1200, 0.8, 0.002); tone(t + 0.03, 0.14, 640 * p, 380 * p, 0.12, 'square'); break; }
+        if (h.weapon === 'thorn_sword' || h.weapon === 'greatsword' || h.weapon === 'harvest_sickle') { tone(t, 0.16, 210 * p, 60, 0.9); tone(t, 0.05, 900 * p, 300, 0.25, 'triangle'); hiss(t, 0.07, 4200, 1200, 0.8, 0.002); tone(t + 0.03, 0.14, 640 * p, 380 * p, 0.12, 'square'); break; }
         tone(t, 0.2, 200 * p, 46, 1.5); tone(t, 0.07, 560 * p, 170, 0.6, 'triangle'); hiss(t, 0.09, 2600, 600, 1.2, 0.002); hiss(t, 0.03, 5200, 3000, 0.5, 0.001); break;
       // A deep, soft thump, and a small one for each leg.
       case 'drop': if (h.weight === 1) { tone(t, 0.42, 95, 32, 1.1); hiss(t, 0.22, 520, 120, 0.5, 0.004); } else { tone(t, 0.1, 190 * p, 80, 0.35); hiss(t, 0.05, 800, 300, 0.15, 0.003); } break;

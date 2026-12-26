@@ -9,7 +9,7 @@ import type { Game } from '../../game';
 import { Ribbon } from '../../pack/vine';
 import { willowArrow } from '../gear/worn';
 import { Batch, ON_GROUND } from '../ink';
-import { freeFist, onBlade } from '../people';
+import { freeFist, nocks } from '../people';
 import { looseAt, pullOf } from './bow-pose';
 import { FIGURES } from './figures';
 import type { FeatureView, Scene } from './scene';
@@ -25,8 +25,6 @@ const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().s
 const LONG = 0.78, HIGH = 0.72, RISE = 0.17, DEEP = 0.1;
 /** An arrow that this browser saw hit waits there so long for the server to say the same. */
 const WAITS = 350;
-/** The ends of the bow, from the hand: along it, and to the side of the string. */
-const TIPS = [[0.58, -0.17], [-0.58, -0.17]] as const;
 const MOST_TRAILS = 24, CROSS = 300;
 
 interface Line { ribbon: Ribbon; look: Look; busy: boolean }
@@ -37,7 +35,7 @@ function live(game: Game): Scene {
   const solid = new Batch(willowArrow()), hot = new Map(LOOKS.map(l => [l, new Batch(willowArrow(GLOWS[l]), true)]));
   group.add(solid.group, ...[...hot.values()].map(b => b.group));
   const lines: Line[] = [], marks: Mark[] = [], caught = new Map<number, number>();
-  const strings = new Map<number, Ribbon>(), rings: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; used: boolean }[] = [];
+  const rings: { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; used: boolean }[] = [];
   /** Lines are kept and used again, because a volley needs ten at once. */
   const lineOf = (look: Look): Line | null => {
     let line = lines.find(l => !l.busy && l.look === look);
@@ -185,16 +183,12 @@ function live(game: Game): Scene {
         for (const [a, b] of linesOf(lying)) { const beat = Math.floor(now / 55); lineOf('lightning')?.ribbon.show(k => new THREE.Vector3(a.x + (b.x - a.x) * k, 0.42 + Math.sin(k * 23 + beat * 2.1 + a.id) * 0.1 + Math.sin(k * 51 + beat * 3.7) * 0.05, a.z + (b.z - a.z) * k), 0, 1, () => 0.05 + 0.02 * Math.sin(beat * 1.7 + a.id), EYE); }
       }
 
-      // The string, from one end of the bow to the hand and on to the other, and what lies on it.
-      for (const [id, string] of strings) if (!game.people.has(id)) { group.remove(string.mesh); string.dispose(); strings.delete(id); }
+      // What lies on the string. The string itself is drawn with the bow, see people.ts.
       for (const person of game.people.values()) {
-        let string = strings.get(person.id);
-        if (person.holds !== 'willow_bow' || person.drawn < 1) { if (string) string.mesh.visible = false; continue; }
-        if (!string) { strings.set(person.id, string = new Ribbon(['#6b5a4a', '#f3e6c8', '#fffbe6'], 4)); group.add(string.mesh); }
-        const pose = person.pose ?? { turn: person.shown.facing }, swing = fight.swings.get(person.id), ms = swing ? (now - swing.at) * swing.quick : 1e9, many = swing?.many ?? 0, busy = !!swing && fight.busy(person.id, now), pull = busy ? pullOf(swing.move, ms, many) : 0;
-        const [top, bottom] = TIPS.map(([along, side]) => onBlade(person.shown, pose, along, new THREE.Vector3(), side)) as [THREE.Vector3, THREE.Vector3], grip = onBlade(person.shown, pose, 0, new THREE.Vector3()), rest = top.clone().lerp(bottom, 0.5), fist = freeFist(person.shown, pose);
-        const nock = pull >= 0 ? rest.clone().lerp(new THREE.Vector3(fist.x, fist.y, fist.z), pull) : rest.clone().addScaledVector(grip.clone().sub(rest), -pull * 2);
-        string.show(k => (k < 0.5 ? top.clone().lerp(nock, k * 2) : nock.clone().lerp(bottom, k * 2 - 1)), 0, 1, () => 0.016, EYE);
+        const held = nocks.get(person.id);
+        if (person.holds !== 'willow_bow' || person.drawn < 1 || !held) continue;
+        const here = new THREE.Vector3(person.shown.x, 0, person.shown.z), nock = held.nock.clone().add(here), grip = held.grip.clone().add(here);
+        const swing = fight.swings.get(person.id), ms = swing ? (now - swing.at) * swing.quick : 1e9, many = swing?.many ?? 0, busy = !!swing && fight.busy(person.id, now), pull = busy ? pullOf(swing.move, ms, many) : 0;
         const waits = state.nocked.get(person.id), count = busy && many && pull > 0 ? many : busy ? (pull > 0 ? (swing.move === 2 ? 3 : 1) : 0) : waits?.count ?? 0;
         if (count) {
           const way = grip.clone().sub(nock); if (way.lengthSq() < 0.001) way.set(Math.sin(person.shown.facing), 0, Math.cos(person.shown.facing)); way.normalize();

@@ -21,6 +21,7 @@ interface Hit { damage: number; reach: number; arc: number; push: number; stagge
 export const LENT = {
   hits: {
     thorn_sword: { damage: 8, reach: 1.9, arc: 1.2, push: 1.6, stagger: 6 },
+    greatsword: { damage: 9, reach: 2.4, arc: 1.2, push: 2, stagger: 8 },
     acorn_maul: { damage: 8, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 8 },
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
     pincushion: { damage: 5, reach: 1.8, arc: Math.PI, push: 0, stagger: 4 },

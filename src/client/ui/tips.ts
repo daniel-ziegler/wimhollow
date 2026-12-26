@@ -7,6 +7,8 @@
 // - Always the same words: health, damage, healing, speed, range, grudge, attached. Seconds as "4 s". No "you can", no "allows", no story.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
+import { WEAPONS } from '../../rules/features/combat';
+import { RIFT } from '../../rules/features/greatsword';
 import { QUIVER } from '../../rules/features/bow';
 import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import type { ItemId } from '../../rules/items';
@@ -40,6 +42,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
   thorn_sword: { does: ['For fighting: strong and quick, with a bigger third hit.'] },
   bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse also raises their damage. Aimed at nobody, it heals you for half.'] },
+  greatsword: { does: ['For fighting: it takes both hands. Two wide, slow cuts, then one that goes all around you.', `Right click drives it into the ground, and thorns come up ${RIFT.far} tiles ahead. They deal ${WEAPONS.greatsword.special.damage} damage and hold small enemies for ${seconds(RIFT.stuns)}, every ${seconds(RIFT.wait)}.`] },
   harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and raises the friend’s damage.'] },
   acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },
   // Off-hand

@@ -1,7 +1,7 @@
 // The patchwork board: how its pieces look, where they may lie, and what they do for each other. It is a page of the bag in worlds with gear.
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
-import { isItemId, itemInfo, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
+import { isItemId, itemInfo, takesBoth, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
 
 /** The field is this many squares wide and tall. */
 export const FIELD = 7;
@@ -49,6 +49,8 @@ const heart = (health: number): PieceInfo => ({ cells: one, arrows: [], health }
 
 /** Everything that can lie on the board. When a number changes here, change it in client/ui/tips.ts too. */
 export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
+  // It takes as many squares as a main hand and an off-hand together, and as many arrows.
+  greatsword: wear([[0, 0], [0, 1], [0, 2], [0, 3], [1, 2]], 6),
   thorn_sword: wear(three, 3), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear([[0, 0], [1, 0], [0, 1], [1, 1]], 4),
   acorn_shield: wear(two, 2), glow_lantern: wear(two, 3), pincushion: wear(two, 3), swallowtail: wear(two, 3), fiddlehead: wear(two, 3), willow_bow: wear(three, 3), spool_quiver: wear(two, 3),
   leather_boots: wear(two, 2), clover_boots: wear(two, 2),
@@ -289,5 +291,10 @@ export function unpack(value: unknown): Board | null {
   return board;
 }
 /** The four slots as this board fills them. */
-export const wornOn = (board: Board): Worn => Object.fromEntries(WEAR_SLOTS.map(slot => [slot, board.pieces.find(p => wornIn(p.item) === slot)?.item ?? null])) as unknown as Worn;
+export const wornOn = (board: Board): Worn => {
+  const at = (slot: WearSlot) => board.pieces.findIndex(p => wornIn(p.item) === slot), worn = Object.fromEntries(WEAR_SLOTS.map(slot => [slot, board.pieces[at(slot)]?.item ?? null])) as Record<WearSlot, ItemId | null>;
+  // Beside a weapon for both hands there is no off-hand. The one that was put there last stays.
+  if (worn.offhand && takesBoth(worn.weapon)) worn[at('offhand') > at('weapon') ? 'weapon' : 'offhand'] = null;
+  return worn;
+};
 export const sameBoard = (a: Board, b: Board) => JSON.stringify(pack(a)) === JSON.stringify(pack(b));

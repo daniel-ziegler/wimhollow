@@ -16,12 +16,13 @@ const HOW: Record<string, string> = {
   pincushion: 'Hit an enemy to stick pins in it, then PRESS to pull them all out. Wait for all 8 and it’s stunned, but don’t wait too long: they fall out.',
   swallowtail: 'PRESS to leap past an enemy and cut it from behind. A gold fork over its head means the cut hurts almost three times as much. Beat it and you can leap again.',
   fiddlehead: 'Line enemies up, then PRESS to pull them all to you. Your next hit is stronger for each one you caught.',
+  greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you. PRESS to drive it into the ground: thorns come up in a line and hold small enemies.',
   none: 'Only the main hand, to compare.',
 };
 
 function page(app: App) {
   const fight = fightOf(app.game), touch = matchMedia('(pointer: coarse)').matches, small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
-  const choice: Choice = { offhand: 'spool_quiver', weapon: 'willow_bow', pendant: null, patch: null };
+  const choice: Choice = { offhand: null, weapon: 'greatsword', pendant: null, patch: null };
   let foes: FoesName = 'imps', from = 0, over = true, friend = false;
   document.body.classList.add('trying-offhands');
   const box = document.createElement('div'); box.className = 'offhand-try'; box.hidden = small;
@@ -30,9 +31,9 @@ function page(app: App) {
   how.className = 'how'; does.className = 'does';
   const start = () => {
     for (const mark of marks) mark();
-    how.textContent = (choice.offhand === 'spool_quiver' && choice.weapon !== 'willow_bow' ? 'PRESS to throw three arrows, then again to call them back through your enemies. It’s made for the Willow Bow.' : HOW[choice.offhand ?? 'none']!.replace('Hold left click', touch ? 'Hold Shoot' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click');
+    how.textContent = (choice.offhand === 'spool_quiver' && choice.weapon !== 'willow_bow' ? 'PRESS to throw three arrows, then again to call them back through your enemies. It’s made for the Willow Bow.' : HOW[choice.weapon === 'greatsword' ? 'greatsword' : choice.offhand ?? 'none']!.replace('Hold left click', touch ? choice.weapon === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click');
     // What the pendant and the patch do to it, in the words of the board.
-    const said = attachedOn(boardFor(choice)).filter(a => a.item === choice.offhand).map(a => `${ITEMS[a.patch].name}: ${a.after}.`);
+    const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.weapon === 'greatsword' ? 'greatsword' : choice.offhand)).map(a => `${ITEMS[a.patch].name}: ${a.after}.`);
     does.textContent = said.join(' '); does.hidden = !said.length;
     from = performance.now(); over = false; seen.clear();
     app.ask('testing', { offhands: { foes, choice: { ...choice } } });
@@ -41,7 +42,11 @@ function page(app: App) {
     const row = document.createElement('div'), title = document.createElement('strong'), list = document.createElement('div');
     title.textContent = NAMES[key]; row.className = 'row'; list.className = 'picks'; row.append(title, list);
     for (const item of CHOICES[key]) {
-      const name = item ? ITEMS[item as ItemId].name : 'None', b = button(item ? picture(item as ItemId, false, true) : '<i>–</i>', () => { (choice as Record<string, unknown>)[key] = item; start(); });
+      const name = item ? ITEMS[item as ItemId].name : 'None', b = button(item ? picture(item as ItemId, false, true) : '<i>–</i>', () => { (choice as Record<string, unknown>)[key] = item;
+        // Nothing fits beside a weapon for both hands, so the other one goes. The bow comes with its quiver.
+        if (choice.weapon === 'greatsword' && choice.offhand) { if (key === 'offhand') choice.weapon = 'thorn_sword'; else choice.offhand = null; }
+        if (key === 'weapon' && item === 'willow_bow' && !choice.offhand) choice.offhand = 'spool_quiver';
+        start(); });
       b.title = name; b.setAttribute('aria-label', name); list.append(b);
       marks.push(() => { const is = choice[key] === item; b.setAttribute('aria-pressed', String(is)); if (is) title.textContent = `${NAMES[key]}: ${name}`; });
     }
