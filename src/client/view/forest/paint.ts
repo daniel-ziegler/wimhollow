@@ -119,7 +119,7 @@ ${HIGH_GLSL}
         w.y += high(w.xz);
 #endif
         vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMirror, uMoons[${MOST_MOONS}]; uniform float uMirrored, uMoon;
+      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMoons[${MOST_MOONS}]; uniform float uMoon;
       float rim = 0.;
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
@@ -143,9 +143,8 @@ ${HIGH_GLSL}${SLOPE}
           for (int j = 0; j < 2; j++) ring = max(ring, smoothstep(.042, .022, abs(l - big*(1. - .42*float(j))))*smoothstep(age - .12, age + .02, torn + .3)*left*(1. - .35*float(j))); }
         for (int i = 0; i < ${MOST_PEOPLE}; i++) ring = max(ring, smoothstep(.04, .02, abs(length(p - uPeople[i]) - .33 - .03*sin(uTime*3.)))*.9);
         rim = max(ring*.9, smoothstep(.045, .025, abs(lap)/steep)*.85); return mix(c, uWater[k + 4], rim); }
-      /** The sky in the water: streaks of color at dawn and dusk, and the moon and stars at night. */
+      /** The moon and stars in the water at night. No clouds or colored sky at dawn and dusk, because Becca asked for clear water. */
       vec3 mirrored(vec3 c, vec2 p, float w) { vec2 q = vec2(dot(p, ACROSS), dot(p, UPWARD)); float inside = smoothstep(-.2, -.3, w);
-        if (uMirrored > 0.) { float n = ns(vec2(q.x*.55, q.y*3.6 + uTime*.03) + 3.), s = smoothstep(.6, .615, n)*.55 + smoothstep(.72, .735, n)*.45; c = mix(c, uMirror, s*uMirrored*inside); }
         if (uMoon <= 0.) return c;
         float sway = (ns(vec2(uTime*.25, q.y*9.)) - .5)*.12, far = 9.;
         for (int i = 0; i < ${MOST_MOONS}; i++) { vec3 m = uMoons[i]; if (m.z <= 0.) continue; vec2 e = q - vec2(dot(m.xy, ACROSS), dot(m.xy, UPWARD)); e.x += sway; float l = length(e*vec2(1., 1.45))/m.z, cut = step(.26, ns(vec2(q.x*.8 + 5., q.y*7. + uTime*.12))); far = min(far, l);

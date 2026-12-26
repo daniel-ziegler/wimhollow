@@ -20,7 +20,7 @@ float over(float v, float at) { float a = fwidth(v)*.7 + 1e-5; return smoothstep
 /** One color turns into the next over a narrow soft edge in the middle of the way. */
 float blend(float a, float b, float v) { float m = (a + b)*.5, h = (b - a)*.055; return smoothstep(m - h, m + h, v); }
 /** What sun, shade and the time of day make of a color there. */
-vec4 lit(vec3 c, vec3 at, float a) { vec2 p = (at.xz - uMapBox.xy)*uMapBox.zw; return shown(inMist(inLight(c*mix(vec3(.55, .7, .82), vec3(1.04), sunOn(p, texture(uMap, p).r, (ns(at.xz*5.) - .5)*.18, .4, .46)), lightOn(at)), mistOn(at)), a); }
+vec4 lit(vec3 c, vec3 at, float a) { vec2 p = (at.xz - uMapBox.xy)*uMapBox.zw; return shown(inLight(c*mix(vec3(.55, .7, .82), vec3(1.04), sunOn(p, texture(uMap, p).r, (ns(at.xz*5.) - .5)*.18, .4, .46)), lightOn(at)), a); }
 `;
 const make = (more: Uniforms, vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, ...more }, vertexShader, fragmentShader: `${HEAD}out vec4 o;${fragmentShader}`, ...extra });
