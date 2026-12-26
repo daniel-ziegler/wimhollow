@@ -110,7 +110,7 @@ class ElementScene implements Scene {
     this.in(LIFE.every, tick);
   }
   /** A beam goes over to somebody and heals. */
-  private reach(from: () => End, id: number, stay = 380) { this.use('life', 800).strand('life', from, this.person(id, 0.75), { run: 150, stay, bow: 0.16 }); this.in(150, () => this.mend(id)); }
+  private reach(from: () => End, id: number, stay = 380) { this.use('life', 800).strand('life', from, this.person(id, 0.75), { run: 150, stay, bow: 0.16, many: 2 }); this.in(150, () => this.mend(id)); }
 
   news(message: unknown) {
     const m = message as ElementNews, now = performance.now(); this.now = now;
@@ -149,10 +149,10 @@ class ElementScene implements Scene {
       if (hits) { this.zap(first); this.leap(path, 30); } else fx.earth('lightning', first[1], first[2], 0.5);
     });
     if (element === 'life') this.in(OUT, () => {
-      this.use('life', 1100).strand('life', hand, aim, { run: 150, stay: 480, size: 1.1, bow: 0.03 });
+      this.use('life', 1100).strand('life', hand, aim, { run: 150, stay: 480, size: 1.1, bow: 0.03, many: 3 });
       this.in(150, () => {
         if (hits) this.tangle(first);
-        for (const other of path.slice(1)) { this.use('life', 700).strand('life', aim, this.chest(other), { run: 90, stay: 260, size: 0.8, bow: 0.08 }); this.in(90, () => this.tangle(other)); }
+        for (const other of path.slice(1)) { this.use('life', 700).strand('life', aim, this.chest(other), { run: 90, stay: 260, size: 0.8, bow: 0.08, many: 2 }); this.in(90, () => this.tangle(other)); }
         for (const id of to) this.reach(hits ? aim : hand, id);
       });
     });
@@ -168,9 +168,10 @@ class ElementScene implements Scene {
       if (h.t === 'hit' && !h.far) { const e = elements.edges.get(h.by), at: Mark = [h.imp, h.x, h.z]; if (e === 'lightning') this.zap(at); else if (e === 'life') this.tangle(at); }
       else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
     }
+    for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
     this.people(now, ms);
     for (const [, f] of this.fx) {
-      const on = this.warm || now < f.until;
+      const on = this.warm || now < f.until || f.effects.busy > 0;
       f.effects.group.visible = on;
       if (on && !this.warm) { f.effects.facing.copy(FACING); f.effects.frame(ms); }
     }
