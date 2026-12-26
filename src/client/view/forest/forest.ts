@@ -14,6 +14,7 @@ import { fromPath } from './earth';
 import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
 import { HollowThings } from './hollow-things';
+import { layOut, type Plot } from './plot';
 import { Ripples } from './ripples';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
@@ -26,12 +27,14 @@ import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
 import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
+import { cutGround, Mountain } from '../mountain/mountain';
 import { usualSettings, type ForestSettings } from './style';
 
 const DOTS = 4; // points of the ground map along each tile
 const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
 const SPARE = 1; // chunks kept ready just off the screen
-const GROW_EACH_FRAME = 1;
+/** Chunks just off the picture that grow with each picture: as you walk, and behind the loading screen. */
+const GROW = { walking: 1, hurried: 8 };
 const FALL_SECONDS = 0.9;
 const TREE_HEIGHT = 9.5; // a tall tree, for finding what can be seen
 const UP = new THREE.Vector3(0, 1, 0);
@@ -55,6 +58,8 @@ export class ForestView implements LandView {
   growTime = 0;
   /** Chunks in and around the picture that haven't grown yet. */
   missing = 0;
+  /** While nobody sees the picture, everything grows as fast as it can. */
+  hurried = false;
 
   private readonly wild;
   private readonly around: number; // chunks along the ground map
@@ -102,6 +107,7 @@ export class ForestView implements LandView {
   /** The same for the bank at the waterfall, which isn't flat. */
   private readonly bankShape = new THREE.PlaneGeometry(CHUNK, CHUNK, PIECES, PIECES).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
   private readonly waterfall: Waterfall | null = null;
+  readonly mountain: Mountain | null = null;
 
   constructor(private land: Land) {
     this.wild = land.map.wild!;
@@ -124,6 +130,7 @@ export class ForestView implements LandView {
     this.group.add(this.fireflies.mesh, this.flapkins.group);
     const place = new Uint8Array(tiles * tiles * 4), { earthen = this.wild.path, shore, hollow, hollowAt, stony } = this.wild;
     for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = fromPath(earthen(x, z), shore(x, z)) * 255; }
+    this.brighten();
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
     this.place.needsUpdate = true;
@@ -135,6 +142,7 @@ export class ForestView implements LandView {
       const { uHigh, uHighFrom, uTime, uPeople } = this.paint.values;
       uHigh.value = heights(); uHighFrom.value = cornerOf(this.wild.falls!); this.waterfall = new Waterfall(this.wild, uTime, uPeople); this.group.add(this.waterfall.group);
     }
+    if (land.map.mountain) { this.mountain = new Mountain(); this.group.add(this.mountain.group); }
     ({ shapes: this.shapes, crowns: this.crowns } = growShapes(this.sun, this.away));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
@@ -154,11 +162,33 @@ export class ForestView implements LandView {
     this.group.add(this.unseen.group);
   }
 
+  /** Past the end of the forest the sun always shines on people, and there is no water. The last point there counts for all that lies further out. */
+  private brighten() {
+    const { beyond } = this.wild, wide = this.around * CHUNK * DOTS, near = (MARGIN * 2 + 2) * CHUNK * DOTS;
+    if (beyond) for (let j = 0; j < near; j++) for (let i = 0; i < near; i++) if (beyond((i + 0.5) / DOTS - MARGIN * CHUNK, (j + 0.5) / DOTS - MARGIN * CHUNK)) { const at = j * wide + i; this.dots[at * 4] = this.dots[at * 4 + 3] = this.late[at] = 255; }
+  }
   /** Where the sun reaches the ground, for lighting everything else that stands here. */
   get sunMap() { return { texture: this.map, box: this.paint.values.uMapBox.value }; }
 
   /** For ground that isn't flat. */
   get groundPaint(): THREE.Material { return this.paint.ground; }
+  get treePaint(): THREE.Material { return this.paint.trees; }
+
+  /** The ground of a fence garden, in the paint of this land. */
+  plot(plot: Plot) {
+    const { picture, box, wide, grass, corner, count } = layOut(plot), paint = this.paint.plot(picture, box), group = new THREE.Group(), blades = new THREE.InstancedBufferGeometry();
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), paint.ground);
+    ground.position.set(plot.x, 0.012, plot.z);
+    blades.index = this.card.index; blades.setAttribute('position', this.card.getAttribute('position'));
+    blades.setAttribute('aPlant', new THREE.InstancedBufferAttribute(grass, NUMBERS));
+    blades.instanceCount = count; blades.boundingSphere = new THREE.Sphere(new THREE.Vector3(CHUNK / 2, 0.3, CHUNK / 2), CHUNK * 0.71 + 0.5);
+    const plants = new THREE.Mesh(blades, paint.plants);
+    plants.position.copy(corner);
+    // Before whatever stands on it, so that shadows fall on both.
+    ground.renderOrder = plants.renderOrder = -1;
+    group.add(ground, plants);
+    return { group, dispose: () => { ground.geometry.dispose(); this.release(blades); picture.dispose(); paint.ground.dispose(); paint.plants.dispose(); } };
+  }
 
   // ---- changes ----
   reset(land: Land) { this.land = land; this.falling.clear(); this.forget(); }
@@ -199,7 +229,7 @@ export class ForestView implements LandView {
   private grow(cx: number, cz: number, now: boolean) {
     const began = performance.now();
     this.shade(cx, cz);
-    const bank = this.waterfall !== null && onBank(cx * CHUNK, cz * CHUNK, CHUNK, this.wild.falls!), ground = new THREE.Mesh(bank ? this.bankShape : this.groundShape, bank ? this.paint.bank : this.paint.ground), shape = new THREE.InstancedBufferGeometry();
+    const bank = this.waterfall !== null && onBank(cx * CHUNK, cz * CHUNK, CHUNK, this.wild.falls!), ground = new THREE.Mesh(bank ? this.bankShape : this.cut(cx, cz) ?? this.groundShape, bank ? this.paint.bank : this.paint.ground), shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
     shape.boundingSphere = new THREE.Sphere(new THREE.Vector3(CHUNK / 2, 0.5, CHUNK / 2), CHUNK * 0.71 + (bank ? 3.4 : 1.2));
     const plants = new THREE.Mesh(shape, bank ? this.paint.bankPlants : this.paint.plants);
@@ -212,7 +242,10 @@ export class ForestView implements LandView {
     if (now) this.plant(chunk);
     this.growTime = performance.now() - began;
   }
+  /** The ground of a chunk that the end of the forest goes through. */
+  private cut(cx: number, cz: number) { const { beyond } = this.wild, x = cx * CHUNK, z = cz * CHUNK; return beyond?.(x - 1, z - 1) ? cutGround(x, z, CHUNK) : null; }
   private drop(chunk: Chunk) {
+    if (chunk.ground.geometry !== this.groundShape && chunk.ground.geometry !== this.bankShape) chunk.ground.geometry.dispose();
     this.group.remove(chunk.ground, chunk.plants);
     this.release(chunk.plants.geometry);
     this.chunks.delete(this.key(chunk.cx, chunk.cz));
@@ -343,7 +376,7 @@ export class ForestView implements LandView {
     const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();
     const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
     for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
-      if (!this.inside(cx, cz)) continue;
+      if (!this.inside(cx, cz) || this.wild.beyond?.((cx + 1) * CHUNK, (cz + 1) * CHUNK)) continue;
       const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
       if (seen > SPARE * CHUNK) continue;
       const key = this.key(cx, cz);
@@ -352,9 +385,10 @@ export class ForestView implements LandView {
       if (!chunk?.planted) missing.push({ cx, cz, far: seen, chunk });
     }
     missing.sort((a, b) => a.far - b.far);
-    this.missing = missing.length;
+    this.mountain?.frame(look, this.hurried);
+    this.missing = missing.length + (this.mountain?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
-    missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= GROW_EACH_FRAME) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
+    missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= (this.hurried ? GROW.hurried : GROW.walking)) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
 
     for (const [id, fall] of this.falling) {
@@ -486,7 +520,7 @@ export class ForestView implements LandView {
     this.gone = true;
     this.forget();
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
-    this.hollow?.dispose(); this.waterfall?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
+    this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();

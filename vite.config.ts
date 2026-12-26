@@ -47,8 +47,10 @@ const versionFile: Plugin = {
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
 // SHOW=planting begins beside a seed, two plants and a workbench.
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
+// WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble.
 // SHOW=worn begins with a sword, boots and the wand.
 // SHOW=uses begins with one of everything that E can use.
+// SHOW=shrine with WORLD=gear begins next to a shrine, and DEV=1 adds a button for XP.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.

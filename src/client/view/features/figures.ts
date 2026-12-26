@@ -21,6 +21,8 @@ export interface Figure {
   pose(imp: SeenImp, now: number, seconds: number): void;
   /** What of it touches the ground, for one that stands on legs and carries its body above the plants. */
   readonly steps?: readonly Walker[];
+  /** Its faces, which stay clear when something else covers the body. */
+  readonly bare?: readonly THREE.Object3D[];
   dispose(): void;
 }
 /** The strip of ground that an attack will hit, from the middle of the enemy. fill: how close the attack is, from 0 to 1. aims: whether it still turns. */

@@ -2,6 +2,7 @@
 // outside it, near where they went in. Nothing is lost on the way: not health, and nothing from the bag.
 import type { Adventure } from '../adventure';
 import type { WorldMap } from '../map';
+import { clearing } from '../mountain';
 import type { Feature } from './feature';
 import { OBJECTS } from '../objects';
 import { nearestOn, solidRadius } from '../things';
@@ -23,11 +24,14 @@ export const MIST = {
   room: 3, search: 18,
 } as const;
 
-/** How thick the mist is: 0 or less is clear, and from 1 nobody stays awake in it. It keeps growing past the edge, for drawing. Corners are round. */
-export function mistAt({ size }: Pick<WorldMap, 'size'>, x: number, z: number): number {
+/** What there is instead of mist where the way to the mountain is open. */
+const PARTED = -4;
+/** How thick the mist is: 0 or less is clear, and from 1 nobody stays awake in it. It keeps growing past the edge, but not over the mountain and the way there. Corners are round. */
+export function mistAt({ size, mountain }: Pick<WorldMap, 'size' | 'mountain'>, x: number, z: number): number {
   const wide = size / 2 - MIST.begins, dx = Math.abs(x - size / 2) - wide, dz = Math.abs(z - size / 2) - wide;
   const out = dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz);
-  return out / (MIST.begins - MIST.turns);
+  const mist = out / (MIST.begins - MIST.turns), open = mountain ? clearing(x, z) : 0;
+  return mist * (1 - open) + PARTED * open;
 }
 
 /** Where each person last stood outside the mist. */

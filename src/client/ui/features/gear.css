@@ -38,3 +38,17 @@
 #found b { display: block; font: 600 1.35rem/1.15 Fredoka, sans-serif; }
 @keyframes found { from { transform: scale(.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #found { animation: none; } }
+/* Four slots, in worlds with gear, need to be a little smaller to fit under each other. */
+@media (min-width: 661px) and (min-height: 481px) {
+  #bag .gear:has([data-wear="offhand"]) { gap: calc(5 * var(--p)); padding-block: calc(12 * var(--p)) calc(8 * var(--p)); }
+  #bag .gear:has([data-wear="offhand"]) > div { gap: calc(3 * var(--p)); }
+  #hud #bag .gear:has([data-wear="offhand"]) .slot { width: calc(106 * var(--p)); height: calc(106 * var(--p)); }
+  #bag .gear:has([data-wear="offhand"]) .slot > :is(img, .no-picture) { left: calc(10 * var(--p)); top: calc(12 * var(--p)); width: calc(82 * var(--p)) !important; height: calc(82 * var(--p)) !important; }
+}
+/* In worlds with gear, on upright screens: where a long name takes two lines, the picture and the number make room for it. */
+@media (max-aspect-ratio: 6/5) {
+  #bag .whole-names .pocket:not(.none) { display: grid; grid-template: minmax(0, 1fr) auto / 100%; padding: calc(23 * var(--p)) 0 calc(12 * var(--p)); }
+  #bag .whole-names .pocket > :is(img, .no-picture) { grid-area: 1 / 1; position: static; translate: none; place-self: center; height: 100%; max-height: calc(112 * var(--p)); object-fit: contain; }
+  #bag .whole-names .pocket > .count { grid-area: 1 / 1; position: relative; inset: auto; place-self: end; margin-right: calc(12 * var(--p)); line-height: 1; }
+  #bag .whole-names .pocket > span:not(.no-picture) { grid-area: 2 / 1; position: relative; inset: auto; line-height: 1.05; }
+}

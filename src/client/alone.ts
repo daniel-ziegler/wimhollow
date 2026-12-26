@@ -3,6 +3,7 @@ import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventur
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { inTheWay, isFight, keepTrying, openGround, tryFight, withTrialFree } from '../rules/features/crags-try';
+import { hurryMantis } from '../rules/features/bosses';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { bringHog } from '../rules/features/hogs';
@@ -10,7 +11,8 @@ import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { isLook } from '../rules/features/look';
-import { ADVENTURES, LANDS, WORLDS, type WorldName } from '../rules/lands';
+import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
+import type { WorldMap } from '../rules/map';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
@@ -33,7 +35,8 @@ export class Alone {
   private helpers!: Helpers | null;
   private last = performance.now();
 
-  constructor(private readonly name: WorldName, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
+  /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
+  constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
     this.begin(at);
     window.setInterval(() => this.step(), STEP_MS);
   }
@@ -41,8 +44,10 @@ export class Alone {
   /** A new world, also in place of the one before. */
   private begin(at?: { x: number; z: number }) {
     const { name, tell } = this;
-    const map = LANDS[WORLDS[name]]();
-    this.world = new World(MOUNTAIN ? withTrialFree(map) : map);
+    const { mantis } = this.map;
+    // Down the screen from her, just too far away to wake her.
+    if (mantis && __TRY__.includes('show=seamantis')) at ??= { x: mantis.x + 5.5, z: mantis.z + 5.5 };
+    this.world = new World(MOUNTAIN ? withTrialFree(this.map) : this.map);
     if (MOUNTAIN) { for (const id of inTheWay(this.world.land)) this.world.land.felled.add(id); openGround(this.world.land); at ??= { x: 91, z: 87 }; }
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
@@ -51,7 +56,7 @@ export class Alone {
       // Copied, as a connection would, so that the page can't share memory with the rules.
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
-    }, extra.testing) : null;
+    }, extra.testing, extra.gear) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     const { id, look, x, z, facing } = this.you;
@@ -60,6 +65,10 @@ export class Alone {
     arrived = true;
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
+    if (this.adventure && __TRY__.includes('show=shrine')) {
+      const first = this.adventure.thingsOf('shrine')[0];
+      if (first) this.adventure.moveTo(this.you, first.x + 0.4, first.z + 1.7);
+    }
     if (this.adventure && __TRY__.includes('show=uses')) layOut(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=planting')) {
       // A seed to pick up, a plant to pick and one that still grows, and a workbench.
@@ -76,6 +85,7 @@ export class Alone {
     if (this.adventure && __TRY__.includes('show=hints')) tryHints(this.adventure, this.you, 'grove');
     if (this.adventure && __TRY__.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
+    if (__TRY__.includes('show=seamantis')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1 });
     if (__TRY__.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
   }
 
@@ -95,6 +105,8 @@ export class Alone {
     const called = !toadOf(this.adventure)?.home;
     // At home it comes back by itself.
     if (endToad(this.adventure) && called) wakeToad(this.adventure, this.you);
+    // She starts over in her silk, with as many players as there are now.
+    hurryMantis(this.adventure);
   }
 
   send(m: ClientMessage): boolean {

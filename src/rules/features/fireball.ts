@@ -4,6 +4,7 @@ import { STEP_MS } from '../config';
 import type { Worn } from '../items';
 import type { Player } from '../world';
 import { blast, isDown, touched } from './combat';
+import { scorch } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { wrap } from './imps';
@@ -38,7 +39,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 
 function burst(adventure: Adventure, ball: Ball, first: ReturnType<typeof touched>) {
   tell(adventure, { t: 'burst', id: ball.id, x: round(ball.x), z: round(ball.z) });
-  blast(adventure, ball.by, ball, ball.way, first, FIREBALL);
+  if (adventure.gear) scorch(adventure, ball.by, ball, ball.way, first); else blast(adventure, ball.by, ball, ball.way, first, FIREBALL);
 }
 
 /** Moves it for one step. Returns whether it goes on. */

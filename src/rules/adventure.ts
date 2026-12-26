@@ -49,14 +49,14 @@ export class Adventure {
   /** How people go about the puzzles, for tuning them later. Nothing in the game may depend on it. */
   readonly attempts: Attempts;
 
-  /** testing: whether to add the tools that hand out anything. */
-  constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, testing: boolean) {
+  /** testing: whether to add the tools that hand out anything. gear: whether this world has gear, roles and levels. */
+  constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, readonly testing: boolean, readonly gear = false) {
     for (const thing of saved.things) this.land.putThing(thing);
     for (const [player, item, count] of saved.bags) this.bags.set(player, { ...this.bags.get(player), [item]: count });
     this.recipes = new Set(saved.recipes);
     this.notes = new Map(saved.notes);
     this.nextThing = saved.nextThing;
-    this.features = Object.values<Feature>(FEATURES).filter(f => testing || !f.testing);
+    this.features = Object.values<Feature>(FEATURES).filter(f => (testing || !f.testing) && (gear || !f.gear));
     this.attempts = new Attempts(this, host.attempts, () => this.features.flatMap(f => f.boards?.(this) ?? []));
     for (const feature of this.features) feature.open?.(this);
   }
@@ -167,6 +167,7 @@ export class Adventure {
         const users = this.features.filter(f => f.use?.[thing.kind]);
         for (const feature of users) feature.use![thing.kind]!(this, player, thing);
         if (!users.length) this.say(player, 'This does nothing yet.');
+        for (const feature of this.features) feature.used?.(this, player, thing);
         break;
       }
       case 'useItem': {

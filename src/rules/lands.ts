@@ -6,7 +6,9 @@ import { withArena } from './hollow-arena';
 import { withHollowBeyond } from './hollow-beyond';
 import { FURTHER, withHollowFurther } from './hollow-further';
 import { withWiderHollow } from './hollow-wide';
+import { withGlade } from './mantis-glade';
 import { valley, type WorldMap } from './map';
+import { withMountain } from './mountain';
 import { withLayout, type Layout } from './redrawn-land';
 import { FURTHER_OUT, REDRAWN } from './redrawn-map';
 import { withShoreRocks } from './shore-rocks';
@@ -68,15 +70,21 @@ export const LANDS = {
   'forest-12': () => withSolidRocks(pondsMoved()),
   /** A wider map again, with more forest on every side of a Hollow that has three times the ground. It lies further from the start, with everything that was in it, and the Wartlock's home is deeper in it. */
   'forest-13': () => withSolidRocks(furtherHollow(), GAPS_FURTHER),
+  /** The same with the mountain past its first corner, up the screen from the start, and a glade where the bridge to it begins. */
+  'forest-14': () => withMountain(withSolidRocks(furtherHollow(), GAPS_FURTHER)),
+  /** Only for the world with gear: the same with the glade where the Seamantis hangs. */
+  'gear-1': () => withGlade(withSolidRocks(furtherHollow(), GAPS_FURTHER)),
+  /** The same with the mountain. */
+  'gear-2': () => withMountain(withGlade(withSolidRocks(furtherHollow(), GAPS_FURTHER))),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-13', hollow: 'forest-13' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-14', hollow: 'forest-13', gear: 'gear-1' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'prototype' satisfies WorldName;
-/** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. */
-export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean } } = { prototype: { testing: true }, hollow: { testing: true } };
+/** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. */
+export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);

@@ -1,5 +1,6 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
+import type * as THREE from 'three';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
@@ -16,6 +17,7 @@ import type { App, Offer, Screen } from './ui/features/screen';
 import { hint, rest } from './ui/hints';
 import { label, overButton, useOf } from './ui/use';
 import { ahead } from './view/ahead';
+import { keepFor } from './pack/kept';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
 import type { Scene } from './view/features/scene';
@@ -42,6 +44,7 @@ export class Adventuring implements App {
 
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
     this.button.classList.add('now');
+    if (game.gear) keepFor(view.renderer);
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
       const scene = live?.(game);
       if (!scene) continue;
@@ -49,14 +52,20 @@ export class Adventuring implements App {
       view.things.group.add(scene.group);
       if (scene.early) ahead(() => view.prepare(scene.group));
       if (scene.earth) { view.earth.push(scene.earth); view.paintEarth(); }
+      if (scene.leafy) { view.leafy.push(...scene.leafy); view.paintEarth(); }
+      if (scene.onLand) view.follow(land => scene.onLand!(land));
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
       if (screen) this.screens.push([name as FeatureName, screen]);
     }
     ahead(() => view.prepare(view.outline.group));
-    for (const make of CREATURES) ahead(() => view.prepare(make().group));
+    for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); view.prepare(group); });
   }
+  /** One of each creature, until `warm`. */
+  private figures: THREE.Group[] = [];
+  /** Call once, behind the loading screen, when everything is prepared: the first creature that anyone meets is then no surprise for the graphics chip. */
+  warm() { this.view.glimpse(this.figures); this.figures = []; }
 
   // ---- what screens may do ----
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
@@ -113,13 +122,14 @@ export class Adventuring implements App {
     this.mark(elapsed);
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
     this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
+    for (const [, { group }] of this.scenes) group.position.y = this.view.lift;
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
   }
   /** Puts the button over what E would use, and the faint white line around it. */
   private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
-    outline.point(offer?.figure ? { figure: offer.figure } : target && { thing: target.id });
+    outline.point(offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
     const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
     const fight = fightOf(this.game);

@@ -1,6 +1,9 @@
 // Every feature of the prototype. Each one is a file of its own, and only that feature's owner changes it.
+import { abilities } from './abilities';
 import { bag } from './bag';
 import { bellstilt } from './bellstilt';
+import { bosses } from './bosses';
+import { build } from './build';
 import { building } from './building';
 import { cairns } from './cairns';
 import { chest } from './chest';
@@ -9,6 +12,7 @@ import { crags } from './crags';
 import { crafting } from './crafting';
 import { crow } from './crow';
 import { dash } from './dash';
+import { elements } from './elements';
 import { ending } from './ending';
 import type { Feature } from './feature';
 import { fireball } from './fireball';
@@ -18,10 +22,12 @@ import { goals } from './goals';
 import { hogs } from './hogs';
 import { hollow } from './hollow';
 import { honey } from './honey';
+import { levels } from './levels';
 import { look } from './look';
 import { map } from './map';
 import { mist } from './mist';
 import { outfits } from './outfits';
+import { patchwork } from './patchwork';
 import { placing } from './placing';
 import { plants } from './plants';
 import { puzzle } from './puzzle';
@@ -33,6 +39,6 @@ import { waves } from './waves';
 import { wim } from './wim';
 
 export type { Feature } from './feature';
-export const FEATURES = { puzzle, cairns, crow, ruin, chest, gear, gathering, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, bag, toad, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, testing } as const satisfies Record<string, Feature>;
+export const FEATURES = { puzzle, cairns, crow, ruin, chest, gear, gathering, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, patchwork, build, abilities, elements, levels, testing } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);

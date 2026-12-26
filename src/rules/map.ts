@@ -21,6 +21,10 @@ export interface WorldMap {
   boss?: { x: number; z: number; radius: number };
   /** More open ground beside it, for the fight. No enemy has its home there, and nothing can be built there either. */
   arena?: { x: number; z: number; radius: number };
+  /** Whether the mountain lies past its first corner, see mountain.ts. */
+  mountain?: true;
+  /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
+  mantis?: { x: number; z: number; radius: number };
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

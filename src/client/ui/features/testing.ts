@@ -1,9 +1,10 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
-import { ITEM_IDS, ITEMS, RECIPE_IDS, RECIPES } from '../../../rules/items';
+import { ITEMS, itemsOf, RECIPES, recipesOf } from '../../../rules/items';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
 import { middleOf, PHASES } from '../../../rules/daytime';
 import { keepTime } from '../../view/sky';
+import { BOARDS, type BoardId } from '../../../rules/features/build';
 import { RESET_WORD } from '../../../rules/features/testing';
 import { attemptsList } from './attempts';
 import { DEV, side, type App, type StartScreen } from './screen';
@@ -71,9 +72,11 @@ export const testing: StartScreen = app => {
     ...(ALONE ? [] : [button('Puzzle attempts', attemptsList())]),
     button('Reset the whole world', resetQuestion(app)),
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
+    // In worlds with gear. See rules/features/build.ts.
+    ...(app.game.gear ? [...(Object.keys(BOARDS) as BoardId[]).map(board => button(`Board: ${BOARDS[board].name}`, () => app.ask('build', { board }))), button('Board: none', () => app.ask('build', { board: null })), button('Board: every piece, 11 pockets', () => app.ask('build', { all: true }))] : []),
     button('Some of everything', () => app.ask('testing', { all: true })),
-    ...ITEM_IDS.map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
-    ...RECIPE_IDS.map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
+    ...itemsOf(app.game.gear).map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
+    ...recipesOf(app.game.gear).map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
     ...[1, 2, 3, 4].map(players => button(`Imps for ${players}`, () => { app.ask('testing', { players }); app.say(`The next wave comes as if ${players} ${players === 1 ? 'person plays' : 'people play'}.`); })),
     time,
     button('+1 heart', () => app.ask('testing', { grow: 1 })),
@@ -84,6 +87,7 @@ export const testing: StartScreen = app => {
     button('Call a weak Wartlock', () => app.ask('testing', { boss: 'weak' })),
     button('Show the ending', () => app.ask('testing', { ending: true })),
     button('Bring it back home', () => app.ask('testing', { boss: 'home' })),
+    ...(app.game.gear ? [button('Bring the Seamantis back home', () => app.ask('testing', { boss: 'mantis' }))] : []),
     ...IMP_KIND_IDS.map(call),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),

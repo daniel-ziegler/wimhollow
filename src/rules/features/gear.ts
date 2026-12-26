@@ -1,9 +1,10 @@
-// What people wear: a weapon in the main hand, boots and a pendant. What a worn item does is decided by whoever asks wornBy().
+// What people wear: a weapon in the main hand, in worlds with gear something in the off-hand, boots and a pendant. What a worn item does is decided by whoever asks wornBy().
 // A slot only points at an item, like the bar does: it stays in the bag, and the slot is empty once it leaves there.
 import type { Adventure } from '../adventure';
 import { isItemId, itemInfo, listItems, NOTHING_WORN, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { inFight, NOT_NOW } from './patchwork';
 
 /** What a browser hears about its own slots, or that this item was just given to them. */
 export type GearNews = { worn: Worn } | { found: ItemId };
@@ -21,7 +22,7 @@ function read(adventure: Adventure, player: Player): Worn | null {
   if (!kept) return null;
   // Skips items that this version of the game doesn't know, or that go elsewhere now.
   const at = (slot: WearSlot) => { const item = kept[slot]; return isItemId(item) && slotOf(item) === slot ? item : null; };
-  return { weapon: at('weapon'), boots: at('boots'), pendant: at('pendant') };
+  return { weapon: at('weapon'), offhand: at('offhand'), boots: at('boots'), pendant: at('pendant') };
 }
 function wear(adventure: Adventure, player: Player, worn: Worn) {
   known.set(player, { bag: adventure.bag(player), worn });
@@ -54,6 +55,12 @@ function firstBoots(adventure: Adventure, player: Player) {
   adventure.news('gear', { found: 'leather_boots' }, player);
 }
 
+/** Puts on all of this at once. They need to have it. */
+export const wearAll = (adventure: Adventure, player: Player, worn: Partial<Worn>) => {
+  const bag = adventure.bag(player);
+  wear(adventure, player, Object.fromEntries(WEAR_SLOTS.map(slot => { const item = worn[slot]; return [slot, item && bag[item] && slotOf(item) === slot ? item : null]; })) as unknown as Worn);
+};
+
 export const gear: Feature = {
   joined(adventure, player) {
     const worn = wornBy(adventure, player);
@@ -65,6 +72,7 @@ export const gear: Feature = {
   },
   /** wear: an item to put on, in place of what was there. off: a slot to empty. */
   ask(adventure, player, { wear: item, off }) {
+    if (adventure.gear && inFight(adventure, player)) { adventure.say(player, NOT_NOW); return; }
     const worn = wornBy(adventure, player);
     if (isItemId(item)) {
       const slot = slotOf(item);

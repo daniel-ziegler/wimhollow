@@ -3,6 +3,7 @@
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
 import type { Adventure } from '../adventure';
 import type { ThingKind } from '../things';
+import { arrivalOn } from '../waterfall';
 import { toGrove } from './grove';
 import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
@@ -34,7 +35,7 @@ export const DENS = {
   /** How far those who live together are from the middle. */
   beside: 1.4,
 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'shrine'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35;
 
@@ -64,16 +65,21 @@ export class Dens {
     this.plan();
   }
 
+  /** How far this is from the start: from its middle, or from where people arrive if that is closer. */
+  private fromStart(at: Spot) { const { map } = this.adventure.land; return Math.min(far(at, map.spawn), far(at, arrivalOn(map))); }
+
   /** Whether something could live here. */
   private isGood(at: Spot, inHollow: boolean): boolean {
-    const { land } = this.adventure, { map } = land, { wild, spawn, keyChest } = map;
-    if (!land.isFree(at.x, at.z, 0.6) || far(at, spawn) < DENS.start) return false;
+    const { land } = this.adventure, { map } = land, { wild, keyChest } = map;
+    if (!land.isFree(at.x, at.z, 0.6) || this.fromStart(at) < DENS.start) return false;
     if (wild) {
       const share = wild.hollow?.(at.x, at.z) ?? 0;
-      if (mistAt(map, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
+      // As if the mist never parted, so that nothing lives by the bridge or on the mountain.
+      if (mistAt({ size: map.size }, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
     }
     if (map.boss && far(at, map.boss) < DENS.boss) return false;
     if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;
+    if (map.mantis && far(at, map.mantis) < map.mantis.radius + DENS.arena) return false;
     if (keyChest && far(at, keyChest) < DENS.chest) return false;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
     const cx = at.x >> 3, cz = at.z >> 3;
@@ -123,7 +129,7 @@ export class Dens {
   /** Whether a kind could have a home here, next to those that are there already. */
   private suits(kind: ImpKind, at: Spot, inHollow: boolean): boolean {
     const { land } = this.adventure, { map } = land, own = kindOf({ kind }), habit = inHollow ? own.hollow : own.forest;
-    if (!habit || far(at, map.spawn) < habit.nearest || (own.room && roomAt(land, at.x, at.z) < own.room)) return false;
+    if (!habit || this.fromStart(at) < habit.nearest || (own.room && roomAt(land, at.x, at.z) < own.room)) return false;
     if (habit.glade && (map.wild?.woods(at.x, at.z) ?? 0) > MEADOW) return false;
     if (habit.shore && (map.wild?.shore(at.x, at.z) ?? Infinity) > DENS.shore) return false;
     return !this.all.some(d => (d.kind === kind && far(d, at) < (habit.alone ?? 0)) || (far(d, at) < DENS.shuns && (habit.shuns?.includes(d.kind) || this.habit(d).shuns?.includes(kind))));
@@ -137,10 +143,10 @@ export class Dens {
 
   /** How many live together there this time. With friends around it is the bigger of two rolls. */
   private size(den: Den): number {
-    const { players, land } = this.adventure, { group, few } = this.habit(den), sum = group.reduce((a, b) => a + b, 0);
+    const { players } = this.adventure, { group, few } = this.habit(den), sum = group.reduce((a, b) => a + b, 0);
     const roll = () => { let left = this.adventure.random() * sum; const i = group.findIndex(share => (left -= share) < 0); return i < 0 ? group.length : i + 1; };
     const many = players.size > 1 ? Math.max(roll(), roll()) : roll();
-    return far(den, land.map.spawn) < (few ?? 0) ? Math.min(2, many) : many;
+    return this.fromStart(den) < (few ?? 0) ? Math.min(2, many) : many;
   }
 
   /** One of its enemies was beaten. */
@@ -183,7 +189,7 @@ export class Dens {
     const { adventure } = this, { map } = adventure.land, found: Spot[] = [];
     for (let i = 0; i < TRIES && found.length < count; i++) {
       const at = { x: adventure.random() * map.size, z: adventure.random() * map.size };
-      if (far(at, map.spawn) < fromStart || found.some(f => far(f, at) < apart) || this.all.some(d => far(d, at) < fromDens)) continue;
+      if (this.fromStart(at) < fromStart || found.some(f => far(f, at) < apart) || this.all.some(d => far(d, at) < fromDens)) continue;
       if (this.isGood(at, false) && this.isLonely(at)) found.push(at);
     }
     return found;
