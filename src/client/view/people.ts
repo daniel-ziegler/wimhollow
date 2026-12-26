@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PAIL } from '../../rules/crops';
 import { ducking } from '../../rules/hollow';
 import type { ItemId } from '../../rules/items';
 import type { Blade, Person, Pose } from '../game';
@@ -12,6 +13,7 @@ import { inkFill, inkFlash, inkGhost, inkGlow, inkLine, marks, PERSON, shadow, s
 import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS } from './palette';
 import { formed } from './outfits/shade';
+import { pail } from './planter';
 import { clothes, isReady } from './wear';
 
 const REST = { up: 0, out: 0 };
@@ -25,7 +27,7 @@ interface Figure { group: THREE.Group; up: THREE.Group; parts: Record<Part, THRE
 interface Held { item: ItemId; ethereal: boolean; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] }
 
 /** Anything else from the item bar, in the other fist. turn: how it lies in the hand. */
-interface Carried { item: ItemId; joint: THREE.Group; turn: THREE.Quaternion }
+interface Carried { item: ItemId; /** How many waterings are in it. */ water: number; joint: THREE.Group; turn: THREE.Quaternion }
 
 /** A shield on the forearm of the arm that holds no weapon, and its straps. */
 interface Strapped { joint: THREE.Group; straps: THREE.Group }
@@ -123,7 +125,7 @@ export class PeopleView {
   private readonly looks = new Map<number, ReturnType<typeof explorer>>();
   private readonly items = new Map<ItemId, THREE.BufferGeometry>();
   private readonly glow = inkGlow(marks(PERSON | SOLID));
-  private readonly carried = new Map<ItemId, { shape: THREE.BufferGeometry; bright: boolean }[]>();
+  private readonly carried = new Map<string, { shape: THREE.BufferGeometry; bright: boolean }[]>();
   private cover: THREE.BufferGeometry | null = null;
   private shield: readonly [THREE.BufferGeometry, THREE.BufferGeometry] | null = null;
   private lids: THREE.BufferGeometry | null = null;
@@ -182,23 +184,23 @@ export class PeopleView {
   }
 
   /** Puts anything else in someone's fist, or takes it away. */
-  private carry(figure: Figure, item: ItemId | null) {
-    if ((figure.carried?.item ?? null) === item) return;
+  private carry(figure: Figure, item: ItemId | null, water: number) {
+    if ((figure.carried?.item ?? null) === item && (figure.carried?.water ?? water) === water) return;
     if (figure.carried) figure.up.remove(figure.carried.joint);
     figure.carried = null;
     if (!item) return;
-    const { at, turn = [0, 0, 0], size = 1 } = gripOf(item), scale = IN_HAND * size / SIZE;
-    let shapes = this.carried.get(item);
+    const { at, turn = [0, 0, 0], size = 1 } = gripOf(item), scale = IN_HAND * size / SIZE, key = `${item} ${water}`;
+    let shapes = this.carried.get(key);
     if (!shapes) {
-      const { solid, glow } = ITEM_SHAPES[item]();
+      const { solid, glow } = water ? { solid: pail(water / PAIL.pours), glow: undefined } : ITEM_SHAPES[item]();
       shapes = [solid && { shape: solid, bright: false }, glow && { shape: glow, bright: true }].filter(s => !!s);
       for (const { shape } of shapes) shape.translate(-at[0], -at[1], -at[2]).scale(scale, scale, scale);
-      this.carried.set(item, shapes);
+      this.carried.set(key, shapes);
     }
     const joint = new THREE.Group();
     for (const { shape, bright } of shapes) this.paint(joint, shape, bright);
     figure.up.add(joint);
-    figure.carried = { item, joint, turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)) };
+    figure.carried = { item, water, joint, turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)) };
   }
 
   /** Straps a shield to someone's arm, or takes it off. */
@@ -272,7 +274,8 @@ export class PeopleView {
       for (const over of figure.flashes) over.visible = person.flash > 0.01;
       figure.lids.visible = person.pose?.asleep ?? false;
       this.hold(figure, person.holds, !!person.ethereal);
-      this.carry(figure, person.hand && person.hand !== person.holds ? person.hand : person.lantern ? 'glow_lantern' : null);
+      const carries = person.shows ?? (person.hand && person.hand !== person.holds ? person.hand : person.lantern ? 'glow_lantern' : null);
+      this.carry(figure, carries, carries === 'pail' ? person.water ?? 0 : 0);
       this.strap(figure, person.shield !== null);
       const swordArm = figure.swordArms[person.holds && person.drawn > 0 ? 1 : 0];
       for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
@@ -325,6 +328,7 @@ export class PeopleView {
       const { joint, turn } = carried, { position, quaternion, scale } = parts.armR;
       joint.position.set(...FIST).multiply(scale).applyQuaternion(quaternion).add(position);
       joint.quaternion.identity().slerp(quaternion, WRIST).multiply(LEAN).multiply(turn);
+      if (held?.tip) joint.quaternion.multiply(aim.setFromAxisAngle(SIDEWAYS, held.tip));
     }
     if (thing && drawn <= 0) { thing.joint.position.copy(WORN.at); thing.joint.quaternion.copy(WORN.turn); thing.shine.visible = false; }
     if (thing && drawn > 0) {

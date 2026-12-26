@@ -16,8 +16,8 @@ import type { Feature } from './feature';
 import { hides, keepOut } from './gathering';
 import { gainHarvestXp } from './levels';
 
-/** To one person: how many pours are in their pail. */
-export interface FarmingNews { water: number }
+/** To everyone, because they see it in someone's hand: how many waterings are in whose pail, and whether they fill it right now. */
+export interface FarmingNews { who: number; water: number; fills?: true }
 
 // ---- where they go ----
 /** The four corners of a plot around its middle, and the quarter turn that puts the boards on the outside. */
@@ -100,9 +100,10 @@ export function takeBack(adventure: Adventure, player: Player, planter: Thing) {
 // ---- water ----
 const pailNote = (adventure: Adventure, player: Player) => `farming:water:${adventure.key(player)}`;
 const waterOf = (adventure: Adventure, player: Player) => Number(adventure.recall(pailNote(adventure, player)) ?? 0);
-function setWater(adventure: Adventure, player: Player, water: number) {
+const tellWater = (adventure: Adventure, who: Player, to?: Player) => adventure.news('farming', { who: who.id, water: waterOf(adventure, who) } satisfies FarmingNews, to);
+function setWater(adventure: Adventure, player: Player, water: number, fills = false) {
   adventure.remember(pailNote(adventure, player), water);
-  adventure.news('farming', { water } satisfies FarmingNews, player);
+  if (fills) adventure.news('farming', { who: player.id, water, fills } satisfies FarmingNews); else tellWater(adventure, player);
 }
 /** Whether water would help here: something still grows and the soil is dry. */
 export const isThirsty = (bed: readonly Thing[], now: number) => bed.some(p => cropOf(p) && !isRipe(p) && !isWet(p, now));
@@ -120,7 +121,10 @@ function pour(adventure: Adventure, player: Player, planter: Thing) {
 
 export const farming: Feature = {
   gear: true,
-  joined(adventure, player) { adventure.news('farming', { water: waterOf(adventure, player) } satisfies FarmingNews, player); },
+  joined(adventure, player) {
+    tellWater(adventure, player);
+    for (const other of adventure.players.values()) if (other !== player) tellWater(adventure, other, player);
+  },
   step(adventure) {
     const { now } = adventure;
     for (const planter of adventure.things.values()) {
@@ -133,7 +137,7 @@ export const farming: Feature = {
     }
   },
   useItem: {
-    ...Object.fromEntries((['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed'] as const).map(seed => [seed, (adventure: Adventure, player: Player, { x, z }: Spot) => {
+    ...Object.fromEntries((['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed', 'starberry_seed'] as const).map(seed => [seed, (adventure: Adventure, player: Player, { x, z }: Spot) => {
       const planter = emptyPlanterAt(adventure.land, x, z);
       if (planter) sow(adventure, player, planter, seed); else adventure.say(player, 'Plant it in an empty planter.');
     }])),
@@ -170,7 +174,7 @@ export const farming: Feature = {
   ask(adventure, player, { fill, pour: id, grow }) {
     if (grow === true && adventure.testing) for (const t of adventure.thingsOf('planter')) if (cropOf(t)) adventure.change(t, { stage: RIPE });
     if (!adventure.bag(player).pail || isDown(adventure, player)) return;
-    if (fill === true && byWater(adventure.land, player)) setWater(adventure, player, PAIL.pours);
+    if (fill === true && byWater(adventure.land, player)) setWater(adventure, player, PAIL.pours, true);
     const planter = typeof id === 'number' ? adventure.things.get(id) : undefined;
     if (planter?.kind === 'planter' && Math.hypot(planter.x - player.x, planter.z - player.z) <= USE_REACH + USE_SLACK) pour(adventure, player, planter);
   },

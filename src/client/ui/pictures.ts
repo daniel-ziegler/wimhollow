@@ -11,9 +11,16 @@ let kinds = false;
 export const showKinds = (on: boolean) => { kinds = on; };
 const NOTHING = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E";
 
+/** What an item looks like right now, for one that changes, such as a pail with water: another file, and what lies over its picture on the bar and in the bag. A feature says so here. */
+export const NOW_LOOKS: { [I in ItemId]?: () => { file: string; over: string } } = {};
+/** What lies over an item's picture where people keep it. */
+export const overlay = (item: ItemId): string => NOW_LOOKS[item]?.().over ?? '';
+/** Changes when any of them looks different. */
+export const looksNow = (): string => Object.values(NOW_LOOKS).map(look => { const { file, over } = look(); return file + over; }).join();
+
 /** The picture of an item as HTML. An item that has none yet shows its name. plain: without its kind, where that is said already. */
 export function picture(item: ItemId, outline = false, plain = false): string {
-  const src = (outline && file(`${item}-line`)) || file(item);
+  const src = (outline && file(`${item}-line`)) || (!outline && file(NOW_LOOKS[item]?.().file ?? item)) || file(item);
   // Still one <img>, so that every list can size it as before: the picture and what is behind it are its background.
   const back = src && kinds && !plain ? layers(item, src, outline) : null;
   if (back) return `<img class="${isPatch(item) ? 'patch' : 'marked'}" src="${NOTHING}" style="background:${back}" alt="" draggable="false">`;

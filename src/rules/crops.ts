@@ -21,6 +21,7 @@ export const CROPS = {
   bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 36 * MINUTE, gives: [3, 5], back: 1 },
   moonmorel: { seed: 'moonmorel_seed', fruit: 'moonmorel', grows: 108 * MINUTE, gives: [3, 5], back: 1 },
   cloudberry: { seed: 'cloudberry_seed', fruit: 'cloudberry', grows: 72 * MINUTE, again: 54 * MINUTE, gives: [2, 4], back: 0.1 },
+  starberry: { seed: 'starberry_seed', fruit: 'starberry', grows: 36 * MINUTE, gives: [3, 5], back: 1 },
   /** As fast and as good as in the grass, see features/plants.ts. */
   gem: { seed: 'gem_seed', fruit: 'glow_gem', grows: 120_000, again: 80_000, gives: [2, 2], back: 0.25 },
 } as const satisfies Record<string, Crop>;
@@ -33,7 +34,7 @@ export const cropFrom = (seed: ItemId): CropId | null => CROP_IDS.find(id => CRO
 
 /** The crops that also grow wild, by the kind of thing. Picking one gives `fruit`, and a seed the first time and then this often. It is back after a day. */
 export const WILD = { fruit: 2, seed: 0.25, back: ROUND_MS } as const;
-export const WILD_CROPS = { wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'moonmorel', wild_cloudberry: 'cloudberry' } as const satisfies Partial<Record<ThingKind, CropId>>;
+export const WILD_CROPS = { wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'moonmorel', wild_cloudberry: 'cloudberry', wild_starberry: 'starberry' } as const satisfies Partial<Record<ThingKind, CropId>>;
 export type WildKind = keyof typeof WILD_CROPS;
 export const WILD_KINDS = Object.keys(WILD_CROPS) as WildKind[];
 export const wildCrop = ({ kind }: Thing): CropId | null => (Object.hasOwn(WILD_CROPS, kind) ? WILD_CROPS[kind as WildKind] : null);

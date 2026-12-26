@@ -52,10 +52,13 @@ export const GEAR_ITEMS = {
   bellsquash_seed: { name: 'Bellsquash seed', group: 'plants', use: 'Plant' },
   moonmorel_seed: { name: 'Moonmorel spore', group: 'plants', use: 'Plant' },
   cloudberry_seed: { name: 'Cloudberry seed', group: 'plants', use: 'Plant' },
+  starberry_seed: { name: 'Star berry seed', group: 'plants', use: 'Plant' },
   dewberry: { name: 'Dewberry', group: 'plants' },
   bellsquash: { name: 'Bellsquash', group: 'plants' },
   moonmorel: { name: 'Moonmorel', group: 'plants' },
   cloudberry: { name: 'Cloudberry', group: 'plants' },
+  /** People can eat it, see food.ts. */
+  starberry: { name: 'Star berry', group: 'plants' },
   // What people find, and what enemies drop.
   reed: { name: 'Reed', group: 'plants' },
   moon_moss: { name: 'Moon moss', group: 'plants' },

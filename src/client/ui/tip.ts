@@ -30,7 +30,7 @@ export const MORE_TIPS = new Map<string, () => string>();
 
 /** What else to say about an item because of where it is now, such as on the board. Null for nothing. */
 export const NOW: ((item: ItemId) => string | null)[] = [];
-const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
+export const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
 
 const GAP = 12, WIDE = 300;
 export class Tip {

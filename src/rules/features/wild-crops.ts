@@ -27,6 +27,8 @@ const SPOTS: Record<WildKind, (adventure: Adventure) => Spot[]> = {
   wild_dewberry: a => forest(a, 101, 3, 40),
   // Beside the paths, where people come by.
   wild_bellsquash: a => forest(a, 104, 1.8, 4),
+  // Near the paths, a little further in.
+  wild_starberry: a => forest(a, 113, 2.2, 9),
   wild_moonmorel: a => {
     const { land } = a, { wild } = land.map, free = open(land, closedWithGear(a), hides), covered = vineCovers(land);
     return !wild?.hollow ? [] : spread(scattered(land, 107, s => inHollow(land, s) === 1 && wild.path(s.x, s.z) > 1.2 && wild.shore(s.x, s.z) > 1), MOST, apartOn(land), 109, s => free(s) && !covered(s) && land.isFree(s.x, s.z, ROOM));
@@ -69,5 +71,5 @@ export const wildCrops: Feature = {
   step(adventure) {
     for (const thing of adventure.things.values()) if (thing.state.gone && wildCrop(thing) && adventure.now >= Number(thing.state.until)) adventure.change(thing, { gone: false, until: 0 });
   },
-  use: { wild_dewberry: pick, wild_bellsquash: pick, wild_moonmorel: pick, wild_cloudberry: pick },
+  use: { wild_dewberry: pick, wild_bellsquash: pick, wild_moonmorel: pick, wild_cloudberry: pick, wild_starberry: pick },
 };

@@ -14,7 +14,7 @@ import { grownPlant } from './plants';
 import type { FeatureView, Scene } from './scene';
 
 /** A seed shows the plant that it will be, because the seed itself is lost in the grass. */
-const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { ...Object.fromEntries((['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed'] as const).map(seed => [seed, () => { const { solid, glow } = CROP_STAGES[cropFrom(seed)!].at(-1)!(); return { solid: (glow ? join([solid, glow]) : solid).translate(0, SOIL, 0) }; }])), gem_seed: grownPlant, workbench, planter: () => ({ solid: planter() }), garden_plot: () => ({ solid: gardenPlot() }) };
+const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { ...Object.fromEntries((['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed', 'starberry_seed'] as const).map(seed => [seed, () => { const { solid, glow } = CROP_STAGES[cropFrom(seed)!].at(-1)!(); return { solid: (glow ? join([solid, glow]) : solid).translate(0, SOIL, 0) }; }])), gem_seed: grownPlant, workbench, planter: () => ({ solid: planter() }), garden_plot: () => ({ solid: gardenPlot() }) };
 /** How wide the ring on the ground is, in tiles. */
 const RING: { readonly [I in ItemId]?: number } = { gem_seed: 0.55, workbench: 1.05, planter: 0.8, garden_plot: 1.55 };
 /** It follows you this quickly, in milliseconds. */

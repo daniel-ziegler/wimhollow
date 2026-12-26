@@ -14,8 +14,8 @@ export function tryFarm(adventure: Adventure, player: Player) {
   adventure.add('planter', x - 0.5, z - 1.5, { turn: 2, bed, crop: crop(2), stage: 1, until });
   adventure.add('planter', x - 0.5, z - 2.5, { turn: 3, bed });
   adventure.add('planter', x + 1.5, z - 1.5, { crop: crop(3), stage: 2, until, wet: now + WATER.lasts, days: 1 });
+  adventure.add('planter', x + 2.5, z - 1.5, { crop: 'starberry', stage: RIPE });
   adventure.add('planter', x + 2.5, z + 0.5);
-  adventure.give(player, { pail: 1, planter: 1, garden_plot: 1, ...Object.fromEntries(CROP_IDS.map(id => [CROPS[id].seed, 4])) });
-  adventure.remember(`farming:water:${adventure.key(player)}`, 3);
+  adventure.give(player, { pail: 1, starberry: 5, planter: 1, garden_plot: 1, ...Object.fromEntries(CROP_IDS.map(id => [CROPS[id].seed, 4])) });
   farming.joined!(adventure, player);
 }
