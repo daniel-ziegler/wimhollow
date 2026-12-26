@@ -55,18 +55,17 @@ function shapes() {
     for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.33; s.add(new THREE.ConeGeometry(0.042, 0.23, 8), CLAW, [k * 0.13 + Math.sin(a) * 0.255, -0.145, 0.56 + Math.cos(a) * 0.25], [Math.PI / 2 + 0.18, a, 0]); }
     return join(s.parts);
   };
-  const soil = new Model();
-  for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, r = 0.86 + 0.14 * Math.sin(i * 7.3); soil.add(new THREE.IcosahedronGeometry(1, 1), SOIL[i % 3]!, [Math.sin(a) * r, 0.02, Math.cos(a) * r * 0.95], [i, i * 2, 0], 0.13 + 0.05 * Math.sin(i * 3.1)); }
+  // The ground that it breaks is in crags.ts.
   const clod = new Model(); clod.add(new THREE.IcosahedronGeometry(0.1, 0), SOIL[1]);
-  return { mount: join(mount.parts), flag: join(flag.parts), body: join(body.parts), head: join(head.parts), star: join(star.parts), arms: [-1, 1].map(arm), soil: join(soil.parts), clod: join(clod.parts), faces: { calm: face('calm'), cross: face('cross'), ouch: face('ouch') } };
+  return { mount: join(mount.parts), flag: join(flag.parts), body: join(body.parts), head: join(head.parts), star: join(star.parts), arms: [-1, 1].map(arm), clod: join(clod.parts), faces: { calm: face('calm'), cross: face('cross'), ouch: face('ouch') } };
 }
 let made: ReturnType<typeof shapes> | null = null;
 const SIZE = 1.12;
-/** How far down the mountain is while only its peak looks out. */
-const DEEP = 0.78, CLODS = 7;
+/** How far down the mountain is while it digs. Only the flag on its peak looks out of the hump of turf, see crags.ts. */
+const DEEP = 0.94, CLODS = 7;
 
 export class MoletainFigure extends Beast {
-  private readonly all; private readonly mount; private readonly flag; private readonly beast; private readonly head; private readonly star; private readonly arms; private readonly soil; private readonly faces; private readonly clods;
+  private readonly all; private readonly mount; private readonly flag; private readonly beast; private readonly head; private readonly star; private readonly arms; private readonly faces; private readonly clods;
   private dug = 0; private pushed = 0;
 
   constructor() {
@@ -78,7 +77,6 @@ export class MoletainFigure extends Beast {
     this.star = this.add(s.star, this.head, [0, -0.08, 0.52]);
     this.faces = { calm: this.add(s.faces.calm, this.head), cross: this.add(s.faces.cross, this.head), ouch: this.add(s.faces.ouch, this.head) };
     this.arms = s.arms.map((shape, i) => this.add(shape, this.beast, [i ? 0.54 : -0.54, 0.3, 0.3]));
-    this.soil = this.add(s.soil, this.group);
     this.clods = Array.from({ length: CLODS }, () => this.add(s.clod, this.group));
   }
 
@@ -111,8 +109,7 @@ export class MoletainFigure extends Beast {
     this.flag.rotation.y = Math.sin(time * 3.1) * 0.35; this.flag.scale.x = 1 + Math.sin(time * 5) * 0.08;
     this.head.rotation.set(nod, look, 0); this.star.rotation.z = Math.sin(time * 8) * wiggle; this.star.scale.setScalar(1 + Math.sin(time * 11) * wiggle * 0.5);
     this.arms.forEach((arm, i) => { const k = i ? 1 : -1; arm.rotation.set(-lift, k * (0.12 + lift * 0.12), k * lift * 0.12); });
-    this.soil.scale.set(mix(0.82, 1.08, shown), mix(0.75, 1.15, shown) + 0.2 * throws, mix(0.82, 1.08, shown));
-    this.clods.forEach((clod, i) => { const q = (time * 2.1 + i / CLODS) % 1, a = i * 2.4 + Math.floor(time * 2.1 + i / CLODS); clod.visible = throws > 0.05; const far = 0.75 + q * 0.6; clod.position.set(Math.sin(a) * far, 0.05 + hump(q) * 0.6 * (0.4 + 0.6 * throws), Math.cos(a) * far); clod.rotation.set(q * 6, a, 0); clod.scale.setScalar(0.5 + 0.7 * hump(q)); });
+    this.clods.forEach((clod, i) => { const q = (time * 2.1 + i / CLODS) % 1, a = i * 2.4 + Math.floor(time * 2.1 + i / CLODS); clod.visible = throws > 0.05; const far = 0.75 + q * 0.6; clod.position.set(Math.sin(a) * far, mix(0.4, 0.05, shown) + hump(q) * 0.6 * (0.4 + 0.6 * throws), Math.cos(a) * far); clod.rotation.set(q * 6, a, 0); clod.scale.setScalar(0.5 + 0.7 * hump(q)); });
     for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood;
     this.light(under ? 9 : sinceHit, hot);
   }

@@ -1,5 +1,5 @@
 // The Moletain: a mole with a small mountain on its back. It digs with only the peak showing, comes up, and slaps the ground:
-// a crack runs out, and stones come up along it and stay. Its back is solid rock, so hit it from the front while it is up.
+// a crack runs out, and stones come up along it and stay. Its hands hurt whoever is right in front. Its back is solid rock, so hit it from the front while it is up. Under the ground nothing hurts it, and it gets a little health back.
 // Breaking a stone right next to it makes it flinch. Hurt badly enough, it also fences people in.
 import { raise, stoneAt, takeTurn } from '../crag-stones';
 import type { Imp, ImpState } from '../imps';
@@ -8,14 +8,18 @@ import type { Kind, KindStep } from './kind';
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const DIG = {
   /** It comes up between `near` and `far` from you, once it has dug for `least`. After `most` it comes up right beside you too, so that nobody has to chase it. */
-  near: 2.4, far: 5.6, keeps: 4, least: 1300, most: 2600,
-  emerges: 500, raises: 650, lock: 200, slaps: 380, up: 2700, quick: 1100, dives: 550,
+  near: 2.2, far: 5.6, keeps: 3.6, least: 650, most: 1400,
+  emerges: 380, raises: 520, lock: 170, slaps: 380, up: 1900, quick: 900, dives: 450,
+  /** What it gets back each time it is under the ground again. */
+  heals: 14,
+  /** Its hands come down on whoever is right in front of it. `after`: how long into the slap. */
+  slam: { after: 60, reach: 2.4, arc: 0.85, damage: 34, push: 1.6 },
   /** How far to each side of its front it can be hurt, in radians. */
   front: 1.45,
   /** Stones in a row: the first is this far from it. They come `warns` after the slap. */
-  row: { first: 1.9, apart: 1, count: 6, warns: 1050, each: 80 },
+  row: { first: 1.9, apart: 1, count: 6, warns: 620, each: 65 },
   /** Below this share of its health. A half circle on its own side of someone, so the way out is away from it. */
-  fence: { below: 0.65, radius: 1.95, count: 7, arc: 1.65, warns: 1200, again: 11_000 },
+  fence: { below: 0.65, radius: 1.95, count: 7, arc: 1.65, warns: 850, again: 11_000 },
   /** A stone that breaks this near makes it flinch for `dizzy`. */
   flinch: 2.7, dizzy: 2100,
 } as const;
@@ -30,13 +34,14 @@ export const MOLETAIN: Kind = {
   range: DIG.far, wind: DIG.raises, lock: DIG.lock, pounce: 0, leap: 0, tired: DIG.up, bite: 0, damage: 24,
   hurt: 300, dead: 900, temper: Infinity, madPush: 0, killPush: 1.5, together: 1, tufts: false,
   forest: null, mountain: { share: 1, group: [1], nearest: 0 },
-  takes: ({ state, facing }, angle, { damage }) => (isUnder(state) || state === 'dive' || Math.abs(wrap(angle + Math.PI - facing)) > DIG.front && state !== 'dizzy' ? 0 : damage),
+  takes: ({ state, facing }, angle, { damage }) => (isUnder(state) || state === 'dive' || state === 'emerge' || Math.abs(wrap(angle + Math.PI - facing)) > DIG.front && state !== 'dizzy' ? 0 : damage),
+  covered: ({ state }) => isUnder(state) || state === 'dive' || state === 'emerge',
   // It is far too heavy to push.
   struck: imp => { imp.vx = imp.vz = 0; return true; },
   think,
 };
 
-function slap(imp: Imp, { adventure, who }: KindStep) {
+function slap(imp: Imp, { adventure, who, sees }: KindStep) {
   const { memory } = imp, { row, fence } = DIG, { now } = adventure;
   if (who && imp.hp < MOLETAIN.hp * fence.below && now >= (memory.fence ?? 0)) {
     const toward = Math.atan2(imp.x - who.x, imp.z - who.z);
@@ -45,11 +50,13 @@ function slap(imp: Imp, { adventure, who }: KindStep) {
     return;
   }
   memory.up = DIG.up;
-  raise(adventure, imp, Array.from({ length: row.count }, (_, i) => {
+  const places = Array.from({ length: row.count }, (_, i) => {
     // Not quite in a straight line.
     const d = row.first + i * row.apart, side = (i % 2 ? 1 : -1) * 0.14;
     return { x: imp.x + Math.sin(imp.dir) * d + Math.cos(imp.dir) * side, z: imp.z + Math.cos(imp.dir) * d - Math.sin(imp.dir) * side };
-  }), row.warns, row.each);
+  }), end = places.findIndex(at => !sees(at));
+  // It ends at the edge of a cliff or a wall.
+  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns, row.each);
 }
 
 function think(imp: Imp, step: KindStep): boolean {
@@ -71,13 +78,17 @@ function think(imp: Imp, step: KindStep): boolean {
     case 'wind':
       slow(14);
       if (who && t < DIG.raises - DIG.lock) turn(to(who), 9);
-      if (t >= DIG.raises) { imp.dir = imp.facing; set('slap'); slap(imp, step); }
+      if (t >= DIG.raises) { imp.dir = imp.facing; memory.slammed = 0; set('slap'); slap(imp, step); }
       return true;
-    case 'slap': slow(14); if (t >= DIG.slaps) set('tired'); return true;
+    case 'slap':
+      slow(14);
+      if (!memory.slammed && t >= DIG.slam.after) { memory.slammed = 1; for (const p of adventure.players.values()) if (far(p) < DIG.slam.reach && Math.abs(wrap(to(p) - imp.dir)) < DIG.slam.arc && step.may(p) && sees(p)) step.hurt(p, DIG.slam.damage, DIG.slam.push); }
+      if (t >= DIG.slaps) set('tired');
+      return true;
     // It turns to you, but slowly.
     case 'tired': slow(14); if (who) imp.facing += Math.max(-0.075, Math.min(0.075, wrap(to(who) - imp.facing))); if (t >= (memory.up ?? DIG.up)) set('dive'); return true;
     case 'dizzy': slow(14); if (t >= DIG.dizzy) set('dive'); return true;
-    case 'dive': slow(14); if (t >= DIG.dives) set('chase'); return true;
+    case 'dive': slow(14); if (t >= DIG.dives) { imp.hp = Math.min(MOLETAIN.hp, imp.hp + DIG.heals); set('chase'); } return true;
     default: return false;
   }
 }
