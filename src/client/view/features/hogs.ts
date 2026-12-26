@@ -183,7 +183,7 @@ const ASIDE = 0.22;
 const HEART = 0xe27fa6, HEART_LIFE = 1300, HEART_EVERY = 480;
 interface Love { x: number; y: number; z: number; at: number; side: number; size: number }
 /** The hearts that float up from a petted hog. */
-class Hearts {
+export class Hearts {
   private readonly batch = new Batch(heart());
   readonly group = this.batch.group;
   private list: Love[] = [];
