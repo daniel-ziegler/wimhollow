@@ -5,7 +5,8 @@ import type { Adventure } from '../adventure';
 import { fromMountain, hasRoom, onMountain } from '../mountain';
 import type { ThingKind } from '../things';
 import { arrivalOn } from '../waterfall';
-import { toGrove } from './grove';
+import type { Region } from '../wide-map';
+import { hedgeOf, toGrove } from './grove';
 import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import type { Habit } from './kinds/kind';
@@ -52,6 +53,12 @@ const MOUNTAIN = {
 const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35;
+/** On land with areas of their own (rules/wide-map.ts) most enemies live in those, and the ground between them is quieter. */
+const WIDE = {
+  apart: 31, inHollow: 35, /** From the edge of an area to the next home outside it. */ off: 12,
+  /** Darts for each area, and for the rest of the land. */ tries: 700, rest: 22_000,
+  /** The first imps, in the last clearing of the first trail. */ first: [0, 1] as readonly number[],
+} as const;
 
 export interface Den extends Spot {
   readonly kind: ImpKind; readonly inHollow: boolean; readonly onMountain?: true;
@@ -59,6 +66,10 @@ export interface Den extends Spot {
   left: number;
   /** When it is full again. */
   due: number;
+  /** The area it is in, on land that has some. */
+  readonly region?: Region;
+  /** How many live together there, where that isn't up to their kind: how often one, two, three and so on. */
+  readonly group?: readonly number[];
   /** Whether it was lived in before. The first time it is exactly at its spot. */
   used: boolean;
 }
@@ -66,6 +77,8 @@ export interface Den extends Spot {
 
 export class Dens {
   readonly all: Den[] = [];
+  /** The one on the first trail, if there is one. */
+  private first: Den | null = null;
   private readonly trees = new Map<string, Spot[]>();
 
   constructor(private readonly adventure: Adventure, private readonly imps: Imps) {
@@ -110,9 +123,9 @@ export class Dens {
     return true;
   }
   /** Whether nothing made by people, and no puzzle or ruin, is too close. */
-  private isLonely(at: Spot): boolean {
+  private isLonely(at: Spot, onTrail = false): boolean {
     const { adventure } = this, things = [...adventure.things.values()];
-    if (things.some(t => t.kind === 'bramble') && toGrove(at) < DENS.grove) return false;
+    if (!onTrail && things.some(t => t.kind === 'bramble') && toGrove(adventure.land.map, at) < DENS.grove) return false;
     return gardenAt(gardensIn(things), at) === null && !things.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (BUILT.includes(t.kind) && far(t, at) < DENS.built));
   }
 
@@ -126,15 +139,18 @@ export class Dens {
   /** Throws darts at the land, and keeps those that are far enough from all others. After enough of them no gap is left. */
   private plan() {
     const { adventure } = this, { map } = adventure.land, random = () => adventure.random(), spots: (Spot & { inHollow: boolean })[] = [];
+    const { places } = map, apart = places ? WIDE.apart : DENS.apart, apartInHollow = places ? WIDE.inHollow : DENS.inHollow;
+    if (places) this.planAreas(places.regions);
+    const offAreas = (at: Spot) => !places?.regions.some(r => far(r, at) < r.radius + WIDE.off);
     const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
-    const fits = (at: Spot, inHollow: boolean) => !spots.some(s => far(s, at) < (inHollow && s.inHollow ? DENS.inHollow : DENS.apart)) && this.isGood(at, inHollow) && this.isLonely(at);
+    const fits = (at: Spot, inHollow: boolean) => !spots.some(s => far(s, at) < (inHollow && s.inHollow ? apartInHollow : apart)) && offAreas(at) && this.isGood(at, inHollow) && this.isLonely(at);
     if (middle) {
       const reach = this.reach(middle), dart = () => ({ x: middle.x + (random() * 2 - 1) * reach, z: middle.z + (random() * 2 - 1) * reach });
       // The first one there has room for the widest kind, and is near the rim, so that one that shuns others leaves them the rest.
       for (let i = 0; i < 2 * TRIES && !spots.length; i++) { const at = dart(); if (far(at, middle) > reach * DENS.rim && fits(at, true) && roomAt(adventure.land, at.x, at.z) >= widest) spots.push({ ...at, inHollow: true }); }
-      for (let i = (reach * 2 / DENS.inHollow) ** 2 * THICK; i > 0; i--) { const at = dart(); if (fits(at, true)) spots.push({ ...at, inHollow: true }); }
+      for (let i = (reach * 2 / apartInHollow) ** 2 * THICK; i > 0; i--) { const at = dart(); if (fits(at, true)) spots.push({ ...at, inHollow: true }); }
     }
-    for (let i = 0; i < TRIES; i++) { const at = { x: random() * map.size, z: random() * map.size }; if (fits(at, false)) spots.push({ ...at, inHollow: false }); }
+    for (let i = places ? WIDE.rest : TRIES; i > 0; i--) { const at = { x: random() * map.size, z: random() * map.size }; if (fits(at, false)) spots.push({ ...at, inHollow: false }); }
     const settle = (at: Spot & { inHollow: boolean }, kind: ImpKind) => { this.all.push({ ...at, kind, left: 0, due: 0, used: false }); };
     const rest = new Set(spots.sort((a, b) => far(a, map.spawn) - far(b, map.spawn)));
     // Each kind gets a home before the rest is up to chance, so that none is ever missing. The pickiest is last in the list.
@@ -148,17 +164,38 @@ export class Dens {
     for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); }
     if (map.mountain && adventure.gear) this.planUp();
   }
+  /** The homes in each area, all of one kind and close together, and the first imps on the first trail. */
+  private planAreas(regions: readonly Region[]) {
+    const { adventure } = this, { land } = adventure, first = hedgeOf(land.map).clearings.find(c => c.stage === 3), rest = { left: 0, due: 0, used: false };
+    if (first) this.all.push(this.first = { x: first.x, z: first.z, kind: 'imp', inHollow: false, group: WIDE.first, ...rest });
+    for (const region of regions) {
+      const inHollow = (land.map.wild?.hollow?.(region.x, region.z) ?? 0) >= 1, room = kindOf(region).room ?? 0, here: Spot[] = [];
+      for (let i = 0; i < WIDE.tries; i++) {
+        // Even over the whole of it, and a little closer together toward its middle.
+        const way = adventure.random() * Math.PI * 2, r = adventure.random() ** 0.6 * region.radius, at = { x: region.x + Math.sin(way) * r, z: region.z + Math.cos(way) * r };
+        if (here.some(o => far(o, at) < region.apart) || !this.isGood(at, inHollow) || !this.isLonely(at) || (room && roomAt(land, at.x, at.z) < room)) continue;
+        here.push(at);
+        this.all.push({ ...at, kind: region.kind, inHollow, region, group: region.group, ...rest });
+      }
+    }
+  }
   /** The mountain's own kinds take turns, so that there are as many of each. */
   private planUp() {
     const { adventure } = this, { from, to, homes, apart } = MOUNTAIN, kinds = IMP_KIND_IDS.filter(kind => kindOf({ kind }).mountain), up: Spot[] = [], first = Math.floor(adventure.random() * kinds.length);
     for (let i = 0; i < TRIES && up.length < homes; i++) {
       const at = fromMountain(from.u + adventure.random() * (to.u - from.u), from.v + adventure.random() * (to.v - from.v));
       if (up.some(o => far(o, at) < apart) || !this.isGoodUp(at)) continue;
-      this.all.push({ ...at, kind: kinds[(first + up.length) % kinds.length]!, inHollow: false, onMountain: true, left: 0, due: 0, used: false });
+      this.all.push({ ...at, kind: this.kindUp(at, kinds, first + up.length), inHollow: false, onMountain: true, left: 0, due: 0, used: false });
       up.push(at);
     }
   }
-  private habit(den: Pick<Den, 'kind' | 'inHollow' | 'onMountain'>): Habit { const own = kindOf(den); return (den.onMountain ? own.mountain : den.inHollow ? own.hollow : own.forest)!; }
+  /** On land with areas each part of the mountain belongs to one kind, from the bridge to the snow. */
+  private kindUp(at: Spot, kinds: readonly ImpKind[], turn: number): ImpKind {
+    if (!this.adventure.land.map.places) return kinds[turn % kinds.length]!;
+    const { from, to } = MOUNTAIN, share = (to.v - onMountain(at.x, at.z).v) / (to.v - from.v);
+    return kinds[Math.max(0, Math.min(kinds.length - 1, Math.floor(share * kinds.length)))]!;
+  }
+  private habit(den: Pick<Den, 'kind' | 'inHollow' | 'onMountain'>): Habit { const own = kindOf(den); return (den.onMountain ? own.mountain : den.inHollow ? own.hollow : own.forest) ?? (own.forest ?? own.hollow ?? own.mountain)!; }
 
   /** Whether a kind could have a home here, next to those that are there already. */
   private suits(kind: ImpKind, at: Spot, inHollow: boolean): boolean {
@@ -177,10 +214,10 @@ export class Dens {
 
   /** How many live together there this time. With friends around it is the bigger of two rolls. */
   private size(den: Den): number {
-    const { players } = this.adventure, { group, few } = this.habit(den), sum = group.reduce((a, b) => a + b, 0);
+    const { players } = this.adventure, { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
     const roll = () => { let left = this.adventure.random() * sum; const i = group.findIndex(share => (left -= share) < 0); return i < 0 ? group.length : i + 1; };
     const many = players.size > 1 ? Math.max(roll(), roll()) : roll();
-    return this.fromStart(den) < (few ?? 0) ? Math.min(2, many) : many;
+    return !den.group && this.fromStart(den) < (few ?? 0) ? Math.min(2, many) : many;
   }
 
   /** One of its enemies was beaten. */
@@ -202,7 +239,7 @@ export class Dens {
     const { adventure } = this, { random } = { random: () => adventure.random() };
     let at: Spot | null = den.used ? null : den;
     for (let i = 0; i < 12; i++) {
-      if (at && (den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) && this.isLonely(at)) break;
+      if (at && (den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) && this.isLonely(at, den === this.first)) break;
       const angle = random() * Math.PI * 2, r = random() * DENS.strays;
       at = i < 11 ? { x: den.x + Math.sin(angle) * r, z: den.z + Math.cos(angle) * r } : null;
     }

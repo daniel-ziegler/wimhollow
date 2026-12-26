@@ -120,8 +120,8 @@ export function mossSpots(land: Land, closed: readonly Garden[], hides: Hides): 
     const spot = { x: x + chance(x, z, 88) * 2, z: z + chance(x, z, 89) * 2 };
     if (inHollow(land, spot) === 1 && wild.path(spot.x, spot.z) > 1.2 && wild.shore(spot.x, spot.z) > 1) spots.push(spot);
   }
-  const free = open(land, closed, hides), covered = vineCovers(land);
-  return spread(spots, MOSSES, MOSS_GAP, 90, spot => free(spot) && !covered(spot) && land.isFree(spot.x, spot.z, 1.2));
+  const free = open(land, closed, hides), covered = vineCovers(land), wide = land.map.places ? 1.6 : 1;
+  return spread(spots, MOSSES, MOSS_GAP * wide, 90, spot => free(spot) && !covered(spot) && land.isFree(spot.x, spot.z, 1.2));
 }
 /** On the mountain, in its own tiles, see mountain.ts. Picked where the painted ground is level and nothing hides it, which only the drawing knows: edelweiss in the meadows, ice in the snow. */
 const ON_MOUNTAIN = {

@@ -1,4 +1,5 @@
 // What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
+import { layGardens } from './fencing';
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
 import { NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
@@ -75,6 +76,7 @@ export class Game {
 
   constructor(public landName: LandName, private readonly send: (message: ClientMessage) => boolean, /** Whether this world has gear, roles and levels. */ readonly gear = false) {
     this.map = LANDS[landName]();
+    layGardens(this.map);
     this.land = new Land(this.map);
   }
 
@@ -86,7 +88,7 @@ export class Game {
     switch (m.t) {
       case 'welcome':
         // An older world may stand on older land than new ones do.
-        if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); }
+        if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); layGardens(this.map); }
         this.land = new Land(this.map, m.objects, m.wild);
         for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
         this.bag = m.adventure?.bag ?? {};

@@ -48,7 +48,7 @@ describe('gem seeds', () => {
     expect(seeds.length).toBeGreaterThanOrEqual(8);
     expect(seeds.filter(s => Math.hypot(s.x - chest.x, s.z - chest.z) < 7).length).toBeGreaterThanOrEqual(3);
     for (const s of seeds) {
-      expect(toGrove(s)).toBeLessThan(-0.5);
+      expect(toGrove(map, s)).toBeLessThan(-0.5);
       expect(map.tiles[Math.floor(s.z) * map.size + Math.floor(s.x)]).toBe('grass');
       for (const t of map.scenery) expect(Math.hypot(t.x - s.x, t.z - s.z)).toBeGreaterThan(t.radius + 0.5);
       for (const g of ada.things.filter(t => t.kind === 'garden')) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(reachOf(GARDENS.find(({ id }) => id === g.state.board)!) + 0.5);
