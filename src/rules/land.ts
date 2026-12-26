@@ -1,5 +1,5 @@
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
-import { CHUNK } from './forest';
+import { CHUNK, oakFoot } from './forest';
 import { STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
@@ -49,7 +49,8 @@ export class Land {
   readonly cleared = new Map<number, Cleared>();
 
   constructor(readonly map: WorldMap, objects: Iterable<PlacedObject> = [], changes?: Changes) {
-    for (const item of map.scenery) {
+    for (const grown of map.scenery) {
+      const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
     }

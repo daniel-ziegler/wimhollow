@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#24504f">
+  <meta name="robots" content="noindex">
+  <title>Record a Wimhollow playtest</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/client/playtest/desk.css">
+</head>
+<body>
+  <main>
+    <h1>Record a playtest</h1>
+    <p id="say" role="status">Looking…</p>
+
+    <form id="enter" class="card" hidden>
+      <label>Family code <input id="code" type="password" autocomplete="current-password" maxlength="200" required></label>
+      <button type="submit">Open</button>
+    </form>
+
+    <section id="off" class="card" hidden>
+      <p>While this is on, the game writes down what everyone does: where they go, what they press, what they fight and what their screen says. It records no sound or video. Players see a “Recording” sign.</p>
+      <button id="start" type="button">Start recording</button>
+    </section>
+
+    <section id="on" class="card" hidden>
+      <header><h2>Recording</h2><time id="clock"></time></header>
+      <div class="step">
+        <h3>1. Get everyone in</h3>
+        <p>Whoever has used the family code is recorded by themselves. For someone playing alone without the code, send this link:</p>
+        <div class="row"><button id="copy" type="button">Copy the link</button><input id="link" readonly aria-label="Link for players"></div>
+        <ul id="players"></ul>
+      </div>
+      <div class="step">
+        <h3>2. Line up the audio</h3>
+        <p>Once the audio is running, hold this device near the microphone and press this. Do it again at the end.</p>
+        <button id="mark" type="button">Play the sound</button>
+        <p id="marks"></p>
+      </div>
+      <div class="step">
+        <h3>3. At the end</h3>
+        <button id="stop" type="button">Stop recording</button>
+      </div>
+    </section>
+
+    <section id="past" class="card" hidden>
+      <h2>Recordings</h2>
+      <ul id="tests"></ul>
+    </section>
+  </main>
+  <script type="module" src="/src/client/playtest/desk.ts"></script>
+</body>
+</html>

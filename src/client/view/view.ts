@@ -5,6 +5,7 @@ import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import type { Game } from '../game';
+import { footingAt } from './forest/soil';
 import { ForestView } from './forest/forest';
 import { cullBatches, lightFrom, setLine, showLines } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
@@ -81,6 +82,7 @@ export class View {
 
   showLand(land: Land) {
     this.people.wading = (x, z) => land.wading(x, z);
+    this.people.footing = (x, z) => footingAt(land.map, x, z);
     if (this.map === land.map) { this.land.reset(land); return; }
     if (this.map) { this.scene.remove(this.land.group); this.land.dispose(); }
     this.map = land.map;

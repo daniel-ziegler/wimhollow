@@ -8,9 +8,10 @@
   "assets": { "directory": "dist", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
 
   // The world. Never delete or rename WorldHost here without reading docs/deploy.md: its saves go with it.
-  "exports": { "WorldHost": { "type": "durable-object", "storage": "sqlite" } },
+  // PlaytestHost holds only recordings of playtests (docs/playtests.md), apart from the worlds.
+  "exports": { "WorldHost": { "type": "durable-object", "storage": "sqlite" }, "PlaytestHost": { "type": "durable-object", "storage": "sqlite" } },
   "durable_objects": {
-    "bindings": [{ "name": "WORLD", "class_name": "WorldHost" }],
+    "bindings": [{ "name": "WORLD", "class_name": "WorldHost" }, { "name": "PLAYTESTS", "class_name": "PlaytestHost" }],
     // After a merge, everyone reconnects to the new version at once instead of up to 5 minutes later.
     "code_update_strategy": { "mode": "immediate" }
   },
@@ -19,7 +20,7 @@
 
   // Test copies made from pull requests. Each gets a world of its own, so the real one is safe.
   "previews": {
-    "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "WorldHost" }] },
+    "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "WorldHost" }, { "name": "PLAYTESTS", "class_name": "PlaytestHost" }] },
     "ratelimits": [{ "name": "GUESSES", "namespace_id": "4002", "simple": { "limit": 20, "period": 60 } }]
   }
 }
