@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { closedEyes, explorer, headIn, outfitOf, type Outfit, type Paints } from './explorer';
 import { COLORS } from './palette';
-import { simpler } from './simpler';
 
 /** Every part has a color of its own here, so that each corner tells which part it belongs to. */
 const PATTERN = outfitOf(COLORS.cloaks[0]), PARTS = (Object.keys(PATTERN) as (keyof Outfit)[]).filter((p): p is keyof Paints => p !== 'hood');
@@ -12,10 +11,7 @@ const FIRST = PARTS.map(p => new THREE.Color(PATTERN[p]));
 /** A shape in the colors of the pattern, and which part each of its corners belongs to. */
 interface Cut { shape: THREE.BufferGeometry; parts: Int8Array }
 type Name = keyof ReturnType<typeof explorer> | 'lids';
-/** How close together the corners of clothes are at least, in the figure's own units, of which it is 42 tall. */
-const FINE = 0.9;
-const cut = (whole: THREE.BufferGeometry): Cut => {
-  const shape = simpler(whole, FINE, 0.09);
+const cut = (shape: THREE.BufferGeometry): Cut => {
   const color = shape.getAttribute('color');
   return { shape, parts: Int8Array.from({ length: color.count }, (_, i) => FIRST.findIndex(c => Math.abs(c.r - color.getX(i)) + Math.abs(c.g - color.getY(i)) + Math.abs(c.b - color.getZ(i)) < 0.002)) };
 };

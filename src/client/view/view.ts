@@ -25,7 +25,9 @@ const DISTANCE = 60, SHADOW_REACH = 17;
 const SOON = 20;
 const RIGHT = new THREE.Vector3(), UP = new THREE.Vector3(), TOWARD = new THREE.Vector3();
 /** The most points of the picture for each point of the page, across and down. Phones have more, but nobody tells them apart in motion, and each one costs. */
-const SHARPEST = 1.5;
+const SHARPEST = 2;
+/** The same for trees, plants and the ground, see backdrop.ts. They are most of the picture, and look as good with fewer. Whoever walks there doesn't. */
+const SHARPEST_LAND = 1.5;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
@@ -172,7 +174,9 @@ export class View {
   private resize() {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, SHARPEST) * this.sharpness);
+    const most = Math.min(devicePixelRatio, SHARPEST);
+    this.renderer.setPixelRatio(most * this.sharpness);
+    this.backdrop.fine = Math.min(1, SHARPEST_LAND / most);
     this.renderer.setSize(this.width, this.height, false);
     this.aim();
   }
@@ -279,6 +283,7 @@ export class View {
     if (look || this.easing !== null) {
       const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : tall;
       this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / (look?.pace ?? 260));
+      if (Math.abs(this.easing - goal) < 0.005) this.easing = goal; // Less than a point of the screen. While it changes at all, the backdrop has to be drawn whole each time.
       this.tall = this.easing;
       if (!look && Math.abs(this.easing - tall) < 0.02) this.easing = null;
     }
