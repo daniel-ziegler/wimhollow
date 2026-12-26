@@ -68,12 +68,12 @@ export function stoneSpots(land: Land, gardens: readonly Garden[]): Spot[] {
 }
 
 // ---- only in worlds with gear ----
-type Hides = (s: Scenery, x: number, z: number) => boolean;
+export type Hides = (s: Scenery, x: number, z: number) => boolean;
 /** In tiles: no farther than this from the start, so that they are close to where people play. */
-const NEAR = 75;
+export const NEAR = 75;
 const REEDS = 24, REED_GAP = 5, AMBERS = 18, AMBER_GAP = 7, MOSSES = 24, MOSS_GAP = 9;
 /** Takes what comes first by chance, so that they lie all over and not only near the start. */
-function spread(spots: readonly Spot[], most: number, apart: number, salt: number, clear: (spot: Spot) => boolean): Spot[] {
+export function spread(spots: readonly Spot[], most: number, apart: number, salt: number, clear: (spot: Spot) => boolean): Spot[] {
   const kept: Spot[] = [];
   for (const { spot } of spots.map(spot => ({ spot, order: chance(Math.floor(spot.x), Math.floor(spot.z), salt) })).sort((a, b) => a.order - b.order)) {
     if (kept.length === most) break;
@@ -82,9 +82,9 @@ function spread(spots: readonly Spot[], most: number, apart: number, salt: numbe
   return kept;
 }
 /** Free ground in plain sight. */
-const open = (land: Land, closed: readonly Garden[], hides: Hides) => ({ x, z }: Spot) =>
+export const open = (land: Land, closed: readonly Garden[], hides: Hides) => ({ x, z }: Spot) =>
   land.isFree(x, z, 0.35) && far({ x, z }, land.map.spawn) > 3 && !closed.some(g => far(g, { x, z }) < g.radius + 0.5) && !land.map.scenery.some(s => Math.hypot(s.x - x, s.z - z) < 12 && hides(s, x, z));
-const inHollow = (land: Land, { x, z }: Spot) => land.map.wild?.hollow?.(x, z) ?? 0;
+export const inHollow = (land: Land, { x, z }: Spot) => land.map.wild?.hollow?.(x, z) ?? 0;
 
 /** Reeds, on the last dry ground along the water of the forest. */
 export function reedSpots(land: Land, closed: readonly Garden[], hides: Hides): Spot[] {

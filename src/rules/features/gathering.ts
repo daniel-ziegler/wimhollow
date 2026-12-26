@@ -53,7 +53,7 @@ export const gardensOn = (land: Land) => [...KEEP_OUT, ...gearGardensOn(land.thi
 /** Also out of the brambles, and off the path between them. */
 export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(trailFrom).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
 /** With gear: also away from the cairns, the ruin, the boss, and whatever else lies around. */
-const closedWithGear = (a: Adventure) => [...keepOut(a), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
+export const closedWithGear = (a: Adventure) => [...keepOut(a), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
 const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
 /** In a world saved before the first chest moved, the seeds still lie round its old place. */
 function seedsLeftBehind(adventure: Adventure) {

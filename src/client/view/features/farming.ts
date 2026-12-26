@@ -1,19 +1,19 @@
 // Planters and garden plots with their soil, dry or wet, what grows in them, and the drops when someone waters.
 import * as THREE from 'three';
-import { cropOf, isWet, type CropId } from '../../../rules/crops';
+import { cropOf, isWet, RIPE, wildCrop, type CropId } from '../../../rules/crops';
 import type { Game } from '../../game';
+import { CROP_STAGES } from '../crops';
 import { Batch } from '../ink';
-import { heightAt } from '../mountain/ground';
+import { aboveYou } from '../mountain/ground';
 import { earth, planterBox, plotCorner, SOIL } from '../planter';
 import { bare, part } from '../shapes';
-import { GEM_STAGES, growing, type Growing } from './plants';
+import { growing, type Growing } from './plants';
 import type { FeatureView, Scene } from './scene';
 
-const STAGES: { readonly [C in CropId]: typeof GEM_STAGES } = { gem: GEM_STAGES };
 const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), plants = growing<CropId>(group, crop => STAGES[crop]);
+  const group = new THREE.Group(), plants = growing<CropId>(group, crop => CROP_STAGES[crop]);
   const soils = new Map([[false, true], [false, false], [true, true], [true, false]].map(([wet, whole]) => { const batch = new Batch(earth(wet!, whole!)); group.add(batch.group); return [`${wet}/${whole}`, batch]; }));
   const drops = new Batch(bare(part(new THREE.SphereGeometry(0.035, 7, 6).scale(1, 1.7, 1), 0xa8e4ee)), true);
   /** When each planter's soil dries, and when someone poured. */
@@ -25,8 +25,10 @@ function live(game: Game): Scene {
     frame(now) {
       const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>();
       for (const thing of game.land.things.values()) {
+        const wild = wildCrop(thing);
+        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
         if (thing.kind !== 'planter') continue;
-        const { id, x, z, state } = thing, y = heightAt(x, z), crop = cropOf(thing), wet = Number(state.wet);
+        const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
         if (!arrived && wet > (wets.get(id) ?? 0) && wet > clock) poured.set(id, now);
         still.set(id, wet);
         const since = now - (poured.get(id) ?? -Infinity);
@@ -48,6 +50,10 @@ function live(game: Game): Scene {
 
 export const farming = {
   // A plot's planters say with `turn` which corner they are.
-  shapes: { planter: { look: ({ bed }) => (bed ? 'plot' : 'one'), draw: look => ({ solid: look === 'plot' ? plotCorner() : planterBox() }) } },
+  shapes: {
+    // Drawn below, because they pop up when they are back.
+    wild_dewberry: { look: () => null, draw: () => ({}) }, wild_bellsquash: { look: () => null, draw: () => ({}) }, wild_moonmorel: { look: () => null, draw: () => ({}) }, wild_cloudberry: { look: () => null, draw: () => ({}) },
+    planter: { look: ({ bed }) => (bed ? 'plot' : 'one'), draw: look => ({ solid: look === 'plot' ? plotCorner() : planterBox() }) },
+  },
   live,
 } satisfies FeatureView;
