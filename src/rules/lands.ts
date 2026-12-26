@@ -100,12 +100,14 @@ export const LANDS = {
   'wide-2': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16))),
   /** The same, with roots, mushrooms and ruins that stop people everywhere. */
   'wide-3': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true)),
+  /** The same, where the Boulder Brook winds more, has great boulders, and is crossed on bridges and stepping stones. See brook.ts. */
+  'wide-4': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true)),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-3' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-4' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'prototype' satisfies WorldName;

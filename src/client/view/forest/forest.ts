@@ -18,6 +18,7 @@ import { clearedAround, clearing, growBed, NUMBERS, PLANTS, solidsUnder, wornAt,
 import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
 import { Ripples } from './ripples';
+import { riverBand, riverStones, shoreAt } from './river';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
 import { Masks } from './hidden';
@@ -102,6 +103,7 @@ export class ForestView implements LandView {
   /** Where the Mushroom Hollow and the paths are, one point for each tile. */
   private readonly place: THREE.DataTexture;
   private readonly hollow: HollowThings | null;
+  private river: THREE.Group | null = null;
   private readonly ripples: Ripples;
   private readonly tread = new Tread();
   private readonly unseen: Unseen;
@@ -161,6 +163,7 @@ export class ForestView implements LandView {
       const { uHigh, uHighFrom, uTime, uPeople } = this.paint.values;
       uHigh.value = heights(); uHighFrom.value = cornerOf(this.wild.falls!); this.waterfall = new Waterfall(this.wild, uTime, uPeople); this.group.add(this.waterfall.group);
     }
+    if (this.wild.decks) this.group.add(this.river = riverBand(land.map, this.paint.river));
     if (land.map.mountain) { this.mountain = new Mountain(this.tread); this.group.add(this.mountain.group); }
     ({ shapes: this.shapes, crowns: this.crowns } = growShapes(this.sun, this.away));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
@@ -369,7 +372,7 @@ export class ForestView implements LandView {
       cast(s.x, tall, s.z, r);
     }
     const bareness = this.bareness(cx, cz, clearedAround(cx, cz, this.isCleared));
-    const DOTS = this.fine, wide = this.around * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS;
+    const DOTS = this.fine, wide = this.around * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS, stones = riverStones(this.land.map, cx * CHUNK, cz * CHUNK, CHUNK);
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         const x = cx * CHUNK + (i + 0.5) / DOTS, z = cz * CHUNK + (j + 0.5) / DOTS, ragged = (noise(x * 1.5, z * 1.5, 5) - 0.5) * 1.1;
@@ -383,7 +386,7 @@ export class ForestView implements LandView {
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         const bare = bareness(x, z);
         this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornAt(x, z, bare)) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
-        const land = this.wild.shore(x, z), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
+        const land = shoreAt(stones, x, z, this.wild.shore(x, z)), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
         this.dots[at + 3] = Math.min(1, Math.max(0, (shore + 4) / 8)) * 255;
       }
       // Three.js counts four numbers for each point, also where there is only one.
@@ -636,6 +639,7 @@ export class ForestView implements LandView {
     this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
+    for (const band of this.river?.children ?? []) (band as THREE.Mesh).geometry.dispose(); this.paint.river.dispose();
     this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.leaves.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }
 }

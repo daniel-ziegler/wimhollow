@@ -3,6 +3,7 @@ import { GATE, onMountain } from '../../../rules/mountain';
 import { heightAt } from '../mountain/ground';
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
+import { deckAt } from '../../../rules/decks';
 import { perchHigh } from '../../../rules/waterfall';
 import { stanceOf, TRUNK_LOOKS, wideAt } from './trunks';
 
@@ -93,6 +94,8 @@ export function footingAt(map: WorldMap, x: number, z: number) {
   if (map.mountain && onMountain(x, z).v < GATE.v + 2) return heightAt(x, z);
   const perch = perchHigh(map, x, z);
   if (perch > 0) return perch;
+  const deck = deckAt(map.wild?.decks, x, z);
+  if (deck > 0) return deck;
   const near = oaksNear(map, x, z).filter(s => touches(s, x, z, FOOT));
   if (!near.length) return 0;
   let sum = 0;
