@@ -27,8 +27,8 @@ export function blastWay(land: Land, stones: readonly Spot[], from: Spot, dir: n
   const run = (at: Spot, dx: number, dz: number, most: number) => { let d = 0; while (d < most && !shut(at.x + dx * (d + STEP), at.z + dz * (d + STEP))) d += STEP; return Math.min(d, most); };
   const dx = Math.sin(dir), dz = Math.cos(dir), first = run(from, dx, dz, BLAST.reach), wall = { x: from.x + dx * first, z: from.z + dz * first };
   if (first >= BLAST.reach) return [{ ...from }, wall];
-  // Which way the wall faces: away from everything around here that is shut.
-  const stone = stoneAt(wall.x + dx * STEP, wall.z + dz * STEP);
+  // Which way the wall faces: away from the stone or built wall, or else from everything around here that is shut.
+  const next = { x: wall.x + dx * STEP, z: wall.z + dz * STEP }, stone = stoneAt(next.x, next.z) ?? land.wallAt(next.x, next.z, THIN);
   let nx = 0, nz = 0;
   if (stone) { nx = wall.x - stone.x; nz = wall.z - stone.z; } else for (let i = 0; i < SIDES; i++) { const a = i / SIDES * TAU; if (shut(wall.x + Math.sin(a) * FEELS, wall.z + Math.cos(a) * FEELS)) { nx -= Math.sin(a); nz -= Math.cos(a); } }
   const long = Math.hypot(nx, nz), into = long > 1e-6 ? (dx * nx + dz * nz) / long : 0;
