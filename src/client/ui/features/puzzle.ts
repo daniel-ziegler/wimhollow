@@ -1,6 +1,7 @@
 // The hand that draws the fence. Come close and the view moves in. Then drag the red flag. In the last garden's clearing you can drag it before that too. There is no text.
 import { drawsFrom, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
+import { GARDEN_HEIGHT } from '../../view/forest/plot';
 import { clearing } from './clearing';
 import { gardenButtons } from './gardens-try';
 import './puzzle.css';
@@ -32,7 +33,7 @@ export const puzzle: StartScreen = app => {
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
   let here: Fencing | null = null, closer: (typeof all)[number] | null = null, finger: number | null = null, sent = '', sentAt = 0;
-  const boardAt = ({ garden }: Fencing, { x, y }: Point): Spot => { const at = app.ground(x, y); return toBoard(garden, at.x, at.z); };
+  const boardAt = ({ garden }: Fencing, { x, y }: Point): Spot => { const at = app.ground(x, y, GARDEN_HEIGHT); return toBoard(garden, at.x, at.z); };
   /** The point of the drawn flag that is nearest to a point of the screen. The flag stands up, so most of it shows over ground far behind its foot. */
   const onFlag = ({ garden, flag }: Fencing, p: Point): Point | null => {
     if (!flag) return null;

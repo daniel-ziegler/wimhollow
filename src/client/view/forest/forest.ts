@@ -46,6 +46,9 @@ const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop
 /** How a kind of scenery is drawn here. The rest of what stands in the Hollow is in hollow-things.ts. Scenery there has a look of its own. */
 const shapeOf = ({ kind, look }: Scenery): Shape | null =>
   kind === 'oak' || kind === 'hollowtree' ? kind : kind === 'bush' ? (look === undefined ? 'bush' : 'hollowbush') : kind === 'rock' ? (look === undefined ? 'rock' : 'hollowrock') : null;
+/** How things shake when they are struck. push: how fast they lean over, for each tile of their height. stiff and slows: how they swing back. rustles: how far their leaves fly about, in tiles. */
+const SHAKES = { tree: { push: 0.55, stiff: 210, slows: 5.5, rustles: 0.05 }, bush: { push: 5.5, stiff: 240, slows: 9, rustles: 0.045 } } as const;
+interface Shaken { x: number; z: number; speedX: number; speedZ: number; rustle: number; push: number; stiff: number; slows: number; rustles: number }
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
 interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[]; cleared: Uint8Array; /** What people put there, when its plants last grew. */ placed: string; /** Whether its plants have grown. Chunks off the picture get them one picture later than their ground. */ planted: boolean; /** Its flowers that shine at night, if it has some. */ lamp: Lamp | null }
@@ -82,8 +85,10 @@ export class ForestView implements LandView {
   private readonly chunks = new Map<number, Chunk>();
   private readonly shapes: Record<Shape, THREE.BufferGeometry[]>;
   /** Treetops and bushes come twice: `whole`, and soon after the start also without what their leaves always hide. What opens, falls or has leaves of another size is whole. */
-  private readonly stands: { shape: Shape; version: number; whole: boolean; mesh: THREE.InstancedMesh }[] = [];
+  private readonly stands: { shape: Shape; version: number; whole: boolean; mesh: THREE.InstancedMesh; /** What each of its copies is, in their order. */ list: { item: Scenery; tilt: number }[] }[] = [];
   private readonly falling = new Map<number, { item: Scenery; seconds: number }>();
+  /** What was struck a moment ago and still shakes, by its id. */
+  private readonly struck = new Map<number, Shaken>();
   private canopy: readonly Scenery[] = [];
   private readonly crowns: Record<'oak' | 'hollowtree', Blob[][]>;
   /** Where the Mushroom Hollow and the paths are, one point for each tile. */
@@ -151,7 +156,7 @@ export class ForestView implements LandView {
       const stand = (form: THREE.BufferGeometry, whole: boolean) => {
         const mesh = new THREE.InstancedMesh(form, shape === 'soil' ? this.paint.soil : this.paint.trees, 256);
         mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
-        this.stands.push({ shape, version, whole, mesh }); this.group.add(mesh);
+        this.stands.push({ shape, version, whole, mesh, list: [] }); this.group.add(mesh);
       };
       stand(g, true);
       const seen = g.userData.seen as ((masks: Masks) => THREE.BufferGeometry) | undefined;
@@ -178,7 +183,7 @@ export class ForestView implements LandView {
 
   /** The ground of a fence garden, in the paint of this land. */
   plot(plot: Plot) {
-    const { picture, box, wide, grass, corner, count } = layOut(plot), paint = this.paint.plot(picture, box), group = new THREE.Group(), blades = new THREE.InstancedBufferGeometry();
+    const beyond = this.land.beyond(plot.x, plot.z), { picture, box, wide, grass, corner, count } = layOut(plot, beyond), paint = this.paint.plot(picture, box), group = new THREE.Group(), blades = new THREE.InstancedBufferGeometry();
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), paint.ground);
     ground.position.set(plot.x, 0.012, plot.z);
     blades.index = this.card.index; blades.setAttribute('position', this.card.getAttribute('position'));
@@ -189,7 +194,7 @@ export class ForestView implements LandView {
     // Before whatever stands on it, so that shadows fall on both.
     ground.renderOrder = plants.renderOrder = -1;
     group.add(ground, plants);
-    const rim = Math.max(...plot.rim.map(([a, b]) => Math.hypot(a - plot.x, b - plot.z))), giveBack = this.land.beyond(plot.x, plot.z) ? this.mountain?.makeRoom(plot.x, plot.z, rim + 0.3) : undefined;
+    const rim = Math.max(...plot.rim.map(([a, b]) => Math.hypot(a - plot.x, b - plot.z))), giveBack = beyond ? this.mountain?.makeRoom(plot.x, plot.z, rim + 0.3) : undefined;
     return { group, dispose: () => { giveBack?.(); ground.geometry.dispose(); this.release(blades); picture.dispose(); paint.ground.dispose(); paint.plants.dispose(); } };
   }
 
@@ -386,6 +391,7 @@ export class ForestView implements LandView {
       const card = this.tread.moves(cx, cz) ? this.bendy : this.card;
       if (geometry.index !== card.index) { geometry.index = card.index; geometry.setAttribute('position', card.getAttribute('position')); }
     }
+    this.shake(look.elapsed);
     this.unseen.frame(this.land, me);
     this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
 
@@ -462,7 +468,59 @@ export class ForestView implements LandView {
     const shrink = tilt > 0.8 ? Math.max(0.01, (1 - tilt) / 0.2) : 1;
     TURN.setFromAxisAngle(this.away, tilt * 1.5); SIZE.setScalar(item.size * shrink);
     if (shape === 'trunk' || shape === 'soil' || shape === 'stump') { const own = stanceOf(item); TURN.multiply(ABOUT.setFromAxisAngle(UP, own.turn)); SIZE.x *= own.thick; SIZE.z *= own.thick; if (shape === 'soil') SIZE.y *= own.heap; }
-    return out.compose(PLACE.set(item.x, this.wild.raised?.(item.x, item.z) ?? 0, item.z), TURN, SIZE);
+    out.compose(PLACE.set(item.x, this.wild.raised?.(item.x, item.z) ?? 0, item.z), TURN, SIZE);
+    const shaken = shape === 'soil' || shape === 'stump' ? undefined : this.struck.get(item.id);
+    if (shaken) {
+      // It leans over more the higher up, and its foot stays where it is. The free corner of the first column tells the leaves how much to rustle.
+      const e = out.elements;
+      e[4]! += shaken.x * SIZE.y; e[6]! += shaken.z * SIZE.y; e[3] = shaken.rustle;
+    }
+    return out;
+  }
+
+  /** Something strikes a tree, a bush or a mushroom. way: which way it is pushed. hard: 1 is a cut with the sword. Only for looks. */
+  strike(item: Scenery, way: number, hard: number) {
+    if (item.kind === 'pine') { this.mountain?.strike(item, way, hard); return; }
+    if (item.kind === 'mushroom' || item.kind === 'odd') { this.hollow?.strike(item, way, hard); return; }
+    const own = isTree(item) ? SHAKES.tree : item.kind === 'bush' ? SHAKES.bush : null;
+    if (!own) return;
+    let shaken = this.struck.get(item.id);
+    if (!shaken) this.struck.set(item.id, shaken = { ...own, x: 0, z: 0, speedX: 0, speedZ: 0, rustle: 0 });
+    shaken.speedX += Math.sin(way) * own.push * hard; shaken.speedZ += Math.cos(way) * own.push * hard;
+    const fast = Math.hypot(shaken.speedX, shaken.speedZ), most = own.push * 2;
+    if (fast > most) { shaken.speedX *= most / fast; shaken.speedZ *= most / fast; }
+    shaken.rustle = Math.min(own.rustles * 1.6, Math.max(shaken.rustle, own.rustles * hard));
+  }
+  /** A gust over the plants, see `Tread.gust`. */
+  gust(...gust: Parameters<Tread['gust']>) { this.tread.gust(...gust); }
+  /** The firs of the mountain near a place, which only its drawing knows one by one. */
+  firsNear(x: number, z: number, far: number): readonly Scenery[] { return this.mountain?.firsNear(x, z, far) ?? []; }
+
+  /** Moves what was struck on by a moment. Only those few are put in their place again. */
+  private shake(elapsed: number) {
+    if (!this.struck.size) return;
+    const over: number[] = [];
+    for (const [id, s] of this.struck) {
+      // In short steps, so that a slow picture can't make it swing wildly.
+      for (let left = Math.min(elapsed, 0.1); left > 0; left -= 0.016) {
+        const t = Math.min(left, 0.016);
+        s.speedX -= (s.x * s.stiff + s.speedX * s.slows) * t; s.speedZ -= (s.z * s.stiff + s.speedZ * s.slows) * t;
+        s.x += s.speedX * t; s.z += s.speedZ * t;
+      }
+      s.rustle *= Math.exp(-elapsed * 4.5);
+      if (Math.hypot(s.x, s.z) < s.push * 0.002 && Math.hypot(s.speedX, s.speedZ) < s.push * 0.02 && s.rustle < 0.002) { over.push(id); s.x = s.z = s.rustle = 0; }
+    }
+    const spot = new THREE.Matrix4();
+    for (const { shape, mesh, list } of this.stands) {
+      if (shape === 'soil' || shape === 'stump' || !mesh.visible) continue;
+      for (let i = 0; i < mesh.count; i++) {
+        const { item, tilt } = list[i]!;
+        if (!this.struck.has(item.id)) continue;
+        mesh.setMatrixAt(i, this.put(spot, shape, item, tilt));
+        mesh.instanceMatrix.addUpdateRange(i * 16, 16); mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+    for (const id of over) this.struck.delete(id);
   }
 
   /** Puts every tree, bush and rock that can be seen in its place. */
@@ -493,10 +551,11 @@ export class ForestView implements LandView {
       if (isTree(item)) add(kind === 'oak' ? 'stump' : 'hollowstump', item);
     }
     for (const tree of this.canopy) if (this.onScreen(tree.x, tree.z, 3.5, look) <= 1) add('oak', tree);
-    for (const { shape, version, whole, mesh } of this.stands) {
-      const list = lists.get(shape + version + whole) ?? [];
+    for (const stand of this.stands) {
+      const { shape, version, whole, mesh } = stand, list = lists.get(shape + version + whole) ?? [];
       // Nearest first, for the same reason as the leaves.
       list.sort((a, b) => b.item.x + b.item.z - a.item.x - a.item.z);
+      stand.list = list;
       mesh.count = Math.min(list.length, mesh.instanceMatrix.count);
       for (let i = 0; i < mesh.count; i++) {
         const { item, tilt } = list[i]!;

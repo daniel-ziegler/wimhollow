@@ -200,7 +200,7 @@ export class View {
     return { x: (at.x + 1) / 2 * this.width, y: (1 - at.y) / 2 * this.height };
   }
 
-  /** How high the ground is that you stand on: 0 everywhere but on the mountain. What features draw is lifted as far, so that they need not know. */
+  /** How high the ground is that you stand on: 0 everywhere but on the mountain. What features draw is lifted as far, so that they need not know, except for a `grounded` one. */
   lift = 0;
   /** Whether it was known how high the mountain is when things were last put in their places. */
   private known = false;
@@ -211,11 +211,12 @@ export class View {
     return { right: { x: z / l, z: -x / l }, down: { x: x / l, z: z / l } };
   }
 
-  ground(clientX: number, clientY: number) {
+  /** high: how high the ground is there, if not as high as where you stand. */
+  ground(clientX: number, clientY: number, high = this.lift) {
     // The canvas always fills the page, see the constructor. Asking the browser for its place would make it lay out the page once more in every picture.
     const hit = new THREE.Vector3();
     this.ray.setFromCamera(new THREE.Vector2((clientX / this.width) * 2 - 1, 1 - (clientY / this.height) * 2), this.camera);
-    this.floor.constant = -this.lift;
+    this.floor.constant = -high;
     this.ray.ray.intersectPlane(this.floor, hit);
     return { x: hit.x, z: hit.z };
   }

@@ -1,7 +1,8 @@
 // The firs of the mountain. Each is its own picture, painted ahead with the land (`__plants` in concept/bake.js), and leans and sways as a whole from its foot, so that nothing ripples.
 // Its tip follows the trunk a little later, and its branches the tip.
 import * as THREE from 'three';
-import { fromMountain } from '../../../rules/mountain';
+import type { Scenery } from '../../../rules/map';
+import { fromMountain, onMountain } from '../../../rules/mountain';
 import { custom } from '../ink';
 import { BREEZE_GLSL } from './breeze';
 import { COS, PICTURE, SIN, type Seen } from './picture';
@@ -12,8 +13,10 @@ const { px, pages } = list, n = (value: number) => value.toFixed(4);
 type Tree = [u: number, v: number, y: number, x: number, top: number, wide: number, high: number, left: number, low: number];
 interface Page { mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; box: { left: number; right: number; low: number; high: number }; loading: Promise<void> | null; ready: boolean; shown: number }
 
+/** So many firs can shake at once. How fast a blow pushes one over, for each tile of its height, and how it swings back. */
+const MOST_STRUCK = 4, PUSH = 0.5, STIFF = 170, SLOWS = 5;
 const BEND = /* glsl */`in vec4 aRoot, aCut, aCard; in float aDown; ${BREEZE_GLSL}
-out vec2 vUv, vAt; out vec3 vWorld;
+uniform vec3 uStruck[${MOST_STRUCK}]; out vec2 vUv, vAt; out vec3 vWorld;
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
 /** The breeze here, so many seconds ago. */
 float gustAt(float ago) { return uWind.w*blows(uWind.x - ago - uWind.y - (aRoot.w - uWind.z)*.07); }
@@ -22,6 +25,7 @@ void main() {
   float own = fract(aRoot.w*7.31 + aDown*3.17), t = uWind.x*(.92 + .16*own) + own*40., edge = clamp(side/(aCard.z*.5), -1., 1.);
   // The trunk hardly bends near the ground and most at its tip. Heavier trees give way later.
   float ago = .35*own + .05*tall, lean = tall*.085*(gustAt(ago + .22*up) + uWind.w*.05*sin(t*1.15 - up*.5))*pow(up, 1.7);
+  for (int i = 0; i < ${MOST_STRUCK}; i++) if (abs(uStruck[i].x - aRoot.w) + abs(uStruck[i].y - aDown) < .01) lean += uStruck[i].z*tall*pow(up, 1.4);
   // Branches: those the wind meets are pressed to the trunk, those behind it lift and swing, a little later than the trunk.
   float late = gustAt(ago + .4), far = abs(edge)*(1. - up*.6)*smoothstep(0., .12, up), bob = sin(t*2.7 + (edge < 0. ? 1.9 : 0.) + up*3.);
   vec2 branch = far*vec2(late*(edge < 0. ? .1 : .05) + .012*bob*late, late*(edge > 0. ? .07 : -.02) + bob*(.035*late + .006*uWind.w));
@@ -38,6 +42,12 @@ export class Trees {
   /** Pictures that should be in view and aren't there yet. */
   missing = 0;
   private readonly pages: Page[];
+  /** Those that someone struck: where they stand, and how far they lean along the picture. */
+  private readonly leans = { value: Array.from({ length: MOST_STRUCK }, () => new THREE.Vector3(1e6, 1e6, 0)) };
+  private readonly speeds = new Array<number>(MOST_STRUCK).fill(0);
+  private next = 0;
+  /** Every fir, as something that can be struck. The rules only know the solid circles they stand on. */
+  private readonly firs: Scenery[] = pages.flatMap(({ plants }) => (plants as Tree[]).map(([u, v, , , , , high]) => ({ id: -1, kind: 'pine' as const, ...fromMountain(u, v), radius: 0.35, size: high / px / 4 }))).map((s, i) => ({ ...s, id: -1 - i }));
   private gone = false;
 
   /** land: the shader's functions for the light on the mountain and the clouds around it. */
@@ -58,7 +68,7 @@ export class Trees {
 void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= c.a;
   // At the edges of the land the clouds cover the trees as they do the ground.
   float edge = min(vAt.x - ${n(PICTURE.left)}, ${n(PICTURE.right)} - vAt.x), high = ${n(PICTURE.top)} + vAt.y*${n(SIN)}, thick = 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55); if (thick > 0.) c.rgb = mix(c.rgb, clouds(vAt), thick);
-  o = vec4(lit(c.rgb, vWorld), c.a*uShown); }`, { uWind: wind, uPicture: { value: null }, uShown: { value: 0 } }, { transparent: true }));
+  o = vec4(lit(c.rgb, vWorld), c.a*uShown); }`, { uWind: wind, uStruck: this.leans, uPicture: { value: null }, uShown: { value: 0 } }, { transparent: true }));
       // After the small plants, and from the back to the front.
       mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -2.4 + i * 0.01; this.group.add(mesh);
       return { mesh, box, loading: null, ready: false, shown: 0 };
@@ -78,6 +88,9 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= 
   /** load and drop: tiles from the edge of the screen. */
   frame({ u, s, wide, tall }: Seen, elapsed: number, hurried: boolean, load: number, drop: number) {
     this.missing = 0;
+    this.leans.value.forEach((lean, i) => {
+      for (let left = Math.min(elapsed, 0.1); left > 0; left -= 0.016) { const t = Math.min(left, 0.016); this.speeds[i]! -= (lean.z * STIFF + this.speeds[i]! * SLOWS) * t; lean.z += this.speeds[i]! * t; }
+    });
     this.pages.forEach((page, i) => {
       const { left, right, low, high } = page.box, far = Math.max(left - u - wide / 2, u - wide / 2 - right, low - s - tall / 2, s - tall / 2 - high);
       if (far < load) page.loading ??= this.load(page, i).catch(error => { console.error('A picture of trees did not load', error); setTimeout(() => { page.loading = null; }, 4000); });
@@ -86,6 +99,16 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= 
       page.shown = page.ready ? (hurried || far > 0 ? 1 : Math.min(1, page.shown + elapsed * 2)) : 0;
       page.mesh.material.uniforms.uShown!.value = page.shown; page.mesh.visible = page.ready && far < 1;
     });
+  }
+
+  near(x: number, z: number, far: number): Scenery[] { return this.firs.filter(s => Math.hypot(s.x - x, s.z - z) - s.radius < far); }
+  /** They are flat pictures, so only what goes along the picture shows. A blow straight into it or out of it still makes them shiver. */
+  strike(fir: Scenery, way: number, hard: number) {
+    const { u, v } = onMountain(fir.x, fir.z), { value } = this.leans;
+    let i = value.findIndex(l => Math.abs(l.x - u) + Math.abs(l.y - v) < 0.01);
+    if (i < 0) { i = this.next++ % MOST_STRUCK; value[i]!.set(u, v, 0); this.speeds[i] = 0; }
+    const across = Math.sin(way) * 0.7431 - Math.cos(way) * 0.6691;
+    this.speeds[i] = Math.max(-1, Math.min(1, this.speeds[i]! + PUSH * hard * (Math.abs(across) < 0.4 ? 0.4 * (Math.sign(across) || 1) : across)));
   }
 
   dispose() { this.gone = true; for (const page of this.pages) { this.drop(page); page.mesh.geometry.dispose(); page.mesh.material.dispose(); } }
