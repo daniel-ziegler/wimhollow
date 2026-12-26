@@ -43,8 +43,8 @@ export interface Weapon {
   pause?: number;
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
-   * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. */
-  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; charges?: boolean }[];
+   * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. line and ahead: instead of the weapon's own, and 0 for none. */
+  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; charges?: boolean }[];
   /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
   special?: Weapon['moves'][number];
 }
@@ -86,37 +86,49 @@ export const WEAPONS = {
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
   ] },
-  // The second tier: each of them fights the way of an older one, harder, and does one thing more, see tiers.ts.
-  moonsliver: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 495, moves: [
-    { time: 250, contact: 105, damage: 6.5, stagger: 5, push: 1.6, pull: 0.15 },
-    { time: 255, contact: 118, damage: 6.5, stagger: 5, push: 1.7, pull: 0.15 },
-    { time: 800, contact: 400, damage: 18, stagger: 26, push: 5.25, pull: 0.25, reach: 1.69, charges: true },
+  // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
+  /** Two cuts, a quick stab, and a wide cut that sends feathers of light ahead. */
+  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 495, moves: [
+    { time: 240, contact: 105, damage: 6.5, stagger: 5, push: 1.4, pull: 0.15 },
+    { time: 240, contact: 112, damage: 6.5, stagger: 5, push: 1.4, pull: 0.15 },
+    { time: 270, contact: 110, damage: 8, stagger: 6, push: 1, pull: 0.25, reach: 1.85, line: 0.35 },
+    { time: 740, contact: 350, damage: 15, stagger: 22, push: 4.5, pull: 0.2, reach: 1.6, arc: 2, charges: true },
   ] },
-  frostfang: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 2.8, moves: [
-    { time: 480, contact: 270, damage: 14, stagger: 11, push: 2.4, pull: 0.2, charges: true },
-    { time: 460, contact: 240, damage: 14, stagger: 11, push: 2.4, pull: 0.2, charges: true },
-    { time: 960, contact: 440, damage: 25, stagger: 26, push: 4.5, pull: 0.2, reach: 2.3, arc: Math.PI, charges: true },
-  ], special: { time: 900, contact: 415, damage: 24, stagger: 26, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
-  bellringer: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 2.6, ahead: 0.8, moves: [
-    { time: 750, contact: 430, damage: 18, stagger: 17, push: 3.5, pull: 0.25, charges: true },
-    { time: 750, contact: 430, damage: 18, stagger: 17, push: 3.5, pull: 0.25, charges: true },
+  /** Down in front, up again across everyone, and two whirls, one each way. The special throws it, see hurl.ts. */
+  frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 2.8, moves: [
+    { time: 690, contact: 390, damage: 20, stagger: 18, push: 1.5, pull: 0.3, reach: 2.6, line: 0.6, charges: true },
+    { time: 500, contact: 250, damage: 14, stagger: 11, push: 2.6, pull: 0.2, charges: true },
+    { time: 520, contact: 270, damage: 13, stagger: 12, push: 1.5, pull: 0.3, reach: 2.3, arc: Math.PI, charges: true },
+    { time: 900, contact: 380, damage: 21, stagger: 24, push: 5, pull: 0.2, reach: 2.4, arc: Math.PI, charges: true },
+  ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
+  /** Two wide swings that push everyone away, and then a blow on the ground that rings twice. */
+  bellringer: { reach: 1.9, arc: 1.9, most: 12, hearts: 0, from: 2.6, moves: [
+    { time: 590, contact: 310, damage: 14, stagger: 12, push: 5, pull: 0.25, charges: true },
+    { time: 570, contact: 290, damage: 14, stagger: 12, push: 5, pull: 0.25, charges: true },
+    { time: 1040, contact: 560, damage: 22, stagger: 28, push: 2, pull: 0.3, reach: 1.6, arc: Math.PI, ahead: 0.8, charges: true },
   ] },
-  /** See bow.ts. Its arrows go through one enemy. */
+  /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 7.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 390, contact: 95, damage: 11.5, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 390, contact: 95, damage: 11.5, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 820, contact: 380, damage: 11.5, stagger: 7, push: 0, pull: 0, charges: true },
+    { time: 380, contact: 95, damage: 11, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 430, contact: 120, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 1040, contact: 600, damage: 23, stagger: 16, push: 0, pull: 0, reach: 9.5, charges: true },
   ] },
-  /** It heals, see cloud-staff.ts. The numbers here are for one whole cloud. */
-  cloud_staff: { reach: 6, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true }] },
-  /** Two stabs and a lunge, best from as far away as it reaches. */
-  edelweiss_spear: { reach: 2.7, arc: 0.3, most: 8, hearts: 0, from: 3.2, line: 0.4, tip: { from: 0.6, harder: 1.5 }, moves: [
-    { time: 430, contact: 170, damage: 9, stagger: 6, push: 1.2, pull: 0, charges: true },
-    { time: 430, contact: 170, damage: 9, stagger: 6, push: 1.2, pull: 0, charges: true },
-    { time: 900, contact: 400, damage: 19, stagger: 20, push: 4.5, pull: 0.5, reach: 3.2, charges: true },
+  /** It heals, see cloud-staff.ts. Two chimes that jump from one to the next, and then a small sunrise. */
+  cloud_staff: { reach: 6, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+    { time: 620, contact: 230, damage: 6, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 620, contact: 230, damage: 6, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true },
+  ] },
+  /** A stab, a sweep with the whole shaft that makes room, two quick jabs and a lunge. Stabs are best from as far away as they reach. */
+  edelweiss_spear: { reach: 2.7, arc: 1.7, most: 8, hearts: 0, from: 3.2, line: 0.4, tip: { from: 0.6, harder: 1.5 }, moves: [
+    { time: 420, contact: 170, damage: 10, stagger: 6, push: 1, pull: 0, charges: true },
+    { time: 500, contact: 230, damage: 10, stagger: 9, push: 5.5, pull: 0, reach: 2.4, line: 0, charges: true },
+    { time: 240, contact: 100, damage: 7, stagger: 4, push: 0.6, pull: 0, charges: true },
+    { time: 260, contact: 100, damage: 7, stagger: 4, push: 0.6, pull: 0, charges: true },
+    { time: 920, contact: 420, damage: 23, stagger: 22, push: 4.5, pull: 0.5, reach: 3.5, charges: true },
   ] },
 } as const satisfies Record<string, Weapon>;
-/** Whose way each weapon of the second tier fights: how it is held and swung, how it sounds, and how hard it strikes what stands around. */
+/** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
 const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
 /** A weapon with ways of its own. */
 export type Kin = Exclude<WeaponName, keyof typeof KIN>;
@@ -400,8 +412,8 @@ class Fight {
 
   /** Hits whatever is in reach. seen: the moment that the player saw as they did it. */
   private strike(player: Player, dir: number, seen: number, weapon: Weapon, move: Weapon['moves'][number], from: { x: number; z: number } = player) {
-    const { adventure } = this, { now } = adventure, long = (move.reach ?? weapon.reach) * this.hero(player).big, arc = move.arc ?? weapon.arc, blow = { ...move, damage: round(move.damage * this.might(player)) };
-    if (weapon.ahead) from = { x: from.x + Math.sin(dir) * weapon.ahead, z: from.z + Math.cos(dir) * weapon.ahead };
+    const { adventure } = this, { now } = adventure, long = (move.reach ?? weapon.reach) * this.hero(player).big, arc = move.arc ?? weapon.arc, ahead = move.ahead ?? weapon.ahead, line = move.line ?? weapon.line, blow = { ...move, damage: round(move.damage * this.might(player)) };
+    if (ahead) from = { x: from.x + Math.sin(dir) * ahead, z: from.z + Math.cos(dir) * ahead };
     const when = Math.min(now, Math.max(now - LATE, seen));
     const { element, ethereal } = (adventure.gear && buildOf(adventure, player).slots.weapon) || { element: null }, calm = element === 'fire' || element === 'lightning' || !!ethereal;
     const swing = { player, damage: blow.damage, dir, move: weapon.moves.indexOf(move) };
@@ -409,9 +421,9 @@ class Fight {
     const harder = (tip: boolean) => (tip ? round(blow.damage * weapon.tip!.harder) : blow.damage);
     const reached = (at: { x: number; z: number }, radius: number, hit: (tip: boolean) => void, wide = 0) => {
       const dx = at.x - from.x, dz = at.z - from.z, gap = Math.hypot(dx, dz) - radius;
-      if (weapon.line) {
+      if (line) {
         const { on, off } = alongLine(dx, dz, dir), tip = weapon.tip !== undefined && on - radius + 0.3 >= long * weapon.tip.from;
-        return on > 0 && on - radius <= long + SLACK && off <= weapon.line + radius ? [{ gap: on - radius, hit: () => hit(tip) }] : [];
+        return on > 0 && on - radius <= long + SLACK && off <= line + radius ? [{ gap: on - radius, hit: () => hit(tip) }] : [];
       }
       return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc + wide || gap < 0.14) ? [{ gap, hit: () => hit(false) }] : [];
     };

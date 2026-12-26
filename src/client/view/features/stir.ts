@@ -58,7 +58,7 @@ export class Stir {
 
   /** One picture of someone's swing, from `was` to `ms` milliseconds into it. yaw: which way the blade points, seen from the way of the blow, for a cut from side to side. */
   swing(who: number, at: At, swing: Swing, was: number, ms: number, now: number, yaw: ((ms: number) => number) | null) {
-    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)];
+    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact, ahead: before = own.ahead } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)];
     if (!force.hard) return;
     let done = this.done.get(who);
     if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false });
@@ -74,13 +74,13 @@ export class Stir {
         if (s.what === 'wood') done.hard = true;
       }
     } else if (lands) {
-      const ahead = weapon === 'fists' ? 0 : own.ahead ?? far * 0.6, x = at.x + Math.sin(dir) * ahead, z = at.z + Math.cos(dir) * ahead;
+      const ahead = weapon === 'fists' ? 0 : before ?? far * 0.6, x = at.x + Math.sin(dir) * ahead, z = at.z + Math.cos(dir) * ahead;
       if (weapon === 'fists') this.jab(at, dir, far + force.wind);
-      else this.ring(x, z, (own.ahead ? far : far * 0.75) + force.wind, own.ahead ? 1.25 : 1, now);
+      else this.ring(x, z, (before ? far : far * 0.75) + force.wind, before ? 1.25 : 1, now);
       // A fist strikes only what is right ahead, and only one thing. The heavy ones strike all that their ring starts on.
-      const near = weapon === 'fists' ? this.around(at, far).filter(s => Math.abs(wrap(Math.atan2(s.x - at.x, s.z - at.z) - dir)) < 0.75).sort((a, b) => gapTo(a, at) - gapTo(b, at)).slice(0, 1) : this.around({ x, z }, own.ahead ? far : 0.8);
+      const near = weapon === 'fists' ? this.around(at, far).filter(s => Math.abs(wrap(Math.atan2(s.x - at.x, s.z - at.z) - dir)) < 0.75).sort((a, b) => gapTo(a, at) - gapTo(b, at)).slice(0, 1) : this.around({ x, z }, before ? far : 0.8);
       const from = weapon === 'fists' ? at : { x: at.x + Math.sin(dir) * ahead * 0.5, z: at.z + Math.cos(dir) * ahead * 0.5 };
-      for (const s of near) { this.strike(who, s, from, Math.atan2(s.x - from.x, s.z - from.z), weapon, force.hard * (own.ahead || weapon === 'fists' ? 1 : SMASH), now); if (s.what === 'wood') done.hard = true; }
+      for (const s of near) { this.strike(who, s, from, Math.atan2(s.x - from.x, s.z - from.z), weapon, force.hard * (before || weapon === 'fists' ? 1 : SMASH), now); if (s.what === 'wood') done.hard = true; }
     }
     // Wood holds the blade for a moment, but not with an enemy near, or every fight beside a tree would stutter. Stone never does: the blade glances off it and swings on.
     if (lands && done.hard && !this.fighting(at) && who === this.game.you) this.fight.halt(force.halt);
