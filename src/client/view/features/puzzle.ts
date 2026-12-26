@@ -328,7 +328,7 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
 }
 
 function live(game: Things): Scene {
-  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ board: FENCINGS[i]!.garden.board, scene: plot(game, FENCINGS[i]!, FENCINGS[i - 1], shapes) }), plots = FENCINGS.map((_, i) => make(i)), hedge = gates(game), others = [hedge];
+  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game), others = [hedge];
   let land: ForestView | null = null;
   const all = () => [...plots.map(p => p.scene), ...others];
   group.add(...all().map(p => p.group));
@@ -337,7 +337,9 @@ function live(game: Things): Scene {
     onLand(now) { land = now; for (const p of plots) p.scene.onLand(now); },
     frame(now, elapsed) {
       // Only a page for trying other boards changes one.
-      plots.forEach((p, i) => { if (p.board !== FENCINGS[i]!.garden.board) { group.remove(p.scene.group); p.scene.dispose(); plots[i] = make(i); if (land) plots[i]!.scene.onLand(land); group.add(plots[i]!.scene.group); } });
+      plots.forEach((p, n) => { if (p.board !== FENCINGS[p.i]!.garden.board) { group.remove(p.scene.group); p.scene.dispose(); plots[n] = make(p.i); if (land) plots[n]!.scene.onLand(land); group.add(plots[n]!.scene.group); } });
+      // Those that stand alone are only made in a world that has them.
+      FENCINGS.forEach((f, i) => { if (f.garden.alone && f.open && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
       for (const p of all()) p.frame?.(now, elapsed);
     },
   };

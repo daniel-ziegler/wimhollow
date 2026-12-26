@@ -8,6 +8,7 @@ import { TRIAL } from '../../../rules/features/crags-try';
 import { fightOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
 import { Batch, ON_GROUND } from '../ink';
+import { aboveYou } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import { clamp, hump, mix, out3, past, smooth, TAU } from './beast';
@@ -80,12 +81,12 @@ function live(game: Game): Scene {
 
   function crack({ path, in: wait }: Extract<CragNews, { t: 'crack' }>, now: number) {
     const line = split(path), holder = new THREE.Group(), many = (line.length - 1) * 6;
-    holder.position.y = 0.045;
     const dark = lay(holder, band(line, t => 0.3 * (1 - t * 0.55) + 0.05), EARTH, 0.95, -4), hot = lay(holder, band(line, t => 0.15 * (1 - t * 0.5) + 0.03), corals[3], 0.95, -3), side: THREE.Mesh[] = [];
     // Small cracks to both sides.
     for (let i = 3; i < line.length - 1; i += 3) { const [x, z] = line[i]!, [nx, nz] = line[i + 1]!, a = Math.atan2(nx - x, nz - z) + (i % 2 ? 1 : -1) * 0.95, long = 0.45 + 0.25 * ((i * 0.618) % 1); side.push(lay(holder, band([[x, z], [x + Math.sin(a) * long * 0.5 + 0.04, z + Math.cos(a) * long * 0.5], [x + Math.sin(a + 0.3) * long, z + Math.cos(a + 0.3) * long]], t => 0.1 * (1 - t) + 0.012), EARTH, 0.85, -4)); }
     sound('crack', { x: path[0]!, z: path[1]! });
     warn({ by: 0, group: holder, from: now, lands: now + wait, ends: now + wait + 6500, frame(at, left) {
+      holder.position.y = 0.045 + aboveYou(path[0]!, path[1]!);
       // It runs out fast, then glows more and more until the stones come.
       const q = clamp((at - now) / wait), run = out3(clamp(q / 0.38)), reach = Math.ceil(run * (line.length - 1));
       dark.geometry.setDrawRange(0, Math.min(many, reach * 6)); hot.geometry.setDrawRange(0, Math.min(many, Math.ceil(smooth(clamp((q - 0.15) / 0.8)) * (line.length - 1)) * 6));
@@ -98,7 +99,7 @@ function live(game: Game): Scene {
     // The same two circles move along with you until it has made up its mind.
     const old = warnings.find(w => w.by === by), circle = (r: number): Point[] => Array.from({ length: 41 }, (_, i) => [Math.sin(i / 40 * TAU) * r, Math.cos(i / 40 * TAU) * r]);
     if (old) { old.group.children.forEach(m => { const k = m.userData.which as number; m.userData.x = at[k * 2]; m.userData.z = at[k * 2 + 1]; }); return; }
-    const holder = new THREE.Group(), fills: THREE.Mesh[] = []; holder.position.y = 0.05;
+    const holder = new THREE.Group(), fills: THREE.Mesh[] = [];
     const disc = (r: number) => new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2);
     for (const k of [0, 1]) {
       const mine = [lay(holder, disc(radius), corals[2], 0.24, -6), lay(holder, disc(radius), corals[2], 0.36, -5), lay(holder, band(circle(radius - 0.04), () => 0.08), CREAM, 0.95, -3)];
@@ -108,7 +109,7 @@ function live(game: Game): Scene {
       for (const m of mine) { m.userData.which = k; m.userData.x = at[k * 2]; m.userData.z = at[k * 2 + 1]; m.position.set(at[k * 2]!, 0, at[k * 2 + 1]!); }
     }
     warn({ by, group: holder, from: now, lands: now + second, ends: now + second + 60, frame(time, left) {
-      for (const m of holder.children) { m.position.x += ((m.userData.x as number) - m.position.x) * 0.35; m.position.z += ((m.userData.z as number) - m.position.z) * 0.35; }
+      for (const m of holder.children) { m.position.x += ((m.userData.x as number) - m.position.x) * 0.35; m.position.z += ((m.userData.z as number) - m.position.z) * 0.35; m.position.y = 0.05 + aboveYou(m.position.x, m.position.z); }
       const grown = past(clamp((time - now) / 220));
       fade(holder, left);
       holder.children.forEach(m => { m.scale.setScalar(Math.max(0.01, grown)); if (m.userData.which === 0) m.visible = time < now + first + 40; });
@@ -133,7 +134,7 @@ function live(game: Game): Scene {
 
   const burst = (list: Bit[], x: number, y: number, z: number, count: number, speed: number, size: number, life: number) => { for (let i = 0; i < count; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.7); list.push({ x, y, z, vx: Math.sin(a) * v, vy: speed * (0.4 + Math.random() * 0.8), vz: Math.cos(a) * v, at: performance.now(), life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8) }); } };
   const turn = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ'), spot = new THREE.Vector3(), scale = new THREE.Vector3();
-  const matrix = (x: number, y: number, z: number, [rx, ry, rz]: readonly [number, number, number], w: number, h = w) => new THREE.Matrix4().compose(spot.set(x, y, z), turn.setFromEuler(euler.set(rx, ry, rz)), scale.set(w, h, w));
+  const matrix = (x: number, y: number, z: number, [rx, ry, rz]: readonly [number, number, number], w: number, h = w) => new THREE.Matrix4().compose(spot.set(x, y + aboveYou(x, z), z), turn.setFromEuler(euler.set(rx, ry, rz)), scale.set(w, h, w));
   const hitBy = (by: number, at: { x: number; z: number }) => { const who = game.people.get(by)?.shown ?? game.position; fight.struck(by, at.x, at.z, Math.atan2(at.x - who.x, at.z - who.z), false, fight.isHeavy(by)); };
 
   return {
@@ -195,7 +196,7 @@ function live(game: Game): Scene {
       for (const imp of fight.imps.values()) {
         if (imp.kind === 'oompaw' && (imp.state === 'wind' || imp.state === 'blow')) {
           const s = staves.get(imp.id) ?? stave(imp.id), { warns, ends } = HORN.notes, q = imp.state === 'wind' ? clamp(imp.t / warns) : 1;
-          loud.add(imp.id); s.group.position.set(imp.x, 0.05, imp.z); s.group.rotation.y = imp.facing; s.fill.scale.set(1, 1, Math.max(0.01, q)); fade(s.group, imp.state === 'wind' ? clamp(imp.t / 200) : 1 - clamp(imp.t / (ends * 0.8)));
+          loud.add(imp.id); s.group.position.set(imp.x, 0.05 + aboveYou(imp.x, imp.z), imp.z); s.group.rotation.y = imp.facing; s.fill.scale.set(1, 1, Math.max(0.01, q)); fade(s.group, imp.state === 'wind' ? clamp(imp.t / 200) : 1 - clamp(imp.t / (ends * 0.8)));
         }
         if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) {
           blown.add(imp.id);
@@ -204,7 +205,7 @@ function live(game: Game): Scene {
           mine.forEach((m, i) => {
             // It draws the air in first, and then lets it all out.
             const q = imp.state === 'toot' ? clamp(imp.t / HORN.toot.blows * 1.5 - i * 0.22) : clamp(1 - ((imp.t / HORN.toot.breath + i / 3) % 1)), far = imp.state === 'toot' ? HORN.long + out3(q) * (HORN.toot.reach - HORN.long + 0.5) : HORN.long + q * 0.9;
-            m.visible = q > 0 && q < 1; m.position.set(imp.x, 0.5, imp.z); m.rotation.y = imp.facing; m.scale.set(far, 1 + 2.5 * q, far); m.material.opacity = (imp.state === 'toot' ? 0.95 : 0.4) * (1 - q ** 2);
+            m.visible = q > 0 && q < 1; m.position.set(imp.x, 0.5 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; m.scale.set(far, 1 + 2.5 * q, far); m.material.opacity = (imp.state === 'toot' ? 0.95 : 0.4) * (1 - q ** 2);
           });
         }
         const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.state === 'topple' ? 1 : 1.75;

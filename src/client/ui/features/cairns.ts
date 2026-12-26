@@ -1,7 +1,8 @@
 // The hand that moves the cairn puzzle's stones. Come close and the view moves in. Then drag, or tap a stone and tap a slab. There is no text.
-import { beside, CAIRNS, COME, fromMiddle, GO, slabAcross } from '../../../rules/features/cairns';
-import { liftable, STEPS } from '../../../rules/features/cairn-stones';
-import { stacking, type Lifted } from '../../stacking';
+import { beside, CAIRNS, cairnsIn, COME, fromMiddle, GO, slabAcross } from '../../../rules/features/cairns';
+import { liftable } from '../../../rules/features/cairn-stones';
+import { CAIRN_PLACE_IDS } from '../../../rules/features/puzzle-places';
+import { goTo, stacking, STACKINGS, type Lifted } from '../../stacking';
 import { heights, touched } from '../../view/features/cairns';
 import './cairns.css';
 import type { StartScreen } from './screen';
@@ -12,7 +13,8 @@ const UP = 0.8391; // a point this much higher looks like one tile farther up th
 const ICONS = { undo: 'M12 7 5 14l7 7M5 14h13a7 7 0 0 1 0 13h-4', again: 'M26 16a10 10 0 1 1-3.5-7.6M24 3v6h-6' };
 
 export const cairns: StartScreen = app => {
-  const thing = () => [...app.game.land.things.values()].find(t => t.kind === 'cairns');
+  const thingAt = (place = stacking.place) => cairnsIn(app.game.land.things.values(), place), thing = () => thingAt();
+  const sync = () => { for (const place of CAIRN_PLACE_IDS) STACKINGS[place].sync(thingAt(place)?.state); };
   const canvas = document.getElementById('view') as HTMLCanvasElement, bar = document.createElement('div');
   let finger: { id: number; x: number; y: number; got: Lifted | null; was: Lifted | null; moved: boolean; from: { across: number; up: number } } | null = null;
   let leaveAt = 0, wasSolved = true;
@@ -21,16 +23,16 @@ export const cairns: StartScreen = app => {
   /** Where on the piles a finger is: tiles across, and tiles up from the slabs. */
   const on = (e: { clientX: number; clientY: number }) => { const { x, z } = app.ground(e.clientX, e.clientY), { across, down } = fromMiddle(thing() ?? { x: 0, z: 0 }, x, z); return { across, up: -down * UP }; };
   const slabAt = (across: number) => Math.max(0, Math.min(slabs() - 1, Math.round(across / CAIRNS.apart + 1.5)));
-  const within = ({ across, up }: { across: number; up: number }) => across > slabAcross(0) - 0.8 && across < slabAcross(slabs() - 1) + 0.8 && up > -0.7 && up < 3.4;
+  const within = ({ across, up }: { across: number; up: number }) => across > slabAcross(0) - 0.8 && across < slabAcross(slabs() - 1) + 0.8 && up > -0.7 && up < Math.max(3.4, ...stacking.stones.spots.map(pile => (heights(pile).at(-1) ?? 0) + 1.2));
   /** What a touch lifts: from that stone up, or as much of that as holds together. */
   function under(at: { across: number; up: number }): Lifted | null {
     const from = slabAt(at.across), pile = stacking.stones.spots[from]!, ys = heights(pile);
-    if (!within(at) || !pile.length || Math.abs(at.across - slabAcross(from)) > 0.68 || at.up > ys.at(-1)! + 0.95) return null;
+    if (!within(at) || !pile.length || from === stacking.stones.crow || Math.abs(at.across - slabAcross(from)) > 0.68 || at.up > ys.at(-1)! + 0.95) return null;
     const low = touched(pile, at.up);
     return { from, count: Math.min(pile.length - low, liftable(pile)) };
   }
   function go(from: Lifted, to: number) {
-    const move = [from.from, from.count, to] as const, said = { step: stacking.step, at: stacking.count, move };
+    const move = [from.from, from.count, to] as const, said = { place: stacking.place, step: stacking.step, at: stacking.count, move };
     app.ask('cairns', stacking.go(move) ? said : { ...said, no: true });
   }
 
@@ -40,7 +42,7 @@ export const cairns: StartScreen = app => {
     button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="${path}"/></svg>`;
     button.addEventListener('click', () => { button.blur(); if (!stacking.ready || !stacking.count) return;
       // Here first, because a world in this page answers at once.
-      const said = { step: stacking.step, at: stacking.count, [name]: true };
+      const said = { place: stacking.place, step: stacking.step, at: stacking.count, [name]: true };
       stacking.back(name === 'again'); app.ask('cairns', said);
     });
     return button;
@@ -57,6 +59,7 @@ export const cairns: StartScreen = app => {
     if (within(at) || stacking.held || e.pointerType === 'mouse') { e.stopImmediatePropagation(); e.preventDefault(); }
     if (stacking.demo) { if (within(at)) stacking.endDemo(); return; }
     const got = under(at), was = stacking.held;
+    if (!was && within(at) && slabAt(at.across) === stacking.stones.crow) stacking.keep();
     if (!got && !was) return;
     finger = { id: e.pointerId, x: e.clientX, y: e.clientY, got, was, moved: false, from: at };
     canvas.setPointerCapture(e.pointerId);
@@ -98,8 +101,8 @@ export const cairns: StartScreen = app => {
   window.addEventListener('blur', () => { if (finger) { finger = null; stacking.lift(null); } });
 
   return {
-    welcome() { finger = null; stacking.forget(); stacking.sync(thing()?.state); wasSolved = stacking.solved; leaveAt = 0; },
-    changed() { stacking.sync(thing()?.state); },
+    welcome() { finger = null; for (const place of CAIRN_PLACE_IDS) STACKINGS[place].forget(); sync(); wasSolved = stacking.solved; leaveAt = 0; },
+    changed() { sync(); },
     key(code) {
       if (!stacking.ready) return false;
       const slab = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code);
@@ -107,20 +110,26 @@ export const cairns: StartScreen = app => {
       if (slab < 0 || slab >= slabs()) return false;
       if (stacking.endDemo()) return true;
       const { held } = stacking, count = liftable(stacking.stones.spots[slab]!);
-      if (held) { if (held.from === slab) stacking.lift(null); else go(held, slab); } else if (count) stacking.lift({ from: slab, count });
+      if (held) { if (held.from === slab) stacking.lift(null); else go(held, slab); } else if (slab === stacking.stones.crow) stacking.keep(); else if (count) stacking.lift({ from: slab, count });
       return true;
     },
     frame(now) {
-      const { x, z } = app.game.position, cairns = thing(), far = cairns ? Math.hypot(x - cairns.x, z - cairns.z) : Infinity;
+      const { x, z } = app.game.position, farTo = (at?: { x: number; z: number }) => (at ? Math.hypot(x - at.x, z - at.z) : Infinity);
+      // Another one takes over only once the view has left this one.
+      if (!stacking.near && !finger) {
+        const next = CAIRN_PLACE_IDS.find(place => farTo(thingAt(place)) < COME);
+        if (next && next !== stacking.place) { goTo(next); wasSolved = stacking.solved; leaveAt = 0; }
+      }
+      const cairns = thing(), far = farTo(cairns);
       if (stacking.solved && !wasSolved) { leaveAt = now + LINGER_MS; if (stacking.near) app.restMouse(); }
       wasSolved = stacking.solved;
       const was = stacking.near;
       stacking.near = app.game.me !== undefined && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);
-      stacking.frame(now);
+      for (const place of CAIRN_PLACE_IDS) STACKINGS[place].frame(now);
       if (stacking.near !== was) for (const name of ['at-garden', 'at-cairns']) document.body.classList.toggle(name, stacking.near);
       if (stacking.near && cairns) {
         const n = slabs(), middle = beside(cairns, (slabAcross(0) + slabAcross(n - 1)) / 2, -1.05);
-        app.look({ ...middle, wide: n * CAIRNS.apart + 0.5, deep: STEPS.length === stacking.step + 1 ? 7.4 : 6.6 });
+        app.look({ ...middle, wide: n * CAIRNS.apart + 0.5, deep: stacking.steps.length === stacking.step + 1 ? 7.4 : 6.6 });
       } else if (was) app.look(null);
       buttons.forEach(b => { b.disabled = !stacking.ready || !stacking.count; });
       buttons[0]!.classList.toggle('look', stacking.stuck);
