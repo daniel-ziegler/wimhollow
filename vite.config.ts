@@ -20,7 +20,6 @@ const onePage: Plugin = {
       if (file !== page) delete bundle[name];
     }
     page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, '<meta name="claude:search" content="A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.">');
-    if (process.env.SHOW === 'hover') page.source = String(page.source).replace(/<title>[^<]*/, '<title>Hover and targeting, four ways').replace(/(<meta name="claude:search" content=")[^"]*/, '$1Four ways to point at things in the game Wimhollow, to try and compare. Outlines, name panels, and two spells that fly to whoever you point at.');
   },
 };
 /** Puts the styles inside the page. As a file of their own they could fail to load, and without them the picture grows forever and hides the buttons. */
@@ -51,7 +50,6 @@ const versionFile: Plugin = {
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
 // WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
 // SHOW=worn begins with a sword, boots and the wand.
-// SHOW=hover with WORLD=gear begins among friends, enemies and things to point at, with four ways to do it and arrows between them (client/hover/).
 // SHOW=uses begins with one of everything that E can use.
 // SHOW=shrine with WORLD=gear begins next to a shrine, and DEV=1 adds a button for XP.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.

@@ -1,15 +1,18 @@
 // The outline around whatever the mouse points at. It is drawn over the finished picture, so it shows through whatever stands in front:
-// first the target alone as a mask, then how far each point is from it, then a line of any shape at a given distance.
+// first the target alone as a mask, then how far each point is from it, then a line at a given distance.
 import * as THREE from 'three';
 import { INK_VALUES, type Batch } from '../view/ink';
-import { LOOKS, type Look, type Side } from './kinds';
+import type { Side } from './info';
 
 /** What to draw it around: a thing by its number, a figure, or a few soft shapes with paint of their own, such as Wim's flame. */
 export type Shape = { thing: number } | { figure: THREE.Object3D } | { soft: readonly THREE.Mesh[] };
-export interface Lined { key: string; shape: Shape; side: Side; /** Out of reach, so it is fainter. */ far: boolean; /** When it was picked, and when a spell was last sent at it, by the page's clock. */ since: number; sent: number; /** From 1 to 0 while it goes. */ stays: number }
+export interface Lined { shape: Shape; side: Side; /** When it was picked, by the page's clock. */ since: number; /** From 1 to 0 while it goes. */ stays: number }
+
+/** The same soft light for everyone, with only a hint of color for what it is. */
+const COLORS = { foe: { light: 0xee9a80, line: 0xffe9dc }, friend: { light: 0x9adfc2, line: 0xeefff2 }, folk: { light: 0xf6cd72, line: 0xfff6d6 }, item: { light: 0xfbe6ac, line: 0xfffaea } } as const satisfies Record<Side, { light: number; line: number }>;
 
 /** The furthest that anything is drawn from the target, in points of the screen. */
-const REACH = 17;
+const REACH = 14;
 /** The largest box around a target, in points of the graphics chip. */
 const MOST = 1400;
 
@@ -21,48 +24,21 @@ const ACROSS = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; unifor
 void main() { float best = uMost;
   for (float i = -uMost; i <= uMost; i++) { vec4 t = texture(uFrom, vAt + uStep*i); float c = mix(smoothstep(.02, .9, t.a), smoothstep(.45, .75, max(t.r, max(t.g, t.b))), uSoft); if (c > .04) best = min(best, max(0., abs(i) + .5 - c)); }
   o = vec4(best/uMost, 0., 0., 1.); }`;
-const LINE = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform sampler2D uFrom; uniform vec2 uStep, uSize, uHalf, uMiddle; uniform float uMost, uPx, uTime, uCome, uGo, uSent, uFar, uDark; uniform int uSide, uLook; uniform vec3 uC, uPale, uDeep;
-const vec3 INK = vec3(.114, .094, .188), CREAM = vec3(1., .965, .86);
+const LINE = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform sampler2D uFrom; uniform vec2 uStep; uniform float uMost, uPx, uCome, uGo, uDark; uniform vec3 uLight, uPale;
+const vec3 INK = vec3(.114, .094, .188);
 float band(float d, float a, float b) { float w = .6; return smoothstep(a - w, a + w, d)*(1. - smoothstep(b - w, b + w, d)); }
 void main() {
   float best = 1e6;
   for (float i = -uMost; i <= uMost; i++) { float h = texture(uFrom, vAt + uStep*i).r*uMost; if (h < uMost - .01) best = min(best, h*h + i*i); }
   float d = sqrt(best)/uPx;
   if (d > ${REACH.toFixed(1)} || d < .05) discard;
-  float edge0 = smoothstep(.05, .75, d);
-  vec2 p = (vAt*uSize - uMiddle)/uPx; float around = max(18., (uHalf.x + uHalf.y)*3.14159*.5), turn = atan(p.y/uHalf.y, p.x/uHalf.x)/6.28318 + .5;
-  // It closes in as it comes, and opens again when a spell goes out.
-  float come = 1. - pow(1. - uCome, 3.), wave = uSent < 1. ? sin(uSent*3.14159)*(1. - uSent) : 0.;
-  d -= (1. - come)*7. + wave*(uLook == 4 ? 2.5 : 5.);
-  // Enemies have thorns that lean, friends round leaves, things on the ground stitches.
-  float many = floor(around/(uSide == 0 ? 15. : 13.)), k = fract(turn*many + uTime*(uSide == 0 ? .10 : .05)*many/18.), more = 0., stitch = 1.;
-  if (uSide == 0) more = pow(k < .72 ? k/.72 : (1. - k)/.28, 1.7);
-  if (uSide == 1) more = pow(abs(sin(k*3.14159)), .8);
-  if (uSide == 3) { float n = max(6., floor(around/11.)), s = fract(turn*n + uTime*.22); stitch = smoothstep(.0, .09, s)*(1. - smoothstep(.62, .71, s)); }
-  vec3 c = uC; float a = 0.;
-  if (uLook == 0) { // a fine line that glows
-    float l = band(d, .9, 2.5 + more*(uSide == 0 ? 6. : 2.1))*mix(1., stitch, .999), g = exp(-max(d - 1.5, 0.)/(3.6 + more*1.5))*.62*(1. - .3*uDark)*step(0., d);
-    c = mix(uC, uPale, l*(uSide == 0 ? .35 : .6)); a = max(l, g*(1. - smoothstep(11., 16., d)));
-  } else if (uLook == 1) { // a sticker: paper, cut out around it, with a colored edge
-    float paper = uSide == 3 ? 4.6 : 2.6, edge = paper + (uSide == 3 ? 0. : 2.2 + more*(uSide == 0 ? 5.6 : 2.4));
-    float inkIn = band(d, edge - .1, edge + 1.35), color = band(d, paper, edge), cut = band(d, .15, paper);
-    c = cut*CREAM + color*uC*(1. - cut); a = max(cut, color); c = a > 0. ? c/max(cut + color*(1. - cut), 1e-3) : c;
-    if (uSide == 3) c = mix(c, uDeep, band(d, 1.9, 3.2)*stitch);
-    c = mix(c, INK, inkIn); a = max(a, inkIn);
-  } else if (uLook == 2) { // hardly more than a hair, because the ring on the ground says the rest
-    float l = band(d, .7, 2.1), g = band(d, .1, 3.1)*.4; c = mix(INK, uPale, l); a = max(l, g);
-  } else if (uLook == 4) { // the same fine line for everyone, in a soft light
-    float l = band(d, .7, 2.1), g = band(d, .1, 2.9)*.3, light = exp(-max(d - 2., 0.)/3.8)*.5*(1. - .3*uDark)*step(0., d)*(1. - smoothstep(9., 14., d));
-    c = mix(mix(uC, INK, g*(1. - l)), uPale, l); a = max(l*.95, max(g, light));
-  } else { // embroidered
-    float n = max(8., floor(around/9.)), s = fract(turn*n), thread = uSide == 3 ? stitch : smoothstep(0., .1, s)*(1. - smoothstep(.74, .84, s));
-    float cloth = band(d, .4, 5.4 + more*(uSide == 0 ? 6. : 2.6)), l = band(d, 1.7, 3.9)*thread, tip = uSide == 0 ? band(d, 5., 4.4 + more*5.) : uSide == 1 ? band(d, 4.9, 4.2 + more*2.4) : 0.;
-    c = mix(INK, uC, max(l, tip)); a = max(cloth*.8, max(l, tip));
-  }
-  a *= edge0*come*uGo*mix(1., .5, uFar);
-  c = mix(c, vec3(1.), wave*.5);
+  // It closes in as it comes.
+  float edge = smoothstep(.05, .75, d), come = 1. - pow(1. - uCome, 3.);
+  d -= (1. - come)*7.;
+  float line = band(d, .7, 2.1), under = band(d, .1, 2.9)*.3, light = exp(-max(d - 2., 0.)/3.8)*.5*(1. - .3*uDark)*step(0., d)*(1. - smoothstep(9., 14., d));
+  float a = max(line*.95, max(under, light))*edge*come*uGo;
   if (a < .004) discard;
-  o = vec4(c, a);
+  o = vec4(mix(mix(uLight, INK, under*(1. - line)), uPale, line), a);
 }`;
 
 const quad = new THREE.PlaneGeometry(2, 2), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -70,13 +46,12 @@ const paint = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>,
 const target = () => new THREE.WebGLRenderTarget(64, 64, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
 
 export class Lines {
-  look: Look = 'sticker';
   /** What to draw around now. */
   all: Lined[] = [];
   private readonly mask = target(); private readonly half = target();
   private readonly solid = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: MASK_VERTEX, fragmentShader: 'precision highp float; out vec4 o; void main() { o = vec4(1.); }', uniforms: { ...INK_VALUES }, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
   private readonly across = paint(ACROSS, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uMost: { value: 1 }, uSoft: { value: 0 } });
-  private readonly line = paint(LINE, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uSize: { value: new THREE.Vector2() }, uHalf: { value: new THREE.Vector2() }, uMiddle: { value: new THREE.Vector2() }, uMost: { value: 1 }, uPx: { value: 1 }, uTime: { value: 0 }, uCome: { value: 0 }, uGo: { value: 1 }, uSent: { value: 1 }, uFar: { value: 0 }, uDark: INK_VALUES.uDark ?? { value: 0 }, uSide: { value: 0 }, uLook: { value: 0 }, uC: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() } }, THREE.NormalBlending);
+  private readonly line = paint(LINE, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uMost: { value: 1 }, uPx: { value: 1 }, uCome: { value: 0 }, uGo: { value: 1 }, uDark: INK_VALUES.uDark ?? { value: 0 }, uLight: { value: new THREE.Color() }, uPale: { value: new THREE.Color() } }, THREE.NormalBlending);
   private readonly parts = new THREE.Scene(); private readonly pool: THREE.Mesh[] = [];
   private readonly page = new THREE.Scene(); private readonly sheet = new THREE.Mesh(quad, this.across);
   private readonly eye = new THREE.OrthographicCamera();
@@ -143,17 +118,12 @@ export class Lines {
     const most = Math.ceil(REACH * px), step = (u: Record<string, THREE.IUniform>, x: number, y: number) => { (u.uStep!.value as THREE.Vector2).set(x, y); u.uMost!.value = most; };
     this.sheet.material = this.across; step(this.across.uniforms, 1 / full.x, 0); this.across.uniforms.uFrom!.value = this.mask.texture; this.across.uniforms.uSoft!.value = Number('soft' in one.shape);
     renderer.setRenderTarget(this.half); renderer.render(this.page, flat);
-    const u = this.line.uniforms, { side, far, since, sent, stays } = one, { color, pale, deep } = { ...LOOKS.sides[side], ...(this.look === 'calm' ? LOOKS.calm[side] : null) };
-    step(u, 0, 1 / full.y); u.uFrom!.value = this.half.texture; u.uSize!.value.set(full.x, full.y); u.uPx!.value = px;
-    u.uHalf!.value.set(Math.max(6, (r - l) / 2 / px), Math.max(6, (b - t) / 2 / px));
-    u.uTime!.value = now / 1000 % 1000; u.uCome!.value = Math.min(1, (now - since) / 170); u.uGo!.value = stays; u.uSent!.value = Math.min(1, (now - sent) / 340); u.uFar!.value += (Number(far) - u.uFar!.value) * 0.2;
-    u.uSide!.value = LOOKS.order.indexOf(side); u.uLook!.value = LOOKS.looks.indexOf(this.look);
+    const u = this.line.uniforms, { side, since, stays } = one, { light, line } = COLORS[side];
+    step(u, 0, 1 / full.y); u.uFrom!.value = this.half.texture; u.uPx!.value = px; u.uCome!.value = Math.min(1, (now - since) / 170); u.uGo!.value = stays;
     // Written as the screen shows them, like the ink.
-    for (const [name, hex] of [['uC', color], ['uPale', pale], ['uDeep', deep]] as const) (u[name]!.value as THREE.Color).setHex(hex, THREE.LinearSRGBColorSpace);
-    // The middle of the pattern is the middle of the target, not of the sheet, which may be larger.
-    this.sheet.material = this.line; this.middle.set((l + r) / 2 - left, full.y - ((t + b) / 2 - top)); u.uMiddle!.value = this.middle;
+    (u.uLight!.value as THREE.Color).setHex(light, THREE.LinearSRGBColorSpace); (u.uPale!.value as THREE.Color).setHex(line, THREE.LinearSRGBColorSpace);
+    this.sheet.material = this.line;
     renderer.autoClear = false; renderer.setRenderTarget(null);
     renderer.setViewport(left / px, (tall - top - full.y) / px, full.x / px, full.y / px); renderer.render(this.page, flat);
   }
-  private readonly middle = new THREE.Vector2();
 }

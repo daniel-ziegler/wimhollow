@@ -18,7 +18,6 @@ import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
-import { openUp, Stage, stage } from './hover/stage';
 import { thinkHere } from './think';
 import { moment } from './view/sky';
 
@@ -68,7 +67,6 @@ export class Alone {
     }, extra.testing, extra.gear) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
-    if (__TRY__.includes('show=hover')) openUp(this.world, this.you);
     const { id, look, x, z, facing } = this.you;
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
@@ -79,7 +77,6 @@ export class Alone {
       const first = this.adventure.thingsOf('shrine')[0];
       if (first) this.adventure.moveTo(this.you, first.x + 0.4, first.z + 1.7);
     }
-    if (this.adventure && __TRY__.includes('show=hover')) stage.now = new Stage(this.adventure, this.world, this.you, tell);
     if (this.adventure && __TRY__.includes('show=uses')) layOut(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=planting')) {
       // A seed to pick up, a plant to pick and one that still grows, and a workbench.
@@ -102,7 +99,7 @@ export class Alone {
   }
 
   private step() {
-    this.helpers?.step(); stage.now?.step();
+    this.helpers?.step();
     const now = performance.now(), moved = this.world.step(now - this.last);
     this.last = now;
     this.adventure?.step();

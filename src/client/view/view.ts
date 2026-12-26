@@ -51,7 +51,7 @@ export class View {
   readonly leafy: THREE.Mesh[] = [];
   /** Elements that stay over a point of the world, see `App.pin`. */
   readonly pins = new Map<HTMLElement, { x: number; y: number; z: number }>();
-  /** For trying out marks around what the mouse points at (client/hover/): hears of every batch, and draws over the finished picture before its edges are smoothed. */
+  /** The line around what the mouse points at (client/hover/): hears of every batch, and draws over the finished picture before its edges are smoothed. */
   over: { see(batch: Batch): void; draw(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, width: number, height: number): void } | null = null;
   /** How someone is drawn right now. */
   figureOf(who: number): THREE.Object3D | null { return this.people.figureOf(who); }

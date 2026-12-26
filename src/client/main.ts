@@ -104,8 +104,7 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
   restMouse: () => mouse.rest(),
 }) : null;
-const hover = adventuring && __TRY__.includes('show=hover') ? new Hover(game, view, adventuring, mouse, canvas) : null;
-if (hover) Object.assign(window, { hover }); // for scripts that take pictures of it
+const hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 hiddenSwitch(document.getElementById('who')!, DEV, on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);

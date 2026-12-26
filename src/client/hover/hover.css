@@ -1,124 +1,34 @@
-/* The panels at the top for what the mouse is on, and the buttons of the page that tries them out. */
-.hover-plate { --ink: #1d1830; --edge: #b58a55; --life: #f0634a; position: absolute; z-index: 1; top: max(.7rem, env(safe-area-inset-top)); left: 50%; box-sizing: border-box; display: flex; align-items: center; opacity: 0; translate: -50% -.35rem; transition: opacity .065s, translate .065s, top .2s; pointer-events: none; color: var(--ink); font: 700 .92rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
-.hover-plate.on { opacity: 1; translate: -50% 0; transition: opacity .09s, translate .2s cubic-bezier(.2, 1.7, .4, 1), top .2s; }
-.hover-plate.faint.on { opacity: .82; }
-.hover-plate[data-side='foe'] { --edge: #f0634a; } .hover-plate[data-side='friend'] { --edge: #59c9a4; --life: #3fae7d; } .hover-plate[data-side='folk'] { --edge: #f2b63d; }
-.hover-plate[data-side='friend'].low { --life: #f0634a; }
-.hover-plate p { margin: 0; }
-.hover-plate .name { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
-.hover-plate b { font: 600 1.2rem/1.15 Fredoka, sans-serif; }
-.hover-plate small { margin-left: auto; padding-left: .8rem; font: 700 .8rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
-.hover-plate small.far { color: #b8392f; }
-.hover-plate .mark, .hover-plate .mark svg { display: block; width: 1.15rem; height: 1.15rem; flex: none; }
-.hover-plate .face img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.hover-plate .well { position: relative; height: .72rem; margin-top: .28rem; border: 2px solid var(--ink); border-radius: 1rem; background: #dcc9a0; overflow: hidden; }
-.hover-plate .well[hidden] { display: none; }
-.hover-plate .well i { position: absolute; inset: 0 auto 0 0; }
-.hover-plate .now { background: var(--life); box-shadow: inset 0 .16rem 0 rgb(255 255 255 / .28); transition: width .14s ease-out; }
-.hover-plate .late { background: #fff; transition: width .4s .28s ease-in; }
-.hover-plate.still .well i { transition: none; }
-.hover-plate .well span { display: none; }
-.hover-plate .more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .2s cubic-bezier(.2, 1, .4, 1), opacity .15s; }
-.hover-plate .more > div { overflow: hidden; min-height: 0; }
-.hover-plate.open .more { grid-template-rows: 1fr; opacity: 1; }
-.hover-plate .text { padding-top: .35rem; text-wrap: balance; }
-.hover-plate .chips { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: .4rem; }
-.hover-plate .chips:empty { display: none; }
-.hover-plate .chips span { display: flex; align-items: center; gap: .25rem; min-height: 1.45rem; padding: 0 .6rem; border-radius: 1rem; background: #f0dfb8; color: #5d3c22; font-size: .8rem; }
-.hover-plate .chips img { width: 1.35rem; height: 1.35rem; margin-left: -.3rem; }
-.hover-plate.no { animation: hover-no .28s; }
-@keyframes hover-no { 20%, 60% { transform: translateX(-.4rem); } 40%, 80% { transform: translateX(.4rem); } }
+/* The small card at the top for whatever the mouse points at. */
+#hovered { --ink: #1d1830; --life: #e08a72; position: absolute; z-index: 1; top: max(.6rem, env(safe-area-inset-top)); left: 50%; box-sizing: border-box; display: flex; align-items: center; gap: .5rem; width: max-content; max-width: min(18rem, 80vw); padding: .3rem .7rem .35rem .35rem; border: 2.5px solid var(--ink); border-radius: .95rem; background: #fbf3dc; box-shadow: 0 .2rem 0 rgb(29 24 48 / .34); color: var(--ink); font: 700 .8rem/1.22 Nunito, ui-rounded, system-ui, sans-serif; pointer-events: none; opacity: 0; translate: -50% -.3rem; transition: opacity .065s, translate .065s; }
+#hovered.on { opacity: 1; translate: -50% 0; transition: opacity .09s, translate .18s cubic-bezier(.2, 1.7, .4, 1); }
+#hovered[data-side='friend']:not(.low) { --life: #7cc4a2; }
+#hovered p { margin: 0; }
+#hovered .face { flex: none; box-sizing: border-box; width: 2.6rem; height: 2.6rem; border: 2px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff3c0, #f5d68c); box-shadow: inset 0 0 0 .13rem #f2b63d; overflow: hidden; }
+#hovered[data-boss] .face { display: none; } #hovered[data-boss] .body { padding-left: .35rem; }
+#hovered.light .face { background: radial-gradient(circle at 50% 60%, #4a6f9c, #26355f); }
+#hovered .face img { display: block; box-sizing: border-box; width: 100%; height: 100%; padding: .1rem; object-fit: contain; }
+#hovered .body { flex: 1; min-width: 0; }
+#hovered .name { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
+#hovered b { font: 600 1rem/1.15 Fredoka, sans-serif; }
+#hovered small { font-size: .7rem; line-height: 1; color: #7a5130; }
+#hovered small:empty { display: none; }
+#hovered .has { flex: none; width: 1.2rem; height: 1.2rem; margin: -.15rem 0 -.15rem auto; }
+#hovered .has:empty { display: none; }
+#hovered .has img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#hovered .well { box-sizing: border-box; min-width: 8rem; height: .42rem; margin: .15rem 0 .12rem; border: 1.5px solid #7a5130; border-radius: 1rem; background: #dcc9a0; overflow: hidden; }
+#hovered .well[hidden], #hovered.brief .text { display: none; }
+#hovered .well i { display: block; height: 100%; background: var(--life); transition: width .14s ease-out; }
+#hovered.still .well i { transition: none; }
+#hovered .text { text-wrap: balance; }
 
-/* 1: a slim ribbon of paper that unfolds when the mouse rests. */
-.hover-plate.ribbon { width: min(18.5rem, 92vw); padding: .4rem .95rem .5rem .55rem; gap: .55rem; border: 3px solid var(--ink); border-radius: 1.35rem; background: #fbf3dc; box-shadow: inset 0 -.2rem 0 var(--edge), 0 .28rem 0 rgb(29 24 48 / .36); }
-.hover-plate.ribbon .face { flex: none; align-self: flex-start; width: 2.35rem; height: 2.35rem; }
-.hover-plate.ribbon .face:empty { display: none; }
-.hover-plate.ribbon .mark { display: none; }
-.hover-plate.ribbon .body { flex: 1; min-width: 0; }
-.hover-plate.ribbon .well { height: .6rem; }
-.hover-plate.ribbon.open { padding-bottom: .65rem; }
-
-/* 2: a card with a round portrait on its corner. */
-.hover-plate:is(.card, .calm) { width: min(22rem, 88vw); margin-left: 1.6rem; padding: .6rem 1rem .75rem 4.1rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: #fbf3dc; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); }
-.hover-plate:is(.card, .calm)::before { content: ''; position: absolute; inset: 4px; border: 2px dashed #dcc9a0; border-radius: .85rem; }
-.hover-plate:is(.card, .calm) .body { position: relative; flex: 1; min-width: 0; }
-.hover-plate:is(.card, .calm) .face { position: absolute; z-index: 1; left: -1.9rem; top: 50%; width: 5.2rem; height: 5.2rem; margin-top: -2.75rem; border: 3px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff3c0, color-mix(in srgb, var(--edge) 55%, #fbf3dc)); box-shadow: inset 0 0 0 .22rem var(--edge), 0 .25rem 0 rgb(29 24 48 / .38); overflow: hidden; }
-.hover-plate:is(.card, .calm) .face img { padding: .3rem; box-sizing: border-box; }
-.hover-plate:is(.card, .calm) .well { height: 1.05rem; }
-.hover-plate:is(.card, .calm) .well span { position: absolute; inset: 0; display: grid; place-items: center; font: 800 .74rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #fff; -webkit-text-stroke: .18rem var(--ink); paint-order: stroke fill; }
-
-/* The same card, as quiet as the hedgehog's for everyone: one warm paper, one kind of frame, a slim bar and no marks. */
-.hover-plate.calm { --edge: #f2b63d; }
-.hover-plate.calm[data-side='foe'] { --life: #e08a72; } .hover-plate.calm[data-side='friend'] { --life: #7cc4a2; } .hover-plate.calm[data-side='friend'].low { --life: #e08a72; }
-.hover-plate.calm .mark, .hover-plate.calm .well span { display: none; }
-.hover-plate.calm .well { height: .55rem; margin-top: .35rem; border-color: #7a5130; }
-/* In a fight the card is low, and the portrait shrinks with it. */
-.hover-plate.calm:not(.open) .face { width: 4rem; height: 4rem; margin-top: -2.15rem; left: -1.1rem; }
-.hover-plate.calm .face { transition: width .18s, height .18s, margin .18s, left .18s; }
-.hover-plate.light .face { background: radial-gradient(circle at 50% 60%, #4a6f9c, #26355f) !important; }
-
-/* 3: only letters with an ink line, right on the picture. */
-.hover-plate.letters { max-width: min(30rem, 92vw); text-align: center; color: #fff; }
-.hover-plate.letters .face, .hover-plate.letters .chips { display: none; }
-.hover-plate.letters .name { justify-content: center; }
-.hover-plate.letters b { font-size: 1.75rem; color: #fff; -webkit-text-stroke: .34rem var(--ink); paint-order: stroke fill; }
-.hover-plate.letters[data-side='foe'] b { color: #ffd0bd; } .hover-plate.letters[data-side='friend'] b { color: #c8f7e2; } .hover-plate.letters[data-side='folk'] b { color: #ffe9a8; }
-.hover-plate.letters small { display: none; }
-.hover-plate.letters small.far { display: block; margin: 0; padding: 0 0 0 .3rem; color: #ffb48e; font-size: .95rem; -webkit-text-stroke: .24rem var(--ink); paint-order: stroke fill; }
-.hover-plate.letters .mark { width: 1.45rem; height: 1.45rem; } .hover-plate.letters .mark svg { width: 100%; height: 100%; }
-.hover-plate.letters .well { width: 13rem; margin: .1rem auto 0; background: rgb(29 24 48 / .7); }
-.hover-plate.letters .text { padding-top: .15rem; font-size: 1rem; font-weight: 800; color: #fff; -webkit-text-stroke: .26rem var(--ink); paint-order: stroke fill; }
-
-/* 4: a friend on the left, an enemy on the right, and whatever else in the middle. */
-.hover-plate.plates { width: min(13.5rem, 46vw); padding: .38rem .85rem .48rem .5rem; gap: .5rem; border: 3px solid var(--ink); border-radius: 1.1rem; background: #fbf3dc; box-shadow: 0 .26rem 0 rgb(29 24 48 / .36); }
-.hover-plate.plates .face { flex: none; width: 2.6rem; height: 2.6rem; border: 2px solid var(--ink); border-radius: .8rem; background: color-mix(in srgb, var(--edge) 60%, #fbf3dc); overflow: hidden; }
-.hover-plate.plates .body { flex: 1; min-width: 0; }
-.hover-plate.plates b { font-size: 1.08rem; overflow: hidden; text-overflow: ellipsis; }
-.hover-plate.plates .mark { display: none; }
-.hover-plate.plates small:not(.far) { display: none; }
-.hover-plate.plates small { font-size: .72rem; padding-left: .3rem; }
-.hover-plate.plates.left { margin-left: calc(max(-7.1rem, -24vw)); } .hover-plate.plates.right { margin-left: calc(min(7.1rem, 24vw)); }
-.hover-plate.plates.right { flex-direction: row-reverse; padding: .38rem .5rem .48rem .85rem; }
-.hover-plate.plates.middle { width: auto; max-width: min(19rem, 92vw); top: calc(max(.7rem, env(safe-area-inset-top)) + 4.1rem); }
-
-/* The boss has its bar at the top already. It lights up, and the rest goes below it. */
-#toad-bar.hover-aimed { box-shadow: 0 0 0 3px #1d1830, 0 0 0 5px #f6cd72; }
-#hud:has(#toad-bar:not([hidden])) .hover-plate { top: calc(max(.7rem, env(safe-area-inset-top)) + 4rem); }
-#hud:has(.hover-plate.on) #notice { margin-top: 5.2rem; }
-#hud:has(#toad-bar:not([hidden])) #notice { margin-top: 8.6rem; }
-
-/* The two spells, beside the bag. */
-#hover-spells { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; gap: .7rem; pointer-events: auto; }
-#hover-spells button { position: relative; width: 4rem; height: 4rem; min-height: 0; padding: .6rem; border: 3px solid #1d1830; border-radius: 1.2rem; background: #2f7f83; box-shadow: inset 0 .3rem 0 #59b3a4, 0 .25rem 0 rgb(29 24 48 / .4); cursor: pointer; }
-#hover-spells .seek { background: #7d5a9a; box-shadow: inset 0 .3rem 0 #a884c4, 0 .25rem 0 rgb(29 24 48 / .4); }
-#hover-spells svg { display: block; width: 100%; height: 100%; transition: transform .15s; }
-#hover-spells .aimed { outline: 3px solid #fff3c0; outline-offset: 1px; } #hover-spells .aimed svg { transform: scale(1.12); }
-#hover-spells i { position: absolute; inset: 0; border-radius: 1rem; background: conic-gradient(rgb(29 24 48 / .62) calc(var(--left, 0) * 360deg), transparent 0); }
-#hover-spells kbd { position: absolute; z-index: 1; left: 50%; top: -.75rem; translate: -50% 0; min-width: 1.35rem; padding: 0 .3rem; border: 2px solid #1d1830; border-radius: .5rem; background: #f5e9d2; color: #1d1830; font: 800 .82rem/1.2rem Nunito, ui-rounded, system-ui, sans-serif; text-align: center; }
-#hover-spells span { position: absolute; left: 50%; bottom: -.62rem; translate: -50% 0; font: 800 .78rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #fff; -webkit-text-stroke: .22rem #1d1830; paint-order: stroke fill; }
-#hover-spells .no { animation: hover-no .28s; }
-
-/* The page's own buttons. */
-#hover-try { position: absolute; left: max(.8rem, env(safe-area-inset-left)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 7.6rem); width: 15.5rem; box-sizing: border-box; padding: .7rem; border-radius: 1rem; background: rgb(24 28 52 / .88); color: #fff; pointer-events: auto; font: 700 .84rem/1.35 Nunito, ui-rounded, system-ui, sans-serif; }
-#hover-try button { min-height: 2.1rem; padding: .15rem .65rem; border-radius: .65rem; font: 700 .82rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; }
-#hover-try .turn { display: flex; align-items: center; gap: .5rem; text-align: center; }
-#hover-try .turn > div { flex: 1; } #hover-try .turn button { width: 2.5rem; height: 2.5rem; padding: 0; font-size: 1rem; }
-#hover-try small { display: block; font-size: .76rem; color: #d9cfe8; } #hover-try strong { font: 600 1.02rem/1.15 Fredoka, sans-serif; }
-#hover-try .says { margin: .5rem 0 .6rem; min-height: 3.4em; }
-#hover-try .scene, #hover-try .mix > div { display: flex; flex-wrap: wrap; gap: .35rem; }
-#hover-try .mix { position: absolute; left: calc(100% + .5rem); bottom: 0; width: 17.5rem; padding: .7rem; border-radius: 1rem; background: rgb(24 28 52 / .88); display: grid; gap: .5rem; } #hover-try .mix[hidden] { display: none; }
-#hover-try .mix small { width: 100%; }
-#hover-try .mix button { background: #3a4266; color: #fff; } #hover-try .mix [aria-pressed='true'] { background: var(--button-top, #f5e9d2); color: #1d1830; }
-/* This page is about the middle of the screen, so what isn't needed here stays away. */
-#hud:has(#hover-try) :is(#tracks, #hint, #who) { display: none; }
+/* A boss has its bar at the top already. It lights up while you point at the boss, and the card for anything else goes below it, as below a raid's. */
+.hover-aimed:is(#toad-bar, #boss-bar) { box-shadow: 0 0 0 3px #1d1830, 0 0 0 5px #f6cd72; }
+#hud:has(:is(#toad-bar, #boss-bar):not([hidden])) #hovered, #hud:has(#waves:not([hidden])) #hovered { top: calc(max(.7rem, env(safe-area-inset-top)) + 4rem); }
+#hud:has(#hovered.on) #notice { margin-top: 2.4rem; }
 
 @media (max-width: 700px) {
-  .hover-plate { top: max(5.8rem, calc(env(safe-area-inset-top) + 5.4rem)); }
-  .hover-plate.plates.middle { top: 9.8rem; }
-  .hover-plate.calm { width: min(17rem, 78vw); padding: .45rem .8rem .55rem 3.4rem; font-size: .84rem; } .hover-plate.calm .chips { display: none; }
-  .hover-plate.calm .face, .hover-plate.calm:not(.open) .face { width: 4rem; height: 4rem; margin-top: -2.15rem; left: -1.1rem; }
-  #hover-try { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 9rem); width: auto; padding: .35rem; } #hover-try :is(.says, .scene, .mix) { display: none; }
-  #hover-try .turn strong { font-size: .84rem; } #hover-try .turn > div { max-width: 7rem; }
-  #hover-spells { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 18rem); } #hover-spells kbd { display: none; }
+  #hovered { top: calc(max(.6rem, env(safe-area-inset-top)) + 5.2rem); left: auto; right: .8rem; max-width: 62vw; translate: 0 -.3rem; }
+  #hovered.on { translate: 0 0; }
+  #hud:has(:is(#toad-bar, #boss-bar):not([hidden])) #hovered, #hud:has(#waves:not([hidden])) #hovered { top: calc(max(.6rem, env(safe-area-inset-top)) + 9.4rem); }
 }
-@media (prefers-reduced-motion: reduce) { .hover-plate, .hover-plate.on { transition: opacity .1s; } .hover-plate.no, #hover-spells .no { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #hovered, #hovered.on { transition: opacity .065s; } }
