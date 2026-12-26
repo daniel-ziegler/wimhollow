@@ -7,8 +7,8 @@ import { seeded } from '../../../rules/map';
 import { COLORS } from '../palette';
 import { fine, join, part, put } from '../shapes';
 import { at, Dice, finish, type Point, type Stone } from './breaking';
-import { carved, scribbled } from './carving';
-import { letters } from './letters';
+import { carved, scribbled, type Box } from './carving';
+import { letters, longOf } from './letters';
 import { broken, DEEP, solidOf, tabletStones, type Damage, type Laid, type RuinStone } from './stones';
 
 type Three = readonly [number, number, number];
@@ -19,8 +19,10 @@ const block = (wide: number, tall: number, deep: number) => new THREE.BoxGeometr
 const slab = (outline: Outline, deep: number) => new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))), { depth: deep, bevelEnabled: false }).translate(0, 0, -deep);
 /** How the tablet leans back, and where its front begins. The view and the click on it use these too. */
 export const FRONT = { lean: -0.16, y: 0.46, z: 0, wide: 1.6, tall: 1.88 } as const;
-/** The text on it: the size of an em, how high its first line stands above the bottom of the front, how far apart the lines are, and how far in front of FRONT.z they are. */
-const WORDS = { size: 0.142, first: 1.06, apart: 0.29, out: DEEP + 0.03 } as const;
+/** The text on it: how high a capital is, how long a line may get before all of them become smaller, how high the first line stands above the bottom of the front, how far apart the lines are, and how far in front of FRONT.z they are. */
+const WORDS = { size: 0.108, longest: 1.4, first: 1.05, apart: 0.29, out: DEEP + 0.03 } as const;
+/** The part of the front that the picture of the words fills, and how many points that has for each tile. */
+const PAGE: Box = [-0.76, 0.36, 0.76, 1.24], SHARP = 1100;
 
 /** The shapes that carry the pictures of the stones are this much wider than the stones. */
 const WIDER = 0.018;
@@ -31,7 +33,7 @@ export interface RuinShapes {
   /** Ground heaped against the stones and over the paving. It is painted like the ground around it. */
   earth: THREE.BufferGeometry;
   /** What the tablet says, and the worn scribbles that show in its place until you read it. */
-  words: THREE.BufferGeometry; scribbles: THREE.BufferGeometry;
+  words: THREE.BufferGeometry; carving: THREE.Texture; scribbles: THREE.BufferGeometry;
   /** The stone that bears them, by itself, for its white line. */
   bearer: THREE.BufferGeometry;
   /** Climbing leaves of each color. */
@@ -95,14 +97,12 @@ export const GEM_UP = 1.55;
 /** Puts something flat on the front of the tablet, `out` in front of its stone. */
 export const onFront = (g: THREE.BufferGeometry, out: number) => put(g.translate(0, 0, DEEP + out), [0, FRONT.y, FRONT.z], [FRONT.lean, 0, 0]);
 /** What is cut into the tablet, and its gem. */
-function carving() {
-  const { size } = WORDS, lines = TABLET.map((text, i) => ({ shapes: letters(text, size), up: WORDS.first - i * WORDS.apart })), out = WORDS.out - DEEP;
-  const words = onFront(carved(lines, size * 0.075), out), scribbles = onFront(scribbled(new Dice(seeded(77)), lines.map(({ shapes, up }) => {
-    const across = new THREE.Box2().setFromPoints(shapes.flatMap(s => s.getPoints(2)));
-    return { from: across.min.x, to: across.max.x, up };
-  }), size * 0.5), out);
+function* carving() {
+  const size = Math.min(WORDS.size, ...TABLET.map(text => WORDS.longest / longOf(text, 1))), dice = new Dice(seeded(5)), lines = TABLET.map((text, i) => ({ strokes: letters(text, size, dice), long: longOf(text, size), up: WORDS.first - i * WORDS.apart })), out = WORDS.out - DEEP;
+  const [left, bottom, right, top] = PAGE, words = onFront(new THREE.PlaneGeometry(right - left, top - bottom).translate((left + right) / 2, (bottom + top) / 2, 0), out);
+  const scribbles = onFront(scribbled(new Dice(seeded(77)), lines.map(({ long, up }) => ({ from: -long / 2, to: long / 2, up })), size * 0.66), out);
   const glow = onFront(fine(part(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 8).rotateX(Math.PI / 2), COLORS.teals[2], 0, GEM_UP)), 0.01);
-  return { words, scribbles, glow };
+  return { words, carving: yield* carved(lines, size, PAGE, SHARP), scribbles, glow };
 }
 
 const wave = (x: number, y: number, z: number) => Math.sin(x * 1.7 + z * 0.8 + 0.4) + Math.sin(z * 1.9 - y * 1.1 + 2) + Math.sin(y * 1.6 + x * 0.9 + 4);
@@ -222,7 +222,8 @@ export function* buildRuin(): Generator<void, RuinShapes> {
   yield;
   const ground = earth(b);
   yield;
-  return { walls: plain(sorted.wall), floor: plain(sorted.floor), tablet: plain(sorted.tablet), earth: ground, leaves, bearer: join(sorted.tablet.flatMap(s => finish(s) ?? [])), ...carving() };
+  const cut = yield* carving();
+  return { walls: plain(sorted.wall), floor: plain(sorted.floor), tablet: plain(sorted.tablet), earth: ground, leaves, bearer: join(sorted.tablet.flatMap(s => finish(s) ?? [])), ...cut };
 }
 /** One small ivy leaf, folded nowhere, with its stalk up. */
 export function leafShape(color: number) {
