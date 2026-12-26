@@ -54,10 +54,10 @@ const HOW: { readonly [I in ItemId]?: string } = {
   reed: 'Pick it along the water in the forest', amber: 'Look at the foot of oaks', moon_moss: 'Pick it in the Mushroom Hollow',
 };
 /** Where that is different or can be said better in worlds with gear. */
-const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { glowcap: 'Look around the first fence puzzle', thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
+const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
 
 /** On land with a first trail, where some of each waits in the glade. */
-const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glowcap: 'Pick one around the third fence puzzle', glow_gem: 'Pick it from the gem plants around the third fence puzzle, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
+const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glow_gem: 'Pick it from the gem plants around the third fence puzzle, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
 
 const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, needs });
 /** To gather for a recipe, or to make it once you have everything. */

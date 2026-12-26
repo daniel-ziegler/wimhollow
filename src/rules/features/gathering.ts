@@ -11,7 +11,7 @@ import { CAIRNS_REACH } from './cairns';
 import { keyTaken } from './chest';
 import { acornSpots, behindVine, truffleSpots } from './crow';
 import type { Feature } from './feature';
-import { amberSpots, branchSpots, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
+import { amberSpots, branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
 import { WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
@@ -75,7 +75,7 @@ function seedSpots(adventure: Adventure): Spot[] {
   return found;
 }
 
-const FIRST_SEEDS = 4, FIRST_CAPS = 3;
+const FIRST_SEEDS = 4;
 /** On open grass around the first garden, a few steps apart. */
 const firstSeeds = (adventure: Adventure) => nearFirstGarden(adventure, FIRST_SEEDS);
 function nearFirstGarden(adventure: Adventure, most: number): Spot[] {
@@ -90,6 +90,8 @@ function nearFirstGarden(adventure: Adventure, most: number): Spot[] {
 
 export const gathering: Feature = {
   open(adventure) {
+    // Glowcaps grow only in the Hollow. Some used to grow around the first puzzles, and saved worlds still have those.
+    for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'glowcap' && inHollow(adventure.land, thing) === 0) adventure.remove(thing);
     const left = adventure.land.map.places ? [] : seedsLeftBehind(adventure);
     if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
     const { places } = adventure.land.map, lying: typeof LYING = { ...LYING, ...(adventure.gear && GEAR_LYING) };
@@ -104,11 +106,6 @@ export const gathering: Feature = {
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
       adventure.remember(key, true);
-    }
-    // The first garden teaches the sword, which takes a glowcap. The others grow in the Hollow, too far to go without a weapon.
-    if (adventure.gear && !places && !adventure.recall('gathering:first_glowcap')) {
-      for (const { x, z } of nearFirstGarden(adventure, FIRST_CAPS)) { adventure.clearGround(x, z); adventure.add('pickup', x, z, { item: 'glowcap' }); }
-      adventure.remember('gathering:first_glowcap', true);
     }
   },
   step(adventure) {
