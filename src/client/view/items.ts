@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { ItemId } from '../../rules/items';
 import { seeded } from '../../rules/map';
 import { workbench } from './features/crafting';
-import { GEAR_SHAPES } from './gear-items';
+import { GEAR_GRIPS, GEAR_SHAPES } from './gear-items';
 import { gemFruit, gemSeed } from './gem';
 import { branch, chestKey, glowcaps, thistleTuft } from './gathered';
 import { goldenAcorn, roseTruffle } from './finds';
@@ -99,5 +99,6 @@ const GRIPS: Partial<Record<ItemId, Grip>> = {
   chest_key: { at: [0, 0.26, 0] },
   spark: { at: [0, 0.16, 0] },
   builders_wand: { at: [0.02, 0.2, 0] },
+  ...GEAR_GRIPS,
 };
 export const gripOf = (item: ItemId): Grip => GRIPS[item] ?? BY_THE_FOOT;

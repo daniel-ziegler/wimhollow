@@ -16,7 +16,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | XP | `gainXp(adventure, player, amount, why)` in `features/levels.ts`. `levelOf` and `pocketsOf` are there too, for now always 1 and 2 |
 | What a puzzle teaches or gives | `TEACHES` in `rules/teaches.ts`. Nothing reads it yet |
 | A big creature that nobody walks into | `land.setBodies('its name', circles)`, on both sides. It leaves everyone else's alone |
-| How an item looks | Its shape in `client/view/gear-items.ts`, and `client/ui/items/<id>.webp` |
+| How an item looks | Its shape in one of the files in `client/view/gear/`, listed in `client/view/gear-items.ts`. Then `node scripts/items/paint.mjs <id>` paints its bag picture from that shape. How it is turned for that is in `scripts/items/poses.ts`. Charms have a small gold ring, connectors a teal band, pendants share the gold drop, and materials have none of these, so that people see what kind an item is |
 
 ## The patchwork board
 
