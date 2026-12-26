@@ -37,7 +37,7 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: [0xe8a868, 0xf7d9a4, 0xc9834e, 0xfff3c0] },
   bellstilt: { make: () => new BellstiltFigure(), wide: 0.1, tall: 3.3, lane: false, fluff: [0x8fd0ec, 0x4f9ccb, 0xe4f6fb, 0xa45fdc] },
   fleecer: { make: () => new FleecerFigure(), wide: 0.5, tall: 1.95, lane: leapStrip, laneLong: 5, fluff: [0xf6ecd6, 0xeaddc2, 0xfbf4e4, 0x98a1b9] },
-  oompaw: { make: () => new OompawFigure(), wide: 0.6, tall: 2.1, lane: false, fluff: [0xb5703f, 0xf0d3a2, 0xdba862, 0x7c4a35] },
+  oompaw: { make: () => new OompawFigure(), wide: 0.54, tall: 1.95, lane: false, fluff: [0xb5703f, 0xf0d3a2, 0xdba862, 0x7c4a35] },
   moletain: { make: () => new MoletainFigure(), wide: 0.85, tall: 2.35, lane: false, fluff: [0x725576, 0xeab6a6, 0xee8a8c, 0x8d96ab] },
 };
 

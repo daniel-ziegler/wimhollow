@@ -1,6 +1,6 @@
 // The Oompaw: a marmot with an alphorn on a sled, from the mountain. It breathes in for a long time and blows one blast of sound and
 // lightning, much too fast to run from, which comes off a wall once. When it comes straight back into its horn, the horn is
-// plugged. When you come close it shoots you back with a burst of air, or slides away.
+// plugged. When you stay close it shoots you back with a burst of air and breathes in for its blast at once, or it slides away.
 import { moveBy } from '../crag-moves';
 import { blow, cragsIn, stoneAt, takeTurn } from '../crag-stones';
 import { blastWay, type Way } from '../horn-blast';
@@ -12,11 +12,11 @@ import { isHeavy, type Kind, type KindStep } from './kind';
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const HORN = {
   /** How far the mouth of the horn is from its middle, and how near to that a blast has to come back. */
-  long: 1.75, mouth: 0.6,
+  long: 1.46, mouth: 0.55,
   /** `from`: how near you have to be. It turns with you while it breathes in, except at the end (`lock`). `kick`: how fast the blast pushes it back. */
-  blast: { from: 9.5, warns: 1250, lock: 380, ends: 750, kick: 5.5, rests: 1000, again: 1500, more: 900 },
-  /** It breathes in, and a burst of air all around it shoots back everyone this near. It hurts nobody. It is fastest at first, and slows to nothing in `pushes`. */
-  toot: { near: 2.8, breath: 420, blows: 520, reach: 3.7, pushes: 340, speed: 32, again: 2600 },
+  blast: { from: 9.5, warns: 1125, lock: 340, ends: 750, kick: 5.5, rests: 1000, again: 1500, more: 900 },
+  /** It breathes in, and a burst of air all around it shoots back everyone this near. It hurts nobody. It is fastest at first, and slows to nothing in `pushes`. Its blast follows at once. `again` is long enough that it slides away in between. */
+  toot: { near: 2.8, breath: 900, blows: 380, reach: 3.7, pushes: 340, speed: 32, again: 4200 },
   slide: { near: 2.9, time: 850, speed: 7.2, again: 5200 },
   /** The horn swells up with its own blast inside, and then it lies on its back. */
   plug: { swells: 950, lies: 2600 },
@@ -29,7 +29,7 @@ export const hornOpen = ({ state }: Pick<Imp, 'state'>) => state !== 'plug' && s
 
 export const OOMPAW: Kind = {
   one: 'Oompaw', many: 'Oompaws', some: 'An Oompaw',
-  hp: 150, radius: 0.6, target: 0.8, speed: 1.1, stroll: 0.4, sight: 9, lose: 14, roam: 10, sprout: 600,
+  hp: 150, radius: 0.54, target: 0.72, speed: 1.1, stroll: 0.4, sight: 9, lose: 14, roam: 10, sprout: 600,
   range: HORN.blast.from, wind: HORN.blast.warns, lock: HORN.blast.lock, pounce: 0, leap: 0, tired: HORN.blast.rests, bite: 0, damage: 20,
   hurt: 330, dead: 800, temper: 3, madPush: 2, killPush: 5, strikesBack: 'brace', together: 1, tufts: false,
   forest: null, mountain: { share: 1, group: [1], nearest: 0 },
@@ -97,7 +97,7 @@ function think(imp: Imp, step: KindStep): boolean {
     case 'toot':
       slow(12);
       if (t < toot.pushes) for (const p of adventure.players.values()) if (far(p) < toot.reach + 2 * t / toot.pushes && step.may(p) && sees(p)) moveBy(adventure, p, to(p), toot.speed * (1 - t / toot.pushes) * STEP_MS / 1000);
-      if (t >= toot.blows) { memory.toot = now + toot.again; imp.mad = false; imp.row = 0; if (!slip()) set('chase'); }
+      if (t >= toot.blows) { memory.toot = now + toot.again; imp.mad = false; imp.row = 0; if (who) { takeTurn(adventure, who, imp, blast.warns + blast.ends + 300); imp.dir = to(who); set('wind'); } else set('chase'); }
       return true;
     case 'scoot': {
       const speed = slide.speed * (1 - (t / slide.time) ** 3);
