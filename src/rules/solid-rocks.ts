@@ -23,7 +23,7 @@ export const GAPS_FURTHER: typeof GAPS = [[4.4, 49.7], [4.1, 49.9], [168.1, 139.
 
 /** The same land, where nobody walks into the sides of a rock. All scenery keeps its place and number. */
 export function withSolidRocks(land: WorldMap, gaps = GAPS): WorldMap {
-  const solids: Solid[] = [], by = land.wild?.falls ?? { x: 0, z: 0 };
+  const solids: Solid[] = [...land.solids ?? []], by = land.wild?.falls ?? { x: 0, z: 0 };
   for (const s of land.scenery) {
     if (s.kind !== 'rock') continue;
     const inHollow = s.look !== undefined, which = clumpOf(s, inHollow);

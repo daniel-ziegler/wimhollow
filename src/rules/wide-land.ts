@@ -17,7 +17,7 @@ interface Open { readonly x: number; readonly z: number; readonly radius: number
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 
 /** Open ground for the puzzles, in the areas, and in the parts of the first trail that had trees. */
-const OPEN: readonly Open[] = [
+export const OPEN: readonly Open[] = [
   ...Object.entries(WIDE_GARDENS).map(([, [x, z]]): Open => ({ x, z, radius: 5 })),
   ...CLEARED.map(([x, z, radius]): Open => ({ x, z, radius })),
   ...Object.values(WIDE_CAIRNS).map(([x, z]): Open => ({ x, z, radius: 5.5 })),

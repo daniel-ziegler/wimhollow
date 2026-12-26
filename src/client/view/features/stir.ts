@@ -15,7 +15,7 @@ import { type BlowSparks, HOT } from './blow-sparks';
 import { LASTS } from './dash';
 
 /** What things are made of, as far as a blow can tell. */
-export const MADE_OF: Record<SceneryKind, Matter | null> = { oak: 'wood', hollowtree: 'wood', pine: 'wood', vine: null, bush: 'leaves', rock: 'stone', boulder: 'stone', well: 'stone', mushroom: 'mushroom', odd: 'mushroom' };
+export const MADE_OF: Record<SceneryKind, Matter | null> = { oak: 'wood', hollowtree: 'wood', pine: 'wood', vine: null, bush: 'leaves', rock: 'stone', boulder: 'stone', well: 'stone', mushroom: 'mushroom', odd: 'mushroom', grand: null };
 /** The same for what people build and plant, and what else is a thing. What isn't here lets a swing pass. */
 const THINGS_OF: { readonly [K in ThingKind]?: Matter } = {
   wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', planter: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',

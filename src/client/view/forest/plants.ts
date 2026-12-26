@@ -1,4 +1,6 @@
 // Which small plants grow where. They're only for looks, so unlike trees they can be changed at any time.
+import { floraAt } from '../areas/flora';
+import { groundOf } from '../areas/things';
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
 import type { Scenery } from '../../../rules/map';
 import type { PlantKind } from './style';
@@ -80,10 +82,10 @@ export interface Solid { x: number; z: number; r: number }
 const UNDER: Record<Scenery['kind'], readonly (readonly [x: number, z: number, r: number])[]> = {
   hollowtree: [[0, 0, 0.62]], mushroom: [[0, 0, 1.05]], odd: [[0, 0, 0.85]], vine: [[0, 0, 0.4]],
   well: [[0, 0, 0.75]], oak: [], pine: [[0, 0, 0.5]], boulder: [[0, 0, 0.55]], rock: [[0, 0, 0.7], [0.5, 0.22, 0.35], [-0.32, 0.45, 0.27]],
-  bush: [[0, 0, 0.74], [0.66, 0, 0.5], [-0.6, 0, 0.5], [0, 0.62, 0.5]],
+  grand: [], bush: [[0, 0, 0.74], [0.66, 0, 0.5], [-0.6, 0, 0.5], [0, 0.62, 0.5]],
 };
 const HIGH_CAP = 0.9; // mushrooms this wide hold their caps up high, so plants fit under them
-export const solidsUnder = ({ kind, x, z, size }: Scenery): Solid[] => kind === 'mushroom' && size > HIGH_CAP ? [{ x, z, r: size * 0.42 }] : UNDER[kind].map(([dx, dz, r]) => ({ x: x + dx * size, z: z + dz * size, r: r * size }));
+export const solidsUnder = ({ kind, x, z, size, look }: Scenery): Solid[] => kind === 'grand' ? groundOf(look!).map(([dx, dz, r]) => ({ x: x + dx * size, z: z + dz * size, r: r * size })) : kind === 'mushroom' && size > HIGH_CAP ? [{ x, z, r: size * 0.42 }] : UNDER[kind].map(([dx, dz, r]) => ({ x: x + dx * size, z: z + dz * size, r: r * size }));
 
 const inHollow = (wild: Wild, x: number, z: number) => (wild.hollow?.(x, z) ?? 0) > 0.5;
 const FRONT = { x: 0.67 * 0.65, z: 0.74 * 0.65 }; // this far down the screen, grass can cover what is behind it
@@ -145,8 +147,10 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         else if (shore < -0.7 && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
       } else if (layer < LEADING) {
-        const drift = shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
-        if (t.hollow) { if (drift && shore > 1.2) { if (roll < drift[2]) [kind, color] = drift; } else if (roll > 0.994) kind = 'dusktuft'; }
+        const own = shore > 0.35 ? floraAt(wild, t.x + dx, t.z + dz, roll, shore) : undefined;
+        const drift = own === undefined && shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
+        if (own !== undefined) { if (own && t.path > 1.2) [kind, color] = own; }
+        else if (t.hollow) { if (drift && shore > 1.2) { if (roll < drift[2]) [kind, color] = drift; } else if (roll > 0.994) kind = 'dusktuft'; }
         else if (t.shore < 1.3 && t.rocky < 0.6 && roll < 0.2) kind = 'reed';
         else if (drift) { if (roll < drift[2]) [kind, color] = drift; }
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }

@@ -150,7 +150,7 @@ export class Dens {
       for (let i = 0; i < 2 * TRIES && !spots.length; i++) { const at = dart(); if (far(at, middle) > reach * DENS.rim && fits(at, true) && roomAt(adventure.land, at.x, at.z) >= widest) spots.push({ ...at, inHollow: true }); }
       for (let i = (reach * 2 / apartInHollow) ** 2 * THICK; i > 0; i--) { const at = dart(); if (fits(at, true)) spots.push({ ...at, inHollow: true }); }
     }
-    for (let i = places ? WIDE.rest : TRIES; i > 0; i--) { const at = { x: random() * map.size, z: random() * map.size }; if (fits(at, false)) spots.push({ ...at, inHollow: false }); }
+    for (let i = places ? WIDE.rest * Math.max(1, (map.size / 432) ** 2) : TRIES; i > 0; i--) { const at = { x: random() * map.size, z: random() * map.size }; if (fits(at, false)) spots.push({ ...at, inHollow: false }); }
     const settle = (at: Spot & { inHollow: boolean }, kind: ImpKind) => { this.all.push({ ...at, kind, left: 0, due: 0, used: false }); };
     const rest = new Set(spots.sort((a, b) => far(a, map.spawn) - far(b, map.spawn)));
     // Each kind gets a home before the rest is up to chance, so that none is ever missing. The pickiest is last in the list.

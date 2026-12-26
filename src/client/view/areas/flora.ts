@@ -1,0 +1,73 @@
+// What grows on the ground of each area, and how its grass and light differ from the rest of its biome. Only for looks, so it can be changed at any time.
+import * as THREE from 'three';
+import { AREAS, type AreaId } from '../../../rules/areas-map';
+import { chance, noise, type Wild } from '../../../rules/forest';
+import { STYLE, type PlantKind } from '../forest/style';
+
+type Plant = readonly [kind: PlantKind, color: number];
+const patch = (x: number, z: number, wide: number, salt: number) => noise(x / wide + 50, z / wide + 50, salt);
+const LITTLE: readonly Plant[] = [['daisy', 0], ['poppy', 0], ['lupin', 0], ['foxglove', 0], ['wild', 0], ['daisy', 1], ['iris', 1]];
+/** The flowers of the start in small drifts. More of them for a lower `from`. */
+function drifts(x: number, z: number, roll: number, from: number): Plant | null {
+  if (roll >= 0.5) return null;
+  let best: Plant | null = null, most = from;
+  LITTLE.forEach((plant, i) => { const v = patch(x, z, 1.9, 200 + i * 13); if (v > most) { most = v; best = plant; } });
+  return best;
+}
+const AMONG_BIRCHES: readonly Plant[] = [['poppy', 0], ['daisy', 0], ['foxglove', 1], ['wild', 0], ['daisy', 1]];
+
+/** What grows at a spot of an area instead of grass. roll: a number by chance from 0 to 1. */
+const GROWS: Record<AreaId, (x: number, z: number, roll: number, shore: number) => Plant | null> = {
+  giants: (x, z, roll) => drifts(x, z, roll, sunSpot(x, z) > 0.5 ? 0.7 : 0.8) ?? (patch(x, z, 3.4, 3) > 0.57 && roll < 0.28 ? ['fern', 0] : patch(x, z, 2.6, 9) > 0.68 && roll < 0.22 ? ['broad', 0] : roll > 0.994 ? ['daisy', 0] : null),
+  birches: (x, z, roll) => {
+    const own = drifts(x, z, roll, 0.86), n = patch(x, z, 4.4, 14), m = patch(x, z, 2, 33);
+    if (own && own[0] !== 'lupin') return own;
+    if (n > 0.28 && m > 0.24) { if (roll < 0.56) return ['lupin', 0]; if (roll > 0.955) return AMONG_BIRCHES[Math.floor(chance(Math.floor(x * 1.2), Math.floor(z * 1.2), 8) * 5)]!; }
+    return m > 0.72 && roll < 0.24 ? ['fern', 0] : n < 0.2 && roll < 0.3 ? ['wild', 0] : null;
+  },
+  flowers: (x, z, roll) => drifts(x, z, roll, 0.74) ?? (patch(x, z, 2.6, 6) > 0.57 && roll < 0.3 ? ['fern', 0] : patch(x, z, 2.2, 40) < 0.27 && roll < 0.3 ? ['broad', 0] : null),
+  brook: (x, z, roll, shore) => {
+    const n = patch(x, z, 2.6, 12), m = patch(x, z, 2.2, 40);
+    if (shore < 1.4 && n > 0.45 && roll < 0.3) return n > 0.6 ? ['iris', 0] : ['reed', 0];
+    return m > 0.5 && roll < 0.3 ? ['fern', 0] : m < 0.24 && roll < 0.4 ? ['wild', 0] : n < 0.24 && roll < 0.3 ? ['broad', 0] : null;
+  },
+  caps: (x, z, roll) => { const m = patch(x, z, 2.4, 19); return patch(x, z, 2.8, 5) > 0.66 && roll < 0.4 ? ['dusktuft', 0] : m > 0.68 && roll < 0.4 ? ['snowbell', 0] : m < 0.24 && roll < 0.35 ? ['duskfern', 0] : null; },
+  glow: (x, z, roll) => (patch(x, z, 2.8, 5) > 0.62 && roll < 0.4 ? ['duskfern', 0] : patch(x, z, 2.2, 19) > 0.68 && roll < 0.4 ? ['spire', 0] : null),
+  shelves: (x, z, roll) => { const m = patch(x, z, 2.4, 19); return patch(x, z, 2.8, 5) > 0.62 && roll < 0.4 ? ['duskfern', 0] : m > 0.7 && roll < 0.4 ? ['dusktuft', 0] : m < 0.22 && roll < 0.4 ? ['spire', 1] : null; },
+  puffs: (x, z, roll) => { const m = patch(x, z, 2.4, 19); return patch(x, z, 3, 5) > 0.66 && roll < 0.42 ? ['dusktuft', 0] : m > 0.7 && roll < 0.4 ? ['spire', 0] : m < 0.3 && roll < 0.3 ? ['snowbell', 1] : null; },
+};
+/** The plant of an area at a spot, null for grass, or undefined outside all areas. */
+export function floraAt(wild: Wild, x: number, z: number, roll: number, shore: number): Plant | null | undefined {
+  const n = wild.area?.(x, z) ?? -1;
+  // Toward its edge an area gives way, one plant after another.
+  if (n < 0 || wild.deep!(x, z) < 3.5 * chance(Math.floor(x * 1.7), Math.floor(z * 1.7), 811)) return undefined;
+  return GROWS[AREAS[n]!.id](x, z, roll, shore);
+}
+
+const PLACE = Object.fromEntries(AREAS.map((a, i) => [a.id, i])) as Record<AreaId, number>;
+/** How much of an area is at a spot, from 0 to 1. */
+export const shareOf = (wild: Wild | undefined, id: AreaId, x: number, z: number) => (wild?.area?.(x, z) === PLACE[id] ? Math.min(1, wild.deep!(x, z) / 7) : 0);
+
+/** Where the sun gets through between the giant trees, from 0 to 1. */
+export const sunSpot = (x: number, z: number) => Math.min(1, Math.max(0, (noise(x * 0.24 + 7, z * 0.24 + 3, 821) + (noise(x * 0.9, z * 0.9, 822) - 0.5) * 0.16 - 0.66) * 14 + 0.5));
+/** How much sun reaches the ground: 1 everywhere but under the giant trees. */
+export const sunUnder = (wild: Wild, x: number, z: number) => { const k = shareOf(wild, 'giants', x, z); return k <= 0 ? 1 : 1 - Math.min(1, k * 1.6) * (1 - sunSpot(x, z)); };
+
+const GRASS: { readonly [A in AreaId]?: readonly number[] } = {
+  giants: [0x4f9455, 0x66a555, 0x3f8453, 0x2f7050], caps: [0x8465aa, 0xa07fbe, 0x70529a, 0x5c4488], glow: [0x6460b4, 0x7a7ac6, 0x5550a2, 0x474492], shelves: [0x8468a6, 0xa184b8, 0x715696, 0x614886], puffs: [0x8965be, 0xa47fd1, 0x7452ab, 0x5e4198],
+};
+const TILES = 2; // for each point of the picture
+/** What the color of the grass is multiplied by everywhere. A half of what a point can hold is no change. */
+export function grassTints(wild: Wild, start: number, tiles: number): THREE.DataTexture {
+  const side = Math.ceil(tiles / TILES), data = new Uint8Array(side * side * 4).fill(128), light = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+  const by = AREAS.map(({ id, hollow }) => { const own = GRASS[id], usual = hollow ? STYLE.hollow.grass : STYLE.grass; return own && [0, 1, 2].map(i => own.reduce((sum, c, k) => sum + light(c)[i]! / light(usual[k]!)[i]!, 0) / own.length); });
+  if (wild.area) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+    const x = start + (i + 0.5) * TILES, z = start + (j + 0.5) * TILES, tint = by[wild.area(x, z)];
+    if (!tint) continue;
+    const k = Math.min(1, wild.deep!(x, z) / 5);
+    for (let c = 0; c < 3; c++) data[(j * side + i) * 4 + c] = Math.round(128 * (1 + (tint[c]! - 1) * k));
+  }
+  const map = new THREE.DataTexture(data, side, side, THREE.RGBAFormat);
+  map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
+  return map;
+}
