@@ -4,6 +4,7 @@ import { wimIn, type WimSays } from '../../../rules/features/wim';
 import { itemInfo } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { WIM } from '../../view/features/wim';
+import { isOut } from '../../wim';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
 import './wim.css';
@@ -32,7 +33,8 @@ export const wim: StartScreen = app => {
   bubble.addEventListener('click', close);
   document.getElementById('hud')!.append(bubble);
 
-  const spot = () => wimIn(game.land.things.values());
+  /** Only once it is all the way out of its lantern. */
+  const spot = () => (isOut(game) ? wimIn(game.land.things.values()) : null);
   const away = () => { const at = spot(); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   function close() { asked = open = false; app.pin(bubble, null); }
