@@ -25,6 +25,7 @@ import { storage } from './storage';
 import { testing } from './testing';
 import { toad } from './toad';
 import { waves } from './waves';
+import { wim } from './wim';
 
-/** In this order they hear of a press. The mist comes first, because someone asleep does nothing. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The ruin and the hogs come before combat, so that a click can read the tablet or pet one. */
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, cairns, bag, crafting, puzzle, crow, ruin, building, placing, hogs, combat, fireball, dash, storage, waves, honey, toad, ending, bellstilt, gathering, gear, goals, map, testing };
+/** In this order they hear of a press. The mist comes first, because someone asleep does nothing. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The ruin, Wim and the hogs come before combat, so that a click can read the tablet, talk or pet one. */
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, cairns, bag, crafting, puzzle, crow, ruin, wim, building, placing, hogs, combat, fireball, dash, storage, waves, honey, toad, ending, bellstilt, gathering, gear, goals, map, testing };
