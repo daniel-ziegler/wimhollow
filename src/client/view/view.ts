@@ -32,6 +32,8 @@ export class View {
   look: Look | null = null;
   /** The height in view while it moves toward `look` or back. */
   private easing: number | null = null;
+  /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. */
+  portrait: { x: number; y: number; tile: number; share: number } | null = null;
   readonly renderer: THREE.WebGLRenderer;
   readonly objects = new ObjectsView();
   readonly things = new ThingsView();
@@ -198,6 +200,13 @@ export class View {
       if (!look && Math.abs(this.easing - tall) < 0.02) this.easing = null;
     }
     if (tour) { this.focus.set(tour.x, 0, tour.z); this.tall = tour.tall; }
+    const usual = this.focus.clone();
+    if (this.portrait && me) {
+      const { x, y, tile, share } = this.portrait, { right, down } = this.axes;
+      this.tall = tall * (this.height / tile / tall) ** share;
+      const across = (x - this.width / 2) / this.height * this.tall * share, along = (y - this.height / 2) / this.height * this.tall * share / this.land.lookFrom.y;
+      this.focus.set(me.shown.x - right.x * across - down.x * along, 0, me.shown.z - right.z * across - down.z * along);
+    }
     this.aim();
     setLine(this.tall / this.height);
     // Moves in whole tiles, so shadow edges don't shimmer as you walk.
@@ -222,5 +231,6 @@ export class View {
     this.renderer.render(this.scene, this.camera);
     this.edges.smooth(this.renderer);
     this.tall = tall;
+    this.focus.copy(usual);
   }
 }

@@ -14,6 +14,7 @@ import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
 import { Recorder } from './playtest/recorder';
+import { Colors, type Picks } from './ui/colors';
 import { Lab } from './ui/lab';
 import { SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
@@ -71,6 +72,9 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 }) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
+/** The screen for a player's own colors, so far only to try with SHOW=colors. It stays day there, to judge them by. */
+let colors: Colors | null = null;
+if (alone && query.get('show') === 'colors') keepTime(middleOf('day'));
 /** Only listens, and only while someone has turned a playtest's recording on. */
 const recorder = new Recorder({
   game, alone, world, zoomed: () => view.zoomed, say: text => hud.notice(text),
@@ -90,13 +94,14 @@ if (alone) {
   document.getElementById('door')!.hidden = true;
   hud.show(true);
   // When a new version of a tried-out page replaces this one, you stay where you were and keep the sliders you moved.
-  type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings> };
+  type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings>; colors?: Partial<Picks> };
   const hot = window.claude?.hot, start = (kept: unknown) => {
-    const { at, moved } = (kept ?? {}) as Kept;
+    const { at, moved, colors: picks } = (kept ?? {}) as Kept;
+    if (query.get('show') === 'colors') colors = new Colors(game, view, picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
     connection = heard(new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
-    hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
+    hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };
   if (hot?.ready) hot.ready(start); else start(null);
 } else {
@@ -163,7 +168,7 @@ const input = new Input({
   axes: () => view.axes,
   zoom: factor => view.zoom(factor),
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
-  key: code => { if (online && !adventuring?.key(code)) hud.key(code); },
+  key: code => { if (online && !colors?.isOpen && !adventuring?.key(code)) hud.key(code); },
   press(x, z) {
     if (!adventuring) return 'walk';
     return online && !hud.tool ? adventuring.press(x, z) : 'tap';
@@ -217,8 +222,9 @@ view.renderer.setAnimationLoop(() => {
     const to = view.ground(mouse.at.x, mouse.at.y), { shown } = game.me ?? { shown: game.position }, dx = to.x - shown.x, dz = to.z - shown.z;
     if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
   }
+  colors?.frame(elapsed);
   game.advance(now, elapsed, () => {
-    const move = online && !adventuring?.still ? input.direction(game.position) : null;
+    const move = online && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;
   });
   view.objects.preview(preview());
