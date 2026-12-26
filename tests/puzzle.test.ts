@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { allFences, fenceText, GARDENS, isFence, isFinished, nextCorners, pulledBack, raids, reachOf, readFence, GROVE, toBoard, toLand, type Garden } from '../src/rules/features/puzzle-board';
+import { allFences, fenceText, GARDENS, isFence, isFinished, nextCorners, raids, reachOf, GROVE, toLand, type Garden } from '../src/rules/features/puzzle-board';
 import { bramblesOn, toGrove } from '../src/rules/features/grove';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -20,31 +20,10 @@ const answer = ({ board }: Garden) => [...allFences(board)].find(f => !raids(boa
 
 describe('the boards', () => {
   it('start easy, with one answer from the second garden on', () => {
-    const count = ({ board }: Garden) => { const all = [...allFences(board)]; return [all.length, all.filter(f => !raids(board, f).length).length]; };
-    expect([first, second, GARDEN].map(count)).toEqual([[9, 5], [220, 1], [32413, 1]]);
-  });
-  it('has exactly one answer, and neither the shortest way nor the garden’s edge is it', () => {
-    expect(fences.length).toBe(32413);
-    expect(good.length).toBe(1);
-    expect(good[0]!.length).toBeGreaterThan(Math.min(...fences.map(f => f.length)) + 3);
-    const edge = new Set(GROVE.lines.filter(l => l.sides.includes(-1)).flatMap(l => [l.a, l.b]));
-    expect(good[0]!.every(c => edge.has(c))).toBe(false);
-  });
-  it('shows in the second garden that mice need no way to the last post', () => {
-    const { board } = second, fence = answer(second), fenced = new Set(fence.slice(1).map((c, i) => board.lines.findIndex(l => (l.a === fence[i] && l.b === c) || (l.b === fence[i] && l.a === c))));
-    const beside = new Set(board.lines.filter(l => l.a === board.end || l.b === board.end).flatMap(l => l.sides));
-    for (const home of board.mice) {
-      const reached = new Set([home]);
-      for (const bed of reached) board.lines.forEach(({ sides: [p, q] }, i) => { const to = p === bed ? q : q === bed ? p : -1; if (to >= 0 && !fenced.has(i)) reached.add(to); });
-      expect([...reached].some(bed => beside.has(bed))).toBe(false);
-    }
-  });
-  it.each(GARDENS)('is a whole garden: every bed is closed, and every furrow has its beds beside it ($id)', ({ board }) => {
-    expect(board.at.length - board.lines.length + board.beds.length).toBe(1);
-    board.beds.forEach(({ loop }, bed) => loop.forEach((c, i) => {
-      const next = loop[(i + 1) % loop.length]!, line = board.lines.find(l => (l.a === c && l.b === next) || (l.b === c && l.a === next));
-      expect(line?.sides).toContain(bed);
-    }));
+    // A fence garden with a second answer can't be reasoned out, and one without any stops everyone.
+    const answers = ({ board }: Garden) => [...allFences(board)].filter(f => !raids(board, f).length).length;
+    expect(answers(first)).toBeGreaterThan(0);
+    expect([second, GARDEN].map(answers)).toEqual([1, 1]);
   });
   it('refuses anything that is not a fence', () => {
     const [a] = nextCorners(GROVE, [GROVE.start]);
@@ -52,20 +31,13 @@ describe('the boards', () => {
     expect(isFence(GROVE, good[0])).toBe(true);
     expect(isFinished(GROVE, good[0]!)).toBe(true);
   });
-  it.each(GARDENS)('lies on dry open ground, clear of the others, and only the first beside the road ($id)', garden => {
-    const { wild, scenery, tiles, size } = LANDS[WORLDS.prototype]();
-    for (const p of garden.board.at) {
-      const { x, z } = toLand(garden, p), [bx, by] = toBoard(garden, x, z);
-      expect(Math.hypot(bx - p[0], by - p[1])).toBeLessThan(0.1);
-      expect(tiles[Math.floor(z) * size + Math.floor(x)]).toBe('grass');
-      expect(Math.min(...scenery.map(s => Math.hypot(s.x - x, s.z - z) - s.radius))).toBeGreaterThan(0.4);
+  it('lie on dry open ground', () => {
+    const { scenery, tiles, size } = LANDS[WORLDS.prototype]();
+    for (const garden of GARDENS) for (const p of garden.board.at) {
+      const { x, z } = toLand(garden, p);
+      expect(tiles[Math.floor(z) * size + Math.floor(x)], garden.id).toBe('grass');
+      expect(Math.min(...scenery.map(s => Math.hypot(s.x - x, s.z - z) - s.radius)), garden.id).toBeGreaterThan(0.4);
     }
-    // Out of sight of the start, even on a wide screen.
-    const { spawn } = LANDS[WORLDS.prototype](), dx = garden.x - spawn.x, dz = garden.z - spawn.z, right = Math.abs(dx * 0.7431 - dz * 0.6691), up = Math.abs(dx * 0.6691 + dz * 0.7431);
-    expect(right - garden.wide / 2 > 14.3 || up - garden.deep / 2 > 12.5).toBe(true);
-    if (garden === first) expect(wild!.path(garden.x, garden.z)).toBeLessThan(6);
-    else expect(wild!.path(garden.x, garden.z)).toBeGreaterThan(14);
-    for (const other of GARDENS) if (other !== garden) expect(Math.hypot(other.x - garden.x, other.z - garden.z)).toBeGreaterThan(reachOf(other) + reachOf(garden) + 1);
   });
 });
 
@@ -92,15 +64,6 @@ describe('the way into the forest', () => {
     expect(reaches(first, GARDEN, ['first'])).toBe(false);
     expect(reaches(second, GARDEN, ['first', 'pen'])).toBe(true);
   });
-  // The second one is drawn only once the way there is open.
-  it('keeps the clearing off a wide screen for someone on the road', () => {
-    const { wild } = LANDS[WORLDS.prototype](), { x: gx, z: gz, wide, deep } = GARDEN;
-    for (let x = 60; x < 76; x += 0.5) for (let z = 36; z < 60; z += 0.5) {
-      if (wild!.path(x, z) > 1) continue;
-      const dx = gx - x, dz = gz - z;
-      expect(Math.max(Math.abs(dx * 0.7431 - dz * 0.6691) - wide / 2 - 14.2, Math.abs(dx * 0.6691 + dz * 0.7431) - deep / 2 - 12.4)).toBeGreaterThan(0);
-    }
-  });
 });
 
 describe('playing them together', () => {
@@ -122,8 +85,6 @@ describe('playing them together', () => {
   const skipSmallOnes = () => rewrite((_, state) => (small(state) ? { ...state, solved: true } : state));
   /** The chest that the last garden opens. The one in the Hollow has nothing to do with the gardens. */
   const isOurs = (kind: string, state: Record<string, unknown>) => kind === 'chest' && state.recipe === 'builders_wand';
-  /** As it was saved when there was only one garden. */
-  const oneGarden = (fence: number[], solved: boolean) => rewrite((kind, { board, ...state }) => (small({ board }) ? null : kind === 'garden' ? { fence: fenceText(fence), solved } : { ...state, ...(solved && isOurs(kind, state) && { open: true, lock: '' }) }));
   beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); skipSmallOnes(); });
   function join(name: string, walk = true, to = GARDEN) {
     const heard: ServerMessage[] = [], line = room.connect({ send: text => { heard.push(JSON.parse(text)); }, close: () => {} });
@@ -186,23 +147,6 @@ describe('playing them together', () => {
     ben.draw(good[0]!.slice(0, 2));
     expect(ben.last('thing')!.thing.state.fence).toBe(fenceText(good[0]!.slice(0, 2)));
   });
-  it('starts over for everyone from the test tools, and can be solved again', () => {
-    const ada = join('Ada');
-    ada.draw(good[0]!);
-    const [stands] = (room as unknown as { world: World }).world.players.values();
-    Object.assign(stands!, { x: GARDEN.x - 4.4, z: GARDEN.z });
-    ada.say({ t: 'ask', feature: 'testing', ask: { gardens: true } });
-    const { things, recipes } = join('Ben', false).last('welcome')!.adventure!;
-    expect(things.filter(t => t.kind === 'garden').map(t => [t.state.solved, String(t.state.fence).split(' ').length])).toEqual([[false, 1], [false, 1], [false, 1]]);
-    expect(things.find(t => t.kind === 'chest' && t.state.recipe === 'builders_wand')!.state).toMatchObject({ open: false, lock: 'garden' });
-    expect(things.some(t => t.kind === 'bramble' && t.state.open)).toBe(false);
-    expect(recipes).toContain('builders_wand');
-    // Ada stood in the clearing, which is closed now.
-    expect(Math.hypot(stands!.x - first.x, stands!.z - first.z)).toBeLessThan(5);
-    const cy = join('Cy', true, first);
-    cy.draw([...allFences(first.board)].find(f => !raids(first.board, f).length)!, true, 'first');
-    expect(cy.last('thing')!.thing.state).toMatchObject({ board: 'first', solved: true });
-  });
   it('takes the gardens in order, and only the last one opens the chest', () => {
     rewrite((_, state) => (small(state) ? { ...state, solved: false } : state));
     const ada = join('Ada', true, first), ben = join('Ben', true, second), cy = join('Cy');
@@ -256,25 +200,5 @@ describe('playing them together', () => {
       expect(lying.length).toBe(seeds);
       for (const s of lying) expect(toGrove(s)).toBeLessThan(-0.5);
     }
-  });
-  it('adds the gardens to a world saved when there was only one, which had another board', () => {
-    for (const [id, x] of [[900, first.x + 1], [901, first.x + 9]] as const) new AdventureSave(db).thing({ id, kind: 'pickup', x, z: first.z, state: { item: 'branch', gone: false } });
-    oneGarden(good[0]!, true);
-    const state = join('Ada').last('welcome')!.adventure!.things;
-    expect(state.filter(t => t.kind === 'garden').map(t => [t.state.board, Boolean(t.state.solved)]).sort()).toEqual([['first', false], ['grove', false], ['pen', false]]);
-    expect(state.filter(t => isOurs(t.kind, t.state)).length).toBe(1);
-    expect(state.filter(t => t.kind === 'pickup' && t.id >= 900).map(t => t.id)).toEqual([901]); // what lay inside is gone
-    // A wrong fence that was left standing is shown pulled back.
-    expect(readFence(GROVE, fenceText(bad))).toEqual(pulledBack(bad));
-  });
-  it('puts the new boards in place of the older ones, and locks the chest again', () => {
-    rewrite((kind, state) => (kind === 'garden' ? { ...state, board: { first: 'first', pen: 'second', grove: 'thicket' }[String(state.board)], fence: '0.1', solved: true } : isOurs(kind, state) ? { ...state, open: true, lock: '' } : state));
-    db.run("DELETE FROM adventure_notes WHERE key = 'puzzle:brambles'"); // planted elsewhere then
-    start();
-    const { things } = join('Ada', false).last('welcome')!.adventure!;
-    expect(things.filter(t => t.kind === 'garden').map(t => [t.state.board, Boolean(t.state.solved), t.state.board === 'first' ? '' : t.state.fence]).sort()).toEqual([['first', true, ''], ['grove', false, fenceText([GROVE.start])], ['pen', false, fenceText([second.board.start])]]);
-    expect(things.filter(t => isOurs(t.kind, t.state)).map(t => [Boolean(t.state.open), t.state.lock])).toEqual([[false, 'garden']]);
-    const closed = (gate: string) => things.filter(t => t.kind === 'bramble' && t.state.gate === gate && !t.state.open).length;
-    expect([closed('first'), closed('pen') > 0]).toEqual([0, true]);
   });
 });

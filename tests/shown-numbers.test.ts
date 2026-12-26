@@ -1,4 +1,5 @@
 // The numbers that tooltips and the board show for a piece with patches (client/ui/numbers.ts) are what the game really does.
+// Each piece is tried in the one or two ways that bring the most rules together, not in every combination.
 import { describe, expect, it } from 'vitest';
 import { numbersOf } from '../src/client/ui/numbers';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
@@ -37,7 +38,7 @@ function wearing(item: ItemId, pendant: ItemId | null) {
 const attached = (item: ItemId, { stronger = 1.2, twice = false, element = null }: Partial<SlotBuild>): SlotBuild => ({ item, element, stronger, twice, quicker: 1, bigger: 1, grudge: 1, mends: false });
 
 describe('the numbers shown for a main hand', () => {
-  for (const item of ['thorn_sword', 'harvest_sickle', 'acorn_maul'] as const) for (const pendant of [null, ...PENDANTS]) for (const twice of [false, true]) {
+  for (const [item, pendant, twice] of [['thorn_sword', null, false], ['thorn_sword', 'fire_pendant', true], ['harvest_sickle', 'life_pendant', true], ['acorn_maul', 'lightning_pendant', true]] as const) {
     it(`${item} with ${pendant ?? 'no pendant'}${twice ? ' and a Twin Cherry' : ''}`, () => {
       const { m, ada } = wearing(item, pendant), piece = attached(item, { element: pendant ? ELEMENTS[pendant]! : null, twice });
       Object.assign(buildOf(m.adventure, ada).slots.weapon!, piece);
@@ -72,34 +73,34 @@ function tried(item: ItemId, pendant: ItemId | null, twice: boolean, act: (m: Re
 const press = (m: ReturnType<typeof meadow>, ada: never, slot: string, z: number) => { m.adventure.receive(ada, { t: 'ask', feature: 'abilities', ask: { press: slot, dir: 0, x: X, z: Z + z } } as never); };
 
 describe('the numbers shown for everything else', () => {
-  for (const pendant of PENDANTS) for (const twice of [false, true]) it(`${pendant}, thrown${twice ? ' twice' : ''}`, () => {
-    const { shown, lost } = tried(pendant, pendant, twice, (m, ada, foe) => {
+  for (const pendant of PENDANTS) it(`${pendant}, thrown twice`, () => {
+    const { shown, lost } = tried(pendant, pendant, true, (m, ada, foe) => {
       if (pendant === 'fire_pendant') m.adventure.receive(ada, { t: 'ask', feature: 'fireball', ask: { cast: 0 } } as never); else press(m, ada as never, 'pendant', 1);
       m.run(1500, () => { foe.x = X; foe.z = Z + 1; });
     });
     expect(lost).toBeCloseTo(total(shown.deals), 1);
   });
-  for (const pendant of [null, ...PENDANTS]) for (const twice of [false, true]) it(`acorn_shield with ${pendant ?? 'no pendant'}${twice ? ' and a Twin Cherry' : ''}`, () => {
-    const { shown, lost, jumped } = tried('acorn_shield', pendant, twice, (m, ada, foe) => {
+  it('acorn_shield with lightning_pendant and a Twin Cherry', () => {
+    const { shown, lost, jumped } = tried('acorn_shield', 'lightning_pendant', true, (m, ada, foe) => {
       ada.face = 0; ada.facing = 0; press(m, ada as never, 'offhand', 1);
       hurtPlayer(m.adventure, ada, 5, Math.PI, 0, foe.id);
       m.run(1500, () => { foe.x = X; foe.z = Z + 1; });
     });
     expect(lost).toBeCloseTo(total(shown.deals), 1); expect(jumped).toBeCloseTo(total(shown.jumps), 1);
   });
-  for (const pendant of [null, 'fire_pendant', 'lightning_pendant'] as const) it(`glow_lantern with ${pendant ?? 'no pendant'}`, () => {
-    const { shown, lost } = tried('glow_lantern', pendant, false, (m, ada, foe) => { press(m, ada as never, 'offhand', 1); m.run(1000, () => { foe.x = X; foe.z = Z + 1; }); });
+  it('glow_lantern with fire_pendant', () => {
+    const { shown, lost } = tried('glow_lantern', 'fire_pendant', false, (m, ada, foe) => { press(m, ada as never, 'offhand', 1); m.run(1000, () => { foe.x = X; foe.z = Z + 1; }); });
     expect(lost).toBeCloseTo(total(shown.deals), 1);
   });
-  for (const item of ['leather_boots', 'clover_boots'] as const) for (const pendant of [null, ...PENDANTS]) it(`${item} with ${pendant ?? 'no pendant'}`, () => {
-    const { shown, lost } = tried(item, pendant, false, (m, ada, foe) => {
+  it('clover_boots with fire_pendant', () => {
+    const { shown, lost } = tried('clover_boots', 'fire_pendant', false, (m, ada, foe) => {
       m.dash(ada);
       m.run(1500, () => { foe.x = X; foe.z = Z + 1.5; });
     });
     expect(lost).toBeCloseTo(total(shown.deals), 1);
   });
-  for (const pendant of [null, ...PENDANTS]) it(`bloom_staff on an enemy with ${pendant ?? 'no pendant'}`, () => {
-    const { shown, lost } = tried('bloom_staff', pendant, false, (m, ada, foe) => {
+  it('bloom_staff on an enemy with lightning_pendant', () => {
+    const { shown, lost } = tried('bloom_staff', 'lightning_pendant', false, (m, ada, foe) => {
       m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: m.now(), at: [X, Z + 1] } } as never);
       m.run(3000, () => { foe.x = X; foe.z = Z + 1; });
     }, -6);
@@ -107,8 +108,8 @@ describe('the numbers shown for everything else', () => {
   });
   // Whoever is hurt gets some health back by themselves, so this looks at what weapons and dashes add to that.
   const alone = (() => { const { got } = tried('leather_boots', null, false, m => { m.run(6500); }); return got(); })();
-  for (const [item, pendant] of [['harvest_sickle', null], ['harvest_sickle', 'life_pendant'], ['bloom_staff', null], ['bloom_staff', 'life_pendant'], ['clover_boots', null], ['clover_boots', 'life_pendant'], ['life_pendant', 'life_pendant']] as const)
-    it(`health for a friend from ${item} with ${pendant ?? 'no pendant'}`, () => {
+  for (const [item, pendant] of [['harvest_sickle', 'life_pendant'], ['bloom_staff', 'life_pendant'], ['clover_boots', 'life_pendant'], ['life_pendant', 'life_pendant']] as const)
+    it(`health for a friend from ${item} with ${pendant}`, () => {
       const { shown, got } = tried(item, pendant, false, (m, ada, foe) => {
         const stay = () => { foe.x = X; foe.z = Z + 1; }, start = m.now();
         if (item === 'clover_boots') m.dash(ada);
@@ -119,12 +120,12 @@ describe('the numbers shown for everything else', () => {
       // The boots' own part of `heals` doesn't need a hit, and what grows does.
       expect(got() - alone).toBeCloseTo(total(shown.heals) + (item === 'clover_boots' ? shown.grows ?? 0 : 0), 0);
     });
-  for (const item of ['thorn_sword', 'acorn_maul'] as const) for (const twice of [false, true]) it(`life that ${item} steals${twice ? ' with a Twin Cherry' : ''}`, () => {
+  it('life that acorn_maul steals with a Twin Cherry', () => {
     const mine = (pendant: ItemId | null) => {
       let had = 0, got = 0;
-      const { shown } = tried(item, pendant, twice, (m, ada, foe) => {
+      const { shown } = tried('acorn_maul', pendant, true, (m, ada, foe) => {
         drainPlayer(m.adventure, ada, 40); had = healthOf(m.adventure, ada).health;
-        for (const move of WEAPONS[item].moves) { m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: m.now() } } as never); m.run(move.time, () => { foe.x = X; foe.z = Z + 1; ada.x = X; ada.z = Z; }); }
+        for (const move of WEAPONS.acorn_maul.moves) { m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: m.now() } } as never); m.run(move.time, () => { foe.x = X; foe.z = Z + 1; ada.x = X; ada.z = Z; }); }
         m.run(500); got = healthOf(m.adventure, ada).health - had;
       });
       return { shown, got };

@@ -1,0 +1,57 @@
+// The lands that saved worlds stand on: none of them ever changes, and on those people play, everything can be walked to.
+import { expect, it } from 'vitest';
+import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
+import { USE_REACH } from '../src/rules/config';
+import type { Land } from '../src/rules/land';
+import { LANDS, WORLDS, type LandName } from '../src/rules/lands';
+import type { WorldMap } from '../src/rules/map';
+import { arrivalOn } from '../src/rules/waterfall';
+import { World } from '../src/rules/world';
+
+// If one of these fails, put that land back as it was and add the new one under a new name in lands.ts. A new name gets a line here.
+const SUMS: Record<LandName, number> = {
+  'valley-1': -993111183, 'forest-1': -22391621, 'forest-2': 1886184777, 'forest-3': -797040537, 'forest-4': 1943659495,
+  'forest-5': -2101689550, 'forest-6': -1532680866, 'forest-7': 514835898, 'forest-8': -1376090704, 'forest-9': -1542556806,
+  'forest-10': -1117914804, 'forest-11': -355717183, 'forest-12': -1741614850, 'forest-13': -818362931, 'forest-14': 124314917,
+  'forest-15': 920195921, 'forest-16': 394701066, 'gear-1': -1965765154, 'gear-2': -946713914,
+};
+function sumOf({ scenery, tiles, solids = [] }: WorldMap) {
+  let sum = 0;
+  for (const s of scenery) sum = (Math.imul(sum, 31) + s.id * 7 + Math.round(s.x * 1000) + Math.round(s.z * 1000) * 3 + s.kind.length + Math.round(s.radius * 1000)) | 0;
+  for (const s of solids) sum = (Math.imul(sum, 31) + Math.round(s.x * 1000) + Math.round(s.z * 1000) * 3 + Math.round(s.radius * 1000)) | 0;
+  for (const t of tiles) sum = (Math.imul(sum, 31) + t.charCodeAt(0)) | 0;
+  return sum;
+}
+it('no land ever changes, because saved worlds stand on it', () => {
+  expect(Object.fromEntries(Object.entries(LANDS).map(([name, make]) => [name, sumOf(make())]))).toEqual(SUMS);
+});
+it('every tree, bush and rock has a number of its own, because saves remember felled ones by it', () => {
+  for (const [name, make] of Object.entries(LANDS)) { const { scenery } = make(); expect(new Set(scenery.map(s => s.id)).size, name).toBe(scenery.length); }
+});
+
+/** Every half tile that can be walked to from where people arrive. The mountain is past the edge of the map, where x and z are below 0. */
+function reached(land: Land) {
+  const seen = new Set<string>(), key = (x: number, z: number) => `${x} ${z}`, from = arrivalOn(land.map);
+  const next: [number, number][] = [[Math.round(from.x * 2) / 2, Math.round(from.z * 2) / 2]];
+  for (let at = next.pop(); at; at = next.pop()) for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const) {
+    const x = at[0] + dx, z = at[1] + dz;
+    if (seen.has(key(x, z)) || !land.isFree(x, z)) continue;
+    seen.add(key(x, z)); next.push([x, z]);
+  }
+  return (spot: { x: number; z: number }, within: number) => {
+    for (let x = Math.ceil((spot.x - within) * 2) / 2; x <= spot.x + within; x += 0.5) for (let z = Math.ceil((spot.z - within) * 2) / 2; z <= spot.z + within; z += 0.5)
+      if (Math.hypot(x - spot.x, z - spot.z) <= within && seen.has(key(x, z))) return true;
+    return false;
+  };
+}
+it.each(['prototype', 'gear'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
+  const skip = () => {}, world = new World(LANDS[WORLDS[name]]()), { map } = world.land;
+  let roll = 7;
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, name === 'gear');
+  for (const bramble of adventure.thingsOf('bramble')) adventure.remove(bramble);
+  const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone');
+  expect(things.length).toBeGreaterThan(50);
+  // The middle of a fence garden is further from its edge than that of other things.
+  expect(things.filter(t => !canReach(t, t.kind === 'garden' ? 4 : USE_REACH))).toEqual([]);
+  for (const [what, spot] of Object.entries({ boss: map.boss, keyChest: map.keyChest, mantis: map.mantis, ram: map.ram })) if (spot) expect(canReach(spot, USE_REACH), what).toBe(true);
+});

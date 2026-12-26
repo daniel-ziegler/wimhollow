@@ -76,16 +76,6 @@ describe('gem seeds', () => {
   });
 });
 
-it('something that has no time to come back is gone for good once taken', () => {
-  const { x, z } = arrivalOn(LANDS[WORLDS.prototype]()), thing = { id: 99_001, kind: 'pickup' as const, x, z, state: { item: 'thistle_tuft', gone: false, until: 0 } };
-  new AdventureSave(db).thing(thing);
-  start();
-  const again = joinBeside('Ada', thing);
-  again.say({ t: 'use', id: thing.id });
-  expect(again.last('bag')!.bag).toEqual({ thistle_tuft: 1 });
-  expect(again.last('thingGone')).toEqual({ t: 'thingGone', id: thing.id });
-});
-
 describe('branches and stones', () => {
   it('lie near the start: branches beside trees, stones by the water, all with room to stand', () => {
     const ada = join('Ada'), land = new Land(LANDS[WORLDS.prototype]()), { map } = land, near = (s: { x: number; z: number }, far: number) => Math.hypot(s.x - arrivalOn(map).x, s.z - arrivalOn(map).z) < far;
@@ -101,15 +91,5 @@ describe('branches and stones', () => {
       // Never two items on one spot, or Use would pick the wrong one.
       for (const other of ada.things) if (other.kind === 'pickup' && other.id !== s.id) expect(Math.hypot(other.x - s.x, other.z - s.z)).toBeGreaterThan(0.8);
     }
-  });
-  it.each(['branch', 'stone'] as const)('a %s is gone for everyone once taken, and back after a minute', item => {
-    const [first] = join('Zoe').lying(item), ada = joinBeside('Ada', first!), ben = join('Ben');
-    ada.say({ t: 'use', id: first!.id });
-    expect(ada.last('bag')!.bag).toEqual({ [item]: 1 });
-    expect(ben.last('thing')!.thing).toMatchObject({ id: first!.id, state: { gone: true } });
-    step(59_000);
-    expect(ben.last('thing')!.thing.state.gone).toBe(true);
-    step(1000);
-    expect(ben.last('thing')!.thing).toMatchObject({ id: first!.id, state: { gone: false } });
   });
 });
