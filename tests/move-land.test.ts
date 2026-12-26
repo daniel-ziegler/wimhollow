@@ -7,6 +7,7 @@ import { BEYOND_FIRST } from '../src/rules/hollow-beyond';
 import { FURTHER } from '../src/rules/hollow-further';
 import { WIDER_FIRST } from '../src/rules/hollow-wide';
 import { Land } from '../src/rules/land';
+import { GATE } from '../src/rules/mountain';
 import { LANDS, type LandName } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -266,6 +267,20 @@ describe('moving a saved world to the land with the Hollow', () => {
     wild.fell(gone[0]!.id); wild.fell(map.scenery.find(s => s.kind === 'oak')!.id);
     const then = everything(), after = start('gear-1'), is = everything();
     expect(after.wild.land).toBe('gear-1');
+    for (const table of ['players', 'objects', 'wild_felled', 'wild_cleared', 'adventure_things', 'adventure_bags', 'adventure_recipes', 'adventure_notes']) expect(is[table]).toEqual(then[table]);
+    expect(welcome(after.room, 'Ada').players.length).toBe(1);
+  });
+  it.each([['forest-13', 'forest-14'], ['gear-1', 'gear-2']] as const)('moves from %s to the land with the mountain, where only trees, bushes and rocks go', (from, to) => {
+    const { save, adventure, wild } = start(from), before = LANDS[from](), map = LANDS[to](), stays = new Set(map.scenery.map(s => s.id)), gone = before.scenery.filter(s => !stays.has(s.id));
+    expect(gone.length).toBeGreaterThan(5); expect(gone.length).toBeLessThan(60);
+    for (const s of gone) expect(Math.hypot(s.x - GATE.x, s.z - GATE.z)).toBeLessThan(26);
+    expect(map.scenery).toEqual(before.scenery.filter(s => stays.has(s.id)));
+    save.putPlayer('ada', { name: 'Ada', look: 2, x: before.spawn.x + 1, z: before.spawn.z + 1, facing: 0 }, now);
+    adventure.thing({ id: 7001, kind: 'floor', x: 60.5, z: 70.5, state: {} });
+    adventure.bag('ada', 'branch', 7);
+    wild.fell(gone[0]!.id); wild.fell(map.scenery.find(s => s.kind === 'oak')!.id);
+    const then = everything(), after = start(to), is = everything();
+    expect(after.wild.land).toBe(to);
     for (const table of ['players', 'objects', 'wild_felled', 'wild_cleared', 'adventure_things', 'adventure_bags', 'adventure_recipes', 'adventure_notes']) expect(is[table]).toEqual(then[table]);
     expect(welcome(after.room, 'Ada').players.length).toBe(1);
   });
