@@ -11,7 +11,7 @@ export const BLAST = {
   reach: 10.5, after: 6.5,
   /** How far to each side the middle of whoever is hit can be, and how much of that the ground shows. */
   hits: 0.72, wide: 0.55,
-  damage: 30, bounced: 24, push: 2.2,
+  damage: 90, bounced: 40, push: 2.2,
 } as const;
 /** How thin the blast is for walls, how it feels which way one faces, and how far it wants to get from there. */
 const THIN = 0.12, STEP = 0.08, FEELS = 0.7, FREE = 2.5, SIDES = 32, TAU = Math.PI * 2;

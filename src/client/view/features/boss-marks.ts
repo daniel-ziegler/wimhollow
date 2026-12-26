@@ -41,7 +41,7 @@ export function band(points: readonly Point[], wide: number, dash = 0) {
   }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
 }
-export const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, ...ON_GROUND });
+export const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND });
 
 /** One that is on the ground now. */
 interface Shown { mark: Mark; group: THREE.Group; fill: THREE.Mesh; meshes: { mesh: THREE.Mesh; opacity: number }[]; age: number; lands: number; turns: boolean; off: number; look: string }
