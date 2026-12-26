@@ -1,7 +1,7 @@
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
 import { hasRoom, isBeyond, keepClear } from './mountain';
-import { STEEP } from './waterfall';
+import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
@@ -171,7 +171,7 @@ export class Land {
   /** From 0 on dry ground to 1 as far into the water as anyone can walk. */
   wading(x: number, z: number) {
     const { wild } = this.map;
-    return wild && !this.beyond(x, z) ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE)) : 0;
+    return wild && !this.beyond(x, z) && !isPerched(this.map, x, z) ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE)) : 0;
   }
 
   /** Whether the ground here is a bank that nobody can walk on. */
@@ -307,6 +307,11 @@ export class Land {
     const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * (1 - WADE_SLOW * this.wading(body.x, body.z));
     body.facing = Math.atan2(move.dx, move.dz);
     let x = body.x + move.dx * scale, z = body.z + move.dz * scale;
+    // On the rock where newcomers begin, its own circles don't count until they step off.
+    if (isPerched(this.map, body.x, body.z)) {
+      ({ x, z } = alongPerch(this.map.wild!, x, z));
+      if (isPerched(this.map, x, z)) { body.x = x; body.z = z; return; }
+    }
     // An open door leads you through its middle, because the keys walk at a slant to the walls.
     const door = this.doorwayAt(x, z);
     if (door) {

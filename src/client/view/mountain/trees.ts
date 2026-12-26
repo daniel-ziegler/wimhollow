@@ -85,6 +85,9 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= 
   }
   private drop(page: Page) { const u = page.mesh.material.uniforms.uPicture!; (u.value as THREE.Texture | null)?.dispose(); u.value = null; page.ready = false; page.loading = null; page.shown = 0; }
 
+  /** See `Mountain.renew`. */
+  renew() { for (const page of this.pages) if (page.ready) this.drop(page); }
+
   /** load and drop: tiles from the edge of the screen. */
   frame({ u, s, wide, tall }: Seen, elapsed: number, hurried: boolean, load: number, drop: number) {
     this.missing = 0;

@@ -144,8 +144,8 @@ class ElementScene implements Scene {
         }));
         break;
       }
-      // It leaves the enemy as the blow lands, and is with them a moment later. The server sends it at that moment.
-      case 'steal': for (const id of m.to) this.use('life', 700).strand('life', this.chest(m.from), this.person(id, 0.75), { run: 110, stay: m.big ? 230 : 110, go: 170, size: m.big ? 1 : 0.7, bow: 0.14, many: m.big ? 3 : 2 }); break;
+      // Nobody casts it, and it comes with every blow. So it is only a firefly or two that rise from them.
+      case 'steal': for (const id of m.to) this.use('life', 800).lift('life', this.person(id, 0.05), m.big ? 2 : 1, 700); break;
       case 'bloom': this.in(wait, () => {
         const { x, z } = this.seen(m.at)(); this.use('life', 900).bloom('life', () => ({ x, y: 0.05, z }), 1.05, 900, true);
         // The friend first, then whoever struck.
@@ -177,7 +177,7 @@ class ElementScene implements Scene {
     for (const o of this.later.filter(o => o.at <= now)) { this.later.splice(this.later.indexOf(o), 1); o.run(); }
     for (const id of elements.ails.keys()) if (!fight.imps.has(id)) { elements.ails.delete(id); this.held.delete(id); }
     for (const h of fight.happened) {
-      if (h.t === 'hit' && !h.far) { const e = elements.edges.get(h.by), at: Mark = [h.imp, h.x, h.z]; if (e === 'lightning') this.zap(at); else if (e === 'life') this.tangle(at); }
+      if (h.t === 'hit' && !h.far) { if (elements.edges.get(h.by) === 'lightning') this.zap([h.imp, h.x, h.z]); }
       else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
     }
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));

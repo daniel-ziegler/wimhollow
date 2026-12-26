@@ -76,12 +76,14 @@ export const HERO = {
   safe: 300, knock: 0.6,
   /** Out of a fight for `rest`, you get `heals` of your greatest health back every `heal`. */
   rest: 6000, heal: 1000, heals: 0.02,
-  /** Until then you still get `mends` health back every `mend`. Items could add to it. */
+  /** Until then you still get `mends` health back every `mend`, but not in worlds with gear: there, only weapons, pendants and food heal in a fight. */
   mend: 2000, mends: 1,
   down: 2200, safeAwake: 2500,
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,
 } as const;
+/** A boss that fights within so many tiles keeps people from resting. */
+const BOSS_NEAR = 16;
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
@@ -226,7 +228,7 @@ class Fight {
     if (blow && now >= blow.at) { hero.blow = null; this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
-    if (hero.health >= hero.most) hero.mendAt = now + HERO.mend;
+    if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || this.hunted(player)))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt) {
       hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals)); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
       this.tell(player);
@@ -234,6 +236,13 @@ class Fight {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
       this.tell(player);
     }
+  }
+
+  /** Whether an enemy is after them, or a boss fights near them. Nobody rests then, also while they only dodge. */
+  private hunted(player: Player): boolean {
+    for (const imp of this.imps.all.values()) if (imp.target === player.id && !imp.returning && imp.state !== 'dead' && imp.state !== 'sprout') return true;
+    for (const { mind, x, z } of this.foes) if (mind?.fights && Math.hypot(x - player.x, z - player.z) < BOSS_NEAR) return true;
+    return false;
   }
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
