@@ -219,7 +219,12 @@ HEALED.push((adventure, { player, friend, pulse }) => {
   if (piece?.item !== 'bloom_staff' || !piece.element || pulse !== STAFF.pulses.length - 1) return;
   if (piece.element === 'life') { grow(adventure, friend); tell(adventure, { t: 'bloom', by: player.id, at: [0, round(friend.x), round(friend.z)], to: [friend.id] }); return; }
   const found = enemiesNear(adventure, friend, AROUND * piece.bigger);
-  if (found.length) add(adventure, player, piece.element, found, STRENGTH * piece.stronger);
+  if (!found.length) return;
+  if (piece.element !== 'lightning') { add(adventure, player, piece.element, found, STRENGTH * piece.stronger); return; }
+  // The pulse itself hurts nobody, so lightning goes from the friend to the nearest enemy, and on from there.
+  const path = [found[0]!, ...chain(adventure, found[0]!, new Set())].slice(0, LIGHTNING.jumps);
+  jump(adventure, player, path, STRENGTH * piece.stronger * LIGHTNING.part, 0);
+  tell(adventure, { t: 'jump', by: player.id, path: [[0, round(friend.x), round(friend.z)], ...path.map(markOf)] });
 });
 BLOCKED.push((adventure, player) => {
   const piece = buildOf(adventure, player).slots.offhand, found = piece?.element ? enemiesNear(adventure, player, GUARD.reach * piece.bigger) : [];

@@ -41,7 +41,7 @@ function elementOn(piece: SlotBuild, element: Element): string {
   if (item === 'bloom_staff') {
     const around = aroundFriend(piece);
     if (element === 'life') return `: the last pulse heals ${LIFE.health} more over ${seconds(LIFE.health * LIFE.every)}. On an enemy, it ${steals}`;
-    return element === 'fire' ? `: burns an enemy for ${part(FIRE.part)} more damage, and ${last}. On a friend, it burns enemies around them for ${around}` : `: ${last} and stuns. On a friend, lightning from the enemies around them ${jump(around)}`;
+    return element === 'fire' ? `: burns an enemy for ${part(FIRE.part)} more damage, and ${last}. On a friend, it burns enemies around them for ${around}` : `: ${last} and stuns. On a friend, lightning jumps from them to the ${LIGHTNING.jumps} closest enemies for ${around}`;
   }
   if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
   if (item === 'glow_lantern') return element === 'life' ? 'heals one more friend, or you for half more if you are alone' : `does ${n.deals![0]} damage to each enemy who touches the light`;
