@@ -47,19 +47,19 @@ function live(game: Game): Scene {
         if (m.to !== m.beam) beams.set(m.beam, { to: m.to, foe: m.foe, at: now, since: goes ? had.since : now, ms: m.ms, ended: 0, last: null }); else beams.delete(m.beam);
         if (m.beam !== game.you) return;
         // Turn to whoever the staff picked.
-        const at = m.to === game.you ? null : m.to !== null ? game.people.get(m.to)?.shown : m.foe === 0 ? fight.boss : fight.imps.get(m.foe!), me = game.position;
+        const at = m.to === game.you ? null : m.to !== null ? game.people.get(m.to)?.shown : m.foe !== null && m.foe <= 0 ? fight.boss : fight.imps.get(m.foe!), me = game.position;
         if (at) fight.looks.set(game.you, Math.atan2(at.x - me.x, at.z - me.z));
       }
     },
     frame(now) {
       flies.begin();
       for (const [who, b] of beams) {
-        const from = game.people.get(who)?.shown, at = b.to !== null ? game.people.get(b.to)?.shown : b.foe === 0 ? fight.boss : fight.imps.get(b.foe!);
+        const from = game.people.get(who)?.shown, at = b.to !== null ? game.people.get(b.to)?.shown : b.foe !== null && b.foe <= 0 ? fight.boss : fight.imps.get(b.foe!);
         // A beam at an enemy that is just beaten ends where it was.
         if (at) b.last = { x: at.x, z: at.z };
         const over = b.ended || b.at + b.ms, left = 1 - clamp((now - over) / LETS_GO);
         if (!from || !b.last || left <= 0) { beams.delete(who); continue; }
-        const way = Math.atan2(b.last.x - from.x, b.last.z - from.z), quick = b.ms / WEAPONS.bloom_staff.moves[0].time, high = b.to === null && b.foe === 0 ? 0.9 : 0.6;
+        const way = Math.atan2(b.last.x - from.x, b.last.z - from.z), quick = b.ms / WEAPONS.bloom_staff.moves[0].time, high = b.to === null && b.foe !== null && b.foe <= 0 ? 0.9 : 0.6;
         const wave = STAFF.pulses.map(p => (now - b.at - p.at * quick + WAVE) / WAVE).find(k => k >= 0 && k <= 1) ?? -1;
         flies.stream({ x: from.x + Math.sin(way) * 0.72, y: 1.15, z: from.z + Math.cos(way) * 0.72 }, { ...b.last, y: high }, now, clamp((now - b.since) / REACHES) * left, wave, who * 1.7);
       }
