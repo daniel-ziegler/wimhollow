@@ -26,6 +26,12 @@ export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(place
       const [x, y] = mid(1), wide = q * 2.55 * (0.4 + 0.6 * scale), tall = wide * (placed.item === 'thorn_sword' ? 0.34 : 0.28);
       return `<image href="${placed.item === 'thorn_sword' ? longSword : longStaff}" x="${-wide / 2}" y="${-tall / 2}" width="${wide}" height="${tall}" transform="translate(${x} ${y}) ${placed.turn === 3 ? 'scale(-1 1)' : `rotate(${placed.turn * 90 - 90})`}"/>`;
     }
+    // Their pictures go from corner to corner, so an eighth of a turn makes them straight. long: how many squares they fill.
+    case 'greatsword': case 'frostfang': case 'moonsliver': case 'edelweiss_spear': case 'willow_bow': case 'ramhorn_bow': case 'cloud_staff': case 'spool_quiver': {
+      const last = { greatsword: 3, frostfang: 3, spool_quiver: 1 }[placed.item as string] ?? 2, long = [0, 1.75, 2.5, 3.5][last]!, [ax, ay] = mid(0), [bx, by] = mid(last), size = long * q * (0.4 + 0.6 * scale) / 1.32;
+      // The first two squares of a quiver lie beside each other, and those of the others one above the other.
+      return `<image href="${clothUrl(placed.item)}" x="${-size / 2}" y="${-size / 2}" width="${size}" height="${size}" transform="translate(${(ax + bx) / 2} ${(ay + by) / 2}) rotate(${placed.turn * 90 + (last === 1 ? 45 : -45)})"/>`;
+    }
     // These have a picture as large as their squares, which turns along.
     case 'harvest_sickle': case 'forked_twig': {
       const wide = placed.item === 'forked_twig' ? 3 : 2, xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), x = (Math.min(...xs) + Math.max(...xs) + 1) / 2 * q, y = (Math.min(...ys) + Math.max(...ys) + 1) / 2 * q;

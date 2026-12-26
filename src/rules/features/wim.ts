@@ -76,7 +76,7 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
     case 'bench': {
       if (bag.workbench) return says('Put your workbench down somewhere nice. You can make your sword there.');
       const next = make(adventure, player, 'workbench');
-      return next.needs.length && adventure.knows('thorn_sword') ? { ...next, text: 'Now you know how to make a Thorn Sword! For that you need a workbench first. Gather this for it:' } : next;
+      return next.needs.length && adventure.knows('thorn_sword') ? { ...next, text: 'Now you know how to make a Short Sword! For that you need a workbench first. Gather this for it:' } : next;
     }
     case 'puzzle': {
       const solved = solvedOf(adventure);

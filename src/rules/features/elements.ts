@@ -9,7 +9,7 @@ import { BLOCKED, enemiesNear, harm, heal, healthOf, isDown, STRUCK, stun, SWUNG
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { HEALED, heal as healWith, neediest, SICKLE, STAFF } from './healing';
+import { HEALED, heal as healWith, neediest, SICKLE, staffOf } from './healing';
 import type { Imp } from './imps';
 import { GUARD } from './shield';
 import { far, round } from '../numbers';
@@ -46,7 +46,7 @@ export const THROW = { every: 4000, range: 9, radius: 0.3, damage: 14, near: 8, 
 /** What a pendant does for a shield's clean block and a staff's last pulse is as strong as for a blow with this much damage. */
 export const STRENGTH = 12;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
-const isLast = (adventure: Adventure, player: Player, move: number) => move === (weaponOf(wornBy(adventure, player)) === 'bloom_staff' ? STAFF.pulses.length : WEAPONS[weaponOf(wornBy(adventure, player))].moves.length) - 1;
+const isLast = (adventure: Adventure, player: Player, move: number) => { const name = weaponOf(wornBy(adventure, player)); return move === (staffOf(name)?.pulses.length ?? WEAPONS[name].moves.length) - 1; };
 /** Around whom a staff heals, enemies this near feel what its pendant does. */
 const AROUND = 2;
 /** The second throw of a piece that does everything twice: how much later, and how strong. */
@@ -190,6 +190,12 @@ function stream(adventure: Adventure, by: Player, dir: number, damage: number, b
   worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but });
   tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
 }
+/** Fire on the ground from here, for whoever stands in it afterwards. */
+export function burnAlong(adventure: Adventure, by: Player, { x, z }: { x: number; z: number }, dir: number, far: number, damage: number) {
+  const { every, burn: lasts } = FIRE.stream;
+  worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but: new Set() });
+  tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
+}
 /** The small thing that an element does, for hits that aren't a weapon's own: a move that the Buckle lends, or the burst of the Clover Boots. The first is the nearest. */
 export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number) {
   const first = hit[0]!;
@@ -220,7 +226,8 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
 // The last pulse of a staff on somebody. Life gives them more health, and the others go to the enemies around them.
 HEALED.push((adventure, { player, friend, pulse }) => {
   const piece = buildOf(adventure, player).slots.weapon;
-  if (piece?.item !== 'bloom_staff' || !piece.element || pulse !== STAFF.pulses.length - 1) return;
+  const staff = staffOf(piece?.item);
+  if (!staff || !piece?.element || pulse !== staff.pulses.length - 1) return;
   if (piece.element === 'life') { grow(adventure, friend); tell(adventure, { t: 'bloom', by: player.id, at: [0, round(friend.x), round(friend.z)], to: [friend.id] }); return; }
   const found = enemiesNear(adventure, friend, AROUND * piece.bigger);
   if (!found.length) return;

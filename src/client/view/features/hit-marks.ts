@@ -1,6 +1,6 @@
 // What a hit on an enemy looks like. It answers to both sides: the weapon says which way things fly and which mark it leaves, and what the enemy is made of says what flies.
 import * as THREE from 'three';
-import type { WeaponName } from '../../../rules/features/combat';
+import { kinOf, type WeaponName } from '../../../rules/features/combat';
 import type { ImpKind } from '../../../rules/features/kinds';
 import type { Happening } from '../../fight';
 import { COLORS } from '../palette';
@@ -21,8 +21,9 @@ const DUST = [0xe6d9ba];
 
 /** Which way a blow goes across whoever it hits: 1 and -1 for a cut from side to side, 0 for one that goes straight in, and null for one that comes down from above. */
 export function acrossOf(weapon: WeaponName, move: number): 1 | -1 | 0 | null {
-  if (weapon === 'acorn_maul') return null;
-  if (weapon === 'thorn_sword') return move === 2 ? null : move ? -1 : 1;
+  if (kinOf(weapon) === 'acorn_maul') return null;
+  if (kinOf(weapon) === 'thorn_sword') return move === 2 ? null : move ? -1 : 1;
+  if (kinOf(weapon) === 'greatsword') return move >= 3 ? null : move === 1 ? -1 : 1;
   if (weapon === 'harvest_sickle') return move === 1 ? -1 : 1;
   return 0;
 }
@@ -32,7 +33,7 @@ export const drivenBy = (dir: number, across: ReturnType<typeof acrossOf>) => di
 
 /** few: only a little, where the light of an element shows the rest. */
 export function throwOff(bits: Bits, h: Extract<Happening, { t: 'hit' | 'beaten' }>, move: number, few: boolean) {
-  const across = h.far ? 0 : acrossOf(h.weapon, move), maul = h.weapon === 'acorn_maul', { fluff } = FIGURES[h.kind];
+  const across = h.far ? 0 : acrossOf(h.weapon, move), maul = kinOf(h.weapon) === 'acorn_maul', { fluff } = FIGURES[h.kind];
   // A cut takes it along with the blade, a fist drives it straight back, and what comes down from above sends it out all around.
   const [way, spread, speed, much] = across === null ? [h.dir, maul ? Math.PI : 2, maul ? 3.4 : 4.2, 1.35] : across ? [h.dir + across * 0.8, 0.55, 5.4, 1] : [h.dir, 0.5, 5, 0.8];
   for (const [sort, count, colors = fluff] of FLIES[h.kind]) bits.throw(sort, Math.max(1, Math.round(count * (few ? 0.3 : much))), h.x, h.z, way, spread, sort === 'spore' || sort === 'wool' ? speed * 0.8 : speed, colors);

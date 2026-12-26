@@ -3,12 +3,13 @@
 import type { Adventure } from '../adventure';
 import { isRecipeId, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
-import { FIRST, FROM_BOSSES, KNOWN, LATE, TEACHES, WITH_NEEDLE } from '../teaches';
+import { ALONG, FIRST, FROM_BOSSES, KNOWN, LATE, TEACHES, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
 import { isCairnPlace, placeOfGarden, puzzlesAt } from './puzzle-places';
 
+const PAIRS = Object.entries(ALONG) as [RecipeId, RecipeId][];
 const PARTS = Object.entries(FROM_BOSSES) as [ItemId, RecipeId][];
 /** Stays, also when the puzzle is reset or gets another board. */
 const note = (puzzle: string) => `teaches:${puzzle}`;
@@ -29,7 +30,7 @@ function handOut(adventure: Adventure, player: Player) {
 }
 /** The recipes that are left for puzzles, without those that one certain puzzle or a boss teaches. */
 const leftFor = (adventure: Adventure): RecipeId[] => {
-  const own: (RecipeId | undefined)[] = [...Object.values(TEACHES).map(t => t.recipe), ...Object.values(FROM_BOSSES)];
+  const own: (RecipeId | undefined)[] = [...Object.values(TEACHES).map(t => t.recipe), ...Object.values(FROM_BOSSES), ...Object.values(ALONG)];
   return recipesOf(true).filter(id => !adventure.knows(id) && !own.includes(id) && (sews(adventure) || !isPatch(RECIPES[id].makes)));
 };
 /** Whether anyone in the group has ever had a needle. Before that, puzzles teach no patches. */
@@ -73,6 +74,13 @@ export function teach(adventure: Adventure, puzzle: string) {
   for (const player of adventure.players.values()) handOut(adventure, player);
 }
 
+/** Worlds whose puzzles were all solved before some recipe was there learn it now, because nothing else would teach it. */
+const caughtUp = new WeakSet<Adventure>();
+function catchUp(adventure: Adventure) {
+  caughtUp.add(adventure);
+  if (puzzlesIn(adventure).length && !puzzlesLeft(adventure)) for (const recipe of leftFor(adventure)) adventure.learn(recipe);
+}
+
 export const teaching: Feature = {
   gear: true,
   open(adventure) {
@@ -83,6 +91,8 @@ export const teaching: Feature = {
   },
   joined: handOut,
   step(adventure) {
+    if (!caughtUp.has(adventure)) catchUp(adventure);
+    for (const [recipe, along] of PAIRS) if (adventure.knows(recipe) && !adventure.knows(along)) adventure.learn(along);
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);
     for (const [part, recipe] of PARTS) {
       if (!adventure.knows(recipe) && [...adventure.players.values()].some(p => adventure.bag(p)[part])) adventure.learn(recipe);

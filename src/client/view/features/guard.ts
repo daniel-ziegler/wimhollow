@@ -72,7 +72,7 @@ function live(game: Game): Scene {
       for (const [who, held] of shields) if (!game.people.has(who) || fight.offhandOf(who) !== 'acorn_shield') { group.remove(held.shell.mesh); held.shell.dispose(); shields.delete(who); }
       for (const person of game.people.values()) {
         const item = fight.offhandOf(person.id);
-        person.lantern = item === 'glow_lantern';
+        person.off = item === 'acorn_shield' ? null : item;
         if (item !== 'acorn_shield') { person.shield = null; continue; }
         let s = shields.get(person.id);
         if (!s) { shields.set(person.id, s = { shell: new Shell(PICKED.kind, ENERGY, { grain: PICKED.grain, thick: PICKED.thick, core: PICKED.coreSize, solid: PICKED.opacity }), lift: 0, open: 0, struck: -1e9, hit: -1e9, dir: 0, time: 0, since: 0 }); group.add(s.shell.mesh); }
