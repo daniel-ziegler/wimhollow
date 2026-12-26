@@ -75,7 +75,7 @@ export type Happening =
   /** Something that one of the later bosses does, by the name of its sound. */
   | { t: 'boss'; sound: string; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number; item: ItemId }
-  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'flee' | 'dress' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const weaponIn = (m: Record<string, unknown>): WeaponName => (isWeapon(m.weapon) ? m.weapon : 'fists');

@@ -1,9 +1,8 @@
 // What the mountain's enemies leave in the world: cracks in the ground and the stones that come up from them, the
-// blasts of an Oompaw, a Fleecer's landing places and its coat, and the stars around whoever is dizzy.
+// blasts of an Oompaw, a Fleecer's coat, and the stars around whoever is dizzy.
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
-import { FLEECE } from '../../../rules/features/kinds/fleecer';
 import { isUnder } from '../../../rules/features/kinds/moletain';
 import { HORN, hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
@@ -25,13 +24,6 @@ import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 const { corals, golds } = COLORS, EARTH = 0x7d5646, CREAM = golds[3];
 type Point = readonly [x: number, z: number];
 const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND });
-/** A band along a line on the ground, as wide as `wide` says from 0 at its start to 1 at its end. */
-function band(points: readonly Point[], wide: (t: number) => number) {
-  const at: number[] = [], many = points.length - 1, side = points.map((_, i) => { const a = points[Math.max(0, i - 1)]!, b = points[Math.min(many, i + 1)]!, long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / long, (b[0] - a[0]) / long] as const; });
-  const edge = (i: number, k: number) => { const [x, z] = points[i]!, w = wide(i / many) / 2 * k; return [x + side[i]![0] * w, 0, z + side[i]![1] * w] as const; };
-  for (let i = 0; i < many; i++) at.push(...edge(i, -1), ...edge(i, 1), ...edge(i + 1, 1), ...edge(i, -1), ...edge(i + 1, 1), ...edge(i + 1, -1));
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-}
 /** A line that zigzags a little, as the ground splits. The points stay close to where the stones come up. */
 function split(path: readonly number[]): Point[] {
   const points: Point[] = [];
@@ -70,19 +62,17 @@ interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: num
 /** The most rings of a blast at once. */
 const RINGS = 72;
 /** Something flat on the ground that comes, fills up and goes. */
-interface Warning { by: number; group: THREE.Group; from: number; lands: number; ends: number; frame(now: number, left: number): void }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), stones = new Map<number, Stone>(), coats = new Map<number, { x: number; z: number; from: { x: number; z: number }; at: number }>();
-  let warnings: Warning[] = [], bits: Bit[] = [], crumbs: Bit[] = [], heals: { x: number; z: number; at: number }[] = [];
+  let bits: Bit[] = [], crumbs: Bit[] = [], heals: { x: number; z: number; at: number }[] = [];
   const spikes = [new Batch(stoneShape(1)), new Batch(stoneShape(2)), new Batch(stoneShape(4))], rubble = new Batch(part(new THREE.DodecahedronGeometry(1, 0), ROCK[2])), plus = new Batch(join([part(new THREE.BoxGeometry(0.2, 0.07, 0.05), 0x86e27c), part(new THREE.BoxGeometry(0.07, 0.2, 0.05), 0x86e27c)])), dirt = new Batch(part(new THREE.IcosahedronGeometry(1, 0), EARTH)), stars = new Batch(starShape(), true), wool = new Batch(coatShape());
   const drawn = [...spikes, rubble, stars, wool, dirt, plus];
   const sound = (name: Extract<Happening, { t: 'crag' }>['sound'], at: { x: number; z: number }) => fight.note({ t: 'crag', sound: name, x: at.x, z: at.z });
 
   const lay = (to: THREE.Group, shape: THREE.BufferGeometry, color: number, opacity: number, order: number) => { const mesh = new THREE.Mesh(shape, flat(color, opacity)); mesh.renderOrder = order; mesh.frustumCulled = false; to.add(mesh); return mesh; };
   const fade = (to: THREE.Group, share: number) => { for (const m of to.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]) { m.userData.full ??= m.material.opacity; m.material.opacity = (m.userData.full as number) * share; } };
-  const clear = (w: Warning) => { group.remove(w.group); for (const m of w.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) { m.geometry.dispose(); m.material.dispose(); } };
-  const warn = (w: Warning) => { warnings.push(w); group.add(w.group); };
+  const clear = (g: THREE.Group) => { for (const m of g.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) { m.geometry.dispose(); m.material.dispose(); } };
 
   // How the ground breaks: cracks that run out, the places where stones come up, and what the Moletain does to it.
   const turf = new Turf(); group.add(turf.group);
@@ -144,27 +134,6 @@ function live(game: Game): Scene {
       const e = old[i]! * Math.min(1, i / 2, (t.way.length - 1 - i) / 2 + 0.4), across = 1 - smooth(clamp(Math.abs(d) / 0.7));
       return { lift: 0.3 * e * across * (0.5 + 0.6 * lump(x * 2.9, z * 2.9) + 0.4 * lump(x * 6.1, z * 6.1)) + 0.008, torn: clamp(1.25 - Math.abs(d) * 1.7) * Math.min(1, e * 1.6), soil: clamp(1.15 - Math.abs(d) * 2.6) * Math.min(1, e * 2), hot: 0 };
     });
-  }
-  function spots({ by, at, radius, first, second }: Extract<CragNews, { t: 'spots' }>, now: number) {
-    // The same two circles move along with you until it has made up its mind.
-    const old = warnings.find(w => w.by === by), circle = (r: number): Point[] => Array.from({ length: 41 }, (_, i) => [Math.sin(i / 40 * TAU) * r, Math.cos(i / 40 * TAU) * r]);
-    if (old) { old.group.children.forEach(m => { const k = m.userData.which as number; m.userData.x = at[k * 2]; m.userData.z = at[k * 2 + 1]; }); return; }
-    const holder = new THREE.Group(), fills: THREE.Mesh[] = [];
-    const disc = (r: number) => new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2);
-    for (const k of [0, 1]) {
-      const mine = [lay(holder, disc(radius), corals[2], 0.24, -6), lay(holder, disc(radius), corals[2], 0.36, -5), lay(holder, band(circle(radius - 0.04), () => 0.08), CREAM, 0.95, -3)];
-      fills.push(mine[1]!);
-      // A paw print in each.
-      for (const [x, z, r, long] of [[0, 0.12, 0.22, 0.8], [-0.27, -0.12, 0.09, 1.25], [-0.1, -0.27, 0.095, 1.25], [0.1, -0.27, 0.095, 1.25], [0.27, -0.12, 0.09, 1.25]] as const) mine.push(lay(holder, disc(r).scale(1, 1, long).translate(x, 0, z), CREAM, 0.85, -2));
-      for (const m of mine) { m.userData.which = k; m.userData.x = at[k * 2]; m.userData.z = at[k * 2 + 1]; m.position.set(at[k * 2]!, 0, at[k * 2 + 1]!); }
-    }
-    warn({ by, group: holder, from: now, lands: now + second, ends: now + second + 60, frame(time, left) {
-      for (const m of holder.children) { m.position.x += ((m.userData.x as number) - m.position.x) * 0.35; m.position.z += ((m.userData.z as number) - m.position.z) * 0.35; m.position.y = 0.05 + aboveYou(m.position.x, m.position.z); }
-      const grown = past(clamp((time - now) / 220));
-      fade(holder, left);
-      holder.children.forEach(m => { m.scale.setScalar(Math.max(0.01, grown)); if (m.userData.which === 0) m.visible = time < now + first + 40; });
-      fills.forEach((m, k) => m.scale.setScalar(Math.max(0.01, grown * clamp((time - now) / (k ? second : first)))));
-    } });
   }
 
   // The way of a blast: five fine lines, as music is written on, which fill up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
@@ -283,7 +252,7 @@ function live(game: Game): Scene {
 
   return {
     group,
-    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); warnings.forEach(clear); warnings = []; bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); },
+    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();
       switch (m.t) {
@@ -297,7 +266,6 @@ function live(game: Game): Scene {
           break;
         }
         case 'crack': crack(m, now); break;
-        case 'spots': spots(m, now); break;
         case 'aim': case 'blast': {
           const way: Way = Array.from({ length: m.way.length / 2 }, (_, i) => ({ x: m.way[i * 2]!, z: m.way[i * 2 + 1]! }));
           if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') (staves.get(m.by) ?? stave(m.by)).way = way; } else { blastOff(way, now); sound('blast', way[0]!); }
@@ -332,8 +300,8 @@ function live(game: Game): Scene {
         places[kind]!.push(matrix(s.x, -1.25 * (1 - up) - (1 - sinks) * 1.1, s.z, [shake, s.seed * 2.4, shake], 1.04 + 0.12 * ((s.seed * 0.618) % 1), 0.92 + 0.35 * ((s.seed * 0.382) % 1)));
       }
       for (const [by, c] of coats) {
-        const q = clamp((now - c.at) / 460), owner = fight.imps.get(by), worn = owner?.state === 'dress' && owner.t > FLEECE.bare.dress * 0.55;
-        if (!worn) lying.push(matrix(mix(c.from.x, c.x, q), mix(0.75, 0.17, q) + hump(q) * 0.95, mix(c.from.z, c.z, q), [q * TAU * (q < 1 ? 1 : 0), by * 1.7, 0], 1.12, 1.12 * (q < 1 ? 1 : 0.72 + 0.16 * Math.exp(-(now - c.at - 460) / 130))));
+        const q = clamp((now - c.at) / 460);
+        lying.push(matrix(mix(c.from.x, c.x, q), mix(0.75, 0.17, q) + hump(q) * 0.95, mix(c.from.z, c.z, q), [q * TAU * (q < 1 ? 1 : 0), by * 1.7, 0], 1.12, 1.12 * (q < 1 ? 1 : 0.72 + 0.16 * Math.exp(-(now - c.at - 460) / 130))));
       }
       const loud = new Set<number>(); wisps.count = blowing = 0; for (const m of gusts) m.visible = false;
       for (const imp of fight.imps.values()) {
@@ -343,10 +311,10 @@ function live(game: Game): Scene {
         if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) {
           gust(imp);
         }
-        const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.state === 'topple' ? 1 : 1.75;
+        const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.state === 'topple' ? 1 : imp.kind === 'fleecer' ? 1.45 : 1.75;
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }
       }
-      for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) clear({ group: leg.group } as Warning); group.remove(s.group); staves.delete(id); charging.delete(id); }
+      for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) clear(leg.group); group.remove(s.group); staves.delete(id); charging.delete(id); }
       wisps.instanceMatrix.needsUpdate = true;
       if (effects) {
         for (const o of later.filter(o => o.at <= now)) { later.splice(later.indexOf(o), 1); o.run(); }
@@ -366,15 +334,6 @@ function live(game: Game): Scene {
       orb.forEach((m, i) => { m.count = Math.min(8, glowing.length); for (let k = 0; k < m.count; k++) { const o = glowing[k]!; m.setMatrixAt(k, new THREE.Matrix4().compose(spot.set(o.x, 0.48 + aboveYou(o.x, o.z), o.z), turn.identity(), scale.setScalar(Math.max(0.001, o.size * (1 + 0.08 * Math.sin(now * 0.07 + i * 2)))))); } m.instanceMatrix.needsUpdate = true; });
       glowing.length = 0;
       for (const m of hoops) { m.count = shown; m.instanceMatrix.needsUpdate = true; }
-      warnings = warnings.filter(w => {
-        // An enemy that is beaten or loses its coat won't land any more.
-        const owner = w.by ? fight.imps.get(w.by) : null, off = w.by !== 0 && (!owner || (now - w.from > 250 && owner.state !== 'wind' && owner.state !== 'pounce' && owner.state !== 'crouch' && owner.state !== 'spring'));
-        if (off) w.ends = Math.min(w.ends, now);
-        const left = 1 - clamp((now - w.ends) / 260);
-        if (left <= 0) { clear(w); return false; }
-        w.frame(now, left);
-        return true;
-      });
       const move = (list: Bit[], falls: number, put_: (b: Bit, q: number) => void) => list.filter(b => { const q = (now - b.at) / b.life; if (q >= 1) return false; b.vy -= falls * seconds; b.x += b.vx * seconds; b.z += b.vz * seconds; b.y += b.vy * seconds; if (b.y < 0.05) { b.y = 0.05; b.vy *= -0.4; b.vx *= 0.6; b.vz *= 0.6; } put_(b, q); return true; });
       bits = move(bits, 11, (b, q) => chunks.push(matrix(b.x, b.y, b.z, [q * 7, b.size * 90, q * 5], b.size * (1 - q ** 3))));
       crumbs = move(crumbs, 11, (b, q) => loose.push(matrix(b.x, b.y, b.z, [q * 7, b.size * 90, q * 5], b.size * (1 - q ** 3))));
