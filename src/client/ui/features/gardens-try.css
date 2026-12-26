@@ -1,7 +1,7 @@
 /* A row of buttons at the top, on pages for trying the spare fence gardens. A dot says which new part a board has. */
 #more-gardens { position: absolute; z-index: 3; top: max(.6rem, env(safe-area-inset-top)); left: 50%; display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; width: max-content; max-width: calc(100vw - 1rem); transform: translateX(-50%); pointer-events: auto; }
 #more-gardens button { display: flex; align-items: center; gap: .25rem; min-width: 2.4rem; min-height: 2.4rem; justify-content: center; padding: 0 .55rem; font-size: .85rem; white-space: nowrap; }
-#more-gardens .now { outline: 3px solid #f2b63d; }
+#more-gardens .now { outline: 3px solid var(--button-top); }
 #more-gardens i { width: .55rem; height: .55rem; border-radius: 50%; }
 #more-gardens .tunnel { background: #6b4636; }
 #more-gardens .hogs { background: #7f83dc; }

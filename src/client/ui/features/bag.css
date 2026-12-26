@@ -21,9 +21,9 @@
 .slot::after, .pocket::after { content: ""; position: absolute; inset: calc(23 * var(--p)) calc(7 * var(--p)) calc(7 * var(--p)); border: max(2 * var(--p), 1px) dashed var(--t3); border-top: 0; border-radius: calc(4 * var(--p)) calc(4 * var(--p)) calc(25 * var(--p)) calc(25 * var(--p)); opacity: .55; pointer-events: none; }
 .slot > :is(img, .no-picture) { position: absolute; left: calc(14 * var(--p)); top: calc(17 * var(--p)); width: calc(92 * var(--p)) !important; height: calc(92 * var(--p)) !important; }
 .count { position: absolute; z-index: 1; right: calc(7 * var(--p)); bottom: calc(3 * var(--p)); font: 600 max(33 * var(--p), .76rem)/1.1 Fredoka, sans-serif; color: #fff; -webkit-text-stroke: max(7 * var(--p), 3px) var(--ink); paint-order: stroke fill; }
-#hud .slot.on { background: var(--stitch); box-shadow: inset 0 calc(13 * var(--p)) 0 var(--gold2), inset 0 calc(16 * var(--p)) 0 var(--ink); transform: translateY(calc(-14 * var(--p))); }
+#hud .slot.on { background: var(--stitch); box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink); transform: translateY(calc(-14 * var(--p))); }
 .slot.on::after { border-color: var(--cream); opacity: .9; }
-.slot.on kbd { background: var(--gold); }
+.slot.on kbd { background: var(--button); }
 .slot.out > :is(img, .no-picture) { filter: grayscale(1); opacity: .45; }
 .strap { position: relative; display: flex; align-items: center; justify-content: center; gap: calc(13 * var(--p)); background: var(--strap); border: max(3 * var(--p), 2px) solid var(--ink); }
 .strap::before { content: ""; position: absolute; inset: calc(9 * var(--p)); border: max(2 * var(--p), 1px) dashed var(--stitch); border-radius: inherit; opacity: .75; pointer-events: none; }
@@ -58,22 +58,22 @@
 :is(#bag, #bench) .tabs { position: absolute; z-index: 1; left: 50%; top: calc(28 * var(--p)); translate: -50% 0; display: flex; gap: calc(18 * var(--p)); }
 :is(#bag, #bench) .tabs button { position: relative; width: calc(270 * var(--p)); height: calc(86 * var(--p)); border: max(4 * var(--p), 2px) solid var(--ink); border-top: 0; border-radius: 0 0 calc(34 * var(--p)) calc(34 * var(--p)); background: var(--tan1); color: var(--ink); font: 600 max(38 * var(--p), 1.05rem)/1 Fredoka, sans-serif; }
 :is(#bag, #bench) .tabs button::after { content: ""; position: absolute; inset: 0 calc(8 * var(--p)) calc(8 * var(--p)); border: max(2 * var(--p), 1px) dashed var(--tan0); border-top: 0; border-radius: 0 0 calc(26 * var(--p)) calc(26 * var(--p)); }
-:is(#bag, #bench) .tabs [aria-selected="true"] { height: calc(98 * var(--p)); background: var(--gold2); }
+:is(#bag, #bench) .tabs [aria-selected="true"] { height: calc(98 * var(--p)); background: var(--button-top); }
 :is(#bag, #bench) .shut { position: absolute; z-index: 1; right: calc(62 * var(--p)); top: calc(56 * var(--p)); width: max(72 * var(--p), 2.1rem); height: max(72 * var(--p), 2.1rem); display: grid; place-items: center; border: max(4 * var(--p), 2px) solid var(--ink); border-radius: 50%; background: var(--tan); color: var(--ink); }
-:is(#bag, #bench) .shut:hover { background: var(--gold2); }
+:is(#bag, #bench) .shut:hover { background: var(--button-top); }
 :is(#bag, #bench) .shut svg { width: 50%; }
 :is(#bag, #bench) .strap { flex: none; margin-top: calc(116 * var(--p)); height: calc(170 * var(--p)); padding-top: calc(8 * var(--p)); border-width: max(4 * var(--p), 2px) 0; box-shadow: 0 calc(8 * var(--p)) 0 rgb(29 24 48 / .32); }
 :is(#bag, #bench) .strap::before { inset: calc(9 * var(--p)) 0; border-width: max(2 * var(--p), 1px) 0; border-radius: 0; }
 :is(#bag, #bench) .slot { cursor: pointer; }
-:is(#bag, #bench) .slot.open-to { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--t2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(4 * var(--p), 2px) var(--gold2); }
-.dragging #hud .slot.over { background: #3b9294; box-shadow: inset 0 calc(13 * var(--p)) 0 var(--gold2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--gold2); }
-:is(#bag, #bench) :is(.slot, .pocket).picked { background: #3b9294; outline: max(7 * var(--p), 3px) solid var(--gold2); }
+:is(#bag, #bench) .slot.open-to { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--t2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(4 * var(--p), 2px) var(--button-top); }
+.dragging #hud .slot.over { background: #3b9294; box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--button-top); }
+:is(#bag, #bench) :is(.slot, .pocket).picked { background: #3b9294; outline: max(7 * var(--p), 3px) solid var(--button-top); }
 :is(#bag, #bench) .page { position: relative; flex: 1; min-height: 0; display: flex; gap: calc(70 * var(--p)); padding-top: calc(28 * var(--p)); }
 :is(#bag, #bench) nav { flex: none; display: grid; align-content: start; gap: calc(16 * var(--p)); width: calc(150 * var(--p)); padding-top: calc(20 * var(--p)); }
 :is(#bag, #bench) nav button { width: calc(122 * var(--p)); height: calc(112 * var(--p)); display: grid; place-items: center; border: max(4 * var(--p), 2px) solid var(--ink); border-left: 0; border-radius: 0 calc(34 * var(--p)) calc(34 * var(--p)) 0; background: var(--t1); color: var(--paper); }
 :is(#bag, #bench) nav svg { width: 58%; }
 :is(#bag, #bench) nav button:hover { background: var(--t2); }
-:is(#bag, #bench) nav [aria-pressed="true"] { width: calc(150 * var(--p)); background: var(--gold2); color: var(--ink); }
+:is(#bag, #bench) nav [aria-pressed="true"] { width: calc(150 * var(--p)); background: var(--button-top); color: var(--ink); }
 :is(#bag, #bench) section { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 :is(#bag, #bench) h2 { font: 600 max(46 * var(--p), 1.35rem)/1.1 Fredoka, sans-serif; }
 :is(#bag, #bench) .hint { position: absolute; right: calc(48 * var(--p)); top: calc(36 * var(--p)); font-size: max(24 * var(--p), .85rem); color: var(--t3); text-align: right; }
@@ -83,7 +83,7 @@
 :is(#bag, #bench) .pocket > :is(img, .no-picture) { position: absolute; left: 50%; top: calc(25 * var(--p)); translate: -50% 0; width: calc(112 * var(--p)); height: calc(112 * var(--p)); }
 :is(#bag, #bench) .pocket > span:not(.no-picture) { position: absolute; left: calc(4 * var(--p)); right: calc(4 * var(--p)); bottom: calc(14 * var(--p)); font-size: max(21 * var(--p), .68rem); text-align: center; }
 :is(#bag, #bench) .pocket .count { right: calc(15 * var(--p)); bottom: calc(42 * var(--p)); font-size: max(38 * var(--p), 1rem); }
-:is(#bag, #bench) .pocket kbd { left: auto; right: calc(-9 * var(--p)); background: var(--gold); }
+:is(#bag, #bench) .pocket kbd { left: auto; right: calc(-9 * var(--p)); background: var(--button); }
 :is(#bag, #bench) button.pocket:hover { background: #3b9294; }
 :is(#bag, #bench) .pocket.none { cursor: default; touch-action: auto; border-color: var(--deep) !important; background: #1b4d5f; box-shadow: inset 0 calc(15 * var(--p)) 0 #24606f, inset 0 calc(18 * var(--p)) 0 var(--deep); }
 :is(#bag, #bench) .pocket.none::after { opacity: .22; }
@@ -95,9 +95,9 @@
 :is(#bag, #bench) .recipes .pocket > span:not(.no-picture) { bottom: calc(26 * var(--p)); font: 600 max(28 * var(--p), .82rem)/1 Fredoka, sans-serif; }
 :is(#bag, #bench) .recipes .pocket.none { cursor: default; background: #1b4d5f; box-shadow: inset 0 calc(17 * var(--p)) 0 #24606f, inset 0 calc(20 * var(--p)) 0 var(--deep); }
 :is(#bag, #bench) .recipes .pocket.shown { background: var(--t1); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--t2), inset 0 calc(20 * var(--p)) 0 var(--ink); }
-:is(#bag, #bench) .recipes .pocket.chosen { background: var(--strap); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--gold), inset 0 calc(20 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--gold2); }
-:is(#bag, #bench) .recipes .pocket.chosen::after { border-color: var(--gold2); opacity: 1; }
-:is(#bag, #bench) em { position: absolute; z-index: 2; right: calc(-10 * var(--p)); top: calc(-20 * var(--p)); padding: calc(5 * var(--p)) calc(15 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--gold2); color: var(--ink); font: 600 max(23 * var(--p), .72rem)/1.2 Fredoka, sans-serif; }
+:is(#bag, #bench) .recipes .pocket.chosen { background: var(--strap); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--button), inset 0 calc(20 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--button-top); }
+:is(#bag, #bench) .recipes .pocket.chosen::after { border-color: var(--button-top); opacity: 1; }
+:is(#bag, #bench) em { position: absolute; z-index: 2; right: calc(-10 * var(--p)); top: calc(-20 * var(--p)); padding: calc(5 * var(--p)) calc(15 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button-top); color: var(--ink); font: 600 max(23 * var(--p), .72rem)/1.2 Fredoka, sans-serif; }
 #bag aside { position: fixed; z-index: 3; width: max(404 * var(--p), 15.5rem); padding: max(20 * var(--p), .8rem) max(24 * var(--p), .9rem); border: max(4 * var(--p), 2px) solid var(--ink); border-radius: max(32 * var(--p), 1.1rem); background: var(--paper); color: var(--ink); box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .38); pointer-events: none; }
 #bag aside h2 { font-size: max(33 * var(--p), 1.15rem); margin-bottom: calc(6 * var(--p)); }
 #bag aside li { display: flex; align-items: center; gap: max(14 * var(--p), .5rem); height: max(64 * var(--p), 2.2rem); font-size: max(26 * var(--p), .9rem); }
@@ -108,9 +108,9 @@
 #bag aside li i { width: max(30 * var(--p), 1rem); height: max(30 * var(--p), 1rem); }
 #bag aside li.enough :is(b, i) { color: #2f6b3c; }
 #bag aside p { margin-top: calc(12 * var(--p)); font-size: max(21 * var(--p), .78rem); color: #7a5130; }
-#bag aside button { width: 100%; margin-top: .6rem; min-height: 2.75rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--gold); font: 600 1rem/1 Fredoka, sans-serif; pointer-events: auto; }
+#bag aside button { width: 100%; margin-top: .6rem; min-height: 2.75rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); font: 600 1rem/1 Fredoka, sans-serif; pointer-events: auto; }
 /* Drops the item that was tapped. */
-#bag .hint button { margin-left: .7rem; padding: .3rem 1rem; border: 2px solid var(--ink); border-radius: 1.2rem; background: var(--gold); color: var(--ink); font: 600 1rem/1.2 Fredoka, sans-serif; }
+#bag .hint button { margin-left: .7rem; padding: .3rem 1rem; border: 2px solid var(--ink); border-radius: 1.2rem; background: var(--button); color: var(--ink); font: 600 1rem/1.2 Fredoka, sans-serif; }
 
 /* ---- how many of a stack to drop ---- */
 #split { position: fixed; z-index: 3; inset: 0; display: grid; place-items: center; background: rgb(29 24 48 / .5); pointer-events: auto; }
@@ -124,15 +124,15 @@
 #split :is(.less, .more, .shut) { flex: none; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 50%; background: var(--tan); font: 600 1.6rem/1 Fredoka, sans-serif; }
 #split .shut { position: absolute; right: .7rem; top: .7rem; width: 2.4rem; height: 2.4rem; }
 #split .shut svg { width: 50%; }
-#split :is(.less, .more, .shut):hover:not(:disabled) { background: var(--gold2); }
+#split :is(.less, .more, .shut):hover:not(:disabled) { background: var(--button-top); }
 #split :is(.less, .more):disabled { opacity: .4; }
 #split input { appearance: none; flex: 1; min-width: 0; height: 2.75rem; margin: 0; background: none; cursor: pointer; }
 #split input::-webkit-slider-runnable-track { height: 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: linear-gradient(90deg, var(--gold) calc(var(--at) * 100%), #e3cfa3 0); }
 #split input::-moz-range-track { height: .75rem; border: 2px solid var(--ink); border-radius: 1rem; background: linear-gradient(90deg, var(--gold) calc(var(--at) * 100%), #e3cfa3 0); }
 #split input::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 1.8rem; height: 1.8rem; margin-top: calc(-.4rem - 2px); border: 3px solid var(--ink); border-radius: 50%; background: var(--t2); }
 #split input::-moz-range-thumb { box-sizing: border-box; width: 1.8rem; height: 1.8rem; border: 3px solid var(--ink); border-radius: 50%; background: var(--t2); }
-#split .go { min-height: 3rem; border: 3px solid var(--ink); border-radius: 1.1rem 1.1rem 1.5rem 1.5rem; background: var(--gold); font: 600 1.3rem/1 Fredoka, sans-serif; box-shadow: inset 0 .4rem 0 var(--gold2), 0 3px 0 var(--ink); }
-#split .go:hover { background: #ffc94f; }
+#split .go { min-height: 3rem; border: 3px solid var(--ink); border-radius: 1.1rem 1.1rem 1.5rem 1.5rem; background: var(--button); font: 600 1.3rem/1 Fredoka, sans-serif; box-shadow: inset 0 .4rem 0 var(--button-top), 0 3px 0 var(--ink); }
+#split .go:hover { background: var(--button-lit); }
 #dragged { position: fixed; z-index: 3; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; filter: drop-shadow(0 calc(8 * var(--p)) 0 rgb(29 24 48 / .4)); }
 .dragging, .dragging * { cursor: grabbing !important; }
 /* Over the world it says what letting go does. */
@@ -141,12 +141,12 @@
 
 /* Something for the ground that you never put there: its slot shines, and a sign points down at it. --at keeps the sign on the screen for the slots at the ends. */
 #hud #hotbar .slot.calls { background: #3b9294; animation: bag-calls 1.1s ease-in-out infinite alternate; }
-#hotbar .call { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 1.1rem); translate: calc(-1 * var(--at)) 0; display: flex; align-items: center; gap: .5rem; padding: .45rem .95rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--gold2); color: var(--ink); font: 600 1.15rem/1.2 Fredoka, sans-serif; white-space: nowrap; box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); animation: bag-call 1.1s ease-in-out infinite alternate; }
+#hotbar .call { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 1.1rem); translate: calc(-1 * var(--at)) 0; display: flex; align-items: center; gap: .5rem; padding: .45rem .95rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--button-top); color: var(--ink); font: 600 1.15rem/1.2 Fredoka, sans-serif; white-space: nowrap; box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); animation: bag-call 1.1s ease-in-out infinite alternate; }
 #hotbar .call::before, #hotbar .call::after { content: ""; position: absolute; left: var(--at); top: 100%; border: .75rem solid transparent; border-top-color: var(--ink); border-bottom: 0; transform: translateX(-50%); }
-#hotbar .call::after { border-width: .5rem .5rem 0; border-top-color: var(--gold2); margin-top: -1px; }
+#hotbar .call::after { border-width: .5rem .5rem 0; border-top-color: var(--button-top); margin-top: -1px; }
 #hotbar .call kbd { position: static; min-width: 1.7em; height: 1.7em; font-size: 1rem; }
 @keyframes bag-call { to { transform: translateY(-.45rem); } }
-@keyframes bag-calls { from { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--gold2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 0 var(--gold2); } to { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--gold2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(9 * var(--p), 4px) var(--gold2); } }
+@keyframes bag-calls { from { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 0 var(--button-top); } to { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(9 * var(--p), 4px) var(--button-top); } }
 @media (prefers-reduced-motion: reduce) { #hotbar :is(.call, .slot.calls) { animation: none; } }
 
 /* ---- what the bar moves out of the way ---- */
@@ -195,8 +195,8 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
 #bag .outfits .pocket.none { cursor: default; }
 #bag .outfits .pocket > img { top: calc(26 * var(--p)); width: calc(196 * var(--p)); height: calc(196 * var(--p)); }
 #bag .outfits .pocket > span:not(.no-picture) { bottom: calc(20 * var(--p)); font: 600 max(25 * var(--p), .8rem)/1 Fredoka, sans-serif; }
-#bag .outfits .pocket[aria-pressed=true] { background: var(--strap); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--gold), inset 0 calc(18 * var(--p)) 0 var(--ink), 0 0 0 max(6 * var(--p), 3px) var(--gold2); }
-#bag .outfits .pocket[aria-pressed=true]::after { border-color: var(--gold2); opacity: 1; }
+#bag .outfits .pocket[aria-pressed=true] { background: var(--strap); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--button), inset 0 calc(18 * var(--p)) 0 var(--ink), 0 0 0 max(6 * var(--p), 3px) var(--button-top); }
+#bag .outfits .pocket[aria-pressed=true]::after { border-color: var(--button-top); opacity: 1; }
 #bag .wearing { grid-area: 1 / 1 / 3 / 2; display: flex; flex-direction: column; align-items: center; min-height: 0; margin: calc(6 * var(--p)) 0 calc(28 * var(--p)); padding: calc(18 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(40 * var(--p)); background: var(--strap); }
 #bag .wearing .stage { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(26 * var(--p)); background: linear-gradient(var(--t1) 74%, var(--t0) 74%); }
 #bag .wearing .stage i { position: absolute; left: 50%; top: 78%; width: min(54%, 15rem); height: 10%; translate: -50% 0; border-radius: 50%; background: #143c4c; }
@@ -204,8 +204,8 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
 #bag .wearing h3 { margin: calc(14 * var(--p)) 0 0; font: 600 max(34 * var(--p), 1.15rem)/1.1 Fredoka, sans-serif; }
 #bag .wearing p { display: flex; align-items: center; gap: .35em; margin: calc(6 * var(--p)) 0 calc(12 * var(--p)); min-height: 1.5em; font-size: max(24 * var(--p), .9rem); }
 #bag .wearing .heart { width: 1.35em; }
-#bag .wearing button { min-height: max(62 * var(--p), 2.75rem); width: 100%; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--gold); color: var(--ink); font: 600 max(28 * var(--p), 1.05rem)/1 Fredoka, sans-serif; }
-#bag .wearing button:hover:not(:disabled) { background: var(--gold2); }
+#bag .wearing button { min-height: max(62 * var(--p), 2.75rem); width: 100%; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button); color: var(--ink); font: 600 max(28 * var(--p), 1.05rem)/1 Fredoka, sans-serif; }
+#bag .wearing button:hover:not(:disabled) { background: var(--button-top); }
 #bag .wearing button:disabled { opacity: 1; background: var(--tan1); cursor: default; }
 @media (max-aspect-ratio: 6/5) {
   #bag .tabs { gap: calc(9 * var(--p)); }
