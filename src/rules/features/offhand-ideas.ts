@@ -134,7 +134,7 @@ const pull: Ability = {
 // ---- Swallowtail ----
 
 /** What an enemy does when nothing stops it from turning around. In anything else it is busy with an attack. */
-const CALM: ReadonlySet<ImpState> = new Set(['sprout', 'idle', 'chase', 'hurt', 'dead', 'lurk', 'flee', 'bounce', 'tumble', 'stunned', 'dizzy', 'dress', 'emerge', 'peel', 'plug', 'topple', 'tired']);
+const CALM: ReadonlySet<ImpState> = new Set(['sprout', 'idle', 'chase', 'hurt', 'dead', 'lurk', 'flee', 'bounce', 'tumble', 'stunned', 'dizzy', 'emerge', 'peel', 'plug', 'topple', 'tired']);
 const TOAD_BUSY = new Set(['smash', 'slash', 'fire', 'double', 'rain', 'dash']), BOSS_CALM = new Set(['walk', 'wait', 'home', 'rise', 'beaten', 'dizzy', 'rest', 'stand', 'idle']);
 /** Whether it doesn't look out for this person: it is busy with an attack, or goes for somebody else. */
 export const isOpen = (state: ImpState, target: number | null, who: number) => !CALM.has(state) || target !== who;

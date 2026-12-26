@@ -15,7 +15,6 @@ import { TRAIL } from '../../rules/features/boots';
 import { FIRE, LIFE, LIGHTNING } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
 import { BALM, LANTERN } from '../../rules/features/healing';
-import { GUARD } from '../../rules/features/shield';
 import { PIECES, type Change } from '../../rules/patchwork';
 import { percent, seconds } from './stats';
 
@@ -43,7 +42,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and raises the friend’s damage.'] },
   acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },
   // Off-hand
-  acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow, once every ${seconds(GUARD.wait)}.`] },
+  acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow.`] },
   glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },
   // Drafts for a damage off-hand
   pincushion: { does: [`For fighting: each hit of your main hand leaves a pin in the enemy, and a heavy one ${PINS.heavy}. Pull them all out at once.`, `Each pin deals ${PINS.damage} damage. All ${PINS.most} in one enemy deal ${PINS.full} more and stun it. They fall out after ${seconds(PINS.falls)} without a hit.`] },
@@ -55,7 +54,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Pendants. What they do to other pieces stands here, and never on those pieces.
   fire_pendant: { does: ['For more damage: throws a ball of fire.', `An attached main hand burns enemies for ${percent(FIRE.part)} more damage. The last hit of its combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
   lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its combo deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `The last hit of an attached main hand’s combo deals ${LIFE.bloom} more, and heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
+  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `An attached main hand steals life: it heals you for ${percent(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
   // Connectors
   buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', `Each one ends with a small move of the other, once every ${seconds(BORROW)}.`),
   forked_twig: joins(4, 'Attaches whatever points at it to two pieces, at full strength.'),

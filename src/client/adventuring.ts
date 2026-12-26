@@ -1,6 +1,6 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
-import type * as THREE from 'three';
+import { Group } from 'three';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
@@ -60,10 +60,15 @@ export class Adventuring implements App {
       if (screen) this.screens.push([name as FeatureName, screen]);
     }
     ahead(() => view.prepare(view.outline.group));
+    for (const part of [view, ...this.scenes.map(([, scene]) => scene)]) if (part.first) ahead(() => {
+      const all = new Group();
+      all.add(...part.first!()); all.traverse(o => { o.frustumCulled = false; });
+      this.figures.push(all); view.prepare(all);
+    });
     for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); view.prepare(group); });
   }
-  /** One of each creature, until `warm`. */
-  private figures: THREE.Group[] = [];
+  /** One of each creature, and samples of everything else that comes later, until `warm`. */
+  private figures: Group[] = [];
   /** Call once, behind the loading screen, when everything is prepared: the first creature that anyone meets is then no surprise for the graphics chip. */
   warm() { this.view.glimpse(this.figures); this.figures = []; }
 
@@ -132,7 +137,7 @@ export class Adventuring implements App {
   /** Puts the button over what E would use, and the faint white line around it. */
   private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
-    outline.point(offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
+    outline.point(this.view.portrait ? null : offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
     const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
     const fight = fightOf(this.game);

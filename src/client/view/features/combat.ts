@@ -13,12 +13,17 @@ import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, ON_GROUND } from '../ink';
 import { aboveYou } from '../mountain/ground';
+import type { ForestView } from '../forest/forest';
 import { footingAt } from '../forest/soil';
 import { BLADE, CARRY, onBlade } from '../people';
 import { fuse } from '../fused';
+import { Bits } from './bits';
+import { BlowSparks } from './blow-sparks';
 import { FIGURES, type Figure } from './figures';
 import { HealthBar } from './health-bar';
+import { acrossOf, Gashes, throwOff } from './hit-marks';
 import type { FeatureView, Scene } from './scene';
+import { Stir } from './stir';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
@@ -33,7 +38,7 @@ const SPARE = 1.3;
 class Lane {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   constructor(private readonly kind: SeenImp['kind']) {
-    const { leap } = kindOf({ kind }), long = leap + 1 + SPARE;
+    const leap = FIGURES[kind].laneLong ?? kindOf({ kind }).leap, long = leap + 1 + SPARE;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06 + SPARE, long).rotateX(-Math.PI / 2).translate(0, 0.03, leap / 2), new THREE.ShaderMaterial({
       transparent: true, ...ON_GROUND, side: THREE.DoubleSide,
       uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: leap }, uWide: { value: 0.5 } },
@@ -81,17 +86,17 @@ class Marks {
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', ready = imp.state === 'lurk', angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.kind === 'fleecer' && imp.state === 'lurk', ready = imp.state === 'lurk' && !plays, angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
     const { tall: usual, tallNow } = FIGURES[this.kind], tall = tallNow?.(imp) ?? usual, hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
-    this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && !(imp.state === 'peek' && !imp.mad));
+    this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
     // Every blow makes it jump.
     const since = now - imp.hitAt;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
     // The "!" pops up each time it changes color, and trembles when it is red.
-    if ((this.was === 'lurk') !== ready || this.came !== coming) this.since = now;
+    if ((this.was === 'lurk' && !plays) !== ready || this.came !== coming) this.since = now;
     this.was = imp.state; this.came = coming;
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = ready || coming;
@@ -193,6 +198,11 @@ function casting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; 
   const blade = blend(fromBlade, CASTING_BLADE, t);
   return { stance: from.map((v, i) => mix(v, CASTING[i]!, t)) as Stance, blade: { ...blade, elev: blade.elev - 0.14 * beat, far: blade.far + 0.1 * beat, glow: 0.35 * Math.min(1, beat) } };
 }
+/** Which way the blade of a cut to the side points, from the way of the blow, in radians. Null for one that comes down from above, and before and after it is on its way. */
+function yawOf(weapon: WeaponName, move: number): ((ms: number) => number) | null {
+  const cut = WAYS[weapon]?.[move];
+  return !cut || cut.arc ? null : ms => { const t = along(cut, ms); return mix(cut.blade[0].yaw, cut.blade[1].yaw, t) + (cut.spin ?? 0) * t; };
+}
 /** How far a cut is along its way, from 0 to 1. */
 const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); return q * 0.55 + smooth(q) * 0.45; };
 /** The sword's cut, for the light that an element gives it. */
@@ -281,41 +291,6 @@ class Streak {
   }
 }
 
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; puff: boolean }
-const MOST_BITS = 120;
-/** Petals and puffs of dust. */
-class Bits {
-  readonly mesh: THREE.InstancedMesh;
-  private list: Bit[] = [];
-  private readonly colors: THREE.Color[] = [];
-  private readonly spot = new THREE.Object3D();
-  constructor() {
-    this.mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 1), new THREE.MeshBasicMaterial(), MOST_BITS);
-    this.mesh.setColorAt(0, new THREE.Color()); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 1;
-  }
-  throw(count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], puff = false) {
-    for (let i = 0; i < count; i++) {
-      const a = dir + (Math.random() * 2 - 1) * spread, v = speed * (0.45 + Math.random() * 0.7);
-      if (this.list.length >= MOST_BITS) { this.list.shift(); this.colors.shift(); }
-      this.list.push({ x, y: puff ? 0.08 : 0.6, z, vx: Math.sin(a) * v, vy: puff ? 0.5 : 1.2 + Math.random() * 2.4, vz: Math.cos(a) * v, age: 0, life: puff ? 0.25 + Math.random() * 0.2 : 0.45 + Math.random() * 0.35, size: puff ? 0.09 + Math.random() * 0.06 : 0.055 + Math.random() * 0.05, spin: 7 + Math.random() * 9, puff });
-      this.colors.push(new THREE.Color(colors[Math.floor(Math.random() * colors.length)]));
-    }
-  }
-  frame(seconds: number) {
-    for (let i = this.list.length - 1; i >= 0; i--) if ((this.list[i]!.age += seconds) > this.list[i]!.life) { this.list.splice(i, 1); this.colors.splice(i, 1); }
-    this.list.forEach((b, i) => {
-      if (!b.puff) b.vy -= 9 * seconds;
-      const drag = Math.exp(-seconds * (b.puff ? 5 : 2.6)); b.vx *= drag; b.vz *= drag;
-      b.x += b.vx * seconds; b.z += b.vz * seconds; b.y = Math.max(0.04, b.y + b.vy * seconds);
-      const left = 1 - b.age / b.life, size = b.size * (b.puff ? Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * (1 - left))) : Math.min(1, left * 2.2));
-      this.spot.position.set(b.x, b.y, b.z); this.spot.rotation.set(b.age * b.spin, b.age * b.spin * 0.6, 0); this.spot.scale.set(size, b.puff ? size : size * 0.3, b.puff ? size : size * 1.7);
-      this.spot.updateMatrix(); this.mesh.setMatrixAt(i, this.spot.matrix); this.mesh.setColorAt(i, this.colors[i]!);
-    });
-    this.mesh.count = this.list.length;
-    this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true;
-  }
-}
-
 /** The comic star where a hit lands. */
 function star(): THREE.Group {
   const group = new THREE.Group();
@@ -336,13 +311,16 @@ const AWAY = 3000;
 /** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
 const FLASH = 130, REEL = 420, BLINK = 170;
 /** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
-interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; slash: Slash; /** When they last swung, or something was after them. */ fought: number }
+interface Held { lie: number; ready: number; turn: number | null; stance: Stance; from: Stance; swing: object | null; /** How far into it the last picture was, in milliseconds. */ was: number; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; slash: Slash; /** When they last swung, or something was after them. */ fought: number }
 
 class CombatScene implements Scene {
   readonly group = new THREE.Group();
   private readonly fight;
   private readonly foes = new Map<number, Foe>();
   private readonly bits = new Bits();
+  private readonly sparks = new BlowSparks();
+  private readonly gashes = new Gashes();
+  private readonly stir: Stir;
   private readonly stars = [star(), star(), star()].map(mesh => ({ mesh, at: -1e9, size: 1 }));
   private nextStar = 0;
   /** The ring that runs out from where the last cut goes into the ground. */
@@ -357,10 +335,13 @@ class CombatScene implements Scene {
 
   constructor(private readonly game: Game) {
     this.fight = fightOf(game);
+    this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.jolt(dir, tiles, now));
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
     this.wave.mesh.renderOrder = 3;
-    this.group.add(this.wave.mesh, this.bits.mesh, ...this.stars.map(s => s.mesh));
+    this.group.add(this.wave.mesh, this.bits.mesh, this.sparks.mesh, this.gashes.group, ...this.stars.map(s => s.mesh));
   }
+  first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp').group]; }
+  onLand(land: ForestView) { this.stir.land = land; }
   welcome() { this.fight.welcome(); }
   get walkers() {
     return [...this.fight.imps.values()].filter(imp => imp.state !== 'dead').flatMap(imp => this.foes.get(imp.id)?.steps ?? [{ x: imp.x, z: imp.z, r: FIGURES[imp.kind].wide }]);
@@ -380,7 +361,7 @@ class CombatScene implements Scene {
     for (const h of fight.happened) this.happen(h, now);
     const since = now - this.kick.at, push = since < 260 ? Math.exp(-since / 60) * Math.cos(since / 24) : 0;
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
-    this.bits.frame(seconds);
+    this.stir.frame(now); this.bits.frame(seconds); this.sparks.frame(seconds); this.gashes.frame(now);
     const wave = (now - this.wave.at) / 260;
     this.wave.mesh.visible = wave < 1;
     this.wave.mesh.scale.setScalar((0.35 + 0.85 * out3(clamp(wave))) * this.wave.size); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
@@ -410,10 +391,10 @@ class CombatScene implements Scene {
     for (const person of game.people.values()) {
       const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', element = weapon === 'thorn_sword' ? elements.edges.get(person.id) : undefined;
       let spin = 0;
-      person.holds = weapon === 'fists' ? null : weapon;
+      person.holds = weapon === 'fists' ? null : weapon; person.ethereal = elements.ethereal.has(person.id);
       let held = this.held.get(person.id);
       if (!held) {
-        this.held.set(person.id, held = { lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, slash: new Slash(), fought: -1e9 });
+        this.held.set(person.id, held = { lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, was: 0, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, slash: new Slash(), fought: -1e9 });
         this.group.add(held.streak.mesh, held.slash.mesh);
       }
       const ease = (rate: number) => 1 - Math.exp(-seconds * rate);
@@ -423,10 +404,12 @@ class CombatScene implements Scene {
       else if (person.drawn > 0 && now - held.fought > AWAY) person.drawn = Math.max(0, person.drawn - seconds / 0.42);
       const fighting = busy || (!down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
-      if (swing && swing !== held.swing) { held.swing = swing; held.from = held.stance; held.fromBlade = held.blade; held.thrown = false; if (element && sword) elements.cuts.push({ who: person.id, move: swing.move, from: held.from, fromBlade: held.fromBlade }); }
+      if (swing && swing !== held.swing) { held.swing = swing; held.was = 0; held.from = held.stance; held.fromBlade = held.blade; held.thrown = false; if (element && sword) elements.cuts.push({ who: person.id, move: swing.move, from: held.from, fromBlade: held.fromBlade }); }
       held.slash.mesh.visible = false;
       if (busy) {
         const ms = (now - swing.at) * swing.quick, { contact } = WEAPONS[swing.weapon].moves[swing.move]!;
+        this.stir.swing(person.id, shown, swing, held.was, ms, now, yawOf(swing.weapon, swing.move));
+        held.was = ms;
         if (swing.weapon !== 'fists') {
           person.drawn = Math.min(1, person.drawn + seconds / 0.075);
           const { stance, blade, spin: turned = 0 } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
@@ -472,7 +455,7 @@ class CombatScene implements Scene {
     // The ring runs out as far as the blow reaches: ahead of the sword, and around the maul.
     const own: Weapon = WEAPONS[weapon], big = this.fight.bigOf(who), far = own.ahead ?? 1.25 * GROWN * big, x = at.x + Math.sin(dir) * far, z = at.z + Math.cos(dir) * far;
     this.wave.at = now; this.wave.size = (own.ahead ? own.reach * 0.95 : GROWN) * big; this.wave.mesh.position.set(x, 0.05, z);
-    this.bits.throw(9, x, z, 0, Math.PI, 2.6, DUST, true); this.bits.throw(5, x, z, dir, 0.9, 2.2, FRESH);
+    this.bits.throw('dust', 9, x, z, 0, Math.PI, 2.6, DUST); this.bits.throw('petal', 5, x, z, dir, 0.9, 2.2, FRESH);
     if (who === this.game.you) this.jolt(dir, 0.14, now);
   }
 
@@ -489,30 +472,33 @@ class CombatScene implements Scene {
     const { bits } = this;
     switch (h.t) {
       case 'hit': {
-        const sword = h.weapon !== 'fists', calm = elementsOf(this.game).calm(h.by);
-        if (h.by === this.game.you) this.jolt(h.dir, 0.11, now);
-        // What the element does shows by itself, and a star over it would be too much.
-        if (calm && !h.far) { bits.throw(3, h.x, h.z, h.dir, 0.75, 4, FIGURES[h.kind].fluff); break; }
-        // A fireball brings its own sparks.
-        if (!h.far) this.star(h.x - Math.sin(h.dir) * 0.4, 0.62, h.z - Math.cos(h.dir) * 0.4, sword ? 0.6 : 0.54, now);
-        bits.throw(13, h.x, h.z, h.dir, sword ? 0.75 : 0.85, sword ? 5.2 : 4.8, FIGURES[h.kind].fluff); bits.throw(4, h.x, h.z, h.dir, 0.7, 1.6, DUST, true);
+        const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, across = h.far ? 0 : acrossOf(h.weapon, move), heavy = across === null;
+        // The picture goes along with the blow, also to the side.
+        if (h.by === this.game.you) this.jolt(h.dir + (across ?? 0) * 0.6, heavy ? 0.14 : 0.11, now);
+        throwOff(bits, h, move, calm && !h.far);
+        // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.
+        if (calm || h.far) break;
+        const x = h.x - Math.sin(h.dir) * 0.4, z = h.z - Math.cos(h.dir) * 0.4, blade = h.weapon === 'thorn_sword' || h.weapon === 'harvest_sickle';
+        this.star(x, 0.62, z, h.weapon === 'acorn_maul' ? 0.78 : blade ? 0.46 : 0.54, now);
+        if (blade && across !== 0) this.gashes.show(h.x - Math.sin(h.dir) * 0.15, 0.62, h.z - Math.cos(h.dir) * 0.15, h.dir, across, heavy ? 1.15 : 0.95, FACING, now);
         break;
       }
-      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw(26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FIGURES[h.kind].fluff, CREAM]); bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
+      case 'beaten': if (h.by === this.game.you) this.jolt(h.dir, 0.15, now); bits.throw('petal', 26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...FIGURES[h.kind].fluff, CREAM]); bits.throw('dust', 8, h.x, h.z, 0, Math.PI, 2, DUST); break;
       case 'slam': {
         // The ground shakes for whoever is near.
         const { x, z } = this.game.position, far = Math.hypot(x - h.x, z - h.z);
         if (far < 8) this.jolt(Math.atan2(x - h.x, z - h.z), 0.3 * (1 - far / 8), now);
-        bits.throw(16, h.x, h.z, 0, Math.PI, 3.4, DUST, true);
+        this.stir.ring(h.x, h.z, 3, 1.2, now);
+        bits.throw('dust', 16, h.x, h.z, 0, Math.PI, 3.4, DUST);
         break;
       }
-      case 'pounce': bits.throw(4, h.x, h.z, 0, Math.PI, 1.6, DUST, true); break;
-      case 'tired': case 'sprout': bits.throw(6, h.x, h.z, 0, Math.PI, 1.9, DUST, true); break;
+      case 'pounce': bits.throw('dust', 4, h.x, h.z, 0, Math.PI, 1.6, DUST); break;
+      case 'tired': case 'sprout': bits.throw('dust', 6, h.x, h.z, 0, Math.PI, 1.9, DUST); break;
       case 'bit': case 'fell': case 'woke': {
         const at = this.game.people.get(h.who)?.shown;
         if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, 0.32, now);
         if (at && h.t !== 'woke') this.star(at.x - Math.sin(h.dir) * 0.25, 0.75, at.z - Math.cos(h.dir) * 0.25, 0.7, now);
-        if (at) bits.throw(h.t === 'woke' ? 12 : 13, at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
+        if (at) bits.throw('petal', h.t === 'woke' ? 12 : 13, at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
         break;
       }
       case 'tuft': {
@@ -523,19 +509,23 @@ class CombatScene implements Scene {
       case 'thud': case 'clink': case 'block': if (h.by === this.game.you) this.jolt(h.dir, h.t === 'clink' ? 0.03 : h.t === 'block' ? 0.16 : h.heavy ? 0.24 : 0.14, now); break;
       case 'dash': {
         const at = this.game.people.get(h.who)?.shown;
-        if (at) bits.throw(7, at.x, at.z, 0, Math.PI, 2, DUST, true);
+        if (at) bits.throw('dust', 7, at.x, at.z, 0, Math.PI, 2, DUST);
         break;
       }
-      case 'rush': case 'scoot': case 'lurk': bits.throw(6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST, h.t !== 'lurk'); break;
-      case 'cast': case 'taunt': case 'healed': case 'boom': case 'swing': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'dress': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
-      case 'snap': case 'crouch': case 'spring': case 'flee': bits.throw(5, h.x, h.z, 0, Math.PI, 1.8, DUST, true); break;
-      case 'peel': bits.throw(22, h.x, h.z, 0, Math.PI, 3.2, FIGURES[h.kind].fluff); break;
-      case 'blow': case 'topple': bits.throw(8, h.x, h.z, 0, Math.PI, 2, DUST, true); break;
-      case 'emerge': case 'dive': bits.throw(18, h.x, h.z, 0, Math.PI, 3, SOIL); bits.throw(8, h.x, h.z, 0, Math.PI, 2.2, DUST, true); break;
+      case 'rush': case 'scoot': case 'lurk': if (h.kind !== 'fleecer') bits.throw(h.t === 'lurk' ? 'petal' : 'dust', 6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST); break;
+      case 'boom': this.stir.ring(h.x, h.z, 2.4, 1, now); break;
+      case 'cast': case 'taunt': case 'healed': case 'swing': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
+      case 'snap': case 'crouch': case 'spring': bits.throw('dust', 5, h.x, h.z, 0, Math.PI, 1.8, DUST); break;
+      case 'peel': bits.throw('petal', 22, h.x, h.z, 0, Math.PI, 3.2, FIGURES[h.kind].fluff); break;
+      case 'blow': case 'topple': bits.throw('dust', 8, h.x, h.z, 0, Math.PI, 2, DUST); break;
+      case 'emerge': case 'dive': bits.throw('petal', 18, h.x, h.z, 0, Math.PI, 3, SOIL); bits.throw('dust', 8, h.x, h.z, 0, Math.PI, 2.2, DUST); break;
       case 'slap': {
         const { x, z } = this.game.position, away = Math.hypot(x - h.x, z - h.z);
         if (away < 8) this.jolt(Math.atan2(x - h.x, z - h.z), 0.22 * (1 - away / 8), now);
-        bits.throw(14, h.x, h.z, 0, Math.PI, 3.2, DUST, true); break;
+        this.stir.ring(h.x, h.z, 2.6, 1, now);
+        bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 3.2, DUST);
+        const facing = [...this.fight.imps.values()].find(i => i.kind === h.kind && Math.hypot(i.x - h.x, i.z - h.z) < 0.6)?.facing ?? 0, front = { x: h.x + Math.sin(facing) * 1.3, z: h.z + Math.cos(facing) * 1.3 };
+        bits.throw('petal', 16, front.x, front.z, facing, 1.3, 4, SOIL); bits.throw('dust', 12, front.x, front.z, facing, 1.6, 3.4, DUST); break;
       }
     }
   }

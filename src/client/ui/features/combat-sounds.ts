@@ -17,9 +17,11 @@ export class FightSounds {
   constructor() { try { this.on = localStorage.getItem('sound') !== 'off'; } catch { /* private browsing */ } }
   toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } }
 
-  wake() {
-    if (this.audio) { if (this.audio.state === 'suspended') void this.audio.resume(); return; }
-    if (typeof AudioContext === 'undefined') return;
+  /** Call for any press. */
+  wake() { this.prepare(); if (this.audio?.state === 'suspended') void this.audio.resume(); }
+  /** Starting the sound can stop the picture for a tenth of a second, so it happens behind the loading screen. It stays silent until the first press. */
+  prepare() {
+    if (this.audio || typeof AudioContext === 'undefined') return;
     const a = this.audio = new AudioContext();
     this.out = a.createGain(); this.out.gain.value = 0.4;
     this.out.connect(a.createDynamicsCompressor()).connect(a.destination);
@@ -96,7 +98,9 @@ export class FightSounds {
       case 'tuft': [784, 988, 1319].forEach((f, i) => tone(t + 0.6 + i * 0.08, 0.25, f, f, 0.16, 'triangle')); break;
       case 'slam': tone(t, 0.42, 120, 32, 0.9); hiss(t, 0.3, 700, 160, 0.6); hiss(t + 0.05, 0.7, 2600, 900, 0.22, 0.08); break;
       // The cub's game: a small growl as it crouches, a curious "mip?", and a giggle as it runs.
-      case 'lurk': [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(t + d, 0.05, (330 + i * 25) * p, 260, 0.13, 'triangle')); break;
+      // A Fleecer that plays the sheep says baa, a little too low.
+      case 'lurk': if (h.kind === 'fleecer') { for (let i = 0; i < 7; i++) tone(t + i * 0.07, 0.075, (i % 2 ? 268 : 236) * p, (i % 2 ? 236 : 262) * p, 0.13, 'sawtooth'); break; }
+        [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(t + d, 0.05, (330 + i * 25) * p, 260, 0.13, 'triangle')); break;
       case 'peek': tone(t, 0.1, 760 * p, 1240, 0.16); break;
       // The Whirligill hums as it spins, up and then slowly down.
       case 'rush': if (h.kind === 'whirl') { tone(t, 0.35, 260 * p, 620 * p, 0.12, 'triangle'); tone(t + 0.3, 1.8, 600 * p, 300 * p, 0.1, 'triangle'); hiss(t, 1.6, 900, 1500, 0.14, 0.2); break; }
@@ -114,14 +118,12 @@ export class FightSounds {
       // A low mumble from inside a shell, and the roar that begins the fight.
       case 'grumble': [0, 0.13, 0.27, 0.42, 0.6].forEach((d, i) => tone(t + d, 0.15, (82 - i * 5) * p, 58 - i * 4, 0.5, 'sawtooth')); hiss(t, 0.7, 240, 130, 0.35, 0.05); break;
       case 'roar': tone(t, 1.1, 150, 46, 0.7, 'sawtooth'); tone(t, 1.0, 98, 38, 0.8, 'square'); hiss(t, 1.0, 900, 180, 0.8, 0.08); tone(t, 0.5, 90, 30, 1); break;
-      // The Fleecer: a growl that drops as it crouches, a yip for each leap, a bite, and a yelp when its coat is gone.
+      // The Fleecer: a growl that drops as it crouches, a bark for each leap, a bite, and a howl when its coat is gone.
       case 'snarl': [0, 0.07, 0.14, 0.21, 0.28].forEach((d, i) => tone(t + d, 0.08, (150 + (i % 2) * 28) * p, 118, 0.22, 'sawtooth')); break;
       case 'snap': hiss(t, 0.05, 3400, 1800, 0.6, 0.002); tone(t, 0.07, 520 * p, 190, 0.35, 'triangle'); break;
       case 'crouch': tone(t, 0.1, 150, 60, 0.6); hiss(t, 0.1, 900, 300, 0.35); break;
       case 'spring': tone(t, 0.17, 620 * p, 330, 0.16, 'square'); hiss(t, 0.2, 1500, 500, 0.3); break;
-      case 'peel': hiss(t, 0.22, 2600, 700, 0.55, 0.01); tone(t + 0.05, 0.16, 720 * p, 1350, 0.2, 'triangle'); tone(t + 0.22, 0.3, 1280 * p, 520, 0.2, 'triangle'); break;
-      case 'flee': for (let i = 0; i < 6; i++) tone(t + i * 0.085, 0.045, (i % 2 ? 260 : 220) * p, 150, 0.12, 'triangle'); break;
-      case 'dress': hiss(t + 0.1, 0.5, 900, 1900, 0.3, 0.15); [523, 659].forEach((f, i) => tone(t + 0.6 + i * 0.1, 0.12, f, f, 0.12, 'triangle')); break;
+      case 'peel': hiss(t, 0.22, 2600, 700, 0.55, 0.01); for (const [f, v] of [[1, 0.3], [2.01, 0.09]] as const) { tone(t + 0.32, 0.2, 250 * f * p, 470 * f, v, 'triangle'); tone(t + 0.46, 0.75, 470 * f * p, 350 * f, v, 'triangle'); } hiss(t + 0.32, 0.6, 700, 1100, 0.12, 0.2); break;
       // The Oompaw: it breathes in, one big toot, and a long sad one when it is plugged.
       case 'brace': hiss(t, 0.36, 500, 1900, 0.34, 0.28); break;
       case 'toot': for (const f of [110, 165, 220]) tone(t, 0.5, f, f * 0.94, 0.2, 'triangle'); hiss(t, 0.5, 2600, 380, 0.85, 0.02); hiss(t + 0.06, 0.8, 900, 3000, 0.26, 0.12); break;

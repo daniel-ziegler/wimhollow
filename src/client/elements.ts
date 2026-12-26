@@ -11,6 +11,8 @@ export interface Ail { /** A small shock, which stops nothing. */ twitch: number
 export class Elements {
   /** What everyone's weapon is made of. Nobody without an element is in it. */
   readonly edges = new Map<number, Element>();
+  /** Whose blade is only light. */
+  readonly ethereal = new Set<number>();
   /** By the id of the enemy. */
   readonly ails = new Map<number, Ail>();
   /** The cuts that began since the last picture, and the stance that each began in. */
@@ -20,9 +22,9 @@ export class Elements {
   life: ((effects: Effects) => void)[] = [];
 
   /** Whether this person's blows neither push nor stop an enemy. The rules say the same in combat.ts. */
-  calm(who: number) { const e = this.edges.get(who); return e === 'fire' || e === 'lightning'; }
+  calm(who: number) { const e = this.edges.get(who); return e === 'fire' || e === 'lightning' || this.ethereal.has(who); }
   ail(id: number): Ail { return this.ails.get(id) ?? this.ails.set(id, { twitch: -1e9, burn: -1e9, burnt: -1e9 }).get(id)!; }
-  clear() { this.edges.clear(); this.ails.clear(); this.cuts = []; this.life = []; }
+  clear() { this.edges.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; }
 }
 
 const all = new WeakMap<Game, Elements>();
