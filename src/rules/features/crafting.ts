@@ -10,6 +10,7 @@ import type { Player } from '../world';
 import { hasPlaced } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
+import { madeFirst } from './levels';
 import { hides, keepOut } from './gathering';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
@@ -62,6 +63,7 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
   if (!atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count });
+  madeFirst(adventure, player, recipe);
   return true;
 }
 

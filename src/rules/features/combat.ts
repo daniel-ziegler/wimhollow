@@ -6,6 +6,7 @@ import type { Player } from '../world';
 import { Dens } from './dens';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
+import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
@@ -299,6 +300,8 @@ class Fight {
 
   /** Each person who hit it has their own luck, and the fifth without a tuft always has one. */
   private reward(player: Player, imp: Imp) {
+    // One in parts gives its XP with its last part.
+    if (!this.imps.kin(imp).length) gainXp(this.adventure, player, imp.kind === 'bellstilt' ? XP.bellstilt : XP.enemy, 'fight');
     if (!kindOf(imp).tufts) return;
     const { adventure } = this, note = `combat:dry:${adventure.key(player)}`, dry = Number(adventure.recall(note) ?? 0) + 1;
     const lucky = dry >= TUFT.certain || adventure.random() < TUFT.chance;

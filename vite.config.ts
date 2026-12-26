@@ -48,6 +48,7 @@ const versionFile: Plugin = {
 // SHOW=planting begins beside a seed, two plants and a workbench.
 // SHOW=worn begins with a sword, boots and the wand.
 // SHOW=uses begins with one of everything that E can use.
+// SHOW=shrine with WORLD=gear begins next to a shrine, and DEV=1 adds a button for XP.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.
