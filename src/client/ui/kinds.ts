@@ -1,0 +1,91 @@
+// What kind of thing an item is, and how that shows, in worlds with gear. Everything here follows from the rules, so a new item gets it by itself:
+// - A patch, which is what goes on the patchwork board: a piece of stitched cloth behind it, in the shape of the pockets it takes.
+// - What people wear: a small badge with its slot.
+// - What opens a boss, or comes from one, and keys: a round medal behind it.
+// - Everything else is plain. pictures.ts puts these into every picture of an item.
+import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
+import { pieceOf, type Cell } from '../../rules/patchwork';
+import { TIPS } from './tips';
+
+export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
+export function kindOf(item: ItemId): Kind {
+  const { wear, own, group } = itemInfo(item), piece = pieceOf(item);
+  return wear ? 'gear' : piece ? piece.charm ? 'charm' : piece.health ? 'heart' : 'connector' : own ? 'boss' : group === 'tools' ? 'tool' : 'material';
+}
+export const isPatch = (item: ItemId) => ['charm', 'connector', 'heart'].includes(kindOf(item));
+/** The headings of a list of recipes, in their order. */
+export const KIND_NAMES: Record<Kind, string> = { gear: 'Gear', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', tool: 'Tools', boss: 'Bosses', material: 'Materials' };
+/** The word for one of them: "Charm", or "Main hand". Nothing for materials, which are most of what people find. */
+export function kindWord(item: ItemId): string {
+  const { wear } = itemInfo(item);
+  return wear ? WEAR[wear] : kindOf(item) === 'material' ? '' : TIPS[item]?.is?.split(' · ')[0] ?? '';
+}
+
+const INK = '#1d1830';
+/** The color of each slot, on the board too. */
+export const SLOT_COLORS: Record<WearSlot, string> = { weapon: '#d9604c', offhand: '#9a78cc', boots: '#5a97d6', pendant: '#e283ab' };
+const CLOTH = { charm: ['#fbf3dc', '#d08a4e'], connector: ['#dba869', '#7a4a2b'], heart: ['#f6bcb5', '#b8475a'] } as const;
+export const clothOf = (item: ItemId): readonly [color: string, thread: string] => CLOTH[kindOf(item) as keyof typeof CLOTH] ?? CLOTH.charm;
+
+/** One line around squares that touch, as an SVG path. gap: how far inside their edge. round: how round its corners are. */
+export function around(cells: readonly Cell[], size: number, gap: number, round: number): string {
+  const has = (x: number, y: number) => cells.some(c => c[0] === x && c[1] === y), edges = new Map<string, [Cell, Cell]>();
+  const edge = (a: Cell, b: Cell) => edges.set(a.join(), [a, b]);
+  for (const [x, y] of cells) {
+    if (!has(x, y - 1)) edge([x, y], [x + 1, y]);
+    if (!has(x + 1, y)) edge([x + 1, y], [x + 1, y + 1]);
+    if (!has(x, y + 1)) edge([x + 1, y + 1], [x, y + 1]);
+    if (!has(x - 1, y)) edge([x, y + 1], [x, y]);
+  }
+  const line: [Cell, Cell][] = [];
+  for (let now = [...edges.values()][0]!; line.length < edges.size; now = edges.get(now[1].join())!) line.push(now);
+  const way = ([a, b]: [Cell, Cell]): Cell => [b[0] - a[0], b[1] - a[1]];
+  const corners = line.flatMap((e, i) => {
+    const [px, py] = way(line.at(i - 1)!), [nx, ny] = way(e);
+    if (px === nx && py === ny) return [];
+    const x = e[0][0] * size + (-py - ny) * gap, y = e[0][1] * size + (px + nx) * gap;
+    return [`${x - px * round} ${y - py * round}Q${x} ${y} ${x + nx * round} ${y + ny * round}`];
+  });
+  return `M${corners.join('L')}Z`;
+}
+
+/** A patch of cloth in the middle of 100 by 100. Outlined, it is only its thread, for a recipe that nobody made yet. */
+function patch(item: ItemId, outline: boolean): string {
+  const { cells } = pieceOf(item)!, wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = 96 / Math.max(wide, tall), [color, thread] = clothOf(item);
+  const big = Math.max(wide, tall), edge = around(cells, size, 1.5, size * 0.2), sewn = around(cells, size, big > 2 ? 6 : 8, size * 0.13);
+  // A seam between two squares, so that people can count the pockets.
+  const seams = cells.flatMap(([x, y]) => [[1, 0], [0, 1]].flatMap(([dx, dy]) => (cells.some(c => c[0] === x + dx! && c[1] === y + dy!) ? [`M${(x + dx!) * size + dy! * 9} ${(y + dy!) * size + dx! * 9}${dx ? 'v' : 'h'}${size - 18}`] : []))).join('');
+  const dashes = `stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" fill="none"`;
+  return `<g transform="translate(${50 - wide * size / 2} ${50 - tall * size / 2})">${outline ? `<path d="${edge}" fill="#fff" fill-opacity=".13"/><path d="${around(cells, size, 3, size * 0.18)}${seams}" stroke="#fbf3dc" opacity=".75" ${dashes}/>`
+    : `<path d="${edge}" fill="${color}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${sewn}${seams}" stroke="${thread}" ${dashes}/>`}</g>`;
+}
+const MEDAL = `<path d="M${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2, r = i % 2 ? 41 : 48; return `${(50 + Math.sin(a) * r).toFixed(1)} ${(50 - Math.cos(a) * r).toFixed(1)}`; }).join('L')}Z" fill="#f3b93c" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="50" cy="50" r="35" fill="#8476cf" stroke="${INK}" stroke-width="2.5"/>`;
+
+/** What each slot is for, as a line drawing in 48 by 48. */
+export const SLOT_ICONS: Record<WearSlot, string> = {
+  weapon: '<path d="M42 6 30 8 15 26l7 7L40 18Z"/><path d="m11 23 14 14M17 31 7 41"/>',
+  offhand: '<path d="M24 5c6 4 11 5 16 5 0 16-4 27-16 33C12 37 8 26 8 10c5 0 10-1 16-5Z"/><path d="M24 14v20"/>',
+  boots: '<path d="M13 6h15v19c0 4 13 4 13 12v4H11c2-10 2-24 2-35Z"/><path d="M12 14h16M11 36h30"/>',
+  pendant: '<path d="M8 6c0 14 7 19 16 21 9-2 16-7 16-21"/><path d="m24 27 7 7-7 9-7-9Z"/>',
+};
+const badge = (slot: WearSlot) => `<rect x="4" y="4" width="92" height="92" rx="30" fill="${SLOT_COLORS[slot]}" stroke="${INK}" stroke-width="8"/><g transform="translate(17 17) scale(1.375)" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g>`;
+
+const svg = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${inside}</svg>`;
+const address = (inside: string) => `url('data:image/svg+xml,${encodeURIComponent(svg(inside)).replace(/'/g, '%27')}')`;
+const made = new Map<string, string>();
+/** The layers of a picture as a CSS background, from the front to the back. Null for what is plain. */
+export function layers(item: ItemId, url: string, outline: boolean): string | null {
+  const key = `${item} ${outline}`, kind = kindOf(item);
+  if (kind === 'material' || kind === 'tool') return null;
+  if (!made.has(key)) {
+    const art = (size: number) => `url('${url}') center/${size}% no-repeat`, { wear } = itemInfo(item);
+    const cells = pieceOf(item)?.cells ?? [], flat = cells.length === 2;
+    made.set(key, wear ? `${address(badge(wear))} 0 100%/34% no-repeat,${art(100)}` : kind === 'boss' ? `${art(66)},${address(MEDAL)} center/100% no-repeat` : `${art(flat ? 68 : 76)},${address(patch(item, outline))} center/100% no-repeat`);
+  }
+  return made.get(key)!;
+}
+/** The same sign by itself, for a line of words. */
+export function mark(item: ItemId): string {
+  const { wear } = itemInfo(item), kind = kindOf(item);
+  return kind === 'material' || kind === 'tool' ? '' : svg(wear ? badge(wear) : kind === 'boss' ? MEDAL : patch(item, false));
+}

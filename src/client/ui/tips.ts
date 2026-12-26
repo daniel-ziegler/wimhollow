@@ -2,38 +2,47 @@
 //
 // How to write one:
 // - `is`: what kind of thing it is, and what it takes: "Charm · 1 pocket". What people wear gets its slot and button by itself.
-// - `does`: at most three lines, the most important first. Each is one short sentence with its number. Say what happens, not how it works inside.
-// - `wait`: how long until it is ready again, only for what has a button.
+// - The numbers of what people wear, and of seeds, come from the rules by themselves (stats.ts), as a table. Don't write them here again. Another number that belongs in a sentence is read from the rules too.
+// - `does`: at most three lines, the most important first: for what people wear, what it is for. Each is short. Say what happens, not how it works inside.
 // - Always the same words: health, damage, stronger, quicker, bigger, grudge, touches. Seconds as "4 s". No "you can", no "allows", no story.
+// - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import type { ItemId } from '../../rules/items';
-import type { GearItemId } from '../../rules/gear-items';
+import { PAIL, WATER } from '../../rules/crops';
+import { TRAIL } from '../../rules/features/boots';
+import { FIRE, LIFE, LIGHTNING } from '../../rules/features/elements';
+import { LANTERN } from '../../rules/features/healing';
+import { GUARD } from '../../rules/features/shield';
+import { percent, seconds } from './stats';
 
-export interface TipText { is?: string; does: readonly string[]; wait?: string }
+export interface TipText { is?: string; does: readonly string[] }
 
 const charm = (pockets: number, ...does: string[]): TipText => ({ is: `Charm · ${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}`, does });
 const joins = (pockets: number, ...does: string[]): TipText => ({ is: `Connector · ${pockets ? `${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}` : 'no pocket'}`, does });
 const heart = (health: number): TipText => ({ is: 'Heart · 1 pocket', does: [`+${health} health.`] });
 const opens = (boss: string, where?: string): TipText => ({ is: 'Opens a boss', does: [`Wakes ${boss}.`, ...(where ? [where] : []), 'You keep it.'] });
-const partOf = (pendant: string): TipText => ({ is: 'Boss part', does: [`For the ${pendant}.`] });
+const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${boss}.`] });
 const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 
-export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipText } = {
-  // Main hand
-  thorn_sword: { does: ['Slash, slash, smash: 6, 6 and 12 damage.', 'With a pendant, its hits take on that element.'] },
-  bloom_staff: { does: ['Hold to heal the friend you aim at: 4, 4 and 8 health.', 'The last pulse makes them glow: 40% more damage for 4 s.', 'Aimed at nobody, it heals you for half.'] },
-  harvest_sickle: { does: ['Cut, cut, sweep: 4, 4 and 8 damage.', 'The sweep hits all around. If it hits, you and a friend get 2 health, and the friend glows: 40% more damage for 4 s.'] },
-  acorn_maul: { does: ['Two slow stamps: 14 damage each to everyone close by.'] },
+/** What fire and lightning do to the other pieces. */
+const hurts = () => `Boots it touches deal ${TRAIL.damage} damage, and a lantern ${LANTERN.damage}.`;
+
+export const TIPS: Readonly<Record<ItemId, TipText>> = {
+  // Main hand. Their numbers are in stats.ts.
+  thorn_sword: { does: ['For fighting: strong and quick, with a bigger third hit.'] },
+  bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse strengthens them. Aimed at nobody, it heals you for half.'] },
+  harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and strengthens the friend.'] },
+  acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },
   // Off-hand
-  acorn_shield: { does: ['Raise it just before a blow to stop all of it. Held up, it stops half.', 'Raising it taunts enemies nearby for 4 s, every 10 s.', '+40 health, and your swings build 50% more grudge.'] },
-  glow_lantern: { does: ['Sets down a light. The first hurt person to touch it gets 10 health.', 'Friends who touch it glow: 40% more damage for 4 s.', 'With life, it heals one more. With fire or lightning, it deals 8 damage.'], wait: '6 s' },
+  acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow, once every ${seconds(GUARD.wait)}.`] },
+  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'Friends who touch it are strengthened.'] },
   // Boots
-  leather_boots: { does: ['A quick dash.', 'With a pendant, it leaves a trail that deals 6 damage.'], wait: '4 s' },
-  clover_boots: { does: ['A quick dash that ends in a burst: 4 health for everyone near you.', 'With a pendant, the burst deals 6 damage.'], wait: '5 s' },
-  // Pendants
-  fire_pendant: { does: ['Throws fire: 14 damage.', 'What it touches burns enemies. Every third hit deals 6 more and sends fire along the ground.'], wait: '4 s' },
-  lightning_pendant: { does: ['Throws lightning: 14 damage.', 'What it touches jumps to 2 more enemies. Every third hit stuns.'], wait: '4 s' },
-  life_pendant: { does: ['A beam: 14 damage, and it heals a friend for 4.', 'With what it touches, every third hit heals you and a friend for 4.'], wait: '4 s' },
+  leather_boots: { does: ['For getting away: a quick dash.'] },
+  clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.'] },
+  // Pendants. What they do to other pieces stands here, and never on those pieces.
+  fire_pendant: { does: ['For more damage: throws a ball of fire.', `A weapon it touches burns for ${percent(FIRE.part)} more damage. Each third hit deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
+  lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `A weapon it touches jumps to ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. Each third hit deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
+  life_pendant: { does: ['For healing while you fight: throws a beam that hurts enemies and heals a friend.', `Each third hit of a weapon it touches deals ${LIFE.bloom} more, and heals you and a friend for ${LIFE.health} over ${seconds(LIFE.health * LIFE.every)}.`, `Boots it touches deal ${TRAIL.damage} damage, and a lantern heals one more.`] },
   // Connectors
   buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', 'Each one ends with a small move of the other, every 3 s.'),
   forked_twig: joins(4, 'Passes one arrow on to two pieces, at full strength.'),
@@ -57,13 +66,24 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
   // Bosses
   golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether', 'Your map shows where it is.'),
-  living_thread: partOf('Life Pendant'), ember: partOf('Fire Pendant'), storm_pearl: partOf('Lightning Pendant'),
+  living_thread: partOf('the Seamantis'), ember: partOf('the Wartlock'), storm_pearl: partOf('the Bellwether'),
+  // Tools
+  chest_key: { is: 'Key', does: ['Opens the chest in the Mushroom Hollow.'] },
+  workbench: { is: 'Tool', does: ['Place it and use it to craft everything you have a recipe for.'] },
+  builders_wand: { is: 'Tool', does: ['Builds walls, floors, doors and storage chests from branches.', 'Walls and doors keep enemies away from your plants.'] },
+  spark: { is: 'Keepsake', does: ['From beating the Wartlock. It does nothing.'] },
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
-  pail: { is: 'For the garden', does: ['Fill it at any water. It holds 5 pours.', 'Watered plants grow 25% quicker for 18 min.', 'Each watering after that adds 25%, up to twice as fast.'] },
-  // Materials: only where to get more.
-  gem_seed: from('Lies in the forest. Plant it to grow gem fruit.'), glow_gem: from('Grows on gem plants.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
+  pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} quicker for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
+  dewberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
+  bellsquash_seed: { is: 'Seed', does: ['Grows in a planter.'] },
+  moonmorel_seed: { is: 'Seed', does: ['Grows in a planter.'] },
+  cloudberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
+  dewberry: from('Grows wild in the forest, and in planters.'), bellsquash: from('Grows wild beside the forest’s paths, and in planters.'),
+  moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
+  // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
+  gem_seed: { is: 'Seed', does: ['Grows in the grass or in a planter. It lies in the forest.'] }, glow_gem: from('Grows on gem plants.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
   reed: from('Grows along the water in the forest.'), amber: from('Lies at the foot of oaks in the forest.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),

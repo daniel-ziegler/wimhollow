@@ -79,7 +79,8 @@ export const crafting: Feature = {
     if (adventure.knows('builders_wand')) adventure.learn('workbench');
   },
   step(adventure) {
-    if (adventure.knows('workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
+    // With gear everyone knows the workbench from the start, and gets theirs along with the first thing to make at it.
+    if (adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
   },
   useItem: {
     workbench(adventure, player, { x, z }) {

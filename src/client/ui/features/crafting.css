@@ -2,7 +2,7 @@
 #bench { outline: none; }
 #bench .tabs button { width: calc(330 * var(--p)); cursor: default; }
 #bench .lining { background: var(--t0); }
-#bench .page { margin-top: calc(104 * var(--p)); container-type: size; --all: calc(424 + 57 * var(--rows, 4)); --art: var(--p); gap: calc(40 * var(--p)); padding-right: calc(58 * var(--p)); padding-bottom: calc(26 * var(--p)); }
+#bench .page { margin-top: calc(104 * var(--p)); container-type: size; --all: calc(424 + 57 * var(--rows, 4) + var(--about, 0)); --art: var(--p); gap: calc(40 * var(--p)); padding-right: calc(58 * var(--p)); padding-bottom: calc(26 * var(--p)); }
 #bench section { position: relative; min-height: 0; justify-content: center; }
 #bench section h2, #bench .unknown { text-align: center; }
 #bench .unknown { margin-top: calc(8 * var(--p)); font-size: max(26 * var(--p), .95rem); color: var(--t3); }
@@ -26,6 +26,20 @@
 #bench header > :is(img, .no-picture) { flex: none; width: calc(130 * var(--c)); height: calc(130 * var(--c)); }
 #bench header h2 { font-size: calc(44 * var(--c)); line-height: 1.05; }
 #bench header p { margin-top: calc(6 * var(--c)); font-size: calc(23 * var(--c)); color: #7a5130; }
+/* With gear, the card also says what the thing does. It keeps its width, whatever that takes. */
+#bench article.with-about { --all: calc(374 + 46 * var(--rows, 4) + var(--about, 0)); --c: min(max(var(--art), .6px), (100cqh - 14px) / var(--all)); width: min(676 * var(--art), 48cqw); padding-inline: max(36 * var(--c), 1rem); }
+#bench .with-about li { height: calc(44 * var(--c)); }
+#bench .with-about li + li { border-top: 0; }
+#bench .with-about li :is(img, .no-picture) { width: calc(42 * var(--c)); height: calc(42 * var(--c)); }
+#bench .with-about .go { height: max(84 * var(--c), 2.75rem); }
+#bench .about { flex: none; }
+#bench .about + ul { flex: none; border-top: 2px dashed #dcc9a0; margin-top: calc(8 * var(--c)); padding-top: calc(4 * var(--c)); }
+#bench .about:empty + ul { border: 0; margin: 0; padding: 0; }
+#hud #bench .about :is(p, .stats) { font-size: calc(25 * var(--c)); line-height: 1.25; }
+#hud #bench .about p { margin: calc(6 * var(--c)) 0 0; }
+#hud #bench .about .stats { margin: calc(8 * var(--c)) 0; }
+#hud #bench .about .stats:last-child { margin-bottom: 0; border-bottom: 0; }
+#hud #bench .about .than { font-size: calc(20 * var(--c)); }
 #bench li { display: flex; align-items: center; gap: calc(14 * var(--c)); height: calc(55 * var(--c)); font-size: calc(26 * var(--c)); }
 #bench li + li { border-top: 2px dashed #dcc9a0; }
 #bench li :is(img, .no-picture) { flex: none; width: calc(48 * var(--c)); height: calc(48 * var(--c)); }
@@ -59,10 +73,15 @@
   #bench .page { margin-top: 56px; flex-direction: column; gap: calc(18 * var(--p)); padding: calc(24 * var(--p)) calc(34 * var(--p)) calc(30 * var(--p)); }
   #bench .recipes { padding-left: 0; align-self: stretch; }
   #bench article { --c: min(1px, 100cqw / 676, 62cqh / var(--all)); align-self: center; }
+  #bench article.with-about { --c: min(.62px, 64cqh / var(--all)); width: min(100%, 560px); }
 }
 /* A low window, such as a phone on its side: what it takes on the left of the card, how many on the right. */
 @media (max-height: 520px) and (min-aspect-ratio: 6/5) {
   #bench article { --c: min(.62px, (100cqh - 14px) / (150 + 57 * var(--rows, 4))); display: grid; grid-template: auto 1fr auto / 1.35fr 1fr; column-gap: 1.2rem; width: min(61cqw, 500px); padding-bottom: calc(16 * var(--c)); }
+  #bench article.with-about { --c: min(.62px, (100cqh - 14px) / (150 + 57 * var(--rows, 4))); width: min(61cqw, 500px); height: 100%; box-sizing: border-box; overflow: hidden; grid-template: auto minmax(0, 1fr) auto / 1.6fr 1fr; }
+  /* What it does scrolls here, so that what it takes and the button always show. */
+  #bench .about { grid-area: 2 / 1; overflow: auto; scrollbar-width: thin; }
+  #bench .with-about .about + ul { grid-area: 3 / 1; }
   #bench header { height: calc(100 * var(--c)); }
   #bench header > :is(img, .no-picture) { display: none; }
   #bench header h2 { font-size: calc(40 * var(--c)); }

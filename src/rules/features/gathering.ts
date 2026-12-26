@@ -53,7 +53,7 @@ export const gardensOn = (land: Land) => [...KEEP_OUT, ...gearGardensOn(land.thi
 /** Also out of the brambles, and off the path between them. */
 export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(trailFrom).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
 /** With gear: also away from the cairns, the ruin, the boss, and whatever else lies around. */
-const closedWithGear = (a: Adventure) => [...keepOut(a), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
+export const closedWithGear = (a: Adventure) => [...keepOut(a), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
 const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
 /** In a world saved before the first chest moved, the seeds still lie round its old place. */
 function seedsLeftBehind(adventure: Adventure) {
@@ -75,11 +75,12 @@ function seedSpots(adventure: Adventure): Spot[] {
   return found;
 }
 
-const FIRST_SEEDS = 4;
+const FIRST_SEEDS = 4, FIRST_CAPS = 3;
 /** On open grass around the first garden, a few steps apart. */
-function firstSeeds(adventure: Adventure): Spot[] {
+const firstSeeds = (adventure: Adventure) => nearFirstGarden(adventure, FIRST_SEEDS);
+function nearFirstGarden(adventure: Adventure, most: number): Spot[] {
   const { land } = adventure, { x: midX, z: midZ } = GARDENS[0]!, closed = closedWithGear(adventure), found: Spot[] = [];
-  for (let i = 0; i < 400 && found.length < FIRST_SEEDS; i++) {
+  for (let i = 0; i < 400 && found.length < most; i++) {
     const far = reachOf(GARDENS[0]!) + 1.5 + i * 0.02, turn = i * 2.4, x = midX + Math.sin(turn) * far, z = midZ + Math.cos(turn) * far;
     if (tileAt(land.map, x, z) !== 'grass' || !land.isFree(x, z, 0.6) || closed.some(g => Math.hypot(g.x - x, g.z - z) < g.radius) || land.map.scenery.some(s => hides(s, x, z))) continue;
     if (found.every(s => Math.hypot(s.x - x, s.z - z) >= SEED_GAP * 2)) found.push({ x, z });
@@ -101,6 +102,11 @@ export const gathering: Feature = {
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
       adventure.remember(key, true);
+    }
+    // The first garden teaches the sword, which takes a glowcap. The others grow in the Hollow, too far to go without a weapon.
+    if (adventure.gear && !adventure.recall('gathering:first_glowcap')) {
+      for (const { x, z } of nearFirstGarden(adventure, FIRST_CAPS)) { adventure.clearGround(x, z); adventure.add('pickup', x, z, { item: 'glowcap' }); }
+      adventure.remember('gathering:first_glowcap', true);
     }
   },
   step(adventure) {

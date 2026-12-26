@@ -7,12 +7,14 @@ import { inkGhost, ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
 import { join } from '../shapes';
 import { workbench } from './crafting';
-import { gardenPlot, planter } from '../planter';
+import { cropFrom } from '../../../rules/crops';
+import { CROP_STAGES } from '../crops';
+import { gardenPlot, planter, SOIL } from '../planter';
 import { grownPlant } from './plants';
 import type { FeatureView, Scene } from './scene';
 
 /** A seed shows the plant that it will be, because the seed itself is lost in the grass. */
-const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { gem_seed: grownPlant, workbench, planter: () => ({ solid: planter() }), garden_plot: () => ({ solid: gardenPlot() }) };
+const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { ...Object.fromEntries((['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed'] as const).map(seed => [seed, () => { const { solid, glow } = CROP_STAGES[cropFrom(seed)!].at(-1)!(); return { solid: (glow ? join([solid, glow]) : solid).translate(0, SOIL, 0) }; }])), gem_seed: grownPlant, workbench, planter: () => ({ solid: planter() }), garden_plot: () => ({ solid: gardenPlot() }) };
 /** How wide the ring on the ground is, in tiles. */
 const RING: { readonly [I in ItemId]?: number } = { gem_seed: 0.55, workbench: 1.05, planter: 0.8, garden_plot: 1.55 };
 /** It follows you this quickly, in milliseconds. */
@@ -39,11 +41,11 @@ function live(_game: Game): Scene {
         shown = at.item;
         first.geometry = ghost.geometry = behind.geometry = shape;
         group.position.set(at.x, 0.01, at.z);
-        for (const mesh of [first, ghost, behind]) mesh.rotation.y = at.item === 'gem_seed' ? 0.733 : 0;
+        for (const mesh of [first, ghost, behind]) mesh.rotation.y = cropFrom(at.item) ? 0.733 : 0;
       }
       const k = 1 - Math.exp(-elapsed / FOLLOWS), beat = Math.sin(now / 260);
       group.position.x += (at.x - group.position.x) * k; group.position.z += (at.z - group.position.z) * k;
-      ring.scale.setScalar(RING[at.item]! * (1 + beat * 0.05));
+      ring.scale.setScalar((RING[at.item] ?? 0.62) * (1 + beat * 0.05));
       paint.color.set(at.allowed ? 0xffffff : COLORS.refused); paint.opacity = (at.allowed ? 0.76 : 0.55) + beat * 0.08;
       mark.color.set(at.allowed ? COLORS.golds[3] : COLORS.refused); mark.opacity = 0.85;
       (veiled.uniforms.uColor!.value as THREE.Color).set(at.allowed ? COLORS.golds[2] : COLORS.refused);

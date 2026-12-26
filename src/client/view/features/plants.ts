@@ -115,7 +115,7 @@ export function growing<K extends string>(group: THREE.Group, stagesOf: (crop: K
       };
       for (const plant of plants) {
         const { id, crop, x, y, z } = plant, last = stagesOf(crop).length - 1, stage = Math.min(last, Math.max(0, Math.floor(plant.stage) || 0)), was = seen.get(id), before = was?.crop === crop ? was : undefined;
-        const mine: Seen<K> = before?.stage === stage ? before : { ...plant, stage, since: arrived ? -1e9 : now, isNew: !before };
+        const mine: Seen<K> = before?.stage === stage ? { ...before, y } : { ...plant, stage, since: arrived ? -1e9 : now, isNew: !before };
         still.set(id, mine);
         put(mine, pop((now - mine.since) / POP_MS, mine.isNew ? 0 : 0.72), id);
         if (stage < last) continue;

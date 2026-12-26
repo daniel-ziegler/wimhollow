@@ -10,7 +10,7 @@ import { highIn, snowIn } from '../../view/mountain/ground';
 export const FINE = 3;
 const COLORS = {
   grass: '#4c9854', hollow: '#7656a6', path: '#debc8a', shore: '#e2f6e8', water: '#3e9c9c', mist: '#b4c6de',
-  cloud: '#dfe6f0', cliff: '#7f8bab', meadow: '#6db35c', snow: '#ffffff',
+  cloud: '#dfe6f0', cliff: '#7f8bab', meadow: '#5cab74', snow: '#ffffff',
   oak: ['#22624c', '#3a8152'], hollowtree: ['#70307c', '#b566ae'], mushroom: ['#5a58bd', '#8b78d8'],
 } as const;
 /** What stands out from above. Bushes, rocks and the like are too small to see. Each has the size of its top, in tiles. */

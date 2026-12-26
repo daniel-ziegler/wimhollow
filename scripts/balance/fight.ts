@@ -1,4 +1,4 @@
-// Fights the Wartlock with computer players who use the real rules: they swing, block, heal and dash as a browser would ask for it.
+// Fights a boss with computer players who use the real rules: they swing, block, heal and dash as a browser would ask for it.
 // They aren't clever, so compare the numbers with each other and not with people.
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { STEP_MS } from '../../src/rules/config';
@@ -7,13 +7,17 @@ import { buildOf, type Build } from '../../src/rules/features/build';
 import { healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
 import { isRaised } from '../../src/rules/features/shield';
-import { grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
+import { Bellwether } from '../../src/rules/features/bosses/bellwether';
+import { isIn } from '../../src/rules/features/bosses/marks';
+import { Seamantis } from '../../src/rules/features/bosses/seamantis';
+import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
 import { TOAD, toadOf, wakeToad } from '../../src/rules/features/toad';
 import type { ItemId } from '../../src/rules/items';
 import { LANDS } from '../../src/rules/lands';
 import { cellsOf, MOST_POCKETS, pieceOf, unpack } from '../../src/rules/patchwork';
 import { World, type Player } from '../../src/rules/world';
 
+export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];
 export interface Result { won: boolean; seconds: number; downs: number; stuns: number; blocks: number; taken: number[]; healed: number[]; aimed: number[]; dealt: number }
 
@@ -36,8 +40,7 @@ export function equip(adventure: Adventure, player: Player, pieces: Pieces): str
 }
 
 /** skill: how likely someone sees an attack coming in time, and how much of the time that they could hit they do. */
-export function fight(roles: readonly Pieces[], { health = TOAD.gear.health, skill = 0.4, seed = 1, most = 300 } = {}): Result & { builds: Build[] } {
-  Object.assign(TOAD.gear, { health });
+export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300 } = {}): Result & { builds: Build[] } {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, { spawn } = OPEN;
   const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, stuns: 0, blocks: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0 };
@@ -64,16 +67,18 @@ export function fight(roles: readonly Pieces[], { health = TOAD.gear.health, ski
   for (let i = 0; i < 400; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
   const builds = bots.map(b => buildOf(adventure, b.p));
   for (const b of bots) b.health = healthOf(adventure, b.p).health;
-  wakeToad(adventure, spawn, true);
+  const other = which === 'wartlock' ? null : new (which === 'seamantis' ? Seamantis : Bellwether)(adventure, { x: spawn.x, z: spawn.z });
+  if (health) { if (other) Object.defineProperty(other, 'alone', { value: health }); else Object.assign(TOAD.gear, { health }); }
+  if (other) { for (const { p } of bots) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); other.arrive(); } else wakeToad(adventure, spawn, true);
   let act = '', attack = 0;
   for (let i = 0; i < most * 1000 / STEP_MS; i++) {
     now += STEP_MS;
-    const boss = toadOf(adventure);
+    const toad = other ? null : toadOf(adventure), boss = other ?? toad;
     if (!boss) break;
     if (boss.act === 'beaten') { result.won = true; result.seconds = i * STEP_MS / 1000; break; }
-    if (boss.act !== act) { act = boss.act; attack++; if (act === 'dizzy') result.stuns++; }
+    if (boss.act !== act) { act = boss.act; attack++; if (act === 'dizzy' || other?.stunned) result.stuns++; }
     dangers = dangers.filter(d => d.until > now);
-    const minds = grudgesOf(adventure).against(TOAD_ID), age = boss.age * STEP_MS / 1000;
+    const minds = grudgesOf(adventure).against(other ? BOSS_IDS[other.kind] : TOAD_ID), age = (toad?.age ?? 0) * STEP_MS / 1000, marks = other?.dangers ?? [];
     for (const [k, b] of bots.entries()) {
       const { p } = b, me = healthOf(adventure, p), { slots } = buildOf(adventure, p);
       if (me.health < b.health) result.taken[k]! += b.health - me.health;
@@ -85,14 +90,15 @@ export function fight(roles: readonly Pieces[], { health = TOAD.gear.health, ski
       const away = (at: { x: number; z: number }, much: number) => { const d = Math.hypot(p.x - at.x, p.z - at.z) || 0.01; dx += (p.x - at.x) / d * much; dz += (p.z - at.z) / d * much; flees = true; };
       for (const d of dangers) if (now >= d.seen && Math.hypot(p.x - d.x, p.z - d.z) < d.r + 0.25 && notices(`d${d.id}`)) away(d, 2);
       const gap = Math.hypot(p.x - boss.x, p.z - boss.z), dir = Math.atan2(boss.x - p.x, boss.z - p.z), shield = slots.offhand?.item === 'acorn_shield', staff = slots.weapon?.item === 'bloom_staff';
-      const comes = boss.act === 'smash' && age > 0.3 && age < TOAD.smash.lands && Math.hypot(p.x - boss.aim.x, p.z - boss.aim.z) < TOAD.smash.radius + 0.3
-        || (boss.act === 'slash' && age > 0.2 && age < TOAD.slash.lands || boss.act === 'double' && age < 0.95) && gap < TOAD.slash.radius + 0.2;
+      const comes = toad ? toad.act === 'smash' && age > 0.3 && age < TOAD.smash.lands && Math.hypot(p.x - toad.aim.x, p.z - toad.aim.z) < TOAD.smash.radius + 0.3
+        || (toad.act === 'slash' && age > 0.2 && age < TOAD.slash.lands || toad.act === 'double' && age < 0.95) && gap < TOAD.slash.radius + 0.2
+        : marks.some(m => m.since > 0.3 && isIn(m.mark, p));
       if (shield) {
         // Up just before a blow, and down again.
         const wants = comes && notices(`a${attack}`);
         if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir });
-      } else if (comes && notices(`a${attack}`)) { away(boss.act === 'smash' ? boss.aim : boss, 2); hurry = true; }
-      const wanted = staff ? 5 : 3.2;
+      } else if (comes && notices(`a${attack}`)) { away(toad?.act === 'smash' ? toad.aim : boss, 2); hurry = true; }
+      const wanted = staff ? 5 : toad ? 3.2 : 2.8;
       if (!flees) { if (gap > wanted + 0.1) { dx = boss.x - p.x; dz = boss.z - p.z; } else if (staff && gap < 4.2) away(boss, 1); }
       const long = Math.hypot(dx, dz);
       // Clover Boots are also for healing.
@@ -113,7 +119,7 @@ export function fight(roles: readonly Pieces[], { health = TOAD.gear.health, ski
       const needs = [p, ...others].sort((a, c) => share(a) - share(c))[0]!;
       if (slots.offhand?.item === 'glow_lantern' && Math.hypot(needs.x - p.x, needs.z - p.z) < 5) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, x: needs.x, z: needs.z });
     }
-    world.step(STEP_MS); adventure.step();
+    world.step(STEP_MS); adventure.step(); other?.tick();
   }
   return { ...result, builds };
 }

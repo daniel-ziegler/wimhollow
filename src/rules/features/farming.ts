@@ -133,6 +133,10 @@ export const farming: Feature = {
     }
   },
   useItem: {
+    ...Object.fromEntries((['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed'] as const).map(seed => [seed, (adventure: Adventure, player: Player, { x, z }: Spot) => {
+      const planter = emptyPlanterAt(adventure.land, x, z);
+      if (planter) sow(adventure, player, planter, seed); else adventure.say(player, 'Plant it in an empty planter.');
+    }])),
     planter(adventure, player, { x, z }) {
       const spot = planterSpot(adventure.land, adventure.players.values(), x, z);
       if (!spot) { adventure.say(player, 'There’s no room for a planter here.'); return; }
