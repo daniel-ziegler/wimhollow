@@ -1,4 +1,5 @@
 // The Dash button, which fills up again after each dash. Space does the same. It is only there while your boots can dash.
+import type { Dashing } from '../../../rules/items';
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import './dash.css';
@@ -22,7 +23,9 @@ export const dash: StartScreen = app => {
       return mine.active ? mine.step() : move;
     },
     news(news) {
-      const who = (news as { dash?: unknown }).dash;
+      const { dash: who, ready: full, boots } = news as { dash?: unknown; ready?: true; boots?: Dashing | null };
+      if (boots !== undefined) mine.given = boots;
+      if (full && mine.boots) mine.charge = mine.boots.charges;
       if (typeof who === 'number' && who !== app.game.you) fight.dashed(who, performance.now());
     },
     frame(_now, elapsedMs) {

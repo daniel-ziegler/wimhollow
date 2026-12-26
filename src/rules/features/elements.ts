@@ -160,6 +160,20 @@ function stream(adventure: Adventure, by: Player, dir: number, damage: number, b
   worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but });
   tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
 }
+/** The small thing that an element does, for hits that aren't a weapon's own: a move that the Buckle lends, or the burst of the Clover Boots. The first is the nearest. */
+export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number) {
+  const first = hit[0]!;
+  if (element === 'fire') { for (const who of hit) burn(adventure, player, who, damage * FIRE.part); tell(adventure, { t: 'burn', by: player.id, who: hit.map(markOf), big: false }); }
+  else if (element === 'lightning') { const next = chain(adventure, first, new Set(hit)); if (next.length) { jump(adventure, player, next, damage * LIGHTNING.part, 0); tell(adventure, { t: 'jump', by: player.id, path: [first, ...next].map(markOf) }); } }
+  else { const to = [player, friendOf(adventure, player)].filter(o => o !== null); for (const o of to) grow(adventure, o); tell(adventure, { t: 'bloom', by: player.id, at: markOf(first), to: to.map(o => o.id) }); }
+}
+/** What a dash leaves behind it. Only a picture: boots.ts has what it does. */
+export function showTrail(adventure: Adventure, player: Player, element: Element, from: { x: number; z: number }, dir: number, far: number) {
+  const x = round(from.x), z = round(from.z), end: Mark = [0, round(from.x + Math.sin(dir) * far), round(from.z + Math.cos(dir) * far)];
+  if (element === 'fire') tell(adventure, { t: 'stream', by: player.id, x, z, dir: round(dir), far: round(far) });
+  else if (element === 'lightning') tell(adventure, { t: 'jump', by: player.id, path: [[0, x, z], end] });
+  else tell(adventure, { t: 'bloom', by: player.id, at: end, to: [] });
+}
 STRUCK.push((adventure, struck) => {
   const element = elementOf(adventure, struck.player);
   if (!element) return;
