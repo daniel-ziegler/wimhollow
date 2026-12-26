@@ -16,6 +16,7 @@ const peopleIn = (game: Game) => [...game.people.values()].map(p => (p.id === ga
 /** Where each item may go near a spot, by the same rules as on the server, or null. */
 const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number) => Spot | null } = {
   gem_seed: ({ land }, x, z) => { const planter = emptyPlanterAt(land, x, z); return planter ? { x: planter.x, z: planter.z } : whyNotPlant(land, x, z) ? null : { x, z }; },
+  ...Object.fromEntries(['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed'].map(seed => [seed, ({ land }: Game, x: number, z: number) => emptyPlanterAt(land, x, z)])),
   workbench: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z),
   planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),

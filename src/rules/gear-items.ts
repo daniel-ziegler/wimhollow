@@ -46,6 +46,14 @@ export const GEAR_ITEMS = {
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   pail: { name: 'Pail', group: 'tools' },
+  dewberry_seed: { name: 'Dewberry seed', group: 'plants', use: 'Plant' },
+  bellsquash_seed: { name: 'Bellsquash seed', group: 'plants', use: 'Plant' },
+  moonmorel_seed: { name: 'Moonmorel spore', group: 'plants', use: 'Plant' },
+  cloudberry_seed: { name: 'Cloudberry seed', group: 'plants', use: 'Plant' },
+  dewberry: { name: 'Dewberry', group: 'plants' },
+  bellsquash: { name: 'Bellsquash', group: 'plants' },
+  moonmorel: { name: 'Moonmorel', group: 'plants' },
+  cloudberry: { name: 'Cloudberry', group: 'plants' },
   // What people find, and what enemies drop.
   reed: { name: 'Reed', group: 'plants' },
   moon_moss: { name: 'Moon moss', group: 'plants' },
@@ -65,8 +73,6 @@ export type GearItemId = keyof typeof GEAR_ITEMS;
 
 /**
  * Never rename an id, because saves hold it. The Forked Twig, Acorn Rattle and Bluebell have no recipe: people win those.
- * Until the farm's crops are in, gem fruit stands in for them: dewberries in balm_leaf and twin_cherry, moonmorels in raindrop, bellsquash in
- * quilted_heart, and cloudberries in queen_bee and gem_heart.
  */
 export const GEAR_RECIPES = {
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
@@ -84,20 +90,20 @@ export const GEAR_RECIPES = {
   life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 3, reed: 2 } },
   buckle: { makes: 'buckle', needs: { stone: 4, wobble_stone: 2, beeswax: 1 } },
   root_knot: { makes: 'root_knot', needs: { branch: 5, moon_moss: 2 } },
-  raindrop: { makes: 'raindrop', needs: { glow_gem: 5 } },
+  raindrop: { makes: 'raindrop', needs: { glow_gem: 3, moonmorel: 2 } },
   twine: { makes: 'twine', needs: { reed: 6, soft_fur: 1 } },
   bramble_thorn: { makes: 'bramble_thorn', needs: { thistle_tuft: 2, branch: 1 } },
   quick_feather: { makes: 'quick_feather', needs: { whirl_feather: 2, reed: 1 } },
   puffcap: { makes: 'puffcap', needs: { glowcap: 4, moon_moss: 1 } },
-  twin_cherry: { makes: 'twin_cherry', needs: { glow_gem: 6, amber: 2, bell_petal: 1 } },
+  twin_cherry: { makes: 'twin_cherry', needs: { dewberry: 6, amber: 2, bell_petal: 1 } },
   grumpy_stone: { makes: 'grumpy_stone', needs: { stone: 5, wobble_stone: 3 } },
   magpie_nest: { makes: 'magpie_nest', needs: { branch: 10, whirl_feather: 3, iron_nugget: 1 } },
   ladybird: { makes: 'ladybird', needs: { thistle_tuft: 2, amber: 1, bell_petal: 1 } },
   shy_snail: { makes: 'shy_snail', needs: { moon_moss: 2, wobble_stone: 1 } },
-  queen_bee: { makes: 'queen_bee', needs: { beeswax: 4, edelweiss: 2, glow_gem: 2 } },
+  queen_bee: { makes: 'queen_bee', needs: { beeswax: 4, edelweiss: 2, cloudberry: 2 } },
   firefly: { makes: 'firefly', needs: { glowcap: 3, beeswax: 1, amber: 1 } },
-  balm_leaf: { makes: 'balm_leaf', needs: { glow_gem: 4, reed: 1 } },
+  balm_leaf: { makes: 'balm_leaf', needs: { dewberry: 4, reed: 1 } },
   cloth_heart: { makes: 'cloth_heart', needs: { glow_gem: 3, thistle_tuft: 4 } },
-  quilted_heart: { makes: 'quilted_heart', needs: { cloth_heart: 1, glow_gem: 11, soft_fur: 3, golden_acorn: 1 } },
-  gem_heart: { makes: 'gem_heart', needs: { quilted_heart: 1, glow_gem: 31, cloud_wool: 4, rose_truffle: 1 } },
+  quilted_heart: { makes: 'quilted_heart', needs: { cloth_heart: 1, glow_gem: 5, bellsquash: 6, soft_fur: 3, golden_acorn: 1 } },
+  gem_heart: { makes: 'gem_heart', needs: { quilted_heart: 1, glow_gem: 25, cloudberry: 6, cloud_wool: 4, rose_truffle: 1 } },
 } as const;
