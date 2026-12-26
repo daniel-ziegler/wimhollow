@@ -162,6 +162,7 @@ export class ForestView implements LandView {
 
   /** For ground that isn't flat. */
   get groundPaint(): THREE.Material { return this.paint.ground; }
+  get treePaint(): THREE.Material { return this.paint.trees; }
 
   // ---- changes ----
   reset(land: Land) { this.land = land; this.falling.clear(); this.forget(); }

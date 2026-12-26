@@ -42,6 +42,8 @@ export class View {
   readonly outline = new Outline();
   /** Ground that features add, painted like the land. */
   readonly earth: THREE.Mesh[] = [];
+  /** Leafy shapes that features add, painted like the treetops. */
+  readonly leafy: THREE.Mesh[] = [];
   /** Elements that stay over a point of the world, see `App.pin`. */
   readonly pins = new Map<HTMLElement, { x: number; y: number; z: number }>();
   private readonly people: PeopleView;
@@ -98,8 +100,12 @@ export class View {
     this.paintEarth();
   }
 
-  /** Call when `earth` or the land changed. */
-  paintEarth() { if (this.forest) for (const mesh of this.earth) mesh.material = this.forest.groundPaint; }
+  /** Call when `earth`, `leafy` or the land changed. */
+  paintEarth() {
+    if (!this.forest) return;
+    for (const mesh of this.earth) mesh.material = this.forest.groundPaint;
+    for (const mesh of this.leafy) mesh.material = this.forest.treePaint;
+  }
 
   /** 1 is as sharp as the game goes. Lower draws fewer points, which is faster. */
   sharpen(sharpness: number) { this.sharpness = sharpness; this.resize(); }

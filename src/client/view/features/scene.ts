@@ -23,6 +23,8 @@ export interface Scene {
   readonly early?: boolean;
   /** Ground of your own, such as a mound. It gets the paint of the land, so that no edge shows. Add it to the group too. */
   readonly earth?: THREE.Mesh;
+  /** Shapes made with the forest's `Builder`. They get the paint of its treetops. Add them to the group too. */
+  readonly leafy?: readonly THREE.Mesh[];
   /** How far to move the whole picture right now, in tiles. For a small kick when a hit lands. */
   readonly nudge?: { x: number; z: number };
   /** The bodies that walk here and bend the plants, where they are in this picture. */
