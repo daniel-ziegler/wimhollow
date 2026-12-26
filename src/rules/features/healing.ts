@@ -5,11 +5,11 @@ import { STEP_MS, WALK_SPEED } from '../config';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { CASTS, foesIn, harm, heal as giveHealth, healthOf, impsIn, isDown, mindsIn, STRUCK, touched, WEAPONS, zap, type Foe } from './combat';
+import { CASTS, ETHEREAL, foesIn, harm, heal as giveHealth, healthOf, impsIn, isDown, mindsIn, STRUCK, SWUNG, touched, WEAPONS, zap, type Foe, type Weapon, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
-import type { Imp } from './imps';
+import { wrap, type Imp } from './imps';
 import { isRaised } from './shield';
 import { far as gap } from '../numbers';
 
@@ -44,7 +44,7 @@ export const CAST: ((adventure: Adventure, player: Player, dir: number) => void)
 /** Called where a lantern's light is set. */
 export const LIT: ((adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number) => void)[] = [];
 
-type HealFrom = 'staff' | 'sickle' | 'lantern' | 'balm' | 'clover' | 'lent' | 'steal';
+type HealFrom = 'staff' | 'sickle' | 'lantern' | 'balm' | 'clover' | 'lent' | 'steal' | 'ethereal';
 /** What the browser hears. */
 export type HealingNews =
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
@@ -65,9 +65,9 @@ export type HealingNews =
 
 interface Cast { player: Player; to: Player | null; foe: Imp | Foe | null; pulses: { at: number; heals: number; nth: number }[] }
 interface Light { id: number; owner: Player; x: number; z: number; near: number; heals: number; ends: number; element: Element | null; piece: SlotBuild; /** Enemies it hurt, and people it made glow. */ met: Set<unknown> }
-interface Healing { casts: Cast[]; lights: Light[]; next: number; balms: Map<string, number>; told: string; toldAt: number }
+interface Healing { casts: Cast[]; /** Friends whom an ethereal blade is about to touch. */ touches: { at: number; player: Player; run: () => void }[]; lights: Light[]; next: number; balms: Map<string, number>; told: string; toldAt: number }
 const all = new WeakMap<Adventure, Healing>();
-const healingIn = (adventure: Adventure): Healing => all.get(adventure) ?? all.set(adventure, { casts: [], lights: [], next: 1, balms: new Map(), told: '', toldAt: 0 }).get(adventure)!;
+const healingIn = (adventure: Adventure): Healing => all.get(adventure) ?? all.set(adventure, { casts: [], touches: [], lights: [], next: 1, balms: new Map(), told: '', toldAt: 0 }).get(adventure)!;
 const tell = (adventure: Adventure, news: HealingNews, to?: Player) => adventure.news('healing', news as Note, to);
 const tidy = (n: number) => Math.round(n * 10) / 10;
 const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
@@ -170,6 +170,24 @@ STRUCK.push((adventure, { player, move }) => {
   glow(adventure, player, friend);
 });
 
+/** An ethereal blade heals every friend it touches, and its last blow makes them glow. The first blows are decided when someone presses, and heal when they land. */
+SWUNG.push((adventure, { player, dir, move }) => {
+  const piece = buildOf(adventure, player).slots.weapon;
+  if (!piece?.ethereal || !(piece.item in WEAPONS)) return;
+  const weapon: Weapon = WEAPONS[piece.item as WeaponName], blow = weapon.moves[move]!, reach = (blow.reach ?? weapon.reach) * piece.bigger + ETHEREAL.wide, arc = blow.arc ?? weapon.arc;
+  const touch = () => {
+    if (isDown(adventure, player)) return;
+    const from = { x: player.x + Math.sin(dir) * (weapon.ahead ?? 0), z: player.z + Math.cos(dir) * (weapon.ahead ?? 0) };
+    for (const friend of adventure.players.values()) {
+      if (friend === player || isDown(adventure, friend) || gap(friend, from) > reach || (gap(friend, from) > 0.2 && Math.abs(wrap(Math.atan2(friend.x - from.x, friend.z - from.z) - dir)) > arc)) continue;
+      const much = heal(adventure, player, friend, blow.damage * ETHEREAL.heals * piece.stronger * twice(piece), 'ethereal', piece);
+      for (const heard of HEALED) heard(adventure, { player, friend, much, pulse: move });
+      if (move === weapon.moves.length - 1) glow(adventure, player, friend);
+    }
+  };
+  if (blow.charges) touch(); else healingIn(adventure).touches.push({ at: adventure.now + blow.contact, player, run: touch });
+});
+
 /** Sets a light on the ground. */
 export function setLight(adventure: Adventure, owner: Player, { x, z }: { x: number; z: number }, heals: number, piece: SlotBuild) {
   const mine = healingIn(adventure), light: Light = { id: mine.next++, owner, x: tidy(x), z: tidy(z), near: LANTERN.near * piece.bigger, heals, ends: adventure.now + LANTERN.lasts, element: piece.element, piece, met: new Set() };
@@ -244,6 +262,7 @@ export const healing: Feature = {
   left(adventure, player) {
     const mine = healingIn(adventure);
     mine.casts = mine.casts.filter(c => c.player !== player && c.to !== player);
+    mine.touches = mine.touches.filter(t => t.player !== player);
   },
   step(adventure) {
     const mine = healingIn(adventure), { now } = adventure;
@@ -254,6 +273,8 @@ export const healing: Feature = {
       while (cast.pulses.length && cast.pulses[0]!.at <= now) { const { heals, nth } = cast.pulses.shift()!; pulse(adventure, cast, heals, nth); }
       return cast.pulses.length > 0;
     });
+    const due = mine.touches.filter(t => t.at <= now);
+    if (due.length) { mine.touches = mine.touches.filter(t => t.at > now); for (const t of due) t.run(); }
     mine.lights = mine.lights.filter(light => !shine(adventure, light));
     share(adventure, mine);
   },

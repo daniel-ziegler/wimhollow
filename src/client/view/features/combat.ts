@@ -390,7 +390,7 @@ class CombatScene implements Scene {
     for (const person of game.people.values()) {
       const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', element = weapon === 'thorn_sword' ? elements.edges.get(person.id) : undefined;
       let spin = 0;
-      person.holds = weapon === 'fists' ? null : weapon;
+      person.holds = weapon === 'fists' ? null : weapon; person.ethereal = elements.ethereal.has(person.id);
       let held = this.held.get(person.id);
       if (!held) {
         this.held.set(person.id, held = { lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, was: 0, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, slash: new Slash(), fought: -1e9 });
