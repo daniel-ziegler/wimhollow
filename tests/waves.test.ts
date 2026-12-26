@@ -177,6 +177,15 @@ describe('the attack on the base', () => {
     again.join('Ada'); again.run(0.1);
     expect(again.last('attack')).toMatchObject({ wave: 1, seconds: 60 });
   });
+
+  it('does not come back for walls alone after a restart', () => {
+    const m = meadow(); m.join('Ada'); smallBase(m); m.run(5);
+    const { things, notes } = m.stateOf(), again = meadow({ ...NEW_ADVENTURE, things: things.map(t => (t.kind === 'storage_chest' ? { ...t, state: { branch: 0 } } : t)), notes, nextThing: 100 });
+    again.join('Ada'); again.run(5);
+    expect(again.news).toEqual([]);
+    again.adventure.change(again.adventure.thingsOf('storage_chest')[0]!, FULL); again.run(0.1);
+    expect(again.last('attack')).toMatchObject({ wave: 1, seconds: 60 });
+  });
 });
 
 describe('the way to plants and buildings', () => {

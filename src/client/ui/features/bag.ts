@@ -36,8 +36,10 @@ type Tab = Group | 'patches';
 const PATCHES = line('<path d="M8 8h32v32H8Z"/><path d="M15 15h18v18H15Z" stroke-dasharray="4 5.2" stroke-width="3"/>');
 const PATCH_ORDER = ['charm', 'connector', 'heart'];
 const isTab = (value: unknown): value is Tab => typeof value === 'string' && (value === 'patches' || Object.hasOwn(GROUPS, value));
-/** Empty pockets are drawn up to these many, so that the bag looks like a bag. */
-const POCKETS = 24, RECIPE_POCKETS = 10;
+/** Empty pockets fill this many rows, however wide the screen is, so that the bag looks like a bag. More things than that get more rows. */
+const ROWS = 2;
+/** Enough empty pockets for ROWS on the widest screen. trim() hides the rest. */
+const POCKETS = 40, RECIPE_POCKETS = 10;
 /** How far a press moves before it is a drag, in pixels. */
 const DRAG = 7;
 /** How long a chest gets to open before the card of its recipe comes up, and how long after closing something else, in milliseconds. */
@@ -153,6 +155,15 @@ export const bag: StartScreen = app => {
   }).join('');
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 
+  /** Leaves only as many empty pockets as ROWS need. How many fit in a row is up to the screen. */
+  function trim() {
+    const pockets = page === 'items' ? pack.querySelector<HTMLElement>('.pockets') : null;
+    if (!pockets) return;
+    const wide = getComputedStyle(pockets).gridTemplateColumns.split(' ').length, all = [...pockets.querySelectorAll<HTMLElement>('.pocket')];
+    const full = all.filter(p => !p.classList.contains('none')).length, most = wide * Math.max(ROWS, Math.ceil(full / wide));
+    all.forEach((p, i) => { p.hidden = i >= most; });
+  }
+  addEventListener('resize', () => { if (open) trim(); });
   function items() {
     const tabOf = (item: ItemId): Tab => (canSew(game) && isPatch(item) ? 'patches' : itemInfo(item).group), mine = listItems(game.bag).filter(([item]) => tabOf(item) === group);
     if (group === 'patches') mine.sort(([a], [b]) => PATCH_ORDER.indexOf(kindOf(a)) - PATCH_ORDER.indexOf(kindOf(b)));
@@ -214,6 +225,7 @@ export const bag: StartScreen = app => {
     put(pack, `<div class="tabs ${board ? 'four' : ''}" role="tablist">${(board ? ['items', 'board', 'recipes', 'outfits'] as const : ['items', 'recipes', 'outfits'] as const).map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${id === 'items' ? 'Items' : id === 'board' ? `Patchwork${waits ? sign(waits) : ''}` : id === 'outfits' ? 'Outfits' : `Recipes${isNew ? sign(isNew) : ''}`}</button>`).join('')}</div>
       <button type="button" class="shut" data-at="shut" data-shut aria-label="Close the bag">${CROSS}</button>
       <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' ? '' : slots()}<div class="page">${page === 'items' ? items() : page === 'board' ? '' : page === 'recipes' ? recipes() : outfits()}<p class="hint" role="status">${hint()}</p></div></div><aside hidden></aside>`);
+    trim();
     if (board) { const on = page === 'board', place = pack.querySelector('.page')!; if (on && board.element.parentElement !== place) place.prepend(board.element); if (on !== showsBoard) board.show(showsBoard = on); }
     point();
   }
