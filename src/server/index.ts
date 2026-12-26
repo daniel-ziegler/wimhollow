@@ -34,8 +34,6 @@ const network = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).joi
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
-    // TEMPORARY, only on this branch's own test copy, never for prototype: starts its empty world, to measure from outside how long that takes. Says nothing about it.
-    if (url.pathname === '/api/start-time') { const world = url.searchParams.get('name'); if (!isWorldName(world)) return answer(404, {}); const reply = await env.WORLD.getByName(world).fetch(new URL(ATTEMPTS_PATH, url)); return answer(200, { ok: reply.ok }); }
     const code = env.FAMILY_CODE;
     if (!codeIsSet(code)) return answer(503, { state: 'not-set-up' });
     const inside = () => hasPass(code, request.headers.get('Cookie'), Date.now());
