@@ -3,9 +3,11 @@ import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
 import type { Beside } from './features/scene';
 import { Batch } from './ink';
+import { heightAt } from './mountain/ground';
 import { LAMPLIGHT, type Lamp } from './sky';
 import { beside, CAIRNS } from '../../rules/features/cairns';
 import { wimIn } from '../../rules/features/wim';
+import { shrineLight } from './features/levels';
 import { WIM_LIGHT } from './features/wim';
 
 /** What shines around a thing when it is dark, if anything does. */
@@ -19,6 +21,8 @@ function lampOf(thing: Thing): Lamp[] {
   if (kind === 'wim_lantern') { const at = wimIn([thing]); return at ? [{ x, y: 0.6, z, wide: 3, color: WIM_LIGHT.lantern }, { ...at, y: 1, wide: 2.6, color: WIM_LIGHT.wim }] : []; }
   // The cairn puzzle is told apart by color, so a pale light that changes none of them lies on its piles and its slates.
   if (kind === 'cairns') return [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
+  // Dark for whoever has used it.
+  if (kind === 'shrine') return [{ x, y: 0.9 + heightAt(x, z), z, wide: 3, color: shrineLight(thing.id) }];
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];
   if (kind === 'gem_plant') return Number(state.stage) >= 3 ? lamp(0.5, 1.7, 'pink') : [];
   return (kind === 'pickup' || kind === 'loot') && state.item === 'glowcap' && !state.gone ? lamp(0.3, 1.2, 'mint') : [];
@@ -45,7 +49,7 @@ export class ThingsView {
       const beside: Beside = (dx, dz) => edges.get(spot(x + dx, z + dz)), { look } = THING_SHAPES[kind], word = look ? look(state, beside) : '';
       if (word === null) continue;
       const key = `${kind}/${word}`, list = lists.get(key);
-      const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, 0, z);
+      const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, heightAt(x, z), z);
       if (list) { list.places.push(place); list.ids.push(id); } else lists.set(key, { places: [place], ids: [id] });
     }
     for (const key of new Set([...this.looks.keys(), ...lists.keys()])) this.place(key, lists.get(key));

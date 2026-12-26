@@ -1,0 +1,39 @@
+/* The level and the XP: a thin line right below the bar, which moves up a little for it. All that stands on the floor of the screen follows, see --floor in bag.css. */
+#hud:has(#level) { --floor: max(20px, calc(env(safe-area-inset-bottom) + 15px)); }
+#level { position: absolute; left: 50%; bottom: max(5px, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; width: calc(1276 * var(--bar)); height: 9px; border: 2px solid #1d1830; border-radius: 9px; background: #38335c; pointer-events: auto; transition: opacity .3s; font: 800 .78rem/1 Nunito, ui-rounded, system-ui, sans-serif; }
+/* Easier to point at than so thin a line. */
+#level::before { content: ""; position: absolute; inset: -4px 0 -7px -12px; }
+#level .xp { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+#level .xp i { position: absolute; inset: 0; background: #8b78d8; box-shadow: inset 0 2px 0 #b3a4ee; transform-origin: 0 50%; transition: transform .5s ease-out; }
+#level > b { position: absolute; left: -9px; top: 50%; translate: 0 -50%; box-sizing: border-box; display: grid; place-items: center; min-width: 18px; height: 18px; border: 2px solid #1d1830; border-radius: 9px; background: #e4daf9; color: #1d1830; font: 600 .75rem/1 Fredoka, sans-serif; }
+#level > em { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 2px .6rem; border-radius: 1rem; background: #1d1830; color: #fff8e4; font-style: normal; white-space: nowrap; }
+#level > em:empty { display: none; }
+#level.full > em { color: #ffdf86; }
+#level.full { animation: level-full 1.2s ease-in-out infinite alternate; }
+#level.full > b { background: #ffdf86; }
+#level.full .xp i { background: #f2b63d; box-shadow: inset 0 2px 0 #ffdf86; }
+@keyframes level-full { to { box-shadow: 0 0 0 2px #ffdf86; } }
+@media (prefers-reduced-motion: reduce) { #level.full { animation: none; box-shadow: 0 0 0 2px #ffdf86; } }
+/* It goes wherever the bar goes. */
+body.at-garden #level, #hud:has(#unlocked:not([hidden])) #level { opacity: 0; pointer-events: none; }
+
+/* The words over a shrine, on the same paper as the tooltips. */
+#shrine { position: absolute; left: 0; top: 0; box-sizing: border-box; width: max-content; max-width: min(19rem, calc(100vw - 16px)); display: grid; justify-items: center; gap: .3rem; padding: .6rem 1rem .75rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); text-align: center; }
+#shrine[hidden] { display: none; }
+#shrine h2 { margin: 0; font: 600 1.2rem/1.2 Fredoka, sans-serif; }
+#shrine p { margin: 0; text-wrap: balance; font: 700 .95rem/1.35 Nunito, ui-rounded, system-ui, sans-serif; }
+#shrine button { margin-top: .25rem; pointer-events: auto; }
+#shrine button[hidden] { display: none; }
+#shrine kbd { display: none; min-width: 1.75em; margin: 0 .55rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fbf3dc; box-shadow: 0 .16rem 0 #a87748; font: inherit; line-height: 1.5; }
+#shrine.now kbd { display: inline-block; }
+@media (pointer: coarse) { #shrine.now kbd { display: none; } }
+
+#level-up { position: absolute; left: 50%; top: 17%; translate: -50% 0; display: grid; justify-items: center; pointer-events: none; animation: level-up 3.2s ease both; }
+#level-up[hidden] { display: none; }
+#level-up svg { width: 4.6rem; height: 4.6rem; animation: level-flower 1.1s ease-out both; }
+#level-up :is(h2, p) { margin: 0; color: #fff8e4; -webkit-text-stroke: .4rem #1d1830; paint-order: stroke fill; }
+#level-up h2 { font: 600 2.6rem/1.15 Fredoka, sans-serif; }
+#level-up p { color: #ffdf86; font: 800 1.25rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+@keyframes level-up { 0% { opacity: 0; transform: translateY(.6rem); } 14%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes level-flower { from { transform: scale(.4) rotate(-40deg); } }
+@media (prefers-reduced-motion: reduce) { #level-up svg { animation: none; } }

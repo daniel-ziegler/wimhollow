@@ -13,14 +13,18 @@ export function tipText(item: ItemId): string {
   return `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${kind || wait ? `<p class="kind"><span>${kind ?? ''}</span>${wait ? `<b>Every ${wait}</b>` : ''}</p>` : ''}${does.map(line => `<p>${line}</p>`).join('')}</div>`;
 }
 
-const GAP = 12;
+/** Tooltips for what isn't an item, by the word in its data-tip. */
+export const MORE_TIPS = new Map<string, () => string>();
+
+const GAP = 12, WIDE = 300;
 export class Tip {
   private readonly card = document.createElement('div');
   private on: Element | null = null;
 
-  constructor(within: HTMLElement) {
+  /** within: what it listens to. home: where the card goes. */
+  constructor(within: HTMLElement, home = within) {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
-    within.append(this.card);
+    home.append(this.card);
     const over = (e: Event) => { this.show((e.target as Element).closest('[data-tip]')); };
     within.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) over(e); });
     within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) over(e); });
@@ -36,12 +40,12 @@ export class Tip {
     const item = (on as HTMLElement | null)?.dataset.tip;
     if (on === this.on) return;
     this.on = on;
-    this.card.hidden = !on || !isItemId(item) || !TIPS[item];
+    this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || (isItemId(item) && TIPS[item]));
     if (this.card.hidden || !on) return;
-    this.card.innerHTML = tipText(item as ItemId);
+    this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? tipText(item as ItemId);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
-    // Beside it, or where it is narrow above it, so that a finger doesn't cover it.
-    const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && (right || left);
+    // Beside it. Above it where the screen is narrow, so that a finger doesn't cover it, and above something long.
+    const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;
   }

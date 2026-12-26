@@ -1,7 +1,7 @@
 // Only for a page made with "SHOW=hints npm run try": the last fence garden and the last stones are ready, and you have plenty to feed the crow.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
-import { cairns } from './cairns';
+import { cairns, cairnsIn } from './cairns';
 import { CAIRN_STEP, FOOD } from './crow';
 import { GARDENS, reachOf } from './puzzle-board';
 import { puzzle } from './puzzle';
@@ -15,7 +15,7 @@ export function tryHints(adventure: Adventure, player: Player, place: HintPlace)
   const bag = adventure.bag(player);
   adventure.give(player, { [FOOD.garden]: Math.max(0, 40 - (bag.golden_acorn ?? 0)), [FOOD.cairns]: Math.max(0, 40 - (bag.rose_truffle ?? 0)) });
   if (place === 'cairns') {
-    const thing = adventure.thingsOf('cairns')[0];
+    const thing = cairnsIn(adventure.thingsOf('cairns'));
     if (!thing) return;
     if (thing.state.step !== CAIRN_STEP) adventure.change(thing, { step: CAIRN_STEP, moves: '', solved: false });
     cairns.open!(adventure);

@@ -35,7 +35,7 @@ export const DENS = {
   /** How far those who live together are from the middle. */
   beside: 1.4,
 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'shrine'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35;
 
@@ -74,7 +74,8 @@ export class Dens {
     if (!land.isFree(at.x, at.z, 0.6) || this.fromStart(at) < DENS.start) return false;
     if (wild) {
       const share = wild.hollow?.(at.x, at.z) ?? 0;
-      if (mistAt(map, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
+      // As if the mist never parted, so that nothing lives by the bridge or on the mountain.
+      if (mistAt({ size: map.size }, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
     }
     if (map.boss && far(at, map.boss) < DENS.boss) return false;
     if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;

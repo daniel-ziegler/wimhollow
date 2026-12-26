@@ -17,6 +17,7 @@ import type { App, Offer, Screen } from './ui/features/screen';
 import { hint, rest } from './ui/hints';
 import { label, overButton, useOf } from './ui/use';
 import { ahead } from './view/ahead';
+import { keepFor } from './pack/kept';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
 import type { Scene } from './view/features/scene';
@@ -43,6 +44,7 @@ export class Adventuring implements App {
 
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
     this.button.classList.add('now');
+    if (game.gear) keepFor(view.renderer);
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
       const scene = live?.(game);
       if (!scene) continue;
@@ -120,13 +122,14 @@ export class Adventuring implements App {
     this.mark(elapsed);
     for (const [, part] of [...this.scenes, ...this.screens]) part.frame?.(now, elapsed);
     this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
+    for (const [, { group }] of this.scenes) group.position.y = this.view.lift;
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
   }
   /** Puts the button over what E would use, and the faint white line around it. */
   private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
-    outline.point(offer?.figure ? { figure: offer.figure } : target && { thing: target.id });
+    outline.point(offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
     const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
     const fight = fightOf(this.game);

@@ -138,7 +138,7 @@ export const bag: StartScreen = app => {
   function items() {
     const mine = listItems(game.bag).filter(([item]) => itemInfo(item).group === group);
     return `<nav aria-label="Kinds of items">${Object.entries(GROUPS).map(([id, name]) => `<button type="button" data-at="group-${id}" data-group="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === group}">${ICONS[id as Group]}</button>`).join('')}</nav>
-      <section class="with-gear"><h2>${GROUPS[group]}</h2>${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${mine.map(([item, n]) => {
+      <section class="with-gear ${game.gear ? 'whole-names' : ''}"><h2>${GROUPS[group]}</h2>${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${mine.map(([item, n]) => {
         const at = bar.indexOf(item);
         return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
       }).join('')}${empty(mine.length, POCKETS)}</div></section>`;
@@ -408,7 +408,7 @@ export const bag: StartScreen = app => {
       const seconds = Math.min(0.05, elapsed / 1000);
       if ((gifts.length || cards.length) && !card.open && gift.item === null) {
         if (busy()) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
-        else if (now >= cardAt) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.shift()!); }
+        else if (now >= cardAt) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.splice(0, game.gear ? 6 : 1)); }
       }
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;
       if (stage) { // It turns around once when it comes up, and then only looks about.

@@ -1,0 +1,53 @@
+// The icons of places on the map. Each is drawn around 0, 0 and fits into 24 by 24 points, in the colors of the official art style.
+// `shape` is the whole outline: it gets a cream rim and an ink line, so that the icon shows on grass, on the violet Hollow and on land nobody has seen.
+// `parts` lie on it, one after another: filled with a color, and with a thin ink line if `line` says how thick.
+const INK = '#1d1830', RIM = '#fff3c0';
+
+interface Part { path: Path2D; fill?: string; line?: number }
+interface Icon { shape: Path2D; parts: readonly Part[] }
+const icon = (shape: string, ...parts: readonly (readonly [path: string, fill: string | null, line?: number])[]): Icon =>
+  ({ shape: new Path2D(shape), parts: parts.map(([path, fill, line]) => ({ path: new Path2D(path), ...(fill && { fill }), ...(line && { line }) })) });
+const dot = (x: number, y: number, r: number, tall = r) => `M${x - r} ${y}a${r} ${tall} 0 1 0 ${r * 2} 0a${r} ${tall} 0 1 0 ${-r * 2} 0Z`;
+
+const HAT = 'M-8 -1.5Q-5 -4 -4 -8Q-2.5 -12 3.5 -12.5Q3 -10 4.5 -7Q5.5 -3.5 8 -1.5Z', TOAD = 'M-9 -1.5Q-6.5 -4 -3.5 -1.8H3.5Q6.5 -4 9 -1.5Q11.5 2 10.5 6Q8 10.5 0 10.5Q-8 10.5 -10.5 6Q-11.5 2 -9 -1.5Z';
+const CUSHION = 'M-4.6 -3.5Q-6 -9.5 0 -9.5Q6 -9.5 4.6 -3.5Z', FACE = 'M-9.5 -4Q-7.5 -5.5 0 -5Q7.5 -5.5 9.5 -4Q11 1 6 5.5Q3 8 2 10Q0 11.8 -2 10Q-3 8 -6 5.5Q-11 1 -9.5 -4Z';
+const FEELERS = 'M-6.5 -4.5Q-6 -9 -9 -10.2Q-11 -10.6 -11.5 -8.8Q-14 -11.5 -10.5 -12.8Q-4.5 -13.5 -3.8 -5ZM6.5 -4.5Q6 -9 9 -10.2Q11 -10.6 11.5 -8.8Q14 -11.5 10.5 -12.8Q4.5 -13.5 3.8 -5Z';
+const PICKETS = 'M-8.5 8V-4.5L-6 -8L-3.5 -4.5V8ZM-2.5 8V-4.5L0 -8L2.5 -4.5V8ZM3.5 8V-4.5L6 -8L8.5 -4.5V8Z', RAILS = 'M-10 -2.5H10V0H-10ZM-10 3H10V5.5H-10Z';
+const LOW = 'M-9 5Q-9 1.5 0 1.5Q9 1.5 9 5Q9 8.5 0 8.5Q-9 8.5 -9 5Z', MID = 'M-6.5 -1Q-6.5 -4 0 -4Q6.5 -4 6.5 -1Q6.5 2 0 2Q-6.5 2 -6.5 -1Z', TOP = 'M-4 -6Q-4 -8.7 0 -8.7Q4 -8.7 4 -6Q4 -3.5 0 -3.5Q-4 -3.5 -4 -6Z';
+const CAP = 'M-9.5 1Q-9.5 -8.5 0 -8.5Q9.5 -8.5 9.5 1Q5 2.8 0 2.8Q-5 2.8 -9.5 1Z', STEM = 'M-3 1.5H3Q2.8 5 4 8.5H-4Q-2.8 5 -3 1.5Z';
+const TABLET = 'M-7 8.5V-2Q-7 -8.5 0 -8.5Q7 -8.5 7 -2V8.5Z';
+const FALL = 'M-8 -5.5Q-8 -9 -4.5 -9H4.5Q8 -9 8 -5.5V5H-8Z', FOAM = 'M-9.5 6Q-9.5 2.6 -6 3Q-4 0.6 -1.5 2.4Q1 0.4 3.5 2.4Q6 1 7 3.2Q9.5 3.4 9.5 6Q9.5 8.8 6 8.8H-6Q-9.5 8.8 -9.5 6Z';
+
+const PEAKS = 'M-11 8.5L-4 -4.5L-1.6 -1L2.6 -9L11 8.5Z', SNOW = 'M2.6 -9L6.2 -1.6L3.8 -3L2.4 -0.8L0.6 -2.8L-1 -2.1ZM-4 -4.5L-1.6 -1L-0.9 0.8L-3 -0.4L-4.6 1.4L-6.8 0.7Z';
+const PETALS = [[0.0, -5.0], [4.8, -1.5], [2.9, 4.0], [-2.9, 4.0], [-4.8, -1.5]].map(([x, y]) => dot(x!, y!, 3.8)).join('');
+
+const ICONS = {
+  wartlock: icon(`${HAT}${TOAD}`,
+    [HAT, '#2f7f83', 1.2], [TOAD, '#8a65a0', 1.2], ['M-10 5.6Q0 9 10 5.6Q8 10.2 0 10.2Q-8 10.2 -10 5.6Z', '#e6d9ba'], [dot(0, -7, 1.7), '#ffdf86'],
+    [dot(-4.6, 1.6, 2.7), '#fff8e4'], [dot(4.6, 1.6, 2.7), '#fff8e4'], [dot(-3.9, 2, 1.5), INK], [dot(3.9, 2, 1.5), INK], ['M-8 -1.6L-2 0.8M8 -1.6L2 0.8', null, 2]),
+  seamantis: icon(`${FEELERS}${CUSHION}${FACE}`,
+    [FEELERS, '#e27fa6', 0.8], [CUSHION, '#f0634a', 1.2], [FACE, '#fbeadb', 1.2], [dot(0, -7, 1.2), '#ffdf86'],
+    ['M-8.6 -2Q-3 -3.2 -2 3Q-7.6 4.2 -8.6 -2Z', INK], ['M8.6 -2Q3 -3.2 2 3Q7.6 4.2 8.6 -2Z', INK], [dot(-6.3, -0.7, 0.75), '#fff8e4'], [dot(5, -0.7, 0.75), '#fff8e4'], ['M-1.3 7.6Q0 8.6 1.3 7.6', null, 1]),
+  garden: icon(`${PICKETS}${RAILS}`, [RAILS, '#b0714a', 1], [PICKETS, '#dba468', 1]),
+  cairns: icon(`${LOW}${MID}${TOP}`, [LOW, '#a59aa0', 1.2], [MID, '#c9bda6', 1.2], [TOP, '#e6d9ba', 1.2]),
+  mushroom: icon(`${CAP}${STEM}`, [STEM, '#fff3c0', 1.2], [CAP, '#d9618f', 1.2], [dot(-4.5, -2.4, 1.6), '#fff3c0'], [dot(1, -5, 1.7), '#fff3c0'], [dot(5, -1, 1.4), '#fff3c0']),
+  ruin: icon(TABLET, [TABLET, '#c9bda6'], [dot(0, -4.2, 1.8), '#59b3a4', 0.8], ['M-3.8 0.4H3.8M-3.8 3.2H3.8M-3.8 6H1.2', null, 1.3]),
+  waterfall: icon(`${FALL}${FOAM}`, [FALL, '#3e9c9c', 1], ['M-5.6 -7V2H-3.8V-7ZM-1 -8.4V0H0.8V-8.4ZM3.8 -7V2H5.6V-7Z', '#a8e0d4'], [FOAM, '#f2fbf2', 1.2]),
+  mountain: icon(PEAKS, [PEAKS, '#7f8bab', 1], [SNOW, '#ffffff', 0.8]),
+  shrine: icon(PETALS, [PETALS, '#e4daf9'], [dot(0, 0, 3.2), '#f2b63d', 1]),
+} satisfies Record<string, Icon>;
+export type IconName = keyof typeof ICONS;
+
+/** Draws one where the pen stands. */
+export function drawIcon(pen: CanvasRenderingContext2D, name: IconName, faded = false) {
+  const { shape, parts }: Icon = ICONS[name];
+  pen.lineJoin = pen.lineCap = 'round';
+  pen.globalAlpha = faded ? 0.55 : 1;
+  pen.strokeStyle = RIM; pen.lineWidth = 6.4; pen.stroke(shape);
+  pen.strokeStyle = INK; pen.lineWidth = 3.4; pen.stroke(shape);
+  for (const { path, fill, line } of parts) {
+    if (fill) { pen.fillStyle = fill; pen.fill(path); }
+    if (line) { pen.lineWidth = line; pen.stroke(path); }
+  }
+  pen.globalAlpha = 1; pen.lineCap = 'butt';
+}

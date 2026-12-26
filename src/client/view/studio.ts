@@ -41,7 +41,7 @@ export class Studio {
       let id = this.ids.get(wears);
       if (!id) this.ids.set(wears, id = this.ids.size + 1);
       let person = this.people.get(id);
-      if (!person) this.people.set(id, person = { id, name: '', look, wears, samples: [], shown: { x: id * APART, z: 0, facing: 0 }, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false });
+      if (!person) this.people.set(id, person = { id, name: '', look, wears, samples: [], shown: { x: id * APART, z: 0, facing: 0 }, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, lantern: false, well: 1 });
       if (outfit) person.outfit = outfit;
       person.shown = { x: id * APART, z: 0, facing: AHEAD + turn };
     }

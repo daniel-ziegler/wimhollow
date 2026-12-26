@@ -1,7 +1,7 @@
 // The official look for anything solid: flat color in clean steps, a thin ink line around each part, and a crisp shadow.
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
-import { NEW } from './forest/new';
+import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
 import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
@@ -15,7 +15,7 @@ sunny.needsUpdate = true;
 
 /** Shared by everything that is drawn. uMap says where the sun reaches the ground, see forest.ts. */
 export const INK_VALUES = {
-  ...SKY,
+  ...SKY, ...HEIGHTS,
   uMap: { value: sunny as THREE.Texture }, uMapBox: { value: new THREE.Vector4(0, 0, 0, 0) },
   uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
 };
@@ -52,23 +52,25 @@ const VERTEX = /* glsl */`${START}
 const make = (vertex: string, fragment: string, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, uniforms: INK_VALUES, vertexShader: VERTEX + vertex, fragmentShader: `${GRAIN_GLSL}${START}out vec4 o;${fragment}`, ...extra });
 
-const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; ${NEW ? '' : 'flat '}out float vSun;
-void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSun = sunAt(place[3].xz);${NEW ? ' if (aDeep.r > 0.) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5));' : ''} gl_Position = projectionMatrix*viewMatrix*w; }`;
+const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; out float vSun;
+void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSun = sunAt(place[3].xz); if (aPale.r > 1.5) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5)); gl_Position = projectionMatrix*viewMatrix*w; }`;
 /** What the light by day is for solid things, whatever the time is. */
 const per = (a: readonly number[], day: readonly number[]) => `vec3(${a.map((n, i) => (n / day[i]!).toFixed(5)).join(', ')})`;
+// The Hollow's plants add 2 to the red of their light tone (hollow-things.ts). Then they keep their form in the shade, and trees throw shade across them.
+// 4 also gives them cleaner steps, for large round parts: Becca found those too realistic when they were smooth.
 /** For parts from soft.ts, whose own tones blend into each other. A part without them has zeros there, also where its shape doesn't have the attribute at all. */
 const SOFT = /* glsl */`in vec3 vDeep, vPale;
-vec3 toned(float t) { return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), vPale, smoothstep(.55, .9, t)); }`;
+vec3 toned(float t) { if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), vPale - vec3(4., 0., 0.), smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), vPale - vec3(vPale.r > 1.5 ? 2. : 0., 0., 0.), smoothstep(.55, .9, t)); }`;
 /** Two clean steps of light: turned to the sun, and facing it. */
-const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; ${NEW ? '' : 'flat '}in float vSun; ${SOFT}
-vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, ${NEW ? '.62*t - .02' : '.12*t - .08'}), t, vSun);
+const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; in float vSun; ${SOFT}
+vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, vPale.r > 1.5 ? .62*t - .02 : .12*t - .08), t, vSun);
     return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), lightOn(vAt)); }
   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
   return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)); }`;
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
 /** For gems and flames: as bright in the shade as in the sun. */
-export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; ${NEW ? '' : 'flat '}in float vSun; ${SOFT}
+export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
 void main() { float d = dot(normalize(vNormal), uToSun); if (vDeep.r > 0.) { o = vec4(screen(toned(max(d, d*.4))), 1.); return; } o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, extra);
 /** Solid by day, and shining by itself at night. */
 const nightGlow = make(FILL, /* glsl */`${STEPS}
@@ -102,6 +104,8 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard; vec3 at = 
   paint.uniforms = { ...INK_VALUES, uRight: { value: right }, uUp: { value: up }, uMiddle: { value: middle }, uFrame: { value: new THREE.Vector4(...frame) }, uPicture: { value: null } };
   return paint;
 };
+/** A paint of your own in the light of the time of day. Its shaders have everything above: `screen`, `inLight`, `lightOn`. */
+export const custom = (vertex: string, fragment: string, uniforms: Record<string, THREE.IUniform>, extra?: THREE.ShaderMaterialParameters) => { const paint = make(vertex, fragment, extra); paint.uniforms = { ...INK_VALUES, ...uniforms }; return paint; };
 const lines: THREE.Material[] = [];
 /** Leaves out every ink line, for the speed test. */
 export const showLines = (shown: boolean) => { for (const paint of lines) paint.visible = shown; };
@@ -143,8 +147,8 @@ export const inkFlash = (color: number) => {
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-export const shadow = make(/* glsl */`out vec2 vAt;
-void main() { vec4 w = PLACE*vec4(position, 1.); w.xz -= uToSun.xz/uToSun.y*max(w.y, 0.); w.y = .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
+export const shadow = make(/* glsl */`${HEIGHTS_GLSL} out vec2 vAt;
+void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz); w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.); w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`in vec2 vAt; void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });

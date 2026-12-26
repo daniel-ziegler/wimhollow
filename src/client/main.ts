@@ -65,13 +65,16 @@ let complaint = 0;
 let reloading = false;
 let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: number } | null = null;
 
-// The page opens in this order: the loading screen (with the first screen over it, unless you play alone), then the screen for your look if you
-// have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
-const loading = new Loading();
+// The page opens in this order: the loading screen (with the first screen over it, unless you play alone, where you can walk in once the bar is
+// full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
+const loading = new Loading(), READY = 'The forest is ready!';
 fetchPictures();
 try { sessionStorage.removeItem('script-tries'); } catch { /* private browsing */ }
 /** Whether everything that doesn't depend on who comes in is made, whether the loading screen is gone, and who wants in meanwhile. */
 let prepared = false, loaded = false, waiting: string | null = null;
+/** If a step fails, the page says so. When it could go on after all, the next step's words take the place of these. */
+const failed = () => { if (!prepared) loading.say('Something went wrong while loading. Try loading the page again.'); };
+window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
 const door = alone ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
 void door?.open();
 
@@ -140,7 +143,9 @@ if (alone) {
 } else {
   const zoom = zoomBefore();
   if (zoom) view.zoom(zoom / view.zoomed);
-  if (waiting !== null) connect(waiting);
+  loading.fill(1);
+  if (waiting !== null) connect(waiting); else loading.say(READY);
+  door?.ready();
 }
 
 function connect(name: string) {
@@ -153,7 +158,7 @@ function connect(name: string) {
       online = false; connection = null; colors?.shut(); recorder.link('ended'); calm(); liftPicture();
       // A new page, so that nothing of the old world is left on it.
       if (why === 'fresh') { sessionStorage.setItem('was-reset', 'yes'); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
-      hud.show(false); void door?.open(ENDINGS[why]);
+      hud.show(false); if (!loaded) loading.say(READY); void door?.open(ENDINGS[why]);
     },
   }, () => (game.me ? game.position : null)));
 }

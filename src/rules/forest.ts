@@ -34,6 +34,8 @@ export interface Wild {
   raised?(x: number, z: number): number;
   /** How far the waterfall is from where rules/waterfall.ts measures it, in whole tiles. */
   falls?: { readonly x: number; readonly z: number };
+  /** Whether the forest has ended here and something else is drawn, on land with the mountain. */
+  beyond?(x: number, z: number): boolean;
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }
