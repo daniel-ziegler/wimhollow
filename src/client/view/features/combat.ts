@@ -108,8 +108,8 @@ class Marks {
   dispose() { this.health.dispose(); }
 }
 
-/** How far a blow tips an enemy, in radians, how it swings back, and how much one from above squashes it. */
-const LEAN = { far: 0.46, slows: 7.5, quick: 15, squash: 0.2 };
+/** How enemies lean: pushed over by a blow at `push`, for about 0.4 radians, and swinging back like a spring. It never jumps, also when the next blow comes before it stands again. squash: how much one from above flattens it. */
+const LEAN = { push: 12.5, stiff: 250, slows: 19, squash: 0.45 };
 /** How hard each weapon tips them. */
 const DRIVES: Record<WeaponName, number> = { fists: 0.7, thorn_sword: 1, harvest_sickle: 0.9, acorn_maul: 1.2, bloom_staff: 0 };
 class Foe {
@@ -117,7 +117,7 @@ class Foe {
   private readonly sting: Sting | null;
   /** Holds the figure, and leans with the blow that hit it. */
   private readonly leans = new THREE.Group();
-  private way = 0; private far = 0; private squash = 0;
+  private readonly tilt = { x: 0, z: 0, flat: 0 }; private readonly speed = { x: 0, z: 0, flat: 0 };
   private readonly figure: Figure; private readonly lane; private readonly marks;
   constructor(kind: SeenImp['kind'], private readonly game: Game) {
     this.figure = FIGURES[kind].make(); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind);
@@ -128,18 +128,24 @@ class Foe {
   /** A blow landed. across: as in `acrossOf`. Big ones lean less, and one that only burns or stings them goes on, so it leans half as far. */
   struck(imp: SeenImp, dir: number, across: 1 | -1 | 0 | null, weapon: WeaponName) {
     const { tall } = FIGURES[imp.kind], hard = DRIVES[weapon] * Math.min(1, 1.45 / tall) * (imp.gentle ? 0.5 : 1);
-    this.way = drivenBy(dir, across); this.far = across === null ? 0.35 * hard : hard; this.squash = across === null ? hard : 0;
+    const way = drivenBy(dir, across), push = LEAN.push * hard * (across === null ? 0.35 : 1);
+    this.speed.x += Math.sin(way) * push; this.speed.z += Math.cos(way) * push;
+    if (across === null) this.speed.flat += LEAN.push * LEAN.squash * hard;
+    const most = LEAN.push * 1.1, fast = Math.hypot(this.speed.x, this.speed.z);
+    if (fast > most) { this.speed.x *= most / fast; this.speed.z *= most / fast; }
   }
-  private lean(imp: SeenImp, now: number) {
-    const t = Math.max(0, now - imp.hitAt) / 1000, swings = Math.exp(-t * LEAN.slows) * Math.cos(t * LEAN.quick), { matrix } = this.leans;
+  private lean(imp: SeenImp, seconds: number) {
+    const { tilt, speed } = this, { matrix } = this.leans;
+    for (let left = Math.min(seconds, 0.1); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
+    const far = Math.hypot(tilt.x, tilt.z);
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true;
-    if (t > 0.8 || !this.far) return;
-    const flat = 1 - LEAN.squash * this.squash * swings, wide = 1 / Math.sqrt(flat);
+    if (far + Math.abs(tilt.flat) < 0.002) return;
+    const flat = 1 - Math.min(0.3, tilt.flat), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
-    tip(matrix.makeScale(wide, flat, wide).setPosition(imp.x, 0, imp.z), this.way, LEAN.far * this.far * swings).multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
+    tip(matrix.makeScale(wide, flat, wide).setPosition(imp.x, 0, imp.z), Math.atan2(tilt.x, tilt.z), far).multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
   }
   frame(imp: SeenImp, now: number, seconds: number) {
-    this.lean(imp, now);
+    this.lean(imp, seconds);
     if (this.sting) this.sting.pose(imp, now, seconds, elementsOf(this.game).ails.get(imp.id)); else this.figure.pose(imp, now, seconds);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
@@ -164,9 +170,9 @@ const PUNCHES: readonly (readonly [Stance, Stance, Stance])[] = [
 ];
 /** Where the body is `ms` into a punch that began from the stance `from`. It flows from one punch into the next without going back to rest. */
 function punching(move: number, ms: number, from: Stance): Stance {
-  const { contact, time } = WEAPONS.fists.moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.62, follow = contact * 1.9;
+  const { contact, time } = WEAPONS.fists.moves[move]!, [back, land, end] = PUNCHES[move]!, wind = contact * 0.54, follow = contact * 2.2;
   const [a, b, t] = ms < wind ? [from, back, out3(ms / wind)] as const
-    : ms < contact ? [back, land, ((ms - wind) / (contact - wind)) ** 1.5] as const
+    : ms < contact ? [back, land, ((ms - wind) / (contact - wind)) ** 1.25] as const
     : ms < follow ? [land, end, out3((ms - contact) / (follow - contact))] as const
     : [end, GUARD, smooth(clamp((ms - follow) / (time - follow)))] as const;
   return a.map((v, i) => mix(v, b[i]!, t)) as Stance;
@@ -186,6 +192,8 @@ interface Cut {
   spin?: number;
   /** When the blade starts to move, how long it is on its way, and when it comes to rest, in milliseconds. */
   from: number; for: number; rest: number;
+  /** How much longer than the swing itself the end of it is held, if no other one follows, in milliseconds. The bigger the weapon, the longer. */
+  holds: number;
 }
 /** The smash turns arm and blade around the shoulder in one flat circle, tipped sideways by `tip` so that it passes the head. The edge leads all the way. Angles go from ahead over the top to behind, in radians. */
 const SMASH = { back: 2.7, down: -0.36, tip: 0.55, far: [1.5, 1.35] } as const;
@@ -201,22 +209,22 @@ function smashing(t: number): Blade {
 /** Two wide cuts from side to side. Then the sword gathers light, drawn far back over the shoulder, and comes over beside the head and down in front. */
 export const CUTS: readonly Cut[] = [
   { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
-    blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 45, for: 50, rest: 150 },
+    blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 58, for: 84, rest: 230, holds: 75 },
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
-    blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 76, for: 50, rest: 180 },
+    blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 72, for: 84, rest: 240, holds: 75 },
   { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [0.3, 0.44, 3.8, 1, 0, 0, 0.3, -0.9]],
-    blade: [smashing(0), smashing(1), { ...smashing(1), far: 1.3 }], arc: smashing, from: 345, for: 45, rest: 500 },
+    blade: [smashing(0), smashing(1), { ...smashing(1), far: 1.3 }], arc: smashing, from: 342, for: 58, rest: 640, holds: 0 },
 ];
 /** The sickle's third: everything around is mown down, in one turn of the whole body. */
 const SWEEP: Cut = {
   body: [[-0.9, 0.05, 2.2, -0.6, 0, 0, 0.7, 0.2], [0.4, 0.2, 2.6, 0.9, 0, 0, 0.3, -0.6], [0.6, 0.18, 2.2, 0.9, 0, 0, 0.3, -0.6]],
   blade: [{ yaw: -2.2, elev: 0.1, wrist: 0, roll: 0, far: 1.1 }, { yaw: -0.5, elev: -0.12, wrist: 0, roll: 0, far: 1.3 }, { yaw: 0.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }],
-  spin: Math.PI * 2, from: 285, for: 165, rest: 570,
+  spin: Math.PI * 2, from: 245, for: 200, rest: 620, holds: 0,
 };
 /** The maul's stamp is the sword's smash without the light, and a little later. */
-const STAMP: Cut = { ...CUTS[2]!, from: 385, rest: 590 };
+const STAMP: Cut = { ...CUTS[2]!, from: 372, rest: 750, holds: 60 };
 /** The sickle's cuts to the side are the sword's, drawn back for longer. */
-const REAP: readonly Cut[] = [{ ...CUTS[0]!, from: 125, for: 60, rest: 255 }, { ...CUTS[1]!, from: 98, for: 58, rest: 225 }];
+const REAP: readonly Cut[] = [{ ...CUTS[0]!, from: 112, for: 88, rest: 262, holds: 120 }, { ...CUTS[1]!, from: 84, for: 86, rest: 232, holds: 120 }];
 const WAYS: { readonly [W in WeaponName]?: readonly Cut[] } = { thorn_sword: CUTS, harvest_sickle: [...REAP, SWEEP], acorn_maul: [STAMP, STAMP] };
 /** The staff points ahead while its beam flows, and dips a little with each pulse. */
 const CASTING: Stance = [0.25, 0.1, 1, 0.6, 0, 0, 0.55, 0.1], CASTING_BLADE: Blade = { yaw: 0.05, elev: 0.1, wrist: 0.85, roll: 0, far: 1.1 };
@@ -245,7 +253,7 @@ function swinging(weapon: WeaponName, move: number, ms: number, from: Stance, fr
   }
   if (ms < cut.from) {
     // The hips are already on their way when the blade is still going back.
-    const t = out3(ms / cut.from), lead = clamp((ms - cut.from + 25) / 25) * 0.12;
+    const t = 1 - (1 - ms / cut.from) ** 2, lead = clamp((ms - cut.from + 25) / 25) * 0.12;
     // From the other side it goes back over the head, because in front it would look like another cut.
     const blade = blend(fromBlade, cut.blade[0], t), across = clamp(Math.abs(fromBlade.yaw - cut.blade[0].yaw) - 2.2);
     return { stance: each(each(from, cut.body[0], t), cut.body[1], lead), blade: { ...blade, elev: blade.elev + 1.15 * across * Math.sin(Math.PI * t) } };
@@ -266,7 +274,7 @@ function swinging(weapon: WeaponName, move: number, ms: number, from: Stance, fr
 /** The blow met something hard, `at` milliseconds into the swing: the arm springs back the way it came, shivers, and comes to rest. */
 function bouncing(weapon: WeaponName, move: number, ms: number, at: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
   const cut = WAYS[weapon]?.[move], fists = weapon === 'fists', age = ms - at, { time } = WEAPONS[weapon].moves[move]!, each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
-  const t = out3(clamp(age / 110)), rest = smooth(clamp((age - 150) / Math.max(120, time - at - 150))), shivers = Math.sin(age / 8) * 0.11 * Math.exp(-age / 75);
+  const t = out3(clamp(age / 110)), rest = smooth(clamp((age - 150) / Math.max(120, time - at - 150))), shivers = Math.sin(age / 16) * 0.07 * Math.exp(-age / 90);
   const met = cut ? swinging(weapon, move, at, from, fromBlade) : { stance: punching(move, at, from), blade: fromBlade }, back = cut ? cut.body[0] : PUNCHES[move]![0];
   const blade = !cut ? met.blade : cut.arc ? cut.arc(1 - 0.36 * t) : blend(met.blade, cut.blade[0], 0.55 * t), held = blend(blade, READY_BLADE, cut ? rest : 0);
   return { stance: each(each(met.stance, back, 0.55 * t), fists ? GUARD : READY, rest), blade: { ...held, yaw: held.yaw + shivers, elev: held.elev + shivers * 0.6 } };
@@ -399,7 +407,7 @@ class CombatScene implements Scene {
     }
     this.people(now, seconds);
     for (const h of fight.happened) this.happen(h, now);
-    const since = now - this.kick.at, push = since < 260 ? Math.exp(-since / 60) * Math.cos(since / 24) : 0;
+    const since = now - this.kick.at, push = since < 400 ? 1.25 * clamp((since + 10) / 36) * Math.exp(-since / 62) * Math.cos(since / 40) : 0; // it swings back only once, or it would tremble
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
     this.stir.frame(now); this.bits.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now);
     const wave = (now - this.wave.at) / 260;
@@ -459,6 +467,8 @@ class CombatScene implements Scene {
           if (!held.thrown && ms >= contact) { held.thrown = true; this.land(person.id, shown, swing, now); }
         } else held.stance = bounced?.stance ?? punching(swing.move, ms, held.from);
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
+      } else if (!down && swing && swing.bounced === undefined && (now - swing.at) * swing.quick < WEAPONS[swing.weapon].moves[swing.move]!.time + (WAYS[swing.weapon]?.[swing.move]?.holds ?? 0)) {
+        // The end of a swing stays for a moment, which gives the blow its weight.
       } else {
         const bob = Math.sin(now / 170) * held.ready, rest = (sword ? READY : GUARD).map((v, i) => v * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
         held.stance = held.stance.map((v, i) => mix(v, rest[i]!, ease(sword ? 11 : 18))) as Stance;
