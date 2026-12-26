@@ -47,7 +47,7 @@ export class Gashes {
     const line = (wide: number, color: number, order: number) => {
       const s = new THREE.Shape();
       s.moveTo(-1, 0); s.quadraticCurveTo(0.1, wide, 1, 0); s.quadraticCurveTo(0.1, -wide * 0.55, -1, 0);
-      const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }));
       m.renderOrder = order; return m;
     };
     const outside = line(0.3, COLORS.golds[1], 9), inside = line(0.17, COLORS.golds[3], 10);
