@@ -7,6 +7,7 @@ import type { Thing, ThingKind } from '../../../rules/things';
 import type { Person } from '../../game';
 import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
+import { onPictureBack } from '../lost';
 import { FINE, MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
 import { placesOn, type MapPlace } from './map-places';
@@ -106,6 +107,8 @@ export const map: StartScreen = app => {
   }
 
   /** Puts a spot with its name over each icon that shows. Only what changed is touched, so that a tooltip stays. */
+  // Browsers keep canvases like this one on the graphics chip too, so it is empty after they lost that.
+  onPictureBack(() => { picture = null; prepare(game.land.map); });
   function name(shown: readonly { place: MapPlace; x: number; y: number; wide: number }[]) {
     while (names.childElementCount > shown.length) names.lastElementChild!.remove();
     shown.forEach(({ place, x, y, wide }, i) => {
