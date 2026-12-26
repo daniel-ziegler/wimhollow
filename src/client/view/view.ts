@@ -16,6 +16,7 @@ import { Outline } from './outline';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
 import { FADE, LAMPLIGHT, lightLamps, moment, shine, showMoons, type Lamp } from './sky';
+import { putInPlace } from './placing';
 import { ThingsView } from './things';
 
 const DISTANCE = 60, SHADOW_REACH = 17;
@@ -291,7 +292,7 @@ export class View {
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
     this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
-    this.scene.updateMatrixWorld();
+    putInPlace(this.scene);
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => this.outline.see(batch));
     if (!this.blind) { this.renderer.render(this.scene, this.camera); this.edges.smooth(this.renderer); }
