@@ -8,6 +8,7 @@ import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
 import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES } from './plants';
 import { BARK } from './bark';
 import { rockPictures, SHORE } from './rocks';
+import { slabPictures, SLABS } from './slabs';
 import { SOIL_FRAGMENT, SOIL_VERTEX } from './soil';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { STYLE } from './style';
@@ -78,12 +79,12 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
     /** Rings on the water: where, and how old in seconds. */
     uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector3(0, 0, -1)) },
-    ...rockPictures(),
+    ...rockPictures(), ...slabPictures(),
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
     uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
     uTrunk: { value: STYLE.trunk.map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },
-    uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.earth[0], STYLE.earth[1], STYLE.cleared, STYLE.bank, STYLE.earth[2], STYLE.earth[5], STYLE.earth[2], h.cleared, h.bank].map(vec) }, uEarth: { value: STYLE.earth.map(vec) }, uClouds: { value: clouds() }, uStones: { value: [...STYLE.stones, STYLE.stoneLight].map(vec) },
+    uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.earth[0], STYLE.earth[1], STYLE.cleared, STYLE.bank, STYLE.earth[2], STYLE.earth[5], STYLE.earth[2], h.cleared, h.bank].map(vec) }, uEarth: { value: STYLE.earth.map(vec) }, uClouds: { value: clouds() },
     uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },
     uLeaf: { value: kinds.map(k => vec(k.leaf)) },
     uPetal: { value: kinds.flatMap(k => [0, 1, 2].map(i => vec(k.petals[i % Math.max(1, k.petals.length)] ?? k.leaf))) },
@@ -95,7 +96,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
   u.uStamps.value.premultiplyAlpha = true;
   u.uBlades.value.wrapS = u.uBlades.value.wrapT = THREE.RepeatWrapping;
   const make = (vertexShader: string, fragmentShader: string, leafy: boolean, extra?: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, uniforms: u, vertexShader: COMMON + TURF + VIEW + EARTH + vertexShader, fragmentShader: `${GRAIN_GLSL}${COMMON}${TURF}${VIEW}${EARTH}${leafy ? STAMP : ''}out vec4 o;${fragmentShader}`,
+    glslVersion: THREE.GLSL3, uniforms: u, vertexShader: COMMON + TURF + SLABS + VIEW + EARTH + vertexShader, fragmentShader: `${GRAIN_GLSL}${COMMON}${TURF}${SLABS}${VIEW}${EARTH}${leafy ? STAMP : ''}out vec4 o;${fragmentShader}`,
     side: leafy ? THREE.DoubleSide : THREE.FrontSide,
     ...extra,
   });
@@ -103,26 +104,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
   return {
     values: u,
     ground: make(/* glsl */`out vec3 vAt; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uStones[5], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMirror, uMoons[${MOST_MOONS}]; uniform float uMirrored, uMoon;
+      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMirror, uMoons[${MOST_MOONS}]; uniform float uMirrored, uMoon;
       float rim = 0.;
-      const float SLAB = .74;
-      vec2 slabAt(vec2 cell) { return (cell + .16 + .68*vec2(hash(cell + 3.), hash(cell + 57.)))*SLAB; }
-      /** A path of flat stones, each cut to fit its neighbors. Every stone lies there whole or not at all, so the edges are uneven. The ground around them shows between them, and its grass reaches over their rims. */
-      vec3 slabs(vec3 c, vec2 p, bool dusk) {
-        vec2 home = floor(p/SLAB), mine = home, at = vec2(0.); float near = 9.;
-        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 cell = home + vec2(i, j), a = slabAt(cell); float d = length(a - p); if (d < near) { near = d; mine = cell; at = a; } }
-        float own = hash(mine + 11.), way = stony(at); if (way < .52 + .16*own) return c;
-        // Blades of grass root in the gap below a stone and stand up in front of it, more of them toward the edge of the path.
-        vec2 upward = normalize(uUp.xz); float across = dot(p, uRight.xz), wild = smoothstep(.95, .6, way);
-        float tall = (.03 + .3*pow(ns(vec2(across*27., own*9.)), 1.4))*smoothstep(.5 - .38*wild, .66 - .38*wild, ns(p*1.7 + 4.));
-        // How far it is to the edge of this stone, to the edge that faces away from the sun, and from the foot of a blade to the edge.
-        float gap = 9., low = 9., foot = 9.; vec2 sunny = p + normalize(uRight.xz - uUp.xz)*.045, below = p - upward*tall;
-        for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { vec2 cell = mine + vec2(i, j); if (cell == mine) continue; vec2 a = slabAt(cell), away = normalize(a - at), mid = (a + at)*.5; gap = min(gap, dot(mid - p, away)); low = min(low, dot(mid - sunny, away)); foot = min(foot, dot(mid - below, away)); }
-        float rough = (ns(p*7.) - .5)*.035; gap += rough; low += rough;
-        vec3 stone = uStones[int(own*3.999)]*(ns(p*2.3 + own*30.) > .62 ? .93 : 1.), light = uStones[4], grass = c;
-        if (dusk) { stone *= vec3(.74, .62, .92); light *= vec3(.8, .68, .98); }
-        c = mix(c, c*.7, smoothstep(.022, .034, gap)); c = mix(c, light, smoothstep(.05, .06, min(gap, low + .03))); c = mix(c, stone, smoothstep(.05, .06, min(gap - .02, low)));
-        return mix(c, grass, smoothstep(.045, .03, foot)*step(.01, tall)); }
       vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14, e = fwidth(d) + 1e-4;
@@ -154,11 +137,13 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
         vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
         vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; if (dusk) c = mix(c, uGround[7], bare*.75); c *= 1. + stroke*uBladeStrength;
-        if (stony(p) > .02) c = slabs(c, p, dusk);
         vec4 dirt = earth(p, c, stroke, min(fromPath(p), dusk ? 9. : fromPatch(g.b))); c = mix(c, dirt.rgb, dirt.a);
         c = mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, shore + stroke*.05));
         for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
-        o = shown(inMist(inLight(lit(c, s), k), mist), 1.); }`, false, UNMARKED),
+        c = lit(c, s);
+        // The path's stones have their light painted on, as the big rocks do. In the Hollow their moss is blue.
+        if (stony(p) > .02) { vec4 stone = slab(p); if (dusk) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
+        o = shown(inMist(inLight(c, k), mist), 1.); }`, false, UNMARKED),
 
     plants: make(/* glsl */`
       const int SHORE = ${PLANTS.indexOf('boulder')}; const float SHORES = ${SHORE.length}.; in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3]; uniform sampler2D uTread; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
@@ -170,6 +155,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
         bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(.78 + .44*r); vTip = k > 0 ? 1. : r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.; vLeaf = k == 0 ? turf(at.xz, 0.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal];
         // Beside a dirt path they thin out toward it, as the grass painted there does, and stay low.
         if (k == 0 && stony(at.xz) < .1) { float far = fromPath(at.xz); if (far < 2.1) size *= hash(at.xz*7.) > pow(greenAt(swept(onScreen(at.xz)), far), 1.8)*mix(.8, 1., smoothstep(1.4, 2., far)) ? 0. : far < 1.6 ? .55 + .35*r2 : 1.; }
+        // Nothing grows out of the stones of a path.
+        if (stony(at.xz) > .02 && slab(at.xz).a > .6) size = vec2(0.);
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         // Bodies push plants aside and down. What leans further reaches less high, because stems don't get longer.

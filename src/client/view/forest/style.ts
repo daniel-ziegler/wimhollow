@@ -12,8 +12,6 @@ export const STYLE = {
   /** Dirt paths: most of the earth, paler where feet go, crumbled spots, where green comes through, warmer drifts, and half-buried stones. */
   earth: [0xa88a63, 0xbf9f78, 0x71503a, 0x8a8a55, 0xb1855a, 0xa09a98],
   water: { shallow: 0x70c0ac, middle: 0x3e9c9c, deep: 0x287a8c, glint: 0xb0e2de, shoreLine: 0xe2f6e8 },
-  /** The path to the Mushroom Hollow: its flat stones and their sunny rims. The ground around it shows between them. */
-  stones: [0xc9c6b6, 0xb4b5ab, 0xa5a99f, 0xbdb39f], stoneLight: 0xe8e4d2,
   /** Treetops from their sunniest leaves to their darkest. */
   leaves: [0xb4ca62, 0x8cb35a, 0x5f9c55, 0x3f8350, 0x2a694c, 0x1c4f43, 0x133a39], heart: 0x1c564a, blossoms: [0xfdf6ea, 0xeda0bd, 0xb9c4f0],
   /** An oak's bark from its deepest shade to its sunniest side, and then its cracks. barkTints are what single trees multiply it by, so that they differ a little. */
