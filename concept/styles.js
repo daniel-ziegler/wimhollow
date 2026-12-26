@@ -140,3 +140,6 @@ function rain() {
 }
 
 export const STYLES = { drifter, pirate, fox, tinker, shaman, duelist, oracle, rain };
+
+/** For library.js. */
+export const HEADS = { patch, round, plain, cap, lock, ringY, NECK, stripe };

@@ -263,4 +263,4 @@ function briar() {
 export const OUTFITS = { forest, wizard, mushroom, ember, frost, moth, tide, crow, sun, knight, valkyrie, crescent: crescentGuard, briar };
 
 /** For the looks in styles.js. */
-export const KIT = { TAU, UP, AHEAD, toward, solid, rod, coat, COAT, flat, LEAF, FEATHER, SPIKE, row, star, crescent, around, outfit, blade };
+export const KIT = { TAU, UP, AHEAD, toward, solid, rod, coat, COAT, flat, LEAF, FEATHER, SPIKE, row, star, crescent, around, outfit, blade, fluff, HOOD, RIM, FLAME, PLATE, helm, shoulder, mantle };
