@@ -22,7 +22,7 @@ import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { corals, golds } = COLORS, EARTH = 0x5d3d38, CREAM = golds[3];
 type Point = readonly [x: number, z: number];
-const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, ...ON_GROUND });
+const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND });
 /** A band along a line on the ground, as wide as `wide` says from 0 at its start to 1 at its end. */
 function band(points: readonly Point[], wide: (t: number) => number) {
   const at: number[] = [], many = points.length - 1, side = points.map((_, i) => { const a = points[Math.max(0, i - 1)]!, b = points[Math.min(many, i + 1)]!, long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / long, (b[0] - a[0]) / long] as const; });

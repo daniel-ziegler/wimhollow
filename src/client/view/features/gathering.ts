@@ -88,7 +88,7 @@ function live(game: Game): Scene {
   return {
     group,
     welcome() { seen = new Map(); piles = null; taken = []; turns = new Map(); },
-    frame(now) {
+    frame(now, _elapsed, near) {
       const lying = new Map<ItemId, THREE.Matrix4[]>(), ids = new Map<ItemId, number[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>(), lie = new Map<number, Pile>();
       const placesOf = (item: ItemId) => { batchesOf(item); let places = lying.get(item); if (!places) { lying.set(item, places = []); ids.set(item, []); } return places; };
       for (const { id, kind, x, z, state } of game.land.things.values()) {
@@ -97,7 +97,9 @@ function live(game: Game): Scene {
         if (pile) lie.set(id, { id, item: state.item, x, z });
         const mine = !before ? { gone, since: pile && piles ? now : -1e9 } : before.gone === gone ? before : { gone, since: now };
         still.set(id, mine);
-        const { bright } = batchesOf(state.item), size = SIZE[state.item] ?? 1, places = placesOf(state.item);
+        const { bright } = batchesOf(state.item); // also for what is far away, so that its shape is there before you are
+        if (near && !near(x, z, 1)) continue;
+        const size = SIZE[state.item] ?? 1, places = placesOf(state.item);
         ids.get(state.item)![places.length] = id; // each one here puts down one copy, or none
         const t = now - mine.since, turn = turned(state.item, id), lies = LIES[state.item];
         if (gone) {

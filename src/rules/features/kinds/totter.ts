@@ -7,21 +7,22 @@ import { STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import { wrap, type Imp } from '../imps';
 import type { Kind, KindStep } from './kind';
+import { HOLLOW_WITH_GEAR } from './strength';
 
 /** The mushrooms in a form, from the ground up: 0 is the big one, 2 the small one. */
 export const mushroomsIn = (form: number): number[] => [0, 1, 2].filter(i => form & (1 << i));
 /** By how many mushrooms are in the tower, from none to three. */
 const BY_HEIGHT = {
-  /** The line it slams, from its middle. */
-  long: [0, 0.9, 1.6, 2.3], damage: [0, 15, 20, 25], speed: [0, 3.2, 2.5, 1.8],
+  /** The line it slams, from its middle. The second is for worlds with gear. */
+  long: [0, 0.9, 1.6, 2.3], longWithGear: [0, 1.05, 1.85, 2.65], damage: [0, 15, 20, 25], speed: [0, 3.2, 2.5, 1.8],
   /** How long it takes for everything it does in a slam, next to a full tower. */
   pace: [1, 0.75, 0.87, 1],
 } as const;
 const heightOf = (form: number) => mushroomsIn(form).length as 0 | 1 | 2 | 3;
 export const TOTTER_EACH = 15;
 export const SLAM = {
-  /** How near the line someone has to be. */
-  wide: 0.55,
+  /** How near the line someone has to be. The second is for worlds with gear. */
+  wide: 0.55, wideWithGear: 0.7,
   /** The first time it draws back for `wind`, and the second time it bounces up for `bounce`. It stops turning for the last `lock`. */
   wind: 700, bounce: 430, lock: 170,
   /** It hits the ground after `fall`, and stays there until `down`. */
@@ -33,14 +34,14 @@ export const SLAM = {
   creep: 1.8, hop: 4,
 } as const;
 /** Everything a drawing needs to know about a slam by this form. */
-export function slamOf(form: number) {
+export function slamOf(form: number, gear = false) {
   const n = heightOf(form), pace = BY_HEIGHT.pace[n];
-  return { long: BY_HEIGHT.long[n], damage: BY_HEIGHT.damage[n], speed: BY_HEIGHT.speed[n], wind: SLAM.wind * pace, bounce: SLAM.bounce * pace, tired: SLAM.tired * pace };
+  return { long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n], wide: gear ? SLAM.wideWithGear : SLAM.wide, damage: BY_HEIGHT.damage[n], speed: BY_HEIGHT.speed[n], wind: SLAM.wind * pace, bounce: SLAM.bounce * pace, tired: SLAM.tired * pace };
 }
 export const TROUPE = {
   /** How long they need to climb up. */
   gather: 750,
-  /** This much harm knocks one out. It flies, sits there dizzy, and runs back this fast. People walk 4.4. */
+  /** This much harm knocks one out, and more in worlds with gear, by as much as it has more health. It flies, sits there dizzy, and runs back this fast. People walk 4.4. */
   knock: 8, tumble: 1300, flight: 420, thrown: 8.5, run: 3.3,
   /** From here it climbs back on. */
   climb: 1.05,
@@ -67,7 +68,7 @@ function think(imp: Imp, step: KindStep): boolean {
   const tower = [imp, ...step.kin].sort(leads)[0]!;
   shed(imp, step);
   if (tower !== imp) return runBack(imp, tower, step);
-  const slam = slamOf(imp.form);
+  const slam = slamOf(imp.form, adventure.gear);
   watch(imp, who, step);
 
   switch (imp.state) {
@@ -103,10 +104,10 @@ function think(imp: Imp, step: KindStep): boolean {
     }
     case 'pounce':
       step.slow(12);
-      if (!memory.landed && t >= SLAM.fall) { memory.landed = 1; for (const p of adventure.players.values()) memory[`under${p.id}`] = under(imp, p, slam.long) ? 1 : 0; }
+      if (!memory.landed && t >= SLAM.fall) { memory.landed = 1; for (const p of adventure.players.values()) memory[`under${p.id}`] = under(imp, p, slam) ? 1 : 0; }
       if (memory.landed === 1 && t >= SLAM.fall + SLAM.mercy) {
         memory.landed = 2;
-        for (const p of adventure.players.values()) if (memory[`under${p.id}`] && under(imp, p, slam.long) && step.may(p) && step.sees(p)) step.hurt(p, slam.damage, SLAM.push);
+        for (const p of adventure.players.values()) if (memory[`under${p.id}`] && under(imp, p, slam) && step.may(p) && step.sees(p)) step.hurt(p, slam.damage, SLAM.push);
       }
       if (t >= SLAM.down) { memory.slams = (memory.slams ?? 0) + 1; step.set(memory.slams < 2 ? 'bounce' : 'tired'); }
       return true;
@@ -121,9 +122,9 @@ function think(imp: Imp, step: KindStep): boolean {
 }
 
 /** Whether someone is where it lands. */
-function under(imp: Imp, p: { x: number; z: number }, long: number) {
+function under(imp: Imp, p: { x: number; z: number }, { long, wide }: { long: number; wide: number }) {
   const dx = p.x - imp.x, dz = p.z - imp.z, along = Math.max(0, Math.min(long, dx * Math.sin(imp.facing) + dz * Math.cos(imp.facing)));
-  return Math.hypot(dx - Math.sin(imp.facing) * along, dz - Math.cos(imp.facing) * along) < SLAM.wide;
+  return Math.hypot(dx - Math.sin(imp.facing) * along, dz - Math.cos(imp.facing) * along) < wide;
 }
 
 /** Remembers how fast someone goes around it, in radians a second, smoothed because their steps arrive in bunches. */
@@ -139,10 +140,10 @@ const ahead = ({ memory }: Imp, who: Player, step: KindStep) => step.to(who) + M
 
 /** Enough harm knocks the top one out, and it takes its share of the health along. */
 function shed(imp: Imp, step: KindStep) {
-  const { memory } = imp, inside = mushroomsIn(imp.form);
+  const { memory } = imp, inside = mushroomsIn(imp.form), tougher = step.adventure.gear ? HOLLOW_WITH_GEAR.health : 1;
   memory.hp ??= imp.hp;
-  if (inside.length < 2 || memory.hp - imp.hp < TROUPE.knock || imp.hp < inside.length) return;
-  const top = 1 << inside.at(-1)!, share = Math.min(TOTTER_EACH, Math.floor(imp.hp / inside.length));
+  if (inside.length < 2 || memory.hp - imp.hp < TROUPE.knock * tougher || imp.hp < inside.length) return;
+  const top = 1 << inside.at(-1)!, share = Math.min(TOTTER_EACH * tougher, Math.floor(imp.hp / inside.length));
   // Away from whoever did it, and a little to one side.
   const from = step.who ? step.to(step.who) + Math.PI : imp.facing, angle = from + (step.adventure.random() - 0.5) * 1.6;
   const loose = step.split(top);
