@@ -16,8 +16,11 @@ import { wayAround } from './way';
 const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
-  /** For each player who is near when the fight starts. The same goes for `stagger`. */
-  health: 384,
+  /** For someone alone. */
+  health: 256,
+  /** With two or more, `each` person near adds this much. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
+   * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
+  group: { each: 384, gone: 30 },
   /** Taken off every blow. While it is stunned, less than 0 makes every blow hurt more. */
   armor: 1, stunnedArmor: -1,
   /** Blows fill a bar with their stagger. When it is full, the staff slips and the toad lies there stunned. */
@@ -109,7 +112,7 @@ interface Shock { x: number; z: number; radius: number; /** Whoever the claw its
 interface Boss extends Body {
   health: number; act: ToadAct; age: number; rest: number; aim: { x: number; z: number }; target: number;
   /** Steps until it may do these again. */
-  rainAt: number; dashAt: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for. */ crowd: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: { x: number; z: number; until: number } | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
+  rainAt: number; dashAt: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for, and for how many steps there have been fewer. */ crowd: number; fewer: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: { x: number; z: number; until: number } | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
 }
 /** The open ground that it lives on. */
 interface Home { readonly x: number; readonly z: number; readonly radius: number }
@@ -147,12 +150,17 @@ function arena(adventure: Adventure, near: { x: number; z: number }) {
 }
 
 /** How many players are near a point, also those who are knocked out. */
-const crowdAt = (adventure: Adventure, at: { x: number; z: number }) => [...adventure.players.values()].filter(p => far(p, at) < TOAD.sees).length;
-const fullHealth = (b: Boss) => TOAD.health * b.crowd, fullStagger = (b: Boss) => TOAD.stagger * b.crowd;
-/** Someone joined the fight: it keeps the share of health and of its bar that it had. Nothing changes when someone leaves. */
-function grow(b: Boss, crowd: number) {
-  if (crowd <= b.crowd) return;
-  b.health = round(b.health * crowd / b.crowd); b.stagger = round(b.stagger * crowd / b.crowd);
+const crowdAt = (adventure: Adventure, at: { x: number; z: number }, within: number = TOAD.sees) => [...adventure.players.values()].filter(p => far(p, at) < within).length;
+const healthFor = (crowd: number) => (crowd > 1 ? TOAD.group.each * crowd : TOAD.health);
+const fullHealth = (b: Boss) => healthFor(b.crowd), fullStagger = (b: Boss) => TOAD.stagger * b.crowd;
+/** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. Whoever fights it from further off still counts as there. */
+function fit(adventure: Adventure, b: Boss) {
+  const near = crowdAt(adventure, b), around = Math.max(1, crowdAt(adventure, b, TOAD.chase.loses));
+  b.fewer = around < b.crowd ? b.fewer + 1 : 0;
+  const crowd = near > b.crowd ? near : b.fewer >= steps(TOAD.group.gone) ? around : b.crowd;
+  if (crowd === b.crowd) return;
+  b.fewer = 0;
+  b.health = round(b.health * healthFor(crowd) / fullHealth(b)); b.stagger = round(b.stagger * crowd / b.crowd);
   b.crowd = crowd;
 }
 
@@ -165,7 +173,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
   const crowd = Math.max(1, crowdAt(adventure, near));
-  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), crowd, health: TOAD.health * crowd, act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
+  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), crowd, fewer: 0, health: healthFor(crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(7), dashAt: steps(3), began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   fight.foe = { get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
   addFoe(adventure, fight.foe);
@@ -269,7 +277,7 @@ function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumbl
 /** The fight begins. */
 function rise(adventure: Adventure, b: Boss) {
   begin(b, 'rise'); b.angry = true; b.bored = 0; b.rainAt = steps(7); b.dashAt = steps(3);
-  grow(b, crowdAt(adventure, b));
+  fit(adventure, b);
 }
 
 /** Nobody is there to fight. It looks around for them, then goes home and gets its strength back on the way. */
@@ -294,7 +302,7 @@ function rest(adventure: Adventure, b: Boss) {
   b.stagger = Math.max(0, b.stagger - fullStagger(b) / steps(heals));
   b.health = Math.min(fullHealth(b), round(b.health + fullHealth(b) / steps(heals)));
   // Rested, it is ready for whoever comes next.
-  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.health = TOAD.health; b.stagger = 0; b.hitBy.clear(); }
+  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = TOAD.health; b.stagger = 0; b.hitBy.clear(); }
 }
 
 function act(adventure: Adventure, fight: Fight, b: Boss) {
@@ -513,7 +521,7 @@ export const toad: Feature = {
     b.age++; b.step++; b.rainAt--; b.dashAt--; b.grumbleAt--; b.quiet++;
     if (b.act !== 'dizzy' && b.quiet > steps(TOAD.calms.waits)) b.stagger = Math.max(0, b.stagger - fullStagger(b) / steps(TOAD.calms.lasts));
     const before = b.act;
-    if (b.act !== 'beaten' && !isTucked(b.act)) grow(b, crowdAt(adventure, b));
+    if (b.act !== 'beaten' && !isTucked(b.act)) fit(adventure, b);
     act(adventure, fight, b);
     if (!fight.boss) return;
     // Nobody can stand inside it, and when it comes at someone it shoves them along.
