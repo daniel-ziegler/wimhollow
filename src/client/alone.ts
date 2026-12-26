@@ -2,6 +2,7 @@
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
+import { hurryMantis } from '../rules/features/bosses';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { bringHog } from '../rules/features/hogs';
@@ -41,6 +42,9 @@ export class Alone {
   /** A new world, also in place of the one before. */
   private begin(at?: { x: number; z: number }) {
     const { name, tell } = this;
+    const { mantis } = this.map;
+    // Down the screen from her, just too far away to wake her.
+    if (mantis && __TRY__.includes('show=seamantis')) at ??= { x: mantis.x + 5.5, z: mantis.z + 5.5 };
     this.world = new World(this.map);
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
@@ -53,7 +57,7 @@ export class Alone {
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     const { id, look, x, z, facing } = this.you;
-    tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [], cleared: structuredClone([...this.world.land.cleared.values()]) },
+    tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
     this.adventure?.joined(this.you);
@@ -73,6 +77,7 @@ export class Alone {
     }
     if (this.adventure && __TRY__.includes('show=hints')) tryHints(this.adventure, this.you, 'grove');
     if (this.adventure && __TRY__.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
+    if (__TRY__.includes('show=seamantis')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1 });
     if (__TRY__.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
   }
 
@@ -91,6 +96,8 @@ export class Alone {
     const called = !toadOf(this.adventure)?.home;
     // At home it comes back by itself.
     if (endToad(this.adventure) && called) wakeToad(this.adventure, this.you);
+    // She starts over in her silk, with as many players as there are now.
+    hurryMantis(this.adventure);
   }
 
   send(m: ClientMessage): boolean {

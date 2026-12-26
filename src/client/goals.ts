@@ -42,7 +42,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     {
       text: 'Defeat the crusty one', done: told.won,
       // Not in a fight, where people have to see what it does.
-      places() { const { boss } = fightOf(game); return boss?.resting ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; },
+      places() { const { boss } = fightOf(game); return boss?.resting && boss.name === 'wartlock' ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; },
     },
   ];
 }

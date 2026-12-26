@@ -1,6 +1,8 @@
 // Players that the computer plays, to try a fight for several people alone. Only for a world that runs in this page (alone.ts).
 import type { Adventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
+import { bossOf } from '../rules/features/bosses';
+import { isIn, outOf } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
 import { HERO, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
 import { isTucked, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
@@ -74,15 +76,26 @@ export class Helpers {
       if (alive.act === 'smash' && age > NOTICES && age < TOAD.smash.lands * 1000 + 250 && near(alive.aim, TOAD.shock.reach)) { flee(alive.aim); flee(alive, 0.5); }
       if ((alive.act === 'slash' || alive.act === 'double') && age > NOTICES && age < sweeps * 1000 && near(alive, TOAD.slash.radius)) flee(alive);
     }
+    // The later bosses say themselves what is about to hurt.
+    const later = bossOf(adventure), other = later && later.act !== 'beaten' && later.act !== 'rise' && later.act !== 'silk' ? later : null, foe = alive ? { x: alive.x, z: alive.z, radius: TOAD.radius, near: 1.9 } : other && { x: other.x, z: other.z, radius: other.radius, near: other.body + 0.55 };
+    for (const { mark, since } of other?.dangers ?? []) {
+      if (since * 1000 < NOTICES || !isIn(mark, me, 0.45)) continue;
+      // Behind a boulder if one is close, and else straight out.
+      const rock = mark.shape === 'ring' ? mark.rocks.map(r => { const d = Math.hypot(r.x - mark.x, r.z - mark.z), k = (d + r.radius + 0.6) / d; return { x: mark.x + (r.x - mark.x) * k, z: mark.z + (r.z - mark.z) * k }; }).sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z))[0] : undefined;
+      const way = rock && Math.hypot(rock.x - me.x, rock.z - me.z) < 3.5 ? Math.atan2(rock.x - me.x, rock.z - me.z) : outOf(mark, me);
+      dx += Math.sin(way); dz += Math.cos(way); flees = true;
+    }
+    // What it called first, when one is close.
+    const small = other?.small.filter(l => Math.hypot(l.x - me.x, l.z - me.z) < 2.6).sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z))[0], aim = small ?? foe;
     const busy = now < h.freeAt;
     if (!flees) {
       // Each one comes from its own side.
-      const way = alive ? Math.atan2(leader.x - alive.x, leader.z - alive.z) + (i % 2 ? -1 : 1) * 1.9 : 0;
-      const goal = alive ? { x: alive.x + Math.sin(way) * 1.9, z: alive.z + Math.cos(way) * 1.9 } : { x: leader.x + (i % 2 ? -1.8 : 1.8), z: leader.z + 0.8 };
+      const way = foe ? Math.atan2(leader.x - foe.x, leader.z - foe.z) + (i % 2 ? -1 : 1) * 1.9 : 0;
+      const goal = small ? { x: small.x, z: small.z } : foe ? { x: foe.x + Math.sin(way) * foe.near, z: foe.z + Math.cos(way) * foe.near } : { x: leader.x + (i % 2 ? -1.8 : 1.8), z: leader.z + 0.8 };
       const away = Math.hypot(goal.x - me.x, goal.z - me.z);
       if (away > 0.5) { dx = (goal.x - me.x) / away; dz = (goal.z - me.z) / away; }
-      if (alive && !busy && Math.hypot(alive.x - me.x, alive.z - me.z) < weapon.reach + TOAD.radius + 0.2) {
-        adventure.receive(me, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(alive.x - me.x, alive.z - me.z), seen: now } });
+      if (aim && !busy && Math.hypot(aim.x - me.x, aim.z - me.z) < weapon.reach + aim.radius + 0.2) {
+        adventure.receive(me, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(aim.x - me.x, aim.z - me.z), seen: now } });
         // Too long after the last blow, the combo starts again, as it does in the rules.
         if (now > h.freeAt + HERO.chain) h.blows = 0;
         h.freeAt = now + weapon.moves[h.blows++ % weapon.moves.length]!.time + 40;
