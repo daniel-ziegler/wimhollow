@@ -48,16 +48,23 @@ float sunny(vec2 p, float early) { return sunOn((p - uMapBox.xy)*uMapBox.zw, ear
 const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime;
 const vec2 WIND = vec2(.86, -.51);
 float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTime*.55, dot(p, vec2(-WIND.y, WIND.x))*.1))); }`;
+const glsl = (a: readonly number[]) => `vec3(${a.map(n => n.toFixed(3)).join(', ')})`, { soft } = STYLE;
 /** Reads a stamp and colors it, before light. */
 const STAMP = /* glsl */`uniform sampler2D uStamps; uniform float uOutline; uniform vec3 uLeafLine, uPetalLine;
 /** How much of the last stamp is petal here. */
 float petals = 0.;
+/** How light it is there, and how much of it is line. */
+float bright = 1., lines = 0.;
 /** What the line around a leaf multiplies its color by. */
 vec3 leafLine = vec3(-1.);
 vec4 inked(vec2 uv, vec3 leaf, vec3 petal) {
   vec4 t = texture(uStamps, uv); float a = step(.5, t.a);
-  t.rgb /= max(t.a, .01); petals = t.g; vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(leafLine.x < 0. ? uLeafLine : leafLine, uPetalLine, t.g), t.b*uOutline), a); }
-vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) { vec4 c = inked(uv, leaf, petal); if (c.a < .5) discard; return c; }`;
+  t.rgb /= max(t.a, .01); petals = t.g; bright = t.r*2.; lines = t.b; vec3 c = mix(leaf, petal, t.g)*t.r*2.; return vec4(c*mix(vec3(1.), mix(leafLine.x < 0. ? uLeafLine : leafLine, uPetalLine, t.g), t.b*uOutline), a); }
+vec4 stamp(vec2 uv, vec3 leaf, vec3 petal) { vec4 c = inked(uv, leaf, petal); if (c.a < .5) discard; return c; }
+/** For what was just read: shade turns cooler and richer, and light warmer. Treetops keep their flat leaves, so for them leafy is 0. */
+vec3 softly(vec3 c, float leafy) { float much = max(leafy, petals);
+  vec3 by = bright < 1. ? mix(mix(${glsl(soft.leafDark)}, ${glsl(soft.petalDark)}, petals), vec3(1.), clamp((bright - .3)/.7, 0., 1.)) : mix(vec3(1.), mix(${glsl(soft.leafLight)}, ${glsl(soft.petalLight)}, petals), clamp((bright - 1.)*1.6, 0., 1.));
+  return mix(c, ${glsl(soft.glow)}, .22*petals*clamp((bright - .92)*2.2, 0., 1.)*(1. - lines))*mix(vec3(1.), by, much); }`;
 
 /** Roots go on under the ground. Where it covers them, it takes their mark away again. */
 const UNMARKED = { ...marks(TREE), stencilRef: 0 };
@@ -183,10 +190,11 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
       void main() {
         // Tufts end in a ragged curve, so no flat edge shows where they meet the painted grass.
         if (vCard.y < vTuft*(.03 + 3.2*vCard.x*vCard.x + .16*abs(fract(vCard.x*13.) - .5))) discard;
-        vec4 c = vTuft < -.5 ? shoreStone(vUv) : inked(vUv, vLeaf, vPetal), foot = vec4(0.), g = foot; float petal = petals; vec3 soil = vec3(0.);
+        vec4 c = vTuft < -.5 ? shoreStone(vUv) : inked(vUv, vLeaf, vPetal), foot = vec4(0.), g = foot; float petal = petals, light = bright; if (vTuft > -.5) c.rgb = softly(c.rgb, 1.); vec3 soil = vec3(0.);
         if (vTuft > .5) {
           if (c.a < .15) discard;
-          c.rgb = vLeaf*(vTip == 1. || vCard.y > .2 + .25*hash(floor(vUv*300.).xx) ? vTip : 1.);
+          // Blades go from the ground's own color to lighter tips.
+          c.rgb = vLeaf*mix(1., mix(.94, 1.1, vCard.y)*mix(1., clamp(light, .6, 1.35), .45), smoothstep(.12, .5, vCard.y))*(vTip == 1. || vCard.y > .2 + .25*hash(floor(vUv*300.).xx) ? vTip : 1.);
         } else if (vFootCell.x >= 0. && vFoot.y < 1.) {
           if (abs(vFoot.x - .5) < .5) foot = inked((vFootCell + vec2(vFoot.x, 1. - vFoot.y)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.), vec3(1., 0., 0.), vec3(0., 1., 0.));
           // The ground's color is only worked out where it shows.
@@ -231,7 +239,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
         if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*vColor;
           // Earth clings to the lowest part.
           float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(inLight(c, vLight.rgb), vLight.a), 1.); return; }
-        leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
+        leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, 0.); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
 
     /** Marks on the ground show on it as they do on the ground itself. */
     soil: make(SOIL_VERTEX, SOIL_FRAGMENT, true, UNMARKED),

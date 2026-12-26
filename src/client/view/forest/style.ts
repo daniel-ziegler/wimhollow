@@ -4,7 +4,9 @@ import { LIGHT } from '../palette';
 
 export const STYLE = {
   /** Fine lines around leaves and petals. 0 is none, 1 is full. leafLine and petalLine are what they multiply the color by. */
-  outline: 1, leafLine: [0.33, 0.42, 0.46], petalLine: [0.46, 0.36, 0.48], /** The same for treetops and bushes, closer to the leaf's own color. */ treeLine: [0.49, 0.56, 0.59],
+  outline: 1, leafLine: [0.5, 0.63, 0.66], petalLine: [0.7, 0.56, 0.7], /** The same for treetops and bushes, closer to the leaf's own color. */ treeLine: [0.49, 0.56, 0.59],
+  /** In softly shaded plants, what the darkest and the lightest parts of leaves and petals multiply their color by, and the paler color that a petal's light goes toward. */
+  soft: { leafDark: [0.62, 0.9, 1.12], leafLight: [1.1, 1.05, 0.82], petalDark: [0.86, 0.66, 1.1], petalLight: [1.04, 1.02, 0.93], glow: [1, 0.9, 0.95] },
   /** What sunlight and shade multiply colors by. */
   sun: LIGHT.sun, shade: LIGHT.shade,
   /** Grass in broad patches: most of it, sunny, cool, and the darkest. blades is how clearly single blades show in between. */
