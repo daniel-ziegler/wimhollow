@@ -7,8 +7,9 @@ import { BELLSTILT, cloudsIn, inCloud, share, stopCloud, tell } from './bellstil
 import { canBeHurt, drainPlayer, hurtPlayer, isDown } from './combat';
 import type { Feature } from './feature';
 import { IMP_KINDS, strengthOf } from './kinds';
+import { round } from '../numbers';
 
-const { cloud: CLOUD, petal: PETAL, poison: POISON } = BELLSTILT, tidy = (n: number) => Math.round(n * 100) / 100;
+const { cloud: CLOUD, petal: PETAL, poison: POISON } = BELLSTILT;
 /** A petal is moved in pieces this long, so that it can't jump over a wall or a person. */
 const PIECE = 0.075;
 
@@ -28,7 +29,7 @@ function fly(adventure: Adventure) {
       const hit = [...adventure.players.values()].find(o => Math.hypot(o.x - p.x, o.z - p.z) < PETAL.hits && canBeHurt(adventure, o));
       if (hit) poison(adventure, hit);
       if (!hit && p.left > 0 && !adventure.land.stopsShot(p.x, p.z, 0.05)) continue;
-      tell(adventure, { t: 'gone', id: p.id, x: tidy(p.x), z: tidy(p.z), hit: !!hit });
+      tell(adventure, { t: 'gone', id: p.id, x: round(p.x), z: round(p.z), hit: !!hit });
       return false;
     }
     return true;
@@ -39,7 +40,7 @@ export const bellstilt: Feature = {
   joined(adventure, player) {
     const here = cloudsIn(adventure);
     for (const cloud of here.all) share(adventure, cloud, player);
-    for (const p of here.petals) tell(adventure, { t: 'petal', id: p.id, by: p.by, x: tidy(p.x), z: tidy(p.z), dir: p.dir }, player);
+    for (const p of here.petals) tell(adventure, { t: 'petal', id: p.id, by: p.by, x: round(p.x), z: round(p.z), dir: p.dir }, player);
     for (const who of here.sick.keys()) tell(adventure, { t: 'sick', who: who.id, left: leftOf(adventure, who) }, player);
   },
   left(adventure, player) { cloudsIn(adventure).sick.delete(player); },

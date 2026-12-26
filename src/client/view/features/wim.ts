@@ -9,6 +9,7 @@ import { INK_VALUES, ON_GROUND } from '../ink';
 import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
 import { LAMPLIGHT, SKY } from '../sky';
 import type { FeatureView, Scene } from './scene';
+import { between as smooth } from '../../../rules/numbers';
 
 const PALE = 0xd8f0ff, BLUE = 0x86c4fb, GLOW = 0xa6d6ff, LANTERN = 0x5fb0ff;
 /** How high it floats, how far it goes up and down, and how large it is drawn, in tiles. */
@@ -20,7 +21,6 @@ export const PIECES = 14;
 
 const { sin } = Math;
 export const rgb = (hex: number) => { const { r, g, b } = new THREE.Color(hex).convertLinearToSRGB(); return { value: new THREE.Vector3(r, g, b) }; };
-const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 /** Always the same number from 0 to 1 for a piece. */
 const own = (i: number, k: number) => { const s = sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 

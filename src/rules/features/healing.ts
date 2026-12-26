@@ -11,6 +11,7 @@ import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import type { Imp } from './imps';
 import { isRaised } from './shield';
+import { far as gap } from '../numbers';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. */
 export const STAFF = {
@@ -68,7 +69,6 @@ interface Healing { casts: Cast[]; lights: Light[]; next: number; balms: Map<str
 const all = new WeakMap<Adventure, Healing>();
 const healingIn = (adventure: Adventure): Healing => all.get(adventure) ?? all.set(adventure, { casts: [], lights: [], next: 1, balms: new Map(), told: '', toldAt: 0 }).get(adventure)!;
 const tell = (adventure: Adventure, news: HealingNews, to?: Player) => adventure.news('healing', news as Note, to);
-const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const tidy = (n: number) => Math.round(n * 10) / 10;
 const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
 

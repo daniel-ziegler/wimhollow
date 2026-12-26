@@ -1,8 +1,9 @@
 // A little life in a player's clothes. The tip of the hood trails behind and swings, the hem follows the legs, and the two ends of the scarf hang from the neck.
 // Only for looks: nothing here is sent, and every browser works it out for itself.
 import * as THREE from 'three';
-import { along, APART, ENDS, JOINTS, smooth, type Part } from './explorer';
+import { along, APART, ENDS, JOINTS, type Part } from './explorer';
 import { looseOf, type HoodId } from './hoods';
+import { between as smooth } from '../../rules/numbers';
 
 /** How far things move, in the figure's own units. The figure is 42 tall. */
 const SWAY = { hood: 1.7, hoodTrail: 1.8, hoodBob: 0.7, hem: 0.8, hemLegs: 1.1, hemTrail: 0.9, hemBob: 0.35, turn: 0.35 };

@@ -12,10 +12,10 @@ import { addFoe, hurtPlayer, isDown, removeFoe, resent, weaponOf, type Foe } fro
 import { grudgesOf, TOAD_ID, type Mind } from './grudges';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
-import { easeOut } from './kinds/roomy';
-import { wayAround } from './way';
+import { crowdAt as countAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { EDGE, turnTo, wayTo } from './bosses/marks';
+import { far, round } from '../numbers';
 
-const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
   /** For someone alone. */
@@ -104,8 +104,6 @@ export type ToadNews =
   | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean }
   /** `by` is everyone who hit it. */
   | { t: 'beaten'; x: number; z: number; by: number[] };
-/** Whoever has a foot in a circle on the ground is hit, and not only whoever has their middle in it. */
-const EDGE = 0.25;
 /** What people can't walk into while it is there. */
 export const bodiesOf = ({ x, z, act }: { x: number; z: number; act: ToadAct }) => (act === 'beaten' ? [] : [{ x, z, radius: TOAD.body }]);
 export const actName = (act: number): ToadAct => ACTS[act] ?? 'wait';
@@ -121,7 +119,7 @@ interface Boss extends Body {
   /** Its health when it fights one person. */ readonly alone: number;
   health: number; act: ToadAct; age: number; rest: number; aim: { x: number; z: number }; target: number;
   /** Steps until it may do these again. */
-  rainAt: number; dashAt: number; /** Attacks with the claw since its last fire. */ claws: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for, and for how many steps there have been fewer. */ crowd: number; fewer: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: { x: number; z: number; until: number } | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
+  rainAt: number; dashAt: number; /** Attacks with the claw since its last fire. */ claws: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for, and for how many steps there have been fewer. */ crowd: number; fewer: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: Via | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
 }
 /** The open ground that it lives on. */
 interface Home { readonly x: number; readonly z: number; readonly radius: number }
@@ -133,16 +131,12 @@ const fightOf = (adventure: Adventure) => {
   return f;
 };
 const tell = (adventure: Adventure, news: ToadNews, to?: Player) => adventure.news('toad', news as unknown as Note, to);
-const round = (n: number) => Math.round(n * 100) / 100;
-const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Where someone will be if they go on as they did since they `stood` there, or anywhere on the way to it. */
 function ahead(adventure: Adventure, p: { x: number; z: number }, stood: { x: number; z: number } | undefined, times: number) {
   const dx = stood ? p.x - stood.x : 0, dz = stood ? p.z - stood.z : 0, walked = Math.hypot(dx, dz), share = adventure.random() * times;
   // A dash goes further than anyone walks, so it doesn't count.
   return walked > 1.2 ? { x: p.x, z: p.z } : { x: p.x + dx * share, z: p.z + dz * share };
 }
-const wayTo = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.atan2(b.x - a.x, b.z - a.z);
-const gap = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 /** The most open ground near a point, because the fight needs room to run. */
 function arena(adventure: Adventure, near: { x: number; z: number }) {
@@ -159,17 +153,15 @@ function arena(adventure: Adventure, near: { x: number; z: number }) {
 }
 
 /** How many players are near a point, also those who are knocked out. */
-const crowdAt = (adventure: Adventure, at: { x: number; z: number }, within: number = TOAD.sees) => [...adventure.players.values()].filter(p => far(p, at) < within).length;
-const healthFor = (alone: number, crowd: number) => Math.round(alone * (1 + TOAD.group.more * (crowd - 1)));
-const fullHealth = (b: Boss) => healthFor(b.alone, b.crowd), fullStagger = (b: Boss) => TOAD.stagger * b.crowd;
+const crowdAt = (adventure: Adventure, at: { x: number; z: number }, within: number = TOAD.sees) => countAt(adventure.players.values(), at, within);
+const healthOf = (alone: number, crowd: number) => healthFor(alone, crowd, TOAD.group.more);
+const fullHealth = (b: Boss) => healthOf(b.alone, b.crowd), fullStagger = (b: Boss) => TOAD.stagger * b.crowd;
 /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. Whoever fights it from further off still counts as there. */
 function fit(adventure: Adventure, b: Boss) {
-  const near = crowdAt(adventure, b), around = Math.max(1, crowdAt(adventure, b, TOAD.chase.loses));
-  b.fewer = around < b.crowd ? b.fewer + 1 : 0;
-  const crowd = near > b.crowd ? near : b.fewer >= steps(TOAD.group.gone) ? around : b.crowd;
+  const { crowd, fewer } = crowdNow(b, crowdAt(adventure, b), Math.max(1, crowdAt(adventure, b, TOAD.chase.loses)), TOAD.group.gone);
+  b.fewer = fewer;
   if (crowd === b.crowd) return;
-  b.fewer = 0;
-  b.health = round(b.health * healthFor(b.alone, crowd) / fullHealth(b)); b.stagger = round(b.stagger * crowd / b.crowd);
+  b.health = round(b.health * healthOf(b.alone, crowd) / fullHealth(b)); b.stagger = round(b.stagger * crowd / b.crowd);
   b.crowd = crowd;
 }
 
@@ -182,7 +174,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
   const crowd = Math.max(1, crowdAt(adventure, near)), alone = adventure.gear ? TOAD.gear.health : TOAD.health;
-  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, crowd, fewer: 0, health: healthFor(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(11), dashAt: steps(3), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
+  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, crowd, fewer: 0, health: healthOf(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(11), dashAt: steps(3), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };
   fight.foe = { ...(adventure.gear && { mind }), get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
@@ -190,8 +182,6 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   share(adventure, boss);
   return true;
 }
-/** At home it looks at whoever watches the screen. */
-const HOMEWARD = Math.PI / 4;
 /** When it was beaten at home, and so when it is back, outlasts a restart. */
 const BACK = 'toad:back';
 /** Lets it live where the land has a place for it. It doesn't grow out of the ground under someone's feet. */
@@ -219,11 +209,11 @@ export const isTucked = (act: ToadAct) => act === 'shell' || act === 'grumble';
 export const isFighting = (act: ToadAct) => act !== 'beaten' && !isTucked(act);
 export const toadOf = (adventure: Adventure): Readonly<Boss> | null => fightOf(adventure).boss;
 
-const share = (adventure: Adventure, b: Boss, to?: Player) => tell(adventure, { t: 'toad', x: round(b.x), z: round(b.z), facing: round(b.facing), act: ACTS.indexOf(b.act), age: round((b.age * STEP_MS) / 1000), health: b.health, full: fullHealth(b), stagger: round(b.act === 'dizzy' ? Math.max(0, 1 - (b.age * STEP_MS) / 1000 / TOAD.dizzy) : b.stagger / fullStagger(b)), aim: [round(b.aim.x), round(b.aim.z)] }, to);
+const share = (adventure: Adventure, b: Boss, to?: Player) => tell(adventure, { t: 'toad', x: round(b.x), z: round(b.z), facing: round(b.facing), act: ACTS.indexOf(b.act), age: round(seconds(b.age)), health: b.health, full: fullHealth(b), stagger: round(b.act === 'dizzy' ? Math.max(0, 1 - seconds(b.age) / TOAD.dizzy) : b.stagger / fullStagger(b)), aim: [round(b.aim.x), round(b.aim.z)] }, to);
 /** How often it attacks. */
 const paceOf = (adventure: Adventure) => (adventure.gear ? TOAD.gear.pace : TOAD.pace);
 const begin = (b: Boss, act: ToadAct) => { b.act = act; b.age = 0; };
-const face = (b: Boss, way: number, most: number) => { const off = Math.atan2(Math.sin(way - b.facing), Math.cos(way - b.facing)); b.facing += Math.min(most, Math.max(-most, off)); };
+const face = (b: Boss, way: number, most: number) => { b.facing = turned(b.facing, way, most); };
 
 /** Hurts someone and pushes them away from a point. */
 /** When the toad last hurt someone. */
@@ -251,8 +241,7 @@ function choose(adventure: Adventure, b: Boss, target: Player) {
   const can = all.filter(([act, n]) => n > 0 && (act === 'smash' || act !== b.last));
   // Nothing new to do from here, so it comes closer first.
   if (!can.length) { b.last = 'wait'; b.rest = steps(1.2); return; }
-  let roll = adventure.random() * can.reduce((sum, [, n]) => sum + n, 0);
-  const act = can.find(([, n]) => (roll -= n) < 0)?.[0] ?? 'smash';
+  const act = pickOne(can, () => adventure.random());
   b.last = act;
   b.began = b.step;
   b.claws = isCasting(act) ? 0 : b.claws + 1;
@@ -267,17 +256,11 @@ const BULK = 1.2;
 
 /** Moves it for one step, around trees and along water. It keeps looking the same way. */
 function go(adventure: Adventure, b: Boss, way: number, speed: number) {
-  const { facing } = b, parts = Math.ceil(speed / WALK_SPEED), long = speed / WALK_SPEED / parts;
-  for (let i = 0; i < parts; i++) adventure.land.walk(b, { dx: Math.sin(way) * long, dz: Math.cos(way) * long });
-  easeOut(adventure.land, b, BULK, speed * STEP_MS / 1000);
-  b.facing = facing;
-  if (!b.home) return;
-  const { home } = b, away = far(b, home), { reach } = TOAD.chase;
-  if (away > reach) { b.x = home.x + (b.x - home.x) / away * reach; b.z = home.z + (b.z - home.z) / away * reach; }
+  goOn(adventure.land, b, way, speed, BULK, b.home, TOAD.chase.reach);
 }
 /** Which way to walk to get there, around whatever is between. It looks again a few times a second. */
 function toward(adventure: Adventure, b: Boss, to: { x: number; z: number }) {
-  if (!b.via || b.step >= b.via.until || far(b, b.via) < 0.2) b.via = { ...wayAround(adventure.land, b, to), until: b.step + 6 };
+  b.via = viaTo(adventure.land, b, to, b.via, b.step);
   return wayTo(b, b.via);
 }
 /** Whether it goes for someone who is there. */
@@ -288,7 +271,7 @@ const minds = (b: Boss, p: { x: number; z: number }) => {
 };
 function sweep(adventure: Adventure, b: Boss, people: Player[], damage: number, push = 1.4) {
   tell(adventure, { t: 'land', act: ACTS.indexOf(b.act), x: round(b.x), z: round(b.z) });
-  for (const p of people) if (far(p, b) < TOAD.slash.radius && gap(wayTo(b, p), b.facing) < TOAD.slash.arc) hurt(adventure, p, damage, b, push);
+  for (const p of people) if (far(p, b) < TOAD.slash.radius && Math.abs(turnTo(b.facing, wayTo(b, p))) < TOAD.slash.arc) hurt(adventure, p, damage, b, push);
 }
 
 /** How far someone walks in a step. */
@@ -339,7 +322,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   const people = [...adventure.players.values()].filter(p => !isDown(adventure, p)), near = people.filter(p => minds(b, p)).sort((p, q) => far(p, b) - far(q, b));
   // With gear it goes for its biggest grudge, and otherwise for whoever is closest.
   const held = adventure.gear ? grudgesOf(adventure).against(TOAD_ID) : undefined, holder = held && near.find(p => p === held);
-  const target = holder ?? near.find(p => p.id === b.target) ?? near[0], now = (b.age * STEP_MS) / 1000;
+  const target = holder ?? near.find(p => p.id === b.target) ?? near[0], now = seconds(b.age);
   if (isTucked(b.act)) {
     if (people.some(p => wakesFor(adventure, p) && far(p, b) < TOAD.rise.near)) { rise(adventure, b); return; }
     if (b.act === 'grumble') { if (now >= TOAD.grumble.lasts) begin(b, 'shell'); } else if (b.grumbleAt <= 0 && people.some(p => far(p, b) < TOAD.grumble.near)) grumble(b);
@@ -371,9 +354,8 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     return;
   }
   /** The attack is over, and it pauses. `spent` is how many seconds the attack took. */
-  const done = (spent = ((b.step - b.began) * STEP_MS) / 1000) => {
-    const { from, to, hurries, most } = TOAD.rest, short = (from + (to - from) * adventure.random()) * (b.health * 2 < fullHealth(b) ? hurries : 1), long = Math.min(spent, most);
-    b.rest = steps((long + short) / paceOf(adventure) - long);
+  const done = (spent = seconds(b.step - b.began)) => {
+    b.rest = pauseAfter(spent, TOAD.rest, b.health * 2 < fullHealth(b), paceOf(adventure), () => adventure.random());
     begin(b, 'wait');
     reel(b);
   };
@@ -555,7 +537,7 @@ export const toad: Feature = {
     const { boss, burns } = fightOf(adventure);
     if (boss) share(adventure, boss, player);
     // The small fires of the rain are out before anyone has arrived.
-    for (const b of burns) if (b.id) tell(adventure, { t: 'burn', id: b.id, x: round(b.x), z: round(b.z), left: round((b.left * STEP_MS) / 1000) }, player);
+    for (const b of burns) if (b.id) tell(adventure, { t: 'burn', id: b.id, x: round(b.x), z: round(b.z), left: round(seconds(b.left)) }, player);
   },
   step(adventure) {
     const fight = fightOf(adventure), b = fight.boss;

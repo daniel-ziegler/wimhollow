@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import { AMBUSH, CUB } from '../../../rules/features/kinds/cub';
 import type { SeenImp } from '../../fight';
 import { ball, softBrow, even, eye, MARK, onEgg, petal, spot, type Egg } from '../face';
-import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { tube as bent } from '../model';
+import { flashOf, litPart } from './lit';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 /** Yellow all over, with deep orange around the mane, so that it stands out from grass and sand. */
 const FUR = 0xf7c040, LEGS = 0xe39c30, PAWS = 0xfff0bd, MANE = [0xd4682a, 0xf0962f, 0xffc93f, 0xffeb94] as const, BROW = 0xb9552a, BLUSH = 0xf28a5e;
@@ -13,14 +15,7 @@ const TAU = Math.PI * 2;
 type Three = readonly [number, number, number];
 const NONE: Three = [0, 0, 0];
 /** A bent, tapering tube. */
-function tube(points: readonly Three[], thick: (t: number) => number, rows = 14, sides = 8) {
-  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
-  for (let row = 0; row <= rows; row++) {
-    const mid = curve.getPointAt(row / rows), r = thick(row / rows);
-    for (let i = row * (sides + 1); i < (row + 1) * (sides + 1); i++) at.setXYZ(i, mid.x + (at.getX(i) - mid.x) * r, mid.y + (at.getY(i) - mid.y) * r, mid.z + (at.getZ(i) - mid.z) * r);
-  }
-  return shape;
-}
+const tube = (points: readonly Three[], thick: (t: number) => number, rows = 14, sides = 8) => bent(points, thick, rows, sides);
 
 /** Collects parts, some of them inside others that are moved and turned. */
 class Sculpture {
@@ -117,12 +112,9 @@ function shapes() {
 }
 let made: ReturnType<typeof shapes> | null = null;
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3;
 /** Runs a little past its end and back. */
 const back = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 // Marked like people, so that nobody's see-through version shows on top of a cub.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 /** Three thin crescents, one above the other, in front of it. */
 const claws = () => {
@@ -136,7 +128,7 @@ export class CubFigure {
   private readonly body = new THREE.Group();
   private readonly head = new THREE.Group();
   /** Drawn over the cub when it is hit, and while it is about to jump. */
-  private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  private readonly flash = flashOf();
   private readonly mane; private readonly tail; private readonly front; private readonly back;
   private readonly faces;
   private readonly claws = new THREE.Mesh(claws(), new THREE.MeshBasicMaterial({ color: 0xfffdf0, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
@@ -145,8 +137,7 @@ export class CubFigure {
   constructor() {
     const s = made ??= shapes();
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D, at: Three = NONE) => {
-      const whole = new THREE.Group();
-      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [this.flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+      const whole = litPart(shape, this.flash);
       whole.position.set(...at); to.add(whole);
       return whole;
     };

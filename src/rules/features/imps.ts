@@ -12,6 +12,7 @@ import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
 import { wayAround } from './way';
+import { far } from '../numbers';
 
 export { IMP } from './kinds/imp';
 
@@ -121,7 +122,6 @@ const KEEP_TRAIL = 700;
 const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
 export const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The imps of one running world. */
 export class Imps {

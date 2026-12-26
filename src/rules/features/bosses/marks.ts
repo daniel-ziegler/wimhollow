@@ -1,4 +1,5 @@
 // The places on the ground where a boss is about to hit. The rules decide hits with the same shapes that everyone sees.
+import { far } from '../../numbers';
 export interface Spot { x: number; z: number }
 export interface Rock extends Spot { radius: number }
 export type Mark =
@@ -12,7 +13,6 @@ export type Mark =
 
 /** Whoever has a foot in a mark is hit, and not only whoever has their middle in it. */
 export const EDGE = 0.25;
-export const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 export const wayTo = (a: Spot, b: Spot) => Math.atan2(b.x - a.x, b.z - a.z);
 export const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 export const ahead = ({ x, z }: Spot, way: number, long: number): Spot => ({ x: x + Math.sin(way) * long, z: z + Math.cos(way) * long });

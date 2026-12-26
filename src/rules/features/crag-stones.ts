@@ -6,6 +6,7 @@ import type { Player } from '../world';
 import type { Foe } from './combat';
 import type { Way } from './horn-blast';
 import type { Imp } from './imps';
+import { far, round } from '../numbers';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const CRAGS = {
@@ -45,9 +46,7 @@ export function cragsIn(adventure: Adventure): Crags {
   if (!found) crags.set(adventure, found = { stones: [], blasts: [], coats: new Map(), next: 1, turns: new WeakMap() });
   return found;
 }
-export const tidy = (n: number) => Math.round(n * 100) / 100;
 export const tell = (adventure: Adventure, news: CragNews, to?: Player) => adventure.news('crags', news as unknown as News, to);
-const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Only one attack is on its way to each person at a time, whichever of the three it comes from. Says whether this one may begin. */
 export function takeTurn(adventure: Adventure, who: Player, by: Imp, ms: number): boolean {
@@ -66,11 +65,11 @@ export function raise(adventure: Adventure, by: Imp, places: readonly { x: numbe
   for (const { x, z } of places) {
     path.push(x, z);
     if (!fits(adventure, { x, z })) continue;
-    const wait = warns + apart * i++, stone: Stone = { id: here.next++, x: tidy(x), z: tidy(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null };
+    const wait = warns + apart * i++, stone: Stone = { id: here.next++, x: round(x), z: round(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null };
     here.stones.push(stone);
     tell(adventure, { t: 'stone', id: stone.id, x: stone.x, z: stone.z, in: wait, left: wait + lasts });
   }
-  tell(adventure, { t: 'crack', by: by.id, path: path.map(tidy), in: warns });
+  tell(adventure, { t: 'crack', by: by.id, path: path.map(round), in: warns });
   // The oldest make room.
   for (const old of here.stones.filter(s => s.up).slice(0, Math.max(0, here.stones.length - most))) old.hp = 0;
   return i;
@@ -81,9 +80,9 @@ export const stoneAt = (adventure: Adventure, at: { x: number; z: number }, reac
 /** An Oompaw has made up its mind, or blows. */
 export function blow(adventure: Adventure, by: Imp, way: Way, now: boolean) {
   if (now) cragsIn(adventure).blasts.push({ by, way, gone: 0, hit: new Set() });
-  tell(adventure, { t: now ? 'blast' : 'aim', by: by.id, way: way.flatMap(({ x, z }) => [tidy(x), tidy(z)]) });
+  tell(adventure, { t: now ? 'blast' : 'aim', by: by.id, way: way.flatMap(({ x, z }) => [round(x), round(z)]) });
 }
 
-export function dropCoat(adventure: Adventure, by: Imp, at: { x: number; z: number }) { cragsIn(adventure).coats.set(by.id, { by, ...at }); tell(adventure, { t: 'coat', by: by.id, at: [tidy(at.x), tidy(at.z)] }); }
+export function dropCoat(adventure: Adventure, by: Imp, at: { x: number; z: number }) { cragsIn(adventure).coats.set(by.id, { by, ...at }); tell(adventure, { t: 'coat', by: by.id, at: [round(at.x), round(at.z)] }); }
 export function takeCoat(adventure: Adventure, by: Imp) { if (cragsIn(adventure).coats.delete(by.id)) tell(adventure, { t: 'coat', by: by.id, at: null }); }
 export const coatOf = (adventure: Adventure, by: Imp) => cragsIn(adventure).coats.get(by.id) ?? null;

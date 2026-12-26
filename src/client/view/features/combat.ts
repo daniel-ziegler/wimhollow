@@ -19,11 +19,11 @@ import { fuse } from '../fused';
 import { FIGURES, type Figure } from './figures';
 import { HealthBar } from './health-bar';
 import type { FeatureView, Scene } from './scene';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
 /** Towards the camera, for marks that float above things. Copied from the camera at each picture. */
 export const FACING = new THREE.Quaternion();
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), out3 = (t: number) => 1 - (1 - t) ** 3;
 /** Marks on top of everything, such as an imp's health. */
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, name: `mark ${order}` });
 
@@ -121,7 +121,6 @@ class Foe {
   dispose() { this.sting?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
-const mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => t * t * (3 - 2 * t);
 /** A body in a fight, in the terms of Pose: how it stands, and each arm's up and out. */
 export type Stance = [twist: number, lean: number, drop: number, stride: number, upL: number, outL: number, upR: number, outR: number];
 const RELAXED: Stance = [0, 0, 0, 0, 0, 0, 0, 0];

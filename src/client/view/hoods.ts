@@ -1,6 +1,7 @@
 // The shapes of hood that a player can choose from. Each one is a ball around the head, drawn out into a tip, two of them or none, and open in front.
 // Everything is in the figure's own units, seen from the middle of the head: x to the right, y up and z ahead.
 import * as THREE from 'three';
+import { between as smooth } from '../../rules/numbers';
 
 type Three = readonly [number, number, number];
 /** One tip. `way`: where on the ball it grows. `path`: where it leads from there. `sharp`: how thin it is, 2 for a wide one. */
@@ -8,7 +9,6 @@ interface Tip { way: Three; path: readonly Three[]; sharp: number; /** How much 
 /** `loose`: how much a corner swings along while walking, from 0 to 1. */
 interface Hood { name: string; size: Three; tips: readonly Tip[]; loose?: (x: number, y: number, z: number) => number }
 
-const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** The same tip on both sides. */
 const pair = ({ way, path, sharp }: Tip): Tip[] => [-1, 1].map(s => ({ way: [way[0] * s, way[1], way[2]], path: path.map(([x, y, z]) => [x * s, y, z] as const), sharp }));
 

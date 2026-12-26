@@ -17,6 +17,7 @@ import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 import { IMP_KIND_IDS, IMP_KINDS, kindOf, strengthOf, type ImpKind } from './kinds';
 import { GUARD, isRaised, stops } from './shield';
+import { round } from '../numbers';
 
 export interface Weapon {
   /** From the middle of the person to the end of the weapon, in tiles. */
@@ -243,7 +244,7 @@ class Fight {
     if (hero.downUntil || player.dodge || now < hero.safeUntil) return false;
     if (foe !== undefined && adventure.gear) {
       const stopped = now < hero.free && !hero.cut ? null : stops(adventure, player, this.looks(player), dir, buildOf(adventure, player).slots.offhand?.quicker ?? 1);
-      if (stopped) adventure.news('guard', { block: player.id, dir: tidy(dir), clean: stopped === 'clean' });
+      if (stopped) adventure.news('guard', { block: player.id, dir: round(dir), clean: stopped === 'clean' });
       if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }
     }
@@ -254,7 +255,7 @@ class Fight {
       for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(dir) * push / parts / STRIDE, dz: Math.cos(dir) * push / parts / STRIDE });
       adventure.moveTo(player, body.x, body.z);
     }
-    adventure.news('combat', { bit: player.id, health: hero.health, dir: tidy(dir) });
+    adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir) });
     return true;
   }
 
@@ -285,7 +286,7 @@ class Fight {
     hero.free = Math.max(now, hero.free) + move.time / quick; hero.cut = false;
     hero.look = { dir, x: player.x, z: player.z };
     hero.healAt = Math.max(hero.healAt, now + HERO.rest);
-    adventure.news('combat', { swing: player.id, dir: tidy(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: tidy(quick) }) });
+    adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }) });
     const cast = CASTS[name];
     if (cast) cast(adventure, player, at, quick);
     else if (move.charges) hero.blow = { at: now + move.contact / quick, dir, seen: seen + move.contact / quick, weapon, move };
@@ -308,7 +309,7 @@ class Fight {
 
   /** Hits whatever is in reach. seen: the moment that the player saw as they did it. */
   private strike(player: Player, dir: number, seen: number, weapon: Weapon, move: Weapon['moves'][number], from: { x: number; z: number } = player) {
-    const { adventure } = this, { now } = adventure, long = (move.reach ?? weapon.reach) * this.hero(player).big, arc = move.arc ?? weapon.arc, blow = { ...move, damage: tidy(move.damage * this.might(player)) };
+    const { adventure } = this, { now } = adventure, long = (move.reach ?? weapon.reach) * this.hero(player).big, arc = move.arc ?? weapon.arc, blow = { ...move, damage: round(move.damage * this.might(player)) };
     if (weapon.ahead) from = { x: from.x + Math.sin(dir) * weapon.ahead, z: from.z + Math.cos(dir) * weapon.ahead };
     const when = Math.min(now, Math.max(now - LATE, seen));
     const element = adventure.gear ? buildOf(adventure, player).slots.weapon?.element : null, calm = element === 'fire' || element === 'lightning';
@@ -366,11 +367,11 @@ class Fight {
     imp.hitBy.add(adventure.key(player));
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
     imp.target = this.mind(player, imp, had, far);
-    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: tidy(dir), ...(far && { far }) });
+    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
   }
   private beaten(player: Player, imp: Imp) {
-    this.adventure.news('combat', { hit: imp.id, by: player.id, hp: 0, dir: tidy(imp.facing + Math.PI), far: true });
+    this.adventure.news('combat', { hit: imp.id, by: player.id, hp: 0, dir: round(imp.facing + Math.PI), far: true });
     this.ended(imp);
   }
   /** It is beaten. */
@@ -420,7 +421,7 @@ class Fight {
     this.won(player, imp);
   }
   /** Everyone sees it hop to whoever won it. Without an item it is a thistle tuft. */
-  private won(player: Player, imp: Imp, item?: ItemId) { this.adventure.news('combat', { tuft: player.id, x: tidy(imp.x), z: tidy(imp.z), ...(item && { item }) }); }
+  private won(player: Player, imp: Imp, item?: ItemId) { this.adventure.news('combat', { tuft: player.id, x: round(imp.x), z: round(imp.z), ...(item && { item }) }); }
 
   /** Tells each person about the imps they could see. */
   private share() {
@@ -429,13 +430,12 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, tidy(i.x), tidy(i.z), tidy(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || (i.kind === 'cub' && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || (i.kind === 'cub' && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0]) }, player);
     }
   }
 }
 /** A big foe is hit at its edge too, and not only when the aim is near its middle: how far to each side it reaches, in radians. */
 const breadth = (from: { x: number; z: number }, foe: Foe) => Math.asin(Math.min(1, foe.radius / Math.max(0.01, Math.hypot(foe.x - from.x, foe.z - from.z))));
-const tidy = (n: number) => Math.round(n * 100) / 100;
 
 // One server can run several worlds, so each has a fight of its own.
 const fights = new WeakMap<Adventure, Fight>();

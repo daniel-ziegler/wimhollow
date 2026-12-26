@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { mushroomsIn, SLAM, slamOf, TOTTER, TROUPE } from '../../../rules/features/kinds/totter';
 import type { SeenImp } from '../../fight';
 import { softBrow, even, eye, MARK, onEgg, piece, spot } from '../face';
-import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { flashOf, litPart } from './lit';
 import { ball, lathe, Model, O, tube, type P } from '../model';
 import { COLORS } from '../palette';
 import { bare, join, put } from '../shapes';
 import type { Strip } from './figures';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { pinks, woods } = COLORS, CREAM = 0xfff0d4, SKIN = 0xf3dcc0, BLUSH = 0xec86aa;
 /** From the ground up. r: half the width of its cap, in tiles. */
@@ -58,9 +59,7 @@ function shapes(i: number) {
 }
 let made: ReturnType<typeof shapes>[] | null = null;
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 // Marked like people, so that nobody's see-through version shows on top of it.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 /** How far each one in a tower tips when it draws back and when it lies on the ground, by how many there are. */
 const DRAWN = [-0.25, -0.5, -0.8] as const, FLAT = [[], [1.35], [0.95, 1.8], [0.9, 1.55, 2]] as const;
@@ -90,8 +89,7 @@ class Mushroom {
   constructor(private readonly i: number, flash: THREE.Material) {
     const s = (made ??= LOOKS.map((_, n) => shapes(n)))[i]!, { r } = LOOKS[i]!;
     const add = (shape: THREE.BufferGeometry, x = 0, y = 0, z = 0) => {
-      const whole = new THREE.Group();
-      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+      const whole = litPart(shape, flash);
       whole.position.set(x, y, z); this.group.add(whole);
       return whole;
     };
@@ -113,7 +111,7 @@ class Mushroom {
 export class TotterFigure {
   readonly group = new THREE.Group();
   /** Drawn over it when it is hit. */
-  private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, color: COLORS.golds[3] });
+  private readonly flash = flashOf(COLORS.golds[3]);
   private readonly all = LOOKS.map((_, i) => new Mushroom(i, this.flash));
   private stride = 0; private form = 0;
 

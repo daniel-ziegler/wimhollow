@@ -4,8 +4,9 @@ import type { WorldMap } from '../../map';
 import type { Feature } from '../feature';
 import { Bellwether } from './bellwether';
 import { backAt, BOSS, type Boss, type BossKind } from './boss';
-import { far, type Spot } from './marks';
+import { type Spot } from './marks';
 import { Seamantis } from './seamantis';
+import { far } from '../../numbers';
 
 export { bodiesOf, BOSS, type BossKind, type BossNews } from './boss';
 

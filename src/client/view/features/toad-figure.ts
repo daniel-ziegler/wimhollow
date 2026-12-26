@@ -3,31 +3,16 @@ import * as THREE from 'three';
 import { TOAD, type ToadAct } from '../../../rules/features/toad';
 import { even, MARK } from '../face';
 import { fuse } from '../fused';
-import { fill, HIDDEN, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { ball, bar as barOf, blob, lerp, over, tube as tubeOf, v, type P } from './boss-figure';
+import { BossLight } from './lit';
 import { COLORS } from '../palette';
 import { cracks, fallen, lids } from './toad-fall';
 import { bare, boulder, join, leaf, part, put } from '../shapes';
 
 const { plums, corals, teals, golds, woods, leaves, stones } = COLORS;
-type P = readonly [number, number, number];
-const v = (p: P) => new THREE.Vector3(...p);
-const ball = (r = 1, a = 20, b = 14) => new THREE.SphereGeometry(r, a, b);
-const blob = (at: P, size: P, color: number, turn: P = [0, 0, 0]) => part(put(ball(), at, turn, size), color);
-/** A round bar between two points. */
-const bar = (a: P, b: P, from: number, to: number, color: number, sides = 9) => {
-  const way = v(b).sub(v(a)), shape = new THREE.CylinderGeometry(to, from, way.length(), sides);
-  shape.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize()));
-  return part(shape, color, ...v(a).addScaledVector(way, 0.5).toArray());
-};
-/** A tube through points, as thick as `thick` says along the way. */
-function tube(points: readonly P[], thick: (t: number) => number, color: number, rows = 24, sides = 9) {
-  const curve = new THREE.CatmullRomCurve3(points.map(v)), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
-  for (let row = 0; row <= rows; row++) {
-    const mid = curve.getPointAt(row / rows), r = thick(row / rows);
-    for (let i = row * (sides + 1); i < (row + 1) * (sides + 1); i++) at.setXYZ(i, mid.x + (at.getX(i) - mid.x) * r, mid.y + (at.getY(i) - mid.y) * r, mid.z + (at.getZ(i) - mid.z) * r);
-  }
-  return part(shape, color);
-}
+/** Its bars and tubes have a side less than the newer bosses'. */
+const bar = (a: P, b: P, from: number, to: number, color: number, sides = 9) => barOf(a, b, from, to, color, sides);
+const tube = (points: readonly P[], thick: (t: number) => number, color: number, rows = 24, sides = 9) => tubeOf(points, thick, color, rows, sides);
 
 /** Moves and turns something already painted, with its ink line. */
 function shift(shape: THREE.BufferGeometry, to: THREE.Vector3, turn: THREE.Quaternion) {
@@ -102,12 +87,12 @@ const face = (x: number, y: number, out = 0): P => [HEAD[0] + x * WIDE[0] * (1 +
 function head() {
   const warts = [[-0.45, 0.62, 0.07], [0.1, 0.8, 0.06], [0.35, 0.72, 0.08], [-0.15, 0.62, 0.05], [0.86, 0.2, 0.08], [-0.86, 0.22, 0.08], [0.78, 0.42, 0.055], [-0.78, 0.45, 0.06], [0.93, 0.02, 0.05], [-0.93, 0, 0.055], [0.16, 0.5, 0.045]] as const;
   return join([
-    part(put(ball(1, 96, 64), HEAD, [0, 0, 0], WIDE), plums[2]), blob([0, 0.62, -0.18], [0.8, 0.58, 0.78], plums[1]),
+    part(put(ball(96, 64), HEAD, [0, 0, 0], WIDE), plums[2]), blob([0, 0.62, -0.18], [0.8, 0.58, 0.78], plums[1]),
     ...warts.map(([x, y, r]) => blob(face(x, y), [r, r * 0.8, r], plums[3])),
     ...[-1, 1].map(s => blob(face(s * 0.13, 0.3), [0.035, 0.028, 0.03], plums[0])).map(bare),
     ...[-1, 1].flatMap(s => [
       blob([s * 0.47, 1.5, 0.82], [0.33, 0.31, 0.3], plums[2]),
-      ...([[0xffffff, 0.23, 0.95, 1.485, 0.49], [MARK, 0.2, 0.977, 1.477, 0.497]] as const).map(([color, r, z, y, x]) => bare(even(part(put(ball(1, 96, 64), [s * x, y, z], [-0.35, 0, 0], [r, r * 1.04, 0.215]), color), 0.9))),
+      ...([[0xffffff, 0.23, 0.95, 1.485, 0.49], [MARK, 0.2, 0.977, 1.477, 0.497]] as const).map(([color, r, z, y, x]) => bare(even(part(put(ball(96, 64), [s * x, y, z], [-0.35, 0, 0], [r, r * 1.04, 0.215]), color), 0.9))),
       // Heavy brows, low in the middle.
       part(put(new THREE.CapsuleGeometry(0.06, 0.38, 6, 16).rotateZ(Math.PI / 2), [s * 0.46, 1.665, 1.06], [0.15, s * 0.28, s * 0.36], [1, 1, 1.15]), plums[0]),
     ]),
@@ -129,7 +114,7 @@ function lips(): P[] {
 /** The pale lower lip and throat, which drop when the mouth opens. Turns around the corners of the mouth. */
 const JAW: P = [0, 0.95, 0.25];
 const jaw = () => join([
-  part(put(ball(1, 96, 64), [0, LIP[1] - JAW[1], LIP[2] - JAW[2]], [0, 0, 0], LIP_WIDE), 0xcdb0bd), blob([0, 0.55 - JAW[1], 0.42 - JAW[2]], [0.68, 0.3, 0.62], 0xe2cbc9),
+  part(put(ball(96, 64), [0, LIP[1] - JAW[1], LIP[2] - JAW[2]], [0, 0, 0], LIP_WIDE), 0xcdb0bd), blob([0, 0.55 - JAW[1], 0.42 - JAW[2]], [0.68, 0.3, 0.62], 0xe2cbc9),
   bare(tube(lips(), t => 0.03 * Math.sin(Math.PI * (0.05 + 0.9 * t)) ** 0.6, plums[0], 90, 10)),
 ]);
 /** How the closed shell stands: its opening flat on the ground, so that nobody can look in. */
@@ -174,10 +159,6 @@ const claw = () => join([
 ]);
 const finger = () => pincer(1, 0.9, 0.2);
 
-const lerp = THREE.MathUtils.lerp, ease = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
-/** 0 before `from`, 1 after `to`. */
-const over = (t: number, from: number, to: number) => ease((t - from) / (to - from));
-
 let shapes: Record<'shell' | 'head' | 'inside' | 'jaw' | 'staff' | 'claw' | 'finger', THREE.BufferGeometry> & { legs: THREE.BufferGeometry[]; /** How high the lying shell has to be to rest on the ground. */ lies: number } | null = null;
 function lowest(shape: THREE.BufferGeometry) {
   const turned = shape.clone().applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(LIES.pitch, 0, 0)));
@@ -186,11 +167,6 @@ function lowest(shape: THREE.BufferGeometry) {
 }
 const make = () => shapes ??= (({ shell, ...rest }) => ({ shell, ...rest, lies: lowest(shell) }))({ shell: shell(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) });
 
-/** Red behind trees and rocks, so you always see where it is. Out in the open it has no red. */
-const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
-const LINE = inkLine(marks(SOLID), true);
-const OUTLINE = inkHalo(0xe0322e, 4.9);
-const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
 /** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
 const fit = (age: number, { lands, lasts }: { lands: number; lasts: number }, blow: number, end: number) => age < lands ? (age / lands) * blow : blow + ((age - lands) / (lasts - lands)) * (end - blow);
 
@@ -203,22 +179,16 @@ export class ToadFigure {
   private readonly shell = new THREE.Group(); private readonly jaw = new THREE.Group(); private readonly staff = new THREE.Group();
   private readonly claw = new THREE.Group(); private readonly finger = new THREE.Group(); private readonly flame = new THREE.Group();
   private readonly legs: THREE.Group[] = [];
-  /** Everything of it but the shell, and the red that shows it behind trees. */
-  private readonly body: THREE.Object3D[] = []; private readonly red: THREE.Mesh[] = []; private readonly lies: number;
+  /** Everything of it but the shell. */
+  private readonly body: THREE.Object3D[] = []; private readonly lies: number;
   /** 0 while it is tucked into its shell, and 1 when it is all out. */
   private out = 1;
   private stride = 0; private going = 0; private jolt = 0; private time = 0;
-  /** Milliseconds since the last blow, and how strong it was. */
-  private since = 1e9; private hit = 0; private bright = 0;
-  private readonly flash = inkFlash(0xfff8e4); private readonly flashes: THREE.Mesh[] = [];
+  private readonly light = new BossLight();
 
   constructor() {
     const s = make();
-    const add = (to: THREE.Group, shape: THREE.BufferGeometry) => {
-      // After everything that can hide it: first its shape behind trees, then the outline around what is hidden.
-      for (const [paint, order] of [[fill, 0], [LINE, 0], [shadow, 0], [GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); if (order) this.red.push(m); }
-      const over = new THREE.Mesh(shape, this.flash); over.renderOrder = 3; over.frustumCulled = false; over.visible = false; to.add(over); this.flashes.push(over);
-    };
+    const add = (to: THREE.Group, shape: THREE.BufferGeometry) => this.light.add(to, shape);
     add(this.shell, s.shell); add(this.tilt, s.head); add(this.tilt, s.inside); add(this.jaw, s.jaw); add(this.staff, s.staff); add(this.claw, s.claw); add(this.finger, s.finger);
     this.jaw.position.set(...JAW); this.staff.position.set(...STAFF_ARM); this.claw.position.set(...CLAW_ARM); this.finger.position.set(...PINCH); this.flame.position.set(...FLAME);
     this.staff.add(this.flame); this.claw.add(this.finger);
@@ -235,15 +205,9 @@ export class ToadFigure {
   fire = 1;
 
   /** A blow landed. strong: 1 for most, and more for a heavy one. bright: how white it gets. */
-  hurt(strong: number, bright: number) { this.jolt = strong; this.hit = strong; this.bright = bright; this.since = 0; }
+  hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
   /** Goes on while the picture holds still: it is white for a moment, and so is its outline, which shows behind trees. */
-  shine(ms: number) {
-    this.since += ms;
-    const white = Math.max(0, 1 - (this.since / (150 + 60 * this.hit)) ** 3) * this.bright;
-    this.flash.uniforms.uFlash!.value = white;
-    for (const m of this.flashes) m.visible = white > 0.01;
-    OUTLINE.uniforms.uColor!.value.copy(RED).lerp(WHITE, white);
-  }
+  shine(ms: number) { this.light.shine(ms); }
   /** Where the staff's flame is in the world. */
   flameAt(to: THREE.Vector3) { return this.flame.getWorldPosition(to); }
 
@@ -318,7 +282,7 @@ export class ToadFigure {
     // Nothing of it shows until the shell has lifted off the ground.
     for (const part of this.body) { part.visible = out > 0.12; part.scale.setScalar(Math.max(0.04, out)); }
     // It isn't an enemy yet, so it isn't lit up as one.
-    for (const m of this.red) m.visible = out > 0.5 && !beaten;
+    this.light.shows(out > 0.5 && !beaten);
     y -= jolt * 0.07; pitch -= jolt * 0.17;
     const swell = inside * breath * 0.03; this.tilt.scale.set(1 + jolt * 0.05 - swell * 0.5 + squash * 0.5, 1 - jolt * 0.09 + swell - squash, 1 + jolt * 0.05 - swell * 0.5 + squash * 0.5);
     this.tilt.position.y = y; this.tilt.position.z = inside * LIES.z; this.tilt.rotation.set(pitch, turn, roll, 'YXZ');

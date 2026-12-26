@@ -9,10 +9,11 @@ import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { LOOK, type Element } from './look';
 import { TOKEN } from './skins';
+import { clamp } from '../../rules/numbers';
 
 type Stance = Parameters<typeof cutting>[2];
 interface Spot { x: number; z: number }
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), GROWN = WEAPONS.thorn_sword.reach / 1.4;
+const GROWN = WEAPONS.thorn_sword.reach / 1.4;
 /** For each element: how long its trail is and how long it takes to go, in milliseconds, how much the blade itself shines, and which color it shines in. */
 const EDGE: Record<Element, { tail: number; fade: number; glow: number; light: 'deep' | 'middle' | 'bright' | 'core' }> = {
   fire: { tail: 210, fade: 230, glow: 0.6, light: 'bright' }, lightning: { tail: 170, fade: 130, glow: 0.6, light: 'core' }, frost: { tail: 240, fade: 300, glow: 0.75, light: 'bright' },
