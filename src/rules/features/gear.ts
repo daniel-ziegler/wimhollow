@@ -4,6 +4,7 @@ import type { Adventure } from '../adventure';
 import { isItemId, itemInfo, listItems, NOTHING_WORN, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { inFight, NOT_NOW } from './patchwork';
 
 /** What a browser hears about its own slots, or that this item was just given to them. */
 export type GearNews = { worn: Worn } | { found: ItemId };
@@ -71,6 +72,7 @@ export const gear: Feature = {
   },
   /** wear: an item to put on, in place of what was there. off: a slot to empty. */
   ask(adventure, player, { wear: item, off }) {
+    if (adventure.gear && inFight(adventure, player)) { adventure.say(player, NOT_NOW); return; }
     const worn = wornBy(adventure, player);
     if (isItemId(item)) {
       const slot = slotOf(item);

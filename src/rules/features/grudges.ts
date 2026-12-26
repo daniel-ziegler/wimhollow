@@ -22,6 +22,8 @@ const NEAR = 0.9, LATELY = 2500, STILL = 0.8;
 
 /** The Wartlock's number here. Other enemies have their own, which start at 1. */
 export const TOAD_ID = 0;
+/** Any later boss. A shield stops its blows, but it holds no grudges yet. */
+export const BOSS_ID = -1;
 
 /** What a browser draws as a red line: from this enemy to whoever it turns to, or, when it isn't sure, may turn next. */
 export type Line = readonly [foe: number, to: number, sure: 0 | 1];
