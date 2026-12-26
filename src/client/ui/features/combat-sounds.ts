@@ -66,9 +66,9 @@ export class FightSounds {
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         else if (h.weapon === 'bloom_staff') [523, 659, 784].forEach((f, i) => tone(t + [0.42, 0.92, 1.5][i]!, 0.3, f, f * 1.01, 0.09, 'triangle'));
         else if (h.weapon === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }
-        else if (h.weapon === 'harvest_sickle' && h.move === 2) hiss(t + 0.18, 0.34, 600 * p, 3000 * p, 0.6, 0.14);
-        else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.34, 0.2, 400 * p, 1900 * p, 0.65, 0.12); tone(t + 0.48, 0.24, 130, 38, 0.8); hiss(t + 0.48, 0.16, 900, 200, 0.4, 0.004); }
-        else hiss(t + 0.06, 0.18, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.06);
+        else if (h.weapon === 'harvest_sickle' && h.move === 2) hiss(t + 0.27, 0.24, 600 * p, 3000 * p, 0.6, 0.14);
+        else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.31, 0.14, 400 * p, 1900 * p, 0.65, 0.08); tone(t + 0.39, 0.24, 130, 38, 0.8); hiss(t + 0.39, 0.16, 900, 200, 0.4, 0.004); }
+        else hiss(t + (h.weapon === 'thorn_sword' ? h.move ? 0.05 : 0.02 : 0.09), 0.13, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.03);
         break;
       case 'cast': hiss(t, 0.26, 300 * p, 1500 * p, 0.28, 0.05); tone(t, 0.18, 240 * p, 560 * p, 0.09, 'triangle'); break;
       case 'boom': tone(t, 0.26, 130 * p, 44, 0.5); hiss(t, 0.26, 1000, 200, 0.36, 0.01); break;

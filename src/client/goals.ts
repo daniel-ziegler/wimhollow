@@ -7,18 +7,55 @@ import { CAIRNS } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
+import { gatesOf } from '../rules/features/grove';
+import { GUIDE_STEPS, type GuideStep } from '../rules/features/guide-steps';
 import { canSew, hasSewn } from './sewing';
 
 /** Somewhere that sparkles: its middle, how far the sparkles reach across and down the screen and up, in tiles, and how many show at once. */
 export interface Place { x: number; z: number; wide: number; deep: number; tall: number; count: number; /** How far they stay in front of its middle, so that nothing round hides them. */ front?: number }
 export interface Goal {
-  text: string; done: boolean; count?: string;
+  text: string; done: boolean; count?: string; /** On the first trail, where a goal moves up the list once it is done. */ step?: GuideStep;
   /** The big things to go to for it now. Never small ones, such as a single item to pick up. */
   places(): Place[];
 }
 
+const STARS = { deep: 1, tall: 1.1, count: 5 };
+/** On the first trail: only what comes next, and before it the one that was just done. */
+function onTrail(game: Game, now: GuideStep): Goal[] {
+  const things = [...game.land.things.values()], { bag, land: { map } } = game, at = GUIDE_STEPS.indexOf(now);
+  const thing = (kind: string, wide: number): Place[] => { const t = things.find(t => t.kind === kind); return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
+  const gate = (name: string): Place[] => { const g = gatesOf(map).find(g => g.gate === name); return g ? [{ ...g.at, wide: 2.6, deep: 1.4, tall: 1.6, count: 9, front: 0.8 }] : []; };
+  const clearing = (stage: number): Place[] => { const c = map.places?.hedge.clearings.find(c => c.stage === stage); return c ? [{ x: c.x, z: c.z, wide: c.reach * 1.4, deep: c.reach, tall: 0.8, count: 12 }] : []; };
+  const needs = listItems(RECIPES.thorn_sword.needs), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
+  const all: { readonly [S in GuideStep]?: () => Goal } = {
+    lantern: () => ({ text: 'Light the lantern beside the old ruin', done: at > 0, places: () => thing('wim_lantern', 1.2) }),
+    bench: () => benchGoal(game, at > 1),
+    puzzle: () => ({ text: 'Follow the dirt path and solve the fence puzzle', done: at > 2, places: () => { const { garden } = FENCINGS[0]!; return [...gate('bench'), { x: garden.x, z: garden.z, wide: garden.wide, deep: garden.deep, tall: 1.2, count: 9 }]; } }),
+    seed: () => ({ text: bag.gem_seed || at > 3 ? 'Plant a gem seed in the grass' : 'Find a gem seed in the next glade', done: at > 3, places: () => (bag.gem_seed ? [] : clearing(2)) }),
+    tuft: () => ({ text: 'Beat an imp for its thistle tuft', done: at > 4, places: () => clearing(3) }),
+    sword: () => ({
+      text: at > 5 ? 'Craft a Thorn Sword' : missing.length ? `For a sword, find ${listed(missing.map(([item, of]) => named(item, of - (bag[item] ?? 0))))}` : 'Craft a Thorn Sword at your workbench', done: at > 5,
+      // In the glade, unless only branches are missing.
+      places: () => (!missing.length ? thing('workbench', 1.8) : missing.some(([item]) => item === 'glow_gem' || item === 'glowcap') ? clearing(2) : []),
+    }),
+    briar: () => ({ text: armed ? 'Cut the roses past the imps with your sword' : 'Craft a sword, and cut the roses past the imps', done: false, places: () => gate('briar') }),
+  };
+  return [GUIDE_STEPS[at - 1], now].flatMap(step => { const goal = step && all[step]?.(); return goal ? [{ ...goal, step }] : []; });
+}
+const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } = { glow_gem: ['gem fruit', 'gem fruit'], branch: ['branch', 'branches'], thistle_tuft: ['thistle tuft', 'thistle tufts'], glowcap: ['glowcap', 'glowcaps'] };
+const named = (item: ItemId, count: number) => `${count} ${NAMES[item]?.[count > 1 ? 1 : 0] ?? itemInfo(item).name}`;
+const listed = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+
+/** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
+function benchGoal(game: Game, done: boolean): Goal {
+  const needs = listItems(RECIPES.workbench.needs), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, game.bag[item] ?? 0), 0);
+  const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
+  return { text, done, ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] };
+}
+
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
 export function goalsOf(game: Game, told: GoalsNews): Goal[] {
+  if (told.guide) return onTrail(game, told.guide);
   const things = [...game.land.things.values()], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
   /** A boss of the world with gear, from when you have what wakes it, until you have what it drops or the pendant made of it. */
   const boss = (name: BossKind, text: string, key: ItemId, part: ItemId, pendant: ItemId): Goal[] => {
@@ -26,15 +63,8 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     if (!game.gear || !(game.bag[key] || done)) return [];
     return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
   };
-  /** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
-  const bench = (): Goal[] => {
-    if (!game.gear) return [];
-    const done = things.some(t => t.kind === 'workbench'), needs = listItems(RECIPES.workbench.needs), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, game.bag[item] ?? 0), 0);
-    const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
-    return [{ text, done, ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] }];
-  };
   return [
-    ...bench(),
+    ...(game.gear ? [benchGoal(game, things.some(t => t.kind === 'workbench'))] : []),
     {
       text: 'Solve the puzzles', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,
       places: () => puzzles.flatMap(({ kind, x, z, state }): Place[] => {

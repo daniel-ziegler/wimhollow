@@ -28,7 +28,9 @@ export const puzzle: StartScreen = app => {
   const thingOf = ({ id }: Garden) => [...app.game.land.things.values()].find(t => t.kind === 'garden' && t.state.board === id);
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const all = FENCINGS.map(fencing => ({ fencing, garden: fencing.garden, view: viewOf(fencing.garden), wasSolved: true, leaveAt: 0 }));
-  const row = all.filter(one => !one.garden.alone), last = row.at(-1)!, before = row.at(-2)!, grove = clearing(app, last.garden, before.garden);
+  const row = all.filter(one => !one.garden.alone);
+  /** The clearing with the last garden of the row. Where the land has them elsewhere, they aren't a row, and there is no such clearing. */
+  const last = row.at(-1)!, before = row.at(-2), grove = before ? clearing(app, last.garden, before.garden) : null;
   if (__TRY__.includes('show=gardens')) gardenButtons(app);
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
@@ -118,7 +120,7 @@ export const puzzle: StartScreen = app => {
   return {
     welcome() {
       finger = null; sent = ''; here = null; closer = null;
-      grove.welcome();
+      grove?.welcome();
       for (const one of all) one.fencing.forget();
       sync();
       for (const one of all) { one.wasSolved = one.fencing.solved; one.leaveAt = 0; }
@@ -126,7 +128,7 @@ export const puzzle: StartScreen = app => {
     changed() {
       sync();
       for (const one of all) {
-        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + Math.max(lingerMs(one.garden), meetsAfter(one.garden.board, one.fencing.fence)); if (one.fencing === here) { finger = null; app.restMouse(); } if (one === before) grove.opens(performance.now()); }
+        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + Math.max(lingerMs(one.garden), meetsAfter(one.garden.board, one.fencing.fence)); if (one.fencing === here) { finger = null; app.restMouse(); } if (one === before) grove?.opens(performance.now()); }
         one.wasSolved = one.fencing.solved;
       }
     },
@@ -141,14 +143,14 @@ export const puzzle: StartScreen = app => {
       const within = (reach: (one: (typeof all)[number]) => number) => (app.game.me && all.find(one => thingOf(one.garden) && one.fencing.open && (!one.fencing.solved || now < one.leaveAt)
         && Math.hypot(x - one.garden.x, z - one.garden.z) < reach(one))) || null;
       const near = within(one => nearEnough(one.garden, one === closer));
-      const view = thingOf(last.garden) ? grove.frame(now, last.fencing.open, last.fencing.solved && now >= last.leaveAt) : null;
-      const found = near ?? (grove.filming ? null : within(one => (one === last ? drawsFrom(one.garden) : 0)));
+      const view = grove && thingOf(last.garden) ? grove.frame(now, last.fencing.open, last.fencing.solved && now >= last.leaveAt) : null;
+      const found = near ?? (!grove || grove.filming ? null : within(one => (one === last ? drawsFrom(one.garden) : 0)));
       if (!found && !here && !view && !looking) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
       if (found?.fencing !== here) { if (finger !== null) release(); here = found?.fencing ?? null; }
       // The view waits while your hand is on the fence, so that the ground doesn't move under it.
       if (finger === null || !here) closer = near;
-      document.body.classList.toggle('at-garden', closer !== null || (grove.filming && view !== null));
-      const look = grove.filming && view ? view : closer?.view ?? view;
+      document.body.classList.toggle('at-garden', closer !== null || (grove?.filming === true && view !== null));
+      const look = grove?.filming && view ? view : closer?.view ?? view;
       looking = look !== null;
       app.look(look);
       for (const { fencing } of all) fencing.tick(now);

@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { beside, cairnsIn, slabAcross } from '../../../rules/features/cairns';
 import { CAIRN_STEP, CLUES, cluesIn, FOOD, perchAt, perchAtCairns, waitsAt, type Clue, type CrowNews } from '../../../rules/features/crow';
-import { GARDENS, lineBetween, toLand, type Garden } from '../../../rules/features/puzzle-board';
+import { lineBetween, toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, stepsAt, type CairnPlace } from '../../../rules/features/puzzle-places';
 import type { ItemId } from '../../../rules/items';
-import { along, FENCINGS, furrow } from '../../fencing';
+import { along, FENCINGS, furrow, type Fencing } from '../../fencing';
 import type { Game } from '../../game';
 import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
@@ -89,8 +89,8 @@ interface Place { readonly id: string; readonly food: ItemId; readonly group: TH
 type Things = Pick<Game, 'land' | 'people'>;
 const thingsOf = (game: Things, kind: string) => [...game.land.things.values()].filter(t => t.kind === kind);
 
-function gardenPlace(game: Things, garden: Garden): Place {
-  const { board, id } = garden, group = new THREE.Group(), bird = new Bird(), crossed = new Batch(twigs()), strings = new Map<number, Batch>(), fencing = FENCINGS.find(f => f.garden === garden)!;
+function gardenPlace(game: Things, fencing: Fencing): Place {
+  const { garden } = fencing, { board, id } = garden, group = new THREE.Group(), bird = new Bird(), crossed = new Batch(twigs()), strings = new Map<number, Batch>();
   const spot = perchAt(garden), perch = new THREE.Vector3(spot.x, PERCH, spot.z);
   const middle = (line: number) => { const { a, b } = board.lines[line]!, { x, z } = toLand(garden, along(furrow(board, a, b), 0.5)); return new THREE.Vector3(x, 0.1, z); };
   const mine = () => thingsOf(game, 'garden').find(t => t.state.board === id);
@@ -154,7 +154,7 @@ function cairnsPlace(game: Things, at: CairnPlace): Place {
 }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), places = [...GARDENS.filter(g => CLUES[g.id]).map(g => gardenPlace(game, g)), ...CAIRN_PLACE_IDS.filter(at => at === 'cairns1' || stepsAt(at).some(s => s.crow !== undefined)).map(at => cairnsPlace(game, at))];
+  const group = new THREE.Group(), places = [...FENCINGS.filter(f => CLUES[f.garden.id]).map(f => gardenPlace(game, f)), ...CAIRN_PLACE_IDS.filter(at => at === 'cairns1' || stepsAt(at).some(s => s.crow !== undefined)).map(at => cairnsPlace(game, at))];
   for (const { bird, group: marks } of places) group.add(bird.crow.group, marks);
   const meals = new Map<ItemId, Batch>();
   let flying: { item: ItemId; from: THREE.Vector3; bird: Bird; began: number }[] = [], here = new Map<string, boolean>(), size = new Map<string, number>();

@@ -21,6 +21,17 @@ const SHADOW_STEP = 0.05;
 /** The same for the shapes themselves. */
 const STEP = 0.045;
 
+type Add = (shape: THREE.BufferGeometry, place: THREE.Matrix4) => void;
+/** For a mesh that draws the ink lines of many parts at once: hands over each part that shows and is no longer in the scene by itself. */
+export const partsOf = new WeakMap<THREE.Object3D, (add: Add) => void>();
+/** Every part of a figure that has an ink line and shows, for whoever draws a line around all of it. */
+export function linesOf(figure: THREE.Object3D, add: Add) {
+  figure.traverseVisible(o => {
+    if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || o.material.side !== THREE.BackSide) return;
+    if (partsOf.has(o)) partsOf.get(o)!(add); else if (!o.geometry.hasAttribute('aPart')) add(o.geometry, o.matrixWorld);
+  });
+}
+
 /** Meshes that never move or hide by themselves, only together with what they are in. */
 export const resting = new WeakSet<THREE.Object3D>();
 const canFuse = (o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> =>
@@ -163,11 +174,13 @@ export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeomet
     // Parts reach further while the figure moves, jumps or swings.
     around.radius *= 1.8;
     around.applyMatrix4(toFigure);
-    const steps = first.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null, whole = wholeOf(parts.map(p => (steps ? p.geometry : simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis()))), steps);
+    const steps = first.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null, shapes = parts.map(p => (steps ? p.geometry : simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis())));
     const nodes = parts.map(p => (resting.has(p) ? p.parent! : p)), key = nodes.map(n => n.id).join(' '), had = known.get(key), places = had ?? new Places(figure, nodes);
     known.set(key, places);
-    const fused = new Fused(places, !had, whole, paintForParts(first.material)!, around);
+    const whole = wholeOf(shapes, steps), fused = new Fused(places, !had, whole, paintForParts(first.material)!, around);
     fused.renderOrder = first.renderOrder; fused.frustumCulled = first.frustumCulled; figure.add(fused);
+    const gone = parts.map(p => resting.has(p));
+    partsOf.set(fused, add => nodes.forEach((n, k) => { if (gone[k] && places.shows[k]) add(shapes[k]!, n.matrixWorld); }));
     if (first.material instanceof THREE.MeshBasicMaterial) { const own = { flash: first.material, places, whole, around, culled: first.frustumCulled }, list = skins.get(figure); if (list) list.push(own); else skins.set(figure, [own]); }
     for (const part of parts) if (resting.has(part)) part.removeFromParent(); else part.layers.disableAll();
   }

@@ -118,6 +118,8 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
   [...things].flatMap(t => { const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
 const KEEP_TRAIL = 700;
+/** How near someone has to come to an imp for that, in tiles. */
+const BUMPS = 3.2;
 /** How far to each side of straight ahead someone sees, in radians. */
 const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
@@ -308,8 +310,10 @@ export class Imps {
     const turn = (angle: number, rate: number) => { imp.facing += wrap(angle - imp.facing) * Math.min(1, STEP * rate); };
     const to = (at: { x: number; z: number }) => Math.atan2(at.x - imp.x, at.z - imp.z);
     const goal = imp.orders?.goal ?? null;
-    if (own.sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
-      imp.target = this.prey(imp, own.sight)?.id ?? null;
+    // Where the world is wide, an imp also goes for whoever walks right into it.
+    const sight = own.sight || (imp.kind === 'imp' && this.adventure.land.map.places ? BUMPS : 0);
+    if (sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
+      imp.target = this.prey(imp, sight)?.id ?? null;
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
     }
     if (own.think && imp.state !== 'sprout' && (imp.state !== 'hurt' || own.thinksHurt) && imp.state !== 'dead' && imp.state !== 'stunned') {

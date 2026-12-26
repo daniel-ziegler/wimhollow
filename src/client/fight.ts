@@ -96,6 +96,8 @@ export class Fight {
   tauntAt = 0;
   /** When a swing that you cut short would have been over. */
   private rests = 0;
+  /** When the first move of a combo may begin again, see `pause` in WEAPONS. A dash or the shield doesn't shorten it. */
+  private again = -1e9;
   /** The way each person last punched. They go on facing it until they walk, or with a mouse until the blow is over. */
   readonly looks = new Map<number, number>();
   health: number = HERO.health;
@@ -111,6 +113,8 @@ export class Fight {
   private offset: number | null = null;
   /** When you last asked for a punch. */
   private wish: number | null = null;
+  /** Whether that goes on with the combo, for a weapon with `hurry`, and when you last pressed. */
+  private goesOn = false; private pressedAt = -1e9;
   /** What the server says a punch of yours hit, while the fist is still on its way. It shows when the fist lands. */
   private answers: Record<string, unknown>[] = [];
   private stop: { left: number; imps: SeenImp[] } | null = null;
@@ -164,7 +168,7 @@ export class Fight {
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.tauntAt = 0; this.rests = 0; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
@@ -231,7 +235,7 @@ export class Fight {
     this.now = now;
     if (this.stop) {
       const held = Math.min(elapsedMs, this.stop.left), mine = this.swings.get(this.game.you);
-      if (mine) mine.at += held;
+      if (mine) { mine.at += held; this.again += held; }
       for (const imp of this.stop.imps) imp.hitAt += held;
       if ((this.stop.left -= elapsedMs) <= 0) this.stop = null;
     }
@@ -361,25 +365,32 @@ export class Fight {
   /** For whatever else belongs to a fight. */
   note(happening: Happening) { this.news_.push(happening); }
 
-  /** Asks for a punch. */
-  want(now: number) { this.wish = now; }
+  /** Asks for a punch. held: you didn't press again, but hold the button. A press that still waits goes first. */
+  want(now: number, held = false) {
+    if (held && this.wish !== null) return;
+    this.goesOn = held || now - this.pressedAt <= ((WEAPONS[this.weapon] as Weapon).hurry ?? Infinity);
+    this.wish = now;
+    if (!held) this.pressedAt = now;
+  }
 
   /** Starts the punch you asked for, as soon as you are free to. at: where the mouse points, or null to go for whatever is near.
    * Returns what to send to the server. */
-  punch(now: number, at: { x: number; z: number } | null): { punch: number; seen: number; pull?: readonly [number, number]; at?: readonly [number, number] } | null {
+  punch(now: number, at: { x: number; z: number } | null): { punch: number; seen: number; first?: boolean; pull?: readonly [number, number]; at?: readonly [number, number] } | null {
     const { wish } = this, { you, position } = this.game, last = this.swings.get(you);
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
     if (dashOf(this.game).active) return null;
     const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = this.weapon === 'bloom_staff';
     if (now < over) return null;
+    const own: Weapon = WEAPONS[this.weapon], move = last && this.goesOn && now <= over + HERO.chain ? (last.move + 1) % own.moves.length : 0;
+    if (!move && now < this.again) return null;
     this.wish = null;
     let dir = at && Math.hypot(at.x - position.x, at.z - position.z) > 0.2 ? Math.atan2(at.x - position.x, at.z - position.z) : this.looks.get(you) ?? position.facing;
     // A little help with aiming. With keys it looks further to the sides, and all around for the boss or an imp in reach.
     const imp = staff ? null : this.nearest(position.x, position.z, HELP);
     if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + ('kind' in imp ? kindOf(imp).target : imp.radius); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close || imp === this.boss ? 4 : 1.9)) dir = to; }
     const quick = (this.built.get(you)?.quick ?? 1) * (this.isUp(you) ? GUARD.swings : 1);
-    const move = last && now <= over + HERO.chain ? (last.move + 1) % WEAPONS[this.weapon].moves.length : 0;
+    this.again = now + Math.max(own.moves[move]!.time, own.pause ?? 0) / quick;
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
@@ -388,7 +399,7 @@ export class Fight {
     const gap = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius - APART : 0, far = Math.min(pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], gap);
     const { way } = this.game, leaving = foe && way && way.dx * (foe.x - position.x) + way.dz * (foe.z - position.z) < 0;
     const pulled = foe && !leaving && far > 0.03 ? this.game.pullTo(Math.atan2(foe.x - position.x, foe.z - position.z), far, contact / quick - EARLIER) : (this.game.stopPull(), undefined);
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND), ...(pulled && { pull: pulled }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
+    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND), ...(!this.goesOn && { first: true }), ...(pulled && { pull: pulled }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
   }
 }
 

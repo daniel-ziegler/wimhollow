@@ -1,5 +1,6 @@
 // Draws a person in one call for each paint. Unlike the figures in fused.ts, their clothes move and change color, so the one shape follows those of the parts.
 import * as THREE from 'three';
+import { partsOf } from './fused';
 import { MOST_PARTS, paintForParts } from './ink';
 
 export interface Piece { /** Where it is. It shows while this does. */ joint: THREE.Object3D; shape: THREE.BufferGeometry }
@@ -34,6 +35,7 @@ export class Joined {
     const all = paintForParts(paint)!, mesh = new THREE.Mesh(this.shape, all), usual = mesh.updateMatrixWorld;
     if (own) this.paints.push(all);
     mesh.renderOrder = order;
+    partsOf.set(mesh, add => { for (const { joint, shape } of this.pieces) if (joint.visible) add(shape, joint.matrixWorld); });
     if (order === 1) mesh.updateMatrixWorld = force => { usual.call(mesh, force); this.place(); };
     // Its paint can change later, as the shadow's does on the rock at the waterfall.
     mesh.onBeforeRender = () => { const now = mesh.material as THREE.ShaderMaterial; now.uniforms.uParts!.value = this.places; now.uniformsNeedUpdate = true; };

@@ -24,9 +24,9 @@ const TAKEN = 195_000, AT_HOME = 199_000;
 /** Numbers of the rocks in shore-rocks.ts. One whose pond went with the Hollow doesn't stay behind. */
 const SHORE_ROCKS = [130_000, 140_000] as const;
 
-/** `green` with the Hollow of `from` in it, moved. `way` is how far the path of stones is, which everything keeps clear of. */
-export function withHollowFurther(green: WorldMap, from: WorldMap, way: (x: number, z: number) => number): WorldMap {
-  const old = green.wild!, was = from.wild!, { size } = green, chunks = size / CHUNK, by = FURTHER;
+/** `green` with the Hollow of `from` in it, moved `by` whole chunks. `way` is how far the path of stones is, which everything keeps clear of. */
+export function withHollowFurther(green: WorldMap, from: WorldMap, way: (x: number, z: number) => number, by = FURTHER): WorldMap {
+  const old = green.wild!, was = from.wild!, { size } = green, chunks = size / CHUNK;
   const moved = ({ x, z }: Spot): Spot => ({ x: x + by.x, z: z + by.z });
   const hollow = (x: number, z: number) => was.hollow!(x - by.x, z - by.z);
   // At the edge, ponds of either side end in a round shore.

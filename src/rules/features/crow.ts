@@ -15,6 +15,7 @@ import { beside, boardOf, cairnsIn, cairnsSpot } from './cairns';
 import type { Feature } from './feature';
 import type { Spot } from './gathering-spots';
 import { GARDENS, lineBetween, reachOf, toLand, type Garden } from './puzzle-board';
+import { gardensOf } from './puzzle-places';
 import { far } from '../numbers';
 
 /** What it eats in each place. */
@@ -43,7 +44,7 @@ export function cluesIn({ id, board }: Garden, count: unknown): Clue[] {
 }
 /** Whether the crow waits at a garden: the one that is being solved, if it has hints. */
 export const waitsAt = (garden: Garden, solved: (id: string) => boolean) =>
-  CLUES[garden.id] !== undefined && !solved(garden.id) && GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => solved(g.id));
+  CLUES[garden.id] !== undefined && !solved(garden.id) && (garden.alone === true || GARDENS.slice(0, GARDENS.findIndex(g => g.id === garden.id)).every(g => solved(g.id)));
 
 /** Where it sits: outside a garden, below on the left as you see it. */
 export function perchAt(garden: Garden): Spot {
@@ -103,7 +104,7 @@ function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: 
 export const crow: Feature = {
   /** { garden, clues }: feed it there, after so many hints. { made, way }: feed it at the cairns, after so many moves. */
   ask(adventure, player, { garden: id, clues, made, way }) {
-    const garden = GARDENS.find(g => g.id === id), thing = cairnsIn(adventure.thingsOf('cairns'));
+    const garden = gardensOf(adventure.land.map, adventure.gear).find(g => g.id === id), thing = cairnsIn(adventure.thingsOf('cairns'));
     if (garden) feedAtGarden(adventure, player, garden, clues);
     else if (thing && way !== undefined) feedAtCairns(adventure, player, thing, made, way);
   },

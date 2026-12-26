@@ -1,8 +1,9 @@
 // The hedge of wild roses along the path to the gardens in the forest: leafy bushes of uneven sizes, with flowers and no thorns. What stands across the path ducks away when it opens, and an arch of roses grows there.
 import * as THREE from 'three';
-import { trailFrom, type Spot } from '../../../rules/features/grove';
-import { GARDENS, reachOf } from '../../../rules/features/puzzle-board';
-import { seeded, type Scenery } from '../../../rules/map';
+import { gatesOf, type Spot } from '../../../rules/features/grove';
+import { reachOf } from '../../../rules/features/puzzle-board';
+import { seeded, type WorldMap } from '../../../rules/map';
+import { FENCINGS } from '../../fencing';
 import type { ThingState } from '../../../rules/things';
 import { Builder, CORE, crown, LOW_LEAF, type Blob } from '../forest/shapes';
 import type { Stamp } from '../forest/stamps';
@@ -113,7 +114,9 @@ const UNPAINTED = new THREE.MeshBasicMaterial({ visible: false }), SPOT = new TH
 
 // ---- where they stand ----
 type Bush = Spot & { id: number; kind: string; state: ThingState };
-type Things = { land: { map: { scenery: readonly Scenery[] }; things: ReadonlyMap<number, Bush> } };
+type Things = { land: { map: Pick<WorldMap, 'scenery' | 'places'>; things: ReadonlyMap<number, Bush> }; /** Where you are. */ position?: Readonly<Spot> };
+/** Bushes farther from you than this aren't drawn, in tiles, and how far you walk before that is looked at again. A long hedge would cost as much as a forest. */
+const SEEN = 34, STRIDE = 4;
 
 /** The lines on which bushes stand side by side. Each stretch that opens is a line of its own. A trunk doesn't end one, but what people built does. */
 function lines(bushes: readonly Bush[], trunks: readonly (Spot & { r: number })[]): Spot[][] {
@@ -140,7 +143,7 @@ interface Stand { bush: Bush; x: number; z: number; look: number; size: number }
 function stands(game: Things): Stand[] {
   const bushes = [...game.land.things.values()].filter(t => t.kind === 'bramble').sort((a, b) => a.id - b.id), found: Stand[] = [];
   const trunks = game.land.map.scenery.filter(s => s.kind === 'oak' && bushes.some(b => far(b, s) < 3)).flatMap(s => trunkCovers(s, stanceOf(s)));
-  const solid = [...trunks, ...GARDENS.map(g => ({ x: g.x, z: g.z, r: reachOf(g) + 0.25 }))];
+  const solid = [...trunks, ...FENCINGS.map(({ garden: g }) => ({ x: g.x, z: g.z, r: reachOf(g) + 0.25 }))];
   let before = -1;
   for (const line of lines(bushes, trunks)) {
     const random = seeded(Math.round(line[0]!.x * 97 + line[0]!.z * 389)), start = random() * 9, last = line.length - 1;
@@ -174,14 +177,12 @@ function stands(game: Things): Stand[] {
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 export function gates(game: Things): Scene {
   const group = new THREE.Group(), bushes = BUSHES.map((b, i) => new Copies(growBush(b, i), group, 90));
-  const arches = GARDENS.flatMap(({ id }, i) => {
-    const [a, b] = trailFrom(id);
-    if (!a || !b) return [];
+  const arches = gatesOf(game.land.map).map(({ gate: id, at: a, to: b }, i) => {
     const long = far(a, b), side = new THREE.Vector3(-(b.z - a.z) / long, 0, (b.x - a.x) / long).multiplyScalar(1.66);
-    return [{ id, at: a, copies: new Copies(growArch(side, 600 + i), group, 1) }];
+    return { id, at: a, copies: new Copies(growArch(side, 600 + i), group, 1) };
   });
   /** When each open one began to duck away. */
-  let openedAt = new Map<number, number>(), closed = new Set<number>(), planted: Stand[] = [], key = '', still = false;
+  let openedAt = new Map<number, number>(), closed = new Set<number>(), planted: Stand[] = [], key = '', still = false, from: Spot = { x: NaN, z: NaN };
   return {
     group, leafy: [...bushes, ...arches.map(a => a.copies)].map(c => c.leaves),
     welcome() { openedAt = new Map(); closed = new Set(); still = false; },
@@ -200,13 +201,16 @@ export function gates(game: Things): Scene {
         open += `${id},`;
       }
       const now_ = `${count} ${open}`;
-      if (now_ === key && still && !moving) return; // nothing to move, which is nearly always
+      const { position } = game, walked = position !== undefined && !(far(position, from) < STRIDE);
+      if (now_ === key && still && !moving && !walked) return; // nothing to move, which is nearly always
       if (count !== Number(key.split(' ')[0])) planted = stands(game);
       key = now_; still = !moving;
+      if (walked) from = { x: position.x, z: position.z };
 
       const leafy: THREE.Matrix4[][] = bushes.map(() => []);
       const put = (x: number, y: number, z: number, size: number) => new THREE.Matrix4().makeScale(size, size, size).setPosition(x, y, z);
       for (const { bush, x, z, look, size } of planted) {
+        if (position && far(from, { x, z }) > SEEN) continue;
         const t = bush.state.gate && game.land.things.get(bush.id)?.state.open ? (now - (openedAt.get(bush.id) ?? -1e9)) / DUCK_MS : 0;
         if (t >= 1) continue;
         // A shiver first, and then down into the ground.

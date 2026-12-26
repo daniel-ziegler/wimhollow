@@ -2,7 +2,8 @@
 // The screen (ui/features/puzzle.ts) moves it, and the drawing (view/features/puzzle.ts) shows it.
 import { hogWay, isFinished, lineBetween, nextCorners, pulledBack, raids, readFence, type Board, type Garden, type Raid, type Stride } from '../rules/features/puzzle-board';
 
-import { ALL_GARDENS } from '../rules/features/puzzle-places';
+import { ALL_GARDENS, gardensOf } from '../rules/features/puzzle-places';
+import type { WorldMap } from '../rules/map';
 
 export type Spot = [x: number, y: number];
 const far = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -75,7 +76,7 @@ const backAfter = ({ raids, hog }: { raids: Raid[]; hog: { free: number } | null
 export class Fencing {
   /** Not kept, because a page for trying other boards changes it. */
   private get board(): Board { return this.garden.board; }
-  constructor(readonly garden: Garden) { this.fence = [garden.board.start]; }
+  constructor(/** Where it lies is up to the land, see layGardens. */ public garden: Garden) { this.fence = [garden.board.start]; }
   fence: number[];
   part: Part | null = null;
   solved = false;
@@ -197,3 +198,5 @@ export class Fencing {
 }
 /** One for each garden, in the order they are solved, and then those that stand alone and that only some worlds have. */
 export const FENCINGS = ALL_GARDENS.map(garden => new Fencing(garden));
+/** Puts them where this land has them. Called as soon as the land is known, before anything draws them. */
+export function layGardens(map: WorldMap) { gardensOf(map, true).forEach((garden, i) => { FENCINGS[i]!.garden = garden; }); }
