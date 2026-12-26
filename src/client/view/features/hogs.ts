@@ -7,6 +7,7 @@ import { fightOf } from '../../fight';
 import type { Game, Person } from '../../game';
 import { pettingIn, stroke } from '../../petting';
 import { ball, even, eye, MARK, onEgg, petal, piece, spot } from '../face';
+import { fuse } from '../fused';
 import { Batch, inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { footingAt } from '../forest/soil';
 import { COLORS } from '../palette';
@@ -120,6 +121,7 @@ export class HogFigure {
     this.open = add(s.open, this.head); this.shut = add(s.shut, this.head);
     this.feet = [add(s.paw, this.trunk), add(s.paw, this.trunk), add(s.foot, this.group), add(s.foot, this.group)];
     this.group.rotation.order = this.trunk.rotation.order = 'YXZ';
+    fuse(this.group, [this.coat.shape]);
   }
   dispose() { this.coat.shape.dispose(); }
 

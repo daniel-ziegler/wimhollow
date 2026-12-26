@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import type { ImpKind } from '../../../rules/features/kinds';
 import type { SeenImp } from '../../fight';
 import type { Walker } from '../land';
+import { fuse } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import { CubFigure } from './cub';
 import { FleecerFigure } from './fleecer-figure';
@@ -41,4 +42,4 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
 };
 
 /** One of each creature, to make its shapes before anyone meets it. */
-export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [...Object.values(FIGURES).map(f => f.make), () => new HogFigure(0), () => new ToadFigure()];
+export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [...Object.values(FIGURES).map(f => () => { const figure = f.make(); fuse(figure.group); return figure; }), () => new HogFigure(0), () => new ToadFigure()];

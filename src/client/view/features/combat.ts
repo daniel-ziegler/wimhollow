@@ -15,6 +15,7 @@ import { Batch, ON_GROUND } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { footingAt } from '../forest/soil';
 import { BLADE, CARRY, onBlade } from '../people';
+import { fuse } from '../fused';
 import { FIGURES, type Figure } from './figures';
 import { HealthBar } from './health-bar';
 import type { FeatureView, Scene } from './scene';
@@ -103,7 +104,7 @@ class Foe {
   private readonly sting: Sting | null;
   private readonly figure: Figure; private readonly lane; private readonly marks;
   constructor(kind: SeenImp['kind'], private readonly game: Game) {
-    this.figure = FIGURES[kind].make(); this.lane = new Lane(kind); this.marks = new Marks(kind);
+    this.figure = FIGURES[kind].make(); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind);
     this.group.add(this.lane.mesh, this.figure.group, this.marks.group);
     this.sting = game.gear ? new Sting(this.figure) : null;
   }

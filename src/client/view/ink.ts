@@ -43,7 +43,10 @@ const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform 
 float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return sunOn(at, texture(uMap, at).r, 0., .36, .5); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }`;
 const VERTEX = /* glsl */`${START}
-#ifdef USE_INSTANCING
+#ifdef PARTS
+in float aPart; uniform mat4 uParts[PARTS];
+#define PLACE uParts[int(aPart + .5)]
+#elif defined(USE_INSTANCING)
 #define PLACE (modelMatrix*instanceMatrix)
 #else
 #define PLACE modelMatrix

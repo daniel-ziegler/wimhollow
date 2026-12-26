@@ -1,6 +1,7 @@
 // A thin white line around whatever E would use right now, just outside its ink line, that fades outward like a faint glow.
 // Only what you can really see of it gets one, and it has no filling, so it never looks like the pale shapes of forest/unseen.ts, which mean that something hidden stops you.
 import * as THREE from 'three';
+import { Fused } from './fused';
 import { INK_LINE, INK_VALUES, PERSON, type Batch } from './ink';
 
 /** What to put a line around: a thing by its number, or a figure that isn't one, such as an animal. */
@@ -63,7 +64,7 @@ export class Outline {
     for (const part of this.parts) for (const mesh of part) mesh.visible = false;
     if (!this.wanted || !('figure' in this.wanted)) return;
     // Every part of a figure is drawn a few times. The one that draws its ink line is the one to follow.
-    this.wanted.figure.traverseVisible(o => { if (o instanceof THREE.Mesh && o.material.side === THREE.BackSide) this.add(o.geometry, o.matrixWorld); });
+    this.wanted.figure.traverseVisible(o => { if (o instanceof THREE.Mesh && !(o instanceof Fused) && o.material.side === THREE.BackSide) this.add(o.geometry, o.matrixWorld); });
   }
   see(batch: Batch) {
     if (!this.wanted || !('thing' in this.wanted)) return;
