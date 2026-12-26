@@ -1,0 +1,44 @@
+// The places that the map marks from the start, each with an icon and a short name: bosses, puzzles and big landmarks.
+// To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
+import { cairnsSpot } from '../../../rules/features/cairns';
+import { ruinOf } from '../../../rules/features/ruin';
+import { fallsAt } from '../../../rules/waterfall';
+import { FENCINGS } from '../../fencing';
+import type { Game } from '../../game';
+import type { IconName } from './map-icons';
+
+export interface MapPlace {
+  x: number; z: number;
+  /** One from map-icons.ts. */
+  icon: IconName;
+  name: string;
+  /** One short sentence under the name, such as what wakes a boss. Leave it out when the name says enough, and never give away a puzzle. */
+  line?: string;
+  /** A bigger icon, which stays at the edge of the small map while the place is further away. */
+  boss?: true;
+  /** Paler, for what is finished or used up. */
+  faded?: boolean;
+}
+
+/** Each gives the places of one kind, as they are now. It is asked 10 times a second, so keep it quick. Where two icons would lie on top of each other, only the one that comes first here shows. */
+export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
+  ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'A Golden Thimble wakes her.', boss: true }] : []),
+  ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'A sword wakes it.', boss: true }] : []),
+  // The gardens in the forest stay a surprise until the way there opens.
+  ({ land: { things } }) => {
+    const boards = new Set<unknown>();
+    for (const thing of things.values()) if (thing.kind === 'garden') boards.add(thing.state.board);
+    return FENCINGS.filter(f => f.open && boards.has(f.garden.id)).map(({ garden: { x, z }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }));
+  },
+  ({ land: { map, things } }) => {
+    const spot = cairnsSpot(map);
+    if (!spot) return [];
+    let solved = false;
+    for (const thing of things.values()) if (thing.kind === 'cairns') solved = thing.state.solved === true;
+    return [{ ...spot, icon: 'cairns', name: 'Stone puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }];
+  },
+  ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),
+  ({ land: { things } }) => { const ruin = ruinOf(things.values()); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },
+  ({ land: { map: { wild } } }) => { if (!wild?.falls) return []; const { x, z } = fallsAt(0, -3); return [{ x: x + wild.falls.x, z: z + wild.falls.z, icon: 'waterfall', name: 'Waterfall', line: 'You wake up here after a defeat.' }]; },
+];
+export const placesOn = (game: Game): MapPlace[] => PLACES.flatMap(of => of(game));
