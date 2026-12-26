@@ -390,8 +390,9 @@ export class Imps {
 
   /** Whether no wall stands between them. Walls are thin, so a bite could reach through. */
   private sees(from: { x: number; z: number }, to: { x: number; z: number }) {
-    const parts = Math.ceil(far(from, to) / 0.1);
-    for (let i = 1; i < parts; i++) if (!this.adventure.land.isFree(from.x + ((to.x - from.x) * i) / parts, from.z + ((to.z - from.z) * i) / parts, 0.01)) return false;
+    // On the mountain anything narrower than 0.05 passes through cliffs, see hasRoom.
+    const parts = Math.ceil(far(from, to) / 0.1), { land } = this.adventure, wide = land.beyond(from.x, from.z) ? 0.05 : 0.01;
+    for (let i = 1; i < parts; i++) if (!land.isFree(from.x + ((to.x - from.x) * i) / parts, from.z + ((to.z - from.z) * i) / parts, wide)) return false;
     return true;
   }
 
