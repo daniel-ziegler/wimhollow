@@ -85,6 +85,7 @@ export class View {
     this.focus.set(start.x, 0, start.z);
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
+    canvas.addEventListener('webglcontextlost', () => this.forest?.renew());
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }

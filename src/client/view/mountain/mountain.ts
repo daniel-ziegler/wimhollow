@@ -129,6 +129,9 @@ void main() {
     tile.ready = false; tile.loading = null; tile.shown = 0;
   }
 
+  /** The graphics chip lost its pictures, and once it had them they weren't kept here. They load again. */
+  renew() { for (const tile of this.tiles) if (tile.ready) this.drop(tile); this.trees.renew(); }
+
   /** Makes room for the ground of a garden, which lies flat. One at a time. Returns how to take it back. */
   makeRoom(x: number, z: number, radius: number) { const { u, v } = onMountain(x, z), { value } = this.plot; value.set(u, v, radius); return () => { value.z = 0; }; }
 
