@@ -52,7 +52,7 @@ export const toad: StartScreen = app => {
       const m = news as ToadNews;
       if (m.t === 'toad') {
         // The browser walks you by the same rules as the server, so it has to know what is in the way.
-        app.game.land.bodies = bodiesOf({ x: m.x, z: m.z, act: actName(m.act) });
+        app.game.land.setBodies('toad', bodiesOf({ x: m.x, z: m.z, act: actName(m.act) }));
         const act = actName(m.act), near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
         if (act === 'rise' && !rising && near && m.age < TOAD.rise.bursts) {
           rising = true;
@@ -78,7 +78,7 @@ export const toad: StartScreen = app => {
         if (!m.blocked) bar.firstElementChild!.nextElementSibling!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
       }
       else if (m.t === 'beaten' && TRYING) app.say(`You beat the Wartlock in ${Math.round((performance.now() - since) / 1000)} seconds!`);
-      else if (m.t === 'gone') { app.game.land.bodies = []; calm(); show(false); since = 0; if (again) again.hidden = false; }
+      else if (m.t === 'gone') { app.game.land.setBodies('toad', []); calm(); show(false); since = 0; if (again) again.hidden = false; }
     },
   };
 };

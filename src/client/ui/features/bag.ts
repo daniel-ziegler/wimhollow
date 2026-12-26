@@ -2,13 +2,14 @@
 import { arrange, EMPTY_BAR, MOST_CHOSEN, SLOTS, type Bar, type Packed } from '../../../rules/features/bag';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown } from '../../../rules/features/storage';
-import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, type Group, type ItemId, type RecipeId } from '../../../rules/items';
 import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
 import { picture, SATCHEL } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
 import { gearSlots, slotFor } from './gear';
 import { HEART } from './reward';
+import { Tip, tipText } from '../tip';
 import './bag.css';
 import { DEV, side, type StartScreen } from './screen';
 import { studio, type Clothes, type Model } from '../../view/studio';
@@ -83,6 +84,8 @@ export const bag: StartScreen = app => {
   /** Whether an item's slot still looks empty, because the item is on its way there. */
   const comes = (item: ItemId) => !open && (gift.item === item || gifts.includes(item)) && count(item) === 1;
   hud.append(gift.element, card.element, leaves.front);
+  // It watches everything with a `data-tip` on the whole screen, not only the bag.
+  if (game.gear) new Tip(hud);
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
   /** Whether something else fills the screen. */
@@ -94,7 +97,7 @@ export const bag: StartScreen = app => {
     again.type = 'button'; again.textContent = 'Unlock a recipe';
     // One you know already is only shown as new again, in this browser.
     again.addEventListener('click', () => {
-      const id = RECIPE_IDS[turn++ % RECIPE_IDS.length]!;
+      const all = recipesOf(game.gear), id = all[turn++ % all.length]!;
       again.blur();
       if (card.open || cards.length) return;
       if (!game.recipes.has(id)) { app.ask('testing', { learn: id }); return; }
@@ -134,9 +137,9 @@ export const bag: StartScreen = app => {
   function items() {
     const mine = listItems(game.bag).filter(([item]) => itemInfo(item).group === group);
     return `<nav aria-label="Kinds of items">${Object.entries(GROUPS).map(([id, name]) => `<button type="button" data-at="group-${id}" data-group="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === group}">${ICONS[id as Group]}</button>`).join('')}</nav>
-      <section class="with-gear"><h2>${GROUPS[group]}</h2>${gearSlots(game.worn, picked?.item ?? null)}<div class="pockets">${mine.map(([item, n]) => {
+      <section class="with-gear"><h2>${GROUPS[group]}</h2>${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${mine.map(([item, n]) => {
         const at = bar.indexOf(item);
-        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
+        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''}" data-at="item-${item}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
       }).join('')}${empty(mine.length, POCKETS)}</div></section>`;
   }
   function recipes() {
@@ -163,7 +166,7 @@ export const bag: StartScreen = app => {
   function draw() {
     if (drag?.moving) return; // The finger is on something that this would replace.
     put(hotbar, open ? '' : slots());
-    put(worn, open ? '' : gearSlots(game.worn, null, 'Press to open the bag'));
+    put(worn, open ? '' : gearSlots(game.worn, null, 'Press to open the bag', game.gear));
     const isNew = fresh().length;
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');
@@ -200,7 +203,7 @@ export const bag: StartScreen = app => {
     aside.hidden = !pocket;
     if (!pocket || !shown) return;
     const on = chosen.includes(shown);
-    aside.innerHTML = `<h2>${ITEMS[RECIPES[shown].makes].name}</h2><ul>${needs(shown)}</ul>${touch ? `<button type="button" data-at="choose" data-choose="${shown}">${on ? 'Stop gathering' : 'Select'}</button>` : `<p>${on ? 'Selected. Click again to clear it.' : 'Click to select this recipe.'}</p>`}`;
+    aside.innerHTML = `${game.gear ? tipText(RECIPES[shown].makes) : `<h2>${ITEMS[RECIPES[shown].makes].name}</h2>`}<ul>${needs(shown)}</ul>${touch ? `<button type="button" data-at="choose" data-choose="${shown}">${on ? 'Stop gathering' : 'Select'}</button>` : `<p>${on ? 'Selected. Click again to clear it.' : 'Click to select this recipe.'}</p>`}`;
     aside.classList.toggle('touch', touch);
     const at = pocket.getBoundingClientRect(), wide = aside.offsetWidth, tall = aside.offsetHeight, gap = pocket.classList.contains('new') ? 40 : 16;
     const right = at.right + gap + wide < innerWidth, left = at.left - gap - wide > 0;

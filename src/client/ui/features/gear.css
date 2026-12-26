@@ -38,3 +38,10 @@
 #found b { display: block; font: 600 1.35rem/1.15 Fredoka, sans-serif; }
 @keyframes found { from { transform: scale(.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #found { animation: none; } }
+/* Four slots, in worlds with gear, need to be a little smaller to fit under each other. */
+@media (min-width: 661px) and (min-height: 481px) {
+  #bag .gear:has([data-wear="offhand"]) { gap: calc(5 * var(--p)); padding-block: calc(12 * var(--p)) calc(8 * var(--p)); }
+  #bag .gear:has([data-wear="offhand"]) > div { gap: calc(3 * var(--p)); }
+  #hud #bag .gear:has([data-wear="offhand"]) .slot { width: calc(106 * var(--p)); height: calc(106 * var(--p)); }
+  #bag .gear:has([data-wear="offhand"]) .slot > :is(img, .no-picture) { left: calc(10 * var(--p)); top: calc(12 * var(--p)); width: calc(82 * var(--p)) !important; height: calc(82 * var(--p)) !important; }
+}
