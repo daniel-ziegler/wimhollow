@@ -1,7 +1,8 @@
-// The three pictures of rocks: every clump of the forest, the stones along the shore, and the bag's picture of stones to pick up.
+// The pictures of rocks: every clump of the forest, the stones along the shore, the bag's picture of stones to pick up, and the path's flat stones.
 import * as THREE from 'three';
 import { ACROSS_SHEET, CLUMPS, DOWN_SHEET, HALF, HOLLOW_CLUMPS, MIDDLE_UP, SHORE } from '../../src/client/view/forest/rocks';
 import { BLUE, GREEN, paintRock, SMALL } from './rock.js';
+import { ids, slabs } from './slab.js';
 
 const from = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42)), TWICE = 2;
 /** Draws groups, each in a box of the picture. wide and tall say how many tiles a box shows, and lift how far up its middle is. */
@@ -25,6 +26,7 @@ const backed = canvas => { const g = canvas.getContext('2d'); g.globalCompositeO
 
 const PILE = [{ size: [0.3, 0.27, 0.26], seed: 427, turn: 1.4, chips: 4, ledges: 0, x: -0.08, z: -0.12, moss: 0.29 }, { size: [0.19, 0.17, 0.17], seed: 440, turn: 3, chips: 4, ledges: 0, x: 0.3, z: 0.02 }, { size: [0.14, 0.12, 0.13], seed: 453, turn: 5, chips: 3, ledges: 0, x: 0.02, z: 0.31 }];
 window.pictures = {
+  slabs, ids,
   rocks: () => backed(sheet([...CLUMPS.map(c => clump(c, GREEN)), ...HOLLOW_CLUMPS.map(i => clump(CLUMPS[i], BLUE))], ACROSS_SHEET, DOWN_SHEET, [512, 512], [HALF * 2, HALF * 2], MIDDLE_UP)),
   shore: () => sheet(SHORE.map(r => paintRock(r, { rim: 0.008 })), 4, 1, [192, 176], [0.6, 0.55], 0.06),
   stone: () => sheet([group(PILE.map(r => paintRock(r, { look: SMALL, rim: 0.007, beside: PILE.filter(b => b !== r) })))], 1, 1, [256, 256], [0.8, 0.8], 0.05),
