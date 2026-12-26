@@ -27,6 +27,7 @@ export const LENT = {
     frostfang: { damage: 12, reach: 2.4, arc: 1.2, push: 2, stagger: 10 },
     bellringer: { damage: 10, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 10 },
     ramhorn_bow: { damage: 8, reach: 4.4, arc: 0.3, push: 1.4, stagger: 5 },
+    storm_staff: { damage: 9, reach: 3.6, arc: 0.4, push: 1, stagger: 6 },
     edelweiss_spear: { damage: 9, reach: 2.8, arc: 0.4, push: 2, stagger: 7 },
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
     pincushion: { damage: 5, reach: 1.8, arc: Math.PI, push: 0, stagger: 4 },

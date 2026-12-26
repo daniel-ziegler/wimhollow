@@ -24,13 +24,26 @@ const tuft = () => {
   shape.computeVertexNormals();
   return shape;
 };
+type Puff = readonly [x: number, y: number, z: number, w: number, h: number, d: number];
+/** Leaves out the triangles that lie inside another puff, where nobody can ever see them. */
+function outside(shape: THREE.BufferGeometry, own: Puff, all: readonly Puff[]) {
+  const at = shape.getAttribute('position'), index = shape.index!, kept: number[] = [], [x, y, z, w, h, d] = own, FLAT = 0.92; // the flat sides of a puff reach a little less far than its corners
+  const near = all.filter(p => p !== own && Math.hypot(p[0] - x, p[1] - y, p[2] - z) < Math.max(w, h, d) + Math.max(p[3], p[4], p[5]));
+  const inside = (i: number, p: Puff) => ((x + at.getX(i) * w - p[0]) / p[3]) ** 2 + ((y + at.getY(i) * h - p[1]) / p[4]) ** 2 + ((z + at.getZ(i) * d - p[2]) / p[5]) ** 2 < FLAT ** 2;
+  for (let i = 0; i < index.count; i += 3) { const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]; if (!near.some(p => corners.every(c => inside(c, p)))) kept.push(...corners); }
+  shape.setIndex(kept);
+  return shape;
+}
 /** Puffs of wool all over an egg, but not where `skip` says so. */
 function fluffy(s: Model, [x, y, z]: P, [w, h, d]: P, count: number, size: number, skip: (nx: number, ny: number, nz: number) => boolean = () => false) {
+  const puffs: { at: Puff; color: number }[] = [], egg: Puff = [x, y, z, w, h, d];
   for (let i = 0; i < count; i++) {
     const ny = 1 - (i + 0.5) / count * 2, r = Math.sqrt(1 - ny * ny), a = i * 2.39996, nx = Math.sin(a) * r, nz = Math.cos(a) * r, k = size * (0.85 + 0.3 * ((i * 0.618) % 1));
-    if (!skip(nx, ny, nz)) s.add(new THREE.SphereGeometry(1, 10, 8), WOOL[i % 5 === 0 ? 1 : i % 3 === 0 ? 2 : 0], [x + nx * w, y + ny * h, z + nz * d], O, k);
+    if (!skip(nx, ny, nz)) puffs.push({ at: [x + nx * w, y + ny * h, z + nz * d, k, k, k], color: WOOL[i % 5 === 0 ? 1 : i % 3 === 0 ? 2 : 0] });
   }
-  s.mark(ball(14, 10), WOOL[1], [x, y, z], O, [w, h, d]);
+  const all = [egg, ...puffs.map(p => p.at)];
+  for (const { at, color } of puffs) s.add(outside(new THREE.SphereGeometry(1, 10, 8), at, all), color, [at[0], at[1], at[2]], O, at[3]);
+  s.mark(outside(ball(14, 10), egg, all), WOOL[1], [x, y, z], O, [w, h, d]);
 }
 /** The coat that lies on the ground, or hangs on it. */
 export const coatShape = () => { const s = new Model(); fluffy(s, [0, 0, -0.03], [0.27, 0.23, 0.47], 58, 0.135, (_x, ny) => ny < -0.86); return join(s.parts); };

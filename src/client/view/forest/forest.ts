@@ -31,6 +31,8 @@ import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { MOUNTAIN_PATH, withMountainPath } from '../../../rules/mountain-path';
+import { feet } from './feet';
+import type { Behind } from '../backdrop';
 import { STYLE, usualSettings, type ForestSettings } from './style';
 
 /** Points of the ground map along each tile. The largest land has fewer, or a phone couldn't hold the map. */
@@ -58,6 +60,9 @@ interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh
 
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
+  /** What backdrop.ts draws. */
+  get backdrop(): Behind { const all = [...this.chunks.values()]; return { trees: this.stands.map(s => s.mesh), plants: all.map(c => c.plants), ground: all.map(c => c.ground), lively: this.open > 0 || this.falling.size > 0 || this.struck.size > 0, arranged: this.arranged }; }
+  private arranged = 0;
   readonly lookFrom = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42)); // 40 degrees down and turned 42, as the style guide says
   readonly shadows = false; // the ground map has them
   readonly settings: ForestSettings = usualSettings();
@@ -115,7 +120,7 @@ export class ForestView implements LandView {
   private readonly groundShape = new THREE.PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
   /** What every plant is drawn on, and the same with more corners, for the few places where someone bends them. Both look the same for plants at rest. */
   private readonly card = new THREE.PlaneGeometry(1, 1);
-  private readonly bendy = new THREE.PlaneGeometry(1, 1, 4, 4);
+  private readonly bendy = new THREE.PlaneGeometry(1, 1, 2, 3);
   /** The same for the bank at the waterfall, which isn't flat. */
   private readonly bankShape = new THREE.PlaneGeometry(CHUNK, CHUNK, PIECES, PIECES).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
   private readonly waterfall: Waterfall | null = null;
@@ -151,6 +156,7 @@ export class ForestView implements LandView {
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
     this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), { right: this.right, up: this.up, away: this.away });
+    this.group.add(feet(this.paint.values.uTime, this.paint.values.uPeople));
     if (this.wild.raised) {
       const { uHigh, uHighFrom, uTime, uPeople } = this.paint.values;
       uHigh.value = heights(); uHighFrom.value = cornerOf(this.wild.falls!); this.waterfall = new Waterfall(this.wild, uTime, uPeople); this.group.add(this.waterfall.group);
@@ -162,7 +168,7 @@ export class ForestView implements LandView {
       const stand = (form: THREE.BufferGeometry, whole: boolean) => {
         const mesh = new THREE.InstancedMesh(form, shape === 'soil' ? this.paint.soil : this.paint.trees, 256);
         mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
-        this.stands.push({ shape, version, whole, mesh, list: [] }); this.group.add(mesh);
+        this.stands.push({ shape, version, whole, mesh, list: [] });
       };
       stand(g, true);
       const seen = g.userData.seen as ((masks: Masks) => THREE.BufferGeometry) | undefined;
@@ -183,9 +189,11 @@ export class ForestView implements LandView {
   /** Where the sun reaches the ground, for lighting everything else that stands here. */
   get sunMap() { return { texture: this.map, box: this.paint.values.uMapBox.value }; }
 
+  /** The seconds that everything here moves by. */
+  get clock(): { value: number } { return this.paint.values.uTime; }
   /** For ground that isn't flat. */
   get groundPaint(): THREE.Material { return this.paint.ground; }
-  get treePaint(): THREE.Material { return this.paint.trees; }
+  get treePaint(): THREE.Material { return this.paint.leaves; }
 
   /** The ground of a fence garden, in the paint of this land. */
   plot(plot: Plot) {
@@ -273,7 +281,6 @@ export class ForestView implements LandView {
     for (const mesh of [ground, plants]) { mesh.position.set(cx * CHUNK, 0, cz * CHUNK); mesh.updateMatrixWorld(); mesh.matrixAutoUpdate = false; }
     plants.renderOrder = -1; plants.visible = false;
     const chunk: Chunk = { cx, cz, ground, plants, bed: { data: new Uint16Array(0), upTo: [0] }, scenery: this.wild.scenery(cx, cz), cleared: clearedAround(cx, cz, this.isCleared), placed: '', planted: false, lamp: null };
-    this.group.add(ground, plants);
     this.chunks.set(this.key(cx, cz), chunk);
     this.stale = true;
     if (now) this.plant(chunk);
@@ -283,7 +290,6 @@ export class ForestView implements LandView {
   private cut(cx: number, cz: number) { const { beyond } = this.wild, x = cx * CHUNK, z = cz * CHUNK; return beyond?.(x - 1, z - 1) ? cutGround(x, z, CHUNK) : null; }
   private drop(chunk: Chunk) {
     if (chunk.ground.geometry !== this.groundShape && chunk.ground.geometry !== this.bankShape) chunk.ground.geometry.dispose();
-    this.group.remove(chunk.ground, chunk.plants);
     this.release(chunk.plants.geometry);
     this.chunks.delete(this.key(chunk.cx, chunk.cz));
     this.stale = true;
@@ -553,7 +559,7 @@ export class ForestView implements LandView {
 
   /** Puts every tree, bush and rock that can be seen in its place. */
   private arrange(look: Look) {
-    this.stale = false;
+    this.stale = false; this.arranged++;
     this.drawnAt = { x: look.focus.x, z: look.focus.z, wide: look.wide, tall: look.tall };
     const spot = new THREE.Matrix4();
     const lists = new Map<string, { item: Scenery; tilt: number }[]>();
@@ -630,7 +636,7 @@ export class ForestView implements LandView {
     this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
-    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
+    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.leaves.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }
 }
 

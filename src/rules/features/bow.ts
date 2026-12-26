@@ -13,7 +13,7 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { heal, neediest } from './healing';
-import type { Imp } from './imps';
+import { wrap, type Imp } from './imps';
 import { far as gap, round } from '../numbers';
 
 /** Distances in tiles, times in milliseconds, speeds in tiles for each second. */
@@ -61,7 +61,7 @@ export type BowNews =
 /** What arrows that were loosed together share, so that ten of them don't do ten times the damage to one enemy. */
 interface Shot { hits: Map<Enemy, number>; move: number | null; swung: boolean; healed: number }
 interface Arrow { id: number; by: Player; x: number; z: number; dir: number; left: number; damage: number; again: number; shot: Shot; hit: Set<Enemy>; until: number; state: 'flies' | 'lies' | 'stuck' | 'back'; /** How many more it goes through. */ through: number; from: number; in: Enemy | null }
-interface State { arrows: Arrow[]; nocked: Map<Player, { count: number; until: number }>; later: { at: number; by: Player; run: () => void }[]; next: number; ticks: number; coming: Map<Player, number> }
+interface State { arrows: Arrow[]; nocked: Map<Player, { count: number; until: number }>; later: { at: number; by: Player; /** Which way, where the browser said so shortly before. */ aim?: number; run: (aim?: number) => void }[]; next: number; ticks: number; coming: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arrows: [], nocked: new Map(), later: [], next: 1, ticks: 0, coming: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: BowNews) => adventure.news('bow', news as unknown as Note);
@@ -90,8 +90,8 @@ CASTS.willow_bow = CASTS.ramhorn_bow = (adventure, player, _at, quick, dir, move
   if (many) { state.nocked.delete(player); tell(adventure, { t: 'nocked', by: player.id, count: 0 }); }
   const name = weaponOf(wornBy(adventure, player)), contact = many ? QUIVER.volley.contact : moveIn(name, move).contact;
   // It is loosed also when someone dashes meanwhile. Only a fall ends it.
-  state.later.push({ at: adventure.now + contact / quick, by: player, run: () => {
-    const { weapon, offhand } = buildOf(adventure, player).slots, power = might(adventure, player, weapon), { damage, reach: own = WEAPONS[name].reach } = moveIn(name, move), reach = own * (weapon?.bigger ?? 1), element = offhand?.item === 'spool_quiver' && offhand.element || weapon?.element || null;
+  state.later.push({ at: adventure.now + contact / quick, by: player, run: (aimed = dir) => {
+    const dir = aimed, { weapon, offhand } = buildOf(adventure, player).slots, power = might(adventure, player, weapon), { damage, reach: own = WEAPONS[name].reach } = moveIn(name, move), reach = own * (weapon?.bigger ?? 1), element = offhand?.item === 'spool_quiver' && offhand.element || weapon?.element || null;
     if (weaponOf(wornBy(adventure, player)) !== name) return;
     if (many) {
       const { volley } = QUIVER, wide = Math.min(volley.widest, volley.each * (many - 1));
@@ -183,9 +183,14 @@ function smoulder(adventure: Adventure, player: Player, lying: readonly Arrow[])
 export const bow: Feature = {
   gear: true,
   left(adventure, player) { const s = stateOf(adventure); s.arrows = s.arrows.filter(a => a.by !== player); s.later = s.later.filter(l => l.by !== player); s.nocked.delete(player); s.coming.delete(player); },
+  /** A long draw goes on following the mouse, and this is where it ended up. */
+  ask(adventure, player, { aim }) {
+    const shot = stateOf(adventure).later.find(l => l.by === player);
+    if (shot && typeof aim === 'number' && Number.isFinite(aim)) shot.aim = wrap(aim);
+  },
   step(adventure) {
     const state = stateOf(adventure), { now } = adventure, due = state.later.filter(l => l.at <= now + 1);
-    if (due.length) { state.later = state.later.filter(l => !due.includes(l)); for (const { by, run } of due) if (!isDown(adventure, by)) run(); }
+    if (due.length) { state.later = state.later.filter(l => !due.includes(l)); for (const { by, aim, run } of due) if (!isDown(adventure, by)) run(aim); }
     for (const [player, { until }] of state.nocked) if (now >= until || isDown(adventure, player)) { state.nocked.delete(player); tell(adventure, { t: 'nocked', by: player.id, count: 0 }); }
     if (!state.arrows.length) return;
     const gone = new Set<Arrow>(), PART = 0.19;

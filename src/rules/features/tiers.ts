@@ -1,6 +1,6 @@
-// What the weapons of the second tier do on top of their blows. The last cut of Dawnfeather sends three feathers of light ahead, and the last blow of the Morning Bell rings twice.
-// Daybreak flies in hurl.ts, First Light's arrows are in bow.ts, the Sunrise Staff is in cloud-staff.ts, and the Sunbeam Spear's line and tip are in combat.ts. Their blows are in WEAPONS in combat.ts.
-// In the code they have the names that they began with, because those are saved: moonsliver, frostfang, bellringer, ramhorn_bow, cloud_staff and edelweiss_spear.
+// What the weapons of the second tier do on top of their blows. The last stab of Dawnfeather sends three feathers of light ahead, and the last blow of the Morning Bell rings twice.
+// Daybreak flies in hurl.ts, First Light's arrows are in bow.ts, the Sunrise Staff is in cloud-staff.ts, the Storm Staff in storm-staff.ts, and the Sunbeam Spear's line and tip are in combat.ts. Their blows are in WEAPONS in combat.ts.
+// In the code they have the names that they began with, because those are saved: moonsliver, frostfang, bellringer, ramhorn_bow, cloud_staff and edelweiss_spear. The Storm Staff came later.
 import type { Adventure } from '../adventure';
 import { round } from '../numbers';
 import type { Player } from '../world';
@@ -8,13 +8,14 @@ import { buildOf, type Element } from './build';
 import { clearClouds, stepClouds } from './cloud-staff';
 import { enemiesNear, isDown, STRUCK, stun, SWUNG, WEAPONS, zap, type Foe } from './combat';
 import type { Feature } from './feature';
+import { clearStorm, stepStorm } from './storm-staff';
 import type { Imp } from './imps';
 import { tellTier } from './tier-news';
 
 /** Distances in tiles, speeds in tiles for each second. fan: which way each goes, in radians. part: of the blow's damage, for everyone whom the blow itself didn't hit. wide: to each side. */
-export const FEATHERS = { fan: [-0.3, 0, 0.3], from: 0.9, far: 5.5, wide: 0.4, speed: 15, part: 0.6 } as const;
+export const FEATHERS = { fan: [-0.24, 0, 0.24], from: 0.9, far: 5.5, wide: 0.4, speed: 15, part: 0.6 } as const;
 /** It goes around the spot where the hammer came down. stuns: small enemies, for so many milliseconds. The echo comes `after` that many, and hits everyone there again with `echo` of the damage. */
-export const TOLL = { far: 3.8, speed: 10, part: 0.5, stuns: 500, after: 420, echo: 0.3 } as const;
+export const TOLL = { far: 4.2, speed: 10, part: 0.5, stuns: 500, after: 420, echo: 0.3 } as const;
 
 interface Wave { by: Player; x: number; z: number; /** Null for one that goes all around. */ dir: number | null; at: number; far: number; wide: number; speed: number; damage: number; hit: Set<Imp | Foe>; /** When it begins, and what is told then. */ starts?: { at: number; element: Element | null } }
 const waves = new WeakMap<Adventure, Wave[]>();
@@ -54,9 +55,10 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
 
 export const tiers: Feature = {
   gear: true,
-  left(adventure, player) { waves.set(adventure, wavesIn(adventure).filter(w => w.by !== player)); clearClouds(adventure, player); },
+  left(adventure, player) { waves.set(adventure, wavesIn(adventure).filter(w => w.by !== player)); clearClouds(adventure, player); clearStorm(adventure, player); },
   step(adventure) {
     stepClouds(adventure);
+    stepStorm(adventure);
     const all = wavesIn(adventure);
     for (const wave of [...all]) {
       const { by, x, z, dir, wide, damage, hit, starts } = wave;

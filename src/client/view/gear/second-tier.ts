@@ -6,7 +6,7 @@ import { DAWN } from './dawnsilver';
 import { ball, bare, flank, join, lathe, O, piece, rod, TAU, wound, type Flat } from './pieces';
 import type { Three } from '../soft';
 
-const { shade, body, light, edge } = DAWN, WOOD = 0x5f4672, CREAM = 0xfff0d4, SUN = 0xffd27a;
+const { shade, body, light, edge } = DAWN, WOOD = 0x5f4672, CREAM = 0xfff0d4, SUN = 0xffd27a, SPARK = 0x86c4f8;
 /** A half sun with its rays, which looks both ways. */
 const sun = (at: Three, size: number, rays = 5, turn = 0) => [
   piece(ball(), SUN, at, O, [size, size, size * 0.6]),
@@ -77,6 +77,18 @@ export function cloudStaff(): Shape {
     lathe([[0, -0.2], [0.09, -0.19], [0.2, -0.12], [0.27, -0.01], [0.285, 0.03], [0.25, 0.03], [0.17, -0.06], [0, -0.1]], body, [0, y, 0], O, 1, 26), piece(new THREE.TorusGeometry(0.268, 0.022, 7, 28), edge, [0, y + 0.03, 0], [Math.PI / 2, 0, 0]),
     ...[1, -1].map(s => rod([[s * 0.24, y - 0.02, 0], [s * 0.36, y + 0.1, 0], [s * 0.33, y + 0.27, 0]], t => 0.036 * (1 - t * 0.75), shade, 10)),
     ...sun([0, y + 0.08, 0], 0.17, 7),
+  ]) };
+}
+
+/** Storm Staff: two horns of metal around a crystal with lightning in it, and bolts that stand off below. */
+export function stormStaff(): Shape {
+  const y = 1.12, horn = (s: 1 | -1) => { const way: Flat = [[s * 0.02, y - 0.26], [s * 0.2, y - 0.16], [s * 0.27, y + 0.06], [s * 0.2, y + 0.28], [s * 0.07, y + 0.42]], wide = (t: number) => 0.058 * (1 - t) ** 0.6 + 0.006, deep = (t: number) => 0.046 * (1 - t * 0.8); return [piece(flank(way, wide, deep, -1), s > 0 ? light : body), piece(flank(way, wide, deep, 1), s > 0 ? body : light)]; };
+  const bolt = (s: 1 | -1) => { const shape = new THREE.Shape(); ([[0, 0], [0.13, 0.05], [0.1, 0.1], [0.24, 0.16], [0.07, 0.13], [0.1, 0.08], [0, 0.07]] as const).forEach(([x, up], i) => shape[i ? 'lineTo' : 'moveTo'](s * (x + 0.03), y - 0.36 + up)); return piece(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false }).translate(0, 0, -0.015), SPARK); };
+  return { solid: join([
+    rod([[0, -0.3, 0], [-0.012, 0.2, 0], [0.012, 0.55, 0], [0, 0.88, 0]], t => 0.045 - 0.006 * t, WOOD, 16), piece(ball(), body, [0, -0.31, 0], O, [0.058, 0.05, 0.058]),
+    ...wound(0.09, 5, 0.047, CREAM), ...wound(0.6, 3, 0.044, light, 0.034), piece(ball(), shade, [0, y - 0.25, 0], O, [0.075, 0.06, 0.075]),
+    ...horn(1), ...horn(-1), bolt(1), bolt(-1),
+    piece(new THREE.OctahedronGeometry(1), SPARK, [0, y + 0.07, 0], O, [0.115, 0.2, 0.115]), bare(piece(new THREE.OctahedronGeometry(1), 0xf4fbff, [0, y + 0.07, 0.05], O, [0.055, 0.12, 0.075])),
   ]) };
 }
 
