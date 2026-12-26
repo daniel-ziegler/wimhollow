@@ -198,7 +198,7 @@ export class View {
     return { x: (at.x + 1) / 2 * this.width, y: (1 - at.y) / 2 * this.height };
   }
 
-  /** How high the ground is that you stand on: 0 everywhere but on the mountain. What features draw is lifted as far, so that they need not know. */
+  /** How high the ground is that you stand on: 0 everywhere but on the mountain. What features draw is lifted as far, so that they need not know, except for a `grounded` one. */
   lift = 0;
   /** Whether it was known how high the mountain is when things were last put in their places. */
   private known = false;
@@ -209,10 +209,11 @@ export class View {
     return { right: { x: z / l, z: -x / l }, down: { x: x / l, z: z / l } };
   }
 
-  ground(clientX: number, clientY: number) {
+  /** high: how high the ground is there, if not as high as where you stand. */
+  ground(clientX: number, clientY: number, high = this.lift) {
     const box = this.canvas.getBoundingClientRect(), hit = new THREE.Vector3();
     this.ray.setFromCamera(new THREE.Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2), this.camera);
-    this.floor.constant = -this.lift;
+    this.floor.constant = -high;
     this.ray.ray.intersectPlane(this.floor, hit);
     return { x: hit.x, z: hit.z };
   }

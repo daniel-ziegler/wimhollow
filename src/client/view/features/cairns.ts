@@ -6,6 +6,7 @@ import { CAIRN_PLACE_IDS, type CairnPlace } from '../../../rules/features/puzzle
 import type { Thing } from '../../../rules/things';
 import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
+import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
@@ -188,7 +189,7 @@ function pilesAt(game: Things, placeId: CairnPlace): Scene {
   calls.count = 0; calls.frustumCulled = false; group.add(calls);
   const going = new Map<number, Going>(), alight = new Set<number>();
   let middle = { x: 0, z: 0 };
-  const at = (across: number, y: number, down: number) => { const { x, z } = beside(middle, across, down); return new THREE.Vector3(x, y, z); };
+  const at = (across: number, y: number, down: number) => { const { x, z } = beside(middle, across, down); return new THREE.Vector3(x, y + heightAt(x, z), z); };
   let step = -1, stepAt = 0, solvedAt = 0, wasSolved: boolean | null = null;
 
   /** Where a finished cairn stands, in front of its slate. */
@@ -297,7 +298,7 @@ function pilesAt(game: Things, placeId: CairnPlace): Scene {
 function live(game: Things): Scene {
   const group = new THREE.Group(), made = new Map<CairnPlace, Scene>();
   return {
-    group,
+    group, grounded: true,
     welcome() { for (const scene of made.values()) scene.welcome?.(); },
     frame(now, elapsed) {
       for (const place of CAIRN_PLACE_IDS) if (!made.has(place) && cairnsIn(game.land.things.values(), place)) { const scene = pilesAt(game, place); made.set(place, scene); group.add(scene.group); }
