@@ -3,12 +3,15 @@
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
 import feet from './area-feet.json';
 import solid from './area-solids.json';
-import { AREAS, FILL, FORDS, GATES, GLOW_POOLS, GRANDS, LINKS, NEW_DIRT, NEW_STONES, RIVER, type Grand } from './areas-map';
+import { AREAS, FILL, FORDS, GATES, GLOW_POOLS, GRANDS, isDeck, LINKS, NEW_DIRT, NEW_STONES, RIVER, type Grand } from './areas-map';
 import { chance, CHUNK, noise, type Wild } from './forest';
 import { GREEN_TOP, seenFrom, TREE_LOOKS } from './hollow';
 import type { Scenery, Solid, Tile, WorldMap } from './map';
 import { apart, stretches } from './redrawn-land';
 import { along } from './trail';
+import { bridgeAt, COURSE, crossings, sidesOf, STONE } from './brook';
+import type { Deck } from './decks';
+import { disc, WIDEST } from './solid-rocks';
 import { OPEN } from './wide-land';
 import { REGIONS } from './wide-map';
 
@@ -16,8 +19,8 @@ const COS = 0.7431, SIN = 0.6691; // the camera is turned by 42 degrees
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 type Point = readonly [x: number, z: number];
 /** Tiles to the nearest of some lines, or 99 far from all of them. */
-function toLines(lines: readonly (readonly Point[])[]) {
-  const all = stretches(lines.map(points => along(points, 6)));
+function toLines(lines: readonly (readonly Point[])[], pieces = 6) {
+  const all = stretches(lines.map(points => along(points, pieces)));
   return (x: number, z: number) => {
     let near = 99 * 99;
     for (const { west, east, north, south, pieces } of all) if (x > west - 8.1 && x < east + 8.1 && z > north - 8.1 && z < south + 8.1) for (const one of pieces) { const far = apart(one, x, z); if (far < near) near = far; }
@@ -68,37 +71,35 @@ function zones(old: Wild, size: number, kept: readonly { x: number; z: number; r
   };
 }
 
-/** Circles that fill a round spot of any size. Land only looks one tile around, so none of them is wider than this. */
-const WIDEST = 0.7, TURN = [0.9238795, 0.3826834] as const; // the cosine and sine of 22.5 degrees
-function disc(x: number, z: number, radius: number, of: number): Solid[] {
-  if (radius <= WIDEST) return [];
-  const all: Solid[] = [{ x, z, radius: WIDEST, of, tall: true }];
-  for (let r = radius - 0.62; r > 0.35; r -= 0.9) { let a = 1, b = 0; for (let i = 0; i < 16; i++) { if (r > 1.2 || i % 2 === 0) all.push({ x: x + a * r, z: z + b * r, radius: 0.62, of, tall: true }); [a, b] = [a * TURN[0] - b * TURN[1], a * TURN[1] + b * TURN[0]]; } }
-  return all;
-}
 /** The log lies from its left end to its right one, as you see it. */
 const LOG = Array.from({ length: 12 }, (_, i): readonly [number, number, number] => { const t = i / 11, r = -6.2 + 12.7 * t, u = 1 - 2.1 * t; return [r * COS - u * SIN, -r * SIN - u * COS, 0.7]; });
 
 /** Numbers of what is far larger than people begin here. Saves hold none of them, because nobody can fell one. */
 const FIRST = 700_000;
+/** Where the bridge stands whose middle fell into the water. */
+const BROKEN: Point = [276.4, 594.3];
 const RUINS_APART = 46, RUINS = 7;
 
-/** The same land with the areas, and everything between them. */
-/** whole: everything stops people as wide as it is, down to its roots and up to a person's height. On `wide-2` people could walk into some of it. */
-export function withAreas(land: WorldMap, whole = false): WorldMap {
+/** The same land with the areas, and everything between them.
+ * winding: the Boulder Brook as its picture has it, with great boulders, more bends and bridges, stepping stones and shallow water to get across. See brook.ts.
+ * whole: everything stops people as wide as it is, down to its roots and up to a person's height. On `wide-2` people could walk into some of it. */
+export function withAreas(land: WorldMap, whole = false, winding = false): WorldMap {
   const old = land.wild!, { size } = land, chunks = size / CHUNK, { boss, arena, mantis } = land;
   const kept = [...REGIONS.map(({ x, z, radius }) => ({ x, z, radius: radius + 8 })), { x: 56, z: 66, radius: 60 }, { ...boss!, radius: 40 }];
-  const known = zones(old, size, kept), dirt = toLines(NEW_DIRT), stones = toLines(NEW_STONES), river = toLines([RIVER]);
+  const known = zones(old, size, kept), dirt = toLines(NEW_DIRT), stones = toLines(NEW_STONES), river = winding ? toLines([COURSE], 1) : toLines([RIVER]);
   const hollow = (x: number, z: number) => Math.max(old.hollow!(x, z), Math.min(1, Math.max(0, (known.purple(x, z) + (noise(x * 0.3, z * 0.3, 73) - 0.5) * 3) / 4 + 0.5)));
 
+  const over = winding ? crossings((x, z) => Math.min(dirt(x, z), length(x - BROKEN[0], z - BROKEN[1])), size) : [], fords: readonly Point[] = winding ? over.filter(c => c.kind === 'ford').map(c => [c.x, c.z]) : FORDS, bridges = over.filter(c => c.kind === 'bridge');
   const fresh = (x: number, z: number) => {
     let near = 99;
     const off = river(x, z);
     if (off < 9) {
-      near = off - 1.55 - (noise(x * 0.12, z * 0.12, 741) - 0.5) * 0.7 + (noise(x * 0.8, z * 0.8, 742) - 0.5) * 0.4;
+      near = off - (winding ? 1.75 + 0.9 * noise(x / 11, z / 11, 745) : 1.55) - (noise(x * 0.12, z * 0.12, 741) - 0.5) * 0.7 + (noise(x * 0.8, z * 0.8, 742) - 0.5) * 0.4;
       let shallow = 0;
-      for (const [a, b] of FORDS) shallow = Math.max(shallow, 1 - length(x - a, z - b) / 5);
+      for (const [a, b] of fords) shallow = Math.max(shallow, 1 - length(x - a, z - b) / 5);
       shallow = Math.max(shallow, 1.6 - dirt(x, z) / 2.2);
+      // It is narrow under a bridge.
+      for (const b of bridges) { const far = length(x - b.x, z - b.z); if (far < 8) near = Math.max(near, off - 1.62 - Math.max(0, far - 2.6) * 0.3); }
       if (shallow > 0) near = Math.max(near, -1.7 + 1.35 * Math.min(1, shallow * 2));
     }
     for (const [a, b, reach] of GLOW_POOLS) { const far = length(x - a, z - b); if (far < reach + 10) near = Math.min(near, far - reach + (noise(x * 0.22, z * 0.22, 743) - 0.5) * 5 + (noise(x * 0.7, z * 0.7, 744) - 0.5) * 0.8); }
@@ -131,6 +132,9 @@ export function withAreas(land: WorldMap, whole = false): WorldMap {
     if (wet < (tree ? 1.6 : s.kind === 'rock' ? 0.4 : 0.9) || way < (tree ? 2.2 : 1.6)) return null;
     // A treetop that would hide the path.
     if (tree && way < 9) for (let up = 2; up <= 5; up++) if (added(s.x - SIN * up, s.z - COS * up) < 1.6) return null;
+    if (across(s.x, s.z) < 2.4) return null;
+    // A treetop that would hide the brook or its banks.
+    if (winding && tree && river(s.x - SIN * 4, s.z - COS * 4) < 12) for (let up = 0; up <= 7; up++) if (river(s.x - SIN * up, s.z - COS * up) < 6.5) return null;
     const n = area(s.x, s.z), deep = n < 0 ? 0 : known.deep(s.x, s.z);
     if (purple(s.x, s.z)) {
       if (s.kind === 'rock') return { ...s, look: 0 };
@@ -141,7 +145,7 @@ export function withAreas(land: WorldMap, whole = false): WorldMap {
     }
     if (tree && purple(s.x - SIN * GREEN_TOP, s.z - COS * GREEN_TOP)) return null;
     if (n < 0 || deep < 1) return s;
-    if (tree) return AREAS[n]!.id === 'brook' ? (roll < 0.36 ? s : null) : deep < 3 && roll < 0.4 ? s : null;
+    if (tree) return AREAS[n]!.id === 'brook' ? (roll < (winding ? 0.16 : 0.36) ? s : null) : deep < 3 && roll < 0.4 ? s : null;
     return s.kind !== 'bush' || roll < ({ giants: 0.5, birches: 0.3, flowers: 0.22, brook: 0.6 } as Record<string, number>)[AREAS[n]!.id]! ? s : null;
   };
 
@@ -161,8 +165,9 @@ export function withAreas(land: WorldMap, whole = false): WorldMap {
   };
   const put = (look: number, x: number, z: number, scale = 1) => {
     const { key, foot, room } = GRANDS[look]!, id = FIRST + found.length, cell = Math.floor(z / CELL) * 1000 + Math.floor(x / CELL), list = byCell.get(cell), circles = key === 'log' ? LOG : (feet as unknown as Record<string, readonly (readonly [number, number, number])[]>)[key];
-    found.push({ id, kind: 'grand', x, z, radius: circles ? 0 : Math.min(WIDEST, foot * scale), size: scale, look });
-    if (whole) for (const [a, b, r] of (solid as unknown as Record<string, readonly (readonly [number, number, number])[]>)[key]!) {
+    // Nobody bumps into the middle of a bridge, so it is less than a point there.
+    found.push({ id, kind: 'grand', x, z, radius: isDeck(key) ? -1 : circles ? 0 : Math.min(WIDEST, foot * scale), size: scale, look });
+    if (whole) for (const [a, b, r] of (solid as unknown as Record<string, readonly (readonly [number, number, number])[]>)[key] ?? []) {
       const at = { x: x + a * scale, z: z + b * scale }, wide = r * scale;
       // A root never closes a path.
       if (foot > 2 && a !== 0 && Math.min(old.path(at.x, at.z), added(at.x, at.z)) < wide + 0.9) continue;
@@ -179,7 +184,18 @@ export function withAreas(land: WorldMap, whole = false): WorldMap {
   // The gates stand across their path, the bridge at the river, and the other ruins beside the paths, where people would have built them. Some are lost in the wild.
   const way = along(NEW_DIRT[1]!, 24), onWay = (z: number) => way.reduce((best, p) => (Math.abs(p[1] - z) < Math.abs(best[1] - z) ? p : best));
   for (const z of GATES) { const [x] = onWay(z); put(lookOf('giants-ruin1'), x - 0.1, z); }
-  put(lookOf('brook-ruin1'), 276.4, 594.3);
+  put(lookOf('brook-ruin1'), ...BROKEN);
+  const decks: Deck[] = [];
+  for (const c of over) {
+    if (c.kind === 'bridge') { put(lookOf(`brook-bridge${c.turn + 1}`), c.x, c.z); solids.push(...sidesOf(c.turn).map(([a, b, radius]) => ({ x: c.x + a, z: c.z + b, radius, of: found.at(-1)!.id }))); decks.push(bridgeAt(c.x, c.z, c.turn)); }
+    if (c.kind !== 'steps') continue;
+    // One stone after another from bank to bank, and a few on the grass that lead there.
+    for (const side of [1, -1]) for (let i = side > 0 ? 0 : 1, ashore = 0; i < 9 && ashore < 3; i++) {
+      const far = i * STONE.apart * side, off = (chance(i, found.length, 811) - 0.5) * 0.34, x = c.x - c.dz * far + c.dx * off, z = c.z + c.dx * far + c.dz * off;
+      if (fresh(x, z) > 0.1) ashore++;
+      put(lookOf(`step${1 + Math.floor(chance(i, found.length, 812) * 4)}`), x, z); decks.push({ x, z, cos: 1, sin: 0, long: 0, wide: STONE.wide, high: STONE.high });
+    }
+  }
   const lines = [...NEW_DIRT, ...NEW_STONES].flatMap(points => along(points, 6));
   AREAS.forEach(({ id }, n) => {
     const big = lookOf(`${id}-ruin1`), small = lookOf(`${id}-ruin2`), mine: { x: number; z: number }[] = found.filter(s => s.look === big);
@@ -215,14 +231,38 @@ export function withAreas(land: WorldMap, whole = false): WorldMap {
   });
   // The brook is full of rocks, most of them close to the water.
   const brook = AREAS.findIndex(a => a.id === 'brook');
-  for (let z = 370, j = 0; z < 690; z += 3.4, j++) for (let x = 160, i = 0; x < 372; x += 3.4, i++) {
+  /** How far the nearest way across is, and the ground that leads to it. */
+  const across = (x: number, z: number) => over.reduce((least, c) => { const along = (x - c.x) * c.dx + (z - c.z) * c.dz, aside = Math.max(0, Math.abs((x - c.x) * c.dz - (z - c.z) * c.dx) - 6); return Math.min(least, length(along, aside)); }, 99);
+  const rock = (x: number, z: number, big: number, room: number) => {
+    const id = FIRST + found.length, cell = Math.floor(z / CELL) * 1000 + Math.floor(x / CELL), list = byCell.get(cell), spot = { x, z, room, ruin: false };
+    found.push({ id, kind: 'rock', x, z, radius: Math.min(WIDEST, 0.5 * big), size: big });
+    if (list) list.push(spot); else byCell.set(cell, [spot]);
+  };
+  if (winding) {
+    // Boulders as high as houses on both banks, most of them close to the water and in loose groups, with smaller ones that lean on them.
+    const ways = (x: number, z: number) => Math.min(added(x, z), old.path(x, z));
+    for (let z = 366, j = 0; z < size - 4; z += 5.2, j++) for (let x = 160, i = 0; x < 372; x += 5.2, i++) {
+      const a = x + chance(i, j, 821) * 5.2, b = z + chance(i, j, 822) * 5.2, off = river(a, b), big = 2.3 + 2.2 * chance(i, j, 823);
+      if (area(a, b) !== brook || known.deep(a, b) < 2 || chance(i, j, 824) > (off < 9 ? 0.8 : 0.12 + 0.5 * noise(a / 14, b / 14, 825))) continue;
+      if (shore(a, b) < big * 0.6 - 0.35 || ways(a, b) < big * 0.75 + 1.5 || across(a, b) < big * 0.75 + 1.4 || !clear(a, b, big * 0.8, big) || !free(a, b, big * 0.8)) continue;
+      rock(a, b, big, big * 0.72);
+      for (let k = 0; k < 3; k++) {
+        const turn = chance(i * 7 + k, j, 826) * 2 - 1, other = Math.sqrt(1 - turn * turn) * (chance(i * 7 + k, j, 827) < 0.5 ? 1 : -1), little = 0.75 + 0.95 * chance(i * 7 + k, j, 828), far = big * 0.72 + little * 0.55, u = a + turn * far, v = b + other * far;
+        if (chance(i * 7 + k, j, 829) < 0.62 && shore(u, v) > -0.3 && ways(u, v) > little + 1.2 && across(u, v) > little * 0.6 + 1.2 && clear(u, v, 1, 1) && free(u, v, little * 0.2)) rock(u, v, little, little * 0.6);
+      }
+    }
+    // A few stand in the water, which runs around them.
+    COURSE.forEach(([x, z], i) => {
+      const off = (chance(i, 1, 831) - 0.5) * 2.6, before = COURSE[i - 1] ?? [x, z - 1], long = length(x - before[0], z - before[1]) || 1, a = x - (z - before[1]) / long * off, b = z + (x - before[0]) / long * off, big = 0.7 + 0.75 * chance(i, 2, 832);
+      if (chance(i, 3, 833) < 0.24 && area(a, b) === brook && shore(a, b) < -0.8 && across(a, b) > 3.4 && added(a, b) > 4 && length(a - BROKEN[0], b - BROKEN[1]) > 5 && free(a, b, big * 0.6 + 1.6)) rock(a, b, big, big * 0.7);
+    });
+  } else for (let z = 370, j = 0; z < 690; z += 3.4, j++) for (let x = 160, i = 0; x < 372; x += 3.4, i++) {
     const a = x + chance(i, j, 801) * 3.4, b = z + chance(i, j, 802) * 3.4, off = river(a, b), roll = chance(i, j, 803);
     if (area(a, b) !== brook || roll > (off < 5 ? 0.62 : 0.1 + 0.34 * noise(a / 12, b / 12, 804)) || added(a, b) < 2.4 || old.path(a, b) < 2.4) continue;
     const big = 0.7 + 1.15 * chance(i, j, 805) * chance(i, j, 806) + (off > 5 ? 0.25 : 0), wet = shore(a, b), ford = FORDS.some(f => length(a - f[0], b - f[1]) < 4.5);
     if ((wet < 0.5 && (ford || big > 1.1 || wet < -0.9)) || !clear(a, b, 1, 1) || !free(a, b, big * 0.75)) continue;
-    const id = FIRST + found.length, cell = Math.floor(b / CELL) * 1000 + Math.floor(a / CELL), list = byCell.get(cell);
-    found.push({ id, kind: 'rock', x: a, z: b, radius: 0.5 * big, size: big });
-    if (list) list.push({ x: a, z: b, room: big * 0.75, ruin: false }); else byCell.set(cell, [{ x: a, z: b, room: big * 0.75, ruin: false }]);
+    const id = FIRST + found.length;
+    rock(a, b, big, big * 0.75); found[id - FIRST] = { ...found[id - FIRST]!, radius: 0.5 * big };
   }
 
   const byChunk = new Map<number, Scenery[]>();
@@ -231,7 +271,7 @@ export function withAreas(land: WorldMap, whole = false): WorldMap {
   const taken = (s: Scenery) => !wasPurple(s) && !free(s.x, s.z, s.kind === 'oak' || s.kind === 'hollowtree' ? 1.4 : 0.3);
   const now = new Map<number, Scenery[]>();
   const wild: Wild = {
-    ...old, shore, path, earthen, stony, woods, hollow, area, deep: known.deep,
+    ...old, shore, path, earthen, stony, woods, hollow, area, deep: known.deep, ...(winding && { decks }),
     scenery: (cx, cz) => {
       if (!inside(cx, cz)) return old.scenery(cx, cz).flatMap(s => turned(s) ?? []);
       const key = cz * 1000 + cx, there = now.get(key);

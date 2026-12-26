@@ -93,7 +93,10 @@ function live(game: Game): Scene {
         // They left when the string did, a moment before this news, and are drawn that far along already.
         const swing = m.kind === 'throw' ? undefined : fight.swings.get(m.by), left = swing ? swing.at + looseAt(swing.weapon, swing.move, swing.many ?? 0) / swing.quick : now, began = now - left >= 0 && now - left < 130 ? left : now, look: Look = m.element ?? (m.kind === 'volley' ? 'gold' : m.kind === 'ray' ? 'dawn' : 'none');
         for (const [id, x, z, dir, far] of m.arrows) state.arrows.push({ id, by: m.by, element: m.element, hot: m.kind === 'volley', ray: m.kind === 'ray', x, z, dir, far, at: began, through: m.through ?? 0, past: new Set(), down: 0, until: m.lies, called: 0, from: { x, y: HIGH, z }, meets: null, stuck: null, fell: null });
-        const [, x, z, dir] = m.arrows[Math.floor(m.arrows.length / 2)]!, hard = m.kind === 'volley' ? 1.7 : m.kind === 'ray' ? 2 : m.kind === 'fan' ? 1.25 : 0.8, side = new THREE.Vector3(Math.cos(dir), 0, -Math.sin(dir));
+        const [, x, z, dir] = m.arrows[Math.floor(m.arrows.length / 2)]!;
+        // Someone else may have gone on aiming while they drew.
+        if (swing && m.by !== game.you && !swing.many) { swing.dir = dir; fight.looks.set(m.by, dir); }
+        const hard = m.kind === 'volley' ? 1.7 : m.kind === 'ray' ? 2 : m.kind === 'fan' ? 1.25 : 0.8, side = new THREE.Vector3(Math.cos(dir), 0, -Math.sin(dir));
         // The air snaps: a bent line in front of the bow that runs out and is gone at once.
         mark(look, 110, (q, ribbon) => ribbon.show(k => { const a = (k - 0.5) * 2, out = 0.75 + q * 0.9 * hard; return new THREE.Vector3(x + Math.sin(dir) * (out - a * a * 0.22), HIGH, z + Math.cos(dir) * (out - a * a * 0.22)).addScaledVector(side, a * (0.22 + 0.4 * q) * hard); }, 0, 1, k => 0.075 * hard * (1 - q) * Math.sin(k * Math.PI), EYE));
         // Usually the drawing of the swing has said so already.

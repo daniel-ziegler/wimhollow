@@ -9,7 +9,7 @@ import { clothUrl } from './pictures';
 
 const PARTS = import.meta.glob('./items/parts/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 /** Long weapons, lying with the handle on the left in items/parts/, and how many squares they lie along. */
-const LONG: { readonly [I in ItemId]?: number } = { greatsword: 4, frostfang: 4, thorn_sword: 3, moonsliver: 3, bloom_staff: 3, cloud_staff: 3, edelweiss_spear: 3, willow_bow: 3, ramhorn_bow: 3 };
+const LONG: { readonly [I in ItemId]?: number } = { greatsword: 4, frostfang: 4, thorn_sword: 3, moonsliver: 3, bloom_staff: 3, cloud_staff: 3, storm_staff: 3, edelweiss_spear: 3, willow_bow: 3, ramhorn_bow: 3 };
 
 const LINE = '#5d4349';
 /** How much of its squares a picture fills. */
