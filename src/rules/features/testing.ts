@@ -2,7 +2,7 @@
 import { isItemId, isRecipeId, itemsOf, recipesOf } from '../items';
 import type { Adventure } from '../adventure';
 import { isThingKind } from '../things';
-import { hurryMantis } from './bosses';
+import { BOSS_KINDS, hurryBoss } from './bosses';
 import { topple } from './cairns';
 import { growHealth, spawnFoe } from './combat';
 import { finish, forgetEnding } from './ending';
@@ -61,7 +61,7 @@ export const testing: Feature = {
     }
     if (ending === true) finish(adventure, player, true);
     if (boss === 'home') hurryToad(adventure);
-    if (boss === 'mantis' && adventure.gear) hurryMantis(adventure);
+    if (adventure.gear) for (const kind of BOSS_KINDS) if (boss === kind) hurryBoss(adventure, kind);
     const kind = IMP_KIND_IDS.find(id => id === foe);
     if (kind) {
       // First from the top of the screen, where trees don't hide it.

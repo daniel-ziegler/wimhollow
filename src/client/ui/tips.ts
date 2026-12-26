@@ -56,7 +56,7 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   bluebell: charm(1, 'Everything you do builds 20% more grudge. Turned over, 20% less.'),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
   // Bosses
-  golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether'),
+  golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether', 'Your map shows where it is.'),
   living_thread: partOf('Life Pendant'), ember: partOf('Fire Pendant'), storm_pearl: partOf('Lightning Pendant'),
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },

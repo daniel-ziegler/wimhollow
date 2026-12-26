@@ -1,36 +1,42 @@
-// The bosses after the Wartlock, only in worlds with gear. So far that is the Seamantis: she hangs in her silk where the land has a place for her.
+// The bosses after the Wartlock, only in worlds with gear. Each lives where the land has a place for it: the Seamantis hangs in her silk in the forest, and the Bellwether sleeps on the mountain.
 import type { Adventure } from '../../adventure';
+import type { WorldMap } from '../../map';
 import type { Feature } from '../feature';
-import { backAt, BOSS, type Boss } from './boss';
-import { far } from './marks';
+import { Bellwether } from './bellwether';
+import { backAt, BOSS, type Boss, type BossKind } from './boss';
+import { far, type Spot } from './marks';
 import { Seamantis } from './seamantis';
 
-export { BOSS, type BossKind, type BossNews } from './boss';
+export { bodiesOf, BOSS, type BossKind, type BossNews } from './boss';
 
-const here = new WeakMap<Adventure, Boss>();
-export const bossOf = (adventure: Adventure): Boss | null => { const boss = here.get(adventure); return boss && !boss.gone ? boss : null; };
+const KINDS: Readonly<Record<BossKind, { readonly home: (map: WorldMap) => Spot | undefined; readonly make: new (adventure: Adventure, home: Spot) => Boss }>> = {
+  seamantis: { home: map => map.mantis, make: Seamantis }, bellwether: { home: map => map.ram, make: Bellwether },
+};
+export const BOSS_KINDS = Object.keys(KINDS) as BossKind[];
+export const homeOf = (map: WorldMap, kind: BossKind) => KINDS[kind].home(map);
 
-const BACK = backAt('seamantis');
-/** Lets her live where the land has a place for her, and never appear on top of someone. */
-function settle(adventure: Adventure) {
-  const { mantis: home } = adventure.land.map;
-  if (!home || adventure.now < Number(adventure.recall(BACK) ?? 0) || [...adventure.players.values()].some(p => far(p, home) < BOSS.home.clear)) return;
-  const boss = new Seamantis(adventure, { x: home.x, z: home.z });
-  here.set(adventure, boss);
+const here = new WeakMap<Adventure, Map<BossKind, Boss>>();
+const all = (adventure: Adventure) => { let of = here.get(adventure); if (!of) here.set(adventure, of = new Map()); return of; };
+export const bossesOf = (adventure: Adventure): Boss[] => [...all(adventure).values()].filter(boss => !boss.gone);
+
+/** Lets it live where the land has a place for it, and never appear on top of someone. */
+function settle(adventure: Adventure, kind: BossKind) {
+  const home = homeOf(adventure.land.map, kind);
+  if (!home || adventure.now < Number(adventure.recall(backAt(kind)) ?? 0) || [...adventure.players.values()].some(p => far(p, home) < BOSS.home.clear)) return;
+  const boss = new KINDS[kind].make(adventure, { x: home.x, z: home.z });
+  all(adventure).set(kind, boss);
   boss.arrive();
 }
-/** For trying it: she is back home at once, also in the middle of a fight. */
-export function hurryMantis(adventure: Adventure) {
-  if (adventure.recall(BACK)) adventure.remember(BACK, 0);
-  bossOf(adventure)?.leave();
+/** For trying it: it is back home at once, also in the middle of a fight. */
+export function hurryBoss(adventure: Adventure, kind: BossKind) {
+  if (adventure.recall(backAt(kind))) adventure.remember(backAt(kind), 0);
+  all(adventure).get(kind)?.leave();
 }
 
 export const bosses: Feature = {
   gear: true,
-  joined(adventure, player) { bossOf(adventure)?.share(player); },
+  joined(adventure, player) { for (const boss of bossesOf(adventure)) boss.share(player); },
   step(adventure) {
-    const boss = bossOf(adventure);
-    if (!boss) { settle(adventure); return; }
-    boss.tick();
+    for (const kind of BOSS_KINDS) { const boss = all(adventure).get(kind); if (boss && !boss.gone) boss.tick(); else settle(adventure, kind); }
   },
 };
