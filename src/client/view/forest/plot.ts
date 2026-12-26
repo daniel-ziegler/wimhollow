@@ -22,33 +22,34 @@ const TALL = 0.36; // how tall grass is here, as a share of what grows elsewhere
 const UP: Point = [-0.6691, -0.7431]; // up the screen, along the ground
 const EVERY = 0.17; // tiles between tufts
 
-const toPiece = (x: number, z: number, [ax, az]: Point, [bx, bz]: Point) => {
-  const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(x - ax - t * dx, z - az - t * dz);
-};
-const inside = (x: number, z: number, loop: readonly Point[]) => {
-  let is = false;
-  loop.forEach(([ax, az], i) => { const [bx, bz] = loop[(i + 1) % loop.length]!; if (az > z !== bz > z && x < ax + ((z - az) / (bz - az)) * (bx - ax)) is = !is; });
-  return is;
-};
-
 /** What the paint needs to know about one garden, the shape to paint, and its grass. */
 export function layOut({ x, z, lanes, rim, sitting }: Plot) {
   const wide = Math.ceil(2 * (Math.max(...rim.map(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - z)))) + REACH)), side = wide * PER, x0 = x - wide / 2, z0 = z - wide / 2;
   const toLane = new Float32Array(side * side).fill(NEAR), toRim = new Float32Array(side * side).fill(OUT);
   /** Only what is close to each piece of line is looked at, which is far quicker than asking every point about every line. */
-  const near = (into: Float32Array, a: Point, b: Point, far: number) => {
+  const near = (into: Float32Array, [ax, az]: Point, [bx, bz]: Point, far: number) => {
     const from = (v: number, start: number) => Math.max(0, Math.floor((v - far - start) * PER)), to = (v: number, start: number) => Math.min(side - 1, Math.ceil((v + far - start) * PER));
-    for (let j = from(Math.min(a[1], b[1]), z0); j <= to(Math.max(a[1], b[1]), z0); j++) for (let i = from(Math.min(a[0], b[0]), x0); i <= to(Math.max(a[0], b[0]), x0); i++)
-      into[j * side + i] = Math.min(into[j * side + i]!, toPiece(x0 + (i + 0.5) / PER, z0 + (j + 0.5) / PER, a, b));
+    const dx = bx - ax, dz = bz - az, long = dx * dx + dz * dz || 1, i0 = from(Math.min(ax, bx), x0), i1 = to(Math.max(ax, bx), x0), j1 = to(Math.max(az, bz), z0);
+    for (let j = from(Math.min(az, bz), z0); j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const px = x0 + (i + 0.5) / PER - ax, pz = z0 + (j + 0.5) / PER - az, t = Math.max(0, Math.min(1, (px * dx + pz * dz) / long)), n = j * side + i;
+      const away = Math.sqrt((px - t * dx) ** 2 + (pz - t * dz) ** 2);
+      if (away < into[n]!) into[n] = away;
+    }
   };
   for (const lane of lanes) lane.forEach((p, i) => { if (i) near(toLane, lane[i - 1]!, p, NEAR); });
   rim.forEach((p, i) => near(toRim, p, rim[(i + 1) % rim.length]!, OUT));
   const data = new Uint8Array(side * side * 2);
-  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
-    const n = j * side + i;
-    if (inside(x0 + (i + 0.5) / PER, z0 + (j + 0.5) / PER, rim)) toRim[n]! *= -1;
-    data[n * 2] = (toLane[n]! / NEAR) * 255; data[n * 2 + 1] = (toRim[n]! / OUT * 0.5 + 0.5) * 255;
+  for (let j = 0; j < side; j++) {
+    // Where the rim crosses this row. A point is inside when an odd number of crossings lies to its right.
+    const pz = z0 + (j + 0.5) / PER, crossings: number[] = [];
+    rim.forEach(([ax, az], i) => { const [bx, bz] = rim[(i + 1) % rim.length]!; if (az > pz !== bz > pz) crossings.push(ax + ((pz - az) / (bz - az)) * (bx - ax)); });
+    for (let i = 0; i < side; i++) {
+      const n = j * side + i, px = x0 + (i + 0.5) / PER;
+      let inside = false;
+      for (const crossing of crossings) if (px < crossing) inside = !inside;
+      if (inside) toRim[n]! *= -1;
+      data[n * 2] = (toLane[n]! / NEAR) * 255; data[n * 2 + 1] = (toRim[n]! / OUT * 0.5 + 0.5) * 255;
+    }
   }
   const picture = new THREE.DataTexture(data, side, side, THREE.RGFormat);
   picture.minFilter = picture.magFilter = THREE.LinearFilter; picture.unpackAlignment = 1; picture.needsUpdate = true;
