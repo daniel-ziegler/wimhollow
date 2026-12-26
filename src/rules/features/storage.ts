@@ -7,6 +7,7 @@ import { USE_REACH, USE_SLACK } from '../config';
 import { isItemId, ITEM_IDS, type ItemId, type Items } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
+import { hasTaken } from './bag';
 import type { Feature } from './feature';
 import { hides } from './gathering';
 
@@ -81,6 +82,7 @@ export const storage: Feature = {
     loot(adventure, player, pile) {
       const { item, count } = pile.state;
       if (!isItemId(item)) return;
+      hasTaken(adventure, player);
       adventure.remove(pile);
       adventure.give(player, { [item]: Number(count) });
     },

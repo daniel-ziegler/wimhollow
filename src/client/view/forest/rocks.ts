@@ -8,7 +8,7 @@ import painted from './rocks.webp';
 import shore from './shore.webp';
 
 /** Half its width, its height above the ground and half its depth. The same seed always gives the same rock. */
-export interface Rock { readonly size: readonly [wide: number, high: number, deep: number]; readonly seed: number; readonly turn?: number; /** How much of its top is cut off flat. */ readonly flat?: number; readonly chips: number; /** Steps broken out of its front. */ readonly ledges: number; readonly x?: number; readonly z?: number; /** From 0 for none. */ readonly moss?: number }
+export interface Rock { readonly size: readonly [wide: number, high: number, deep: number]; readonly seed: number; readonly turn?: number; /** How much of its top is cut off flat. */ readonly flat?: number; /** Its top lies level, for water to run over. */ readonly level?: boolean; readonly chips: number; /** Steps broken out of its front. */ readonly ledges: number; readonly x?: number; readonly z?: number; /** How high the ground is that it stands on, only for scripts/rocks/. */ readonly y?: number; /** From 0 for none. */ readonly moss?: number }
 type Plane = [x: number, y: number, z: number, far: number];
 export interface Cut { readonly planes: readonly Plane[]; readonly ledges: readonly (readonly [side: Plane, shelf: Plane])[] }
 
@@ -18,13 +18,13 @@ const SHARP = 34;
 const along = ([x, y, z]: Plane, d: THREE.Vector3) => x * d.x + y * d.y + z * d.z;
 
 /** The planes of one rock: a broad top that leans a little, sides all around, slopes between them, then chips and ledges. */
-export function cut({ size: [w, h, d], seed, turn = 0, flat = 0.5, chips, ledges: steps }: Rock): Cut {
+export function cut({ size: [w, h, d], seed, turn = 0, flat = 0.5, level, chips, ledges: steps }: Rock): Cut {
   const random = seeded(seed), between = (a: number, b: number) => a + (b - a) * random(), planes: Plane[] = [], up = new THREE.Vector3(0, 1, 0);
   const add = (x: number, y: number, z: number, share: number) => {
     const n = new THREE.Vector3(x, y, z).normalize(), far = Math.hypot(n.x * w, n.y * h, n.z * d) * share;
     n.applyAxisAngle(up, turn); planes.push([n.x, n.y, n.z, far]);
   };
-  add(between(-0.28, 0.12), 1, between(-0.05, 0.3), between(0.8, 0.9) - flat * 0.12);
+  if (level) add(0, 1, 0, 0.8); else add(between(-0.28, 0.12), 1, between(-0.05, 0.3), between(0.8, 0.9) - flat * 0.12);
   for (let i = 0; i < SIDES; i++) { const a = ((i + between(-0.32, 0.32)) / SIDES) * 6.283; add(Math.cos(a) / w, between(-0.08, 0.28) / h, Math.sin(a) / d, between(0.78, 0.97)); }
   for (let i = 0; i < SLOPES; i++) { const a = ((i + between(-0.4, 0.4)) / SLOPES) * 6.283 + 0.5; add(Math.cos(a) / w, between(0.45, 1.5) / h, Math.sin(a) / d, between(0.8, 0.95)); }
   const whole = planes.length;
@@ -73,9 +73,8 @@ export function rockShape(rock: Rock, detail: number): THREE.BufferGeometry {
   return shape.translate(rock.x ?? 0, 0, rock.z ?? 0);
 }
 
-/** What stands together as one rock of the forest, at size 1. The first ROCKS are for rocks, and the taller rest for the largest ones. */
+/** What stands together as one rock of the forest, at size 1. The first ROCKS of rules/solid-rocks.ts are for rocks, and the taller rest for the largest ones. */
 const small = (x: number, z: number, wide: number, seed: number, moss = 0.24): Rock => ({ size: [wide, wide * 0.84, wide * 0.88], seed, turn: seed, chips: 5, ledges: 0, x, z, moss });
-export const ROCKS = 3;
 export const CLUMPS: readonly (readonly Rock[])[] = [
   [{ size: [0.7, 0.68, 0.6], seed: 310, turn: 5.7, chips: 7, ledges: 1, moss: 0.27 }, small(0.5, 0.26, 0.27, 427), small(-0.34, 0.47, 0.19, 453, 0)],
   [{ size: [0.74, 0.6, 0.62], seed: 336, turn: 2.4, flat: 1, chips: 7, ledges: 0, moss: 0.25 }, small(0.52, 0.3, 0.24, 440)],
@@ -84,7 +83,7 @@ export const CLUMPS: readonly (readonly Rock[])[] = [
   [{ size: [0.8, 1, 0.72], seed: 349, turn: 3.2, chips: 7, ledges: 1, moss: 0.27 }, small(-0.4, 0.55, 0.22, 492, 0)],
 ];
 /** The clumps that stand in the Mushroom Hollow, where the moss is blue. The same ones again. */
-export const HOLLOW_CLUMPS = [0, 2, 3] as const;
+export { HOLLOW_CLUMPS } from '../../../rules/solid-rocks';
 export const SHORE: readonly Rock[] = [
   { size: [0.25, 0.23, 0.22], seed: 427, turn: 1, chips: 4, ledges: 0, moss: 0.3 }, { size: [0.26, 0.2, 0.21], seed: 440, turn: 3, chips: 4, ledges: 0, moss: 0 },
   { size: [0.23, 0.22, 0.2], seed: 453, turn: 5, chips: 4, ledges: 0, moss: 0.34 }, { size: [0.25, 0.2, 0.22], seed: 466, turn: 2, chips: 4, ledges: 0, moss: 0.24 },

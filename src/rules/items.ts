@@ -53,6 +53,8 @@ export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
+/** Small finds such as branches and seeds, and not a tool, weapon or key. */
+export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 
 /** Some of each item: what's in a bag, what a recipe needs, or what to give someone. */
 export type Items = Partial<Record<ItemId, number>>;

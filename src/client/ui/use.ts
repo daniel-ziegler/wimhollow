@@ -1,9 +1,10 @@
-import { isItemId, itemInfo } from '../../rules/items';
+import { isItemId, isLoose, itemInfo } from '../../rules/items';
 import { thingInfo, useWord, type Thing, type ThingKind } from '../../rules/things';
 
 /** What E would do, in one word, and what to. Only screen readers hear the name, because the button is right over the thing.
+ * loose: something small to take, which has no button once you have taken anything before. The faint white line is enough then.
  * optional: nobody needs it to get on, so its button only shows now and then, see hints.ts. */
-export interface Use { word: string; name: string; optional?: boolean }
+export interface Use { word: string; name: string; optional?: boolean; loose?: boolean }
 /** Things like that. Everything else shows its button each time. */
 const OPTIONAL: readonly ThingKind[] = ['test_lamp'];
 
@@ -27,5 +28,5 @@ export function label(button: HTMLButtonElement, { word, name }: Use) {
 /** What the button says for a thing. */
 export function useOf(thing: Thing): Use {
   const { item, count } = thing.state, many = thing.kind === 'loot' && Number(count) > 1 ? `${count} × ` : '';
-  return { word: useWord(thing) ?? '', name: `${many}${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}`, optional: OPTIONAL.includes(thing.kind) };
+  return { word: useWord(thing) ?? '', name: `${many}${(isItemId(item) ? itemInfo(item) : thingInfo(thing.kind)).name}`, optional: OPTIONAL.includes(thing.kind), loose: (thing.kind === 'pickup' || thing.kind === 'loot') && isItemId(item) && isLoose(item) };
 }

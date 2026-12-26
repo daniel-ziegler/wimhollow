@@ -2,12 +2,17 @@
 import { codeIsSet, codeMatches, hasPass, makePassCookie } from './door';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isWorldName } from '../rules/lands';
+import { PLAYTEST_PATH } from '../rules/playtest';
 import type { WorldHost } from './host-cloudflare';
+import { INSIDE, type PlaytestHost } from './playtest-host';
 
 export { WorldHost } from './host-cloudflare';
+export { PlaytestHost } from './playtest-host';
 
 export interface Env {
   WORLD: DurableObjectNamespace<WorldHost>;
+  /** Recordings of playtests, apart from every world. */
+  PLAYTESTS: DurableObjectNamespace<PlaytestHost>;
   GUESSES: RateLimit;
   /** Set in the Cloudflare dashboard as a secret. Never in the repository, which is public. */
   FAMILY_CODE?: string;
@@ -36,6 +41,8 @@ export default {
       return isWorldName(name) ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
     }
 
+    if (url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
+
     // Everything below changes something, so it must come from our own page and not another website.
     if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
 
@@ -55,6 +62,19 @@ export default {
     return answer(404, { state: 'not-found' });
   },
 } satisfies ExportedHandler<Env>;
+
+/** What changes nothing. */
+const PLAYTEST_READS = ['state', 'list', 'file'];
+/** For recording a page needs the family code or the playtest's key. Everything else, such as reading a recording, takes the code. */
+const PLAYTEST_OPEN = ['state', 'add'];
+async function playtest(request: Request, env: Env, url: URL, inside: boolean): Promise<Response> {
+  const what = url.pathname.slice(PLAYTEST_PATH.length + 1), key = url.searchParams.get('key');
+  if (request.method !== (PLAYTEST_READS.includes(what) ? 'GET' : 'POST')) return answer(405, { state: 'not-found' });
+  if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+  if (!inside && !(PLAYTEST_OPEN.includes(what) && key)) return PLAYTEST_OPEN.includes(what) ? answer(200, { id: null, now: Date.now() }) : answer(401, { state: 'outside' });
+  url.searchParams.set(INSIDE, inside ? 'yes' : 'no');
+  return env.PLAYTESTS.getByName('all').fetch(new Request(url, request));
+}
 
 async function readCode(request: Request): Promise<string | null> {
   if (Number(request.headers.get('Content-Length') ?? Infinity) > 1000) return null;

@@ -1,6 +1,7 @@
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
-import { CHUNK } from './forest';
-import { tileAt, type Scenery, type SceneryKind, type WorldMap } from './map';
+import { CHUNK, oakFoot } from './forest';
+import { STEEP } from './waterfall';
+import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
 
@@ -14,6 +15,7 @@ export type Cleared = [chunk: number, low: number, high: number];
 export interface Changes { felled: number[]; cleared: Cleared[] }
 /** What stops a shot besides walls: trees with a trunk, and stones at least this wide from their middle to their edge. */
 const TRUNKS: ReadonlySet<SceneryKind> = new Set(['oak', 'pine', 'hollowtree']), LARGE = 0.45;
+const SHOT_HIGH = 0.8; // ground this high stops a shot
 /** tip: it is the end of a wall. */
 interface Circle { x: number; z: number; radius: number; tip?: boolean }
 
@@ -37,6 +39,7 @@ export class Land {
   readonly things = new Map<number, Thing>();
   private readonly thingsByTile = new Map<number, Thing[]>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
+  private readonly solidsByTile = new Map<number, Solid[]>();
 
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
@@ -46,9 +49,14 @@ export class Land {
   readonly cleared = new Map<number, Cleared>();
 
   constructor(readonly map: WorldMap, objects: Iterable<PlacedObject> = [], changes?: Changes) {
-    for (const item of map.scenery) {
+    for (const grown of map.scenery) {
+      const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
+    }
+    for (const solid of map.solids ?? []) {
+      const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
+      if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
     }
     for (const object of objects) this.add(object);
     for (const id of changes?.felled ?? []) this.felled.add(id);
@@ -127,6 +135,7 @@ export class Land {
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       if (tx < 0 || tz < 0 || tx >= this.map.size || tz >= this.map.size) continue;
       for (const item of this.sceneryByTile.get(this.key(tx, tz)) ?? []) if (!this.felled.has(item.id)) yield item;
+      for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (solid.of === undefined || !this.felled.has(solid.of)) yield solid;
       const object = this.objectAt(tx, tz);
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
       for (const thing of this.thingsByTile.get(this.key(tx, tz)) ?? []) {
@@ -160,13 +169,16 @@ export class Land {
     return wild ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE)) : 0;
   }
 
+  /** Whether the ground here is a bank that nobody can walk on. */
+  steep(x: number, z: number) { return (this.map.wild?.raised?.(x, z) ?? 0) > STEEP; }
+
   /** walls: false looks past walls and doors. */
   isFree(x: number, z: number, radius = PLAYER_RADIUS, walls = true) {
-    return this.dry(x, z) && this.clearOf(x, z, radius, walls);
+    return this.dry(x, z) && !this.steep(x, z) && this.clearOf(x, z, radius, walls);
   }
   /** Whether someone can walk here: also in the shallow edge of the water, where nothing can be put. */
   private canWalk(x: number, z: number) {
-    return (this.dry(x, z) || (this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
+    return !this.steep(x, z) && (this.dry(x, z) || (this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
   }
   private clearOf(x: number, z: number, radius: number, walls: boolean) {
     for (const s of this.solidsNear(x, z, walls)) if (Math.hypot(s.x - x, s.z - z) < s.radius + radius - 1e-6) return false;
@@ -175,9 +187,10 @@ export class Land {
 
   /** Whether something that flies, this wide, is stopped here. Only tree trunks, large rocks, walls and shut doors do. It passes over water and anything lower. */
   stopsShot(x: number, z: number, radius: number): boolean {
+    if ((this.map.wild?.raised?.(x, z) ?? 0) > SHOT_HIGH) return true;
     const cx = Math.floor(x), cz = Math.floor(z), touches = (at: { x: number; z: number }, wide: number) => Math.hypot(at.x - x, at.z - z) < wide + radius;
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
-      for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || (s.kind === 'rock' && s.radius >= LARGE)) && touches(s, s.radius)) return true;
+      for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
       for (const thing of this.thingsOn(tx, tz)) {
         const wide = solidRadius(thing);
         if (wide > 0 && (thingInfo(thing.kind).grid === 'edge' || (thing.kind === 'ruin_stone' && wide >= LARGE)) && touches(nearestOn(thing, { x, z }), wide)) return true;

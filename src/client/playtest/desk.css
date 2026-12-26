@@ -1,0 +1,38 @@
+/* The page that records playtests. The same colors and type as the game's own panels. */
+@font-face { font-family: "Fredoka"; font-weight: 600; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 800; font-display: swap; src: url("@fontsource/nunito/files/nunito-latin-800-normal.woff2") format("woff2"); }
+:root { color-scheme: light; font: 1.05rem/1.45 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: #1d1830; background: #24504f; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: max(1.2rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom)); }
+main { max-width: 38rem; margin: auto; display: grid; gap: 1rem; }
+h1, h2, h3 { margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; line-height: 1.15; }
+h1 { color: #fff3c0; font-size: 2rem; }
+h2 { font-size: 1.4rem; }
+h3 { font-size: 1.1rem; }
+p { margin: 0; }
+#say { color: #fff3c0; }
+#say:empty { display: none; }
+.card { display: grid; gap: 1rem; padding: 1.2rem; border: 3px solid #1d1830; border-radius: 1.2rem; background: #fbf3dc; box-shadow: 0 6px 0 rgb(29 24 48 / .42); }
+.card header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.card header h2::before { content: ''; display: inline-block; width: .8rem; height: .8rem; margin-right: .5rem; border: 2px solid #1d1830; border-radius: 50%; background: #f0634a; }
+#clock { font: 600 1.4rem/1 Fredoka, sans-serif; font-variant-numeric: tabular-nums; }
+.step { display: grid; gap: .6rem; padding-top: 1rem; border-top: 2px dashed #c9bda6; }
+label { display: grid; gap: .3rem; font-weight: 700; }
+button, input { min-height: 2.9rem; padding: .4rem 1.1rem; border: 2.5px solid #1d1830; border-radius: .9rem; font: inherit; color: inherit; }
+input { min-width: 0; width: 100%; background: #fff; }
+button { background: #f2b63d; font: 800 1rem/1.2 Nunito, sans-serif; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid #2f7f83; outline-offset: 2px; }
+#mark { min-height: 4rem; background: #8fd8c4; font-size: 1.2rem; }
+#stop, .remove { background: #ff9a68; }
+.row { display: flex; gap: .5rem; }
+.row button { flex: none; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+#players li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem .8rem; border-radius: .7rem; background: #e6d9ba; }
+#players li.lost { background: #ff9a68; }
+#players li.none { background: none; padding: 0; }
+#tests li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding-top: .6rem; border-top: 2px dashed #c9bda6; }
+#tests span { flex: 1 1 12rem; }
+#marks:empty { display: none; }
+@media (max-width: 480px) { .row { flex-direction: column; } }

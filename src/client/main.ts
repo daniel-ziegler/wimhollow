@@ -13,9 +13,11 @@ import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
+import { Recorder } from './playtest/recorder';
 import { Lab } from './ui/lab';
 import { SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
+import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
 import type { ForestSettings } from './view/forest/style';
@@ -69,6 +71,20 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 }) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
+/** Only listens, and only while someone has turned a playtest's recording on. */
+const recorder = new Recorder({
+  game, alone, world, zoomed: () => view.zoomed, say: text => hud.notice(text),
+  pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
+  ground: (x, y) => view.ground(x, y),
+  using: () => {
+    const target = adventuring?.using;
+    if (!target) return null;
+    const { word, name } = 'word' in target ? target : useOf(target);
+    return `${word}: ${name}`;
+  },
+});
+/** Everything that goes to the rules passes the recorder. */
+const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); return to.send(message); } });
 
 if (alone) {
   document.getElementById('door')!.hidden = true;
@@ -78,7 +94,7 @@ if (alone) {
   const hot = window.claude?.hot, start = (kept: unknown) => {
     const { at, moved } = (kept ?? {}) as Kept;
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined));
+    connection = heard(new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
   };
@@ -89,21 +105,22 @@ if (alone) {
   const door = new Door(name => {
     hud.show(true);
     hud.notice('Walking in…', true);
-    connection = new Connection(world, name, {
+    connection = heard(new Connection(world, name, {
       message: receive,
-      waiting: () => { online = false; complaint ||= window.setTimeout(() => { liftPicture(); hud.notice('Lost the connection. Trying again…', true); }, PATIENCE_MS); },
+      waiting: () => { online = false; recorder.link('lost'); complaint ||= window.setTimeout(() => { liftPicture(); hud.notice('Lost the connection. Trying again…', true); }, PATIENCE_MS); },
       ended: why => {
-        online = false; connection = null; calm(); liftPicture();
+        online = false; connection = null; recorder.link('ended'); calm(); liftPicture();
         // A new page, so that nothing of the old world is left on it.
         if (why === 'fresh') { sessionStorage.setItem('was-reset', 'yes'); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
         hud.show(false); void door.open(ENDINGS[why]);
       },
-    }, () => (game.me ? game.position : null));
+    }, () => (game.me ? game.position : null)));
   });
   void door.open();
 }
 
 function receive(message: ServerMessage) {
+  recorder.hear(message);
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
@@ -215,4 +232,5 @@ view.renderer.setAnimationLoop(() => {
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();
   speed.frame(now);
+  recorder.frame(now, elapsed, online);
 });

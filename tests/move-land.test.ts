@@ -205,4 +205,20 @@ describe('moving a saved world to the land with the Hollow', () => {
     const { you, players } = welcome(after.room, 'Ada') as unknown as { you: number; players: { id: number; x: number; z: number }[] }, ada = players.find(p => p.id === you)!;
     expect(tileAt(map, ada.x, ada.z)).not.toBe('water');
   });
+  it('moves to the land with rocks by the water, and leaves out those where people built', () => {
+    const { save, adventure } = start('forest-8'), before = LANDS['forest-8'](), map = LANDS['forest-9'](), rocks = map.scenery.filter(s => s.id >= 130_000), land = new Land(map);
+    expect(map.scenery.filter(s => s.id < 130_000)).toEqual(before.scenery); expect(map.tiles).toEqual(before.tiles); expect(rocks.length).toBeGreaterThan(50);
+    const was = new Land(before), [built, under] = rocks.filter(s => was.isFree(s.x, s.z)) as [typeof rocks[0], typeof rocks[0]];
+    save.putPlayer('ada', { name: 'Ada', look: 2, x: under.x, z: under.z, facing: 0 }, now);
+    adventure.thing({ id: 7001, kind: 'floor', x: Math.floor(built.x) + 0.5, z: Math.floor(built.z) + 0.5, state: {} });
+    adventure.thing({ id: 7002, kind: 'loot', x: under.x, z: under.z, state: { items: { branch: 3 } } });
+    const then = everything(), after = start('forest-9'), is = everything(), loot = after.adventure.load().things.find(t => t.id === 7002)!;
+    expect(after.wild.land).toBe('forest-9');
+    for (const table of ['players', 'objects', 'adventure_bags', 'adventure_recipes', 'adventure_notes']) expect(is[table]).toEqual(then[table]);
+    expect(is.adventure_things!.length).toBe(then.adventure_things!.length);
+    expect(after.wild.changes().felled).toContain(built.id); expect(after.wild.changes().felled).not.toContain(under.id);
+    expect(land.isFree(loot.x, loot.z)).toBe(true);
+    const { you, players } = welcome(after.room, 'Ada') as unknown as { you: number; players: { id: number; x: number; z: number }[] }, ada = players.find(p => p.id === you)!;
+    expect(land.isFree(ada.x, ada.z)).toBe(true);
+  });
 });

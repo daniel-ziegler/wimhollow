@@ -6,14 +6,15 @@ import { wrap } from '../../../rules/features/imps';
 import { fightOf } from '../../fight';
 import type { Game, Person } from '../../game';
 import { pettingIn, stroke } from '../../petting';
-import { ball, eye, onEgg, petal, piece, spot } from '../face';
+import { ball, even, eye, MARK, onEgg, petal, piece, spot } from '../face';
 import { Batch, inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { footingAt } from '../forest/soil';
 import { COLORS } from '../palette';
 import { bare, join } from '../shapes';
 import type { FeatureView, Scene } from './scene';
 
 /** Blue like a globe thistle, so that nobody takes one for an imp or a cub, which are pink. The petals go from tail to head. */
-const BLUES = { under: 0x4d7fb8, petals: [COLORS.violets[0], 0x7f83dc, 0xa3aef0, 0xd6defc], coat: 0x4b4a80, soft: 0x8b8fe0, eye: 0x3f4a90, glint: 0x8fa8f0 } as const;
+const BLUES = { under: 0x4d7fb8, petals: [COLORS.violets[0], 0x7f83dc, 0xa3aef0, 0xd6defc], coat: 0x4b4a80, soft: 0x8b8fe0, rim: 0x2a2850 } as const;
 const { woods } = COLORS, FUR = 0xfbeed2, NOSE = 0x5a2a4d;
 const FLAT = [0, 0, 0] as const;
 /** The parts are in tiles. The head and the feet stand around their own joints. */
@@ -38,24 +39,28 @@ const coat = (raised: boolean) => join([piece(ball(24, 16), BLUES.coat, FLAT, FL
 function shapes() {
   const sides = [-1, 1], egg = HEAD;
   const head = [
-    ...sides.flatMap(s => [piece(ball(), BLUES.coat, [s * 0.18, 0.13, 0.08], FLAT, [0.07, 0.075, 0.04]), spot(BLUES.soft, [s * 0.18, 0.13, 0.115], [0.042, 0.047, 0.025])]),
-    piece(ball(24, 16), FUR, egg.at, FLAT, egg.size),
-    piece(new THREE.LatheGeometry([[0, 0], [0.1, 0], [0.08, 0.05], [0.045, 0.095], [0, 0.11]].map(([x, y]) => new THREE.Vector2(x, y)), 16).rotateX(Math.PI / 2), FUR, [0, -0.055, 0.255], [0.05, 0, 0]),
+    ...sides.flatMap(ear),
+    even(piece(ball(24, 16), FUR, egg.at, FLAT, egg.size)),
+    even(piece(new THREE.LatheGeometry([[0, 0], [0.1, 0], [0.08, 0.05], [0.045, 0.095], [0, 0.11]].map(([x, y]) => new THREE.Vector2(x, y)), 16).rotateX(Math.PI / 2), FUR, [0, -0.055, 0.255], [0.05, 0, 0]), 0.6),
     piece(ball(), NOSE, [0, -0.045, 0.37], FLAT, [0.034, 0.028, 0.026]), spot(0xffffff, [-0.01, -0.032, 0.392], [0.009, 0.007, 0.004]),
     ...sides.flatMap(s => onEgg(egg, s * 0.17, -0.035, 0, [spot(0xec86aa, FLAT, [0.036, 0.021, 0.008])])),
   ];
-  const brows = sides.flatMap(s => onEgg(egg, s * 0.108, 0.142, 0.012, [piece(petal(), BLUES.soft, [s * 0.034, 0, 0], [0, 0, s * 1.4], [0.017, 0.074, 0.016])]));
-  const open = [...sides.flatMap(s => onEgg(egg, s * 0.112, 0.039, -0.003, eye(0.062, 0.074, BLUES.eye, BLUES.glint, 0.66))), ...brows];
-  const shut = [...sides.flatMap(s => onEgg(egg, s * 0.112, 0.035, 0.004, [bare(piece(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), NOSE))])), ...brows];
+  const open = sides.flatMap(s => onEgg(egg, s * 0.104, 0.03, 0, eye(0.066, 0.073)));
+  const shut = sides.flatMap(s => onEgg(egg, s * 0.112, 0.035, 0.004, [bare(piece(new THREE.TorusGeometry(0.034, 0.008, 6, 14, Math.PI), MARK))]));
   return {
     down: coat(false), up: coat(true),
     head: join(head), open: join(open), shut: join(shut),
     foot: piece(ball(12, 8), woods[0], FLAT, FLAT, [0.07, 0.048, 0.1]), paw: piece(ball(12, 8), FUR, FLAT, FLAT, [0.056, 0.056, 0.07]),
   };
 }
+/** One ear. Its dark border is the ear itself: the lighter front is a smaller, smooth egg that comes out of it, so that no gap can show between the two. */
+function ear(side: number): THREE.BufferGeometry[] {
+  const egg = (color: number, y: number, z: number, size: readonly [number, number, number]) => bare(piece(ball(40, 28), color, [side * 0.18, y, z], FLAT, size));
+  return [egg(BLUES.rim, 0.13, 0.08, [0.074, 0.079, 0.042]), egg(BLUES.coat, 0.142, 0.092, [0.0666, 0.0711, 0.0378]), egg(BLUES.soft, 0.13, 0.119, [0.042, 0.047, 0.025])];
+}
 let made: ReturnType<typeof shapes> | null = null;
 // Marked like people, so that nobody's see-through version shows on top of one.
-const PAINTS = [[shadow, 0], [inkFill(marks(PERSON | SOLID)), 1], [inkLine(marks(PERSON | SOLID)), 1]] as const;
+const PAINTS = [[shadow, 0], [inkFill(marks(PERSON | SOLID)), 1], [inkLine(marks(PERSON | SOLID), true), 1]] as const;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t);
 /** From 0 to 1 while `v` goes from `a` to `b`. */
@@ -94,7 +99,7 @@ interface Sample { at: number; x: number; z: number; facing: number; state: HogS
 export class HogFigure {
   readonly group = new THREE.Group();
   readonly samples: Sample[] = [];
-  x = 0; z = 0; by: readonly number[] = [];
+  x = 0; z = 0; /** How high the ground is under it. */ ground = 0; by: readonly number[] = [];
   /** Where the top of its head is. */
   readonly crown = new THREE.Vector3();
   private readonly trunk = new THREE.Group(); private readonly head = new THREE.Group(); private readonly coat: Coat;
@@ -140,7 +145,7 @@ export class HogFigure {
     const start = frightened ? Math.sin(Math.PI * clamp((at - now.since) / 260)) : 0;
     // Once the hand is gone it hops for joy, twice.
     const joy = this.over < 0.64 && happy > 0.02 ? Math.abs(Math.sin((this.over / 0.32) * Math.PI)) : 0;
-    this.group.position.set(x, start * 0.07 + joy * 0.1, z); this.group.rotation.y = facing;
+    this.group.position.set(x, this.ground + start * 0.07 + joy * 0.1, z); this.group.rotation.y = facing;
 
     const bob = Math.abs(Math.sin(this.stride)) * 0.03 * walk * (1 - tuck), breath = Math.sin(t * 2.6) * 0.012, shiver = tuck * Math.sin(t * 46) * 0.006, press = happy * hand * 0.05;
     this.trunk.position.set(shiver, 0.29 + bob + up * 0.05 - press * 0.5 - tuck * 0.02, -0.1 + up * 0.02 + tuck * 0.07);
@@ -252,6 +257,7 @@ class HogScene implements Scene {
     const { petting, game } = this, seconds = Math.min(100, elapsedMs) / 1000, hand = stroke(now), touched = new Set<number>();
     for (const [id, b] of this.bent) if (b.k > 0.7) { const hog = petting.petted(id, now); if (hog) touched.add(hog.id); }
     for (const [id, figure] of this.figures) {
+      figure.ground = footingAt(game.land.map, figure.x, figure.z);
       figure.frame(now + this.offset - BEHIND, seconds, touched.has(id), hand);
       petting.hogs.set(id, { id, x: figure.x, z: figure.z, by: figure.by, figure: figure.group });
       if (touched.has(id) && now - (this.rose.get(id) ?? 0) > HEART_EVERY) { this.rose.set(id, now); this.hearts.add(figure.crown, now); }

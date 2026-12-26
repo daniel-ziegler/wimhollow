@@ -1,7 +1,7 @@
 // The oaks' trunks. Each spreads into short, round roots and narrows up into its branches, all in one smooth piece, see wood.ts.
 // bark.ts shades them, a little differently on every tree, and soil.ts has the ground that their roots push up.
 import * as THREE from 'three';
-import { chance } from '../../../rules/forest';
+import { chance, oakThick } from '../../../rules/forest';
 import { branchesUnder } from '../../../rules/features/gathering-spots';
 import { seeded, type Scenery } from '../../../rules/map';
 import type { Solid } from './plants';
@@ -55,7 +55,7 @@ const stances = new Map<string, Stance>();
 export function stanceOf(tree: Scenery): Stance {
   const key = `${tree.id},${tree.x},${tree.z}`, known = stances.get(key);
   if (known) return known;
-  const first = Math.floor(chance(tree.id, 3, 61) * TRUNK_LOOKS), thick = 0.88 + 0.26 * chance(tree.id, 3, 62), heap = 0.85 + 0.5 * chance(tree.id, 3, 64), lying = branchesUnder(tree);
+  const first = Math.floor(chance(tree.id, 3, 61) * TRUNK_LOOKS), thick = oakThick(tree.id), heap = 0.85 + 0.5 * chance(tree.id, 3, 64), lying = branchesUnder(tree);
   let best: Stance | null = null, room = -9;
   for (let i = 0; i < 30 && room < 0.3; i++) {
     const stance = { look: (first + i * 3) % TRUNK_LOOKS, turn: (chance(tree.id, i, 63) - 0.5) * 2 * TURNS, thick, heap }, near = Math.min(9, ...trunkCovers(tree, stance).flatMap(c => lying.map(b => Math.hypot(b.x - c.x, b.z - c.z) - c.r)));

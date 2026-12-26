@@ -1,5 +1,6 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
+import type { WorldMap } from '../../../rules/map';
 import { windOf, wrap } from '../../../rules/features/imps';
 import { kindOf } from '../../../rules/features/kinds';
 import { HERO, WEAPONS, type WeaponName } from '../../../rules/features/combat';
@@ -8,6 +9,7 @@ import type { Blade, Game, Person, Pose } from '../../game';
 import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { Batch, ON_GROUND } from '../ink';
+import { footingAt } from '../forest/soil';
 import { BLADE, CARRY, onBlade } from '../people';
 import { FIGURES, type Figure } from './figures';
 import type { FeatureView, Scene } from './scene';
@@ -108,12 +110,13 @@ class Marks {
 class Foe {
   readonly group = new THREE.Group();
   private readonly figure: Figure; private readonly lane; private readonly marks;
-  constructor(kind: SeenImp['kind']) {
+  constructor(kind: SeenImp['kind'], private readonly map: WorldMap) {
     this.figure = FIGURES[kind].make(); this.lane = new Lane(kind); this.marks = new Marks(kind);
     this.group.add(this.lane.mesh, this.figure.group, this.marks.group);
   }
   frame(imp: SeenImp, now: number, seconds: number) {
-    this.figure.pose(imp, now, seconds); this.lane.show(imp); this.marks.show(imp, now);
+    this.figure.pose(imp, now, seconds); if (!this.figure.steps) this.figure.group.position.y += footingAt(this.map, imp.x, imp.z); // long legs find the ground by themselves
+    this.lane.show(imp); this.marks.show(imp, now);
   }
   get steps() { return this.figure.steps; }
   dispose() { this.figure.dispose(); this.lane.mesh.material.dispose(); }
@@ -351,7 +354,7 @@ class CombatScene implements Scene {
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
-      if (!foe) { this.foes.set(imp.id, foe = new Foe(imp.kind)); this.group.add(foe.group); }
+      if (!foe) { this.foes.set(imp.id, foe = new Foe(imp.kind, this.game.land.map)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
     this.people(now, seconds);

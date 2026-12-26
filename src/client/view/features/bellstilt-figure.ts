@@ -5,15 +5,15 @@ import * as THREE from 'three';
 import { BELLSTILT } from '../../../rules/features/bellstilt-cloud';
 import { wrap } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
-import { ball, eye, onEgg, petal, piece, spot, type Egg } from '../face';
+import { ball, softBrow, eye, MARK, onEgg, petal, piece, spot, type Egg } from '../face';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
-import { COLORS, INK } from '../palette';
+import { COLORS } from '../palette';
 import { bare, join } from '../shapes';
 import type { Figure } from './figures';
 
 const { golds, corals, pinks } = COLORS, TAU = Math.PI * 2;
 export const PETAL = 0x8fd0ec, DEEP = 0x4f9ccb, PALE = 0xe4f6fb;
-const STEM = 0x9c4a5a, JOINT = 0xd9776a, LEAVES = 0x3f7f7c, IRIS = 0x8a4fb8, GLINT = 0xd9b0f5, BLUSH = 0xe9a0c4, ACID = 0xc9ec6b, POISON = 0xa45fdc;
+const STEM = 0x9c4a5a, JOINT = 0xd9776a, LEAVES = 0x3f7f7c, BLUSH = 0xe9a0c4, ACID = 0xc9ec6b, POISON = 0xa45fdc;
 /** The bell's size, how high it hangs, and where knees and feet may be, all in tiles. */
 const SIZE = 0.72, HIGH = 1.55, KNEE = 0.88, ARCH = 0.1, FOOT = { near: 0.72, rest: 0.8, far: 0.92, aside: 0.3 };
 /** Which way each stilt stands. The camera looks from (1, 1), and none of them ever stands in front of the face that looks at it. */
@@ -52,12 +52,12 @@ function face(mood: Mood) {
   const smile = ([[-0.55, -0.22], [-0.25, 0.08], [0, 0.18], [0.25, 0.08], [0.55, -0.22]] as const).map(([x, y]) => [x * k, y * k, 0] as const);
   return join([
     ...[-1, 1].flatMap(s => [
-      ...onEgg(HEAD, s * 0.2, -0.01, -w * 0.05, mood === 'sore' ? [-1, 1].map(q => bare(piece(new THREE.CapsuleGeometry(0.02, 0.13, 3, 8), INK, [0, q * 0.034, 0.035], [0, 0, Math.PI / 2 + s * q * 0.5]))) : eye(w, h, IRIS, GLINT)),
+      ...onEgg(HEAD, s * 0.2, -0.01, -w * 0.05, mood === 'sore' ? [-1, 1].map(q => bare(piece(new THREE.CapsuleGeometry(0.02, 0.13, 3, 8), MARK, [0, q * 0.034, 0.035], [0, 0, Math.PI / 2 + s * q * 0.5]))) : eye(w, h)),
       // Leaves of its crown for brows.
-      ...onEgg(HEAD, s * 0.2, -0.01, 0, [piece(petal(), LEAVES, [s * w * 0.86, h * (up ? 0.98 : 1.18), w * 0.42], [-0.12, 0, s * (up ? 2.12 : 1.86)], [w * 0.36, w * 1.75, w * 0.34])]),
+      ...onEgg(HEAD, s * 0.2, -0.01, 0, [softBrow(w, h, s, LEAVES, up)]),
       ...onEgg(HEAD, s * 0.34, -0.18, 0, [spot(BLUSH, FLAT, [w * 0.55, w * 0.32, 0.008])]),
     ]),
-    ...onEgg(HEAD, 0, -0.23, 0.003, mood === 'calm' ? [bare(piece(tube(smile, t => 0.011 * (0.6 + 0.4 * Math.sin(Math.PI * t)), 20, 6), INK)), fang(0, -0.01)]
+    ...onEgg(HEAD, 0, -0.23, 0.003, mood === 'calm' ? [bare(piece(tube(smile, t => 0.011 * (0.6 + 0.4 * Math.sin(Math.PI * t)), 20, 6), MARK)), fang(0, -0.01)]
       : [spot(0x5a1f48, FLAT, [k * 0.85, k * 0.62, 0.014]), spot(pinks[2], [0, -k * 0.28, 0.006], [k * 0.5, k * 0.27, 0.012]), fang(-0.45 * k, 0.03), fang(0.45 * k, 0.03)]),
   ]);
 }
@@ -85,7 +85,7 @@ let made: ReturnType<typeof shapes> | null = null;
 
 const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
 // Marked like people, so that nobody's see-through version shows on top of it.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID));
+const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 /** When each Bellstilt last shot a petal, or is about to. The drawing of the petals fills this in. */
 export const shotAt = new Map<number, number>();
