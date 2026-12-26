@@ -108,10 +108,15 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
       float rim = 0.;
       vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
-        float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14, e = fwidth(d) + 1e-4;
-        vec3 c = mix(mix(uWater[k + 0], uWater[k + 1], smoothstep(.16 - e, .16 + e, d)), uWater[k + 2], smoothstep(.55 - e, .55 + e, d));
-        c = mix(c, uWater[k + 3], smoothstep(.735, .765, ns(v*vec2(.9, 7.) + vec2(uTime*.13, uTime*.1)))*smoothstep(.44, .48, rough)*.6);
+        float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14 + (ns(p*.55 + 7.) - .5)*.04;
+        // Three clear depths with a narrow soft edge between them. The bank up the screen throws its shade on the water below it.
+        vec3 c = mix(mix(uWater[k + 0], uWater[k + 1], smoothstep(.17, .23, d)), uWater[k + 2], smoothstep(.53, .61, d));
+        float bank = ground(p + normalize(uUp.xz)*.85).a*8. - 4.; c *= mix(vec3(1.), vec3(.66, .76, .86), smoothstep(-.26, -.14, bank)*smoothstep(-.02, -.3, w));
+        // Light drifts over it, only a little paler than the water.
+        float gleam = ns(v*vec2(.7, 4.2) + vec2(uTime*.13, uTime*.1))*.75 + ns(v*vec2(1.6, 9.) - vec2(uTime*.09, 0.))*.25; c = mix(c, mix(uWater[k + 0], uWater[k + 3], .25), smoothstep(.738, .782, gleam)*smoothstep(.48, .52, rough)*.5);
         float lap = w + .16 + .05*sin(p.x*4. + p.y*3. + uTime*1.3) + .03*sin(uTime*.9 + p.x*.8);
+        // Where the water gets deeper only slowly, as in a corner, the line along the shore would spread into a white patch.
+        float steep = clamp(length(vec2(dFdx(w), dFdy(w)))/max(length(vec2(length(dFdx(p)), length(dFdy(p))))*.71, 1e-5), .25, 1.);
         // Each ring grows, breaks into pieces and fades. It pushes the line along the shore a little as it passes.
         float ring = 0., torn = ns(p*5. + uTime*.3);
         for (int i = 0; i < ${MOST_RIPPLES}; i++) { float age = uRipples[i].z/${RIPPLE_SECONDS.toFixed(1)}; if (age < 0.) continue;
@@ -119,7 +124,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
           lap += .13*left*sin((l - big)*11.)*smoothstep(.5, 0., abs(l - big));
           for (int j = 0; j < 2; j++) ring = max(ring, smoothstep(.042, .022, abs(l - big*(1. - .42*float(j))))*smoothstep(age - .12, age + .02, torn + .3)*left*(1. - .35*float(j))); }
         for (int i = 0; i < ${MOST_PEOPLE}; i++) ring = max(ring, smoothstep(.04, .02, abs(length(p - uPeople[i]) - .33 - .03*sin(uTime*3.)))*.9);
-        rim = max(ring*.9, smoothstep(.045, .025, abs(lap))*.85); return mix(c, uWater[k + 4], rim); }
+        rim = max(ring*.9, smoothstep(.045, .025, abs(lap)/steep)*.85); return mix(c, uWater[k + 4], rim); }
       /** The sky in the water: streaks of color at dawn and dusk, and the moon and stars at night. */
       vec3 mirrored(vec3 c, vec2 p, float w) { vec2 q = vec2(dot(p, ACROSS), dot(p, UPWARD)); float inside = smoothstep(-.2, -.3, w);
         if (uMirrored > 0.) { float n = ns(vec2(q.x*.55, q.y*3.6 + uTime*.03) + 3.), s = smoothstep(.6, .615, n)*.55 + smoothstep(.72, .735, n)*.45; c = mix(c, uMirror, s*uMirrored*inside); }
