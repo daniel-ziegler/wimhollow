@@ -71,6 +71,17 @@ export const listItems = (items: Items) => (Object.entries(items) as [ItemId, nu
 /** Whether a bag holds at least all of these. */
 export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id, count]) => (bag[id] ?? 0) >= count);
 
+/** A bag has this many spaces, each for up to STACK of one small find (isLoose). Equipment, tools and keys take none. */
+export const SPACES = 12, STACK = 10;
+/** How many spaces are taken. It can be more than there are, in bags from before there was a limit. */
+export const spacesUsed = (bag: Items) => listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? Math.ceil(count / STACK) : 0), 0);
+/** How many more of an item fit in a bag. */
+export function roomFor(bag: Items, item: ItemId): number {
+  if (!isLoose(item)) return Infinity;
+  const has = bag[item] ?? 0;
+  return Math.ceil(has / STACK) * STACK - has + Math.max(0, SPACES - spacesUsed(bag)) * STACK;
+}
+
 export interface Recipe { makes: ItemId; needs: Items }
 /** The whole group learns recipes together. Never rename an id, because saves hold it. */
 export const RECIPES = {
