@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { FeatureName } from '../../../rules/features';
 import type { ThingKind, ThingState } from '../../../rules/things';
 import type { Game } from '../../game';
+import type { ForestView } from '../forest/forest';
 import type { Walker } from '../land';
 
 /** The kind of wall or door whose middle is this far from the middle of this one, if there is one. */
@@ -25,6 +26,8 @@ export interface Scene {
   readonly earth?: THREE.Mesh;
   /** Shapes made with the forest's `Builder`. They get the paint of its treetops. Add them to the group too. */
   readonly leafy?: readonly THREE.Mesh[];
+  /** The land appeared, or another one did. For ground that needs more of the land's paint than `earth` gives. */
+  onLand?(land: ForestView): void;
   /** How far to move the whole picture right now, in tiles. For a small kick when a hit lands. */
   readonly nudge?: { x: number; z: number };
   /** The bodies that walk here and bend the plants, where they are in this picture. */

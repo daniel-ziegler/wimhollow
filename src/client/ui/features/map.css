@@ -13,7 +13,7 @@
 #map.big kbd { right: .5rem; bottom: .5rem; }
 @media (max-height: 500px) { #side #map.big { top: 50%; width: min(100vw - 2.5rem, 150dvh); height: calc(100dvh - 2.5rem); } }
 /* A raid or the boss is still announced on top of it. */
-#hud:has(#map.big) :is(#waves, #toad-bar, #notice) { z-index: 3; }
+#hud:has(#map.big) :is(#waves, #toad-bar, #boss-bar, #notice) { z-index: 3; }
 
 /* Friends who are close, but not on the screen. */
 #friends { position: absolute; inset: 0; overflow: hidden; }

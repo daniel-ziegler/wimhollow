@@ -7,6 +7,7 @@ import { hides } from './gathering';
 import { GARDENS, reachOf } from './puzzle-board';
 import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../spots';
 import { nearestOn, solidRadius, type Thing } from '../things';
+import { arrivalOn } from '../waterfall';
 
 export const PIECES = ['wall', 'floor', 'door', 'storage_chest'] as const;
 export type Piece = (typeof PIECES)[number];
@@ -32,9 +33,9 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: num
   if (there?.kind === 'wall') return { ...place, instead: there };
   const spot = spotFor(land, people, piece, place.x, place.z);
   if (!spot) return null;
-  const { spawn, boss, arena } = land.map, stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
-  if (piece !== 'floor' && Math.hypot(spawn.x - spot.x, spawn.z - spot.z) < START_ROOM) return null;
-  for (const open of [boss, arena]) if (open && Math.hypot(open.x - spot.x, open.z - spot.z) < open.radius + 0.5) return null;
+  const { boss, arena, mantis } = land.map, start = arrivalOn(land.map), stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };
+  if (piece !== 'floor' && Math.hypot(start.x - spot.x, start.z - spot.z) < START_ROOM) return null;
+  for (const open of [boss, arena, mantis]) if (open && Math.hypot(open.x - spot.x, open.z - spot.z) < open.radius + 0.5) return null;
   // Under a treetop nobody would find it again.
   if (piece === 'storage_chest' && land.map.scenery.some(s => !land.felled.has(s.id) && hides(s, spot.x, spot.z))) return null;
   for (const t of land.things.values()) {

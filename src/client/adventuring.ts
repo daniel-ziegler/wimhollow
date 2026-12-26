@@ -51,6 +51,7 @@ export class Adventuring implements App {
       if (scene.early) ahead(() => view.prepare(scene.group));
       if (scene.earth) { view.earth.push(scene.earth); view.paintEarth(); }
       if (scene.leafy) { view.leafy.push(...scene.leafy); view.paintEarth(); }
+      if (scene.onLand) view.follow(land => scene.onLand!(land));
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
