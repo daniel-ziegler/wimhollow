@@ -4,7 +4,7 @@ import { STEP_MS } from '../rules/config';
 import { bossesOf } from '../rules/features/bosses';
 import { isIn, outOf } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
-import { HERO, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
+import { drainPlayer, healthOf, HERO, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
 import { isTucked, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
 import type { ServerMessage } from '../rules/protocol';
 import type { Player, World } from '../rules/world';
@@ -20,6 +20,8 @@ const FAR = 14;
 export class Helpers {
   private readonly all: Helper[] = [];
   private dangers: Danger[] = [];
+  /** They stand still and are hurt again and again, to practice healing on. */
+  practice = false;
 
   /** leader: whom they follow, and whose weapon they copy. */
   constructor(private readonly world: World, private readonly adventure: Adventure, private readonly leader: Player, private readonly tell: (message: ServerMessage) => void) {}
@@ -54,8 +56,17 @@ export class Helpers {
   /** Call before each step of the world. */
   step() {
     const { now } = this.adventure;
+    if (this.practice) { for (const h of this.all) this.stand(h, now); return; }
     this.dangers = this.dangers.filter(d => d.until > now);
     this.all.forEach((helper, i) => this.play(helper, i, now));
+  }
+
+  private stand(h: Helper, now: number) {
+    const { adventure, leader } = this, me = h.player, { health, most } = healthOf(adventure, me);
+    if (Math.hypot(me.x - leader.x, me.z - leader.z) > FAR) adventure.moveTo(me, leader.x + 1.2, leader.z + 0.5);
+    // Once they are well, it begins again after a moment.
+    if (health < most) { h.freeAt = now + 2000; return; }
+    if (now >= h.freeAt) { drainPlayer(adventure, me, most * 0.75); h.freeAt = now + 2000; }
   }
 
   private play(h: Helper, i: number, now: number) {

@@ -54,7 +54,7 @@ export const TWICE = { after: 260, part: 0.5 } as const;
 export type Mark = readonly [id: number, x: number, z: number];
 export type ElementNews =
   /** What someone's weapon is made of now. */
-  | { t: 'edge'; who: number; element: Element | null }
+  | { t: 'edge'; who: number; element: Element | null; /** The blade is only light. */ ethereal?: true }
   /** Lightning goes from the first to each of the others in turn. With a blow it begins when that one lands. */
   | { t: 'jump'; by: number; path: Mark[] }
   /** It comes down on `at`. */
@@ -76,7 +76,7 @@ interface World {
   /** The blows since the last step, by who struck them. */
   blows: Map<Player, Struck[]>;
   later: { at: number; run: () => void }[];
-  edges: Map<number, Element | null>;
+  edges: Map<number, { element: Element | null; ethereal: boolean }>;
   streams: Stream[];
   /** Who gets health back bit by bit, how often still, and when next. */
   growing: Map<Player, { left: number; next: number }>;
@@ -163,6 +163,8 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
     stream(adventure, player, dir, damage, new Set(hit.map(o => o.who)));
   },
   life(adventure, player, hit) {
+    // An ethereal blade gives and doesn't take.
+    if (buildOf(adventure, player).slots.weapon?.ethereal) return;
     const { who, move } = hit[0]!, { stolen, later } = worldOf(adventure), { part, most } = LIFE.steal, had = stolen.get(player), room = had ? Math.min(most, had.room + (adventure.now - had.at) / 1000 * most) : most;
     const much = Math.min(room, hit.reduce((sum, o) => sum + o.damage, 0) * part), big = isLast(adventure, player, move), from = markOf(who);
     if (much < 0.05) return;
@@ -272,7 +274,7 @@ Object.assign(ABILITIES, { lightning_pendant: spell('lightning'), life_pendant: 
 
 export const elements: Feature = {
   gear: true,
-  joined(adventure, player) { for (const [who, element] of worldOf(adventure).edges) if (element) tell(adventure, { t: 'edge', who, element }, player); },
+  joined(adventure, player) { for (const [who, { element, ethereal }] of worldOf(adventure).edges) if (element) tell(adventure, { t: 'edge', who, element, ...(ethereal && { ethereal }) }, player); },
   left(adventure, player) { const world = worldOf(adventure); world.edges.delete(player.id); world.blows.delete(player); world.growing.delete(player); world.stolen.delete(player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, due = world.later.filter(o => o.at <= now);
@@ -282,10 +284,10 @@ export const elements: Feature = {
     if (world.streams.length) world.streams = world.streams.filter(o => flow(adventure, o));
     for (const [who, o] of world.growing) if (now >= o.next) { heal(adventure, who, 1); o.next += LIFE.every; if (--o.left <= 0 || isDown(adventure, who)) world.growing.delete(who); }
     for (const player of adventure.players.values()) {
-      const element = elementOf(adventure, player);
-      if (element === (world.edges.get(player.id) ?? null)) continue;
-      world.edges.set(player.id, element);
-      tell(adventure, { t: 'edge', who: player.id, element });
+      const element = elementOf(adventure, player), ethereal = !!buildOf(adventure, player).slots.weapon?.ethereal, had = world.edges.get(player.id);
+      if (element === (had?.element ?? null) && ethereal === !!had?.ethereal) continue;
+      world.edges.set(player.id, { element, ethereal });
+      tell(adventure, { t: 'edge', who: player.id, element, ...(ethereal && { ethereal }) });
     }
   },
 };
