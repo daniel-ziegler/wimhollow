@@ -57,6 +57,10 @@ export const BOARDS = {
     name: 'Damage', wears: { weapon: 'thorn_sword', boots: 'leather_boots', pendant: 'lightning_pendant' },
     links: { weapon: { element: 'lightning', stronger: 1.5, quicker: 1.2 } }, health: 20,
   },
+  fire: {
+    name: 'Fire sword', wears: { weapon: 'thorn_sword', boots: 'leather_boots', pendant: 'fire_pendant' },
+    links: { weapon: { element: 'fire', stronger: 1.5, quicker: 1.2 } }, health: 20,
+  },
   alone: {
     name: 'On your own', wears: { weapon: 'thorn_sword', offhand: 'acorn_shield', boots: 'leather_boots', pendant: 'life_pendant' },
     links: { weapon: { element: 'life', stronger: 1.2, quicker: 1.2 }, offhand: { mends: true } }, health: 20, buckled: ['weapon', 'offhand'],
