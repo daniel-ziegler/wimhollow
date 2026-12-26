@@ -1,8 +1,9 @@
 // The Wartlock: a toad living like a hermit crab in a shell that is also its wizard hat. It leans on its staff to stand.
 import * as THREE from 'three';
 import { TOAD, type ToadAct } from '../../../rules/features/toad';
-import { Batch, HIDDEN, inkFlash, inkGhost, inkHalo, PERSON, SOLID } from '../ink';
-import { COLORS, INK } from '../palette';
+import { even, MARK } from '../face';
+import { Batch, HIDDEN, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, SOLID } from '../ink';
+import { COLORS } from '../palette';
 import { cracks, fallen, lids } from './toad-fall';
 import { bare, boulder, join, leaf, part, put } from '../shapes';
 
@@ -100,24 +101,35 @@ const face = (x: number, y: number, out = 0): P => [HEAD[0] + x * WIDE[0] * (1 +
 function head() {
   const warts = [[-0.45, 0.62, 0.07], [0.1, 0.8, 0.06], [0.35, 0.72, 0.08], [-0.15, 0.62, 0.05], [0.86, 0.2, 0.08], [-0.86, 0.22, 0.08], [0.78, 0.42, 0.055], [-0.78, 0.45, 0.06], [0.93, 0.02, 0.05], [-0.93, 0, 0.055], [0.16, 0.5, 0.045]] as const;
   return join([
-    blob(HEAD, WIDE, plums[2]), blob([0, 0.62, -0.18], [0.8, 0.58, 0.78], plums[1]),
+    part(put(ball(1, 96, 64), HEAD, [0, 0, 0], WIDE), plums[2]), blob([0, 0.62, -0.18], [0.8, 0.58, 0.78], plums[1]),
     ...warts.map(([x, y, r]) => blob(face(x, y), [r, r * 0.8, r], plums[3])),
     ...[-1, 1].map(s => blob(face(s * 0.13, 0.3), [0.035, 0.028, 0.03], plums[0])).map(bare),
     ...[-1, 1].flatMap(s => [
       blob([s * 0.47, 1.5, 0.82], [0.33, 0.31, 0.3], plums[2]),
-      blob([s * 0.49, 1.5, 0.93], [0.265, 0.255, 0.25], golds[1]),
-      bare(blob([s * 0.49, 1.545, 1.085], [0.165, 0.12, 0.118], INK, [-0.35, 0, 0])), bare(blob([s * 0.49 - 0.07, 1.625, 1.15], [0.05, 0.045, 0.04], 0xffffff)),
+      ...([[0xffffff, 0.23, 0.95, 1.485, 0.49], [MARK, 0.2, 0.977, 1.477, 0.497]] as const).map(([color, r, z, y, x]) => bare(even(part(put(ball(1, 96, 64), [s * x, y, z], [-0.35, 0, 0], [r, r * 1.04, 0.215]), color), 0.9))),
       // Heavy brows, low in the middle.
-      part(put(new THREE.CapsuleGeometry(0.075, 0.42, 5, 12).rotateZ(Math.PI / 2), [s * 0.46, 1.755, 0.93], [0.15, s * 0.28, s * 0.36], [1, 1, 1.15]), plums[0]),
+      part(put(new THREE.CapsuleGeometry(0.06, 0.38, 6, 16).rotateZ(Math.PI / 2), [s * 0.46, 1.665, 1.06], [0.15, s * 0.28, s * 0.36], [1, 1, 1.15]), plums[0]),
     ]),
   ]);
+}
+/** The pale lip's middle and half widths. */
+const LIP: P = [0, 0.79, 0.6], LIP_WIDE: P = [0.93, 0.42, 0.8];
+/** The line of the closed mouth: just where the lip comes out from under the head, so that it lies in the fold. */
+function lips(): P[] {
+  const front = (at: P, wide: P, x: number, y: number) => at[2] + wide[2] * Math.sqrt(Math.max(0, 1 - ((x - at[0]) / wide[0]) ** 2 - ((y - at[1]) / wide[1]) ** 2));
+  return Array.from({ length: 41 }, (_, i): P => {
+    const x = Math.sin((i / 40 - 0.5) * Math.PI) * 0.8;
+    // Above the fold the head is in front, and below it the lip.
+    let low = 0.6, high = 1.3;
+    for (let n = 0; n < 30; n++) { const y = (low + high) / 2; if (front(LIP, LIP_WIDE, x, y) > front(HEAD, WIDE, x, y)) low = y; else high = y; }
+    return [x, low - JAW[1], front(HEAD, WIDE, x, low) - JAW[2] + 0.008];
+  });
 }
 /** The pale lower lip and throat, which drop when the mouth opens. Turns around the corners of the mouth. */
 const JAW: P = [0, 0.95, 0.25];
 const jaw = () => join([
-  blob([0, 0.79 - JAW[1], 0.6 - JAW[2]], [0.93, 0.42, 0.8], 0xcdb0bd), blob([0, 0.55 - JAW[1], 0.42 - JAW[2]], [0.68, 0.3, 0.62], 0xe2cbc9),
-  tube(Array.from({ length: 13 }, (_, i): P => { const x = -0.94 + i * 0.1567; return [x * 0.95, 0.075 - x * x * 0.2, 0.31 + Math.sqrt(1 - x * x * 0.97) * 0.79]; }), t => 0.034 * (0.6 + 0.4 * Math.sin(t * Math.PI)), plums[0], 30, 7),
-  ...[[-0.5, -0.2], [0.42, -0.24], [0.62, -0.12]].map(([x, y]) => bare(blob([x! * 0.9, -0.17 + y! * 0.4, 0.33 + Math.sqrt(1 - x! * x! - y! * y!) * 0.78], [0.05, 0.04, 0.03], 0xb591aa))),
+  part(put(ball(1, 96, 64), [0, LIP[1] - JAW[1], LIP[2] - JAW[2]], [0, 0, 0], LIP_WIDE), 0xcdb0bd), blob([0, 0.55 - JAW[1], 0.42 - JAW[2]], [0.68, 0.3, 0.62], 0xe2cbc9),
+  bare(tube(lips(), t => 0.03 * Math.sin(Math.PI * (0.05 + 0.9 * t)) ** 0.6, plums[0], 90, 10)),
 ]);
 /** How the closed shell stands: its opening flat on the ground, so that nobody can look in. */
 const LIES = (() => { const way = SPINE.getTangent(0), pitch = Math.atan2(-way.z, way.y); return { pitch, z: -SPINE.getPoint(0).applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch).z }; })();
@@ -173,8 +185,9 @@ function lowest(shape: THREE.BufferGeometry) {
 }
 const make = () => shapes ??= (({ shell, ...rest }) => ({ shell, ...rest, lies: lowest(shell) }))({ shell: shell(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) });
 
-/** Red, so you always see where it is, also behind trees. */
+/** Red behind trees and rocks, so you always see where it is. Out in the open it has no red. */
 const RED = new THREE.Color(0xe0322e), WHITE = new THREE.Color(0xfff8e4);
+const LINE = inkLine(marks(SOLID), true);
 const OUTLINE = inkHalo(0xe0322e, 4.9);
 const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
 /** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
@@ -189,7 +202,7 @@ export class ToadFigure {
   private readonly shell = new THREE.Group(); private readonly jaw = new THREE.Group(); private readonly staff = new THREE.Group();
   private readonly claw = new THREE.Group(); private readonly finger = new THREE.Group(); private readonly flame = new THREE.Group();
   private readonly legs: THREE.Group[] = [];
-  /** Everything of it but the shell, and the red around the shell. */
+  /** Everything of it but the shell, and the red that shows it behind trees. */
   private readonly body: THREE.Object3D[] = []; private readonly red: THREE.Mesh[] = []; private readonly lies: number;
   /** 0 while it is tucked into its shell, and 1 when it is all out. */
   private out = 1;
@@ -201,8 +214,8 @@ export class ToadFigure {
   constructor() {
     const s = make();
     const add = (to: THREE.Group, shape: THREE.BufferGeometry) => {
-      const b = new Batch(shape); b.place([new THREE.Matrix4()]); to.add(b.group);
-      // After everything that can hide it: first its shape behind trees, then the outline around all of it.
+      const b = new Batch(shape, false, LINE); b.place([new THREE.Matrix4()]); to.add(b.group);
+      // After everything that can hide it: first its shape behind trees, then the outline around what is hidden.
       for (const [paint, order] of [[GHOST, 1], [OUTLINE, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); this.red.push(m); }
       const over = new THREE.Mesh(shape, this.flash); over.renderOrder = 3; over.frustumCulled = false; over.visible = false; to.add(over); this.flashes.push(over);
     };

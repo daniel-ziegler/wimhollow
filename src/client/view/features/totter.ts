@@ -3,19 +3,19 @@
 import * as THREE from 'three';
 import { mushroomsIn, SLAM, slamOf, TOTTER, TOTTER_EACH, TROUPE } from '../../../rules/features/kinds/totter';
 import type { SeenImp } from '../../fight';
-import { calmEye, onEgg, petal, piece, spot } from '../face';
+import { softBrow, even, eye, MARK, onEgg, piece, spot } from '../face';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 import { ball, lathe, Model, O, tube, type P } from '../model';
-import { COLORS, INK } from '../palette';
+import { COLORS } from '../palette';
 import { bare, join, put } from '../shapes';
 import type { Strip } from './figures';
 
 const { pinks, woods } = COLORS, CREAM = 0xfff0d4, SKIN = 0xf3dcc0, BLUSH = 0xec86aa;
 /** From the ground up. r: half the width of its cap, in tiles. */
 const LOOKS = [
-  { r: 0.4, cap: 0x4c9d90, spots: 0xe2efdc, iris: 0x4f8f8c, brow: 0x3f7570, mouth: 'pout' },
-  { r: 0.33, cap: 0xdfaa50, spots: 0xf8e9c8, iris: 0xa8743a, brow: 0xa9763c, mouth: 'open' },
-  { r: 0.26, cap: 0xd66f5e, spots: 0xf8e4cc, iris: 0xa8605a, brow: 0x9c5350, mouth: 'cat' },
+  { r: 0.4, cap: 0x4c9d90, spots: 0xe2efdc, brow: 0x3f7570, mouth: 'pout' },
+  { r: 0.33, cap: 0xdfaa50, spots: 0xf8e9c8, brow: 0xa9763c, mouth: 'open' },
+  { r: 0.26, cap: 0xd66f5e, spots: 0xf8e4cc, brow: 0x9c5350, mouth: 'cat' },
 ] as const;
 type Mood = 'play' | 'angry' | 'slam' | 'sore';
 /** Where the next one stands on a cap, and how high a mushroom is, in shares of r. */
@@ -23,9 +23,9 @@ const STANDS = 1.98, BACK = -0.24, HIGH = 2.12;
 const SIDES = [-1, 1] as const;
 
 function shapes(i: number) {
-  const { r, cap, spots, iris, brow, mouth } = LOOKS[i]!, egg: P = [r * 0.88, r * 0.9, r * 0.82], high = r * 0.7, wide = r * 1.04;
+  const { r, cap, spots, brow, mouth } = LOOKS[i]!, egg: P = [r * 0.88, r * 0.9, r * 0.82], high = r * 0.7, wide = r * 1.04;
   const body = new Model();
-  body.in([0, r * 0.84, 0], [-0.12, 0, 0], () => { body.add(ball(20, 14), SKIN, O, O, egg); });
+  body.in([0, r * 0.84, 0], [-0.12, 0, 0], () => { body.add(ball(28, 20), SKIN, O, O, egg); even(body.parts.at(-1)!); });
   body.in([0, r * 1.42, -r * 0.14], [-0.3, 0, 0], () => {
     body.add(lathe([[0, 0.02 * high], [wide * 0.9, 0], [wide * 0.99, high * 0.04], [wide * 1.02, high * 0.16], [wide * 0.95, high * 0.42], [wide * 0.74, high * 0.72], [wide * 0.42, high * 0.93], [0, high]]), cap);
     body.mark(new THREE.CylinderGeometry(wide * 0.86, wide * 0.4, high * 0.16, 24), CREAM, [0, -high * 0.05, 0]);
@@ -38,16 +38,15 @@ function shapes(i: number) {
   const face = (mood: Mood) => {
     const w = r * 0.198, h = r * 0.233, on = (x: number, y: number, out: number, parts: THREE.BufferGeometry[]) => onEgg({ at: O, size: egg }, x * egg[0], y * egg[1], out, parts);
     const both = (fn: (s: number) => THREE.BufferGeometry[]) => SIDES.flatMap(fn), sore = mood === 'sore', play = mood === 'play';
-    const shut = (s: number) => SIDES.map(q => bare(piece(new THREE.CapsuleGeometry(r * 0.032, r * 0.2, 4, 8), INK, [0, q * r * 0.062, 0], [0, 0, Math.PI / 2 + s * q * 0.62])));
-    const petals = (s: number) => piece(petal(), brow, [s * w * 0.86, h * (play ? 1.5 : 1.28), w * 0.42], [-0.12, 0, s * (play || sore ? 1.4 : 2)], [w * 0.36, w * 1.75, w * 0.34]);
-    const k = r * 0.21, line = (points: readonly (readonly [number, number])[]) => bare(piece(tube(points.map(([a, b]): P => { const x = a * k / egg[0], y = -0.44 + b * k / egg[1]; return [x * egg[0], y * egg[1], Math.sqrt(1 - x * x - y * y) * egg[2] + 0.002]; }), t => 0.011 * (0.6 + 0.4 * Math.sin(Math.PI * t)), 14, 6), INK));
+    const shut = (s: number) => SIDES.map(q => bare(piece(new THREE.CapsuleGeometry(r * 0.032, r * 0.2, 4, 8), MARK, [0, q * r * 0.062, 0], [0, 0, Math.PI / 2 + s * q * 0.62])));
+    const k = r * 0.21, line = (points: readonly (readonly [number, number])[]) => bare(piece(tube(points.map(([a, b]): P => { const x = a * k / egg[0], y = -0.44 + b * k / egg[1]; return [x * egg[0], y * egg[1], Math.sqrt(1 - x * x - y * y) * egg[2] + 0.002]; }), t => 0.011 * (0.6 + 0.4 * Math.sin(Math.PI * t)), 14, 6), MARK));
     const fang = (x: number, y: number) => on(x * k / egg[0], -0.44 + y * k / egg[1], 0.004, [piece(new THREE.ConeGeometry(0.018, 0.042, 8), 0xfffaf0, [0, -0.02, 0], [Math.PI, 0, 0])]);
     const says = mood === 'angry' ? mouth : 'open';
     const lips = says === 'pout' ? [line([[-0.6, -0.2], [-0.3, 0.12], [0, 0.2], [0.3, 0.12], [0.6, -0.2]]), ...fang(0.35, 0.05)]
       : says === 'cat' ? [line([[-0.9, 0.2], [-0.65, -0.2], [-0.25, -0.2], [0, 0.18]]), line([[0, 0.18], [0.25, -0.2], [0.65, -0.2], [0.9, 0.2]]), ...both(s => fang(s * 0.45, -0.22))]
       : [...on(0, -0.44, 0, [spot(0x5a1f48, O, [k * 0.85, k * (mood === 'slam' ? 0.8 : 0.62), 0.014]), spot(pinks[2], [0, -k * 0.28, 0.006], [k * 0.5, k * 0.27, 0.012])]), ...both(s => fang(s * 0.45, 0.5))];
     const parts = [...lips, ...both(s => [
-      ...on(s * 0.44, 0, sore ? 0.012 : -w * 0.05, sore ? shut(s) : calmEye(w, h, iris)), ...on(s * 0.44, 0, -w * 0.05, [petals(s)]),
+      ...on(s * 0.44, 0, sore ? 0.012 : -w * 0.05, sore ? shut(s) : eye(w, h)), ...on(s * 0.44, 0, -w * 0.05, [softBrow(w, h, s, brow, !play)]),
       ...on(s * 0.74, -0.3, 0, [spot(BLUSH, O, [w * 0.55, w * 0.32, 0.008])]),
     ])];
     return join(parts.map(p => put(p, [0, r * 0.84, 0], [-0.12, 0, 0])));
@@ -61,7 +60,7 @@ let made: ReturnType<typeof shapes>[] | null = null;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - t) ** 3, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 // Marked like people, so that nobody's see-through version shows on top of it.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID));
+const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 /** How far each one in a tower tips when it draws back and when it lies on the ground, by how many there are. */
 const DRAWN = [-0.25, -0.5, -0.8] as const, FLAT = [[], [1.35], [0.95, 1.8], [0.9, 1.55, 2]] as const;

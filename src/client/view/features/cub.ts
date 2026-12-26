@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { AMBUSH, CUB } from '../../../rules/features/kinds/cub';
 import type { SeenImp } from '../../fight';
-import { ball, eye, onEgg, petal, spot, type Egg } from '../face';
+import { ball, softBrow, even, eye, MARK, onEgg, petal, spot, type Egg } from '../face';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
-import { COLORS, INK } from '../palette';
+import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 
-/** Yellow all over, with deep orange around the mane, so that it stands out from grass and sand. Its violet eyes are the opposite of yellow. */
-const FUR = 0xf7c040, LEGS = 0xe39c30, PAWS = 0xfff0bd, MANE = [0xd4682a, 0xf0962f, 0xffc93f, 0xffeb94] as const, BROW = 0xb9552a, BLUSH = 0xf28a5e, IRIS = 0x6a4bb0, GLINT = 0xb79cf0;
+/** Yellow all over, with deep orange around the mane, so that it stands out from grass and sand. */
+const FUR = 0xf7c040, LEGS = 0xe39c30, PAWS = 0xfff0bd, MANE = [0xd4682a, 0xf0962f, 0xffc93f, 0xffeb94] as const, BROW = 0xb9552a, BLUSH = 0xf28a5e;
 const TAU = Math.PI * 2;
 type Three = readonly [number, number, number];
 const NONE: Three = [0, 0, 0];
@@ -51,7 +51,7 @@ function smile(s: Sculpture, my: number) {
   const k = MOUTH;
   both(side => {
     const line = [[0.9, 0.2], [0.65, -0.2], [0.25, -0.2], [0, 0.18]].map(([a, b]): Three => { const x = side * a! * k, y = my + b! * k; return [x, y, Math.sqrt(1 - (x / HEAD[0]) ** 2 - (y / HEAD[1]) ** 2) * HEAD[2] + 0.002]; });
-    s.mark(tube(line, t => 0.011 * (0.6 + 0.4 * Math.sin(Math.PI * t)), 12, 5), INK);
+    s.mark(tube(line, t => 0.011 * (0.6 + 0.4 * Math.sin(Math.PI * t)), 12, 5), MARK);
     s.take(onEgg(EGG, side * 0.45 * k, my - 0.22 * k, 0.004, [tooth()]));
   });
 }
@@ -59,16 +59,15 @@ function smile(s: Sculpture, my: number) {
 function shut(s: Sculpture) {
   both(side => {
     const lid = Array.from({ length: 5 }, (_, i): Three => { const u = i / 2 - 1; return [u * 0.066, 0.03 * (1 - u * u) - 0.012, 0.012]; });
-    s.take(onEgg(EGG, side * EYE.x, EYE.y, 0.004, [bare(part(tube(lid, t => 0.015 * (0.65 + 0.35 * Math.sin(Math.PI * t)), 12, 6), INK)), spot(BLUSH, [side * 0.045, -0.07, 0], [0.05, 0.03, 0.012])]));
+    s.take(onEgg(EGG, side * EYE.x, EYE.y, 0.004, [bare(part(tube(lid, t => 0.015 * (0.65 + 0.35 * Math.sin(Math.PI * t)), 12, 6), MARK)), spot(BLUSH, [side * 0.045, -0.07, 0], [0.05, 0.03, 0.012])]));
   });
   smile(s, -0.115);
 }
-/** Big violet eyes under petal brows. Raised brows make it curious. When it is fierce, they come down and the mouth opens. */
+/** No brows while it is calm. When it is fierce, it gets them and the mouth opens. */
 function face(s: Sculpture, fierce: boolean) {
   const { wide: w, high: h } = EYE, k = MOUTH, my = fierce ? -0.125 : -0.13;
   both(side => {
-    const brow = part(put(petal(), [side * w * 0.86, h * (fierce ? 0.98 : 1.38), w * 0.42], [-0.12, 0, side * (fierce ? 2.12 : 1.45)], [w * 0.36, w * 1.75, w * 0.34]), BROW);
-    s.take(onEgg(EGG, side * EYE.x, EYE.y, -w * 0.05, [...eye(w, h, IRIS, GLINT), brow]));
+    s.take(onEgg(EGG, side * EYE.x, EYE.y, -w * 0.05, [...eye(w, h), ...(fierce ? [softBrow(w, h, side, BROW, true)] : [])]));
   });
   if (fierce) {
     s.take(onEgg(EGG, 0, my, 0, [spot(DARK, NONE, [k * 0.85, k * 0.62, 0.014]), spot(COLORS.pinks[2], [0, -k * 0.28, 0.006], [k * 0.5, k * 0.27, 0.012])]));
@@ -102,7 +101,7 @@ function shapes() {
       for (let i = 0; i < count; i++) s.in(NONE, [0, 0, (i + off + uneven(i, k) * 0.3) / count * TAU], () => s[k < 2 ? 'add' : 'mark'](petal(5, 4), color, [0, 0.17, -0.15 + k * 0.03], [tilt + uneven(i, k + 7) * 0.16, 0, 0], [0.034, long * (1 + uneven(i, k + 3) * 0.16), 0.024]));
     })),
     head: sculpt(s => {
-      s.add(ball(24, 18), FUR, NONE, NONE, HEAD);
+      s.take([even(part(put(ball(24, 18), NONE, NONE, HEAD), FUR))]);
       both(side => {
         s.in([side * 0.19, 0.2, 0.04], [0, 0, -side * 0.5], () => { s.add(ball(12, 10), FUR, NONE, NONE, [0.085, 0.09, 0.05]); s.mark(ball(12, 8), BLUSH, [0, 0.005, 0.035], NONE, [0.05, 0.055, 0.03]); });
         s.take(onEgg(EGG, side * 0.203, -0.09, 0, [spot(BLUSH, NONE, [EYE.wide * 0.55, EYE.wide * 0.32, 0.008])]));
@@ -111,7 +110,7 @@ function shapes() {
     }),
     shut: sculpt(shut), calm: sculpt(s => face(s, false)), fierce: sculpt(s => face(s, true)),
     ouch: sculpt(s => {
-      both(side => s.take(onEgg(EGG, side * EYE.x, EYE.y, 0.012, [-1, 1].map(q => bare(part(put(new THREE.CapsuleGeometry(0.017, 0.085, 3, 6), [0, q * 0.026, 0], [0, 0, Math.PI / 2 + side * q * 0.55]), INK))))));
+      both(side => s.take(onEgg(EGG, side * EYE.x, EYE.y, 0.012, [-1, 1].map(q => bare(part(put(new THREE.CapsuleGeometry(0.017, 0.085, 3, 6), [0, q * 0.026, 0], [0, 0, Math.PI / 2 + side * q * 0.55]), MARK))))));
       s.take(onEgg(EGG, 0, -0.125, 0, [spot(DARK, NONE, [0.035, 0.04, 0.014])]));
     }),
   };
@@ -123,7 +122,7 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) =
 const back = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 // Marked like people, so that nobody's see-through version shows on top of a cub.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID));
+const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 /** Three thin crescents, one above the other, in front of it. */
 const claws = () => {
