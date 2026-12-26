@@ -10,10 +10,11 @@
     "build": "vite build",
     "try": "vite build --mode try --logLevel warn",
     "check": "node scripts/check.mjs",
+    "look": "node scripts/look.mjs",
     "playtest": "node scripts/playtest/read.mjs",
     "types": "tsc -p src/rules && tsc -p src/server && tsc -p src/client",
     "test": "tsc -p tests && vitest run",
-    "test:saves": "vitest run tests/old-save.test.ts tests/room.test.ts tests/adventure.test.ts tests/move-land.test.ts tests/start-over.test.ts tests/attempts.test.ts"
+    "test:saves": "node scripts/test-saves.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",

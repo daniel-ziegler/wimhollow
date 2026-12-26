@@ -16,7 +16,7 @@ Checked against Cloudflare's documentation in December 2026. Their screens may h
 
 **Join link.** Add `/?code=` and the family code to the address, like `https://wimhollow.example.workers.dev/?code=four-random-words-here`. Whoever opens it only needs to enter a name. The page takes the code out of the address bar at once, but the link itself lets anyone in, so share it as carefully as the code.
 
-From then on, merging to `main` updates the live game. Everyone reconnects by themselves within a few seconds. During a playthrough nothing is merged there: work goes to the branch `prototype` (below), and [CLAUDE.md](../CLAUDE.md) says how it gets to `main`.
+From then on, merging to `main` updates the live game. Everyone reconnects by themselves within a few seconds. During a playthrough nothing is merged there: work goes to the branch `prototype` (below), and [the page about the live game](guide/live-game.md) says how it gets to `main`.
 
 **Who opens it first matters a little.** Cloudflare keeps the world near the first person who joins, and doesn't move it later.
 
