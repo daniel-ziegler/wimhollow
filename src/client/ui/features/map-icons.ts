@@ -18,6 +18,8 @@ const CAP = 'M-9.5 1Q-9.5 -8.5 0 -8.5Q9.5 -8.5 9.5 1Q5 2.8 0 2.8Q-5 2.8 -9.5 1Z'
 const TABLET = 'M-7 8.5V-2Q-7 -8.5 0 -8.5Q7 -8.5 7 -2V8.5Z';
 const FALL = 'M-8 -5.5Q-8 -9 -4.5 -9H4.5Q8 -9 8 -5.5V5H-8Z', FOAM = 'M-9.5 6Q-9.5 2.6 -6 3Q-4 0.6 -1.5 2.4Q1 0.4 3.5 2.4Q6 1 7 3.2Q9.5 3.4 9.5 6Q9.5 8.8 6 8.8H-6Q-9.5 8.8 -9.5 6Z';
 
+const PETALS = [[0.0, -5.0], [4.8, -1.5], [2.9, 4.0], [-2.9, 4.0], [-4.8, -1.5]].map(([x, y]) => dot(x!, y!, 3.8)).join('');
+
 const ICONS = {
   wartlock: icon(`${HAT}${TOAD}`,
     [HAT, '#2f7f83', 1.2], [TOAD, '#8a65a0', 1.2], ['M-10 5.6Q0 9 10 5.6Q8 10.2 0 10.2Q-8 10.2 -10 5.6Z', '#e6d9ba'], [dot(0, -7, 1.7), '#ffdf86'],
@@ -30,6 +32,7 @@ const ICONS = {
   mushroom: icon(`${CAP}${STEM}`, [STEM, '#fff3c0', 1.2], [CAP, '#d9618f', 1.2], [dot(-4.5, -2.4, 1.6), '#fff3c0'], [dot(1, -5, 1.7), '#fff3c0'], [dot(5, -1, 1.4), '#fff3c0']),
   ruin: icon(TABLET, [TABLET, '#c9bda6'], [dot(0, -4.2, 1.8), '#59b3a4', 0.8], ['M-3.8 0.4H3.8M-3.8 3.2H3.8M-3.8 6H1.2', null, 1.3]),
   waterfall: icon(`${FALL}${FOAM}`, [FALL, '#3e9c9c', 1], ['M-5.6 -7V2H-3.8V-7ZM-1 -8.4V0H0.8V-8.4ZM3.8 -7V2H5.6V-7Z', '#a8e0d4'], [FOAM, '#f2fbf2', 1.2]),
+  shrine: icon(PETALS, [PETALS, '#e4daf9'], [dot(0, 0, 3.2), '#f2b63d', 1]),
 } satisfies Record<string, Icon>;
 export type IconName = keyof typeof ICONS;
 

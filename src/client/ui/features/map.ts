@@ -9,7 +9,7 @@ import { FINE, MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
 import { placesOn, type MapPlace } from './map-places';
 import './map.css';
-import { Tip } from '../tip';
+import { MORE_TIPS, Tip } from '../tip';
 import { side, type StartScreen } from './screen';
 
 /** An arrow points to a friend who is up to this many tiles away. It goes once they are `more` further, so that it doesn't flicker. */
@@ -86,7 +86,7 @@ export const map: StartScreen = app => {
     box.setAttribute('aria-expanded', String(big));
   }
   // A tap on an icon only says what it is.
-  box.addEventListener('click', e => { if (!big || !(e.target as Element).closest('[data-place]')) grow(!big); box.blur(); });
+  box.addEventListener('click', e => { if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); box.blur(); });
   grow(false);
 
   const isSeen = ({ x, z }: Spot) => seen.has(squareAt(x, z));
@@ -106,8 +106,9 @@ export const map: StartScreen = app => {
     while (names.childElementCount > shown.length) names.lastElementChild!.remove();
     shown.forEach(({ place, x, y, wide }, i) => {
       const spot = (names.children[i] ?? names.appendChild(document.createElement('i'))) as HTMLElement, at = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
-      if (spot.dataset.place !== place.name) spot.dataset.place = place.name;
-      if (spot.dataset.line !== (place.line ?? '')) spot.dataset.line = place.line ?? '';
+      const tip = `place: ${place.name} ${place.line ?? ''}`;
+      if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.line ? `<p>${place.line}</p>` : ''}</div>`);
+      if (spot.dataset.tip !== tip) spot.dataset.tip = tip;
       if (spot.style.transform !== at) spot.style.transform = at;
       if (spot.style.width !== `${wide}px`) spot.style.width = spot.style.height = `${wide}px`;
     });
@@ -129,7 +130,7 @@ export const map: StartScreen = app => {
     if (!me || !wide) return;
     if (stale) look();
     if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(high * sharp)) { canvas.width = Math.round(wide * sharp); canvas.height = Math.round(high * sharp); }
-    const places = placesOn(game), middle = big ? whole(me.shown, places, wide, high) : { ...me.shown, scale: wide / ACROSS }, k = middle.scale;
+    const places = placesOn(game).filter(place => !place.found || isSeen(place)), middle = big ? whole(me.shown, places, wide, high) : { ...me.shown, scale: wide / ACROSS }, k = middle.scale;
     const spot = ({ x, z }: Spot) => { const dx = x - middle.x, dz = z - middle.z; return { x: (dx * RIGHT.x + dz * RIGHT.z) * k, y: (dx * DOWN.x + dz * DOWN.z) * k }; };
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, canvas.width, canvas.height);
