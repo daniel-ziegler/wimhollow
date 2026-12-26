@@ -17,7 +17,7 @@ export function clumpOf({ id, size }: Scenery, inHollow: boolean): number {
 }
 
 /** Gaps between rocks, trees and water that nobody could get out of now. They are filled. */
-const GAPS: readonly (readonly [number, number])[] = [[56.8, 33.3], [118.2, 46.3], [4.4, 49.7], [4.1, 49.9], [152.1, 123.3], [178.2, 135.8], [149.2, 147.3], [185.8, 157.9], [50.7, 180.3], [122.9, 210.2], [16.1, 211.2], [180.2, 212.4], [214.8, 214.1], [101.8, 217.4], [57, 33.6], [179.4, 49.2], [166.3, 52.8], [59.3, 90.2], [194.2, 94.7], [136.5, 121.1], [115.7, 167.3], [212.7, 209.7], [40.1, 222.2]];
+const GAPS: readonly (readonly [number, number])[] = [[56.8, 33.3], [118.2, 46.3], [4.4, 49.7], [4.1, 49.9], [152.1, 123.3], [178.2, 135.8], [149.2, 147.3], [185.8, 157.9], [50.7, 180.3], [122.9, 210.2], [16.1, 211.2], [180.2, 212.4], [214.8, 214.1], [101.8, 217.4], [57, 33.6], [179.4, 49.2], [166.3, 52.8], [59.3, 90.2], [194.2, 94.7], [136.5, 121.1], [115.7, 167.3], [212.7, 209.7], [40.1, 222.2], [5.9, 50.1], [9.8, 161.9], [89.7, 209.9], [49.4, 93.8], [194.8, 94.5]];
 
 /** The same land, where nobody walks into the sides of a rock. All scenery keeps its place and number. */
 export function withSolidRocks(land: WorldMap): WorldMap {
