@@ -115,7 +115,7 @@ export function paintRock(rock, { look = LOOK, moss = GREEN, rim = 0, spread = 0
   const near = beside.slice(0, NEAR), u = { uToSun: sun, uSplits: splits.length, uSplit: pad(splits.map(q => [...q.n.toArray(), q.d]), 4), uRun: pad(splits.map(q => [...q.run.toArray(), q.end]), 4), uSplitDir: four(q => q.dir, V(0, 0, 0)), uSplitMid: four(q => q.mid, 0), uSplitOf: four(q => q.parent, -1), uSplitSide: four(q => q.side ?? 1, 1), uSplitWide: four(q => q.wide * .0155 * Math.sqrt(big), 0),
     uPlane: pad(planes, MOST), uCount: planes.length, uSide: pad(ledges.map(l => l.slice(0, 4)), NOTCH), uShelf: pad(ledges.map(l => l.slice(4)), NOTCH), uLedges: ledges.length, uTone: look.tones.map(lin), uMoss: moss.map(lin), uWarm: V(...look.warm), uCool: V(...look.cool), uLip: lin(look.lip),
     uSoft: look.soft / big, uWobble: look.wobble * big, uUneven: look.uneven, uEdge: look.edge * Math.sqrt(big), uMossy: rock.moss ?? 0, uPatch: look.patch, uPits: look.pits, uDamp: look.damp, uBig: big, uSeed: rock.seed % 97, uFacet: look.facet, uBands: look.bands, uTall: h, uStroke: look.stroke, uShine: look.shine,
-    uNear: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? new THREE.Vector4(b.x ?? 0, b.size[1] * .2, b.z ?? 0, 0) : new THREE.Vector4(); }), uNearSize: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? V(b.size[0] * .84, b.size[1] * .68, b.size[2] * .84) : V(1, 1, 1); }), uNears: near.length };
+    uNear: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? new THREE.Vector4(b.x ?? 0, (b.y ?? 0) + b.size[1] * .2, b.z ?? 0, 0) : new THREE.Vector4(); }), uNearSize: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? V(b.size[0] * .84, b.size[1] * .68, b.size[2] * .84) : V(1, 1, 1); }), uNears: near.length };
   const uniforms = Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])), fill = more => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uSpread: { value: 0 } }, ...more,
     vertexShader: `precision highp float; uniform float uSpread; out vec3 vP, vAt; void main() { vP = position; vec4 w = modelMatrix*vec4(position + normal*uSpread, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, fragmentShader: HEAD + NOISE + LEVEL + FRAGMENT });
   const group = new THREE.Group(), add = paint => group.add(new THREE.Mesh(form, paint));
@@ -125,6 +125,6 @@ export function paintRock(rock, { look = LOOK, moss = GREEN, rim = 0, spread = 0
   if (rim) add(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.BackSide, uniforms: { uToSun: { value: sun }, uDark: { value: lin(look.tones[0]).multiplyScalar(.8) }, uSunny: { value: lin(look.tones[2]).multiplyScalar(.62) } },
     vertexShader: `precision highp float; uniform vec3 uToSun; out float vSun; void main() { vSun = dot(normal, uToSun); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position + normal*${rim}, 1.); }`,
     fragmentShader: HEAD + `in float vSun; uniform vec3 uDark, uSunny; out vec4 o; void main() { o = vec4(screen(mix(uDark, uSunny, smoothstep(-.1, .45, vSun))), 1.); }` }));
-  group.position.set(rock.x ?? 0, 0, rock.z ?? 0);
+  group.position.set(rock.x ?? 0, rock.y ?? 0, rock.z ?? 0);
   return group;
 }

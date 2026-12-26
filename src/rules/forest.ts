@@ -28,6 +28,8 @@ export interface Wild {
   hollowBeyond?: { readonly x: number; readonly z: number };
   /** Ground that is bare by itself, from 0 to 1. Its edge is at a half. */
   bare?(x: number, z: number): number;
+  /** How high the ground is drawn, on land with a steep bank. Nobody can walk there. */
+  raised?(x: number, z: number): number;
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }
