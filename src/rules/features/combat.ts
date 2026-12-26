@@ -115,6 +115,8 @@ export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: n
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
 /** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. */
 export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number) => void } = {};
+/** Called once for each swing after that, also for one that hit nobody. */
+export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
 /** Called when a shield stopped a whole blow of this enemy. */
 export const BLOCKED: ((adventure: Adventure, player: Player, foe: number) => void)[] = [];
@@ -309,7 +311,8 @@ class Fight {
     if (weapon.ahead) from = { x: from.x + Math.sin(dir) * weapon.ahead, z: from.z + Math.cos(dir) * weapon.ahead };
     const when = Math.min(now, Math.max(now - LATE, seen));
     const element = adventure.gear ? buildOf(adventure, player).slots.weapon?.element : null, calm = element === 'fire' || element === 'lightning';
-    const landed = (who: Imp | Foe) => { if (adventure.gear) for (const heard of STRUCK) heard(adventure, { player, who, damage: blow.damage, dir, move: weapon.moves.indexOf(move) }); };
+    const swing = { player, damage: blow.damage, dir, move: weapon.moves.indexOf(move) };
+    const landed = (who: Imp | Foe) => { if (adventure.gear) for (const heard of STRUCK) heard(adventure, { ...swing, who }); };
     const reached = (at: { x: number; z: number }, radius: number, hit: () => void, wide = 0) => {
       const dx = at.x - from.x, dz = at.z - from.z, gap = Math.hypot(dx, dz) - radius;
       return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc + wide || gap < 0.14) ? [{ gap, hit }] : [];
@@ -318,6 +321,7 @@ class Fight {
       ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), kindOf(imp).target, () => { this.hit(player, imp, dir, blow, false, calm); landed(imp); })),
       ...[...this.foes].flatMap(foe => reached(foe, foe.radius, () => { foe.hit(player, blow.damage, dir, move.stagger); landed(foe); }, breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
+    if (adventure.gear) for (const heard of SWUNG) heard(adventure, swing);
   }
 
   /** Everything that can be hit, where it is now. */

@@ -8,6 +8,7 @@ import { FURTHER, withHollowFurther } from './hollow-further';
 import { withWiderHollow } from './hollow-wide';
 import { withGlade } from './mantis-glade';
 import { valley, type WorldMap } from './map';
+import { withMountain } from './mountain';
 import { withLayout, type Layout } from './redrawn-land';
 import { FURTHER_OUT, REDRAWN } from './redrawn-map';
 import { withShoreRocks } from './shore-rocks';
@@ -69,8 +70,12 @@ export const LANDS = {
   'forest-12': () => withSolidRocks(pondsMoved()),
   /** A wider map again, with more forest on every side of a Hollow that has three times the ground. It lies further from the start, with everything that was in it, and the Wartlock's home is deeper in it. */
   'forest-13': () => withSolidRocks(furtherHollow(), GAPS_FURTHER),
+  /** The same with the mountain past its first corner, up the screen from the start, and a glade where the bridge to it begins. */
+  'forest-14': () => withMountain(withSolidRocks(furtherHollow(), GAPS_FURTHER)),
   /** Only for the world with gear: the same with the glade where the Seamantis hangs. */
   'gear-1': () => withGlade(withSolidRocks(furtherHollow(), GAPS_FURTHER)),
+  /** The same with the mountain. */
+  'gear-2': () => withMountain(withGlade(withSolidRocks(furtherHollow(), GAPS_FURTHER))),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);

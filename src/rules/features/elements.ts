@@ -1,10 +1,11 @@
 // What a pendant adds to a weapon that it touches on the board, and what the pendants throw by themselves. Only in worlds with gear.
 // The server decides all of it. The browsers hear once for each blow what it set off, and draw that (client/view/features/elements.ts).
+import { tileAt } from '../map';
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element } from './build';
-import { enemiesNear, harm, heal, isDown, STRUCK, stun, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
+import { enemiesNear, harm, heal, isDown, STRUCK, stun, SWUNG, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -97,7 +98,10 @@ function burn(adventure: Adventure, player: Player, who: Enemy, damage: number) 
 }
 /** How far something gets along the ground until a wall or a tree stops it. */
 function open(adventure: Adventure, from: { x: number; z: number }, dir: number, most: number): number {
-  for (let far = 0.2; far < most; far += 0.2) if (adventure.land.stopsShot(from.x + Math.sin(dir) * far, from.z + Math.cos(dir) * far, 0.05)) return far - 0.2;
+  for (let far = 0.2; far < most; far += 0.2) {
+    const x = from.x + Math.sin(dir) * far, z = from.z + Math.cos(dir) * far;
+    if (adventure.land.stopsShot(x, z, 0.05) || tileAt(adventure.land.map, x, z) === 'water') return far - 0.2;
+  }
   return most;
 }
 /** The stream bites whoever stands in it. Returns whether it goes on. */
@@ -152,6 +156,7 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
 };
 function stream(adventure: Adventure, by: Player, dir: number, damage: number, but: ReadonlySet<Enemy>) {
   const { every, burn: lasts } = FIRE.stream, x = by.x + Math.sin(dir) * 0.8, z = by.z + Math.cos(dir) * 0.8, far = open(adventure, { x, z }, dir, FIRE.stream.far);
+  if (far < 0.5) return; // Against a rock or a wall, or at the water.
   worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but });
   tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
 }
@@ -162,6 +167,10 @@ STRUCK.push((adventure, struck) => {
   if (element === 'lightning' && struck.move === THIRD) stun(adventure, struck.who, LIGHTNING.stun);
   const { blows } = worldOf(adventure), mine = blows.get(struck.player);
   if (mine) mine.push(struck); else blows.set(struck.player, [struck]);
+});
+// Fire's third swing sends its stream also when it hits nobody.
+SWUNG.push((adventure, { player, dir, damage, move }) => {
+  if (move === THIRD && elementOf(adventure, player) === 'fire' && !worldOf(adventure).blows.has(player)) stream(adventure, player, dir, damage, new Set());
 });
 
 /** The first enemy on a straight line, or where the line ends. */

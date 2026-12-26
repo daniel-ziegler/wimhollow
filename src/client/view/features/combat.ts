@@ -202,9 +202,9 @@ function casting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; 
 }
 /** How far a cut is along its way, from 0 to 1. */
 const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); return q * 0.55 + smooth(q) * 0.45; };
-/** Where the body and the blade are `ms` into a cut that began from a stance. */
-/** The sword's, for the light that an element gives it. */
+/** The sword's cut, for the light that an element gives it. */
 export const cutting = (move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } => swinging('thorn_sword', move, ms, from, fromBlade);
+/** Where the body and the blade are `ms` into a cut that began from a stance. */
 function swinging(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade; spin?: number } {
   const cut = WAYS[weapon]![move]!, end = cut.from + cut.for, { time } = WEAPONS[weapon].moves[move]!, shines = weapon === 'thorn_sword' ? 1 : 0, each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
   if (cut.arc && ms < cut.from) {
