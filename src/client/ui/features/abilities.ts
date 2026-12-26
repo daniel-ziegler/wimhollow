@@ -41,7 +41,9 @@ export const abilities: StartScreen = app => {
     const { position: me } = game, foe = item === 'glow_lantern' ? null : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const dir = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
     if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf(item, now).left > 0 || !fight.special(now, dir)) return; }
-    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }) });
+    // Only healing looks at whom somebody points at.
+    const who = item === 'life_pendant' ? app.pointedAt : null;
+    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }) });
   };
   const made = (slot: PressSlot) => {
     const button = document.createElement('button');

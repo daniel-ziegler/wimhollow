@@ -97,14 +97,16 @@ const view = await (async () => {
   }
 })();
 await loading.step('Waking the creatures…', 0.65, 0.8);
+let hover: Hover | null = null;
 const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
   say: text => hud.notice(text),
   dropTool: () => hud.choose(null),
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
+  pointedAt: () => hover?.person ?? null,
   restMouse: () => mouse.rest(),
 }) : null;
-const hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
+hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 hiddenSwitch(document.getElementById('who')!, DEV, on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);

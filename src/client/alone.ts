@@ -7,6 +7,7 @@ import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-tr
 import { CLEARING, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
+import { tryBoard } from '../rules/features/board-try';
 import { tryFarm } from '../rules/features/farm-try';
 import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
@@ -93,6 +94,7 @@ export class Alone {
       this.adventure.add('gem_plant', x + 2.2, z - 1.8, { stage: 3 }); this.adventure.add('gem_plant', x + 3.6, z - 0.6, { stage: 1 });
       this.adventure.add('workbench', x - 1.5, z - 3);
     }
+    if (this.adventure && __TRY__.includes('show=board')) tryBoard(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=farm')) tryFarm(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=sparkles')) {
       giveGoals(this.adventure, this.you);
