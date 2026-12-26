@@ -74,7 +74,11 @@ export const GRANDS: readonly Grand[] = [
   ...all('puffs', 2, [['wee1', 0.32, 0.8, 0.7], ['wee2', 0.36, 0.8, 0.8], ['wee3', 0.32, 0.8, 0.7], ['wee4', 0.36, 0.8, 0.8]]),
   { key: 'log', area: 'shelves', foot: 0, room: 7, tall: 2, often: 1, layer: 0 },
   ...AREAS.flatMap(({ id }) => [1, 2].map((n): Grand => ({ key: `${id}-ruin${n}`, area: id, foot: 0, room: n === 1 ? 5 : 3, tall: n === 1 ? 4 : 1.8, often: 1, layer: 0 }))),
+  ...[1, 2].map((n): Grand => ({ key: `brook-bridge${n}`, area: 'brook', foot: 0, room: 4.6, tall: 1.8, often: 1, layer: 0 })),
+  ...[1, 2, 3, 4].map((n): Grand => ({ key: `step${n}`, area: 'brook', foot: 0, room: 0.6, tall: 0.2, often: 1, layer: 0 })),
 ];
+/** People walk on these, over the water. */
+export const isDeck = (key: string) => key.startsWith('brook-bridge') || key.startsWith('step');
 /** For each area, how far apart the things of layer 1 and 2 are, at the least, and how much of the ground they leave open, from 0 to 1. */
 export const FILL: { readonly [A in AreaId]: { readonly apart: number; readonly open: number; readonly small?: number } } = {
   giants: { apart: 12.5, open: 0.12 }, birches: { apart: 4.4, open: 0.3 }, flowers: { apart: 3.9, open: 0.34 }, brook: { apart: 0, open: 1 },

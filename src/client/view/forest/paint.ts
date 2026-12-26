@@ -119,7 +119,13 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
 #ifdef HILL
 ${HIGH_GLSL}
 #endif
+#ifdef RIVER
+      in vec4 aFlow; in vec3 aRock; out vec4 vFlow; out vec3 vRock;
+#endif
       void main() { vec4 w = modelMatrix*vec4(position, 1.);
+#ifdef RIVER
+        vFlow = aFlow; vRock = aRock;
+#endif
 #ifdef HILL
         w.y += high(w.xz);
 #endif
@@ -132,14 +138,33 @@ ${HIGH_GLSL}${SLOPE}
 #ifdef PLOT
 ${PLOT}
 #endif
+#ifdef RIVER
+      // vFlow: how far the water has come, how far it is from the middle, how far outside in a bend, and how much it runs. vRock: how close to the foam of a stone, how sheltered behind it, and how far it is pushed aside.
+      in vec4 vFlow; in vec3 vRock;
+#endif
       vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14 + (ns(p*.55 + 7.) - .5)*.04;
+#ifdef RIVER
+        // Everything in it moves down the river at one speed, and spreads around stones. Its banks stand still.
+        float run = vFlow.x - uTime*1.25, aside = vFlow.y - vRock.z + (ns(vec2(run*.16, 3.)) - .5)*.7;
+        rough = mix(rough, ns(vec2(run*.3, aside*1.15)), vFlow.w); d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.2;
+#endif
         // Three clear depths with a narrow soft edge between them. The bank up the screen throws its shade on the water below it.
         vec3 c = mix(mix(uWater[k + 0], uWater[k + 1], smoothstep(.17, .23, d)), uWater[k + 2], smoothstep(.53, .61, d));
         float bank = ground(p + normalize(uUp.xz)*.85).a*8. - 4.; c *= mix(vec3(1.), vec3(.66, .76, .86), smoothstep(-.26, -.14, bank)*smoothstep(-.02, -.3, w));
         // Light drifts over it, only a little paler than the water.
-        float gleam = ns(v*vec2(.7, 4.2) + vec2(uTime*.13, uTime*.1))*.75 + ns(v*vec2(1.6, 9.) - vec2(uTime*.09, 0.))*.25; c = mix(c, mix(uWater[k + 0], uWater[k + 3], .25), smoothstep(.738, .782, gleam)*smoothstep(.48, .52, rough)*.5);
+        float gleam = ns(v*vec2(.7, 4.2) + vec2(uTime*.13, uTime*.1))*.75 + ns(v*vec2(1.6, 9.) - vec2(uTime*.09, 0.))*.25; c = mix(c, mix(uWater[k + 0], uWater[k + 3], .25), smoothstep(.738, .782, gleam)*smoothstep(.48, .52, rough)*.5
+#ifdef RIVER
+          *(1. - vFlow.w)
+#endif
+          );
+#ifdef RIVER
+        // Long soft streaks run with it, more of them in the middle, and none in the calm water behind a stone.
+        float fast = vFlow.w*smoothstep(-.25, -.9, w)*(1. - min(1., vRock.y)), streak = ns(vec2(run*.42, aside*3.1 + 20.))*.72 + ns(vec2(run*1.1, aside*6.5))*.28;
+        c = mix(c, uWater[k + 0], smoothstep(.54, .84, streak)*fast*.5); c *= 1. - smoothstep(.46, .22, streak)*fast*.13;
+        c = mix(c, uWater[k + 4], smoothstep(.8, .95, ns(vec2(run*.6 + 40., aside*5.)))*fast*.32);
+#endif
         float lap = w + .16 + .05*sin(p.x*4. + p.y*3. + uTime*1.3) + .03*sin(uTime*.9 + p.x*.8);
         // Where the water gets deeper only slowly, as in a corner, the line along the shore would spread into a white patch.
         float steep = clamp(length(vec2(dFdx(w), dFdy(w)))/max(length(vec2(length(dFdx(p)), length(dFdy(p))))*.71, 1e-5), .25, 1.);
@@ -149,6 +174,11 @@ ${PLOT}
           float l = length(p - uRipples[i].xy), big = .12 + 1.15*age*(1.6 - .6*age), left = 1. - age; if (l > big + .5) continue;
           lap += .13*left*sin((l - big)*11.)*smoothstep(.5, 0., abs(l - big));
           for (int j = 0; j < 2; j++) ring = max(ring, smoothstep(.042, .022, abs(l - big*(1. - .42*float(j))))*smoothstep(age - .12, age + .02, torn + .3)*left*(1. - .35*float(j))); }
+#ifdef RIVER
+        // It breaks where it meets something: at a stone, in the two lines that leave it, and on the outer bank of a bend.
+        float churn = ns(vec2(run*2.1, aside*5.))*.6 + ns(vec2(run*4.6 + 9., aside*10.))*.4, meets = max(vRock.x, min(1., vFlow.z)*smoothstep(-.6, -.15, w)*.7);
+        ring = max(ring, smoothstep(.62, .76, meets*.62 + churn*.62)*smoothstep(-.02, -.12, w)*vFlow.w);
+#endif
         rim = max(ring*.9, smoothstep(.045, .025, abs(lap)/steep)*.85); return mix(c, uWater[k + 4], rim); }
       /** The moon and stars in the water at night. No clouds or colored sky at dawn and dusk, because Becca asked for clear water. */
       vec3 mirrored(vec3 c, vec2 p, float w) { vec2 q = vec2(dot(p, ACROSS), dot(p, UPWARD)); float inside = smoothstep(-.2, -.3, w);
@@ -161,6 +191,9 @@ ${PLOT}
         return c; }
       void main() {
         vec2 p = vAt.xz; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
+#ifdef RIVER
+        if (shore >= 0. || abs(vFlow.y) > 3.8) discard;
+#endif
         if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*glow*.8); o = shown(inMist(c, mist)); return; }
         k += shoreGlow(glow, shore);
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
@@ -289,6 +322,8 @@ ${HIGH_GLSL}${SLOPE}
     ground: ground({}), plants: plants(),
     /** For the bank at the waterfall. Nothing else has to work out heights. */
     bank: ground({ defines: HILL }), bankPlants: plants({ defines: HILL }),
+    /** For the running water of the brook, see river.ts. */
+    river: ground({ defines: { RIVER: '' }, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
 
     /** For the ground and the short grass of one fence garden, see plot.ts. */
     plot(picture: THREE.Texture, box: THREE.Vector4) {

@@ -11,6 +11,9 @@ interface Events {
   ended(why: Ending, /** What the server said about it. */ said: string): void;
 }
 
+/** How long to wait for a world that is still starting. A large one takes several seconds, longer online, and asking again doesn't make it faster. */
+const START_MS = 60_000;
+
 /** Keeps a connection to the world, reconnecting by itself. */
 export class Connection {
   private socket: WebSocket | null = null;
@@ -18,6 +21,7 @@ export class Connection {
   private retry = 0;
   private lastHeard = 0;
   private lastSent = 0;
+  private lastCheck = 0;
   private stopped = false;
   private readonly watch: number;
 
@@ -55,9 +59,13 @@ export class Connection {
   };
 
   private check() {
-    const now = performance.now();
+    const now = performance.now(), pause = now - this.lastCheck;
+    this.lastCheck = now;
     if (!this.socket) return;
-    if (now - this.lastHeard > BEAT_MS * 2.5) { this.lost(); return; }
+    const starting = this.socket.readyState === WebSocket.CONNECTING;
+    // While the page was busy making the land it couldn't hear anything either. What came meanwhile is heard right after this. A longer pause is a page that was put away.
+    if (pause > BEAT_MS / 2 && pause < 30_000 && !starting) this.lastHeard = Math.max(this.lastHeard, now - BEAT_MS);
+    if (now - this.lastHeard > (starting ? START_MS : BEAT_MS * 2.5)) { this.lost(); return; }
     if (now - this.lastSent > HEARTBEAT_MS) this.send({ t: 'here' });
   }
 
@@ -65,7 +73,7 @@ export class Connection {
     this.lastHeard = performance.now();
     const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world?name=${this.world}`);
     this.socket = socket;
-    socket.onopen = () => { const at = this.at(); this.send({ t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) }); };
+    socket.onopen = () => { this.lastHeard = performance.now(); const at = this.at(); this.send({ t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) }); };
     socket.onmessage = event => {
       if (this.socket !== socket) return;
       this.lastHeard = performance.now();
