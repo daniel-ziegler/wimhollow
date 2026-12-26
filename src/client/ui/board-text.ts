@@ -58,7 +58,7 @@ function elementOn(item: ItemId, element: Element): string {
   if (item === 'clover_boots') return `ends in a burst that deals ${CLOVER.damage} damage${element === 'fire' ? ' and burns enemies' : element === 'lightning' ? ' and jumps on to more enemies' : `. If it hits, it ${friend}`}`;
   if (element === 'fire') return `burns enemies for ${part(FIRE.part)} more damage. The last hit of a combo deals ${FIRE.third} more and sends fire along the ground`;
   if (element === 'lightning') return `also hits ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage. The last hit of a combo deals ${LIGHTNING.bolt} more and stuns`;
-  return `${friend} with the last hit of a combo, which deals ${LIFE.bloom} more`;
+  return `steals life: it heals you${item === 'harvest_sickle' ? ' and a friend' : ''} for ${part(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second`;
 }
 /** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
 function addedTo(item: ItemId, added: Added, board: Board, element: Element | null): string {
