@@ -7,6 +7,7 @@ import { keepTime } from '../../view/sky';
 import { BOARDS, type BoardId } from '../../../rules/features/build';
 import { RESET_WORD, RETURN_WORD } from '../../../rules/features/testing';
 import { attemptsList } from './attempts';
+import { speedsList } from './speeds';
 import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
@@ -85,7 +86,7 @@ export const testing: StartScreen = app => {
   panel.append(
     reset('Reset the fence puzzle', 'gardens', 'The gardens, the path and the chest are closed again.'),
     reset('Reset the cairn puzzle', 'cairns', 'The cairns have toppled again.'),
-    ...(ALONE ? [] : [button('Puzzle attempts', attemptsList())]),
+    ...(ALONE ? [] : [button('Puzzle attempts', attemptsList()), button('Everyone’s frame rates', speedsList())]),
     button('Reset the whole world', worldQuestion(app, RESET)),
     ...(ALONE ? [] : [button('Bring back the last world', worldQuestion(app, RETURN))]),
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
