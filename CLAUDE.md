@@ -221,7 +221,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from everything that walks in `hollow-things.ts`.
 
-**Plants part around everything that walks**, lie flat under it and spring back (`client/view/forest/tread.ts`). A drawing of something new that walks lists it under `walkers`, with where it is and how wide. For a kind of enemy, `wide` in `figures.ts` is enough.
+**Plants bend aside around everything that walks**, in a curve, and come back slowly (`client/view/forest/tread.ts`, and `push` in the plants of `paint.ts`). Becca asked for little movement there, because a lot of it shows that plants are flat drawings: never squash or tip a whole one. A drawing of something new that walks lists it under `walkers`, with where it is and how wide. For a kind of enemy, `wide` in `figures.ts` is enough.
 
 ## Common changes
 

@@ -12,7 +12,7 @@ import { slabPictures, SLABS } from './slabs';
 import { SOIL_FRAGMENT, SOIL_VERTEX } from './soil';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { STYLE } from './style';
-import { LEAN_UNIT, type Tread } from './tread';
+import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
 
 const vec = (color: number) => new THREE.Color(color);
@@ -81,7 +81,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uLeafSize: { value: 1 },
     /** Everyone nearby. Each has a small shadow. */
     uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector2(1e6, 1e6)) },
-    /** How plants lean and lie because of whoever walks there, see tread.ts. */
+    /** How plants bend because of whoever walks there, see tread.ts. */
     uTread: { value: tread.map },
     /** Who lies on the ground: the middle of them, and how flat they lie, from 0 to 1. Plants lie down there, and rise again as they get up. */
     uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
@@ -190,18 +190,19 @@ ${HIGH_GLSL}${SLOPE}
         if (stony(at.xz) > .02 && slab(at.xz).a > .6) size = vec2(0.);
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
-        // Bodies push plants aside and down. What leans further reaches less high, because stems don't get longer.
-        vec4 tread = texture(uTread, at.xz*${tread.across}); vec2 push = (tread.xy*255. - 128.)/${LEAN_UNIT}.; float clear = 1. - tread.a; size *= vec2(1. - .6*tread.b, (1. - .74*tread.b)/sqrt(1. + dot(push, push)));
-        vec2 lean = WIND*(.02 + gust(at.xz)*.14 + .03*sin(uTime*2.3 + r*6.3 + at.x));
-        lean = lean*(1. - tread.b) + push;
-        vec3 w = at + uRight*position.x*size.x*(r2 < .5 ? -1. : 1.) + normalize(vec3(0., 1., 0.) + uUp*.35)*up*size.y + vec3(lean.x, 0., lean.y)*up*up*size.y;
+        // Bodies push plants aside, and a little down. Each part of the drawing feels what is right beside it, so a clump opens around a leg instead of moving as one flat card.
+        float side = position.x*size.x*(r2 < .5 ? -1. : 1.); vec4 tread = texture(uTread, at.xz*${tread.across}); float clear = 1. - tread.a; size.y *= 1. - .4*tread.b;
+        vec2 push = (texture(uTread, (at.xz + uRight.xz*side*.8)*${tread.across}).xy*255. - 128.)/${BEND_UNIT}.*(.8 + .4*fract(r*91.)), lean = WIND*(.02 + gust(at.xz)*.07 + .02*sin(uTime*2.3 + r*6.3 + at.x))*(1. - tread.b);
+        // A stem bends in a curve and keeps its length: its foot stays, and its tip goes furthest.
+        float bend = min(length(push), 1.2), tall = up; vec2 aside = vec2(0.); if (bend > .02) { tall = sin(bend*up)/bend; aside = normalize(push)*(1. - cos(bend*up))/bend; }
+        vec3 w = at + uRight*side + normalize(vec3(0., 1., 0.) + uUp*.35)*tall*size.y + vec3(lean.x*up + aside.x, 0., lean.y*up + aside.y)*size.y;
         if (k == SHORE) { vec2 card = position.xy + .5; vUv = vec2((floor(r2*SHORES) + card.x)/SHORES, card.y); w += uRight*position.x*size.x*(r2 < .5 ? 2. : 0.); } else vUv = (uCell[k] + vec2(position.x + .5, 1. - up)*.98 + .01)/vec2(${ACROSS}., ${DOWN}.); vCard = vec2(position.x, up); vTuft = k == 0 ? 1. : k == SHORE ? -1. : 0.; vSun = sunOn((at.xz - uMapBox.xy)*uMapBox.zw, ground(at.xz).r, (r2 - .5)*.1, .4, .46); vLight = lightOn(at + vec3(0., .3, 0.)); vMist = mistOn(at + vec3(0., .2, 0.)); vShine = k == ${PLANTS.indexOf('lily')} ? uDark*uDark : shining(at);
         if (lying) { if (hollow(at.xz) > .5) vLeaf *= vec3(.62, .8, 1.); float t = r*6.3; vec2 d = mat2(cos(t), sin(t), -sin(t), cos(t))*position.xy*size.x; w = at + vec3(d.x + .02*sin(uTime*.8 + r*9.), .01, d.y); at.y = base + .01; }
         // Its foot, and the spot of ground behind each point of it on the screen.
         vec4 g = ground(at.xz); bool earth = g.b > .45 || g.g > .42; vFoot = vec3(position.x*uFoot[k].x*(r2 < .5 ? 1. : -1.) + .5, up*uFoot[k].y, up*size.y); vFootCell = uFootCell[earth ? 2 : int(uFoot[k].z)]; if (uFoot[k].x <= 0.) vFootCell.x = -1.;
         vGround = at.xz + (uRight*position.x*size.x*(r2 < .5 ? -1. : 1.)).xz + normalize(uUp.xz)*up*size.y*dot(normalize(vec3(0., 1., 0.) + uUp*.35), uUp)/length(uUp.xz);
         // Plants are stacked as if each stood straight up where it grows, never by how it leans, so swaying can't swap which one is in front.
-        // Close to a person they count as lying flat, so that tall ones don't hide the person's face.
+        // Close to a body they count as lying flat, so that tall ones don't hide a person's face or seem to go through an animal.
         float high = lying ? 0. : clear*up*size.y*dot(normalize(vec3(0., 1., 0.) + uUp*.35), uUp)/uUp.y;
         vec4 root = projectionMatrix*viewMatrix*vec4(at + vec3(0., high, 0.), 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); gl_Position.z = root.z; if (lying) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w + vec3(0., .02 + .02*r, 0.), 1.)).z; }`, /* glsl */`
       in vec2 vUv, vCard, vGround; in vec3 vFoot; flat in vec2 vFootCell; uniform vec3 uGround[9]; flat in vec3 vLeaf, vPetal, vLight; flat in float vSun, vTuft, vShine, vMist, vTip; uniform sampler2D uShore;

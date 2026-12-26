@@ -1,7 +1,8 @@
-// How whoever walks here bends the plants: people, animals and enemies alike. Plants part around a body, lie flat under it,
-// and spring back once it has passed. It is one small map of the ground around the picture, which every plant reads once,
+// How whoever walks here bends the plants: people, animals and enemies alike. Stems bend aside around a body, a little lower under it,
+// and come back slowly once it has passed. Becca asked for little movement, because a lot of it shows that plants are flat drawings. It is one small map of the ground around the picture, which every plant reads once,
 // so it costs the same however many walk about. Only for looks.
 import * as THREE from 'three';
+import { CHUNK } from '../../../rules/forest';
 import type { Walker } from '../land';
 
 const DOTS = 5; // points along each tile
@@ -9,40 +10,52 @@ const TILES = 64; // the map repeats after this many tiles, which is more than a
 const SIDE = DOTS * TILES;
 const FAR = TILES / 2 - 2; // whoever is further from the middle of the picture leaves no mark
 /** How far around a body plants feel it, in tiles, and how much further for each tile that it is wide. */
-const REACH = 0.34, MORE = 0.3;
-const LEAN = 0.95; // how far plants beside a body lean, as a share of their height
+const REACH = 0.24, MORE = 0.3;
+const BEND = 0.85; // how far the stems beside a body bend, in radians from their foot to their tip
 /** How plants give way, and how they come back: how stiff, and how soon they stop swinging. */
-const GIVE = { stiff: 420, slows: 36 }, RISE = { stiff: 62, slows: 7.5 };
-const PRESSED = 26, UNPRESSED = 3.2; // how fast they lie down under a body, and get up again
-/** Within this far of a person nothing hides their face. */
+const GIVE = { stiff: 260, slows: 31 }, RISE = { stiff: 34, slows: 9.5 };
+const PRESSED = 16, UNPRESSED = 3; // how fast they go down under a body, and get up again
+/** From this speed on, in tiles a second, a body brushes past what is behind it, and no longer pushes it back. */
+const BRUSHES = 1.5;
+const SAME = 1.2; // someone who was within this many tiles a picture ago is the same one
+/** Within this far of a person nothing hides their face. For other creatures it is only what grows right where they stand. */
 const FACE = { all: 0.7, none: 1.2 };
-/** One unit of lean in the numbers of the map, which go from 0 to 255 with 128 for none. */
-export const LEAN_UNIT = 90;
+/** One unit of bend in the numbers of the map, which go from 0 to 255 with 128 for none. */
+export const BEND_UNIT = 90;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v)), smooth = (t: number) => { const c = clamp(t); return c * c * (3 - 2 * c); };
+const SQUARES = TILES / CHUNK, square = (cx: number, cz: number) => ((cz % SQUARES) + SQUARES) % SQUARES * SQUARES + ((cx % SQUARES) + SQUARES) % SQUARES;
 const wrap = (i: number) => ((i % SIDE) + SIDE) % SIDE;
 
 interface Dot { toX: number; toZ: number; toFlat: number; x: number; z: number; speedX: number; speedZ: number; flat: number; clear: number }
 
 export class Tread {
-  /** Red and green: which way plants lean. Blue: how flat they lie. Alpha: how close a person is. */
+  /** Red and green: which way stems bend, and how far. Blue: how low they are pressed. Alpha: how close a body is. */
   readonly map: THREE.DataTexture;
   readonly across = 1 / TILES;
   private readonly data = new Uint8Array(SIDE * SIDE * 4);
   /** Only the points that aren't at rest. */
   private readonly dots = new Map<number, Dot>();
+  /** Whether the graphics chip has the whole map. Until then, sending only some rows would leave the rest at 0, which bends every plant there far over. */
+  private sent = false;
+  private before: readonly Walker[] = [];
+  /** The squares of 8 tiles with plants that aren't at rest, numbered as in `moves`. */
+  private readonly moving = new Set<number>();
 
   constructor() {
     for (let i = 0; i < this.data.length; i += 4) this.data[i] = this.data[i + 1] = 128;
     this.map = new THREE.DataTexture(this.data, SIDE, SIDE);
     this.map.wrapS = this.map.wrapT = THREE.RepeatWrapping;
     this.map.minFilter = this.map.magFilter = THREE.LinearFilter;
+    this.map.onUpdate = () => { this.sent = true; };
     this.map.needsUpdate = true;
   }
 
   frame(focus: { x: number; z: number }, walkers: readonly Walker[], elapsed: number) {
     for (const dot of this.dots.values()) dot.toX = dot.toZ = dot.toFlat = dot.clear = 0;
-    for (const w of walkers) if (Math.abs(w.x - focus.x) < FAR && Math.abs(w.z - focus.z) < FAR) this.step(w);
+    for (const w of walkers) if (Math.abs(w.x - focus.x) < FAR && Math.abs(w.z - focus.z) < FAR) this.step(w, elapsed);
+    this.before = walkers.map(w => ({ ...w }));
+    this.moving.clear();
     if (!this.dots.size) return;
     const seconds = Math.min(elapsed, 0.1), rows = new Set<number>();
     for (const [at, dot] of this.dots) {
@@ -56,16 +69,32 @@ export class Tread {
       dot.flat += (dot.toFlat - dot.flat) * (1 - Math.exp(-seconds * (dot.toFlat > dot.flat ? PRESSED : UNPRESSED)));
       const still = !touched && !dot.clear && dot.flat < 0.01 && Math.abs(dot.x) + Math.abs(dot.z) < 0.01 && Math.abs(dot.speedX) + Math.abs(dot.speedZ) < 0.05, i = at * 4;
       if (still) { this.dots.delete(at); dot.x = dot.z = dot.flat = 0; }
-      const lean = (v: number) => Math.max(0, Math.min(255, Math.round(128 + v * LEAN_UNIT)));
-      this.data[i] = lean(dot.x); this.data[i + 1] = lean(dot.z); this.data[i + 2] = dot.flat * 255; this.data[i + 3] = dot.clear * 255;
+      const bend = (v: number) => Math.max(0, Math.min(255, Math.round(128 + v * BEND_UNIT)));
+      this.data[i] = bend(dot.x); this.data[i + 1] = bend(dot.z); this.data[i + 2] = dot.flat * 255; this.data[i + 3] = dot.clear * 255;
       rows.add(Math.floor(at / SIDE));
+      // A wide plant feels what is up to a tile beside it.
+      const tx = (at % SIDE) / DOTS, tz = Math.floor(at / SIDE) / DOTS;
+      for (const z of [tz - 1, tz + 1]) for (const x of [tx - 1, tx + 1]) this.moving.add(square(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
     }
-    for (const row of rows) this.map.addUpdateRange(row * SIDE * 4, SIDE * 4);
+    if (this.sent) for (const row of rows) this.map.addUpdateRange(row * SIDE * 4, SIDE * 4);
     this.map.needsUpdate = true;
   }
 
+  /** Whether any plant in this chunk is bent. */
+  moves(cx: number, cz: number) { return this.moving.has(square(cx, cz)); }
+
+  /** Which way a body goes, as long as 1 when it is fast. */
+  private wayOf({ x, z, r }: Walker, elapsed: number) {
+    let near = SAME, was: Walker | null = null;
+    for (const b of this.before) { const far = Math.hypot(b.x - x, b.z - z); if (b.r === r && far < near) { near = far; was = b; } }
+    if (!was || near < 1e-5 || elapsed <= 0) return { x: 0, z: 0 };
+    const share = Math.min(1, near / elapsed / BRUSHES) / near;
+    return { x: (x - was.x) * share, z: (z - was.z) * share };
+  }
+
   /** One body presses on the points around it. */
-  private step({ x, z, r, person }: Walker) {
+  private step(walker: Walker, elapsed: number) {
+    const { x, z, r, person } = walker, way = this.wayOf(walker, elapsed);
     const reach = REACH + MORE * r, far = person ? Math.max(r + reach, FACE.none) : r + reach;
     for (let j = Math.floor((z - far) * DOTS); j <= (z + far) * DOTS; j++) for (let i = Math.floor((x - far) * DOTS); i <= (x + far) * DOTS; i++) {
       const dx = (i + 0.5) / DOTS - x, dz = (j + 0.5) / DOTS - z, away = Math.hypot(dx, dz);
@@ -74,10 +103,12 @@ export class Tread {
       let dot = this.dots.get(at);
       if (!dot) this.dots.set(at, dot = { toX: 0, toZ: 0, toFlat: 0, x: 0, z: 0, speedX: 0, speedZ: 0, flat: 0, clear: 0 });
       // Straight away from the middle of the body, most at its edge.
-      const lean = LEAN * smooth((r + reach - away) / reach) / Math.max(away, r * 0.4);
-      dot.toX += dx * lean; dot.toZ += dz * lean;
+      const bend = BEND * smooth((r + reach - away) / reach) / Math.max(away, r * 0.4), back = Math.min(0, dx * way.x + dz * way.z);
+      // What it has passed already only stays aside. Nothing bends back against the way it went.
+      dot.toX += (dx - way.x * back) * bend; dot.toZ += (dz - way.z * back) * bend;
       dot.toFlat = Math.max(dot.toFlat, smooth((r + 0.04 - away) / 0.28));
-      if (person) dot.clear = Math.max(dot.clear, 1 - smooth((away - FACE.all) / (FACE.none - FACE.all)));
+      const { all, none } = person ? FACE : { all: r, none: r + reach };
+      dot.clear = Math.max(dot.clear, 1 - smooth((away - all) / (none - all)));
     }
   }
 
