@@ -32,10 +32,10 @@ float fb(vec2 p) { return ns(p)*.55 + ns(p*2.03 + 7.1)*.29 + ns(p*4.1 + 3.7)*.16
 vec3 cell(vec2 p) { vec2 i = floor(p); float best = 9.; vec3 o = vec3(0.); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = i + vec2(x, y), q = c + .15 + .7*vec2(h1(c), h1(c + 57.)); float d = dot(q - p, q - p); if (d < best) { best = d; o = vec3(q, h1(c + 113.)); } } return o; }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }`;
 /** The heat picture holds the heat, and the heat times how far away it is, so the last step can hide flames behind trees. */
-const PUFF_VERTEX = /* glsl */`in vec4 aPuff; in vec2 aHeat, aLong; uniform vec3 uRight, uUp; uniform float uMiddle; out vec2 vAt, vHeat; out float vFar, vDown; flat out float vLow;
+const PUFF_VERTEX = /* glsl */`in vec4 aPuff; in vec2 aHeat, aLong; uniform vec3 uRight, uUp; uniform float uMiddle, uLift; out vec2 vAt, vHeat; out float vFar, vDown; flat out float vLow;
 void main() { vAt = position.xy*2.; vHeat = aHeat; float l = length(aLong); vec2 d = l > .001 ? aLong/l : vec2(1., 0.), side = vec2(-d.y, d.x), o = vAt*aPuff.w; o = d*dot(o, d)*(1. + l) + side*dot(o, side);
   vDown = o.y; vLow = step(1.5, aHeat.y);
-  vFar = -(viewMatrix*vec4(aPuff.xyz, 1.)).z - uMiddle; gl_Position = projectionMatrix*viewMatrix*vec4(aPuff.xyz + uRight*o.x + uUp*o.y, 1.); }`;
+  vec3 at = aPuff.xyz + vec3(0., uLift, 0.); vFar = -(viewMatrix*vec4(at, 1.)).z - uMiddle; gl_Position = projectionMatrix*viewMatrix*vec4(at + uRight*o.x + uUp*o.y, 1.); }`;
 const PUFF_FRAGMENT = /* glsl */`in vec2 vAt, vHeat; in float vFar, vDown; flat in float vLow; uniform vec3 uUp; uniform float uTime, uCalm; out vec4 o; ${NOISE}
 void main() { float f = 1. - length(vAt); if (f <= 0.) discard; float n = ns(vAt*2.1 + vHeat.y*41. - vec2(0., uTime*5.)), h = vHeat.x*smoothstep(0., .95, f + (n - .5)*mix(.75, .3, uCalm))*smoothstep(0., .3, f); 
   // What burns on the ground lies as deep as the ground does, so that whoever stands in it stays in front. Everything else is drawn half a tile closer than it is.
@@ -100,7 +100,7 @@ export class Field {
     const each = (name: string, size: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * size), size); a.setUsage(THREE.DynamicDrawUsage); this.shape.setAttribute(name, a); return a; };
     this.aPuff = each('aPuff', 4); this.aHeat = each('aHeat', 2); this.aLong = each('aLong', 2); this.shape.instanceCount = 0;
     const adds = { glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
-    this.paint = new THREE.ShaderMaterial({ ...adds, vertexShader: PUFF_VERTEX, fragmentShader: `precision highp float; ${PUFF_FRAGMENT}`, uniforms: { uRight: { value: this.right }, uUp: { value: this.up }, uMiddle: { value: 0 }, uTime: { value: 0 }, uCalm: { value: 0 } } });
+    this.paint = new THREE.ShaderMaterial({ ...adds, vertexShader: PUFF_VERTEX, fragmentShader: `precision highp float; ${PUFF_FRAGMENT}`, uniforms: { uRight: { value: this.right }, uUp: { value: this.up }, uLift: { value: 0 }, uMiddle: { value: 0 }, uTime: { value: 0 }, uCalm: { value: 0 } } });
     const puffs = new THREE.Mesh(this.shape, this.paint); puffs.frustumCulled = false; this.heatScene.add(puffs);
     const u = (value: unknown) => ({ value });
     const over = { ...adds, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }' }, screen = new THREE.PlaneGeometry(2, 2);
@@ -232,6 +232,8 @@ export class Field {
   private drawHeat(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), less = Math.min(0.5, 600 / size.y), w = Math.ceil(size.x * less), h = Math.ceil(size.y * less);
     if (this.heat?.width !== w || this.heat.height !== h) { this.heat?.dispose(); this.heat = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }); }
+    // All of it stands on higher ground on the mountain.
+    const lift = this.mesh.matrixWorld.elements[13]!; this.paint.uniforms.uLift!.value = lift;
     const { right, up, heat } = this, tiles = this.mesh.material.uniforms, wide = camera.right - camera.left, tall = camera.top - camera.bottom, middle = (camera.near + camera.far) / 2;
     right.setFromMatrixColumn(camera.matrixWorld, 0); up.setFromMatrixColumn(camera.matrixWorld, 1);
     this.paint.uniforms.uMiddle!.value = middle; this.paint.uniforms.uCalm!.value = this.calm; this.paint.uniforms.uTime!.value = tiles.uTime!.value = this.beat % 200;
@@ -243,6 +245,6 @@ export class Field {
     // The noise stays with the land when the camera moves.
     tiles.uPan!.value.set(camera.position.dot(right), camera.position.dot(up));
     const at = new THREE.Vector3();
-    (tiles.uLights!.value as THREE.Vector4[]).forEach((to, i) => { const f = this.shown[i]; if (!f) { to.set(0, 0, 1, 0); return; } at.set(f.x, f.y, f.z).project(camera); to.set((at.x * 0.5 + 0.5) * wide, (at.y * 0.5 + 0.5) * tall, 1 / Math.max(1, f.power), f.power); });
+    (tiles.uLights!.value as THREE.Vector4[]).forEach((to, i) => { const f = this.shown[i]; if (!f) { to.set(0, 0, 1, 0); return; } at.set(f.x, f.y + lift, f.z).project(camera); to.set((at.x * 0.5 + 0.5) * wide, (at.y * 0.5 + 0.5) * tall, 1 / Math.max(1, f.power), f.power); });
   }
 }

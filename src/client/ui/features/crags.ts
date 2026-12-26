@@ -10,9 +10,9 @@ const TRYING = __TRY__.includes('show=mountain');
 const NAMES: Record<FightName, string> = { fleecer: 'Fleecer', oompaw: 'Oompaw', moletain: 'Moletain', all: 'All three' };
 const HINTS: Record<FightName, string> = {
   fleecer: 'Its coat soaks up small hits. The third, heavy swing takes it off.',
-  oompaw: 'Hit a note back into its horn.',
+  oompaw: 'Get out of the way before it blows. A blast that comes straight back off a wall plugs its horn.',
   moletain: 'Hit it from the front while it is up, or break a stone right next to it.',
-  all: 'Only one of them attacks at a time. Notes bounce off stones, and a wolf that jumps into one loses its coat.',
+  all: 'Only one of them attacks at a time. Blasts bounce off stones, and a wolf that jumps into one loses its coat.',
 };
 
 function buttons(app: App) {

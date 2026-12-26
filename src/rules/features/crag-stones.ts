@@ -1,34 +1,27 @@
-// What the three enemies of the mountain leave in the world: the Moletain's stones, the Oompaw's notes, the Fleecer's coat,
+// What the three enemies of the mountain leave in the world: the Moletain's stones, the Oompaw's blasts, the Fleecer's coat,
 // and the warnings on the ground. All of it goes on by itself, also when whoever made it is beaten. crags.ts runs it.
 // Apart from that file, because the list of enemies needs this, and combat.ts needs that list.
 import type { Adventure, Note as News } from '../adventure';
 import type { Player } from '../world';
 import type { Foe } from './combat';
+import type { Way } from './horn-blast';
 import type { Imp } from './imps';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const CRAGS = {
   stone: {
-    /** How wide one is for walking, for hits, and for notes and leaps. Two cuts break one. */
+    /** How wide one is for walking, for hits, and for blasts and leaps. Two cuts break one. */
     radius: 0.5, target: 0.55, hp: 12, lasts: 10_000,
     /** Whoever's middle is this near when it comes up is hurt. */
     hits: 0.85, damage: 24, push: 1.3,
     /** The most that can stand at once. The oldest go first. */
     most: 18,
   },
-  note: {
-    radius: 0.4, speed: 4.8, lasts: 4600, bounces: 5, damage: 16, push: 0.9,
-    /** How near someone's middle has to be. */
-    hits: 0.62,
-    /** Someone knocked it back: it is faster, and finds an enemy this near to its way, in radians. */
-    batted: { speed: 11, aims: 0.75, damage: 10, push: 3, target: 0.7 },
-    /** It can't roll back into its own horn before this. */
-    leaves: 450,
-  },
 } as const;
 
 export interface Stone { readonly id: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ readonly rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null }
-export interface Note { readonly id: number; readonly by: Imp; x: number; z: number; dir: number; speed: number; readonly from: number; readonly ends: number; bounces: number; /** Who knocked it back. */ batted: Player | null; foe: Foe | null }
+/** A blast from the horn of `by` that is on its way. `gone`: how far it has come. */
+export interface Blast { readonly by: Imp; readonly way: Way; gone: number; readonly hit: Set<Player> }
 
 /** What the browser hears. `in` and `left` are milliseconds from now. */
 export type CragNews =
@@ -38,19 +31,18 @@ export type CragNews =
   | { t: 'chip' | 'crumble'; id: number; /** Who hit it. 0: nobody, its time was over. */ by: number }
   /** The ground splits from the enemy `by` along these points. */
   | { t: 'crack'; by: number; path: number[]; in: number }
-  /** A note rolls this way from now on. Sent again whenever it turns. */
-  | { t: 'note'; id: number; x: number; z: number; dir: number; speed: number; why: 'blown' | 'bounce' | 'batted'; /** Who knocked it back, or 0. */ by: number }
-  | { t: 'pop'; id: number; x: number; z: number; hit: boolean }
+  /** Where the blast of the Oompaw `by` will go, now that it doesn't turn any more: x and z of each point of its way. Then the blast itself. */
+  | { t: 'aim' | 'blast'; by: number; way: readonly number[] }
   /** The two places where a Fleecer lands, one after the other. */
   | { t: 'spots'; by: number; at: readonly [x: number, z: number, x2: number, z2: number]; radius: number; first: number; second: number }
   /** Its coat lies here. null: it has it on again. */
   | { t: 'coat'; by: number; at: readonly [number, number] | null };
 
-interface Crags { stones: Stone[]; notes: Note[]; readonly coats: Map<number, { by: Imp; x: number; z: number }>; next: number; readonly turns: WeakMap<Player, { by: Imp; until: number }> }
+interface Crags { stones: Stone[]; blasts: Blast[]; readonly coats: Map<number, { by: Imp; x: number; z: number }>; next: number; readonly turns: WeakMap<Player, { by: Imp; until: number }> }
 const crags = new WeakMap<Adventure, Crags>();
 export function cragsIn(adventure: Adventure): Crags {
   let found = crags.get(adventure);
-  if (!found) crags.set(adventure, found = { stones: [], notes: [], coats: new Map(), next: 1, turns: new WeakMap() });
+  if (!found) crags.set(adventure, found = { stones: [], blasts: [], coats: new Map(), next: 1, turns: new WeakMap() });
   return found;
 }
 export const tidy = (n: number) => Math.round(n * 100) / 100;
@@ -86,13 +78,11 @@ export function raise(adventure: Adventure, by: Imp, places: readonly { x: numbe
 /** The stone that stands within `reach` of a place, measured from its edge. */
 export const stoneAt = (adventure: Adventure, at: { x: number; z: number }, reach: number): Stone | undefined => cragsIn(adventure).stones.find(s => s.up && far(s, at) < CRAGS.stone.radius + reach);
 
-export function blow(adventure: Adventure, by: Imp, from: { x: number; z: number }, dir: number) {
-  const here = cragsIn(adventure), { now } = adventure, { speed, lasts } = CRAGS.note;
-  const note: Note = { id: here.next++, by, ...from, dir, speed, from: now, ends: now + lasts, bounces: 0, batted: null, foe: null };
-  here.notes.push(note);
-  roll(adventure, note, 'blown');
+/** An Oompaw has made up its mind, or blows. */
+export function blow(adventure: Adventure, by: Imp, way: Way, now: boolean) {
+  if (now) cragsIn(adventure).blasts.push({ by, way, gone: 0, hit: new Set() });
+  tell(adventure, { t: now ? 'blast' : 'aim', by: by.id, way: way.flatMap(({ x, z }) => [tidy(x), tidy(z)]) });
 }
-export const roll = (adventure: Adventure, { id, x, z, dir, speed, batted }: Note, why: 'blown' | 'bounce' | 'batted', to?: Player) => tell(adventure, { t: 'note', id, x: tidy(x), z: tidy(z), dir: Math.round(dir * 1000) / 1000, speed, why, by: batted?.id ?? 0 }, to);
 
 export function dropCoat(adventure: Adventure, by: Imp, at: { x: number; z: number }) { cragsIn(adventure).coats.set(by.id, { by, ...at }); tell(adventure, { t: 'coat', by: by.id, at: [tidy(at.x), tidy(at.z)] }); }
 export function takeCoat(adventure: Adventure, by: Imp) { if (cragsIn(adventure).coats.delete(by.id)) tell(adventure, { t: 'coat', by: by.id, at: null }); }

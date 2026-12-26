@@ -55,7 +55,7 @@ export const combat: StartScreen = app => {
     press(x, z) { press('mouse', { x, z }); return true; },
     tap(x, z) {
       const me = app.game.position, dx = x - me.x, dz = z - me.z;
-      if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT) || fight.rollsBy(me.x, me.z))) return false;
+      if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT))) return false;
       using = ''; sounds.wake(); fight.want(performance.now()); go(performance.now(), { x, z });
       return true;
     },

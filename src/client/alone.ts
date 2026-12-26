@@ -3,7 +3,7 @@ import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventur
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { BOSS_KINDS, homeOf, hurryBoss } from '../rules/features/bosses';
-import { inTheWay, isFight, keepTrying, openGround, tryFight, withTrialFree } from '../rules/features/crags-try';
+import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { tryFarm } from '../rules/features/farm-try';
@@ -50,8 +50,8 @@ export class Alone {
     const home = BOSS && homeOf(this.map, BOSS);
     // Down the screen from it, just too far away to wake it.
     if (home) at ??= { x: home.x + 5.5, z: home.z + 5.5 };
-    this.world = new World(MOUNTAIN ? withTrialFree(this.map) : this.map);
-    if (MOUNTAIN) { for (const id of inTheWay(this.world.land)) this.world.land.felled.add(id); openGround(this.world.land); at ??= { x: 91, z: 87 }; }
+    this.world = new World(this.map);
+    if (MOUNTAIN) at ??= BEGIN;
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {

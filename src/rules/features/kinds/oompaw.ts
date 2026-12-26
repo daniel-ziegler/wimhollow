@@ -1,33 +1,35 @@
-// The Oompaw: a marmot with an alphorn on a sled, from the mountain. It blows three slow balls of thunder at you, which
-// bounce off stones. Knock one back into its horn and the horn is plugged. When you come close it blows you back, or slides away.
+// The Oompaw: a marmot with an alphorn on a sled, from the mountain. It breathes in for a long time and blows one blast of sound and
+// lightning, much too fast to run from, which comes off a wall once. When it comes straight back into its horn, the horn is
+// plugged. When you come close it blows you back, or slides away.
 import { moveBy } from '../crag-moves';
-import { blow, stoneAt, takeTurn } from '../crag-stones';
+import { blow, cragsIn, stoneAt, takeTurn } from '../crag-stones';
+import { blastWay, type Way } from '../horn-blast';
+import type { Adventure } from '../../adventure';
 import type { Imp } from '../imps';
 import { isHeavy, type Kind, type KindStep } from './kind';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const HORN = {
-  /** How far the mouth of the horn is from its middle, and how near to that a note has to roll in. */
-  long: 1.75, mouth: 0.75,
-  notes: { from: 9.5, warns: 1250, lock: 420, at: [60, 480, 900], ends: 1300, rests: 1000, again: 1700, more: 900 },
-  /** How far ahead the ground shows the way of the notes. */
-  shows: 8.5, wide: 0.45,
+  /** How far the mouth of the horn is from its middle, and how near to that a blast has to come back. */
+  long: 1.75, mouth: 0.6,
+  /** `from`: how near you have to be. It turns with you while it breathes in, except at the end (`lock`). `kick`: how fast the blast pushes it back. */
+  blast: { from: 9.5, warns: 1600, lock: 450, ends: 750, kick: 5.5, rests: 1000, again: 1500, more: 900 },
   /** It breathes in, and blows back whoever is in front of it. It hurts nobody. */
   toot: { near: 2.6, breath: 480, blows: 420, reach: 3.6, arc: 0.6, pushes: 260, speed: 11, again: 3200 },
   slide: { near: 2.9, time: 850, speed: 7.2, again: 5200 },
-  /** The horn swells up with a note inside, and then it lies on its back. */
+  /** The horn swells up with its own blast inside, and then it lies on its back. */
   plug: { swells: 950, lies: 2600 },
 } as const;
 
 const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 export const hornOf = (imp: { x: number; z: number; facing: number }) => ({ x: imp.x + Math.sin(imp.facing) * HORN.long, z: imp.z + Math.cos(imp.facing) * HORN.long });
-/** In these its horn stands ready, so that a note can roll into it. */
+/** In these its horn stands ready, so that a blast can go into it. */
 export const hornOpen = ({ state }: Pick<Imp, 'state'>) => state !== 'plug' && state !== 'topple' && state !== 'dead' && state !== 'sprout' && state !== 'scoot';
 
 export const OOMPAW: Kind = {
   one: 'Oompaw', many: 'Oompaws', some: 'An Oompaw',
   hp: 75, radius: 0.6, target: 0.8, speed: 1.1, stroll: 0.4, sight: 9, lose: 14, roam: 10, sprout: 600,
-  range: HORN.notes.from, wind: HORN.notes.warns, lock: HORN.notes.lock, pounce: 0, leap: 0, tired: HORN.notes.rests, bite: 0, damage: 20,
+  range: HORN.blast.from, wind: HORN.blast.warns, lock: HORN.blast.lock, pounce: 0, leap: 0, tired: HORN.blast.rests, bite: 0, damage: 20,
   hurt: 330, dead: 800, temper: 3, madPush: 2, killPush: 5, strikesBack: 'brace', together: 1, tufts: false,
   forest: null, mountain: { share: 1, group: [1], nearest: 0 },
   // Only a heavy blow stops its tune, and nothing does while it can't move anyway.
@@ -35,8 +37,24 @@ export const OOMPAW: Kind = {
   think,
 };
 
+/** The way that each one has shown and keeps to. */
+const ways = new WeakMap<Imp, { way: Way; x: number; z: number; dir: number }>();
+/** Shows everyone where the blast will go. It shows it again if the Oompaw was pushed. */
+function aim(adventure: Adventure, imp: Imp): Way {
+  const old = ways.get(imp);
+  if (old && old.dir === imp.dir && Math.hypot(old.x - imp.x, old.z - imp.z) < 0.1) return old.way;
+  const { land } = adventure, dx = Math.sin(imp.dir), dz = Math.cos(imp.dir);
+  // A horn that sticks in a wall blows from in front of it.
+  let out: number = HORN.long;
+  while (out > 0.3 && (land.stopsShot(imp.x + dx * out, imp.z + dz * out, 0.12) || stoneAt(adventure, { x: imp.x + dx * out, z: imp.z + dz * out }, 0.12))) out -= 0.1;
+  const way = blastWay(land, cragsIn(adventure).stones.filter(s => s.up), { x: imp.x + dx * out, z: imp.z + dz * out }, imp.dir);
+  ways.set(imp, { way, x: imp.x, z: imp.z, dir: imp.dir });
+  blow(adventure, imp, way, false);
+  return way;
+}
+
 function think(imp: Imp, step: KindStep): boolean {
-  const { adventure, t, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { notes, toot, slide, plug } = HORN;
+  const { adventure, t, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { blast, toot, slide, plug } = HORN;
   if (memory.plugged) { memory.plugged = 0; imp.mad = false; imp.row = 0; set('plug'); return true; }
   /** Slides away from you, or to whichever side has the most room. */
   const slip = () => {
@@ -55,22 +73,25 @@ function think(imp: Imp, step: KindStep): boolean {
       turn(a, 5); slow(9);
       if (gap < slide.near && slip()) return true;
       if (gap < toot.near && now >= (memory.toot ?? 0)) { imp.dir = a; set('brace'); return true; }
-      if (gap > 2 && gap < notes.from && now >= memory.ready && sees(who) && takeTurn(adventure, who, imp, notes.warns + notes.ends + 500)) { imp.dir = a; set('wind'); return true; }
-      if (gap > notes.from - 1) step.go(OOMPAW.speed, imp.facing);
+      if (gap > 2 && gap < blast.from && now >= memory.ready && sees(who) && takeTurn(adventure, who, imp, blast.warns + blast.ends + 300)) { imp.dir = a; set('wind'); return true; }
+      if (gap > blast.from - 1) step.go(OOMPAW.speed, imp.facing);
       return true;
     }
     case 'wind': case 'brace': {
-      const breath = imp.state === 'brace', long = breath ? toot.breath : notes.warns;
+      const breath = imp.state === 'brace', long = breath ? toot.breath : blast.warns, aims = t < long - (breath ? 150 : blast.lock);
       slow(12);
-      if (who && t < long - (breath ? 150 : notes.lock)) imp.dir += wrap(to(who) - imp.dir) * 0.35;
+      if (who && aims) imp.dir += wrap(to(who) - imp.dir) * 0.35;
       turn(imp.dir, 14);
-      if (t >= long) { imp.facing = imp.dir; memory.blown = 0; set(breath ? 'toot' : 'blow'); }
+      if (!breath && !aims) aim(adventure, imp);
+      if (t >= long) {
+        imp.facing = imp.dir; set(breath ? 'toot' : 'blow');
+        if (!breath) { blow(adventure, imp, aim(adventure, imp), true); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
+      }
       return true;
     }
     case 'blow':
-      slow(12); imp.facing = imp.dir;
-      if (memory.blown! < notes.at.length && t >= notes.at[memory.blown!]!) { memory.blown!++; blow(adventure, imp, hornOf(imp), imp.dir); }
-      if (t >= notes.ends) { memory.ready = now + notes.rests + notes.again + adventure.random() * notes.more; set('tired'); }
+      slow(9); imp.facing = imp.dir;
+      if (t >= blast.ends) { ways.delete(imp); memory.ready = now + blast.rests + blast.again + adventure.random() * blast.more; set('tired'); }
       return true;
     case 'toot':
       slow(12);
