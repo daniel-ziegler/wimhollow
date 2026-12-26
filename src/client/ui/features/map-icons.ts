@@ -21,6 +21,8 @@ const FALL = 'M-8 -5.5Q-8 -9 -4.5 -9H4.5Q8 -9 8 -5.5V5H-8Z', FOAM = 'M-9.5 6Q-9.
 const PEAKS = 'M-11 8.5L-4 -4.5L-1.6 -1L2.6 -9L11 8.5Z', SNOW = 'M2.6 -9L6.2 -1.6L3.8 -3L2.4 -0.8L0.6 -2.8L-1 -2.1ZM-4 -4.5L-1.6 -1L-0.9 0.8L-3 -0.4L-4.6 1.4L-6.8 0.7Z';
 const PETALS = [[0.0, -5.0], [4.8, -1.5], [2.9, 4.0], [-2.9, 4.0], [-4.8, -1.5]].map(([x, y]) => dot(x!, y!, 3.8)).join('');
 
+const WOOL = 'M-10 0Q-11 -5 -6.5 -6Q-4 -9.6 0 -8.4Q4 -9.6 6.5 -6Q11 -5 10 0Q10.5 4.5 6 5H-6Q-10.5 4.5 -10 0Z', MUZZLE = 'M-4.4 -1.6Q0 -4 4.4 -1.6L3.6 5.6Q0 10 -3.6 5.6Z', HORNS = 'M-4 -2.4Q-9.6 -4.6 -10 1Q-9.6 5.6 -6 4.4M4 -2.4Q9.6 -4.6 10 1Q9.6 5.6 6 4.4';
+
 const ICONS = {
   wartlock: icon(`${HAT}${TOAD}`,
     [HAT, '#2f7f83', 1.2], [TOAD, '#8a65a0', 1.2], ['M-10 5.6Q0 9 10 5.6Q8 10.2 0 10.2Q-8 10.2 -10 5.6Z', '#e6d9ba'], [dot(0, -7, 1.7), '#ffdf86'],
@@ -28,6 +30,7 @@ const ICONS = {
   seamantis: icon(`${FEELERS}${CUSHION}${FACE}`,
     [FEELERS, '#e27fa6', 0.8], [CUSHION, '#f0634a', 1.2], [FACE, '#fbeadb', 1.2], [dot(0, -7, 1.2), '#ffdf86'],
     ['M-8.6 -2Q-3 -3.2 -2 3Q-7.6 4.2 -8.6 -2Z', INK], ['M8.6 -2Q3 -3.2 2 3Q7.6 4.2 8.6 -2Z', INK], [dot(-6.3, -0.7, 0.75), '#fff8e4'], [dot(5, -0.7, 0.75), '#fff8e4'], ['M-1.3 7.6Q0 8.6 1.3 7.6', null, 1]),
+  bellwether: icon(`${WOOL}${MUZZLE}`, [WOOL, '#9b78b4', 1.2], [HORNS, null, 4.6], [MUZZLE, '#f1dfc4', 1.2], [dot(-1.9, 1.6, 1), INK], [dot(1.9, 1.6, 1), INK], ['M-1.2 5.6Q0 6.4 1.2 5.6', null, 1]),
   garden: icon(`${PICKETS}${RAILS}`, [RAILS, '#b0714a', 1], [PICKETS, '#dba468', 1]),
   cairns: icon(`${LOW}${MID}${TOP}`, [LOW, '#a59aa0', 1.2], [MID, '#c9bda6', 1.2], [TOP, '#e6d9ba', 1.2]),
   mushroom: icon(`${CAP}${STEM}`, [STEM, '#fff3c0', 1.2], [CAP, '#d9618f', 1.2], [dot(-4.5, -2.4, 1.6), '#fff3c0'], [dot(1, -5, 1.7), '#fff3c0'], [dot(5, -1, 1.4), '#fff3c0']),

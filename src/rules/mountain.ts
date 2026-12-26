@@ -52,6 +52,8 @@ export function clearing(x: number, z: number) {
   return v < GATE.v ? 1 : Math.min(1, Math.max(0, 1 - (Math.abs(u - GATE.u) - WAY.wide) / WAY.soft));
 }
 
+/** The middle of the large clearing on the plateau, where the Bellwether sleeps in worlds with gear. */
+const RAM_AT = { u: 3, v: -13, radius: 10 };
 /** Trees and rocks make way for the bridge, so far to each side and down the screen. */
 const GLADE = { wide: 5.2, deep: 16 };
 /** The same land with the mountain. Everything that stays keeps its place and number. */
@@ -63,5 +65,5 @@ export function withMountain(land: WorldMap): WorldMap {
     bare: (x, z) => (isBeyond(x, z) ? 1 : old.bare?.(x, z) ?? 0),
     scenery: (cx, cz) => old.scenery(cx, cz).filter(stays),
   };
-  return { ...land, scenery: land.scenery.filter(s => !gone.has(s.id)), ...(land.solids && { solids: land.solids.filter(s => !isBeyond(s.x, s.z) && (s.of === undefined || !gone.has(s.of))) }), wild, mountain: true };
+  return { ...land, scenery: land.scenery.filter(s => !gone.has(s.id)), ...(land.solids && { solids: land.solids.filter(s => !isBeyond(s.x, s.z) && (s.of === undefined || !gone.has(s.of))) }), wild, mountain: true, ram: { ...fromMountain(RAM_AT.u, RAM_AT.v), radius: RAM_AT.radius } };
 }

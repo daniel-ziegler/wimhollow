@@ -2,7 +2,7 @@
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
-import { hurryMantis } from '../rules/features/bosses';
+import { BOSS_KINDS, homeOf, hurryBoss } from '../rules/features/bosses';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { bringHog } from '../rules/features/hogs';
@@ -19,6 +19,8 @@ import { Helpers } from './helpers';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
+/** The boss that a page made for trying begins beside. */
+const BOSS = BOSS_KINDS.find(kind => __TRY__.includes(`show=${kind}`));
 type Notes = SavedAdventure['notes'];
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
@@ -42,9 +44,9 @@ export class Alone {
   /** A new world, also in place of the one before. */
   private begin(at?: { x: number; z: number }) {
     const { name, tell } = this;
-    const { mantis } = this.map;
-    // Down the screen from her, just too far away to wake her.
-    if (mantis && __TRY__.includes('show=seamantis')) at ??= { x: mantis.x + 5.5, z: mantis.z + 5.5 };
+    const home = BOSS && homeOf(this.map, BOSS);
+    // Down the screen from it, just too far away to wake it.
+    if (home) at ??= { x: home.x + 5.5, z: home.z + 5.5 };
     this.world = new World(this.map);
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
@@ -81,7 +83,7 @@ export class Alone {
     }
     if (this.adventure && __TRY__.includes('show=hints')) tryHints(this.adventure, this.you, 'grove');
     if (this.adventure && __TRY__.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
-    if (__TRY__.includes('show=seamantis')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1 });
+    if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (__TRY__.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
   }
 
@@ -100,8 +102,8 @@ export class Alone {
     const called = !toadOf(this.adventure)?.home;
     // At home it comes back by itself.
     if (endToad(this.adventure) && called) wakeToad(this.adventure, this.you);
-    // She starts over in her silk, with as many players as there are now.
-    hurryMantis(this.adventure);
+    // It starts over at home, with as many players as there are now.
+    if (BOSS) hurryBoss(this.adventure, BOSS);
   }
 
   send(m: ClientMessage): boolean {

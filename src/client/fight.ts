@@ -3,6 +3,7 @@
 import { weaponOf, WEAPONS, HERO, type Weapon, type WeaponName } from '../rules/features/combat';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
+import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS } from '../rules/config';
 import { roam } from '../rules/features/kinds/roomy';
 import { elementsOf } from './elements';
@@ -98,7 +99,7 @@ export class Fight {
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
 
   /** The boss, while there is one. Its own drawing keeps this up to date. */
-  boss: { name: 'wartlock' | 'seamantis'; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
+  boss: { name: 'wartlock' | BossKind; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
 
   /** What you fight with. */
   get weapon(): WeaponName { return weaponOf(this.game.worn); }
