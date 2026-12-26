@@ -37,11 +37,12 @@ function foot(): THREE.BufferGeometry {
   const leaves = [[-0.72, 0.2, -0.8], [0.74, 0.15, 0.9]].flatMap(([x, z, turn]) => [0, 1, 2].map(i => soft(put(petal({ long: 0.3 + 0.06 * (i % 2), wide: 0.14, thick: 0.02, bend: 0.6, cup: 0.15 }).rotateX(0.7), [x!, 0.02, z!], [0, turn! + (i - 1) * 0.75, 0]), TONES.leaf, veined)));
   return join([soft(put(board(1.15, 0.2, 0.62, 0.06), [0, 0.07, 0]), STONE, worn), ...flat, ...leaves]).rotateY(FACES);
 }
-/** The stones of the ring come in a few shapes. Each has a mark, which is dark until the light fills it. */
+/** The stones of the ring come in a few shapes. Each has a mark, which is lit or dark. Only one of the two is ever drawn, because both lie in the same place and would flicker through each other. */
 const KINDS = 4;
-const mark = (kind: number, tones: Tones, size = 1) => bare(soft(put(board(0.15 * size, 0.09 * size, 0.03, 0.012), [0, 0, deep(kind) / 2 + 0.002], [0, 0, 0.785]), tones));
+const DARK: Tones = [0x3f3b5c, 0x5a547a, 0x6b6385];
+const mark = (kind: number, tones: Tones) => bare(soft(put(board(0.155, 0.095, 0.03, 0.012), [0, 0, deep(kind) / 2 + 0.002], [0, 0, 0.785]), tones));
 const deep = (kind: number) => 0.36 + 0.013 * kind;
-const stone = (kind: number) => join([soft(board(0.44, 0.3 + 0.016 * kind, deep(kind), 0.05), kind % 3 ? PALE_STONE : STONE, worn), mark(kind, [0x3f3b5c, 0x5a547a, 0x6b6385])]);
+const stone = (kind: number) => soft(board(0.44, 0.3 + 0.016 * kind, deep(kind), 0.05), kind % 3 ? PALE_STONE : STONE, worn);
 
 /** What each shrine shines with at night, by its number. things.ts makes lamps of these. */
 const lights = new Map<number, [number, number, number]>();
@@ -130,8 +131,8 @@ function poseOf(i: number, age: number | null, t: number, ready: boolean): THREE
 function live(game: Game): Scene {
   const group = new THREE.Group();
   if (!game.gear) return { group };
-  const kinds = Array.from({ length: KINDS }, (_, kind) => ({ stones: new Batch(stone(kind)), marks: new Batch(mark(kind, MARK, 1.05), true) })), whirls = [makeWhirl(), makeWhirl(), makeWhirl()], glow = glows(), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  group.add(...kinds.flatMap(({ stones, marks }) => [stones.group, marks.group]), ...whirls.map(w => w.group), glow.mesh);
+  const kinds = Array.from({ length: KINDS }, (_, kind) => ({ stones: new Batch(stone(kind)), lit: new Batch(mark(kind, MARK), true), dark: new Batch(mark(kind, DARK)) })), whirls = [makeWhirl(), makeWhirl(), makeWhirl()], glow = glows(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  group.add(...kinds.flatMap(({ stones, lit, dark }) => [stones.group, lit.group, dark.group]), ...whirls.map(w => w.group), glow.mesh);
   /** Who just went up a level, at which shrine, and when. */
   let ups: { who: number; shrine: number; at: number }[] = [];
   return {
@@ -144,7 +145,7 @@ function live(game: Game): Scene {
       const now = performance.now(), t = calm.matches ? 0 : now / 1000, { ready } = standingOf(game), me = game.me?.id;
       ups = ups.filter(u => now - u.at < OVER * 1000);
       const far = (s: Thing) => Math.hypot(s.x - game.position.x, s.z - game.position.z), shrines = [...game.land.things.values()].filter(s => s.kind === 'shrine' && far(s) < SEEN).sort((a, b) => far(a) - far(b));
-      const stones: THREE.Matrix4[][] = kinds.map(() => []), marks: THREE.Matrix4[][] = kinds.map(() => []);
+      const stones: THREE.Matrix4[][] = kinds.map(() => []), marks: THREE.Matrix4[][] = kinds.map(() => []), darks: THREE.Matrix4[][] = kinds.map(() => []);
       let lit = 0;
       glow.begin();
       for (const shrine of shrines) {
@@ -154,7 +155,9 @@ function live(game: Game): Scene {
         for (let i = 0; i < STONES; i++) {
           const at = poseOf(i, age, t + id * 2.3, ready > 0).premultiply(place), kind = i * 7 % KINDS;
           stones[kind]!.push(at);
-          if (stays > 0.02) marks[kind]!.push(at.clone().multiply(new THREE.Matrix4().makeScale(stays, stays, 1)));
+          // The lit one shrinks away first, and then the dark one grows.
+          const size = Math.abs(stays * 2 - 1);
+          if (size > 0.02) (stays > 0.5 ? marks : darks)[kind]!.push(at.clone().multiply(new THREE.Matrix4().makeScale(size, size, 1)));
         }
         LAMPLIGHT.mint.forEach((c, i) => { light[i] = c * strong; });
         if (strong > 0.01 && lit < whirls.length) whirls[lit++]!.set(x, up + HIGH, z, t + id * 2.3 + (age === null ? 0 : 2.5 * smooth(0, TURNS, age)), strong, 1 + (age === null ? 0 : 0.14 * smooth(0, 0.5, age)) - 0.75 * (1 - stays));
@@ -186,7 +189,7 @@ function live(game: Game): Scene {
         }
       }
       glow.end();
-      kinds.forEach((kind, i) => { kind.stones.place(stones[i]!); kind.marks.place(marks[i]!); });
+      kinds.forEach((kind, i) => { kind.stones.place(stones[i]!); kind.lit.place(marks[i]!); kind.dark.place(darks[i]!); });
     },
   };
 }
