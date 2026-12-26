@@ -46,9 +46,11 @@ const OUTWARD = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4()
 export const CARRY: Blade = { yaw: -0.95, elev: -1.05, wrist: 2.25, roll: -0.2, far: 1, loose: 1 };
 /** Where a sword is worn: across the back, with its grip over the shoulder of the sword arm. */
 const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion() };
-{
-  const down = new THREE.Vector3(0.56, -0.79, -0.24).normalize(), behind = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3().crossVectors(down, behind).normalize();
-  WORN.turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, down, new THREE.Vector3().crossVectors(side, down)));
+/** A longer one lies flatter, so that its point stays off the ground. */
+const WORN_LONG = { at: new THREE.Vector3(-13, 32.5, -8.5), turn: new THREE.Quaternion() };
+for (const [worn, x, y, z] of [[WORN, 0.56, -0.79, -0.24], [WORN_LONG, 0.86, -0.5, -0.06]] as const) {
+  const down = new THREE.Vector3(x, y, z).normalize(), behind = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3().crossVectors(down, behind).normalize();
+  worn.turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, down, new THREE.Vector3().crossVectors(side, down)));
 }
 /** White light over a blade. push: how far it stands out from it, in the figure's own units. */
 function shining(push: number, side: THREE.Side): THREE.MeshBasicMaterial {
@@ -75,14 +77,16 @@ const HIGHER = 0.2, LOWER = 0.23;
 const AHEAD = new THREE.Vector3(0, 0, 1), SIDEWAYS = new THREE.Vector3(1, 0, 0), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
 const angles = new THREE.Euler(), aim = new THREE.Quaternion(), fold = new THREE.Quaternion(), rest = new THREE.Quaternion(), away = new THREE.Vector3();
 /** The arm that holds something, inside a body turned by `body`. The arm always starts at the shoulder. The held thing stands along its own y. */
-function reach({ yaw, elev, wrist, roll, far, straight = 0 }: Blade, body: THREE.Quaternion, arm: THREE.Object3D, thing: THREE.Object3D) {
-  aim.setFromEuler(angles.set(-elev, yaw, 0, 'YXZ')).premultiply(fold.copy(body).invert());
+function reach({ yaw, elev, wrist, roll, far, straight = 0, hands }: Blade, body: THREE.Quaternion, arm: THREE.Object3D, thing: THREE.Object3D) {
+  aim.setFromEuler(angles.set(-(hands?.elev ?? elev), hands?.yaw ?? yaw, 0, 'YXZ')).premultiply(fold.copy(body).invert());
   arm.scale.set(1.08, far, 1.08);
   away.set(-0.4 * 1.08, -8.4 * far, 3.4 * 1.08);
   arm.quaternion.copy(aim).multiply(rest.setFromUnitVectors(fold3.copy(away).normalize(), AHEAD));
   // A blade in line with the arm is held a little nearer the end of its grip, or its knob would be inside the sleeve.
+  const turn = () => aim.setFromEuler(angles.set(-elev, yaw * (1 - straight), 0, 'YXZ')).premultiply(fold.copy(body).invert());
+  if (hands) turn();
   thing.position.copy(away).applyQuaternion(arm.quaternion).addScaledVector(fold3.copy(AHEAD).applyQuaternion(aim), 1.4 * Math.max(0, Math.cos(wrist))).add(arm.position);
-  if (straight) aim.setFromEuler(angles.set(-elev, yaw * (1 - straight), 0, 'YXZ')).premultiply(fold.copy(body).invert());
+  if (straight) turn();
   thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
 }
 /** Reaches with the other arm for a point beside the body. much: how far it has got there, from 0 to 1. */
@@ -99,7 +103,7 @@ const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ?
 const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** How a bow lies on the back: slanted, with the string outside. */
 const SLUNG = { at: new THREE.Vector3(0.5, 19, -10.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, -Math.PI / 2, 0, 'XYZ')).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.75))) };
-const wornAt = (item: ItemId) => (item === 'willow_bow' ? SLUNG : WORN);
+const wornAt = (item: ItemId) => (item === 'willow_bow' ? SLUNG : item === 'greatsword' ? WORN_LONG : WORN);
 /** Where someone's string is held and where an arrow on it crosses the bow, from where they stand, as they were last drawn. */
 export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 }>();
 const tie = new THREE.Vector3(), mid = new THREE.Vector3(), pulls = new THREE.Vector3();
@@ -372,9 +376,9 @@ export class PeopleView {
     if (thing?.string.length) bend(thing.string, drawn < 1 ? 0 : held?.blade?.pull ?? 0);
     if (thing && drawn <= 0) { thing.joint.position.copy(worn!.at); thing.joint.quaternion.copy(worn!.turn); thing.shine.visible = false; }
     if (thing && drawn > 0) {
-      const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, fingers = 0, loose: calm = 0 } = held?.blade ?? CARRY;
+      const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, fingers = 0, loose: calm = 0 } = held?.blade ?? CARRY;
       parts.armL.position.set(...SHOULDER);
-      reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far, straight }, up.quaternion, parts.armL, thing.joint);
+      reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far, straight, hands }, up.quaternion, parts.armL, thing.joint);
       if (calm > 0) {
         // The arm swings as in any walk, and the wrist takes up part of it.
         fold.setFromAxisAngle(SIDEWAYS, -swing * ahead * 0.4 * calm);

@@ -25,6 +25,8 @@ export interface Arm { up: number; out: number }
 /** The arm with a sword, seen from the way the person faces, however far the body has turned. yaw: to the side, and less than 0 is the sword's own side.
  * elev: up from level. wrist: how far the blade is folded up from the arm. roll: turned about its own length. far: how much the arm stretches, 1 is not at all. glow: how much it shines, up to 1, and light: in which color. */
 export interface Blade { yaw: number; elev: number; wrist: number; roll: number; far: number; glow?: number; light?: string; /** How much the arm swings along with the steps, from 0 to 1. */ loose?: number;
+  /** For a sword that both hands hold: which way the arms point. Then yaw and elev are only the blade's. */
+  hands?: { yaw: number; elev: number };
   /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
   straight?: number; pull?: number; fingers?: number }
 

@@ -148,7 +148,7 @@ function punching(move: number, ms: number, from: Stance): Stance {
   return a.map((v, i) => mix(v, b[i]!, t)) as Stance;
 }
 
-const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t), straight: mix(a.straight ?? 0, b.straight ?? 0, t), pull: mix(a.pull ?? 0, b.pull ?? 0, t), fingers: mix(a.fingers ?? 0, b.fingers ?? 0, t) });
+const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t), straight: mix(a.straight ?? 0, b.straight ?? 0, t), pull: mix(a.pull ?? 0, b.pull ?? 0, t), fingers: mix(a.fingers ?? 0, b.fingers ?? 0, t), ...((a.hands ?? b.hands) && { hands: { yaw: mix((a.hands ?? a).yaw, (b.hands ?? b).yaw, t), elev: mix((a.hands ?? a).elev, (b.hands ?? b).elev, t) } }) });
 /** The sword in hand between two cuts, with the free hand in front. */
 const READY: Stance = [-0.4, 0.06, 1, 0.45, 0, 0, 0.7, -0.1], READY_BLADE: Blade = { ...CARRY, yaw: -0.9, roll: -0.4 };
 interface Cut {
@@ -191,14 +191,16 @@ const SWEEP: Cut = {
 };
 /** The maul's stamp is the sword's smash without the light, and a little later. */
 const STAMP: Cut = { ...CUTS[2]!, from: 365, rest: 590 };
-/** The Greatsword goes the same ways, later and longer, and its hands stay in front. The fourth is its special. */
+/** The Greatsword goes the same ways, later and longer. Both hands stay in front of the chest, and only the blade goes far around. The fourth is its special. */
+const two = (yaw: number, elev: number, hands: readonly [number, number], far = 1, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far, hands: { yaw: hands[0], elev: hands[1] } });
+const heaving = (t: number): Blade => ({ ...smashing(t), far: mix(1.1, 1.2, t), hands: { yaw: mix(0.35, 0.5, t), elev: mix(1.25, -0.45, t) } });
 const GREAT: readonly Cut[] = [
-  { ...CUTS[0]!, blade: [{ yaw: -2, elev: 0.25, wrist: 0, roll: 0, far: 0.95 }, { yaw: 1.7, elev: -0.14, wrist: 0, roll: 0, far: 1.15 }, { yaw: 2, elev: -0.1, wrist: 0, roll: 0, far: 1.05 }], from: 215, for: 85, rest: 400 },
-  { ...CUTS[1]!, blade: [{ yaw: 2, elev: -0.06, wrist: 0, roll: 0, far: 1 }, { yaw: -1.7, elev: 0.12, wrist: 0, roll: 0, far: 1.15 }, { yaw: -2, elev: 0.22, wrist: 0, roll: 0, far: 1 }], from: 190, for: 85, rest: 380 },
-  { ...SWEEP, from: 350, for: 200, rest: 690 },
-  { ...CUTS[2]!, from: 350, for: 65, rest: 640 },
+  { body: CUTS[0]!.body, blade: [two(-2.15, 0.45, [-0.6, -0.15]), two(1.8, -0.12, [1.5, -0.3], 1.15), two(2.15, -0.08, [1.6, -0.3], 1.05)], from: 215, for: 85, rest: 400 },
+  { body: CUTS[1]!.body, blade: [two(2, 0.1, [1.65, -0.25]), two(-1.8, 0.12, [-0.45, -0.25], 1.15), two(-2.15, 0.25, [-0.55, -0.2])], from: 190, for: 85, rest: 380 },
+  { ...SWEEP, blade: [two(-2.15, 0.3, [-0.45, -0.2]), two(-0.4, -0.12, [0.5, -0.3], 1.15), two(0.5, -0.1, [0.95, -0.3], 1.05)], from: 350, for: 200, rest: 690 },
+  { body: [[-0.3, -0.35, -1.2, -0.9, 0, 0, 0, 0], [0.1, 0.5, 3.8, 1, 0, 0, 0, 0], [0.1, 0.48, 4, 1, 0, 0, 0, 0]], blade: [heaving(0), heaving(1), heaving(1)], arc: heaving, from: 350, for: 65, rest: 640 },
 ];
-const GREAT_READY: Stance = [-0.25, 0.08, 1.2, 0.6, 0, 0, 0, 0], GREAT_READY_BLADE: Blade = { yaw: -0.15, elev: -0.75, wrist: 1.55, roll: 0.2, far: 0.95 }, GREAT_CARRY: Blade = { yaw: -0.15, elev: -0.85, wrist: 2.1, roll: 0.2, far: 0.9, loose: 0.3 };
+const GREAT_READY: Stance = [-0.2, 0.08, 1.2, 0.6, 0, 0, 0, 0], GREAT_READY_BLADE = two(-0.35, 0.75, [0.3, -0.5]), GREAT_CARRY = two(-1.15, 1.1, [0.35, -0.75]);
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
 const HELD = (weapon: WeaponName): { stance: Stance; ready: Blade; carry: Blade } => weapon === 'willow_bow' ? { stance: BOW_READY, ready: BOW_READY_BLADE, carry: BOW_CARRY } : weapon === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : { stance: READY, ready: READY_BLADE, carry: CARRY };
 const WAYS: { readonly [W in WeaponName]?: readonly Cut[] } = { thorn_sword: CUTS, greatsword: GREAT, harvest_sickle: [CUTS[0]!, CUTS[1]!, SWEEP], acorn_maul: [STAMP, STAMP] };

@@ -16,7 +16,7 @@ const HOW: Record<string, string> = {
   pincushion: 'Hit an enemy to stick pins in it, then PRESS to pull them all out. Wait for all 8 and it’s stunned, but don’t wait too long: they fall out.',
   swallowtail: 'PRESS to leap past an enemy and cut it from behind. A gold fork over its head means the cut hurts almost three times as much. Beat it and you can leap again.',
   fiddlehead: 'Line enemies up, then PRESS to pull them all to you. Your next hit is stronger for each one you caught.',
-  greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you. PRESS to drive it into the ground: thorns come up in a line and hold small enemies.',
+  greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: thorns come up in a line and hold small enemies.',
   none: 'Only the main hand, to compare.',
 };
 
