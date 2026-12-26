@@ -23,8 +23,6 @@ const EARLY = 1100;
 const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], harvest_sickle: [50, 55, 90, 115], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<WeaponName, readonly number[]>;
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
 const OUCH = 90, HEAVY = 1.4;
-/** How long your blow holds when armor stops it. */
-const HARD = 45;
 /** When your blow beats the last enemy around, your own screen goes slowly for a moment: for how long, how slowly at first, and how far from you nobody else may be fighting, in tiles. A press ends it at once. */
 const LAST = { long: 460, pace: 0.28, alone: 9 };
 /** How fast you walk during a punch. */
@@ -53,7 +51,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
-export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** How far into it the blow bounced off something hard, in its own milliseconds. */ bounced?: number; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** How many arrows are on the string of a bow, if it is more than usual. */ many?: number }
+export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** How many arrows are on the string of a bow, if it is more than usual. */ many?: number }
 /** What things that stand around are made of. */
 export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
@@ -66,7 +64,7 @@ export type Happening =
   | { t: 'bow'; does: 'quick' | 'fan' | 'volley' | 'stick' | 'pierce' | 'stitch' | 'call' | 'catch' | 'nocked'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. A shield that stops half a blow sounds the same, and `block` is one that stops all of it. */
-  | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean }
+  | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean; /** The hard side of a small enemy, whose drawing shows no sparks of its own. */ sparks?: boolean }
   /** A blow on a tree, a bush, a rock or a mushroom, which only shows and sounds. */
   | { t: 'struck'; by: number; what: Matter; x: number; z: number; weapon: WeaponName }
   /** Something heavy comes down on the ground. weight: 1 for the whole boss. */
@@ -238,9 +236,9 @@ export class Fight {
   }
 
   private mark(imp: SeenImp, dir: number, by: number, now: number, far = false) {
-    // It bounces off a kind that is hard on this side.
+    // A kind that is hard on this side takes no harm. The blade swings on.
     const { damage, push } = this.blowOf(by);
-    if (kindOf(imp).takes?.(imp, dir, { damage, push, far }) === 0) { if (!far) this.bounce(by); imp.hitAt = now; imp.hitDir = dir; this.news_.push({ t: 'clink', by, x: imp.x - Math.sin(dir) * kindOf(imp).target, z: imp.z - Math.cos(dir) * kindOf(imp).target, dir, weapon: this.weaponOf(by), heavy: false }); return; }
+    if (kindOf(imp).takes?.(imp, dir, { damage, push, far }) === 0) { imp.hitAt = now; imp.hitDir = dir; this.news_.push({ t: 'clink', by, x: imp.x - Math.sin(dir) * kindOf(imp).target, z: imp.z - Math.cos(dir) * kindOf(imp).target, dir, weapon: this.weaponOf(by), heavy: false, sparks: !far }); return; }
     imp.hitAt = now; imp.hitDir = dir; imp.gentle = this.game.gear && (far || !!elementsOf(this.game).calm(by));
     this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by), far });
   }
@@ -329,7 +327,6 @@ export class Fight {
   struck(by: number, x: number, z: number, dir: number, blocked: boolean, heavy: boolean) {
     this.news_.push({ t: blocked ? 'clink' : 'thud', by, x, z, dir, weapon: this.weaponOf(by), heavy });
     const mine = by === this.game.you ? this.swings.get(by) : undefined;
-    if (blocked) { this.bounce(by); if (mine) this.halt(HARD); }
     if (mine && !blocked) this.stop = { left: STOP[mine.weapon][mine.move]! * HEAVY, imps: [] };
   }
 
@@ -377,16 +374,8 @@ export class Fight {
   /** A bow holds you back while you draw it, most of all for the big shot, and lets you go a little once the arrow is off. */
   private get bowPace() { const s = this.swings.get(this.game.you)!, draws = (this.now - s.at) * s.quick < (s.many ? QUIVER.volley.contact : WEAPONS.willow_bow.moves[s.move]!.contact); return draws ? (s.move === 2 && !s.many ? 0.15 : 0.3) : 0.45; }
 
-  /** Your blow meets a tree or a rock, which holds it for a moment. An enemy that it hit too has done so already. */
+  /** Your blow meets a tree, which holds it for a moment. An enemy that it hit too has done so already. */
   halt(ms: number) { this.stop ??= { left: ms, imps: [] }; }
-
-  /** This person's blow met something that it can't cut, and springs back. */
-  bounce(who: number) {
-    const swing = this.swings.get(who);
-    if (!swing || swing.bounced !== undefined) return;
-    const ms = (this.now - swing.at) * swing.quick, { time, contact } = (WEAPONS[swing.weapon] as Weapon).moves[swing.move]!;
-    if (ms > contact - 40 && ms < time) swing.bounced = ms;
-  }
 
   /** Someone dashes, which cuts their punch short. */
   dashed(who: number, now: number) {

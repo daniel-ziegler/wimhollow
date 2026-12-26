@@ -20,7 +20,7 @@ import { CARRY, onBlade, tipOf } from '../people';
 import { fuse } from '../fused';
 import { tip } from '../rattle';
 import { Bits } from './bits';
-import { BlowSparks } from './blow-sparks';
+import { BlowSparks, PALE } from './blow-sparks';
 import { FIGURES, type Figure } from './figures';
 import { HealthBar } from './health-bar';
 import { acrossOf, drivenBy, Gashes, throwOff } from './hit-marks';
@@ -284,15 +284,6 @@ function swinging(weapon: WeaponName, move: number, ms: number, from: Stance, fr
   return { stance: each(cut.body[2], own.stance, t), blade: blend(cut.blade[2], own.ready, t) };
 }
 
-/** The blow met something hard, `at` milliseconds into the swing: the arm springs back the way it came, shivers, and comes to rest. */
-function bouncing(weapon: WeaponName, move: number, ms: number, at: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
-  const cut = WAYS[weapon]?.[move], fists = weapon === 'fists', age = ms - at, { time } = moveIn(weapon, move), own = HELD(weapon), each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
-  const t = out3(clamp(age / 110)), rest = smooth(clamp((age - 150) / Math.max(120, time - at - 150))), shivers = Math.sin(age / 16) * 0.07 * Math.exp(-age / 90);
-  const met = cut ? swinging(weapon, move, at, from, fromBlade) : { stance: punching(move, at, from), blade: fromBlade }, back = cut ? cut.body[0] : PUNCHES[move]![0];
-  const blade = !cut ? met.blade : cut.arc ? cut.arc(1 - 0.36 * t) : blend(met.blade, cut.blade[0], 0.55 * t), held = blend(blade, own.ready, cut ? rest : 0);
-  return { stance: each(each(met.stance, back, 0.55 * t), fists ? GUARD : own.stance, rest), blade: { ...held, yaw: held.yaw + shivers, elev: held.elev + shivers * 0.6 } };
-}
-
 /** How much further a weapon reaches than its blade and an arm. Its marks grow with that, so that they show what it hits. */
 const grownOf = (weapon: WeaponName) => WEAPONS[weapon].reach / (tipOf(weapon) + 0.3);
 const STEPS = 22, TAIL = 100, FADE = 110;
@@ -312,11 +303,11 @@ class Slash {
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2;
   }
   /** ms: how far into the cut. from: how the body and the blade began it. */
-  frame(weapon: WeaponName, big: number, at: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, /** Where a blow that bounced stopped. */ stops = Infinity) {
+  frame(weapon: WeaponName, big: number, at: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade) {
     const grown = grownOf(weapon) * big, long = tipOf(weapon), cut = WAYS[weapon]![move]!, end = cut.from + cut.for;
     this.mesh.visible = ms > cut.from + 8 && ms < end + FADE;
     if (!this.mesh.visible) return;
-    const last = Math.min(ms, end, stops), tail = cut.spin ? TAIL * 1.6 : TAIL, first = Math.max(cut.from, Math.min(ms, end + 30) - tail), left = 1 - clamp((ms - end) / FADE), wide = (cut.arc ? 0.98 : 0.72) * left;
+    const last = Math.min(ms, end), tail = cut.spin ? TAIL * 1.6 : TAIL, first = Math.max(cut.from, Math.min(ms, end + 30) - tail), left = 1 - clamp((ms - end) / FADE), wide = (cut.arc ? 0.98 : 0.72) * left;
     for (let i = 0; i <= STEPS; i++) {
       const t = i / STEPS, held = swinging(weapon, move, mix(first, last - 0.01, t), from, fromBlade), w = wide * t ** 0.8, pose = poseOf(held.stance, held.blade, turn + (held.spin ?? 0));
       [w, w * 0.42, w * 0.42, 0].forEach((back, k) => { onBlade(at, pose, long + 0.03 - back, this.spot); this.at.setXYZ(i * 4 + k, at.x + (this.spot.x - at.x) * grown, Math.max(0.03, this.spot.y), at.z + (this.spot.z - at.z) * grown); });
@@ -471,20 +462,18 @@ class CombatScene implements Scene {
         const ms = (now - swing.at) * swing.quick, { contact } = moveIn(swing.weapon, swing.move);
         this.stir.swing(person.id, shown, swing, held.was, ms, now, yawOf(swing.weapon, swing.move));
         held.was = ms;
-        // A cut that turns the whole body carries on.
-        const bounced = swing.bounced !== undefined && ms > swing.bounced && swing.weapon !== 'bloom_staff' && !WAYS[swing.weapon]?.[swing.move]?.spin ? bouncing(swing.weapon, swing.move, ms, swing.bounced, held.from, held.fromBlade) : null;
         if (swing.weapon !== 'fists') {
           person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-          const { stance, blade, spin: turned = 0 } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : swing.weapon === 'willow_bow' ? { ...drawing(swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : bounced ? { ...bounced, spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
+          const { stance, blade, spin: turned = 0 } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : swing.weapon === 'willow_bow' ? { ...drawing(swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
           held.stance = stance; held.blade = blade; spin = turned;
           if (!held.thrown && ms >= (swing.weapon === 'willow_bow' ? looseAt(swing.move, swing.many ?? 0) : contact)) {
             held.thrown = true; this.land(person.id, shown, swing, now);
             // The kick and the sound come right with the string, and don't wait for the server's word of the arrows.
             if (swing.weapon === 'willow_bow') fight.note({ t: 'bow', does: swing.many ? 'volley' : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: swing.many || 1 });
           }
-        } else held.stance = bounced?.stance ?? punching(swing.move, ms, held.from);
+        } else held.stance = punching(swing.move, ms, held.from);
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
-      } else if (!down && swing && swing.bounced === undefined && (now - swing.at) * swing.quick < moveIn(swing.weapon, swing.move).time + (WAYS[swing.weapon]?.[swing.move]?.holds ?? 0)) {
+      } else if (!down && swing && (now - swing.at) * swing.quick < moveIn(swing.weapon, swing.move).time + (WAYS[swing.weapon]?.[swing.move]?.holds ?? 0)) {
         // The end of a swing stays for a moment, which gives the blow its weight.
       } else {
         const bob = Math.sin(now / 170) * held.ready, own = HELD(weapon), rest = (sword ? own.stance : GUARD).map((v, i) => v * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
@@ -499,7 +488,7 @@ class CombatScene implements Scene {
         held.turn += wrap(to - held.turn) * ease(look === undefined ? 16 : 55);
         if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
       }
-      if (swing && WAYS[swing.weapon] && !down && !element) held.slash.frame(swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, (now - swing.at) * swing.quick, held.from, held.fromBlade, swing.bounced);
+      if (swing && WAYS[swing.weapon] && !down && !element) held.slash.frame(swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, (now - swing.at) * swing.quick, held.from, held.fromBlade);
       const calm = weapon === 'willow_bow' || weapon === 'greatsword' ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, spin ? (held.turn ?? shown.facing) + spin : held.turn, held.lie);
       this.reel(person, now);
@@ -574,8 +563,10 @@ class CombatScene implements Scene {
         this.tufts.push({ spot: new THREE.Object3D(), who: h.who, x: h.x, z: h.z, at: now, item: h.item });
         break;
       }
-      // Its own drawing does the rest.
-      case 'thud': case 'clink': case 'block': if (h.by === this.game.you) this.jolt(h.dir, h.t === 'clink' ? 0.03 : h.t === 'block' ? 0.16 : h.heavy ? 0.24 : 0.14, now); break;
+      // A boss's own drawing does the rest.
+      case 'thud': case 'clink': case 'block':
+        if (h.t === 'clink' && h.sparks) this.sparks.throw(h.x, 0.6, h.z, h.dir + Math.PI, 4, 0.65, PALE, 2);
+        if (h.by === this.game.you) this.jolt(h.dir, h.t === 'clink' ? 0.03 : h.t === 'block' ? 0.16 : h.heavy ? 0.24 : 0.14, now); break;
       case 'dash': {
         const at = this.game.people.get(h.who)?.shown;
         if (at) bits.throw('dust', 7, at.x, at.z, 0, Math.PI, 2, DUST);

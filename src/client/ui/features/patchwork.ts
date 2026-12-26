@@ -6,14 +6,14 @@ import { ITEMS, listItems, type ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, FIELD, fits, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, unpack, WAYS, work, wornIn, wornOn, type Board, type Cell, type Placed, type Shown, type Spot } from '../../../rules/patchwork';
 import { abilityOf, attachedOn, changes, sumOf, whyNot } from '../board-text';
 import { SLOT_COLORS as FRAMES } from '../kinds';
-import { picture, pictureUrl } from '../pictures';
+import { clothUrl, picture, pictureUrl } from '../pictures';
 import { shapedArt } from '../shaped-art';
 import { statsWith } from '../stats';
 import { NOW, tipText } from '../tip';
 import { wheelTurns } from '../wheel';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
-import { back, GROUND, keyOf as stitchKey, LINE, pouch, seam, type Helps } from './patchwork-cloth';
+import { appears, auras, back, GROUND, keyOf as stitchKey, LINE, MOTES, pouch, seam, type Helps } from './patchwork-cloth';
 import type { StartScreen } from './screen';
 
 /** One square of the board in its drawing. */
@@ -38,7 +38,7 @@ export const boardPage = () => page;
 
 function art(placed: Placed): string {
   const cells = cellsOf(placed), xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), left = Math.min(...xs), top = Math.min(...ys), wide = Math.max(...xs) - left + 1, tall = Math.max(...ys) - top + 1;
-  const x = (left + wide / 2) * Q, y = (top + tall / 2) * Q, url = pictureUrl(placed.item), long = Math.max(wide, tall) === 3 && Math.min(wide, tall) === 1;
+  const x = (left + wide / 2) * Q, y = (top + tall / 2) * Q, url = clothUrl(placed.item), long = Math.max(wide, tall) === 3 && Math.min(wide, tall) === 1;
   const shaped = shapedArt(placed, cells, Q);
   if (shaped) return shaped;
   if (url) {
@@ -74,7 +74,7 @@ function sewOn(field: HTMLElement) {
   const over = document.createElement('div');
   over.className = 'sews';
   over.innerHTML = `<svg viewBox="-6 -6 ${size + 12} ${size + 12}" aria-hidden="true"><mask id="sewn" maskUnits="userSpaceOnUse" x="-6" y="-6" width="${size + 12}" height="${size + 12}"><path d="${edge}" fill="none" stroke="#fff" stroke-width="16"/></mask>
-    <rect class="dark" x="-1" y="-1" width="${size + 2}" height="${size + 2}" rx="24" fill="#8c7450"/><path d="${edge}" fill="none" stroke="#f57a5e" stroke-width="5" stroke-dasharray="13 8" stroke-linecap="round" mask="url(#sewn)"/><image href="${pictureUrl('needle')}" width="84" height="84"/></svg>`;
+    <rect class="dark" x="-1" y="-1" width="${size + 2}" height="${size + 2}" rx="24" fill="#1c1838"/><path d="${edge}" fill="none" stroke="#ffdf9a" stroke-width="5" stroke-dasharray="13 8" stroke-linecap="round" mask="url(#sewn)"/><image href="${pictureUrl('needle')}" width="84" height="84"/></svg>`;
   field.append(over);
   const line = over.querySelector<SVGPathElement>('mask path')!, dark = over.querySelector<SVGElement>('.dark')!, needle = over.querySelector('image')!, long = line.getTotalLength(), began = performance.now();
   line.style.strokeDasharray = `${long}`;
@@ -84,14 +84,14 @@ function sewOn(field: HTMLElement) {
     line.style.strokeDashoffset = `${long - at}`;
     dark.style.opacity = String(1 - Math.max(0, t - 0.35) / 0.65);
     // In its picture the point is at the bottom left. It leads.
-    needle.setAttribute('transform', `translate(${x} ${y}) rotate(${(at < long - 8 ? Math.atan2(ay - y, ax - x) : -Math.PI / 2) * 180 / Math.PI + POINTS}) translate(-5 -76)`);
+    needle.setAttribute('transform', `translate(${x} ${y}) rotate(${(at < long - 8 ? Math.atan2(ay - y, ax - x) : -Math.PI / 2) * 180 / Math.PI + POINTS}) translate(-26 -74)`);
     if (t < 1) { requestAnimationFrame(step); return; }
     over.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: 250, fill: 'forwards' }).finished.then(() => over.remove(), () => over.remove());
   };
   step();
 }
 /** How far to turn the needle's picture so that its point leads, in degrees. */
-const POINTS = 242;
+const POINTS = 236;
 
 export const patchwork: StartScreen = app => {
   const { game } = app;
@@ -99,11 +99,11 @@ export const patchwork: StartScreen = app => {
   const element = document.createElement('div');
   element.className = 'patchwork';
   element.innerHTML = `<div class="tray" role="group" aria-label="Pieces in your bag"></div>
-    <div class="field"><svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" role="group" aria-label="Your patchwork"></svg></div>
+    <div class="field"><div class="magic" aria-hidden="true"><svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}">${GROUND}</svg>${MOTES}</div><svg class="cloths" viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" role="group" aria-label="Your patchwork"></svg></div>
     <div class="told"><div class="now" role="status"></div><div class="does"><button type="button" data-does="turn">Turn</button><button type="button" data-does="over">Turn over</button><button type="button" data-does="off">Take off</button></div></div>
     <div class="sum"></div>`;
   const part = <E extends Element>(selector: string) => element.querySelector<E & HTMLElement>(selector)!;
-  const tray = part('.tray'), svg = element.querySelector('svg')!, now = part('.now'), sum = part('.sum'), does = part('.does');
+  const tray = part('.tray'), svg = element.querySelector<SVGSVGElement>('.cloths')!, now = part('.now'), sum = part('.sum'), does = part('.does');
   const ghost = document.createElement('div');
   ghost.id = 'piece'; ghost.hidden = true;
   document.getElementById('hud')!.append(ghost);
@@ -220,6 +220,21 @@ export const patchwork: StartScreen = app => {
   /** You have a needle now and haven't seen the board yet. */
   let begins = false;
   const field = part('.field');
+  /** What you wore when you last saw the patchwork. The copy of anything newer appears while you watch. */
+  let copied: Set<ItemId> | null = null;
+  function greet() {
+    const worn = board.pieces.filter(p => !isPatch(p.item)), before = copied;
+    copied = new Set(worn.map(p => p.item));
+    if (!before || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const p of worn) {
+      if (before.has(p.item) || held?.what === 'piece' && held.item === p.item) continue;
+      const over = document.createElement('div');
+      over.className = 'appears';
+      over.innerHTML = `<svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" aria-hidden="true">${appears(cellsOf(p))}</svg>`;
+      field.append(over); setTimeout(() => over.remove(), 1700);
+      svg.querySelector(`[data-piece="${board.pieces.indexOf(p)}"]`)?.animate([{ opacity: 0, filter: 'brightness(2.2)' }, { opacity: 1, filter: 'brightness(1.5)', offset: 0.6 }, { opacity: 1, filter: 'brightness(1)' }], 1000);
+    }
+  }
   let drawnTray = '', waited = 0;
   function draw() {
     hearSewn(game, board.pieces.some(p => isPatch(p.item)));
@@ -229,9 +244,9 @@ export const patchwork: StartScreen = app => {
     const moving = !!drag?.moving;
     good ??= h ? lights(h) : new Set();
     const button = (x: number, y: number, used: boolean) => `<g transform="translate(${x} ${y})"><circle r="5.6" fill="${used ? '#ffc93d' : '#fbf3dc'}" stroke="${LINE}" stroke-width="2"/>${used ? `<path d="M-1.7 1.7L1.7 -1.7" stroke="#8a4b1c" stroke-width="2.4" stroke-linecap="round"/>` : `<circle r="1.5" fill="#cdbb95"/>`}</g>`;
-    const grid = !h ? '' : Array.from({ length: FIELD * FIELD }, (_, i) => `<circle cx="${(i % FIELD + 0.5) * Q}" cy="${(Math.floor(i / FIELD) + 0.5) * Q}" r="2.6" fill="#a8946c"/>`).join('');
-    const glow = '#1f5768';
-    const lit = [...good].map(k => `<rect x="${k % FIELD * Q + 5}" y="${Math.floor(k / FIELD) * Q + 5}" width="${Q - 10}" height="${Q - 10}" rx="12" fill="${glow}" opacity="0.42" stroke="${glow}" stroke-width="3"/>`).join('');
+    const grid = !h ? '' : Array.from({ length: FIELD * FIELD }, (_, i) => `<circle cx="${(i % FIELD + 0.5) * Q}" cy="${(Math.floor(i / FIELD) + 0.5) * Q}" r="2.6" fill="#a7a2e6"/>`).join('');
+    const glow = '#bff5ea';
+    const lit = [...good].map(k => `<rect x="${k % FIELD * Q + 5}" y="${Math.floor(k / FIELD) * Q + 5}" width="${Q - 10}" height="${Q - 10}" rx="12" fill="${glow}" opacity="0.34" stroke="${glow}" stroke-width="3"/>`).join('');
     const patch = `<g data-pocket="patch">${pouch(coveredBy(PATCH, shown.patch))}</g>`, spaces = shown.spaces.map((s, i) => `<g data-pocket="${i}">${pouch([s])}</g>`).join('');
     const pips = (id: number) => { const core = Object.values(does_.cores).find(c => c.placed === id); if (!core) return ''; const cells = cellsOf(shown.pieces[id]!), [x, y] = cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a)); return Array.from({ length: core.links }, (_, i) => button((x + 1) * Q - 14 - i * 12, (y + 1) * Q - 13, i >= core.links - core.used)).join(''); };
     /** What a patch helps, for the color of its thread. */
@@ -241,9 +256,9 @@ export const patchwork: StartScreen = app => {
     const mine = (p: Placed) => (h?.what === 'piece' && (preview?.ok ? p.item === h.item && p.x === preview.placed!.x && p.y === preview.placed!.y : board.pieces[h.from] !== undefined && p === board.pieces[h.from]));
     const pieces = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && !preview?.ok ? 'lifted' : 'held') : ''}" data-piece="${id}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${back(p.item, cellsOf(p), helps(p, id))}${mine(p) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}</g>`).join('');
     const no = preview && !preview.ok ? preview.cells.filter(([x, y]) => x >= 0 && y >= 0 && x < FIELD && y < FIELD).map(([x, y]) => `<rect x="${x * Q + 5}" y="${y * Q + 5}" width="${Q - 10}" height="${Q - 10}" rx="12" fill="#d9604c" opacity=".55"/>`).join('') : '';
-    const chosen = h?.what === 'space' && h.from >= 0 ? [board.spaces[h.from]!] : h?.what === 'patch' ? coveredBy(PATCH, board.patch) : [], around = !preview ? chosen.map(([x, y]) => `<rect x="${x * Q + 4}" y="${y * Q + 4}" width="${Q - 8}" height="${Q - 8}" rx="13" fill="none" stroke="#c4524a" stroke-width="6"/>`).join('') : '';
-    svg.innerHTML = `${GROUND}${grid}${patch}${spaces}${pieces}<g class="over">${lit}${around}${does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }).join('')}${does_.arrows.map(a => arrow(a, color)).join('')}${shown.pieces.map((_, id) => pips(id)).join('')}${no}</g>`;
-    element.classList.toggle('fights', fights); element.classList.toggle('moving', moving);
+    const chosen = h?.what === 'space' && h.from >= 0 ? [board.spaces[h.from]!] : h?.what === 'patch' ? coveredBy(PATCH, board.patch) : [], around = !preview ? chosen.map(([x, y]) => `<rect x="${x * Q + 4}" y="${y * Q + 4}" width="${Q - 8}" height="${Q - 8}" rx="13" fill="none" stroke="#ffe08a" stroke-width="6"/>`).join('') : '';
+    svg.innerHTML = `${grid}${patch}${spaces}${auras(shown.pieces)}${pieces}<g class="over">${lit}${around}${does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }).join('')}${does_.arrows.map(a => arrow(a, color)).join('')}${shown.pieces.map((_, id) => pips(id)).join('')}${no}</g>`;
+    greet(); element.classList.toggle('fights', fights); element.classList.toggle('moving', moving);
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_), fresh = waiting();
     linked = [...all.map((a): [number, number] => [a.from, a.to]), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && pieceOf(shown.pieces[a.from]!.item)!.passes ? [[a.from, a.to]] : []))];
@@ -255,7 +270,7 @@ export const patchwork: StartScreen = app => {
     const line = fights ? 'You can change your patchwork 6 seconds after a fight.' : sorry ? sorry
       : preview ? preview.ok ? comes() : no ? h!.what === 'piece' ? !pieceOf(h!.item)!.free ? 'This needs free pockets.' : preview.cells.some(c => pocketsIn(board).has(keyOf(...c))) ? 'This lies beside pockets, not in them.' : 'Something is in the way.' : 'A pocket needs a free square.' : ''
       : h ? h.what === 'piece' ? touch ? chosenText(h.item, h.from) : `Choose a spot for the ${ITEMS[h.item].name}. ${isEven(h.item) ? '' : `The scroll wheel or R turns it${pieceOf(h.item)!.over ? ', and ' : '.'}`}${pieceOf(h.item)!.over ? 'F turns it over.' : ''}` : `Choose a spot for the ${h.what === 'patch' ? 'pockets' : 'pocket'}.`
-      : !shown.pieces.some(p => isPatch(p.item)) ? `<b>This is your patchwork.</b><br>${spare().some(({ item }) => isPatch(item)) ? 'Put a patch in a pocket, with its arrow pointing at your gear.' : 'Craft a patch, then put it in a pocket.'}`
+      : !shown.pieces.some(p => isPatch(p.item)) ? `<b>Your patchwork is magic cloth. It copies what you wear.</b><br>${spare().some(({ item }) => isPatch(item)) ? 'Put a patch in a pocket, pointing at a copy, and your real gear gets its power.' : 'Craft a patch and put it in a pocket to give your gear more power.'}`
       : fresh ? `<b>${fresh === 1 ? 'A new pocket!' : `${fresh} new pockets!`}</b> Put ${fresh === 1 ? 'it' : 'them'} wherever you like.`
       : loose.length ? loose[0]!
       : touch ? 'Drag a piece, or tap it and then a spot.' : 'Drag pieces onto the patchwork. While you hold one, the scroll wheel or R turns it.';

@@ -17,15 +17,14 @@ export class BlowSparks {
     this.mesh = new THREE.InstancedMesh(sliver, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true }), MOST);
     this.mesh.renderOrder = 5; this.mesh.frustumCulled = false; this.mesh.count = 0;
   }
-  /** Most of them fly off to the side that the blow came from, `way`. */
-  throw(x: number, y: number, z: number, way: number, count: number, size: number, colors: readonly THREE.Color[]) {
+  /** Most of them fly off to the side that the blow came from, `way`. rays: how many short ones stay where it hit, for the flash. */
+  throw(x: number, y: number, z: number, way: number, count: number, size: number, colors: readonly THREE.Color[], rays = 5) {
     const { sparks } = this, to = new THREE.Vector3(Math.sin(way), 0, Math.cos(way)), side = Math.atan2(to.dot(right), to.dot(up) + 0.35);
     for (let i = 0; i < count && sparks.length < MOST / 2; i++) {
       const spread = i % 4 === 0 ? 3.14 : 1.15, a = side + (Math.random() * 2 - 1) * spread, fast = (4 + Math.random() * 11) * size, off = (0.12 + Math.random() * 0.4) * size;
       sparks.push({ at: new THREE.Vector3(x, y, z).addScaledVector(right, Math.sin(a) * off).addScaledVector(up, Math.cos(a) * off), a, fast, falls: 0, age: 0, life: 0.18 + Math.random() * 0.3, wide: (0.035 + Math.random() * 0.05) * size, colors });
     }
-    // A few short rays that stay where they are, for the flash itself.
-    for (let i = 0, turn = Math.random() * 6; i < 5 && sparks.length < MOST / 2; i++) sparks.push({ at: new THREE.Vector3(x, y, z), a: turn + i * 1.257 + Math.random() * 0.5, fast: 0, falls: 0, age: 0, life: 0.07 + Math.random() * 0.05, wide: (0.06 + Math.random() * 0.04) * size, colors });
+    for (let i = 0, turn = Math.random() * 6; i < rays && sparks.length < MOST / 2; i++) sparks.push({ at: new THREE.Vector3(x, y, z), a: turn + i * 6.283 / rays + Math.random() * 0.5, fast: 0, falls: 0, age: 0, life: 0.07 + Math.random() * 0.05, wide: (0.06 + Math.random() * 0.04) * size, colors });
   }
   frame(seconds: number) {
     const { sparks, mesh } = this;
