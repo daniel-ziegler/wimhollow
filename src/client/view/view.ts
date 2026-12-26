@@ -9,7 +9,7 @@ import type { Game } from '../game';
 import { footingAt } from './forest/soil';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { ForestView } from './forest/forest';
-import { cullBatches, lightFrom, setLine, showLines } from './ink';
+import { type Batch, cullBatches, lightFrom, setLine, showLines } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
 import { ObjectsView } from './objects';
 import { Outline } from './outline';
@@ -51,6 +51,10 @@ export class View {
   readonly leafy: THREE.Mesh[] = [];
   /** Elements that stay over a point of the world, see `App.pin`. */
   readonly pins = new Map<HTMLElement, { x: number; y: number; z: number }>();
+  /** For trying out marks around what the mouse points at (client/hover/): hears of every batch, and draws over the finished picture before its edges are smoothed. */
+  over: { see(batch: Batch): void; draw(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, width: number, height: number): void } | null = null;
+  /** How someone is drawn right now. */
+  figureOf(who: number): THREE.Object3D | null { return this.people.figureOf(who); }
   private readonly people: PeopleView;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
@@ -296,8 +300,8 @@ export class View {
     this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
-    cullBatches(this.scene, this.camera, batch => this.outline.see(batch));
-    if (!this.blind) { this.renderer.render(this.scene, this.camera); this.edges.smooth(this.renderer); }
+    cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
+    if (!this.blind) { this.renderer.render(this.scene, this.camera); this.over?.draw(this.renderer, this.camera, this.width, this.height); this.edges.smooth(this.renderer); }
     this.tall = tall;
     this.focus.copy(usual);
   }

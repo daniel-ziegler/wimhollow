@@ -13,6 +13,7 @@ import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
+import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
 import type { OutfitNews } from '../rules/features/outfits';
@@ -94,6 +95,8 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
   restMouse: () => mouse.rest(),
 }) : null;
+const hover = adventuring && __TRY__.includes('show=hover') ? new Hover(game, view, adventuring, mouse, canvas) : null;
+if (hover) Object.assign(window, { hover }); // for scripts that take pictures of it
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 hiddenSwitch(document.getElementById('who')!, DEV, on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
@@ -310,6 +313,7 @@ view.renderer.setAnimationLoop(() => {
   });
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
+  if (loaded) hover?.frame(now, elapsed);
   if (view.forest) {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);

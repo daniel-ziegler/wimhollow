@@ -209,6 +209,16 @@ export class Effects {
       show({ x: at.x + way.x * on, y: at.y, z: at.z + way.z * on }, way, age, big * Math.max(0.01, gone), wind ? 1 : 1 + 0.75 * Math.min(1, t * 2.4), Math.max(0.03, 1 - t * 1.7) * Math.min(1, Math.hypot(end.x - from.x, end.z - from.z) / (1.5 * size)), wind ? 1 : 1 - 0.35 * Math.min(1, t * 3)); this.field.glow(at, 1.3 * size * gone);
     }, this.drop(s));
   }
+  /** A ball that flies in a high curve, over whoever is in between, and follows whoever it is for. */
+  lobbed(e: Element, from: End, to: () => End, life: number, size: number, high: number) {
+    const { s, show } = this.comet(e, 1), way = new THREE.Vector3(), was = new THREE.Vector3(from.x, from.y, from.z);
+    this.add(life, (q, age, seconds) => {
+      const end = to(), t = q * (0.55 + 0.45 * q), at = { x: from.x + (end.x - from.x) * t, y: from.y + (end.y - from.y) * t + high * 4 * t * (1 - t), z: from.z + (end.z - from.z) * t };
+      way.set(at.x - was.x, at.y - was.y, at.z - was.z); if (way.lengthSq() < 1e-6) way.set(end.x - from.x, high, end.z - from.z); way.normalize(); was.set(at.x, at.y, at.z);
+      show(at, way, age, 1.25 * size, 1, Math.min(1, 0.12 + q * 4)); this.field.glow(at, 0.7 * size);
+      if (age > 50) this.shed(e, at.x - way.x * 0.5, at.y - way.y * 0.5, at.z - way.z * 0.5, Math.atan2(way.x, way.z), 6, seconds);
+    }, this.drop(s));
+  }
   /** What a ball turns into where it hits: its own fire, thrown on in the way it flew and to all sides. `others`: whoever it reaches as well. */
   open(e: Element, where: () => End, dir: number | null, size: number, r: number, others: readonly Spot[], own = LOOK[e].size) {
     const at = where(), { x, y, z } = at, l = LOOK[e], on = dir === null ? { x: 0, z: 0 } : { x: Math.sin(dir), z: Math.cos(dir) }, to = dir ?? 0;
