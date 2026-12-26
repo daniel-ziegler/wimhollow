@@ -1,56 +1,45 @@
 // The goals from the ruin's tablet, at the top right above the recipes you gather for. They come once you have read it, and stay.
-// The first time, the words lift off the stone and fly into the list: see ui/goal-words.ts.
+// The first time, the box pops up in its place once the view is back out.
 import type { GoalsNews } from '../../../rules/features/goals';
-import { ruinOf } from '../../../rules/features/ruin';
 import { goalsOf } from '../../goals';
-import { GoalWords, onTablet } from '../goal-words';
 import './goals.css';
 import type { StartScreen } from './screen';
 
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-10"/></svg>';
 /** A small standing stone, like the tablet. */
 const STONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V9q0-6 7-6t7 6v12Z" fill="#e0cfa9" stroke="#1d1830" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="7.6" r="1.7" fill="#59b3a4"/><path d="M8.4 12.2h7.2M8.4 15h5.4M8.4 17.8h6.6" stroke="#745f60" stroke-width="1.5" stroke-linecap="round"/></svg>';
-/** On a page made with "SHOW=goals npm run try" the words fly every time you read the tablet. */
+/** Milliseconds from closing the tablet until the box pops up, so that the view has moved back out. */
+const WAITS = 700;
+/** On a page made with "SHOW=goals npm run try" it pops up every time you read the tablet. */
 const AGAIN = __TRY__.includes('show=goals');
 
 export const goals: StartScreen = app => {
-  const { game } = app, words = new GoalWords();
+  const { game } = app;
   const box = document.createElement('section');
   box.id = 'goals'; box.hidden = true;
   box.setAttribute('aria-label', 'Goals');
   document.getElementById('tracks')!.prepend(box);
-  document.getElementById('hud')!.append(words.element);
   let told: GoalsNews = { read: false, won: false }, drawn = '', before: readonly boolean[] | null = null;
   /** Whether the rules have said anything since you arrived, and whether you read the tablet for the first time since then and haven't seen the goals come yet. */
   let heard = false, fresh = false;
+  /** When you last had the tablet open. */
+  let readAt = -Infinity;
 
-  function draw() {
-    // While you read the tablet nothing else shows, so they come in once you are back.
-    const show = told.read && !document.body.classList.contains('reading'), all = show ? goalsOf(game, told) : [], text = JSON.stringify(all);
+  function draw(now: number) {
+    const reading = document.body.classList.contains('reading');
+    if (reading) { readAt = now; if (AGAIN) fresh = true; }
+    const show = told.read && !reading && !(fresh && now - readAt < WAITS), all = show ? goalsOf(game, told) : [], text = JSON.stringify(all);
     if (text === drawn) return;
     drawn = text;
     box.hidden = !show;
+    if (!show) box.classList.remove('pop');
+    else if (fresh) { fresh = false; box.classList.add('pop'); }
     // A goal that you reach while it shows gets a moment of its own.
     box.innerHTML = `<h2>${STONE}Goals</h2><ul>${all.map(({ text, done, count }, i) => `<li class="${done ? 'done' : ''} ${done && before?.[i] === false ? 'fresh' : ''}"><i>${done ? TICK : ''}</i><span>${text}${done ? '<em>, done</em>' : ''}</span>${count && !done ? `<b>${count}</b>` : ''}</li>`).join('')}</ul>`;
     before = show ? all.map(goal => goal.done) : null;
   }
-  /** The words fly from the tablet to the list as soon as it shows. */
-  function bring(seconds: number) {
-    if (box.hidden) { words.stop(); if (AGAIN && told.read) fresh = true; return; }
-    if (fresh && !words.flying) {
-      const ruin = ruinOf(game.land.things.values());
-      if (ruin && !matchMedia('(prefers-reduced-motion: reduce)').matches) words.start(onTablet(app, ruin));
-      else { fresh = false; arrived(); }
-    }
-    if (!words.flying) return;
-    const rows = [...box.querySelectorAll('li')], landed = words.frame(seconds, rows.map(row => row.querySelector('span')!));
-    rows.forEach((row, i) => { row.classList.toggle('waiting', i >= landed); row.classList.toggle('landed', i < landed); });
-    if (landed === rows.length) { fresh = false; arrived(); }
-  }
-  /** The whole box lights up once. */
-  function arrived() { box.classList.add('arrived'); window.setTimeout(() => box.classList.remove('arrived'), 2500); }
   return {
-    welcome() { told = { read: false, won: false }; heard = fresh = false; before = null; draw(); words.stop(); },
+    welcome() { told = { read: false, won: false }; heard = fresh = false; before = null; readAt = -Infinity; draw(performance.now()); },
     news(news) {
       const { read } = told;
       told = news as GoalsNews;
@@ -58,6 +47,6 @@ export const goals: StartScreen = app => {
       if (heard && told.read && !read) fresh = true;
       heard = true;
     },
-    frame(_, elapsedMs) { draw(); bring(Math.min(elapsedMs, 100) / 1000); },
+    frame: draw,
   };
 };

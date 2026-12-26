@@ -20,7 +20,7 @@ const slab = (outline: Outline, deep: number) => new THREE.ExtrudeGeometry(new T
 /** How the tablet leans back, and where its front begins. The view and the click on it use these too. */
 export const FRONT = { lean: -0.16, y: 0.46, z: 0, wide: 1.6, tall: 1.88 } as const;
 /** The text on it: the size of an em, how high its first line stands above the bottom of the front, how far apart the lines are, and how far in front of FRONT.z they are. */
-export const WORDS = { size: 0.142, first: 1.06, apart: 0.29, out: DEEP + 0.03 } as const;
+const WORDS = { size: 0.142, first: 1.06, apart: 0.29, out: DEEP + 0.03 } as const;
 
 /** The shapes that carry the pictures of the stones are this much wider than the stones. */
 const WIDER = 0.018;
