@@ -73,9 +73,8 @@ export function rockShape(rock: Rock, detail: number): THREE.BufferGeometry {
   return shape.translate(rock.x ?? 0, 0, rock.z ?? 0);
 }
 
-/** What stands together as one rock of the forest, at size 1. The first ROCKS are for rocks, and the taller rest for the largest ones. */
+/** What stands together as one rock of the forest, at size 1. The first ROCKS of rules/solid-rocks.ts are for rocks, and the taller rest for the largest ones. */
 const small = (x: number, z: number, wide: number, seed: number, moss = 0.24): Rock => ({ size: [wide, wide * 0.84, wide * 0.88], seed, turn: seed, chips: 5, ledges: 0, x, z, moss });
-export const ROCKS = 3;
 export const CLUMPS: readonly (readonly Rock[])[] = [
   [{ size: [0.7, 0.68, 0.6], seed: 310, turn: 5.7, chips: 7, ledges: 1, moss: 0.27 }, small(0.5, 0.26, 0.27, 427), small(-0.34, 0.47, 0.19, 453, 0)],
   [{ size: [0.74, 0.6, 0.62], seed: 336, turn: 2.4, flat: 1, chips: 7, ledges: 0, moss: 0.25 }, small(0.52, 0.3, 0.24, 440)],
@@ -84,7 +83,7 @@ export const CLUMPS: readonly (readonly Rock[])[] = [
   [{ size: [0.8, 1, 0.72], seed: 349, turn: 3.2, chips: 7, ledges: 1, moss: 0.27 }, small(-0.4, 0.55, 0.22, 492, 0)],
 ];
 /** The clumps that stand in the Mushroom Hollow, where the moss is blue. The same ones again. */
-export const HOLLOW_CLUMPS = [0, 2, 3] as const;
+export { HOLLOW_CLUMPS } from '../../../rules/solid-rocks';
 export const SHORE: readonly Rock[] = [
   { size: [0.25, 0.23, 0.22], seed: 427, turn: 1, chips: 4, ledges: 0, moss: 0.3 }, { size: [0.26, 0.2, 0.21], seed: 440, turn: 3, chips: 4, ledges: 0, moss: 0 },
   { size: [0.23, 0.22, 0.2], seed: 453, turn: 5, chips: 4, ledges: 0, moss: 0.34 }, { size: [0.25, 0.2, 0.22], seed: 466, turn: 2, chips: 4, ledges: 0, moss: 0.24 },

@@ -18,7 +18,7 @@ import { Ripples } from './ripples';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
 import { Masks } from './hidden';
-import { HOLLOW_CLUMPS, ROCKS, CLUMPS } from './rocks';
+import { clumpOf } from '../../../rules/solid-rocks';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
 import { soilCovers, stanceOf } from './trunks';
 import { Unseen } from './unseen';
@@ -41,12 +41,6 @@ const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop
 /** How a kind of scenery is drawn here. The rest of what stands in the Hollow is in hollow-things.ts. Scenery there has a look of its own. */
 const shapeOf = ({ kind, look }: Scenery): Shape | null =>
   kind === 'oak' || kind === 'hollowtree' ? kind : kind === 'bush' ? (look === undefined ? 'bush' : 'hollowbush') : kind === 'rock' ? (look === undefined ? 'rock' : 'hollowrock') : null;
-/** The largest rocks are boulders, which are taller. */
-const LARGE = 1.12;
-function clumpOf({ id, size }: Scenery, shape: 'rock' | 'hollowrock') {
-  const all = shape === 'rock' ? CLUMPS.map((_, i) => i) : HOLLOW_CLUMPS, fit = all.flatMap((clump, i) => ((clump >= ROCKS) === size > LARGE ? [i] : []));
-  return fit[Math.floor(chance(id, 3, 8) * fit.length)]!;
-}
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
 interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[]; cleared: Uint8Array; /** What people put there, when its plants last grew. */ placed: string; /** Whether its plants have grown. Chunks off the picture get them one picture later than their ground. */ planted: boolean; /** Its flowers that shine at night, if it has some. */ lamp: Lamp | null }
@@ -380,7 +374,7 @@ export class ForestView implements LandView {
     if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
   }
 
-  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return clumpOf(item, shape); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
+  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return clumpOf(item, shape === 'hollowrock'); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
 
   /** How many points of a person standing here are behind a treetop. Bushes don't count. */
   private covered(me: { x: number; z: number }) {

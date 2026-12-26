@@ -9,6 +9,7 @@ import { withLayout } from './redrawn-land';
 import { REDRAWN } from './redrawn-map';
 import { withShoreRocks } from './shore-rocks';
 import { BY_THE_WATER } from './shore-rocks-map';
+import { withSolidRocks } from './solid-rocks';
 import { withTrail } from './trail';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { wider, withoutLake } from './wider-land';
@@ -21,6 +22,7 @@ const redrawn = () => withLayout(biggerArena(), REDRAWN);
 /** The two ponds beside the start, the big one first. */
 const BY_THE_START = [[53, 65.38], [49.1, 79.13]], WITHOUT_THEM = { ...REDRAWN, ponds: REDRAWN.ponds.filter(([first]) => !BY_THE_START.some(([x, z]) => first![0] === x && first![1] === z)) };
 const withRocks = () => withShoreRocks(redrawn(), BY_THE_WATER);
+const pondsMoved = () => withWaterfall(withPondsMoved(withShoreRocks(withLayout(biggerArena(), WITHOUT_THEM), BY_THE_WATER), withRocks()), FURTHER_LEFT, 150_000);
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -45,13 +47,15 @@ export const LANDS = {
   /** The same with a waterfall at the pond by the start, and the stream and spring that feed it. */
   'forest-10': () => withWaterfall(withRocks()),
   /** The same with that pond, the little one beside it and the waterfall further left on the screen, so that the ruin has its old place back. */
-  'forest-11': () => withWaterfall(withPondsMoved(withShoreRocks(withLayout(biggerArena(), WITHOUT_THEM), BY_THE_WATER), withRocks()), FURTHER_LEFT, 150_000),
+  'forest-11': pondsMoved,
+  /** The same, where rocks stop people as wide as they are drawn. */
+  'forest-12': () => withSolidRocks(pondsMoved()),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-11', hollow: 'forest-11' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-11', hollow: 'forest-12' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'prototype' satisfies WorldName;

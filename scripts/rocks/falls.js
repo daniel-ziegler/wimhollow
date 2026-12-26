@@ -45,6 +45,9 @@ function footOf({ rock, shape }) {
 let known;
 const all = () => known ??= { falls: FALLS.map((b, n) => build(b, n, 495)), spring: AROUND_SPRING.map((b, n) => build(b, n, 708)) };
 
+/** For scripts/rocks/feet.js. */
+export const fallsRocks = all;
+
 // ---- water ----
 /** The water along STREAM, from the top down. It falls freely where the ground and the stones drop away faster than water does. */
 const WIDE = 40, STEP = 0.045, PULL = 12, SOFT = 0.8, RING = [0, 0.05, 0.1, 0.15, 0.2, 0.28, 0.38, 0.5].flatMap(d => Array.from({ length: d ? 12 : 1 }, (_, i) => [i / 12 * 6.283, d]));
