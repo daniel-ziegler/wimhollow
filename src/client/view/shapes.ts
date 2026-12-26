@@ -17,7 +17,7 @@ export function part(shape: THREE.BufferGeometry, color: number, x = 0, y = 0, z
   return toCreasedNormals(plain, CREASE);
 }
 /** Which way each corner moves to make room for the ink line. Corners that touch move together, so the line has no gaps. */
-function outward(shape: THREE.BufferGeometry) {
+export function outward(shape: THREE.BufferGeometry) {
   const at = shape.getAttribute('position').array, facing = shape.getAttribute('normal').array, count = at.length / 3;
   // Corners at the same spot share a number. Whole shapes are made while people play, so this looks them up in plain lists, which is much faster than by name.
   let room = 1;
@@ -47,6 +47,8 @@ function outward(shape: THREE.BufferGeometry) {
   }
   return new THREE.BufferAttribute(out, 3);
 }
+/** Corners sharper than CREASE stay sharp. */
+export const creased = (shape: THREE.BufferGeometry) => toCreasedNormals(shape, CREASE);
 /** Leaves out the ink line, for eyes, spots and other marks on a surface. */
 export function bare(shape: THREE.BufferGeometry): THREE.BufferGeometry { (shape.getAttribute('aOut').array as Float32Array).fill(0); return shape; }
 
@@ -55,7 +57,10 @@ export function fine(shape: THREE.BufferGeometry, share = 0.55): THREE.BufferGeo
 
 /** Makes one shape of many, which can be joined again. Turn `share` off for a shape that has to keep three corners for every triangle, such as one that changes into another. */
 export function join(parts: THREE.BufferGeometry[], share = true): THREE.BufferGeometry {
-  const whole = mergeGeometries(parts.map(p => (p.index ? p.toNonIndexed() : p)));
+  const all = parts.map(p => (p.index ? p.toNonIndexed() : p));
+  // Next to parts with soft tones (soft.ts), the others say that they have none.
+  if (all.some(p => p.hasAttribute('aDeep'))) for (const p of all) for (const tone of ['aDeep', 'aPale']) if (!p.hasAttribute(tone)) p.setAttribute(tone, new THREE.BufferAttribute(new Float32Array(p.getAttribute('position').count * 3), 3));
+  const whole = mergeGeometries(all);
   if (!whole) throw new Error('These shapes cannot be merged');
   return share ? shareCorners(whole) : whole;
 }

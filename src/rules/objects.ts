@@ -1,6 +1,6 @@
 // Things people can put in the world. To add one: add it here, then give it a model in src/client/view/objects.ts.
 export const OBJECTS = {
-  lantern: { name: 'Lantern', radius: 0.18 },
+  lantern: { name: 'Lantern', radius: 0.26 },
   flowers: { name: 'Flowers', radius: 0.36 },
   crate: { name: 'Crate', radius: 0.42 },
 } as const;
