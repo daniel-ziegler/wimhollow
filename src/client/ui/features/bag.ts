@@ -1,4 +1,5 @@
 // The bar of nine items, the full-screen bag with its recipes, and the list of what you still gather for the recipes you chose.
+import { TIPS } from '../tips';
 import { byHand } from '../../../rules/features/crafting';
 import { arrange, EMPTY_BAR, MOST_CHOSEN, SLOTS, type Bar, type Packed } from '../../../rules/features/bag';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
@@ -139,9 +140,10 @@ export const bag: StartScreen = app => {
     const item = kept && comes(kept) ? null : kept, is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
     return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : ''}${item && calls === i ? call(item, i) : ''}</button>`;
   }).join('')}</div>`; };
-  const needs = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
+  /** With `where`, what is still missing says where to get it. */
+  const needs = (id: RecipeId, where = false) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
     const enough = count(item) >= wanted;
-    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}</span><b>${count(item)}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
+    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}${where && !enough ? `<small>${TIPS[item].does[0] ?? ''}</small>` : ''}</span><b>${count(item)}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
   }).join('');
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 
@@ -159,7 +161,7 @@ export const bag: StartScreen = app => {
   function handmade(pocket: (id: RecipeId) => string) {
     return [...game.recipes].filter(id => byHand(game.gear, id)).map(id => {
       const ready = holds(game.bag, RECIPES[id].needs), missing = listItems(RECIPES[id].needs).filter(([item, wanted]) => count(item) < wanted).map(([item, wanted]) => `${wanted - count(item)} × ${ITEMS[item].name}`);
-      return `<h3>Craft it right here</h3><div class="by-hand">${pocket(id)}<div><p>Craft everything else at it.</p><ul>${needs(id)}</ul><button type="button" data-at="make" data-make="${id}" ${ready ? '' : 'disabled'}>${ready ? 'Craft' : `Still missing: ${missing.join(', ')}`}</button></div></div>`;
+      return `<h3>Craft it right here</h3><div class="by-hand">${pocket(id)}<div><p>Craft everything else at it.</p><ul>${needs(id, true)}</ul><button type="button" data-at="make" data-make="${id}" ${ready ? '' : 'disabled'}>${ready ? 'Craft' : `Still missing: ${missing.join(', ')}`}</button></div></div>`;
     }).join('');
   }
   /** Whether you have a workbench, or put one down before. */
@@ -232,7 +234,7 @@ export const bag: StartScreen = app => {
     aside.hidden = !pocket;
     if (!pocket || !shown) return;
     const on = chosen.includes(shown);
-    aside.innerHTML = `${game.gear ? tipText(RECIPES[shown].makes) : `<h2>${ITEMS[RECIPES[shown].makes].name}</h2>`}<ul>${needs(shown)}</ul>${touch ? `<button type="button" data-at="choose" data-choose="${shown}">${on ? 'Stop gathering' : 'Select'}</button>` : `<p>${on ? 'Selected. Click again to clear it.' : 'Click to select this recipe.'}</p>`}${game.gear ? '<p class="where">Craft it at a workbench.</p>' : ''}`;
+    aside.innerHTML = `${game.gear ? tipText(RECIPES[shown].makes) : `<h2>${ITEMS[RECIPES[shown].makes].name}</h2>`}<ul>${needs(shown, game.gear)}</ul>${touch ? `<button type="button" data-at="choose" data-choose="${shown}">${on ? 'Stop gathering' : 'Select'}</button>` : `<p>${on ? 'Selected. Click again to clear it.' : 'Click to select this recipe.'}</p>`}${game.gear ? '<p class="where">Craft it at a workbench.</p>' : ''}`;
     aside.classList.toggle('touch', touch);
     const at = pocket.getBoundingClientRect(), wide = aside.offsetWidth, tall = aside.offsetHeight, gap = pocket.classList.contains('new') ? 40 : 16;
     const right = at.right + gap + wide < innerWidth, left = at.left - gap - wide > 0;
