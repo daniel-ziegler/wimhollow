@@ -32,6 +32,8 @@ class Buf {
 }
 /** How far the wind moves a point of what is made next, in tiles, or null for what keeps still. */
 let moves = null; export const windy = (f, make) => { moves = f; make(); moves = null; };
+/** Small plants that the game draws one by one, because they bend away from whoever walks there: where each stands, and its piece of `solids`. */
+export const singles = []; export const single = (root, make, stiff = 0) => { const from = solids.i.length; make(); singles.push({ root, from, count: solids.i.length - from, stiff }); };
 let ids = 1; export const newId = () => ++ids;
 export const solids = new Buf();
 const m3 = new THREE.Matrix3(), v = V(), w = V();
@@ -187,7 +189,9 @@ export async function draw(scene, W, H, scale = 2) {
   const world = new THREE.Scene(), casters = new THREE.Scene(), b = solids, sg = new THREE.BufferGeometry();
   sg.setAttribute('position', new THREE.BufferAttribute(b.p.done(), 3)); sg.setAttribute('normal', new THREE.BufferAttribute(b.n.done(), 3)); sg.setAttribute('color', new THREE.BufferAttribute(b.c.done(), 3)); sg.setAttribute('aA', new THREE.BufferAttribute(b.a.done(), 4)); sg.setAttribute('uv', new THREE.BufferAttribute(b.u.done(), 2)); sg.setAttribute('aS', new THREE.BufferAttribute(b.s.done(), 1)); sg.setIndex(new THREE.BufferAttribute(b.i.done(), 1));
   const flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }), put = (to, g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; to.add(o); return o; };
-  put(world, sg, make(SOLID_V, solidF(scene.ground))); put(casters, sg, flat);
+  // What the game draws by itself only throws its shadow here.
+  const all = b.i.done(), rest = new Uint32Array(all.length - singles.reduce((n, s) => n + s.count, 0)), shown = sg.clone(), loose = new THREE.Scene(), solid = make(SOLID_V, solidF(scene.ground)); { let from = 0, n = 0; for (const s of [...singles, { from: all.length, count: 0 }]) { rest.set(all.subarray(from, s.from), n); n += s.from - from; from = s.from + s.count; } }
+  shown.setIndex(new THREE.BufferAttribute(rest, 1)); put(world, scene.bake ? shown : sg, solid); put(casters, sg, flat); put(loose, sg, solid);
   // the ground, as fine as the picture needs
   const step = scene.step ?? .085, hw = scene.span ? scene.span[0] : wide / 2 + 1.5, hv = tall / 2 / Math.sin(PITCH) + 2, v0 = scene.span ? scene.span[1] : middle[1] - hv - (scene.back ?? 0), v1 = scene.span ? scene.span[2] : middle[1] + hv + (scene.front ?? 0), nu = Math.ceil(hw * 2 / step), nv = Math.ceil((v1 - v0) / step), pos = new Float32Array((nu + 1) * (nv + 1) * 3), nor = new Float32Array(pos.length), ax = new Float32Array((nu + 1) * (nv + 1) * 4), idx = new Uint32Array(nu * nv * 6);
   for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k++) { const [x, z] = at(middle[0] - hw + i * step, v0 + j * step), y = height(x, z), e = .06, nx = height(x - e, z) - height(x + e, z), nz = height(x, z - e) - height(x, z + e), l = Math.hypot(nx, 2 * e, nz); pos.set([x, y, z], k * 3); nor.set([nx / l, 2 * e / l, nz / l], k * 3); ax.set(aux(x, z), k * 4); }
@@ -200,7 +204,7 @@ export async function draw(scene, W, H, scale = 2) {
       for (let q = 0; q < blades; q++) { const o = rr(-.16, .16), l = o * 1.1 + rr(-.12, .12), hh = s * rr(.6, 1), wd = bw * rr(.7, 1.2), bx = x + RX * o, bz = z + RZ * o, tip = V(bx, y, bz).addScaledVector(UPS, hh).addScaledVector(RIGHT, l * hh * 2.2), md = V(bx, y, bz).addScaledVector(UPS, hh * .55).addScaledVector(RIGHT, l * hh * .75), P = [V(bx - RX * wd, y - .02, bz - RZ * wd), V(bx + RX * wd, y - .02, bz + RZ * wd), md.clone().addScaledVector(RIGHT, wd * .75), md.clone().addScaledVector(RIGHT, -wd * .75), tip];
         for (const [f, h] of [[0, 0], [1, 0], [2, .55], [0, 0], [2, .55], [3, .55], [3, .55], [2, .55], [4, 1]]) { TP.push(P[f].x, P[f].y, P[f].z); TA.push(...a4); TR.push(x, z, P[f].y - y, h); TT.push(...tn); n++; } } }
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(TP, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(TP.length), 3)); tg.setAttribute('aAux', new THREE.Float32BufferAttribute(TA, 4)); tg.setAttribute('aRoot', new THREE.Float32BufferAttribute(TR, 4)); tg.setAttribute('aTint', new THREE.Float32BufferAttribute(TT, 3)); if (n) put(world, tg, make(tuftV(scene.ground), TUFT_F)); }
-  if (scene.bake) return scene.bake({ renderer, world, casters, cam, sunCam, depth, u, POST, H, W, scale, tall, make });
+  if (scene.bake) return scene.bake({ renderer, world, loose, casters, cam, sunCam, depth, u, POST, H, W, scale, tall, make });
   renderer.setRenderTarget(depth); renderer.clear(); renderer.render(casters, sunCam);
   const buf = new THREE.WebGLRenderTarget(W * scale, H * scale, { count: 2, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); buf.textures[0].type = THREE.HalfFloatType;
   renderer.setRenderTarget(buf); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(world, cam); renderer.setRenderTarget(null);

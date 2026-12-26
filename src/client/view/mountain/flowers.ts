@@ -1,0 +1,57 @@
+// The poppies, gentians and heather of the mountain. Each is its own small picture, painted ahead with the land (`__flowers` in concept/bake.js), so that it bends away from
+// whoever walks there just as the plants of the forest do: both read the same map of bent stems (forest/tread.ts).
+import * as THREE from 'three';
+import { fromMountain, GATE } from '../../../rules/mountain';
+import { BEND_UNIT, type Tread } from '../forest/tread';
+import { custom } from '../ink';
+import { BREEZE_GLSL } from './breeze';
+import list from './flowers.json';
+import file from './pictures/flowers.webp';
+import { COS, PICTURE, SIN } from './picture';
+
+const { left, right, top, bottom, cols, rows } = PICTURE, { px, wide, high, plants } = list;
+const n = (value: number) => value.toFixed(4);
+
+export class Flowers {
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  /** How much of each of the land's pictures shows, from 0 to 1. */
+  readonly shown = { value: new Array<number>(cols * rows).fill(0) };
+  private readonly picture: THREE.Texture;
+
+  /** plot: a garden's middle and size, where none grow. land: the shader's functions for the light on the mountain. */
+  constructor(tread: Tread, wind: { value: THREE.Vector4 }, plot: { value: THREE.Vector3 }, land: string) {
+    const card = new THREE.PlaneGeometry(1, 1, 4, 4).translate(0.5, 0.5, 0), shape = new THREE.InstancedBufferGeometry();
+    shape.index = card.index; shape.setAttribute('position', card.getAttribute('position'));
+    const root: number[] = [], cut: number[] = [], card4: number[] = [], more: number[] = [];
+    // From the back to the front, as they are in the list.
+    for (const [u, v, y, x0, y0, w, h, l, d, stiff] of plants as number[][] as [number, number, number, number, number, number, number, number, number, number][]) {
+      const { x, z } = fromMountain(u, v), s = -v * SIN + y * COS, tile = Math.floor((top - s) / (top - bottom) * rows) * cols + Math.floor((u - left) / (right - left) * cols);
+      root.push(x, y, z, u); cut.push(x0 / wide, 1 - (y0 + h) / high, w / wide, h / high); card4.push(l, d, w / px, h / px); more.push(stiff, tile);
+    }
+    shape.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(root), 4)); shape.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(cut), 4));
+    shape.setAttribute('aCard', new THREE.InstancedBufferAttribute(new Float32Array(card4), 4)); shape.setAttribute('aMore', new THREE.InstancedBufferAttribute(new Float32Array(more), 2));
+    shape.instanceCount = plants.length;
+    this.picture = new THREE.TextureLoader().load(file);
+    this.picture.colorSpace = THREE.NoColorSpace; this.picture.premultiplyAlpha = true;
+    this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aRoot, aCut, aCard; in vec2 aMore; uniform vec3 uPlot; uniform sampler2D uTread; uniform float uShown[${cols * rows}]; ${BREEZE_GLSL}
+out vec2 vUv; out vec3 vWorld; out float vShown;
+const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
+void main() {
+  vUv = aCut.xy + position.xy*aCut.zw; vShown = uShown[int(aMore.y)];
+  if (uPlot.z > 0. && distance(vec2(aRoot.w, dot(aRoot.xz - vec2(${n(GATE.x)}, ${n(GATE.z)}), vec2(.6691, .7431)) + ${n(GATE.v)}), uPlot.xy) < uPlot.z + .3) vShown = 0.;
+  float side = aCard.x + position.x*aCard.z, rise = aCard.y + position.y*aCard.w, tall = aCard.y + aCard.w, up = clamp(rise/tall, 0., 1.), stiff = aMore.x;
+  // The same as for the plants of the forest: what is beside a body bends away from it, what is under it goes down, and a stem keeps its length.
+  vec4 tread = texture(uTread, aRoot.xz*${n(tread.across)}); vec2 push = (texture(uTread, (aRoot.xz + RIGHT.xz*side*.8)*${n(tread.across)}).xy*255. - 128.)/${n(BEND_UNIT)}; push *= smoothstep(.01, .05, length(push))*mix(1.5, 1., stiff);
+  float bend = min(length(push), 1.3), high = up; vec2 aside = vec2(0.); if (bend > .02) { high = sin(bend*up)/bend; aside = normalize(push)*(1. - cos(bend*up))/bend; }
+  float t = uWind.x, blow = mix(.34, .1, stiff)*max(rise, 0.)*(1. - tread.b), gust = breezeAt(aRoot.w), sway = blow*1.6*(gust + .07*sin(t*1.1 + aRoot.w*.7 + side)) + min(blow, .1)*(gust*.9 + .06)*.45*sin(t*7. + aRoot.w*4.1 + rise*6.3);
+  float stood = rise > 0. ? high*tall*(1. - .4*tread.b) : rise;
+  vec3 w = aRoot.xyz + RIGHT*(side + sway) + UPS*stood + vec3(aside.x, 0., aside.y)*tall; vWorld = (modelMatrix*vec4(w, 1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(vWorld, 1.);
+  // Stacked as if each stood straight up where it grows. Close to a body they count as lying flat, so that none hides a face.
+  vec3 stands = aRoot.xyz + (rise > 0. ? vec3(0., (1. - tread.a)*rise/${n(COS)} + .03, 0.) : vec3(UPS.x, 0., UPS.z)*rise/${n(SIN * SIN)} + vec3(0., .03, 0.)); gl_Position.z = (projectionMatrix*viewMatrix*modelMatrix*vec4(stands, 1.)).z;
+}`, /* glsl */`in vec2 vUv; in vec3 vWorld; in float vShown; uniform sampler2D uPicture; ${land}
+void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; o = vec4(lit(c.rgb/c.a, vWorld), c.a*vShown); }`, { uTread: { value: tread.map }, uWind: wind, uPlot: plot, uShown: this.shown, uPicture: { value: this.picture } }, { transparent: true }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = -2.5;
+  }
+
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.picture.dispose(); }
+}

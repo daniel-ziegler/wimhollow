@@ -7,6 +7,7 @@ import { ACROSS, DOWN, STAMPS, type Stamp } from './stamps';
 import { CLUMPS, HOLLOW_CLUMPS, onSheet, rockShape, type Rock } from './rocks';
 import { STYLE } from './style';
 import { growHollowTrees } from './hollow-trees';
+import type { Wood } from './hollow-wood';
 import { growSoil } from './soil';
 import { growCut, TRUNK_LOOKS } from './trunks';
 import { growFoot, growWood, RING } from './wood';
@@ -78,6 +79,15 @@ export class Builder {
       this.uv[c * 2] = around.getX(i); this.uv[c * 2 + 1] = around.getY(i);
     }
     for (const from of [first, first + p.count]) for (let i = 0; i < index.count; i++) this.index.push(from + index.getX(i));
+  }
+  /** A Hollow tree's wood from hollow-wood.ts. */
+  dusk({ at, normal, around, color, index }: Wood) {
+    const first = this.offset.length / 3;
+    for (const part of [BARK, BARK_LINE]) for (let i = 0; i < at.count; i++) {
+      const c = this.corner(new THREE.Vector3().fromBufferAttribute(at, i), part, new THREE.Color(color[i * 3]!, color[i * 3 + 1]!, color[i * 3 + 2]!), normal.getX(i), normal.getY(i), 0.5, 0.5, normal.getZ(i));
+      this.uv[c * 2] = around[i * 2]!; this.uv[c * 2 + 1] = around[i * 2 + 1]!;
+    }
+    for (const from of [first, first + at.count]) for (let i = 0; i < index.count; i++) this.index.push(from + index.getX(i));
   }
   build() {
     const g = new THREE.BufferGeometry();

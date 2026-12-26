@@ -15,7 +15,7 @@ export interface MapPlace {
   name: string;
   /** One short sentence under the name, such as what wakes a boss. Leave it out when the name says enough, and never give away a puzzle. */
   line?: string;
-  /** A bigger icon, which stays at the edge of the small map while the place is further away. */
+  /** A bigger icon. */
   boss?: true;
   /** Shows only once you have been there, for what people should come across. */
   found?: true;

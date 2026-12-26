@@ -20,8 +20,8 @@ const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 export const TOAD = {
   /** For someone alone. */
   health: 256,
-  /** The same in worlds with gear, where people deal more damage, and what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`. */
-  gear: { health: 850, stunned: 1.25 },
+  /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there. */
+  gear: { health: 850, stunned: 1.25, pace: 0.7 },
   /** Each further person near adds `more` of that, 0.8 for 80%. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
   group: { more: 0.8, gone: 30 },
@@ -216,6 +216,8 @@ export const isFighting = (act: ToadAct) => act !== 'beaten' && !isTucked(act);
 export const toadOf = (adventure: Adventure): Readonly<Boss> | null => fightOf(adventure).boss;
 
 const share = (adventure: Adventure, b: Boss, to?: Player) => tell(adventure, { t: 'toad', x: round(b.x), z: round(b.z), facing: round(b.facing), act: ACTS.indexOf(b.act), age: round((b.age * STEP_MS) / 1000), health: b.health, full: fullHealth(b), stagger: round(b.act === 'dizzy' ? Math.max(0, 1 - (b.age * STEP_MS) / 1000 / TOAD.dizzy) : b.stagger / fullStagger(b)), aim: [round(b.aim.x), round(b.aim.z)] }, to);
+/** How often it attacks. */
+const paceOf = (adventure: Adventure) => (adventure.gear ? TOAD.gear.pace : TOAD.pace);
 const begin = (b: Boss, act: ToadAct) => { b.act = act; b.age = 0; };
 const face = (b: Boss, way: number, most: number) => { const off = Math.atan2(Math.sin(way - b.facing), Math.cos(way - b.facing)); b.facing += Math.min(most, Math.max(-most, off)); };
 
@@ -243,7 +245,7 @@ function choose(adventure: Adventure, b: Boss, target: Player) {
   const act = can.find(([, n]) => (roll -= n) < 0)?.[0] ?? 'smash';
   b.last = act;
   b.began = b.step;
-  if (act === 'dash') b.dashAt = steps(TOAD.dash.again / TOAD.pace);
+  if (act === 'dash') b.dashAt = steps(TOAD.dash.again / paceOf(adventure));
   begin(b, act);
   b.target = target.id;
   b.aim = { x: b.x, z: b.z };
@@ -288,8 +290,7 @@ const wakesFor = (adventure: Adventure, player: Player) => (adventure.gear ? (ad
 function prizeFor(adventure: Adventure, player: Player): ItemId | null {
   const bag = adventure.bag(player);
   if (!adventure.gear) return bag.fire_pendant ? null : 'fire_pendant';
-  // The Storm Pearl is only here until the mountain has a boss of its own for it.
-  return !bag.ember && !bag.fire_pendant ? 'ember' : !bag.storm_pearl && !bag.lightning_pendant ? 'storm_pearl' : null;
+  return bag.ember || bag.fire_pendant ? null : 'ember';
 }
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
@@ -361,7 +362,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   /** The attack is over, and it pauses. `spent` is how many seconds the attack took. */
   const done = (spent = ((b.step - b.began) * STEP_MS) / 1000) => {
     const { from, to, hurries, most } = TOAD.rest, short = (from + (to - from) * adventure.random()) * (b.health * 2 < fullHealth(b) ? hurries : 1), long = Math.min(spent, most);
-    b.rest = steps((long + short) / TOAD.pace - long);
+    b.rest = steps((long + short) / paceOf(adventure) - long);
     begin(b, 'wait');
   };
   if (b.act === 'beaten') {
@@ -412,7 +413,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
       }
       fight.stood = new Map(people.map(p => [p.id, { x: p.x, z: p.z }]));
     }
-    if (now >= starts + pours + ends) { b.rainAt = steps(TOAD.rain.again / TOAD.pace); done(); }
+    if (now >= starts + pours + ends) { b.rainAt = steps(TOAD.rain.again / paceOf(adventure)); done(); }
     return;
   }
 
@@ -527,7 +528,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
       const prize = prizeFor(adventure, p);
       adventure.give(p, prize ? { [prize]: 1 } : { glow_gem: TOAD.gems });
       if (prize) adventure.news('gear', { found: prize }, p);
-      adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! It dropped ${prize === 'ember' ? 'an Ember' : 'a Storm Pearl'}.` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+      adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! It dropped an Ember.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
       finish(adventure, p);
       gainXp(adventure, p, XP.boss, 'fight');
     }
