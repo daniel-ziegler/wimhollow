@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Character design library</title>
-<meta name="claude:search" content="A picture library of 22 outfits for a small game character, each with a name, a weapon and its colors. Switch all pictures between front, behind and in the scene, filter by hoods, armor or hats and hair, and open one large to compare it with its first version. Muted browns, grays and black on a dark or pale stone page. Also called a lookbook, character sheet or skin gallery.">
+<meta name="claude:search" content="A picture library of 22 outfits for a small game character, each with a name, a weapon and its colors, and eight of them in three upgrade phases from simple to grand. Switch all pictures between front, behind and in the scene, filter by phases, hoods, armor or hats and hair, and open one large to compare it with its first version. Muted browns, grays and black on a dark or pale stone page. Also called a lookbook, character sheet or skin gallery.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600&display=swap">
 <style>
@@ -19,11 +19,12 @@ fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
 button{font:600 15px 'Nunito Sans',system-ui,sans-serif;color:var(--ink);background:none;border:1.5px solid var(--line);border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
 button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--onink)}
 :focus-visible{outline:3px solid #b08d4f;outline-offset:2px}
-#all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:26px 18px}
+#all{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:26px 18px}
 #all.scene{grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}
 @media(max-width:600px){#all:not(.scene){grid-template-columns:1fr 1fr;gap:20px 12px}}
 .look{display:block;border:0;border-radius:12px;padding:0;min-height:0;text-align:left;width:100%}
 .look img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--line)}
+#all.phase{grid-template-columns:repeat(3,1fr);gap:26px 14px}@media(max-width:600px){#all.phase{gap:20px 8px}.phase .look b{font-size:15px}.phase .look small{font-size:13px}.phase .dots{display:none}}
 .scene .look img{aspect-ratio:16/9}
 .look b{display:block;font:600 18px/1.25 Fredoka,sans-serif;margin-top:9px}
 .look small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
@@ -41,7 +42,7 @@ dialog::backdrop{background:#151313cc}
 <h1>Character design library</h1>
 <nav>
 <fieldset id="views" aria-label="Picture"><button id="v-front" data-v="front">Front</button><button id="v-behind" data-v="behind">Behind</button><button id="v-scene" data-v="scene">In the scene</button></fieldset>
-<fieldset id="kinds" aria-label="Show"><button id="k-all" data-k="">All</button><button id="k-hood" data-k="hood">Hoods</button><button id="k-armor" data-k="armor">Armor</button><button id="k-hair" data-k="hair">Hats and hair</button></fieldset>
+<fieldset id="kinds" aria-label="Show"><button id="k-phase" data-k="phase">Three phases</button><button id="k-all" data-k="">All</button><button id="k-hood" data-k="hood">Hoods</button><button id="k-armor" data-k="armor">Armor</button><button id="k-hair" data-k="hair">Hats and hair</button></fieldset>
 </nav>
 <p id="note" role="status"></p>
 <div id="all"></div>
@@ -57,11 +58,11 @@ dialog::backdrop{background:#151313cc}
 <script>
 {
 const looks=/*LOOKS*/[],$=i=>document.getElementById(i),words={front:'from the front',behind:'from behind',scene:'in the scene',first:'as first drawn'};
-let view='front',kind='',side='front',at=0;
+let view='front',kind='phase',side='front',at=0;
 const sheets={},sheet=v=>sheets[v]??=fetch(`${v}.json`).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>{delete sheets[v];$('note').textContent='The pictures did not load. Reload the page to try again.';return{}});
-const shown=()=>looks.filter(l=>!kind||l.kind===kind),dots=l=>l.colors.map(c=>`<i style="background:${c}" title="${c}"></i>`).join(''),press=(box,key,v)=>{for(const b of $(box).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset[key]===v)};
-const draw=()=>{press('views','v',view);press('kinds','k',kind);$('all').className=view;$('all').innerHTML=shown().map(l=>`<button class="look" data-id="${l.id}"><img alt="${l.name} ${words[view]}"><b>${looks.indexOf(l)+1}. ${l.name}</b><small>${l.weapon}</small><span class="dots">${dots(l)}</span></button>`).join('');const v=view;sheet(v).then(s=>{if(v===view)for(const b of $('all').children){const i=b.querySelector('img');if(s[b.dataset.id])i.src=s[b.dataset.id]}})};
-const open=()=>{const l=shown()[at];if(side==='first'&&!l.first)side='front';$('s-first').hidden=!l.first;press('sides','v',side);const v=side;sheet(v).then(s=>{if(v===side&&shown()[at]===l&&s[l.id])$('big').src=s[l.id]});$('big').alt=`${l.name} ${words[side]}`;$('name').textContent=`${looks.indexOf(l)+1}. ${l.name}`;$('weapon').textContent=l.weapon;$('dots').innerHTML=dots(l);if(!$('one').open)$('one').showModal()};
+const shown=()=>looks.filter(l=>kind?l.kind===kind:l.kind!=='phase'),title=l=>l.phase?`${l.name}, phase ${l.phase}`:`${looks.filter(o=>!o.phase).indexOf(l)+1}. ${l.name}`,dots=l=>l.colors.map(c=>`<i style="background:${c}" title="${c}"></i>`).join(''),press=(box,key,v)=>{for(const b of $(box).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset[key]===v)};
+const draw=()=>{press('views','v',view);press('kinds','k',kind);$('all').className=`${view} ${kind}`;$('all').innerHTML=shown().map(l=>`<button class="look" data-id="${l.id}"><img alt="${l.name} ${words[view]}"><b>${title(l)}</b><small>${l.weapon}</small><span class="dots">${dots(l)}</span></button>`).join('');const v=view;sheet(v).then(s=>{if(v===view)for(const b of $('all').children){const i=b.querySelector('img');if(s[b.dataset.id])i.src=s[b.dataset.id]}})};
+const open=()=>{const l=shown()[at];if(side==='first'&&!l.first)side='front';$('s-first').hidden=!l.first;press('sides','v',side);const v=side;sheet(v).then(s=>{if(v===side&&shown()[at]===l&&s[l.id])$('big').src=s[l.id]});$('big').alt=`${l.name} ${words[side]}`;$('name').textContent=`${title(l)}`;$('weapon').textContent=l.weapon;$('dots').innerHTML=dots(l);if(!$('one').open)$('one').showModal()};
 const step=n=>{at=(at+n+shown().length)%shown().length;open()};
 $('views').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;draw()}};
 $('kinds').onclick=e=>{if('k'in e.target.dataset){kind=e.target.dataset.k;draw()}};

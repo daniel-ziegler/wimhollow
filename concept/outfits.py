@@ -1,12 +1,12 @@
 """python3 concept/outfits.py OUT [turn] [names]  Every outfit up close (up-close.png). With `scene` as turn: in the fixed scene of every round, one picture each."""
 import json, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
-NAMES = {'forest': 'Forest Warden', 'wizard': 'Star Wizard', 'mushroom': 'Mushroom Sage', 'ember': 'Ember Keeper', 'frost': 'Frost Weaver', 'moth': 'Moon Moth', 'tide': 'Tide Caller', 'crow': 'Storm Crow', 'sun': 'Sun Priest', 'knight': 'Silver Knight', 'valkyrie': 'Winged Valkyrie', 'crescent': 'Crescent Guard', 'briar': 'Briar Knight', 'drifter': 'Desert Drifter', 'pirate': 'Sky Pirate', 'fox': 'Fox Shrine Keeper', 'tinker': 'Clockwork Tinkerer', 'shaman': 'Bone Shaman', 'duelist': 'Rose Duelist', 'oracle': 'Star Oracle', 'rain': 'Rain Wanderer', 'traveler': 'Bell-Sleeve Traveler'}
+NAMES = {'forest': 'Forest Warden', 'wizard': 'Star Wizard', 'mushroom': 'Mushroom Sage', 'ember': 'Ember Keeper', 'frost': 'Frost Walker', 'moth': 'Moonmoth', 'tide': 'Tide Caller', 'crow': 'Storm Crow', 'sun': 'Sun Priest', 'knight': 'Silver Knight', 'valkyrie': 'Winged Valkyrie', 'crescent': 'Crescent Guard', 'briar': 'Briar Knight', 'drifter': 'Desert Drifter', 'pirate': 'Sky Pirate', 'fox': 'Fox Shrine Keeper', 'tinker': 'Clockwork Tinkerer', 'shaman': 'Bone Shaman', 'duelist': 'Rose Duelist', 'oracle': 'Star Oracle', 'rain': 'Rain Wanderer', 'traveler': 'Bell-Sleeve Traveler'}
 # The simpler, calmer version of each, from library.js, is lib_<name>.
-plain = lambda n: n.removeprefix('lib_')
+plain = lambda n: n.removeprefix('lib_').removeprefix('p1_').removeprefix('p3_')
 here = os.path.dirname(os.path.abspath(__file__)); out = sys.argv[1]; turn = sys.argv[2] if len(sys.argv) > 2 else '0.2'; names = sys.argv[3].split(',') if len(sys.argv) > 3 else [n for n in NAMES if n != 'traveler']; os.makedirs(out, exist_ok=True)
 scene = json.load(open(f'{here}/scene.json')); wide = turn == 'scene'; w, h = (1280, 720) if wide else (640, 640)
-if not wide: scene.update(tall=2.15, off=[0.1, -0.78], turn=float(turn))
+if not wide: scene.update(tall=float(os.environ.get('TALL', 2.15)), off=[0.1, -0.78], turn=float(turn))
 tag = 'in-the-scene' if wide else 'up-close' if turn == '0.2' else 'from-behind' if turn == '3.0' else f'turned-{turn}'
 # Two browsers share the work.
 jobs = [{**scene, 'name': f'{tag}-{n}', 'look': 0, 'design': n, 'rest': 0 if wide else 60} for n in names]
