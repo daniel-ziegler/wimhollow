@@ -112,7 +112,9 @@ export function withLayout(land: WorldMap, layout: Layout, stonesAlong = TO_HOLL
   // The map shows no bushes. Those in a new opening go with the trees around them.
   const left = land.scenery.filter(s => isTree(s) && !removed.has(s.id) && dry(s));
   const nearest = (trees: readonly Scenery[], { x, z }: Scenery) => { let near = 99; for (const s of trees) { const far = length(s.x - x, s.z - z); if (far < near) near = far; } return near; };
-  const gone = new Set(land.scenery.filter(s => !dry(s) || removed.has(s.id) || (s.kind === 'bush' && nearest(felled, s) < Math.min(4, nearest(left, s)))).map(s => s.id));
+  // Few bushes stand near a felled tree, so only those look through all the trees that stay.
+  const opened = (s: Scenery) => { const cut = nearest(felled, s); return cut < 4 && cut < nearest(left, s); };
+  const gone = new Set(land.scenery.filter(s => !dry(s) || removed.has(s.id) || (s.kind === 'bush' && opened(s))).map(s => s.id));
   const oaks = layout.oaks.map(([x, z, size], i): Scenery => ({ id: FIRST + i, kind: 'oak', x, z, radius: 0.3 + ((size - 0.8) / 0.45) * 0.1, size }));
   const scenery = [...land.scenery.filter(s => !gone.has(s.id)), ...oaks];
 
