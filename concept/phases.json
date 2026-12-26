@@ -1,42 +1,42 @@
 {
  "forest": [
-  "Short bow",
-  "Wooden bow",
-  "Great bow with a glowing string"
+  "Short leaf sword",
+  "Leaf sword",
+  "Great leaf sword"
  ],
  "mushroom": [
-  "Small mushroom club",
-  "Mushroom club",
-  "Glowing mushroom staff"
+  "Mushroom short sword",
+  "Mushroom sword",
+  "Great mushroom sword"
  ],
  "ember": [
-  "Flame dagger",
+  "Short flame sword",
   "Flame sword",
   "Great flame sword"
  ],
  "frost": [
-  "Ice-tipped spear",
-  "Ice spear",
-  "Three-pointed ice spear"
+  "Short ice sword",
+  "Ice sword",
+  "Great ice sword"
  ],
  "moth": [
-  "Small crescent blade",
-  "Crescent blade",
-  "Great moon blade"
+  "Short moon saber",
+  "Moon saber",
+  "Great moon saber"
  ],
  "tide": [
-  "Fishing spear",
-  "Driftwood trident",
-  "Pearl trident"
+  "Short wave sword",
+  "Wave and shell sword",
+  "Great coral sword"
  ],
  "sun": [
-  "Sun rod",
-  "Sun mace",
-  "Blazing sun staff"
+  "Short sun sword",
+  "Sun sword",
+  "Great sun sword"
  ],
  "valkyrie": [
-  "Hand axe",
-  "Double axe",
-  "Great double axe"
+  "Bronze-hilted sword",
+  "Winged sword",
+  "Great winged sword"
  ]
 }

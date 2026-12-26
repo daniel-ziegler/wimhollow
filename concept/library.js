@@ -5,6 +5,7 @@ import { bare, crystal, part, put } from '../src/client/view/shapes';
 import { TOOLS } from './designs.js';
 import { KIT } from './outfits.js';
 import { HEADS } from './styles.js';
+import { sword } from './swords.js';
 import LOOKS from './library.json';
 
 const { ball, lathe, mixed, both } = TOOLS, { skin } = COLORS;
@@ -27,7 +28,7 @@ const make = {
     return outfit({ c, color: moss, trim: bark, wide: 3.4, boots: UMBER,
       body: [...row(c, 13, 9, i => ({ shape: flat(9.4, LEAF(7), 0.7), color: i % 2 ? moss : mixed(moss, olive, 0.4) })), ...row(c, 25, 8, () => ({ shape: flat(6.6, LEAF(5.4), 0.7), color: olive }), { shift: 0.5, out: 0.9, lift: 0.45 })],
       head: [HOOD(moss), RIM(bark), ...both(s => [antler(s), twig(s)])],
-      weapon: [limb(1), limb(-1), solid(new THREE.CylinderGeometry(1.2, 1.2, 3.6, 12), UMBER, [0.15, 0, 0]), solid(new THREE.CylinderGeometry(0.16, 0.16, 28.6, 6), BONE, [-4.3, 0, 0])], lean: [0, Math.PI - 0.2, 0.1] });
+      ...sword('forest', 2, [moss, olive, bark]) });
   },
   wizard([slate, ash, brass]) {
     const c = coat(COAT, 6, 0.05), hat = lathe([[0, 5.6], [11.6, 4.4], [11.9, 5], [7.4, 6.6], [6.2, 9.6], [4.2, 15], [2.4, 20], [0, 23]]), p = hat.getAttribute('position'), on = shape => put(shape, [0, -0.6, -1.8], [-0.42, 0, 0.04]);
@@ -41,33 +42,33 @@ const make = {
     const c = coat(COAT, 10, 0.045), on = s => put(s, [0, 0, -1.8], [-0.44, 0, -0.05]), spot = (a, y, q, r) => on(solid(ball(1, 14, 10), cream, [Math.sin(a) * q, y, Math.cos(a) * q], toward(UP, [Math.sin(a) * q, (y - 2) * 1.2, Math.cos(a) * q]), [r, r * 0.28, r]));
     return outfit({ c, color: cream, trim: earth, collar: earth, tail: earth, boots: UMBER, body: [solid(c.band(3.5, 1.7, 0.3), earth)],
       head: [HOOD(cream, 0.2), RIM(earth), on(solid(lathe([[0, 3], [10.6, 3.4], [12.4, 3.8], [12.6, 5], [11.4, 8.2], [8.6, 11.4], [4.6, 13.6], [0, 14.4]]), red)), spot(0.15, 9, 10.7, 2.3), spot(-0.95, 7.4, 11.7, 2), spot(1.3, 8, 11.4, 2.1), spot(2.7, 9, 10.7, 2.4), spot(-2.4, 8.4, 11.2, 2.1)],
-      weapon: [rod([[0, -5, 0], [0.2, 0, 0], [-0.3, 6, 0], [0.2, 12, 0]], [1.3, 1.05, 1.2, 1.6], cream), solid(lathe([[0, 11.4], [5.2, 11], [5.6, 11.8], [4.8, 14.4], [2.8, 16.4], [0, 17.2]]), red)], lean: [0.1, 0, -0.3] });
+      ...sword('mushroom', 2, [cream, red, earth]) });
   },
   ember([coal, rust, fire]) {
     const c = coat(COAT, 6, 0.05), lick = (long, w) => { const g = flat(long, SPIKE(w), 0.8, 16), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + Math.sin(-p.getY(i) * 0.6) * 0.6 * Math.min(1, -p.getY(i) / 5)); return put(g, [0, 2.6, 0], [0, 0, Math.PI]); };
     return outfit({ c, color: coal, trim: rust, collar: rust, tail: rust, boots: BLACK, body: [solid(c.flames(3.4, 9, 9, 0.35), rust), solid(c.flames(3.4, 9, 4.6, 0.65, 0.5), fire)],
       head: [HOOD(coal), RIM(rust)], glow: { head: [[0, 9, 0], [-3.2, 6.4, 0.4], [3.2, 6.4, -0.4]].map(([x, long, turn]) => solid(flat(long, FLAME(long * 0.6), 0.9, 14), fire, [x, 6.4, 0.6], [-0.35, 0, Math.PI + turn])) },
-      weapon: [pole(-3, 2.2, BLACK), guard(2.4, 5.6, coal), knob(-3.2, coal)], shine: [solid(lick(20, 4.6), fire)], lean: [0.12, 0.1, -0.32] });
+      ...sword('ember', 2, [coal, rust, fire]) });
   },
   frost([ice, snow, deep]) {
     const c = coat(COAT, 5, 0.03);
     return outfit({ c, color: ice, trim: snow, wide: 3.5, boots: deep, body: [...fur(20, 2.1, 4.8, 7.4, snow), ...fur(11, 2.5, 24.4, 5.2, snow)],
       head: [HOOD(ice, 0.7), ...fluff(around(17, a => [Math.sin(a) * 6.6, Math.cos(a) * 6.6 - 0.6, 4.5]), 1.9, snow), solid(crystal(1.6, 7), snow, [0, 7, 1], [-0.25, 0, 0]), ...both(s => solid(crystal(1.3, 5), snow, [s * 3.7, 6.2, 0.6], [-0.25, 0, -s * 0.35]))],
-      weapon: [pole(-14.4, 17.6, deep, 0.75)], shine: [solid(new THREE.OctahedronGeometry(1, 0), 0xc3d6dc, [0, 21.6, 0], [0, 0.6, 0], [2.4, 6.4, 1.5])], lean: [0, 0, -0.06] });
+      ...sword('frost', 2, [ice, snow, deep]) });
   },
   moth([sand, dusk, down]) {
     const c = coat(COAT, 5, 0.04), shape = (long, wide) => flat(long, t => wide * Math.min(1, 0.12 + t * 1.5) * (t < 0.62 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.62) / 0.38) ** 2))), 0.5, 30);
     const wing = (s, long, wide, turn, z) => { const spot = side => solid(ball(1, 18, 12), down, [0, -long * 0.6, side * 0.75], [0, 0, 0], [2.1, 2.1, 0.4]); return [solid(shape(long, wide), dusk), spot(1), spot(-0.4)].map(p => put(p, [s * 2.4, 24, z], [0.12, 0, turn * s])); };
     return outfit({ c, color: sand, trim: dusk, wide: 3.6, boots: UMBER, body: [solid(c.band(3.5, 1.5, 0.3), dusk), ...both(s => [...wing(s, 23, 13, 1.02, -6.4), ...wing(s, 19, 11, 0.4, -7.2)]), ...fur(10, 2.6, 24, 4.9, down)],
       head: [HOOD(sand, 0.35), RIM(down), ...both(s => solid(flat(11.5, t => 4 * Math.sin(Math.PI * Math.min(1, t * 0.88 + 0.06)), 0.6, 20), dusk, [s * 2.8, 5.6, 1.6], [-0.55, 0, Math.PI - s * 0.6]))],
-      weapon: [pole(-5.6, 5.6, UMBER, 0.75), knob(-5.8, dusk), knob(5.8, dusk)], shine: [solid(crescent(8.2, 0.42, 0.7), 0xd6d5d2, [6, 0, 0], [0, Math.PI, 0])], lean: [0, -0.2, -0.25] });
+      ...sword('moth', 2, [sand, dusk, down]) });
   },
   tide([sea, shoal, foam]) {
     const c = coat(COAT, 6, 0.04), wave = (y, up) => q => y + 0.9 * Math.sin(q * TAU * 6 + up);
     return outfit({ c, color: sea, trim: foam, collar: shoal, tail: shoal, boots: BLACK,
       body: [solid(round(c, wave(15.4, 1), wave(8.6, 1), 0.7), shoal), solid(round(c, wave(9.1, 1), wave(7.9, 1), 1, 2), foam), solid(c.band(3.5, 1.4, 0.35), foam)],
       head: [HOOD(sea, 0.7), RIM(foam)],
-      weapon: [rod([[0, -14.6, 0], [0.3, -4, 0], [-0.3, 6, 0], [0, 15, 0]], [0.9, 0.9, 0.95, 1.1], foam), rod([[0, 14, 0], [0.2, 19, 0], [0, 24.6, 0]], [1.05, 0.9, 0.35], foam), ...both(s => rod([[0, 14.2, 0], [s * 3.9, 16, 0], [s * 4.1, 22.4, 0]], [1, 0.9, 0.35], foam)), ringY(1.35, 0.5, 12.6, sea)], lean: [0, -0.1, -0.07] });
+      ...sword('tide', 2, [sea, shoal, foam]) });
   },
   crow([night, slate, horn]) {
     const c = coat(COAT, 5, 0.03), s = new THREE.Shape(); s.moveTo(1.4, 1.6); s.quadraticCurveTo(-7, 5.6, -15.5, -3.6); s.quadraticCurveTo(-8, 0.8, 1.4, -1.8);
@@ -81,7 +82,7 @@ const make = {
     const c = coat(COAT, 6, 0.05);
     return outfit({ c, color: linen, trim: earth, collar: earth, tail: earth, boots: UMBER, body: [solid(c.band(3.5, 1.9, 0.35), earth), solid(patch(c, -0.33, 0.33, 22.6, 5.2, 0.45), earth), solid(star(2.3, 8, 0.6), gold, c.on(0, 14, 1), [c.lean(14), 0, 0])],
       head: [HOOD(linen, 0.35), RIM(earth), solid(new THREE.TorusGeometry(10.2, 0.8, 10, 48), gold, [0, 2.5, -3.6]), ...around(8, a => solid(flat(5.4, SPIKE(3), 0.8), gold, [Math.sin(a) * 10.6, 2.5 + Math.cos(a) * 10.6, -3.6], [0, 0, Math.PI - a]))],
-      weapon: [pole(-9.4, 12, UMBER, 0.85), solid(new THREE.TorusGeometry(4.4, 0.75, 10, 32), gold, [0, 15.6, 0])], shine: [solid(ball(3.1, 20, 16), 0xdfc484, [0, 15.6, 0])], lean: [0, 0, -0.2] });
+      ...sword('sun', 2, [linen, earth, gold]) });
   },
   knight([steel, dark, wine]) {
     const c = coat(COAT, 6, 0.05), kite = w => flat(w * 1.45, t => w * (t < 0.36 ? 0.94 + t * 0.17 : Math.sqrt(Math.max(0, 1 - ((t - 0.36) / 0.64) ** 2)) ** 1.1), 1.6, 26), hang = [-4.9, 0.6, 7.6], turn = [-0.12, -0.28, 0.04];
@@ -96,7 +97,7 @@ const make = {
     return outfit({ c, color: hide, trim: bronze, glove: hide, wide: 3.5, boots: UMBER,
       body: [...row(c, 13.4, 11, i => ({ shape: flat(7.8, FEATHER(4.7), 0.7), color: i % 2 ? hide : mixed(hide, bronze, 0.35) }), { out: 0.4 }), ...row(c, 18.4, 10, () => ({ shape: flat(7, FEATHER(4.8), 0.7), color: mixed(hide, bronze, 0.6) }), { shift: 0.5, out: 0.5 }), ...mantle(bronze, hide), ...both(s => shoulder(s, bronze, hide, 1.02).slice(0, 2))],
       head: [...helm(bronze, hide, bronze), ...both(s => [0, 1, 2].map(i => solid(flat(13 - i * 3, FEATHER(4), 0.7), plume, [s * 7.6, 1.6 - i * 1.5, 0.8 - i * 0.3], [-0.55, 0, Math.PI - s * (0.32 + i * 0.38)])))],
-      weapon: [pole(-14.6, 18, UMBER, 0.85), ...both(s => solid(new THREE.ExtrudeGeometry(h, { depth: 0.9, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -0.45), STEEL, [s * 0.5, 14, 0], [0, s > 0 ? 0 : Math.PI, 0]))], lean: [0, -0.1, -0.08] });
+      ...sword('valkyrie', 2, [bronze, hide, plume]) });
   },
   crescent([black, iron, cord]) {
     const c = coat(COAT, 5, 0.025), rows = [[11.6, 9], [18, 8]].flatMap(([y, n], k) => [...row(c, y, n, () => ({ shape: flat(8, PLATE(5.2, 1.12), 0.8, 8), color: k ? iron : black }), { shift: k / 2, out: 0.5, lift: 0.12 }), solid(c.band(y - 1.2, 0.9, 1.6), cord)]);
