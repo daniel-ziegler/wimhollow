@@ -126,7 +126,7 @@ export class Adventuring implements App {
   /** Puts the button over what E would use, and the faint white line around it. */
   private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
-    outline.point(offer?.figure ? { figure: offer.figure } : target && { thing: target.id });
+    outline.point(offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
     const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
     const fight = fightOf(this.game);
