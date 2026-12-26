@@ -81,6 +81,8 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 
 **How it looks:** woven patches on cloth the color of dusk, with a hem of light, in `client/ui/features/patchwork-cloth.ts`. `WORLD=gear SHOW=board npm run try` begins there, with nearly everything on it. Nothing on it is only for show:
 - The canvas stays blank. Its light is only at the hem, around the copies and in a few small motes that rise (`GROUND`, `auras`, `MOTES`). Lights that meet melt together and never add up.
+- **It has to stay fast and calm.** Cloth is a small picture that repeats (`weave`), light is drawn as lines (`halo`) and what steps back gets a veil: CSS filters on pieces, and thousands of drawn threads, made the page slow. `draw` only touches what changed, and a drag draws once for each square. Behind the open bag and the workbench the world goes on, but isn't drawn (`covered` in `view.ts`).
+- Pointing at things never moves or resizes anything: the columns and the line below the field (`--told`) keep their size, and while something is dragged no card on the right gets smaller.
 - The kind of stitch says what a patch does: zigzag is stronger, slanted is faster, crosses are health and so on (`WORKS`). A card beside it explains them.
 - The color of a patch's thread and cloth is the slot of the gear that it helps right now, and gold is for the person. A patch that does nothing is gray.
 - An attached patch and its piece become one cloth with a sewn seam (`seam`), not something laid on top.
