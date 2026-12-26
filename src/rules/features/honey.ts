@@ -9,7 +9,7 @@ import { gardenAt, gardensIn } from './imps';
 
 /** Distances are in tiles, times in milliseconds. A plain heart is 20. */
 export const HONEY = {
-  /** It throws at people between these two. Closer than that it can't. */
+  /** It throws at people between these two. Closer than that only at whoever hits it, see CROWDED in kinds/hive.ts. */
   nearest: 2.2, farthest: 8,
   /** In the air. The spot is marked all that time, and it doesn't follow you. */
   flies: 400,
