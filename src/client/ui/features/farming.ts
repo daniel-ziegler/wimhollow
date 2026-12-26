@@ -1,0 +1,56 @@
+// The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
+import { USE_REACH } from '../../../rules/config';
+import { bedOf, cropInfo, cropOf, isRipe, isWet, PAIL, ripeAt } from '../../../rules/crops';
+import { byWater, isThirsty, type FarmingNews } from '../../../rules/features/farming';
+import { ITEMS } from '../../../rules/items';
+import type { Thing } from '../../../rules/things';
+import { fightOf } from '../../fight';
+import type { Offer, StartScreen } from './screen';
+import './farming.css';
+
+/** How close you are for the sign, how near an angry enemy hides it all, and how high things float over a planter. */
+const SIGN = 1.7, ANGRY = 5, OVER = 0.95, SIGN_OVER = 1.75;
+const DROP = '<svg viewBox="0 0 10 13" role="img" aria-label="Watered"><path d="M5 0C6 3 10 5.5 10 8.5A5 4.5 0 0 1 0 8.5C0 5.5 4 3 5 0Z"/></svg>';
+/** "2 h 5 min", "12 min" or "40 s". */
+export function wait(ms: number): string {
+  const seconds = Math.max(1, Math.ceil(ms / 1000)), minutes = Math.ceil(seconds / 60);
+  if (seconds < 60) return `${seconds} s`;
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+}
+
+export const farming: StartScreen = app => {
+  const { game } = app, fight = fightOf(game), sign = document.createElement('div');
+  sign.id = 'crop-sign'; sign.hidden = true;
+  document.getElementById('hud')!.prepend(sign);
+  let water = 0;
+  const busy = () => { const { x, z } = game.position; return fight.isDown || fight.nearest(x, z, ANGRY, true) !== null; };
+  const far = (t: { x: number; z: number }) => Math.hypot(t.x - game.position.x, t.z - game.position.z);
+  function nearest(reach: number, fits: (planter: Thing) => boolean): Thing | null {
+    let best: Thing | null = null;
+    for (const thing of game.land.things.values()) if (thing.kind === 'planter') { const f = far(thing); if (f < reach && fits(thing)) { best = thing; reach = f; } }
+    return best;
+  }
+  function offer(): Offer | null {
+    if (!game.gear || !game.bag.pail || busy() || app.aimed) return null;
+    const held = app.held === 'pail', now = Date.now(), { x, z } = game.position;
+    const dry = water > 0 ? nearest(USE_REACH, p => cropOf(p) !== null && !isRipe(p) && isThirsty(bedOf(game.land.things.values(), p), now)) : null;
+    // With the pail in hand it comes before anything else that E does.
+    if (dry) return { word: `Water (${water} left)`, name: 'Planter', far: held ? 0 : far(dry), at: { x: dry.x, y: OVER, z: dry.z }, thing: dry.id, use: () => app.ask('farming', { pour: dry.id }) };
+    if (water < PAIL.pours && (held || water === 0) && byWater(game.land, game.position)) return { word: 'Fill pail', name: 'Water', far: held ? 0 : USE_REACH, at: { x, y: 1.5, z }, use: () => app.ask('farming', { fill: true }) };
+    return null;
+  }
+  return {
+    news(news) { water = (news as FarmingNews).water; },
+    offer,
+    press() { const mine = app.held === 'pail' ? offer() : null; mine?.use(); return mine !== null; },
+    tap() { const mine = app.held === 'pail' ? offer() : null; mine?.use(); return mine !== null; },
+    frame() {
+      if (!game.gear) return;
+      const plant = busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
+      app.pin(sign, plant && { x: plant.x, y: SIGN_OVER, z: plant.z });
+      if (!plant) return;
+      const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${wait(ripeAt(plant) - now)}</span>`;
+      if (sign.dataset.text !== text) { sign.dataset.text = text; sign.innerHTML = text; }
+    },
+  };
+};

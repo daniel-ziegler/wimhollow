@@ -1,0 +1,173 @@
+// Planters, garden plots and the pail, in worlds with gear. What grows in them, and how water helps, is in rules/crops.ts.
+// A garden plot is four planters with the same `bed`: one pour waters all of it, and one pick takes everything that is ready.
+import type { Adventure } from '../adventure';
+import { USE_REACH, USE_SLACK } from '../config';
+import { bedOf, CROP_IDS, CROPS, cropFrom, cropInfo, cropOf, grownAt, grownIn, isRipe, isWet, PAIL, RIPE, WATER, wetOf } from '../crops';
+import { listItems, type ItemId, type Items } from '../items';
+import type { Land } from '../land';
+import { spotFor, type Spot } from '../spots';
+import { thingInfo, type Thing } from '../things';
+import { arrivalOn } from '../waterfall';
+import type { Player } from '../world';
+import { hasPlaced, inHand } from './bag';
+import { CAIRNS_REACH } from './cairns';
+import { isDown } from './combat';
+import type { Feature } from './feature';
+import { hides, keepOut } from './gathering';
+import { gainHarvestXp } from './levels';
+
+/** To one person: how many pours are in their pail. */
+export interface FarmingNews { water: number }
+
+// ---- where they go ----
+/** The four corners of a plot around its middle, and the quarter turn that puts the boards on the outside. */
+const CORNERS = [[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]] as const;
+/** Room around a planter, beside another thing, a plant or something to pick up, and where people arrive. */
+const ROOM = 0.42, THING_GAP = 1.1, LOW_GAP = 0.8, SPAWN_ROOM = 2;
+type Room = (at: Spot) => boolean;
+/** What there is to look at for one spot, worked out once. */
+function roomOn(land: Land, people: readonly Spot[]): Room {
+  const things = [...land.things.values()], closed = keepOut({ land }), start = arrivalOn(land.map), { boss, arena, mantis } = land.map;
+  const near = (a: Spot, b: Spot, gap: number) => Math.hypot(a.x - b.x, a.z - b.z) < gap;
+  return at => spotFor(land, people, 'planter', at.x, at.z) !== null && land.isFree(at.x, at.z, ROOM) && !near(at, start, SPAWN_ROOM)
+    && ![boss, arena, mantis].some(open => open && near(open, at, open.radius + ROOM)) && !closed.some(c => near(c, at, c.radius + ROOM))
+    && !things.some(t => t.kind === 'cairns' ? near(t, at, CAIRNS_REACH) : thingInfo(t.kind).grid === undefined && near(t, at, t.kind === 'planter' ? 0.9 : t.kind === 'pickup' || t.kind === 'gem_plant' || t.kind === 'loot' ? LOW_GAP : THING_GAP))
+    // Under a treetop nobody would find it again.
+    && !land.map.scenery.some(s => near(s, at, 12) && !land.felled.has(s.id) && hides(s, at.x, at.z));
+}
+/** The middle of the tile for a planter near this spot, or null. The browser asks too, to show where it would go. */
+export function planterSpot(land: Land, people: Iterable<Spot>, x: number, z: number): Spot | null {
+  const at = { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 };
+  return roomOn(land, [...people])(at) ? at : null;
+}
+/** The middle of four tiles for a garden plot, or null. */
+export function plotSpot(land: Land, people: Iterable<Spot>, x: number, z: number): Spot | null {
+  const at = { x: Math.round(x), z: Math.round(z) }, room = roomOn(land, [...people]);
+  return CORNERS.every(([dx, dz]) => room({ x: at.x + dx, z: at.z + dz })) ? at : null;
+}
+/** The empty planter at this spot, for a seed. */
+export function emptyPlanterAt(land: Land, x: number, z: number): Thing | null {
+  for (let tz = -1; tz <= 1; tz++) for (let tx = -1; tx <= 1; tx++) for (const t of land.thingsOn(Math.floor(x) + tx, Math.floor(z) + tz))
+    if (t.kind === 'planter' && !cropOf(t) && Math.max(Math.abs(t.x - x), Math.abs(t.z - z)) <= 0.5) return t;
+  return null;
+}
+/** Whether someone here can fill a pail. */
+export const byWater = (land: Land, { x, z }: Spot) => !land.beyond(x, z) && (land.map.wild?.shore(x, z) ?? 99) < PAIL.reach;
+
+// ---- planting and picking ----
+const around = (adventure: Adventure, planter: Thing) => bedOf(adventure.things.values(), planter);
+/** Puts a seed from someone's bag into an empty planter. */
+export function sow(adventure: Adventure, player: Player, planter: Thing, seed: ItemId): boolean {
+  const crop = cropFrom(seed), { now } = adventure;
+  if (!crop || cropOf(planter) || !adventure.take(player, { [seed]: 1 })) return false;
+  const soil = { wet: Number(planter.state.wet), days: isWet(planter, now) ? 1 : 0 };
+  adventure.change(planter, { crop, stage: 0, days: soil.days, until: grownAt(now, CROPS[crop].grows / RIPE, soil) });
+  hasPlaced(adventure, player, seed);
+  return true;
+}
+function harvestOf(adventure: Adventure, planter: Thing): Items {
+  const { fruit, seed, gives: [few, many], back } = cropInfo(cropOf(planter)!);
+  return { [fruit]: few + Math.floor(adventure.random() * (many - few + 1)), ...(adventure.random() < back && { [seed]: 1 }) };
+}
+const EMPTY = { crop: '', stage: 0, until: 0, days: 0 } as const;
+function pick(adventure: Adventure, player: Player, planter: Thing) {
+  const got: Items = {}, { now } = adventure;
+  for (const one of around(adventure, planter)) {
+    if (!isRipe(one)) continue;
+    const { again } = cropInfo(cropOf(one)!);
+    for (const [item, count] of listItems(harvestOf(adventure, one))) got[item] = (got[item] ?? 0) + count;
+    adventure.change(one, again ? { stage: RIPE - 1, until: grownAt(now, again, wetOf(one)) } : EMPTY);
+    gainHarvestXp(adventure, player, one.id);
+  }
+  adventure.give(player, got);
+}
+
+/** The word for taking back a planter or what is in it. */
+export const planterWord = (planter: Thing) => (cropOf(planter) ? 'Dig up' : 'Pack up');
+/** Digging up gives the seed back. Packing up takes the whole plot, with a seed for everything in it. Nothing that is ready is lost. */
+export function takeBack(adventure: Adventure, player: Player, planter: Thing) {
+  const got: Items = {}, whole = cropOf(planter) === null, all = whole ? around(adventure, planter) : [planter];
+  const add = (items: Items) => { for (const [item, count] of listItems(items)) got[item] = (got[item] ?? 0) + count; };
+  for (const one of all) {
+    const crop = cropOf(one);
+    if (crop) { if (isRipe(one)) add({ [CROPS[crop].fruit]: CROPS[crop].gives[0] }); add({ [CROPS[crop].seed]: 1 }); }
+    if (whole) adventure.remove(one); else adventure.change(one, EMPTY);
+  }
+  if (whole) add(planter.state.bed ? { garden_plot: 1 } : { planter: 1 });
+  adventure.give(player, got);
+}
+
+// ---- water ----
+const pailNote = (adventure: Adventure, player: Player) => `farming:water:${adventure.key(player)}`;
+const waterOf = (adventure: Adventure, player: Player) => Number(adventure.recall(pailNote(adventure, player)) ?? 0);
+function setWater(adventure: Adventure, player: Player, water: number) {
+  adventure.remember(pailNote(adventure, player), water);
+  adventure.news('farming', { water } satisfies FarmingNews, player);
+}
+/** Whether water would help here: something still grows and the soil is dry. */
+export const isThirsty = (bed: readonly Thing[], now: number) => bed.some(p => cropOf(p) && !isRipe(p) && !isWet(p, now));
+function pour(adventure: Adventure, player: Player, planter: Thing) {
+  const bed = around(adventure, planter), water = waterOf(adventure, player), { now } = adventure;
+  if (water <= 0 || !isThirsty(bed, now)) return;
+  const wet = now + WATER.lasts;
+  for (const one of bed) {
+    if (!cropOf(one)) { adventure.change(one, { wet }); continue; }
+    const soil = { wet, days: Math.min(WATER.most, Number(one.state.days) + 1) };
+    adventure.change(one, isRipe(one) ? soil : { ...soil, until: grownAt(now, grownIn(now, Number(one.state.until), wetOf(one)), soil) });
+  }
+  setWater(adventure, player, water - 1);
+}
+
+export const farming: Feature = {
+  gear: true,
+  joined(adventure, player) { adventure.news('farming', { water: waterOf(adventure, player) } satisfies FarmingNews, player); },
+  step(adventure) {
+    const { now } = adventure;
+    for (const planter of adventure.things.values()) {
+      const crop = cropOf(planter);
+      if (!crop || isRipe(planter) || now < Number(planter.state.until)) continue;
+      let stage = Number(planter.state.stage), until = Number(planter.state.until);
+      // More than one stage may have passed while nobody played.
+      for (; stage < RIPE && now >= until; until = grownAt(until, CROPS[crop].grows / RIPE, wetOf(planter))) stage++;
+      adventure.change(planter, { stage, until });
+    }
+  },
+  useItem: {
+    planter(adventure, player, { x, z }) {
+      const spot = planterSpot(adventure.land, adventure.players.values(), x, z);
+      if (!spot) { adventure.say(player, 'There’s no room for a planter here.'); return; }
+      if (!adventure.take(player, { planter: 1 })) return;
+      adventure.clearGround(spot.x, spot.z);
+      adventure.add('planter', spot.x, spot.z);
+      hasPlaced(adventure, player, 'planter');
+    },
+    garden_plot(adventure, player, { x, z }) {
+      const spot = plotSpot(adventure.land, adventure.players.values(), x, z);
+      if (!spot) { adventure.say(player, 'There’s no room for a garden plot here.'); return; }
+      if (!adventure.take(player, { garden_plot: 1 })) return;
+      let bed = 0;
+      CORNERS.forEach(([dx, dz], turn) => {
+        adventure.clearGround(spot.x + dx, spot.z + dz);
+        const made = adventure.add('planter', spot.x + dx, spot.z + dz, { turn, bed });
+        // The number of the first names the plot.
+        if (!bed) { bed = made.id; adventure.change(made, { bed }); }
+      });
+      hasPlaced(adventure, player, 'garden_plot');
+    },
+  },
+  use: {
+    planter(adventure, player, planter) {
+      if (isRipe(planter)) { pick(adventure, player, planter); return; }
+      const held = inHand(player), bag = adventure.bag(player), seed = held && cropFrom(held) ? held : CROP_IDS.map(id => CROPS[id].seed).find(item => bag[item]);
+      if (!seed) adventure.say(player, 'You have no seeds to plant.'); else sow(adventure, player, planter, seed);
+    },
+  },
+  /** { fill } at the water, { pour } with the number of a planter, and { grow } from the test tools. */
+  ask(adventure, player, { fill, pour: id, grow }) {
+    if (grow === true && adventure.testing) for (const t of adventure.thingsOf('planter')) if (cropOf(t)) adventure.change(t, { stage: RIPE });
+    if (!adventure.bag(player).pail || isDown(adventure, player)) return;
+    if (fill === true && byWater(adventure.land, player)) setWater(adventure, player, PAIL.pours);
+    const planter = typeof id === 'number' ? adventure.things.get(id) : undefined;
+    if (planter?.kind === 'planter' && Math.hypot(planter.x - player.x, planter.z - player.z) <= USE_REACH + USE_SLACK) pour(adventure, player, planter);
+  },
+};

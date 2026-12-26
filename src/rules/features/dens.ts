@@ -48,7 +48,7 @@ const MOUNTAIN = {
   /** So much of the ground this far around has to be free, or a fight there is all corners. */
   around: 2.6, free: 0.75,
 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'shrine'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35;
 

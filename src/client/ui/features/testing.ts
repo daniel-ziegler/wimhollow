@@ -74,6 +74,7 @@ export const testing: StartScreen = app => {
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
     // In worlds with gear. See rules/features/build.ts.
     ...(app.game.gear ? [...(Object.keys(BOARDS) as BoardId[]).map(board => button(`Board: ${BOARDS[board].name}`, () => app.ask('build', { board }))), button('Board: none', () => app.ask('build', { board: null })), button('Board: every piece, 11 pockets', () => app.ask('build', { all: true }))] : []),
+    ...(app.game.gear ? [button('Grow everything in planters', () => app.ask('farming', { grow: true }))] : []),
     button('Some of everything', () => app.ask('testing', { all: true })),
     ...itemsOf(app.game.gear).map(id => button(`+1 ${ITEMS[id].name}`, () => app.ask('testing', { give: id }))),
     ...recipesOf(app.game.gear).map(id => button(`Learn ${ITEMS[RECIPES[id].makes].name}`, () => app.ask('testing', { learn: id }))),
