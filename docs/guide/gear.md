@@ -22,6 +22,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | What a puzzle teaches or gives | `TEACHES` in `rules/teaches.ts`. Nothing reads it yet |
 | A big creature that nobody walks into | `land.setBodies('its name', circles)`, on both sides. It leaves everyone else's alone |
 | Land, such as a new biome | This world has land of its own, `gear-1`, with the Seamantis's glade. Add the next one to `LANDS`, built with `withGlade` (`rules/mantis-glade.ts`), or she loses her home, and list the step from `gear-1` in `MOVES` (`server/move-land.ts`). Read `land.md` first |
+| A place on the map, such as a shrine, a boss or a puzzle | One function in `PLACES` in `client/ui/features/map-places.ts`: its spot, icon, name and at most one short line. `boss: true` keeps it at the edge of the small map, `faded` is for what is solved or used up, and `found: true` hides it until someone has been there, as with the shrines. A new icon goes into `client/ui/features/map-icons.ts`. Mark it from the start, also before people can use or fight it, unless finding it is the surprise |
 | How an item looks | Its shape in one of the files in `client/view/gear/`, listed in `client/view/gear-items.ts`. Then `node scripts/items/paint.mjs <id>` paints its bag picture from that shape. How it is turned for that is in `scripts/items/poses.ts`. Charms have a small gold ring, connectors a teal band, pendants share the gold drop, and materials have none of these, so that people see what kind an item is |
 
 ## The patchwork board
@@ -37,7 +38,7 @@ The page "Board" in the bag. `rules/patchwork.ts` has all its rules and changes 
 
 ## Tooltips
 
-Simple, easy to read, and nothing more than people need. All texts are in `client/ui/tips.ts`, and `client/ui/tip.ts` shows them for anything on the screen with `data-tip="<item id>"`. A panel of its own can use `tipText(item)`. Don't build a second one.
+Simple, easy to read, and nothing more than people need. All texts are in `client/ui/tips.ts`, and `client/ui/tip.ts` shows them for anything on the screen with `data-tip="<item id>"`. A panel of its own can use `tipText(item)`. Places on the map use the same tooltip. Don't build a second one.
 
 1. **The name.**
 2. **What it is:** its slot and button, or "Charm · 1 pocket". On the right, how long it takes until it is ready again.
