@@ -35,6 +35,8 @@ export interface Weapon {
   ahead?: number;
   /** With this, only someone who holds the button, or presses again within so many milliseconds, goes on with the combo. Any slower press is the first move again. */
   hurry?: number;
+  /** So many milliseconds have to pass from the beginning of any move until the first one can begin again. Going on with the combo needs no such wait. */
+  pause?: number;
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
    * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. */
@@ -47,11 +49,11 @@ export const WEAPONS = {
     { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.1 },
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
-  // The first slash is over at once and can be thrown again and again. The combo as a whole does no more in the same time, but it staggers and pushes more.
-  thorn_sword: { reach: 1.54, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, moves: [
+  // The first slash is over at once, and clicks at a calm pace repeat it, good for hitting something at the right moment. Because of its pause that does only about half as much harm in the same time as the combo.
+  thorn_sword: { reach: 1.54, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 450, moves: [
     { time: 210, contact: 75, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },
     { time: 220, contact: 105, damage: 5, stagger: 4, push: 1.7, pull: 0.15 },
-    { time: 650, contact: 390, damage: 14, stagger: 22, push: 5.25, pull: 0.25, reach: 1.925, charges: true },
+    { time: 760, contact: 390, damage: 14, stagger: 22, push: 5.25, pull: 0.25, reach: 1.925, charges: true },
   ] },
   // The ones from here on are only in worlds with gear.
   /** It heals, see healing.ts. The numbers here are for one whole beam of three pulses. */
@@ -101,6 +103,8 @@ interface Hero {
   health: number; most: number; safeUntil: number; downUntil: number; healAt: number; mendAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
+  /** When the first move may start again, see `pause`. */
+  again: number;
   /** Which way they last punched, and where. They look there until they walk on, or with a mouse until the blow is over. */
   look: { dir: number; x: number; z: number } | null;
   /** How many dashes were seen. A new one cuts a punch short. */
@@ -159,7 +163,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, free: 0, dashes: player.dashes, bites: [], alone: false, weapon: 'fists', quick: 1, big: 1, cut: false, blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, free: 0, again: 0, dashes: player.dashes, bites: [], alone: false, weapon: 'fists', quick: 1, big: 1, cut: false, blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -296,9 +300,11 @@ class Fight {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
     // Presses can arrive unevenly, so one may come a little early.
     if (hero.downUntil || now < hero.free - 120) return;
-    hero.move = !(first && weapon.hurry) && now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
-    const move = weapon.moves[hero.move]!, quick = hero.quick * (isRaised(adventure, player) ? GUARD.swings : 1);
-    hero.free = Math.max(now, hero.free) + move.time / quick; hero.cut = false;
+    const next = !(first && weapon.hurry) && now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
+    if (!next && now < hero.again - 120) return;
+    hero.move = next;
+    const move = weapon.moves[next]!, quick = hero.quick * (isRaised(adventure, player) ? GUARD.swings : 1), begins = Math.max(now, hero.free, next ? 0 : hero.again);
+    hero.free = begins + move.time / quick; hero.again = begins + Math.max(move.time, weapon.pause ?? 0) / quick; hero.cut = false;
     hero.look = { dir, x: player.x, z: player.z };
     hero.healAt = Math.max(hero.healAt, now + HERO.rest);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }) });
