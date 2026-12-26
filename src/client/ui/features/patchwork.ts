@@ -13,7 +13,7 @@ import { NOW, tipText } from '../tip';
 import { wheelTurns } from '../wheel';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
-import { appears, aura, back, GROUND, keyOf as stitchKey, LINE, MOTES, pouch, seam, type Helps } from './patchwork-cloth';
+import { appears, auras, back, GROUND, keyOf as stitchKey, LINE, MOTES, pouch, seam, type Helps } from './patchwork-cloth';
 import type { StartScreen } from './screen';
 
 /** One square of the board in its drawing. */
@@ -257,7 +257,7 @@ export const patchwork: StartScreen = app => {
     const pieces = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && !preview?.ok ? 'lifted' : 'held') : ''}" data-piece="${id}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${back(p.item, cellsOf(p), helps(p, id))}${mine(p) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}</g>`).join('');
     const no = preview && !preview.ok ? preview.cells.filter(([x, y]) => x >= 0 && y >= 0 && x < FIELD && y < FIELD).map(([x, y]) => `<rect x="${x * Q + 5}" y="${y * Q + 5}" width="${Q - 10}" height="${Q - 10}" rx="12" fill="#d9604c" opacity=".55"/>`).join('') : '';
     const chosen = h?.what === 'space' && h.from >= 0 ? [board.spaces[h.from]!] : h?.what === 'patch' ? coveredBy(PATCH, board.patch) : [], around = !preview ? chosen.map(([x, y]) => `<rect x="${x * Q + 4}" y="${y * Q + 4}" width="${Q - 8}" height="${Q - 8}" rx="13" fill="none" stroke="#ffe08a" stroke-width="6"/>`).join('') : '';
-    svg.innerHTML = `${grid}${patch}${spaces}${shown.pieces.map(p => aura(p.item, cellsOf(p))).join('')}${pieces}<g class="over">${lit}${around}${does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }).join('')}${does_.arrows.map(a => arrow(a, color)).join('')}${shown.pieces.map((_, id) => pips(id)).join('')}${no}</g>`;
+    svg.innerHTML = `${grid}${patch}${spaces}${auras(shown.pieces)}${pieces}<g class="over">${lit}${around}${does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }).join('')}${does_.arrows.map(a => arrow(a, color)).join('')}${shown.pieces.map((_, id) => pips(id)).join('')}${no}</g>`;
     greet(); element.classList.toggle('fights', fights); element.classList.toggle('moving', moving);
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_), fresh = waiting();

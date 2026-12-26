@@ -1,7 +1,7 @@
 // The cloth, the thread and the seams of the patchwork. Nothing on it is only for show: the kind of stitch says what a patch does (WORKS), and the color of
 // thread and cloth says whose gear it helps right now. keyOf() explains that beside it. patchwork.ts draws the arrows, the light and what is gray.
 import { WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
-import { FIELD, wornIn, type Cell } from '../../../rules/patchwork';
+import { cellsOf, FIELD, wornIn, type Cell, type Placed } from '../../../rules/patchwork';
 import { around, SLOT_COLORS } from '../kinds';
 
 const Q = 64, S = FIELD * Q, INK = '#1d1830';
@@ -115,14 +115,14 @@ const shine = (d: string, color: string, wide: number, bright = 0.06) => Array.f
 const STAR = 'M0 -7Q.9 -.9 7 0Q.9 .9 0 7Q-.9 .9 -7 0Q-.9 -.9 0 -7Z';
 /** Everything under the pockets: magic cloth, the color of the sky at dusk, with a hem of light. It never changes, so it is drawn once. It stays blank, so that the pieces are what people see. */
 export const GROUND = `<defs><radialGradient id="dusk" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#5d5aa6"/><stop offset=".6" stop-color="#454184"/><stop offset="1" stop-color="#322e66"/></radialGradient></defs>`
-  + `${shine(roundBox(-11, 30), '#b7a4ff', 34)}${box(-11, 30, 'url(#dusk)', `stroke="#241f47" stroke-width="3.6"`)}${shine(roundBox(-3, 24), '#ffd98a', 18, 0.05)}${thread(roundBox(-3, 24), '#ffdf9a', 2.8, '9 7')}`
+  + `${shine(roundBox(-11, 30), '#b7a4ff', 26, 0.045)}${box(-11, 30, 'url(#dusk)', `stroke="#241f47" stroke-width="3.6"`)}${shine(roundBox(-3, 24), '#ffd98a', 14, 0.04)}${thread(roundBox(-3, 24), '#ffdf9a', 2.8, '9 7')}`
   + [[-3, -3], [S + 3, -3], [-3, S + 3], [S + 3, S + 3]].map(([x, y]) => `<path d="${STAR}" transform="translate(${x} ${y}) scale(1.7)" fill="#fff3cf" stroke="#241f47" stroke-width="1.2"/>`).join('');
 /** Little lights that rise from it: where, how large, and when each begins. They are HTML, so that they cost nothing to move. */
 export const MOTES = Array.from({ length: 12 }, (_, i) => `<i style="left:${(i * 61 + 7) % 97}%;top:${(i * 37 + 22) % 92}%;--big:${[8, 13, 10][i % 3]}px;animation-delay:${-(i * 1.7) % 8}s"></i>`).join('');
 /** Pockets, sewn on at three sides and open at the top. */
 export const pouch = (cells: readonly Cell[]) => `${flat(around(cells, Q, 3, 12), weave('#7673bd', '#6c69b2'), `stroke="${INK}" stroke-opacity=".6" stroke-width="2.4"`)}${cells.map(([cx, cy]) => { const x = cx * Q, y = cy * Q; return `<path d="M${x + 11} ${y + 14}Q${x + 32} ${y + 20} ${x + 53} ${y + 14}" fill="none" stroke="#35316b" stroke-width="5" stroke-linecap="round"/>${thread(`M${x + 11} ${y + 23}V${y + 43}Q${x + 11} ${y + 53} ${x + 21} ${y + 53}H${x + 43}Q${x + 53} ${y + 53} ${x + 53} ${y + 43}V${y + 23}`, '#e9e2ff', 2.2, '5.5 5')}`; }).join('')}`;
-/** The light around the copy of something you wear, below every piece. */
-export const aura = (item: ItemId, cells: readonly Cell[]) => { const slot = wornIn(item); return slot ? shine(around(cells, Q, 3, 17), light(SLOT_COLORS[slot], 0.45), 40, 0.075) : ''; };
+/** The light around the copies of what you wear, below every piece. It is one drawing that patchwork.css blurs, so that lights which meet melt into each other and never add up. */
+export const auras = (pieces: readonly Placed[]) => `<g class="auras">${pieces.map(p => { const slot = wornIn(p.item), color = slot && light(SLOT_COLORS[slot], 0.3); return color ? `<path d="${around(cellsOf(p), Q, 3, 17)}" fill="${color}" stroke="${color}" stroke-width="14"/>` : ''; }).join('')}</g>`;
 /** A copy that just appeared: light sews once around it. */
 export const appears = (cells: readonly Cell[]) => `<path class="light" pathLength="100" d="${around(cells, Q, 2, 17)}"/>${cells.map(([x, y], i) => `<path class="spark" style="animation-delay:${0.25 + i * 0.12}s" d="${STAR}" transform="translate(${x * Q + (i % 2 ? 52 : 12)} ${y * Q + (i % 2 ? 50 : 14)}) scale(1.8)"/>`).join('')}`;
 /** The cloth of a piece, without its picture. */
@@ -140,7 +140,7 @@ export function seam(helps: Helps, from: WearSlot | null, to: WearSlot | null): 
   };
   // The thread goes down through a hole on one side and comes up on the other, all along the seam. The arrow has the middle.
   const at = [-19.5, -13.5, 13.5, 19.5], color = gear ? dark(SLOT_COLORS[gear], 0.24) : threadOf(helps), d = at.map(y => `M-7.5 ${n1(y - 1.3)}L7.5 ${n1(y + 1.3)}`).join('');
-  return `${shine(`M0 ${-neck}V${neck}`, '#ffe9a8', 34, 0.05)}${side(-1, from)}${side(1, to)}<path d="M0 ${-neck + 1}V${neck - 1}" stroke="${INK}" stroke-opacity=".4" stroke-width="2.2"/><path d="M-2 ${-neck + 2}V${neck - 2}" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>`
+  return `${side(-1, from)}${side(1, to)}<path d="M0 ${-neck + 1}V${neck - 1}" stroke="${INK}" stroke-opacity=".4" stroke-width="2.2"/><path d="M-2 ${-neck + 2}V${neck - 2}" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>`
     + `${at.flatMap(y => [-8, 8].map(x => `<circle cx="${x}" cy="${n1(y + x * 0.17)}" r="2.5" fill="${INK}" opacity=".45"/>`)).join('')}${thread(d, color, 4)}<path d="${d}" fill="none" stroke="${light(color, 0.45)}" stroke-width="1.2" stroke-linecap="round" transform="translate(0 -.9)"/>`;
 }
 
