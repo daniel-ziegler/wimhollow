@@ -18,7 +18,9 @@ let sqlite: DatabaseSync, now: number, room: Room;
 const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
 const start = (testing = true) => {
   const wild = new WildSave(db, WORLDS.prototype);
-  room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing, random: () => 0.5 });
+  // Everyone starts on the open ground in the middle here, not at the water's edge, so that there is room to put things.
+  const { falls: _, ...open } = LANDS[wild.land]().wild!;
+  room = new Room({ ...LANDS[wild.land](), wild: open }, new Save(db), () => now, wild, { save: new AdventureSave(db), testing, random: () => 0.5 });
 };
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
 

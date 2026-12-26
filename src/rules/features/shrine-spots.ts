@@ -45,13 +45,13 @@ function walkable(land: Land): (at: Spot) => boolean {
 
 /** New spots for a biome's shrines. `others` are the shrines that stand already. */
 export function shrineSpots(adventure: Adventure, biome: Biome, others: readonly Spot[]): Spot[] {
-  const { land } = adventure, { map } = land, { wild, boss, arena, keyChest, size } = map, reachable = walkable(land), shut = keepOut(adventure);
+  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, reachable = walkable(land), shut = keepOut(adventure);
   const things = [...adventure.things.values()], brambles = things.some(t => t.kind === 'bramble'), lying = things.filter(t => t.kind === 'pickup'), big = things.filter(t => t.kind !== 'pickup' && t.kind !== 'bramble');
   const trees = new Map<string, Scenery[]>(), cell = (n: number) => n >> 3;
   for (const s of map.scenery) { const key = `${cell(s.x)},${cell(s.z)}`, list = trees.get(key); if (list) list.push(s); else trees.set(key, [s]); }
   const hidden = (at: Spot) => { for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const s of trees.get(`${cell(at.x) + a},${cell(at.z) + b}`) ?? []) if (!land.felled.has(s.id) && (hides(s, at.x, at.z) || hides(s, at.x + TALL * 0.669, at.z + TALL * 0.743))) return true; return false; };
   const fits = (at: Spot) => land.isFree(at.x, at.z, OPEN) && biome.holds(land, at) && mistAt(map, at.x, at.z) < MOST_MIST && tileAt(map, at.x, at.z) === 'grass'
-    && (!wild || (wild.path(at.x, at.z) > FROM_PATH && wild.shore(at.x, at.z) > FROM_WATER)) && (!boss || far(at, boss) > FROM_BOSS) && (!arena || far(at, arena) > arena.radius + FROM_ARENA) && (!keyChest || far(at, keyChest) > FROM_THINGS)
+    && (!wild || (wild.path(at.x, at.z) > FROM_PATH && wild.shore(at.x, at.z) > FROM_WATER)) && (!boss || far(at, boss) > FROM_BOSS) && (!arena || far(at, arena) > arena.radius + FROM_ARENA) && (!mantis || far(at, mantis) > mantis.radius + FROM_ARENA) && (!keyChest || far(at, keyChest) > FROM_THINGS)
     && (!brambles || toGrove(at) > 2) && !shut.some(k => far(k, at) < k.radius + 1.5) && !lying.some(t => far(t, at) < 1.5) && !big.some(t => far(t, at) < (t.kind === 'cairn_slab' || t.kind === 'cairns' || t.kind === 'ruin' ? FROM_THINGS : 5)) && reachable(at) && !hidden(at);
   const found: Spot[] = [];
   const throwDarts = (dart: () => Spot, apart: number, most: number) => {

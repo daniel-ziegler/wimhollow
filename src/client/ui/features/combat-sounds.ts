@@ -1,6 +1,7 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
 import type { Happening } from '../../fight';
 import type { Game } from '../../game';
+import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 
 const FAR = 14;
@@ -103,6 +104,7 @@ export class FightSounds {
       // A low mumble from inside a shell, and the roar that begins the fight.
       case 'grumble': [0, 0.13, 0.27, 0.42, 0.6].forEach((d, i) => tone(t + d, 0.15, (82 - i * 5) * p, 58 - i * 4, 0.5, 'sawtooth')); hiss(t, 0.7, 240, 130, 0.35, 0.05); break;
       case 'roar': tone(t, 1.1, 150, 46, 0.7, 'sawtooth'); tone(t, 1.0, 98, 38, 0.8, 'square'); hiss(t, 1.0, 900, 180, 0.8, 0.08); tone(t, 0.5, 90, 30, 1); break;
+      case 'boss': { const sound = BOSS_SOUNDS[h.sound]; sound?.({ t, p, tone, hiss }); break; }
       case 'sprout': break;
     }
   }

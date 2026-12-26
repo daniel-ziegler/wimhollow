@@ -19,6 +19,8 @@ export const NUMBERS = 4; // stored for each plant: x, z, kind and petal color, 
 const INDEX = Object.fromEntries(PLANTS.map((k, i) => [k, i])) as Record<PlantKind, number>;
 /** This many plants on each tile are the ones that make a place what it is. More are only grass. */
 const LEADING = 7;
+/** How a kind and one of its colors are written in a plant's numbers. */
+export const plantCode = (kind: PlantKind, color: number) => INDEX[kind] * 4 + color;
 const LYING = 1; // how many at the end of the list lie flat on the water
 export const FIRST_LYING = PLANTS.length - LYING;
 
@@ -154,7 +156,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         if (wet || kind === 'grass' || !fits('grass', t.x + dx, t.z + dz, size)) continue;
         kind = 'grass'; color = 0;
       }
-      data.set([(t.x - cx * CHUNK + dx) / CHUNK * 65535, (t.z - cz * CHUNK + dz) / CHUNK * 65535, INDEX[kind] * 4 + color, size * 65535], n * NUMBERS);
+      data.set([(t.x - cx * CHUNK + dx) / CHUNK * 65535, (t.z - cz * CHUNK + dz) / CHUNK * 65535, plantCode(kind, color), size * 65535], n * NUMBERS);
       n++;
     }
     upTo.push(n);

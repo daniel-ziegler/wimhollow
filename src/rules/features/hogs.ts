@@ -2,6 +2,7 @@
 // They live only in memory, because they move all the time. After a restart there are new ones.
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, USE_SLACK, WALK_SPEED } from '../config';
+import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { densOf, isDown } from './combat';
 import type { Feature } from './feature';
@@ -94,8 +95,8 @@ class Hogs {
 
   /** Tries one place for the one near the start. */
   private settle() {
-    const { adventure } = this, { land } = adventure, { spawn } = land.map;
-    const a = adventure.random() * Math.PI * 2, r = HOG.nearest + adventure.random() * (HOG.first - HOG.nearest), spot = { x: spawn.x + Math.sin(a) * r, z: spawn.z + Math.cos(a) * r };
+    const { adventure } = this, start = arrivalOn(adventure.land.map);
+    const a = adventure.random() * Math.PI * 2, r = HOG.nearest + adventure.random() * (HOG.first - HOG.nearest), spot = { x: start.x + Math.sin(a) * r, z: start.z + Math.cos(a) * r };
     if (this.may(spot)) this.begin(spot, a);
   }
 

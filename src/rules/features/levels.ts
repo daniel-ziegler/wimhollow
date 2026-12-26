@@ -138,16 +138,13 @@ export const levels: Feature = {
     for (const [key, mine] of all.people) if (mine.xp !== mine.saved && now - mine.savedAt >= SAVE_MS) save(adventure, key, mine);
   },
   // These run after the features that give the items, so what was taken is already on its way back.
-  use: {
-    pickup(adventure, player, { state: { item, gone } }) {
-      if (gone && isItemId(item) && BACK_AFTER_MS[item]) gainXp(adventure, player, RARE.includes(item) ? XP.rare : XP.gather, 'gather');
-    },
-    gem_plant(adventure, player, plant) {
-      const { harvested } = allOf(adventure), last = harvested.get(plant.id) ?? -Infinity;
-      if (adventure.now - last < HARVEST_MS) return;
-      harvested.set(plant.id, adventure.now);
-      gainXp(adventure, player, XP.harvest, 'harvest');
-    },
+  used(adventure, player, { id, kind, state: { item, gone } }) {
+    if (kind === 'pickup' && gone && isItemId(item) && BACK_AFTER_MS[item]) gainXp(adventure, player, RARE.includes(item) ? XP.rare : XP.gather, 'gather');
+    if (kind !== 'gem_plant') return;
+    const { harvested } = allOf(adventure), last = harvested.get(id) ?? -Infinity;
+    if (adventure.now - last < HARVEST_MS) return;
+    harvested.set(id, adventure.now);
+    gainXp(adventure, player, XP.harvest, 'harvest');
   },
   /** { shrine }: they want to level up there. { xp }: from the test tools. */
   ask(adventure, player, { shrine, xp }) {
