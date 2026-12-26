@@ -31,13 +31,13 @@ export function log(a, b, r, { color = 0xcdb796, end = 0xe2cfa8, seed = 1, stubs
 }
 
 /** Lily pads: every part between two veins is a shallow fold with a lit and a shaded half. The rim turns up, and each pad throws a shadow on the water. */
-export function pads(list) {
+export function pads(list, level = 0) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const all = [1, 0].flatMap(shadow => list.map(p => [p.x, p.z, p.wide, p.turn, p.own, shadow])); g.instanceCount = all.length;
   g.setAttribute('aPad', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap(a => a.slice(0, 4))), 4)); g.setAttribute('aOwn', new THREE.InstancedBufferAttribute(new Float32Array(all.flatMap(a => a.slice(4))), 2));
-  const paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLOR, uTime: TIME }, transparent: true, depthWrite: false,
-    vertexShader: `in vec4 aPad; in vec2 aOwn; uniform float uTime; out vec2 vIn; out vec3 vAt; flat out vec3 vOwn; void main() { vIn = position.xz*1.08; vOwn = vec3(aPad.w + .05*sin(uTime*.6 + aOwn.x*9.), aOwn);
-      vec2 drift = vec2(sin(uTime*.5 + aOwn.x*20.), cos(uTime*.43 + aOwn.x*31.))*.012; vAt = vec3(aPad.x + drift.x, .03, aPad.y + drift.y) + vec3(vIn.x, 0., vIn.y)*aPad.z; if (aOwn.y > .5) vAt += vec3(.075, -.012, .012); gl_Position = projectionMatrix*viewMatrix*vec4(vAt, 1.); }`,
+  const paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLOR, uTime: TIME, uLevel: { value: level } }, transparent: true, depthWrite: false,
+    vertexShader: `in vec4 aPad; in vec2 aOwn; uniform float uTime, uLevel; out vec2 vIn; out vec3 vAt; flat out vec3 vOwn; void main() { vIn = position.xz*1.08; vOwn = vec3(aPad.w + .05*sin(uTime*.6 + aOwn.x*9.), aOwn);
+      vec2 drift = vec2(sin(uTime*.5 + aOwn.x*20.), cos(uTime*.43 + aOwn.x*31.))*.012; vAt = vec3(aPad.x + drift.x, uLevel + .03, aPad.y + drift.y) + vec3(vIn.x, 0., vIn.y)*aPad.z; if (aOwn.y > .5) vAt += vec3(.075, -.012, .012); gl_Position = projectionMatrix*viewMatrix*vec4(vAt, 1.); }`,
     fragmentShader: `${GRAIN_GLSL}${HEAD} in vec2 vIn; in vec3 vAt; flat in vec3 vOwn; out vec4 o;
 void main() { float r = length(vIn), a = mod(atan(vIn.y, vIn.x) - vOwn.x + 9.4248, 6.2832), notch = min(a, 6.2832 - a), rim = .97 + .018*sin(a*5. + vOwn.y*30.) + .012*sin(a*11.), cut = (notch - .2)*r - .015;
   float inside = min(rim - r, cut), soft = fwidth(r)*.8 + 1e-4, shape = smoothstep(-soft, soft, inside); if (shape < .01) discard;
@@ -55,4 +55,22 @@ void main() { float r = length(vIn), a = mod(atan(vIn.y, vIn.x) - vOwn.x + 9.424
   c = mix(c, deep*.8, 1. - over(inside, .028));
   vec3 lit = mix(vec3(.62, .77, .88), vec3(1.05), sun(vAt.xz)); o = vec4(screen(inMist(inLight(c*lit, lightOn(vAt)), mistOn(vAt))), shape); }` });
   const mesh = new THREE.Mesh(g, paint); mesh.frustumCulled = false; mesh.renderOrder = -.4; return mesh;
+}
+
+/** A root along points in the world, thick where it begins and thin at its end. */
+export function root(points, r, color = 0x7d5a47) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), rows = 26, sides = 9, frames = curve.computeFrenetFrames(rows), at = [], index = [], v = new THREE.Vector3();
+  for (let i = 0; i <= rows; i++) { const t = i / rows, o = curve.getPointAt(t), wide = r * (1 - .78 * t) * (1 + .1 * Math.sin(t * 17 + r * 40)); for (let j = 0; j < sides; j++) { const a = j / sides * 6.2832; v.copy(frames.normals[i]).multiplyScalar(Math.cos(a) * wide).addScaledVector(frames.binormals[i], Math.sin(a) * wide).add(o); at.push(v.x, v.y, v.z); if (i < rows) { const p = i * sides + j, q = i * sides + (j + 1) % sides; index.push(p, q, q + sides, p, q + sides, p + sides); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeVertexNormals();
+  // Bark in long strips, some lighter and some darker.
+  const bark = part(g, color), c = bark.getAttribute('color'); for (let i = 0; i < c.count; i++) { const k = [1, .8, 1.12, .9, 1.2, .84, 1.05, .74, .95][Math.floor(i / 6) % sides]; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
+  return show([bark]);
+}
+
+/** The dark inside of a hollow, seen from the front, a little lighter toward its floor. */
+export function den({ x, z }, y, wide, tall, turn) {
+  const shape = new THREE.Shape(); shape.moveTo(-wide, 0); shape.bezierCurveTo(-wide, tall * .9, -wide * .5, tall, 0, tall); shape.bezierCurveTo(wide * .5, tall, wide, tall * .9, wide, 0);
+  const inner = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uTall: { value: tall } }, vertexShader: 'out vec2 vIn; void main() { vIn = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+    fragmentShader: 'precision highp float; uniform float uTall; in vec2 vIn; out vec4 o; void main() { float h = vIn.y/uTall + .03*sin(vIn.x*4.); o = vec4(h < .28 ? vec3(.12, .2, .25) : h < .55 ? vec3(.085, .125, .18) : vec3(.06, .08, .13), 1.); }' }));
+  inner.position.set(x, y, z); inner.rotation.y = turn; inner.frustumCulled = false; return inner;
 }

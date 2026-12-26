@@ -10,7 +10,7 @@ import { LOOKS } from './looks.js';
 import { HIGH, HIGH_GLSL, makeRock } from './rocks.js';
 import { SCENES } from './scenes.js';
 import { recolor, splash, stream, surface, TIME } from './water.js';
-import { bridge, log, pads } from './props.js';
+import { bridge, den, log, pads, root } from './props.js';
 import { play } from './play.js';
 
 // Without ?scene this is the world to walk in, where the water flows.
@@ -70,9 +70,10 @@ const LOOK = LOOKS.find(l => l.id === 'calmriver');
 // The same stone in other colors: sunlit and pale, and blue-grey.
 const TONES = { pale: { tones: [0x645a62, 0x94877f, 0xc4b49c, 0xe0cfae, 0xf0e2c2], moss: .17, damp: .5 }, grey: { tones: [0x434a5c, 0x647080, 0x8f9ba0, 0xb6bdb4, 0xd0d2c4], lip: 0xe8ecdc, moss: .235 } };
 if (scene.water) { const w = scene.water, to = forest.paint.values.uWater.value; [w.shallow, w.middle, w.deep, w.glint, w.shoreLine].forEach((c, i) => { const k = new THREE.Color(c); if (to[i].isColor) to[i].copy(k); else to[i].set(k.r, k.g, k.b); }); recolor(w, scene.white); }
+const level = scene.level ?? 0;
 const extras = new THREE.Group(); view.scene.add(extras);
 const lowest = (x, z, w, d) => { let y = 9; for (let i = 0; i < 12; i++) { const a = i * .5236; y = Math.min(y, ground(x + Math.cos(a) * w * .75, z + Math.sin(a) * d * .75)); } return Math.min(y, ground(x, z)); };
-const rock = (u, v, w, h, d, more, n) => { const p = at(u, v), base = more.on ?? lowest(p.x, p.z, w, d), wet = base < .05 && shore(p.x, p.z) < .3, small = w < .6;
+const rock = (u, v, w, h, d, more, n) => { const p = at(u, v), base = more.on ?? lowest(p.x, p.z, w, d), wet = base < level + .05 && shore(p.x, p.z) < .3, small = w < .6;
   return makeRock({ ...p, y: base, size: [w, h, d], seed: more.seed ?? 211 + SCENES.indexOf(scene) * 71 + n * 13, look: small ? { ...LOOK, ...TONES[more.tone], ledges: 0, chips: 5 } : { ...LOOK, ...TONES[more.tone], ledges: more.moss === 0 || more.whole ? 0 : LOOK.ledges, sides: 8 }, turn: more.flat >= 1 ? A + (n % 3 - 1) * .1 : .6 + n * 1.7, sunk: more.sink !== undefined ? more.sink * h : more.on !== undefined || more.flat >= 1 ? .02 : h * .1, ...more, wet }); };
 const rocks = scene.rocks.map(([u, v, w, h, d, more], n) => { if (!more.sill) return rock(u, v, w, h, d, more, n);
   // A stone that water runs over is as high as the water above it. Its foot stays in the ground.
@@ -82,27 +83,31 @@ scene.pebbles.forEach(([u, v], n) => { const s = .17 + .13 * chance(n, 3, 17); r
 for (const r of rocks) { extras.add(r.group); r.near(rocks.filter(b => b !== r && b.o.size[0] > .3 && Math.hypot(b.o.x - r.o.x, b.o.z - r.o.z) < 4).sort((a, b) => b.o.size[1] - a.o.size[1])); }
 
 // ---- water ----
-const landed = [], hits = [], runs = scene.streams.map(s => { const run = stream({ at, un: (x, z) => { const { u, v } = un(x, z); return [u, v]; }, ground, rocks, pull: scene.pull, start: 0, ...s }); landed.push(...run.landed); hits.push(...run.hits); extras.add(run.mesh); return run; });
-extras.add(surface({ middle: at(0, 0), rocks: rocks.filter(r => !r.o.sill), landed }), splash({ landed, hits, away: D }));
+const landed = [], hits = [], runs = scene.streams.map(s => { const run = stream({ at, un: (x, z) => { const { u, v } = un(x, z); return [u, v]; }, ground, rocks, pull: scene.pull, start: 0, ...s }); landed.push(...run.landed); if (!s.quiet) hits.push(...run.hits); extras.add(run.mesh); return run; });
+extras.add(surface({ middle: at(0, 0), rocks: rocks.filter(r => !r.o.sill), landed: [...landed, ...(scene.wells ?? []).map(([u, v]) => ({ ...at(u, v), hard: .6 }))], level, foam: scene.wells ? 0 : 1 }), splash({ landed, hits, away: D }));
 
 // ---- wood ----
 if (scene.bridge) { const { from, to, ...more } = scene.bridge; extras.add(bridge({ ...more, from: at(...from), to: at(...to) })); }
 for (const [a, b, r, more] of scene.logs ?? []) { const p = at(a[0], a[1]), q = at(b[0], b[1]); extras.add(log([p.x, a[2], p.z], [q.x, b[2], q.z], r, more)); }
+
+for (const { from, r, color } of scene.roots ?? []) extras.add(root(from.map(([u, v, y]) => { const p = at(u, v); return [p.x, y ?? ground(p.x, p.z) + r * .3, p.z]; }), r, color));
+for (const [u, v, y, wide, tall] of scene.dens ?? []) extras.add(den(at(u, v), y, wide, tall, Math.atan2(D.x, D.z)));
 
 // ---- plants ----
 const spots = rocks.flatMap(r => r.spots), me = at(...scene.me), kinds = Object.fromEntries(PLANTS.map((k, i) => [k, i]));
 forest.placedIn = (cx, cz) => spots.filter(({ x, z }) => x > cx * 8 - 3 && z > cz * 8 - 3 && x < cx * 8 + 11 && z < cz * 8 + 11);
 const plant = forest.plant.bind(forest), steep = (x, z) => Math.hypot(ground(x + .15, z) - ground(x - .15, z), ground(x, z + .15) - ground(x, z - .15)) / .3;
 forest.plant = chunk => { plant(chunk); const { data } = chunk.bed, free = [];
+  const bare = (u, v) => (scene.roots ?? []).some(({ from, r }) => from.some(([a, b], i) => { if (!i) return false; const [c, e] = from[i - 1], t = Math.min(1, Math.max(0, ((u - c) * (a - c) + (v - e) * (b - e)) / ((a - c) ** 2 + (b - e) ** 2))); return Math.hypot(u - c - (a - c) * t, v - e - (b - e) * t) < r + .16; }));
   for (let i = 0; i < data.length; i += 4) { const kind = data[i + 2] >> 2, x = (chunk.cx + data[i] / 65535) * 8, z = (chunk.cz + data[i + 1] / 65535) * 8, { u, v } = un(x, z), name = PLANTS[kind], body = Math.hypot(x - me.x, z - me.z);
-    if (running(x, z) < .12 || steep(x, z) > 1.35 || name === 'boulder' || name === 'pad' || name === 'lily') { data[i + 3] = 0; free.push(i); continue; }
+    if (running(x, z) < .12 || bare(u, v) || steep(x, z) > 1.35 || name === 'boulder' || name === 'pad' || name === 'lily') { data[i + 3] = 0; free.push(i); continue; }
     data[i + 3] = Math.max(1, data[i + 3]);
     // Few flowers, in small drifts away from the falls, so that the water stands clear.
     const drift = noise(x * .35, z * .35, 77) > .6 && name !== 'lupin' && name !== 'foxglove' && shore(x, z) > 1.3 && body > 1.7 && v > -1.5 && v < 11;
     if (kind && (name === 'reed' || name === 'fern' || name === 'broad' ? true : !drift)) data[i + 2] = 0; if (!(data[i + 2] >> 2)) free.push(i); }
   scene.plants.forEach(([name, u, v, color = 0], n) => { if (name === 'pad') return; const p = at(u, v); if (Math.floor(p.x / 8) !== chunk.cx || Math.floor(p.z / 8) !== chunk.cz) return; const i = free.splice(Math.floor(free.length / 2), 1)[0]; if (i === undefined) return; data.set([(p.x / 8 - chunk.cx) * 65535, (p.z / 8 - chunk.cz) * 65535, kinds[name] * 4 + color, 9000 + chance(n, 5, 6) * 50000], i); }); };
 forest.furnished();
-extras.add(pads(scene.plants.filter(p => p[0] === 'pad').map(([, u, v], i) => ({ ...at(u, v), wide: .29 + .11 * chance(i, 2, 9), turn: chance(i, 3, 9) * 6.28, own: chance(i, 4, 9) }))));
+extras.add(pads(scene.plants.filter(p => p[0] === 'pad').map(([, u, v], i) => ({ ...at(u, v), wide: .29 + .11 * chance(i, 2, 9), turn: chance(i, 3, 9) * 6.28, own: chance(i, 4, 9) })), level));
 
 const walking = playing && play({ view, forest, land, scene, at, un, ground, running, steep, rocks, SIZE, me: at(...scene.begin) });
 if (!walking) {
