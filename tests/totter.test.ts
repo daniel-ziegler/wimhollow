@@ -89,7 +89,7 @@ describe('a Totterstack', () => {
     expect(loose).toBeGreaterThan(1); expect(foe.hp).toBe(0); expect(m.seen).toEqual([]);
   });
   it('gets faster and reaches less far as it gets shorter, but nobody is outrun', () => {
-    const [one, two, three] = [1, 3, 7].map(slamOf);
+    const [one, two, three] = [1, 3, 7].map(form => slamOf(form));
     expect(one!.speed > two!.speed && two!.speed > three!.speed && one!.speed < WALK_SPEED && TROUPE.run < WALK_SPEED).toBe(true);
     expect(one!.long < two!.long && two!.long < three!.long).toBe(true);
     expect(TOTTER.hp).toBe(3 * TOTTER_EACH);

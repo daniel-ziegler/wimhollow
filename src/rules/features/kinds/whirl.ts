@@ -1,6 +1,8 @@
 // The Whirligill: a small chanterelle that spins like a top. It lives in the Mushroom Hollow. When it sees you it takes a
 // run-up and whirs after you in slow, swaying curves, bounces off trees, stones and walls, and gets dizzy in the end.
 // Hits hurt it but don't stop its spin, except one at the very last moment: then it flies off and bowls over whatever enemy it meets.
+// In worlds with gear it is faster, and nothing sends it far: a hit, a wall or someone it ran into only makes it hop back a
+// little, and then it comes at you again. Hits in a steady beat keep it away, and hits in a hurry don't.
 import { PLAYER_RADIUS, STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import type { Imp } from '../imps';
@@ -27,6 +29,18 @@ export const WHIRL = {
   /** Knocked away while it spins. */
   fly: { speed: 11, time: 750, damage: 10, push: 5, near: 0.45 },
 } as const;
+/** What is different in worlds with gear. */
+export const WHIRL_WITH_GEAR = {
+  speed: 7.2, spin: 3600, walk: 4, turn: 3, sway: { least: 0.1, most: 0.3 },
+  /** After a bounce it turns at most this far toward you, in radians. */
+  aim: 1.6,
+  /** A hit while it spins makes it hop back, but not one that comes within `calm` after another. */
+  calm: 400,
+  /** How fast it hops back at first and for how long, slower and slower. Then it needs `gains` to be at full speed again. */
+  hit: { speed: 9, time: 400 }, wall: { speed: 3, time: 200 }, met: { speed: 6, time: 700 }, gains: 250,
+  /** Thrown back while it doesn't spin. */
+  light: 7,
+} as const;
 
 export const WHIRLIGILL: Kind = {
   one: 'Whirligill', many: 'Whirligills', some: 'A Whirligill',
@@ -37,8 +51,14 @@ export const WHIRLIGILL: Kind = {
   forest: null, 
   // Mostly in pairs, so that there is something to bowl over.
   hollow: { share: 3, group: [1, 4, 1], nearest: 0 },
-  struck: (imp, angle, was) => {
+  struck: (imp, angle, was, _blow, gear) => {
     const { memory } = imp;
+    if (gear && was === 'rush') {
+      const wild = memory.clock! < (memory.struck ?? 0) + WHIRL_WITH_GEAR.calm;
+      memory.struck = memory.clock!;
+      if (!wild) hopBack(imp, angle, WHIRL_WITH_GEAR.hit);
+      return true;
+    }
     if (was === 'rush') {
       const wild = memory.clock! < (memory.struck ?? 0) + WHIRL.calm;
       memory.struck = memory.clock!;
@@ -51,13 +71,21 @@ export const WHIRLIGILL: Kind = {
     // winding up either, however many people hit it.
     if (was === 'wind' || (was === 'hurt' && memory.angry)) return true;
     memory.sore = 0; memory.angry = 1;
-    imp.vx = Math.sin(angle) * WHIRL.light; imp.vz = Math.cos(angle) * WHIRL.light;
+    const light = gear ? WHIRL_WITH_GEAR.light : WHIRL.light;
+    imp.vx = Math.sin(angle) * light; imp.vz = Math.cos(angle) * light;
     return 'hurt';
   },
   think,
 };
 
 const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
+
+/** It goes on spinning, but this way for a moment. */
+function hopBack({ memory }: Imp, way: number, { speed, time }: { speed: number; time: number }, wall = false) {
+  memory.back = memory.clock! + time; memory.backFor = time; memory.backWay = way; memory.backSpeed = speed;
+  // Off a wall it goes on around it, and otherwise straight at whoever it is after.
+  memory.wall = wall ? 1 : 0;
+}
 
 /** Turns it off whatever stands in its way. Returns whether it bounced. */
 function bounce(imp: Imp, { adventure: { land } }: KindStep, speed: number): boolean {
@@ -74,7 +102,7 @@ function bounce(imp: Imp, { adventure: { land } }: KindStep, speed: number): boo
 }
 
 function think(imp: Imp, step: KindStep): boolean {
-  const { adventure, t, who } = step, { now } = adventure, { memory } = imp;
+  const { adventure, t, who } = step, { now, gear } = adventure, { memory } = imp, walk = gear ? WHIRL_WITH_GEAR.walk : WHIRLIGILL.speed;
   /** At full speed at once, the way it is going. */
   const fly = (speed: number) => { imp.vx = Math.sin(imp.dir) * speed; imp.vz = Math.cos(imp.dir) * speed; imp.facing = imp.dir; };
   switch (imp.state) {
@@ -85,30 +113,40 @@ function think(imp: Imp, step: KindStep): boolean {
       if (memory.angry && step.sees(who)) { memory.angry = 0; imp.dir = step.to(who); step.set('wind'); return true; }
       if (gap < WHIRL.from && step.sees(who) && busy < WHIRLIGILL.together && now >= (memory.ready ?? 0) && (gap > WHIRL.room || t > 900)) { imp.dir = step.to(who); step.set('wind'); return true; }
       // Hops to where it has room for a run, and around you while it waits.
-      if (gap < WHIRL.room + 0.6) step.go(WHIRLIGILL.speed, step.to(who) + Math.PI);
-      else if (gap < WHIRL.from - 0.5 && step.sees(who)) step.go(WHIRLIGILL.speed * 0.6, step.to(who) + (imp.id % 2 ? 1.5 : -1.5));
-      else step.go(WHIRLIGILL.speed, step.to(who));
+      if (gap < WHIRL.room + 0.6) step.go(walk, step.to(who) + Math.PI);
+      else if (gap < WHIRL.from - 0.5 && step.sees(who)) step.go(walk * 0.6, step.to(who) + (imp.id % 2 ? 1.5 : -1.5));
+      else step.go(walk, step.to(who));
       return true;
     }
     case 'wind':
       step.slow(12);
       if (who && t < WHIRLIGILL.wind - WHIRLIGILL.lock) imp.dir += clamp(wrap(step.to(who) - imp.dir), 0.35);
       imp.facing = imp.dir;
-      if (t >= WHIRLIGILL.wind) { memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (WHIRL.sway.least + adventure.random() * (WHIRL.sway.most - WHIRL.sway.least)); step.set('rush'); }
+      if (t >= WHIRLIGILL.wind) { memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.back = 0; memory.struck = 0; const { least, most } = (gear ? WHIRL_WITH_GEAR : WHIRL).sway; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (least + adventure.random() * (most - least)); step.set('rush'); }
       return true;
     case 'rush': {
       /** Goes on this way, and begins to sway anew from there. */
       const off = (way: number) => { imp.dir = memory.way = way; memory.even = t; };
-      if (bounce(imp, step, WHIRL.speed)) { memory.bounces!++; off(imp.dir + (who ? clamp(wrap(step.to(who) - imp.dir), WHIRL.aim) : 0)); }
-      else {
-        if (who) memory.way! += clamp(wrap(step.to(who) - memory.way!), WHIRL.turn * STEP_MS / 1000);
+      const { speed, spin, turn, aim } = gear ? WHIRL_WITH_GEAR : WHIRL, hops = now < (memory.back ?? 0);
+      if (hops) {
+        imp.dir = memory.backWay!;
+        if (bounce(imp, step, memory.backSpeed!)) memory.backWay = imp.dir;
+      } else if (bounce(imp, step, speed)) {
+        memory.bounces!++;
+        if (gear) hopBack(imp, imp.dir, WHIRL_WITH_GEAR.wall, true);
+        off(imp.dir + (who ? clamp(wrap(step.to(who) - imp.dir), aim) : 0));
+      } else {
+        if (who) memory.way! += clamp(wrap(step.to(who) - memory.way!), turn * STEP_MS / 1000);
         imp.dir = memory.way! + memory.sway! * Math.sin((t - memory.even!) / WHIRL.sway.beat * TAU);
       }
       const seen = trail(imp, now - WHIRL.late);
       memory.clock = now; memory.gap = Math.min(...[...adventure.players.values()].filter(p => step.may(p)).map(p => Math.hypot(p.x - seen.x, p.z - seen.z)));
-      if (now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch && step.may(p) && step.sees(p) && step.hurt(p, WHIRLIGILL.damage)) { memory.hit = now + WHIRL.again; off(away(p, seen)); }
-      if (memory.bounces! > WHIRL.bounces || t > WHIRL.spin) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
-      fly(WHIRL.speed * Math.min(1, 0.4 + t / 250));
+      // While it hops back it hurts nobody, although people still see it come for a moment.
+      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch && step.may(p) && step.sees(p) && step.hurt(p, WHIRLIGILL.damage)) { memory.hit = now + WHIRL.again; if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
+      if (memory.bounces! > WHIRL.bounces || t > spin) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
+      const left = ((memory.back ?? 0) - now) / (memory.backFor || 1);
+      if (left > 0) { imp.dir = memory.backWay!; fly(memory.backSpeed! * left); if (who && !memory.wall) memory.way = step.to(who); memory.even = t; return true; }
+      fly(speed * Math.min(1, 0.4 + t / 250, gear ? 0.2 + (now - (memory.back ?? 0)) / WHIRL_WITH_GEAR.gains : 1));
       return true;
     }
     case 'slash': {

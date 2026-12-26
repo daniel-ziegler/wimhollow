@@ -73,7 +73,7 @@ export class Adventuring implements App {
   useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
   get pointer() { return this.links.pointer(); }
   restMouse() { this.links.restMouse(); }
-  ground(clientX: number, clientY: number) { return this.view.ground(clientX, clientY); }
+  ground(clientX: number, clientY: number, high?: number) { return this.view.ground(clientX, clientY, high); }
   look(at: Look | null) { this.view.look = at; }
   get using() { return this.offer ?? this.target; }
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
@@ -125,7 +125,7 @@ export class Adventuring implements App {
     for (const [, screen] of this.screens) screen.frame?.(now, elapsed);
     this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
     this.view.lamps = this.scenes.flatMap(([, { lamps }]) => lamps ?? []);
-    for (const [, { group }] of this.scenes) group.position.y = this.view.lift;
+    for (const [, { group, grounded }] of this.scenes) group.position.y = grounded ? 0 : this.view.lift;
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
   }

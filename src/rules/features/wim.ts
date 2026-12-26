@@ -73,7 +73,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (!armed) return make(adventure, player, 'thorn_sword');
   if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. Your map shows where she hangs. Beat her, and she gives you a needle to sew patches onto your gear.');
   if (bag.needle && !hasSewn(adventure, player)) {
-    if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open your bag, go to Board, and put a patch in a pocket.');
+    if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open your bag, go to Patchwork, and put a patch in a pocket.');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
   }
   if (hasWon(adventure, player)) {

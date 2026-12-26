@@ -7,7 +7,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { grudgesOf } from './grudges';
-import { kindOf, type ImpKind } from './kinds';
+import { fullHealth, kindOf, strengthOf, type ImpKind } from './kinds';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
@@ -144,11 +144,11 @@ export class Imps {
 
   spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp'): Imp | null {
     const { land, now } = this.adventure;
-    const { room } = kindOf({ kind });
+    const own = kindOf({ kind }), { room, form = 0 } = own;
     if (!land.isFree(x, z) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
-      id: this.next++, kind, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: kindOf({ kind }).hp, state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form: kindOf({ kind }).form ?? 0, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
+      id: this.next++, kind, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
+      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
@@ -191,7 +191,7 @@ export class Imps {
     const push = dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
     if (tough) return;
-    const special = dead ? null : own.struck?.(imp, angle, imp.state, blow) ?? null;
+    const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear) ?? null;
     if (special) { if (special !== true) this.set(imp, special); return; }
     imp.facing = angle + Math.PI;
     imp.mad = maddened;
@@ -294,7 +294,7 @@ export class Imps {
     imp.vx += (Math.sin(angle) * own.speed - imp.vx) * k; imp.vz += (Math.cos(angle) * own.speed - imp.vz) * k;
   }
   private heal(imp: Imp) {
-    const own = kindOf(imp), full = own.full?.(imp) ?? own.hp;
+    const own = kindOf(imp), full = fullHealth(own, imp, this.adventure.gear);
     if (imp.hp < full && this.adventure.now % LEASH.heals < STEP_MS) imp.hp = Math.min(full, imp.hp + Math.ceil(full * LEASH.part));
     // Nobody has a share in it any more.
     if (imp.hp >= full) imp.hitBy.clear();
@@ -315,7 +315,7 @@ export class Imps {
       const { adventure } = this, seen = this.target(imp), who = seen && far(imp, seen) <= own.lose ? seen : null;
       if (own.think(imp, {
         adventure, t, who, goal, go, slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
-        may: p => this.canFight(p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, hurt: (p, damage, push) => this.hurt(p, imp, damage, to(p), push),
+        may: p => this.canFight(p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, hurt: (p, damage, push) => this.hurt(p, imp, damage * strengthOf(own, adventure.gear).damage, to(p), push),
         kin: this.kin(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
         others: [...this.all.values()].filter(o => o !== imp), wide: other => kindOf(other).target,
         bowl: (other, damage, push, angle) => { const by = imp.target === null ? undefined : adventure.players.get(imp.target); if (by) this.bowl(by, other, angle, { damage, push }); },

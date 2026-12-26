@@ -4,6 +4,7 @@ import { liftable } from '../../../rules/features/cairn-stones';
 import { CAIRN_PLACE_IDS, puzzleOfStep } from '../../../rules/features/puzzle-places';
 import { goTo, stacking, STACKINGS, type Lifted } from '../../stacking';
 import { heights, touched } from '../../view/features/cairns';
+import { heightAt } from '../../view/mountain/ground';
 import './cairns.css';
 import type { StartScreen } from './screen';
 
@@ -22,7 +23,7 @@ export const cairns: StartScreen = app => {
   const slabs = () => stacking.board.spots.length;
 
   /** Where on the piles a finger is: tiles across, and tiles up from the slabs. */
-  const on = (e: { clientX: number; clientY: number }) => { const { x, z } = app.ground(e.clientX, e.clientY), { across, down } = fromMiddle(thing() ?? { x: 0, z: 0 }, x, z); return { across, up: -down * UP }; };
+  const on = (e: { clientX: number; clientY: number }) => { const middle = thing() ?? { x: 0, z: 0 }, { x, z } = app.ground(e.clientX, e.clientY, heightAt(middle.x, middle.z)), { across, down } = fromMiddle(middle, x, z); return { across, up: -down * UP }; };
   const slabAt = (across: number) => Math.max(0, Math.min(slabs() - 1, Math.round(across / CAIRNS.apart + 1.5)));
   const within = ({ across, up }: { across: number; up: number }) => across > slabAcross(0) - 0.8 && across < slabAcross(slabs() - 1) + 0.8 && up > -0.7 && up < Math.max(3.4, ...stacking.stones.spots.map(pile => (heights(pile).at(-1) ?? 0) + 1.2));
   /** What a touch lifts: from that stone up, or as much of that as holds together. */

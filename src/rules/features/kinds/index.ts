@@ -11,6 +11,7 @@ import { TOTTER } from './totter';
 import { WHIRLIGILL } from './whirl';
 
 export type { Kind, KindStep } from './kind';
+export { fullHealth, strengthOf } from './strength';
 export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];

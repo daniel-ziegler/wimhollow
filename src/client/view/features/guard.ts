@@ -30,7 +30,7 @@ interface Drawn { to: number; sure: boolean; since: number; line: Ribbon }
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), shields = new Map<number, Held>(), lines = new Map<number, Drawn>();
   const ring = (inner: number, color: string) => {
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
     mesh.visible = false; mesh.renderOrder = 3; group.add(mesh); return mesh;
   };
   /** A clean block runs out from the shield, and a taunt as far as it reaches. */

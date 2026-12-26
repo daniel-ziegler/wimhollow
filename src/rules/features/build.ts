@@ -106,13 +106,13 @@ export const build: Feature = {
       adventure.say(player, 'You have every piece, and 11 pockets.');
       return;
     }
-    if (board === null) { liftPockets(adventure, player, null); lay(adventure, player, { ...NEW_BOARD, pieces: boardOf(adventure, player).pieces.filter(p => wornIn(p.item)) }); adventure.say(player, 'Your board is empty again.'); return; }
+    if (board === null) { liftPockets(adventure, player, null); lay(adventure, player, { ...NEW_BOARD, pieces: boardOf(adventure, player).pieces.filter(p => wornIn(p.item)) }); adventure.say(player, 'Your patchwork is empty again.'); return; }
     if (!isBoardId(board)) return;
     const laid = laidBoard(board), missing: Partial<Record<ItemId, number>> = bag.needle ? {} : { needle: 1 };
     for (const { item } of laid.pieces) { const wanted = laid.pieces.filter(p => p.item === item).length, have = bag[item] ?? 0; if (wanted > have) missing[item] = wanted - have; }
     if (Object.keys(missing).length) adventure.give(player, missing);
     liftPockets(adventure, player, PATCH.length + laid.spaces.length);
     lay(adventure, player, laid);
-    adventure.say(player, `Your board: ${BOARDS[board].name}.`);
+    adventure.say(player, `Your patchwork: ${BOARDS[board].name}.`);
   },
 };

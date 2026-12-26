@@ -183,7 +183,7 @@ export class ForestView implements LandView {
 
   /** The ground of a fence garden, in the paint of this land. */
   plot(plot: Plot) {
-    const { picture, box, wide, grass, corner, count } = layOut(plot), paint = this.paint.plot(picture, box), group = new THREE.Group(), blades = new THREE.InstancedBufferGeometry();
+    const beyond = this.land.beyond(plot.x, plot.z), { picture, box, wide, grass, corner, count } = layOut(plot, beyond), paint = this.paint.plot(picture, box), group = new THREE.Group(), blades = new THREE.InstancedBufferGeometry();
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), paint.ground);
     ground.position.set(plot.x, 0.012, plot.z);
     blades.index = this.card.index; blades.setAttribute('position', this.card.getAttribute('position'));
@@ -194,7 +194,7 @@ export class ForestView implements LandView {
     // Before whatever stands on it, so that shadows fall on both.
     ground.renderOrder = plants.renderOrder = -1;
     group.add(ground, plants);
-    const rim = Math.max(...plot.rim.map(([a, b]) => Math.hypot(a - plot.x, b - plot.z))), giveBack = this.land.beyond(plot.x, plot.z) ? this.mountain?.makeRoom(plot.x, plot.z, rim + 0.3) : undefined;
+    const rim = Math.max(...plot.rim.map(([a, b]) => Math.hypot(a - plot.x, b - plot.z))), giveBack = beyond ? this.mountain?.makeRoom(plot.x, plot.z, rim + 0.3) : undefined;
     return { group, dispose: () => { giveBack?.(); ground.geometry.dispose(); this.release(blades); picture.dispose(); paint.ground.dispose(); paint.plants.dispose(); } };
   }
 

@@ -56,7 +56,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
       },
     },
     ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'life_pendant'),
-    ...(game.gear && canSew(game) ? [{ text: 'Sew a patch onto your board', done: hasSewn(game), places: () => [] }] : []),
+    ...(game.gear && canSew(game) ? [{ text: 'Sew a patch into your patchwork', done: hasSewn(game), places: () => [] }] : []),
     {
       text: 'Defeat the crusty one', done: told.won,
       // Not in a fight, where people have to see what it does.
