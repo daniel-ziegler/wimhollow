@@ -5,6 +5,7 @@ import { chance } from '../../../rules/forest';
 import { INK_VALUES, marks, SOLID } from '../ink';
 import { MOST_PEOPLE } from '../forest/plants';
 import { STYLE } from '../forest/style';
+import type { Shift } from './bank';
 import { GRAIN_GLSL, SKY_GLSL } from '../sky';
 import shape from './water.json';
 
@@ -19,15 +20,15 @@ float over(float v, float at) { float a = fwidth(v)*.7 + 1e-5; return smoothstep
 /** One color turns into the next over a narrow soft edge in the middle of the way. */
 float blend(float a, float b, float v) { float m = (a + b)*.5, h = (b - a)*.055; return smoothstep(m - h, m + h, v); }
 /** What sun, shade and the time of day make of a color there. */
-vec4 lit(vec3 c, vec3 at, float a) { vec2 p = (at.xz - uMapBox.xy)*uMapBox.zw; return shown(inMist(inLight(c*mix(vec3(.55, .7, .82), vec3(1.04), sunOn(p, texture(uMap, p).r, (ns(at.xz*5.) - .5)*.18, .4, .46)), lightOn(at)), mistOn(at)), a); }
+vec4 lit(vec3 c, vec3 at, float a) { vec2 p = (at.xz - uMapBox.xy)*uMapBox.zw; return shown(inLight(c*mix(vec3(.55, .7, .82), vec3(1.04), sunOn(p, texture(uMap, p).r, (ns(at.xz*5.) - .5)*.18, .4, .46)), lightOn(at)), a); }
 `;
 const make = (more: Uniforms, vertexShader: string, fragmentShader: string, extra: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, uniforms: { ...INK_VALUES, ...COLORS, ...more }, vertexShader, fragmentShader: `${HEAD}out vec4 o;${fragmentShader}`, ...extra });
 const show = (form: THREE.BufferGeometry, paint: THREE.Material, order = 0) => { const mesh = new THREE.Mesh(form, paint); mesh.renderOrder = order; mesh.frustumCulled = false; return mesh; };
 
 /** The running water, from the spring down to the pond. */
-export function stream(uTime: THREE.IUniform, uPeople: THREE.IUniform) {
-  const { rows, across } = shape, text = atob(shape.sheet), data = new DataView(Uint8Array.from(text, c => c.charCodeAt(0)).buffer), count = rows * across, { x, z } = fallsAt(0, 0);
+export function stream(uTime: THREE.IUniform, uPeople: THREE.IUniform, by: Shift) {
+  const { rows, across } = shape, text = atob(shape.sheet), data = new DataView(Uint8Array.from(text, c => c.charCodeAt(0)).buffer), count = rows * across, middle = fallsAt(0, 0), x = middle.x + by.x, z = middle.z + by.z;
   const at = new Float32Array(count * 3), flow = new Float32Array(count * 4), rock = new Float32Array(count * 4), more = new Float32Array(count * 3), index: number[] = [];
   let from = 0;
   const word = () => { from += 2; return data.getInt16(from - 2, true); }, small = () => data.getUint8(from++) / 255;
@@ -72,6 +73,8 @@ void main() { float t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), foam = vFlow.w,
 interface Foot { x: number; z: number; foot: readonly number[] }
 interface Landing { x: number; z: number; hard: number }
 const landings = (list: readonly number[][]) => list.map(([x, y, z, hard]) => ({ x: x!, y: y!, z: z!, hard: hard! }));
+/** The same things where the waterfall stands. */
+export const moved = <T extends { x: number; z: number }>(list: readonly T[], by: Shift): T[] => list.map(l => ({ ...l, x: l.x + by.x, z: l.z + by.z }));
 export const LANDED = landings(shape.landed), HITS = landings(shape.hits);
 /** Foam, rings and the wet edge of stones on still water. A small map says how far each point is from a stone and from where water lands or wells up. */
 export function surface(uTime: THREE.IUniform, middle: { x: number; z: number }, rocks: readonly Foot[], landed: readonly Landing[], foam: boolean) {
@@ -109,9 +112,9 @@ void main() { vec2 p = vAt.xz; float shore = texture(uMap, (p - uMapBox.xy)*uMap
 export const FEET = { falls: shape.falls as readonly Foot[], spring: shape.spring as readonly Foot[] };
 
 /** Foam that wells up in lumps where water lands, and drops that jump out of it. Each lump and drop lives a moment and then begins again. */
-export function splash(uTime: THREE.IUniform) {
+export function splash(uTime: THREE.IUniform, by: Shift) {
   const spots: number[] = [], own: number[] = [], every = (list: typeof LANDED, n: number, big: number) => { for (let i = 0; i < n && list.length; i++) { const l = list[Math.floor((i + chance(i, 1, 41)) / n * list.length)]!; spots.push(l.x, l.y, l.z, big * (0.55 + 0.75 * chance(i, 2, 41)) * (0.6 + 0.4 * l.hard)); own.push(chance(i, 3, 41), i % 3 === 2 ? 1 : 0); } };
-  every(LANDED, 130, 0.2); every(HITS, Math.min(40, Math.floor(HITS.length / 2)), 0.085);
+  every(moved(LANDED, by), 130, 0.2); every(moved(HITS, by), Math.min(40, Math.floor(HITS.length / 2)), 0.085);
   const form = new THREE.InstancedBufferGeometry(), out = fallsAt(0, 1), from = fallsAt(0, 0);
   form.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); form.setIndex([0, 1, 2, 0, 2, 3]); form.instanceCount = own.length / 2;
   form.setAttribute('aSpot', new THREE.InstancedBufferAttribute(new Float32Array(spots), 4)); form.setAttribute('aOwn', new THREE.InstancedBufferAttribute(new Float32Array(own), 2));

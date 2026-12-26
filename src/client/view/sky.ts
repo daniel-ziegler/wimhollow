@@ -14,15 +14,15 @@ interface Light {
   /** How much the lights show, from 0 to 1. */
   dark: number;
   mist: number;
-  /** What the water mirrors, how much of that, and how clearly the moon and stars show in it. */
-  sky: Three; mirror: number; moon: number;
+  /** How clearly the moon and stars show in the water. */
+  moon: number;
   /** 0 has the sun on the left, and 1 has the sun or moon on the right. */
   late: number;
 }
-const DAY: Light = { sun: LIGHT.sun, shade: LIGHT.shade, tint: [1, 1, 1], top: [1, 1, 1], dark: 0, mist: 0, sky: [1, 0.7, 0.6], mirror: 0, moon: 0, late: 0 };
-const DAWN: Light = { ...DAY, sun: [1.75, 1.22, 1.12], shade: [0.56, 0.62, 1.02], tint: [1.02, 0.82, 0.86], top: [1.75, 1.22, 0.92], dark: 0.3, mist: 1, sky: [1, 0.62, 0.62], mirror: 0.5 };
-const DUSK: Light = { ...DAY, sun: [1.72, 1.12, 0.98], shade: [0.5, 0.56, 1], tint: [0.86, 0.5, 0.47], top: [2.1, 1.12, 0.55], dark: 0.62, sky: [1, 0.42, 0.2], mirror: 0.6, late: 1 };
-const NIGHT: Light = { ...DAY, sun: [1.5, 1.6, 1.6], shade: [0.5, 0.7, 0.9], tint: [0.115, 0.175, 0.34], top: [0.9, 1.08, 1.3], dark: 1, sky: [0.5, 0.75, 1], moon: 1, late: 1 };
+const DAY: Light = { sun: LIGHT.sun, shade: LIGHT.shade, tint: [1, 1, 1], top: [1, 1, 1], dark: 0, mist: 0, moon: 0, late: 0 };
+const DAWN: Light = { ...DAY, sun: [1.75, 1.22, 1.12], shade: [0.56, 0.62, 1.02], tint: [1.02, 0.82, 0.86], top: [1.75, 1.22, 0.92], dark: 0.3, mist: 1 };
+const DUSK: Light = { ...DAY, sun: [1.72, 1.12, 0.98], shade: [0.5, 0.56, 1], tint: [0.86, 0.5, 0.47], top: [2.1, 1.12, 0.55], dark: 0.62, late: 1 };
+const NIGHT: Light = { ...DAY, sun: [1.5, 1.6, 1.6], shade: [0.5, 0.7, 0.9], tint: [0.115, 0.175, 0.34], top: [0.9, 1.08, 1.3], dark: 1, moon: 1, late: 1 };
 /** The forest's light, and the Mushroom Hollow's, which keeps its purple. */
 const FOREST: Record<Phase, Light> = { dawn: DAWN, day: DAY, dusk: DUSK, night: NIGHT };
 const HOLLOW: Record<Phase, Light> = {
@@ -47,8 +47,8 @@ fresh.needsUpdate = true;
 
 /** Shared by everything that is drawn. */
 export const SKY = {
-  uToSun: { value: EARLY.clone() }, uSun: vec(LIGHT.sun), uShade: vec(LIGHT.shade), uTint: vec(), uTop: vec(), uMirror: vec(),
-  uDark: { value: 0 }, uMist: { value: 0 }, uMirrored: { value: 0 }, uMoon: { value: 0 }, uLate: { value: 0 },
+  uToSun: { value: EARLY.clone() }, uSun: vec(LIGHT.sun), uShade: vec(LIGHT.shade), uTint: vec(), uTop: vec(),
+  uDark: { value: 0 }, uMist: { value: 0 }, uMoon: { value: 0 }, uLate: { value: 0 },
   /** Like uMap's sunlight, for when the light comes from LATE. */
   uLateMap: { value: fresh as THREE.Texture },
   uLamps: { value: Array.from({ length: MOST_LAMPS }, () => new THREE.Vector4()) }, uLampColors: { value: Array.from({ length: MOST_LAMPS }, () => new THREE.Vector4()) }, uLampCount: { value: 0 },
@@ -67,15 +67,15 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 function blend(a: Light, b: Light, t: number): Light {
   if (t <= 0 || a === b) return a;
   const three = (p: Three, q: Three): Three => [lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t)];
-  return { sun: three(a.sun, b.sun), shade: three(a.shade, b.shade), tint: three(a.tint, b.tint), top: three(a.top, b.top), sky: three(a.sky, b.sky),
-    dark: lerp(a.dark, b.dark, t), mist: lerp(a.mist, b.mist, t), mirror: lerp(a.mirror, b.mirror, t), moon: lerp(a.moon, b.moon, t), late: lerp(a.late, b.late, t) };
+  return { sun: three(a.sun, b.sun), shade: three(a.shade, b.shade), tint: three(a.tint, b.tint), top: three(a.top, b.top),
+    dark: lerp(a.dark, b.dark, t), mist: lerp(a.mist, b.mist, t), moon: lerp(a.moon, b.moon, t), late: lerp(a.late, b.late, t) };
 }
 /** Sets the light for one picture. hollow is how far the picture is in the Mushroom Hollow, from 0 to 1. now is null where there is always day. */
 export function shine(now: number | null, hollow: number) {
   const { from, to, mix } = now === null ? { from: 'day' as const, to: 'day' as const, mix: 0 } : lightAt(kept ?? now);
   const light = blend(blend(FOREST[from], HOLLOW[from], hollow), blend(FOREST[to], HOLLOW[to], hollow), mix);
-  SKY.uSun.value.set(...light.sun); SKY.uShade.value.set(...light.shade); SKY.uTint.value.set(...light.tint); SKY.uTop.value.set(...light.top); SKY.uMirror.value.set(...light.sky);
-  SKY.uDark.value = light.dark; SKY.uMist.value = light.mist; SKY.uMirrored.value = light.mirror; SKY.uMoon.value = light.moon; SKY.uLate.value = light.late;
+  SKY.uSun.value.set(...light.sun); SKY.uShade.value.set(...light.shade); SKY.uTint.value.set(...light.tint); SKY.uTop.value.set(...light.top);
+  SKY.uDark.value = light.dark; SKY.uMist.value = light.mist; SKY.uMoon.value = light.moon; SKY.uLate.value = light.late;
   // Passes high overhead, so shadows shrink and grow again on the other side.
   SKY.uToSun.value.lerpVectors(EARLY, LATE, light.late).normalize();
 }
@@ -112,9 +112,9 @@ vec3 inLight(vec3 c, vec3 k) { if (uDark <= 0.) return c; float gray = dot(c, ve
   c = mix(c, vec3(gray*1.25), smoothstep(.36, .9, most)*(1. - min(k.r, min(k.g, k.b))/most)*uDark*uDark*.7); return mix(c, gray*vec3(.85, 1., 1.2), uDark*.28*clamp(1.2 - k.r, 0., 1.))*k; }
 float mistHash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float mistNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mistHash(i), mistHash(i + vec2(1, 0)), f.x), mix(mistHash(i + vec2(0, 1)), mistHash(i + 1.), f.x), f.y); }
-/** The low mist of dawn, in flat layers and thickest over water. It rises out of nothing and sinks away again. */
+/** The low mist of dawn, in flat layers. It rises out of nothing and sinks away again. It keeps off the water, where it looked like clouds in it: Becca asked for clear ponds. */
 float mistOn(vec3 p) { if (uMist <= 0. || p.y > 2.) return 0.;
-  float near = smoothstep(3.2, -1., textureLod(uMap, (p.xz - uMapBox.xy)*uMapBox.zw, 0.).a*8. - 4.); vec2 q = vec2(dot(p.xz, ACROSS), dot(p.xz, UPWARD));
-  float f = mistNoise(vec2(q.x*.16, q.y*.42) + 4.)*.62 + mistNoise(vec2(q.x*.5, q.y*1.3) + 8.)*.28 + mistNoise(vec2(q.x*1.6, q.y*3.4))*.1 + near*.1 - max(p.y, 0.)*.26 - (1. - uMist)*.4 + .05;
+  float dry = smoothstep(-.1, 1.8, textureLod(uMap, (p.xz - uMapBox.xy)*uMapBox.zw, 0.).a*8. - 4.); vec2 q = vec2(dot(p.xz, ACROSS), dot(p.xz, UPWARD));
+  float f = mistNoise(vec2(q.x*.16, q.y*.42) + 4.)*.62 + mistNoise(vec2(q.x*.5, q.y*1.3) + 8.)*.28 + mistNoise(vec2(q.x*1.6, q.y*3.4))*.1 - (1. - dry)*.6 - max(p.y, 0.)*.26 - (1. - uMist)*.4 + .05;
   return (smoothstep(.6, .612, f)*.17 + smoothstep(.68, .692, f)*.16 + smoothstep(.76, .772, f)*.14)*min(1., uMist*2.); }
 vec3 inMist(vec3 c, float a) { return a <= 0. ? c : mix(c, vec3(.88, .7, .92), a); }`;

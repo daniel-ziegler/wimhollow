@@ -18,9 +18,9 @@ const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 export const TOAD = {
   /** For someone alone. */
   health: 256,
-  /** With two or more, `each` person near adds this much. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
+  /** Each further person near adds `more` of that, 0.8 for 80%. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
-  group: { each: 384, gone: 30 },
+  group: { more: 0.8, gone: 30 },
   /** Taken off every blow. While it is stunned, less than 0 makes every blow hurt more. */
   armor: 1, stunnedArmor: -1,
   /** Blows fill a bar with their stagger. When it is full, the staff slips and the toad lies there stunned. */
@@ -151,7 +151,7 @@ function arena(adventure: Adventure, near: { x: number; z: number }) {
 
 /** How many players are near a point, also those who are knocked out. */
 const crowdAt = (adventure: Adventure, at: { x: number; z: number }, within: number = TOAD.sees) => [...adventure.players.values()].filter(p => far(p, at) < within).length;
-const healthFor = (crowd: number) => (crowd > 1 ? TOAD.group.each * crowd : TOAD.health);
+const healthFor = (crowd: number) => Math.round(TOAD.health * (1 + TOAD.group.more * (crowd - 1)));
 const fullHealth = (b: Boss) => healthFor(b.crowd), fullStagger = (b: Boss) => TOAD.stagger * b.crowd;
 /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. Whoever fights it from further off still counts as there. */
 function fit(adventure: Adventure, b: Boss) {

@@ -1,6 +1,7 @@
 // The soil that an oak's roots push up around its foot, and the grass on its slope. Each tree turns, stretches and colors it with its trunk.
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
+import { MOST_PEOPLE } from './plants';
 import { stanceOf, TRUNK_LOOKS, wideAt } from './trunks';
 
 const OUT = 0.6; // how far it reaches past the foot, more or less
@@ -44,6 +45,18 @@ export function growSoil(look: number) {
   return shape;
 }
 
+/** Every oak, by the tile it stands on. */
+const oaks = new WeakMap<WorldMap, Map<number, Scenery[]>>();
+function oaksNear(map: WorldMap, x: number, z: number): Scenery[] {
+  let known = oaks.get(map);
+  if (!known) {
+    oaks.set(map, known = new Map());
+    if (map.wild) for (const s of map.scenery) if (s.kind === 'oak') { const key = Math.floor(s.z) * map.size + Math.floor(s.x), here = known.get(key); if (here) here.push(s); else known.set(key, [s]); }
+  }
+  const found: Scenery[] = [], tx = Math.floor(x), tz = Math.floor(z);
+  for (let b = tz - 3; b <= tz + 3; b++) for (let a = tx - 3; a <= tx + 3; a++) { const here = known.get(b * map.size + a); if (here) found.push(...here); }
+  return found;
+}
 const heights = new WeakMap<WorldMap, Map<string, number>>();
 const heapAt = (tree: Scenery, x: number, z: number) => {
   const { look, turn, thick, heap } = stanceOf(tree), dx = (x - tree.x) / tree.size / thick, dz = (z - tree.z) / tree.size / thick, a = Math.atan2(dz, dx) + turn, foot = footAt(look, a), wide = reachAt(look, a) - foot, off = Math.hypot(dx, dz) - foot;
@@ -53,18 +66,39 @@ const heapAt = (tree: Scenery, x: number, z: number) => {
 export function soilAt(map: WorldMap, x: number, z: number) {
   let known = heights.get(map);
   if (!known) heights.set(map, known = new Map());
-  const key = `${x},${z}`, high = known.get(key) ?? (map.wild ? Math.max(0, ...map.scenery.filter(s => s.kind === 'oak' && Math.hypot(s.x - x, s.z - z) < 3).map(s => heapAt(s, x, z))) : 0);
+  const key = `${x},${z}`, high = known.get(key) ?? Math.max(0, ...oaksNear(map, x, z).map(s => heapAt(s, x, z)));
   known.set(key, high);
   return high;
 }
 
+const STEP_UP = 0.3; // nobody stands higher on a root than this
+/** How high a root is at a spot, or 0 beside them. */
+function rootAt(tree: Scenery, x: number, z: number) {
+  const { look, turn, thick } = stanceOf(tree), dx = (x - tree.x) / tree.size / thick, dz = (z - tree.z) / tree.size / thick, a = Math.atan2(dz, dx) + turn, far = Math.hypot(dx, dz);
+  if (wideAt(look, 0, a) <= far) return 0;
+  let low = 0, high = STEP_UP;
+  for (let i = 0; i < 6; i++) { const y = (low + high) / 2; if (wideAt(look, y, a) > far) low = y; else high = y; }
+  return low * tree.size;
+}
+const FOOT = 0.14; // how far around their middle someone feels the ground, which evens out small lumps
+/** How high someone stands here, on the soil and roots around an oak. It is only for looks: for the rules all ground is flat. */
+export function footingAt(map: WorldMap, x: number, z: number) {
+  const near = oaksNear(map, x, z);
+  if (!near.length) return 0;
+  let sum = 0;
+  for (const [dx, dz] of [[0, 0], [FOOT, 0], [-FOOT, 0], [0, FOOT], [0, -FOOT]] as const) sum += Math.max(0, ...near.map(s => Math.max(heapAt(s, x + dx, z + dz), rootAt(s, x + dx, z + dz))));
+  return sum / 5;
+}
+
 /** Soil is light where it faces the sun, crumbly, and torn at its edge, where grass takes over. Needs the paint's TURF, VIEW and light. */
 export const SOIL_VERTEX = /* glsl */`
-in vec2 aSoil; out vec2 vSoil, vGround; out vec3 vWay; out vec4 vLight; flat out float vTree;
-void main() { vec4 w = instanceMatrix*vec4(position, 1.); vSoil = aSoil; vWay = mat3(instanceMatrix)*normal; if (vWay.y < 0.) vWay = -vWay; vTree = hash(floor(instanceMatrix[3].xz*8.));
+in vec2 aSoil; out vec2 vSoil, vGround, vSunAt, vAt; out vec3 vWay; out vec4 vLight; flat out float vTree;
+void main() { vec4 w = instanceMatrix*vec4(position, 1.); vAt = w.xz; vSoil = aSoil; vWay = mat3(instanceMatrix)*normal; if (vWay.y < 0.) vWay = -vWay; vTree = hash(floor(instanceMatrix[3].xz*8.));
+  // It is as sunny as the ground right there. The edge of a shadow that the trunk hides would show only here, as a dark step under it.
+  vec2 out2 = w.xz - instanceMatrix[3].xz; vSunAt = w.xz + out2/max(length(out2), .01)*(aSoil.x > 1.5 ? 0. : aSoil.x*.15);
   vLight = vec4(lightOn(w.xyz), mistOn(w.xyz)); vGround = w.xz + normalize(uUp.xz)*w.y*uUp.y/length(uUp.xz); gl_Position = projectionMatrix*viewMatrix*w; }`;
 export const SOIL_FRAGMENT = /* glsl */`
-in vec2 vSoil, vGround; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength;
+in vec2 vSoil, vGround, vSunAt, vAt; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}];
 float tone(float d) { return smoothstep(-.075, .075, d); }
 /** The ground behind this point on the screen, as it is painted there, more or less. */
 vec3 floorAt(vec2 p, vec4 g, float stroke, bool dusk) { vec3 c = turf(p, stroke); if (dusk) c = mix(c, uGround[7], smoothstep(.5, .56, g.b + stroke*.14)*.75); c *= 1. + stroke*uBladeStrength;
@@ -76,17 +110,20 @@ void main() {
     // Blades of grass, cut out of a row.
     if (g.b > .46 || g.g > .4 || g.a < .53) discard;
     float row = floor((vSoil.x - 2.)*.5 + .001), up = clamp(vSoil.x - 2. - row*2., 0., 1.), tint = 1.; bool cut = true;
-    for (int i = 0; i < 2; i++) { float x = vSoil.y*(i == 0 ? 31. : 23.) + float(i)*7.3, own = hash(vec2(floor(x), 3. + float(i))), some = ns(vec2(vSoil.y*2.3 + float(i)*9. + a*50., 1.)) + row*.17 + (b - .5)*.3, tall = (.35 + .65*own)*smoothstep(.34, .6, some);
+    for (int i = 0; i < 2; i++) { float x = vSoil.y*(i == 0 ? 31. : 23.) + float(i)*7.3, own = hash(vec2(floor(x), 3. + float(i))), some = ns(vec2(vSoil.y*2.3 + float(i)*9. + a*50., 1.)) + row*.21 + (b - .5)*.3, tall = (.35 + .65*own)*smoothstep(.34, .6, some);
       if (up < tall && abs(fract(x) - .5 - (own - .5)*.9*up*up) < .42*pow(1. - up/tall, .7)) { cut = false; tint = own > .6 ? 1.06 : own < .25 ? .92 : 1.; } }
     if (cut) discard; c = turf(p, 0.)*tint;
   } else {
     vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1., clod = ns(p*7.) - .5, crumb = ns(p*19.) - .5;
     // Some trees show more bare soil than others.
     float near = vSoil.x, torn = near + stroke*.5*smoothstep(0., .3, near) + clod*.36*smoothstep(.05, .4, near) + crumb*.12 + (a - .6)*.24; if (torn < .4) discard;
+    // Its shade is soft and gone at the rim. A hard dark side, as in the evening light, would make it a slab that lies on the grass.
     float light = dot(normalize(vWay), uToSun) + clod*.4 + crumb*.2; vec3 grass = floorAt(p, g, stroke, dusk);
-    c = mix(uGround[dusk ? 7 : 2], dusk ? vec3(.12, .06, .14) : vec3(.2, .095, .045), .38 + .26*b)*mix(.62, mix(.8, mix(1., 1.2, tone(light - .78)), tone(light - .56)), tone(light - .3));
+    c = mix(uGround[dusk ? 7 : 2], dusk ? vec3(.12, .06, .14) : vec3(.2, .095, .045), .38 + .26*b)*mix(1., mix(.78, mix(.88, mix(1., 1.2, tone(light - .78)), tone(light - .56)), smoothstep(-.35, .35, light - .3)), smoothstep(.35, .75, near));
     c *= 1. - .24*smoothstep(.86, 1., near + clod*.12);
     // Grass comes in little by little: first a green tint, then thin strokes of it, then all of it.
-    c = mix(c, mix(grass, c, .45), smoothstep(.9, .5, near + clod*.2)*.7); c = mix(mix(grass, c, .5), c, smoothstep(.55, .58, torn)); c = mix(grass, c, smoothstep(.4, .42, torn));
+    c = mix(c, mix(grass, c, .45), smoothstep(.95, .5, near + clod*.2)*.8); c = mix(mix(grass, c, .5), c, smoothstep(.55, .58, torn)); c = mix(grass, c, smoothstep(.4, .42, torn));
   }
-  o = shown(inMist(inLight(lit(c, sunny(p, g.r)), vLight.rgb), vLight.a), 1.); }`;
+  // The small shadow right under everyone, as on the ground.
+  if (vSoil.x < 1.5) for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.29, .25, length(vAt - uPeople[i]));
+  o = shown(inMist(inLight(lit(c, sunny(vSunAt, ground(vSunAt).r)), vLight.rgb), vLight.a), 1.); }`;

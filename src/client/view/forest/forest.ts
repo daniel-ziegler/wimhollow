@@ -18,11 +18,11 @@ import { Ripples } from './ripples';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
 import { Masks } from './hidden';
-import { HOLLOW_CLUMPS, ROCKS, CLUMPS } from './rocks';
+import { clumpOf } from '../../../rules/solid-rocks';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
 import { soilCovers, stanceOf } from './trunks';
 import { Unseen } from './unseen';
-import { heights, onBank } from '../waterfall/bank';
+import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
 import { Waterfall } from '../waterfall/waterfall';
 import { usualSettings, type ForestSettings } from './style';
@@ -41,12 +41,6 @@ const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop
 /** How a kind of scenery is drawn here. The rest of what stands in the Hollow is in hollow-things.ts. Scenery there has a look of its own. */
 const shapeOf = ({ kind, look }: Scenery): Shape | null =>
   kind === 'oak' || kind === 'hollowtree' ? kind : kind === 'bush' ? (look === undefined ? 'bush' : 'hollowbush') : kind === 'rock' ? (look === undefined ? 'rock' : 'hollowrock') : null;
-/** The largest rocks are boulders, which are taller. */
-const LARGE = 1.12;
-function clumpOf({ id, size }: Scenery, shape: 'rock' | 'hollowrock') {
-  const all = shape === 'rock' ? CLUMPS.map((_, i) => i) : HOLLOW_CLUMPS, fit = all.flatMap((clump, i) => ((clump >= ROCKS) === size > LARGE ? [i] : []));
-  return fit[Math.floor(chance(id, 3, 8) * fit.length)]!;
-}
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
 interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[]; cleared: Uint8Array; /** What people put there, when its plants last grew. */ placed: string; /** Whether its plants have grown. Chunks off the picture get them one picture later than their ground. */ planted: boolean; /** Its flowers that shine at night, if it has some. */ lamp: Lamp | null }
@@ -101,9 +95,11 @@ export class ForestView implements LandView {
   private last: Look | null = null;
   private drawnAt = { x: 1e9, z: 1e9, wide: 0, tall: 0 };
   private readonly groundShape = new THREE.PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
+  /** What every plant is drawn on, and the same with more corners, for the few places where someone bends them. Both look the same for plants at rest. */
+  private readonly card = new THREE.PlaneGeometry(1, 1);
+  private readonly bendy = new THREE.PlaneGeometry(1, 1, 4, 4);
   /** The same for the bank at the waterfall, which isn't flat. */
   private readonly bankShape = new THREE.PlaneGeometry(CHUNK, CHUNK, PIECES, PIECES).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
-  private readonly card = new THREE.PlaneGeometry(1, 1);
   private readonly waterfall: Waterfall | null = null;
 
   constructor(private land: Land) {
@@ -135,8 +131,8 @@ export class ForestView implements LandView {
     this.ripples = new Ripples(this.wild.shore);
     this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), { right: this.right, up: this.up, away: this.away });
     if (this.wild.raised) {
-      const { uHigh, uTime, uPeople } = this.paint.values;
-      uHigh.value = heights(); this.waterfall = new Waterfall(this.wild, uTime, uPeople); this.group.add(this.waterfall.group);
+      const { uHigh, uHighFrom, uTime, uPeople } = this.paint.values;
+      uHigh.value = heights(); uHighFrom.value = cornerOf(this.wild.falls!); this.waterfall = new Waterfall(this.wild, uTime, uPeople); this.group.add(this.waterfall.group);
     }
     ({ shapes: this.shapes, crowns: this.crowns } = growShapes(this.sun, this.away));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
@@ -202,7 +198,7 @@ export class ForestView implements LandView {
   private grow(cx: number, cz: number, now: boolean) {
     const began = performance.now();
     this.shade(cx, cz);
-    const bank = this.waterfall !== null && onBank(cx * CHUNK, cz * CHUNK, CHUNK), ground = new THREE.Mesh(bank ? this.bankShape : this.groundShape, bank ? this.paint.bank : this.paint.ground), shape = new THREE.InstancedBufferGeometry();
+    const bank = this.waterfall !== null && onBank(cx * CHUNK, cz * CHUNK, CHUNK, this.wild.falls!), ground = new THREE.Mesh(bank ? this.bankShape : this.groundShape, bank ? this.paint.bank : this.paint.ground), shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
     shape.boundingSphere = new THREE.Sphere(new THREE.Vector3(CHUNK / 2, 0.5, CHUNK / 2), CHUNK * 0.71 + (bank ? 3.4 : 1.2));
     const plants = new THREE.Mesh(shape, bank ? this.paint.bankPlants : this.paint.plants);
@@ -331,6 +327,10 @@ export class ForestView implements LandView {
     v.uBeds.value.forEach((spot, i) => { const bed = look.beds[i]; if (bed) spot.set(bed.x, bed.z, bed.lie); else spot.z = 0; });
 
     this.tread.frame(look.focus, look.walkers, look.elapsed);
+    for (const { cx, cz, plants: { geometry } } of this.chunks.values()) {
+      const card = this.tread.moves(cx, cz) ? this.bendy : this.card;
+      if (geometry.index !== card.index) { geometry.index = card.index; geometry.setAttribute('position', card.getAttribute('position')); }
+    }
     this.unseen.frame(this.land, me);
     this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
 
@@ -374,7 +374,7 @@ export class ForestView implements LandView {
     if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
   }
 
-  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return clumpOf(item, shape); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
+  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return clumpOf(item, shape === 'hollowrock'); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
 
   /** How many points of a person standing here are behind a treetop. Bushes don't count. */
   private covered(me: { x: number; z: number }) {
@@ -487,7 +487,7 @@ export class ForestView implements LandView {
     this.hollow?.dispose(); this.waterfall?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
-    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose();
+    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }
 }
 

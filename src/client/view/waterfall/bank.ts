@@ -1,12 +1,17 @@
 // The bank beside the waterfall, for the shaders of the ground and of plants: how high it is, its slopes in clean steps of light, and its steep side of bare earth.
 import * as THREE from 'three';
+import type { Wild } from '../../../rules/forest';
 import { BANK, fallsAt, raised } from '../../../rules/waterfall';
 
 const corners = [[BANK.left, BANK.top], [BANK.right, BANK.top], [BANK.left, BANK.bottom], [BANK.right, BANK.bottom]].map(([u, v]) => fallsAt(u!, v!));
+/** Where the waterfall stands on this land, away from where rules/waterfall.ts measures it. */
+export type Shift = NonNullable<Wild['falls']>;
 /** The square of the land that all of it lies in, with some room around it. */
 const WEST = Math.floor(Math.min(...corners.map(c => c.x))) - 1, NORTH = Math.floor(Math.min(...corners.map(c => c.z))) - 1, ACROSS = 22, FINE = 10;
 /** Whether a square of the land reaches into it. */
-export const onBank = (x: number, z: number, size: number) => x < WEST + ACROSS && z < NORTH + ACROSS && x + size > WEST && z + size > NORTH;
+export const onBank = (x: number, z: number, size: number, by: Shift) => x - by.x < WEST + ACROSS && z - by.z < NORTH + ACROSS && x - by.x + size > WEST && z - by.z + size > NORTH;
+/** Its corner, for `high` in the shaders. */
+export const cornerOf = (by: Shift) => new THREE.Vector2(WEST + by.x, NORTH + by.z);
 
 /** How high the ground is, for `high` in the shaders. */
 export function heights() {
@@ -18,7 +23,7 @@ export function heights() {
 }
 
 export const HILL = { HILL: '' };
-export const HIGH_GLSL = /* glsl */`uniform sampler2D uHigh; float high(vec2 p) { return textureLod(uHigh, (p - vec2(${WEST}., ${NORTH}.))/${ACROSS}., 0.).r; }`;
+export const HIGH_GLSL = /* glsl */`uniform sampler2D uHigh; uniform vec2 uHighFrom; float high(vec2 p) { return textureLod(uHigh, (p - uHighFrom)/${ACROSS}., 0.).r; }`;
 /** Needs the paint's `ns` and `hash`. */
 export const SLOPE = /* glsl */`
 float steepness(vec2 p) { float e = .1; return length(vec2(high(p - vec2(e, 0.)) - high(p + vec2(e, 0.)), high(p - vec2(0., e)) - high(p + vec2(0., e))))/(2.*e); }

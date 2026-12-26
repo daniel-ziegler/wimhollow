@@ -1,0 +1,5 @@
+/* The sign that a playtest is recorded, in the column under the map. */
+#side #recording { display: flex; align-items: center; gap: .45rem; min-height: 2.2rem; padding: .15rem .8rem; border: 2px solid #1d1830; border-radius: 1.2rem; background: #fbf3dc; color: #1d1830; font: 800 .82rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; }
+#recording::before { content: ''; flex: none; width: .7rem; height: .7rem; border: 2px solid #1d1830; border-radius: 50%; background: #f0634a; animation: recording 2s steps(1) infinite; }
+@keyframes recording { 50% { background: #ff9a68; } }
+@media (prefers-reduced-motion: reduce) { #recording::before { animation: none; } }
