@@ -75,7 +75,7 @@ function even(parts) {
 function character({ arms, face }, cloakColor) {
   const red = cloakColor, trim = mixed(red, COLORS.golds[2], 0.42), { h } = new THREE.Color(red).getHSL({ h: 0, s: 0, l: 0 }), cool = h > 0.35 && h < 0.6;
   const [scarf, tail] = cool ? [COLORS.golds[1], COLORS.golds[0]] : [COLORS.teals[2], COLORS.teals[1]], cloak = arms === 'tucked' ? FULL : CLOAK;
-  const boot = () => join([part(put(ball(1), [0, 1.9, 1.2], [0, 0, 0], [2.9, 2.5, 4]), COLORS.iron), part(new THREE.CylinderGeometry(2, 2.2, 6, 12), COLORS.iron, 0, 5)].map(lined));
+  const boot = () => join([part(put(ball(1), [0, 1.9, 1.2], [0, 0, 0], [2.9, 2.5, 4]), COLORS.iron), part(new THREE.CylinderGeometry(2, 2.2, 4, 12), COLORS.iron, 0, 4)].map(lined));
   const hand = (s, r = 1.75) => lined(part(put(ball(r), [s * 0.4, -8.4, 3.4]), COLORS.skin));
   const cuff = (s, at, r, thick, turn) => lined(part(put(new THREE.TorusGeometry(r, thick, 8, 24), at, turn), trim));
   const arm = s => {

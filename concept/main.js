@@ -16,14 +16,15 @@ const { right, down } = view.axes, line = view.people.line.fragmentShader;
 window.__c = {
   view, land,
   /** at: where the character stands. off: the middle of the picture, in tiles right and down from there. tall: tiles of height in view. turn: away from the camera. */
-  shoot({ look = 0, design = null, at, off = [0, -0.5], tall, turn = 0.35, holds = null, drawn = 0, pose = null, walk = 0, time = 1000 }) {
+  shoot({ look = 0, design = null, at, off = [0, -0.5], tall, turn = 0.35, holds = null, drawn = 0, pose = null, walk = 0, run = 0, time = 1000 }) {
     const shown = { x: at[0], z: at[1], facing: Math.atan2(down.x, down.z) + turn };
-    const me = { id: 1, name: '', look, samples: [], shown, walking: walk > 0, pose, hand: null, holds, drawn, flash: 0 }, game = { me, you: 1, people: new Map([[1, me]]), land };
+    const me = { id: 1, name: '', look, samples: [], shown, walking: walk > 0 || run > 0, pose, hand: null, holds, drawn, flash: 0 }, game = { me, you: 1, people: new Map([[1, me]]), land };
     view.people.update(new Map(), 1, 0, view.camera, 1, 1); // takes the figure of the picture before away
     view.people.looks.clear(); view.people.time = 0;
     if (design) view.people.looks.set(look, DESIGNS[design](COLORS.cloaks[look]));
     // A new design's outline is closer to its own color. Today's character keeps the game's.
     view.people.line.fragmentShader = design ? line.replace('vColor*.42', `vColor*${LINE.dark}`) : line; view.people.line.needsUpdate = true;
+    for (let k = 0; k < run; k++) view.people.update(game.people, 1, 1 / 60, view.camera, 1, 1); // run: how many pictures of walking come before this one
     if (walk) { for (let k = 0; k < 40; k++) view.people.update(game.people, 1, 0.05, view.camera, 1, 1); view.people.figures.get(1).stride = walk; } // walk: how far into a step, in radians
     const p = { x: at[0] + right.x * off[0] + down.x * off[1], z: at[1] + right.z * off[0] + down.z * off[1] };
     for (let k = 0; k < 3; k++) { if (walk) view.people.figures.get(1).stride = walk; view.focus.set(p.x, 0, p.z); view.look = { ...p, wide: .1, deep: (tall - .6) / view.land.lookFrom.y }; view.easing = null; view.tall = tall; view.draw(game, time + k * 16, 16); }
