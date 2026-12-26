@@ -14,6 +14,10 @@ export interface Board {
   start: number; end: number;
   /** The beds they are in. */
   seeds: readonly number[]; mice: readonly number[];
+  /** Two beds with a hole in each, and a tunnel between them that mice run through under any fence. */
+  tunnel?: readonly [number, number];
+  /** The beds of a thistlehog and of its little one. The fence must leave them a way to each other. They are too big for the tunnel. */
+  hogs?: readonly [parent: number, child: number];
 }
 
 /** The first garden: one mouse, one seed, and most fences work. It only shows how to draw one. */
@@ -208,10 +212,15 @@ export function isFence(board: Board, fence: unknown): fence is number[] {
 }
 export const isFinished = (board: Board, fence: readonly number[]) => fence.at(-1) === board.end;
 
-export interface Raid { mouse: number; seed: number; /** Bed by bed, with the furrow it crosses into each. */ way: { bed: number; line: number }[] }
+/** One bed further, with the furrow that is crossed into it, or TUNNEL. */
+export interface Stride { bed: number; line: number }
+export const TUNNEL = -1;
+export interface Raid { mouse: number; seed: number; way: Stride[] }
+/** The furrows with a fence. */
+const fencedBy = (board: Board, fence: readonly number[]) => new Set(fence.slice(1).map((c, i) => lineBetween(board, fence[i]!, c)));
 /** Each mouse that can reach a seed, with its shortest way there. None means that every seed is safe. */
 export function raids(board: Board, fence: readonly number[]): Raid[] {
-  const fenced = new Set(fence.slice(1).map((c, i) => lineBetween(board, fence[i]!, c))), found: Raid[] = [];
+  const fenced = fencedBy(board, fence), found: Raid[] = [];
   board.mice.forEach((home, mouse) => {
     const from = new Map<number, { bed: number; line: number } | null>([[home, null]]), queue = [home];
     for (const bed of queue) {
@@ -225,9 +234,33 @@ export function raids(board: Board, fence: readonly number[]): Raid[] {
         const to = p === bed ? q : q === bed ? p : -1;
         if (to >= 0 && !fenced.has(line) && !from.has(to)) { from.set(to, { bed, line }); queue.push(to); }
       });
+      const [p, q] = board.tunnel ?? [], out = p === bed ? q : q === bed ? p : undefined;
+      if (out !== undefined && !from.has(out)) { from.set(out, { bed, line: TUNNEL }); queue.push(out); }
     }
   });
   return found;
+}
+/** The way of the thistlehog to its little one, past as few fences as can be. `free`: how many strides of it no fence stops. null in a garden without them. */
+export function hogWay(board: Board, fence: readonly number[]): { way: Stride[]; free: number } | null {
+  if (!board.hogs) return null;
+  const fenced = fencedBy(board, fence), [home, child] = board.hogs, best = new Map<number, { cost: number; from: number; line: number }>([[home, { cost: 0, from: -1, line: -1 }]]), todo = new Set([home]);
+  while (todo.size) {
+    const bed = [...todo].reduce((a, b) => (best.get(b)!.cost < best.get(a)!.cost ? b : a)), { cost } = best.get(bed)!;
+    todo.delete(bed);
+    board.lines.forEach(({ sides: [p, q] }, line) => {
+      const to = p === bed ? q : q === bed ? p : -1, then = cost + (fenced.has(line) ? 100 : 1);
+      if (to >= 0 && then < (best.get(to)?.cost ?? Infinity)) { best.set(to, { cost: then, from: bed, line }); todo.add(to); }
+    });
+  }
+  const way: Stride[] = [];
+  for (let bed = child; bed !== home; bed = best.get(bed)!.from) way.unshift({ bed, line: best.get(bed)!.line });
+  const stopped = way.findIndex(s => fenced.has(s.line));
+  return { way, free: stopped < 0 ? way.length : stopped };
+}
+/** Whether a finished fence does all it has to: no mouse gets to a seed, and the thistlehogs get to each other. */
+export function holds(board: Board, fence: readonly number[]): boolean {
+  const hogs = hogWay(board, fence);
+  return raids(board, fence).length === 0 && (!hogs || hogs.free === hogs.way.length);
 }
 /** Every fence from the start post to the chest. */
 export function* allFences(board: Board, fence: number[] = [board.start]): Generator<number[]> {
@@ -235,7 +268,7 @@ export function* allFences(board: Board, fence: number[] = [board.start]): Gener
   for (const corner of nextCorners(board, fence)) yield* allFences(board, [...fence, corner]);
 }
 
-/** A finished fence that lets a mouse through loses its last stretch, so that you see it can be undone. */
+/** A finished fence that doesn't hold loses its last stretch, so that you see it can be undone. */
 export const pulledBack = (fence: readonly number[]) => fence.slice(0, -1);
 
 /** Saved as text, because a thing's state is flat. */
@@ -243,5 +276,5 @@ export const fenceText = (fence: readonly number[]) => fence.join(' ');
 export function readFence(board: Board, text: unknown): number[] {
   const fence = String(text).split(' ').map(Number);
   if (!isFence(board, fence)) return [board.start];
-  return isFinished(board, fence) && raids(board, fence).length ? pulledBack(fence) : fence;
+  return isFinished(board, fence) && !holds(board, fence) ? pulledBack(fence) : fence;
 }

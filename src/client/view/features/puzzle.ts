@@ -1,16 +1,19 @@
 // The gardens of the fence puzzles: raised beds of turf, mice, seeds, and a woven fence that grows behind a red flag.
 import * as THREE from 'three';
 import { FLAG, flagWay, lengthOf as tilesOf, spotAlong } from '../../../rules/features/grove';
-import { toLand, type Garden } from '../../../rules/features/puzzle-board';
-import { along, FENCINGS, furrow, MICE_MS, type Fencing, type Spot } from '../../fencing';
+import { hogWay, toLand, TUNNEL, type Garden, type Stride } from '../../../rules/features/puzzle-board';
+import { along, FENCINGS, furrow, HOG_MS, MICE_MS, type Fencing, type Spot } from '../../fencing';
+import { ball, even, eye, onEgg, piece } from '../face';
 import { Batch, inkFill, inkLine } from '../ink';
 import { COLORS } from '../palette';
 import { bare, join, leaf, part, put } from '../shapes';
 import { brambleShape, gates } from './brambles';
+import { Hearts, HogFigure } from './hogs';
 import type { FeatureView, Scene } from './scene';
 
 const { woods, golds, corals, pinks, leaves } = COLORS, CREAM = 0xfbf3e2;
 const TURF = [0x62aa56, 0x74b557, 0x59a254, 0x82bc5c], SOIL = 0xdebc8a, SOIL_EDGE = 0xc49c70, WILLOW = 0xdba468, BARK = 0xb0714a;
+const EARTH = [0xb98557, 0x9c6c47] as const, HOLE = 0x4a3038;
 const TALL = 0.44, BED = 0.07; // how high the fence and the beds stand
 const FACING_YOU = 0.733; // the way from the garden to the camera
 const round = (r: number, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
@@ -60,12 +63,17 @@ function palisade(line: THREE.Vector2[], garden: Garden) {
   });
   return parts;
 }
+/** The mouth of a tunnel: a dark hole with loose earth around it. */
+function hole(x: number, z: number) {
+  const crumb = (i: number) => { const a = i * 0.83 + mixed(i) * 0.4, r = 0.25 + mixed(i + 9) * 0.035, size = 0.05 + mixed(i + 4) * 0.032; return part(put(round(size, 9, 7), [x + Math.sin(a) * r, BED + 0.018, z + Math.cos(a) * r], [0, a, 0], [1.25, 0.8, 1]), i % 3 ? EARTH[0] : EARTH[1]); };
+  return [bare(part(new THREE.CylinderGeometry(0.235, 0.235, 0.012, 26), HOLE, x, BED + 0.006, z)), ...Array.from({ length: 8 }, (_, i) => i).map(crumb)];
+}
 function ground(garden: Garden) {
   const { board } = garden, here = hereIn(garden);
   const around = (corners: readonly number[]) => corners.flatMap((c, i) => furrow(board, c, corners[(i + 1) % corners.length]!).slice(0, -1)).map(here);
   const rim = around(edge(board)), parts = [part(plate(inset(rim, -0.5), 0.03), SOIL_EDGE), part(plate(inset(rim, -0.44), 0.036), SOIL), ...palisade(inset(rim, -0.36), garden)];
   board.beds.forEach(({ loop }, i) => {
-    const turf = inset(around(loop), 0.155), heart = here([...board.beds[i]!.middle]), taken = board.seeds.includes(i) || board.mice.includes(i);
+    const turf = inset(around(loop), 0.155), heart = here([...board.beds[i]!.middle]), taken = [board.seeds, board.mice, board.tunnel ?? [], board.hogs ?? []].some(beds => beds.includes(i));
     parts.push(part(plate(turf, BED), TURF[(i * 7) % 4]!));
     // Tufts and small flowers near the edge of the bed, clear of whoever sits in it.
     for (let k = 0; k < turf.length; k += 5) {
@@ -76,6 +84,7 @@ function ground(garden: Garden) {
       } else parts.push(...[-0.5, 0.1, 0.6].map((lean, n) => bare(part(put(new THREE.ConeGeometry(0.02, 0.13 + n * 0.03, 4), [p.x + (n - 1) * 0.035, BED + 0.05, p.y], [0, FACING_YOU, -lean * 0.5]), n % 2 ? 0xcfe07c : leaves[3]))));
     }
   });
+  for (const bed of board.tunnel ?? []) { const p = here([...board.beds[bed]!.middle]); parts.push(...hole(p.x, p.y)); }
   // A short stump at every corner, so you see where a fence can turn.
   board.at.forEach((c, i) => {
     const p = here([...c]);
@@ -121,6 +130,15 @@ function mouse() {
     part(new THREE.TubeGeometry(tail, 18, 0.02, 7), pinks[2]),
   ]);
 }
+/** The mole whose tunnel it is. It looks out of one hole and then of the other, so that you see that they are one. */
+function mole() {
+  const fur = 0x857393, pale = 0xa894b0, head = { at: [0, 0.2, 0.02], size: [0.165, 0.17, 0.155] } as const;
+  return join([
+    even(piece(ball(22, 16), fur, head.at, [0, 0, 0], head.size)), piece(ball(18, 12), fur, [0, 0.05, 0], [0, 0, 0], [0.18, 0.17, 0.165]),
+    even(piece(ball(16, 12), pale, [0, 0.165, 0.145], [0, 0, 0], [0.08, 0.062, 0.075])), piece(ball(12, 9), pinks[1], [0, 0.188, 0.218], [0, 0, 0], [0.034, 0.027, 0.026]),
+    ...[-1, 1].flatMap(s => [...onEgg(head, s * 0.07, 0.045, 0, eye(0.036, 0.04)), piece(ball(12, 9), pinks[3], [s * 0.15, 0.075, 0.13], [0.3, s * 0.3, 0], [0.055, 0.03, 0.06])]),
+  ]);
+}
 /** One big golden seed with pale stripes. */
 function seed() {
   const drop = (r: number, tall: number) => new THREE.LatheGeometry([[0, 0], [0.55, 0.05], [0.92, 0.2], [1, 0.36], [0.82, 0.58], [0.45, 0.82], [0, 1]].map(([x, y]) => new THREE.Vector2(x! * r, y! * tall)), 16);
@@ -147,7 +165,57 @@ const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1
 
 type Things = Parameters<typeof gates>[0];
 /** Shapes that every garden shares. */
-const shared = () => ({ mouse: mouse(), seed: seed(), sunflower: sunflower(), flag: flag() });
+const shared = () => ({ mole: mole(), mouse: mouse(), seed: seed(), sunflower: sunflower(), flag: flag() });
+
+/** How long the mole takes for both holes, and looks out of each. */
+const MOLE = { round: 6200, looks: 1500 };
+
+/** The thistlehog and its little one, who want to be together. `frame` says whether they are done with what the last fence led to. `met` is how long ago the garden was solved. */
+function family(garden: Garden, fencing: Fencing, middle: (bed: number) => THREE.Vector2) {
+  const { board } = garden, here = hereIn(garden), group = new THREE.Group(), hearts = new Hearts(), [parent, child] = [new HogFigure(3), new HogFigure(8)], homes = board.hogs!.map(middle) as [THREE.Vector2, THREE.Vector2];
+  parent.group.scale.setScalar(0.8); child.group.scale.setScalar(0.52);
+  parent.ground = child.ground = BED;
+  group.add(parent.group, child.group, hearts.group);
+  /** Mostly toward you, so that you see their faces, and a little toward the other. */
+  const toward = (a: THREE.Vector2, b: THREE.Vector2) => { const off = Math.atan2(Math.sin(Math.atan2(b.x - a.x, b.y - a.y) - FACING_YOU), Math.cos(Math.atan2(b.x - a.x, b.y - a.y) - FACING_YOU)); return FACING_YOU + Math.max(-0.5, Math.min(0.5, off)); };
+  const facing = [toward(homes[0], homes[1]), toward(homes[1], homes[0])] as const;
+  const stopsOf = (way: readonly Stride[]) => [homes[0], ...way.flatMap(({ bed, line }) => { const l = board.lines[line]!; return [here(along(furrow(board, l.a, l.b), 0.5)), middle(bed)]; })];
+  let lovedAt = 0;
+  const show = (figure: HogFigure, now: number, elapsed: number, at: THREE.Vector2, turn: number, state: 'walk' | 'sniff' | 'greet', happy: boolean) => {
+    figure.samples.splice(0, Infinity, { at: now, x: garden.x + at.x, z: garden.z + at.y, facing: turn, state, since: 0, by: [] });
+    figure.frame(now, Math.min(100, elapsed) / 1000, happy, 0.5 + Math.sin(now / 260) * 0.5);
+  };
+  return {
+    group,
+    frame(now: number, elapsed: number, met: number | null): boolean {
+      const { raid } = fencing;
+      let at = homes[0], turn: number = facing[0], state: 'walk' | 'greet' = (now + 900) % 7000 < 1300 ? 'greet' : 'walk', little: 'walk' | 'greet' = now % 7000 < 1300 ? 'greet' : 'walk', together = false, done = true;
+      const stops = met !== null ? stopsOf(hogWay(board, fencing.fence)!.way) : raid?.hog ? stopsOf(raid.hog.way).slice(0, raid.hog.free * 2 + 2) : null;
+      if (stops) {
+        // Beside the little one, or in front of the fence.
+        const before = stops.at(-2)!, last = stops.at(-1)!, gap = met !== null ? 0.4 : 0.27, long = before.distanceTo(last);
+        stops[stops.length - 1] = before.clone().lerp(last, Math.max(0.1, 1 - gap / long));
+        const trip = (stops.length - 1) * HOG_MS.hop, t = met !== null ? met - 500 : now - raid!.began - HOG_MS.wait, back = met !== null ? 0 : t - trip - HOG_MS.stands;
+        const s = Math.max(0, back > 0 ? trip - back : Math.min(trip, t)), k = Math.min(stops.length - 2, Math.floor(s / HOG_MS.hop)), f = s / HOG_MS.hop - k, a = stops[k]!, b = stops[k + 1]!;
+        done = met !== null || back > trip;
+        if (!done || met !== null) {
+          at = a.clone().lerp(b, f);
+          if (s > 0) turn = Math.atan2(b.x - a.x, b.y - a.y) + (back > 0 ? Math.PI : 0);
+          const there = t >= trip && back <= 0;
+          state = there && met === null ? 'greet' : 'walk'; little = !there ? 'walk' : met === null ? 'greet' : 'walk';
+          together = there && met !== null;
+          if (together) turn = toward(at, homes[1]);
+        }
+      }
+      const loving = together && (met! < 6000 || now % 9000 < 1800);
+      show(parent, now, elapsed, at, turn, state, loving);
+      show(child, now, elapsed, homes[1], facing[1], little, loving);
+      if (loving && now - lovedAt > 420) { lovedAt = now; hearts.add((Math.random() < 0.5 ? parent : child).crown, now); }
+      hearts.frame(now);
+      return done;
+    },
+  };
+}
 
 /** One garden. `before` is the one that the flag comes from. */
 function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>): Scene {
@@ -155,9 +223,9 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
   const group = new THREE.Group(), base = ground(garden), still = new THREE.Group();
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
   for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(base, paint); mesh.position.set(garden.x, 0, garden.z); still.add(mesh); }
-  const mice = new Batch(shapes.mouse), seeds = new Batch(shapes.seed), flowers = new Batch(shapes.sunflower), ends = new Batch(shapes.flag, true);
+  const mice = new Batch(shapes.mouse), seeds = new Batch(shapes.seed), flowers = new Batch(shapes.sunflower), ends = new Batch(shapes.flag, true), moles = new Batch(shapes.mole), hogs = board.hogs ? family(garden, fencing, middle) : null;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[3], transparent: true, depthWrite: false }));
-  group.add(still, mice.group, seeds.group, flowers.group, ends.group, ring);
+  group.add(still, mice.group, seeds.group, flowers.group, ends.group, moles.group, ring, ...(hogs ? [hogs.group] : []));
   const woven = new Map<string, Batch>(), homes = board.mice.map(middle), beds = board.seeds.map(middle);
   const facing = homes.map((_, i) => FACING_YOU + [-0.45, 0.35, 0.6][i % 3]!);
   // The flag comes from the last post of the garden before, along the path.
@@ -222,7 +290,12 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
       let over = raid !== null;
       for (const { mouse: who, seed: which, way } of raid?.raids ?? []) {
         const stops = [homes[who]!], me = at[who]!;
-        for (const { bed, line } of way) { const l = board.lines[line]!; stops.push(here(along(furrow(board, l.a, l.b), 0.5)), middle(bed)); }
+        /** The stretches in which it goes down a hole. It comes up in the next. */
+        const dives = new Set<number>();
+        for (const { bed, line } of way) {
+          if (line === TUNNEL) { dives.add(stops.length - 1); stops.push(stops.at(-1)!, middle(bed)); continue; }
+          const l = board.lines[line]!; stops.push(here(along(furrow(board, l.a, l.b), 0.5)), middle(bed));
+        }
         // It stops beside the seed, not on it.
         const before = stops.at(-2)!, last = stops.at(-1)!;
         stops[stops.length - 1] = last.clone().add(before.clone().sub(last).setLength(0.34));
@@ -232,11 +305,18 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
         const s = back > 0 ? Math.max(0, trip - back) : Math.min(trip, t), k = Math.min(stops.length - 2, Math.floor(s / HOP_MS)), f = s / HOP_MS - k, a = stops[k]!, b = stops[k + 1]!;
         const home = back >= trip, eating = t >= trip && back <= 0;
         me.x = a.x + (b.x - a.x) * f; me.z = a.y + (b.y - a.y) * f;
-        if (!home) me.turn = Math.atan2(b.x - a.x, b.y - a.y) + (back > 0 ? Math.PI : 0);
+        const under = dives.has(k) ? f : dives.has(k - 1) ? 1 - f : 0;
+        if (dives.has(k - 1)) { me.x = b.x; me.z = b.y; }
+        if (!home && a.distanceTo(b) > 0.01) me.turn = Math.atan2(b.x - a.x, b.y - a.y) + (back > 0 ? Math.PI : 0);
         if (eating) { me.tall = 1 + Math.abs(Math.sin(t / 70)) * 0.07; me.wide = 1 + 0.12 * Math.min(1, (t - trip) / 500); }
-        else if (!home) me.y += Math.sin(f * Math.PI) * 0.16;
+        else if (!home) me.y += Math.sin(f * Math.PI) * 0.16 - under * 0.62;
         if (t > trip) eaten.set(which, Math.max(eaten.get(which) ?? 0, back > trip ? pop((back - trip) / 450) : Math.max(0, 1 - (t - trip) / 550)));
       }
+      if (hogs && !hogs.frame(now, elapsed, solved ? since : null)) over = false;
+      moles.place(!board.tunnel || raid ? [] : board.tunnel.map((bed, i) => {
+        const t = ((now / MOLE.round + i / 2) % 1) * MOLE.round, up = pop(t / 260) * (1 - pop((t - MOLE.looks) / 200)), p = middle(bed);
+        return place(p.x, BED - 0.42 * (1 - Math.max(0, up)), p.y, FACING_YOU + Math.sin(t / 330) * 0.45 * up, up > 0.02 ? 1 : 0.001);
+      }));
       // Pictures can be far apart, such as after looking at another page, so the fence may not have gone back yet.
       if (raid?.pulled && over) fencing.raid = null;
       mice.place(at.map(m => place(m.x, m.y, m.z, m.turn, [m.wide, m.tall, m.wide])));
@@ -247,9 +327,17 @@ function plot(game: Things, fencing: Fencing, before: Fencing | undefined, shape
 }
 
 function live(game: Things): Scene {
-  const shapes = shared(), group = new THREE.Group(), plots = FENCINGS.map((fencing, i) => plot(game, fencing, FENCINGS[i - 1], shapes)).concat(gates(game));
-  group.add(...plots.map(p => p.group));
-  return { group, welcome() { for (const p of plots) p.welcome?.(); }, frame(now, elapsed) { for (const p of plots) p.frame?.(now, elapsed); } };
+  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ board: FENCINGS[i]!.garden.board, scene: plot(game, FENCINGS[i]!, FENCINGS[i - 1], shapes) }), plots = FENCINGS.map((_, i) => make(i)), others = [gates(game)];
+  const all = () => [...plots.map(p => p.scene), ...others];
+  group.add(...all().map(p => p.group));
+  return {
+    group, welcome() { for (const p of all()) p.welcome?.(); },
+    frame(now, elapsed) {
+      // Only a page for trying other boards changes one.
+      plots.forEach((p, i) => { if (p.board !== FENCINGS[i]!.garden.board) { group.remove(p.scene.group); plots[i] = make(i); group.add(plots[i]!.scene.group); } });
+      for (const p of all()) p.frame?.(now, elapsed);
+    },
+  };
 }
 
 export const puzzle = {
