@@ -12,7 +12,7 @@ import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
 import { fromPath } from './earth';
 import { makePaint, type Paint } from './paint';
-import { clearedAround, clearing, growBed, NUMBERS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
+import { clearedAround, clearing, growBed, NUMBERS, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
 import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
 import { Ripples } from './ripples';
@@ -29,7 +29,7 @@ import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
 import { cutGround, Mountain } from '../mountain/mountain';
 import { MOUNTAIN_PATH, withMountainPath } from '../../../rules/mountain-path';
-import { usualSettings, type ForestSettings } from './style';
+import { STYLE, usualSettings, type ForestSettings } from './style';
 
 const DOTS = 4; // points of the ground map along each tile
 const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
@@ -499,6 +499,20 @@ export class ForestView implements LandView {
   }
   /** A gust over the plants, see `Tread.gust`. */
   gust(...gust: Parameters<Tread['gust']>) { this.tread.gust(...gust); }
+  /** The small plants that someone comes past on their way from one place to another, this far to each side: where, and the color of their petals, or null for grass and leaves. */
+  *passed(from: { x: number; z: number }, to: { x: number; z: number }, wide: number): Generator<{ x: number; z: number; petal: number | null }> {
+    const dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz), chunkOf = (v: number) => Math.floor(v / CHUNK);
+    if (!long) return;
+    for (let cz = chunkOf(Math.min(from.z, to.z) - wide); cz <= chunkOf(Math.max(from.z, to.z) + wide); cz++) for (let cx = chunkOf(Math.min(from.x, to.x) - wide); cx <= chunkOf(Math.max(from.x, to.x) + wide); cx++) {
+      const bed = this.chunks.get(this.key(cx, cz))?.bed;
+      if (bed) for (let i = 0; i < bed.upTo.at(-1)! * NUMBERS; i += NUMBERS) {
+        const x = (cx + bed.data[i]! / 65535) * CHUNK, z = (cz + bed.data[i + 1]! / 65535) * CHUNK, ahead = ((x - from.x) * dx + (z - from.z) * dz) / long;
+        if (ahead <= 0 || ahead > long || Math.abs((x - from.x) * dz - (z - from.z) * dx) / long > wide) continue;
+        const code = bed.data[i + 2]!, kind = PLANTS[code >> 2]!;
+        if (kind !== 'boulder' && kind !== 'pad') yield { x, z, petal: STYLE.plants[kind].petals[code & 3] ?? null };
+      }
+    }
+  }
   /** The firs of the mountain near a place, which only its drawing knows one by one. */
   firsNear(x: number, z: number, far: number): readonly Scenery[] { return this.mountain?.firsNear(x, z, far) ?? []; }
 
