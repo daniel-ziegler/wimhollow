@@ -4,6 +4,7 @@ import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
+import { arrivalOn } from '../../rules/waterfall';
 import type { Game } from '../game';
 import { footingAt } from './forest/soil';
 import { ForestView } from './forest/forest';
@@ -74,7 +75,8 @@ export class View {
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
     this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group, this.outline.group);
     this.showLand(land);
-    this.focus.set(land.map.spawn.x, 0, land.map.spawn.z);
+    const start = arrivalOn(land.map);
+    this.focus.set(start.x, 0, start.z);
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
     new ResizeObserver(() => this.resize()).observe(canvas);

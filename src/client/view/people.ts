@@ -128,7 +128,9 @@ export class PeopleView {
     this.items.set(item, shape);
     const joint = new THREE.Group(), back = new THREE.Group(), shine = new THREE.Group(), paints: Held['paints'] = [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)];
     this.cover ??= fitted(sheath());
-    this.paint(joint, shape); this.paint(back, this.cover);
+    this.paint(joint, shape);
+    // The sheath fits only a sword.
+    if (item === 'thorn_sword') this.paint(back, this.cover);
     for (const paint of paints) { const mesh = new THREE.Mesh(shape, paint); mesh.renderOrder = 3; shine.add(mesh); }
     shine.visible = false; joint.add(shine);
     back.position.copy(WORN.at); back.quaternion.copy(WORN.turn);

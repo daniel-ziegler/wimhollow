@@ -14,13 +14,13 @@ export interface TipText { is?: string; does: readonly string[]; wait?: string }
 const charm = (pockets: number, ...does: string[]): TipText => ({ is: `Charm · ${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}`, does });
 const joins = (pockets: number, ...does: string[]): TipText => ({ is: `Connector · ${pockets ? `${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}` : 'no pocket'}`, does });
 const heart = (health: number): TipText => ({ is: 'Heart · 1 pocket', does: [`+${health} health.`] });
-const opens = (boss: string): TipText => ({ is: 'Opens a boss', does: [`Wakes ${boss}. You keep it.`] });
+const opens = (boss: string, where?: string): TipText => ({ is: 'Opens a boss', does: [`Wakes ${boss}.`, ...(where ? [where] : []), 'You keep it.'] });
 const partOf = (pendant: string): TipText => ({ is: 'Boss part', does: [`For the ${pendant}.`] });
 const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 
 export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipText } = {
   // Main hand
-  thorn_sword: { does: ['Slash, slash, smash: 6, 6 and 12 damage.', 'With a pendant, the smash sends its element ahead.'] },
+  thorn_sword: { does: ['Slash, slash, smash: 6, 6 and 12 damage.', 'With a pendant, its hits take on that element.'] },
   bloom_staff: { does: ['Hold to heal the friend you aim at: 4, 4 and 8 health.', 'Aimed at nobody, it heals you for half.', 'Only 2 damage to enemies.'] },
   harvest_sickle: { does: ['Cut, cut, sweep: 4, 4 and 8 damage.', 'A sweep that hits gives you and a friend 2 health.'] },
   acorn_maul: { does: ['Two slow stamps: 14 damage each to everyone close by.'] },
@@ -33,7 +33,7 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   // Pendants
   fire_pendant: { does: ['Throws fire: 14 damage.', 'What it touches burns enemies. Every third hit deals 6 more.'], wait: '4 s' },
   lightning_pendant: { does: ['Throws lightning: 14 damage.', 'What it touches jumps to 2 more enemies. Every third hit stuns.'], wait: '4 s' },
-  life_pendant: { does: ['A beam: 14 damage, and it heals a friend.', 'With what it touches, every third hit heals you and a friend for 4.'], wait: '4 s' },
+  life_pendant: { does: ['A beam: 14 damage, and it heals a friend for 4.', 'With what it touches, every third hit heals you and a friend for 4.'], wait: '4 s' },
   // Connectors
   buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', 'Each one ends with a small move of the other, every 3 s.'),
   forked_twig: joins(4, 'Passes one arrow on to two pieces, at full strength.'),
@@ -56,7 +56,7 @@ export const TIPS: Record<GearItemId, TipText> & { readonly [I in ItemId]?: TipT
   bluebell: charm(1, 'Everything you do builds 20% more grudge. Turned over, 20% less.'),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
   // Bosses
-  golden_thimble: opens('the Seamantis'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether'),
+  golden_thimble: opens('the Seamantis', 'Your map shows her glade.'), waking_coal: opens('the Wartlock'), sky_bell: opens('the Bellwether'),
   living_thread: partOf('Life Pendant'), ember: partOf('Fire Pendant'), storm_pearl: partOf('Lightning Pendant'),
   // Materials: only where to get more.
   gem_seed: from('Lies in the forest. Plant it to grow gem fruit.'), glow_gem: from('Grows on gem plants.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
