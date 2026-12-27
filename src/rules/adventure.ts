@@ -100,6 +100,10 @@ export class Adventure {
   get think() { return this.host.think; }
   get land(): Land { return this.world.land; }
   get players(): ReadonlyMap<number, Player> { return this.world.players; }
+  /** Whether their next steps begin a dash. */
+  dashComes(player: Player): boolean { return this.world.dashComes(player); }
+  /** Where their dash will take them. */
+  dashEnds(player: Player): { x: number; z: number } { return this.world.dashEnds(player); }
   get things(): ReadonlyMap<number, Thing> { return this.land.things; }
   thingsOf(kind: ThingKind): Thing[] { return [...this.things.values()].filter(t => t.kind === kind); }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */

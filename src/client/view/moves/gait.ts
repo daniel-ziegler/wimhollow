@@ -40,17 +40,23 @@ export class Gait {
   private walked = false;
   private dashing = Infinity;
 
-  dash() { this.dashing = 0; }
+  /** Since a strike came out of the dash, in milliseconds. */
+  private struck = Infinity;
+
+  dash() { this.dashing = 0; this.struck = Infinity; }
+  /** The dash turns into a strike: the body goes on into that, and nobody has to land first. */
+  strikes() { if (this.dashing < OVER && this.struck === Infinity) this.struck = 0; }
 
   /** After the usual pose. ahead and side: the way they go, seen from the way they look. calm: how much of it a fight leaves to walking, from 0 to 1. still: how far the body keeps out of it, as an archer's does while they shoot. arms: whether both hands are free. */
   put({ up, parts }: { up: THREE.Group; parts: Record<Part, THREE.Group> }, { seconds, walking, stride, ahead, side, calm, still = 0, arms }: { seconds: number; walking: boolean; stride: number; ahead: number; side: number; calm: number; still?: number; arms: boolean }) {
     calm *= 1 - still;
-    this.dashing += seconds * 1000;
+    this.dashing += seconds * 1000; this.struck += seconds * 1000;
+    const gone = this.struck < 1e6 ? Math.min(1, this.struck / 110) : 0, stays = 1 - gone * gone * (3 - 2 * gone);
     const dashes = this.dashing < OVER;
     if (walking !== this.walked) { this.walked = walking; if (!dashes) { this.lean.v += walking ? PUSH.start : PUSH.stop; this.give.v += PUSH.press; } }
     this.much += ((walking ? 1 : 0) - this.much) * (1 - Math.exp(-seconds * (walking ? 16 : 11)));
     const lean = follow(this.lean, walking ? WALK.lean : 0, seconds, 14, 0.3), press = follow(this.give, 0, seconds, 24, 0.3);
-    const d = (part: DashPart) => (dashes ? curve(DASH_WAYS[part], 0, Math.max(0, this.dashing - (LATE[part] ?? 0))) : 0), air = d('hop');
+    const d = (part: DashPart) => (dashes ? curve(DASH_WAYS[part], 0, Math.max(0, this.dashing - (LATE[part] ?? 0))) * stays : 0), air = d('hop');
     // A dash has steps of its own.
     const much = this.much * (dashes ? Math.min(1, Math.max(0, (this.dashing - 230) / 180)) : 1), swing = Math.sin(stride) * much, lift = Math.cos(stride) * much;
     [parts.left, parts.right].forEach((foot, i) => {

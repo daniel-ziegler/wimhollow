@@ -44,10 +44,10 @@ export const combat: StartScreen = app => {
   let hand: { x: number; y: number } | null = null;
   for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, e => { const side = Math.min(innerWidth, innerHeight) || 1; hand = e.pointerType === 'mouse' ? { x: e.clientX / side, y: e.clientY / side } : null; }, { capture: true, passive: true });
   /** Punches at once if you are free to, and otherwise as soon as you are. */
-  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask) app.ask('combat', ask); };
+  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask?.leaps) app.game.hurry(); if (ask) app.ask('combat', ask); };
   const press = (by: string, at: { x: number; z: number } | null) => {
     const now = performance.now(); sounds.wake(); using = by;
-    // The Bloom Staff goes on by itself until the next press, whether or not the button is held.
+    // The Wooden Staff goes on by itself until the next press, whether or not the button is held.
     if (fight.channels) { if (fight.channel) stop(); else begin(now, at); return; }
     held.add(by); since = now; fight.want(now); go(now, at);
   };

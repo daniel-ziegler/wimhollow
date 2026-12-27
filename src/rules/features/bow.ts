@@ -1,4 +1,4 @@
-// The Thistle Bow, for damage from afar: two quick shots, then a longer draw that looses three in a fan. Each arrow stops in the first enemy it meets and stays there for a moment, or in the ground. None of them pushes anybody.
+// The Wooden Bow, for damage from afar: two quick shots, then a longer draw that looses three in a fan. Each arrow stops in the first enemy it meets and stays there for a moment, or in the ground. None of them pushes anybody.
 // The Birch Bow, the bow of the second tier, shoots one arrow, then two side by side, and then a slow one that goes through everybody.
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
