@@ -26,6 +26,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'birch-bow', name: 'Birch Bow', line: 'It takes the place of the Silver Bow and is just as strong. Hold left click for all three shots: one arrow, two, then the one through everybody, now honey-colored.', feel: 'ramhorn_bow,-,-,leather_boots', fight: 'apart', tests: 'running', said: 'There should be no silver bow, but instead, a rarer wood bow' },
   { id: 'mix', name: 'Mixes, with a new wind', line: 'You have the Silver Greatsword in wind. Stand still, walk, then swing: leaves and petals circle the blade, trail behind it and fly off. Other materials and elements are on the right.', feel: 'frostfang,-,-,leather_boots', fight: 'apart', mix: '-,wind', tests: 'running', round: 2, said: 'Wind on weapons should go in a very different, much more organic direction' },
   { id: 'whip', name: 'Whippy swings', line: 'Hold left click for the whole combo. The body goes first and the blade whips through last, and each strike loops into the next. Try the Thistle weapons too. Walk, stop and dash are new too. On the right, under Moves, you can switch back to compare.', feel: 'moonsliver,-,-,leather_boots', fight: 'still', tests: 'running' },
   { id: 'arrow-hits', name: 'Every arrow shows its hit', line: 'Keep shooting at one enemy. The second quick arrow used to land without petals or an effect. Now each one shows its own, in the wood of the bow.', feel: 'willow_bow,-,-,leather_boots', fight: 'still' },
