@@ -8,6 +8,7 @@ import type { Game } from '../../game';
 import { Shell } from '../../pack/guard';
 import { LOOK } from '../../pack/look';
 import { Ribbon } from '../../pack/vine';
+import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 import { clamp } from '../../../rules/numbers';
 
@@ -18,7 +19,8 @@ const PICKED = LOOK.shield, ENERGY = [PICKED.deep, PICKED.middle, PICKED.bright,
 /** From the camera into the world. */
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ')));
 /** In milliseconds: the light rises, and after a clean block it holds and bursts. */
-const RISE = 130, HOLD = 85, BURST = 300;
+const LIGHT = tuned('acorn_shield', 'Light of the shield', { rise: 130, hold: 85, burst: 300, swell: 0.12 }, { rise: ['Time to rise, ms', 20, 600], hold: ['Holds after a clean block, ms', 0, 400], burst: ['Time to burst, ms', 80, 1000], swell: ['Swells as it rises', 0, 0.6] });
+const RINGS = tuned('acorn_shield', 'Rings on the ground', { block: 320, blockStrong: 0.9, taunt: 420, tauntStrong: 0.85 }, { block: ['Clean block: time, ms', 100, 1200], blockStrong: ['Clean block: strength', 0, 1], taunt: ['Taunt: time, ms', 100, 1200], tauntStrong: ['Taunt: strength', 0, 1] });
 /** How far up the shield stays while its arm makes room for a swing. */
 const ASIDE = 0.12;
 /** The line in milliseconds: one flash, and how long it takes to get there. */
@@ -85,20 +87,20 @@ function live(game: Game): Scene {
         const { x, z, facing } = person.shown;
         // Its light shows for as long as it can stop a whole blow, and bursts when it does. After that only the shield is there.
         s.since = up ? s.since || now : 0;
-        const since = now - s.struck, bursting = since < HOLD + BURST, clean = up && !swings && now - s.since < GUARD.clean && (person.id === game.you && fight.shieldAgain ? now >= fight.shieldAgain.until : now - s.struck > GUARD.wait);
+        const since = now - s.struck, bursting = since < LIGHT.hold + LIGHT.burst, clean = up && !swings && now - s.since < GUARD.clean && (person.id === game.you && fight.shieldAgain ? now >= fight.shieldAgain.until : now - s.struck > GUARD.wait);
         s.time += elapsed / 1000;
-        if (!bursting) { s.open = clamp(s.open + (clean ? elapsed : -elapsed) / RISE); s.dir = person.pose?.turn ?? facing; }
-        const open = 1 - (1 - s.open) ** 3 + 0.12 * Math.sin(s.open * Math.PI);
-        s.shell.show({ x, z, dir: s.dir, open: bursting ? 1 : open, wave: bursting ? since / 1000 + 0.001 : -1, gone: bursting ? clamp((since - HOLD) / BURST) : 0, time: s.time });
-        if (bursting && since + elapsed >= HOLD + BURST) s.open = 0;
+        if (!bursting) { s.open = clamp(s.open + (clean ? elapsed : -elapsed) / LIGHT.rise); s.dir = person.pose?.turn ?? facing; }
+        const open = 1 - (1 - s.open) ** 3 + LIGHT.swell * Math.sin(s.open * Math.PI);
+        s.shell.show({ x, z, dir: s.dir, open: bursting ? 1 : open, wave: bursting ? since / 1000 + 0.001 : -1, gone: bursting ? clamp((since - LIGHT.hold) / LIGHT.burst) : 0, time: s.time });
+        if (bursting && since + elapsed >= LIGHT.hold + LIGHT.burst) s.open = 0;
       }
-      const t = (now - waved) / 320;
+      const t = (now - waved) / RINGS.block;
       wave.visible = t >= 0 && t < 1;
-      if (wave.visible) { wave.scale.setScalar(0.3 + (GUARD.reach - 0.3) * (1 - (1 - t) ** 2)); wave.material.opacity = 0.9 * (1 - t); }
+      if (wave.visible) { wave.scale.setScalar(0.3 + (GUARD.reach - 0.3) * (1 - (1 - t) ** 2)); wave.material.opacity = RINGS.blockStrong * (1 - t); }
       for (const [i, mesh] of shouts.entries()) {
-        const at = (now - shouted) / 420 - i * 0.12;
+        const at = (now - shouted) / RINGS.taunt - i * 0.12;
         mesh.visible = at >= 0 && at < 1;
-        if (mesh.visible) { mesh.scale.setScalar(0.4 + (TAUNT.reach - 0.4) * (1 - (1 - at) ** 2)); mesh.material.opacity = 0.85 * (1 - at); }
+        if (mesh.visible) { mesh.scale.setScalar(0.4 + (TAUNT.reach - 0.4) * (1 - (1 - at) ** 2)); mesh.material.opacity = RINGS.tauntStrong * (1 - at); }
       }
       // It flashes toward whoever an enemy may turn to next, stays while it turns, and is gone until the next time.
       for (const [foe, { to, sure, since, line }] of lines) {

@@ -9,17 +9,15 @@ import type { Game } from '../../game';
 import { freeFist, onBlade, tipOf } from '../people';
 import { BlowSparks } from './blow-sparks';
 import { FACING } from './combat';
+import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
 /** From the bright middle to the edge, as the patches themselves look. */
 const COLORS: { readonly [I in ItemId]?: readonly string[] } = { firefly: ['#fffff0', '#dcff78', '#b4e04a', '#8fbf2e'], queen_bee: ['#fff7c3', '#ffc93d', '#f2a531', '#d98a1c'], balm_leaf: ['#f3ffd8', '#8fe07a', '#5fc77a', '#3f9c52'], buckle: ['#f4fffc', '#a6f3e8', '#3dbcc4', '#17697c'] };
 const PLAIN = COLORS.firefly!;
-/** In milliseconds: how long a light is on its way, how many it leaves behind itself, and how long a blow still counts after the server says that the strength is used up, because it shows a moment later. */
-const FLIES = 300, TAIL = 6, GRACE = 380;
-/** A light on the blade comes this often, in milliseconds, and glows for so long. */
-const EVERY = 55, GLOWS = 380;
-/** The ring of the last hit: how far, in tiles, and how long. */
-const RING = { far: 1.5, lasts: 300 } as const;
+/** In milliseconds: how many lights one on its way leaves behind itself, and how long a blow still counts after the server says that the strength is used up, because it shows a moment later. */
+const TAIL = 6, GRACE = 380;
+const LIGHTS = tuned('firefly', 'Light between your gear, for any patch', { flies: 300, size: 1, arc: 0.55, sparks: 12, every: 55, glows: 380, ring: 1.5, lasts: 300 }, { flies: ['Time on its way, ms', 60, 1000], size: ['Size', 0.2, 4], arc: ['How high it flies', 0, 2], sparks: ['Sparks when it arrives', 0, 40], every: ['On the blade: time between lights, ms', 15, 300], glows: ['On the blade: how long they glow, ms', 80, 1500], ring: ['Ring of the last hit: size', 0.4, 4], lasts: ['Ring of the last hit: time, ms', 80, 1000] });
 const MOST = 180;
 
 interface Dot { x: number; y: number; z: number; size: number; at: number; lasts: number; rises: number; colors: readonly THREE.Color[] }
@@ -65,23 +63,23 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       lights = lights.filter(l => {
-        const t = Math.min(1, (now - l.at) / FLIES), to = place(l.to, end);
+        const t = Math.min(1, (now - l.at) / LIGHTS.flies), to = place(l.to, end);
         if (!to) return false;
         // Quicker and quicker, so that it goes in with a jolt. Each picture leaves lights along the way it came.
         for (let i = 0; i < TAIL; i++) {
           const k = l.left + (t - l.left) * (i + 1) / TAIL, eased = k * k * (1.6 - 0.6 * k);
-          spot.copy(l.start).lerp(to, eased); spot.y += Math.sin(eased * Math.PI) * 0.55;
-          dot(spot, i === TAIL - 1 ? 0.2 : 0.13, now, i === TAIL - 1 ? 60 : 190, 0, l.colors);
+          spot.copy(l.start).lerp(to, eased); spot.y += Math.sin(eased * Math.PI) * LIGHTS.arc;
+          dot(spot, LIGHTS.size * (i === TAIL - 1 ? 0.2 : 0.13), now, i === TAIL - 1 ? 60 : 190, 0, l.colors);
         }
         l.left = t;
         if (t < 1) return true;
-        sparks.throw(to.x, to.y, to.z, Math.random() * 6.28, 12, 0.8, l.colors, 6);
+        sparks.throw(to.x, to.y, to.z, Math.random() * 6.28, LIGHTS.sparks, 0.8, l.colors, 6);
         return false;
       });
       if (charged && now > charged.until) charged = null;
       fight.lent = !charged ? null : charged.item === 'balm_leaf' ? 'mends' : 'stronger';
       const colors = charged && colorsOf(charged.item);
-      if (charged?.until === Infinity && now >= next && place('weapon', spot, 0.35 + Math.random() * 0.65)) { next = now + EVERY; dot(spot, 0.07 + Math.random() * 0.07, now, GLOWS, 0.5, colors!); }
+      if (charged?.until === Infinity && now >= next && place('weapon', spot, 0.35 + Math.random() * 0.65)) { next = now + LIGHTS.every; dot(spot, LIGHTS.size * (0.07 + Math.random() * 0.07), now, LIGHTS.glows, 0.5, colors!); }
       let near = Infinity;
       if (colors) for (const h of fight.happened) {
         if (h.t !== 'hit' || h.by !== game.you || h.far) continue;
@@ -90,9 +88,9 @@ function live(game: Game): Scene {
         const gap = Math.hypot(h.x - game.position.x, h.z - game.position.z);
         if (gap < near && (fight.swings.get(game.you)?.move ?? -1) === WEAPONS[fight.weapon].moves.length - 1) { near = gap; ringAt = now; ring.position.x = h.x; ring.position.z = h.z; ring.material.color.copy(colors[1]!); }
       }
-      const t = (now - ringAt) / RING.lasts;
+      const t = (now - ringAt) / LIGHTS.lasts;
       ring.visible = t < 1;
-      if (ring.visible) { ring.scale.setScalar(0.3 + (RING.far - 0.3) * (1 - (1 - t) ** 3)); ring.material.opacity = 0.95 * (1 - t * t); }
+      if (ring.visible) { ring.scale.setScalar(0.3 + (LIGHTS.ring - 0.3) * (1 - (1 - t) ** 3)); ring.material.opacity = 0.95 * (1 - t * t); }
 
       // Two flat circles each: the color, and the bright middle on top. All the outer ones come first.
       all = all.filter(d => now - d.at < d.lasts);
