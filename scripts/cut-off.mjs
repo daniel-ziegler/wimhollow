@@ -52,14 +52,14 @@ for (const [what, link] of [['farm', 'test=farm'], ['cooking', 'test=cooking'], 
 async function tick0(it) { await it.tick(700); }
 
 const mine = visits.filter(([name]) => name.toLowerCase().includes(only.toLowerCase())).filter((_, i) => i % of === nth - 1), broken = [];
-for (const [name, work] of mine) { const from = Date.now(); try { await work(); } catch (error) { broken.push(`${name}: ${error.message.split('\n')[0]}`); console.log(`BROKE  ${broken.at(-1)}`); } console.log(`${name}: ${((Date.now() - from) / 1000).toFixed(0)} s`); }
+for (const [name, work] of mine) { const from = Date.now(); let bell; try { await Promise.race([work(), new Promise((_, no) => { bell = setTimeout(() => no(new Error('took longer than 20 minutes')), 1_200_000); })]); } catch (error) { broken.push(`${name}: ${error.message.split('\n')[0]}`); console.log(`BROKE  ${broken.at(-1)}`); } clearTimeout(bell); console.log(`${name}: ${((Date.now() - from) / 1000).toFixed(0)} s`); }
 server?.close();
 
 const cuts = [...found.values()].filter(f => f.times > f.solid * 1.5), wrong = [], meant = [];
 for (const f of cuts) (MEANT.find(([part, , upTo = 1]) => (f.name.includes(part) || f.says.includes(part)) && f.share <= upTo) ? meant : wrong).push(f);
 const gone = [...found.values()].filter(f => f.gone > 12 && !MEANT.some(([part]) => f.name.includes(part) || f.says.includes(part)));
 wrong.sort((a, b) => b.points * b.worst - a.points * a.worst);
-const line = f => `${f.name}  (${f.at}, ${f.times} times, ${f.points} points, ${f.worst.toFixed(1)}x too strong)\n    ${f.says.replace(/\s+/g, ' ').slice(0, 150)}`;
+const line = f => `${f.name}  (${f.at}, ${f.times} times, ${f.points} points, ${(f.share * 100).toFixed(0)}% of its edge, ${f.worst.toFixed(1)}x too strong)\n    ${f.says.replace(/\s+/g, ' ').slice(0, 150)}`;
 writeFileSync(`${out}/found.json`, JSON.stringify([...found.values()]));
 writeFileSync(`${out}/index.html`, `<body style="background:#222;color:#fff;font:12px sans-serif;display:flex;flex-wrap:wrap;gap:10px">${wrong.map(f => `<div style="width:300px"><img src="${f.picture}" style="max-width:300px;max-height:240px"><br>${f.name}<br>${f.at}</div>`).join('')}`);
 for (const f of wrong) console.log(`CUT OFF  ${line(f)}`);
