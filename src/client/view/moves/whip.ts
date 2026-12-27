@@ -2,12 +2,12 @@
 // Between two strikes nothing stops or turns on the spot: each part leaves as fast as it came, and the blade goes around in a loop to where the next strike begins.
 import type { WeaponName } from '../../../rules/features/combat';
 import { mix, clamp } from '../../../rules/numbers';
-import { near, PARTS, type Body, type PartOf } from './body';
+import { near, PARTS, TURNS, type Body, type PartOf } from './body';
 
 /** On by itself only where it is tried (?test=feel). much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
 export const WHIP = { on: false, much: 1 };
 /** Who has it so far. The others follow one by one. */
-export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'acorn_maul']);
+export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'acorn_maul', 'bellringer']);
 
 /** When a strike sets off, how long it is on its way, how long it stays where it ended, and when it comes to rest, in milliseconds. */
 interface Strike { from: number; for: number; stays?: number; rest: number }
@@ -71,14 +71,15 @@ export function whipped({ cut, at, rests, next, sweeps, own }: Whipped, was: Bod
     const rises = sweeps && p === 'elev' ? 1.3 * much * (1 - clamp(Math.abs(sped?.yaw ?? 0) / 0.002)) : 0;
     const came = held(fast, leg.begins, most) + rises, sets = arrives(leg, leg.begins, most);
     // A long way back goes quickly at first, and slows down as it gathers.
-    const slows = 1 + 0.7 * clamp((leg.begins - 90) / 150), stays = (cut.stays ?? 0) * 0.6, rise = stays / 4.5;
+    const slows = 1 + 0.7 * clamp((leg.begins - 90) / 150), stays = (cut.stays ?? 0) * (next?.turns ? 0.1 : 0.6), rise = stays / 4.5;
     // It drifts on a little where it landed, and goes on from there.
     const drift = (ms: number) => leg.b + leg.leaves * Math.min(rise, 14) * (1 - Math.exp(-ms / Math.max(1, Math.min(rise, 14)))), goesOn = leg.ends + stays, lands = stays ? drift(stays) : leg.b, leaves = stays ? leg.leaves * Math.exp(-stays / Math.max(1, Math.min(rise, 14))) : leg.leaves;
     let after: (ms: number) => number;
     if (next) {
       // One curve all the way to where the next strike sets off, however much of it belongs to the next swing: that takes it up in the middle, as fast as it is there.
       const then = legOf(p, next.cut, next.at, next.sweeps), ends = next.begins - goesOn, long = Math.max(40, ends + then.begins), way = then.a - lands;
-      const out = held(leaves, long, mostOf(p, way)), in_ = arrives(then, long, mostOf(p, way)), loop = p === 'yaw' && next.turns ? Math.sign(leg.leaves) * LOOP.wide * much / 0.03456 : 0, on = (ms: number) => { const t = Math.min(1, ms / long); return curve(lands, then.a, out, in_, t) + loop * t ** 3 * (1 - t) ** 2; }, stop = Math.max(20, ends), going = (on(stop) - on(stop - 1));
+      // A heavy blade that has slowed down still swings on, or it would turn on the spot.
+      const gone = held(leaves, long, mostOf(p, way)), out = p === 'yaw' && next.turns ? Math.sign(leg.leaves) * Math.max(Math.abs(gone), 1.5 * much) : gone, in_ = arrives(then, long, mostOf(p, way)), loop = p === 'yaw' && next.turns ? Math.sign(leg.leaves) * LOOP.wide * much / 0.03456 : 0, on = (ms: number) => { const t = Math.min(1, ms / long); return curve(lands, then.a, out, in_, t) + loop * t ** 3 * (1 - t) ** 2; }, stop = Math.max(20, ends), going = (on(stop) - on(stop - 1));
       after = ms => { const t = ms - goesOn; return t < stop ? on(t) : settles(on(stop), going, on(stop), 0.02, t - stop); };
     } else {
       const soon = Math.min(0.03, 5 / Math.max(60, cut.rest - goesOn)), to = calm[p];
@@ -87,4 +88,35 @@ export function whipped({ cut, at, rests, next, sweeps, own }: Whipped, was: Bod
     parts[p] = own && BLADE.has(p) ? ms => at(ms)[p] + (sped?.[p] ?? 0) * ms * Math.exp(-ms / 45) * (1 - clamp(ms / cut.from)) : ms => (ms < leg.begins ? curve(from, leg.a, came / slows, sets, 1 - (1 - ms / leg.begins) ** slows) : ms < leg.ends ? leg.at(ms) : ms < goesOn ? drift(ms - leg.ends) : after(ms));
   }
   return ms => { const out = {} as Body; for (const p of PARTS) out[p] = parts[p](ms); out.glow = at(ms).glow; out.free = mix(began.free, 1, clamp(ms / 70)); return out; };
+}
+
+const GRID = 4;
+/** The same swing without corners: each moment is taken together with those shortly before and after it. wide: how far that reaches, in milliseconds. While it strikes that is little, so that the blow keeps its snap, and as it begins there is none, so that it goes on from the last swing. */
+export function evened(at: (ms: number) => Body, { from, for: long }: { from: number; for: number }, wide: number): (ms: number) => Body {
+  const known: Body[] = [], end = from + long, quick = Math.min(wide, 8);
+  const spot = (k: number) => { while (known.length <= k) { const last = known.at(-1), now = at(known.length * GRID); known.push(last ? turnedLike(now, last) : now); } return known[k]!; };
+  return moment => {
+    // The picture of a swing's first moment can come a little before it.
+    const ms = Math.max(0, moment), away = ms < from ? from - ms : ms > end ? ms - end : 0, reach = Math.min(quick + away * 0.4, wide, Math.max(4, ms / 3)), raw = at(ms), mine = turnedLike(raw, spot(Math.round(ms / GRID))), much = clamp(ms / 20);
+    if (much <= 0) return raw;
+    const out = {} as Body, first = Math.max(0, Math.ceil((ms - reach * 3) / GRID)), last = Math.floor((ms + reach * 3) / GRID), weights: number[] = []; let all = 0;
+    for (let k = first; k <= last; k++) { const w = Math.exp(-0.5 * ((k * GRID - ms) / reach) ** 2); weights.push(w); all += w; }
+    spot(last);
+    for (const p of PARTS) { let sum = 0; for (let k = first; k <= last; k++) sum += known[k]![p] * weights[k - first]!; out[p] = mix(mine[p], sum / all, much); }
+    out.glow = mine.glow; out.free = mine.free;
+    return turnedLike(out, raw);
+  };
+}
+const TURN = 2 * Math.PI, turnTo = (v: number, to: number) => v + Math.round((to - v) / TURN) * TURN;
+/** The same body and blade, said so that its numbers are next to another one's: without whole turns, and a blade that points behind over the head is one that points behind. */
+function turnedLike(b: Body, to: Body): Body {
+  const out = { ...b }; for (const p of TURNS) out[p] = turnTo(out[p], to[p]);
+  const over = (yaw: 'yaw' | 'armYaw', elev: 'elev' | 'armElev') => {
+    const y = turnTo(b[yaw] + Math.PI, to[yaw]), e = turnTo(Math.PI - b[elev], to[elev]);
+    if (Math.abs(y - to[yaw]) + Math.abs(e - to[elev]) >= Math.abs(out[yaw] - to[yaw]) + Math.abs(out[elev] - to[elev]) - 0.01) return false;
+    out[yaw] = y; out[elev] = e; return true;
+  };
+  if (over('yaw', 'elev')) out.roll = turnTo(b.roll + Math.PI, to.roll);
+  over('armYaw', 'armElev');
+  return out;
 }
