@@ -7,7 +7,7 @@ export type Way = 'both' | 'crack';
 export type Luck = 0 | 2 | 5;
 const coarse = matchMedia('(pointer: coarse)').matches, press = coarse ? 'Tap' : 'Click';
 const WAYS: Record<Way, { name: string; says: string }> = {
-  both: { name: 'Big blows', says: `Hold on the glint. Let go as the ring closes.` },
+  both: { name: 'Big blows', says: `Hold on a glint. Let go as the ring closes.` },
   crack: { name: 'Quick taps', says: `${press} the glint. The crack runs on.` },
 };
 const QUICK = 'Good hits in a row get faster and stronger. A wrong spot throws the pickaxe back and chips the ore.';
@@ -76,10 +76,10 @@ export class Panel {
   }
   /** A scribble over the head of someone who is a little unhappy. */
   grumble(at: { x: number; y: number } | null) { this.grump.classList.toggle('shows', !!at); if (at) this.grump.style.transform = `translate(${at.x - 24}px, ${at.y - 34}px)`; }
-  /** at: beside the player on the screen, or null while nobody needs to know. */
-  stamina(share: number, winded: boolean, at: { x: number; y: number } | null) {
+  /** at: at the player's head on the screen, or null while nobody needs to know. side: 1 to show it to the right of them, away from the rock. */
+  stamina(share: number, winded: boolean, at: { x: number; y: number } | null, side: 1 | -1) {
     this.breath.classList.toggle('shows', !!at); this.breath.classList.toggle('winded', winded);
-    if (at) { this.breath.style.transform = `translate(${at.x - 44}px, ${at.y - 12}px)`; this.breath.style.setProperty('--left', `${Math.round(share * 100)}%`); }
+    if (at) { this.breath.style.transform = `translate(${at.x + (side > 0 ? 18 : -44)}px, ${at.y - 12}px)`; this.breath.style.setProperty('--left', `${Math.round(share * 100)}%`); }
   }
   private add(id: string) { const h = this.has.get(id); if (!h) return; h.count++; h.value.textContent = String(h.count); h.row.hidden = false; h.row.classList.remove('up'); void h.row.offsetWidth; h.row.classList.add('up'); }
   got(item: Find, _star: boolean) { this.add(item); }
