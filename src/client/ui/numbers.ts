@@ -7,7 +7,6 @@ import { isWeapon, WEAPONS } from '../../rules/features/combat';
 import { FIRE, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
 import { BALM, SICKLE, staffOf } from '../../rules/features/healing';
 import { KNIVES } from '../../rules/features/offhands';
-import { BOOMERANG, GLOVE, POT, WHIP } from '../../rules/features/thistle-offhands';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
 
@@ -73,10 +72,6 @@ export function numbersOf(piece: SlotBuild): Numbers {
       const extra = STRENGTH * power;
       return { ...all, wait: GUARD.wait / quicker, deals: [tenth(tenth(GUARD.damage * power) + (element === 'fire' ? burns(extra) : 0))], ...(element === 'lightning' && { jumps: [jumps(extra)] }), ...(element === 'life' && { heals: [LIFE.health], grows: LIFE.health }) };
     }
-    case 'thistle_boomerang': return { ...all, wait: BOOMERANG.wait / quicker, ...withElement(tenth(BOOMERANG.damage * power), element) };
-    case 'thistle_whip': return { ...all, wait: WHIP.wait / quicker, ...withElement(tenth(WHIP.damage * power), element) };
-    case 'thistle_pot': return { ...all, wait: POT.wait / quicker };
-    case 'thistle_glove': return { ...all, wait: GLOVE.wait / quicker, ...withElement(tenth(GLOVE.damage * power), element) };
     case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), element) };
     case 'leather_boots': return { ...all, ...dash, ...(element && { deals: [tenth(TRAIL.damage * stronger)] }) };
     case 'clover_boots': return { ...all, ...dash, heals: [tenth(CLOVER.heals * stronger)], ...(element && withElement(tenth(CLOVER.damage * stronger), element)), ...(element === 'life' && { grows: LIFE.health }) };

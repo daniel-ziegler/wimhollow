@@ -13,7 +13,7 @@ import type { Tone } from './rows';
 import { percent as part, seconds } from './stats';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
-const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', thistle_boomerang: 'Throw', thistle_whip: 'Whip', thistle_pot: 'Put down', thistle_glove: 'Punch', silver_knives: 'Knife', willow_bow: 'Shoot', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
+const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', silver_knives: 'Knife', willow_bow: 'Shoot', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
 /** "Dash (Space)". On a phone there are no keys. */
 export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
@@ -53,13 +53,11 @@ function elementOn(piece: SlotBuild, element: Element): string {
   if (element === 'lightning') return `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and stuns`;
   return `: steals life. It ${steals}`;
 }
-/** Off-hands that do their own thing at the end of a Combo, instead of a sweep. */
-const OWN: { readonly [I in ItemId]?: string } = { silver_knives: 'throws a free knife', thistle_boomerang: 'throws a free boomerang', thistle_whip: 'whips the nearest enemy in front of you and pulls it to you' };
 /** The small move that a Buckle adds, with its numbers. other: the piece that lends it. to: whose move ends with it. */
 function lentText(other: SlotBuild, to: WearSlot): string {
   const { deals, jumps, heals, grows } = lentBy(other), name = ITEMS[other.item].name, often = `once every ${seconds(BORROW)}`;
   if (wornIn(other.item) === 'boots') return `${to === 'weapon' ? 'ends with a leap at an enemy' : 'makes your dash ready again'}, ${often}, from the ${name}`;
-  const flies = to === 'weapon' ? OWN[other.item] : null, does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
+  const flies = other.item === 'silver_knives' && to === 'weapon' ? 'throws a free knife' : null, does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
   return `${flies ?? `ends with a small move of the ${name}`}, ${often}. It ${does.join(' and ')}`;
 }
 /** What people do with this piece that triggers something. */

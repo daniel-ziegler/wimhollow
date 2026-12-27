@@ -22,7 +22,7 @@ export const FOES = { imps: ['imp', 'imp', 'imp', 'imp', 'imp', 'imp', 'imp'], m
 export type FoesName = keyof typeof FOES;
 /** What can be chosen. null: nothing there. */
 export const CHOICES = {
-  offhand: [null, 'acorn_shield', 'thistle_boomerang', 'thistle_whip', 'thistle_pot', 'thistle_glove', 'silver_knives'],
+  offhand: [null, 'acorn_shield', 'silver_knives'],
   // The first tier, and then the second.
   weapon: ['thorn_sword', 'greatsword', 'acorn_maul', 'willow_bow', 'harvest_sickle', 'bloom_staff', 'moonsliver', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff'],
   pendant: [null, 'fire_pendant', 'lightning_pendant', 'life_pendant'],
