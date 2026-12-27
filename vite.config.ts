@@ -1,7 +1,23 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 
 // Builds the page into dist/. Wrangler, Cloudflare's tool, builds src/server/ by itself.
 const build = process.env.WORKERS_CI_COMMIT_SHA ?? 'local';
+
+/** The newest pull request in this version, which people are told after an update. Commits pushed without one are passed over. Null if there is none, or no history to look in. */
+function newestPull(): { number: number; title: string } | null {
+  let log = '';
+  try { log = execFileSync('git', ['log', '-50', '--first-parent', '--format=%s%x1f%b%x1e'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; }
+  for (const commit of log.split('\x1e')) {
+    const [subject = '', body = ''] = commit.split('\x1f').map(text => text.replace(/\[(skip ci|ci skip)\]/gi, '').trim());
+    // "Its title (#12)" after a squash, and "Merge pull request #12 from …" with the title below it after a merge.
+    const squashed = /^(.+?)\s*\(#(\d+)\)$/.exec(subject), merged = /^Merge pull request #(\d+) from /.exec(subject);
+    if (squashed) return { number: Number(squashed[2]), title: squashed[1]! };
+    if (merged) return { number: Number(merged[1]), title: body.split('\n')[0]!.trim() };
+  }
+  return null;
+}
+const pull = newestPull();
 
 /** The game, and the page that records playtests. */
 const PAGES = ['index.html', 'playtest.html'];
@@ -39,7 +55,7 @@ const stylesInside: Plugin = {
 };
 const versionFile: Plugin = {
   name: 'version-file',
-  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build }) }); },
+  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull }) }); },
 };
 
 /** Small pictures go into the script, except the mountain's: it fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
@@ -65,6 +81,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // SHOW=colors begins with the screen for your own look, which everyone else sees once, when they first come.
 // SHOW=waking begins as the game does for someone new: Wim calls you, and then comes that screen.
 // WORLD=wide SHOW=trail begins the first trail as someone new does, and SHOW=trail-seed at that step of it (GUIDE_STEPS in guide-steps.ts). SHOW=opened has all its gates open, with a sword and boots, for a look at any place with AT.
+// SHOW=updated begins with the message that people get after an update.
 // AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.
 // SHOW=folk leaves the Wartlock at home, for the moth and the heron by the ponds (AT=59,71 begins by the heron, AT=75.5,91.5 by the moth).
@@ -73,7 +90,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
-    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
+    define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };

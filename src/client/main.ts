@@ -25,8 +25,9 @@ import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { SpeedWatch } from './speed-watch';
-import { fetchPage, liftPicture, reloadAndReturn, reloadBehindPicture, zoomBefore } from './still';
+import { fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
 import { Loading } from './ui/loading';
+import { showUpdate } from './ui/updated';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
 import { hurry } from './view/ahead';
@@ -236,6 +237,7 @@ async function reloadIfUpdated() {
     if (build === __BUILD__ || sessionStorage.getItem('reloaded-for') === build) return;
     for (let tries = 0; tries < 5 && !(await fetchPage(build)); tries++) await new Promise(done => setTimeout(done, 1500));
     sessionStorage.setItem('reloaded-for', build);
+    leaveForUpdate();
     reloading = true;
     // Nothing is drawn while the page is out of sight.
     if (document.hidden) reloadBehindPicture(canvas, view.zoomed);
@@ -255,6 +257,7 @@ async function renew() {
     } catch { /* offline: try again */ }
     await new Promise(done => setTimeout(done, 1500));
   }
+  leaveForUpdate();
   if (loaded && !document.hidden) reloading = true; else reloadAndReturn();
 }
 function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
@@ -285,6 +288,7 @@ function reveal() {
   liftPicture();
   const reset = resetNotice();
   if (reset) hud.notice(reset);
+  if (__TRY__ ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
 }
 
 const input = new Input({

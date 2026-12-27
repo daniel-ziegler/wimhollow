@@ -1,0 +1,6 @@
+/* On the same paper as the card for what the mouse points at. */
+#updated { order: 99; box-sizing: border-box; width: max-content; max-width: min(17rem, 62vw); padding: .5rem .85rem .6rem; border: 2.5px solid #1d1830; border-radius: .95rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 .2rem 0 rgb(29 24 48 / .34); animation: over-in .3s; transition: opacity .4s; }
+#hud #side #updated { pointer-events: none; }
+#updated.gone { opacity: 0; }
+#updated b { display: block; font: 600 1.05rem/1.2 Fredoka, sans-serif; }
+#updated p { margin: .15rem 0 0; font: 700 .88rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; overflow-wrap: anywhere; }
