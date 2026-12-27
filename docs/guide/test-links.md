@@ -34,6 +34,8 @@ Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with n
 
 Whatever the game doesn't know, it says on the screen. Open your link once before you hand it over: `npm run look -- --on desk --url "https://<address>/?test=knives" --commit <commit>`.
 
+**`/?test=feel` is the playground for how fighting feels.** Weapon, off-hand, pendant and the patches between them are swapped with one press while you fight, and a strip shows the hits of the combo and which patch fires on which. Use it for anything about combos, patches or effects instead of a page of your own, and send a setup with it: `&feel=moonsliver,silver_knives,lightning_pendant,leather_boots,finish.buckle,answer.firefly`. The places are `finish` (combo to off-hand), `answer` (off-hand to combo), `dash` (dash to combo) and `away` (combo to dash). The board for it is found by `boardOfFeel` in `rules/features/feel-try.ts`, and the screen is `client/ui/features/feel-try.ts`. "Copy this setup" makes the link, with the sliders that were moved.
+
 **To give a link a name,** add a line to `src/client/test-links.ts`. What stands in the address goes before what the name stands for, so `/?test=knives&foes=cub*3` works too.
 
 **A new kind of situation,** such as a half-solved puzzle, goes into `rules/features/situation.ts`: read your own word from the address in `prepare` (before anyone sees anything) or `begin` (once the loading screen is gone).

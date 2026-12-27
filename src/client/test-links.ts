@@ -3,6 +3,7 @@
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   knives: 'wear=moonsliver,silver_knives,leather_boots&foes=imp*5&say=PRESS throws a knife. It sticks in the enemy until the enemy dies.',
   wartlock: 'wear=moonsliver,silver_knives,leather_boots&foes=wartlock',
+  feel: 'show=feel&foes=cub,imp*3,hive',
   mining: 'world=gear&show=mining',
   farm: 'world=gear&show=farm',
   mountain: 'world=gear&show=mountain',
