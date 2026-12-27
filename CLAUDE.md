@@ -89,6 +89,10 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 
 `/playtest` turns on a recording of what every player does, to match with audio. `docs/playtests.md` says how to use it, and `npm run playtest` reads one. It is in `client/playtest/`, `server/playtest-*.ts` and `scripts/playtest/`, and notices new features by itself, as long as their panels have an `id` and are in `#hud`. Recordings are not saved with a world. Never commit one, because this repository is public.
 
+## Notes from inside the game
+
+On the prototype, **N** sends a note to Claude with a picture, the spot, the gear and the version. `docs/notes.md` says how to read them.
+
 ## Where things are
 
 | Folder | What it does | May use |

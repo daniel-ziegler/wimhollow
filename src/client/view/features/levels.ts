@@ -5,6 +5,7 @@ import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
 import { hasUsed, hearLevels, standingOf } from '../../levels';
+import { pictureAt } from '../decoded';
 import { Batch, custom, INK_VALUES, marks, shadow, SOLID } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
@@ -100,7 +101,7 @@ function makeWhirl() {
 
 /** The pictures of the stones, and `uBlue`: where on the sheet the ones with blue moss begin. */
 const PICTURE = { value: null as THREE.Texture | null };
-const load = async () => { const t = await new THREE.TextureLoader().loadAsync(sheet); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = true; PICTURE.value = t; };
+const load = async () => { const t = await pictureAt(sheet); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = true; PICTURE.value = t; };
 const painted = (blue: boolean) => custom('out vec3 vAt; out vec2 vUv; void main() { vec4 w = PLACE*vec4(position, 1.); vAt = w.xyz; vUv = uv; gl_Position = projectionMatrix*viewMatrix*w; }',
   'in vec3 vAt; in vec2 vUv; uniform sampler2D uPicture; uniform float uBlue; void main() { vec4 c = texture(uPicture, vUv - vec2(0., uBlue)); if (c.a < .5) discard; o = vec4(screen(inMist(inLight(c.rgb/pow(c.a, 2.2), lightOn(vAt)), mistOn(vAt))), 1.); }',
   { uPicture: PICTURE, uBlue: { value: blue ? 0.5 : 0 } }, marks(SOLID));

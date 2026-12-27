@@ -1,0 +1,168 @@
+// Press N while you play, write or say what is wrong, press Enter and play on. The note goes to Claude with a picture and what was going on (docs/notes.md).
+// Only on the prototype and test copies, never at the live game's address. A page made with "npm run try" has no server to send it to.
+import { phaseAt } from '../../rules/daytime';
+import { MOST, NOTES_PATH, takesNotes, type Note } from '../../rules/notes';
+import { round } from '../../rules/numbers';
+import { enter } from '../connection';
+import { fightOf } from '../fight';
+import type { Game } from '../game';
+import { chipName } from '../speed';
+import { moment } from '../view/sky';
+import type { View } from '../view/view';
+import { boardNow } from './features/patchwork';
+import { side } from './features/screen';
+import './notes.css';
+
+const KEY = 'KeyN', DRAFT = 'wimhollow-note', WIDEST = 1280, WAITS_MS = 20_000, ERRORS = 5, SHOWS = 20, WORDS = 400;
+export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
+
+/** What browsers offer for dictation. Not all of them do. */
+interface Listener { lang: string; continuous: boolean; interimResults: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null }
+const Listening = (window as unknown as Record<string, (new () => Listener) | undefined>).SpeechRecognition ?? (window as unknown as Record<string, (new () => Listener) | undefined>).webkitSpeechRecognition;
+
+const kept = { read: () => { try { return localStorage.getItem(DRAFT) ?? ''; } catch { return ''; } }, write: (text: string) => { try { localStorage.setItem(DRAFT, text); } catch { /* private browsing */ } } };
+const ownName = () => { try { return localStorage.getItem('wimhollow-name') || 'Someone'; } catch { return 'Someone'; } };
+
+export class Notes {
+  /** The next picture of the world is wanted, also behind an open bag. */
+  wants = false;
+  private readonly box = document.createElement('section');
+  private readonly picture = document.createElement('img');
+  private readonly text = document.createElement('textarea');
+  private readonly note = document.createElement('p');
+  private readonly code = document.createElement('input');
+  private readonly send: HTMLButtonElement;
+  private about: Record<string, unknown> = {};
+  private jpeg = '';
+  private sending = false;
+  private hearing: Listener | null = null;
+  private readonly errors: string[] = [];
+  private readonly on = !__TRY__ && takesNotes(location.hostname);
+
+  /** Make it before anything else that listens for keys, so that nothing in the game hears what is typed here. */
+  constructor(private readonly around: () => Around | null) {
+    const press = (label: string, act: () => void, quiet = true) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (quiet) b.className = 'quiet'; b.addEventListener('click', act); return b; };
+    this.send = press('Send', () => void this.post(), false);
+    if (!this.on) return;
+    const { box, picture, text, note, code } = this, top = document.createElement('div'), answers = document.createElement('div');
+    box.id = 'note'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'A note for Claude');
+    top.className = 'top'; answers.className = 'answers';
+    picture.alt = 'The picture that goes with it';
+    text.maxLength = MOST.text; text.placeholder = 'What’s wrong, or what’s good? You can paste a screenshot too.'; text.setAttribute('aria-label', 'Your note');
+    code.type = 'password'; code.placeholder = 'Family code'; code.setAttribute('aria-label', 'Family code'); code.hidden = true;
+    top.append(picture, text); answers.append(note);
+    if (Listening) { const talk = press('Dictate', () => this.listen(talk)); talk.title = 'Your browser turns speech into text. It may send the sound to its maker for that.'; answers.append(talk); }
+    answers.append(press('Close', () => this.close()), this.send);
+    box.append(top, code, answers); document.body.append(box);
+    text.addEventListener('paste', e => { const file = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith('image/')); if (file) { e.preventDefault(); void this.pasted(file); } });
+    for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
+    window.addEventListener('keydown', e => {
+      if (e.target instanceof Node && box.contains(e.target)) {
+        e.stopImmediatePropagation();
+        if (e.isComposing) return;
+        if (e.code === 'Escape') { e.preventDefault(); this.close(); }
+        else if (e.key === 'Enter' && !e.shiftKey && (e.target === text || e.target === code)) { e.preventDefault(); void this.post(); }
+        return;
+      }
+      if (e.code !== KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]')) || !this.around()?.ready()) return;
+      e.preventDefault(); e.stopImmediatePropagation(); this.open();
+    }, true);
+    window.addEventListener('error', e => this.failed(`${e.message} (${e.filename.split('/').pop()}:${e.lineno}:${e.colno})`));
+    window.addEventListener('unhandledrejection', e => this.failed(String(e.reason)));
+  }
+  private failed(text: string) { this.errors.push(`${new Date().toISOString().slice(11, 19)} ${text.slice(0, 300)}`); if (this.errors.length > ERRORS) this.errors.shift(); }
+
+  /** Puts the button for it on the screen, for phones and whoever doesn't know the key. */
+  offer() {
+    if (!this.on) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'write-note'; b.textContent = matchMedia('(pointer: coarse)').matches ? 'Note' : 'Note (N)'; b.title = 'Write to Claude about what you see';
+    b.addEventListener('click', () => { b.blur(); if (this.around()?.ready()) this.open(); });
+    side().append(b);
+  }
+
+  private open() {
+    if (!this.box.hidden) { this.text.focus(); return; }
+    // As it is right now, before the box covers anything or somebody walks on.
+    this.about = this.now(); this.jpeg = ''; this.picture.removeAttribute('src'); this.wants = true;
+    this.text.value = kept.read(); this.code.hidden = true;
+    this.say(Listening ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
+    this.box.hidden = false; this.text.focus();
+  }
+  private close() {
+    this.hearing?.stop(); this.hearing = null; this.wants = false;
+    kept.write(this.text.value); this.box.hidden = true; this.text.blur();
+  }
+  private say(text: string) { this.note.textContent = text; }
+
+  /** Call right after drawing, because the canvas is empty later. */
+  take(canvas: HTMLCanvasElement) {
+    if (!this.wants) return;
+    this.wants = false;
+    this.draw(canvas, canvas.width, canvas.height);
+  }
+  private draw(from: CanvasImageSource, wide: number, high: number) {
+    try {
+      const small = document.createElement('canvas'), share = Math.min(1, WIDEST / Math.max(wide, high));
+      small.width = Math.round(wide * share); small.height = Math.round(high * share);
+      small.getContext('2d')!.drawImage(from, 0, 0, small.width, small.height);
+      for (const good of [0.8, 0.6, 0.4]) {
+        const url = small.toDataURL('image/jpeg', good), jpeg = url.slice(url.indexOf(',') + 1);
+        if (jpeg.length <= MOST.picture) { this.jpeg = jpeg; this.picture.src = url; return; }
+      }
+    } catch (error) { this.failed(String(error)); }
+  }
+  private async pasted(file: File) {
+    try { const image = await createImageBitmap(file); this.draw(image, image.width, image.height); image.close(); this.about.pasted = true; this.say('Your screenshot goes with it.'); } catch { this.say('That picture didn’t work.'); }
+  }
+
+  /** What Claude needs to find the same place and moment again. */
+  private now(): Record<string, unknown> {
+    const { game, view, world, alone, using, pointer } = this.around()!, { x, z, facing } = game.position, fight = fightOf(game), mouse = pointer(), { info } = view.renderer;
+    const shows: Record<string, string> = {};
+    for (const e of document.querySelectorAll('#hud > *, #side > *, dialog[open]')) {
+      if (Object.keys(shows).length >= SHOWS || e.id === 'side' || e.id === 'write-note' || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const words = (e.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, WORDS);
+      if (words) shows[e.id || e.className.toString().split(' ')[0] || e.tagName.toLowerCase()] = words;
+    }
+    return {
+      build: __BUILD__, pull: __PULL__?.number ?? null, world, alone, land: game.landName, address: `${location.pathname}${location.search}`,
+      at: [round(x), round(z)], facing: round(facing), zoom: round(view.zoomed), pointer: mouse && [round(mouse.x), round(mouse.z)], time: phaseAt(moment()).phase,
+      health: [fight.health, fight.most], worn: game.worn, board: boardNow()?.pieces.map(p => p.item) ?? null, bag: game.bag, using: using(), people: [...game.people.values()].map(p => p.name), corrections: game.corrections,
+      shows, errors: this.errors, window: [innerWidth, innerHeight, devicePixelRatio], touch: matchMedia('(pointer: coarse)').matches, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
+    };
+  }
+
+  private listen(button: HTMLButtonElement) {
+    if (this.hearing) { this.hearing.stop(); return; }
+    const hearing = new Listening!(), before = this.text.value.trimEnd();
+    hearing.lang = navigator.language; hearing.continuous = true; hearing.interimResults = true;
+    hearing.onresult = e => { const said = Array.from(e.results, r => r[0]!.transcript).join('').trim(); this.text.value = `${before}${before && said ? ' ' : ''}${said}`.slice(0, MOST.text); };
+    hearing.onerror = () => this.say('The browser couldn’t listen. Your computer’s own dictation works here too.');
+    hearing.onend = () => { if (this.hearing === hearing) this.hearing = null; button.setAttribute('aria-pressed', 'false'); button.textContent = 'Dictate'; };
+    try { hearing.start(); } catch { this.say('The browser couldn’t listen.'); return; }
+    this.hearing = hearing; button.setAttribute('aria-pressed', 'true'); button.textContent = 'Listening…'; this.text.focus();
+  }
+
+  private async post() {
+    const { text, code } = this, words = text.value.trim();
+    if (!words || this.sending) { text.focus(); return; }
+    this.hearing?.stop(); this.sending = this.send.disabled = true; this.say('Sending…');
+    const said = await this.deliver({ name: this.about.alone ? ownName() : this.around()?.game.me?.name || ownName(), text: words, about: this.about, picture: this.jpeg });
+    this.sending = this.send.disabled = false;
+    if (typeof said === 'number') { text.value = code.value = ''; this.close(); this.around()?.say(`Note ${said} is saved for Claude.`); return; }
+    this.say(said); kept.write(text.value);
+  }
+  /** The note's number, or what went wrong. Nothing written is lost then. */
+  private async deliver(note: Note): Promise<number | string> {
+    try {
+      if (!this.code.hidden && this.code.value) { const state = await enter(this.code.value); if (state !== 'inside') return 'That isn’t the family code. Your note is still here.'; }
+      // The bag and what the screen says can be long. The note matters more.
+      if (JSON.stringify(note.about).length > MOST.about) { const { bag: _, shows: __, ...rest } = note.about; note = { ...note, about: rest }; }
+      const answer = await fetch(NOTES_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(note), signal: AbortSignal.timeout(WAITS_MS) });
+      if (answer.ok) return ((await answer.json()) as { id: number }).id;
+      if (answer.status === 401) { this.code.hidden = false; this.code.focus(); return 'Enter the family code once on this device, then send.'; }
+      return answer.status === 429 ? 'That was a lot at once. Try again in a minute.' : 'The server didn’t take it. Your note is still here, so try again.';
+    } catch { return 'No connection right now. Your note is still here, so try again.'; }
+  }
+}

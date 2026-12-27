@@ -10,14 +10,14 @@ export interface OreInfo {
   gives: Items; chipped: Items;
   /** How many times the blows it takes. */ tough: number;
   /** How wide the time for a good or perfect blow is. */ eases: number;
-  /** How likely it is to hold something rare. */ hides: number;
+  /** How likely it is to hold something rare, next to a plain rock. */ hides: Record<Rarity, number>;
   /** How long it takes until it is back, in milliseconds. */ back: number;
 }
 /** The harder the rock, the more blows it takes, the closer they have to be timed, and the less often something rare is in it. */
 export const ORES: Readonly<Record<Ore, OreInfo>> = {
-  stone: { name: 'Rock', gives: { stone: 5 }, chipped: { stone: 3 }, tough: 0.8, eases: 1.2, hides: 1, back: 3 * 60_000 },
-  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, tough: 1.25, eases: 0.95, hides: 0.6, back: 6 * 60_000 },
-  dawnsilver: { name: 'Silver rock', gives: { dawnsilver: 2, stone: 3 }, chipped: { dawnsilver: 1, stone: 2 }, tough: 2, eases: 0.7, hides: 0.35, back: 10 * 60_000 },
+  stone: { name: 'Rock', gives: { stone: 5 }, chipped: { stone: 3 }, tough: 0.8, eases: 1.2, hides: { rare: 1, epic: 1 }, back: 3 * 60_000 },
+  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, tough: 1.25, eases: 0.95, hides: { rare: 0.75, epic: 0.6 }, back: 6 * 60_000 },
+  dawnsilver: { name: 'Silver rock', gives: { dawnsilver: 2, stone: 3 }, chipped: { dawnsilver: 1, stone: 2 }, tough: 2, eases: 0.7, hides: { rare: 0.6, epic: 0.35 }, back: 10 * 60_000 },
 };
 export const isOre = (value: unknown): value is Ore => typeof value === 'string' && Object.hasOwn(ORES, value);
 
@@ -66,12 +66,12 @@ export const DONE = 0.995;
 
 // ---- what is in there now and then ----
 export type Rarity = 'rare' | 'epic';
-/** Small pieces of rare gems and minerals, for very strong recipes. They always come on top of what the rock gives. */
+/** Small pieces of rare gems and minerals. Strong gear takes the rare ones, and the extremely rare ones are for recipes that don't exist yet. They always come on top of what the rock gives. */
 export const FINDS = {
   stone: { rare: 'star_iron', epic: 'black_opal' }, amber: { rare: 'blue_amber', epic: 'sunstone' }, dawnsilver: { rare: 'moonstone', epic: 'star_sapphire' },
 } as const satisfies Record<Ore, Record<Rarity, ItemId>>;
 /** The share of plain rocks that hold one, with a plain pickaxe, no luck and no perfect blow. */
-const ODDS: Record<Rarity, number> = { rare: 1 / 300, epic: 1 / 15_000 };
+const ODDS: Record<Rarity, number> = { rare: 1 / 15, epic: 1 / 15_000 };
 /** How many times as likely each gets with a pickaxe, with luck, and if every blow was perfect. They multiply, so it takes all of them together. */
 export const BETTER: Record<Rarity, { pick: Record<PickId, number>; lucky: number; perfect: number }> = {
   rare: { pick: { pick_stone: 1, pick_amber: 1.4, pick_silver: 2 }, lucky: 2.5, perfect: 2.4 },
@@ -81,7 +81,7 @@ export const BETTER: Record<Rarity, { pick: Record<PickId, number>; lucky: numbe
 export const LUCKY: ItemId = 'clover_boots';
 /** perfect: the share of someone's blows on this rock that were perfect. */
 export function oddsOf(ore: Ore, pick: PickId, lucky: boolean, perfect: number): Record<Rarity, number> {
-  const of = (r: Rarity) => ODDS[r] * ORES[ore].hides * BETTER[r].pick[pick] * (lucky ? BETTER[r].lucky : 1) * (1 + (BETTER[r].perfect - 1) * perfect);
+  const of = (r: Rarity) => ODDS[r] * ORES[ore].hides[r] * BETTER[r].pick[pick] * (lucky ? BETTER[r].lucky : 1) * (1 + (BETTER[r].perfect - 1) * perfect);
   return { rare: of('rare'), epic: of('epic') };
 }
 export const roll = (odds: Record<Rarity, number>, chance: number): Rarity | null => (chance < odds.epic ? 'epic' : chance < odds.epic + odds.rare ? 'rare' : null);
