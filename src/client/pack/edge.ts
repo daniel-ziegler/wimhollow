@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { onBlade, SIZE, tipOf, wielded } from '../view/people';
 import type { Blade } from '../game';
+import type { Elements } from '../elements';
 import { cutOf, cutting, grownOf, poseOf, trailNow } from '../view/features/combat';
 import { isWeapon, type WeaponName } from '../../rules/features/combat';
 import { tuned } from '../tune';
@@ -17,6 +18,7 @@ import type { FlameBox } from '../view/flame-box';
 import { clamp } from '../../rules/numbers';
 
 type Stance = Parameters<typeof cutting>[3];
+type Moves = Elements['cuts'][number]['moves'];
 interface Spot { x: number; z: number }
 /** The flames on a weapon. rest and swing: how far they stand out from it, in tiles, while it is still and while it strikes. */
 export const FLAME = tuned('fire_pendant', 'Flames on the weapon', { rest: 0.1, swing: 0.15, long: 0.46, torn: 1, over: 0.62, lean: 0.035, clear: 0.94 }, {
@@ -209,13 +211,13 @@ class Trail {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; e: Element = 'fire';
   private readonly paints = new Paints(TRAIL_VERTEX, TRAIL);
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 6), 3); private readonly way = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 4), 2);
-  private move = -1; private weapon: WeaponName = 'thorn_sword'; private from!: Stance; private fromBlade!: Blade; private ms = 0; private where: Spot & { turn: number } = { x: 0, z: 0, turn: 0 }; private readonly spot = new THREE.Vector3();
+  private move = -1; private weapon: WeaponName = 'thorn_sword'; private from!: Stance; private fromBlade!: Blade; private moves: Moves = null; private ms = 0; private where: Spot & { turn: number } = { x: 0, z: 0, turn: 0 }; private readonly spot = new THREE.Vector3();
   constructor() {
     const shape = new THREE.BufferGeometry(), index: number[] = []; for (let i = 0; i < STEPS; i++) index.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
     shape.setAttribute('position', this.at); shape.setAttribute('aWay', this.way); shape.setIndex(index);
     this.mesh = new THREE.Mesh(shape, this.paints.of('fire')); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 8;
   }
-  begin(e: Element, weapon: WeaponName, move: number, from: Stance, fromBlade: Blade) { this.e = e; this.weapon = weapon; this.move = move; this.from = from; this.fromBlade = fromBlade; this.ms = 0; }
+  begin(e: Element, weapon: WeaponName, move: number, from: Stance, fromBlade: Blade, moves: Moves = null) { this.moves = moves; this.e = e; this.weapon = weapon; this.move = move; this.from = from; this.fromBlade = fromBlade; this.ms = 0; }
   stop() { this.move = -1; this.mesh.visible = false; }
   /** Moves it on, and says where its light is and how strong. */
   frame(ms: number, now: number, me: Spot, turn: number) {
@@ -229,7 +231,7 @@ class Trail {
     let along = 0, px = 0, py = 0, pz = 0, from = 0;
     for (let i = 0; i <= STEPS; i++) {
       // The way is always cut into the same parts, so that nothing in it slides while it grows.
-      const held = cutting(this.weapon, this.move, cut.from + (last - 0.01 - cut.from) * i / STEPS, this.from, this.fromBlade), pose = poseOf(held.stance, held.blade, this.where.turn, 0, held.hop);
+      const when = cut.from + (last - 0.01 - cut.from) * i / STEPS, held = this.moves?.(when) ?? { ...cutting(this.weapon, this.move, when, this.from, this.fromBlade), spin: 0, more: null }, pose = poseOf(held.stance, held.blade, this.where.turn + (held.spin ?? 0), 0, held.hop, held.more);
       [-OUT, IN].forEach((y, k) => { onBlade(this.where, pose, blade + 0.03 - y / grown, this.spot); const qx = x + (this.spot.x - x) * grown, qy = Math.max(0.03, this.spot.y), qz = z + (this.spot.z - z) * grown; this.at.setXYZ(i * 2 + k, qx, qy, qz); });
       onBlade(this.where, pose, blade + 0.03, this.spot); const qx = x + (this.spot.x - x) * grown, qy = this.spot.y, qz = z + (this.spot.z - z) * grown;
       if (i) along += Math.hypot(qx - px, qy - py, qz - pz); px = qx; py = qy; pz = qz;

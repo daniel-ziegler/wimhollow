@@ -16,7 +16,7 @@ const AIR = { rest: 58, swing: 34, slows: 6.5, lets: 0.85, fastest: 5.5, around:
 /** The breeze that always goes: where to, in tiles a second. */
 const BREEZE = new THREE.Vector3(0.95, 0.3, 0.3);
 /** tears: a blade that is faster than this, in tiles a second, tears them off, because a swing has the wind of its weapon. */
-const WISPS = { many: 3, lasts: 520, wide: 0.1, strong: 0.8, tears: 6 } as const;
+const WISPS = { many: 3, lasts: 520, wide: 0.1, strong: 0.8, tears: 4.5 } as const;
 
 /** Two halves along a bent middle, so that it catches the light as it turns. */
 const LEAF = (() => {

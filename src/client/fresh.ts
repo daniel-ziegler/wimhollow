@@ -9,6 +9,8 @@ export interface Fresh {
   line: string;
   /** Main hand, off-hand, pendant and boots, then patches, as "Copy this setup" writes them. */
   feel: string; fight: FeelFoes; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
+  /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
+  mix?: string;
   /** Opens the patchwork too. */
   sews?: true;
   /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
@@ -24,7 +26,9 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
-  { id: 'mix', name: 'Mixes, with a new wind', line: 'You have the Silver Greatsword in wind. Stand still, walk, then swing: leaves and petals circle the blade, trail behind it and fly off. Other materials and elements are on the right.', feel: 'frostfang,-,-,leather_boots', fight: 'apart', round: 2, said: 'Wind on weapons should go in a very different, much more organic direction' },
+  { id: 'mix', name: 'Mixes, with a new wind', line: 'You have the Silver Greatsword in wind. Stand still, walk, then swing: leaves and petals circle the blade, trail behind it and fly off. Other materials and elements are on the right.', feel: 'frostfang,-,-,leather_boots', fight: 'apart', mix: '-,wind', tests: 'running', round: 2, said: 'Wind on weapons should go in a very different, much more organic direction' },
+  { id: 'whip', name: 'Whippy Silver Sword', line: 'Hold left click for the whole combo. The body goes first and the blade whips through last, and each strike loops into the next. Walk, stop and dash are new too. On the right, under Moves, you can switch back to compare.', feel: 'moonsliver,-,-,leather_boots', fight: 'still', tests: 'running' },
+  { id: 'arrow-hits', name: 'Every arrow shows its hit', line: 'Keep shooting at one enemy. The second quick arrow used to land without petals or an effect. Now each one shows its own, in the wood of the bow.', feel: 'willow_bow,-,-,leather_boots', fight: 'still' },
   { id: 'one-flame', name: 'One flame around the weapon', line: 'Attack, and PRESS to spin. Blade and trail are one fire with one outline, which the swing drags along. Try the spear, the hammer and a sword too.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still', tests: 'running' },
   { id: 'send', name: 'Send your sliders to Claude', line: 'Move any slider, then press “Send to Claude” under the sliders on the left. No screenshot or copying needed.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'apart' },
   { id: 'woody-hits', name: 'Woody hits', line: 'The Thistle Sword now sends off wood chips and pale splinters, with a hint of thistle. Add the Fire Pendant: the chips glow and char. The hit effects are on the right, under Enemy settings.', feel: 'thorn_sword,-,-,leather_boots', fight: 'still' },
