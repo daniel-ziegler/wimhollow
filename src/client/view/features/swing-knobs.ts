@@ -9,26 +9,29 @@ export interface TrailLook { wide: number; tail: number; fade: number; strong: n
 type Changing<T> = { -readonly [K in keyof T]: T[K] };
 const RAD = Math.PI / 180, degrees = (much: number) => Math.round(Math.abs(much) / RAD);
 
+/** The combo of these runs on one clock of its own, so only what doesn't touch the time or the poses can be moved here. */
+const OWN_CLOCK: ReadonlySet<WeaponName> = new Set(['storm_staff']);
+
 /** base: the combo as it stands in the code. stops: how long each hit holds the picture, which is changed in place. trail: the same. put: takes the combo with everything that was moved. */
 export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly Cut[], stops: number[], trail: TrailLook, put: (cuts: readonly Cut[]) => void) {
   const own: Weapon = WEAPONS[weapon], more = [...(own.special ? [own.special] : []), ...(own.then ?? [])], combo = [...own.moves, ...more], steps = base.map((_, i) => combo[i] ?? { ...own.moves[0]! }), rules = steps.map(step => ({ ...step }));
-  const all = tuned(weapon, 'Every hit', { speed: 1, body: 1 }, { speed: ['Speed', 0.3, 2.5], body: ['How much the body moves', 0, 2.5] }, () => apply());
+  const clocked = OWN_CLOCK.has(weapon), all = tuned(weapon, 'Every hit', { speed: 1, body: 1 }, clocked ? {} : { speed: ['Speed', 0.3, 2.5], body: ['How much the body moves', 0, 2.5] }, () => apply());
   if (base.some(cut => !cut.thrust)) {
     const look: Record<keyof TrailLook, number> = tuned(weapon, 'Trail of the blade', { ...trail }, { wide: ['Width', 0, 3], tail: ['Length', 20, 500], fade: ['How long it takes to fade', 30, 800], strong: ['Strength', 0, 1] }, () => { Object.assign(trail, look); });
   }
   const hits = base.map((cut, i) => {
-    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts, aimed = !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
+    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts && !clocked, aimed = !clocked && !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
     const values = {
       wind: cut.from, cut: cut.for, after: Math.max(0, rule.time - cut.from - cut.for), stop: stops[i] ?? 0, holds: cut.holds, strong: cut.oomph ?? 1, push: rule.push, pull: rule.pull,
       away: degrees(back[0]), into: degrees(land[0]), lean: Math.round(land[1] / RAD), low: land[2], step: Math.abs(land[3]), high: cut.leaps?.high ?? 0,
       behind: degrees(cut.blade[0].yaw), past: degrees(cut.blade[1].yaw), up: Math.round(cut.blade[0].elev / RAD), end: Math.round(cut.blade[1].elev / RAD), reach: 1,
     };
     const words: { [K in keyof typeof values]?: Words } = {
-      wind: ['Drawing back, ms', 10, Math.max(500, cut.from * 2)], cut: ['The swing itself, ms', 20, 500], after: ['Until the next hit, ms', 0, 1000], stop: ['Freeze on a hit, ms', 0, 300], holds: ['Holds the end, ms', 0, 500], strong: ['Weight: trail, shake and dust', 0, 4],
-      push: ['Pushes enemies away', 0, 12], pull: ['Moves you forward, tiles', 0, 2], reach: ['Arm stretched out', 0.5, 2],
+      ...(!clocked && { wind: ['Drawing back, ms', 10, Math.max(500, cut.from * 2)], cut: ['The swing itself, ms', 20, 500], after: ['Until the next hit, ms', 0, 1000], reach: ['Arm stretched out', 0.5, 2] }), stop: ['Freeze on a hit, ms', 0, 300], holds: ['Holds the end, ms', 0, 500], strong: ['Weight: trail, shake and dust', 0, 4],
+      push: ['Pushes enemies away', 0, 12], pull: ['Moves you forward, tiles', 0, 3],
       ...(posed && { away: ['Body turns back, °', 0, 180], into: ['Body turns into it, °', 0, 180], lean: ['Leans forward, °', -45, 60], low: ['Crouches', -3, 9], step: ['Step', 0, 3] }),
       ...(aimed && { behind: ['Blade starts behind, °', 0, 260], past: ['Blade goes past, °', 0, 260], up: ['Blade’s height at first, °', -60, 90], end: ['Blade’s height at the hit, °', -60, 90] }),
-      ...(cut.leaps && { high: ['Jump', 0, 15] }),
+      ...(cut.leaps && !clocked && { high: ['Jump', 0, 15] }),
     };
     return { was: { ...values }, is: tuned(weapon, name, values, words, () => apply()) };
   });
