@@ -115,7 +115,11 @@ export const gathering: Feature = {
       // Some truffles came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
       const there = adventure.recall(key) ? adventure.thingsOf('pickup').filter(t => t.state.item === item) : [];
       for (const t of [...there]) if (behindVine(adventure.land, t, hides)) { adventure.remove(t); there.splice(there.indexOf(t), 1); }
-      const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure), found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4) && (isOut(adventure.land, s) || !kept.some(t => t.state.item === item))).slice(0, Math.max(0, all.length - there.length));
+      // Behind the hedge at the start, a saved world only gets as many as it lacks.
+      const beside = (at: { x: number; z: number }) => !isOut(adventure.land, at), lies = kept.filter(t => t.state.item === item && beside(t));
+      const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure);
+      let inside = all.filter(beside).length - lies.length;
+      const found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4) && (!lies.length || !beside(s) || (lies.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 2) && inside-- > 0))).slice(0, Math.max(0, all.length - there.length));
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
       adventure.remember(key, true);

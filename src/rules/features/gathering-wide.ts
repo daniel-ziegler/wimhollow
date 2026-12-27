@@ -13,7 +13,9 @@ import { tileAt } from '../map';
 import { hedgeOf, OUTSIDE, stageAt, toGrove } from './grove';
 
 /** How many lie beside the start, and how far apart, in tiles. What lies elsewhere is in area-mix.ts. */
-const FIRST = { branch: { most: 9, apart: 2.6 }, stone: { most: 5, apart: 4 } } as const;
+const FIRST = { branch: { most: 15, apart: 2.6 }, stone: { most: 11, apart: 3.4 } } as const;
+/** And how many more just outside the hedge, no farther from the start than this. */
+const NEAR = { branch: { most: 14, apart: 6 }, stone: { most: 10, apart: 7 } } as const, NEAR_REACH = 60;
 /** Gem seeds in the forest without a name lie no farther from the start than this, or nobody finds their first ones. */
 const SEEDS_NEAR = 105;
 type Closed = Parameters<typeof open>[1];
@@ -67,6 +69,12 @@ const outside = (land: Land, closed: Closed, hides: Hides, thing: keyof typeof A
   const free = open(land, closed, hides);
   return [...share(land, spots.filter(s => isOut(land, s)), AMOUNTS[thing], salt, s => free(s) && clear(s), widest), ...upThere(land, closed, thing)];
 };
+/** The same, and some close to the start as well, where the forest would have next to none. */
+const outsideAndNear = (land: Land, closed: Closed, hides: Hides, thing: keyof typeof NEAR, spots: Spot[], salt: number) => {
+  const close = [...spots, ...grass(land, salt + 20)].filter(s => far(s, land.map.spawn) < NEAR_REACH && isOut(land, s) && placeOf(land, s) === 'meadow');
+  const near = spread(close, NEAR[thing].most, NEAR[thing].apart, salt + 22, open(land, closed, hides));
+  return [...near, ...outside(land, closed, hides, thing, spots, salt).filter(s => near.every(n => far(n, s) > 4))];
+};
 /** On open grass in some of the areas, for what would otherwise lie under oaks or by the water, which few areas have. */
 const grassIn = (land: Land, salt: number, ...places: Place[]) => grass(land, salt).filter(s => places.includes(placeOf(land, s)));
 
@@ -74,11 +82,11 @@ const grassIn = (land: Land, salt: number, ...places: Place[]) => grass(land, sa
 export const WIDE_LYING: { readonly [I in ItemId]?: (land: Land, closed: Closed, hides: Hides) => Spot[] } = {
   branch: (land, closed, hides) => {
     const oaks = underOaks(land);
-    return [...first(land, closed, hides, [...oaks, ...atStart(land, 205)], FIRST.branch, 201), ...outside(land, closed, hides, 'branch', [...oaks, ...grassIn(land, 207, 'giants', 'birches', 'flowers')], 202)];
+    return [...first(land, closed, hides, [...oaks, ...atStart(land, 205)], FIRST.branch, 201), ...outsideAndNear(land, closed, hides, 'branch', [...oaks, ...grassIn(land, 207, 'giants', 'birches', 'flowers')], 202)];
   },
   stone: (land, closed, hides) => {
     const water = shore(land, 0.5, 1.5, 211);
-    return [...first(land, closed, hides, water, FIRST.stone, 213), ...outside(land, closed, hides, 'stone', [...water, ...grassIn(land, 215, 'giants', 'birches', 'flowers', 'region-down')], 214)];
+    return [...first(land, closed, hides, [...water, ...atStart(land, 217)], FIRST.stone, 213), ...outsideAndNear(land, closed, hides, 'stone', [...water, ...grassIn(land, 215, 'giants', 'birches', 'flowers', 'region-down')], 214)];
   },
   gem_seed: (land, closed, hides) => outside(land, closed, hides, 'gem_seed', grass(land, 221).filter(s => far(s, land.map.spawn) < SEEDS_NEAR || placeOf(land, s) !== 'meadow'), 223),
   golden_acorn: (land, closed, hides) => outside(land, closed, hides, 'golden_acorn', [...underOaks(land), ...grassIn(land, 233, 'giants')], 231, 45),
