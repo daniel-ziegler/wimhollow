@@ -267,6 +267,16 @@ describe('cutting wood', () => {
     m.adventure.add('workbench', X + 1.2, Z, {}); m.run(21 * MINUTES);
     expect([...land.felled].sort()).toEqual([1, 2]);
   });
+  it('clears a stump for good, but not with the presses that felled the tree', () => {
+    const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_stone'), hit = () => m.ask(ada, 'chopping', { stump: 1 });
+    hit(); m.ask(ada, 'chopping', { stump: 'x' });
+    for (let i = 0; i < 20 && !land.felled.has(1); i++) { m.run(900); m.ask(ada, 'chopping', { tree: 1, off: 0, long: 500 }); }
+    for (let i = 0; i < 4; i++) { m.run(500); hit(); }
+    expect(m.adventure.recall('chopping:bare')).toBeUndefined();
+    m.run(3000); for (let i = 0; i < 6; i++) { m.run(500); hit(); }
+    expect(m.adventure.recall('chopping:bare')).toEqual([1]);
+    ada.x = X - 3; m.run(30 * MINUTES); expect(land.felled.has(1)).toBe(true);
+  });
   it('needs a good enough axe, a tree in reach and a possible blow', () => {
     const m = meadow(GROVE), bare = m.join('Ada'), away = m.join('Bo', X + 6, Z, 'axe_silver'), weak = m.join('Cy', X, Z + 0.5, 'axe_stone'), odd = m.join('Di', X, Z - 0.5, 'axe_silver'), blow = { tree: 2, off: 0, long: 500 };
     for (let i = 0; i < 6; i++) { m.run(1500); for (const who of [bare, away, weak]) m.ask(who, 'chopping', blow); for (const wrong of [{ off: NaN }, { off: 'x' }, { long: 1e9 }, { long: 0 }, { long: null }, { tree: 'x' }, { tree: 7 }]) m.ask(odd, 'chopping', { ...blow, ...wrong }); }
