@@ -36,7 +36,7 @@ export const WIM_LINES = {
   'step.axe': step('The workbench stands: make an axe', 'Now it looks like somebody lives here. I like that. Didn’t you want to make an axe?'),
   'step.wood': step('You have an axe: cut a tree', 'Do trees mind, do you think? Try one. Strike when the light is on the gold part.'),
   'step.tablet': step('You cut a tree: read the tablet in the ruins', 'Good swing! The tree looked surprised. There are old words in the ruins. I think there was music here once.'),
-  'step.pick': step('You read the tablet: make a pickaxe', 'A feast? I must have been invited. Surely. Look how neatly they cut this stone. What if we had a pickaxe like theirs?'),
+  'step.pick': step('You read the tablet: make a pickaxe', 'A moon fest? I must have been invited. Surely. Look how neatly they cut this stone. What if we had a pickaxe like theirs?'),
   'step.rock': step('You have a pickaxe: break the big rock', 'There’s a big grey rock I’ve always wondered about. What do you suppose is inside?'),
   'step.garden2': step('You broke the rock: the second puzzle', 'Something shiny! I knew it. Well, I hoped. There’s another puzzle up this path. It’s a grumpy one.'),
   'step.planter': step('You solved the second puzzle: make a planter', 'So that’s how they grew things. In little boxes! Could we have one?'),

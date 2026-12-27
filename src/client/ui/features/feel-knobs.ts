@@ -4,7 +4,6 @@ import { ELEMENTS } from '../../../rules/features/build';
 import { itemInfo, ITEMS, type ItemId } from '../../../rules/items';
 import { keptHere } from '../pane';
 import { knobsOf, type Knob } from '../../tune';
-import { hitKnobs } from '../../view/features/hit-looks';
 import { ownTrail } from '../../view/features/combat';
 import { hasWake } from '../../pack/edge';
 import { isWeapon } from '../../../rules/features/combat';
@@ -32,7 +31,7 @@ function paintOf(item: ItemId): readonly Knob[] {
   return own;
 }
 const allOf = (item: ItemId): readonly Knob[] => [...knobsOf(item), ...paintOf(item)];
-const isMoved = (k: Knob) => Math.abs(k.get() - k.was) > 1e-6;
+const isMoved = (k: Omit<Knob, 'item'>) => Math.abs(k.get() - k.was) > 1e-6;
 const round = (value: number) => `${Number(value.toFixed(3))}`;
 
 /** What was moved, for the address: "moonsliver~Hit 1~wind~120" for each. */
@@ -46,6 +45,39 @@ export function readMoved(text: string | null) {
   }
 }
 
+export type Slider = Omit<Knob, 'item'>;
+const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
+export function sliderLine(k: Slider, told: () => void) {
+  const label = document.createElement('label'), head = document.createElement('span'), much = document.createElement('b'), input = document.createElement('input');
+  const back = button('↺', () => { k.set(k.was); say(); told(); });
+  back.className = 'back'; back.title = `Back to ${round(k.was)}, as in the game`; back.setAttribute('aria-label', `${k.name}: ${back.title}`);
+  input.type = 'range'; input.min = `${k.min}`; input.max = `${k.max}`; input.step = 'any'; input.setAttribute('aria-label', k.name);
+  label.style.setProperty('--was', `${(k.was - k.min) / (k.max - k.min)}`);
+  const say = () => { much.textContent = round(k.get()); input.value = `${k.get()}`; label.classList.toggle('moved', isMoved(k)); };
+  input.addEventListener('input', () => {
+    const value = Number(input.value), step = Math.min(k.max, Math.max(k.min, Number((Math.round(value / k.step) * k.step).toFixed(6))));
+    // It catches at the game's own value.
+    k.set(Math.abs(value - k.was) < (k.max - k.min) * 0.012 ? k.was : step);
+    much.textContent = round(k.get()); label.classList.toggle('moved', isMoved(k)); told();
+  });
+  // So that the arrow keys walk again afterwards.
+  input.addEventListener('change', () => input.blur());
+  head.textContent = k.name; label.append(head, much, back, input); say();
+  return label;
+}
+/** Folded groups of sliders under each other, and one button that puts all of them back. opened: which groups somebody opened or closed, by `name`. */
+export function sliderGroups(all: readonly Slider[], name: string, opened: Map<string, boolean>, remember: () => void, changed: () => void, again: () => void): HTMLElement[] {
+  const reset = button('All as in the game', () => { for (const k of all) k.set(k.was); again(); changed(); }), told = () => { reset.hidden = !all.some(isMoved); changed(); };
+  const groups = [...new Set(all.map(k => k.part))].map((part, i) => {
+    const fold = document.createElement('details'), title = document.createElement('summary'), key = `${name}~${part}`;
+    title.textContent = part; fold.open = opened.get(key) ?? i === 0; fold.addEventListener('toggle', () => { opened.set(key, fold.open); remember(); });
+    fold.append(title, ...all.filter(k => k.part === part).map(k => sliderLine(k, told)));
+    return fold;
+  });
+  reset.hidden = !all.some(isMoved);
+  return [...groups, reset];
+}
+
 /** changed: after each move. */
 export function feelKnobs(changed: () => void) {
   const element = document.createElement('div'); element.className = 'feel-knobs';
@@ -54,44 +86,17 @@ export function feelKnobs(changed: () => void) {
   const remember = () => keptHere.write('feel-knobs', { shown, opened: [...opened] });
   /** Parts that somebody opened or closed. The first one is open otherwise. */
   const opened = new Map<string, boolean>(before?.opened);
-  const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
-  function line(k: Knob, told: () => void) {
-    const label = document.createElement('label'), head = document.createElement('span'), much = document.createElement('b'), input = document.createElement('input');
-    const back = button('↺', () => { k.set(k.was); say(); told(); });
-    back.className = 'back'; back.title = `Back to ${round(k.was)}, as in the game`; back.setAttribute('aria-label', `${k.name}: ${back.title}`);
-    input.type = 'range'; input.min = `${k.min}`; input.max = `${k.max}`; input.step = 'any'; input.setAttribute('aria-label', k.name);
-    label.style.setProperty('--was', `${(k.was - k.min) / (k.max - k.min)}`);
-    const say = () => { much.textContent = round(k.get()); input.value = `${k.get()}`; label.classList.toggle('moved', isMoved(k)); };
-    input.addEventListener('input', () => {
-      const value = Number(input.value), step = Math.min(k.max, Math.max(k.min, Number((Math.round(value / k.step) * k.step).toFixed(6))));
-      // It catches at the game's own value.
-      k.set(Math.abs(value - k.was) < (k.max - k.min) * 0.012 ? k.was : step);
-      much.textContent = round(k.get()); label.classList.toggle('moved', isMoved(k)); told();
-    });
-    // So that the arrow keys walk again afterwards.
-    input.addEventListener('change', () => input.blur());
-    head.textContent = k.name; label.append(head, much, back, input); say();
-    return label;
-  }
   function draw() {
     const tabs = document.createElement('div'), title = document.createElement('strong'); tabs.className = 'picks';
     for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; remember(); draw(); }); b.className = 'pick'; b.title = ITEMS[item].name; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
     element.replaceChildren(tabs, title);
     if (!shown) return;
-    // How a hit and the wind look is the same for all weapons, and both stand in the address by itself.
     const item = shown, burns = items.map(i => ELEMENTS[i]).find(e => e), own = isWeapon(item) && ownTrail(item, burns);
-    // What an element draws in place of the wind has no use for the wind's sliders, and only fire goes by those of the weapon's trail.
-    const all = [...allOf(shown).filter(k => !(own && k.part === 'Trail of the blade' && !hasWake(burns!))), ...(itemInfo(shown).wear === 'weapon' ? [...windKnobs(!own), ...hitKnobs()].map(k => ({ ...k, item })) : [])], reset = button('All as in the game', () => { for (const k of all) k.set(k.was); draw(); changed(); });
+    // How the wind looks is the same for all weapons, and stands in the address by itself. What an element draws in its place has no use for its sliders, and only fire goes by those of the weapon's trail.
+    const all = [...allOf(item).filter(k => !(own && k.part === 'Trail of the blade' && !hasWake(burns!))), ...(itemInfo(item).wear === 'weapon' ? windKnobs(!own) : [])];
     title.textContent = ITEMS[item].name;
     if (!all.length) { const none = document.createElement('p'); none.textContent = 'No sliders for this one yet.'; element.append(none); return; }
-    const parts = [...new Set(all.map(k => k.part))], told = () => { reset.hidden = !all.some(isMoved); changed(); };
-    for (const [i, part] of parts.entries()) {
-      const fold = document.createElement('details'), name = document.createElement('summary'), key = `${item}~${part}`;
-      name.textContent = part; fold.open = opened.get(key) ?? i === 0; fold.addEventListener('toggle', () => { opened.set(key, fold.open); remember(); });
-      fold.append(name, ...all.filter(k => k.part === part).map(k => line(k, told)));
-      element.append(fold);
-    }
-    reset.hidden = !all.some(isMoved); element.append(reset);
+    element.append(...sliderGroups(all, shown, opened, remember, changed, draw));
   }
   return {
     element,

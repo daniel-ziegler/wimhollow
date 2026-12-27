@@ -21,15 +21,17 @@ const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [45, 45, 55, 95, 0, 0, 95, 115], harvest_sickle: [45, 18, 25, 40, 85, 110], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 0, 66, 80], harvest_sickle: [31, 13, 18, 28, 59, 77], acorn_maul: [77, 77, 77, 91] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [85, 45, 45, 50, 125, 130], frostfang: [95, 95, 115, 160, 0, 165], bellringer: [130, 130, 165, 170], storm_staff: [55, 50, 30, 30, 115, 40, 120] };
-/** Moves that go on through a hit instead of stopping: how much of that time they lose. While the Silver Storm Staff whirls, a stop would look like a stutter. */
-const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [1, 0.5, 0.3, 0.3] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 119], storm_staff: [46, 53, 53, 53, 98, 28, 98] };
+/** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Storm Staff creeps on through its hits, so that each is felt and the movement still never ends. */
+const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [1, 0.85, 0.8, 0.8] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
 export const ownStops = (weapon: WeaponName, hits: number): number[] => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return STOP_OWN[weapon] = Array.from({ length: Math.max(hits + 1, all.length) }, (_, i) => (i < all.length - 1 ? all[i]! : all.at(-1)!)) as number[]; };
+/** Times this for every weapon at once. ?test=feel has a slider for it, "Slowdown on hits". */
+export const slowdown = { now: 1 };
 /** For the hit of this move, which is counted from 0. */
-const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return (beats ? all.at(-1) : all[move]) ?? 0; };
+const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return ((beats ? all.at(-1) : all[move]) ?? 0) * slowdown.now; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
 const OUCH = 90, HEAVY = 1.4;
 /** When your blow beats the last enemy around, your own screen goes slowly for a moment: for how long, how slowly at first, and how far from you nobody else may be fighting, in tiles. A press ends it at once. */
@@ -515,7 +517,7 @@ export class Fight {
   private get bowPace() { const s = this.swings.get(this.game.you)!, draws = (this.now - s.at) * s.quick < moveIn(s.weapon, s.move).contact; return draws ? (s.move === 2 ? 0.15 : 0.3) : 0.45; }
 
   /** Your blow meets a tree, which holds it for a moment. An enemy that it hit too has done so already. */
-  halt(ms: number) { if (!this.swings.get(this.game.you)?.turns) this.stop ??= { left: ms, imps: [] }; }
+  halt(ms: number) { if (!this.swings.get(this.game.you)?.turns) this.stop ??= { left: ms * slowdown.now, imps: [] }; }
 
   /** Someone dashes, which cuts their punch short. */
   dashed(who: number, now: number) {

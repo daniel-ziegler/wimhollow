@@ -22,6 +22,7 @@ const TOOLS = 'axe_silver,pick_silver,pail,deeper_backpack';
 export const FIRST_BAG = `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3,gem_seed*3,branch*10,stone*10`;
 /** The newest first. */
 export const FRESH_CRAFT: readonly FreshCraft[] = [
+  { id: 'dishes', name: 'Cooking', line: 'Put three things in the pot over the fire, or chop star berries at the table beside it.', bag: `${TOOLS},starberry*12,dewberry*9,cloudberry*9,bellsquash*9,moonmorel*9,glowcap*9` },
   { id: 'chopping', name: 'Cutting wood', line: 'Walk to a tree and click when the light is on the gold. Green, purple and white trees feel different.', bag: 'axe_silver,deeper_backpack' },
   { id: 'recipes', name: 'Order of the recipes', line: 'Open the workbench. The recipes stand under headings, and “New!” is on top.', bag: `${TOOLS},branch*20,stone*20,thistle_tuft*8,reed*10,glow_gem*8,glowcap*5,amber*4,birch_wood*8,bark_curl*2,soft_fur*2,beeswax*3,thorn_sword,dawnsilver*6,moonstone` },
   { id: 'recipes-few', name: 'Only the first recipes', line: 'The same workbench with only a few recipes, as at the start of the game.', bag: 'branch*9,stone*4,thistle_tuft*3,reed*2,glow_gem*3', stage: 0 },

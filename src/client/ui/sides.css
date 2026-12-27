@@ -26,6 +26,8 @@
   #side .feel-tab.right { right: max(.8rem, env(safe-area-inset-right)); }
 }
 @media (max-width: 740px) {
+  /* The line about what is new stands beside them (newer.css). */
+  #side .feel-tab { max-width: calc(100vw - 15rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #side .feel-side { --wide: 19rem; top: auto; bottom: 11rem; max-height: calc(100dvh - 18rem); }
   #side .feel-side.left { max-height: 45dvh; }
   .arranging #side .feel-side.left { bottom: auto; top: 6rem; }

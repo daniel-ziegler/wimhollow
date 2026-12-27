@@ -13,7 +13,7 @@ import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
 import { hasReached } from './guide-steps';
 import { madeFirst } from './levels';
-import { hides, keepOut } from './gathering';
+import { hidden, keepOut } from './gathering';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
 export type CraftingNews = { open: number } | { made: RecipeId | null; count: number };
@@ -45,7 +45,7 @@ export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: numb
     if (closed.some(c => near(c, spot, c.radius + room)) || cairns.some(c => near(c, spot, CAIRNS_REACH)) || ruins.some(r => near(r, spot, HEAPED))) continue;
     if (things.some(t => thingInfo(t.kind).grid === undefined && near(t, spot, THING_GAP))) continue;
     // Under a treetop nobody would find it again.
-    if (land.map.scenery.some(s => !land.felled.has(s.id) && hides(s, spot.x, spot.z))) continue;
+    if (hidden(land, spot.x, spot.z)) continue;
     return spot;
   }
   return null;

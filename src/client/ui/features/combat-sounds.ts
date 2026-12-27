@@ -73,10 +73,10 @@ export class FightSounds {
         else if (h.weapon === 'storm_staff') {
           if (!h.move) hiss(t + 0.11, 0.14, 500 * p, 2300 * p, 0.55, 0.05);
           else if (h.move === 1) hiss(t + 0.08, 0.2, 460 * p, 2500 * p, 0.6, 0.11);
-          // Over the head it is one rush of air after the other, each higher, and a hum climbs through both.
-          else if (h.move < 4) { hiss(t + 0.02, 0.27, (300 + h.move * 90) * p, (1500 + h.move * 400) * p, 0.45, 0.15); tone(t + 0.02, 0.3, 40 + h.move * 40, 70 + h.move * 60, 0.09, 'triangle'); }
+          // The twirl is one rush of air for each end, just before that strikes, and the second is higher.
+          else if (h.move < 4) { const lands = h.move === 2 ? 0.18 : 0.14; hiss(t + lands - 0.12, 0.17, (400 + h.move * 80) * p, (1900 + h.move * 400) * p, 0.6, 0.11); tone(t + lands - 0.12, 0.2, 60 + h.move * 40, 110 + h.move * 60, 0.12, 'triangle'); }
           // It hums higher still until it is let go.
-          else if (h.move === 4) { tone(t, 0.2, 250, 460, 0.13, 'triangle'); hiss(t, 0.18, 1200, 3800, 0.13, 0.15); hiss(t + 0.16, 0.3, 380 * p, 2800 * p, 0.85, 0.11); tone(t + 0.18, 0.28, 95, 46, 0.45); }
+          else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.11, 0.3, 380 * p, 2800 * p, 0.95, 0.12); tone(t + 0.13, 0.32, 95, 40, 0.7); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
         // Each pulse of the Bloom Staff has its own sound, see 'pulse'.
@@ -148,6 +148,8 @@ export class FightSounds {
         // The boss is big, so a blow on it has a deep thump under it.
         if (h.t === 'thud') { tone(t, h.heavy ? 0.34 : 0.2, h.heavy ? 120 : 140, 38, h.heavy ? 1 : 0.7); hiss(t, 0.09, 1300, 260, h.heavy ? 0.7 : 0.45, 0.002); }
         if (kinOf(h.weapon) === 'thorn_sword' || kinOf(h.weapon) === 'greatsword' || h.weapon === 'harvest_sickle' || h.weapon === 'edelweiss_spear') { tone(t, 0.16, 210 * p, 60, 0.9); tone(t, 0.05, 900 * p, 300, 0.25, 'triangle'); hiss(t, 0.07, 4200, 1200, 0.8, 0.002); tone(t + 0.03, 0.14, 640 * p, 380 * p, 0.12, 'square'); break; }
+        // Lightning cracks in the hits of the storm staff, over the thump.
+        if (h.weapon === 'storm_staff') { hiss(t, 0.05, 7000 * p, 2200, 0.7, 0.001); tone(t, 0.09, 1500 * p, 240, 0.16, 'sawtooth'); tone(t, 0.24, 110, 38, 0.6); }
         tone(t, 0.2, 200 * p, 46, 1.5); tone(t, 0.07, 560 * p, 170, 0.6, 'triangle'); hiss(t, 0.09, 2600, 600, 1.2, 0.002); hiss(t, 0.03, 5200, 3000, 0.5, 0.001); break;
       // A deep, soft thump, and a small one for each leg.
       case 'drop': if (h.weight === 1) { tone(t, 0.42, 95, 32, 1.1); hiss(t, 0.22, 520, 120, 0.5, 0.004); } else { tone(t, 0.1, 190 * p, 80, 0.35); hiss(t, 0.05, 800, 300, 0.15, 0.003); } break;

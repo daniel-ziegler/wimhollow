@@ -1,11 +1,13 @@
-// The air that a blade and a heavy blow move, in several looks. The game has `today`, which combat.ts and tiers.ts draw, and ?test=feel lets you switch between all of them.
+// The air that a blade and a heavy blow move, in several looks. The game has Torn gust, `brush`, and ?test=feel lets you switch between all of them. `today` is the painted look from before, which combat.ts and tiers.ts draw.
 // Every number of the looks is in WIND_LOOKS, and each of them is a slider there. How they are drawn is in wind.ts and paint.ts beside this.
 import * as THREE from 'three';
+import type { WeaponName } from '../../../rules/features/combat';
+import { mixOf, type Mix } from '../../makings/mix';
 import type { Element } from '../../pack/look';
 import type { Knob } from '../../tune';
 
 export type WindLook = 'today' | 'strands' | 'gust' | 'brush' | 'shimmer' | 'puffs';
-export const WIND_NAMES: Record<WindLook, string> = { strands: 'Curling strands', brush: 'Torn gust', gust: 'Leaves and grass', shimmer: 'Bent air', puffs: 'Mist puffs', today: 'Today' };
+export const WIND_NAMES: Record<WindLook, string> = { strands: 'Curling strands', brush: 'Torn gust', gust: 'Leaves and grass', shimmer: 'Bent air', puffs: 'Mist puffs', today: 'Before' };
 /** wide: how wide a trail is. stays: how long one stays behind the blade, in milliseconds. amount: how many strands, leaves or puffs. strong: how clearly all of it shows. drift: how far it goes on by itself.
  * tall: how high or wide a ring is. fades: how long a ring stays once it is out, in milliseconds. */
 export interface WindNumbers { wide: number; stays: number; amount: number; strong: number; drift: number; tall: number; fades: number }
@@ -16,8 +18,8 @@ export const WIND_LOOKS: Record<Exclude<WindLook, 'today'>, WindNumbers> = {
   shimmer: { wide: 1, stays: 220, amount: 1, strong: 1, drift: 1, tall: 1, fades: 200 },
   puffs: { wide: 1, stays: 380, amount: 1, strong: 1, drift: 1, tall: 1, fades: 260 },
 };
-/** What is drawn now, for trails and for rings. Only ?test=feel changes it. */
-export const wind: { trail: WindLook; ring: WindLook } = { trail: 'today', ring: 'today' };
+/** What is drawn, for trails and for rings. This is the game's own look, and only ?test=feel changes it. */
+export const wind: { trail: WindLook; ring: WindLook } = { trail: 'brush', ring: 'brush' };
 
 const WORDS: Record<keyof WindNumbers, readonly [name: string, min: number, max: number, step: number]> = {
   wide: ['Width of the trail', 0.2, 3, 0.05], stays: ['How long the trail stays', 60, 1000, 10], amount: ['How much of it', 0, 3, 0.05], strong: ['Strength', 0, 1.5, 0.05], drift: ['Drifts on', 0, 3, 0.05], tall: ['Size of the ring', 0.2, 3, 0.05], fades: ['How long the ring stays', 40, 1000, 10],
@@ -41,8 +43,8 @@ export function readWind(text: string | null, first: WindLook) {
 /** The lit side of the air and its shaded side. */
 export type Tint = readonly [light: THREE.Color, shade: THREE.Color];
 const tint = (light: THREE.ColorRepresentation, shade: THREE.ColorRepresentation): Tint => [new THREE.Color(light), new THREE.Color(shade)];
-export const TINTS = {
-  plain: tint(0xfffbe6, 0xaedbcf), silver: tint(0xfbfdff, 0xaecbe6), storm: tint(0xf2fbff, 0x7fbdf0), life: tint(0xf3ffd2, 0x8fd672), firefly: tint(0xf8ffc4, 0xa9d63c),
-} as const;
-/** An element colors the ring of a blow. A burning blade has a trail of its own flames instead of wind (view/features/elements.ts). */
-export const TINT_OF: Record<Element, Tint> = { fire: tint(0xffeab8, 0xf5925a), lightning: tint(0xf2fbff, 0x7fbdf0), life: tint(0xf3ffd2, 0x8fd672) } as Record<Element, Tint>;
+/** Of a combo that a Firefly makes stronger, and of one that mends. Every other tint comes from what the weapon is made of and the element in it. */
+export const TINTS = { life: tint(0xf3ffd2, 0x8fd672), firefly: tint(0xf8ffc4, 0xa9d63c) } as const;
+const tints = new WeakMap<Mix, Tint>();
+/** The air that this weapon moves with this element in it (client/makings/). A burning blade has a trail of its own flames instead (view/features/elements.ts), and only its rings are wind. */
+export function tintOf(weapon: WeaponName, element: Element | null | undefined): Tint { const m = mixOf(weapon, element, null); let own = tints.get(m); if (!own) tints.set(m, own = tint(...m.air)); return own; }
