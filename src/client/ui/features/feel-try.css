@@ -2,6 +2,9 @@
 #side .feel-try[hidden], .feel-try [hidden] { display: none; }
 .feel-try strong { display: block; font-size: .85rem; margin-bottom: .25rem; }
 .feel-try p { margin: 0; font-size: .85rem; line-height: 1.35; text-align: left; }
+.feel-try .new { display: flex; gap: 1px; }
+#side .feel-try .new[hidden] { display: none; }
+#side .feel-try .new button:first-child { border-radius: 10px 0 0 10px; } #side .feel-try .seen { border-radius: 0 10px 10px 0; padding: .3rem .4rem; opacity: .7; }
 .feel-try .does { color: #8fd8c4; }
 .feel-try .picks { display: flex; flex-wrap: wrap; gap: .3rem; }
 #side .feel-try button { min-height: 2rem; padding: .3rem .55rem; font-size: .85rem; }
@@ -14,7 +17,7 @@
 #side .feel-try button:disabled { opacity: .3; }
 .trying-feel #map { display: none; }
 @media (min-width: 741px) and (min-height: 501px) { .trying-feel #side { display: flex; flex-wrap: wrap; align-items: center; width: 19rem; } }
-#side .feel-left { box-sizing: border-box; width: 17rem; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .5rem; position: fixed; left: max(.8rem, env(safe-area-inset-left)); top: 6.4rem; z-index: 4; max-height: calc(100dvh - 14.5rem); padding: .7rem; border-radius: 14px; background: #1d1830e0; color: #fff3c0; pointer-events: auto; }
+#side .feel-left { box-sizing: border-box; width: 17rem; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .5rem; position: fixed; left: max(.8rem, env(safe-area-inset-left)); top: 6.4rem; z-index: 4; max-height: calc(100dvh - 14.5rem); padding: .7rem; border-radius: 14px; background: #1d1830e0; color: #fff3c0; pointer-events: auto; }
 #side .feel-left[hidden], .feel-left [hidden] { display: none; }
 .feel-knobs { overflow-y: auto; min-height: 0; display: grid; align-content: start; gap: .35rem; padding-right: .3rem; scrollbar-width: thin; scrollbar-color: #8fd8c4 transparent; }
 .feel-knobs .picks { display: flex; gap: .3rem; }
@@ -34,6 +37,13 @@
 .feel-knobs input[type='range'] { grid-column: 1 / -1; width: 100%; min-height: 1.4rem; margin: 0; padding: 0; background: none; accent-color: #8fd8c4; }
 /* Where the game's own value is. The knob of the slider is 1rem wide. */
 .feel-knobs label::after { content: ''; position: absolute; bottom: -.1rem; left: calc(.5rem + (100% - 1rem) * var(--was) - 1px); width: 2px; height: .4rem; background: #ffc93d; pointer-events: none; }
+.trying-feel .fold { display: flex; align-items: center; justify-content: space-between; }
+.trying-feel .fold strong { margin: 0; font-size: .95rem; }
+.feel-try > .fold { position: sticky; top: -.8rem; z-index: 1; margin: -.8rem -.8rem 0; padding: .5rem .8rem .4rem; background: #1d1830; }
+#side .fold button { min-height: 1.9rem; width: 2.4rem; padding: 0; font-size: 1.1rem; line-height: 1; }
+@media (min-width: 741px) and (min-height: 501px) { #side .feel-tab { position: fixed; top: 6.4rem; left: max(.8rem, env(safe-area-inset-left)); z-index: 4; min-height: 2.2rem; padding: .4rem .7rem; font-size: .9rem; } #side .feel-tab.right { left: auto; right: max(.8rem, env(safe-area-inset-right)); } }
+#side .feel-tab[hidden] { display: none; }
+.trying-feel.in-bag .feel-tab { visibility: hidden; }
 .trying-feel.in-bag :is(.feel-try, .feel-left, .feel-strip) { visibility: hidden; }
 .trying-feel #goals { display: none; }
 
