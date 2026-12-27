@@ -16,7 +16,8 @@ export class Ripples {
   private readonly rings: { x: number; z: number; age: number }[] = [];
   private walkers: Walker[] = [];
 
-  constructor(private readonly shore: (x: number, z: number) => number) {}
+  /** above: whether someone here stands over the water, as on a bridge, and so doesn't touch it. */
+  constructor(private readonly shore: (x: number, z: number) => number, private readonly above: (x: number, z: number) => boolean) {}
 
   /** Fills `out` with the place and age of each ring. An age below 0 is no ring. */
   frame(people: readonly Spot[], elapsed: number, out: readonly THREE.Vector3[]) {
@@ -25,7 +26,7 @@ export class Ripples {
     this.walkers = people.slice(0, MOST_PEOPLE).map(({ x, z }) => {
       // The list has no names in it, but nobody walks a whole tile between two pictures.
       const before = this.walkers.find(w => Math.hypot(w.x - x, w.z - z) < 1), walker: Walker = { x, z, walked: before?.walked ?? 0, rested: before?.rested ?? 0 };
-      const shore = this.shore(x, z);
+      const shore = this.above(x, z) ? Infinity : this.shore(x, z);
       if (!before || shore > NEAR) return { ...walker, walked: EVERY, rested: 0 };
       walker.walked += Math.hypot(before.x - x, before.z - z);
       walker.rested = shore < 0 ? walker.rested + elapsed : 0;
