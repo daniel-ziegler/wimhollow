@@ -12,7 +12,7 @@ export interface SeenArrow {
   /** Where it began, which way, how far, and when. */
   x: number; z: number; dir: number; far: number; at: number;
   /** How far beside that way it still is. It leaves the string, which is not in the middle of whoever shoots, and so nothing jumps. */
-  aside: Vector3;
+  aside: Vector3; /** How far along it was then. */ since: number;
   /** How many more enemies it goes through, and whom it went through already, as this browser sees it. */
   through: number; past: Set<number>;
   /** How long it stays once it came down, when it did, or 0, and when it is gone. */

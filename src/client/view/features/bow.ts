@@ -15,7 +15,6 @@ import { Batch } from '../ink';
 import { nocks } from '../people';
 import { looseAt, pullOf } from './bow-pose';
 import { bossCore, coresOf, Stuck } from './cores';
-import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
 type Look = Element | 'none' | 'dawn';
@@ -65,10 +64,10 @@ function live(game: Game): Scene {
   const flown = (a: SeenArrow, now: number) => Math.max(0, Math.min(a.meets?.far ?? a.far, (now - a.at) / 1000 * BOW.speed));
   /** The tip of an arrow this far along. It flies in one curve, as thrown things do. A tree or a wall may stop it before the curve is over, and then it stays up there. */
   const course = (a: SeenArrow, far: number) => { const all = Math.max(a.far, BOW.reach), q = far / all, up = (a.ray ? RISE * 0.5 : RISE) * all; return new THREE.Vector3(a.x + Math.sin(a.dir) * far, HIGH + up * q - (HIGH + DEEP + up) * q * q, a.z + Math.cos(a.dir) * far); };
-  const tip = (a: SeenArrow, far: number) => course(a, far).addScaledVector(a.aside, Math.exp(-far / JOINS));
+  const tip = (a: SeenArrow, far: number) => course(a, far).addScaledVector(a.aside, Math.exp(-Math.max(0, far - a.since) / JOINS));
   const along = (a: SeenArrow, far: number) => course(a, far + 0.05).sub(course(a, far - 0.05)).normalize();
   /** Moves an arrow over to begin where it was drawn. */
-  const setOff = (a: SeenArrow, from: THREE.Vector3, far: number) => { a.aside.copy(from).sub(course(a, far)).multiplyScalar(Math.exp(far / JOINS)); if (a.aside.length() > 1.5) a.aside.set(0, 0, 0); };
+  const setOff = (a: SeenArrow, from: THREE.Vector3, far: number) => { a.aside.copy(from).sub(course(a, far)); a.since = far; };
   /** Where an arrow on its way is about to stop in somebody, as this browser sees it. */
   const meeting = (a: SeenArrow, from: number, to: number) => {
     let found: { far: number; who: number; ends: number } | null = null;
@@ -104,7 +103,7 @@ function live(game: Game): Scene {
     return a.came && k < 1 ? a.came.at.clone().lerp(at, k) : at;
   };
   let mine = 0, last = 0;
-  const made = (a: Pick<SeenArrow, 'id' | 'by' | 'element' | 'ray' | 'sure' | 'x' | 'z' | 'dir' | 'far' | 'at' | 'through' | 'lies'>): SeenArrow => ({ ...a, aside: new THREE.Vector3(), past: new Set(), down: 0, until: 0, meets: null, stuck: null, came: null, fell: null });
+  const made = (a: Pick<SeenArrow, 'id' | 'by' | 'element' | 'ray' | 'sure' | 'x' | 'z' | 'dir' | 'far' | 'at' | 'through' | 'lies'>): SeenArrow => ({ ...a, aside: new THREE.Vector3(), since: 0, past: new Set(), down: 0, until: 0, meets: null, stuck: null, came: null, fell: null });
   /** The swings whose arrows are off, and what they became, until the server names them. */
   const loosed = new WeakSet<Swing>(), waiting: { by: number; at: number; arrows: SeenArrow[] }[] = [];
   /** How much of the next arrow lies on each person's string, from 0 to 1. */
@@ -178,7 +177,8 @@ function live(game: Game): Scene {
         // It is in there already, as this browser saw it.
         if (a.meets && who !== null && a.meets.who === who) { a.meets.sure = true; return; }
         const deep = lodge(a, who, on, m.turn);
-        a.meets = { who, far: Math.max(0.05, (on.x - a.x) * Math.sin(a.dir) + (on.z - a.z) * Math.cos(a.dir) - deep), at: now, sure: true };
+        // If it is drawn further on already, it goes in from where it is.
+        a.meets = { who, far: Math.max(0.05, flown(a, now), (on.x - a.x) * Math.sin(a.dir) + (on.z - a.z) * Math.cos(a.dir) - deep), at: now, sure: true };
       } else if (m.t === 'fell') {
         const a = state.arrows.find(o => o.id === m.id); if (!a) return;
         const at = rests(a, now);
