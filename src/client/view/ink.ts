@@ -1,6 +1,7 @@
 // The official look for anything solid: flat color in clean steps, a thin ink line around each part, and a crisp shadow.
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
+import { sendShown } from './copies';
 import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
 import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
@@ -297,5 +298,7 @@ const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.V
 export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera, each: (batch: Batch) => void) {
   const { x, y, z } = SKY.uToSun.value;
   const frame: Frame = { toScreen: TO_SCREEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), across: (camera.right - camera.left) / 2, up: (camera.top - camera.bottom) / 2, shadeX: x / y, shadeZ: z / y };
-  scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } });
+  const many: THREE.InstancedMesh[] = [];
+  scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
+  sendShown(many);
 }

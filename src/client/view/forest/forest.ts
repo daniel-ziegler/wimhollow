@@ -264,6 +264,9 @@ export class ForestView implements LandView {
     this.tread.renew(); this.mountain?.renew();
   }
 
+  /** Sends the graphics chip what changed since the last picture. Call before drawing one. */
+  send(renderer: THREE.WebGLRenderer) { this.tread.send(renderer); }
+
   /** The path to the mountain, on land that has one. */
   showPath(open: boolean) {
     const { map } = this.land;
