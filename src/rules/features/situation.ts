@@ -153,7 +153,7 @@ export class Situation {
   /** One more, while the others go on. */
   add(kind: ImpKind) {
     if (this.kinds.length >= MOST) return;
-    const { x, z } = this.player, i = this.kinds.length, way = -2.356 + (i % 2 ? 1 : -1) * Math.ceil((i % 9) / 2) * 0.42, far = (this.still ? 2.4 : 4.8) + Math.floor(i / 9) * 1.1;
+    const { x, z } = this.player, i = this.kinds.length, way = -2.356 + (i % 2 ? 1 : -1) * Math.ceil((i % 9) / 2) * 0.5, far = (this.still ? 3 : 4.8) + Math.floor(i / 9) * 1.1;
     if (!this.fights) this.mow();
     this.kinds.push(kind);
     // While everyone is down, it comes with the others.
