@@ -42,7 +42,8 @@ function page(app: App) {
     const key = choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none');
     how.textContent = ((HOW[key] ?? `PRESS: ${TIPS[key as ItemId].does.join(' ')}`).replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click').replace(/^./, c => c.toUpperCase());
     // What the pendant and the patch do to it, in the words of the board.
-    const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon)).map(a => `${ITEMS[a.patch].name}: ${a.after}.`);
+    const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon) || (a.item === choice.weapon && a.patch === choice.patch))
+      .map(a => `${ITEMS[a.patch].name}${choice.offhand && a.item === choice.weapon ? ` on your ${ITEMS[a.item].name}` : ''}: ${a.after}.`);
     does.textContent = said.join(' '); does.hidden = !said.length;
     from = performance.now(); over = false; numbers.clear();
     app.ask('testing', { offhands: { foes, choice: { ...choice } } });

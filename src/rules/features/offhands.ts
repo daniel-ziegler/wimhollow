@@ -5,7 +5,7 @@ import { round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type SlotBuild } from './build';
-import { borrow } from './buckle';
+import { borrow, LENDS } from './buckle';
 import { alongLine, enemiesNear, foesIn, harm, impsIn, STRUCK, type Foe } from './combat';
 import { add } from './elements';
 import type { Feature } from './feature';
@@ -48,42 +48,61 @@ function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, 
   if (piece.element && (piece.element === 'life' || alive(adventure, who))) add(adventure, player, piece.element, [who], damage);
 }
 
+/** How much damage brings one back. Speed makes it less, because they have no wait worth making shorter. */
+export const refillOf = ({ quicker }: { quicker: number }) => Math.round(KNIVES.refill / quicker * 10) / 10;
+
 // ---- Silver Throwing Knives: quick to throw, and the main hand's hits bring them back ----
 
 const knivesOf = (adventure: Adventure, player: Player) => { const { knives } = stateOf(adventure), key = adventure.key(player); return knives.get(key) ?? knives.set(key, { left: KNIVES.most, filled: 0 }).get(key)!; };
+function toss(adventure: Adventure, player: Player, piece: SlotBuild, dir: number) {
+  const reach = KNIVES.reach * piece.bigger;
+  let long = 0;
+  while (long < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (long + 0.2), player.z + Math.cos(dir) * (long + 0.2), 0.05)) long += 0.2;
+  const first = enemiesNear(adventure, player, reach + 1.5).map(who => ({ who, ...alongLine(who.x - player.x, who.z - player.z, dir) })).filter(o => o.on > 0 && o.on - wideOf(o.who) <= long && o.off <= KNIVES.wide + wideOf(o.who)).sort((a, b) => a.on - b.on)[0];
+  const far = first ? Math.max(0.3, first.on - wideOf(first.who) * 0.5) : long, ms = far / KNIVES.fast * 1000;
+  tell(adventure, { t: 'knife', by: player.id, dir: round(dir), far: round(far), ms: Math.round(ms) });
+  if (first) stateOf(adventure).later.push({ at: adventure.now + ms, run: () => deal(adventure, player, first.who, KNIVES.damage * might(adventure, player, piece), piece) });
+}
+/** Some of them fly back from this place. */
+function comeBack(adventure: Adventure, player: Player, count: number, { x, z }: { x: number; z: number }) {
+  const mine = knivesOf(adventure, player), back = Math.min(count, KNIVES.most - mine.left);
+  if (!back) return;
+  mine.left += back;
+  tell(adventure, { t: 'back', by: player.id, x: round(x), z: round(z), count: back });
+  tell(adventure, { t: 'knives', left: mine.left }, player);
+}
+/** What makes other pieces ready sooner brings back one of these. */
+export function knifeBack(adventure: Adventure, player: Player) { comeBack(adventure, player, 1, enemiesNear(adventure, player, KNIVES.reach)[0] ?? player); }
 const fling: Ability = {
   wait: KNIVES.wait,
   use(adventure, player, { dir }, piece) {
-    const mine = knivesOf(adventure, player), reach = KNIVES.reach * piece.bigger;
+    const mine = knivesOf(adventure, player);
     if (!mine.left) return false;
     mine.left--;
-    let long = 0;
-    while (long < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (long + 0.2), player.z + Math.cos(dir) * (long + 0.2), 0.05)) long += 0.2;
-    const first = enemiesNear(adventure, player, reach + 1.5).map(who => ({ who, ...alongLine(who.x - player.x, who.z - player.z, dir) })).filter(o => o.on > 0 && o.on - wideOf(o.who) <= long && o.off <= KNIVES.wide + wideOf(o.who)).sort((a, b) => a.on - b.on)[0];
-    const far = first ? Math.max(0.3, first.on - wideOf(first.who) * 0.5) : long, ms = far / KNIVES.fast * 1000;
-    tell(adventure, { t: 'knife', by: player.id, dir: round(dir), far: round(far), ms: Math.round(ms) });
+    toss(adventure, player, piece, dir);
     tell(adventure, { t: 'knives', left: mine.left }, player);
-    if (first) stateOf(adventure).later.push({ at: adventure.now + ms, run: () => deal(adventure, player, first.who, KNIVES.damage * might(adventure, player, piece), piece) });
     borrow(adventure, player, 'offhand', player, dir);
     return true;
   },
 };
 STRUCK.push((adventure, { player, who, damage }) => {
-  if (buildOf(adventure, player).slots.offhand?.item !== 'silver_knives') return;
+  const piece = buildOf(adventure, player).slots.offhand;
+  if (piece?.item !== 'silver_knives') return;
   // Only the first enemy that a swing hits counts, or one sweep through a crowd would bring all of them back.
   const { swings } = stateOf(adventure), mine = knivesOf(adventure, player);
   if (swings.get(player) === adventure.now || mine.left >= KNIVES.most) return;
   swings.set(player, adventure.now);
   mine.filled += damage;
-  const count = Math.min(KNIVES.most - mine.left, Math.floor(mine.filled / KNIVES.refill));
+  const each = refillOf(piece), count = Math.floor(mine.filled / each);
   if (!count) return;
-  mine.left += count;
-  mine.filled = mine.left >= KNIVES.most ? 0 : mine.filled - count * KNIVES.refill;
-  tell(adventure, { t: 'back', by: player.id, x: round(who.x), z: round(who.z), count });
-  tell(adventure, { t: 'knives', left: mine.left }, player);
+  mine.filled -= count * each;
+  comeBack(adventure, player, count, who);
+  if (mine.left >= KNIVES.most) mine.filled = 0;
 });
 
 Object.assign(ABILITIES, { silver_knives: fling });
+// One for nothing.
+LENDS.silver_knives = (adventure, player, piece, dir) => toss(adventure, player, piece, dir);
 
 export const offhands: Feature = {
   gear: true,

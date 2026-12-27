@@ -11,6 +11,7 @@ import type { Feature } from './feature';
 import { FIREBALL, fireballSooner } from './fireball';
 import { wornBy } from './gear';
 import { balm, CAST } from './healing';
+import { knifeBack } from './offhands';
 import { cleanIn, cleanSooner, GUARD } from './shield';
 
 /** Milliseconds, and tiles for nothing: each patch sets something off this often at most, how much sooner, and how long the strength of a spell lasts after it is thrown, so that it is there when it lands. */
@@ -41,6 +42,7 @@ function setOff(adventure: Adventure, player: Player, { gives, front, much }: Mo
   if (!piece) return;
   if (gives === 'mends') { mine.mends.add(front); return; }
   if (gives === 'stronger') { mine.stronger.set(front, { much: Math.max(much, mine.stronger.get(front)?.much ?? 0), blows: front === 'weapon' ? WEAPONS[weaponOf(wornBy(adventure, player))].moves.length : 0, until: Infinity }); return; }
+  if (piece.item === 'silver_knives') { knifeBack(adventure, player); return; }
   const ms = soonerBy(mine, waitOf(player, front, piece), front, MOMENT.sooner * much);
   if (!ms) return;
   if (front === 'boots') { const { boots } = player; if (boots) { player.charge = Math.min(boots.charges, player.charge + ms / boots.recharge); adventure.news('dash', { sooner: ms }, player); } }
