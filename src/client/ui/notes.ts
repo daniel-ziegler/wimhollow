@@ -14,7 +14,7 @@ import { Comments, mine } from './comments';
 import { boardNow } from './features/patchwork';
 import { side } from './features/screen';
 import { Newer } from './newer';
-import { setupNow } from './setup';
+import { onSendSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn } from './sides';
 import { ToTestPanel } from './to-test';
 import './notes.css';
@@ -109,12 +109,24 @@ export class Notes {
       const { game } = this.around()!;
       this.newer = new Newer({ fight: fightOf(game), you: () => game.you, at: () => game.position, free: () => this.free, answers: made => this.comments?.readyIn(made) ?? [] });
     }
+    if (TEST !== null) onSendSetup(words => this.settings(words));
     this.panel = new ToTestPanel(sidesOn() && this.newer ? this.newer.asks : feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
     this.comments = new Comments(feedback, {
       say: words => this.around()?.say(words),
       good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good', () => this.open(null, note)),
       work: note => { if (this.around()?.ready()) this.open(null, note); },
     });
+  }
+
+  /** For "Send to Claude" beside the sliders: a comment like any other, without opening the box unless the family code is missing. */
+  private async settings(words: string): Promise<boolean> {
+    if (this.sending || !this.around()?.ready()) return false;
+    this.sending = true;
+    const text = words.slice(0, MOST.text), said = await this.deliver({ name: this.playing(), text, about: { ...this.now(), settings: true }, picture: '', mine: mine() });
+    this.sending = false;
+    if (typeof said === 'number') { this.comments?.sent(said, text, this.link()); return true; }
+    if (!this.code.hidden) { const had = kept.read(); this.open(); this.text.value = [text, had].filter(Boolean).join('\n\n'); this.code.hidden = false; this.code.focus(); this.say(said); } else this.around()?.say(said.replace(' Your note is still here, so', ' Please'));
+    return false;
   }
 
   /** Whether a reload would take nothing away. */

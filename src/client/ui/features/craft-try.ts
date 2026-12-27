@@ -13,7 +13,8 @@ import { inOrder, stageOf } from '../recipe-order';
 import { describeSetup } from '../setup';
 import { clearView, section } from '../sides';
 import { craftKnobs } from './craft-knobs';
-import { feelKnobs, movedText, readMoved } from './feel-knobs';
+import { feelKnobs, movedText, movedWords, readMoved } from './feel-knobs';
+import { handOver } from './hand-over';
 import type { App } from './screen';
 import './feel-try.css';
 import './craft-try.css';
@@ -119,11 +120,7 @@ export function craftPage(app: App) {
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => { if (started) history.replaceState(null, '', linkOf()); }, 300); };
   const knobs = feelKnobs(remember), best = (kind: 'axe' | 'pick') => [...TOOLS[kind]].reverse().find(item => game.bag[item]) ?? TOOLS[kind][0];
   marks.push(() => { knobs.wears([best('axe'), best('pick')]); remember(); });
-  const copy = button('Copy this setup', () => {
-    const text = `${location.origin}${linkOf()}`, by = () => { prompt('Copy this link', text); };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied. Paste it to Claude.'; setTimeout(() => { copy.textContent = 'Copy this setup'; }, 2500); }, by); else by();
-  });
-  copy.className = 'copy';
+  const copy = handOver(linkOf, movedWords);
 
   section({ id: 'place', name: 'Time and finds', side: 'left', element: place });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(knobs.element, copy) });
