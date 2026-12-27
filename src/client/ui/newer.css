@@ -5,6 +5,9 @@
 #newer p { margin: 0 .3rem 0 0; font-size: .92rem; line-height: 1.2; }
 #newer .buttons { display: flex; flex-wrap: wrap; gap: .3rem; }
 #newer button { flex: none; min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; white-space: nowrap; }
+#newer button:disabled { opacity: .4; }
+#newer button[aria-pressed='true'] { opacity: 1; background: #8ff5df; color: #181c34; }
+#newer .given { margin-left: .6rem; color: #8ff5df; opacity: 1; }
 #newer button.latest { background: #8ff5df; color: #181c34; }
 #newer button.plain { padding: .1rem .5rem; background: none; box-shadow: none; color: inherit; opacity: .8; }
 #newer button.plain:hover { opacity: 1; text-decoration: underline; }
@@ -62,6 +65,13 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
 /* A comment is written between the sides, under the bar. */
 @media (min-width: 961px) and (min-height: 501px) { .trying-feel #note { top: calc(6.4rem + var(--down)); bottom: auto; width: min(34rem, calc(100vw - 40rem)); } }
 @media (max-width: 960px) { .trying-feel:has(#note:not([hidden])) :is(.feel-side, #newer .list) { visibility: hidden; } }
+/* What a fight shows at the top in the middle begins below the bar, between the sides. */
+@media (min-width: 741px) and (min-height: 501px) { .trying-feel :is(#toad-bar, #boss-bar, #waves) { top: calc(3.8rem + var(--down)); max-width: calc(100vw - 33rem); min-width: 0; } .trying-feel .endless-line { top: calc(3.6rem + var(--down)); } .trying-feel #hud:has(:is(#toad-bar, #boss-bar, #waves):not([hidden])) #notice { margin-top: 1.6rem; } }
+/* What to do with the thing being tried, for a few seconds, between the sides too. */
+.trying-feel #notice { top: calc(6.4rem + var(--down)); max-width: min(34rem, calc(100vw - 42rem)); box-sizing: border-box; font-size: .92rem; line-height: 1.3; }
+@media (max-width: 1080px) { .trying-feel #notice { max-width: calc(100vw - 33rem); } }
+@media (max-width: 740px) { .trying-feel #notice { top: calc(var(--newer, 0px) + 11rem); max-width: calc(100vw - 1.6rem); font-size: .82rem; } }
+@media (max-height: 500px) { .trying-feel #notice { top: auto; bottom: 7rem; max-width: 60vw; } }
 /* H hides everything that isn't the game. */
 .only-play :is(#newer, #side, .feel-strip, #write-note, #who) { display: none !important; }
 #show-tools { display: none; position: fixed; z-index: 12; top: max(.5rem, env(safe-area-inset-top)); left: max(.8rem, env(safe-area-inset-left)); min-height: 2rem; padding: .1rem .7rem; background: rgb(24 28 52 / .6); color: #fff8e4; font: 700 .8rem Nunito, sans-serif; }
