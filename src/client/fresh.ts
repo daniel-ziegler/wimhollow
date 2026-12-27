@@ -1,19 +1,17 @@
-// The "New" list of the one page for all combat work (/?test=feel): what changed, and what to wear and whom to meet to try it.
+// What is new on the one page for all combat work (/?test=feel), and what to wear and whom to meet to try it. The line at the top of that page (ui/newer.ts) offers these.
 // Each line is a link too: /?test=spear opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
 import type { FeelFoes } from '../rules/features/feel-try';
 
-/** Who stands beside you: two who are hurt again and again, or one who fights. */
-export type AllyKind = 'hurt' | 'fights';
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
   id: string; name: string;
   /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round off-hand button". */
   line: string;
   /** Main hand, off-hand, pendant and boots, then patches, as "Copy this setup" writes them. */
-  feel: string; fight: FeelFoes; ally?: AllyKind;
+  feel: string; fight: FeelFoes; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** Opens the patchwork too. */
   sews?: true;
-  /** Not in the list any more, because it was answered or was never new. Its link goes on working. */
+  /** Not offered any more, because it was answered or was never new. Its link goes on working. */
   old?: true;
 }
 /** The newest first. */
@@ -38,7 +36,13 @@ export const FRESH: readonly Fresh[] = [
   { id: 'patchwork', name: 'Patchwork', line: 'Sew it yourself. Your gear and all patches are in the bag.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'still', sews: true, old: true },
 ];
 
-let go: ((id: string) => void) | null = null;
-export const onTryFresh = (open: (id: string) => void) => { go = open; };
-/** Puts everything on for this entry and brings whoever it needs. */
-export const tryFresh = (id: string) => go?.(id);
+let puts: ((entry: Fresh) => void) | null = null;
+/** For the page itself: how it puts an entry's gear on and brings its enemies and friends. */
+export const onTryFresh = (put: (entry: Fresh) => void) => { puts = put; };
+/** Puts on an entry's gear, with its enemies and friends, and says what to do. False where there is no such entry, or not this page. */
+export function tryFresh(id: string): boolean {
+  const entry = FRESH.find(f => f.id === id);
+  if (!entry || !puts) return false;
+  puts(entry);
+  return true;
+}
