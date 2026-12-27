@@ -1,0 +1,288 @@
+// The wind of blades and heavy blows (looks.ts), all of it, for everybody at once: the trail that a weapon leaves and the ring that a slam sends over the ground.
+// A trail isn't laid over the swing as a finished shape. It remembers where the blade really was and when, and leaves the air there: it stays in its place when whoever swung walks on, drifts a little further and breaks up by itself.
+import * as THREE from 'three';
+import type { Game } from '../../game';
+import { clamp, mix } from '../../../rules/numbers';
+import type { Bits } from '../features/bits';
+import { aboveYou } from '../mountain/ground';
+import { lookBehind, PAINTS, type PaintName } from './paint';
+import { TINTS, wind, WIND_LOOKS, type Tint, type WindLook } from './looks';
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const V = () => new THREE.Vector3();
+/** Which way the camera looks, and what is right and up on the screen. */
+const eye = V(), right = V(), up = V();
+const LEAVES = [0xa3c763, 0xcfe07c, 0x82bc5c, 0xf2b5c4], DUST = [0xe6d9ba];
+
+/** A list of strips that all have one paint, filled anew for every picture. */
+class Strips {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly lists: THREE.BufferAttribute[]; private readonly index: THREE.BufferAttribute;
+  private n = 0; private many = 0;
+  constructor(name: PaintName, private readonly room: number, order: number) {
+    const shape = new THREE.BufferGeometry(), add = (called: string, size: number) => { const list = new THREE.BufferAttribute(new Float32Array(room * size), size); list.setUsage(THREE.DynamicDrawUsage); shape.setAttribute(called, list); return list; };
+    this.lists = [add('position', 3), add('aUv', 2), add('aHow', 4), add('aLight', 3), add('aShade', 3)];
+    this.index = new THREE.BufferAttribute(new Uint16Array(room * 3), 1); this.index.setUsage(THREE.DynamicDrawUsage); shape.setIndex(this.index);
+    this.mesh = new THREE.Mesh(shape, PAINTS[name]()); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = order;
+  }
+  /** Whether so many more points still fit. */
+  fits(more: number) { return this.n + more <= this.room; }
+  point(x: number, y: number, z: number, u: number, v: number, age: number, strong: number, b: number, seed: number, [light, shade]: Tint) {
+    const [at, uv, how, l, s] = this.lists as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute], { n } = this;
+    at.setXYZ(n, x, y, z); uv.setXY(n, u, v); how.setXYZW(n, age, strong, b, seed); l.setXYZ(n, light.r, light.g, light.b); s.setXYZ(n, shade.r, shade.g, shade.b);
+    return this.n++;
+  }
+  /** The last four points, two and two, make a piece of a strip. */
+  join() { const { n } = this, list = this.index.array as Uint16Array; list.set([n - 4, n - 3, n - 1, n - 4, n - 1, n - 2], this.many); this.many += 6; }
+  begin() { this.n = this.many = 0; }
+  end() {
+    this.mesh.visible = this.many > 0; this.mesh.geometry.setDrawRange(0, this.many);
+    if (!this.many) return;
+    for (const list of this.lists) { list.clearUpdateRanges(); list.addUpdateRange(0, this.n * list.itemSize); list.needsUpdate = true; }
+    this.index.clearUpdateRanges(); this.index.addUpdateRange(0, this.many); this.index.needsUpdate = true;
+  }
+}
+
+/** Where the blade was: its tip, and how far in its wind reaches. at: since when the air there is by itself. gone: how far the tip had come along its way, in tiles. */
+interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: number }
+/** One line of a strand, with the moment the wind got to each point of it. */
+interface Strand { from: number; long: number; deep: number; wide: number; seed: number; /** Whether it rolls up at its end. With all of them it looks like handwriting. */ curls: boolean; points: { at: number; p: THREE.Vector3 }[]; done: boolean }
+interface Puff { p: THREE.Vector3; v: THREE.Vector3; at: number; last: number; size: number; seed: number; tint: Tint }
+interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number } }
+/** What a swing tells about itself in one picture. */
+export interface Blade {
+  /** The swing it belongs to: a new one begins a new trail. */ key: object;
+  /** Between which of its moments the blade leaves a trail, and where it is now, in milliseconds. */ from: number; to: number; ms: number;
+  /** Where whoever swings stands. */ x: number; z: number;
+  /** Puts the tip and the inner end of its wind at a moment into these two, seen from where they stand now. */ at(ms: number, tip: THREE.Vector3, inner: THREE.Vector3): void;
+  tint: Tint; /** 1 for most, more for a heavy one. */ hard: number; strong: number;
+}
+/** A ring from here, which is `far` tiles wide at the moment `ends`. early: how much faster it is at first. */
+export interface RingOf { x: number; z: number; far: number; at: number; ends: number; early?: number; from?: number; tint: Tint; strong?: number }
+interface Ring extends RingOf { look: WindLook; seed: number; shed: number; spin: 1 | -1 }
+
+const a = V(), b = V(), c = V(), side = V(), along = V();
+const EACH = 5; // a spot at least this often, in milliseconds
+
+export class Wind {
+  readonly group = new THREE.Group();
+  bits: Bits | null = null;
+  private trails: Trail[] = []; private rings: Ring[] = []; private puffs: Puff[] = [];
+  private readonly latest = new Map<number, Trail>();
+  private readonly strips = { ground: new Strips('ground', 3000, 1), shimmer: new Strips('shimmer', 3000, 2), brush: new Strips('brush', 4000, 2), strand: new Strips('strand', 12000, 3), puff: new Strips('puff', 3000, 3) };
+  constructor() {
+    for (const { mesh } of Object.values(this.strips)) this.group.add(mesh);
+    this.strips.shimmer.mesh.onBeforeRender = renderer => lookBehind(renderer);
+  }
+  /** One of each paint, to be made ready behind the loading screen. */
+  first() { return (Object.keys(PAINTS) as PaintName[]).map(name => new THREE.Mesh(this.strips[name].mesh.geometry, PAINTS[name]())); }
+  clear() { this.trails = []; this.rings = []; this.puffs = []; this.latest.clear(); }
+
+  /** Call for each picture of a swing that leaves a trail. */
+  blade(who: number, { key, from, to, ms, x, z, at, tint, hard, strong }: Blade, now: number) {
+    if (wind.trail === 'today') return;
+    let t = this.latest.get(who);
+    if (t?.key !== key) { if (ms <= from || ms > to + 60) return; t = { look: wind.trail, key, spots: [], ms: from, share: 0, over: false, tint, strong, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z } }; this.latest.set(who, t); this.trails.push(t); }
+    const last = Math.min(ms, to), first = t.ms, back = t.hand;
+    if (!t.over && last > first) {
+      const many = Math.min(24, Math.ceil((last - first) / EACH));
+      for (let i = 1; i <= many; i++) {
+        const when = mix(first, last, i / many), tip = V(), inner = V(), had = t.spots.at(-1), q = 1 - i / many, ox = (back.x - x) * q, oz = (back.z - z) * q;
+        at(when, tip, inner); tip.x += ox; tip.z += oz; inner.x += ox; inner.z += oz;
+        t.spots.push({ tip, inner, at: now - (ms - when), gone: had ? had.gone + had.tip.distanceTo(tip) : 0 });
+      }
+      t.ms = last; t.share = (last - from) / Math.max(1, to - from);
+    }
+    t.hand = { x, z };
+    if (ms >= to) t.over = true;
+  }
+  /** A stab or a punch, which goes straight: from the hand to its point, and half as wide as `wide`. */
+  stab(from: THREE.Vector3, to: THREE.Vector3, wide: number, tint: Tint, now: number) {
+    if (wind.trail === 'today') return;
+    const long = from.distanceTo(to), n = 14, spots: Spot[] = [];
+    if (long < 0.05) return;
+    side.set(to.z - from.z, 0, from.x - to.x).normalize().multiplyScalar(wide);
+    for (let i = 0; i <= n; i++) { const p = V().lerpVectors(from, to, i / n), w = Math.sin(Math.PI * (0.15 + 0.8 * i / n)); spots.push({ tip: p.clone().addScaledVector(side, w), inner: p.addScaledVector(side, -w), at: now + 45 * i / n, gone: long * i / n }); }
+    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, share: 0, over: true, tint, strong: 1, hard: 1, seed: Math.random(), strands: [], next: 0, shed: 0, hand: from });
+    if (wind.trail === 'gust') this.bits?.throw('leaf', Math.round(4 * WIND_LOOKS.gust.amount), to.x, to.z, Math.atan2(to.x - from.x, to.z - from.z), 0.3, 5 * WIND_LOOKS.gust.drift, LEAVES, to.y, 0.12);
+  }
+  /** A heavy blow came down. */
+  ring(ring: RingOf) { if (wind.ring !== 'today') this.rings.push({ ...ring, look: wind.ring, seed: Math.random(), shed: 0, spin: Math.random() < 0.5 ? 1 : -1 }); }
+
+  frame(now: number, seconds: number, facing: THREE.Quaternion) {
+    const all = Object.values(this.strips);
+    if (!this.trails.length && !this.rings.length && !this.puffs.length) { for (const s of all) if (s.mesh.visible) { s.begin(); s.end(); } return; }
+    eye.set(0, 0, -1).applyQuaternion(facing); right.set(1, 0, 0).applyQuaternion(facing); up.set(0, 1, 0).applyQuaternion(facing);
+    for (const s of all) s.begin();
+    // Air that nobody adds to any more, because the swing was broken off.
+    const going = new Set(this.latest.values());
+    for (const t of this.trails) { if (!going.has(t)) t.over = true; if (t.spots.length && now - t.spots.at(-1)!.at > 120) t.over = true; }
+    this.trails = this.trails.filter(t => !t.over || !t.spots.length || now - t.spots.at(-1)!.at < 1400);
+    for (const t of this.trails) if (t.spots.length > 1) { if (t.look === 'strands') this.strands(t, now); else if (t.look === 'puffs') this.shed(t); else this.sheet(t, now); }
+    this.rings = this.rings.filter(r => now < r.ends + 900);
+    for (const r of this.rings) this.runs(r, now, seconds);
+    this.puffs = this.puffs.filter(p => now - p.at < p.last);
+    for (const p of this.puffs) this.puff(p, now, seconds);
+    for (const s of all) s.end();
+  }
+
+  /** The way between the blade's tip and its inner end, for `brush`, `shimmer` and on the ground for `gust`. */
+  private sheet(t: Trail, now: number) {
+    const look = t.look as 'brush' | 'shimmer' | 'gust', l = WIND_LOOKS[look], { spots, tint } = t, name = look === 'gust' ? 'ground' : look, strip = this.strips[name], stays = l.stays;
+    let open = false;
+    // Every second spot is enough for the eye.
+    const step = spots.length > 60 ? 2 : 1, begin = spots[0]!, end = spots.at(-1)!;
+    for (let i = 0; i < spots.length; i += step) {
+      const { tip, inner, at, gone } = spots[i]!, age = (now - at) / stays;
+      if (age >= 1 || age < 0) { open = false; continue; }
+      if (!strip.fits(6)) return;
+      // Pointed where it begins, and thin right behind the blade once that has stopped.
+      const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
+      a.copy(tip); b.copy(inner); c.subVectors(a, b); c.y = 0; if (c.lengthSq() > 1e-6) c.normalize();
+      b.lerpVectors(a, b, Math.min(1.25, wide * (1 - 0.35 * age))).addScaledVector(c, drift * 0.6); a.addScaledVector(c, drift);
+      if (look === 'gust') {
+        a.addScaledVector(c, 0.12); b.addScaledVector(c, -0.15); a.y = aboveYou(a.x, a.z) + 0.04; b.y = aboveYou(b.x, b.z) + 0.04;
+        strip.point(a.x, a.y, a.z, gone, 0, age, l.strong * t.strong, body, t.seed, tint); strip.point(b.x, b.y, b.z, gone, 1, age, l.strong * t.strong, body, t.seed, tint);
+      } else if (look === 'brush') {
+        a.y = Math.max(0.05, a.y + age * 0.08); b.y = Math.max(0.05, b.y + age * 0.08);
+        strip.point(a.x, a.y, a.z, gone, 0, age, l.strong * t.strong, body, t.seed, tint); strip.point(b.x, b.y, b.z, gone, 1, age, l.strong * t.strong, body, t.seed, tint);
+      } else {
+        a.y = Math.max(0.04, a.y); b.y = Math.max(0.04, b.y);
+        strip.point(a.x, a.y, a.z, gone, 1, age, l.strong * t.strong * body, 0, t.seed, tint); strip.point(b.x, b.y, b.z, gone, -1, age, l.strong * t.strong * body, 0, t.seed, tint);
+      }
+      if (open) strip.join(); open = true;
+    }
+    if (look === 'gust' && !t.over && this.bits) {
+      // What lies in the way flies along with the blade.
+      const { tip, inner, gone } = end, before = spots[Math.max(0, spots.length - 4)]!;
+      while (t.shed < gone) {
+        t.shed += 0.3 / Math.max(0.05, l.amount * Math.min(1.6, t.hard)); along.subVectors(tip, before.tip);
+        const way = Math.atan2(along.x, along.z), q = Math.random() * 0.6, x = mix(tip.x, inner.x, q), z = mix(tip.z, inner.z, q);
+        this.bits.throw('leaf', 1, x, z, way, 0.45, 5 * l.drift, LEAVES, Math.max(0.15, mix(tip.y, inner.y, q)), 0.15); if (Math.random() < 0.4) this.bits.throw('dust', 1, x, z, way, 0.5, 3, DUST);
+      }
+    }
+  }
+
+  /** Thin lines of air that follow the blade and curl up where they leave its way. */
+  private strands(t: Trail, now: number) {
+    const l = WIND_LOOKS.strands, { spots } = t, end = spots.at(-1)!, gap = 0.5 / Math.max(0.1, l.amount);
+    // The first one goes all the way along the edge. More set off further in, but none so late that it would only be a stub.
+    while (t.next * gap <= end.gone && t.share < 0.7 && t.strands.length < 40) {
+      const n = t.next++, main = n % 6 === 0;
+      t.strands.push({ from: n * gap, long: main ? 3.6 : 1.1 + 1.3 * Math.random(), deep: main ? 0.02 : [0.3, 0.12, 0.55, 0.2, 0.42][n % 6 - 1]! + 0.06 * Math.random(), wide: (main ? 0.062 : 0.03 + 0.02 * Math.random()) * Math.min(1.4, t.hard) * l.wide, seed: Math.random(), curls: n % 3 === 0, points: [], done: false });
+    }
+    for (const s of t.strands) {
+      if (!s.done) {
+        const till = s.from + s.long, had = s.points.length;
+        // What the blade has gone since the last picture.
+        for (const spot of spots) { if (spot.gone < s.from || spot.gone > till || had && spot.at <= s.points[had - 1]!.at) continue; s.points.push({ at: spot.at, p: V().lerpVectors(spot.tip, spot.inner, s.deep) }); }
+        if (end.gone >= till || t.over) { s.done = true; if (s.curls && s.points.length > 3) this.curl(s, spots, l.drift); }
+      }
+      this.line(s.points.map(({ at, p }) => { const age = (now - at) / l.stays; return { p, age, wide: age <= 0 || age >= 1 ? 0 : s.wide * smooth(clamp(age / 0.12)) * (1 - age) ** 0.7 }; }), l.strong * t.strong, s.seed, t.tint);
+    }
+  }
+  /** Where a strand leaves the blade's way, it goes on by itself, slower and slower, and rolls up. */
+  private curl(s: Strand, spots: Spot[], drift: number) {
+    const last = s.points.at(-1)!, before = s.points[Math.max(0, s.points.length - 5)]!, long = (1 + 0.6 * s.seed) * drift, takes = 240;
+    along.subVectors(last.p, before.p); if (along.lengthSq() < 1e-6 || long < 0.05) return; along.normalize();
+    // It rolls outward and up, as seen on the screen.
+    const near = spots.at(-1)!; side.subVectors(near.tip, near.inner); side.y = 0; if (side.lengthSq() > 1e-6) side.normalize(); side.multiplyScalar(0.7).addScaledVector(up, 0.8); side.addScaledVector(along, -side.dot(along)); if (side.lengthSq() < 1e-4) side.copy(up); side.normalize();
+    const p = last.p.clone(), n = 26, turns = 5.4 + 1.6 * s.seed;
+    for (let j = 1; j <= n; j++) { const q = j / n, way = turns * q ** 1.6; p.addScaledVector(along, Math.cos(way) * long / n).addScaledVector(side, Math.sin(way) * long / n); s.points.push({ at: last.at + takes * (1 - Math.sqrt(1 - q * 0.99)), p: p.clone() }); }
+  }
+  /** Draws a line that always shows its width to the camera. */
+  private line(points: readonly { p: THREE.Vector3; age: number; wide: number }[], strong: number, seed: number, tint: Tint) {
+    const strip = this.strips.strand; let open = false;
+    for (let i = 0; i < points.length; i++) {
+      const { p, age, wide } = points[i]!;
+      if (wide <= 0 && !(points[i + 1]?.wide || points[i - 1]?.wide)) { open = false; continue; }
+      if (!strip.fits(4)) return;
+      along.subVectors(points[Math.min(points.length - 1, i + 1)]!.p, points[Math.max(0, i - 1)]!.p); side.crossVectors(along, eye); if (side.lengthSq() < 1e-9) side.copy(up); side.normalize().multiplyScalar(side.dot(up) < 0 ? -wide : wide);
+      strip.point(p.x - side.x, p.y - side.y, p.z - side.z, i, -1, age, strong, 0, seed, tint); strip.point(p.x + side.x, p.y + side.y, p.z + side.z, i, 1, age, strong, 0, seed, tint);
+      if (open) strip.join(); open = true;
+    }
+  }
+
+  /** Puffs of mist that the blade leaves behind. */
+  private shed(t: Trail) {
+    const l = WIND_LOOKS.puffs, { spots } = t, end = spots.at(-1)!;
+    let i = 1;
+    while (t.shed < end.gone) {
+      while (i < spots.length - 1 && spots[i]!.gone < t.shed) i++;
+      const { tip, inner, at } = spots[i]!, before = spots[i - 1]!, deep = 0.05 + 0.4 * Math.random() ** 2, grown = clamp(t.shed / 0.8);
+      along.subVectors(tip, before.tip); if (along.lengthSq() > 1e-9) along.normalize();
+      const p = V().lerpVectors(tip, inner, deep); p.y = Math.max(0.12, p.y * 0.85);
+      this.add({ p, v: along.clone().multiplyScalar((1.6 + Math.random()) * l.drift).addScaledVector(up, 0.25), at, last: l.stays * (0.75 + 0.5 * Math.random()), size: (0.1 + 0.11 * Math.random()) * (0.4 + 0.6 * grown) * Math.min(1.5, t.hard) * l.wide, seed: Math.random(), tint: t.tint });
+      t.shed += 0.17 / Math.max(0.05, l.amount);
+    }
+  }
+  private add(p: Puff) { this.puffs.push(p); if (this.puffs.length > 400) this.puffs.shift(); }
+  private puff({ p, v, at, last, size, seed, tint }: Puff, now: number, seconds: number) {
+    const strip = this.strips.puff, age = clamp((now - at) / last), l = WIND_LOOKS.puffs;
+    if (!strip.fits(4)) return;
+    v.multiplyScalar(Math.exp(-seconds * 5)); p.addScaledVector(v, seconds);
+    const r = size * (0.45 + 0.75 * (1 - (1 - age) ** 3)), way = Math.atan2(v.dot(up), v.dot(right));
+    for (const [x, y] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) { a.copy(p).addScaledVector(right, x * r).addScaledVector(up, y * r); strip.point(a.x, a.y, a.z, x, y, age, Math.min(1, l.strong), way, seed, tint); }
+    strip.join();
+  }
+
+  private runs(r: Ring, now: number, seconds: number) {
+    if (r.look === 'today' || now < r.at) return;
+    const l = WIND_LOOKS[r.look], { x, z, far, seed, tint, spin } = r, q = clamp((now - r.at) / Math.max(1, r.ends - r.at)), begins = r.from ?? 0, on = far * (begins + (1 - begins) * (1 - (1 - q) ** (r.early ?? 1.6))), out = Math.max(0, now - r.ends) / l.fades, strong = (r.strong ?? 1) * l.strong;
+    // It fades from shortly before it is out, so that the eye sees where it ended.
+    const age = clamp(out * 0.85 + 0.15 * q ** 3), go = on + 0.12 * l.drift * out * Math.min(1, far / 3), small = Math.min(1, far / 2.6);
+    if (r.look !== 'puffs' && out >= 1) return;
+    const place = (way: number, radius: number, high: number, to: THREE.Vector3) => { const px = x + Math.sin(way) * radius, pz = z + Math.cos(way) * radius; return to.set(px, aboveYou(px, pz) + high, pz); }, FULL = Math.PI * 2;
+    if (r.look === 'strands') {
+      const many = Math.max(4, Math.round((4 + far * 1.7) * l.amount)), rolls = smooth(clamp((q - 0.25) / 0.6)), bold = 0.05 * l.tall * (0.6 + 0.4 * small);
+      for (let k = 0; k < many; k++) {
+        const own = (k * 0.618 + seed) % 1, main = k % 2 === 0, start = (k + 0.35 * own) / many * FULL + seed * 6, span = FULL / many * (main ? 1.75 : 1.2), radius = go * (main ? 1 : 0.93 - 0.05 * own), high = 0.1 + (main ? 0.03 : 0.1 + 0.14 * own) * l.tall, points: { p: THREE.Vector3; age: number; wide: number }[] = [], n = 20, wide = bold * (main ? 1 : 0.55) * (1 - age) ** 0.8;
+        for (let j = 0; j <= n; j++) { const s = j / n, way = start + spin * (s * span + 0.5 * q); points.push({ p: place(way, radius * (1 - 0.05 * (1 - s) ** 2), high, V()), age, wide: wide * smooth(clamp(s * 2.4)) * (rolls > 0.05 ? 1 : clamp((1 - s) * 3)) }); }
+        if (rolls > 0.05) {
+          const end = points.at(-1)!.p, p = end.clone(), way = start + spin * (span + 0.5 * q), long = (0.8 + 0.6 * own) * rolls * small * l.tall * l.drift, turns = 5.6 * rolls, m = 22;
+          b.set(Math.cos(way) * spin, 0, -Math.sin(way) * spin); c.set(Math.sin(way) * 0.65, 0, Math.cos(way) * 0.65).addScaledVector(up, 0.8).normalize();
+          for (let j = 1; j <= m; j++) { const s = j / m, h = turns * s ** 1.5; p.addScaledVector(b, Math.cos(h) * long / m).addScaledVector(c, Math.sin(h) * long / m); points.push({ p: p.clone(), age, wide: wide * (1 - s) ** 0.6 }); }
+        }
+        this.line(points, strong, own, tint);
+      }
+    } else if (r.look === 'puffs') {
+      const many = Math.round(far * 11 * l.amount);
+      // All of them set off together and roll out side by side.
+      if (!r.shed) {
+        r.shed = 1; const lasts = r.ends - r.at + l.fades;
+        for (let k = 0; k < many; k++) { const way = (k + 0.5 * Math.random()) / many * FULL; this.rolling.push({ r, way, off: (Math.random() - 0.6) * 0.22, size: (0.2 + 0.16 * Math.random()) * l.tall * (0.55 + 0.45 * small), last: lasts * (0.85 + 0.3 * Math.random()), seed: Math.random() }); }
+      }
+      this.rolling = this.rolling.filter(p => p.r !== r || now - r.at < p.last);
+      for (const p of this.rolling) if (p.r === r) {
+        const old = clamp((now - r.at) / p.last), lift = p.size * (0.5 + 0.9 * old), size = p.size * (0.45 + 0.75 * smooth(clamp(q * 1.6))), strip = this.strips.puff;
+        if (!strip.fits(4)) break;
+        place(p.way, go + p.off, lift, c); side.set(Math.sin(p.way), 0, Math.cos(p.way)); const way = Math.atan2(side.dot(up), side.dot(right));
+        for (const [u, v] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) { a.copy(c).addScaledVector(right, u * size).addScaledVector(up, v * size); strip.point(a.x, a.y, a.z, u, v, clamp((old - 0.45) / 0.55), Math.min(1, strong), way, p.seed, tint); }
+        strip.join();
+      }
+    } else {
+      const band = r.look === 'gust' ? (0.5 + 0.35 * small) * l.tall : r.look === 'shimmer' ? 0.62 * l.tall * (0.4 + 0.6 * small) : 0, parts = Math.max(28, Math.min(96, Math.round(go * 24))), waves = Math.max(2, Math.round(far * 1.1)), tall = 0.6 * l.tall * (0.35 + 0.65 * small) * smooth(clamp(q * 3)) * (1 - 0.35 * age);
+      if (r.look === 'gust') this.lay('ground', parts, way => { place(way, go + 0.08, 0.04, a); place(way, Math.max(0.02, go - band), 0.04, b); }, way => way * Math.max(1.5, far * 0.8), 0, 1, age, strong * 1.25, 1, seed, tint);
+      else if (r.look === 'shimmer') this.lay('shimmer', parts, way => { place(way, go + 0.04, 0.05, a); place(way, Math.max(0.02, go - band), 0.05, b); }, way => way * 3, 1, -1, age, strong, 0, seed, tint);
+      else {
+        // A low wall of air that rolls outward in waves, and torn streaks on the ground that it leaves behind.
+        this.lay('brush', parts, way => { const high = tall * (0.62 + 0.24 * Math.sin(way * waves + seed * 9 + spin * q * 2.5) + 0.14 * Math.sin(way * (waves * 2 + 1) - seed * 5)); place(way, go + high * 0.45, high, a); place(way, go - 0.06, 0.02, b); }, way => way * far * 0.9, 0, 0.95, 0.12 + 0.88 * age, strong, 1, seed, tint);
+        this.lay('brush', parts, way => { place(way, go, 0.05, a); place(way, Math.max(0.02, go - (0.35 + 0.3 * small) * l.tall), 0.05, b); }, way => way * far * 0.7, 0.1, 1.1, 0.25 + 0.75 * age, strong * 0.8, 1, seed, tint);
+      }
+      if (r.look === 'gust' && q < 0.85 && this.bits) {
+        r.shed += seconds * 1000 / Math.max(1, r.ends - r.at) * (4 + far * 7) * l.amount;
+        for (; r.shed >= 1; r.shed--) { const way = Math.random() * FULL; place(way, on, 0, a); this.bits.throw(Math.random() < 0.7 ? 'leaf' : 'dust', 1, a.x, a.z, way, 0.35, 4.5 * l.drift, Math.random() < 0.7 ? LEAVES : DUST, 0.12, 0.1); }
+      }
+    }
+  }
+  private rolling: { r: Ring; way: number; off: number; size: number; last: number; seed: number }[] = [];
+  /** A strip all around. u: where it is in the noise, mirrored on the far side so that its two ends meet. */
+  private lay(name: PaintName, parts: number, place: (way: number) => void, u: (way: number) => number, va: number, vb: number, age: number, strong: number, body: number, seed: number, tint: Tint) {
+    const strip = this.strips[name]; if (!strip.fits(parts * 2 + 2)) return;
+    for (let i = 0; i <= parts; i++) { const way = i / parts * Math.PI * 2; place(way); const on = u(Math.abs(way - Math.PI)); strip.point(a.x, a.y, a.z, on, va, age, strong, body, seed, tint); strip.point(b.x, b.y, b.z, on, vb, age, strong, body, seed, tint); if (i) strip.join(); }
+  }
+}
+
+const all = new WeakMap<Game, Wind>();
+export const airOf = (game: Game): Wind => { let own = all.get(game); if (!own) all.set(game, own = new Wind()); return own; };
+export { TINTS };

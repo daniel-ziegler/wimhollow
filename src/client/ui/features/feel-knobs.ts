@@ -5,6 +5,7 @@ import { itemInfo, ITEMS, type ItemId } from '../../../rules/items';
 import { keptHere } from '../pane';
 import { knobsOf, type Knob } from '../../tune';
 import { hitKnobs } from '../../view/features/hit-looks';
+import { windKnobs } from '../../view/wind/looks';
 import { picture } from '../pictures';
 
 /** All numbers of an element's look that do something in the game, in the order they are shown. */
@@ -72,8 +73,8 @@ export function feelKnobs(changed: () => void) {
     for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; remember(); draw(); }); b.className = 'pick'; b.title = ITEMS[item].name; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
     element.replaceChildren(tabs, title);
     if (!shown) return;
-    // How a hit looks is the same for all weapons, and stands in the address by itself.
-    const item = shown, all = [...allOf(shown), ...(itemInfo(shown).wear === 'weapon' ? hitKnobs().map(k => ({ ...k, item })) : [])], reset = button('All as in the game', () => { for (const k of all) k.set(k.was); draw(); changed(); });
+    // How a hit and the wind look is the same for all weapons, and both stand in the address by itself.
+    const item = shown, all = [...allOf(shown), ...(itemInfo(shown).wear === 'weapon' ? [...windKnobs(), ...hitKnobs()].map(k => ({ ...k, item })) : [])], reset = button('All as in the game', () => { for (const k of all) k.set(k.was); draw(); changed(); });
     title.textContent = ITEMS[item].name;
     if (!all.length) { const none = document.createElement('p'); none.textContent = 'No sliders for this one yet.'; element.append(none); return; }
     const parts = [...new Set(all.map(k => k.part))], told = () => { reset.hidden = !all.some(isMoved); changed(); };
