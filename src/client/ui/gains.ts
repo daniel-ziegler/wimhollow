@@ -4,8 +4,9 @@ import { buildFrom } from '../../rules/features/build';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
 import { ITEMS, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
-import { BONUS, CHAIN, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Link, type Tag } from '../../rules/patchwork';
-import { abilityOf, attachedOn, bothOf, signed, sumOf, type Fact } from './board-text';
+import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Tag } from '../../rules/patchwork';
+import { attachedOn, bothOf, signed, sumOf, type Fact } from './board-text';
+import { chainsOn, type Chain } from './chain-text';
 import type { Tone } from './rows';
 import { percent } from './stats';
 import { bonusText, TAG_NAMES } from './tags';
@@ -17,13 +18,12 @@ export interface Stat { sort: string; name: string; value: string; much: number;
 export interface Gains {
   gear: { slot: WearSlot; item: ItemId; /** Null if it isn't on the board. */ from: number | null; facts: Fact[]; lines: { from: number; patch: ItemId; text: string; tone: Tone }[] }[];
   stats: Stat[];
-  /** starts: "Every 4th hit". steps: which patches go off, in turn. */
-  chains: { starts: string; steps: { from: number; item: ItemId }[] }[];
+  /** Each by what starts it. Those with `by` belong on that gear's card, the others are for you. */
+  chains: Chain[];
   /** Only tags of which there is at least one. next: how many it takes for the next bonus, or null after the last. */
   tags: { tag: Tag; name: string; count: number; next: number | null; from: number[]; steps: { at: (typeof TAG_STEPS)[number]; on: boolean; text: string }[] }[];
 }
 
-const STARTS: Record<NonNullable<Link['starts']>, string> = { hits: `Every ${CHAIN.hits}th hit`, kills: 'An enemy is defeated', hurt: 'You get hurt' };
 const tidy = (n: number) => Math.round(n * 1000) / 1000;
 
 export function gainsOf(board: Board): Gains {
@@ -54,20 +54,10 @@ export function gainsOf(board: Board): Gains {
   const guards = Math.min(SHELTER.most, does.guards);
   add('guards', 'Damage taken', -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);
 
-  const chains = (does.chains.filter(l => l.starts || l.back)).map(first => {
-    const steps: number[] = [first.from];
-    for (const id of steps) {
-      const link = does.chains.find(l => l.from === id);
-      if (!link) continue;
-      const after = link.does === 'uses' ? [...does.chains, ...does.moments].filter(o => o.back && link.fronts.includes(o.back)).map(o => o.from) : link.next;
-      for (const next of after) if (!steps.includes(next)) steps.push(next);
-    }
-    return { starts: first.starts ? STARTS[first.starts] : abilityOf(cores[first.back!]!.item), steps: steps.map(from => ({ from, item: board.pieces[from]!.item })) };
-  });
   return {
-    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from).map(a => ({ from: a.from, patch: a.patch, text: a.after, tone: a.tone })) }; }),
+    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from && !a.quiet).map(a => ({ from: a.from, patch: a.patch, text: a.after, tone: a.tone })) }; }),
     stats,
-    chains: chains.filter((c, i) => !chains.some((o, j) => j !== i && o.steps.length > c.steps.length && o.steps.slice(1).some(s => s.from === c.steps[0]!.from))),
+    chains: chainsOn(board, does),
     tags: TAG_IDS.filter(tag => tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much) })) }; }),
   };
 }

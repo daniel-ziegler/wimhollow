@@ -147,3 +147,11 @@
 .patchwork .area.on { opacity: 1; fill-opacity: .3; }
 .patchwork .stopped { pointer-events: none; }
 #hud .tip-text .about { margin: .25rem 0 .4rem; line-height: 1.35; }
+/* The steps of a chain, on what starts it. */
+#hud .steps { display: flex; flex-direction: column; gap: .2rem; margin: .2rem 0 0; padding: 0 0 0 1.75rem; list-style: decimal; text-align: left; }
+#hud .steps li { display: list-item; }
+#hud .steps li::marker { color: #17766a; font-weight: 800; }
+#hud .steps.one { padding: 0; list-style: none; }
+#hud .tip-text .steps.one { padding-left: 1.15rem; }
+.patchwork .sum .chain { margin: .4rem 0 0; padding: .45rem 0 0; border-top: 2px dashed #dcc9a0; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
+.patchwork .sum .chain > b { color: #17766a; }
