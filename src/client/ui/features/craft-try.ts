@@ -1,6 +1,7 @@
 // The playground for gathering and crafting (?test=craft): any tool, material and recipe with one click, and nothing takes long. What stands there comes from rules/features/yard-try.ts.
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
+import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS } from '../../../rules/dishes';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { isLoose, isRecipeId, itemInfo, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
@@ -87,13 +88,23 @@ export function craftPage(app: App) {
   const tools = inside(row('Axe', ...TOOLS.axe.map(tool)).part, row('Pickaxe', ...TOOLS.pick.map(tool)).part, row('Pail and wand', ...[...TOOLS.pail, ...TOOLS.wand].map(tool)).part);
   const all = itemsOf(game.gear), used = new Set(every.flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)));
   const loose = (title: string, some: readonly ItemId[], n = SOME) => row(title, ...some.map(item => pick(item, () => give(item, n)))).part;
-  const things = all.filter(id => isLoose(id) && !isPatch(id));
+  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isPatch(id) && !ready.includes(id));
   const empty = button('Empty the bag', () => asks({ empty: true }));
   const materials = inside(
     inside(empty),
     loose(`Materials, ${SOME} for each click`, things.filter(id => itemInfo(id).group === 'materials')), loose('Plants and seeds', things.filter(id => itemInfo(id).group === 'plants')), loose('Gems', things.filter(id => itemInfo(id).group === 'gems')),
     loose('From bosses', all.filter(id => used.has(id) && itemInfo(id).group === 'tools' && !isRecipeId(id)), 1), loose('To place', all.filter(id => itemInfo(id).use && itemInfo(id).group === 'tools'), 1));
   const equipment = inside(...WEAR_SLOTS.map(slot => loose(WEAR[slot], all.filter(id => itemInfo(id).wear === slot), 1)), loose('Patches', all.filter(isPatch), 1));
+
+  // ---- cooking ----
+  const cooking = inside(
+    row('Click a dish to get what goes in', ...DISH_IDS.map(id => {
+      const b = button(picture(id, false, true), () => { const needs: Items = {}; for (const one of DISHES[id].mix) needs[one] = (needs[one] ?? 0) + 1; asks({ give: needs }); app.say(`${DISHES[id].chopped ? 'At the chopping table' : 'In the pot'}: ${listItems(needs).map(([item, n]) => `${n} ${ITEMS[item].name}`).join(', ')}.`); }), name = ITEMS[id].name;
+      b.className = 'pick'; b.title = name; b.setAttribute('aria-label', `What goes into ${name}`);
+      return b;
+    })).part,
+    loose(`Ingredients, ${SOME} for each click`, INGREDIENTS), loose('Ready to eat', ready, 1),
+    row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('Empty it', () => asks({ dishes: 'none' }))).part);
 
   // ---- the place ----
   const place = inside(
@@ -117,6 +128,7 @@ export function craftPage(app: App) {
   section({ id: 'place', name: 'Time and finds', side: 'left', element: place });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(knobs.element, copy) });
   section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, pockets.part, inside(needs, more)) });
+  section({ id: 'cooking', name: 'Cooking', side: 'right', element: cooking });
   section({ id: 'tools', name: 'Tools', side: 'right', element: tools });
   section({ id: 'materials', name: 'Materials', side: 'right', element: materials });
   section({ id: 'equipment', name: 'Equipment and patches', side: 'right', element: equipment });
