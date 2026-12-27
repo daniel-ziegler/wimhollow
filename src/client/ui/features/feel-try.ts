@@ -8,13 +8,14 @@ import type { BetweenNews } from '../../../rules/features/between';
 import { WEAPONS } from '../../../rules/features/combat';
 import { boardOfFeel, feelOf, HEARD, JOINT_IDS, JOINTS, PATCHES, type Feel, type FeelFoes, type JointId } from '../../../rules/features/feel-try';
 import { CHOICES } from '../../../rules/features/offhands-try';
-import { ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { whole } from '../../../rules/numbers';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
 import './feel-try.css';
 import { hitNumbers } from './hit-numbers';
 import { side, type App } from './screen';
+import { onQuickGear } from '../quick-gear';
 
 const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group' };
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash' };
@@ -91,6 +92,14 @@ export function feelPage(app: App) {
     marks.push(() => { const item = feel[key]; head.textContent = `${title}: ${item ? ITEMS[item].name : 'None'}`; });
     box.append(part);
   };
+
+  // The bag does the same as these buttons. A main hand and boots are always on, so a click on their slot does nothing.
+  onQuickGear(what => {
+    if ('off' in what) { if (what.off === 'offhand' || what.off === 'pendant') wear({ ...wish, [what.off]: null }); return true; }
+    const to = feelOf({ ...wish, [itemInfo(what.item).wear!]: what.item });
+    if (to) wear(to);
+    return to !== null;
+  });
 
   const chips = JOINT_IDS.map(j => { const b = button('', () => { joint = j; mark(); }); b.className = 'joint'; marks.push(() => { const patch = feel.joints[j]; b.innerHTML = `<span>${BETWEEN[j]}</span>${patch ? picture(patch, false, true) : '<i>–</i>'}`; }); return pressed(b, () => joint === j); });
   box.append(row('Patches: what sets off what', ...chips).part);
