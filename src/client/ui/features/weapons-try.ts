@@ -24,7 +24,7 @@ const HOW: Record<string, string> = {
   ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody.',
   cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts enemies and heals friends. Press “A friend” to have someone to heal.',
   edelweiss_spear: 'It takes both hands. Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash ahead with three stabs. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',
-  storm_staff: 'It takes both hands. Hold left click: a slice, two turns that run into each other, a short charge and one big turn, and lightning leaps from it. PRESS for a quick zap, or keep holding for up to 3 seconds: the longer, the stronger, and the more enemies it jumps through.',
+  storm_staff: 'It takes both hands. Hold left click: a slice, a slash forward, a spin overhead that hits twice, and one big turn that lightning leaps from. PRESS for a quick zap, or keep holding for up to 3 seconds: the longer, the stronger, and the more enemies it jumps through.',
   acorn_shield: 'PRESS to raise your shield, and again to lower it. Raised just before a blow, it stops all of it.',
   none: 'Only the main hand, to compare.',
 };
