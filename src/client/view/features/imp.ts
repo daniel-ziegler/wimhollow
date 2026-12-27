@@ -1,5 +1,6 @@
 // The thistle imp: a plum bud with a big pink thistle for hair and small cross brows. It moves as in the combat prototype.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { IMP, windOf } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
 import { ball, even, eye, onEgg, petal, piece, softBrow, spot } from '../face';
@@ -99,6 +100,7 @@ export class ImpFigure {
   get bare() { return [this.calm, this.angry, this.ouch]; }
   dispose() { this.flash.dispose(); }
 
+  get core(): Core { return { on: this.body, at: [0, 12.5, 0], wide: 0.29 }; }
   /** The poses follow the prototype, state by state. Heights are in the model's units. */
   pose(imp: SeenImp, now: number, seconds: number) {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, sp = Math.min(1, imp.speed / IMP.speed);

@@ -26,6 +26,7 @@ import { bodyOf, movedAt, ways, type Way } from '../moves/ways';
 import { tip } from '../rattle';
 import { Bits } from './bits';
 import { BlowSparks, PALE } from './blow-sparks';
+import { coresOf } from './cores';
 import { LATER } from './dash';
 import { FIGURES, type Figure } from './figures';
 import { HealthBar } from './health-bar';
@@ -167,6 +168,7 @@ class Foe {
   }
   get steps() { return this.figure.steps; }
   get body() { return this.figure.group; }
+  get core() { return this.figure.core; }
   dispose() { this.sting?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
@@ -606,6 +608,7 @@ class CombatScene implements Scene {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly game: Game) {
+    coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
     this.fight = fightOf(game);
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.jolt(dir, tiles, now));
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
