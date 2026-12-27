@@ -1,12 +1,12 @@
 // The page for trying weapons and off-hands (SHOW=offhands): what to wear, whom to fight, and how much each hit does.
 import { METAL } from '../../../rules/gear-items';
 import './offhand-ideas.css';
-import { boardFor, CHOICES, CLEARING, type Choice, type FoesName } from '../../../rules/features/offhands-try';
+import { boardFor, CHOICES, type Choice, type FoesName } from '../../../rules/features/offhands-try';
 import { kinOf } from '../../../rules/features/combat';
 import { ITEMS, takesBoth, type ItemId } from '../../../rules/items';
-import { fightOf } from '../../fight';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
+import { hitNumbers } from './hit-numbers';
 import { side, type App, type StartScreen } from './screen';
 
 const TRYING = __TRY__.includes('show=offhands');
@@ -30,7 +30,7 @@ const HOW: Record<string, string> = {
 };
 
 function page(app: App) {
-  const fight = fightOf(app.game), touch = matchMedia('(pointer: coarse)').matches, small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
+  const touch = matchMedia('(pointer: coarse)').matches, small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
   const choice: Choice = { offhand: null, weapon: 'moonsliver', pendant: null, patch: null };
   let foes: FoesName = 'imps', from = 0, over = true, friend = false;
   document.body.classList.add('trying-offhands');
@@ -44,7 +44,7 @@ function page(app: App) {
     // What the pendant and the patch do to it, in the words of the board.
     const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon)).map(a => `${ITEMS[a.patch].name}: ${a.after}.`);
     does.textContent = said.join(' '); does.hidden = !said.length;
-    from = performance.now(); over = false; seen.clear();
+    from = performance.now(); over = false; numbers.clear();
     app.ask('testing', { offhands: { foes, choice: { ...choice } } });
   };
   for (const key of Object.keys(CHOICES) as (keyof Choice)[]) {
@@ -75,30 +75,11 @@ function page(app: App) {
   if (small) side().append(button('Choose gear', () => { box.hidden = !box.hidden; }));
   side().append(box);
 
-  /** What each enemy's health was, to show what a hit took. */
-  const seen = new Map<number, { hp: number; sum: number; at: number }>();
-  const show = (id: number, much: number) => {
-    const imp = fight.imps.get(id); if (!imp) return;
-    const word = document.createElement('div'), at = app.onScreen({ x: imp.x, y: 1.5, z: imp.z });
-    word.className = much >= 15 ? 'offhand-hit big' : 'offhand-hit'; word.textContent = String(Math.round(much * 10) / 10);
-    word.style.left = `${at.x + (id % 3 - 1) * 9}px`; word.style.top = `${at.y}px`;
-    document.getElementById('hud')!.append(word); setTimeout(() => word.remove(), 900);
-  };
+  const numbers = hitNumbers(app);
   return {
     start,
     frame(now: number) {
-      let left = 0, beaten = 0;
-      for (const imp of fight.imps.values()) {
-        const last = seen.get(imp.id);
-        // Those that live elsewhere are not part of it.
-        if (Math.hypot(imp.x - CLEARING.x, imp.z - CLEARING.z) > 16) continue;
-        if (imp.state === 'dead') beaten++; else left++;
-        if (!last) { seen.set(imp.id, { hp: imp.hp, sum: 0, at: now }); continue; }
-        if (imp.hp < last.hp) { if (!last.sum) last.at = now; last.sum += last.hp - imp.hp; }
-        last.hp = imp.hp;
-        // What lands together counts as one.
-        if (last.sum && now - last.at > 90) { show(imp.id, last.sum); last.sum = 0; }
-      }
+      const { left, beaten } = numbers.frame(now);
       if (!over && foes !== 'wartlock' && beaten && !left) { over = true; app.say(`Beaten in ${Math.round((now - from) / 100) / 10} seconds. Pick anything to go again.`); }
     },
   };
