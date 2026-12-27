@@ -34,8 +34,8 @@ function grow(key: string): Heap {
   const at = (j: number, t: number) => {
     const a = way(j), r = IN + (rim[j]! - IN) * t, x = Math.cos(a) * r, z = Math.sin(a) * r;
     let off = 0; if (r > feet[j]!) { off = 99; for (const [ex, ez] of edge) off = Math.min(off, (ex - x) ** 2 + (ez - z) ** 2); off = Math.sqrt(off); }
-    const down = 1 - smooth(t, 0.5, 1), lumps = 0.13 * Math.sin(x * 3.1 + s) * Math.sin(z * 2.7 + 1 + s) + 0.085 * Math.sin(x * 6.3 + z * 2 + s) * Math.sin(z * 5.9 - x * 2 + 2) + 0.03 * Math.sin(x * 13 + z * 4) * Math.sin(z * 12 - x * 5 + s);
-    const high = -0.02 + down * (0.2 + 0.62 * (1 - smooth(r, 2.2, 5.6)) + 0.3 * Math.exp(-((off / 0.55) ** 2)) + lumps);
+    const down = 1 - smooth(t, 0.5, 1), lumps = 0.05 * Math.sin(x * 3.1 + s) * Math.sin(z * 2.7 + 1 + s) + 0.035 * Math.sin(x * 6.3 + z * 2 + s) * Math.sin(z * 5.9 - x * 2 + 2) + 0.015 * Math.sin(x * 13 + z * 4) * Math.sin(z * 12 - x * 5 + s);
+    const high = -0.02 + down * (0.09 + 0.16 * (1 - smooth(r, 2.2, 5.6)) + 0.13 * Math.exp(-((off / 0.55) ** 2)) + lumps);
     return { x, z, high, near: (0.96 + 0.04 * Math.exp(-((off / 0.4) ** 2))) * (1 - 0.95 * smooth(t, 0.66, 1)) };
   };
   const points: number[] = [], soil: number[] = [], index: number[] = [], high = new Float32Array((RINGS + 1) * SIDES);
