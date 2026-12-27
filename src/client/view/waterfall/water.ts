@@ -49,7 +49,7 @@ export function stream(uTime: THREE.IUniform, uPeople: THREE.IUniform, by: Shift
   // vFlow: how many seconds the water took to get here, across, how steep, foam. vMore: how far to the edge, how far from where it starts, how far past where it lands.
   // vRock: how far to a rock, how much the water runs straight at it, foam it sheds, how sheltered the water is behind it.
   const paint = (extra: THREE.ShaderMaterialParameters) => make({ uTime, uPeople }, /* glsl */`in vec4 aFlow, aRock; in vec3 aMore; out vec4 vFlow, vRock; out vec3 vAt, vMore; void main() { vRock = aRock; vAt = position; vFlow = aFlow; vMore = aMore; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); gl_Position.z += projectionMatrix[2][2]*.07; }`, /* glsl */`
-in vec4 vFlow, vRock; in vec3 vAt, vMore; uniform vec2 uPeople[${MOST_PEOPLE}];
+in vec4 vFlow, vRock; in vec3 vAt, vMore; uniform vec3 uPeople[${MOST_PEOPLE}];
 void main() { float t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), foam = vFlow.w, run = vFlow.x - uTime, side = sign(t)*7., m = vMore.y;
   // The banks stand still. Only the water between them moves.
   float edge = vMore.x + (ns(vec2(m*1.7, side)) - .5)*.2 + (ns(vec2(m*6., side + 3.)) - .5)*.05;
@@ -80,7 +80,7 @@ void main() { float t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), foam = vFlow.w,
   float beat = .8 + .2*sin(uTime*3.1 + t*9.) + churn*.5, hit = vRock.y, wide = mix(.03, .25, hit)*beat*(1. - .6*falls*smoothstep(.6, 1., t)); c = mix(c, uGlint, 1. - over(vRock.x, wide)); c = mix(c, uWhite, (1. - over(vRock.x, wide*.66))*step(.12, hit));
   // What it sheds trails off both sides, breaks up and closes behind the rock.
   float trail = vRock.z*(1. - .75*falls), shed = trail + churn*.75*smoothstep(.0, .3, trail); c = mix(c, uGlint, over(shed, .5)); c = mix(c, uWhite, over(shed, .74));
-  for (int i = 0; i < ${MOST_PEOPLE}; i++) c = mix(c, uWhite, smoothstep(.04, .02, abs(length(vAt.xz - uPeople[i]) - .33 - .03*sin(uTime*3.)))*.9);
+  for (int i = 0; i < ${MOST_PEOPLE}; i++) if (uPeople[i].z > .5) c = mix(c, uWhite, smoothstep(.04, .02, abs(length(vAt.xz - uPeople[i].xy) - .33 - .03*sin(uTime*3.)))*.9);
   o = lit(c, vAt, runs); }`, { side: THREE.DoubleSide, ...extra, defines: { ...extra.defines, JOIN_FROM: JOIN[0].toFixed(2), JOIN_TO: JOIN[1].toFixed(2) } });
   group.add(show(form, paint(marks(SOLID))), show(top, paint({ transparent: true, depthWrite: false, defines: { TOP: '' } }), -0.4));
   return group;

@@ -20,7 +20,7 @@ import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
 import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
-import { Ripples } from './ripples';
+import { IN_WATER, Ripples } from './ripples';
 import { CoastView } from '../coast/coast';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
@@ -37,6 +37,7 @@ import { PIECES } from '../waterfall/picture';
 import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
+import { besideStream } from '../../../rules/waterfall';
 import { MOUNTAIN_PATH, withMountainPath } from '../../../rules/mountain-path';
 import { feet } from './feet';
 import type { Behind, Stirred } from '../backdrop';
@@ -196,7 +197,7 @@ export class ForestView implements LandView {
     this.hollow = hollowAt ? new HollowThings(this.wild, land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, id => this.land.felled.has(id), { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
-    this.ripples = new Ripples(this.wild.shore, (x, z) => this.above(x, z));
+    this.ripples = new Ripples((x, z) => this.inWater(x, z));
     this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), { right: this.right, up: this.up, away: this.away });
     if (this.areas) { this.heaps = new Heaps(land.map.scenery, this.paint.soil); this.group.add(this.heaps.group); }
     this.group.add(feet(this.paint.values.uTime, this.paint.values.uPeople));
@@ -475,6 +476,11 @@ export class ForestView implements LandView {
 
   /** Whether someone here walks over the water, on a bridge or a stepping stone. */
   private above(x: number, z: number) { return deckAt(this.wild.decks, x, z) > 0; }
+  /** Whether someone here stands in the water and not beside or over it. The stream at the waterfall runs over its bank, which `shore` counts as dry. */
+  private inWater(x: number, z: number) {
+    const { falls, shore } = this.wild;
+    return !this.above(x, z) && (shore(x, z) < -IN_WATER || (falls !== undefined && besideStream(x - falls.x, z - falls.z) < -IN_WATER));
+  }
 
   // ---- drawing ----
   frame(look: Look) {
@@ -485,7 +491,7 @@ export class ForestView implements LandView {
     v.uLeafSize.value = this.settings.leafSize;
     v.uShade.value.copy(SKY.uShade.value).lerp(v.uSun.value, 1 - this.settings.shade).clampScalar(0, 2);
     if (me) v.uMe.value.set(me.x, 0, me.z);
-    v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p && !this.above(p.x, p.z)) spot.set(p.x, p.z); else spot.set(1e6, 1e6); });
+    v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p && !this.above(p.x, p.z)) spot.set(p.x, p.z, this.inWater(p.x, p.z) ? 1 : 0); else spot.set(1e6, 1e6, 0); });
 
     v.uBeds.value.forEach((spot, i) => { const bed = look.beds[i]; if (bed) spot.set(bed.x, bed.z, bed.lie); else spot.z = 0; });
 
