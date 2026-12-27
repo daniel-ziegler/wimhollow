@@ -12,8 +12,8 @@ import { boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, J
 import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
 import { rankKnobs, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
-import { CHOICES } from '../../../rules/features/offhands-try';
-import { itemInfo, ITEMS, takesBoth, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
+import { CHOICES, withQuiver } from '../../../rules/features/offhands-try';
+import { isBow, isItemId, itemInfo, ITEMS, takesBoth, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
 import { work } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { whole } from '../../../rules/numbers';
@@ -57,7 +57,8 @@ const RESTS = { buckle: 3000, other: 4000 };
 const textOf = (f: Feel) => [f.weapon, f.offhand ?? '-', f.pendant ?? '-', f.boots, ...JOINT_IDS.flatMap(j => (f.joints[j] ? [`${j}.${f.joints[j]}`] : [])), ...(f.suns ?? [])].join(',');
 function readFeel(text: string | null): Feel | null {
   const [weapon, offhand, pendant, boots, ...joints] = (text ?? '').split(','), item = (s?: string) => (s === '-' ? null : s);
-  const feel = feelOf({ weapon, offhand: item(offhand), pendant: item(pendant), boots, joints: Object.fromEntries(joints.filter(j => j.includes('.')).map(j => j.split('.'))), suns: joints.filter(j => !j.includes('.')) });
+  // Links from before bows needed a quiver get one.
+  const feel = feelOf({ weapon, offhand: item(offhand) ?? (isItemId(weapon) && isBow(weapon) ? 'wooden_quiver' : null), pendant: item(pendant), boots, joints: Object.fromEntries(joints.filter(j => j.includes('.')).map(j => j.split('.'))), suns: joints.filter(j => !j.includes('.')) });
   return feel && boardOfFeel(feel) ? feel : null;
 }
 /** Links from before the sliders of each item say "lightning.size.0.6". */
@@ -111,8 +112,11 @@ export function feelPage(app: App) {
   let wish = feel;
   /** A main hand and boots that someone took off. They stay in the wish, and off until one is picked again. */
   const bare = new Set<WearSlot>();
+  /** What the quiver took the place of. */
+  const shelved = { offhand: null as Feel['offhand'] };
   /** Puts on as much of a wish as fits. keep: the place whose patch goes last. */
   const wear = (next: Feel, keep: JointId | null = null) => {
+    next = withQuiver(next, wish, shelved);
     // Somebody who picks an off-hand wants it more than the weapon for both hands.
     wish = takesBoth(next.weapon) && next.offhand && next.offhand !== wish.offhand ? { ...next, weapon: 'thorn_sword' } : next;
     let to: Feel = { ...wish, suns: [], ...(takesBoth(wish.weapon) && { offhand: null }) };

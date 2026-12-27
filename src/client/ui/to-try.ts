@@ -31,6 +31,8 @@ export function saidElsewhere(all: readonly { id: string; title: string; line: s
   elsewhere.clear();
   for (const { id, title, line, who } of all) if (id.startsWith('said-') && (!who || who.toLowerCase() === me.toLowerCase())) elsewhere.set(id.slice(5), { round: Number(title) || 0, words: line });
 }
+/** Comments that an entry answers, so that both stand in one place: the list. */
+export const heard = new Map<string, { text: string; answer: string }>();
 const words = () => kept.read<Record<string, { round: number; words: string }>>(SAID) ?? {};
 const mark = (f: ToTry) => (f.round ? `${f.id} ${f.round}` : f.id);
 

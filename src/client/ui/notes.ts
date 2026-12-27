@@ -108,7 +108,7 @@ export class Notes {
     if (TEST !== null) {
       const { game } = this.around()!;
       this.newer = new Newer({
-        at: () => game.position, name: () => this.playing(), answers: made => this.comments?.readyIn(made) ?? [],
+        at: () => game.position, name: () => this.playing(), answers: made => this.comments?.readyIn(made) ?? [], settled: entry => this.comments?.settled(entry),
         work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)),
       });
     }

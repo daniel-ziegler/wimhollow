@@ -4,7 +4,7 @@
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
 import type { AbilityNews, PressSlot } from '../../../rules/features/abilities';
-import { heldIn, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { heldIn, isQuiver, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
 import { RUSH, stabsAfter, stabsOf } from '../../../rules/features/spear';
@@ -122,7 +122,7 @@ export const abilities: StartScreen = app => {
     welcome() { waits.clear(); guards = false; holding.down = null; holding.off = 0; holding.fresh = false; },
     changed() {
       for (const [slot, s] of Object.entries(slots) as [PressSlot, typeof slots.offhand][]) {
-        const worn = heldIn(game.worn, slot), item = worn === 'fire_pendant' ? null : worn;
+        const worn = heldIn(game.worn, slot), item = worn === 'fire_pendant' || isQuiver(worn) ? null : worn;
         if (item === s.item) continue;
         s.item = item; s.button.hidden = !item;
         if (item) { s.button.innerHTML = picture(item, false, true); s.button.setAttribute('aria-label', ITEMS[item].name); }

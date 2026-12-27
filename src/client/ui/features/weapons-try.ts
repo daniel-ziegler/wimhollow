@@ -2,7 +2,7 @@
 import { TRY } from '../../address';
 import { METAL } from '../../../rules/gear-items';
 import './weapons-try.css';
-import { boardFor, CHOICES, type Choice, type FoesName } from '../../../rules/features/offhands-try';
+import { boardFor, CHOICES, withQuiver, type Choice, type FoesName } from '../../../rules/features/offhands-try';
 import { kinOf } from '../../../rules/features/combat';
 import { itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { attachedOn } from '../board-text';
@@ -52,8 +52,11 @@ function page(app: App) {
   };
   /** The off-hand that a weapon for both hands pushed out. It comes back with the next one for one hand. */
   let pushed: Choice['offhand'] = null;
+  const shelved = { offhand: null as Choice['offhand'] };
   const pick = (key: keyof Choice, item: ItemId | null) => {
+    const was = { ...choice };
     (choice as Record<string, unknown>)[key] = item;
+    Object.assign(choice, withQuiver(choice, was, shelved));
     if (key === 'offhand') pushed = null;
     // Nothing fits beside a weapon for both hands, so the other one goes.
     if (takesBoth(choice.weapon) && choice.offhand) { if (key === 'offhand') choice.weapon = 'thorn_sword'; else { pushed = choice.offhand; choice.offhand = null; } }
