@@ -109,14 +109,14 @@
 /* It always shows, and the gear scrolls behind it, where there is room for both. */
 .patchwork .sum { container: cards / size; }
 @container cards (min-height: 380px) { #hud #bag .patchwork .sum .gained { position: sticky; bottom: 0; margin-top: auto; box-shadow: 0 0 0 6px #37315a; } }
-.patchwork .gained dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem .8rem; margin: .1rem 0 0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+.patchwork .gained dl { display: grid; grid-template-columns: fit-content(55%) minmax(0, 1fr); gap: .3rem .8rem; margin: .1rem 0 0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
 .patchwork .gained dl > div { display: contents; }
 .patchwork .gained dd { display: flex; flex-wrap: wrap; gap: .25rem .8rem; margin: 0; }
 .patchwork .gain { display: inline-flex; align-items: center; gap: .3rem; border-radius: .4rem; }
 .patchwork .gain .for { width: 1.05rem; height: 1.05rem; padding: .12rem; border: 1.5px solid var(--ink); border-radius: .35rem; }
 .patchwork .gained :is(.gain, li) { cursor: default; }
-.patchwork .gained .chain em { margin: 0 .3rem; color: #a87748; font-style: normal; }
-#hud #bag .patchwork .gained .chain img { width: 1.3rem; height: 1.3rem; margin-right: .2rem; vertical-align: middle; }
+.patchwork .gained .chain .then { margin: 0 .3rem; color: #a87748; }
+#hud #bag .patchwork .gained .chain img { display: inline-block; width: 1.3rem; height: 1.3rem; margin-right: .2rem; vertical-align: middle; }
 #hud .patchwork .gained .tag { flex-direction: column; gap: .05rem; }
 #hud#hud .patchwork .gained .tag p { display: flex; align-items: center; gap: .5rem; }
 .patchwork .gained .tag b { color: var(--tag); }
@@ -124,6 +124,8 @@
 .patchwork .gained .tag .pips i { width: .6rem; height: .6rem; border: 1.5px solid var(--ink); border-radius: 50%; background: #e9dbb6; }
 .patchwork .gained .tag .pips .on { background: var(--tag); }
 .patchwork .gained .tag .next { color: #7a5130; }
+/* Where the gear needs the room, a tag says each of its bonuses in one line, and all of it below the board when someone points at the line. */
+@container cards (max-height: 640px) { #hud#hud .patchwork .gained .tag > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 
 #piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
