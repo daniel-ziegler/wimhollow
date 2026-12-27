@@ -32,7 +32,7 @@ function handOut(adventure: Adventure, player: Player) {
 }
 /** The recipes that are left for puzzles, without those that one certain puzzle or an item teaches. */
 const leftFor = (adventure: Adventure): RecipeId[] => {
-  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...Object.values(COMES_WITH), ...(adventure.intro ? INTRO_KEEPS : [])];
+  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...Object.values(COMES_WITH).flat(), ...(adventure.intro ? INTRO_KEEPS : [])];
   return recipesOf(true).filter(id => !adventure.knows(id) && !own.includes(id) && (sews(adventure) || !isPatch(RECIPES[id].makes)));
 };
 /** Whether anyone in the group has ever had a needle. Before that, puzzles teach no patches. */
@@ -109,7 +109,7 @@ export const teaching: Feature = {
   },
   joined: handOut,
   step(adventure) {
-    for (const [first, second] of Object.entries(COMES_WITH) as [RecipeId, RecipeId][]) if (adventure.knows(first) && !adventure.knows(second)) adventure.learn(second);
+    for (const [first, others] of Object.entries(COMES_WITH) as [RecipeId, readonly RecipeId[]][]) if (adventure.knows(first)) for (const other of others) if (!adventure.knows(other)) adventure.learn(other);
     // A test link says itself which recipes people know.
     if (adventure.land.map.empty) return;
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); teachSolved(adventure); }
