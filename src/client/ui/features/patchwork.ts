@@ -9,7 +9,7 @@ import { percent } from '../stats';
 import { abilityOf, attachedOn, chainOn, changes, shinesOn, shoneOn, sumOf, whyNot, numbersTable, type Attached } from '../board-text';
 import { SLOT_COLORS as FRAMES } from '../kinds';
 import { clothUrl, picture, pictureUrl } from '../pictures';
-import { aside, onTrigger, row, TRIGGER, type Tone } from '../rows';
+import { aside, onTrigger, row, type Tone } from '../rows';
 import { shapedArt } from '../shaped-art';
 import { stripAt } from '../sideways';
 import { pageWears } from '../quick-gear';
@@ -19,7 +19,7 @@ import { wheelTurns } from '../wheel';
 import { underlined } from '../words';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
-import { appears, auras, back, GROUND, halo, keyOf as stitchKey, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
+import { appears, auras, back, GROUND, halo, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
 import type { StartScreen } from './screen';
 
 /** One square of the board in its drawing. */
@@ -66,7 +66,6 @@ function art(placed: Placed): string {
   return `<text x="${cx}" y="${cy}" font-size="${font}" ${upright ? `transform="rotate(-90 ${cx} ${cy})"` : ''}>${words.map((w, i) => `<tspan x="${cx}" y="${cy + (i - (words.length - 1) / 2) * font * 1.05 + font * 0.34}">${w}</tspan>`).join('')}</text>`;
 }
 /** Red for a penalty, and teal for the piece that triggers it. */
-const ARROW_KEY = '<section class="stitch-key"><div><h3>Arrows</h3><p class="between-key"><span><i class="gains"></i>Bonus</span><span><i class="pays"></i>Penalty</span><span><i class="sets"></i>' + TRIGGER + '</span></p></div></section>';
 const BACK = { pays: '#e5322d', sets: '#4fc4b0' } as const;
 function arrow({ x, y, way, state, element, back }: Pick<Shown, 'x' | 'y' | 'way' | 'state' | 'element' | 'back'>, color: string): string {
   if (back) {
@@ -353,7 +352,7 @@ export const patchwork: StartScreen = app => {
     const cards = `${after.slots.map(({ slot, item, facts }) => { const core = does_.cores[slot]; return `<section><i style="background:${FRAMES[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used} of ${core.links} attached</small>` : ''}</h3><p><span>${abilityOf(item)}</span>${facts.map(f => {
       const was = before.slots.find(s => s.slot === slot && s.item === item)?.facts.find(b => b.sort === f.sort), moves = preview?.ok && was?.value !== f.value;
       return `<span class="${f.changed ? f.worse ? 'less' : 'more' : ''} ${moves ? 'moves' : ''}"><b>${f.value}</b> ${underlined(f.word)}</span>`;
-    }).join('')}</p>${core?.added.some(a => !a.sets) ? `<ul>${all.filter(a => a.to === core.placed && a.tone !== 'sets').map(a => `<li class="${a.tone}" data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${underlined(nameOn(a))}:</b> ${underlined(a.bare)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}${ARROW_KEY}${stitchKey()}`;
+    }).join('')}</p>${core?.added.some(a => !a.sets) ? `<ul>${all.filter(a => a.to === core.placed && a.tone !== 'sets').map(a => `<li class="${a.tone}" data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${underlined(nameOn(a))}:</b> ${underlined(a.bare)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}`;
     if (cards !== drawnSum) { sum.innerHTML = drawnSum = cards; if (moving) sum.querySelectorAll<HTMLElement>('section').forEach((s, i) => { if (tallest[i]) s.style.minHeight = `${tallest[i]}px`; }); }
 
     light();
