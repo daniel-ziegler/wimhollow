@@ -104,7 +104,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
   life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Connectors
-  buckle: joins('buckle', 'Lies between two of your main hand, off-hand and boots.', row('gains', 'Both', `using one adds a small move of the other, at most once every ${seconds(BORROW)}`)),
+  buckle: joins('buckle', 'Lies between two of your main hand, off-hand and boots.', row('gains', 'Both', `finishing a move with one uses the other for free, where it hit. At most once every ${seconds(BORROW)}`)),
   forked_twig: joins('forked_twig', 'Passes the patch that points at it on to 2 pieces of gear, at full strength for each.'),
   root_knot: joins('root_knot', '', front(`${PIECES.root_knot!.room} more patches can be attached`)),
   raindrop: joins('raindrop', 'Copies the charm behind it for the gear in front, with its penalty.'),
