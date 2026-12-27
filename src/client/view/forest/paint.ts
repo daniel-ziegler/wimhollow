@@ -91,7 +91,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     /** Where you stand, and how wide the treetops are open around you now. */
     uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uLeafSize: { value: 1 },
     /** Everyone nearby. Each has a small shadow. */
-    uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector2(1e6, 1e6)) },
+    /** Where they stand, and 1 for whoever is in the water. */
+    uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector3(1e6, 1e6, 0)) },
     /** How plants bend because of whoever walks there, see tread.ts. */
     uTread: { value: tread.map },
     /** Who lies on the ground: the middle of them, and how flat they lie, from 0 to 1. Plants lie down there, and rise again as they get up. */
