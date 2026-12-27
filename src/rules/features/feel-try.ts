@@ -205,11 +205,11 @@ export function prepareFeel(adventure: Adventure, player: Player) {
   // Looked at already, so that the bag opens at the patchwork.
   bag.ask!(adventure, player, { old: [...recipesOf(true)] });
 }
-/** Puts all of it on. Nothing that was still waiting from before goes on. */
-export function wearFeel(adventure: Adventure, player: Player, feel: Feel) {
+/** Puts all of it on, but for the slots that someone emptied. Nothing that was still waiting from before goes on. */
+export function wearFeel(adventure: Adventure, player: Player, feel: Feel, bare: readonly WearSlot[] = []) {
   const board = boardOfFeel(feel);
   if (!board) return;
-  lay(adventure, player, board);
+  lay(adventure, player, { ...board, pieces: board.pieces.filter(p => !bare.some(slot => slot === wornIn(p.item))) });
   calmDown(player);
   for (const slot of ['offhand', 'pendant'] as const) readyAgain(adventure, player, slot);
   cleanSooner(adventure, player, Infinity); shieldNews(adventure, player);
