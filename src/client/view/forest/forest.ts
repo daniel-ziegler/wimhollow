@@ -198,7 +198,7 @@ export class ForestView implements LandView {
     this.place.needsUpdate = true;
     this.hollow = hollowAt ? new HollowThings(this.wild, land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
-    if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, id => this.land.felled.has(id), { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
+    if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, id => this.land.felled.has(id), id => this.bare.has(id), { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
     this.ripples = new Ripples((x, z) => this.inWater(x, z));
     this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), { right: this.right, up: this.up, away: this.away }, this.wild.plain && !this.wild.trees ? PLAIN : undefined);
     if (this.areas) { this.heaps = new Heaps(land.map.scenery, this.paint.soil); this.group.add(this.heaps.group); }
@@ -384,6 +384,15 @@ export class ForestView implements LandView {
   private key(cx: number, cz: number) { return (cz + MARGIN) * this.along + cx + MARGIN; }
   private inside(cx: number, cz: number) { const n = this.along - MARGIN; return cx >= -MARGIN && cz >= -MARGIN && cx < n && cz < n; }
   private isCleared = (tx: number, tz: number) => { const { size } = this.land.map; return tx >= 0 && tz >= 0 && tx < size && tz < size && this.land.isCleared(tx, tz); };
+  /** Trees whose stump people took away too, so that nothing of them is left (client/chopping/). */
+  bare: ReadonlySet<number> = new Set();
+  private isBare(cx: number, cz: number, item: Scenery) { return this.bare.has(item.id) && !this.isStanding(cx, cz, item); }
+  /** The stumps of these are gone: grass grows there again. */
+  unearthed(ids: Iterable<number>) {
+    const gone = new Set(ids); if (!gone.size) return;
+    this.stale = true; this.areas?.changed();
+    for (const chunk of [...this.chunks.values()]) for (const s of chunk.scenery) if (gone.has(s.id)) this.around(s);
+  }
   /** Scenery past the edge is only for looks, and its numbers could match real ones, so it never counts as felled. */
   private isStanding(cx: number, cz: number, item: Scenery) {
     const across = this.land.map.size / CHUNK;
@@ -449,7 +458,7 @@ export class ForestView implements LandView {
     const placed = this.placedIn(chunk.cx, chunk.cz), solids = [...placed];
     chunk.placed = JSON.stringify(placed);
     for (let b = chunk.cz - 1; b <= chunk.cz + 1; b++) for (let a = chunk.cx - 1; a <= chunk.cx + 1; a++)
-      for (const s of this.wild.scenery(a, b)) if (isTree(s) || s.kind === 'grand' || this.isStanding(a, b, s)) solids.push(...(s.kind === 'oak' ? soilCovers(s, stanceOf(s)) : solidsUnder(s)));
+      for (const s of this.wild.scenery(a, b)) if (!this.isBare(a, b, s) && (isTree(s) || s.kind === 'grand' || this.isStanding(a, b, s))) solids.push(...(s.kind === 'oak' ? soilCovers(s, stanceOf(s)) : solidsUnder(s)));
     chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids, Math.round(this.settings.plants));
     this.waterfall?.dress(chunk.bed, chunk.cx, chunk.cz);
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
@@ -723,7 +732,7 @@ export class ForestView implements LandView {
     for (const chunk of this.chunks.values()) for (const item of chunk.scenery) {
       if (this.onScreen(item.x, item.z, 3.5, look) > 1) continue;
       const kind = shapeOf(item), fall = this.falling.get(item.id);
-      if (!kind) continue;
+      if (!kind || this.isBare(chunk.cx, chunk.cz, item)) continue;
       if (kind === 'oak') add('soil', item); // it stays when the tree is felled
       const held = this.held.get(item.id), stands = this.isStanding(chunk.cx, chunk.cz, item) && !held?.parted;
       if (stands || held) { add(kind, item); if (kind === 'oak') add('trunk', item); }
