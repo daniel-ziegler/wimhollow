@@ -38,7 +38,7 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
     showSweep(adventure, { by: player.id, x: player.x, z: player.z, dir, reach, arc: Math.PI, element, heals: true });
     const found = enemiesNear(adventure, player, reach), damage = Math.round(CLOVER.damage * stronger * glowOf(adventure, player) * 10) / 10;
     for (const who of found) harm(adventure, player, who, damage, piece);
-    if (found.length) add(adventure, player, element, found, damage);
+    if (found.length) add(adventure, player, element, found, damage, piece.efficacy);
   } else if (element && far > 0.5) {
     bootsIn(adventure).trails.push({ by: player, ...from, dir, far, ends: adventure.now + TRAIL.lasts, damage: TRAIL.damage * stronger * glowOf(adventure, player), wide: TRAIL.wide * bigger, element, piece, met: new Set() });
     showTrail(adventure, player, element, from, dir, far);

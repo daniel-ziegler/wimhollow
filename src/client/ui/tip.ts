@@ -40,6 +40,9 @@ for (const [id, { name, means }] of Object.entries(WORDS)) MORE_TIPS.set(`word-$
 /** The whole tooltip in place of the usual one, for something that is on the board. Null for the usual one. */
 export const INSTEAD: ((item: ItemId) => string | null)[] = [];
 const insteadOf = (item: ItemId) => INSTEAD.map(say => say(item)).find(text => text !== null);
+/** What else to say about an item because of how it is right now, such as the water in a pail. Null for nothing. */
+export const NOW: ((item: ItemId) => string | null)[] = [];
+const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
 
 /** Something that can be done with what a tooltip is about: a button in it, and a key. */
 export interface Deed { text: string; key: string; run(): void }
@@ -132,8 +135,10 @@ export class Tip {
     const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) return;
-    const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? tipText(item as ItemId);
+    const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
     this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped);
+    // What only holds for this one, such as how many of a patch are free.
+    if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
     // Not in a short look that a key brought up, where a blow could land on it.
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${deed.text}<kbd>${deed.key}</kbd></button>`);

@@ -2,6 +2,7 @@
 // Each comes once, takes a few seconds and never stops anyone from walking.
 import type { GuideNews } from '../../../rules/features/guide';
 import type { GuideStep } from '../../../rules/features/guide-steps';
+import { ruinOf } from '../../../rules/features/ruin';
 import { companionOf } from '../../companion';
 import { FENCINGS } from '../../fencing';
 import { fightOf } from '../../fight';
@@ -17,14 +18,14 @@ interface Moment {
   /** What shows: around the middle between you and the place, or around the place itself. */
   wide: number; deep: number; between?: true; lasts: number; pace: number;
 }
-const lantern = ({ game }: App) => [...game.land.things.values()].find(t => t.kind === 'wim_lantern');
+const ruin = ({ game }: App) => ruinOf(game.land.things.values());
 const mantis = ({ game }: App) => game.land.map.mantis;
 /** The places worth stopping for, in the order that people come to them. */
 const MOMENTS: readonly Moment[] = [
   // The first puzzle, down the path.
   { steps: ['puzzle'], near: 11, at: () => FENCINGS.find(f => f.garden.lesson)?.garden, wide: 21, deep: 15, between: true, lasts: 2600, pace: 600 },
-  // The old ruin, with something glowing in it.
-  { steps: ['puzzle', 'lantern'], near: 11, at: lantern, wide: 21, deep: 15, between: true, lasts: 2600, pace: 600 },
+  // The old ruin.
+  { steps: ['puzzle', 'bench', 'axe', 'wood', 'tablet'], near: 11, at: ruin, wide: 21, deep: 15, between: true, lasts: 2600, pace: 600 },
   // The open ground at the end of the forest path, with the next puzzle.
   { steps: ['garden2'], near: 14, at: () => FENCINGS.find(f => f.garden.id === 'pen')?.garden, wide: 21, deep: 15, lasts: 2600, pace: 600 },
   // Silk between the trees, in the last sun.
