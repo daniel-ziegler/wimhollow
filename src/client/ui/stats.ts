@@ -10,10 +10,11 @@ import { GLOW } from '../../rules/features/glow';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
 import { BALM, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
+import { BOOMERANG, GLOVE, POT, WHIP } from '../../rules/features/thistle-offhands';
 import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
-import { numbersOf, plain } from './numbers';
+import { numbersOf, plain, powerOf } from './numbers';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
@@ -59,6 +60,10 @@ function gear(piece: SlotBuild): Stat[] {
     case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
       { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
+    case 'thistle_boomerang': return [...damage(), ...jumps, { name: 'Each time you hit it back', value: `+${percent(BOOMERANG.more)}, up to ${BOOMERANG.bats} times` }, { name: REACH, value: long(BOOMERANG.far) }, cooldown()];
+    case 'thistle_whip': return [...damage(), ...jumps, { name: 'Your next hit', value: `+${Math.round(WHIP.tile * powerOf(piece) * 10) / 10} for each tile` }, { name: REACH, value: long(WHIP.reach) }, cooldown()];
+    case 'thistle_pot': return [{ name: 'Each thorn', value: `${percent(POT.part * powerOf(piece))} of your hit’s damage` }, { name: REACH, value: long(POT.reach) }, { name: 'Lasts', value: seconds(POT.lasts) }, cooldown()];
+    case 'thistle_glove': return [...damage(), ...jumps, { name: 'For each hit before', value: `+${Math.round(GLOVE.each * powerOf(piece) * 10) / 10}, up to ${GLOVE.most} hits` }, cooldown()];
     case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: 'Main hand', value: `+${percent(KNIVES.each)} damage for each knife in the enemy` }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
     case 'leather_boots': return [...damage(), ...(n.deals ? [{ name: REACH, value: `${long(TRAIL.wide * 2)} wide` }] : []), ...balm('around you'), ...dash()];
     case 'clover_boots': return [...damage(), ...jumps, ...(n.balm ? [{ name: HEALING, value: `<b class="better">${round(n.heals![0]! + n.balm)}</b>, or ${list(n.heals!, was.heals)} beyond ${tiles(BALM.reach)}`, much: n.heals![0]! + n.balm }] : healing()), ...(n.grows ? [{ name: '', value: `<b class="better">${n.grows}</b> more each if it hits` }] : []), { name: REACH, value: `${long(CLOVER.reach)} around you` }, ...dash()];
