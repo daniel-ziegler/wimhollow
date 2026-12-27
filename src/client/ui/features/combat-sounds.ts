@@ -67,8 +67,13 @@ export class FightSounds {
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         // A chime rings when it flies off, see 'chime'. The sunrise swells, with one more note for each pulse.
         else if (h.weapon === 'cloud_staff') { if (h.move < 2) hiss(t + 0.14, 0.12, 1400 * p, 3200 * p, 0.2, 0.05); else { hiss(t + 0.1, 1.6, 900, 3400, 0.16, 0.7); [392, 494, 587, 784].forEach((f, i) => tone(t + 0.42 + i * 0.28, 0.6, f, f * 1.003, 0.1, 'triangle')); } }
-        // The bolts have their own sound. Before the last one it hums higher and higher.
-        else if (h.weapon === 'storm_staff') { if (h.move === 3) { tone(t + 0.05, 0.47, 180, 720, 0.1, 'sawtooth'); hiss(t + 0.1, 0.42, 1200, 5200, 0.25, 0.36); } else hiss(t + 0.06, 0.07, 1500 * p, 4000 * p, 0.2, 0.04); }
+        // It hums through the air, and the lightning in it crackles. The bolts have their own sound.
+        else if (h.weapon === 'storm_staff') {
+          if (h.move < 2) hiss(t + (h.move ? 0.05 : 0.11), 0.14, 500 * p, 2300 * p, 0.55, 0.05);
+          else if (h.move === 2) [0.08, 0.17, 0.25, 0.34].forEach((after, i) => hiss(t + after, 0.1, (600 + i * 130) * p, (1900 + i * 250) * p, 0.45, 0.04));
+          else if (h.move === 3) { hiss(t + 0.2, 0.3, 380 * p, 2600 * p, 0.8, 0.14); tone(t + 0.22, 0.26, 95, 48, 0.4); }
+          else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
+        }
         else if (kinOf(h.weapon) === 'bloom_staff') [523, 659, 784].forEach((f, i) => tone(t + [0.42, 0.92, 1.5][i]!, 0.3, f, f * 1.01, 0.09, 'triangle'));
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.03, 0.08, 0.42], [0.03, 0.08, 0.45], [0.25, 0.12, 0.6], [0.06, 0.13, 0.72], [0.1, 0.18, 0.9]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
@@ -122,7 +127,10 @@ export class FightSounds {
       // The silver of the second tier rings like a small bell.
       case 'feathers': hiss(t, 0.24, 3000 * p, 1200, 0.4, 0.02); [1175, 1480, 1760].forEach((f, i) => tone(t + i * 0.035, 0.34, f, f * 0.995, 0.1, 'triangle')); break;
       case 'bolt': hiss(t, 0.05, 7500, 2600, 0.9, 0.001); tone(t, 0.13, 1500 * p, 170 * p, 0.3, 'sawtooth'); tone(t + 0.03, 0.1, 900 * p, 240 * p, 0.2, 'square'); if (h.n > 1) hiss(t + 0.07, 0.08, 5200, 1800, 0.4, 0.002); break;
-      case 'thunder': hiss(t, 0.08, 9000, 1500, 1.3, 0.001); tone(t, 0.6, 130, 26, 1.4); hiss(t + 0.04, 0.7, 1400, 90, 0.8, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break;
+      case 'leap': hiss(t, 0.04, 6800 * p, 2400, 0.5, 0.001); tone(t, 0.08, 1700 * p, 320 * p, 0.14, 'sawtooth'); break;
+      // One tick higher for each enemy more that it will jump on to.
+      case 'charged': { const f = 330 * 1.1892 ** (h.n - 1); tone(t, 0.16, f, f * 1.02, 0.2, 'triangle'); hiss(t, 0.05, 5200, 2600, 0.2, 0.002); if (h.n === 6) { tone(t + 0.05, 0.4, f * 1.5, f * 1.5, 0.2, 'triangle'); tone(t + 0.05, 0.4, f * 2, f * 2, 0.14, 'triangle'); } break; }
+      case 'blast': { const much = h.n / 10; hiss(t, 0.07, 9000, 1500, 1 + 0.4 * much, 0.001); tone(t, 0.25 + 0.4 * much, 150, 28, 0.7 + 0.8 * much); hiss(t + 0.03, 0.3 + 0.5 * much, 1800, 110, 0.4 + 0.5 * much, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break; }
       case 'chime': [1047, 1568].forEach((f, i) => tone(t + i * 0.02, 0.45, f * p, f * p * 0.998, 0.13, 'triangle')); break;
       case 'chimed': tone(t, 0.5, 1319 * p, 1316 * p, 0.12, 'triangle'); break;
       // It hums around and around until it is back in the hand.

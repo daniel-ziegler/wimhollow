@@ -122,7 +122,7 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   const returned = await join('Dee', cookie);
   expect(returned.welcome).toMatchObject({ objects: [object], adventure: { bag: { branch: 1 } } });
   returned.socket.close();
-});
+}, 90_000); // The server starts three more times in here and makes the world's large land each time.
 
 it('stops someone guessing codes', async () => {
   let status = 0;

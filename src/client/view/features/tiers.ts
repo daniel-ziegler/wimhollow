@@ -2,16 +2,19 @@
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
+import { chargeOf, jumpsOf } from '../../../rules/features/storm-staff';
 import { WEAPONS, type Weapon } from '../../../rules/features/combat';
 import { bladeAt, HURL } from '../../../rules/features/hurl';
 import type { TierNews } from '../../../rules/features/tier-news';
 import { FEATHERS, TOLL } from '../../../rules/features/tiers';
 import { fightOf } from '../../fight';
 import { BossLightning } from './boss-lightning';
-import type { Game } from '../../game';
+import type { Game, Person } from '../../game';
 import { DAWN, DAWNLIGHT } from '../gear/dawnsilver';
 import { frostfang } from '../gear/second-tier';
 import { Batch, ON_GROUND } from '../ink';
+import { onBlade } from '../people';
+import { cutOf } from './combat';
 import type { FeatureView, Scene } from './scene';
 
 /** The outer and the inner color of each, by element. */
@@ -80,8 +83,15 @@ function live(game: Game): Scene {
   // The Storm Staff's lightning is always lightning, whatever its pendant is.
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), storm = new BossLightning(() => calm.matches); group.add(storm.group);
   let was = performance.now(); const crackled = new Map<number, number>();
-  /** Where the end of someone's staff is while it points ahead. */
-  const tipOfStaff = (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * 1.05, y: 0.95, z: at.z + Math.cos(dir) * 1.05 }; };
+  const levels = new Map<number, { since: number; level: number }>(), spot = new THREE.Vector3();
+  const ahead = (far: number, y: number) => (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * far, y, z: at.z + Math.cos(dir) * far }; };
+  /** Where the back end of someone's Storm Staff is while it points ahead, and where small bolts leap from it. */
+  const backOfStaff = ahead(1.15, 0.6), besideStaff = ahead(0.75, 0.8);
+  /** A spark at an end of someone's staff: 1 for the crystal, and -1 for the back end. */
+  const sparkAt = ({ shown, pose }: Person, end: 1 | -1, wide: number, size: number) => {
+    const { x, y, z } = onBlade(shown, pose!, end * (end > 0 ? 0.62 : 0.95), spot), a = Math.random() * 6.28, up = (Math.random() - 0.35) * wide;
+    storm.spark(() => ({ x, y, z }), () => ({ x: x + Math.sin(a) * wide, y: Math.max(0.05, y + up), z: z + Math.cos(a) * wide }), size, 110, 0.3);
+  };
   const place = new THREE.Matrix4(), streaks = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>(), streak = streakShape();
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
@@ -99,16 +109,19 @@ function live(game: Game): Scene {
         }
         case 'toll': send('ring', news.element, { x, z, dir: null, far: news.far, wide: 0, soft: news.echo ? 0.6 : 1, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: news.echo ? 'echo' : 'toll', by, x, z, dir: 0, n: 0 }); break;
         case 'bolt': {
-          const { path, hits } = news, [first] = path, dir = Math.atan2(first![0] - x, first![1] - z);
-          let from = tipOfStaff(by, dir, x, z);
-          path.forEach(([px, pz], i) => { const a = from, imp = hits ? fight.nearest(px, pz, 1) : null, b = () => ({ x: imp?.x ?? px, y: hits ? 0.6 : 0.5, z: imp?.z ?? pz }); storm.spark(a, b, i ? 1.1 : 1.9, i ? 190 : 230, i ? 0.25 : 0.08); from = b; });
-          fight.note({ t: 'bolt', by, x: first![0], z: first![1], dir, n: hits ? path.length : 0 }); break;
+          const { path, hits, power, leaps } = news, [first] = path, dir = Math.atan2(first![0] - x, first![1] - z), strands = power > 0.66 ? 3 : power > 0 ? 2 : 1;
+          if (!leaps) fight.charging.delete(by);
+          let from = leaps ? besideStaff(by, dir, x, z) : backOfStaff(by, dir, x, z);
+          path.forEach(([px, pz], i) => {
+            const a = from, imp = hits ? fight.nearest(px, pz, 1) : null, b = () => ({ x: imp?.x ?? px, y: hits ? 0.6 : 0.5, z: imp?.z ?? pz });
+            if (leaps) storm.spark(a, b, 1.1, 170, 0.2);
+            else for (let k = 0; k < strands; k++) storm.spark(a, b, (i ? 1.1 + power : 1.7 + 1.8 * power) * (k ? 0.55 : 1), (i ? 190 : 230) + 200 * power, (i ? 0.25 : 0.08) + k * 0.16);
+            from = b;
+          });
+          if (power && hits) send('ring', 'lightning', { x: first![0], z: first![1], dir: null, far: 0.7 + 0.9 * power, wide: 0, soft: 0.9, at: now, ends: now + 170 });
+          fight.note({ t: leaps ? 'leap' : power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;
         }
-        case 'thunder': {
-          const [tx, tz] = news.to;
-          storm.strike(tx, tz, 1.35 * news.wide / 1.7); send('ring', 'lightning', { x: tx, z: tz, dir: null, far: news.wide, wide: 0, soft: 0.9, at: now, ends: now + 150 });
-          fight.note({ t: 'thunder', by, x: tx, z: tz, dir: Math.atan2(tx - x, tz - z), n: 0 }); break;
-        }
+        case 'charge': if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
         case 'hurl': {
           const paints = colorsOf(news.element).map(color => flat(color, 0.8)), whirl = new THREE.Group();
           // Two bright halves run around with it.
@@ -124,13 +137,22 @@ function live(game: Game): Scene {
       }
     },
     frame(now) {
-      // Sparks run up and down the staff while it gathers lightning.
+      // Sparks fly off both ends of the Storm Staff while it whirls.
       for (const [who, s] of fight.swings) {
-        const ms = (now - s.at) * s.quick, at = game.people.get(who)?.shown;
-        if (s.weapon !== 'storm_staff' || s.move !== 3 || !at || ms < 150 || ms > WEAPONS.storm_staff.moves[3].contact || now < (crackled.get(who) ?? 0)) continue;
-        crackled.set(who, now + 70);
-        const a = Math.random() * 6.28, r = 0.25 + 0.4 * ms / 520, up = { x: at.x + Math.sin(s.dir) * 0.15, y: 2.0, z: at.z + Math.cos(s.dir) * 0.15 };
-        storm.spark(() => up, () => ({ x: up.x + Math.sin(a) * r, y: up.y + (Math.random() - 0.4) * r, z: up.z + Math.cos(a) * r }), 0.7, 110, 0.3);
+        const ms = (now - s.at) * s.quick, person = game.people.get(who);
+        if (s.weapon !== 'storm_staff' || (s.move !== 2 && s.move !== 3) || !person?.pose || now < (crackled.get(who) ?? 0)) continue;
+        const { from, for: goes } = cutOf('storm_staff', s.move); if (ms < from || ms > from + goes) continue;
+        crackled.set(who, now + 45); sparkAt(person, Math.random() < 0.5 ? 1 : -1, 0.65, 1.1);
+      }
+      // They gather in its crystal while it is charged, more and more, and for each enemy more that it will jump on to it ticks once.
+      for (const [who, since] of fight.charging) {
+        const person = game.people.get(who), much = chargeOf(now - since); if (!person) { fight.charging.delete(who); continue; }
+        if (person.holds !== 'storm_staff' || !person.pose) continue;
+        const level = jumpsOf(much), had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level }); }
+        if (now < (crackled.get(who) ?? 0)) continue;
+        crackled.set(who, now + 95 - 55 * much); sparkAt(person, 1, 0.25 + 0.4 * much, 0.6 + 0.7 * much);
+        // Once it is full, it wants to get out at the other end.
+        if (much > 0.5 && Math.random() < much * 0.6) sparkAt(person, -1, 0.2 + 0.15 * much, 0.5 + 0.4 * much);
       }
       storm.frame(Math.min(100, now - was)); was = now;
       waves = waves.filter(w => { const done = now > w.ends + (w.dir === null ? RING_FADES : FADES); if (done) end(w); return !done; });

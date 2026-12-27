@@ -6,6 +6,7 @@ import { windOf, wrap } from '../../../rules/features/imps';
 import { fullHealth, kindOf } from '../../../rules/features/kinds';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { STAFF } from '../../../rules/features/healing';
+import { chargeOf } from '../../../rules/features/storm-staff';
 import { elementsOf } from '../../elements';
 import { fightOf, type SeenImp, type Swing } from '../../fight';
 import type { Blade, Game, Person, Pose } from '../../game';
@@ -276,6 +277,8 @@ const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw
 const DRAGGED = flat(2.55, -0.5, 1.3);
 /** A quick stab, whose arm comes halfway back by itself. */
 const POKE: Cut = { thrust: true, body: [[-0.6, 0.04, 1.8, 0.6, 0, 0, 0.6, 0], [0.6, 0.24, 2.4, 1.2, 0, 0, 0.3, -0.8], [0.2, 0.14, 2, 1, 0, 0, 0.5, -0.4]], blade: [pointed(0.04, 0, [-1.5, -0.65], 0.85), pointed(0, -0.05, [0, -0.1], 1.55), pointed(0.02, 0, [-0.7, -0.4], 1.15)], from: 46, for: 40, rest: 205, holds: 60 };
+/** While the Storm Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
+const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
 /** The second tier of weapons, each of which goes its own ways. */
 const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // A stab from the hip, three quick cuts, and a deep stab that lets the feathers fly.
@@ -291,6 +294,14 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { body: [[-1.25, 0.42, 4.2, -1.2, 0, 0, 0, 0], [0.85, -0.2, -0.8, 1.1, 0, 0, 0, 0], [1.05, -0.26, -1, 1.1, 0, 0, 0, 0]], blade: [two(-1.9, -0.5, [-0.5, -0.75], 1.05), two(1.45, 0.95, [1.2, 0.45], 1.3), two(1.9, 1.15, [1.3, 0.5], 1.15)], from: 170, for: 110, rest: 450, holds: 150, oomph: 1.45 },
     { body: [[1.2, 0.1, 3.4, 0.8, 0, 0, 0, 0], [-0.4, 0.3, 3.8, -1.2, 0, 0, 0, 0], [-0.6, 0.26, 3.2, -1.2, 0, 0, 0, 0]], blade: [two(2.2, 0.25, [1.5, -0.2]), two(0.3, -0.12, [0.1, -0.3], 1.3), two(-0.6, -0.08, [-0.4, -0.3], 1.15)], spin: -Math.PI * 2, from: 300, for: 230, rest: 900, holds: 120, oomph: 1.9 },
     { body: [[-1.2, -0.12, 2.4, -0.9, 0, 0, 0, 0], [1.05, 0.34, 3, 1.4, 0, 0, 0, 0], [0.5, 0.12, 1.6, 0.8, 0, 0, 0, 0]], blade: [two(-2.5, 0.2, [-0.75, -0.15]), two(0.5, 0.05, [0.5, -0.05], 1.25), two(0.1, 0.25, [0.2, -0.05], 1.2)], from: 235, for: 82, rest: 700, holds: 0 },
+  ],
+  // One end comes around, and the other end after it, the same way. Then it whirls twice in front like a wheel, and at last it goes all around with the whole body. The fifth sends the bolt out of the back end.
+  storm_staff: [
+    { body: [[-0.95, 0.02, 2, -0.8, 0, 0, 0, 0], [0.8, 0.22, 2.8, 1.1, 0, 0, 0, 0], [0.95, 0.22, 2.8, 1.1, 0, 0, 0, 0]], blade: [two(-2.1, 0.12, [-0.7, -0.2], 1.1), two(1.5, -0.08, [0.6, -0.3], 1.45), two(1.85, -0.05, [0.7, -0.3], 1.35)], from: 115, for: 110, rest: 300, holds: 130, oomph: 1.2 },
+    { body: [[0.95, 0.12, 2.6, 0.9, 0, 0, 0, 0], [-0.55, 0.24, 3, -1.1, 0, 0, 0, 0], [-0.7, 0.24, 3, -1.1, 0, 0, 0, 0]], blade: [two(1.95, -0.05, [0.7, -0.3], 1.3), two(4.6, 0.1, [-0.3, -0.25], 1.45), two(4.85, 0.1, [-0.4, -0.25], 1.35)], from: 45, for: 115, rest: 270, holds: 130, oomph: 1.25 },
+    { body: [[-0.35, -0.08, 1.2, 0.5, 0, 0, 0, 0], [0.2, 0.12, 2, 1, 0, 0, 0, 0], [0.25, 0.14, 2, 1, 0, 0, 0, 0]], blade: [two(Math.PI * 1.5, 0.15, [0.05, 0.05], 1.6), two(Math.PI * 1.5, 0.15 + Math.PI * 4, [0.05, 0.05], 1.65), two(Math.PI * 1.5, 0.35 + Math.PI * 4, [0, 0], 1.5)], from: 80, for: 340, rest: 520, holds: 90, oomph: 1.1 },
+    { body: [[-1.15, 0.02, 3.6, -0.8, 0, 0, 0, 0], [0.4, 0.3, 3.8, 1.3, 0, 0, 0, 0], [0.7, 0.3, 3.4, 1.3, 0, 0, 0, 0]], blade: [two(-1.9, 0.2, [-0.6, -0.2], 1.15), two(0.6, -0.1, [0.3, -0.3], 1.5), two(1.4, -0.05, [0.6, -0.3], 1.35)], spin: Math.PI * 2, from: 235, for: 240, rest: 790, holds: 130, oomph: 1.8 },
+    { thrust: true, body: [CHARGE, [0.75, 0.34, 3.4, 1.6, 0, 0, 0, 0], [0.5, 0.2, 2.6, 1.2, 0, 0, 0, 0]], blade: [CHARGE_BLADE, two(-Math.PI, 0.04, [-0.3, -0.2], 1.6), two(-Math.PI, 0.12, [-0.45, -0.25], 1.35)], from: 50, for: 45, rest: 330, holds: 60, oomph: 1.3 },
   ],
   // The head drags on the ground far behind. The body goes first and pulls it around, and it swings past until it lies on the other side. Then it is heaved up over the head and comes down.
   bellringer: [
@@ -318,15 +329,8 @@ function chiming(ms: number, move: number, from: Stance, fromBlade: Blade): { st
   const blade = blend(blend(blend(fromBlade, flat(-0.9 * way, 0.95, 1), back), { ...flat(0.55 * way, 0.2, 1.25), wrist: 0.4 }, go), READY_BLADE, home * 0.7);
   return { stance: each(each(each(from, drawn, back), sent, go), READY, home * 0.7), blade: { ...blade, glow: 0.4 * go * (1 - home) } };
 }
-/** The Storm Staff jabs ahead, from one side and the other, and for the last one it goes up and gathers lightning, and then points where it comes down. */
-function storming(ms: number, move: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
-  const last = move === 3, { contact, time } = WEAPONS.storm_staff.moves[last ? 3 : 0], way = move % 2 ? -1 : 1, goes = last ? 90 : 45, each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
-  const back = out3(clamp(ms / (last ? 240 : contact - goes))), go = out3(clamp((ms - contact + goes) / goes)), home = smooth(clamp((ms - contact - (last ? 260 : 90)) / (time - contact - (last ? 260 : 90)))), strain = last ? clamp((ms - 200) / (contact - 200)) * (1 - go) : 0;
-  const drawn: Stance = last ? [-0.5, -0.32, -2.2, -0.6, 0, 0, 1, 0.3] : [-0.6 * way, -0.06, 1.2, 0.2, 0, 0, 0.6, 0.1], sent: Stance = last ? [0.6, 0.42, 3.6, 1.4, 0, 0, 0.4, -0.7] : [0.55 * way, 0.24, 2, 1.1, 0, 0, 0.45, -0.4];
-  const up = last ? flat(-0.2, 1.35, 1.3) : flat(-0.5 * way, 0.8, 0.95), out = last ? { ...flat(0.05, -0.05, 1.4), wrist: 0.2 } : { ...flat(0.1 * way, 0.22, 1.35), wrist: 0.3 };
-  const blade = blend(blend(blend(fromBlade, up, back), out, go), READY_BLADE, home * 0.6);
-  return { stance: each(each(each(from, drawn, back), sent, go), READY, home * 0.6), blade: { ...blade, yaw: blade.yaw + Math.sin(ms / 8) * 0.03 * strain, glow: Math.max(0.9 * strain, (last ? 1 : 0.7) * go * (1 - home)) } };
-}
+/** The same blade, with as few whole turns as it can have on its way to another. The Storm Staff goes around and around. */
+const unwound = (blade: Blade, to: Blade): Blade => { const whole = (of: number, near: number) => of - Math.round((of - near) / (Math.PI * 2)) * Math.PI * 2; return { ...blade, yaw: whole(blade.yaw, to.yaw), elev: whole(blade.elev, to.elev) }; };
 /** The staff points ahead while its beam flows, and dips a little with each pulse. */
 const CASTING: Stance = [0.25, 0.1, 1, 0.6, 0, 0, 0.55, 0.1], CASTING_BLADE: Blade = { yaw: 0.05, elev: 0.1, wrist: 0.85, roll: 0, far: 1.1 };
 function casting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
@@ -381,8 +385,8 @@ class Slash {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 12), 3);
   private readonly spot = new THREE.Vector3();
-  /** Of dawnsilver, and of anything else. */
-  private readonly colors = [[COLORS.plums[3], 0xfdf3e4], [DAWN.light, DAWN.edge]].map(([outer, inner]) => {
+  /** Of anything else, of dawnsilver, and of the Storm Staff. */
+  private readonly colors = [[COLORS.plums[3], 0xfdf3e4], [DAWN.light, DAWN.edge], [0x86cdf7, 0xf1fbff]].map(([outer, inner]) => {
     const pale = new THREE.Color(outer), bright = new THREE.Color(inner), all: number[] = [];
     for (let i = 0; i <= STEPS; i++) for (const c of [pale, pale, bright, bright]) all.push(c.r, c.g, c.b);
     return new THREE.Float32BufferAttribute(all, 3);
@@ -398,14 +402,14 @@ class Slash {
   }
   /** ms: how far into the cut. from: how the body and the blade began it. */
   frame(weapon: WeaponName, big: number, at: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade) {
-    const grown = grownOf(weapon) * big, long = tipOf(weapon), cut = waysOf(weapon)![move]!, end = cut.from + cut.for;
+    const back = weapon === 'storm_staff' && move === 1, grown = grownOf(weapon) * big, long = tipOf(weapon), cut = waysOf(weapon)![move]!, end = cut.from + cut.for;
     this.mesh.visible = !cut.thrust && ms > cut.from + 8 && ms < end + FADE;
     if (!this.mesh.visible) return;
-    this.mesh.geometry.setAttribute('color', this.colors[OWN[weapon] ? 1 : 0]!);
+    this.mesh.geometry.setAttribute('color', this.colors[weapon === 'storm_staff' ? 2 : OWN[weapon] ? 1 : 0]!);
     const last = Math.min(ms, end), tail = cut.spin ? TAIL * 1.6 : TAIL, first = Math.max(cut.from, Math.min(ms, end + 30) - tail), left = 1 - clamp((ms - end) / FADE), wide = (cut.arc ? 0.98 : 0.72) * Math.min(1.35, cut.oomph ?? 1) * left;
     for (let i = 0; i <= STEPS; i++) {
       const t = i / STEPS, held = swinging(weapon, move, mix(first, last - 0.01, t), from, fromBlade), w = wide * t ** 0.8, pose = poseOf(held.stance, held.blade, turn + (held.spin ?? 0));
-      [w, w * 0.42, w * 0.42, 0].forEach((back, k) => { onBlade(at, pose, long + 0.03 - back, this.spot); this.at.setXYZ(i * 4 + k, at.x + (this.spot.x - at.x) * grown, Math.max(0.03, this.spot.y), at.z + (this.spot.z - at.z) * grown); });
+      [w, w * 0.42, w * 0.42, 0].forEach((inside, k) => { onBlade(at, pose, (long + 0.03 - inside) * (back ? -1 : 1), this.spot); this.at.setXYZ(i * 4 + k, at.x + (this.spot.x - at.x) * grown, Math.max(0.03, this.spot.y), at.z + (this.spot.z - at.z) * grown); });
     }
     this.at.needsUpdate = true;
   }
@@ -551,7 +555,7 @@ class CombatScene implements Scene {
       else if (person.drawn > 0 && now - held.fought > AWAY) person.drawn = Math.max(0, person.drawn - seconds / 0.42);
       const fighting = busy || (!down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
-      if (swing && swing !== held.swing) { held.swing = swing; held.was = 0; held.from = held.stance; held.fromBlade = held.blade; held.thrown = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: swing.move, from: held.from, fromBlade: held.fromBlade }); }
+      if (swing && swing !== held.swing) { held.swing = swing; held.was = 0; held.from = held.stance; held.fromBlade = swing.weapon === 'storm_staff' ? unwound(held.blade, waysOf(swing.weapon)![swing.move]!.blade[0]) : held.blade; held.thrown = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: swing.move, from: held.from, fromBlade: held.fromBlade }); }
       held.slash.mesh.visible = false;
       if (busy) {
         const ms = (now - swing.at) * swing.quick, { contact } = moveIn(swing.weapon, swing.move);
@@ -560,7 +564,7 @@ class CombatScene implements Scene {
         held.was = ms;
         if (swing.weapon !== 'fists') {
           person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-          const { stance, blade, spin: turned = 0 } = swing.weapon === 'storm_staff' ? { ...storming(ms, swing.move, held.from, held.fromBlade), spin: 0 } : chimes(swing.weapon, swing.move) ? { ...chiming(ms, swing.move, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.weapon, swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
+          const { stance, blade, spin: turned = 0 } = chimes(swing.weapon, swing.move) ? { ...chiming(ms, swing.move, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.weapon, swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade);
           held.stance = stance; held.blade = blade; spin = turned;
           // The head of the hammer scrapes over the ground.
           if (swing.weapon === 'bellringer' && blade.elev < -0.34 && Math.floor(ms / 75) !== Math.floor(before / 75)) { const way = swing.dir + blade.yaw; this.bits.throw('dust', 1, shown.x + Math.sin(way) * 1.1, shown.z + Math.cos(way) * 1.1, way, 1, 1, DUST); }
@@ -573,7 +577,13 @@ class CombatScene implements Scene {
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
       } else if (!down && swing && (now - swing.at) * swing.quick < moveIn(swing.weapon, swing.move).time + (waysOf(swing.weapon)?.[swing.move]?.holds ?? 0)) {
         // The end of a swing stays for a moment, which gives the blow its weight.
+      } else if (!down && weapon === 'storm_staff' && fight.charging.has(person.id)) {
+        const much = chargeOf(now - fight.charging.get(person.id)!), shake = this.calm.matches ? 0 : Math.sin(now / 11) * 0.035 * much, t = ease(16);
+        person.drawn = Math.min(1, person.drawn + seconds / 0.075);
+        held.stance = held.stance.map((v, i) => mix(v, CHARGE[i]!, t)) as Stance;
+        const blade = blend(unwound(held.blade, CHARGE_BLADE), CHARGE_BLADE, t); held.blade = { ...blade, elev: blade.elev + shake, glow: 0.15 + 0.85 * much };
       } else {
+        if (weapon === 'storm_staff') held.blade = unwound(held.blade, HELD(weapon).ready);
         const bob = Math.sin(now / 170) * held.ready, own = HELD(weapon), rest = (sword ? own.stance : GUARD).map((v, i) => v * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
         held.stance = held.stance.map((v, i) => mix(v, rest[i]!, ease(sword ? 11 : 18))) as Stance;
         held.blade = blend(held.blade, blend(own.carry, own.ready, held.ready), ease(11));
@@ -642,7 +652,7 @@ class CombatScene implements Scene {
         throwOff(bits, h, move, calm && !h.far);
         // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.
         if (calm || h.far || kinOf(h.weapon) === 'willow_bow') break;
-        const x = h.x - Math.sin(h.dir) * 0.4, z = h.z - Math.cos(h.dir) * 0.4, blade = kinOf(h.weapon) === 'thorn_sword' || kinOf(h.weapon) === 'greatsword' || h.weapon === 'harvest_sickle';
+        const x = h.x - Math.sin(h.dir) * 0.4, z = h.z - Math.cos(h.dir) * 0.4, blade = kinOf(h.weapon) === 'thorn_sword' || (kinOf(h.weapon) === 'greatsword' && h.weapon !== 'storm_staff') || h.weapon === 'harvest_sickle';
         this.star(x, 0.62, z, (kinOf(h.weapon) === 'acorn_maul' ? 0.78 : blade ? 0.46 : 0.54) * (1 + (hard - 1) * 0.6), now);
         if (blade && across !== 0) this.gashes.show(h.x - Math.sin(h.dir) * 0.15, 0.62, h.z - Math.cos(h.dir) * 0.15, h.dir, across, (heavy ? 1.15 : 0.95) * hard, FACING, now);
         break;
@@ -689,7 +699,10 @@ class CombatScene implements Scene {
       case 'hurl': bits.throw('dust', 5, h.x, h.z, h.dir, 0.6, 3, DUST); if (h.by === this.game.you) this.jolt(h.dir, 0.16, now); break;
       case 'caught': bits.throw('petal', 5, h.x, h.z, h.dir, Math.PI, 2.4, GLINTS); if (h.by === this.game.you) this.jolt(h.dir + Math.PI, 0.1, now); break;
       case 'bolt': if (h.n) { this.star(h.x, 0.7, h.z, 0.5, now); this.fight.halt(35); } if (h.by === this.game.you) this.jolt(h.dir, h.n ? 0.09 : 0.04, now); break;
-      case 'thunder': bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 3.6, SOIL); this.stir.ring(h.x, h.z, 3.4, 1.4, now); if (h.by === this.game.you) { this.jolt(h.dir, 0.28, now); this.fight.halt(80); } break;
+      case 'leap': this.star(h.x, 0.6, h.z, 0.36, now); break;
+      // n: how far it was charged, from 0 to 10.
+      case 'blast': { const much = h.n / 10; bits.throw('dust', Math.round(6 + 10 * much), h.x, h.z, 0, Math.PI, 2.4 + 1.6 * much, SOIL); this.star(h.x, 0.7, h.z, 0.6 + 0.5 * much, now); this.stir.ring(h.x, h.z, 1.6 + 2.2 * much, 0.7 + 0.9 * much, now); if (h.by === this.game.you) { this.jolt(h.dir + Math.PI, 0.1 + 0.2 * much, now); this.fight.halt(35 + 60 * much); } break; }
+      case 'charged': break;
       case 'chime': break;
       case 'chimed': bits.throw('petal', 4, h.x, h.z, 0, Math.PI, 2, GLINTS); break;
       case 'bow': {

@@ -8,7 +8,6 @@ import { buildOf, type Element } from './build';
 import { clearClouds, stepClouds } from './cloud-staff';
 import { enemiesNear, isDown, STRUCK, stun, SWUNG, WEAPONS, zap, type Foe } from './combat';
 import type { Feature } from './feature';
-import { clearStorm, stepStorm } from './storm-staff';
 import type { Imp } from './imps';
 import { tellTier } from './tier-news';
 
@@ -55,10 +54,9 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
 
 export const tiers: Feature = {
   gear: true,
-  left(adventure, player) { waves.set(adventure, wavesIn(adventure).filter(w => w.by !== player)); clearClouds(adventure, player); clearStorm(adventure, player); },
+  left(adventure, player) { waves.set(adventure, wavesIn(adventure).filter(w => w.by !== player)); clearClouds(adventure, player); },
   step(adventure) {
     stepClouds(adventure);
-    stepStorm(adventure);
     const all = wavesIn(adventure);
     for (const wave of [...all]) {
       const { by, x, z, dir, wide, damage, hit, starts } = wave;
