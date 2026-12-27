@@ -16,5 +16,6 @@ export const POSES: { readonly [I in ItemId]?: { turn?: readonly [number, number
   star_salad: { from: 0.5 }, fine_star_salad: { from: 0.5 }, dewberry_compote: { from: 0.5 }, cloudberry_crumble: { from: 0.55 }, roasted_squash: { from: 0.5 }, morel_skewers: { turn: [0, 0.6, 0], from: 0.8 }, glowcap_broth: { from: 0.55 },
   meadow_tart: { from: 0.65 }, three_berry_pie: { turn: [0, 0.5, 0], from: 0.65 }, stuffed_squash: { from: 0.5 }, lantern_soup: { from: 0.55 }, wartlock_stew: { from: 0.45 }, silk_soup: { from: 0.65 }, cloud_pudding: { from: 0.4 },
   cooking_fire: { turn: [0, 0.1, 0], from: 0.45 }, chopping_table: { turn: [0, -0.55, 0], from: 0.75 },
+  unicorn_carrot: { turn: [0, 0, -0.65], from: 0.15 },
   planter: { turn: [0, 0.75, 0], from: 0.6 }, garden_plot: { turn: [0, 0.75, 0], from: 0.7 },
 };

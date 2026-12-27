@@ -1,11 +1,10 @@
 // What a pendant adds to a weapon that it touches on the board, and what the pendants throw by themselves. Only in worlds with gear.
 // The server decides all of it. The browsers hear once for each blow what it set off, and draw that (client/view/features/elements.ts).
-import { tileAt } from '../map';
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element } from './build';
-import { BLOCKED, enemiesNear, harm, heal, healthOf, isDown, STRUCK, stun, SWUNG, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
+import { BLOCKED, enemiesNear, harm, heal, healthOf, isDown, STRUCK, stun, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -28,8 +27,8 @@ export const FIRE = {
   part: 0.3, bites: 3, every: 320,
   /** The third blow does this much more to the enemy it hits first. */
   third: 6,
-  /** It also sends a stream along the ground. Whoever stands in it burns, as from a blow. Times are how long the front needs for a tile, and how long it goes on burning. */
-  stream: { far: 4.5, wide: 0.4, run: 55, burn: 1700, every: 340 },
+  /** How the fire looks that a dash leaves on the ground: how long the front needs for a tile, and how long it goes on burning. No blow sends any. */
+  stream: { wide: 0.4, run: 55, burn: 1700 },
 } as const;
 export const LIFE = {
   /** A main hand steals life: this part of what a blow does to everyone it hits comes back as health, and never more than `most` in a second. */
@@ -75,20 +74,18 @@ export type ElementNews =
   | { t: 'mend'; by: number; to: number; dir: number };
 
 type Enemy = Imp | Foe;
-interface Stream { by: Player; x: number; z: number; dir: number; far: number; at: number; next: number; damage: number; /** Those that the blow itself hit, which burn already. */ but: ReadonlySet<Enemy> }
 interface World {
   /** The blows since the last step, by who struck them. */
   blows: Map<Player, Struck[]>;
   later: { at: number; run: () => void }[];
   edges: Map<number, { element: Element | null; ethereal: boolean }>;
-  streams: Stream[];
   /** Who gets health back bit by bit, how often still, and when next. */
   growing: Map<Player, { left: number; next: number }>;
   /** How much life each person could steal at that moment. It fills up again within a second. */
   stolen: Map<Player, { room: number; at: number }>;
 }
 const worlds = new WeakMap<Adventure, World>();
-const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { blows: new Map(), later: [], edges: new Map(), streams: [], growing: new Map(), stolen: new Map() }).get(adventure)!;
+const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { blows: new Map(), later: [], edges: new Map(), growing: new Map(), stolen: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: ElementNews, player?: Player) => { adventure.news('elements', news as unknown as Note, player); };
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const markOf = (who: Enemy): Mark => ['kind' in who ? who.id : 0, round(who.x), round(who.z)];
@@ -114,27 +111,6 @@ function jump(adventure: Adventure, player: Player, path: readonly Enemy[], dama
 /** A burn goes on for a moment after a blow. */
 function burn(adventure: Adventure, player: Player, who: Enemy, damage: number) {
   for (let i = 1; i <= FIRE.bites; i++) worldOf(adventure).later.push({ at: adventure.now + i * FIRE.every, run: () => harm(adventure, player, who, tenth(damage / FIRE.bites)) });
-}
-/** How far something gets along the ground until a wall or a tree stops it. */
-function open(adventure: Adventure, from: { x: number; z: number }, dir: number, most: number): number {
-  for (let far = 0.2; far < most; far += 0.2) {
-    const x = from.x + Math.sin(dir) * far, z = from.z + Math.cos(dir) * far;
-    if (adventure.land.stopsShot(x, z, 0.05) || tileAt(adventure.land.map, x, z) === 'water') return far - 0.2;
-  }
-  return most;
-}
-/** The stream bites whoever stands in it. Returns whether it goes on. */
-function flow(adventure: Adventure, s: Stream): boolean {
-  const { now } = adventure, { run, burn: lasts, wide, every } = FIRE.stream;
-  if (now < s.next) return true;
-  s.next += every;
-  for (const who of enemiesNear(adventure, s, s.far + 1)) {
-    const x = who.x - s.x, z = who.z - s.z, along = x * Math.sin(s.dir) + z * Math.cos(s.dir), off = Math.abs(x * Math.cos(s.dir) - z * Math.sin(s.dir)), wider = 'kind' in who ? 0 : who.radius;
-    if (s.but.has(who) || along < 0 || along > s.far + wider || off > wide + wider || now - s.at < along * run) continue;
-    harm(adventure, s.by, who, s.damage);
-    tell(adventure, { t: 'burn', by: s.by.id, who: [markOf(who)], big: false });
-  }
-  return now - s.at < s.far * run + lasts;
 }
 /** The friend who is the closest to somebody. */
 const friendOf = (adventure: Adventure, player: Player): Player | null => {
@@ -163,12 +139,10 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
     if (next.length) { jump(adventure, player, next, damage * LIGHTNING.part, wait); tell(adventure, { t: 'jump', by: player.id, path: [who, ...next].map(markOf) }); }
   },
   fire(adventure, player, hit) {
-    const { who: first, dir, move, damage } = hit[0]!, third = isLast(adventure, player, move);
+    const { who: first, move } = hit[0]!, third = isLast(adventure, player, move);
     for (const { who, damage: much } of hit) burn(adventure, player, who, much * FIRE.part);
     tell(adventure, { t: 'burn', by: player.id, who: hit.map(o => markOf(o.who)), big: third });
-    if (!third) return;
-    harm(adventure, player, first, tenth(FIRE.third * efficacyOf(adventure, player)));
-    stream(adventure, player, dir, damage, new Set(hit.map(o => o.who)));
+    if (third) harm(adventure, player, first, tenth(FIRE.third * efficacyOf(adventure, player)));
   },
   life(adventure, player, hit) {
     // An ethereal blade gives and doesn't take.
@@ -188,18 +162,6 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
     } });
   },
 };
-function stream(adventure: Adventure, by: Player, dir: number, damage: number, but: ReadonlySet<Enemy>) {
-  const { every, burn: lasts } = FIRE.stream, x = by.x + Math.sin(dir) * 0.8, z = by.z + Math.cos(dir) * 0.8, far = open(adventure, { x, z }, dir, FIRE.stream.far);
-  if (far < 0.5) return; // Against a rock or a wall, or at the water.
-  worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but });
-  tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
-}
-/** Fire on the ground from here, for whoever stands in it afterwards. */
-export function burnAlong(adventure: Adventure, by: Player, { x, z }: { x: number; z: number }, dir: number, far: number, damage: number) {
-  const { every, burn: lasts } = FIRE.stream;
-  worldOf(adventure).streams.push({ by, x, z, dir, far, at: adventure.now, next: adventure.now + every / 2, damage: Math.max(0.1, tenth(damage * FIRE.part / (lasts / every))), but: new Set() });
-  tell(adventure, { t: 'stream', by: by.id, x: round(x), z: round(z), dir: round(dir), far: round(far) });
-}
 /** The small thing that an element does, for hits that aren't a weapon's own: a move that the Buckle lends, or the burst of the Clover Boots. The first is the nearest. */
 export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number, efficacy = 1) {
   const first = hit[0]!;
@@ -221,10 +183,6 @@ STRUCK.push((adventure, struck) => {
   if (element === 'lightning' && isLast(adventure, struck.player, struck.move)) stun(adventure, struck.who, LIGHTNING.stun * efficacyOf(adventure, struck.player));
   const { blows } = worldOf(adventure), mine = blows.get(struck.player);
   if (mine) mine.push(struck); else blows.set(struck.player, [struck]);
-});
-// Fire's third swing sends its stream also when it hits nobody.
-SWUNG.push((adventure, { player, dir, damage, move }) => {
-  if (isLast(adventure, player, move) && elementOf(adventure, player) === 'fire' && !worldOf(adventure).blows.has(player)) stream(adventure, player, dir, damage, new Set());
 });
 
 // The last pulse of a staff on somebody. Life gives them more health, and the others go to the enemies around them.
@@ -328,7 +286,6 @@ export const elements: Feature = {
     if (due.length) { world.later = world.later.filter(o => o.at > now); for (const o of due) o.run(); }
     for (const [player, hit] of world.blows) { const element = elementOf(adventure, player); if (element) BLOWS[element]?.(adventure, player, hit); }
     world.blows.clear();
-    if (world.streams.length) world.streams = world.streams.filter(o => flow(adventure, o));
     for (const [who, o] of world.growing) if (now >= o.next) { heal(adventure, who, 1); o.next += LIFE.every; if (--o.left <= 0 || isDown(adventure, who)) world.growing.delete(who); }
     for (const player of adventure.players.values()) {
       const element = elementOf(adventure, player), ethereal = !!buildOf(adventure, player).slots.weapon?.ethereal, had = world.edges.get(player.id);

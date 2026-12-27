@@ -105,16 +105,16 @@ export class Notes {
       section({ id: 'comments', name: 'Comments', side: 'left', element: feedback });
       new MutationObserver(look).observe(feedback, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); look();
     } else side().append(feedback);
-    this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
+    if (TEST !== null) {
+      const { game } = this.around()!;
+      this.newer = new Newer({ fight: fightOf(game), you: () => game.you, at: () => game.position, free: () => this.free, answers: made => this.comments?.readyIn(made) ?? [] });
+    }
+    this.panel = new ToTestPanel(sidesOn() && this.newer ? this.newer.asks : feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
     this.comments = new Comments(feedback, {
       say: words => this.around()?.say(words),
       good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good', () => this.open(null, note)),
       work: note => { if (this.around()?.ready()) this.open(null, note); },
     });
-    if (TEST !== null) {
-      const { game } = this.around()!;
-      this.newer = new Newer({ fight: fightOf(game), you: () => game.you, at: () => game.position, free: () => this.free, answers: made => this.comments!.readyIn(made) });
-    }
   }
 
   /** Whether a reload would take nothing away. */

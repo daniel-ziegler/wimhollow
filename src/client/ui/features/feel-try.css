@@ -3,9 +3,9 @@
 .feel-side .inside > div + div { margin-top: .5rem; }
 .feel-side strong { display: block; font-size: .85rem; margin-bottom: .25rem; }
 .feel-side p { margin: 0; font-size: .85rem; line-height: 1.35; text-align: left; }
-.feel-side .new { display: flex; gap: 1px; }
-#side .feel-side .new[hidden] { display: none; }
-#side .feel-side .new button:first-child { border-radius: 10px 0 0 10px; } #side .feel-side .seen { border-radius: 0 10px 10px 0; padding: .3rem .4rem; opacity: .7; }
+#side .feel-side .spawn { display: flex; align-items: center; gap: .35rem; }
+#side .feel-side .spawn b { min-width: 1.2rem; padding: 0 .25rem; box-sizing: border-box; border-radius: .6rem; background: #8fd8c4; color: #1d1830; font-size: .78rem; line-height: 1.2rem; text-align: center; }
+#side .feel-side .spawn b[hidden] { display: none; }
 .feel-side .does { color: #8fd8c4; }
 .feel-side .picks { display: flex; flex-wrap: wrap; gap: .3rem; }
 #side .feel-side button { min-height: 2rem; padding: .3rem .55rem; font-size: .85rem; }

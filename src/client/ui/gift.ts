@@ -1,4 +1,5 @@
 // Something you were given, like the workbench from the first chest: it pops up in the middle, stays long enough to see, and flies to its place in the bar.
+import { PLANTER_SEEDS } from '../../rules/crops';
 import { ITEMS, type ItemId } from '../../rules/items';
 import { star, type Leaves } from './leaves';
 import { picture } from './pictures';
@@ -10,7 +11,7 @@ import { clamp, out3 as ease } from '../../rules/numbers';
 const POPS = 0.45, STAYS = 1.15, FLIES = 0.55;
 
 /** What to do with it, for things that go on the ground or open a boss. */
-const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in a planter and watch it grow', workbench: 'Place it on the ground', storage_chest: 'Place it on the ground', canoe: 'Put it on the river', dewberry_seed: 'Plant it in a planter', bellsquash_seed: 'Plant it in a planter', moonmorel_seed: 'Plant it in a planter', cloudberry_seed: 'Plant it in a planter', starberry_seed: 'Plant it in a planter', planter: 'Place it on the ground', garden_plot: 'Place it on the ground', cooking_fire: 'Place it on the ground', chopping_table: 'Place it on the ground', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Bellwether. You keep it', needle: 'Open your bag to start your patchwork' };
+const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in a planter and watch it grow', workbench: 'Place it on the ground', storage_chest: 'Place it on the ground', canoe: 'Put it on the river', ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, 'Plant it in a planter'])), planter: 'Place it on the ground', garden_plot: 'Place it on the ground', cooking_fire: 'Place it on the ground', chopping_table: 'Place it on the ground', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Bellwether. You keep it', needle: 'Open your bag to start your patchwork' };
 
 /** Something that isn't an item, so it says itself what it is. `picture` is HTML. */
 export interface Present { name: string; picture: string; now: string }

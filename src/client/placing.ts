@@ -1,7 +1,7 @@
 // Where a seed or workbench in hand would go. The screen (ui/features/placing.ts) works it out for each picture,
 // the drawing (view/features/placing.ts) shows it there, and adventuring.ts puts it there on a click or tap.
 import { USE_REACH } from '../rules/config';
-import { cropOf } from '../rules/crops';
+import { cropOf, PLANTER_SEEDS } from '../rules/crops';
 import { canoeSpot } from '../rules/features/canoe';
 import { chestSpot } from '../rules/features/building-plan';
 import { benchSpot } from '../rules/features/crafting';
@@ -15,12 +15,10 @@ export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** How it
 /** One item is in hand, so there is one of these. */
 export const placing: { ghost: Ghost | null } = { ghost: null };
 
-/** Seeds that grow only in a planter. */
-const IN_PLANTERS = ['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed', 'starberry_seed'] as const;
 /** An empty planter this close is near enough to ask for a seed, in tiles. */
 const PLANTER_NEAR = 12;
 /** Gem seeds too, in worlds that have planters. */
-export const needsPlanter = (item: ItemId, gear: boolean) => (IN_PLANTERS as readonly ItemId[]).includes(item) || (gear && item === 'gem_seed');
+export const needsPlanter = (item: ItemId, gear: boolean) => (PLANTER_SEEDS as readonly ItemId[]).includes(item) || (gear && item === 'gem_seed');
 /** Whether there is somewhere for it: a seed that needs a planter has to wait until an empty one is near. */
 export const hasPlaceFor = ({ land, position, gear }: Game, item: ItemId): boolean => !needsPlanter(item, gear)
   || [...land.things.values()].some(t => t.kind === 'planter' && cropOf(t) === null && Math.hypot(t.x - position.x, t.z - position.z) < PLANTER_NEAR);
@@ -30,7 +28,7 @@ const peopleIn = (game: Game) => [...game.people.values()].map(p => (p.id === ga
 const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number) => (Spot & { way?: number }) | null } = {
   canoe: ({ land }, x, z) => canoeSpot(land, x, z),
   gem_seed: ({ land, gear }, x, z) => { const planter = emptyPlanterAt(land, x, z); return planter ? { x: planter.x, z: planter.z } : gear || whyNotPlant(land, x, z) ? null : { x, z }; },
-  ...Object.fromEntries(IN_PLANTERS.map(seed => [seed, ({ land }: Game, x: number, z: number) => emptyPlanterAt(land, x, z)])),
+  ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, ({ land }: Game, x: number, z: number) => emptyPlanterAt(land, x, z)])),
   workbench: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z),
   cooking_fire: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z, 'cooking_fire'),
   chopping_table: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z, 'chopping_table'),
