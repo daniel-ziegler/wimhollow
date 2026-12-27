@@ -645,7 +645,8 @@ export const bag: StartScreen = app => {
       if (leaving && !Object.values(game.worn).includes(leaving.item)) { const { item, from } = leaving; leaving = null; goesHome(item, from); }
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && calling() !== calls) draw(); }
       if ((gifts.length || cards.length) && !card.open && gift.item === null) {
-        if (busy() || isVictory()) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
+        // On the longer first trail no card covers someone's first fight.
+        if (busy() || isVictory() || (game.intro && inFight())) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
         else if (now >= cardAt && !isArriving(now)) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.splice(0, game.gear ? 6 : 1)); }
       }
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;

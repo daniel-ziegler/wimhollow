@@ -39,7 +39,10 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - Its steps are `INTRO_STEPS` in `guide-steps.ts`, what each asks for is in `guide.ts`, the goals are `onIntro` in `client/goals.ts`, and what Wim says is `nextOnIntro` in `wim.ts`. It ends with the Seamantis, who is gentler there and stays hurt between two tries (`GENTLE` in `seamantis.ts`) and teaches the Acorn Shield and the Bloom Staff, and with the first patch. No step takes amber that people have to mine.
 - **The light follows the story, not the clock** (`client/story-light.ts`): dawn at the waterfall, day, the last sun for the Seamantis, night after her, and then back to everyone's clock.
 - **The view opens up** for a few seconds at the best places (`MOMENTS` in `client/ui/features/guide.ts`). A ring of flowers stands around the Seamantis's glade (`ringed` in `client/view/forest/plants.ts`), with the middle clear for the fight.
-- Nobody dangerous comes near the start until the group has made a sword (`WIDE.calm` in `dens.ts`).
+- **No hedges**, and every puzzle can be solved from the start. What leads people is Wim: a small spark of its own for each player (`client/companion.ts`, drawn in `view/features/companion.ts`), which flies ahead along the paths to whatever the goal is about (`leadOf` in `client/goals.ts`, `client/route.ts`), waits, and swirls into the large Wim to say the important lines (`CALLS` in `guide.ts`).
+- **Whoever goes to the Seamantis too early** can't wake or hurt her (`canWake`), and Wim says what is still missing and leads back to it.
+- The first imps come only once the group has a sword (`WIDE.calm` in `dens.ts`), and bite half as hard (`FIRST_BITES` in `combat.ts`). Whoever loses to them or to the Seamantis wakes up on the path close by (`onTheWay` in `revive.ts`).
+- Recipe cards wait until a fight is over (`bag.ts`).
 - To try one step: `WORLD=intro SHOW=trail-mantis npm run try`, with any name from `INTRO_STEPS`.
 
 **Puzzles get harder with the distance from the start.** Tobias asked for rings, and for nothing really hard until pretty far out. Where each lies is `WIDE_GARDENS` and `WIDE_CAIRNS` in `rules/wide-map.ts`, in tiles from where people arrive:
