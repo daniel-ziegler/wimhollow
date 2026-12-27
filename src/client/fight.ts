@@ -1,7 +1,7 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
 import { isItemId, lacksQuiver } from '../rules/items';
-import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
+import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { GUARD } from '../rules/features/shield';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
@@ -143,7 +143,7 @@ export class Fight {
   tauntAt = 0;
   /** When a swing that you cut short would have been over. */
   private rests = 0;
-  /** When the first move of a combo may begin again, see `pause` in WEAPONS. A dash or the shield doesn't shorten it. */
+  /** When the first move of a combo may begin again, see `pause` in WEAPONS. The shield doesn't shorten it, but after a dash it may begin at once. */
   private again = -1e9;
   /** The way each person last punched. They go on facing it until they walk, or with a mouse until the blow is over. */
   readonly looks = new Map<number, number>();
@@ -429,7 +429,7 @@ export class Fight {
 
   /** Whoever an attack goes for: the closest, counting both how far they are and how far off the aim. off: how many tiles further away a whole radian counts, and wide: how far off the aim they may be. at: where the mouse is, if that counts. */
   private quarry(dir: number, within: number, off: number, wide: (gap: number, boss: boolean) => number, at: { x: number; z: number } | null, stays: SeenImp | 'boss' | null): { who: SeenImp | 'boss'; x: number; z: number; radius: number } | null {
-    const { x, z } = this.game.position;
+    const { x, z } = this.stand;
     let best = null, least = Infinity;
     const look = (who: SeenImp | 'boss', foe: { x: number; z: number }, radius: number, far: number) => {
       const gap = Math.hypot(foe.x - x, foe.z - z) - radius, turn = Math.abs(wrap(Math.atan2(foe.x - x, foe.z - z) - dir));
@@ -528,7 +528,7 @@ export class Fight {
   /** Someone dashes, which cuts their punch short. */
   dashed(who: number, now: number) {
     this.swings.delete(who); this.looks.delete(who);
-    if (who === this.game.you) { this.flurry = null; this.pressed = { up: false, until: now + TRUST }; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
+    if (who === this.game.you) { this.flurry = null; this.leaps = true; this.again = this.rests = -1e9; this.pressed = { up: false, until: now + TRUST }; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
     this.news_.push({ t: 'dash', who });
   }
 
@@ -588,9 +588,15 @@ export class Fight {
     // Steps are whole, so on average you are half of one ahead of the blade.
     return pullAlong(swing.dir, far * pulled(shape, STEP_MS / 2 * quick), shape.aside).map(n => Math.round(n * 1000) / 1000) as [number, number];
   }
+  /** Where you are, or where your dash ends. */
+  private get stand(): { x: number; z: number; facing: number } {
+    const at = { ...this.game.position };
+    for (const move of dashOf(this.game).left) this.game.land.stride(at, move);
+    return at;
+  }
   /** How far you can go this way before you are too close to an enemy, in tiles. */
   private room(dir: number, apart = APART): number {
-    const { x, z } = this.game.position;
+    const { x, z } = this.stand;
     let room = Infinity;
     const stands = (at: { x: number; z: number }, radius: number) => { const { on, off } = alongLine(at.x - x, at.z - z, dir); if (on > 0 && off < radius + PLAYER_RADIUS) room = Math.min(room, Math.hypot(on, off) - radius - apart); };
     for (const imp of this.imps.values()) if (this.standing(imp)) stands(imp, kindOf(imp).target);
@@ -607,6 +613,11 @@ export class Fight {
     this.wish = now; this.slowed = 0;
     if (!held) { this.pressedAt = now; this.dropCharge?.(); }
   }
+
+  /** How many times as fast you swing just now. */
+  private quickness(leaps: boolean) { const { you } = this.game; return Math.round((this.built.get(you)?.quick ?? 1) * (this.isUp(you) ? GUARD.swings : 1) * (leaps ? FROM_DASH.quick : 1) * 100) / 100; }
+  /** You dashed and haven't attacked since. */
+  private leaps = false;
 
   /** Whom a shot goes to. An arrow goes where the mouse is, or to whoever is right beside that. Without a mouse it goes to the closest one in reach. */
   private shotAt(at: { x: number; z: number } | null) {
@@ -628,9 +639,9 @@ export class Fight {
 
   /** Whom an attack goes for right now and which way that is, unless it is a staff or a bow. See `punch` for at and hand. */
   private aimFor(now: number, at: { x: number; z: number } | null, hand: { x: number; y: number } | null, move: number): { dir: number; foe: ReturnType<Fight['quarry']> } {
-    const { you, position } = this.game, own: Weapon = WEAPONS[this.weapon], step = own.moves[move] ?? own.moves[0]!, reach = step.reach ?? own.reach, { held } = this;
+    const { you } = this.game, position = this.stand, own: Weapon = WEAPONS[this.weapon], step = own.moves[move] ?? own.moves[0]!, reach = step.reach ?? own.reach, { held } = this;
     // By where you are drawn, because after a leap the picture is still on its way, and the mouse with it.
-    const seen = this.game.me?.shown ?? position, points = at !== null && Math.hypot(at.x - seen.x, at.z - seen.z) > 0.2;
+    const seen = (!dashOf(this.game).active && this.game.me?.shown) || position, points = at !== null && Math.hypot(at.x - seen.x, at.z - seen.z) > 0.2;
     let dir = points ? Math.atan2(at.x - seen.x, at.z - seen.z) : this.looks.get(you) ?? position.facing, foe: ReturnType<Fight['quarry']>;
     const within = Math.max(HELP - 0.4, own.from * this.pull.from), goesOn = at && hand && held && now < held.until, moved = goesOn ? Math.hypot(hand.x - held.hand.x, hand.y - held.hand.y) : Infinity;
     if (goesOn && moved < HAND.clear && !(moved > HAND.clear / 2 && Math.abs(wrap(dir - held.aim)) > HAND.turned)) {
@@ -668,14 +679,18 @@ export class Fight {
 
   /** Starts the punch you asked for, as soon as you are free to. at: where the mouse points, or null to go for whatever is near. hand: where it is on the screen, whose shorter side is 1. Without it, as with a tap, `at` always counts.
    * Returns what to send to the server. */
-  punch(now: number, at: { x: number; z: number } | null, hand: { x: number; y: number } | null = null): { punch: number; seen: number; first?: boolean; pull?: readonly [number, number]; at?: readonly [number, number] } | null {
-    const { wish } = this, { you, position } = this.game, last = this.swings.get(you);
+  punch(now: number, at: { x: number; z: number } | null, hand: { x: number; y: number } | null = null): { punch: number; seen: number; first?: boolean; /** Out of a dash, see FROM_DASH. */ leaps?: true; pull?: readonly [number, number]; at?: readonly [number, number] } | null {
+    const { wish } = this, { you } = this.game, last = this.swings.get(you), dash = dashOf(this.game);
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
     // Nobody swings a staff while they charge it. A new press ends that first, see `want`.
     if (this.charging.has(you)) { this.wish = null; return null; }
     if (lacksQuiver(this.game.worn)) { this.wish = null; if (now - this.told > 2500) { this.told = now; this.news_.push({ t: 'no-arrows', who: you }); } return null; }
-    if (dashOf(this.game).active || this.flurry) return null;
+    if (this.flurry || dash.comes(now)) return null;
+    const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts;
+    // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.
+    if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - moveIn(this.weapon, 0).contact / this.quickness(leaps))) return null;
+    const position = this.stand;
     const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';
     if (now < over) return null;
     const own: Weapon = WEAPONS[this.weapon], move = last && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain ? (last.move + 1) % own.moves.length : 0;
@@ -690,7 +705,7 @@ export class Fight {
     }
     const mark = bow ? this.shotAt(at) : null;
     if (mark && Math.hypot(mark.x - position.x, mark.z - position.z) > 0.05) dir = Math.atan2(mark.x - position.x, mark.z - position.z);
-    const quick = (this.built.get(you)?.quick ?? 1) * (this.isUp(you) ? GUARD.swings : 1);
+    const quick = this.quickness(leaps); this.leaps = false;
     this.again = now + Math.max(own.moves[move]!.time, own.pause ?? 0) / quick;
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now, checked: false, quick });
@@ -700,7 +715,7 @@ export class Fight {
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.
     const far = Math.max(0, Math.min(Math.max(much, Math.min(much && much + STRETCH, foe ? edge - (own.moves[move]!.reach ?? own.reach) * 0.85 : 0)), edge - (own.tip ? own.reach * 0.8 : APART), this.slack(now) - 0.4));
     const by = this.sweep(now, this.swings.get(you)!, far, contact);
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(!this.goesOn && { first: true }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
+    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(!this.goesOn && { first: true }), ...(leaps && { leaps: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
   }
 }
 
