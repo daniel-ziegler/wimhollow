@@ -26,6 +26,6 @@ export function chestPage(chest: Thing, bag: Readonly<Items>, bar: Bar, order: (
   const shelves = shelvesOf(contents(chest), order), pockets = Math.max(POCKETS, Math.ceil((shelves.length + 1) / ROW) * ROW), fits = listItems(matching(chest, bag, bar));
   return `<section class="stored whole-names">
     <div class="pockets">${shelves.map(({ item, count, nth }) => `<button type="button" class="pocket ${picked?.item === item && picked.nth === nth ? 'picked' : ''}" data-at="stored-${item}${nth || ''}" data-stored="${item}" data-nth="${nth}" data-tip="${item}" aria-label="${ITEMS[item].name}, ${count}">${picture(item)}<b class="count">${count}</b><span>${ITEMS[item].name}</span></button>`).join('')}${'<div class="pocket none"></div>'.repeat(pockets - shelves.length)}</div>
-    ${says ? `<div class="wim-line" role="status">${WIM}<p>${says}</p></div>` : ''}
+    ${says ? `<div class="wim-line" role="status">${WIM}<p>${says.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p></div>` : ''}
     <footer><button type="button" data-at="match" data-match ${fits.length ? '' : 'disabled'} title="Puts everything in that this chest already has some of">Put matching in</button><button type="button" data-at="all" data-all ${shelves.length ? '' : 'disabled'}>Take all</button></footer></section>`;
 }

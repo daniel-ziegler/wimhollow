@@ -22,8 +22,8 @@ const pull = newestPull();
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
 
-/** The game, and the page that records playtests. */
-const PAGES = ['index.html', 'playtest.html'];
+/** The game, the page that records playtests, and the one that changes what Wim says. */
+const PAGES = ['index.html', 'playtest.html', 'wim.html'];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
