@@ -39,10 +39,10 @@
 .patchwork .veil { display: none; }
 .patchwork .links .piece:not(.linked, .held) .veil { display: inline; }
 .patchwork .seam.back { opacity: .3; }
-.patchwork [data-pocket] { cursor: grab; }
+.patchwork .linen { cursor: grab; }
 .patchwork .over { pointer-events: none; }
 .patchwork.fights .field { opacity: .6; }
-.patchwork.fights :is(.piece, [data-pocket]) { cursor: default; }
+.patchwork.fights :is(.piece, .linen) { cursor: default; }
 
 .patchwork .told { grid-area: told; width: 0; min-width: 100%; display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; }
 .patchwork .now { min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; font-size: max(24 * var(--p), .95rem); line-height: 1.3; color: var(--paper); }
@@ -64,7 +64,12 @@
 #hud #bag .patchwork .tray button:hover { background: var(--scrap-lit); }
 #hud #bag .patchwork .tray button.on { outline: 3px solid var(--button-top); background: var(--scrap-lit); }
 .patchwork .tray svg { flex: none; width: 4.2rem; height: 4.2rem; pointer-events: none; }
-.patchwork .tray .count { top: .2rem; bottom: auto; right: .5rem; }
+.patchwork .tray .count { top: .2rem; bottom: auto; right: .4rem; font-size: .82rem; }
+/* All of these are on the board already, or as many as fit. */
+#hud #bag .patchwork .tray .used { background: #37335c; color: #b9b2d8; cursor: default; }
+#hud #bag .patchwork .tray .used:hover { background: #3f3a68; }
+.patchwork .tray .used svg { filter: grayscale(1); opacity: .45; }
+.patchwork .tray .used .count { color: #d5cfe8; }
 #hud #bag .patchwork .tray .new { background: var(--strap); animation: new-pocket 1.1s ease-in-out infinite alternate; }
 @keyframes new-pocket { to { box-shadow: 0 0 0 4px var(--button-top); } }
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .new { animation: none; } }
@@ -87,6 +92,10 @@
 .patchwork .sum li.pays b { color: inherit; }
 .patchwork .sum li.linked { background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 .patchwork .sum .moves { border-radius: .4rem; background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
+
+/* Only on the page for trying things: how the unused spaces look. */
+#hud #bag .patchwork .space-looks button { min-height: 2rem; padding: .2rem .7rem; border: 2px solid var(--ink); border-radius: 1rem; background: transparent; color: var(--ink); font: 700 .85rem/1 Nunito, ui-rounded, system-ui, sans-serif; }
+#hud #bag .patchwork .space-looks button[aria-pressed=true] { background: var(--button); }
 
 /* What stitches and colors mean. */
 .patchwork .stitch-key { order: -1; }

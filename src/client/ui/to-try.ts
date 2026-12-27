@@ -1,0 +1,70 @@
+// Everything there is to try on one page, and what this browser thinks of each: not tried, tried, answered, or changed since then. The box at the top left shows it (newer.ts).
+// The lines of client/fresh.ts or fresh-craft.ts come first. What else was merged and can be noticed on this page joins by itself (scripts/merged.ts), so nothing is left out because nobody wrote it down.
+import { TRY } from '../address';
+import { FRESH, tryFresh } from '../fresh';
+import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
+import { askAbout, doneTests, keepAnswered, takeBack } from './answered';
+import { kept } from './pane';
+
+export const CRAFT = TRY.includes('show=craft');
+const PAGE = CRAFT ? 'craft' : 'feel', TRIED = `${PAGE}-hidden`, SAID = 'tests-said', REMEMBERS = 200;
+/** Pull requests from this one on join the list by themselves. */
+const SINCE = 584;
+export type State = 'new' | 'changed' | 'tried' | 'done';
+export interface ToTry { id: string; name: string; line: string; round: number; old: boolean; by: string; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; said: string; /** Whether it can be set up with one press. */ sets: boolean }
+type Merge = (typeof __MERGED__)[number];
+
+/** Whether a player can notice it here. */
+export const showsHere = (m: Merge) => m.pages.includes(PAGE);
+const alone = (m: Merge) => showsHere(m) && !m.brings.length && !m.betters && m.n >= SINCE;
+export const LIST: readonly ToTry[] = [
+  ...__MERGED__.filter(alone).map(m => ({ id: `pr-${m.n}`, name: m.title, line: '', round: 0, old: false, by: m.by, better: '', said: '', sets: false })),
+  ...(CRAFT ? FRESH_CRAFT : FRESH).map(f => {
+    const first = __MERGED__.findLast(m => m.brings.includes(f.id)), better = __MERGED__.find(m => m.betters === f.id && showsHere(m));
+    return { id: f.id, name: f.name, line: f.line, round: f.round ?? 0, old: !!f.old, by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', said: f.said ?? '', sets: true };
+  }),
+];
+
+/** What somebody said elsewhere, such as in the project's chat, and Claude wrote down for them (docs/notes.md). */
+const elsewhere = new Map<string, { round: number; words: string }>();
+export function saidElsewhere(all: readonly { id: string; title: string; line: string; who: string }[], me: string) {
+  elsewhere.clear();
+  for (const { id, title, line, who } of all) if (id.startsWith('said-') && (!who || who.toLowerCase() === me.toLowerCase())) elsewhere.set(id.slice(5), { round: Number(title) || 0, words: line });
+}
+/** Comments that an entry answers, so that both stand in one place: the list. */
+export const heard = new Map<string, { text: string; answer: string }>();
+const words = () => kept.read<Record<string, { round: number; words: string }>>(SAID) ?? {};
+const mark = (f: ToTry) => (f.round ? `${f.id} ${f.round}` : f.id);
+
+export function stateOf(f: ToTry): State {
+  const rounds = doneTests().filter(d => d.startsWith(`${f.id} `)).map(d => Number(d.slice(f.id.length + 1))), there = elsewhere.get(f.id);
+  if (there) rounds.push(there.round);
+  if (f.old || rounds.some(r => r >= f.round)) return 'done';
+  if ((kept.read<string[]>(TRIED) ?? []).includes(mark(f))) return 'tried';
+  return rounds.length || f.said ? 'changed' : 'new';
+}
+/** What was said about it last, or nothing if that isn't known. */
+export function saidOf(f: ToTry): string {
+  const here = words()[f.id], there = elsewhere.get(f.id);
+  return (there && (!here || there.round > here.round) ? there.words : here?.words) ?? f.said;
+}
+/** Those that wait for an answer: what changed since the last one, then what is new, then what was tried already. */
+export function waiting(): ToTry[] {
+  const first: Record<State, number> = { changed: 0, new: 1, tried: 2, done: 3 };
+  return LIST.filter(f => stateOf(f) !== 'done').map(f => ({ f, at: first[stateOf(f)] })).sort((a, b) => a.at - b.at).map(({ f }) => f);
+}
+
+export function attempt(f: ToTry) {
+  kept.write(TRIED, [...new Set([...kept.read<string[]>(TRIED) ?? [], mark(f)])].slice(-REMEMBERS));
+  if (!f.sets) askAbout({ id: f.id, says: f.name }); else if (CRAFT) tryCraft(f.id); else tryFresh(f.id);
+}
+export function keepSaid(f: ToTry, said: string) {
+  kept.write(SAID, Object.fromEntries([...Object.entries(words()).filter(([id]) => id !== f.id), [f.id, { round: f.round, words: said.slice(0, 200) }]].slice(-REMEMBERS)));
+  keepAnswered(`${f.id} ${f.round}`);
+}
+/** As it was before the last answer, with what had been said then. */
+export function unsay(f: ToTry, before: string) {
+  const rest = Object.entries(words()).filter(([id]) => id !== f.id);
+  kept.write(SAID, Object.fromEntries(before && before !== f.said ? [...rest, [f.id, { round: f.round - 1, words: before }]] : rest));
+  takeBack(`${f.id} ${f.round}`);
+}

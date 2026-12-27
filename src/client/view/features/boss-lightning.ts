@@ -36,8 +36,8 @@ export class BossLightning {
   run(a: End, b: End) { this.fx.arcTo(E, () => a, () => b, 480, 1.8, 0, { punch: 1.6 }); this.fx.shatter(b.x, b.z, Math.atan2(b.x - a.x, b.z - a.z), 1); }
   /** A small spark between two places that may move. */
   spark(a: () => End, b: () => End, size = 0.8, life = 190, bow = 0.1, more: { wild?: number; front?: number } = {}) { this.fx.arcTo(E, a, b, life, size, bow, more); }
-  /** From the middle of one enemy to the next, as all lightning jumps. */
-  leap(a: () => End, b: () => End, more: { size?: number; wait?: number; front?: number; lands?: () => void }) { this.fx.leap(E, a, b, more); }
+  /** One even bolt or ray through several bodies. */
+  chain(e: Parameters<Effects['chain']>[0], from: () => End, to: Parameters<Effects['chain']>[2], look: Parameters<Effects['chain']>[3]) { this.fx.chain(e, from, to, look); }
   /** On whoever it hits. */
   zap(at: () => End, size: number, front: number) { this.fx.zap(E, at, size, front); }
   /** Lines that stay, one for each pair of ends. An empty list takes them away. */

@@ -1,7 +1,6 @@
 // The hand that draws the fence. Come close and the view moves in, unless you are in a fight. Then drag the red flag. In the last garden's clearing you can drag it before that too. There is no text.
 import { TRY } from '../../address';
 import { drawsFrom, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
-import { isLessonOpen } from '../../../rules/features/wim-lantern';
 import { fightOf } from '../../fight';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
 import { GARDEN_HEIGHT } from '../../view/forest/plot';
@@ -86,7 +85,7 @@ export const puzzle: StartScreen = app => {
     for (const { fencing, garden } of all) {
       const thing = thingOf(garden);
       fencing.sync(thing?.state);
-      if (garden.alone) { fencing.open = thing !== undefined && (!garden.lesson || app.game.intro || isLessonOpen(app.game.land.things.values())); continue; }
+      if (garden.alone) { fencing.open = thing !== undefined; continue; }
       fencing.open = (open || app.game.intro) && thing !== undefined; open &&= fencing.solved;
     }
   };

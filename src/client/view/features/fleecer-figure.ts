@@ -2,7 +2,10 @@
 // Its legs bend where a wolf's do: shoulder, elbow and wrist in front, hip, knee and hock behind. Paws are put on the ground first, and the legs follow.
 import * as THREE from 'three';
 import type { Core } from './cores';
+import type { Spots } from './rank-looks';
 import { COAT, crouchOf, FLEECE, FLEECER } from '../../../rules/features/kinds/fleecer';
+import { reactsOf } from '../../../rules/features/reacts';
+import { whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { even, onEgg, petal, type Egg } from '../face';
 import { COLORS } from '../palette';
@@ -175,10 +178,16 @@ export class FleecerFigure extends Beast {
     this.wool = [this.add(s.woolly, this.chest), this.add(s.rear, this.loin), this.add(s.cap, this.neck), this.add(s.ribbon, this.chest)];
   }
 
+  /** Where its tier and traits show. */
+  get spots(): Spots[] {
+    const { flash, neck } = this;
+    return [{ flash, head: { on: neck, at: [0, 0.17, -0.02], wide: 0.15 }, brow: { on: neck, at: [0.1, 0.06, 0.18], turn: 0.4 }, neck: { on: this.chest, at: [0, 0.05, 0.5], wide: 0.17, tip: 1 }, back: { on: this.spine, at: [0, 0.14, -0.05], wide: 0.13 },
+      hands: this.legs.filter(l => !l.back).map(l => ({ on: l.paw, at: [0, 0.06, 0.12], way: [0, 0.45, 1] })) }];
+  }
   get core(): Core { return { on: this.spine, at: [0, -0.02, 0.05], wide: 0.32, long: 0.75 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     biteOf(imp);
-    const { state, t } = imp, { leap, bite } = FLEECE, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, dressed = imp.form === COAT, ease = Math.min(1, seconds * 14);
+    const { state, t } = imp, { leap, bite } = FLEECE, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), dressed = imp.form === COAT, ease = Math.min(1, seconds * 14);
     const go = clamp(imp.speed / 1.6), runs = imp.speed > 2.6;
     this.gallops += ((runs ? 1 : 0) - this.gallops) * Math.min(1, seconds * 9);
     this.stride += imp.speed * seconds / mix(1.05, 2.5, this.gallops);
@@ -235,11 +244,11 @@ export class FleecerFigure extends Beast {
         const shakes = 1 - smooth(clamp((t - 200) / 140)), e = smooth(clamp((t - 230) / 160)) * (1 - smooth(clamp((t - 760) / 140)));
         roll = Math.sin(t * 0.06) * 0.2 * shakes; twist = Math.sin(t * 0.05) * 0.12 * shakes; y = -0.05 * e; pitch = -0.2 * e; bend = -0.1 * e; low = -0.75 * e; nod = -0.35 * e + Math.sin(t * 0.05) * 0.03 * e; still([0.1 * e], [0.02], [0.05], [-0.08]); tailUp = -0.2; earsBack = 1.2 * e; face = t > 260 && t < 780 ? 'bite' : 'cross'; hot = t < 120 ? 0.25 : 0; break;
       }
-      case 'hurt': { const e = 1 - smooth(clamp(t / FLEECER.hurt)); pitch = -0.2 * e; shift = -0.1 * e; twist = Math.sin(t / 30) * 0.12 * e; nod = -0.3 * e; still([0.16 * e, 0.12 * e, 0.5], [0.05], [0.1 * e], [-0.1 * e]); face = 'ouch'; tailUp = -0.8; earsBack = 1; break; }
-      case 'dead': { const q = clamp(t / 420); fallen = 1.45 * out3(q); y = hump(q) * 0.3; sinks = 0.1 * smooth(q); still([0.25, 0.1, 0.6], [0.1, 0.05, 0.6], [-0.25, 0.1, 0.8], [-0.1, 0.05, 0.8]); face = 'ouch'; earsBack = 1; size = 1 - smooth(clamp((t - 480) / 300)); break; }
+      case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / FLEECER.hurt))); pitch = -0.2 * e; shift = -0.1 * e; twist = Math.sin(t / 30) * 0.12 * e; nod = -0.3 * e; still([0.16 * e, 0.12 * e, 0.5], [0.05], [0.1 * e], [-0.1 * e]); face = 'ouch'; tailUp = -0.8; earsBack = 1; break; }
+      case 'dead': { const q = clamp(t / 420); fallen = 1.45 * out3(q); y = hump(q) * 0.3 * reacts.fling; sinks = 0.1 * smooth(q); still([0.25, 0.1, 0.6], [0.1, 0.05, 0.6], [-0.25, 0.1, 0.8], [-0.1, 0.05, 0.8]); face = 'ouch'; earsBack = 1; size = 1 - smooth(clamp((t - 480) / 300)); break; }
       case 'sprout': { size = past(clamp(t / FLEECER.sprout)); face = 'sheep'; break; }
     }
-    if (sinceHit < 0.3 && state !== 'hurt' && state !== 'dead' && state !== 'peel') { const e = Math.exp(-sinceHit * 11); y -= 0.05 * e; roll += Math.sin(sinceHit * 50) * (dressed ? 0.09 : 0.05) * e; nod -= 0.2 * e; }
+    if (sinceHit < 0.3 && state !== 'hurt' && state !== 'dead' && state !== 'peel') { const e = reacts.bend * Math.exp(-sinceHit * 11); y -= 0.05 * e; roll += Math.sin(sinceHit * 50) * (dressed ? 0.09 : 0.05) * e; nod -= 0.2 * e; }
     // It turns its body smoothly, also between two leaps.
     this.turned = this.turned === null ? imp.facing : this.turned + Math.atan2(Math.sin(imp.facing - this.turned), Math.cos(imp.facing - this.turned)) * Math.min(1, seconds * 17);
     this.lean += (roll - this.lean) * ease;
@@ -257,9 +266,9 @@ export class FleecerFigure extends Beast {
     for (const { cuff } of this.legs) cuff.visible = dressed;
     for (const [name, h] of Object.entries(this.heads)) h.visible = name === face;
     this.tongue.visible = pant;
-    const w = 1 + 0.025 * Math.sin(TAU * 2 * beat) * g + (sinceHit < 0.4 ? 0.16 * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 30) : 0);
+    const w = 1 + 0.025 * Math.sin(TAU * 2 * beat) * g + (sinceHit < 0.4 ? 0.16 * reacts.squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 30) : 0);
     this.wool.forEach((wool, i) => { wool.visible = dressed; if (i < 2) wool.scale.set(w, w, 1); });
-    this.light(sinceHit, hot);
+    this.light(whiteAt(imp.kind, sinceHit), hot);
   }
   /** Bends a leg so that its paw is where it should be. The lowest part leans by itself, and the two above it are two sides of a triangle. */
   private bendLeg({ back, k, bones, paw }: FleecerFigure['legs'][number], to: Paw, high: number, shift: number, turn: number) {

@@ -32,6 +32,8 @@ export interface WorldMap {
   places?: Places;
   /** Nobody lives here by themselves, on land for testing one thing at a time. */
   empty?: true;
+  /** Raiders never come, however much lies in a chest. */
+  calm?: true;
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

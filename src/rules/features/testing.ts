@@ -33,8 +33,8 @@ export const testing: Feature = {
 
   open(adventure) {
     const { x, z } = lampSpot(adventure);
-    // Not where Wim's lantern stands, because people would take one for the other.
-    if (!adventure.thingsOf('test_lamp').length && !adventure.thingsOf('wim_lantern').length) adventure.add('test_lamp', x, z);
+    // Not where a ruin is, because people would take it for something that belongs there.
+    if (!adventure.thingsOf('test_lamp').length && !adventure.thingsOf('ruin').length) adventure.add('test_lamp', x, z);
   },
   step(adventure) {
     for (const lamp of adventure.thingsOf('test_lamp'))

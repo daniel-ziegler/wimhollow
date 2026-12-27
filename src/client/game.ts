@@ -18,12 +18,12 @@ import { round as tidy } from '../rules/numbers';
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 /** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
-export interface Person { id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** Whether the weapon they hold is only light. */ ethereal?: boolean; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield. */ off: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
+export interface Person { id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** What is in that fist for a moment instead, such as while they eat. */ shows?: ItemId | null; /** How many waterings are in their pail. */ water?: number; /** Whether the weapon they hold is only light. */ ethereal?: boolean; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield or a quiver. */ off: ItemId | null; /** The quiver on their back. */ quiver: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; more?: More; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number }
+export interface Pose { /** How much of `turn` is the body turning around in a swing, in radians. */ spin?: number; /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; /** How much their feet trail behind them in the air, from 0 to 1. */ flies?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** They hold what they carry in front of them with both hands, one on each side: how far ahead of their feet and how high, in the figure's own units, and how far it tips forward, in radians. much: 0 for arms that hang and 1 for hands on it. */ both?: { ahead: number; high: number; tip: number; much: number }; /** How far they step forward for as long as it lasts, in tiles. */ step?: number; more?: More; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number }
 export interface Arm { up: number; out: number }
 /** What the ways of moving on trial add to a pose (view/moves/). side: tipped to the side. x, z: how far the body is beside and ahead of the feet. give: how far it is pressed together, or stretched below 0. head: turned, leaning and tipped on top of the body.
  * free: where the other arm points, as for a blade, and how much it does. feet: the left and the right one, from where they usually stand: beside, up, ahead and turned. Lengths are in the figure's own units. */
@@ -37,7 +37,7 @@ export interface Blade { yaw: number; elev: number; wrist: number; roll: number;
   /** For an axe or a pickaxe: how far up its handle the other hand holds it, in tiles from the first one, and how firmly, from 0 to 1. */
   second?: { at: number; firm: number };
   /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
-  straight?: number; pull?: number; fingers?: number }
+  straight?: number; pull?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, and how high it is, from 0 to 1. */ elbow?: readonly [ahead: number, high: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
 const BEHIND = 2.5;
@@ -59,6 +59,8 @@ export class Game {
   bar: Bar = EMPTY_BAR;
   /** What you wear, as the rules last said. */
   worn: Worn = NOTHING_WORN;
+  /** What was in each of those slots before. They may not have it any more. */
+  lastWorn: Worn = NOTHING_WORN;
   /** The outfits that you have. */
   outfits: readonly OutfitId[] = [];
   readonly recipes = new Set<RecipeId>();
@@ -106,7 +108,7 @@ export class Game {
         this.land = new Land(this.map, m.objects, m.wild);
         for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
         this.bag = m.adventure?.bag ?? {}; this.bar = EMPTY_BAR;
-        this.worn = NOTHING_WORN;
+        this.worn = NOTHING_WORN; this.lastWorn = NOTHING_WORN;
         this.outfits = [];
         this.recipes.clear();
         for (const recipe of m.adventure?.recipes ?? []) this.recipes.add(recipe);
@@ -149,7 +151,7 @@ export class Game {
       case 'learned': this.recipes.add(m.recipe); break;
       case 'news':
         if (m.feature === 'bag' && 'bar' in (m.news as object)) this.bar = (m.news as unknown as Packed).bar;
-        if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; }
+        if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) { this.worn = news.worn; this.lastWorn = news.last; } }
         if (m.feature === 'look') for (const [id, picks] of (m.news as unknown as LookNews).looks) { const person = this.people.get(id); if (person) { person.picks = picks; person.outfit = outfitFrom(picks); } }
         if (m.feature === 'outfits') {
           const { wears, has } = m.news as unknown as OutfitNews;
@@ -163,7 +165,7 @@ export class Game {
 
   private meet(p: PlayerInfo, tick: number) {
     const at = { x: p.x, z: p.z, facing: p.facing };
-    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, wears: null, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, off: null, well: 1 });
+    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, wears: null, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, off: null, quiver: null, well: 1 });
   }
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
@@ -193,9 +195,9 @@ export class Game {
     while (this.spare >= STEP_MS) {
       this.spare -= STEP_MS;
       this.before = { ...this.body };
-      const way = steer(), pull = this.pulls.shift(), pulled = pull && (pull[0] || pull[1]) && !way?.dash;
-      this.way = way;
-      if (way?.dash) this.pulls = [];
+      const way = this.way = steer(), pull = way?.dash ? null : this.pulls.shift() ?? this.swept?.(now - this.spare + STEP_MS), pulled = pull && (pull[0] || pull[1]);
+      // A pull that belongs to the attack after it waits until the dash is over.
+      if (way?.dash === 1) this.stopPull();
       const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull } : way;
       if (move) {
         this.land.stride(this.body, move, this.quick);
@@ -227,19 +229,15 @@ export class Game {
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. */
   carry(at: Body) { this.body = { ...at }; this.before = { ...at }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...at }; this.me.walking = false; } }
 
-  /** An attack pulls you this far, in tiles, so that you arrive after `ms`. Fast at first, and walls stop it. Returns how far along x and z. */
-  pullTo(dir: number, far: number, ms: number): readonly [number, number] {
-    const last = Math.max(PULLS.length, Math.floor(ms / STEP_MS)), sum = [0, 0] as [number, number];
-    this.pulls = Array.from({ length: last }, (_, i) => {
-      const part = far * (PULLS[i - last + PULLS.length] ?? 0), step = [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const;
-      sum[0] += step[0]; sum[1] += step[1];
-      return step;
-    });
-    return [fine(sum[0]), fine(sum[1])];
-  }
+  /** An attack carries you along, by so much in each of the next steps. */
+  pullAlong(dir: number, steps: readonly number[]) { this.stopPull(); this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
   /** Ends a pull early. */
-  stopPull() { this.pulls = []; }
+  stopPull() { this.pulls = []; this.swept = null; }
+  /** The weight of a swing takes you along. Asked once for each step, with the moment at which you will be seen at its end, and says how far along x and z, or null for not at all. */
+  swept: ((until: number) => readonly [number, number] | null) | null = null;
 
+  /** Sends your last steps now, because what you do next builds on them. */
+  hurry() { if (this.outbox.length) this.flush(); }
   private flush() {
     if (this.face !== null) this.told = { face: tidy(this.face), at: this.told.at };
     this.send({ t: 'walk', seq: this.seq, moves: this.outbox, ...(this.face !== null && { face: tidy(this.face) }) });
@@ -249,8 +247,6 @@ export class Game {
 
 /** How long most of a turn takes you, in milliseconds. settling: how much longer at first when you begin or stop looking at the mouse, and lasts: until that is over. */
 const TURNS = { usual: 60, settling: 200, lasts: 700 } as const;
-/** What share of a pull each of its steps takes. */
-const PULLS = [0.5, 0.3, 0.2] as const;
 const fine = (n: number) => Math.round(n * 1000) / 1000;
 
 function show(person: Person, tick: number, elapsedMs: number) {

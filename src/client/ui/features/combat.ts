@@ -1,5 +1,7 @@
 // Hearts, the Punch button and the sounds of a fight.
+import { elementsOf } from '../../elements';
 import { kinOf } from '../../../rules/features/combat';
+import { isQuiver, listItems } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { healthShown, isReviving, revivedFor } from '../../revive';
 import { REVIVE } from '../../../rules/features/revive';
@@ -44,10 +46,10 @@ export const combat: StartScreen = app => {
   let hand: { x: number; y: number } | null = null;
   for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, e => { const side = Math.min(innerWidth, innerHeight) || 1; hand = e.pointerType === 'mouse' ? { x: e.clientX / side, y: e.clientY / side } : null; }, { capture: true, passive: true });
   /** Punches at once if you are free to, and otherwise as soon as you are. */
-  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask) app.ask('combat', ask); };
+  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask?.leaps) app.game.hurry(); if (ask) app.ask('combat', ask); };
   const press = (by: string, at: { x: number; z: number } | null) => {
     const now = performance.now(); sounds.wake(); using = by;
-    // The Bloom Staff goes on by itself until the next press, whether or not the button is held.
+    // The Wooden Staff goes on by itself until the next press, whether or not the button is held.
     if (fight.channels) { if (fight.channel) stop(); else begin(now, at); return; }
     held.add(by); since = now; fight.want(now); go(now, at);
   };
@@ -109,11 +111,16 @@ export const combat: StartScreen = app => {
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
-      const word = fight.weapon === 'fists' ? 'Punch' : fight.channel ? 'Stop' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
+      const word = fight.weapon === 'fists' ? 'Punch' : fight.channel ? 'Stop' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         // You hear yourself wake up only once Wim's light lifts you.
         if (h.t === 'woke' && h.who === app.game.you) { chimes = true; continue; }
+        if (h.t === 'no-arrows') {
+          app.say(listItems(app.game.bag).some(([item]) => isQuiver(item)) ? 'Put on your quiver to shoot.' : 'You need a quiver to shoot.');
+          for (const slot of document.querySelectorAll('.gear [data-wear="offhand"]')) slot.animate([{ scale: 1, opacity: 1 }, { scale: 1.22, opacity: 1, offset: 0.3 }, { scale: 1, opacity: 1 }], { duration: 420, iterations: 2, easing: 'ease-out' });
+          continue;
+        }
         sounds.play(h, app.game);
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }

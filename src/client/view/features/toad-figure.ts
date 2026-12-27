@@ -309,4 +309,3 @@ export class ToadFigure {
     });
   }
 }
-export const ember = () => part(new THREE.OctahedronGeometry(0.09), corals[3]);
