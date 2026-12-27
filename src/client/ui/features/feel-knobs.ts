@@ -42,7 +42,7 @@ export function readMoved(text: string | null) {
 
 export type Slider = Omit<Knob, 'item'>;
 const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
-function line(k: Slider, told: () => void) {
+export function sliderLine(k: Slider, told: () => void) {
   const label = document.createElement('label'), head = document.createElement('span'), much = document.createElement('b'), input = document.createElement('input');
   const back = button('↺', () => { k.set(k.was); say(); told(); });
   back.className = 'back'; back.title = `Back to ${round(k.was)}, as in the game`; back.setAttribute('aria-label', `${k.name}: ${back.title}`);
@@ -66,7 +66,7 @@ export function sliderGroups(all: readonly Slider[], name: string, opened: Map<s
   const groups = [...new Set(all.map(k => k.part))].map((part, i) => {
     const fold = document.createElement('details'), title = document.createElement('summary'), key = `${name}~${part}`;
     title.textContent = part; fold.open = opened.get(key) ?? i === 0; fold.addEventListener('toggle', () => { opened.set(key, fold.open); remember(); });
-    fold.append(title, ...all.filter(k => k.part === part).map(k => line(k, told)));
+    fold.append(title, ...all.filter(k => k.part === part).map(k => sliderLine(k, told)));
     return fold;
   });
   reset.hidden = !all.some(isMoved);
