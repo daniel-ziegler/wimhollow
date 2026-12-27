@@ -22,7 +22,7 @@ const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [45, 30, 35, 45, 60, 100, 110], harvest_sickle: [45, 30, 35, 40, 85, 110], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { readonly [W in WeaponName]?: readonly number[] } = { moonsliver: [85, 45, 45, 50, 125, 130], frostfang: [140, 95, 95, 135, 90, 150], bellringer: [130, 130, 165, 170] };
+const STOP_OWN: { readonly [W in WeaponName]?: readonly number[] } = { moonsliver: [85, 45, 45, 50, 125, 130], frostfang: [140, 95, 95, 135, 90, 150], bellringer: [130, 130, 165, 170], storm_staff: [55, 55, 45, 115, 40, 120] };
 /** For the hit of this move, which is counted from 0. */
 const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return (beats ? all.at(-1) : all[move]) ?? 0; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
@@ -41,6 +41,8 @@ const BOSS_NEAR = 16;
 const PULLED = 0.9, APART = 0.55, /** Those that step forward end up this close. */ STEPS = 1.4;
 /** The pull is over this many milliseconds before a slow blow lands, so that the server has heard of it by then. */
 const EARLIER = 100;
+/** How fast people walk while they charge a staff. */
+const CHARGING = 0.5;
 /** So long this browser believes its own press of the shield, before it goes by what the server says. In milliseconds. */
 const TRUST = 700;
 
@@ -66,8 +68,8 @@ export type Happening =
   | { t: 'dash'; who: number }
   /** Thorns come up in a line, see view/features/greatsword.ts. */
   | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number }
-  /** What the second tier does on top: feathers leave, a bell rings and echoes, a sword is thrown and caught again, a chime leaves or arrives, the tip of a spear hits here, and lightning leaves a staff or comes down. See view/features/tiers.ts. */
-  | { t: 'feathers' | 'toll' | 'echo' | 'hurl' | 'caught' | 'chime' | 'chimed' | 'tip' | 'bolt' | 'thunder'; by: number; x: number; z: number; dir: number; n: number }
+  /** What the second tier does on top: feathers leave, a bell rings and echoes, a sword is thrown and caught again, a chime leaves or arrives, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
+  | { t: 'feathers' | 'toll' | 'echo' | 'hurl' | 'caught' | 'chime' | 'chimed' | 'tip' | 'bolt' | 'blast' | 'leap' | 'charged'; by: number; x: number; z: number; dir: number; n: number }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
   | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'volley' | 'stick' | 'pierce' | 'stitch' | 'call' | 'catch' | 'nocked'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean }
@@ -142,6 +144,8 @@ export class Fight {
 
   /** How much of its usual pull each weapon has, and from how far. Sliders in dev mode change it, for this browser only. */
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
+  /** Who holds the Storm Staff to charge it, and since when, by this browser's clock. */
+  readonly charging = new Map<number, number>();
   /** How much pull the server still allows you, in tiles, as of `at`. */
   private spring: { left: number; at: number } = { left: PULL.most, at: 0 };
 
@@ -190,7 +194,7 @@ export class Fight {
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.charging.clear(); this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
@@ -200,6 +204,7 @@ export class Fight {
     else if ('swing' in m) {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
+      this.charging.delete(who);
       this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now, checked: true, quick: num(m.quick) || 1, many: kinOf(weapon) === 'willow_bow' ? bowOf(this.game).nocked.get(who)?.count ?? 0 : 0 });
       this.news_.push({ t: 'swing', who, move, weapon });
     }
@@ -381,7 +386,7 @@ export class Fight {
     const swing = this.swings.get(this.game.you), every = swing ? this.moveOf(swing).time : 0;
     return { left: swing ? Math.max(0, swing.at + every - now) : 0, every };
   }
-  get pace() { return this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : (WEAPONS[this.weapon] as Weapon).walks ?? SLOW : this.isUp(this.game.you) ? GUARD.pace : 1; }
+  get pace() { return this.charging.has(this.game.you) ? CHARGING : this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : (WEAPONS[this.weapon] as Weapon).walks ?? SLOW : this.isUp(this.game.you) ? GUARD.pace : 1; }
 
   /** A bow holds you back while you draw it, most of all for the big shot, and lets you go a little once the arrow is off. */
   private get bowPace() { const s = this.swings.get(this.game.you)!, draws = (this.now - s.at) * s.quick < (s.many ? QUIVER.volley.contact : moveIn(s.weapon, s.move).contact); return draws ? (s.move === 2 && !s.many ? 0.15 : 0.3) : 0.45; }
@@ -441,8 +446,10 @@ export class Fight {
     const { wish } = this, { you, position } = this.game, last = this.swings.get(you);
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
+    // Nobody swings a staff while they charge it.
+    if (this.charging.has(you)) { this.wish = null; return null; }
     if (dashOf(this.game).active) return null;
-    const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow', shoots = bow || this.weapon === 'storm_staff';
+    const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';
     if (now < over) return null;
     const own: Weapon = WEAPONS[this.weapon], move = last && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain ? (last.move + 1) % own.moves.length : 0;
     if (!move && now < this.again) return null;
@@ -451,10 +458,8 @@ export class Fight {
     // A little help with aiming. With keys it looks further to the sides, and all around for the boss or an imp in reach.
     const imp = staff || bow ? null : this.nearest(position.x, position.z, Math.max(HELP, own.from));
     if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + ('kind' in imp ? kindOf(imp).target : imp.radius); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close || imp === this.boss ? 4 : 1.9)) dir = to; }
-    const mark = shoots ? this.shotAt(at) : null;
+    const mark = bow ? this.shotAt(at) : null;
     if (mark && Math.hypot(mark.x - position.x, mark.z - position.z) > 0.05) dir = Math.atan2(mark.x - position.x, mark.z - position.z);
-    // Lightning strikes whoever that is.
-    if (mark && !bow) at = mark;
     const quick = (this.built.get(you)?.quick ?? 1) * (this.isUp(you) ? GUARD.swings : 1);
     this.again = now + Math.max(own.moves[move]!.time, own.pause ?? 0) / quick;
     this.looks.set(you, dir);

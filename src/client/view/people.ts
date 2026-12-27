@@ -76,9 +76,12 @@ const QUIVER_TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
+export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23;
+/** The Storm Staff is held around its middle. */
+const MIDDLE = 0.45, APART = 0.36;
+const longGrip = (item: ItemId) => (item === 'storm_staff' ? MIDDLE : HIGHER);
 const AHEAD = new THREE.Vector3(0, 0, 1), SIDEWAYS = new THREE.Vector3(1, 0, 0), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
 const angles = new THREE.Euler(), aim = new THREE.Quaternion(), fold = new THREE.Quaternion(), rest = new THREE.Quaternion(), away = new THREE.Vector3();
 /** The arm that holds something, inside a body turned by `body`. The arm always starts at the shoulder. The held thing stands along its own y. */
@@ -103,12 +106,12 @@ function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number) {
 }
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
-const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? ramhornBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -HIGHER, 0) : solid) : null; };
+const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? ramhornBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
 /** The Willow Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** How a bow lies on the back: slanted, with the string outside. */
 const SLUNG = { at: new THREE.Vector3(0.5, 19, -10.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, -Math.PI / 2, 0, 'XYZ')).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.75))) };
-const wornAt = (item: ItemId) => (kinOf(item) === 'willow_bow' ? SLUNG : kinOf(item) === 'greatsword' ? WORN_LONG : item === 'edelweiss_spear' ? WORN_SPEAR : WORN);
+const wornAt = (item: ItemId) => (kinOf(item) === 'willow_bow' ? SLUNG : item === 'edelweiss_spear' || item === 'storm_staff' ? WORN_SPEAR : kinOf(item) === 'greatsword' ? WORN_LONG : WORN);
 /** Where someone's string is held and where an arrow on it crosses the bow, from where they stand, as they were last drawn. */
 export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 }>();
 const tie = new THREE.Vector3(), mid = new THREE.Vector3(), pulls = new THREE.Vector3();
@@ -420,7 +423,7 @@ export class PeopleView {
       }
       if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
         // The other hand holds on to the grip too, wherever the blade goes.
-        holdOn(parts.armR, away.set(0, -LOWER / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1);
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1);
       }
       // The hand goes to the string itself, so that it is always drawn straight back.
       if (thing.string.length && drawn >= 1 && fingers > 0) holdOn(parts.armR, away.copy(mid).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), fingers);
