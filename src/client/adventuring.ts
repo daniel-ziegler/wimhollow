@@ -201,7 +201,7 @@ export class Adventuring implements App {
     if (goal && !this.still) { this.errand.begin(goal); return; }
     const use = this.offer ?? (this.target && useOf(this.target));
     if (use?.optional) rest(use.name);
-    if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id });
+    if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id }); else for (const [, screen] of this.screens) screen.spare?.();
   }
 
   /** The step you asked for, slower while a screen slows you down. */
