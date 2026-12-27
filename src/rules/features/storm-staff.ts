@@ -18,7 +18,7 @@ import { tellTier } from './tier-news';
  * quick: the damage of a press that isn't held. held: from so long on it counts as held. Its damage grows from the first number to the second in `full`, and it jumps on to one more enemy with every part of that, up to `jumps`.
  * hop: how far it jumps, and part: what everyone after the first gets. aim: the mouse picks whoever is this near to where it points. line: or it hits whoever is this close to its way, more the longer it was charged, and without a mouse `wide` more for each tile ahead. */
 export const STORM = {
-  leaps: { 2: { most: 2, far: 4, damage: 6 }, 3: { most: 5, far: 4.8, damage: 8 } } as { readonly [move: number]: { most: number; far: number; damage: number } },
+  leaps: { 3: { most: 2, far: 4, damage: 6 }, 4: { most: 5, far: 4.8, damage: 8 } } as { readonly [move: number]: { most: number; far: number; damage: number } },
   wait: 1500, quick: 12, held: 300, full: 3000, damage: [20, 85], jumps: 6, reach: 9.5, hop: 3.6, part: 0.7, aim: 1.2, line: [0.6, 1.1], wide: 0.45, stagger: [8, 45],
 } as const;
 /** How far it is charged after so many milliseconds, from 0 to 1. */
@@ -59,7 +59,7 @@ const blast: Ability = {
       let far = 0.4;
       if (!first) while (far < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (far + 0.1), player.z + Math.cos(dir) * (far + 0.1), 0.06)) far += 0.1;
       const path = first ? met : [{ x: player.x + Math.sin(dir) * far, z: player.z + Math.cos(dir) * far }];
-      tellTier(adventure, { t: 'bolt', by: player.id, x: round(player.x), z: round(player.z), path: path.map(p => [round(p.x), round(p.z)] as const), hits: !!first, power: round(charge) });
+      tellTier(adventure, { t: 'bolt', by: player.id, x: round(player.x), z: round(player.z), path: path.map(p => [round(p.x), round(p.z), 'kind' in p ? p.id : 0] as const), hits: !!first, power: round(charge) });
       met.forEach((who, i) => {
         const from = met[i - 1] ?? player, way = Math.atan2(who.x - from.x, who.z - from.z), each = round(damage * (i ? STORM.part : 1));
         zap(adventure, player, who, way, { damage: each, stagger, push: charge * 3, ...(!charge && { still: true }) });
@@ -80,7 +80,7 @@ SWUNG.push((adventure, { player, dir, move }) => {
   if (!leaps) return;
   const damage = round(leaps.damage * might(adventure, player, piece)), base = { by: player.id, x: round(player.x), z: round(player.z) };
   for (const who of enemiesNear(adventure, player, leaps.far * piece.bigger).filter(o => !covered(adventure, player, o)).slice(0, leaps.most)) {
-    tellTier(adventure, { ...base, t: 'bolt', path: [[round(who.x), round(who.z)]], hits: true, leaps: true, power: 0 });
+    tellTier(adventure, { ...base, t: 'bolt', path: [[round(who.x), round(who.z), 'kind' in who ? who.id : 0]], hits: true, leaps: true, power: 0 });
     zap(adventure, player, who, gap(player, who) > 0.1 ? Math.atan2(who.x - player.x, who.z - player.z) : dir, { damage, stagger: 4, push: 0, still: true });
   }
 });

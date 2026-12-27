@@ -63,20 +63,25 @@ export class FightSounds {
       o.connect(g).connect(this.out); o.start(when); o.stop(when + length + 0.02);
     };
     switch (h.t) {
+      case 'pulse': { const f = [523, 659, 784][h.n]!; tone(t, 0.3, f, f * 1.01, 0.09, 'triangle'); break; }
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         // The waves of light have a sound of their own, see 'wave'. Before the large one it draws in the air.
         else if (h.weapon === 'cloud_staff') { if (!h.move) hiss(t + 0.08, 0.16, 700 * p, 2600 * p, 0.26, 0.05); else { hiss(t + 0.06, 0.46, 300, 2200, 0.2, 0.38); hiss(t + 0.46, 0.2, 600, 2800, 0.34, 0.06); } }
         // It hums through the air, and the lightning in it crackles. The bolts have their own sound.
         else if (h.weapon === 'storm_staff') {
-          if (h.move < 2) hiss(t + (h.move ? 0.05 : 0.11), 0.14, 500 * p, 2300 * p, 0.55, 0.05);
-          else if (h.move === 2) [0.05, 0.13].forEach((after, i) => hiss(t + after, 0.1, (600 + i * 130) * p, (1900 + i * 250) * p, 0.45, 0.04));
-          else if (h.move === 3) { hiss(t + 0.2, 0.3, 380 * p, 2600 * p, 0.8, 0.14); tone(t + 0.22, 0.26, 95, 48, 0.4); }
+          if (!h.move) hiss(t + 0.11, 0.14, 500 * p, 2300 * p, 0.55, 0.05);
+          else if (h.move === 1) hiss(t + 0.08, 0.2, 460 * p, 2500 * p, 0.6, 0.11);
+          // Over the head it is one rush of air after the other, each higher, and a hum climbs through both.
+          else if (h.move < 4) { hiss(t + 0.02, 0.27, (300 + h.move * 90) * p, (1500 + h.move * 400) * p, 0.45, 0.15); tone(t + 0.02, 0.3, 40 + h.move * 40, 70 + h.move * 60, 0.09, 'triangle'); }
+          // It hums higher still until it is let go.
+          else if (h.move === 4) { tone(t, 0.2, 250, 460, 0.13, 'triangle'); hiss(t, 0.18, 1200, 3800, 0.13, 0.15); hiss(t + 0.16, 0.3, 380 * p, 2800 * p, 0.85, 0.11); tone(t + 0.18, 0.28, 95, 46, 0.45); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
-        else if (kinOf(h.weapon) === 'bloom_staff') [523, 659, 784].forEach((f, i) => tone(t + [0.42, 0.92, 1.5][i]!, 0.3, f, f * 1.01, 0.09, 'triangle'));
+        // Each pulse of the Bloom Staff has its own sound, see 'pulse'.
+        else if (h.weapon === 'bloom_staff') break;
         // One straight push through the air.
-        else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.03, 0.08, 0.42], [0.03, 0.08, 0.45], [0.34, 0.08, 0.65], [0.02, 0.08, 0.75], [0.02, 0.16, 0.9]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
+        else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
         else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
@@ -85,9 +90,9 @@ export class FightSounds {
           else { tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.74, 0.17, 220 * p, 1800 * p, 0.9, 0.13); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
         }
         else if (h.weapon === 'frostfang') {
-          const [after, long, low] = ([[0.33, 0.17, 280], [0.16, 0.2, 480], [0.16, 0.2, 540], [0.31, 0.3, 300], [0.2, 0.2, 420]] as const)[h.move]!;
-          hiss(t + after, long, low * p, 2100 * p, 0.7, long * 0.5); tone(t + after, long, 95 * p, (h.move === 1 || h.move === 2 ? 280 : 180) * p, 0.3, 'triangle');
-          if (h.move === 0) { tone(t + 0.42, 0.36, 115, 28, 1.25); hiss(t + 0.42, 0.22, 1000, 150, 0.7, 0.004); }
+          const [after, long, low] = ([[0.215, 0.2, 480], [0.16, 0.2, 540], [0.29, 0.3, 300], [0.39, 0.17, 280], [0.2, 0.2, 420]] as const)[h.move]!;
+          hiss(t + after, long, low * p, 2100 * p, 0.7, long * 0.5); tone(t + after, long, 95 * p, (h.move < 2 ? 280 : 180) * p, 0.3, 'triangle');
+          if (h.move === 3) { tone(t + 0.48, 0.42, 115, 26, 1.4); hiss(t + 0.48, 0.24, 1000, 140, 0.8, 0.004); }
         }
         else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600]] as const)[h.move]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85][h.move]!, long * 0.4); }
         else if (kinOf(h.weapon) === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }

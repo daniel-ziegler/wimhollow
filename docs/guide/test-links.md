@@ -15,6 +15,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `bag=branch*10,gem_seed*3` | Has these in the bag |
 | `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock` calls the Wartlock |
 | `still` | The enemies only stand there, never hit back and never fall |
+| `space=1.7` | The enemies begin that much further apart |
 | `put=workbench,storage_chest` | Things that stand around you, from `rules/things.ts` |
 | `lies=glowcap*3,stone` | Items on the ground around you, to pick up |
 | `learn=canoe` | Recipes. In the meadow you know them all |
@@ -23,6 +24,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `quiet` | The same outside the meadow, so that no scroll with a new recipe comes up over what you want to show |
 | `hearts=5` | That many more hearts |
 | `friends=2` | Helpers that fight beside you |
+| `hurt` | Those helpers only stand there and lose health again and again, to heal them |
 | `say=PRESS throws it.` | One line on the screen at the start. PRESS becomes "Right click", or the round button on a phone |
 | `time=night` | The time of day. It is day otherwise |
 | `world=wide&at=125,127` | The real land at that spot, in place of the meadow. It takes longer to load |
@@ -39,11 +41,13 @@ Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with n
 
 Whatever the game doesn't know, it says on the screen. Open your link once before you hand it over: `npm run look -- --on desk --url "https://<address>/?test=knives" --commit <commit>`.
 
-**`/?test=feel` is the playground for how fighting feels.** Weapon, off-hand, pendant and the patches between them are swapped with one press while you fight, and a strip shows the hits of the combo and which patch fires on which. Use it for anything about combos, patches or effects instead of a page of your own, and send a setup with it: `&feel=moonsliver,silver_knives,lightning_pendant,leather_boots,finish.buckle,answer.firefly`. The places are `finish` (combo to off-hand), `answer` (off-hand to combo), `dash` (dash to combo) and `away` (combo to dash). The board for it is found by `boardOfFeel` in `rules/features/feel-try.ts`, and the screen is `client/ui/features/feel-try.ts`. "Copy this setup" makes the link, with the sliders that were moved.
+**Everything about combat is tried on one page: `/?test=feel`.** Weapons, off-hands, boots, pendants, patches, their animations and effects: Tobias wants one link for all of it, so **don't make a page or a link of your own for them**. Add a line at the top of `FRESH` in `client/fresh.ts` instead: a name, what to do, what to wear, whom to meet, and allies to heal if it needs them. It then stands in the page's "New" list, where one click sets all of it up, and `/?test=<its id>` opens the page with it chosen. Give people the plain `/?test=feel`. Once it was answered, set `old: true`: it leaves the list, and its link goes on working.
 
-**`/?test=numbers` is for the look of the damage numbers** (`client/ui/features/damage.ts`): four looks side by side, one over each enemy, or one of them with its size, motion, colors and strong hits to change. "Copy this look" makes the link, with `&numbers=` in it.
+**`/?test=feel` is the playground for how fighting feels.** Weapon, off-hand, pendant and the patches between them are swapped with one press while you fight, and a strip shows the hits of the combo and which patch fires on which. A setup can stand in the address: `&feel=moonsliver,silver_knives,lightning_pendant,leather_boots,finish.buckle,answer.firefly`. The places are `finish` (combo to off-hand), `answer` (off-hand to combo), `dash` (dash to combo) and `away` (combo to dash). The board for it is found by `boardOfFeel` in `rules/features/feel-try.ts`, and the screen is `client/ui/features/feel-try.ts`. On the left are sliders for whatever is worn, see `tuning.md`. "Copy this setup" makes the link, with the sliders that were moved in `&tune=`. The address always holds the same link, so a note with N has it too. "Someone to heal" brings an ally who is hurt again and again.
 
-**To give a link a name,** add a line to `src/client/test-links.ts`. What stands in the address goes before what the name stands for, so `/?test=knives&foes=cub*3` works too.
+**`/?test=number-looks` is for the look of the damage numbers** (`client/ui/features/damage.ts`): the game's own look, whose size, motion, colors and strong hits can be changed, or all looks side by side, one over each enemy. "Copy this look" makes the link, with `&numbers=` in it.
+
+**To give a link a name,** add a line to `src/client/test-links.ts`. What stands in the address goes before what the name stands for, so `/?test=slot&foes=cub*3` works too. `?test=feel` and its lines take `fight=` instead.
 
 **A new kind of situation,** such as a half-solved puzzle, goes into `rules/features/situation.ts`: read your own word from the address in `prepare` (before anyone sees anything) or `begin` (once the loading screen is gone).
 

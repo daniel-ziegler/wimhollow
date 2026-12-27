@@ -1,0 +1,95 @@
+// The left side of ?test=feel: whatever is selected, a slider for each number that its animations and effects read. They come from client/tune.ts, and those of an element from pack/look.ts.
+import { LOOK, ORIGINAL, type Element, type Paint } from '../../pack/look';
+import { ELEMENTS } from '../../../rules/features/build';
+import { ITEMS, type ItemId } from '../../../rules/items';
+import { knobsOf, type Knob } from '../../tune';
+import { picture } from '../pictures';
+
+/** All numbers of an element's look that do something in the game, in the order they are shown. */
+const PAINT: readonly (readonly [key: keyof Paint, name: string, min: number, max: number, only?: Element])[] = [
+  ['size', 'Size', 0.1, 3], ['thick', 'Thickness', 0.2, 5], ['coreSize', 'Bright middle', 0, 4], ['light', 'Light around', 0, 2.5], ['opacity', 'Strength', 0.1, 1], ['last', 'How long it stays', 0.3, 3], ['speed', 'Speed', 0.1, 4],
+  ['amount', 'How many pieces', 0, 3], ['slivers', 'Sparks', 0, 30], ['embers', 'Embers that float up', 0, 3], ['rough', 'How wild', 0, 3], ['grain', 'Fine detail', 0.3, 3], ['flicker', 'Flicker', 0, 1], ['rise', 'Rises', 0, 3], ['swirl', 'Swirls', 0, 3], ['tall', 'Height', 0.3, 3],
+  ['slash', 'Size on a swing', 0.1, 3], ['jump', 'Zaps between enemies', 0.1, 3, 'lightning'], ['left', 'Mark on the ground', 0, 3],
+];
+/** Whose look an item without a pendant has. */
+const ELEMENT_OF: { readonly [I in ItemId]?: Element } = { ...ELEMENTS, bloom_staff: 'life' };
+const paints = new Map<string, readonly Knob[]>();
+function paintOf(item: ItemId): readonly Knob[] {
+  const e = ELEMENT_OF[item], had = paints.get(item);
+  if (had || !e) return had ?? [];
+  const part = `${e[0]!.toUpperCase()}${e.slice(1)}, wherever it shows`;
+  const own = PAINT.filter(([key, , , , only]) => typeof ORIGINAL[e][key] === 'number' && (!only || only === e)).map(([key, name, min, max]): Knob => ({
+    item, part, key, name, min, max, step: max > 10 ? 1 : 0.05, was: ORIGINAL[e][key] as number, get: () => LOOK[e][key] as number, set: value => { (LOOK[e] as unknown as Record<string, number>)[key] = value; } }));
+  paints.set(item, own);
+  return own;
+}
+const allOf = (item: ItemId): readonly Knob[] => [...knobsOf(item), ...paintOf(item)];
+const isMoved = (k: Knob) => Math.abs(k.get() - k.was) > 1e-6;
+const round = (value: number) => `${Number(value.toFixed(3))}`;
+
+/** What was moved, for the address: "moonsliver~Hit 1~wind~120" for each. */
+export const movedText = (): string => (Object.keys(ITEMS) as ItemId[]).flatMap(item => allOf(item).filter(k => k.item === item && isMoved(k)).map(k => [item, k.part, k.key, round(k.get())].join('~'))).join(';');
+/** Whatever this version of the game doesn't know is left out, and nothing goes past the ends of its slider. */
+export function readMoved(text: string | null) {
+  for (const one of (text ?? '').split(';')) {
+    const [item, part, key, value] = one.split('~'), much = Number(value);
+    const knob = item && Object.hasOwn(ITEMS, item) ? allOf(item as ItemId).find(k => k.part === part && k.key === key) : undefined;
+    if (knob && value && Number.isFinite(much)) knob.set(Math.min(knob.max, Math.max(knob.min, much)));
+  }
+}
+
+/** changed: after each move. */
+export function feelKnobs(changed: () => void) {
+  const element = document.createElement('div'); element.className = 'feel-knobs';
+  let items: readonly ItemId[] = [], shown: ItemId | null = null;
+  /** Parts that somebody opened or closed. The first one is open otherwise. */
+  const opened = new Map<string, boolean>();
+  const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
+  function line(k: Knob, told: () => void) {
+    const label = document.createElement('label'), head = document.createElement('span'), much = document.createElement('b'), input = document.createElement('input');
+    const back = button('↺', () => { k.set(k.was); say(); told(); });
+    back.className = 'back'; back.title = `Back to ${round(k.was)}, as in the game`; back.setAttribute('aria-label', `${k.name}: ${back.title}`);
+    input.type = 'range'; input.min = `${k.min}`; input.max = `${k.max}`; input.step = 'any'; input.setAttribute('aria-label', k.name);
+    label.style.setProperty('--was', `${(k.was - k.min) / (k.max - k.min)}`);
+    const say = () => { much.textContent = round(k.get()); input.value = `${k.get()}`; label.classList.toggle('moved', isMoved(k)); };
+    input.addEventListener('input', () => {
+      const value = Number(input.value), step = Math.min(k.max, Math.max(k.min, Number((Math.round(value / k.step) * k.step).toFixed(6))));
+      // It catches at the game's own value.
+      k.set(Math.abs(value - k.was) < (k.max - k.min) * 0.012 ? k.was : step);
+      much.textContent = round(k.get()); label.classList.toggle('moved', isMoved(k)); told();
+    });
+    // So that the arrow keys walk again afterwards.
+    input.addEventListener('change', () => input.blur());
+    head.textContent = k.name; label.append(head, much, back, input); say();
+    return label;
+  }
+  function draw() {
+    const top = element.scrollTop, tabs = document.createElement('div'), title = document.createElement('strong'); tabs.className = 'picks';
+    for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; draw(); }); b.className = 'pick'; b.title = ITEMS[item].name; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
+    element.replaceChildren(tabs, title);
+    if (!shown) return;
+    const all = allOf(shown), item = shown, reset = button('All as in the game', () => { for (const k of all) k.set(k.was); draw(); changed(); });
+    title.textContent = ITEMS[item].name;
+    if (!all.length) { const none = document.createElement('p'); none.textContent = 'No sliders for this one yet.'; element.append(none); return; }
+    const parts = [...new Set(all.map(k => k.part))], told = () => { reset.hidden = !all.some(isMoved); changed(); };
+    for (const [i, part] of parts.entries()) {
+      const fold = document.createElement('details'), name = document.createElement('summary'), key = `${item}~${part}`;
+      name.textContent = part; fold.open = opened.get(key) ?? i === 0; fold.addEventListener('toggle', () => { opened.set(key, fold.open); });
+      fold.append(name, ...all.filter(k => k.part === part).map(k => line(k, told)));
+      element.append(fold);
+    }
+    reset.hidden = !all.some(isMoved); element.append(reset); element.scrollTop = top;
+  }
+  return {
+    element,
+    /** What is worn now. Whatever was just put on is shown. */
+    wears(now: readonly ItemId[]) {
+      const fresh = now.find(item => !items.includes(item));
+      if (!fresh && now.length === items.length) return;
+      shown = items.length && fresh ? fresh : shown && now.includes(shown) ? shown : now[0] ?? null;
+      items = now; draw();
+    },
+    /** The part of the hit that is happening is lit. */
+    hit(move: number) { for (const fold of element.querySelectorAll('details')) fold.classList.toggle('now', fold.firstElementChild!.textContent === `Hit ${move + 1}`); },
+  };
+}

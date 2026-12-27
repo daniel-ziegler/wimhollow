@@ -5,12 +5,13 @@ import type { SeenImp } from '../fight';
 import type { Figure } from '../view/features/figures';
 import { cover, flashesOf, type Fused } from '../view/fused';
 import { PARTS } from '../view/ink';
+import { ZAP } from './arc';
 import { linear, NOISE } from './field';
 import { LOOK } from './look';
 import { clamp, smooth } from '../../rules/numbers';
 
-/** In milliseconds: a small shock, its flash and its face, the flare when fire hits, and how long the shock takes to let go. */
-const TWITCH = 230, FLASH = 60, FACE = 150, FLARE = 260, FRIZZ = 420;
+/** In milliseconds: the face of a small shock, whose other numbers are in ZAP, the flare when fire hits, and how long a stun takes to let go. */
+const FACE = 220, FLARE = 260, FRIZZ = 420;
 const VERTEX = /* glsl */`${PARTS.place}
 out vec3 vAt; out vec3 vN; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vN = mat3(place)*normal; gl_Position = projectionMatrix*viewMatrix*w; }`;
 const FRAGMENT = /* glsl */`precision highp float; in vec3 vAt; in vec3 vN; out vec4 o; ${NOISE} uniform int uZap; uniform float uLevel, uSeed, uSolid; uniform vec3 uColors[4]; uniform vec2 uFrom;
@@ -54,7 +55,7 @@ export class Sting {
     group.scale.divide(this.own); group.rotation.z -= this.roll; this.own.set(1, 1, 1); this.roll = 0;
     if (this.was && !stunned) this.freed = now;
     this.was = stunned;
-    const twitch = ail && !dead ? now - ail.twitch : 1e9, burning = ail && !dead ? now - ail.burn : 1e9, flare = !stunned && burning < FLARE, faint = stunned ? 0 : 1 - clamp(twitch / TWITCH);
+    const twitch = ail && !dead ? now - ail.twitch : 1e9, burning = ail && !dead ? now - ail.burn : 1e9, flare = !stunned && burning < FLARE, faint = stunned ? 0 : 1 - clamp(twitch / ZAP.shakes);
     const seen: SeenImp = stunned ? { ...imp, state: 'hurt', t: 1e6, speed: 0, hitAt: -1e9, mad: false } : imp.gentle || flare || faint ? { ...imp, hitAt: imp.gentle ? -1e9 : imp.hitAt, wince: flare || twitch < FACE } : imp;
     this.figure.pose(seen, now, seconds);
     for (const c of this.coats) c.on = false;
@@ -63,8 +64,9 @@ export class Sting {
 
     const { own } = this, n = Math.floor(now / 34) + imp.id * 13;
     if (faint > 0) { // Only a twitch, on top of whatever it is doing.
-      this.roll += jump(n) * 0.06 * faint; own.set(1 + 0.04 * faint, 1 + jump(n + 0.4) * 0.03 * faint, 1 + 0.04 * faint);
-      if (twitch < FLASH) this.flash(LOOK.lightning.bright, 0.6);
+      const hard = faint * ZAP.shake;
+      this.roll += jump(n) * 0.06 * hard; own.set(1 + 0.04 * hard, 1 + jump(n + 0.4) * 0.03 * hard, 1 + 0.04 * hard);
+      group.position.x += jump(n + 0.1) * 0.025 * hard; group.position.z += jump(n + 0.6) * 0.025 * hard;
     }
     if (flare) {
       const k = 1 - burning / FLARE; this.roll += Math.sin(burning / 24) * 0.05 * k; own.y *= 1 - 0.06 * k;
@@ -80,7 +82,9 @@ export class Sting {
     } else if (now - this.freed < FRIZZ) { // It lets go, and sags.
       const q = (now - this.freed) / FRIZZ; own.y *= 1 - 0.15 * Math.sin(q * Math.PI); this.roll += Math.sin((now - this.freed) / 62) * 0.09 * (1 - q);
     }
-    if (!stunned && ail && now < ail.burnt) { // It smolders, and shivers a little.
+    if (faint > 0 && twitch < ZAP.current) { // The current runs over it once.
+      shown = true; u.uZap!.value = 1; u.uLevel!.value = twitch < ZAP.flashes ? ZAP.flash : 0; u.uSeed!.value = Math.floor(now / 60) % 97 + imp.id; u.uColors!.value = [l.deep, l.middle, l.bright, l.core].map(linear);
+    } else if (!stunned && ail && now < ail.burnt) { // It smolders, and shivers a little.
       const long = ail.burnt - ail.burn, q = clamp(burning / long), k = clamp((burning - 110) / 90) * (1 - smooth(q));
       this.roll += Math.sin(burning / 58) * 0.03 * k;
       shown = true; u.uZap!.value = 0; u.uSolid!.value = 0.88; u.uLevel!.value = 0.95 * Math.min(1, burning / 110) * (1 - clamp((q - 0.45) / 0.55) ** 1.4); u.uColors!.value = ['#2a1722', '#4a2a2e', f.middle, f.bright].map(linear);

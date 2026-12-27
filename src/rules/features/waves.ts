@@ -18,11 +18,11 @@ import type { Imp, ImpOrders } from './imps';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from './kinds';
 import { chopPlant } from './plants';
 import { contents, drop, putIn, stored, takeOut } from './storage';
-import { BASE, hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
+import { BASE, hitsLeft, Paths, standing, straight, stuffAround, type Spot } from './waves-paths';
 import { round } from '../numbers';
 
 export const DEFENDED = 'waves:defended';
-/** How many things in one chest bring the raid, whatever they are. Few, so that a first chest soon matters. The browser shows how close each chest is. */
+/** How many things in one chest bring the raid, whatever they are. Few, so that a first chest soon matters. Nothing tells people, so that they find out. */
 export const RAID_AT = 5;
 /** Where the raid comes to, while it is on, so that a restart doesn't end it. */
 const COMING = 'waves:coming';
@@ -58,14 +58,12 @@ const POUNCE = 1.6;
 
 /** What the browser hears, next to what combat.ts tells about each imp. `whole`: how much of the base stands, 0 to 1. */
 export type WaveNews =
-  | { t: 'attack'; wave: number; waves: number; whole: number; left: Count; seconds: number }
+  | { t: 'attack'; wave: number; waves: number; whole: number; left: Count; seconds: number; /** The middle of the base. */ at: Spot }
   /** `leaf`: it was a plant. */
   | { t: 'thud'; x: number; z: number; broke: boolean; leaf: boolean }
   /** What an imp carries now. The imp's id is the one that combat.ts uses. */
   | { t: 'loot'; imp: number; item: ItemId }
   /** `off`: everything was taken down before they came. `left`: where the imps were that go away now. */
-  /** For whoever arrives while no raid is on: whether a full chest will bring one. */
-  | { t: 'quiet'; watching: boolean }
   | { t: 'over'; how: 'won' | 'lost' | 'off'; left: [x: number, z: number][] };
 
 /** An imp of a wave. Its goal moves along the way, because combat.ts walks straight at it. */
@@ -83,7 +81,7 @@ interface Attack {
   /** Steps until the wave comes. 0 while it is here. */
   wait: number;
   damage: Map<number, number>;
-  /** The hits that the base could take when the wave came. */
+  /** How much of the base stood when the wave came, see `standing`. */
   full: number;
   stuff: Thing[];
   paths: Paths;
@@ -96,7 +94,7 @@ interface Attack {
   seen: string;
   step: number;
 }
-/** Kept only while it runs. After a restart the warning starts again. */
+/** Kept only while it runs. After a restart the wait starts again. */
 const attacks = new WeakMap<Adventure, Attack>();
 
 /** The number of players to pretend there are, for trying it out alone. See features/testing.ts. */
@@ -108,10 +106,10 @@ const comes = ({ wave, players }: Attack): Count => ({ ...WAVES[wave]!, imp: (WA
 const here = ({ raiders }: Attack): Count => { const count: { [K in RaiderKind]?: number } = {}; for (const { kind } of raiders.values()) count[kind] = (count[kind] ?? 0) + 1; return count; };
 
 const tell = (adventure: Adventure, news: WaveNews, to?: Parameters<Adventure['news']>[2]) => adventure.news('waves', news as unknown as Note, to);
-const strength = ({ stuff, damage }: Attack) => stuff.reduce((sum, t) => sum + hitsLeft(t) - (damage.get(t.id) ?? 0), 0);
+const strength = ({ stuff, damage }: Attack) => stuff.reduce((sum, t) => sum + standing(t, damage.get(t.id) ?? 0), 0);
 const progress = (attack: Attack): WaveNews => {
-  const { wave, wait, full } = attack;
-  return { t: 'attack', wave: wave + 1, waves: WAVES.length, whole: wait ? 1 : round(Math.min(1, strength(attack) / full)), left: wait ? comes(attack) : here(attack), seconds: Math.ceil((wait * STEP_MS) / 1000) };
+  const { home, wave, wait, full } = attack;
+  return { t: 'attack', wave: wave + 1, waves: WAVES.length, whole: wait ? 1 : round(Math.min(1, strength(attack) / full)), left: wait ? comes(attack) : here(attack), seconds: Math.ceil((wait * STEP_MS) / 1000), at: { x: round(home.x), z: round(home.z) } };
 };
 /** Changes when someone builds, opens a door or fells a tree, and when a plant or chest has something to lose again. */
 const sight = (adventure: Adventure) => [...adventure.things.values()].filter(t => hitsLeft(t) > 0 || solidRadius(t) > 0).map(t => `${t.id}${solidRadius(t) > 0 ? 's' : ''}${hitsLeft(t) > 0 ? 'h' : ''}`).join() + `/${adventure.land.felled.size}`;
@@ -305,7 +303,7 @@ export const waves: Feature = {
 
   joined(adventure, player) {
     const attack = attacks.get(adventure);
-    if (!attack) { tell(adventure, { t: 'quiet', watching: !adventure.recall(DEFENDED) }, player); return; }
+    if (!attack) return;
     tell(adventure, progress(attack), player);
     for (const [imp, { loot }] of attack.raiders) if (loot) tell(adventure, { t: 'loot', imp: imp.id, item: loot.item }, player);
   },

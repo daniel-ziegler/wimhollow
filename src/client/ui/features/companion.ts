@@ -24,7 +24,7 @@ export function companion(app: App): Screen {
   let shown: string | null = null, had = '', still = 0, was = { x: 0, z: 0 };
   bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
-  bubble.addEventListener('click', () => mine.hush());
+  bubble.addEventListener('click', () => mine.skip());
   document.getElementById('hud')!.append(bubble);
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   const having = () => JSON.stringify([game.bag, [...game.recipes]]);
@@ -33,8 +33,8 @@ export function companion(app: App): Screen {
   const onTrail = () => mine.leading;
   const talk = () => {
     if (mine.fresh) return;
-    if (!onTrail()) { if (mine.words) mine.hush(); else ask(); return; }
-    if (mine.words?.asked) { mine.hush(); return; }
+    if (!onTrail()) { if (mine.words) mine.skip(); else ask(); return; }
+    if (mine.words?.asked) { mine.skip(); return; }
     mine.again(); point();
   };
   /** The goal at the top right lights up too. */
@@ -58,7 +58,7 @@ export function companion(app: App): Screen {
       still = Math.hypot(x - was.x, z - was.z) > 0.01 ? 0 : still + elapsedMs; was = { x, z };
       const quiet = isQuiet();
       mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
-      const words = quiet || !mine.here ? null : mine.words, key = words ? JSON.stringify(words) : null;
+      const words = quiet || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + (mine.change > 0.7 ? OVER.big : OVER.small), z: mine.at.z });
     },

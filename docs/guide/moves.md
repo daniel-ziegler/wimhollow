@@ -7,13 +7,15 @@ Read this before you change how a person moves, or when you want to see a moveme
 | Way | File | What it is |
 | --- | --- | --- |
 | Today | `CUTS` in `client/view/features/combat.ts` | Three poses for each swing, and one clock for the whole body |
-| Springs | `moves/springs.ts` | Today's swing as the goal, which each part follows with a weight of its own |
+| Springs | `moves/springs.ts` | Today's swing as the goal, which each part follows with a weight of its own. The Silver Spear moves this way in the game |
 | Key poses | `moves/poses.ts` | Five to eight poses for each swing, each with its moment in milliseconds. `AFTER` lets some parts come earlier or later |
 | Animator's clips | `moves/clips.ts`, `clips-data.ts` | Read off KayKit Character Animations 1.1 by Kay Lousberg (CC0), squeezed so that the blow lands when the rules say |
 
 **Walking, stopping and the dash** are on the same page, today's beside a new one: `moves/gait.ts`. Springs carry starting, stopping and landing, and the dash has drawn poses (`DASH_KEYS`). `gaits` says who walks that way, and only the page fills it in.
 
 All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, now also the weight over the feet, each foot, the head and the free arm. When a blow lands is up to the rules, never to the drawing.
+
+**In the game already:** the Silver Storm Staff's combo is one curve through the keys in `moves/storm-dance.ts`, over all five swings (slice, slash forward, two hits from one whirl over the head, big turn), so that nothing stops between them. Its clock is the `time`s in `WEAPONS` added up (`BEGINS`): change both together. The first and last slice are cuts in `features/combat.ts`. Each swing takes over the place and the speed of the one before, its trail reaches back into that, and whoever stops lets it run out. `GOES_ON` in `client/fight.ts` keeps a hit from stopping the whirl.
 
 **To see it:** `npm run film` puts pictures from exact moments side by side, one row for each way, in `/tmp/film/`. It takes about 40 seconds.
 

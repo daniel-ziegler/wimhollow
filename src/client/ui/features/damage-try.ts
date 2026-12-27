@@ -1,4 +1,4 @@
-// ?test=numbers: four looks for the damage numbers side by side, one over each enemy, or one of them to change as you fight.
+// ?test=number-looks: the look of the damage numbers, to change as you fight, or all looks side by side, one over each enemy.
 import { query } from '../../address';
 import { fightOf, type Harm } from '../../fight';
 import type { Feel, FeelFoes } from '../../../rules/features/feel-try';
@@ -8,13 +8,12 @@ import './damage-try.css';
 import { side, type App } from './screen';
 
 type LookName = keyof typeof LOOKS;
-const NAMES: Record<LookName, string> = { today: 'Today', bouncy: 'Bouncy', elements: 'Elements', total: 'Adds up' }, ALL = Object.keys(LOOKS) as LookName[];
+const NAMES: Record<LookName, string> = { today: 'Thin', bouncy: 'Bouncy', elements: 'Elements' }, ALL = Object.keys(LOOKS) as LookName[];
 const ABOUT: Record<LookName | 'all', string> = {
   all: 'Each enemy shows another look. A wide swing hits several, so you see them next to each other.',
-  today: 'As on the test pages: small numbers that float up. Hits of 15 or more are big and gold.',
-  bouncy: 'Round letters that jump out and stay in place. The last hit of a combo is big too.',
-  elements: 'Orange for fire, blue for lightning, green for life. Without an element they are cream and gold.',
-  total: 'One number over each enemy that adds up your whole combo.',
+  today: 'As before: small numbers that float up. Hits of 15 or more are big and gold.',
+  bouncy: 'Round letters that jump out before they float up. The last hit of a combo is big too.',
+  elements: 'The game’s look. Orange for fire, blue for lightning, green for life. Without an element they are cream and gold.',
 };
 const GEAR: readonly { name: string; feel: Feel }[] = [
   { name: 'Thistle Sword', feel: { weapon: 'thorn_sword', offhand: null, pendant: null, boots: 'leather_boots', joints: {} } },
@@ -22,10 +21,10 @@ const GEAR: readonly { name: string; feel: Feel }[] = [
   { name: 'Silver, lightning', feel: { weapon: 'moonsliver', offhand: 'silver_knives', pendant: 'lightning_pendant', boots: 'leather_boots', joints: {} } },
   { name: 'Two hands', feel: { weapon: 'frostfang', offhand: null, pendant: null, boots: 'leather_boots', joints: {} } },
 ];
-const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group' };
+const FIGHTS = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group' } as const satisfies { [F in FeelFoes]?: string };
 /** What can be changed about a look, and the words for it. */
 const CHOICES = {
-  motion: { title: 'Motion', all: { float: 'Float up', pop: 'Jump out', total: 'Add up' } },
+  motion: { title: 'Motion', all: { float: 'Float up', pop: 'Jump out first' } },
   colors: { title: 'Colors', all: { plain: 'Cream and gold', element: 'By element' } },
   strong: { title: 'Big numbers for', all: { much: 'Hits of 15 or more', last: 'Those and combo ends', none: 'Nothing' } },
   letters: { title: 'Letters', all: { soft: 'Thin', round: 'Thick' } },
@@ -44,7 +43,7 @@ function readLook(text: string | null): { name: LookName; look: NumberLook } | n
 
 export function damagePage(app: App, numbers: DamageNumbers) {
   const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches, fight = fightOf(app.game), asked = readLook(query.get('numbers'));
-  let picked: LookName | 'all' = asked?.name ?? 'all', look: NumberLook = asked?.look ?? { ...LOOKS.today }, foes: FeelFoes = 'still', gear = GEAR[0]!, started = false;
+  let picked: LookName | 'all' = asked?.name ?? 'elements', look: NumberLook = asked?.look ?? { ...LOOKS.elements }, foes: FeelFoes = 'still', gear = GEAR[0]!, started = false;
   document.body.classList.add('trying-numbers');
   const box = document.createElement('div'); box.className = 'damage-try'; box.hidden = small;
   const marks: (() => void)[] = [], mark = () => { for (const each of marks) each(); };
@@ -58,9 +57,9 @@ export function damagePage(app: App, numbers: DamageNumbers) {
   const single = (part: HTMLElement) => { marks.push(() => { part.hidden = picked === 'all'; }); };
 
   const about = document.createElement('p');
-  row('Look', button('All four', () => { picked = 'all'; }, () => picked === 'all'), ...ALL.map(name => button(NAMES[name], () => { picked = name; look = { ...LOOKS[name] }; }, () => picked === name)));
+  row('Look', button('Side by side', () => { picked = 'all'; }, () => picked === 'all'), ...ALL.map(name => button(NAMES[name], () => { picked = name; look = { ...LOOKS[name] }; }, () => picked === name)));
   marks.push(() => { about.textContent = ABOUT[picked]; }); box.append(about);
-  row('Enemies', ...(Object.keys(FIGHTS) as FeelFoes[]).map(f => button(FIGHTS[f], () => { foes = f; app.ask('testing', { meet: f }); if (small) box.hidden = true; }, () => foes === f)));
+  row('Enemies', ...(Object.keys(FIGHTS) as (keyof typeof FIGHTS)[]).map(f => button(FIGHTS[f], () => { foes = f; app.ask('testing', { meet: f }); if (small) box.hidden = true; }, () => foes === f)));
   row('You hold', ...GEAR.map(g => button(g.name, () => { gear = g; app.ask('testing', { feel: g.feel }); }, () => gear === g)));
   const slider = document.createElement('input'), size = row('Size', slider); single(size.all);
   slider.type = 'range'; slider.min = '0.6'; slider.max = '2.5'; slider.step = '0.05'; slider.setAttribute('aria-label', 'Size');
@@ -68,7 +67,7 @@ export function damagePage(app: App, numbers: DamageNumbers) {
   slider.addEventListener('input', () => { look = { ...look, size: Number(slider.value) }; mark(); });
   for (const key of KEYS) single(row(CHOICES[key].title, ...Object.entries(CHOICES[key].all).map(([value, text]) => button(text, () => { look = { ...look, [key]: value }; }, () => look[key] === value))).all);
   const copy = button('Copy this look', () => {
-    const text = `${location.origin}/?test=numbers&numbers=${[picked, look.size, ...KEYS.map(k => look[k])].join(',')}`, by = () => { prompt('Copy this link', text); };
+    const text = `${location.origin}/?test=number-looks&numbers=${[picked, look.size, ...KEYS.map(k => look[k])].join(',')}`, by = () => { prompt('Copy this link', text); };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied. Paste it to Claude.'; setTimeout(() => { copy.textContent = 'Copy this look'; }, 2500); }, by); else by();
   });
   single(copy); box.append(copy);
@@ -76,9 +75,9 @@ export function damagePage(app: App, numbers: DamageNumbers) {
   side().append(box);
   mark();
 
-  // ---- all four at once: each enemy has one, with its name at its feet ----
+  // ---- all of them at once: each enemy has one, with its name at its feet ----
   const names = new Map<number, { pin: HTMLElement; at: Pin; name: LookName }>();
-  const nameOf = (who: Harm['who']): LookName => (who === 'boss' ? 'today' : names.get(who)?.name ?? 'today');
+  const nameOf = (who: Harm['who']): LookName => (who === 'boss' ? 'elements' : names.get(who)?.name ?? 'elements');
   numbers.lookFor = who => (picked === 'all' ? LOOKS[nameOf(who)] : look);
   return {
     welcome() { if (!started) { started = true; setTimeout(() => app.ask('testing', { feel: gear.feel }), 300); } },

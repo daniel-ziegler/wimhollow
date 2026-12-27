@@ -2,7 +2,7 @@
 import { codeIsSet, codeMatches, hasPass, makePassCookie, readsNotes } from './door';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isSharedWorld } from '../rules/lands';
-import { MOST, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
+import { ANSWERS_PATH, isMine, MINE, MOST, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { SPEEDS_PATH } from '../rules/speeds';
 import { HEALTH_PATH } from './health';
@@ -82,6 +82,14 @@ export default {
       const claude = await readsNotes(request.headers.get('Authorization'));
       if (!claude && (request.method !== 'GET' || !(await inside()))) return answer(401, { state: 'outside' });
       if (!['GET', 'POST'].includes(request.method) || (request.method === 'POST' && Number(request.headers.get('Content-Length') ?? Infinity) > 10_000)) return answer(400, { state: 'not-found' });
+      return env.NOTES.getByName('all').fetch(request);
+    }
+
+    // What became of a note: whoever wrote it reads that with the secret of their browser, and only Claude's key changes it.
+    if (url.pathname === ANSWERS_PATH && takesNotes(url.hostname)) {
+      const claude = await readsNotes(request.headers.get('Authorization')), mine = request.headers.get(MINE);
+      if (claude ? mine !== null : request.method !== 'GET' || !isMine(mine) || !(await inside())) return answer(401, { state: 'outside' });
+      if (!['GET', 'POST'].includes(request.method) || (request.method === 'POST' && Number(request.headers.get('Content-Length') ?? Infinity) > 5000)) return answer(400, { state: 'not-found' });
       return env.NOTES.getByName('all').fetch(request);
     }
 

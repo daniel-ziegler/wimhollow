@@ -20,7 +20,7 @@ const FLIES: Readonly<Record<ImpKind, readonly (readonly [sort: BitSort, count: 
 const DUST = [0xe6d9ba];
 
 /** The second tier, whose combos go their own ways. The last of the two-handed one is thrown. */
-const ACROSS: { readonly [W in WeaponName]?: readonly (1 | -1 | 0 | null)[] } = { moonsliver: [0, -1, 1, -1, 0], frostfang: [null, -1, 1, -1, 1], bellringer: [1, -1, null], edelweiss_spear: [0, 0, 0, 0, 0, 0, 0], storm_staff: [1, 1, 0, 1, 0], cloud_staff: [1, -1] };
+const ACROSS: { readonly [W in WeaponName]?: readonly (1 | -1 | 0 | null)[] } = { moonsliver: [0, -1, 1, -1, 0], frostfang: [-1, 1, -1, null, 1], bellringer: [1, -1, null], edelweiss_spear: [0, 0, 0, 0, 0, 0, 0], storm_staff: [1, 1, 1, 1, 1, 0], cloud_staff: [1, -1] };
 /** Which way a blow goes across whoever it hits: 1 and -1 for a cut from side to side, 0 for one that goes straight in, and null for one that comes down from above. */
 export function acrossOf(weapon: WeaponName, move: number): 1 | -1 | 0 | null {
   const own = ACROSS[weapon]; if (own) return own[move] ?? 0;

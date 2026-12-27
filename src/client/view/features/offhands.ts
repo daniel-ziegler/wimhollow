@@ -11,13 +11,14 @@ import { Batch } from '../ink';
 import { freeFist } from '../people';
 import { join } from '../shapes';
 import { bossCore, coresOf, Stuck } from './cores';
+import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
 /** From the camera into the world. */
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), UP = new THREE.Vector3(0, 1, 0);
 const SILVER = ['#5d6a86', '#a9c2e4', '#fbfeff'];
-/** How long a knife takes to come back, in milliseconds. */
-const BACK = 260;
+/** back: how long a knife takes to come back, in milliseconds. arc: how high it rises on the way. */
+const KNIFE = tuned('silver_knives', 'Knives', { size: 1.2, back: 260, arc: 0.7, spin: 1, wobble: 1, trail: 0.05, tail: 0.45 }, { size: ['Size', 0.5, 3], back: ['Time to come back, ms', 80, 1000], arc: ['How high it comes back', 0, 2.5], spin: ['Spin on the way back', 0, 3], wobble: ['Wobble when it sticks', 0, 4], trail: ['Width of the trail', 0, 0.2], tail: ['Length of the trail', 0.05, 1] });
 /** Each from a slightly different side, and beside or above the last one. */
 const stuckIn = (id: number, dir: number) => new Stuck(dir + (id % 4 - 1.5) * 0.4, -0.2, [(id % 4 - 1.5) * 0.05, (id * 7 % 4 - 1.5) * 0.06]);
 /** How many knives you have. */
@@ -28,8 +29,8 @@ export const knivesLeft = () => left;
 interface Thrown { from: THREE.Vector3; to: () => THREE.Vector3; at: number; ms: number; back: boolean }
 /** In an enemy, or on the ground. */
 interface Rests { who: number | null; x: number; z: number; dir: number; in: Stuck; at: number }
-/** How much of a knife shows outside the body: its handle and a little of the blade. SIZE: how big it is drawn. KNIFE_END: from its middle to the ring at its end. */
-const SHOWS = 0.36, SIZE = 1.2, KNIFE_END = 0.36;
+/** How much of a knife shows outside the body: its handle and a little of the blade. KNIFE_END: from its middle to the ring at its end. */
+const SHOWS = 0.36, KNIFE_END = 0.36;
 interface Trail { ribbon: Ribbon; of: Thrown }
 
 function live(game: Game): Scene {
@@ -39,7 +40,7 @@ function live(game: Game): Scene {
   const rests = new Map<number, Rests>();
   const hand = (id: number) => { const p = game.people.get(id), at = p && freeFist(p.shown, p.pose); return at ? new THREE.Vector3(at.x, at.y, at.z) : null; };
   const drop = ({ ribbon }: Trail) => { group.remove(ribbon.mesh); ribbon.dispose(); };
-  const where = (f: Thrown, k: number) => f.from.clone().lerp(f.to(), k).addScaledVector(UP, f.back ? Math.sin(k * Math.PI) * 0.7 : 0);
+  const where = (f: Thrown, k: number) => f.from.clone().lerp(f.to(), k).addScaledVector(UP, f.back ? Math.sin(k * Math.PI) * KNIFE.arc : 0);
   const send = (f: Thrown) => { const ribbon = new Ribbon(SILVER); ribbon.mesh.visible = false; group.add(ribbon.mesh); thrown.push(f); trails.push({ ribbon, of: f }); };
 
   return {
@@ -58,12 +59,12 @@ function live(game: Game): Scene {
         const to = new THREE.Vector3(from.x + Math.sin(m.dir) * m.far, 0.6, from.z + Math.cos(m.dir) * m.far);
         send({ from, to: () => to, at: now, ms: Math.max(60, m.ms), back: false });
         fight.note({ t: 'swing', who: m.by, move: 0, weapon: 'fists' });
-      } else for (let i = 0; i < m.ids.length; i++) { let last = from; send({ from: new THREE.Vector3(m.x, 0.7, m.z), to: () => (last = hand(m.by) ?? last), at: now + i * 80, ms: BACK, back: true }); }
+      } else for (let i = 0; i < m.ids.length; i++) { let last = from; send({ from: new THREE.Vector3(m.x, 0.7, m.z), to: () => (last = hand(m.by) ?? last), at: now + i * 80, ms: KNIFE.back, back: true }); }
     },
     frame(now) {
       thrown = thrown.filter(f => now < f.at + f.ms);
       const still = [...rests.values()].flatMap(o => {
-        const size = new THREE.Vector3(SIZE, SIZE, SIZE), shakes = Math.max(0, 1 - (now - o.at) / 250) * Math.sin(now * 0.06) * 0.25;
+        const size = new THREE.Vector3(KNIFE.size, KNIFE.size, KNIFE.size), shakes = Math.max(0, 1 - (now - o.at) / 250) * Math.sin(now * 0.06) * 0.25 * KNIFE.wobble;
         // Tilted out of the ground, so that they are easy to see.
         if (o.who === null) return [new THREE.Matrix4().compose(new THREE.Vector3(o.x, 0.3, o.z), new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(Math.sin(o.dir) * 0.6 + shakes, -1, Math.cos(o.dir) * 0.6).normalize()), size.multiplyScalar(1.15))];
         const core = o.who > 0 ? coresOf(game).foe(o.who) : o.who === 0 ? bossCore(game) : null;
@@ -75,13 +76,13 @@ function live(game: Game): Scene {
       });
       knives.place([...still, ...thrown.filter(f => now >= f.at).map(f => {
         const q = clamp((now - f.at) / f.ms), way = new THREE.Vector3().subVectors(f.to(), f.from), turn = new THREE.Quaternion().setFromUnitVectors(UP, way.lengthSq() ? way.normalize() : UP);
-        if (f.back) turn.premultiply(new THREE.Quaternion().setFromAxisAngle(EYE, now * 0.03));
-        return new THREE.Matrix4().compose(where(f, q), turn, new THREE.Vector3(SIZE, SIZE, SIZE));
+        if (f.back) turn.premultiply(new THREE.Quaternion().setFromAxisAngle(EYE, now * 0.03 * KNIFE.spin));
+        return new THREE.Matrix4().compose(where(f, q), turn, new THREE.Vector3(KNIFE.size, KNIFE.size, KNIFE.size));
       })]);
       trails = trails.filter(t => {
         const { of, ribbon } = t, q = (now - of.at) / of.ms;
         if (now > of.at + of.ms + 120) { drop(t); return false; }
-        if (q >= 0) ribbon.show(k => where(of, k), clamp(q - 0.45), clamp(q), () => 0.05, EYE);
+        if (q >= 0) ribbon.show(k => where(of, k), clamp(q - KNIFE.tail), clamp(q), () => KNIFE.trail, EYE);
         return true;
       });
     },
