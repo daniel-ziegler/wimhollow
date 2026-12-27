@@ -29,7 +29,7 @@ import { CARRY, onBlade, tipOf } from '../people';
 import { fuse } from '../fused';
 import { calmer, heldOf, PARTS, type Body } from '../moves/body';
 import { springAt } from '../moves/springs';
-import { RELEASE, stormDance, trailOf, backTrailOf, WOUND } from '../moves/storm-dance';
+import { stormDance, trailOf, backTrailOf, WOUND } from '../moves/storm-dance';
 import { bodyOf, movedAt, ways, type Way } from '../moves/ways';
 import { evened, WHIP, WHIPPED, whipped } from '../moves/whip';
 import { tip } from '../rattle';
@@ -417,12 +417,12 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // A dance that never stops turning the same way. A slice runs on into two turns of the whole body, which climb and wind up into a charge, and that lets go into one more wide turn. The fifth sends the bolt out of the back end.
   storm_staff: [
     { flows: true, body: [[-0.9, -0.02, 1.4, -0.8, 0, 0, 0, 0], [0.75, 0.16, 2.6, 1, 0, 0, 0, 0], [0.95, 0.12, 2, 1, 0, 0, 0, 0]], blade: [two(-1.9, 0.2, [-0.5, 0.05], 1.15), two(1.6, -0.06, [0.6, -0.2], 1.45), two(2.2, 0, [0.7, 0], 1.35)], from: 115, for: 130, rest: 420, holds: 130, oomph: 1.2 },
-    // These three are in moves/storm-dance.ts, together with the charge before the last. Here is only when they go.
+    // All others are in moves/storm-dance.ts. Here is only when they go.
     { flows: true, body: ACTED, blade: [two(2.9, 0, [0.7, -0.1]), two(2.9 + Math.PI * 2, 0, [0.5, 0]), two(2.9 + Math.PI * 2, 0, [0.5, 0])], from: 0, for: 340, rest: 700, holds: 230, oomph: 1.9 },
     { flows: true, body: ACTED, blade: [two(2.6, 0, [0.5, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 300, rest: 700, holds: 230, rings: true, oomph: 2.2 },
     { flows: true, body: ACTED, blade: [two(1.9, 0, [0.5, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 290, rest: 700, holds: 230, rings: true, oomph: 2.4 },
-    { flows: true, glows: true, leaps: { high: 5.5, from: 110, to: 270 }, body: [WOUND.body, [0.5, 0.16, 5, 1.5, 0, 0, 0, 0, 0.4], [0.8, 0.16, 4.4, 1.5, 0, 0, 0, 0, 0.35]], blade: [two(WOUND.yaw, WOUND.rise, WOUND.hand, WOUND.far), two(1.37, -0.08, [0.4, -0.25], 1.55), two(1.77, -0.05, [0.6, -0.25], 1.4)],
-      path: t => ({ ...blend(two(0, WOUND.rise, WOUND.hand, WOUND.far), two(0, -0.08, [0.4, -0.25], 1.55), smooth(clamp(t * 1.8))), yaw: mix(WOUND.yaw, 1.37, t) }), pace: [0.35, 0.7], spin: Math.PI * 2, from: RELEASE, for: 280, rest: 760, holds: 190, oomph: 2.8 },
+    { flows: true, glows: true, body: ACTED, blade: [two(WOUND.yaw, 0, [0.5, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0])], from: 125, for: 215, rest: 700, holds: 110, oomph: 1.9 },
+    { flows: true, glows: true, body: ACTED, blade: [two(-2.4, 0, [0.5, 0]), two(-2.4 + Math.PI * 2, 0, [0.4, 0]), two(-2.4 + Math.PI * 2, 0, [0.4, 0])], from: 0, for: 330, rest: 640, holds: 260, rings: true, oomph: 3.4 },
     { thrust: true, body: [CHARGE, [0.75, 0.34, 3.4, 1.6, 0, 0, 0, 0], [0.5, 0.2, 2.6, 1.2, 0, 0, 0, 0]], blade: [CHARGE_BLADE, two(-Math.PI, 0.04, [-0.3, -0.2], 1.6), two(-Math.PI, 0.12, [-0.45, -0.25], 1.35)], from: 50, for: 45, rest: 330, holds: 60, oomph: 1.3 },
   ],
   // The staff is swept wide to one side, and a wave of light flies off it. From there it is drawn on, far behind the shoulder, where they crouch and the light gathers, and comes all the way back with the whole body for the large one.
@@ -587,18 +587,13 @@ function onTrial(way: Way, move: number, from: Stance, fromBlade: Blade, more: M
 }
 /** How long a blade goes on once a dash broke off its swing, in milliseconds. */
 const COASTS = 70;
-/** How long the last slice of the Silver Staff takes to slow down, in milliseconds. */
-const RUNS_OUT = 45;
-/** A swing of the Silver Staff. Its first and last slice are cuts like any other, and what is between them is one movement. */
+/** A swing of the Silver Staff. Its first slice is a cut like any other, and everything after it is one movement. */
 function stormMoves(move: number, was: Moved, before: { moves: (ms: number) => Moved; ms: number } | null, came: Going): (ms: number) => Moved {
   const from = was.stance, begins = OWN.storm_staff![move]!, turned = wrap(was.spin ?? 0), fromBlade = unwound({ ...was.blade, yaw: was.blade.yaw + turned }, begins.blade[0]);
-  const end = begins.from + begins.for, all = (ms: number) => { const { blade, spin = 0 } = swinging('storm_staff', move, ms, from, fromBlade, came); return blade.yaw + spin; }, fast = move ? all(end - 0.01) - all(end - 1.01) - all(end + 1) + all(end) : 0;
   return stormDance(move, was, before, ms => {
-    const held = swinging('storm_staff', move, ms, from, fromBlade, came), q = clamp(ms / begins.from);
+    const held = swinging('storm_staff', 0, ms, from, fromBlade, came), q = clamp(ms / begins.from);
     // First up and then back, so that it comes around in an arc.
-    if (!move) return { ...held, blade: { ...held.blade, elev: held.blade.elev + 3.2 * q * (1 - q) ** 2 } };
-    // The last slice runs out on its way instead of stopping dead.
-    return { ...held, spin: ms < end ? held.spin ?? 0 : (begins.spin ?? 0) + fast * RUNS_OUT * (1 - Math.exp((end - ms) / RUNS_OUT)) };
+    return { ...held, blade: { ...held.blade, elev: held.blade.elev + 3.2 * q * (1 - q) ** 2 } };
   });
 }
 /** How long it takes until the body has caught up with the blade, in milliseconds. */

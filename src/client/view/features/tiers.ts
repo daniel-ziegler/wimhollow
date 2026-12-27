@@ -211,17 +211,17 @@ function live(game: Game): Scene {
       // Light flashes off the Silver Staff where it strikes. With lightning in it, sparks fly off both its ends while it whirls.
       for (const [who, s] of fight.swings) {
         const ms = (now - s.at) * s.quick, person = game.people.get(who);
-        if (s.weapon !== 'storm_staff' || s.move > 4 || !person?.pose) continue;
+        if (s.weapon !== 'storm_staff' || s.move > 5 || !person?.pose) continue;
         // Each blow flashes where it strikes, which is the back end in the second half of the twirl.
         const since = ms - moveIn('storm_staff', s.move).contact, end = s.move === 3 ? -1 : 1, sparks = jumpy(elementIn(who));
         if (!sparks) {
-          if (since >= 0 && since < 110 && !struck.has(s)) { struck.add(s); flashAt(() => { const { x, y, z } = onBlade(person.shown, person.pose!, end * 0.8, spot); return { x, y, z }; }, s.move === 4 ? 1.7 : 1, elementIn(who), now); }
+          if (since >= 0 && since < 110 && !struck.has(s)) { struck.add(s); flashAt(() => { const { x, y, z } = onBlade(person.shown, person.pose!, end * 0.8, spot); return { x, y, z }; }, s.move === 5 ? 2.1 : s.move === 4 ? 1.2 : 1, elementIn(who), now); }
           const wound = s.move ? windingUp(s.move, ms) : 0; if (wound) gather(person, wound, now);
           continue;
         }
         if (since >= 0 && since < 110) {
-          storm.gleam(onBlade(person.shown, person.pose, end * 0.75, spot), (s.move === 4 ? 1.9 : 1.3) * (1 - since / 110));
-          if (!struck.has(s)) { struck.add(s); for (let i = s.move === 4 ? 7 : 4; i; i--) sparkAt(person, end, 0.85, 1.4); }
+          storm.gleam(onBlade(person.shown, person.pose, end * 0.75, spot), (s.move === 5 ? 2.1 : 1.3) * (1 - since / 110));
+          if (!struck.has(s)) { struck.add(s); for (let i = s.move === 5 ? 9 : 4; i; i--) sparkAt(person, end, 0.85, 1.4); }
         }
         if (!s.move) continue;
         // They gather in the crystal while it whirls and winds up for the last slice, faster and bigger until it lets go.
