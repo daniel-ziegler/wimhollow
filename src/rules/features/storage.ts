@@ -110,12 +110,12 @@ export const canPutDown = (item: ItemId) => !itemInfo(item).own;
 export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[]): Items =>
   Object.fromEntries(listItems(bag).filter(([item]) => Number(chest.state[item]) > 0 && canPutDown(item) && !(itemInfo(item).use && bar.includes(item))));
 
-/** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One line and no numbers: the rest is theirs to find out. */
+/** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One vague line that doesn't name them: the rest is theirs to find out. */
 function warn(adventure: Adventure, player: Player, before: number) {
   const note = `storage:warned:${adventure.key(player)}`;
   if (before >= RAID_AT || adventure.recall(note) || adventure.recall(DEFENDED) || !lanternOf(adventure.thingsOf('wim_lantern'))?.state.lit) return;
   adventure.remember(note, true);
-  adventure.news('storage', { says: 'Oh, careful! Raiders love a full chest.' } satisfies StorageNews, player);
+  adventure.news('storage', { says: 'Oh, careful! A full chest doesn’t stay a secret for long.' } satisfies StorageNews, player);
 }
 /** Puts these in, as far as someone has them. from: the slot of the bar that they come from. */
 function store(adventure: Adventure, player: Player, chest: Thing, items: Items, from?: unknown) {

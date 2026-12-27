@@ -4,7 +4,6 @@
 #unlocked { --ink: #1d1830; --c: min(1.12px, 100vw / 500, 100dvh / 900); position: fixed; inset: 0; z-index: 6; pointer-events: auto; cursor: pointer; user-select: none; -webkit-user-select: none; font: 800 calc(22 * var(--c))/1.2 Nunito, ui-rounded, system-ui, sans-serif; }
 #unlocked[hidden] { display: none; }
 #unlocked .dim { position: absolute; inset: 0; background: #12303a; opacity: 0; }
-#unlocked .more { position: absolute; left: 0; right: 0; top: calc(50% + 302 * var(--c)); margin: 0; font-size: max(15px, 20 * var(--c)); text-align: center; color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 8px var(--ink); }
 /* The bar makes room for the words under the card. The bag stays, because the card flies there. */
 #hud:has(#unlocked:not([hidden])) :is(#hotbar, #worn) { opacity: 0; }
 #hud #unlocked .card { position: absolute; left: 50%; top: 50%; width: calc(410 * var(--c)); height: calc(560 * var(--c)); margin: calc(-292 * var(--c)) 0 0 calc(-205 * var(--c)); padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; }

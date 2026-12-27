@@ -1,9 +1,3 @@
 /* How many lie in a pile, in the look of the numbers in the bar. */
 .pile { position: absolute; left: 0; top: 0; font: 600 1.05rem/1 Fredoka, sans-serif; color: #fff; -webkit-text-stroke: 4px #1d1830; paint-order: stroke fill; pointer-events: none; }
 .pile[hidden], body.at-garden .pile { display: none; }
-
-/* Over a chest near you. The window of an open one is in chest-window.css. */
-#chest-sign { position: absolute; left: 0; top: 0; padding: 0; box-shadow: none; background: none; pointer-events: none; }
-#chest-sign.over .raid-meter { margin-bottom: 3.4rem; }
-#chest-sign[hidden], body.at-garden #chest-sign { display: none; }
-#chest-sign strong { color: #fff; -webkit-text-stroke: 4px #1d1830; paint-order: stroke fill; }
