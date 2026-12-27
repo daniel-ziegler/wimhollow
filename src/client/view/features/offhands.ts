@@ -43,7 +43,7 @@ function live(game: Game): Scene {
     news(news) {
       const m = news as OffhandNews, now = performance.now();
       if (m.t === 'knives') { left = m.left; return; }
-      if (m.t === 'stuck') { rests.set(m.id, { who: m.who, x: 0, z: 0, dir: m.dir, turned: fight.imps.get(m.who)?.facing ?? 0, at: now }); return; }
+      if (m.t === 'stuck') { rests.set(m.id, { who: m.who, x: m.x, z: m.z, dir: m.dir, turned: fight.imps.get(m.who)?.facing ?? 0, at: now }); return; }
       if (m.t === 'lies') { rests.set(m.id, { who: null, x: m.x, z: m.z, dir: m.dir, turned: 0, at: now }); return; }
       if (m.t === 'back') for (const id of m.ids) rests.delete(id);
       const from = hand(m.by);
@@ -61,11 +61,11 @@ function live(game: Game): Scene {
         const size = new THREE.Vector3(1.2, 1.2, 1.2), shakes = Math.max(0, 1 - (now - o.at) / 250) * Math.sin(now * 0.06) * 0.25;
         // Tilted out of the ground, so that they are easy to see.
         if (o.who === null) return [new THREE.Matrix4().compose(new THREE.Vector3(o.x, 0.3, o.z), new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(Math.sin(o.dir) * 0.6 + shakes, -1, Math.cos(o.dir) * 0.6).normalize()), size.multiplyScalar(1.15))];
-        const imp = o.who ? fight.imps.get(o.who) : undefined, at = imp ?? (o.who ? null : fight.boss);
+        const imp = fight.imps.get(o.who), at = imp ?? (o.who === 0 ? fight.boss : o.who < 0 ? o : null);
         if (!at) return [];
         // Each a little beside the last one, and higher or lower.
-        const dir = o.dir + (imp ? imp.facing - o.turned : 0) + (id % 4 - 1.5) * 0.45, deep = ('radius' in at ? at.radius : 0.3) + 0.12, way = new THREE.Vector3(Math.sin(dir), -0.25 + shakes, Math.cos(dir)).normalize();
-        return [new THREE.Matrix4().compose(new THREE.Vector3(at.x - Math.sin(dir) * deep, 0.5 + (id * 7 % 4) * 0.12, at.z - Math.cos(dir) * deep), new THREE.Quaternion().setFromUnitVectors(UP, way), size)];
+        const dir = o.dir + (imp ? imp.facing - o.turned : 0) + (id % 4 - 1.5) * 0.45, big = 'radius' in at ? at.radius : 0, deep = big ? big * 0.45 : 0.42, way = new THREE.Vector3(Math.sin(dir), -0.25 + shakes, Math.cos(dir)).normalize();
+        return [new THREE.Matrix4().compose(new THREE.Vector3(at.x - Math.sin(dir) * deep, (big ? 0.9 : 0.5) + (id * 7 % 4) * (big ? 0.22 : 0.12), at.z - Math.cos(dir) * deep), new THREE.Quaternion().setFromUnitVectors(UP, way), size)];
       });
       knives.place([...still, ...thrown.filter(f => now >= f.at).map(f => {
         const q = clamp((now - f.at) / f.ms), way = new THREE.Vector3().subVectors(f.to(), f.from), turn = new THREE.Quaternion().setFromUnitVectors(UP, way.lengthSq() ? way.normalize() : UP);
