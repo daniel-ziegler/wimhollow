@@ -69,7 +69,7 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
   if (!got) return 0;
   tell(adventure, { heal: healer.id, to: to.id, much: tidy(got), from });
   const grudges = grudgesOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
-  const size = got * GRUDGE.heal * buildOf(adventure, healer).grudge * (piece?.grudge ?? 1);
+  const size = got * GRUDGE.heal * (piece?.grudge ?? 1);
   for (const imp of impsIn(adventure).values()) if (imp.state !== 'dead' && imp.state !== 'sprout' && !imp.returning && minds(imp.id, imp.target)) { grudges.add(healer, imp.id, size); imp.hitBy.add(adventure.key(healer)); }
   for (const { mind } of mindsIn(adventure)) if (minds(mind.id, mind.target)) { grudges.add(healer, mind.id, size); mind.hitBy.add(healer.id); }
   return got;

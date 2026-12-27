@@ -27,8 +27,8 @@ export interface PieceInfo {
   change?: (around: Around) => Change;
   /** More health while it is on the board. */
   health?: number;
-  /** More or less grudge from everything this person does. */
-  grudge?: number;
+  /** The Bluebell: this person and friends close by take this part less damage. */
+  guards?: number;
   /** Can be turned over, and then builds less grudge instead of more. */
   over?: true;
   bug?: true;
@@ -92,8 +92,8 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   balm_leaf: between(one, { moment: 'mends' }),
   beehive: area({ area: 'bugs' }),
   hot_coal: area({ area: 'gear', change: { stronger: 0.3 }, smothers: true }),
-  acorn_rattle: charm(one, [[0, R]], () => ({ grudge: 0.2 }), { over: true }),
-  bluebell: charm(one, [], undefined, { grudge: 0.2, over: true }),
+  acorn_rattle: charm(one, [[0, R]], () => ({ grudge: 0.4 }), { over: true }),
+  bluebell: charm(one, [], undefined, { guards: 0.1 }),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
 };
 export const pieceOf = (item: ItemId): PieceInfo | null => PIECES[item] ?? null;
@@ -203,7 +203,7 @@ export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'soone
 /** A patch with an area, and which pieces in it feel it. */
 export interface Area { from: number; cells: Cell[]; feels: number[] }
 export interface Core { placed: number; item: ItemId; links: number; used: number; element: boolean; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; added: Added[] }
-export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; grudge: number; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number> }
+export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; /** See PieceInfo.guards. */ guards: number; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number> }
 
 interface Reach { from: number; nth: number; x: number; y: number; way: number; to: number | null; via: number[] }
 
@@ -358,14 +358,14 @@ export function work(board: Board): Working {
   }
   for (const id of off.keys()) if (!infos[id]!.passes) infos[id]!.arrows.forEach((a, nth) => { const p = pointsAt(id, a); show({ from: id, nth, x: p.x, y: p.y, way: p.way, to: p.to, via: [] }, 'off', false); });
   const soft = (n: number) => (n > 1 + SOFT.from ? 1 + SOFT.from + (n - 1 - SOFT.from) * SOFT.part : n);
-  for (const core of cores.values()) { core.stronger = Math.max(SOFT.least, soft(core.stronger)); core.quicker = Math.max(SOFT.least, Math.min(SOFT.quickest, core.quicker)) / (waits.get(core) ?? 1); }
+  for (const core of cores.values()) { core.grudge = Math.max(SOFT.least, core.grudge); core.stronger = Math.max(SOFT.least, soft(core.stronger)); core.quicker = Math.max(SOFT.least, Math.min(SOFT.quickest, core.quicker)) / (waits.get(core) ?? 1); }
   for (const id of all) if (infos[id]!.passes) infos[id]!.arrows.forEach((a, nth) => { const p = pointsAt(id, a); if (!shown.has(`${id}:${nth}`)) show({ from: id, nth, x: p.x, y: p.y, way: p.way, to: null, via: [] }, 'off', false); });
 
-  let health = 0, grudge = 1;
-  for (const id of all) { const by = does(id); health += off.has(id) ? 0 : spread.get(id) ?? infos[id]!.health ?? 0; if (by !== null && !off.has(id)) grudge += (infos[by]!.grudge ?? 0) * (pieces[by]!.over ? -1 : 1); }
+  let health = 0, guards = 0;
+  for (const id of all) if (!off.has(id)) { health += spread.get(id) ?? infos[id]!.health ?? 0; guards += infos[id]!.guards ?? 0; }
   const tidy = (n: number) => Math.round(n * 1000) / 1000, out: { [S in WearSlot]?: Core } = {};
   for (const core of cores.values()) out[wornIn(core.item)!] = { ...core, stronger: tidy(core.stronger), quicker: tidy(core.quicker), bigger: tidy(core.bigger), grudge: tidy(core.grudge) };
-  return { cores: out, arrows: [...shown.values()], health, grudge: tidy(grudge), buckled, moments, areas, off };
+  return { cores: out, arrows: [...shown.values()], health, guards: tidy(guards), buckled, moments, areas, off };
 }
 
 // ---- as a message and in the save ----

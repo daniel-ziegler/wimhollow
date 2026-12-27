@@ -1,5 +1,5 @@
 // The bar of nine items and the slot for what you just crafted, the bag's window with its recipes, the patchwork's own window beside it, and the list of what you still gather for the recipes you chose.
-import { TIPS } from '../tips';
+import { GOOD_FOR, TIPS } from '../tips';
 import { byHand } from '../../../rules/features/crafting';
 import { FRESH, MOST_CHOSEN, NO_ROOM, type Packed } from '../../../rules/features/bag';
 import { NO_SLOTS, rearrange, slotsWith, stacksIn, used as usedUp, without, type Bar, type Slots, type Stack } from '../../../rules/slots';
@@ -22,6 +22,7 @@ import { boardPage as anyBoard } from './patchwork';
 import { HEART } from './reward';
 import { statsFor } from '../stats';
 import { kindLine, Tip, tipBody } from '../tip';
+import { onExplain, withWords } from '../words';
 import { isVictory } from '../victory';
 import './bag.css';
 import './bag-window.css';
@@ -153,6 +154,7 @@ export const bag: StartScreen = app => {
   showKinds(game.gear);
   statsFor(() => game);
   const tip = game.gear ? new Tip(hud) : null;
+  onExplain(() => { if (open && shown) draw(); });
   /** Shows for a moment what you just took in hand. */
   const peek = () => { if (!open && hand !== null && !busy()) tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); };
   /** Not the ones whose card is still to come. */
@@ -279,7 +281,7 @@ export const bag: StartScreen = app => {
     const craft = byHands ? `<button type="button" data-at="make" data-make="${id}" ${ready ? '' : 'disabled'}>${ready ? 'Craft' : `Still missing: ${missing.join(', ')}`}</button>` : `<p class="where">${ready ? 'You have everything. ' : ''}Craft it at a workbench.</p>`;
     return `<article class="makes" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${CROSS}</button>
       <header>${picture(makes)}<div><h3>${ITEMS[makes].name}</h3><p>${kind ? `${kind}<br>` : ''}You have ${count(makes)}</p></div></header>
-      <div class="tells">${game.gear ? `<div class="tip-text">${tipBody(makes, false)}</div>` : ''}<ul>${needs(id, game.gear)}</ul></div>${craft}
+      <div class="tells">${game.gear ? `<div class="tip-text">${withWords(`${GOOD_FOR[makes] ? `<p>${GOOD_FOR[makes]}</p>` : ''}${tipBody(makes, false)}`)}</div>` : ''}<ul>${needs(id, game.gear)}</ul></div>${craft}
       ${ready && !on ? '' : `<button type="button" class="gather" data-at="gather" data-choose="${id}">${on ? 'Stop gathering for it' : 'Gather for this'}</button>`}</article>`;
   }
   /** Whether you have a workbench, or put one down before. */
@@ -368,7 +370,7 @@ export const bag: StartScreen = app => {
     if (open) { itemsPane.place(); boardPane.place(); }
     if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
     // Nothing behind the bag can be reached with the Tab key.
-    for (const other of hud.children) if (other !== pack && other !== split && other !== ghost && other !== leaves.front) (other as HTMLElement).inert = open && !(windowed() && [hotbar, worn, satchel].includes(other as HTMLElement));
+    for (const other of hud.children) if (other !== pack && other !== split && other !== ghost && other !== leaves.front && other.id !== 'tip') (other as HTMLElement).inert = open && !(windowed() && [hotbar, worn, satchel].includes(other as HTMLElement));
     draw();
     arriving = false;
     if (open) for (const pocket of pack.querySelectorAll('.pocket.new')) { const { left, top, width, height } = pocket.getBoundingClientRect(); leaves.burst(left + width / 2, top + height / 2, { count: 26, speed: 900, unit: width / 300, from: 110, seconds: 1.7 }); }

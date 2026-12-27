@@ -30,7 +30,7 @@ export interface Target {
 }
 
 /** Where the world is wide, imps don't wait for a hit (BUMPS in rules/features/imps.ts). */
-const BOLD_IMP = 'Goes for you when you come close. It pounces along the red strip.';
+const BOLD_IMP = 'Attacks you when you come close. It pounces along the red strip.';
 /** Two short sentences at most: what it does, and what helps. */
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Leaves you alone until you hit it. Then it pounces along the red strip.',
