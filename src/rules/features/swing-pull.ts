@@ -18,7 +18,7 @@ export const PULL_SHAPES: { readonly [W in WeaponName]?: readonly PullShape[] } 
   frostfang: [pulls(100, 170, -0.3), pulls(100, 170, 0.3), pulls(95, 210, -0.3), pulls(80, 150)],
   bellringer: [pulls(150, 260, 0.35), pulls(150, 260, -0.35), pulls(130, 170)],
   edelweiss_spear: [pulls(60, 110), pulls(60, 110), pulls(70, 140), pulls(75, 190)],
-  storm_staff: [pulls(75, 120, 0.25), pulls(80, 130, 0.25), pulls(70, 70), pulls(70, 90), pulls(120, 90, 0.2), pulls(80, 180, 0.2)],
+  storm_staff: [pulls(75, 120, 0.25), pulls(80, 130, 0.25), pulls(70, 70), pulls(70, 90), pulls(120, 90, 0.2), pulls(110, 180, 0.2)],
 };
 const USUAL = pulls(50, 100);
 export const pullShape = (weapon: WeaponName, move: number): PullShape => PULL_SHAPES[weapon]?.[move] ?? USUAL;
