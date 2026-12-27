@@ -4,8 +4,9 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { laidBoard } from '../src/rules/features/build';
-import { harm, healthOf, layDown, spawnFoe } from '../src/rules/features/combat';
+import { harm, healthOf, layDown, spawnFoe, zap } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
+import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
 import { isRaised } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
@@ -282,6 +283,15 @@ describe('a bow and its quiver', () => {
     m.adventure.joined(ada); m.adventure.joined(ada); m.run(100);
     expect(m.adventure.bag(ada).wooden_quiver).toBe(1);
     expect(hurt(m, ada)).toBeGreaterThan(0);
+  });
+  it('cannot hit an enemy from so far that it never answers', () => {
+    const calm = IMP_KIND_IDS.filter(kind => {
+      const m = meadow(), ada = m.join('Ada', X, Z, 'ramhorn_bow', 'wooden_quiver'), foe = spawnFoe(m.adventure, kind, X, Z + 12.2)!;
+      m.run(1500); foe.x = foe.home.x; foe.z = foe.home.z; foe.hp = 1000; const was = Math.hypot(foe.x - ada.x, foe.z - ada.z);
+      zap(m.adventure, ada, foe, 0, { damage: 5, stagger: 0, push: 0, still: true }); m.run(2500);
+      return foe.target !== ada.id && Math.hypot(foe.x - ada.x, foe.z - ada.z) > was - 1;
+    });
+    expect(calm).toEqual([]);
   });
   it('is learned with the bow', () => {
     const m = meadow(); m.join('Ada'); m.adventure.learn('willow_bow'); m.run(100);
