@@ -160,6 +160,7 @@ Rocks (`ore_rock`) that people break with a pickaxe, only in worlds with gear. T
 - **Bad timing** only costs time and stamina. When fewer than 60% of the blows were good (`WHOLE`), the pieces are chipped and there are fewer.
 - **A rare find comes on top of what a rock always gives,** never in its place, and the usual pieces lie in sight until it is in the bag. Each rock has one rare and one extremely rare find (`FINDS`), always a bit of a gem or mineral. They need perfect hits, a good pickaxe and Clover Boots, and are meant for very strong recipes, which don't exist yet.
 - **Everyone who helped** gets all of it, and has their own chance of a rare find.
+- **In reach, people strike from wherever they stand,** also from behind a rock. Nobody is walked around to a side of it. Only a press from out of reach walks there first, and stops at the closest spot. The place that glints is on their side of the rock.
 - **While someone swings,** they and the camera stand still until they let go. Nothing there may jitter.
 - **Where rocks stand** is `rules/features/mining-spots.ts`. Silver is only on the mountain, on spots that were looked at one by one.
 - **How it looks and sounds** is in `client/mining/`. An "+2 Stone" line and new recipe cards wait until the pieces have reached you (`client/arriving.ts`).
