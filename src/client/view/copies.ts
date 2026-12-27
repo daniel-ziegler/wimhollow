@@ -26,7 +26,7 @@ export function sendShown(meshes: readonly InstancedMesh[]) {
   for (const mesh of meshes) {
     const { count, layers, instanceMatrix, instanceColor } = mesh;
     if (!count) { if (layers.isEnabled(0)) { layers.disable(0); passed.add(mesh); } continue; }
-    if (passed.delete(mesh)) layers.enable(0);
+    if (passed.has(mesh)) layers.enable(0); // in every picture, because loading (`rehearse` in shaders.ts) may put back that it was passed over
     only(instanceMatrix, count);
     if (instanceColor) only(instanceColor, count);
   }
