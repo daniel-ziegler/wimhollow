@@ -126,3 +126,11 @@ it('a board from before the new rules keeps its gear, and what no longer fits is
   expect(pack(settle(now, bag, wornOn(now), 8))).toEqual(pack(now));
   expect(() => work(now)).not.toThrow();
 });
+
+it('Life Steal, Speed and shorter cooldowns have a limit, however many patches there are', () => {
+  const cooled = (watches: number) => work(boardWith(Array.from({ length: watches }, (_, i): Row => ['pocket_watch', (i % 5) * 2, Math.floor(i / 5) * 2, 0]))).cools;
+  expect(cooled(1)).toBe(0.15);
+  expect(cooled(10)).toBeLessThanOrEqual(0.5);
+  const fast = work(boardWith([['thorn_sword', 3, 3, 0], ...[2, 3, 4, 5].flatMap((y): Row[] => [['dragonfly', 1, y, 0], ['quick_feather', 4, y, 2]])]));
+  expect(fast.cores.weapon!.quicker).toBeLessThanOrEqual(2);
+});

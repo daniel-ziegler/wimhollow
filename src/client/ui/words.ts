@@ -2,6 +2,7 @@
 // To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself.
 import { FIRE, LIFE } from '../../rules/features/elements';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
+import { KEEN } from '../../rules/features/keen';
 import { GUARD } from '../../rules/features/shield';
 import './words.css';
 
@@ -14,13 +15,14 @@ export const WORDS = {
   stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: 'The enemy can’t move or attack. A boss is only Stunned once its stun bar is full.' },
   burn: { name: 'Burn', find: 'burn(?:s|ing)?', means: `More damage in ${FIRE.bites} parts over ${s(FIRE.bites * FIRE.every)}.` },
   steal: { name: 'Life Steal', find: 'life steal|steals? life', means: `Part of the damage you deal heals you, up to ${LIFE.steal.most} health a second.` },
+  crit: { name: 'Critical Hit', find: 'critical hits?', means: `A hit that deals ${1 + KEEN.crit} times its damage.` },
   combo: { name: 'Combo', find: 'combos?', means: 'All hits of a weapon in a row. Hold the button to do them one after another.' },
   speed: { name: 'Speed', find: '(?<!movement )speed', means: 'Main hands swing faster. Other gear has a shorter cooldown.' },
   efficacy: { name: 'Efficacy', find: 'efficacy', means: 'Multiplies everything good that gear or a patch does: damage, healing, and how long Stun and Taunt last. Penalties and cooldowns stay the same.' },
   trigger: { name: 'Trigger', find: 'triggers?', means: 'The gear at the patch’s green arrow sets it off: a main hand by finishing a Combo, boots by dashing, a shield with a Perfect Block, other gear whenever you use it.' },
   attached: { name: 'Attached', find: 'attached', means: 'On your patchwork, an arrow points from one to the other, and the arrow is lit.' },
   pocket: { name: 'Pocket', find: 'pockets?', means: 'A square on your patchwork that holds patches. You get one with each level.' },
-  bug: { name: 'Bug', find: 'bugs?', means: 'The Ladybird, Firefly, Queen Bee and Shy Snail. A Beehive gives them Efficacy.' },
+  bug: { name: 'Bug', find: 'bugs?', means: 'The Ladybird, Firefly, Queen Bee, Shy Snail, Mosquito, Stag Beetle and Dragonfly. A Beehive gives them Efficacy.' },
 } as const satisfies Record<string, Word>;
 export type WordId = keyof typeof WORDS;
 const IDS = Object.keys(WORDS) as WordId[], ALL = new RegExp(`(?<![\\w’-])(?:${IDS.map(id => WORDS[id].find).join('|')})(?![\\w-])`, 'gi');

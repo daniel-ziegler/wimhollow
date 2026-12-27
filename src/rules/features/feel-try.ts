@@ -70,6 +70,7 @@ export function crowdText({ foes, still, apart, boss }: Crowd): string {
 /** Whole boards to try with one click, for patches that work in ways the four places between gear can't show. The gear is part of them. */
 const SEWN = {
   suns: { name: 'Suns on patches', pieces: [['moonsliver', 3, 2, 0], ['silver_knives', 5, 3, 0], ['fire_pendant', 3, 5, 3], ['leather_boots', 0, 6, 0], ['ladybird', 2, 3, 0], ['sun_button', 1, 3, 0], ['firefly', 4, 3, 2], ['sun_button', 4, 4, 3], ['sunflower', 4, 2, 0]] },
+  keen: { name: 'Simple ones', pieces: [['moonsliver', 3, 2, 0], ['silver_knives', 5, 0, 0], ['fire_pendant', 3, 5, 3], ['leather_boots', 5, 3, 0], ['mosquito', 2, 2, 0], ['lucky_penny', 2, 3, 0], ['stag_beetle', 2, 4, 0], ['root_knot', 3, 1, 1], ['dragonfly', 5, 1, 3], ['pocket_watch', 0, 0, 0]] },
 } as const satisfies Record<string, { name: string; pieces: readonly Row[] }>;
 export type SewnId = keyof typeof SEWN;
 export const SEWN_IDS = Object.keys(SEWN) as SewnId[];

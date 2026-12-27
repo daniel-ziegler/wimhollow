@@ -192,7 +192,7 @@ export abstract class Boss {
     this.health = this.full;
     const boss = this;
     const mind: Mind = { id: this.id, get fights() { return boss.fights; }, get target() { return boss.target?.id ?? null; }, hitBy: this.hitBy, shake: part => this.shake(part) };
-    this.foe = { mind, get x() { return boss.x; }, get z() { return boss.z; }, radius: this.radius, hit: (player, damage, _dir, stagger, thrown) => this.hit(player, damage, stagger, thrown ?? false) };
+    this.foe = { mind, get left() { return boss.health / boss.full; }, get x() { return boss.x; }, get z() { return boss.z; }, radius: this.radius, hit: (player, damage, _dir, stagger, thrown) => this.hit(player, damage, stagger, thrown ?? false) };
     addFoe(adventure, this.foe);
     this.share();
   }

@@ -144,22 +144,25 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
   },
   life(adventure, player, hit) {
     // An ethereal blade gives and doesn't take.
-    if (buildOf(adventure, player).slots.weapon?.ethereal) return;
-    const { move } = hit[0]!, { stolen, later } = worldOf(adventure), { part } = LIFE.steal, most = LIFE.steal.most * efficacyOf(adventure, player), had = stolen.get(player), room = had ? Math.min(most, had.room + (adventure.now - had.at) / 1000 * most) : most;
-    const much = Math.min(room, hit.reduce((sum, o) => sum + o.damage, 0) * part), big = isLast(adventure, player, move);
-    if (much < 0.05) return;
-    stolen.set(player, { room: room - much, at: adventure.now });
-    // It comes when the blow lands.
-    later.push({ at: adventure.now + landsIn(adventure, player, move), run: () => {
-      const piece = buildOf(adventure, player).slots.weapon;
-      if (!adventure.players.has(player.id) || isDown(adventure, player)) return;
-      // The sickle is for healing friends too, so it shares.
-      const friend = piece?.item === 'harvest_sickle' ? neediest(adventure, player, SICKLE.reach, [player]) : null;
-      const to = [player, friend].filter(o => !!o).filter(o => healWith(adventure, player, o, much, 'steal', piece) > 0);
-      if (to.length) tell(adventure, { t: 'steal', by: player.id, to: to.map(o => o.id), big });
-    } });
+    if (!buildOf(adventure, player).slots.weapon?.ethereal) steal(adventure, player, hit, LIFE.steal.part);
   },
 };
+/** Gives back this part of what a blow did as health. Everything that steals life shares one limit for each second. */
+export function steal(adventure: Adventure, player: Player, hit: readonly Struck[], part: number) {
+  const { move } = hit[0]!, { stolen, later } = worldOf(adventure), most = LIFE.steal.most * efficacyOf(adventure, player), had = stolen.get(player), room = had ? Math.min(most, had.room + (adventure.now - had.at) / 1000 * most) : most;
+  const much = Math.min(room, hit.reduce((sum, o) => sum + o.damage, 0) * part), big = isLast(adventure, player, move);
+  if (much < 0.05) return;
+  stolen.set(player, { room: room - much, at: adventure.now });
+  // It comes when the blow lands.
+  later.push({ at: adventure.now + landsIn(adventure, player, move), run: () => {
+    const piece = buildOf(adventure, player).slots.weapon;
+    if (!adventure.players.has(player.id) || isDown(adventure, player)) return;
+    // The sickle is for healing friends too, so it shares.
+    const friend = piece?.item === 'harvest_sickle' ? neediest(adventure, player, SICKLE.reach, [player]) : null;
+    const to = [player, friend].filter(o => !!o).filter(o => healWith(adventure, player, o, much, 'steal', piece) > 0);
+    if (to.length) tell(adventure, { t: 'steal', by: player.id, to: to.map(o => o.id), big });
+  } });
+}
 /** The small thing that an element does, for hits that aren't a weapon's own: a move that the Buckle lends, or the burst of the Clover Boots. The first is the nearest. */
 export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number, efficacy = 1) {
   const first = hit[0]!;

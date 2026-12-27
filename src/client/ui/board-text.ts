@@ -5,9 +5,10 @@ import { BORROW } from '../../rules/features/buckle';
 import { aloneWait, MOMENT } from '../../rules/features/between';
 import { isWeapon, SHELTER } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
+import { KEEN } from '../../rules/features/keen';
 import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
-import { cellsOf, pieceOf, type Sewn, PRICE, REACH, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
+import { cellsOf, pieceOf, PIECES, type Sewn, PRICE, REACH, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { LAST, lentBy, numbersOf, plain } from './numbers';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
@@ -33,6 +34,9 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (n.wait) add('wait', seconds(n.wait), seconds(was.wait!), 'cooldown', n.wait > was.wait!); else if (quicker !== 1) add('speed', signed(quicker - 1), '', 'speed', quicker < 1);
   if (n.bigger !== 1) add('range', signed(n.bigger - 1), '', 'range', n.bigger < 1);
   if (piece.efficacy !== 1) add('efficacy', signed(piece.efficacy - 1), '', 'Efficacy');
+  if (piece.steals) add('steals', `+${part(piece.steals)}`, '', 'Life Steal');
+  if (piece.crits) add('crits', part(Math.min(KEEN.most, piece.crits)), '', 'Critical Hit chance');
+  if (piece.finishes) add('finishes', `+${part(piece.finishes)}`, '', `damage below ${part(KEEN.low)} health`);
   if (grudge !== 1) add('grudge', signed(grudge - 1), '', 'Grudge');
   return facts;
 }
@@ -70,7 +74,7 @@ function briefElement({ item, efficacy }: SlotBuild, element: Element): string |
   if (element === 'lightning') return `: jumps to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} damage, last hit +${tenth(LAST.lightning * efficacy)} and stuns`;
   return `: heals you for ${part(LIFE.steal.part)} of its damage`;
 }
-const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge' };
+const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finishes: `Below ${part(KEEN.low)} health` };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
 /** Whether more strength means damage, healing or both for this piece. */
@@ -99,6 +103,9 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   if (change.stronger && all) said.push(`${signed(change.stronger)} ${both}`);
   if (change.quicker) said.push(`${signed(change.quicker)} speed`);
   if (change.bigger && all) said.push(`${signed(change.bigger)} range`);
+  if (change.steals) said.push(`+${part(change.steals)} Life Steal`);
+  if (change.crits) said.push(`${part(change.crits)} chance of a Critical Hit`);
+  if (change.finishes) said.push(`+${part(change.finishes)} damage to enemies below ${part(KEEN.low)} health`);
   if (change.grudge && all) said.push(`${signed(change.grudge)} Grudge`);
   return `: ${said.join(', ')}`;
 }
@@ -158,6 +165,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (info.joins) return full ? 'No effect: one of the two takes no more patches.' : 'No effect: it has to lie between two of your main hand, off-hand and boots.';
   if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';
   if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
+  if (at && PIECES[placed.item]?.change && ['mosquito', 'stag_beetle', 'lucky_penny'].includes(placed.item)) return `No effect: it only helps a main hand.`;
   if (!at) return `No effect: point its arrow at ${placed.item === 'sun_button' ? 'gear or a patch' : 'a piece you wear'}.`;
   if (info.copies) return `No effect: it needs a charm behind it that helps ${name}.`;
   if (does.cores.boots?.placed === at.to && !does.cores.boots.element) return `No effect: the ${ITEMS[board.pieces[at.to!]!.item].name} have no damage, healing or range.`;
@@ -169,9 +177,10 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
 export interface Sum { slots: { slot: WearSlot; item: ItemId; facts: Fact[] }[]; whole: Fact[] }
 /** The numbers of everything on a board. */
 export function sumOf(board: Board): Sum {
-  const { slots, health, guards } = buildFrom(board, wornOn(board)), whole: Fact[] = [];
+  const { slots, health, guards } = buildFrom(board, wornOn(board)), { cools } = work(board), whole: Fact[] = [];
   if (health) whole.push({ sort: 'health', value: `+${health}`, word: 'health', changed: true });
   if (guards) whole.push({ sort: 'guards', value: signed(-Math.min(SHELTER.most, guards)), word: `damage taken by you and friends within ${SHELTER.reach} tiles`, changed: true });
+  if (cools) whole.push({ sort: 'cools', value: `−${part(cools)}`, word: 'on all cooldowns', changed: true });
   return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, facts: factsOf(piece) }] : []; }), whole };
 }
 const said = ({ value, word }: Fact) => `${value} ${word}`;

@@ -25,6 +25,7 @@ import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
 import { BALM, SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { MOMENT } from '../../rules/features/between';
+import { KEEN } from '../../rules/features/keen';
 import { PIECES, PRICE, REACH, roomOf, SWARM, type Change } from '../../rules/patchwork';
 import { BETTER as WOOD_FINDS, AXES } from '../../rules/chopping';
 import { BETTER as ROCK_FINDS, PICKS } from '../../rules/mining';
@@ -55,6 +56,7 @@ const drops = (kind: ImpKind, where = ''): TipText => from(`From ${IMP_KINDS[kin
 /** What a charm changes, with one of whatever it counts beside it: "+20%". */
 const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1 }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
 
+const keen = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0 }) as Change;
 const GRUDGES = (PIECES.acorn_rattle!.change!({ empty: 0, charms: 0 }) as Change).grudge!;
 
 /** What fire and lightning do to the other pieces. */
@@ -75,6 +77,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   bramble_thorn: 'The most damage for one pocket, if its left side stays empty.', quick_feather: 'Making your favorite gear faster at the cost of another piece.', puffcap: 'Hitting or healing more at once.', twin_cherry: 'Pendants and other strong single uses.', grumpy_stone: 'Heavy hits that don’t need to be fast.', magpie_nest: 'Patchworks full of patches.',
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
+  mosquito: 'Staying alive while you attack.', stag_beetle: 'Finishing big enemies and bosses sooner.', lucky_penny: 'Heavy hits.', dragonfly: 'Making two pieces of gear faster, with no penalty.', pocket_watch: 'Using your off-hand, boots and pendant more often.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
   planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
   workbench: 'You need it for almost every recipe.', storage_chest: 'Making room in your bag.', builders_wand: 'Building a base.',
@@ -131,6 +134,11 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   sunflower: charm('sunflower', '', row('gains', 'Gear and patches that touch it', `${signed(sunny.efficacy)} Efficacy`)),
   beehive: area('beehive', '', row('gains', `Bugs within ${REACH} squares`, `${signed(SWARM)} Efficacy`)),
   hot_coal: area('hot_coal', '', row('gains', `Gear within ${REACH} squares`, `${signed(sewn('hot_coal').change!.stronger!)} ${BOTH}`), row('pays', 'Patches that touch it', 'stop working')),
+  mosquito: bug('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
+  stag_beetle: bug('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
+  lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
+  dragonfly: bug('dragonfly', '', row('gains', 'Gear at both ends', `${by('dragonfly', 'quicker')} Speed`)),
+  pocket_watch: charm('pocket_watch', '', row('gains', 'You', `all cooldowns ${percent(PIECES.pocket_watch!.cools!)} shorter`)),
   cloth_heart: heart('cloth_heart'), quilted_heart: heart('quilted_heart'), gem_heart: heart('gem_heart'),
   // Bosses
   golden_thimble: opens('the Seamantis', 'Your map shows where she is once you have found her.'), waking_coal: opens('the Wartlock', 'Your map shows where it is once you have found it.'), sky_bell: opens('the Bellwether', 'Your map shows where it is once you have found it.'),
