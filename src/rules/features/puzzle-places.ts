@@ -65,10 +65,12 @@ export function gardensOf({ places }: Pick<WorldMap, 'places'>, gear: boolean): 
   return gardens;
 }
 export const placeOfGarden = (id: string): PuzzlePlace | undefined => FIRST_THREE[id] ?? EXTRA.find(e => e.board === id)?.place;
+/** Whether this land has no such garden. */
+export const isMissing = ({ places }: Pick<WorldMap, 'places'>, board: unknown): boolean => places?.without?.includes(String(board)) === true;
 /** Those that lie on this land, besides GARDENS, which it has at any rate. */
 export const gardensLaid = ({ map, things }: Pick<Land, 'map' | 'things'>) => {
   const boards = new Set([...things.values()].flatMap(t => (t.kind === 'garden' ? [t.state.board] : [])));
-  return gardensOf(map, map.places !== undefined || boards.size > GARDENS.length).filter(g => boards.has(g.id) || GARDENS.some(o => o.id === g.id));
+  return gardensOf(map, map.places !== undefined || boards.size > GARDENS.length).filter(g => boards.has(g.id) || (GARDENS.some(o => o.id === g.id) && !isMissing(map, g.id)));
 };
 
 /** `at`: the middle of the piles. The first lies where the Hollow has room for it, see cairnsSpot. */

@@ -17,6 +17,8 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `put=workbench,storage_chest` | Things that stand around you, from `rules/things.ts` |
 | `lies=glowcap*3,stone` | Items on the ground around you, to pick up |
 | `learn=canoe` | Recipes. In the meadow you know them all |
+| `knows=workbench,thorn_sword` | Only these recipes and the plain ones, to see a short list |
+| `new=pail` | These recipes still say "New!" |
 | `quiet` | The same outside the meadow, so that no scroll with a new recipe comes up over what you want to show |
 | `hearts=5` | That many more hearts |
 | `friends=2` | Helpers that fight beside you |

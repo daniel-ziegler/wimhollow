@@ -29,12 +29,12 @@ export const SWINGS: readonly (readonly Key[])[] = [
   // Three: deep into the knees, up and off the ground with the sword behind the head, and all of it comes down.
   [
     { at: 105, pose: { twist: -0.9, lean: 0.3, drop: 6, side: -0.12, x: -1.5, z: -1, give: 0.17, headYaw: 0.65, headLean: -0.2, yaw: -2.5, elev: -0.25, armYaw: -1.9, armElev: -0.35, far: 1.05, freeYaw: -0.4, freeElev: -0.5, freeFar: 1, free: 1, lz: 2.5, rz: -3.5, hop: 0 } },
-    { at: 235, pose: { twist: -0.6, lean: -0.36, drop: -1.5, side: -0.06, x: -0.6, z: 0, give: -0.13, headYaw: 0.4, headLean: 0.25, roll: 0.6, yaw: -2.75, elev: 0.75, armYaw: -2.2, armElev: 1, far: 1.35, freeYaw: 0.5, freeElev: 0.75, freeFar: 1.25, lz: 1, rz: -2.5, hop: 4.5 } },
+    { at: 235, pose: { twist: -0.6, lean: -0.36, drop: -1.5, side: -0.06, x: -0.6, z: 0, give: -0.13, headYaw: 0.4, headLean: 0.25, roll: 0.6, yaw: -2.75, elev: 0.75, armYaw: -2.2, armElev: 1, far: 1.35, freeYaw: 0.5, freeElev: 0.75, freeFar: 1.25, lz: 1, rz: -2.5, hop: 4.5, glow: 0 } },
     { at: 342, stops: true, pose: { twist: -0.55, lean: -0.5, drop: -1.2, side: -0.05, x: -0.5, z: 0.6, give: -0.1, headYaw: 0.35, headLean: 0.35, roll: 0.97, yaw: -2.9, elev: 0.37, armYaw: -2.5, armElev: 1.1, far: 1.45, freeYaw: 0.4, freeElev: 0.95, freeFar: 1.3, lz: 0, rz: -3, hop: 7, glow: 1 } },
     { at: 400, pose: { twist: 0.45, lean: 0.62, drop: 4, side: 0.04, x: 0.4, z: 4.6, give: 0.08, headYaw: -0.25, headLean: -0.35, roll: -0.99, yaw: 0.19, elev: -0.3, armYaw: 0, armElev: -0.3, far: 1.42, freeYaw: 2.2, freeElev: 0, freeFar: 1.1, lz: -4, rz: 6, hop: 0, glow: 1 } },
-    { at: 455, pose: { twist: 0.6, lean: 0.72, drop: 6.8, side: 0.05, x: 0.5, z: 5, give: 0.2, headYaw: -0.35, headLean: -0.25, roll: -0.99, yaw: 0.19, elev: -0.42, armElev: -0.5, far: 1.38, freeYaw: 2.6, freeElev: 0.6, glow: 0.3 } },
-    { at: 560, stops: true, pose: { twist: 0.5, lean: 0.56, drop: 5.2, side: 0.03, z: 4.2, give: 0.06, headLean: -0.3, armElev: -0.42, freeYaw: 2.5, freeElev: 0.05, glow: 0 } },
-    { at: 700, stops: true, pose: { twist: 0.45, lean: 0.52, drop: 5, z: 4, give: 0.05, roll: -0.99, yaw: 0.19, elev: -0.34, freeElev: -0.2 } },
+    { at: 455, pose: { twist: 0.6, lean: 0.62, drop: 5, side: 0.05, x: 0.5, z: 5, give: 0.13, headYaw: -0.35, headLean: -0.25, roll: -0.99, yaw: 0.19, elev: -0.42, armElev: -0.5, far: 1.38, freeYaw: 2.6, freeElev: 0.6, glow: 0.3 } },
+    { at: 560, stops: true, pose: { twist: 0.5, lean: 0.5, drop: 4.2, side: 0.03, z: 4.2, give: 0.06, headLean: -0.3, armElev: -0.42, freeYaw: 2.5, freeElev: 0.05, glow: 0 } },
+    { at: 700, stops: true, pose: { twist: 0.45, lean: 0.46, drop: 4, z: 4, give: 0.05, roll: -0.99, yaw: 0.19, elev: -0.34, freeElev: -0.2 } },
     { at: 930, stops: true, pose: { twist: -0.4, lean: 0.1, drop: 1.6, side: 0, x: 0, z: 0.5, give: 0, headYaw: 0.3, headLean: 0, roll: 0, yaw: -1.4, elev: 0.2, armYaw: -1.1, armElev: -0.5, far: 1.08, freeYaw: 1.2, freeElev: -0.6, lz: 1.5, rz: -1.5, lturn: 0, rturn: 0 } },
   ],
 ];
