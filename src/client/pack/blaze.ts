@@ -19,6 +19,8 @@ export interface Swung { wide: number; full: number; out: number; strong: number
 const FULL = 0.42;
 /** How long the air takes to hold fire back, in milliseconds. */
 const HELD = 90;
+/** How much of someone's own way the fire goes along with. The blow gives it its shape, and walking or a dash only bends it: at 0 they would draw it out into lines. */
+const RIDES = 0.65;
 
 const VERTEX = /* glsl */`${UNDER} in vec4 aWay; out vec4 vWay; void main() { vWay = aWay; vec4 v = viewMatrix*vec4(position, 1.); v.z -= .2; gl_Position = projectionMatrix*v; vUnder = under(position.y, -.2); }`;
 /** vWay: tiles along the way of the tip, tiles from the tip toward the hand, how much of its time is over, and how strong it is. */
@@ -84,7 +86,7 @@ export class Blaze {
     for (let i = 0; i <= STEPS; i++) {
       const t = first + (ms - first) * i / STEPS; while (k < all.length - 2 && all[k + 1]!.ms < t) k++;
       const p = all[k]!, q = all[k + 1]!, u = clamp((t - p.ms) / (q.ms - p.ms)), age = ms - t, old = age < full ? FULL * age / full : FULL + (1 - FULL) * (age - full) / out, strong = p.strong + (q.strong - p.strong) * u, along = p.along + (q.along - p.along) * u;
-      pivot.lerpVectors(p.pivot, q.pivot, u); around(p.low, q.low, u, low); around(p.tip, q.tip, u, tip);
+      pivot.lerpVectors(p.pivot, q.pivot, u).lerp(body, RIDES); around(p.low, q.low, u, low); around(p.tip, q.tip, u, tip);
       // It goes on with the blade for a moment, and the air soon holds it back. So it stays closer behind a blade that is fast, and runs past one that stops.
       const on = BLAZE.carry * HELD * (1 - Math.exp(-age / HELD)); low.addScaledVector(b.lerpVectors(p.goesLow, q.goesLow, u), on); tip.addScaledVector(b.lerpVectors(p.goes, q.goes, u), on);
       // From a little past the tip down to where the blade begins. Fire rises as it goes out.
@@ -99,7 +101,7 @@ export class Blaze {
       const k = Math.max(0, i - 2) * 2, l = Math.min(STEPS, i + 2) * 2, j = i * 2;
       a.set(at.getX(l) + at.getX(l + 1) - at.getX(k) - at.getX(k + 1), at.getY(l) + at.getY(l + 1) - at.getY(k) - at.getY(k + 1), at.getZ(l) + at.getZ(l + 1) - at.getZ(k) - at.getZ(k + 1));
       b.set(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)).cross(a); const size = b.length();
-      if (size > 1e-6) { const flat = clamp((Math.abs(b.dot(eye)) / size - 0.2) / 0.3), way1 = Math.sqrt(Math.max(1e-12, a.lengthSq() - a.dot(eye) ** 2)), own = Math.hypot(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)); was1 = flat * clamp((Math.abs(b.dot(eye)) / way1 / Math.max(own, 0.05) - 0.18) / 0.27); }
+      if (size > 1e-6) { const flat = clamp((Math.abs(b.dot(eye)) / size - 0.2) / 0.3), way1 = Math.sqrt(Math.max(1e-12, a.lengthSq() - a.dot(eye) ** 2)), own = Math.hypot(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)); const seen = Math.abs(b.dot(eye)) / way1; was1 = flat * clamp((seen / Math.max(own, 0.05) - 0.18) / 0.27) * clamp((seen - 0.14) / 0.2); }
       way.setW(j, way.getW(j) * was1); way.setW(j + 1, way.getW(j + 1) * was1);
     }
     this.at.needsUpdate = this.way.needsUpdate = true;
