@@ -65,6 +65,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
+  /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
 export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; }

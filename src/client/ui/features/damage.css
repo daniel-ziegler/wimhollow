@@ -3,3 +3,5 @@
 .damage b { --ink: #1d1830; position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 1.05rem/1 Nunito, sans-serif; transform: translate(-50%, -50%); }
 .damage .soft { text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 1px 3px var(--ink); }
 .damage .round { font-family: Fredoka, Nunito, sans-serif; font-weight: 600; -webkit-text-stroke: .28em var(--ink); paint-order: stroke fill; }
+/* Big ones have a line as thin as the others, not one that grows with them. */
+.damage .round.strong { -webkit-text-stroke-width: .15em; }
