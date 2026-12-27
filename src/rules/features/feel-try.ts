@@ -1,0 +1,178 @@
+// The playground for how fighting feels (?test=feel): a main hand, an off-hand, a pendant and patches between them, swapped while you fight. Only for a world that runs in one page.
+// People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
+import type { Adventure } from '../adventure';
+import { recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
+import { cellsOf, coveredBy, FIELD, fits, PATCH, pieceOf, WAYS, work, wornIn, type Board, type Placed, type Spot } from '../patchwork';
+import { WITH_NEEDLE } from '../teaches';
+import type { Player } from '../world';
+import { readyAgain } from './abilities';
+import { bag } from './bag';
+import { calmDown, shieldNews } from './between';
+import { boardWith } from './build';
+import type { ImpKind } from './kinds';
+import { CHOICES } from './offhands-try';
+import { lay, liftPockets } from './patchwork';
+import { cleanSooner } from './shield';
+
+/** The name under which the page passes on all news to the playground's own screen. */
+export const HEARD = 'feel-news';
+/** From which piece to which other one a patch can lie. */
+export const JOINTS = {
+  finish: { from: 'weapon', to: 'offhand' },
+  answer: { from: 'offhand', to: 'weapon' },
+  dash: { from: 'boots', to: 'weapon' },
+  away: { from: 'weapon', to: 'boots' },
+} as const satisfies Record<string, { from: WearSlot; to: WearSlot }>;
+export type JointId = keyof typeof JOINTS;
+export const JOINT_IDS = Object.keys(JOINTS) as JointId[];
+export const PATCHES = ['firefly', 'queen_bee', 'balm_leaf', 'buckle', 'twin_cherry', 'quick_feather', 'bramble_thorn'] as const satisfies readonly ItemId[];
+type Patch = (typeof PATCHES)[number];
+/** Those who stand still are imps, because the others think for themselves too much for that. */
+export const FOES = { still: ['imp', 'imp', 'imp', 'imp'], imps: ['imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'] } as const satisfies Record<string, readonly ImpKind[]>;
+export type FeelFoes = keyof typeof FOES;
+
+export interface Feel {
+  weapon: (typeof CHOICES.weapon)[number]; offhand: (typeof CHOICES.offhand)[number]; pendant: (typeof CHOICES.pendant)[number];
+  boots: 'leather_boots' | 'clover_boots';
+  joints: { readonly [J in JointId]?: Patch };
+}
+const BOOTS = ['leather_boots', 'clover_boots'] as const;
+const among = <T>(all: readonly T[], value: unknown): value is T => (all as readonly unknown[]).includes(value);
+export function feelOf(value: unknown): Feel | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { weapon, offhand, pendant, boots, joints } = value as Record<string, unknown>;
+  if (!among(CHOICES.weapon, weapon) || !among(CHOICES.offhand, offhand) || !among(CHOICES.pendant, pendant) || !among(BOOTS, boots) || typeof joints !== 'object' || joints === null) return null;
+  const all = Object.entries(joints).filter(([, patch]) => patch !== undefined);
+  return all.every(([joint, patch]) => Object.hasOwn(JOINTS, joint) && among(PATCHES, patch)) ? { weapon, offhand, pendant, boots, joints: Object.fromEntries(all) } : null;
+}
+
+interface Want { patch: Patch; from: WearSlot; to: WearSlot }
+/** The squares beside a piece. */
+const beside = (placed: Placed) => cellsOf(placed).flatMap(([x, y]) => WAYS.map(([dx, dy]) => [x + dx, y + dy] as const));
+/** Every way to lay an item so that one of its squares is on one of these. */
+function* onto(item: ItemId, spots: readonly (readonly [number, number])[]): Generator<Placed> {
+  const seen = new Set<string>();
+  for (const [x, y] of spots) for (let turn = 0; turn < 4; turn++) for (const [cx, cy] of cellsOf({ item, x: 0, y: 0, turn })) {
+    const placed = { item, x: x - cx, y: y - cy, turn }, key = `${placed.x},${placed.y},${turn}`;
+    if (!seen.has(key)) { seen.add(key); yield placed; }
+  }
+}
+const rowOf = ({ item, x, y, turn }: Placed) => [item, x, y, turn] as const;
+/** With pockets under its patches. The two of the Small Patch always lie side by side, so where no two patches do, one of its pockets stays empty. */
+function boardOfPieces(pieces: readonly Placed[]): Board {
+  const board = boardWith(pieces.map(rowOf)), worn = new Set(pieces.filter(p => pieceOf(p.item)!.free).flatMap(cellsOf).map(String));
+  const clear = (patch: Spot) => coveredBy(PATCH, patch).every(c => c[0] < FIELD && c[1] < FIELD && !worn.has(String(c)));
+  if (clear(board.patch)) return board;
+  const pockets = [...coveredBy(PATCH, board.patch).filter(c => pieces.some(p => !pieceOf(p.item)!.free && cellsOf(p).some(o => String(o) === String(c)))), ...board.spaces].map(String);
+  let best: Spot | null = null, most = -1;
+  for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) for (const turn of [0, 1]) {
+    const patch = { x, y, turn }, under = coveredBy(PATCH, patch).filter(c => pockets.includes(String(c))).length;
+    if (clear(patch) && under > most) { best = patch; most = under; }
+  }
+  if (!best) return board;
+  const first = coveredBy(PATCH, best).map(String);
+  return { ...board, patch: best, spaces: board.spaces.filter(c => !first.includes(String(c))) };
+}
+/** Whether everything on it does what was asked, and nothing more. */
+function does(pieces: readonly Placed[], wants: readonly Want[], pendant: boolean): boolean {
+  const { cores } = work(boardOfPieces(pieces)), patches = pieces.length - wants.length;
+  if (pendant && !cores.weapon?.element) return false;
+  return wants.every(({ from, to }, i) => {
+    const id = patches + i, on = Object.entries(cores).filter(([, core]) => core.added.some(a => a.from === id)).map(([slot]) => slot);
+    if (on.length !== 2 || !on.includes(from) || !on.includes(to)) return false;
+    // The one in front gains, and the one behind pays or sets it off.
+    const back = cores[from]!.added.find(a => a.from === id)!;
+    return back.pays !== undefined || back.sets !== undefined || back.joins !== undefined;
+  });
+}
+/** Whether a patch can do anything there at all, known at once: nothing makes a combo ready sooner, and Leather Boots have no strength of their own. */
+const helps = ({ patch, to }: Want, boots: ItemId) => !(patch === 'queen_bee' && to === 'weapon') && !(to === 'boots' && boots === 'leather_boots' && (patch === 'firefly' || patch === 'bramble_thorn'));
+/** Boards to look at before it gives up. Most are found within a hundred. */
+const MOST = 6000;
+const found = new Map<string, Board | null>();
+/** A board where all of this works, or null if there is none: a Queen Bee does nothing for a main hand, for example. */
+export function boardOfFeel(feel: Feel): Board | null {
+  const key = JSON.stringify([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...JOINT_IDS.map(j => feel.joints[j] ?? null)]), old = found.get(key);
+  if (old !== undefined) return old;
+  const board = search(feel);
+  found.set(key, board);
+  return board;
+}
+function search({ weapon, offhand, pendant, boots, joints }: Feel): Board | null {
+  const wants: Want[] = JOINT_IDS.flatMap(j => (joints[j] ? [{ patch: joints[j], ...JOINTS[j] }] : []));
+  if (wants.some(w => !helps(w, boots)) || wants.filter(w => w.patch === 'buckle').length > 1 || (takesBoth(weapon) && offhand) || (!offhand && wants.some(w => w.from === 'offhand' || w.to === 'offhand'))) return null;
+  const gear: ItemId[] = [weapon, ...(offhand ? [offhand] : []), boots, ...(pendant ? [pendant] : [])];
+  // Each piece takes only so many arrows. The one behind a patch gives one only to a Buckle.
+  const arrows = (item: ItemId) => wants.filter(w => w.to === wornIn(item) || (w.patch === 'buckle' && w.from === wornIn(item))).length + (pendant && item === weapon ? 1 : 0);
+  if (gear.some(item => arrows(item) > pieceOf(item)!.links!)) return null;
+  let steps = 0;
+  /** What still has to be laid comes one after another: each patch beside the main hand, whoever is at its other end beside it, then the rest. */
+  const place = (laid: ReadonlyMap<string, Placed>, at: number): Placed[] | null => {
+    if (steps > MOST) return null;
+    const pieces = [...laid.values()], free = (placed: Placed) => {
+      // A pocket goes under every patch, and pieces that people wear lie on the field itself.
+      const taken = new Set(pieces.flatMap(cellsOf).map(String));
+      return cellsOf(placed).every(c => c[0] >= 0 && c[1] >= 0 && c[0] < 7 && c[1] < 7 && !taken.has(String(c)));
+    };
+    const want = wants[at];
+    if (want) {
+      const other = want.from === 'weapon' ? want.to : want.from, item = gear.find(g => wornIn(g) === other)!, there = laid.get(item);
+      for (const patch of onto(want.patch, beside(laid.get(weapon)!))) {
+        if (!free(patch)) continue;
+        const next = new Map(laid).set(`patch${at}`, patch);
+        if (there) { if (joins(next, at)) { const all = place(next, at + 1); if (all) return all; } continue; }
+        for (const placed of onto(item, beside(patch))) {
+          if (!free(placed) || cellsOf(placed).some(c => cellsOf(patch).some(p => String(p) === String(c)))) continue;
+          const more = new Map(next).set(item, placed);
+          if (!joins(more, at)) continue;
+          const all = place(more, at + 1);
+          if (all) return all;
+        }
+      }
+      return null;
+    }
+    const left = gear.find(g => !laid.has(g));
+    if (left) {
+      const spots = left === pendant ? beside(laid.get(weapon)!) : Array.from({ length: 49 }, (_, i) => [i % 7, Math.floor(i / 7)] as const);
+      for (const placed of onto(left, spots)) {
+        if (!free(placed)) continue;
+        const all = place(new Map(laid).set(left, placed), at);
+        if (all) return all;
+      }
+      return null;
+    }
+    steps++;
+    const all = order(laid), board = boardOfPieces(all);
+    return does(all, wants, !!pendant) && all.every(p => fits({ ...board, pieces: board.pieces.filter(o => o.item !== p.item || o.x !== p.x || o.y !== p.y) }, p)) ? all : null;
+  };
+  const order = (laid: ReadonlyMap<string, Placed>) => [...gear.flatMap(g => laid.get(g) ?? []), ...wants.flatMap((_, i) => laid.get(`patch${i}`) ?? [])];
+  /** Whether this one patch does its thing already, with what lies there so far. */
+  const joins = (laid: ReadonlyMap<string, Placed>, at: number) => ++steps < MOST && does(order(laid), wants.slice(0, at + 1), false);
+  for (const turn of [0, 1, 2, 3]) for (const [x, y] of [[2, 2], [3, 2], [2, 1], [3, 3]] as const) {
+    const at: Placed = { item: weapon, x, y, turn };
+    if (cellsOf(at).some(c => c[0] > 6 || c[1] > 6)) continue;
+    const all = place(new Map([[weapon, at]]), 0);
+    if (all) return boardOfPieces(all);
+    if (steps > MOST) return null;
+  }
+  return null;
+}
+
+/** Everything to choose from is in the bag before anybody looks. */
+export function prepareFeel(adventure: Adventure, player: Player) {
+  for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
+  const has = [...new Set<ItemId | null>(['needle', ...BOOTS, ...CHOICES.weapon, ...CHOICES.offhand, ...CHOICES.pendant])].filter(item => item !== null);
+  adventure.give(player, Object.fromEntries([...has.map(item => [item, 1]), ...PATCHES.map(item => [item, pieceOf(item)!.most ?? 6])]));
+  liftPockets(adventure, player, 11);
+  // Looked at already, so that the bag opens at the patchwork.
+  bag.ask!(adventure, player, { old: [...recipesOf(true)] });
+}
+/** Puts all of it on. Nothing that was still waiting from before goes on. */
+export function wearFeel(adventure: Adventure, player: Player, feel: Feel) {
+  const board = boardOfFeel(feel);
+  if (!board) return;
+  lay(adventure, player, board);
+  calmDown(player);
+  for (const slot of ['offhand', 'pendant'] as const) readyAgain(adventure, player, slot);
+  cleanSooner(adventure, player, Infinity); shieldNews(adventure, player);
+}

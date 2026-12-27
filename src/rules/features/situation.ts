@@ -18,6 +18,8 @@ import { endToad, toadOf, wakeToad } from './toad';
 /** The next ones come this long after the last one fell, in milliseconds. */
 const AGAIN_MS = 2500;
 const MOST = 30;
+/** The health of someone who only stands there: more than any combo takes. */
+const STANDS = 600;
 
 /** Reads "imp*5,cub" as pairs of a name and how many. */
 const listOf = (text: string | null): [name: string, count: number][] => (text ?? '').split(',').filter(Boolean).map(part => {
@@ -27,10 +29,13 @@ const listOf = (text: string | null): [name: string, count: number][] => (text ?
 
 export class Situation {
   private foes: (Imp | null)[] = [];
+  private readonly hurt = new WeakMap<Imp, { hp: number; at: number }>();
   private down = false;
   private clearAt: number | null = null;
   private readonly kinds: ImpKind[] = [];
   private readonly boss: boolean;
+  /** They only stand there and take it, for looking at your own blows. */
+  private still = false;
   /** Names in the address that the game doesn't know. */
   readonly unknown: string[] = [];
 
@@ -86,6 +91,12 @@ export class Situation {
     this.fight();
   }
 
+  /** Others from now on. still: they stand there, never hit back and never fall. */
+  meet(kinds: readonly ImpKind[], still: boolean) {
+    this.kinds.splice(0, Infinity, ...kinds); this.still = still;
+    this.fight();
+  }
+
   get fights() { return this.boss || this.kinds.length > 0; }
 
   /** Everyone comes anew, up the screen from you. */
@@ -100,18 +111,29 @@ export class Situation {
     const { x, z } = player, grudges = grudgesOf(adventure), { kinds } = this;
     for (let dz = -8; dz <= 8; dz += 2) for (let dx = -8; dx <= 8; dx += 2) adventure.clearGround(x + dx, z + dz);
     this.foes = kinds.map((kind, i) => {
-      const way = -2.356 + (i - (kinds.length - 1) / 2) * Math.min(0.42, 5 / kinds.length), far = 4.8 + (i % 2);
+      const way = -2.356 + (i - (kinds.length - 1) / 2) * Math.min(0.42, 5 / kinds.length), far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
       const foe = spawnFoe(adventure, kind, x + Math.sin(way) * far, z + Math.cos(way) * far);
-      if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudges.add(player, foe.id, 1); }
+      if (foe && this.still) foe.hp = STANDS; else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudges.add(player, foe.id, 1); }
       return foe;
     });
     if (this.boss) wakeToad(adventure, { x: x - 4, z: z - 4 }, true);
+  }
+
+  /** It walks back to its spot after a blow, and is whole again as soon as you let it be. */
+  private hold(foe: Imp) {
+    const { now } = this.adventure;
+    if (foe.hp !== this.hurt.get(foe)?.hp) this.hurt.set(foe, { hp: foe.hp, at: now });
+    if (foe.hp < STANDS && now - this.hurt.get(foe)!.at > 1500) foe.hp = STANDS;
+    foe.target = null;
+    if (foe.state !== 'sprout' && foe.state !== 'hurt' && foe.state !== 'stunned' && foe.state !== 'dead' && foe.state !== 'idle') { foe.state = 'idle'; foe.since = now; }
+    foe.stroll = { ...foe.home, until: now + 5000 };
   }
 
   /** Call it once for each step. */
   step() {
     const { adventure, player } = this;
     if (!this.fights) return;
+    if (this.still) { for (const foe of this.foes) if (foe) this.hold(foe); return; }
     // Imps are peaceful until someone hits them, but not here.
     for (const foe of this.foes) if (foe && foe.state === 'idle' && foe.target !== null) { foe.state = 'chase'; foe.since = foe.provoked = adventure.now; }
     if (isDown(adventure, player)) { this.down = true; return; }
