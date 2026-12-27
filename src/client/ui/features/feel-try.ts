@@ -2,6 +2,7 @@
 // The boards come from rules/features/feel-try.ts. "Copy this setup" makes a link that opens the same again.
 import { query } from '../../address';
 import { fightOf, slowdown } from '../../fight';
+import { frozeBefore } from '../../froze';
 import { LOOK, type Element } from '../../pack/look';
 import { askAbout } from '../answered';
 import { ELEMENTS } from '../../../rules/features/build';
@@ -76,8 +77,11 @@ export function feelPage(app: App) {
   const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Press the round off-hand button' : 'Right click';
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click');
-  readLooks(query.get('look')); readMoved(query.get('tune')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix')); readReacts(query.get('foe'));
-  if (query.has('slow')) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
+  readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix'));
+  // A slider that froze the page must not do it again right away.
+  const froze = frozeBefore() && ['tune', 'foe', 'slow'].some(name => query.has(name)) ? location.href : null;
+  if (!froze) { readMoved(query.get('tune')); readReacts(query.get('foe')); }
+  if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
   document.body.classList.add('trying-feel');
 
   const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
@@ -223,7 +227,8 @@ export function feelPage(app: App) {
   // For every weapon at once. Each hit has its own below.
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
   slows.append(sliderLine({ part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: 1, get: () => slowdown.now, set: value => { slowdown.now = value; } }, remember));
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(slows, knobs.element, copy) });
+  const back = froze === null ? null : button('Put my sliders back', () => { location.href = froze; });
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...(back ? [back] : []), slows, knobs.element, copy) });
   section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(winds[0]!.part, mixed) });
   section({ id: 'mix', name: 'Mix anything', side: 'right', element: mixes.element });
   section({ id: 'fight', name: 'Enemies', side: 'right', element: fights });
@@ -277,7 +282,7 @@ export function feelPage(app: App) {
 
   mark(); lay();
   return {
-    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); app.ask('testing', { meet: crowdText(crowd) }); if (friends) app.ask('testing', { friends }); if (about) tell(about); }, 300); } },
+    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); app.ask('testing', { meet: crowdText(crowd) }); if (friends) app.ask('testing', { friends }); if (froze !== null) app.say('This page stopped answering last time, so your sliders are as in the game. “Put my sliders back” is above them.'); else if (about) tell(about); }, 300); } },
     frame(now: number) {
       document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden])'));
       numbers.frame(now); mixes.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;

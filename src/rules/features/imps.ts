@@ -126,6 +126,8 @@ const BUMPS = 3.2;
 /** How far to each side of straight ahead someone sees, in radians. */
 const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
+/** How much of its speed an enemy that was hit keeps after a step. long: how long it slides, 1 as in the game. */
+const slides = (long: number) => Math.exp(-6.5 * STEP / Math.max(0.05, long));
 export const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 
 /** The imps of one running world. */
@@ -194,7 +196,7 @@ export class Imps {
     if (!dead && imp.state === 'stunned') return;
     const tough = !dead && (own.steady?.(imp) || imp.mad && imp.state !== 'tired');
     const push = hit.still ? 0 : dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
-    const reacts = reactsOf(imp.kind), goes = push * (dead ? reacts.flies : reacts.push) / (dead ? 1 : reacts.slide);
+    const reacts = reactsOf(imp.kind), goes = push * (dead ? reacts.flies : reacts.push);
     imp.vx = Math.sin(angle) * goes; imp.vz = Math.cos(angle) * goes;
     if (tough) return;
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear) ?? null;
@@ -203,6 +205,8 @@ export class Imps {
     imp.mad = maddened;
     imp.barrier = null;
     this.set(imp, dead ? 'dead' : 'hurt');
+    // As far as ever, in less or more time. At 0 it is there in one step.
+    if (!dead) { const k = slides(reacts.slide), much = slides(1) / (1 - slides(1)) * (1 - k) / k; imp.vx *= much; imp.vz *= much; }
   }
 
   /** Harm that comes on top of a blow, such as a burn. It pushes nobody and stops nothing. Returns whether that was the end of it. */
@@ -380,7 +384,7 @@ export class Imps {
       case 'tired': slow(9); if (t >= own.tired) this.set(imp, 'chase'); break;
       case 'hurt': {
         const reacts = reactsOf(imp.kind);
-        slow(6.5 / reacts.slide);
+        const k = slides(reacts.slide); imp.vx *= k; imp.vz *= k;
         if (t < (imp.mad ? SHAKES : own.hurt) * reacts.dazed) break;
         const at = this.target(imp);
         if (imp.mad && at) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
@@ -420,6 +424,8 @@ export class Imps {
 
   /** Moves by the same rules as people, so trees, water and walls stop it. */
   private move(imp: Imp, dx: number, dz: number) {
+    // Without an end it would take forever, and the whole world with it.
+    if (!Number.isFinite(dx + dz)) { imp.vx = imp.vz = 0; return; }
     const parts = Math.ceil(Math.hypot(dx, dz) / STRIDE - 1e-9), body = { x: imp.x, z: imp.z, facing: 0 };
     const { land } = this.adventure, { overWalls: over, room } = kindOf(imp);
     const step = (sx: number, sz: number) => {
