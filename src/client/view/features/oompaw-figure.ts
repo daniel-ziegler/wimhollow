@@ -1,5 +1,6 @@
 // How the Oompaw looks and moves: a small, very round marmot with a big head and a hat, behind an alphorn on a small sled. From the concept art.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { HORN, OOMPAW } from '../../../rules/features/kinds/oompaw';
 import type { SeenImp } from '../../fight';
 import { even, MARK, petal, spot, type Egg } from '../face';
@@ -80,6 +81,7 @@ export class OompawFigure extends Beast {
     this.sled = this.add(s.sled, this.whole, [0, 0, 1.2]);
   }
 
+  get core(): Core { return { on: this.body, at: [0, 0.5, 0], wide: 0.46 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     const { state, t } = imp, { blast, toot, slide, plug } = HORN, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, breath = Math.sin(time * 2.2);
     let puff = 0.05, y = 0, tall = 1 + breath * 0.012, pitch = 0, roll = 0, nod = 0.04 + breath * 0.02, look = 0, hatUp = 0, hatTilt = -0.12, bell = 1, tip = 0, back = 0, hot = 0, size = 1, spin = 0, armsUp = 0, shake = 0, mood: keyof OompawFigure['faces'] = state === 'idle' || state === 'tired' ? 'calm' : 'puff';
