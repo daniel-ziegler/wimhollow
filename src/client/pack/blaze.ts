@@ -21,6 +21,8 @@ const FULL = 0.42;
 const HELD = 90;
 /** How much of someone's own way the fire goes along with. The blow gives it its shape, and walking or a dash only bends it: at 0 they would draw it out into lines. */
 const RIDES = 0.65;
+/** Over how many tiles it runs out to a point where it begins or stops. */
+const RUNS_OUT = 0.6;
 
 const VERTEX = /* glsl */`${UNDER} in vec4 aWay; in float aEnd; out vec4 vWay; out float vEnd; void main() { vWay = aWay; vEnd = aEnd; vec4 v = viewMatrix*vec4(position, 1.); v.z -= .2; gl_Position = projectionMatrix*v; vUnder = under(position.y, -.2); }`;
 /** vWay: tiles along the way of the tip, tiles from the tip toward the hand, how much of its time is over, and how strong it is. */
@@ -34,7 +36,7 @@ void main() {
   // Late, only the longest streaks would be left, as thin lines. So gaps open along the way, and what is thin goes out first.
   h -= smoothstep(.28, .75, old)*(.16 + 1.3*uTorn*smoothstep(.35, .75, ns(vec2(s*2.6*uGrain, 21.))));
   // What is left of it at the end: a few embers.
-  vec3 c = cell(vec2(s*4.6 - T*.4, y*6.)); float big = .3*uEmbers*smoothstep(.3, .55, old)*(1. - smoothstep(.7, 1., old))*step(1. - .19*uMany, c.z), d = big - length((c.xy - vec2(s*4.6 - T*.4, y*6.))*vec2(1., .8));
+  vec3 c = cell(vec2(s*4.6 - T*.4, y*6.)); float big = .3*uEmbers*smoothstep(.3, .55, old)*(1. - smoothstep(.7, 1., old))*step(1. - .19*uMany, c.z); big = min(big, 6.*min(y + uLicks*1.45, vEnd - y)); float d = big - length((c.xy - vec2(s*4.6 - T*.4, y*6.))*vec2(1., .8));
   if (d > 0. && h <= 0. && y < uLong) h = .27 + 2.*d;
   heat(h*.95, uSolid, vUnder);
 }`;
@@ -105,6 +107,9 @@ export class Blaze {
       if (size > 1e-6) { const flat = clamp((Math.abs(b.dot(eye)) / size - 0.2) / 0.3), way1 = Math.sqrt(Math.max(1e-12, a.lengthSq() - a.dot(eye) ** 2)), own = Math.hypot(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)); const seen = Math.abs(b.dot(eye)) / way1; was1 = flat * clamp((seen / Math.max(own, 0.05) - 0.18) / 0.27) * clamp((seen - 0.14) / 0.2); }
       way.setW(j, way.getW(j) * was1); way.setW(j + 1, way.getW(j + 1) * was1);
     }
+    // Where fire begins or stops along the way, it runs out to a point. It would end there in a straight line as long as the blade otherwise. Its newest end stays, because it joins the fire on the blade.
+    const runOut = (i: number, from: number) => { const most = way.getW(from * 2) + Math.abs(way.getX(i * 2) - way.getX(from * 2)) / RUNS_OUT; if (way.getW(i * 2) > most) { way.setW(i * 2, most); way.setW(i * 2 + 1, most); } };
+    way.setW(0, 0); way.setW(1, 0); for (let i = 1; i <= STEPS; i++) runOut(i, i - 1); for (let i = STEPS - 1; i >= 0; i--) runOut(i, i + 1);
     this.at.needsUpdate = this.way.needsUpdate = this.end.needsUpdate = true;
     const u = this.mesh.material.uniforms; u.uLong!.value = long * wide; u.uTorn!.value = BLAZE.torn * how.torn; u.uLicks!.value = licks; u.uEmbers!.value = BLAZE.embers * how.embers; u.uMany!.value = how.many; u.uTaper!.value = 1 / Math.max(1, how.wide); u.uFuller!.value = Math.log2(how.thick) * 0.3;
     return newest.strong;

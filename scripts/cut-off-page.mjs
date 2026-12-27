@@ -8,8 +8,8 @@ const LIGHT = 0.03, COVER = 0.07;
 const POINTS = 6;
 /** Shapes with more of their outline visible than this are meant to end there, like a leaf made of triangles. */
 const SOLID = 0.55;
-/** In a picture of heat much of the faintest heat never shows. */
-const HEAT = 0.2;
+/** In a picture of heat only its sum shows, from about here on: one body of fire (one-flame.ts), and the puffs of the others. */
+const BURNS = 0.95, GLOWS = 0.12;
 /** How much finer than the page it is looked at, so that the soft edge of something small isn't taken for a cut. */
 const FINE = 2;
 
@@ -53,7 +53,7 @@ export function cutOffPage() {
     if (!to) pictures.set(`${w}x${h}`, to = new all.WebGLRenderTarget(w, h, { depthBuffer: false }));
     to.scissorTest = true; to.scissor.set(...part); // read by setRenderTarget
     for (const [each] of others) each.layers.mask = 0;
-    o.layers.mask = 0xffffffff | 0;
+    if (o) o.layers.mask = 0xffffffff | 0; else for (const [each, mask] of others) each.layers.mask = mask;
     const back = scene.background, color = renderer.getClearColor({ copy(c) { this.c = c.getHex(); return this; } }), alpha = renderer.getClearAlpha(), shadows = renderer.shadowMap.autoUpdate, clears = renderer.autoClear;
     scene.background = null; renderer.shadowMap.autoUpdate = false; renderer.autoClear = true; renderer.setRenderTarget(to); renderer.setClearColor(0, 0); renderer.clear();
     const px = new Uint8Array(part[2] * part[3] * 4);
@@ -87,6 +87,8 @@ export function cutOffPage() {
     const small = document.createElement('canvas'), by = Math.min(4, 420 / Math.max(c.width, c.height)); small.width = Math.max(8, c.width * by); small.height = Math.max(8, c.height * by); const s = small.getContext('2d'); s.imageSmoothingEnabled = false; s.drawImage(c, 0, 0, small.width, small.height);
     return small.toDataURL('image/jpeg', 0.85);
   };
+  /** Whether the fire shows here and nothing goes on with it right outside of this shape. */
+  const ends = (sum, k, whole, w, hot) => sum[k] >= hot && [k - 4, k + 4, k - w * 4, k + w * 4].some(n => !whole[n] && sum[n] < hot);
   const look = (scene, camera, W, H, heat) => {
     const things = [], others = [], often = new Map();
     scene.traverse(o => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) others.push([o, o.layers.mask]); });
@@ -102,10 +104,10 @@ export function cutOffPage() {
         if (!real.some(v => v > 7)) continue;
         o.material = paint; whole = read(scene, camera, o, W, H, others, part);
       } finally { m.depthTest = depthTest; m.depthWrite = depthWrite; o.material = m; }
-      const [, , w, h] = part, edge = []; let around = 0, worst = 0;
+      const [, , w, h] = part, edge = [], all1 = heat ? read(scene, camera, null, W, H, others, part) : null, hot = heat && /exp\(6/.test(m.fragmentShader) ? BURNS : GLOWS; let around = 0, worst = 0;
       for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
         const n = j * w + i, k = n * 4; if (!whole[k] || (whole[k - 4] && whole[k + 4] && whole[k - w * 4] && whole[k + w * 4])) continue;
-        around++; const a = real[k + 3] / 255, light = Math.max(real[k], real[k + 1], real[k + 2]) / 255, much = heat ? light / HEAT : Math.max(light / LIGHT, a / COVER);
+        around++; const a = real[k + 3] / 255, light = Math.max(real[k], real[k + 1], real[k + 2]) / 255, much = heat ? (light > 0.05 && ends(all1, k, whole, w, hot * 255) ? Math.max(1, light / hot) : 0) : Math.max(light / LIGHT, a / COVER);
         if (much >= 1) { edge.push(n); worst = Math.max(worst, much); }
       }
       const was = found.get(name) ?? { name, times: 0, points: 0, share: 0, worst: 0, gone: 0, picture: '', solid: 0, says: m.isShaderMaterial ? m.fragmentShader.slice(m.fragmentShader.indexOf('void main')).slice(0, 220) : '' }, share = edge.length / Math.max(1, around);
