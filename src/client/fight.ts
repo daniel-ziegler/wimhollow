@@ -1,6 +1,6 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
-import { isItemId } from '../rules/items';
+import { isItemId, lacksQuiver } from '../rules/items';
 import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { GUARD } from '../rules/features/shield';
@@ -80,6 +80,8 @@ export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
 export type Happening =
   | { t: 'swing'; who: number; move: number; weapon: WeaponName }
+  /** You wanted to shoot, but have no quiver on. */
+  | { t: 'no-arrows'; who: number }
   | { t: 'dash'; who: number }
   /** Thorns come up in a line, see view/features/greatsword.ts. */
   | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number }
@@ -135,8 +137,8 @@ export class Fight {
   raised: ReadonlySet<number> = new Set();
   /** When your shield can stop a whole blow again. */
   shieldAgain: { until: number; every: number } | null = null;
-  /** Your own shield as you last pressed it, and until when that counts. */
-  private pressed = { up: false, until: -1e9 };
+  /** Your own shield as you last pressed it or let go, and until when that counts. at: when it went up. stays: until when a tap keeps it up. */
+  private pressed = { up: false, until: -1e9, at: -1e9, stays: -1e9 };
   /** When you can taunt again, by this browser's clock. */
   tauntAt = 0;
   /** When a swing that you cut short would have been over. */
@@ -221,13 +223,17 @@ export class Fight {
   /** Whether someone holds up a shield. Yours goes up as you press. */
   isUp(who: number): boolean {
     if (this.offhandOf(who) !== 'acorn_shield' || this.down.has(who)) return false;
-    return who === this.game.you && this.now < this.pressed.until ? this.pressed.up : this.raised.has(who);
+    return who === this.game.you && this.now < this.pressed.until ? this.pressed.up || this.now < this.pressed.stays : this.raised.has(who);
   }
-  /** You raise your shield or lower it. Raising it cuts a swing short. */
-  pressShield(now: number) {
-    const up = !this.isUp(this.game.you);
-    this.pressed = { up, until: now + TRUST };
-    if (up) this.cutShort(this.game.you, now);
+  /** You raise your shield. fresh: you pressed just now, which cuts a swing short. Otherwise it comes back after a dash. */
+  raiseShield(now: number, fresh: boolean) {
+    this.pressed = { up: true, until: now + TRUST, at: this.isUp(this.game.you) ? this.pressed.at : now, stays: -1e9 };
+    if (fresh) this.cutShort(this.game.you, now);
+  }
+  /** You let go of it. After a tap it stays up a moment longer, as on the server. */
+  lowerShield(now: number) {
+    const stays = this.isUp(this.game.you) ? this.pressed.at + GUARD.tap : -1e9;
+    this.pressed = { ...this.pressed, up: false, stays, until: Math.max(now, stays) + TRUST };
   }
   /** Whatever else you do now ends your swing. Returns whether there was one. */
   breakOff(now: number): boolean {
@@ -526,7 +532,7 @@ export class Fight {
   /** Someone dashes, which cuts their punch short. */
   dashed(who: number, now: number) {
     this.swings.delete(who); this.looks.delete(who);
-    if (who === this.game.you) { this.flurry = null; this.leaps = true; this.again = this.rests = -1e9; this.pressed = { up: false, until: now + TRUST }; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
+    if (who === this.game.you) { this.flurry = null; this.leaps = true; this.again = this.rests = -1e9; this.pressed = { up: false, until: now + TRUST, at: -1e9, stays: -1e9 }; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
     this.news_.push({ t: 'dash', who });
   }
 
@@ -602,6 +608,8 @@ export class Fight {
     return Math.max(0, room);
   }
 
+  /** When they last heard that their bow needs a quiver. */
+  private told = -1e9;
   /** Asks for a punch. held: you didn't press again, but hold the button. A press that still waits goes first. */
   want(now: number, held = false) {
     if (held && this.wish !== null) return;
@@ -681,6 +689,7 @@ export class Fight {
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
     // Nobody swings a staff while they charge it. A new press ends that first, see `want`.
     if (this.charging.has(you)) { this.wish = null; return null; }
+    if (lacksQuiver(this.game.worn)) { this.wish = null; if (now - this.told > 2500) { this.told = now; this.news_.push({ t: 'no-arrows', who: you }); } return null; }
     if (this.flurry || dash.comes(now)) return null;
     const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts;
     // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.

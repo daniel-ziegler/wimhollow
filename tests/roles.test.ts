@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
-import { STEP_MS } from '../src/rules/config';
+import { DASH, STEP_MS } from '../src/rules/config';
 import { laidBoard } from '../src/rules/features/build';
-import { harm, healthOf, spawnFoe } from '../src/rules/features/combat';
+import { harm, healthOf, layDown, spawnFoe } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
+import { isRaised } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
 import { teach } from '../src/rules/features/teaching';
@@ -103,6 +104,22 @@ describe("the Silver Spear's lunge", () => {
   });
 });
 
+describe('the shield', () => {
+  it('is up while its button is held, comes back after a dash, and never stays up by itself', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'thorn_sword', 'acorn_shield', 'leather_boots'), hold = (up: boolean) => m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up }), isUp = () => isRaised(m.adventure, ada);
+    m.run(200);
+    hold(true); expect(isUp()).toBe(true); m.run(3000); expect(isUp()).toBe(true); hold(false); expect(isUp()).toBe(false);
+    // A tap keeps it up for a moment.
+    hold(true); hold(false); m.run(200); expect(isUp()).toBe(true); m.run(300); expect(isUp()).toBe(false);
+    const send = () => { m.world.receive(ada, ada.received + DASH.steps.length, DASH.steps.map((_, i) => ({ dx: 1, dz: 0, dash: i + 1 }))); }, dash = () => { let seen = false; send(); m.run(1000, () => { seen ||= ada.dash > 0 && !isUp(); }); expect(seen).toBe(true); };
+    hold(true); m.run(500); dash(); expect(isUp()).toBe(true);
+    // Let go in a dash, it stays down.
+    m.run(5000); send(); m.run(STEP_MS); hold(false); m.run(1000); expect(isUp()).toBe(false);
+    hold(true); m.run(500); layDown(m.adventure, ada, 1000, 0); m.run(1500); expect(isUp()).toBe(false);
+    hold(true); expect(isUp()).toBe(true); m.adventure.take(ada, { acorn_shield: 1 }); m.run(100); m.adventure.give(ada, { acorn_shield: 1 }); m.run(500); expect(isUp()).toBe(false);
+  });
+});
+
 describe("the Wooden Staff's beam", () => {
   it('stops and begins again at once, but never shortens the swing of another weapon', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff', 'acorn_shield'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
@@ -114,7 +131,7 @@ describe("the Wooden Staff's beam", () => {
     expect(m.news('healing').filter(n => 'beam' in n).map(n => n.to)).toEqual([bo.id, bo.id, bo.id]);
     // A raised shield breaks it off for a moment, and then it goes on to the same one.
     m.ask(ada, 'abilities', { press: 'offhand', dir: 0 }); m.run(100); expect(m.news('healing').at(-1)).toEqual({ ends: ada.id });
-    m.ask(ada, 'abilities', { press: 'offhand', dir: 0 }); m.run(1850); m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(bo.id);
+    m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up: false }); m.run(1850); m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(bo.id);
     // Whoever dies or walks away lets it go, and the next one can begin.
     m.adventure.moveTo(bo, X + 20, Z); m.run(100); expect(m.news('healing').at(-1)).toMatchObject({ ends: ada.id, lost: true });
     m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(cy.id);
@@ -248,5 +265,26 @@ describe('cutting wood', () => {
       const [a, b] = [weak, strong].map(axe => { const work = workOf('perfect', 600, 0, 'oak', axe as AxeId); return { work, odds: oddsOf(work, 'perfect', 'oak', axe as AxeId, false)[rarity] }; }) as [{ work: number; odds: number }, { work: number; odds: number }];
       expect(b.odds / a.odds).toBeGreaterThan(b.work / a.work);
     }
+  });
+});
+
+describe('a bow and its quiver', () => {
+  const hurt = (m: ReturnType<typeof meadow>, who: Player, foe = m.imp(who.x, who.z + 3)) => { m.punch(who, 0); m.run(900, () => { foe.x = who.x; foe.z = who.z + 3; }); return 1000 - foe.hp; };
+  it('only shoots with one, and a new one goes on in place of a shield', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'willow_bow', 'acorn_shield'), foe = m.imp(X, Z + 3);
+    expect(hurt(m, ada, foe)).toBe(0);
+    m.adventure.give(ada, { wooden_quiver: 1 }); m.run(100);
+    expect(hurt(m, ada, foe)).toBeGreaterThan(0);
+  });
+  it('comes once to whoever had a bow before bows needed one', () => {
+    const m = meadow(), ada = m.world.join('Ada', 0, { x: X, z: Z, facing: 0 });
+    m.adventure.give(ada, { willow_bow: 1, acorn_shield: 1 });
+    m.adventure.joined(ada); m.adventure.joined(ada); m.run(100);
+    expect(m.adventure.bag(ada).wooden_quiver).toBe(1);
+    expect(hurt(m, ada)).toBeGreaterThan(0);
+  });
+  it('is learned with the bow', () => {
+    const m = meadow(); m.join('Ada'); m.adventure.learn('willow_bow'); m.run(100);
+    expect(m.adventure.knows('wooden_quiver')).toBe(true);
   });
 });

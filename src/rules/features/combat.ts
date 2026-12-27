@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
-import type { ItemId, Worn } from '../items';
+import { lacksQuiver, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
@@ -18,7 +18,7 @@ import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
-import { GUARD, isRaised, stops } from './shield';
+import { dropShield, GUARD, isRaised, stops } from './shield';
 import { round } from '../numbers';
 
 export interface Weapon {
@@ -418,6 +418,7 @@ class Fight {
   /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
   layDown(player: Player, sleep: number, calm: number) {
     const { now } = this.adventure, hero = this.hero(player);
+    dropShield(this.adventure, player);
     hero.free = now + sleep; hero.safeUntil = now + sleep + calm; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = [];
   }
 
@@ -430,7 +431,7 @@ class Fight {
     if (leaps && !hero.ahead && adventure.dashComes(player)) { this.breaksOff(hero, now); hero.ahead = true; }
     const out = leaps && now < hero.leaps;
     // Presses can arrive unevenly, so one may come a little early.
-    if (hero.downUntil || now < hero.free - 120) return;
+    if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player))) return;
     const next = !(first && weapon.hurry) && now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
     if (!next && now < hero.again - 120) return;
     hero.move = next;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { BOSS_IDS, TAUNT } from '../../../rules/features/grudges';
 import type { GuardNews } from '../../../rules/features/guard';
+import { isQuiver } from '../../../rules/items';
 import { GUARD } from '../../../rules/features/shield';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
@@ -76,7 +77,9 @@ function live(game: Game): Scene {
       for (const [who, held] of shields) if (!game.people.has(who) || fight.offhandOf(who) !== 'acorn_shield') { group.remove(held.shell.mesh); held.shell.dispose(); shields.delete(who); }
       for (const person of game.people.values()) {
         const item = fight.offhandOf(person.id);
-        person.off = item === 'acorn_shield' ? null : item;
+        // A quiver hangs on the back and leaves the hand free.
+        person.quiver = isQuiver(item) ? item : null;
+        person.off = item === 'acorn_shield' || person.quiver ? null : item;
         if (item !== 'acorn_shield') { person.shield = null; continue; }
         let s = shields.get(person.id);
         if (!s) { shields.set(person.id, s = { shell: shellOf(), lift: 0, open: 0, struck: -1e9, hit: -1e9, dir: 0, time: 0, since: 0 }); group.add(s.shell.mesh); }

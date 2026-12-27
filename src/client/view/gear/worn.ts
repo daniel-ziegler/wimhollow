@@ -101,6 +101,16 @@ export function willowArrow(color?: number): THREE.BufferGeometry {
     ...Array.from({ length: 3 }, (_, i) => { const a = i / 3 * TAU; return piece(new THREE.BoxGeometry(0.075, 0.17, 0.012), c(i ? CREAM : corals[2]), [Math.sin(a) * 0.045, 0.11, Math.cos(a) * 0.045], [0, a + Math.PI / 2, 0]); }),
   ]);
 }
+/** A quiver of the bow's wood with a pale carved band, bound with twine, a cut twig at its side and arrows in it. It stands on y = 0, and its mouth is at 0.56. */
+export function woodenQuiver(): Shape {
+  const top = 0.56, bound = (y: number, r: number) => [0, 1, 2].map(i => piece(new THREE.TorusGeometry(r + i * 0.001, 0.013, 6, 20), TWINE, [0, y + i * 0.024, 0], [Math.PI / 2, 0, 0]));
+  const arrows = ([[0, 0, 0.3, 0, 0], [0.05, 0.02, 0.25, 0.1, -0.13], [-0.05, 0.025, 0.27, 0.08, 0.14], [0.01, -0.05, 0.22, -0.14, -0.03]] as const).map(([x, z, up, a, b]) => willowArrow().rotateX(Math.PI).translate(0, up + 0.04, 0).rotateX(a).rotateZ(b).translate(x, top, z));
+  return { solid: join([
+    lathe([[0, 0], [0.07, 0.005], [0.092, 0.05], [0.098, 0.2], [0.112, top - 0.02], [0.118, top], [0.092, top], [0.08, top - 0.09], [0, top - 0.09]], woods[2]),
+    lathe([[0.1, 0.2], [0.11, 0.21], [0.115, 0.36], [0.104, 0.37]], CARVED), ...bound(0.11, 0.096), ...bound(0.4, 0.106),
+    piece(new THREE.TorusGeometry(0.112, 0.02, 7, 20), woods[1], [0, top - 0.01, 0], [Math.PI / 2, 0, 0]), ...stub([0.09, 0.28, 0.02], -1.0, 0.026), ...arrows,
+  ]) };
+}
 /** Four heart-shaped leaves around 0, facing +z. */
 const clover = (size: number, color: number): THREE.BufferGeometry[] => Array.from({ length: 4 }, (_, i) => {
   const a = i * TAU / 4 + TAU / 8, heart = new THREE.Shape();

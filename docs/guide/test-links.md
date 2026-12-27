@@ -71,6 +71,7 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 `?test=feel` and `?test=craft` share one list (`client/ui/to-try.ts`), with what waits for feedback first. Any later page of this kind uses the same one.
 
 - **Merge early, then go on testing.** Add your entry to `FRESH` or `FRESH_CRAFT` with `tests: 'running'`, which shows as "Early, still being tested". Take it to `'done'` with a later merge.
+- **`name` is a title that says it all:** the weapon or part first, then what changed, in up to about 45 letters. "Spear: faster dash", not "New dash". People have thirty of these and read only the title. Give the new name when you raise `round`. When it answers a comment, the comment gets the same title through `--entry` (`docs/notes.md`).
 - **A fix or polish needs nothing.** The build reads the last merges (`scripts/merged.ts`). The button "Load the latest" lights up, and your entry shows "Better since:" with the **title of your pull request**. So write that title for a player: what got better, in plain words.
 - **It works out by itself** which page a merge belongs to, by its files, and whose entry it goes on with, by the Claude session in the commit. A merge that fits a page and belongs to no entry gets a line of its own, with who made it. If a new folder of combat or crafting isn't noticed, add it to `ABOUT` there.
 - **Raise `round`** (1, 2, …) only when the feel changed enough to ask again. The id stays. It then returns to the top as "Changed since your feedback". Small fixes don't ask again.
