@@ -48,8 +48,8 @@ export interface PieceInfo {
 /** pull: the piece in front gains `change`, and the piece behind pays. free: what the front gains with nothing behind. Null for nothing.
  * moment: whenever the piece behind does its thing, the one in front gets something once.
  * push: the piece in front gains it, and whatever lies on its left, seen along its arrow, is hurt: gear pays, and a patch stops working.
- * spread: health, less `near` for each other heart within reach. area: what it does for everything within reach. smothers: patches that touch it stop working. patches: Efficacy for the patches that touch it. */
-export type Sewn = { pull: Change; free: Change | null } | { moment: 'stronger' | 'sooner' | 'mends' } | { push: Change } | { spread: number; near: number; least: number } | { area: 'bugs' } | { area: 'patches'; efficacy: number } | { area: 'gear'; change: Change; smothers: boolean };
+ * spread: health, less `near` for each other heart within reach. area: what it does for everything within reach. smothers: patches that touch it stop working. touching: Efficacy for whatever touches it, patches and gear. */
+export type Sewn = { pull: Change; free: Change | null } | { moment: 'stronger' | 'sooner' | 'mends' } | { push: Change } | { spread: number; near: number; least: number } | { area: 'bugs' } | { area: 'touching'; efficacy: number } | { area: 'gear'; change: Change; smothers: boolean };
 /** How many steps an area reaches, in the shape of a diamond, and the Efficacy that a bug gets in the area of a Beehive: 1 is +100%. */
 export const REACH = 2, SWARM = 1;
 /** Bonuses of one kind add up, and what goes over +100% counts half. Nothing gets more than twice as fast. */
@@ -101,8 +101,8 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   balm_leaf: between(one, { moment: 'mends' }),
   beehive: area({ area: 'bugs' }),
   hot_coal: area({ area: 'gear', change: { stronger: 0.3 }, smothers: true }),
-  sun_button: charm(one, [[0, R]], () => ({ efficacy: 0.15 })),
-  sunflower: { cells: one, arrows: [], charm: true, sewn: { area: 'patches', efficacy: 0.25 } },
+  sun_button: charm(one, [[0, R]], () => ({ efficacy: 0.2 })),
+  sunflower: { cells: one, arrows: [], charm: true, sewn: { area: 'touching', efficacy: 0.15 } },
   acorn_rattle: charm(one, [[0, R]], () => ({ grudge: 0.4 }), { over: true }),
   bluebell: charm(one, [], undefined, { guards: 0.1 }),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
@@ -206,7 +206,7 @@ export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && !wornIn(ite
 
 /** on: it works. full: what it points at takes no more, or the Twine or Forked Twig carries something else already. off: it touches nothing it could help. */
 export type ArrowState = 'on' | 'full' | 'off';
-export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** Carries the pendant's element. */ element: boolean; /** The worn piece that it points at in the end, by its place in board.pieces, also where it does nothing for it. */ to: number | null; /** The end behind a patch, or the sharp side of a Bramble Thorn. */ back?: 'pays' | 'sets' }
+export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** Carries the pendant's element. */ element: boolean; /** The worn piece that it points at in the end, by its place in board.pieces, also where it does nothing for it. For a Sun Button, it may be a patch. */ to: number | null; /** The end behind a patch, or the sharp side of a Bramble Thorn. */ back?: 'pays' | 'sets' }
 /** What one patch, or the pendant, does for the piece it is attached to. does: whose work it does, which for a Raindrop is that of the charm it copies. */
 export interface Added { from: number; does: ItemId; change?: Change; room?: number; element?: true; joins?: WearSlot; /** This piece pays for that slot, sets something off in it, or has it set off by it. */ pays?: WearSlot; sets?: WearSlot; setBy?: WearSlot; /** How many times as much it does, with its Efficacy. */ much?: number }
 /** When the piece in `back` does its thing, the one in `front` gets `gives`. */
@@ -214,7 +214,8 @@ export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'soone
 /** A patch with an area, and which pieces in it feel it. */
 export interface Area { from: number; cells: Cell[]; feels: number[] }
 export interface Core { placed: number; item: ItemId; links: number; used: number; element: boolean; efficacy: number; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; added: Added[] }
-export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; /** See PieceInfo.guards. */ guards: number; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number>; /** How many times as much each patch does, with its Efficacy. Those that aren't in it do as much as always. */ much: ReadonlyMap<number, number> }
+export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; /** See PieceInfo.guards. */ guards: number; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number>; /** How many times as much each patch does, with its Efficacy. Those that aren't in it do as much as always. */ much: ReadonlyMap<number, number>; /** What gives a patch its Efficacy: from which piece to which patch, and how much. What gear gets is in its core. */ shines: readonly Shine[] }
+export interface Shine { from: number; to: number; adds: number }
 
 interface Reach { from: number; nth: number; x: number; y: number; way: number; to: number | null; via: number[] }
 
@@ -240,22 +241,24 @@ export function work(board: Board): Working {
     return isCharm || room || copies ? does(behind, [...seen, id]) : null;
   };
   /** Follows an arrow through Twine and the Forked Twig, to everything it reaches in the end. */
-  const follow = ({ x, y, way, next, to }: ReturnType<typeof pointsAt>, from: number, nth: number, via: number[] = []): Reach[] => {
+  const follow = ({ x, y, way, next, to }: ReturnType<typeof pointsAt>, from: number, nth: number, via: number[] = [], patches = false): Reach[] => {
     const end = (at: number | null): Reach[] => [{ from, nth, x, y, way, to: at, via }];
     const passes = to === null ? undefined : infos[to]!.passes;
-    if (to === null || !passes) return end(to !== null && infos[to]!.links ? to : null);
+    if (to === null || !passes) return end(to !== null && (infos[to]!.links || (patches && !infos[to]!.free)) ? to : null);
     if (via.includes(to) || to === from || off.has(to)) return end(null);
     if (passes.in !== undefined && keyOf(...next) !== keyOf(...cells[to]![passes.in]!)) return end(null);
-    return infos[to]!.arrows.flatMap(a => follow(pointsAt(to, a), from, nth, [...via, to]).map(r => ({ ...r, x, y, way })));
+    return infos[to]!.arrows.flatMap(a => follow(pointsAt(to, a), from, nth, [...via, to], patches).map(r => ({ ...r, x, y, way })));
   };
   const reaches = (ids: number[], arrows = (id: number) => infos[id]!.arrows) =>
     ids.flatMap(id => arrows(id).flatMap((a, nth) => follow(pointsAt(id, a), id, nth))).sort((a, b) => a.y - b.y || a.x - b.x || a.way - b.way);
 
   const cores = new Map<number, Core>(), shown = new Map<string, Shown>(), carries = new Map<number, string>();
   pieces.forEach(({ item }, id) => { const { links } = infos[id]!; if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, added: [] }); });
+  /** Arrows that end at a patch: those of Sun Buttons. */
+  const beams = new Set<string>();
   const show = (r: Reach, state: ArrowState, element: boolean) => {
     const key = `${r.from}:${r.nth}`, old = shown.get(key), better = old && (old.state === 'on' || (old.state === 'full' && state === 'off'));
-    if (!better) shown.set(key, { from: r.from, x: r.x, y: r.y, way: r.way, state, element, to: r.to !== null && r.to !== r.from && cores.has(r.to) ? r.to : null });
+    if (!better) shown.set(key, { from: r.from, x: r.x, y: r.y, way: r.way, state, element, to: r.to !== null && r.to !== r.from && (cores.has(r.to) || beams.has(key)) ? r.to : null });
   };
   /** The Twine and Forked Twig on its way are taken by this arrow from now on. */
   const carry = (r: Reach, element: boolean) => {
@@ -282,15 +285,28 @@ export function work(board: Board): Working {
   const stopped = new Set(off.keys());
   infos.forEach((_, id) => { const sewn = sewnOf(id), o = sewn && 'push' in sewn && !stopped.has(id) ? sharp(id) : null; if (o !== null && !infos[o]!.free && pieces[o]!.item !== pieces[id]!.item && !off.has(o)) off.set(o, id); });
   const hives = infos.flatMap(({ sewn }, id) => (sewn && 'area' in sewn && sewn.area === 'bugs' && !off.has(id) ? [id] : [])), swarm = new Set(hives.flatMap(id => inside(id)).filter(id => infos[id]!.bug));
-  /** Whether Efficacy does anything for a patch. Not for one that only works or doesn't, nor for one that gives Efficacy to patches, so that nothing goes round in circles. */
-  const scales = (id: number) => { const by = does(id), info = by === null ? null : infos[by]!, sewn = info?.sewn; return !off.has(id) && !!info && !info.free && (!!info.change || !!info.guards || (!!sewn && !('area' in sewn && sewn.area !== 'gear') && !('pull' in sewn && sewn.pull.twice))); };
-  const efficacy = new Map<number, number>(), adds = (id: number, more: number) => { efficacy.set(id, (efficacy.get(id) ?? 1) + more); };
-  // However many hives there are, a bug feels one. Sunflowers add up.
-  for (const id of swarm) if (scales(id)) adds(id, SWARM);
-  infos.forEach(({ sewn }, id) => { if (sewn && 'area' in sewn && sewn.area === 'patches' && !off.has(id)) for (const o of inside(id, 1)) if (scales(o)) adds(o, sewn.efficacy); });
-  for (const [id, much] of efficacy) efficacy.set(id, soft(much));
+  /** How much Efficacy a patch gives to whatever its arrow points at: a Sun Button, or a Raindrop that copies one. */
+  const raysOf = (id: number) => { const by = off.has(id) ? null : does(id); return by === null ? 0 : infos[by]!.change?.({ empty: 0, charms: 0 }).efficacy ?? 0; };
+  /** Whether Efficacy does anything for a patch. Not for one that only works or doesn't. */
+  const scales = (id: number) => { const by = does(id), info = by === null ? null : infos[by]!, sewn = info?.sewn; return !off.has(id) && !!info && !info.free && (!!info.change || !!info.guards || (!!sewn && !('pull' in sewn && sewn.pull.twice))); };
+  // First where all Efficacy goes. A patch that gives it gives more with Efficacy of its own, so Sun Buttons can stand in a row. In a circle nobody counts twice.
+  const rays: { from: number; to: number; plain: number }[] = [], kin = (id: number) => { const sewn = infos[id]!.sewn; return !!sewn && 'area' in sewn && sewn.area === 'touching'; };
+  // However many hives there are, a bug feels one.
+  for (const id of swarm) if (scales(id)) rays.push({ from: hives.find(h => inside(h).includes(id))!, to: id, plain: SWARM });
+  infos.forEach(({ sewn }, id) => { if (sewn && 'area' in sewn && sewn.area === 'touching' && !off.has(id)) for (const o of inside(id, 1)) if (scales(o) && !kin(o)) rays.push({ from: id, to: o, plain: sewn.efficacy }); });
+  for (const id of pieces.keys()) if (raysOf(id)) infos[id]!.arrows.forEach((a, nth) => {
+    for (const ray of follow(pointsAt(id, a), id, nth, [], true)) {
+      if (ray.to === null || infos[ray.to]!.free || ray.to === id) continue;
+      beams.add(`${id}:${nth}`);
+      if (taken(ray) || !scales(ray.to)) { show(ray, taken(ray) ? 'full' : 'off', false); continue; }
+      rays.push({ from: id, to: ray.to, plain: raysOf(id) }); show(ray, 'on', false); carry(ray, false);
+    }
+  });
+  const muchWith = (id: number, seen: readonly number[] = []): number => soft(rays.reduce((n, g) => n + (g.to === id ? g.plain * (seen.includes(g.from) ? 1 : muchWith(g.from, [...seen, id])) : 0), 1));
+  const efficacy = new Map([...new Set(rays.map(g => g.to))].map(id => [id, tidy(muchWith(id))]));
   const muchOf = (id: number) => efficacy.get(id) ?? 1;
   const all = pieces.map((_, id) => id), pendant = all.find(id => wornIn(pieces[id]!.item) === 'pendant') ?? null;
+  const shines = rays.map(({ from, to, plain }): Shine => ({ from, to, adds: tidy(plain * muchOf(from)) }));
   const helpers = all.filter(id => !sewnOf(id) && !off.has(id) && (infos[id]!.charm || infos[id]!.room || infos[id]!.copies)), knots = helpers.filter(id => { const d = does(id); return d !== null && infos[d]!.room; });
   // Root Knots first, since they make room. Then the pendant's element, the Buckle, and the charms from top to bottom.
   let around = false;
@@ -313,7 +329,7 @@ export function work(board: Board): Working {
     // Whatever takes pockets and isn't a heart is a charm or a connector.
     return { empty: [...next].filter(k => pockets.has(k) && !owner.has(k)).length, charms: touching.filter(i => i.joins || (!i.free && !i.health)).length };
   };
-  run(reaches(helpers.filter(id => !knots.includes(id))), true, false, (core, from) => {
+  run(reaches(helpers.filter(id => !knots.includes(id))).filter(({ from, nth, to }) => to !== null || !beams.has(`${from}:${nth}`)), true, false, (core, from) => {
     const by = does(from), once = by === null ? undefined : infos[by]!.change?.(beside(from)), much = muchOf(from), change = once && scaled(once, much);
     if (!change || !helps(core, change)) return false;
     core.efficacy += change.efficacy ?? 0; core.stronger += change.stronger ?? 0; core.quicker += change.quicker ?? 0; core.bigger += change.bigger ?? 0;
@@ -328,7 +344,13 @@ export function work(board: Board): Working {
     // A Raindrop does the work of the patch behind it for the piece in front of itself, and with that patch's back.
     const by = does(id)!, copy = by !== id, sewn = infos[by]!.sewn!, item = pieces[by]!.item;
     if ('spread' in sewn) { const near = inside(id).filter(o => { const other = infos[o]!.sewn; return !!other && 'spread' in other; }); spread.set(id, Math.round(Math.max(sewn.least, sewn.spread - sewn.near * near.length) * muchOf(id))); areas.push({ from: id, cells: within(pieces[id]!), feels: near }); continue; }
-    if ('area' in sewn && sewn.area === 'patches') { if (!copy) areas.push({ from: id, cells: within(pieces[id]!, 1), feels: inside(id, 1).filter(scales) }); continue; }
+    if ('area' in sewn && sewn.area === 'touching') {
+      if (copy) continue;
+      const adds = tidy(sewn.efficacy * muchOf(id)), gear = inside(id, 1).filter(o => cores.has(o) && helps(cores.get(o)!, { efficacy: adds }));
+      for (const o of gear) { const c = cores.get(o)!; c.efficacy += adds; c.added.push({ from: id, does: item, change: { efficacy: adds } }); }
+      areas.push({ from: id, cells: within(pieces[id]!, 1), feels: [...gear, ...rays.filter(g => g.from === id).map(g => g.to)] });
+      continue;
+    }
     if ('area' in sewn) {
       const feels = inside(id).filter(o => (sewn.area === 'bugs' ? swarm.has(o) : cores.has(o) && helps(cores.get(o)!, sewn.change)));
       areas.push({ from: id, cells: within(pieces[id]!), feels });
@@ -383,7 +405,7 @@ export function work(board: Board): Working {
   for (const id of all) if (!off.has(id)) { health += spread.get(id) ?? infos[id]!.health ?? 0; guards += (infos[id]!.guards ?? 0) * muchOf(id); }
   const out: { [S in WearSlot]?: Core } = {};
   for (const core of cores.values()) out[wornIn(core.item)!] = { ...core, efficacy: tidy(core.efficacy), stronger: tidy(core.stronger), quicker: tidy(core.quicker), bigger: tidy(core.bigger), grudge: tidy(core.grudge) };
-  return { cores: out, arrows: [...shown.values()], health, guards: tidy(guards), buckled, moments, areas, off, much: efficacy };
+  return { cores: out, arrows: [...shown.values()], health, guards: tidy(guards), buckled, moments, areas, off, much: efficacy, shines };
 }
 
 // ---- as a message and in the save ----
