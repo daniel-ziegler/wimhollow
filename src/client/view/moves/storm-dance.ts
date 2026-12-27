@@ -21,15 +21,16 @@ export const WOUND = { yaw: -2.4, rise: 0.36, hand: [-1, 0.2], far: 1.2, body: [
 /** The blows land as the staff comes past the front: the slash after one whole turn, and the whirl over the head after two and three. The body doesn't turn with it, it saves that for the last slice. */
 const DANCE: readonly Key[] = [
   { at: SLICED, go: 1.6, spin: 0, rise: -0.06, hand: [0.6, -0.2], far: 1.45, body: [0.75, 0.16, 2.6, 1, 0, 0, 0, 0] },
-  { at: 320, go: 2.9, spin: 0, rise: 0.2, hand: [0.5, 0.35], far: 1.4, body: [0.4, 0.06, 1.8, 0.4, 0, 0, 0, 0] },
-  { at: 400, go: 4.3, spin: 0, rise: 0.4, hand: [-0.3, 1], far: 1.4, body: [-0.7, -0.08, 1, -0.7, 0, 0, 0, 0] },
-  { at: 510, go: TURN, spin: 0, rise: -0.1, hand: [0.1, -0.15], far: 1.65, body: [0.3, 0.28, 3.6, 1.4, 0, 0, 0, 0] },
-  { at: 580, go: TURN + 1.3, spin: 0, rise: -0.08, hand: [0.6, -0.1], far: 1.55, body: [0.85, 0.2, 3, 1.1, 0, 0, 0, 0] },
-  { at: 665, go: TURN + 2.75, spin: 0, rise: 0.12, hand: [0.45, 1.05], far: 2.3, body: [0.4, 0.02, 1, 0.3, 0, 0, 0, 0], glow: 0.05 },
+  { at: 320, go: 2.9, spin: 0, rise: 0.3, hand: [0.6, 1.05], far: 2.35, body: [0.4, 0.06, 1.8, 0.4, 0, 0, 0, 0] },
+  { at: 400, go: 4.3, spin: 0, rise: 0.35, hand: [0.1, 1.15], far: 2.2, body: [-0.7, -0.08, 1, -0.7, 0, 0, 0, 0] },
+  { at: 455, go: 5.28, spin: 0, rise: 0.1, hand: [0.5, 0.6], far: 2, body: [-0.3, 0.1, 2, 0.4, 0, 0, 0, 0] },
+  { at: 510, go: TURN, spin: 0, rise: -0.12, hand: [1.05, -0.02], far: 2.15, body: [0.5, 0.28, 3.6, 1.4, 0, 0, 0, 0] },
+  { at: 580, go: TURN + 1.3, spin: 0, rise: -0.05, hand: [0.7, 0.2], far: 2.3, body: [0.85, 0.2, 3, 1.1, 0, 0, 0, 0] },
+  { at: 665, go: TURN + 2.75, spin: 0, rise: 0.12, hand: [0.45, 1.2], far: 2.7, body: [0.4, 0.02, 1, 0.3, 0, 0, 0, 0], glow: 0.05 },
   { at: 830, go: 2 * TURN, spin: 0, rise: -0.1, hand: [0.4, 1.32], far: 2.85, body: [0.1, 0.04, 1.2, 0.8, 0, 0, 0, 0], glow: 0.2 },
   { at: 955, go: 2.5 * TURN, spin: 0, rise: 0.12, hand: [0.4, 1.35], far: 2.9, body: [0.3, -0.04, 0.6, 0.5, 0, 0, 0, 0], glow: 0.35 },
   { at: 1080, go: 3 * TURN, spin: 0, rise: -0.1, hand: [0.3, 1.3], far: 2.8, body: [0, 0.06, 1.8, 0.4, 0, 0, 0, 0], glow: 0.55 },
-  { at: 1210, go: 3 * TURN + 2.5, spin: 0, rise: 0.2, hand: [-0.3, 1], far: 2, body: [-0.7, 0.04, 4.6, -0.8, 0, 0, 0, 0, 0.12], glow: 0.8 },
+  { at: 1210, go: 3 * TURN + 2.5, spin: 0, rise: 0.2, hand: [-0.35, 1.15], far: 2.4, body: [-0.7, 0.04, 4.6, -0.8, 0, 0, 0, 0, 0.12], glow: 0.8 },
   { at: BEGINS[4] + RELEASE, go: 4 * TURN + WOUND.yaw, spin: 0, rise: WOUND.rise, hand: WOUND.hand, far: WOUND.far, body: WOUND.body, glow: 1 },
 ];
 /** go and spin first, and then everything else. */
