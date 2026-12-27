@@ -29,6 +29,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'archer', name: 'Bow: body turns, elbow leads the draw', line: 'Hold left click. The body winds up until it stands side-on, the elbow goes back first and takes the string along. Watch the long third draw, with T for slow motion. Turn and elbow are sliders under “Drawing”.', feel: 'willow_bow,wooden_quiver,-,leather_boots', fight: 'apart', tests: 'running', said: 'Have the character turn its body for the wind up of the bow. Lead with elbow, like a real archer' },
   { id: 'bow-range', name: 'Bows reach 30% further', line: 'Both bows shoot 30% further, and the arrows fly faster, so they take as long as before. Shoot from far away: whoever you hit comes for you. Range and speed are sliders under “Arrows”.', feel: 'willow_bow,wooden_quiver,-,leather_boots', fight: 'apart', tests: 'running' },
   { id: 'shield-hold', name: 'Shield: hold to block, let go to lower', line: 'PRESS and hold: the shield is up until you let go. Tap it just before a hit for a Perfect Block. Dash or attack while you hold, and it comes back up by itself.', feel: 'moonsliver,acorn_shield,-,leather_boots', fight: 'imps', tests: 'running' },
   { id: 'quiver', name: 'Bows need a quiver', line: 'Shoot, then take the quiver off with a right click on its slot: the bow doesn’t shoot, and the empty slot shows what is missing. Put it back on from the bag. It hangs on your back beside the bow.', feel: 'willow_bow,wooden_quiver,-,leather_boots', fight: 'apart', tests: 'running' },
