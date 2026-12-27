@@ -16,6 +16,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'spear', name: 'Bigger spear stabs', line: 'PRESS and hold for a second, then let go. The second and third stabs are much bigger, and each carries you forward.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'bolt', name: 'Storm Staff bolt', line: 'PRESS for a quick bolt, then hold it for up to 3 seconds and let go. One bolt of the same thickness runs from the staff through every enemy it reaches.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },
   { id: 'patch-list', name: 'Patchwork: light spaces', line: 'Unused spaces are one plain light cloth with a stitch around it. Put patches on it: each has its own edge, so you see which take one space and which two.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'mix', name: 'Mix anything', line: 'On the right, pick any material and element, or press Surprise me, and hit the enemies. Four elements are only drawn so far.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
@@ -23,7 +24,6 @@ export const FRESH: readonly Fresh[] = [
   { id: 'smash', name: 'Silver Greatsword smash wind-up', line: 'Keep attacking and watch the fourth hit. The sword goes over the shoulder and far down behind the back before it comes down.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true },
   { id: 'reacts', name: 'Enemy settings', line: 'Hit the enemies, and change how they respond on the right, under Enemy settings.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'wind', name: 'Wind of swings and slams', line: 'Pick a wind at the top right, then hold left click for the whole combo. Its last hit sends out the ring.', feel: 'bellringer,-,-,leather_boots', fight: 'still', old: true },
-  { id: 'spear', name: 'Faster spear dash', line: 'PRESS and hold, aim near an enemy, let go. The dash bends to it and ends with the first of three quick stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'fire', name: 'Burning weapons', line: 'Stand still, walk, attack, and PRESS to spin. The flames stay on the blade, and a swing leaves its fire in the air. Try other weapons too.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still' },
   { id: 'side-slashes', name: 'Silver Greatsword side slashes', line: 'Keep attacking. The first two hits sweep low through the enemy and curl up at the end.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true },
   { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps', old: true },
