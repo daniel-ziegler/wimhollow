@@ -1,6 +1,7 @@
 // The buttons and counts of the page for trying to mine.
 import './mining.css';
 import type { Find } from './mining';
+import type { Rarity } from './finds';
 import { PICKS, type PickName } from './picks';
 
 export type Way = 'both' | 'crack';
@@ -11,9 +12,9 @@ const WAYS: Record<Way, { name: string; says: string }> = {
   crack: { name: 'Quick taps', says: `${press} the glint. The crack runs on.` },
 };
 const QUICK = 'Gold is perfect. Good hits in a row get faster and stronger. A wrong spot throws the pickaxe back and chips the ore.';
-const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['iron_nugget', 'Iron'], ['dawnsilver', 'Silver'], ['starlit', 'Starlit']] as const;
+const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['iron_nugget', 'Iron'], ['dawnsilver', 'Silver'], ['rare', 'Rare'], ['epic', 'Extremely rare']] as const;
 
-interface Calls { way(way: Way): void; pick(pick: PickName): void; luck(luck: Luck): void; tires(on: boolean): void; sharpen(): void; sound(on: boolean): void; wake(): void }
+interface Calls { way(way: Way): void; pick(pick: PickName): void; luck(luck: Luck): void; next(rarity: Rarity | null): void; tires(on: boolean): void; sharpen(): void; sound(on: boolean): void; wake(): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
 export class Panel {
@@ -22,7 +23,7 @@ export class Panel {
   private readonly tabs = new Map<Way, HTMLButtonElement>();
   private readonly says = el('p', 'says'); private readonly quick = el('p', 'quick');
   private readonly found = el('p', 'found');
-  private way: Way = 'both'; private readonly sharpen = el('button', 'sharpen', 'Sharpen'); private readonly picks: HTMLElement[]; private readonly drops = el('div', 'drops'); private lost = { from: 1, at: -1e9 }; private left = 1; private readonly breath = el('div', 'breath'); private told = 0; private readonly struck = el('p', 'struck'); private struckAt = 0;
+  private way: Way = 'both'; private readonly sharpen = el('button', 'sharpen', 'Sharpen'); private readonly picks: HTMLElement[]; private readonly next: HTMLElement[]; private readonly chances = { rare: el('small'), epic: el('small') }; private readonly dim = el('div', 'dim'); private readonly drops = el('div', 'drops'); private lost = { from: 1, at: -1e9 }; private left = 1; private readonly breath = el('div', 'breath'); private told = 0; private readonly struck = el('p', 'struck'); private struckAt = 0;
 
   constructor(private readonly calls: Calls) {
     document.body.classList.add('mining');
@@ -39,15 +40,17 @@ export class Panel {
     const sound = el('button', 'sound', 'Sound on'); sound.type = 'button'; sound.id = 'mining-sound';
     sound.addEventListener('click', () => { const on = sound.textContent !== 'Sound on'; sound.textContent = on ? 'Sound on' : 'Sound off'; calls.sound(on); sound.blur(); });
     const tires = this.choices('Stamina', [['on', 'On'], ['off', 'Off']] as const, 'on', t => calls.tires(t === 'on'));
+    const next = this.choices('Next rock', [['chance', 'Chance'], ['rare', 'Rare'], ['epic', 'Extremely rare']] as const, 'chance', r => calls.next(r === 'chance' ? null : r));
+    this.next = [...next.querySelectorAll('button')];
     this.picks = [...pick.querySelectorAll('button')];
     this.sharpen.type = 'button'; this.sharpen.id = 'sharpen'; this.sharpen.addEventListener('click', () => { calls.sharpen(); this.sharpen.blur(); });
     pick.lastElementChild!.append(this.sharpen);
     this.drops.append(el('i'), el('i'), el('i'));
-    foot.append(pick, tires, luck, sound);
-    for (const [id, name] of COUNTS) { const row = el('span', id), value = el('b', '', '0'); row.append(value, name); row.hidden = id !== 'stone'; bag.append(row); this.has.set(id, { count: 0, value, row }); }
+    foot.append(pick, next, luck, tires, sound);
+    for (const [id, name] of COUNTS) { const row = el('span', id), value = el('b', '', '0'); row.append(value, name); if (id === 'rare' || id === 'epic') row.append(this.chances[id]); row.hidden = id !== 'stone' && id !== 'rare' && id !== 'epic'; bag.append(row); this.has.set(id, { count: 0, value, row }); }
     this.found.setAttribute('role', 'status');
     const head = el('div', 'head'); head.append(top, this.says, this.quick);
-    root.append(head, bag, foot, this.breath, this.drops, this.struck, this.found); document.body.append(root);
+    root.append(this.dim, head, bag, foot, this.breath, this.drops, this.struck, this.found); document.body.append(root);
     this.choose('both');
   }
   private choices<T extends string>(name: string, all: readonly (readonly [T, string])[], first: T, call: (choice: T) => void) {
@@ -63,10 +66,9 @@ export class Panel {
     this.calls.way(way);
   }
   /** took: how long the rock took, in milliseconds. */
-  mined(way: Way, took: number, star: boolean) {
+  mined(way: Way, took: number) {
     const m = this.mines[way]; m.count++; m.label.textContent = `${m.count} ${m.count === 1 ? 'rock' : 'rocks'}, last ${(took / 1000).toFixed(1)} s`;
     if (way === this.way && m.count > 3) this.quick.hidden = true;
-    if (star) this.add('starlit');
   }
   /** worn: from 0 for sharp to 1 for blunt. */
   wear(pick: PickName, worn: number) {
@@ -90,19 +92,26 @@ export class Panel {
     if (at) { this.breath.style.translate = `${at.x + (side > 0 ? 18 : -44)}px ${at.y - 12}px`; this.breath.style.setProperty('--left', `${Math.round(share * 100)}%`); }
   }
   private add(id: string) { const h = this.has.get(id); if (!h) return; h.count++; h.value.textContent = String(h.count); h.row.hidden = false; h.row.classList.remove('up'); void h.row.offsetWidth; h.row.classList.add('up'); }
-  got(item: Find, _star: boolean) { this.add(item); }
+  got(item: Find) { this.add(item); }
+  gotRare(rarity: Rarity) { this.add(rarity); }
+  /** How likely the rock in front of you holds each, as it stands. */
+  odds(odds: Record<Rarity, number>) { for (const r of ['rare', 'epic'] as const) this.chances[r].textContent = `1 in ${Math.round(1 / odds[r])}`; }
+  /** The rock that people asked for has come. After it, chance decides again. */
+  nextAgain() { this.next.forEach((b, i) => b.setAttribute('aria-pressed', String(!i))); }
+  /** Darkens everything but this place, or nothing. */
+  dims(at: { x: number; y: number } | null) { if (at) { this.dim.style.setProperty('--x', `${at.x}px`); this.dim.style.setProperty('--y', `${at.y}px`); } this.dim.classList.toggle('shows', !!at); }
   /** What a blow was like, in a word, where it landed. */
   hit(word: string, more: string, look: string, at: { x: number; y: number }) {
     const { struck } = this;
     struck.replaceChildren(word, ...(more ? [el('small', '', more)] : [])); struck.className = `struck ${look}`; void struck.offsetWidth; struck.classList.add('shows');
     struck.style.left = `${Math.min(innerWidth - 70, Math.max(70, at.x))}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now();
   }
-  tell(text: string, look: string, at: { x: number; y: number }) {
-    this.found.textContent = text; this.found.className = `found ${look}`; void this.found.offsetWidth; this.found.classList.add('shows');
-    this.found.style.left = `${Math.min(innerWidth - 90, Math.max(90, at.x))}px`; this.found.style.top = `${Math.max(190, at.y)}px`;
-    this.told = performance.now();
+  tell(text: string, more: string, look: string, at: { x: number; y: number }, stays: number) {
+    this.found.replaceChildren(...(more ? [el('small', '', more)] : []), text); this.found.className = `found ${look}`; void this.found.offsetWidth; this.found.classList.add('shows');
+    this.found.style.left = `${Math.min(innerWidth - 110, Math.max(110, at.x))}px`; this.found.style.top = `${Math.max(190, at.y)}px`;
+    this.told = performance.now() + stays;
   }
   frame(now: number) {
     if (this.struckAt && now - this.struckAt > 650) { this.struck.classList.remove('shows'); this.struckAt = 0; }
-    if (this.told && now - this.told > 1500) { this.found.classList.remove('shows'); this.told = 0; } }
+    if (this.told && now > this.told) { this.found.classList.remove('shows'); this.told = 0; } }
 }

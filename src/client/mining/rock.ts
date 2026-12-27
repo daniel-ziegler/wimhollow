@@ -184,6 +184,8 @@ export class Cracks {
   private changed = true;
   constructor(private kind: RockKind) { this.group.add(this.gap, this.light); this.reset(kind); }
   reset(kind: RockKind) { this.kind = kind; this.open.clear(); (this.light.material as THREE.MeshBasicMaterial).color.set(ORES[kind.ore].pale); this.changed = true; }
+  /** The color of the light in them. */
+  tint(color: number) { (this.light.material as THREE.MeshBasicMaterial).color.set(color); }
   /** Opens a corner this far, at this moment. */
   crack(corner: number, to: number, at: number) { const o = this.open.get(corner); if (o) { if (to > o.to) { o.to = to; o.at = Math.min(o.at, at); } } else this.open.set(corner, { now: 0, to, at }); }
   all(at: number, to: number) { for (const k of this.kind.beside.keys()) this.crack(k, to, at); }

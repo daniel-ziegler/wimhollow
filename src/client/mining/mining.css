@@ -17,7 +17,7 @@
 #mining .bag span { background: #1d1830cc; border-radius: 10px; padding: 4px 10px; font-size: 14px; }
 #mining .bag span[hidden] { display: none; }
 #mining .bag b { font-size: 18px; margin-right: 6px; font-variant-numeric: tabular-nums; }
-#mining .bag .amber b { color: #ffcf62; } #mining .bag .dawnsilver b { color: #ffc9b0; } #mining .bag .iron_nugget b { color: #d3def4; } #mining .bag .starlit { background: #6d63c6; }
+#mining .bag .amber b { color: #ffcf62; } #mining .bag .dawnsilver b { color: #ffc9b0; } #mining .bag .iron_nugget b { color: #d3def4; } #mining .bag .rare b { color: #a9d8ff; } #mining .bag .epic b { color: #ffd45f; } #mining .bag small { margin-left: 7px; }
 #mining .up { animation: mined .22s ease-out; }
 @keyframes mined { 30% { transform: scale(1.14); } }
 #mining .foot { display: flex; gap: 10px; align-items: end; justify-content: center; flex-wrap: wrap; }
@@ -27,7 +27,13 @@
 #mining .choice button { min-width: 44px; padding: 0 12px; }
 #mining .sound { padding: 0 14px; }
 #mining .found { position: absolute; transform: translate(-50%, -60%) scale(.8); opacity: 0; font-weight: 700; font-size: 17px; white-space: nowrap; background: #1d1830e0; color: #fff8e4; border-radius: 12px; padding: 5px 12px; transition: opacity .25s, transform .25s; }
-#mining .found.good { background: #f5e9d2; color: #1d1830; } #mining .found.star { background: #6d63c6; color: #fff; font-size: 21px; }
+#mining .found.good { background: #f5e9d2; color: #1d1830; } #mining .found small { display: block; font-weight: 700; opacity: 1; }
+#mining .found.rare, #mining .found.epic { text-align: center; line-height: 1.15; font-size: 22px; padding: 7px 16px 8px; }
+#mining .found.rare { background: #2f6fae; color: #fff; } #mining .found.epic { background: #ffd45f; color: #1d1830; font-size: 28px; font-weight: 800; }
+#mining .found.epic small { font-size: 15px; }
+/* The world steps back for something extremely rare. */
+#mining .dim { position: fixed; inset: 0; opacity: 0; transition: opacity .7s; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent 90px, #1d1830b0 330px); }
+#mining .dim.shows { opacity: 1; }
 /* What a blow was like. Only a perfect one is big and gold. */
 #mining .struck { position: absolute; transform: translate(-50%, -70%) scale(.7); opacity: 0; display: grid; justify-items: center; white-space: nowrap; font-weight: 800; font-size: 15px; line-height: 1.1; color: #fff8e4; text-shadow: 0 0 3px #1d1830, 0 0 3px #1d1830, 0 2px 0 #1d1830; transition: opacity .25s, transform .25s; }
 #mining .struck small { opacity: 1; font-weight: 700; }
@@ -53,6 +59,6 @@
 #mining .breath.shows { opacity: 1; }
 #mining .breath.winded { background: radial-gradient(circle, #1d1830 0 35%, transparent 37%), conic-gradient(#f0876a var(--left), #1d183099 0); }
 #mining .found.shows { opacity: 1; transform: translate(-50%, -100%) scale(1); transition: opacity .1s, transform .16s cubic-bezier(.3, 1.6, .6, 1); }
-@media (max-width: 480px) { #mining .ways button { font-size: 14px; padding: 6px 4px; } #mining .choice button { padding: 0 9px; } #mining .foot { gap: 6px; } #mining .says { font-size: 15px; } #mining .sound { order: 3; } }
+@media (max-width: 480px) { #mining .bag { position: static; margin: auto 0 6px; display: flex; flex-wrap: wrap; justify-content: center; } #mining .bag span { font-size: 13px; padding: 3px 8px; } #mining .bag b { font-size: 15px; margin-right: 4px; } #mining .bag small { font-size: 12px; margin-left: 5px; } #mining .ways button { font-size: 14px; padding: 6px 4px; } #mining .choice button { padding: 0 9px; } #mining .foot { gap: 6px; } #mining .says { font-size: 15px; } #mining .sound { order: 3; } }
 @media (max-height: 460px) { #mining .quick { display: none; } }
 @media (prefers-reduced-motion: reduce) { #mining .up, 

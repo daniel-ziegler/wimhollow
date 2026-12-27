@@ -61,7 +61,26 @@ export class MiningSounds {
   /** Dawnsilver comes free: a slow chord of small bells. */
   dawn() { const t = this.time; if (t !== null) [0, 2, 3, 5, 7].forEach((n, i) => this.bell(t + 0.18 + i * 0.11, NOTES[n]!, 0.1, 1.9)); }
   pick(step: number, gem: boolean) { const t = this.time; if (t === null) return; const f = NOTES[Math.min(step, 7)]!; if (gem) this.bell(t, f * 2, 0.12, 0.5); else { this.tone(t, 0.09, f * 0.75, f * 1.02, 0.16, 'triangle'); this.hiss(t, 0.02, 2600, 1800, 0.12, 0.001); } }
-  star() { const t = this.time; if (t !== null) [0, 2, 4, 5, 7].forEach((n, i) => this.bell(t + i * 0.075, NOTES[n]! * 2, 0.11, 1.1)); }
+  /** Something rare comes out: a quick run up, and its last two notes held. */
+  star() { const t = this.time; if (t === null) return; [0, 2, 4, 5, 7].forEach((n, i) => this.bell(t + i * 0.07, NOTES[n]! * 2, 0.12, i > 2 ? 1.8 : 0.9)); this.bell(t + 0.3, NOTES[0]!, 0.14, 2); this.hiss(t + 0.05, 0.9, 5200, 9500, 0.06, 0.1, 2); }
+  /** Something extremely rare: a deep hit, a slow wide chord that opens upwards, and glitter over it for a while. */
+  epic() {
+    const t = this.time; if (t === null) return;
+    this.tone(t, 0.9, 98, 36, 1.1); this.hiss(t, 1.1, 2600, 7800, 0.22, 0.01, 0.7);
+    for (const [k, f] of [130.81, 196, 261.63, 329.63, 392].entries()) this.tone(t + 0.04 + k * 0.05, 3, f, f, 0.13, 'triangle');
+    [0, 2, 3, 5, 6, 7].forEach((n, i) => this.bell(t + 0.12 + i * 0.13, NOTES[n]! * (i > 3 ? 2 : 1), 0.17, 2.4));
+    for (let i = 0; i < 16; i++) this.bell(t + 1 + i * 0.11 + Math.random() * 0.05, NOTES[[0, 2, 3, 5, 7][Math.floor(Math.random() * 5)]!]! * 4, 0.045 * (1 - i / 20), 0.7);
+  }
+  /** Before that: light builds up inside the rock for this long, in seconds. */
+  swells(long: number, epic: boolean) {
+    const t = this.time; if (t === null) return;
+    const a = this.audio!, out = a.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(epic ? 0.2 : 0.13, t + long * 0.95); out.gain.exponentialRampToValueAtTime(0.0001, t + long + 0.05); out.connect(this.out);
+    for (const k of epic ? [1, 1.5, 2, 3] : [2, 3]) { const o = a.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(130 * k, t); o.frequency.exponentialRampToValueAtTime(262 * k, t + long); o.connect(out); o.start(t); o.stop(t + long + 0.1); }
+    this.hiss(t, long, 900, 7000, epic ? 0.2 : 0.12, long * 0.9, 1.5);
+    for (let i = 0; i < (epic ? 9 : 4); i++) this.hiss(t + long * (i / 9) ** 0.7, 0.03, 2600, 1500, 0.2, 0.001, 3);
+  }
+  /** It goes into the bag. */
+  kept(epic: boolean) { const t = this.time; if (t !== null) [2, 5, 7].forEach((n, i) => this.bell(t + i * 0.06, NOTES[n]! * (epic ? 2 : 1), 0.13, 0.9)); }
   grows() { const t = this.time; if (t === null) return; this.tone(t, 0.2, 90, 55, 0.22); this.hiss(t, 0.22, 380, 200, 0.16, 0.05); }
   ready() { const t = this.time; if (t !== null) this.bell(t, 1568, 0.06, 0.25); }
   /** Off the wrong spot: a dull clank that sinks, and the handle humming in the hands. */

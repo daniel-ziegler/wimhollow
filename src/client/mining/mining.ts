@@ -11,6 +11,7 @@ import { ITEM_SHAPES } from '../view/items';
 import { COLORS } from '../view/palette';
 import type { View } from '../view/view';
 import { wrap } from '../../rules/features/imps';
+import { makeTreasures, oddsOf, roll, TREASURES, type Rarity, type Treasure } from './finds';
 import { Panel, type Luck, type Way } from './panel';
 import { makePicks, PICKS, type PickName } from './picks';
 import { Cracks, isOre, ORES, RockKind, TO_CAMERA, type Ore, type Shell } from './rock';
@@ -48,8 +49,8 @@ const STAMINA = { late: 0.05, wrong: 0.17, good: 0.08, rests: 0.22, after: 800, 
 const PERFECT = 1.25;
 /** What each blow wears off a pickaxe, out of `lasts` in picks.ts. A blunt one does half as much until it is sharpened. */
 const WEAR = { good: 1, late: 1, wrong: 5 };
-/** The share of rocks mined cleanly that hold a starlit find, by how much luck you wear. */
-export const STARLIT: Record<Luck, number> = { 0: 0.04, 2: 0.12, 5: 0.24 };
+/** A rock with something rare in it holds together this much longer, while light comes out of its cracks. Then the find rises, stays up there to be looked at, and comes to you. */
+const REVEAL: Record<Rarity, { swells: number; rises: number; stays: number }> = { rare: { swells: 420, rises: 420, stays: 1500 }, epic: { swells: 1150, rises: 700, stays: 3000 } };
 const GRIT = [COLORS.stones[2], COLORS.stones[3], COLORS.stones[4]], DUST = [0xe6d9ba], CREAM = 0xfff3c0, GOLD = 0xffd45f, UP = new THREE.Vector3(0, 1, 0), REACH = 1.75;
 const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(-40), THREE.MathUtils.degToRad(42), 0, 'YXZ'));
 /** How a rock shudders: pushed over by a blow, and swinging back once. */
@@ -59,12 +60,13 @@ const SHUDDER = { push: 1.5, stiff: 620, slows: 26 };
 const PACE = 0.00095, MID = 0.26, BAND = { pace: PACE, mid: MID, in: MID - FEEL.right * PACE, out: MID + FEEL.right * PACE };
 
 /** What comes out of a rock. */
-export type Find = 'stone' | Ore;
+export type Find = 'stone' | Ore | Treasure;
 interface Rock {
   x: number; z: number; kind: RockKind; cracks: Cracks; at: THREE.Group;
   /** How much of the work is done, from 0 to 1. */ work: number;
   /** How many cells fell off already. */ gone: number;
   /** Whether no blow hit a wrong spot. */ clean: boolean;
+  /** Its blows so far, and how many were perfect. */ blows: number; perfects: number; /** The rare thing it turned out to hold. */ find: Rarity | null;
   /** When people began with it. */ from: number | null;
   /** When it broke, or null while it stands. */ broke: number | null; grown: number;
   tilt: { x: number; z: number; flat: number }; speed: { x: number; z: number; flat: number };
@@ -75,12 +77,17 @@ interface Rock {
 type Quality = 'good' | 'late' | 'wrong';
 interface Blow { rock: Rock; corner: number; target: THREE.Vector3; aim: Aim; quality: Quality; perfect: boolean; /** At the right place but not the right moment: what people did. */ off: 'early' | 'late' | null; from: number; strain: number; /** Which way they looked before. */ turn: number }
 interface Flying { shell: Shell; at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Quaternion; axis: THREE.Vector3; spin: number; age: number; life: number }
-interface Drop { item: Find; size: number; star: boolean; at: THREE.Vector3; speed: THREE.Vector3; age: number; waits: number; landed: boolean; turn: number }
+interface Drop { item: Find; size: number; at: THREE.Vector3; speed: THREE.Vector3; age: number; waits: number; landed: boolean; turn: number }
 
 const flat = (shape: THREE.BufferGeometry, color: number, order: number) => { const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); mesh.renderOrder = order; mesh.quaternion.copy(FACING); mesh.visible = false; mesh.frustumCulled = false; return mesh; };
 /** A star with four points, for a glint. */
 function starShape(thin: number) { const s = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? thin : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } return new THREE.ShapeGeometry(s); }
 
+/** Rays around a middle, as one flat shape, clearer the further out they are. */
+function rayShape(count: number) {
+  const at: number[] = [], light: number[] = []; for (let i = 0; i < count; i++) { const a = i / count * Math.PI * 2, w = Math.PI / count * (i % 2 ? 0.34 : 0.52); at.push(0, 0, 0, Math.sin(a + w), Math.cos(a + w), 0, Math.sin(a - w), Math.cos(a - w), 0); light.push(1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0); }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('color', new THREE.Float32BufferAttribute(light, 4));
+}
 /** Gives a ring other edges, so that its line stays as thin at every size. */
 function ringOf(mesh: THREE.Mesh, inner: number, outer: number) {
   const at = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, half = at.count / 2;
@@ -107,6 +114,11 @@ export class Mining {
   private flashed = { at: -1e9, size: 1, perfect: false };
   /** A ring that a perfect blow sends out. */
   private readonly ripple = [flat(new THREE.RingGeometry(0.8, 1.05, 56), 0x2b2440, 12), flat(new THREE.RingGeometry(0.84, 1, 56), GOLD, 13)];
+  /** Light behind a rare find: two fans of rays that turn against each other. */
+  private readonly rays = [0, 1].map(() => { const m = flat(rayShape(9), GOLD, 3); Object.assign(m.material, { depthTest: true, vertexColors: true }); return m; });
+  /** The rare find that everyone is looking at. */
+  private shown: { ore: Ore; rarity: Rarity; at: THREE.Vector3; from: number } | null = null;
+  /** The page can ask for the next rock to hold one. */ private wanted: Rarity | null = null;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   way: Way = 'both'; private tires = true;
@@ -128,22 +140,23 @@ export class Mining {
   private started = false; private isDown = false; private keyed = false; private cleared = false; private mouse: { x: number; y: number } | null = null; private readonly keys = new Set<string>(); private now = 0;
 
   constructor(private readonly game: Game, private readonly view: View, canvas: HTMLCanvasElement, /** Takes the tall plants off the ground there. */ private readonly clear: (x: number, z: number) => void) {
-    makePicks();
+    makePicks(); makeTreasures();
     this.kinds = KINDS.map(([ore, size], i) => new RockKind(711 + i * 17, ore, size));
     const { right, down } = view.axes;
     SPOTS.forEach(([a, b], i) => {
       const kind = this.kinds[i]!, at = new THREE.Group(), x = QUARRY.x + right.x * a + down.x * b, z = QUARRY.z + right.z * a + down.z * b, cracks = new Cracks(kind);
       at.position.set(x, 0, z); at.add(cracks.group); this.group.add(at);
-      this.rocks.push({ x, z, kind, cracks, at, work: 0, gone: 0, clean: true, from: null, broke: null, grown: -1e9, tilt: { x: 0, z: 0, flat: 0 }, speed: { x: 0, z: 0, flat: 0 }, glint: null, shine: 0 });
+      this.rocks.push({ x, z, kind, cracks, at, work: 0, gone: 0, clean: true, blows: 0, perfects: 0, find: null, from: null, broke: null, grown: -1e9, tilt: { x: 0, z: 0, flat: 0 }, speed: { x: 0, z: 0, flat: 0 }, glint: null, shine: 0 });
     });
     for (const { bodies, shells } of this.kinds) this.group.add(...bodies.flatMap(b => [b.solid.group, b.glow.group]), ...shells.map(s => s.batch.group));
-    for (const item of ['stone', 'amber', 'iron_nugget', 'dawnsilver'] as const) { const { solid, glow } = (ITEM_SHAPES as Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }>)[item]!(), made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])]; this.items.set(item, made); this.group.add(...made.map(b => b.group)); }
-    this.group.add(this.bits.mesh, this.sparks.mesh, ...this.stars, ...this.glints.flat(), ...this.band, ...this.closing, ...this.flash, ...this.ripple);
+    for (const item of ['stone', 'amber', 'iron_nugget', 'dawnsilver', ...Object.values(TREASURES).flatMap(t => [t.rare.item, t.epic.item])] as const) { const { solid, glow } = (ITEM_SHAPES as Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }>)[item]!(), made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])]; this.items.set(item, made); this.group.add(...made.map(b => b.group)); }
+    this.group.add(this.bits.mesh, this.sparks.mesh, ...this.stars, ...this.glints.flat(), ...this.band, ...this.closing, ...this.flash, ...this.ripple, ...this.rays);
     view.things.group.add(this.group); view.prepare(this.group);
     this.panel = new Panel({
       way: way => { this.way = way; this.sounds.strain(null); for (const r of this.rocks) { r.glint = null; r.from = null; } this.streak = 0; this.press = this.kept = null; },
-      pick: pick => { this.pick = pick; }, luck: luck => { this.luck = luck; }, sharpen: () => { this.wear[this.pick] = 0; this.panel.wear(this.pick, 0); this.sounds.wake(); this.sounds.sharpen(); }, tires: on => { this.tires = on; this.stamina = 1; this.winded = -1e9; }, sound: on => { this.sounds.on = on; if (!on) this.sounds.strain(null); }, wake: () => this.sounds.wake(),
+      pick: pick => { this.pick = pick; this.tellOdds(); }, luck: luck => { this.luck = luck; this.tellOdds(); }, next: rarity => { this.wanted = rarity; }, sharpen: () => { this.wear[this.pick] = 0; this.panel.wear(this.pick, 0); this.sounds.wake(); this.sounds.sharpen(); }, tires: on => { this.tires = on; this.stamina = 1; this.winded = -1e9; }, sound: on => { this.sounds.on = on; if (!on) this.sounds.strain(null); }, wake: () => this.sounds.wake(),
     });
+    this.tellOdds();
     this.listen(canvas);
     (globalThis as { mining?: Mining }).mining = this; // for trying it from a script
   }
@@ -290,6 +303,7 @@ export class Mining {
     this.kept = null; this.touched = this.now;
     this.sounds.swing(PICKS[this.pick].heavy);
   }
+  private tellOdds(rock: Rock | null = null) { const from = rock?.blows ? rock : null; this.panel.odds(oddsOf(this.pick, this.luck, from ? from.perfects / from.blows : 0, from?.clean ?? true)); }
   private get breathless() { return this.now < this.winded + STAMINA.winded; }
   /** Where a blow lands that nobody aimed: high on the side that you and the camera see. */
   private favorite(rock: Rock): number {
@@ -321,6 +335,8 @@ export class Mining {
     // How well people are doing, from 0 to 1. Everything gets a little bigger with it.
     const flow = good ? Math.min(1, (this.streak - 1) / (POWER.length - 1)) : 0;
     if (wrong) rock.clean = false;
+    rock.blows++; if (perfect) rock.perfects++;
+    this.tellOdds(rock);
     rock.work += power * (blunt ? 0.5 : 1) / (pick.plain * ORES[kind.ore].tough) + 0.001;
     this.wear[this.pick] = Math.min(pick.lasts, this.wear[this.pick] + WEAR[quality]); this.panel.wear(this.pick, this.wear[this.pick] / pick.lasts);
     if (this.tires) {
@@ -341,7 +357,13 @@ export class Mining {
     this.panel.hit(perfect ? 'Perfect!' : good ? 'Good' : wrong ? 'Missed' : blow.off === 'early' ? 'Too early' : 'Too late', good && this.streak > 1 ? `${this.streak} in a row` : '', perfect ? 'perfect' : good ? 'good' : wrong ? 'miss' : '', this.view.onScreen({ x: target.x, y: target.y + 0.5, z: target.z }));
     this.sounds.strike(hard, this.streak - 1, pick.heavy, ORES[kind.ore].rings);
     if (wrong) { this.sounds.clank(pick.heavy); const { x, z } = this.game.position; this.panel.missed(this.view.onScreen({ x, y: 1.5, z }), this.side, this.tires); }
-    if (breaks) { rock.cracks.all(this.now, 1); rock.broke = this.now + this.last.holds; rock.glint = null; rock.shine = 1.6; this.sounds.runs(0.12); return; }
+    if (breaks) { rock.cracks.all(this.now, 1); 
+      rock.find = this.wanted ?? roll(oddsOf(this.pick, this.luck, rock.perfects / rock.blows, rock.clean));
+      const swells = rock.find ? REVEAL[rock.find].swells : 0;
+      rock.broke = this.now + this.last.holds + swells; rock.glint = null; rock.shine = 1.6; this.sounds.runs(0.12);
+      if (rock.find) { this.wanted = null; this.panel.nextAgain(); rock.cracks.tint(TREASURES[kind.ore][rock.find].light); this.sounds.swells((this.last.holds + swells) / 1000, rock.find === 'epic'); if (rock.find === 'epic') this.panel.dims(this.view.onScreen({ x: rock.x, y: 0.7, z: rock.z })); }
+      return;
+    }
     // Cracks run out from where it struck. After a good blow they go on to the next place.
     for (const [k, steps] of kind.around(corner, good ? 5 : 3)) rock.cracks.crack(k, good ? 1 : 0.62, this.now + steps * 14);
     let ran = 0.08;
@@ -371,16 +393,33 @@ export class Mining {
     if (good) this.bits.throw('petal', 9, rock.x, rock.z, 0, Math.PI, 3, [ORES[kind.ore].main, ORES[kind.ore].pale], 0.6, 0.2);
     this.view.forest?.gust(rock.x, rock.z, 3, (dx, dz, away) => { const k = 13 * (1 - away / 3) ** 0.7 / Math.max(away, 0.3); return [dx * k, dz * k]; });
     this.jolt(dir, 0.1); this.slow = this.now; this.sounds.breaks(good, PICKS[this.pick].heavy); if (kind.ore === 'dawnsilver') this.sounds.dawn();
-    const star = good && Math.random() < STARLIT[this.luck], hop = (item: Find, size: number, starlit = false, high = 0) => {
+    const hop = (item: Find, size: number, high = 0) => {
       const a = Math.random() * Math.PI * 2, far = 0.5 + Math.random() * 0.6;
-      this.drops.push({ item, size, star: starlit, at: new THREE.Vector3(rock.x, 0.4 + high * 0.1, rock.z), speed: new THREE.Vector3(Math.sin(a) * far, 3.1 + Math.random() * 0.9 + high, Math.cos(a) * far), age: 0, waits: 0.72 + this.drops.length * 0.075 + high * 0.12, landed: false, turn: Math.random() * 6 });
+      this.drops.push({ item, size, at: new THREE.Vector3(rock.x, 0.4 + high * 0.1, rock.z), speed: new THREE.Vector3(Math.sin(a) * far, 3.1 + Math.random() * 0.9 + high, Math.cos(a) * far), age: 0, waits: 0.72 + this.drops.length * 0.075 + high * 0.12, landed: false, turn: Math.random() * 6 });
     };
     for (let i = 0; i < 3; i++) hop('stone', 0.8);
-    hop(kind.ore, star ? 1.45 : good ? 1.2 : 0.7, star, 1.1);
-    if (good) hop(kind.ore, 0.8, false, 0.5);
-    this.panel.mined(this.way, took, star);
-    this.panel.tell(star ? `Starlit ${ORES[kind.ore].name}!` : `${good ? 'Whole' : 'Chipped'} ${ORES[kind.ore].name}`, star ? 'star' : good ? 'good' : '', this.view.onScreen({ x: rock.x, y: rock.kind.high + 0.75, z: rock.z }));
-    if (star) this.sounds.star();
+    hop(kind.ore, good ? 1.2 : 0.7, 1.1);
+    if (good) hop(kind.ore, 0.8, 0.5);
+    this.panel.mined(this.way, took);
+    if (rock.find) this.reveal(rock, rock.find);
+    else this.panel.tell(`${good ? 'Whole' : 'Chipped'} ${ORES[kind.ore].name}`, '', good ? 'good' : '', this.view.onScreen({ x: rock.x, y: rock.kind.high + 0.75, z: rock.z }), 1500);
+  }
+  /** Something rare was in there. */
+  private reveal(rock: Rock, rarity: Rarity) {
+    const { ore } = rock.kind, { name, light } = TREASURES[ore][rarity], epic = rarity === 'epic', times = REVEAL[rarity];
+    this.keep();
+    this.shown = { ore, rarity, at: new THREE.Vector3(rock.x, 0.45, rock.z), from: this.now };
+    for (const m of this.rays) (m.material as THREE.MeshBasicMaterial).color.set(light);
+    this.bits.throw('petal', epic ? 30 : 12, rock.x, rock.z, 0, Math.PI, epic ? 4.6 : 3.4, [light, CREAM], 0.7, 0.2);
+    this.jolt(0, epic ? 0.2 : 0.12);
+    this.panel.tell(name, epic ? 'Extremely rare!' : 'Rare!', rarity, this.view.onScreen({ x: rock.x, y: epic ? 2.85 : 2.55, z: rock.z }), times.rises + times.stays);
+    if (epic) this.sounds.epic(); else this.sounds.star();
+  }
+  /** What is still up there goes into the bag. */
+  private keep() {
+    if (!this.shown) return;
+    const { rarity } = this.shown; this.shown = null;
+    this.panel.gotRare(rarity); this.panel.dims(null); this.sounds.kept(rarity === 'epic');
   }
   private jolt(dir: number, tiles: number) { if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: this.now }; }
 
@@ -465,10 +504,10 @@ export class Mining {
     if (rock.broke !== null) {
       if (now >= rock.broke && rock.work > 0) { this.burst(rock); rock.work = 0; }
       // Never under the feet of someone who stands there.
-      if (now < rock.broke + FEEL.grows || now > rock.broke && Math.hypot(this.game.position.x - rock.x, this.game.position.z - rock.z) < 1.15) { if (now < rock.broke) rock.cracks.frame(now, seconds, rock.kind.first.slice(0, rock.gone), 0.06, rock.shine); return; }
+      if (now < rock.broke + FEEL.grows || now > rock.broke && Math.hypot(this.game.position.x - rock.x, this.game.position.z - rock.z) < 1.15) { if (now < rock.broke) rock.cracks.frame(now, seconds, rock.kind.first.slice(0, rock.gone), rock.find ? 0.06 + 0.07 * clamp(1 - (rock.broke - now) / REVEAL[rock.find].swells) : 0.06, rock.shine); return; }
       const free = this.kinds.filter(k => !this.rocks.some(r => r !== rock && r.kind === k) && k !== rock.kind && !(k.ore === 'dawnsilver' && this.rocks.some(r => r !== rock && r.kind.ore === 'dawnsilver')));
       rock.kind = free[Math.floor(Math.random() * free.length)] ?? rock.kind; rock.cracks.reset(rock.kind);
-      Object.assign(rock, { broke: null, gone: 0, clean: true, from: null, glint: null, shine: 0, grown: now });
+      Object.assign(rock, { broke: null, gone: 0, clean: true, blows: 0, perfects: 0, find: null, from: null, glint: null, shine: 0, grown: now }); if (rock === this.rock) this.tellOdds();
       if (this.near(rock)) this.sounds.grows();
       this.bits.throw('dust', 7, rock.x, rock.z, 0, Math.PI, 1.6, DUST, 0.08, 0.6);
     }
@@ -486,7 +525,8 @@ export class Mining {
       const { at, tilt } = rock, flat = 1 - clamp(tilt.flat * 0.9), wide = 1 / Math.sqrt(flat);
       at.quaternion.setFromAxisAngle(tip.crossVectors(UP, tip.set(tilt.x, 0, tilt.z)).normalize(), Math.hypot(tilt.x, tilt.z)); if (!Number.isFinite(at.quaternion.x)) at.quaternion.identity();
       // Just before it breaks it swells, as if something inside pushed.
-      const swells = rock.broke === null ? 1 : 1 + 0.05 * clamp(1 - (rock.broke - now) / 120);
+      const swells = rock.broke === null ? 1 : 1 + 0.05 * clamp(1 - (rock.broke - now) / 120), late = rock.find && rock.broke !== null && !this.calm.matches ? clamp(1 - (rock.broke - now) / (REVEAL[rock.find].swells + 150)) : 0;
+      at.position.set(rock.x + Math.sin(now / 11) * 0.022 * late, 0, rock.z + Math.cos(now / 13) * 0.022 * late);
       at.scale.set(wide * swells, flat * rise * swells, wide * swells); at.updateMatrix(); at.updateMatrixWorld(true);
       const { solid, glow } = rock.kind.bodies[rock.gone]!;
       places.get(solid)!.push(at.matrix.clone()); places.get(glow)!.push(at.matrix.clone());
@@ -526,18 +566,41 @@ export class Mining {
       }
       turn.setFromEuler(new THREE.Euler(-0.2, 0.733 + (d.landed ? 0.3 * Math.sin(d.turn) : (d.age * 5 + d.turn) * (d.age < d.waits ? 1 : 0)), 0, 'YXZ'));
       places.get(d.item)!.push(new THREE.Matrix4().compose(d.at, turn, new THREE.Vector3().setScalar(size)));
-      if (d.star || (isOre(d.item) && d.size > 1)) for (let i = 0; i < (d.star ? 4 : 1) && shown < this.stars.length; i++) {
-        const s = this.stars[shown++]!, a = this.now / 260 + i * 1.57, q = (this.now / 480 + i * 0.27) % 1;
-        s.visible = true; s.position.copy(d.at); s.position.y += 0.3 * size; if (d.star) { s.position.x += Math.sin(a) * 0.36; s.position.z += Math.cos(a) * 0.36; s.position.y += 0.12 * Math.sin(a * 1.7); }
-        s.position.addScaledVector(TO_CAMERA, 0.6); s.scale.setScalar((d.star ? 0.2 : 0.16) * Math.sin(Math.PI * q) + 0.001);
+      if (isOre(d.item) && d.size > 1 && shown < this.stars.length) {
+        const s = this.stars[shown++]!; s.visible = true; s.position.copy(d.at); s.position.y += 0.3 * size;
+        s.position.addScaledVector(TO_CAMERA, 0.6); s.scale.setScalar(0.16 * Math.sin(Math.PI * ((this.now / 480) % 1)) + 0.001);
       }
     }
+    shown = this.drawShown(places, to, shown);
     for (; shown < this.stars.length; shown++) this.stars[shown]!.visible = false;
     for (const [item, all] of places) for (const batch of this.items.get(item)!) batch.place(all);
   }
-  private collect({ item, star }: Drop) {
+  /** The rare find in the air, with its light. Says how many stars are in use. */
+  private drawShown(places: Map<Find, THREE.Matrix4[]>, to: THREE.Vector3, stars: number): number {
+    const { shown, now } = this;
+    for (const m of this.rays) m.visible = !!shown;
+    if (!shown) return stars;
+    const { rarity, ore, from } = shown, { rises, stays } = REVEAL[rarity], epic = rarity === 'epic', age = now - from, up = out3(clamp(age / rises)), leaves = clamp((age - rises - stays) / 380);
+    if (leaves >= 1) { this.keep(); for (const m of this.rays) m.visible = false; return stars; }
+    const at = shown.at.clone(); at.y = 0.45 + 0.75 * up + 0.05 * Math.sin(now / 420) * up; at.lerp(to, leaves * leaves);
+    const pop = 1 + 0.35 * Math.sin(Math.PI * clamp(age / rises)), size = (epic ? 1.9 : 1.55) * (0.4 + 0.6 * up) * pop * (1 - 0.7 * leaves * leaves);
+    // Seen from the front, and swaying a little, so that people see what it is.
+    const spins = (1 - up) * Math.PI * 4;
+    places.get(TREASURES[ore][rarity].item)!.push(new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.45, 0.733 + 0.35 * Math.sin(now / 700) + spins, 0, 'YXZ')), new THREE.Vector3().setScalar(size)));
+    this.rays.forEach((m, i) => {
+      m.position.copy(at); m.position.y += 0.28 * size; m.position.addScaledVector(TO_CAMERA, -0.55);
+      m.quaternion.copy(FACING).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), now / (epic ? 2600 : 3400) * (i ? -1 : 1)));
+      m.scale.setScalar(((epic ? 2.1 : 1.4) - 0.3 * i) * (up + 0.12 * Math.sin(now / 260 + i * 2)) * (1 - leaves) + 0.001); (m.material as THREE.MeshBasicMaterial).opacity = (epic ? 0.8 : 0.7) * (1 - leaves);
+    });
+    for (let i = 0; i < 4 && stars < this.stars.length; i++) {
+      const s = this.stars[stars++]!, a = now / 620 + i * 1.57, q = (now / 700 + i * 0.27) % 1;
+      s.visible = true; s.position.copy(at); s.position.x += Math.sin(a) * 0.5; s.position.z += Math.cos(a) * 0.5; s.position.y += 0.3 * size + 0.2 * Math.sin(a * 1.7); s.position.addScaledVector(TO_CAMERA, 0.6); s.scale.setScalar(0.2 * Math.sin(Math.PI * q) * (1 - leaves) + 0.001);
+    }
+    return stars;
+  }
+  private collect({ item }: Drop) {
     this.picked = { step: this.now - this.picked.at < 400 ? this.picked.step + 1 : 0, at: this.now };
-    this.sounds.pick(this.picked.step, item !== 'stone'); this.panel.got(item, star);
+    this.sounds.pick(this.picked.step, item !== 'stone'); this.panel.got(item);
   }
   /** The glint, the rings and the flash of a good blow. */
   private drawMarks() {
