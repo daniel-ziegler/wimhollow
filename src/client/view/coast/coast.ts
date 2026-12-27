@@ -95,9 +95,9 @@ export class CoastView {
       yield;
       const i = Math.floor(chance(n * 37, k * 11, 943) * count), wide = 0.5 + 0.75 * chance(n * 37, k * 11, 944) ** 1.6, at = out(i, 1.7 + wide + 5.2 * chance(n * 37, k * 11, 945) ** 1.5), edge = coast.land(at.x, at.z);
       if (edge > -wide - 1.2 || (large && Math.hypot(at.x - middle.x, at.z - middle.z) < 5) || coast.misty(at.x, at.z) > LOST || level(at.x, at.z) > -0.5) continue;
-      boulder(at.x, at.z, wide, n * 31 + k * 7, level, into);
+      yield* boulder(at.x, at.z, wide, n * 31 + k * 7, level, into);
       const beside = chance(n * 37, k * 11, 946) * 6.28;
-      if (chance(n * 37, k * 11, 947) < 0.7) boulder(at.x + Math.cos(beside) * wide * 1.35, at.z + Math.sin(beside) * wide * 1.35, wide * (0.3 + 0.25 * chance(n * 37, k * 11, 948)), n * 31 + k * 7 + 3, level, into);
+      if (chance(n * 37, k * 11, 947) < 0.7) yield* boulder(at.x + Math.cos(beside) * wide * 1.35, at.z + Math.sin(beside) * wide * 1.35, wide * (0.3 + 0.25 * chance(n * 37, k * 11, 948)), n * 31 + k * 7 + 3, level, into);
     }
     yield;
     piece.wet = into.wet;
