@@ -27,11 +27,11 @@ import type { ForestView } from '../forest/forest';
 import { footingAt } from '../forest/soil';
 import { CARRY, onBlade, tipOf } from '../people';
 import { fuse } from '../fused';
-import { calmer, heldOf, PARTS, type Body } from '../moves/body';
+import { calmer, heldOf, PARTS, type Body, type PartOf } from '../moves/body';
 import { springAt } from '../moves/springs';
 import { stormDance, trailOf, backTrailOf, WOUND } from '../moves/storm-dance';
 import { bodyOf, movedAt, ways, type Way } from '../moves/ways';
-import { evened, WHIP, WHIPPED, whipped, type Tracks } from '../moves/whip';
+import { ahead, evened, WHIP, WHIPPED, whipped, type Tracks } from '../moves/whip';
 import { tip } from '../rattle';
 import { Bits } from './bits';
 import { BlowSparks, PALE } from './blow-sparks';
@@ -313,6 +313,23 @@ function smashing(t: number, back: number = SMASH.back, tip: number = SMASH.tip)
   side.set(Math.cos(yaw), 0, -Math.sin(yaw)); above.crossVectors(point, side);
   return { yaw, elev: Math.asin(point.y), wrist: 0, roll: Math.atan2(going.dot(above), going.dot(side)), far: mix(...SMASH.far, t) };
 }
+/** How far back the Silver Greatsword hangs before its slam where the new moves are on: over the head and down behind the back, until its tip is near the ground. Angles as in SMASH. */
+export const HANGS = { back: 3.9 };
+/** The slam as a whip. They crouch, and the hips go ahead while everything above them still leans back. Then the chest folds, the shoulders pull the hands over the head, and the blade, which hung behind the back until then, comes last and is fastest as it hits the ground. */
+const SLAMS: Tracks = {
+  z: [[110, -1.5], [225, -3], [370, 3.5], [480, 6], [640, 5]], drop: [[120, 1.6], [225, 4], [335, -1.2], [430, 1.4], [500, 6.4], [600, 6.6], [800, 4.8]],
+  lean: [[150, -0.3], [265, -0.42], [375, 0.18], [480, 0.5], [580, 0.56], [800, 0.3]], twist: [[150, -0.75], [285, -0.9], [410, 0.1], [500, 0.4], [800, 0.95]], bend: [[170, -0.5], [285, -0.7], [395, 0.2], [485, 0.8], [600, 0.85], [800, 0.5]],
+  armYaw: [[120, -1.3], [330, -1.1], [480, 0.2], [700, 0.9]], armElev: [[120, 0.8], [310, 1.32], [380, 1.3], [490, -0.35], [620, -0.5], [800, -0.6]], far: [[150, 1.9], [320, 2.35], [420, 2.2], [490, 1.35], [640, 1.15]],
+};
+/** The same for another weapon that comes down from above. hits: when it lands. much: how far the body goes for it. */
+function slams(hits: number, much: number): Tracks {
+  const small = new Set<PartOf>(['z', 'drop', 'lean', 'twist', 'bend']);
+  // One hand is held out beside the head, so that nothing is in front of the face.
+  const beside: Tracks = { ...SLAMS, armYaw: [[120, -1.7], [330, -1.55], [480, 0.05], [700, 0.6]] };
+  return Object.fromEntries((Object.entries(beside) as [PartOf, readonly (readonly [number, number])[]][]).map(([p, keys]) => [p, keys.map(([ms, v]) => [ms * hits / 480, small.has(p) ? v * much : v] as const)]));
+}
+/** A smash whose weapon hangs behind the back and comes last, while the hands are led by SLAMS. */
+const hung = (t: number): Blade => (WHIP.on ? smashing(t ** 1.7, 3.5, 0.1) : smashing(t));
 /** Two wide cuts from side to side. Then the sword gathers light, drawn far back over the shoulder, and comes over beside the head and down in front. From there it goes slowly back to where the first begins. */
 const CUTS: readonly Cut[] = [
   { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
@@ -320,7 +337,7 @@ const CUTS: readonly Cut[] = [
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
     blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 72, for: 84, rest: 240, holds: 75 },
   { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [-0.6, 0.16, 2, 0.4, 0, 0, 0.6, -0.2]],
-    blade: [smashing(0), smashing(1), { yaw: -1.7, elev: -0.1, wrist: 0, roll: 0, far: 1.1 }], arc: t => smashing(t), lofts: true, from: 342, for: 58, stays: 190, rest: 790, holds: 60 },
+    tracks: slams(400, 0.8), blade: [smashing(0), smashing(1), { yaw: -1.7, elev: -0.1, wrist: 0, roll: 0, far: 1.1 }], arc: hung, lofts: true, from: 342, for: 58, stays: 190, rest: 790, holds: 60 },
 ];
 /** The Wooden Greatsword's third: everything around is mown down, in one turn of the whole body. */
 const SWEEP: Cut = {
@@ -329,7 +346,7 @@ const SWEEP: Cut = {
   spin: Math.PI * 2, from: 245, for: 200, rest: 620, holds: 0,
 };
 /** The maul's stamp is the sword's smash without the light, and a little later. */
-const STAMP: Cut = { ...CUTS[2]!, leaps: { high: 3.5, from: 310, to: 424 }, body: [[-0.6, -0.22, -0.8, -0.9, 0, 0, 1, 0.35, -0.4], [0.3, 0.28, 4.2, 1, 0, 0, 0.3, -0.9, 0.6], [0.3, 0.26, 4.4, 1, 0, 0, 0.3, -0.9, 0.55]], blade: [smashing(0), smashing(1), { ...smashing(1), far: 1.3 }], stays: 0, from: 372, rest: 750, holds: 60 };
+const STAMP: Cut = { tracks: slams(430, 0.8), ...CUTS[2]!, leaps: { high: 3.5, from: 310, to: 424 }, body: [[-0.6, -0.22, -0.8, -0.9, 0, 0, 1, 0.35, -0.4], [0.3, 0.28, 4.2, 1, 0, 0, 0.3, -0.9, 0.6], [0.3, 0.26, 4.4, 1, 0, 0, 0.3, -0.9, 0.55]], blade: [smashing(0), smashing(1), { ...smashing(1), far: 1.3 }], stays: 0, from: 372, rest: 750, holds: 60 };
 /** A blade held out on the other side. The hand stops in front of that shoulder and only the blade goes on around, or hand and hilt would be inside the chest. */
 const beside = (blade: Blade): Blade => ({ ...blade, hands: { yaw: 1.5, elev: blade.elev } });
 /** The sword's two cuts from side to side, with the hand outside the chest all the way. */
@@ -353,14 +370,6 @@ const heaving = (t: number): Blade => ({ ...smashing(t), far: mix(1.1, 1.2, t), 
 /** The Silver Greatsword is held up higher before it comes down, so that its wide blade stays out of the hood. */
 /** How far the Silver Greatsword goes back before its smash: over the head and down behind the back. back: as in SMASH. */
 const HEAVE = { back: 3.35, tip: -0.25, over: 0.7, far: 1.3, hands: [-1.2, 1] } as const;
-/** How far back the Silver Greatsword hangs before its slam where the new moves are on: over the head and down behind the back, until its tip is near the ground. Angles as in SMASH. */
-export const HANGS = { back: 3.9 };
-/** The slam as a whip. They crouch, and the hips go ahead while everything above them still leans back. Then the chest folds, the shoulders pull the hands over the head, and the blade, which hung behind the back until then, comes last and is fastest as it hits the ground. */
-const SLAMS: Tracks = {
-  z: [[110, -1.5], [225, -3], [370, 3.5], [480, 6], [640, 5]], drop: [[120, 1.6], [225, 4], [335, -1.2], [430, 1.4], [500, 6.4], [600, 6.6], [800, 4.8]],
-  lean: [[150, -0.3], [265, -0.42], [375, 0.18], [480, 0.5], [580, 0.56], [800, 0.3]], twist: [[150, -0.75], [285, -0.9], [410, 0.1], [500, 0.4], [800, 0.95]], bend: [[170, -0.5], [285, -0.7], [395, 0.2], [485, 0.8], [600, 0.85], [800, 0.5]],
-  armYaw: [[120, -1.3], [330, -1.1], [480, 0.2], [700, 0.9]], armElev: [[120, 0.8], [310, 1.32], [380, 1.3], [490, -0.35], [620, -0.5], [800, -0.6]], far: [[150, 1.9], [320, 2.35], [420, 2.2], [490, 1.35], [640, 1.15]],
-};
 const cleaving = (t: number): Blade => {
   const blade = WHIP.on ? smashing(t ** 1.7, HANGS.back, HEAVE.tip) : smashing(t, HEAVE.back), { hands } = HEAVE;
   // Behind them it passes the place where left turns into right, and it has to come from the left.
@@ -559,6 +568,7 @@ function hauledBy(weapon: WeaponName, move: number, from: Stance, fromBlade: Bla
   const was = bodyOf({ stance: from, blade: fromBlade, more: null }), going = sped ? goingFrom(heldOf(was), heldOf(Object.fromEntries(PARTS.map(p => [p, was[p] + sped[p] / 1000])) as Body), 1) : STILL;
   return ms => ({ ...bodyOf({ ...swinging(weapon, move, ms, from, fromBlade, going), more: null }), hop: 0 });
 }
+const aimed = (yaw: number, elev: number, to = new THREE.Vector3()) => to.set(Math.cos(elev) * Math.sin(yaw), Math.sin(elev), Math.cos(elev) * Math.cos(yaw));
 /** How long that takes at its furthest, in milliseconds. */
 const LEANS_ON = 70;
 /** A swing that goes through the body and whips out at the end (moves/whip.ts). sped: how fast each part moved as it began, for each second. */
@@ -573,8 +583,15 @@ function whipping(weapon: WeaponName, move: number, from: Stance, fromBlade: Bla
     bodyOf({ stance: from, blade: fromBlade, more }), sped && Object.fromEntries(PARTS.map(p => [p, sped[p] / 1000])) as Body), cut, EVEN[weapon] ?? 9);
   // A turn of the whole body doesn't end dead: it leans on into it for a moment.
   const end = cut.from + cut.for, turnOf = (ms: number) => swung(weapon, move, ms, from, fromBlade, STILL).spin ?? 0, leaves = cut.spin && !follows ? (turnOf(end - 0.01) - turnOf(end - 2.01)) / 2 : 0;
+  // The hammer's head hangs behind the arms, which pull it along.
+  const led = (ms: number) => { const now = goes(ms); if (!cut.acts) return now; const soon = goes(ms + 30 * WHIP.lag * WHIP.much); 
+    // From behind over the head the angles jump, so it goes the short way there.
+    const a = aimed(now.armYaw, now.armElev), far = a.angleTo(aimed(soon.armYaw, soon.armElev, point));
+    if (far > 1e-4) a.applyAxisAngle(side.crossVectors(a, point).normalize(), ahead(far));
+    const yaw = Math.atan2(a.x, a.z); return { ...now, armYaw: yaw + Math.round((now.armYaw - yaw) / (Math.PI * 2)) * Math.PI * 2, armElev: Math.asin(Math.max(-1, Math.min(1, a.y))) };
+  };
   return ms => {
-    const held = heldOf(goes(ms)), hop = hopOf(cut, ms), late = ms - end, spin = leaves && late >= 0 ? leaves * late * Math.exp(-late / LEANS_ON) : swung(weapon, move, ms, from, fromBlade, STILL).spin;
+    const held = heldOf(led(ms)), hop = hopOf(cut, ms), late = ms - end, spin = leaves && late >= 0 ? leaves * late * Math.exp(-late / LEANS_ON) : swung(weapon, move, ms, from, fromBlade, STILL).spin;
     return { ...held, hop, ...(spin !== undefined && { spin }), ...(weapon === 'frostfang' && { blade: skimming(held.stance, held.blade, hop, cut, ms) }) };
   };
 }
