@@ -1,5 +1,5 @@
-// The combo of the Silver Staff as one single movement: the first slice runs on into a slash forward, the staff goes up from there and twirls once over the head, where first the crystal and then the back end strikes, and that twirl winds up and lets go into the last slice, where the whole body turns.
-// All of it is one curve through the keys below, so nothing can stop where one swing ends and the next begins. The first and the last slice themselves are cuts in features/combat.ts.
+// The combo of the Silver Staff as one single movement: the first slice runs on into a slash forward, the staff goes up from there and twirls once over the head, where first the crystal and then the back end strikes, and that twirl winds up and lets go into two more turns, where the whole body turns along.
+// All of it is one curve through the keys below, so nothing can stop where one swing ends and the next begins. Only the first slice itself is a cut in features/combat.ts.
 import { clamp } from '../../../rules/numbers';
 import type { Blade } from '../../game';
 import type { Stance } from '../features/combat';
@@ -12,10 +12,10 @@ interface Key { at: number; go: number; spin: number; rise: number; hand: readon
 
 const TURN = Math.PI * 2;
 /** When each swing begins on the one clock of the dance, in milliseconds. These are the `time`s in WEAPONS, added up. */
-export const BEGINS = [0, 320, 660, 960, 1250] as const;
+export const BEGINS = [0, 320, 660, 960, 1250, 1590] as const;
 /** When the first slice is through, and when the charge lets go. */
 const SLICED = 245;
-export const RELEASE = 125;
+const RELEASE = 125;
 /** Drawn back for the last slice: low, turned away, with the crystal high behind the shoulder. */
 export const WOUND = { yaw: -2.4, rise: 0.36, hand: [-1, 0.2], far: 1.2, body: [-1.45, 0.16, 7.6, -1.5, 0, 0, 0, 0, 0.3] } as const satisfies { yaw: number; body: Stance; rise: number; hand: readonly [number, number]; far: number };
 /** The blows land as the staff comes past the front: the slash after one whole turn, the twirl over the head after two, and half a turn later its back end.
@@ -38,14 +38,23 @@ const DANCE: readonly Key[] = [
   { at: 1195, go: 2.5 * TURN + 0.5, spin: 0, rise: 0.36, hand: [-0.15, 1], far: 2.4, body: [-1.1, 0.24, 5.2, -1.6, 0, 0, 0, 0, 0.1], glow: 0.75 },
   { at: 1290, go: 3 * TURN + WOUND.yaw - 0.12, spin: 0, rise: 0.36, hand: [-0.7, 0.6], far: 1.6, body: [-1.3, 0.12, 6.4, -1.5, 0, 0, 0, 0, 0.24], glow: 0.9 },
   { at: BEGINS[4] + RELEASE, go: 3 * TURN + WOUND.yaw, spin: 0, rise: WOUND.rise, hand: WOUND.hand, far: WOUND.far, body: WOUND.body, glow: 1 },
+  // It lets go into two turns of the staff, while the body turns around once. The first goes out wide. Behind them the staff hangs back once more while the body winds up under it, and then it snaps through with everything they have.
+  { at: 1500, go: 3 * TURN, spin: 0.9, rise: -0.06, hand: [0.1, -0.05], far: 1.6, body: [0.4, 0.14, 4, 1.4, 0, 0, 0, 0, 0.2], hop: 2, glow: 0.7 },
+  { at: 1575, go: 3 * TURN + 2.1, spin: 2.7, rise: 0.05, hand: [0.1, 0.15], far: 1.5, body: [0.1, 0.02, 3.4, 0.6, 0, 0, 0, 0, 0.1], glow: 0.6 },
+  { at: 1690, go: 3 * TURN + 3.3, spin: 4.6, rise: 0.34, hand: [-0.7, 0.45], far: 1.35, body: [-1.2, -0.06, 4.4, -1.3, 0, 0, 0, 0, 0.1], hop: 0.5, glow: 1 },
+  { at: 1735, go: 3 * TURN + 4.1, spin: 5.4, rise: 0.22, hand: [-0.5, 0.3], far: 1.45, body: [-0.9, 0.02, 4, -0.8, 0, 0, 0, 0, 0.1], hop: 4, glow: 1 },
+  { at: BEGINS[5] + 185, go: 4 * TURN, spin: TURN, rise: -0.12, hand: [0.15, -0.2], far: 1.7, body: [0.35, 0.24, 6, 1.8, 0, 0, 0, 0, 0.4], glow: 1 },
+  { at: 1830, go: 4 * TURN + 1.6, spin: TURN, rise: -0.06, hand: [0.55, -0.22], far: 1.6, body: [0.85, 0.22, 5.4, 1.6, 0, 0, 0, 0, 0.4], glow: 0.6 },
+  { at: 1960, go: 4 * TURN + 2.05, spin: TURN, rise: 0.02, hand: [0.65, -0.2], far: 1.42, body: [0.95, 0.16, 4.4, 1.4, 0, 0, 0, 0, 0.3], glow: 0 },
+  { at: 2230, go: 4 * TURN + 1.95, spin: TURN, rise: 0, hand: [0.6, -0.2], far: 1.35, body: [0.7, 0.12, 2.8, 1.1, 0, 0, 0, 0, 0.1], glow: 0 },
 ];
 /** go and spin first, and then everything else. */
 const numbersOf = ({ go, spin, rise, hand, far, body, hop = 0, glow = 0 }: Omit<Key, 'at'>) => [go, spin, rise, hand[0], hand[1], far, hop, glow, ...Array.from({ length: 9 }, (_, i) => body[i] ?? 0)];
 const POINTS = DANCE.map(numbersOf);
-/** How fast each number goes at each key, for a millisecond. It leaves the first slice as fast as that ends, and the staff still turns when it lets go. */
+/** How fast each number goes at each key, for a millisecond. It leaves the first slice as fast as that ends. */
 const SPEEDS = POINTS.map((point, k) => point.map((v, i) => {
   if (!k) return i ? 0 : 0.0205;
-  if (k === POINTS.length - 1) return i ? 0 : 0.004;
+  if (k === POINTS.length - 1) return 0;
   const before = (v - POINTS[k - 1]![i]!) / (DANCE[k]!.at - DANCE[k - 1]!.at), after = (POINTS[k + 1]![i]! - v) / (DANCE[k + 1]!.at - DANCE[k]!.at);
   // Never past a key where it turns back, and evenly through all others.
   if (before * after <= 0) return 0;
@@ -78,6 +87,7 @@ const OUT: readonly (Omit<Key, 'at'> & { long: number })[] = [
   { long: 420, go: 2 * TURN - 0.35, spin: 0, rise: 0.4, hand: [0.3, -0.35], far: 1.1, body: [-0.1, 0.1, 1.6, 0.7, 0, 0, 0, 0] },
   { long: 420, go: 3 * TURN - 0.35, spin: 0, rise: 0.4, hand: [0.3, -0.3], far: 1.1, body: [-0.1, 0.1, 1.6, 0.7, 0, 0, 0, 0] },
   { long: 460, go: 3 * TURN - 0.35, spin: 0, rise: 0.4, hand: [0.3, -0.3], far: 1.1, body: [-0.1, 0.1, 1.6, 0.7, 0, 0, 0, 0] },
+  { long: 420, go: 4 * TURN - 0.35, spin: TURN, rise: 0.3, hand: [0.3, -0.3], far: 1.1, body: [-0.1, 0.1, 1.6, 0.7, 0, 0, 0, 0] },
 ];
 const ENDS = OUT.map(numbersOf);
 function runningOut(move: number, ms: number): number[] {
@@ -90,7 +100,7 @@ const SPARK = '#cfeeff';
 const momentOf = (n: readonly number[]): Moment => ({ stance: n.slice(8) as unknown as Stance, spin: n[1]!, hop: Math.max(0, n[6]!), blade: { yaw: n[0]! - n[1]!, elev: n[2]!, wrist: 0, roll: 0, far: n[5]!, hands: { yaw: n[3]!, elev: n[4]! }, glow: clamp(n[7]!), light: SPARK } });
 const numbersIn = ({ stance, blade, spin = 0, hop }: Moment) => numbersOf({ go: blade.yaw + spin, spin, rise: blade.elev + blade.wrist, hand: [blade.hands?.yaw ?? blade.yaw, blade.hands?.elev ?? blade.elev], far: blade.far, body: stance, hop, glow: blade.glow ?? 0 });
 
-/** One swing of the combo, from 0 to 4. was: where they are as it begins, and before: the swing that they come from, with how far into that they are, if they are still in it. slice: the first and the last slice, by their cuts. */
+/** One swing of the combo, from 0 to 5. was: where they are as it begins, and before: the swing that they come from, with how far into that they are, if they are still in it. slice: the first slice, by its cut. */
 export function stormDance(move: number, was: Moment, before: { moves: Moves; ms: number } | null, slice: Moves): Moves {
   const begins = BEGINS[move]!, ends = (BEGINS[move + 1] ?? Infinity) - begins;
   const plain = (ms: number) => (ms > ends ? runningOut(move, ms - ends) : dancing(begins + ms));
@@ -106,14 +116,13 @@ export function stormDance(move: number, was: Moment, before: { moves: Moves; ms
     // The trail reaches back into the swing before.
     if (ms < 0 && before) return before.moves(before.ms + ms);
     if (!move) return ms < SLICED ? slice(ms) : momentOf(plain(ms));
-    if (move === 4 && ms >= RELEASE) return slice(ms);
     const q = clamp(Math.max(0, ms) / JOINS), all = plain(Math.max(0, ms)), is = q < 1 ? all.map((v, i) => v + curve(off[i]!, 0, drift[i]!, 0, JOINS, q)) : all;
     return momentOf(is);
   };
 }
 /** Between which moments a swing leaves a trail. It runs on through the slash and the whirl, and right into the last slice. */
-export const trailOf = (move: number): { from: number; for: number } => (move ? { from: -400, for: 400 + (move < 4 ? BEGINS[move + 1]! - BEGINS[move]! : RELEASE + 280) } : { from: 115, for: BEGINS[1] - 115 });
+export const trailOf = (move: number): { from: number; for: number } => (move ? { from: -400, for: 400 + (move < 5 ? BEGINS[move + 1]! - BEGINS[move]! : 330) } : { from: 115, for: BEGINS[1] - 115 });
 /** The same for the back end of the staff, which strikes only in the twirl. */
 export const backTrailOf = (move: number): { from: number; for: number } | null => (move === 3 ? { from: 125, for: 130 } : null);
 /** How far they have wound up for the last slice, from 0 to 1. It grows all through the whirl, and is over when they stop on the way. */
-export const windingUp = (move: number, ms: number) => (move < 2 || ms >= (move === 4 ? RELEASE : BEGINS[move + 1]! - BEGINS[move]!) ? 0 : clamp((BEGINS[move]! + ms - 890) / (BEGINS[4] + RELEASE - 890)));
+export const windingUp = (move: number, ms: number) => (move === 5 ? (ms < 145 ? clamp((ms + 50) / 195) : 0) : move < 2 || ms >= (move === 4 ? RELEASE : BEGINS[move + 1]! - BEGINS[move]!) ? 0 : clamp((BEGINS[move]! + ms - 890) / (BEGINS[4] + RELEASE - 890)));
