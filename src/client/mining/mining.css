@@ -65,4 +65,4 @@
 #mining .found.shows { opacity: 1; transform: translate(-50%, -100%) scale(1); transition: opacity .1s, transform .16s cubic-bezier(.3, 1.6, .6, 1); }
 @media (max-width: 480px) { #mining .bag { position: static; margin: auto 0 6px; display: flex; flex-wrap: wrap; justify-content: center; } #mining .bag span { font-size: 13px; padding: 3px 8px; } #mining .bag b { font-size: 15px; margin-right: 4px; } #mining .bag small { font-size: 12px; margin-left: 5px; } #mining .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); } #mining .ways button { font-size: 14px; padding: 6px 4px; } #mining .choice button { padding: 0 9px; } #mining .foot { gap: 6px; } #mining .says { font-size: 15px; } #mining .sound { order: 3; } }
 @media (max-height: 460px) { #mining .quick { display: none; } }
-@media (prefers-reduced-motion: reduce) { #mining .up, 
+@media (prefers-reduced-motion: reduce) { #mining .up, #mining .choice button.worn { animation: none; } }

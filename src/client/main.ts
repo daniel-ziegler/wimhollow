@@ -21,6 +21,7 @@ import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
 import { Mining, START } from './mining/mining';
+import { Woodcutting } from './woodcutting/woodcutting';
 import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
@@ -117,13 +118,15 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 /** SHOW=mining: a page for trying to mine, see client/mining/. */
 const mines = __TRY__.includes('show=mining');
-const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring && !mines, adventuring !== null);
+/** SHOW=woodcutting: a page for trying to cut wood, see client/woodcutting/. */
+const cuts = __TRY__.includes('show=woodcutting');
+const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring && !mines && !cuts, adventuring !== null);
 hiddenSwitch(document.getElementById('who')!, DEV, on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
   if (alone) location.reload(); else reloading = true;
 });
-const mining = mines ? new Mining(game, view, canvas, (x, z) => { connection?.send({ t: 'clear', x, z }); }) : null;
+const mining = mines || cuts ? new (mines ? Mining : Woodcutting)(game, view, canvas, (x, z) => { connection?.send({ t: 'clear', x, z }); }) : null;
 const lab = view.forest && !adventuring && !mining ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
 const picksLook = adventuring !== null && (__TRY__ ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
@@ -167,7 +170,7 @@ if (alone) {
     const { at, moved, colors: picks } = (kept ?? {}) as Kept;
     if (picksLook) pickLook(picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (mining ? START : undefined) ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
+    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (mines ? START : cuts ? Woodcutting.start(view) : undefined) ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };

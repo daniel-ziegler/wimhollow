@@ -35,8 +35,8 @@ const onePage: Plugin = {
       else if (name.endsWith('.css')) html = html.replace(tag, () => `<style>${file.source}</style>`);
       if (file !== page) delete bundle[name];
     }
-    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, `<meta name="claude:search" content="${process.env.SHOW === 'mining' ? 'Two ways to mine a rock by following its crack, to try side by side: big blows let go at the right moment, or quick taps. Good hits in a row get faster, and bad ones cost stamina and wear. Rocks with amber, iron and silver crack and break in a 3D forest clearing, with a choice of pickaxe and luck and a count of rocks for each way.' : 'A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.'}">`)
-      .replace(/<title>[^<]*<\/title>/, title => (process.env.SHOW === 'mining' ? '<title>Mining tryout</title>' : title));
+    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, `<meta name="claude:search" content="${process.env.SHOW === 'woodcutting' ? 'Three ways to cut wood, to try side by side: trees that fall on each other like dominoes, wedges between two cuts, and a saw' : process.env.SHOW === 'mining' ? 'Two ways to mine a rock by following its crack, to try side by side: big blows let go at the right moment, or quick taps. Good hits in a row get faster, and bad ones cost stamina and wear. Rocks with amber, iron and silver crack and break in a 3D forest clearing, with a choice of pickaxe and luck and a count of rocks for each way.' : 'A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.'}">`)
+      .replace(/<title>[^<]*<\/title>/, title => (process.env.SHOW === 'woodcutting' ? '<title>Woodcutting tryout</title>' : process.env.SHOW === 'mining' ? '<title>Mining tryout</title>' : title));
   },
 };
 /** Puts the styles inside the page. As a file of their own they could fail to load, and without them the picture grows forever and hides the buttons. */
@@ -59,6 +59,8 @@ const versionFile: Plugin = {
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull }) }); },
 };
 
+/** The page for cutting wood never shows the mountain, and with its pictures it would be too large to publish. */
+const withoutMountain = (path: string) => !path.includes('/mountain/pictures/');
 /** Small pictures go into the script, except the mountain's: it fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
 const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false : undefined;
 
@@ -86,7 +88,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // SHOW=updated begins with the message that people get after an update.
 // AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.
-// WORLD=forest SHOW=mining is only for trying ways to mine (src/client/mining/).
+// WORLD=forest SHOW=mining is only for trying ways to mine (src/client/mining/), and SHOW=woodcutting for ways to cut wood (src/client/woodcutting/).
 // SHOW=folk leaves the Wartlock at home, for the moth and the heron by the ponds (AT=59,71 begins by the heron, AT=75.5,91.5 by the moth).
 // TIME=night keeps that time of day. FROM=560 begins that many seconds after dawn and goes on from there.
 // With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.
@@ -94,7 +96,7 @@ export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
     define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
-    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
+    build: { target: 'es2022', assetsInlineLimit: trying ? (process.env.SHOW === 'woodcutting' ? withoutMountain : 1e7) : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };
 });
