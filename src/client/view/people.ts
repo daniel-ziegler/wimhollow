@@ -464,7 +464,7 @@ export class PeopleView {
       if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 0.8 * over);
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 1.2 * over);
       }
       if (thing.item === 'edelweiss_spear' && drawn >= 1) {
         const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), front = fold3.copy(SLIDES.front).applyQuaternion(fold.copy(up.quaternion).invert());

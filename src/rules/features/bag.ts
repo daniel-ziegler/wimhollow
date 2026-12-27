@@ -61,8 +61,8 @@ export function hasTaken(adventure: Adventure, player: Player) {
 }
 /** Whether an item has a slot of its own: what people wear, see gear.ts, and with gear their tools. */
 const hasPlace = (gear: boolean, item: ItemId) => !!itemInfo(item).wear || (gear && !!toolSlotOf(item));
-/** Whether an item goes into the bar by itself. Patches are only for the patchwork. */
-const fills = (gear: boolean) => (item: ItemId) => !hasPlace(gear, item) && !isPatch(item);
+/** Whether an item goes into the bar by itself. Patches are only for the patchwork, and nobody takes the Deeper Backpack in hand. */
+const fills = (gear: boolean) => (item: ItemId) => !hasPlace(gear, item) && !isPatch(item) && item !== 'deeper_backpack';
 /** The slots of someone's bar once their bag went from `before` to this. */
 export const settled = (adventure: Adventure, bag: Readonly<Items>, slots: Slots, before: Readonly<Items>) => settle(bag, slots, before, fills(adventure.gear));
 export const slotsOf = (adventure: Adventure, player: Player): Slots => read(adventure, player) ?? NO_SLOTS;

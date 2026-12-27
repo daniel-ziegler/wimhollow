@@ -28,7 +28,7 @@ const isMoved = (k: Knob) => Math.abs(k.get() - k.was) > 1e-6;
 const round = (value: number) => `${Number(value.toFixed(3))}`;
 
 /** What was moved, for the address: "moonsliver~Hit 1~wind~120" for each. */
-export const movedText = (): string => (Object.keys(ITEMS) as ItemId[]).flatMap(item => allOf(item).filter(isMoved).map(k => [item, k.part, k.key, round(k.get())].join('~'))).join(';');
+export const movedText = (): string => (Object.keys(ITEMS) as ItemId[]).flatMap(item => allOf(item).filter(k => k.item === item && isMoved(k)).map(k => [item, k.part, k.key, round(k.get())].join('~'))).join(';');
 /** Whatever this version of the game doesn't know is left out, and nothing goes past the ends of its slider. */
 export function readMoved(text: string | null) {
   for (const one of (text ?? '').split(';')) {

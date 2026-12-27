@@ -1,0 +1,109 @@
+// Trading with Ondalo: a click or tap on it, or E next to it. It says hello in a bubble, and then its wares open. They close when you walk away.
+// Also the Homeward Button: with it in hand, E or the button over your head takes you home. The rules are in rules/features/trader.ts.
+import { DEEPER, holds, itemInfo, listItems } from '../../../rules/items';
+import { WARES, type Ware } from '../../../rules/features/trader';
+import { fightOf } from '../../fight';
+import { traderIn } from '../../trader';
+import { ONDALO } from '../../view/ondalo';
+import { windowed } from '../pane';
+import { picture } from '../pictures';
+import type { StartScreen } from './screen';
+import { overWim } from './wim-bubble';
+import './wim.css';
+import './trader.css';
+
+const SAYS = 'Oh, it’s been a while since I’ve had someone to trade with. Come look at my wares.';
+const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Press it anywhere, and it takes you home in a blink. It never wears out.', deeper_backpack: 'Nine more spaces for everything you carry.' };
+/** What it says once you have it. */
+const YOURS: Readonly<Record<Ware, string>> = { homeward_button: 'Yours. Take it in hand and press it to go home.', deeper_backpack: 'Yours. Your bag has nine more spaces now.' };
+/** In tiles: how close you can talk to it, and how far you can go until its wares close. */
+const REACH = 3, LEAVES = 5;
+/** With an angry enemy this close, a click fights. */
+const ANGRY = 5;
+/** How long it speaks before its wares open, and for how long it then doesn't say hello again, in milliseconds. */
+const SPEAKS_MS = 2600, KNOWS_YOU_MS = 5 * 60_000;
+/** How long the screen takes to close like an eye before you go, and how long until it opens in any case, in milliseconds. */
+const SHUTS_MS = 200, OPENS_MS = 900;
+/** So close to home nobody needs the button, in tiles. */
+const AT_HOME = 10;
+/** Something this much higher looks like one tile farther up the ground. Down the screen, along the ground. */
+const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
+
+const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true"><path d="m9 9 30 30M39 9 9 39"/></svg>';
+
+export const trader: StartScreen = app => {
+  const { game } = app, fight = fightOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), wares = document.createElement('section'), blink = document.createElement('div');
+  /** When it began to speak, and when its wares were last open. */
+  let since: number | null = null, open = false, met = -Infinity, drawn = '', gone = 0;
+  /** Where the button last brought you. There it has nothing to offer. */
+  let home: { x: number; z: number } | null = null;
+  bubble.id = 'trader-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status'); bubble.innerHTML = `<h3>Ondalo</h3><p>${SAYS}</p>`;
+  wares.id = 'wares'; wares.hidden = true; wares.setAttribute('role', 'dialog'); wares.setAttribute('aria-label', 'Ondalo’s wares');
+  blink.id = 'blink'; blink.hidden = true;
+  hud.prepend(blink); hud.append(bubble, wares);
+
+  const away = () => { const at = traderIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
+  const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
+  function close() { if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
+  function show() { open = true; wares.hidden = false; draw(); }
+  function talk() { if (open) close(); else if (since !== null || performance.now() - met < KNOWS_YOU_MS) show(); else since = performance.now(); }
+  function draw() {
+    if (!open) return;
+    const { bag } = game, html = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo’s wares</h2><p class="sub">Traded for what you find</p><div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
+      const needs = WARES[ware], has = !!bag[ware];
+      return `<article class="${has ? 'yours' : ''}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${DEEPER}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${has ? YOURS[ware] : ABOUT[ware]}</p></div>${has ? '' : `<div class="pay">${listItems(needs).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${bag[item] ?? 0} of ${of}">${picture(item, false, true)}${bag[item] ?? 0}/${of}</span>`).join('')}<button type="button" data-ware="${ware}" ${holds(bag, needs) ? '' : 'disabled'}>Trade</button></div>`}</article>`;
+    }).join('')}</div></div>`;
+    if (html !== drawn) wares.innerHTML = drawn = html;
+  }
+  wares.addEventListener('click', e => {
+    const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware;
+    if (on.closest('.shut')) close(); else if (ware) app.ask('trader', { trade: ware });
+    // So that the keys reach the game again.
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  bubble.addEventListener('click', show);
+
+  /** A click on it, or on the ground right under it. */
+  const click = (x: number, z: number) => {
+    const at = traderIn(game);
+    if (!at || away() > REACH || isBusy()) return false;
+    // From its feet to the top of its pack.
+    if (![0, 0.7, 1.4, 2.1].some(high => Math.hypot(x - at.x + DOWN.x * high / UP, z - at.z + DOWN.z * high / UP) < ONDALO.wide)) return false;
+    talk();
+    return true;
+  };
+  function goHome() {
+    if (gone) return;
+    close();
+    blink.hidden = false; blink.classList.add('shuts');
+    setTimeout(() => app.ask('trader', { home: true }), SHUTS_MS);
+    gone = window.setTimeout(opens, OPENS_MS);
+  }
+  function opens() { clearTimeout(gone); gone = 0; blink.classList.remove('shuts'); }
+  blink.addEventListener('transitionend', () => { if (!gone) blink.hidden = true; });
+
+  return {
+    welcome() { close(); home = null; },
+    changed: draw,
+    // You are home. A moment more, so that the land there is drawn.
+    news(news) { if ((news as { home?: boolean }).home) setTimeout(() => { home = { ...game.position }; opens(); }, SHUTS_MS); },
+    key(code) { if ((!open && since === null) || code !== 'Escape') return false; close(); return true; },
+    frame(now) {
+      if (since === null && !open) return;
+      const at = traderIn(game);
+      if (!at || away() > LEAVES || fight.isDown) { close(); return; }
+      if (since !== null && !open && now - since > SPEAKS_MS) show();
+      // Beside its wares there is only room for what it said on a larger screen.
+      if (since !== null && (!open || windowed())) overWim(app, bubble, { x: at.x, y: ONDALO.tall + 0.35, z: at.z }); else app.pin(bubble, null);
+    },
+    offer() {
+      const { x, z } = game.position, at = traderIn(game), far = away();
+      // Whoever has it in hand wants to go, also right after they got it.
+      if (app.held === 'homeward_button' && !open && since === null) return gone || fight.isDown || (home && Math.hypot(home.x - x, home.z - z) < AT_HOME) ? null : { word: 'Go home', name: 'Homeward Button', far: 0, at: { x, y: 1.75, z }, use: goHome };
+      if (at && far < REACH && !isBusy()) return { word: open ? 'Close' : 'Trade', name: 'Ondalo', far, at: { x: at.x, y: ONDALO.tall + 0.35, z: at.z }, use: talk, ...(since !== null || open ? { sign: open ? wares : bubble } : {}) };
+      return null;
+    },
+    press: click,
+    tap: click,
+  };
+};
