@@ -9,4 +9,5 @@ export const MEANT = [
   ['vec2 p = vAt.xz, q = vec2(dot(p, uRight.xz)', 'the sea, which goes on in the next piece'],
   ['The roots of a giant trunk', 'trunks and stems, which stand in the ground'],
   ['Tufts end in a ragged curve', 'grass, which stands in the ground'],
+  ['vShown*(1. - smoothstep(1. - e*2.', 'snowflakes, which are only a few points big', .2],
 ];
