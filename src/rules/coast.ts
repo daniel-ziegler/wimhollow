@@ -30,7 +30,7 @@ export const RAGGED: Outline = {
 };
 /** How high the sea lies along the cliffs and at a beach. The ground is at 0. */
 export const SEA = { low: -4.6, beach: -0.09 } as const;
-/** How close to the rim of a cliff people can walk, in tiles, and where the first tree stands. */
+/** How close to the rim of a cliff people can walk, in tiles, and where the first tree stands. The grass goes on a little further than the rim. */
 const RIM = 0, TREES = 2.4, REST = 1.2;
 /** The corners of the first island are round. */
 const ROUND = 46;
