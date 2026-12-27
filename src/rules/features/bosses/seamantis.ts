@@ -36,13 +36,14 @@ export const MANTIS = {
   farewell: { kneels: 0.4, says: 0.85, quiet: 3.05, gives: 3.6, stands: 3.9, flies: 3.9, lasts: 6.7 },
 } as const;
 /** The first time, on the longer first trail: for one person with their first sword and boots. */
-const GENTLE = { health: 240, hits: 0.7 } as const;
+const GENTLE = { health: 240, hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
 interface Thread { a: Player; b: Player | null; button: Spot | null; until: number }
 interface Shade extends Spot { of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe }
 
 export class Seamantis extends Boss {
   readonly kind = 'seamantis'; readonly name = 'The Seamantis'; /** Whether this is somebody's first boss. */
   private readonly gentle = isIntro(this.adventure);
+  protected override readonly keeps = this.gentle ? GENTLE.keeps : null;
   readonly alone = this.gentle ? GENTLE.health : MANTIS.health; readonly radius = MANTIS.radius; readonly body = MANTIS.body;
   protected override readonly pace = MANTIS.pace; protected override readonly bar = MANTIS.stagger;
   /** `jammed`: with thread in her scissors. */

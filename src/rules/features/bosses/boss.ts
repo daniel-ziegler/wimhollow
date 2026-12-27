@@ -75,6 +75,8 @@ export abstract class Boss {
   protected age = 0; protected rest = 0; protected last = ''; protected step = 0;
   private began = 0;
   health = 0;
+  /** null: it is whole again once nobody fights it. Or the share of its health that it has at least when the next try begins, and until then it stays as hurt as it is. */
+  protected readonly keeps: number | null = null;
   private stagger = 0; private quiet = 0; crowd = 1; fewer = 0; private bored = 0;
   private via: Via | null = null;
   protected target: Player | null = null;
@@ -287,7 +289,8 @@ export abstract class Boss {
 
   /** The fight begins, with as many players as are near. */
   private wake() {
-    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = this.full; this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear();
+    const share = this.keeps === null ? 1 : Math.max(this.keeps, this.left);
+    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear();
     this.begin('rise');
   }
   private play() {
@@ -332,9 +335,9 @@ export abstract class Boss {
     this.bored++;
     if (this.bored < steps(BOSS.chase.looks)) { if (this.act !== 'wait') this.begin('wait'); return; }
     this.stagger = 0;
-    this.health = Math.min(this.full, round(this.health + this.full / steps(BOSS.chase.heals)));
+    if (this.keeps === null) this.health = Math.min(this.full, round(this.health + this.full / steps(BOSS.chase.heals)));
     if (far(this, this.home) > 0.3) { if (this.act !== 'walk') this.begin('walk'); const way = this.toward(this.home); this.go(way, BOSS.speed); this.face(way, 0.13); return; }
-    if (this.health < this.full) { if (this.act !== 'wait') this.begin('wait'); return; }
+    if (this.keeps === null && this.health < this.full) { if (this.act !== 'wait') this.begin('wait'); return; }
     this.x = this.home.x; this.z = this.home.z; this.facing = HOMEWARD; this.ends(); this.begin('home');
   }
 
