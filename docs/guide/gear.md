@@ -98,8 +98,17 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches what touches it, gear and patches |
 | `front` | Mosquito, Stag Beetle, Lucky Penny, Dragonfly | A simple bonus for the gear in front, with no cost. The first three only help a main hand, and `features/keen.ts` adds them to every blow that landed (`KEEN` has the limits) |
 | `cools` | Pocket Watch | All cooldowns shorter, except a main hand's. It has no arrow and fills three pockets |
+| `chain` | Woodpecker, Crow Feather, Hedgehog, and Slingshot, Firecracker, Domino, Snowball, Jam Jar, Echo Shell | They set each other off, see below |
 | `spread` | Hearts | Health, a quarter less for each other heart within reach |
 
+- **Chains** (`chain` in `PIECES`, run by `features/chains.ts`, with their numbers in `CHAIN`) are made of parts that combine freely:
+  - `starts` is what begins one: every 4th hit, an enemy defeated, getting hurt. Gear at the green back of any patch with `does` begins one too, when it is used.
+  - `does` is what a patch does when something sets it off. Then it sets off every patch that its own arrows point at, 130 ms later. A Firefly, Queen Bee or Balm Leaf can be set off this way too, without gear at its back.
+  - A Slingshot uses the gear in front for free, and then whatever has that gear at its back goes on. So a chain runs through gear and patches alike.
+  - Efficacy makes what a patch does stronger. One that only passes on gives its Efficacy to the rest of the chain, and so do the Snowball and the Jam Jar, up to `CHAIN.most`.
+  - One chain reaches each patch once, whatever does something rests (`CHAIN.rests`), and free uses never call `used()` and never count as blows. So nothing goes round in circles. Only a defeated enemy can begin another chain.
+  - A new trigger is a word in `starts` and one line at the end of `chains.ts`. A new answer is a word in `does` and a line in `go()`.
+  - `/?test=feel` has a whole board for each kind of start, and a row of chips that light up in turn.
 - **Nothing may run away.** A moment never sets off another moment, each patch rests for `MOMENT.every`, bonuses of one kind add up, and `SOFT` halves what goes over +100% and stops at twice as fast. `tests/between.test.ts` tries boards that point in circles. Keep it so for every new patch.
 - **Efficacy multiplies whatever something does** and never what it costs. All bonuses to one thing add up, `SOFT` halves what goes over +100%, and then it multiplies once.
   - On gear it is `efficacy` in `buildOf`: damage and healing, Burn and what else an element adds, and how long Stun, Taunt and a glow last. Not range, Speed or cooldowns. `stronger` already includes it, so use `efficacy` by itself only for an effect that `stronger` doesn't touch, and never both.

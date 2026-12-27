@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
-import { buildOf, type Element } from './build';
+import { buildOf, type Element, type SlotBuild } from './build';
 import { BLOCKED, enemiesNear, harm, heal, healthOf, isDown, STRUCK, stun, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -269,6 +269,12 @@ const lifePendant: Ability = {
     return true;
   },
 };
+/** Throws lightning or heals without a press, see chains.ts. power: how strong, besides what the piece has. */
+export function castFree(adventure: Adventure, player: Player, dir: number, { item, stronger, bigger }: SlotBuild, power: number) {
+  if (item === 'lightning_pendant') { cast(adventure, player, dir, stronger * power, bigger); return; }
+  const to = item === 'life_pendant' ? patient(adventure, player, null, THROW.range * bigger) : null;
+  if (to) mend(adventure, player, to, stronger * power);
+}
 Object.assign(ABILITIES, { lightning_pendant: lightningPendant, life_pendant: lifePendant });
 
 export const elements: Feature = {

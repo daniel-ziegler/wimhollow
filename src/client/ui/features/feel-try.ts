@@ -14,7 +14,8 @@ import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId }
 import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
 import { CHOICES, withQuiver } from '../../../rules/features/offhands-try';
 import { isBow, isItemId, itemInfo, ITEMS, takesBoth, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
-import { work } from '../../../rules/patchwork';
+import type { ChainNews } from '../../../rules/features/chains';
+import { CHAIN, work, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { whole } from '../../../rules/numbers';
 import { attachedOn } from '../board-text';
@@ -302,10 +303,16 @@ export function feelPage(app: App) {
   const speeds = slowButtons(), strip = document.createElement('div'); strip.className = 'feel-strip'; document.getElementById('hud')!.append(strip);
   let pips: HTMLElement[] = [], total: HTMLElement | null = null, move = -1, sum = 0, last = 0, latest: unknown = null;
   /** The chips of the patches, by where they lie, and when each may fire again. */
-  const fired = new Map<JointId, { chip: HTMLElement; until: number }>();
+  const fired = new Map<JointId, { chip: HTMLElement; until: number }>(), links = new Map<string, HTMLElement[]>();
+  const inTurn = ({ chains, moments }: Working): number[] => {
+    if (!chains.length) return [];
+    const out = [...chains.filter(l => l.starts), ...chains.filter(l => l.back === 'boots')].map(l => l.from), rest = [...chains.map(l => l.from), ...moments.map(m => m.from)];
+    for (const id of out) { const link = chains.find(l => l.from === id); if (link) for (const next of [...link.next, ...[...chains, ...moments].filter(o => o.back && link.fronts.includes(o.back)).map(o => o.from)]) if (!out.includes(next)) out.push(next); }
+    return [...new Set([...out, ...rest])];
+  };
   const lay = () => {
     const fists = bare.has('weapon'), { moves } = WEAPONS[fists ? 'fists' : feel.weapon], e = !fists && feel.pendant ? ELEMENTS[feel.pendant] ?? null : null;
-    strip.replaceChildren(); fired.clear(); pips = []; sum = 0;
+    strip.replaceChildren(); fired.clear(); links.clear(); pips = []; sum = 0;
     const chipOf = (j: JointId) => {
       const patch = feel.joints[j], chip = document.createElement('span'), to = feel[JOINTS[j].to];
       if (!patch || bare.has(JOINTS[j].from) || bare.has(JOINTS[j].to)) return null;
@@ -320,15 +327,19 @@ export function feelPage(app: App) {
     const after = document.createElement('div'); after.className = 'after';
     for (const j of ['finish', 'away'] as const) { const chip = chipOf(j); if (chip) after.append(chip); }
     total = document.createElement('div'); total.className = 'total'; total.textContent = 'Damage of a whole combo: –';
-    strip.append(before, combo, after, total, speeds);
+    // The patches of a chain on a whole board, in the order in which they go off.
+    const board = feel.board && !bare.size ? boardOfFeel(feel) : null, chain = document.createElement('div'); chain.className = 'before';
+    if (board) for (const id of inTurn(work(board))) { const { item } = board.pieces[id]!, { chains, moments } = work(board), key = `${item}:${chains.find(l => l.from === id)?.fronts[0] ?? moments.find(m => m.from === id)?.front ?? null}`, chip = document.createElement('span'); chip.className = 'chip'; chip.title = ITEMS[item].name; chip.innerHTML = picture(item, false, true); links.set(key, [...(links.get(key) ?? []), chip]); chain.append(chip); }
+    strip.append(before, combo, after, ...(chain.childElementCount ? [chain] : []), total, speeds);
   };
   const again = (el: HTMLElement, name: string) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
   const fire = (j: JointId) => { const at = fired.get(j); if (at) { at.until = performance.now() + (feel.joints[j] === 'buckle' ? RESTS.buckle : RESTS.other); again(at.chip, 'fires'); } };
   addEventListener(HEARD, event => {
     const { feature, news } = (event as CustomEvent<{ feature: string; news: unknown }>).detail;
     if (feature === 'between') {
-      const m = news as BetweenNews;
+      const m = news as BetweenNews | ChainNews;
       if ('lit' in m) strip.classList.toggle('charged', m.lit.includes('weapon'));
+      else if ('chain' in m) { const { item, front, full } = m.chain; for (const chip of links.get(`${item}:${front}`) ?? []) { again(chip, 'fires'); chip.dataset.full = full && full < CHAIN.jar ? `${full}` : ''; } }
       else if ('moment' in m) {
         const { back, front, item } = m.moment;
         // A Buckle works both ways.

@@ -19,7 +19,7 @@ export const WORDS = {
   combo: { name: 'Combo', find: 'combos?', means: 'All hits of a weapon in a row. Hold the button to do them one after another.' },
   speed: { name: 'Speed', find: '(?<!movement )speed', means: 'Main hands swing faster. Other gear has a shorter cooldown.' },
   efficacy: { name: 'Efficacy', find: 'efficacy', means: 'Multiplies everything good that gear or a patch does: damage, healing, and how long Stun and Taunt last. Penalties and cooldowns stay the same.' },
-  trigger: { name: 'Trigger', find: 'triggers?', means: 'The gear at the patch’s green arrow sets it off: a main hand by finishing a Combo, boots by dashing, a shield with a Perfect Block, other gear whenever you use it.' },
+  trigger: { name: 'Trigger', find: 'triggers?', means: 'The gear at the patch’s green arrow sets it off: a main hand by finishing a Combo, boots by dashing, a shield with a Perfect Block, other gear whenever you use it. A patch that points at it sets it off too.' },
   attached: { name: 'Attached', find: 'attached', means: 'On your patchwork, an arrow points from one to the other, and the arrow is lit.' },
   pocket: { name: 'Pocket', find: 'pockets?', means: 'A square on your patchwork that holds patches. You get one with each level.' },
   bug: { name: 'Bug', find: 'bugs?', means: 'The Ladybird, Firefly, Queen Bee, Shy Snail, Mosquito, Stag Beetle and Dragonfly. A Beehive gives them Efficacy.' },

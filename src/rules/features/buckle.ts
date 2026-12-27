@@ -64,7 +64,8 @@ function leap(adventure: Adventure, player: Player) {
   adventure.moveTo(player, body.x, body.z);
 }
 
-function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSlot, at: { x: number; z: number }, dir: number) {
+/** A small move of this piece, for free. to: whose move it ends. */
+export function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSlot, at: { x: number; z: number }, dir: number) {
   const { item, element, stronger, bigger, twice } = piece, power = stronger * (twice ? 1.5 : 1);
   if (piece === buildOf(adventure, player).slots.boots) {
     if (to === 'weapon') leap(adventure, player);
