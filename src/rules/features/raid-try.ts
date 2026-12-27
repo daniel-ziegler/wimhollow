@@ -11,8 +11,8 @@ const SECONDS = 8;
 /** What was built last time, which goes away first. */
 const built = new WeakMap<Adventure, Thing[]>();
 
-/** The middle tile of open ground, as near as there is, where no tree hides the fight. On the screen, down is towards more x and more z. */
-function openGround({ land, things }: Adventure, from: Spot): Spot | null {
+/** wide, back, front: how many tiles to each side of it, up and down the screen have to be free. The middle tile of open ground, as near as there is, where no tree hides the fight. On the screen, down is towards more x and more z. */
+export function openGround({ land, things }: Adventure, from: Spot, wide = 2, back = 2, front = 3): Spot | null {
   const oaks = land.map.scenery.filter(s => s.kind === 'oak' && !land.felled.has(s.id)), gardens = gardensIn(things.values());
   let best: Spot | null = null, least = Infinity;
   for (let dz = -30; dz <= 30; dz++) for (let dx = -30; dx <= 30; dx++) {
@@ -20,7 +20,7 @@ function openGround({ land, things }: Adventure, from: Spot): Spot | null {
     const hidden = oaks.filter(s => { const down = (s.x - x + s.z - z) * Math.SQRT1_2, side = (s.x - x - s.z + z) * Math.SQRT1_2; return Math.abs(side) < 6 && down > -3 && down < 11; }).length, cost = hidden * 12 + Math.hypot(dx, dz);
     if (cost >= least || gardenAt(gardens, { x, z })) continue;
     let free = true;
-    for (let tz = -2; free && tz <= 3; tz++) for (let tx = -2; tx <= 2; tx++) if (!land.isFree(x + tx, z + tz, 0.5)) { free = false; break; }
+    for (let tz = -back; free && tz <= front; tz++) for (let tx = -wide; tx <= wide; tx++) if (!land.isFree(x + tx, z + tz, 0.5)) { free = false; break; }
     if (free) { best = { x, z }; least = cost; }
   }
   return best;
