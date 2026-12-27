@@ -12,6 +12,7 @@
     "check": "node scripts/check.mjs",
     "look": "node scripts/look.mjs",
     "mixes": "node scripts/mixes.mjs",
+    "cut-off": "node scripts/cut-off.mjs",
     "sliders": "node scripts/sliders.mjs",
     "film": "node scripts/film.mjs",
     "paths": "node scripts/paths.mjs",
