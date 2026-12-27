@@ -947,6 +947,7 @@ class CombatScene implements Scene {
       }
       const calm = kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'greatsword' || weapon === 'edelweiss_spear' ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && !held.spin && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) && !held.more ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, held.spin ? (held.turn ?? shown.facing) + held.spin : held.turn, held.lie, hop, held.more);
+      if (person.pose && held.spin) person.pose.spin = held.spin;
       this.reel(person, now);
     }
   }
