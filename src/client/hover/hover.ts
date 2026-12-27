@@ -15,6 +15,8 @@ import './hover.css';
 
 /** In points of the screen: how far beside something still counts as on it, for a mouse and for a finger, and the smallest that anything is. */
 const SPARE = 9, FINGER = 26, LEAST = 19;
+/** The same for a finger that taps something to walk there and gather it. Less, because a tap beside it means the ground. */
+const TAP = 14;
 /** In points: so much better another one has to be before it takes over. */
 const HOLDS = 7;
 /** In milliseconds: how long a target stays after the mouse slid off or left the picture, how long after a tap, and how long the line and the card take to go. */
@@ -75,6 +77,10 @@ export class Hover {
   /** When the mouse was last on it, or when it was tapped. */
   private seen = 0; private tapped = false; private away = false;
   private tap: { x: number; y: number } | null = null;
+  /** Where the last press or tap was, and where the mouse was when it last came to a new target. */
+  private pressed = { x: 0, y: 0 }; private came: { x: number; y: number } | null = null;
+  /** Where the mouse was in the last picture. */
+  private was: { x: number; y: number } | null = null;
   private targets: Target[] = [];
   private readonly drawn = new Map<string, Lined>();
   private readonly faces = new Map<string, string>(); private wanted: Target[] = [];
@@ -85,6 +91,7 @@ export class Hover {
     this.bars = ['toad-bar', 'boss-bar'].map(id => document.getElementById(id));
     view.over = { see: batch => this.lines.see(batch), draw: (renderer, camera, width, height) => { this.portraits(renderer); this.lines.draw(renderer, camera, width, height, performance.now()); } };
     canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') this.tap = { x: e.clientX, y: e.clientY }; });
+    for (const type of ['pointerdown', 'pointerup'] as const) window.addEventListener(type, e => { this.pressed = { x: e.clientX, y: e.clientY }; }, true);
     canvas.addEventListener('pointerleave', () => { this.away = true; }); canvas.addEventListener('pointermove', () => { this.away = false; });
   }
 
@@ -118,6 +125,19 @@ export class Hover {
     return this.gap(me, at, innerHeight / this.view.zoomed).gap < SPARE ? game.you : null;
   }
 
+  /** What the press or tap that is being handled right now is on. */
+  under(finger: boolean): Target | null {
+    if (this.view.look) return null;
+    this.targets = this.around.targets();
+    return this.pick(this.pressed, finger ? TAP : SPARE);
+  }
+  /** What the mouse is on. meant: the mouse went there, and it didn't just pass under a mouse that lay still while you walked. */
+  get pointing(): { target: Target; meant: boolean } | null {
+    const { current, came } = this, { at } = this.mouse;
+    if (!current || !at || this.away || this.tapped) return null;
+    return { target: current, meant: !came || Math.hypot(at.x - came.x, at.y - came.y) > 3 };
+  }
+
   /** Call for each picture, after the game's own. */
   frame(now: number, elapsed: number) {
     const { mouse, tap } = this, at = this.away ? null : mouse.at, busy = this.view.look !== null; // close to a puzzle, for example
@@ -126,10 +146,14 @@ export class Hover {
       this.targets = this.around.targets(); const { current } = this;
       this.current = current && (this.targets.find(t => t.key === current.key) ?? null);
       if (tap) { this.current = this.pick(tap, FINGER); this.seen = now; this.tapped = true; }
-      else if (at) { const found = this.pick(at, SPARE); this.tapped = false; if (found) { this.seen = now; this.current = found; } }
+      else if (at) { const found = this.pick(at, SPARE); this.tapped = false; if (found) {
+        // A mouse that moved since the last picture came here by itself.
+        if (found.key !== current?.key) this.came = this.was && Math.hypot(at.x - this.was.x, at.y - this.was.y) < 1 ? { ...at } : null;
+        this.seen = now; this.current = found;
+      } }
       if (now - this.seen > (this.tapped ? TAPPED : at ? LINGERS : LEAVES)) this.current = null;
     }
-    this.tap = null;
+    this.tap = null; this.was = at && { ...at };
     this.tell(); this.outline(now, elapsed);
   }
 

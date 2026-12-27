@@ -107,6 +107,8 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   dropTool: () => hud.choose(null),
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
   pointedAt: () => hover?.person ?? null,
+  pointing: () => hover?.pointing ?? null,
+  under: finger => hover?.under(finger) ?? null,
   restMouse: () => mouse.rest(),
 }) : null;
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
@@ -363,7 +365,7 @@ view.renderer.setAnimationLoop(() => {
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {
-    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
+    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? adventuring.errand.step() : input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;
   });
   view.objects.preview(preview());
