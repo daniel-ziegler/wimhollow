@@ -5,13 +5,16 @@
 /** Counts as visible: this much light, or this much of what is behind hidden. */
 const LIGHT = 0.03, COVER = 0.07;
 /** So many points along the edges are needed. A few are only the last soft points of something round. */
-const POINTS = 6;
+const POINTS = 10; // twice as many in a picture of heat
 /** Shapes with more of their outline visible than this are meant to end there, like a leaf made of triangles. */
 const SOLID = 0.55;
 /** In a picture of heat only its sum shows, from about here on: one body of fire (one-flame.ts), and the puffs of the others. */
 const BURNS = 0.95, GLOWS = 0.12;
 /** How much finer than the page it is looked at, so that the soft edge of something small isn't taken for a cut. */
 const FINE = 2;
+
+/** Shapes that are at most this thick are left out, in points of the finer picture. */
+const THIN = 8;
 
 export function cutOffPage() {
   const found = new Map(), seen = new Set(), covers = new WeakMap(), pictures = new Map(), wrapped = new WeakSet();
@@ -89,6 +92,8 @@ export function cutOffPage() {
   };
   /** Whether the fire shows here and nothing goes on with it right outside of this shape. */
   const ends = (sum, k, whole, w, hot) => sum[k] >= hot && [k - 4, k + 4, k - w * 4, k + w * 4].some(n => !whole[n] && sum[n] < hot);
+  /** Whether the shape goes on for a while from here. Drops and flakes of a few points have no edge that anybody sees. */
+  const deep = (whole, k, by) => { for (let i = 1; i <= THIN; i++) if (!whole[k + by * i]) return false; return true; };
   const look = (scene, camera, W, H, heat) => {
     const things = [], others = [], often = new Map();
     scene.traverse(o => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) others.push([o, o.layers.mask]); });
@@ -107,13 +112,14 @@ export function cutOffPage() {
       const [, , w, h] = part, edge = [], all1 = heat ? read(scene, camera, null, W, H, others, part) : null, hot = heat && /exp\(6/.test(m.fragmentShader) ? BURNS : GLOWS; let around = 0, worst = 0;
       for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
         const n = j * w + i, k = n * 4; if (!whole[k] || (whole[k - 4] && whole[k + 4] && whole[k - w * 4] && whole[k + w * 4])) continue;
-        around++; const a = real[k + 3] / 255, light = Math.max(real[k], real[k + 1], real[k + 2]) / 255, much = heat ? (light > 0.05 && ends(all1, k, whole, w, hot * 255) ? Math.max(1, light / hot) : 0) : Math.max(light / LIGHT, a / COVER);
+        if (![1, -1, w, -w].some(by => !whole[k - by * 4] && deep(whole, k, by * 4))) continue;
+        around++; const a = real[k + 3] / 255, light = Math.max(real[k], real[k + 1], real[k + 2]) / 255, much = heat ? (light > 0.05 && ends(all1, k, whole, w, hot * 255 * 1.25) ? Math.max(1, light / hot) : 0) : Math.max(light / LIGHT, a / COVER);
         if (much >= 1) { edge.push(n); worst = Math.max(worst, much); }
       }
       const was = found.get(name) ?? { name, times: 0, points: 0, share: 0, worst: 0, gone: 0, picture: '', solid: 0, says: m.isShaderMaterial ? m.fragmentShader.slice(m.fragmentShader.indexOf('void main')).slice(0, 220) : '' }, share = edge.length / Math.max(1, around);
       const gone = heat ? 0 : vanishes(o, camera, real, W, H, part);
       if (gone > was.gone) was.gone = gone;
-      if (edge.length >= POINTS) { was.times++; if (share > SOLID) was.solid++; if (edge.length * worst > was.points * was.worst) { was.points = edge.length; was.share = share; was.worst = worst; was.at = window.cutOff.at; was.picture = jpeg(real, whole, w, h, edge); } }
+      if (edge.length >= (heat ? POINTS * 2 : POINTS)) { was.times++; if (share > SOLID) was.solid++; if (edge.length * worst > was.points * was.worst) { was.points = edge.length; was.share = share; was.worst = worst; was.at = window.cutOff.at; was.picture = jpeg(real, whole, w, h, edge); } }
       if (was.times || was.gone > 4) found.set(name, was);
     }
   };

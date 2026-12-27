@@ -56,7 +56,7 @@ for (const [name, work] of mine) { const from = Date.now(); try { await work(); 
 server?.close();
 
 const cuts = [...found.values()].filter(f => f.times > f.solid * 1.5), wrong = [], meant = [];
-for (const f of cuts) (MEANT.find(([part]) => f.name.includes(part) || f.says.includes(part)) ? meant : wrong).push(f);
+for (const f of cuts) (MEANT.find(([part, , upTo = 1]) => (f.name.includes(part) || f.says.includes(part)) && f.share <= upTo) ? meant : wrong).push(f);
 const gone = [...found.values()].filter(f => f.gone > 12 && !MEANT.some(([part]) => f.name.includes(part) || f.says.includes(part)));
 wrong.sort((a, b) => b.points * b.worst - a.points * a.worst);
 const line = f => `${f.name}  (${f.at}, ${f.times} times, ${f.points} points, ${f.worst.toFixed(1)}x too strong)\n    ${f.says.replace(/\s+/g, ' ').slice(0, 150)}`;

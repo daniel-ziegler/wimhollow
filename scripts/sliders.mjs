@@ -1,28 +1,16 @@
 // "npm run sliders" moves every slider of ?test=feel and ?test=craft to both of its ends while somebody fights or gathers, and fails if the page freezes, runs into an error or draws something at no real place.
 // It finds the sliders on the page itself, so a new one needs nothing here. GitHub runs it after each merge. docs/guide/tuning.md says more.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { extname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { serveBuilt } from './built.mjs';
 import { film } from './film.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url)), given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
+const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
 /** single: each slider by itself, which takes an hour or two instead of minutes. only: sliders with these words in their name. share: such as 1/3, for one of three runs beside each other. each: how long to play with each end, in the game's milliseconds. */
 const single = given.includes('--single') && !!given.splice(given.indexOf('--single'), 1), only = take('only', ''), [nth, of] = take('share', '1/1').split('/').map(Number), each = Number(take('each', 2600)), url0 = take('url'), pages = take('pages', 'feel,craft').split(',');
 /** In real time. A step of the page's clock usually takes less than a tenth of a second. */
 const FREEZES_MS = 45_000;
 if (given.length) { console.log('npm run sliders -- [--single] [--pages feel,craft] [--only "Knockback"] [--share 1/3] [--each 1700] [--url address]'); process.exit(2); }
 
-let url = url0, server;
-if (!url) {
-  if (!existsSync(`${root}dist/index.html`)) { console.log('Run "npm run build" first.'); process.exit(2); }
-  const kinds = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-  // Kept from the start, so that a build in between changes nothing.
-  const files = new Map(), read = path => { if (!files.has(path)) files.set(path, readFileSync(path)); return files.get(path); };
-  for (const name of readdirSync(`${root}dist`, { recursive: true })) if (/\.(html|js|css)$/.test(name)) read(`${root}dist/${name}`);
-  server = createServer((ask, answer) => { let path = `${root}dist${decodeURIComponent(new URL(ask.url, 'http://x').pathname)}`; if (!files.has(path) && (!existsSync(path) || statSync(path).isDirectory())) path = `${root}dist/index.html`; answer.setHeader('content-type', kinds[extname(path)] ?? 'application/octet-stream'); answer.end(read(path)); });
-  await new Promise(done => server.listen(0, '127.0.0.1', done)); url = `http://127.0.0.1:${server.address().port}`;
-}
+const server = url0 ? null : await serveBuilt(), url = url0 ?? server.url;
 
 /** Runs in the page before the game does. Whatever goes to the graphics chip without being a number was worked out wrongly somewhere. */
 function watch() {
