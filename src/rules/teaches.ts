@@ -17,8 +17,8 @@ export const LATE: readonly RecipeId[] = ['magpie_nest', 'queen_bee', 'gem_heart
 export interface Teaches { /** Always this one, whenever it is solved. */ recipe?: RecipeId; /** For each person, once: what opens a boss. */ gives?: ItemId }
 /** What the longer first trail keeps for one of its steps or for the Seamantis, so no puzzle teaches it. */
 export const INTRO_KEEPS: readonly RecipeId[] = ['axe_stone', 'planter', 'pick_stone', 'pail', 'garden_plot', 'acorn_shield', 'bloom_staff'];
-/** What the Seamantis teaches there, for the two other roles. She also drops the one part for either of them that nobody has by then. */
-export const FROM_MANTIS = { recipes: ['acorn_shield', 'bloom_staff'], gives: { amber: 1, bramble_thorn: 1 } } as const;
+/** What the Seamantis teaches there, for the two other roles. She also drops the part of them that nobody has by then, enough for both. */
+export const FROM_MANTIS = { recipes: ['acorn_shield', 'bloom_staff'], gives: { amber: 2, bramble_thorn: 1 } } as const;
 /** The puzzles that bring something of their own. */
 export const TEACHES: { readonly [puzzle: string]: Teaches } = {
   garden2: { gives: 'golden_thimble' },

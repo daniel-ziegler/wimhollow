@@ -7,6 +7,7 @@ import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
+import { whereNext } from '../../goals';
 import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
@@ -30,6 +31,9 @@ const EVERY = 100;
 /** Right and down on the screen, along the ground. Up on the map is up on the screen. */
 const RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 const INK = '#1d1830', CREAM = '#fff3c0', WOOD = '#dba468';
+
+/** Where to go next, in the blue of Wim and of the fireflies that wait there. How long one ring takes to spread, in milliseconds. */
+const NEXT = { blue: '#7fd4ff', rings: 1800 } as const;
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
 const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter']), APART = 8, ENOUGH = 6;
@@ -90,7 +94,7 @@ export const map: StartScreen = app => {
   let picture: MapPicture | null = null, pathed = false, big = false, smallZoom = 1, bigZoom = 1, wanted = 1, bigMost = 1, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
   /** Where on the map a zoom stays still, the middle of the big map once it was moved, and what the map showed last. */
   let from: { x: number; y: number } | null = null, middleAt: Spot | null = null, view: (Spot & { k: number }) | null = null;
-  const arrows = new Map<number, HTMLElement>();
+  const arrows = new Map<number, HTMLElement>(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** Painting the land takes a moment, so it is done behind the loading screen. */
   function prepare(land: WorldMap) {
@@ -249,6 +253,17 @@ export const map: StartScreen = app => {
     }
     // The first ones last, so that they lie on top.
     for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => drawIcon(pen, place.icon, place.faded));
+    // Also where nobody has been yet, because it is where you are sent.
+    const next = whereNext(game);
+    if (next) {
+      const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
+      sign(p, big ? 1.15 : 1, 0, () => {
+        pen.beginPath(); pen.arc(0, 0, 5 + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = NEXT.blue; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
+        pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = NEXT.blue; pen.fill();
+        pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill();
+      });
+      shown.push({ place: { ...next, icon: 'shrine', name: 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
+    }
     name(shown);
     const houses = bases.map(base => {
       const p = spot(base), edge = inside(p, 11);

@@ -61,6 +61,23 @@ function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
   return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name} to protect, or a ${itemInfo(recipes[1]!).name} to heal`, done: recipes.some(r => bag[r]), id: 'roles', places: () => [] }] : [];
 }
+/** And then the next of the lights: the Wartlock's, in the Mushroom Hollow, where the puzzle of stacked stones gives what wakes it. */
+function nextLight(game: Game, told: GoalsNews): Goal[] {
+  const { land: { map: { wild, boss } }, bag } = game, at = bag.waking_coal ? boss : wild?.hollowAt;
+  if (told.won || !at) return [];
+  return [{ text: bag.waking_coal ? 'Wake the crusty one with your Waking Coal, and beat it' : 'Look for the next light in the Mushroom Hollow', done: false, id: 'hollow', places: () => (bag.waking_coal && fightOf(game).boss?.resting === false ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]) }];
+}
+/** What each game was told last, for the map. */
+const TOLD = new WeakMap<Game, GoalsNews>();
+export const hearGoals = (game: Game, told: GoalsNews) => { TOLD.set(game, told); };
+/** On the longer first trail and after it: where to go now, for the map, or null while that is wherever you like. */
+export function whereNext(game: Game): { x: number; z: number } | null {
+  const told = TOLD.get(game);
+  if (!game.intro || !told) return null;
+  const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
+  return goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
+}
+
 /** The longer first trail: only what comes next, and before it the one that was just done. */
 function onIntro(game: Game, now: GuideStep): Goal[] {
   const things = [...game.land.things.values()], { bag, position, land: { map } } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(now);
@@ -117,8 +134,9 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     if (!game.gear || !(game.bag[key] || done)) return [];
     return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
   };
+  // The longer first trail ends with a patch, so whoever has been through it needs nothing of that again, only the light that comes next.
+  if (game.intro) return [lightsGoal(game, told), ...rolesGoal(game), ...nextLight(game, told)];
   return [
-    ...(game.intro ? [lightsGoal(game, told), ...rolesGoal(game)] : []),
     ...(told.wim ? [{ text: 'Talk to Wim', done: false, places: () => { const at = wimIn(things); return at ? [{ ...at, wide: 1.2, ...STARS }] : []; } }] : []),
     {
       text: 'Solve the puzzles', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,

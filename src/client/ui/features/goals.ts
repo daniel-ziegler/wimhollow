@@ -2,7 +2,7 @@
 // In worlds with gear they are there from the start, because the first of them is how to get a workbench.
 // The first time, the box pops up in its place once the view is back out.
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
-import { goalsOf } from '../../goals';
+import { goalsOf, hearGoals } from '../../goals';
 import { kept } from '../pane';
 import './goals.css';
 import type { StartScreen } from './screen';
@@ -59,6 +59,7 @@ export const goals: StartScreen = app => {
     news(news) {
       const { read } = told;
       told = news as GoalsNews;
+      hearGoals(game, told);
       // Whoever joins with the goals hears of them at once, and then they are simply there.
       if (heard && told.read && !read) fresh = true;
       heard = true;
