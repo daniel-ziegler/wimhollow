@@ -1,10 +1,10 @@
-// The page for trying the drafts of a damage off-hand (SHOW=offhands): what to wear, whom to fight, and how much each hit does.
+// The page for trying weapons and off-hands (SHOW=offhands): what to wear, whom to fight, and how much each hit does.
 import { METAL } from '../../../rules/gear-items';
 import './offhand-ideas.css';
 import { boardFor, CHOICES, CLEARING, type Choice, type FoesName } from '../../../rules/features/offhands-try';
 import { kinOf } from '../../../rules/features/combat';
 import { ITEMS, takesBoth, type ItemId } from '../../../rules/items';
-import { fightOf, type TURNING } from '../../fight';
+import { fightOf } from '../../fight';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
 import { side, type App, type StartScreen } from './screen';
@@ -12,13 +12,6 @@ import { side, type App, type StartScreen } from './screen';
 const TRYING = __TRY__.includes('show=offhands');
 const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main hand', pendant: 'Pendant', patch: 'Patch' };
 const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
-/** The ways of turning to an enemy, to compare. */
-const TURNS: Record<keyof typeof TURNING, [name: string, does: string]> = {
-  swing: ['With swing', 'You turn while you draw back, and face the enemy just as the blow lands. This is what the game uses.'],
-  soft: ['Soft', 'You always turn slowly, however quick the weapon is.'],
-  magnet: ['Magnet', 'You turn sooner, and each swing carries you further toward the enemy.'],
-  before: ['Instant', 'You face the enemy at once, as it was before.'],
-};
 /** What to do, and when. */
 const HOW: Record<string, string> = {
   spool_quiver: 'Hold left click to shoot: two quick shots, then a fan of three. Your arrows stick in the first enemy they hit, or in the ground. PRESS to rip them all out: they fly back to you through everyone in between. Your next shot looses every arrow you caught.',
@@ -72,17 +65,13 @@ function page(app: App) {
     if (key === 'offhand') box.append(how);
   }
   box.append(does);
-  const turning = document.createElement('div'), turnName = document.createElement('strong'), turns = document.createElement('div'), turnDoes = document.createElement('p');
-  turnName.textContent = 'How you turn to enemies'; turns.className = 'fights ways'; turnDoes.className = 'turn';
-  for (const way of Object.keys(TURNS) as (keyof typeof TURNING)[]) { const b = button(TURNS[way][0], () => { fight.turning = way; for (const mark of marks) mark(); }); marks.push(() => { const is = fight.turning === way; b.setAttribute('aria-pressed', String(is)); if (is) turnDoes.textContent = TURNS[way][1]; }); turns.append(b); }
-  turning.append(turnName, turns, turnDoes); box.append(turning);
   const fights = document.createElement('div'); fights.className = 'fights';
   for (const name of Object.keys(FOES) as FoesName[]) { const b = button(FOES[name], () => { foes = name; start(); if (small) box.hidden = true; }); marks.push(() => b.setAttribute('aria-pressed', String(foes === name))); fights.append(b); }
   const helper = button('A friend', () => { friend = !friend; helper.setAttribute('aria-pressed', String(friend)); app.ask('testing', { helpers: friend ? 1 : 0 }); start(); });
   helper.setAttribute('aria-pressed', 'false'); helper.title = 'Someone who stands beside you, and whom enemies go for too';
   fights.append(helper);
   // The fights come first, because the rest may need scrolling.
-  box.prepend(fights, turning);
+  box.prepend(fights);
   if (small) side().append(button('Choose gear', () => { box.hidden = !box.hidden; }));
   side().append(box);
 
