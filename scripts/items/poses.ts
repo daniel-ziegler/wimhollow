@@ -13,5 +13,6 @@ export const POSES: { readonly [I in ItemId]?: { turn?: readonly [number, number
   bark_curl: { turn: [0, 0.4, -0.7], from: 0.45 }, owl_feather: { turn: [0, 0.2, -0.6], from: 0.1 }, ember_feather: { turn: [0, 0.2, -0.6], from: 0.1 }, golden_leaf: { turn: [0, 0.2, -0.4], from: 0.1 },
   canoe: { turn: [0, 0.95, 0], from: 0.55 },
   storage_chest: { turn: [0, 0.6, 0], from: 0.5 },
+  unicorn_carrot: { turn: [0, 0, -0.65], from: 0.15 },
   planter: { turn: [0, 0.75, 0], from: 0.6 }, garden_plot: { turn: [0, 0.75, 0], from: 0.7 },
 };

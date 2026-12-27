@@ -39,12 +39,12 @@ export function layYard(adventure: Adventure) {
   (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard(4 + row * 1.7, 0.2 + i * 1.9), { ore, shape: (i + row) % 3 }); });
   // What lies around, two of each, down the screen at the left.
   (Object.keys(BACK_AFTER_MS) as ItemId[]).forEach((item, i) => { for (const n of [0, 1]) put('pickup', onYard(-6.7 + (i % 5) * 1.5 + n * 0.7, -1.6 - Math.floor(i / 5) * 1.9 - n * 0.3), { item }); });
-  WILD_KINDS.forEach((kind, i) => put(kind, onYard(-7.6 + (i % 5) * 1.6, -5.6 - Math.floor(i / 5) * 1.9)));
+  WILD_KINDS.forEach((kind, i) => put(kind, onYard(-9.6 + (i % 5) * 1.5, -5.6 - Math.floor(i / 5) * 1.8)));
   // Beside the pond: a plot to plant in, and a ripe one of every crop.
   const { x, z } = onYard(2.6, -3.4), bedX = Math.round(x), bedZ = Math.round(z);
   let bed = 0;
   ([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]] as const).forEach(([dx, dz], turn) => { const made = put('planter', { x: bedX + dx, z: bedZ + dz }, { turn, bed }); if (!bed) { bed = made.id; adventure.change(made, { bed }); } });
-  CROP_IDS.forEach((crop, i) => put('planter', { x: bedX - 0.5 + (i % 5) * 1.5, z: bedZ + 2.5 + Math.floor(i / 5) * 1.5 }, { crop, stage: RIPE }));
+  CROP_IDS.forEach((crop, i) => put('planter', onYard(-2 + (i % 5) * 1.5, -6.2 - Math.floor(i / 5) * 1.8), { crop, stage: RIPE }));
 }
 
 /** As if so much more time had gone by for whatever grows or comes back. */

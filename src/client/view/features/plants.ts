@@ -80,6 +80,8 @@ export const GEM_STAGES: Stages = [planted, sprout, budding, ready];
 export const grownPlant = ready;
 /** The front of a plant turns to the camera, give or take a little. */
 const FRONT = 0.733;
+/** Which way a plant with this number is turned. */
+export const turnOf = (id: number) => FRONT + Math.sin(id * 2.4) * 0.3;
 const POP_MS = 650, LEAVE_MS = 260, SPARKLE_MS = 2300;
 /** From one size to the full one, a little past it and back. */
 const pop = (t: number, from: number) => (t >= 1 ? 1 : from + (1 - from) * (1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2));
@@ -99,7 +101,7 @@ export function growing<K extends string>(group: THREE.Group, stagesOf: (crop: K
     return batches;
   };
   const place = ({ id, x, y, z }: Growing<K>, size: number) =>
-    rattle.apply(new THREE.Matrix4().makeRotationY(FRONT + Math.sin(id * 2.4) * 0.3).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z), id, 'soft');
+    rattle.apply(new THREE.Matrix4().makeRotationY(turnOf(id)).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z), id, 'soft');
 
   return {
     /** You arrived: what is there now doesn't pop up. */
