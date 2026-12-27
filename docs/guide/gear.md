@@ -150,3 +150,18 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 - Read a number from the rules, also inside a sentence. Don't type it.
 
 **The first workbench:** in the world with gear it is crafted anywhere, straight from the bag (`byHand` in `rules/features/crafting.ts`), and everything else at a workbench. Its card is first among the recipes until you have put one down. Whoever makes one gets no free one with the first puzzle.
+
+## Mining
+
+Rocks (`ore_rock`) that people break with a pickaxe, only in worlds with gear. Tobias tried several ways and chose this one: **all of it is timing.** Hold the mouse, a finger or E anywhere at a rock, and let go when the closing ring is in the band. The gold middle is a perfect hit. Nobody aims.
+
+- **The numbers** are in `rules/mining.ts`: what a rock gives and when it comes back (`ORES`), the pickaxes (`PICKS`), how exact people have to be, and the chances of a rare find. `rules/features/mining.ts` decides everything. The browser shows your own blow at once and the server's word follows.
+- **A harder rock** (stone, amber, silver) takes more blows and closer timing, and has a lower chance of something rare. A better pickaxe and good blows in a row make it faster. The best pickaxe in the bag is used by itself, and none wears out.
+- **Bad timing** only costs time and stamina. When fewer than 60% of the blows were good (`WHOLE`), the pieces are chipped and there are fewer.
+- **A rare find comes on top of what a rock always gives,** never in its place, and the usual pieces lie in sight until it is in the bag. Each rock has one rare and one extremely rare find (`FINDS`), always a bit of a gem or mineral. They need perfect hits, a good pickaxe and Clover Boots, and are meant for very strong recipes, which don't exist yet.
+- **Everyone who helped** gets all of it, and has their own chance of a rare find.
+- **While someone swings,** they and the camera stand still until they let go. Nothing there may jitter.
+- **Where rocks stand** is `rules/features/mining-spots.ts`. Silver is only on the mountain, on spots that were looked at one by one.
+- **How it looks and sounds** is in `client/mining/`. An "+2 Stone" line and new recipe cards wait until the pieces have reached you (`client/arriving.ts`).
+
+`WORLD=gear SHOW=mining npm run try` begins between one rock of each kind.
