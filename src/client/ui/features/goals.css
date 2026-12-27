@@ -10,6 +10,8 @@
 #tracks #goals em { font-style: normal; }
 #tracks #goals h2 em { padding: .1em .55em; border-radius: 2rem; background: var(--gold2); color: var(--ink); font-size: .72em; text-shadow: none; }
 #tracks #goals.has-new { animation: goals-new 1.1s ease-in-out 3; }
+/* You asked Wim what to do now. */
+#tracks #goals.point { animation: goals-new 1.1s ease-in-out 3; }
 @keyframes goals-new { 50% { box-shadow: 0 0 0 4px var(--gold2); } }
 #tracks #goals h2 svg { flex: none; width: calc(30 * var(--p)); height: calc(30 * var(--p)); }
 #tracks #goals ul { display: grid; gap: calc(6 * var(--p)); }

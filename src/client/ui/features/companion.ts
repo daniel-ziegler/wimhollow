@@ -12,8 +12,8 @@ import { fillBubble, overWim } from './wim-bubble';
 const REACH = 6, ON_IT = 0.75, ANGRY = 5;
 /** The tip of the bubble over the spark and over the large Wim. */
 const OVER = { small: 0.5, big: 1.4 } as const;
-/** E talks to it once you stood still for this long, in milliseconds, so that it is never in the way of anything else. */
-const STILL = 1500;
+/** It says that E talks to it once you stood still for this long, in milliseconds. E does so while you walk too, where it does nothing else (`spare`). */
+const STILL = 500;
 /** A thing that E could use is always closer than this. */
 const LAST = 2.5;
 /** Down the screen, along the ground, and how much of a tile up is seen as one. */
@@ -29,7 +29,16 @@ export function companion(app: App): Screen {
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   const having = () => JSON.stringify([game.bag, [...game.recipes]]);
   const ask = () => { had = having(); app.ask('wim', { talk: true }); };
-  const talk = () => { if (mine.fresh) return; if (mine.words) mine.hush(); else ask(); };
+  // On the trail it says its last words again, for the goal that counts now. After it the rules know what comes next.
+  const onTrail = () => mine.leading;
+  const talk = () => {
+    if (mine.fresh) return;
+    if (!onTrail()) { if (mine.words) mine.hush(); else ask(); return; }
+    if (mine.words?.asked) { mine.hush(); return; }
+    mine.again(); point();
+  };
+  /** The goal at the top right lights up too. */
+  const point = () => { const box = document.getElementById('goals'); if (!box) return; box.classList.remove('point'); void box.offsetWidth; box.classList.add('point'); };
   const click = (x: number, z: number) => {
     const { at } = mine, up = at.y / UP;
     if (!mine.here || isBusy() || Math.hypot(at.x - game.position.x, at.z - game.position.z) > REACH) return false;
@@ -41,7 +50,7 @@ export function companion(app: App): Screen {
   const isQuiet = () => { const { classList } = document.body, card = document.getElementById('unlocked'); return classList.contains('at-garden') || classList.contains('reading') || showing.waits || [card, document.getElementById('gift')].some(e => e && !e.hidden) || document.getElementById('waking') !== null || isVictory(); };
   return {
     welcome() { mine.forget(); },
-    changed() { if (mine.words?.asked && having() !== had) ask(); },
+    changed() { if (mine.words?.asked && !onTrail() && having() !== had) ask(); },
     news(news) { mine.say({ ...(news as WimSays), big: true, asked: true }); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
@@ -55,6 +64,7 @@ export function companion(app: App): Screen {
     },
     offer: () => (mine.here && still > STILL && !isBusy() && !isQuiet() && Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z) < REACH
       ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER.small, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
+    spare() { if (!mine.here || isBusy() || isQuiet() || Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z) > REACH) return; talk(); },
     press: click,
     tap: click,
   };

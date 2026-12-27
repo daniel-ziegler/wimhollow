@@ -1,6 +1,7 @@
 // Small fireflies in Wim's blue that hover around the big things your goals are about, until you reach the goal. Which things: client/goals.ts.
 import * as THREE from 'three';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
+import { companionOf } from '../../companion';
 import type { Game } from '../../game';
 import { goalsOf, type Place } from '../../goals';
 import { heightAt } from '../mountain/ground';
@@ -9,7 +10,7 @@ import type { FeatureView, Scene } from './scene';
 import { BLUE, GLOW, PAINT, PALE, rgb } from './wim';
 
 /** At most this many fireflies, only for places up to `SEEN` tiles away, and how often to look which places those are, in milliseconds. */
-const MOST = 80, SEEN = 26, EVERY = 400;
+const MOST = 120, SEEN = 26, EVERY = 400;
 /** Seconds that one lives, at least and at most, how far its glow reaches in tiles, and how many there are for each one that a place asks for. */
 const LIFE = [2.6, 4.2] as const, SIZE = [0.15, 0.25] as const, MORE = 1.8;
 /** How far one strolls to the side, and up and down, in tiles. */
@@ -53,8 +54,10 @@ function live(game: Game): Scene {
   const shining = new Map<string, Firefly[]>();
 
   function look() {
-    const { x, z } = game.position;
+    const { x, z } = game.position, way = game.intro ? companionOf(game).way : [];
     places = told.read || told.guide ? goalsOf(game, told).flatMap(goal => (goal.done ? [] : goal.places())).filter(p => Math.hypot(p.x - x, p.z - z) < SEEN) : [];
+    // Someone asked Wim, who lights the way there.
+    way.forEach((at, i) => places.push(i === way.length - 1 ? { ...at, wide: 1.3, deep: 0.9, tall: 0.7, count: 12 } : { ...at, wide: 0.7, deep: 0.5, tall: 0.3, count: 4 }));
   }
   /** Mostly around the edge, so that the thing itself stays clear. */
   function born({ x, z, wide, deep, tall, front = 0.3 }: Place): Firefly {
