@@ -8,8 +8,9 @@ import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } 
 import { STAFF } from '../../../rules/features/healing';
 import { rushCharge } from '../../../rules/features/spear';
 import { chargeOf } from '../../../rules/features/storm-staff';
+import { TEST } from '../../address';
 import { elementsOf } from '../../elements';
-import { fightOf, TURNING, type SeenImp, type Swing } from '../../fight';
+import { fightOf, ownStops, TURNING, type SeenImp, type Swing } from '../../fight';
 import type { Blade, Game, More, Person, Pose } from '../../game';
 import type { ItemId } from '../../../rules/items';
 import { Sting } from '../../pack/sting';
@@ -36,6 +37,7 @@ import { HealthBar } from './health-bar';
 import { acrossOf, drivenBy, Gashes, throwOff } from './hit-marks';
 import type { FeatureView, Scene } from './scene';
 import { Stir } from './stir';
+import { tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
@@ -199,7 +201,7 @@ function punching(move: number, ms: number, from: Stance): Stance {
 const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t), straight: mix(a.straight ?? 0, b.straight ?? 0, t), pull: mix(a.pull ?? 0, b.pull ?? 0, t), fingers: mix(a.fingers ?? 0, b.fingers ?? 0, t), ...((a.hands ?? b.hands) && { hands: { yaw: mix((a.hands ?? a).yaw, (b.hands ?? b).yaw, t), elev: mix((a.hands ?? a).elev, (b.hands ?? b).elev, t) } }) });
 /** The sword in hand between two cuts, with the free hand in front. */
 const READY: Stance = [-0.4, 0.06, 1, 0.45, 0, 0, 0.7, -0.1], READY_BLADE: Blade = { ...CARRY, yaw: -0.9, roll: -0.4 };
-interface Cut {
+export interface Cut {
   /** The body drawn back, as the blade lands, and at the end. The sword arm's own numbers are 0. */
   body: readonly [Stance, Stance, Stance];
   /** The blade at the same moments. It turns much further than the body, and the body goes first, which makes it heavy. */
@@ -379,7 +381,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
 };
 /** How much of the usual shake a weapon gives your own screen. A wave of light goes through several enemies one after the other, and each of them shakes it again. */
 const SHAKES: { readonly [W in WeaponName]?: number } = { cloud_staff: 0.55 };
-const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => OWN[weapon] ?? WAYS[kinOf(weapon)];
+/** On test links, the combos with everything that their sliders moved. */
+const MOVED = new Map<WeaponName, readonly Cut[]>();
+const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => MOVED.get(weapon) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
 /** The same blade, with as few whole turns as it can have on its way to another. The Silver Storm Staff goes around and around. */
 const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
   const all = Math.PI * 2, whole = (of: number, near: number) => of - Math.round((of - near) / all) * all, yaw = whole(blade.yaw, to.yaw);
@@ -534,7 +538,13 @@ function grounded(stance: Stance, blade: Blade, high: number, hop: number): Blad
 const grownOf = (weapon: WeaponName) => (weapon === 'cloud_staff' ? 1 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
 /** How long the end of a swing is held once it is over, in milliseconds. */
 const lingers = (weapon: WeaponName, move: number) => { const cut = waysOf(weapon)?.[move]; return cut ? cut.holds * 1.5 + 80 : 0; };
-const STEPS = 28, TAIL = 125, FADE = 170;
+const STEPS = 28, TRAIL: TrailLook = { wide: 1, tail: 125, fade: 170, strong: 1 }, trails = new Map<WeaponName, TrailLook>();
+if (TEST !== null) for (const weapon of Object.keys(WEAPONS) as WeaponName[]) {
+  const base = waysOf(weapon);
+  if (weapon === 'fists' || !base) continue;
+  const trail = { ...TRAIL };
+  trails.set(weapon, trail); tuneSwings(weapon, base, ownStops(weapon, base.length), trail, cuts => MOVED.set(weapon, cuts));
+}
 /** The bands of a trail, from its edge inward: how far in, as part of its width, which color, and how strong. Each two make one. */
 const BANDS: readonly (readonly [inside: number, color: 0 | 1 | 2, alpha: number])[] = [[0, 0, 1], [0.13, 0, 1], [0.13, 1, 0.95], [0.42, 1, 0.8], [0.42, 2, 0.62], [1, 2, 0]];
 /** The crescent a sword leaves in the air, laid over the way the blade really went: a white edge, a pale band behind it, and a color that fades toward the hand. It is pointed at its tail. When the swing is over, the tail runs after the blade until nothing is left. */
@@ -557,12 +567,12 @@ class Slash {
   }
   /** ms: how far into the cut. from: how the body and the blade began it. */
   frame(weapon: WeaponName, big: number, at: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null = null, lent: 'stronger' | 'mends' | null = null) {
-    const trail = weapon === 'storm_staff' && moves ? trailOf(move, ms) : null, grown = grownOf(weapon) * big, long = tipOf(weapon), cut = waysOf(weapon)![move]!, { from: begins, for: goes } = trail ?? cut, end = begins + goes;
+    const trail = weapon === 'storm_staff' && moves ? trailOf(move, ms) : null, grown = grownOf(weapon) * big, long = tipOf(weapon), cut = waysOf(weapon)![move]!, { from: begins, for: goes } = trail ?? cut, end = begins + goes, { wide: widens, tail: TAIL, fade: FADE, strong } = trails.get(weapon) ?? TRAIL;
     this.mesh.visible = !cut.thrust && ms > begins + 8 && ms < end + FADE;
     if (!this.mesh.visible) return;
     this.mesh.geometry.setAttribute('color', this.colors[lent === 'stronger' ? 4 : lent === 'mends' ? 3 : weapon === 'storm_staff' ? 2 : weapon === 'cloud_staff' ? 3 : OWN[weapon] ? 1 : 0]!);
-    const over = clamp((ms - end) / FADE), last = Math.min(ms, end), tail = trail && move || cut.spin || cut.path || Math.abs(cut.blade[1].yaw - cut.blade[0].yaw) > 4.5 ? TAIL * 1.5 : TAIL, first = mix(Math.max(begins, last - tail), end - 1, 1 - (1 - over) ** 2), wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, cut.oomph ?? 1)) * (1 - 0.7 * over);
-    this.mesh.material.opacity = 1 - over ** 3;
+    const over = clamp((ms - end) / FADE), last = Math.min(ms, end), tail = trail && move || cut.spin || cut.path || Math.abs(cut.blade[1].yaw - cut.blade[0].yaw) > 4.5 ? TAIL * 1.5 : TAIL, first = mix(Math.max(begins, last - tail), end - 1, 1 - (1 - over) ** 2), wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, cut.oomph ?? 1) * widens) * (1 - 0.7 * over);
+    this.mesh.material.opacity = (1 - over ** 3) * strong;
     for (let i = 0; i <= STEPS; i++) {
       const t = i / STEPS, held: Moved = moves ? moves(mix(first, last - 0.01, t)) : swinging(weapon, move, mix(first, last - 0.01, t), from, fromBlade), w = wide * t ** 0.65 * (1 - 0.3 * t ** 6), pose = poseOf(held.stance, held.blade, turn + (held.spin ?? 0), 0, held.hop, held.more);
       onBlade(at, pose, long + 0.04, this.spot); onBlade(at, pose, long + 0.04 - w, this.inner);

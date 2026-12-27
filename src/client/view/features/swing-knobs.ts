@@ -1,0 +1,63 @@
+// Sliders for how each weapon is swung, worked out from the numbers of its combo, so that a new combo in combat.ts has them by itself. Only on test links (client/tune.ts).
+import { WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
+import { tuned, type Words } from '../../tune';
+import type { Blade } from '../../game';
+import type { Cut, Stance } from './combat';
+
+/** How wide the trail is, how long it stays behind the blade and takes to go, in milliseconds, and how strong it is. */
+export interface TrailLook { wide: number; tail: number; fade: number; strong: number }
+type Changing<T> = { -readonly [K in keyof T]: T[K] };
+const RAD = Math.PI / 180, degrees = (much: number) => Math.round(Math.abs(much) / RAD);
+
+/** The combo of these runs on one clock of its own, so only what doesn't touch the time or the poses can be moved here. */
+const OWN_CLOCK: ReadonlySet<WeaponName> = new Set(['storm_staff']);
+
+/** base: the combo as it stands in the code. stops: how long each hit holds the picture, which is changed in place. trail: the same. put: takes the combo with everything that was moved. */
+export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly Cut[], stops: number[], trail: TrailLook, put: (cuts: readonly Cut[]) => void) {
+  const own: Weapon = WEAPONS[weapon], more = [...(own.special ? [own.special] : []), ...(own.then ?? [])], combo = [...own.moves, ...more], steps = base.map((_, i) => combo[i] ?? { ...own.moves[0]! }), rules = steps.map(step => ({ ...step }));
+  const clocked = OWN_CLOCK.has(weapon), all = tuned(weapon, 'Every hit', { speed: 1, body: 1 }, clocked ? {} : { speed: ['Speed', 0.3, 2.5], body: ['How much the body moves', 0, 2.5] }, () => apply());
+  if (base.some(cut => !cut.thrust)) {
+    const look: Record<keyof TrailLook, number> = tuned(weapon, 'Trail of the blade', { ...trail }, { wide: ['Width', 0, 3], tail: ['Length', 20, 500], fade: ['How long it takes to fade', 30, 800], strong: ['Strength', 0, 1] }, () => { Object.assign(trail, look); });
+  }
+  const hits = base.map((cut, i) => {
+    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts && !clocked, aimed = !clocked && !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
+    const values = {
+      wind: cut.from, cut: cut.for, after: Math.max(0, rule.time - cut.from - cut.for), stop: stops[i] ?? 0, holds: cut.holds, strong: cut.oomph ?? 1, push: rule.push, pull: rule.pull,
+      away: degrees(back[0]), into: degrees(land[0]), lean: Math.round(land[1] / RAD), low: land[2], step: Math.abs(land[3]), high: cut.leaps?.high ?? 0,
+      behind: degrees(cut.blade[0].yaw), past: degrees(cut.blade[1].yaw), up: Math.round(cut.blade[0].elev / RAD), end: Math.round(cut.blade[1].elev / RAD), reach: 1,
+    };
+    const words: { [K in keyof typeof values]?: Words } = {
+      ...(!clocked && { wind: ['Drawing back, ms', 10, Math.max(500, cut.from * 2)], cut: ['The swing itself, ms', 20, 500], after: ['Until the next hit, ms', 0, 1000], reach: ['Arm stretched out', 0.5, 2] }), stop: ['Freeze on a hit, ms', 0, 300], holds: ['Holds the end, ms', 0, 500], strong: ['Weight: trail, shake and dust', 0, 4],
+      push: ['Pushes enemies away', 0, 12], pull: ['Moves you forward, tiles', 0, 3],
+      ...(posed && { away: ['Body turns back, °', 0, 180], into: ['Body turns into it, °', 0, 180], lean: ['Leans forward, °', -45, 60], low: ['Crouches', -3, 9], step: ['Step', 0, 3] }),
+      ...(aimed && { behind: ['Blade starts behind, °', 0, 260], past: ['Blade goes past, °', 0, 260], up: ['Blade’s height at first, °', -60, 90], end: ['Blade’s height at the hit, °', -60, 90] }),
+      ...(cut.leaps && !clocked && { high: ['Jump', 0, 15] }),
+    };
+    return { was: { ...values }, is: tuned(weapon, name, values, words, () => apply()) };
+  });
+  const apply = () => put(base.map((cut, i) => {
+    const { was, is } = hits[i]!, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;
+    // Moments before the swing move with its beginning, and later ones with its end.
+    const when = (ms: number) => (ms <= cut.from ? ms * is.wind / cut.from : ms <= end ? is.wind + (ms - cut.from) * is.cut / cut.for : ms + by('wind') + by('cut') + (ms >= rule.time ? by('after') : 0)) / all.speed;
+    const span = (ms: readonly [number, number]) => [when(ms[0]), when(ms[1])] as const;
+    const turn = (key: 'away' | 'into' | 'behind' | 'past', of: number) => Math.sign(of || 1) * by(key) * RAD;
+    const moved = (stance: Stance, twist: number, lean = 0, drop = 0, stride = 0) => stance.map((v, k) => (k === 0 ? (v! + twist) * all.body : k === 1 ? (v! + lean) * all.body : k === 2 ? (v! + drop) * all.body : k === 3 ? (v! + stride) * all.body : k === 8 ? v! * all.body : v)) as unknown as Stance;
+    const [back, land, last] = cut.body, into = turn('into', land[0]), step = Math.sign(land[3] || 1) * by('step');
+    const held = (blade: Blade, yaw = 0, elev = 0): Blade => ({ ...blade, yaw: blade.yaw + yaw, elev: blade.elev + elev, far: blade.far * is.reach });
+    const past = turn('past', cut.blade[1].yaw), rises = by('end') * RAD, { arc, path } = cut;
+    // The rules run in this page too, so the blow lands when it looks like it.
+    const rulesOwn = steps[i] as Changing<Weapon['moves'][number]>;
+    Object.assign(rulesOwn, { time: Math.round((rule.time + by('wind') + by('cut') + by('after')) / all.speed), contact: Math.round(when(rule.contact)), push: is.push, pull: is.pull });
+    stops[i] = is.stop;
+    const moves: Cut = {
+      ...cut, from: is.wind / all.speed, for: is.cut / all.speed, rest: Math.max((is.wind + is.cut) / all.speed + 30, (cut.rest + by('wind') + by('cut') + by('after')) / all.speed), holds: is.holds, oomph: is.strong,
+      body: [moved(back, turn('away', back[0])), moved(land, into, by('lean') * RAD, by('low'), step), moved(last, into, by('lean') * RAD, by('low'), step)],
+      blade: [held(cut.blade[0], turn('behind', cut.blade[0].yaw), by('up') * RAD), held(cut.blade[1], past, rises), held(cut.blade[2], past, rises)],
+      ...(arc && { arc: t => held(arc(t)) }), ...(path && { path: t => held(path(t)) }),
+      ...(cut.stays && { stays: cut.stays / all.speed }), ...(cut.lifts && { lifts: cut.lifts * is.wind / cut.from / all.speed }),
+      ...(cut.acts && { acts: cut.acts.map(([ms, stance]) => [when(ms), moved(stance, 0)] as const) }), ...(cut.strains && { strains: span(cut.strains) }),
+      ...(cut.leaps && { leaps: { high: is.high, from: when(cut.leaps.from), to: when(cut.leaps.to) } }),
+    };
+    return moves;
+  }));
+}

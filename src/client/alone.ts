@@ -200,6 +200,7 @@ export class Alone {
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.level === 'number') { if (this.adventure) beLevel(this.adventure, you, m.ask.level); }
         else if ((BETWEEN || FEEL) && m.t === 'ask' && m.feature === 'testing' && m.ask.sees === true) this.adventure?.news('bag', { opens: 'board' }, you);
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.ally === 'boolean') { if (this.helpers) { this.helpers.practice = true; this.helpers.set(m.ask.ally ? 1 : 0); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.meet === 'string' && Object.hasOwn(FEEL_FOES, m.ask.meet)) this.situation?.meet(FEEL_FOES[m.ask.meet as FeelFoes], m.ask.meet === 'still');
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
