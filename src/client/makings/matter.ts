@@ -32,7 +32,7 @@ export interface Matter extends Traits { name: string; colors: Four; /** What co
 const matter = (name: string, colors: Four, gives: Matter['gives'], traits: Partial<Traits>): Matter => ({ name, colors, gives, hard: 0, shines: 0, glows: 0, burns: 0, leads: 0, lives: 0, wet: 0, ...traits });
 
 /** What a weapon's material breaks into. Each is drawn in its own way in view/features/hit-looks.ts. part: of all pieces, from 0 to 1. long and wide in tiles, fast in tiles a second, life in seconds. */
-export type Shred = 'needle' | 'spine' | 'fluff' | 'dot' | 'chip' | 'shard';
+export type Shred = 'needle' | 'spine' | 'fluff' | 'dot' | 'chip' | 'shard' | 'petal';
 export interface Sort { shape: Shred; part: number; long: number; wide: number; fast: number; falls: number; drag: number; life: number }
 export interface Stuff extends Matter { sorts: readonly Sort[]; /** Thorns, hairs or fibres stand off it. Without them it is smooth and breaks along straight lines. */ rough: boolean; /** The air that it moves, if that isn't what the rule in mix.ts makes of its colors. */ air?: Air }
 /** The lit side of moved air and its shaded side. */
@@ -46,7 +46,10 @@ export const MATERIALS = {
   silver: stuff('Silver', [0x4a5878, 0xa3b1c8, 0xd9e3ee, 0xfafdff], false, [{ shape: 'needle', part: 1, long: 0.2, wide: 0.045, fast: 7.5, falls: 9, drag: 3.4, life: 0.42 }], { hard: 0.9, shines: 1, glows: 1, leads: 1 }, [0xfbfdff, 0xaecbe6]),
   /** Green spines that shoot out straight, and purple down that hangs in the air after them. */
   thistle: stuff('Thistle', [0x2f5a3c, 0x5f9a4e, 0xb583d6, 0xf0d3f5], true, [{ shape: 'spine', part: 0.55, long: 0.15, wide: 0.036, fast: 7, falls: 10, drag: 3.6, life: 0.4 }, { shape: 'fluff', part: 0.45, long: 0.13, wide: 0.13, fast: 4.4, falls: 0.8, drag: 4.6, life: 0.8 }], { hard: 0.25, burns: 1, leads: 0.35, lives: 1, wet: 0.15 }, PLAIN),
-  wood: stuff('Wood', [0x5f3943, 0x8a5240, 0xb0714a, 0xf0c890], true, [{ shape: 'chip', part: 1, long: 0.14, wide: 0.045, fast: 6, falls: 13, drag: 2, life: 0.5 }], { hard: 0.45, burns: 0.9, leads: 0.1, lives: 0.7 }),
+  /** Bark outside and pale where it is carved, as in view/thorn-sword.ts: flat chips that tumble, and long splinters. It tears along its grain, so it isn't rough. */
+  wood: stuff('Wood', [0x8a5240, 0xb0714a, 0xe3b478, 0xfae0b0], false, [{ shape: 'chip', part: 0.6, long: 0.14, wide: 0.075, fast: 6, falls: 13, drag: 2, life: 0.55 }, { shape: 'spine', part: 0.5, long: 0.21, wide: 0.05, fast: 7.2, falls: 11, drag: 3, life: 0.45 }], { hard: 0.45, burns: 0.9, leads: 0.1, lives: 0.7 }, PLAIN),
+  /** The petals of a large pink flower. */
+  blossom: stuff('Blossom', [0xb9507c, 0xee86a8, 0xfbc4d4, 0xfff1e4], false, [{ shape: 'petal', part: 1, long: 0.12, wide: 0.07, fast: 4.6, falls: 2, drag: 4, life: 0.75 }], { burns: 1, leads: 0.35, lives: 1, wet: 0.2 }, PLAIN),
   stone: stuff('Stone', [0x5a547a, 0x7d748f, 0xc9bda6, 0xf4ead0], false, [{ shape: 'shard', part: 0.6, long: 0.09, wide: 0.07, fast: 5.6, falls: 15, drag: 1.4, life: 0.5 }, { shape: 'dot', part: 0.4, long: 0.07, wide: 0.07, fast: 3, falls: 0.5, drag: 5, life: 0.45 }], { hard: 1, shines: 0.1, glows: 0.35 }),
   amber: stuff('Amber', [0xb8743c, 0xf2b63d, 0xffdf86, 0xfff3c0], false, [{ shape: 'shard', part: 1, long: 0.12, wide: 0.065, fast: 6.5, falls: 11, drag: 2.2, life: 0.5 }], { hard: 0.7, shines: 0.7, glows: 0.5, burns: 0.5, leads: 0.6 }),
   /** Bare hands: only a little dust. */
@@ -102,10 +105,10 @@ export const POWERS: Readonly<Record<Element, Power>> = {
 
 export type Way = 'cut' | 'stab' | 'blunt' | 'arrow' | 'magic';
 /** What somebody strikes with. own: the element that lives in it even without a pendant. How heavy each of its blows is stands with its swing (`oomph` in view/features/combat.ts). */
-export interface Making { way: Way; material: Material; own?: Element }
-/** Every weapon needs its line, or nothing builds. */
+export interface Making { way: Way; material: Material; /** Something else on it, of which a little comes along, such as the thistle on a wooden sword. */ hint?: Material; own?: Element }
+/** Every weapon needs its line, or nothing builds. Go by what strikes in its picture, not by its name: the Thistle Sword is carved from a branch, but the head of the Thistle Hammer is a thistle. */
 export const MAKINGS: Readonly<Record<WeaponName, Making>> = {
   fists: { way: 'blunt', material: 'skin' },
-  thorn_sword: { way: 'cut', material: 'thistle' }, greatsword: { way: 'cut', material: 'thistle' }, harvest_sickle: { way: 'cut', material: 'thistle' }, acorn_maul: { way: 'blunt', material: 'thistle' }, willow_bow: { way: 'arrow', material: 'thistle' }, bloom_staff: { way: 'magic', material: 'thistle', own: 'life' },
+  thorn_sword: { way: 'cut', material: 'wood', hint: 'thistle' }, greatsword: { way: 'cut', material: 'wood', hint: 'thistle' }, harvest_sickle: { way: 'cut', material: 'wood', hint: 'thistle' }, acorn_maul: { way: 'blunt', material: 'thistle', hint: 'wood' }, willow_bow: { way: 'arrow', material: 'wood', hint: 'thistle' }, bloom_staff: { way: 'magic', material: 'blossom', own: 'life' },
   moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'silver' }, cloud_staff: { way: 'magic', material: 'silver', own: 'life' }, storm_staff: { way: 'blunt', material: 'silver', own: 'lightning' },
 };

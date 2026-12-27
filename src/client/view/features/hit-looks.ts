@@ -46,7 +46,7 @@ export const hitKnobs = (look: HitLook = hitLook.now): readonly Omit<Knob, 'item
 
 /** The shapes that the shader knows. */
 const NEEDLE = 0, SPINE = 1, FLUFF = 2, DOT = 3, ARC = 4, EDGE = 5, SPLASH = 6, DENT = 7, LEAF = 8, WINK = 9, CHIP = 10, SHARD = 11;
-const SHREDS: Record<Shred, number> = { needle: NEEDLE, spine: SPINE, fluff: FLUFF, dot: DOT, chip: CHIP, shard: SHARD };
+const SHREDS: Record<Shred, number> = { needle: NEEDLE, spine: SPINE, fluff: FLUFF, dot: DOT, chip: CHIP, shard: SHARD, petal: LEAF };
 const MOST = 260;
 const VERTEX = `in vec3 aAt, aX, aY; in vec4 aHow, aMore; out vec2 vP; flat out vec2 vHalf; flat out vec4 vHow, vMore;
 void main() { vHalf = vec2(length(aX), length(aY)); vP = position.xy*vHalf; vHow = aHow; vMore = aMore;
@@ -243,7 +243,7 @@ export class HitMarks {
         else if (way === STAB) { const back = i % 4 === 3; goes.copy(away).multiplyScalar(back ? -0.55 : 1.1).add(at.set(any() * 0.32, 0.1 + 0.35 * any(), any() * 0.32)); start.addScaledVector(away, back ? -0.1 : b.wide * 0.9 * t); }
         else { const a = Math.random() * 6.283, r = 0.75 + 0.3 * Math.random(); goes.set(Math.sin(a) * r, 0.25 + 0.4 * Math.random(), Math.cos(a) * r).addScaledVector(away, b.across === null ? 0 : 0.5); start.addScaledVector(goes, 0.15 * size); }
         const fast = s.fast * l.fast * (0.45 + 0.75 * Math.random()) * Math.sqrt(size), big = (0.7 + 0.6 * Math.random()) * (0.75 + 0.25 * size) * (0.8 + 0.25 * (Number(look === 'splinters')));
-        const piece = add({ shape: s.blooms && s.shape === 'spine' ? LEAF : SHREDS[s.shape], long: s.long * big, wide: s.wide * big * (s.blooms && s.shape === 'spine' ? 1.6 : 1), life: s.life * (0.7 + 0.6 * Math.random()), at: start, goes: goes.multiplyScalar(fast), falls: s.falls, drag: s.drag, wait: look === 'splinters' ? 0 : t * l.last / 1000 * 0.45 });
+        const piece = add({ shape: s.blooms && s.shape === 'spine' ? LEAF : SHREDS[s.shape], long: s.long * big, wide: s.wide * big * (s.blooms && s.shape === 'spine' ? 1.6 : 1), matter: MATERIAL_IDS.indexOf(s.of), burns: MATERIALS[s.of].burns > 0.5, life: s.life * (0.7 + 0.6 * Math.random()), at: start, goes: goes.multiplyScalar(fast), falls: s.falls, drag: s.drag, wait: look === 'splinters' ? 0 : t * l.last / 1000 * 0.45 });
         // What the element makes of the material is worked out in client/makings/mix.ts.
         piece.floats = clamp(s.floats * much); piece.embers = s.embers * much;
         if (before && Math.random() < s.jumps * much) piece.to = before;
