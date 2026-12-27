@@ -9,6 +9,7 @@ import { CAIRN_PLACE_IDS, gardensOf, LESSON } from '../src/rules/features/puzzle
 import { inFrontOf, puzzleGround } from '../src/rules/features/views';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
+import { arrivalOn } from '../src/rules/waterfall';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -145,3 +146,22 @@ it('keeps what people solved before the puzzles moved', () => {
   expect(cairnsIn(w.adventure.thingsOf('cairns'), 'cairns6')).toMatchObject({ x: 176, z: 196, state: { solved: false } });
   expect(guideStep(w.adventure)).toBe('done');
 }, 60_000);
+
+it('has amber only in rocks, a bit further out, also in a world from when it lay under the oaks', () => {
+  const w = world(), { x, z } = arrivalOn(map), rocks = (ore: string) => w.adventure.thingsOf('ore_rock').filter(t => t.state.ore === ore).map(t => `${t.x} ${t.z}`).sort();
+  const lies = () => w.adventure.thingsOf('pickup').filter(t => t.state.item === 'amber').length, stone = rocks('stone');
+  // As it was saved then.
+  for (const t of w.adventure.thingsOf('ore_rock')) if (t.state.ore === 'amber') w.adventure.remove(t);
+  w.adventure.add('ore_rock', x + 23, z, { ore: 'amber', shape: 0 }); w.adventure.add('pickup', x + 20, z, { item: 'amber' });
+  w.adventure.remember('mining:rocks', 1);
+  for (let again = 0; again < 2; again++) {
+    w.again();
+    const amber = w.adventure.thingsOf('ore_rock').filter(t => t.state.ore === 'amber');
+    expect([lies(), rocks('stone')]).toEqual([0, stone]);
+    expect(amber.length).toBeGreaterThan(10);
+    for (const rock of amber) {
+      expect(Math.hypot(rock.x - x, rock.z - z)).toBeGreaterThan(90);
+      expect(Math.hypot(rock.x - map.mantis!.x, rock.z - map.mantis!.z)).toBeGreaterThan(map.mantis!.radius);
+    }
+  }
+});
