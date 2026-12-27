@@ -1,4 +1,4 @@
-// How the game begins for someone new: Wim calls them out of the dark, all of it fades out, and it fades in again on a bright day, where they pick their look and wake up.
+// How the game begins for someone new: Wim calls them out of the dark, all of it fades out, and it fades in again at dawn, where they pick their look and wake up.
 // ui/colors.ts shows the screen for the look in between. It comes once for each person. ?wake in the address shows it again, and so does SHOW=waking on a page made for trying.
 import './waking.css';
 import { between } from '../../rules/numbers';
@@ -29,7 +29,7 @@ export class Waking {
   private over = false;
   /** How black everything is, the screen for your look too: from 0 to 1. */
   private black = 0;
-  /** 1 while it is the night that Wim calls in, 0 once it is day. It changes while all is black, so nobody sees it. */
+  /** 1 while it is the night that Wim calls in, 0 once it is dawn. It changes while all is black, so nobody sees it. */
   dream = 1;
 
   /** ready: Wim has called, and it is time to pick a look. */
@@ -75,7 +75,7 @@ export class Waking {
     if (this.part !== 'calls') return;
     this.part = 'fades'; this.box.classList.add('fades');
   }
-  /** All is black. Behind it, night becomes day and you are there. */
+  /** All is black. Behind it, night becomes dawn and you are there. */
   private arrive() {
     this.part = 'picks'; this.passed = 0; this.dream = 0; this.say(''); this.box.classList.add('called');
     this.ready();
