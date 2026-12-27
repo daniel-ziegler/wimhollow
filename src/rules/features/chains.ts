@@ -10,6 +10,7 @@ import { setOffBy } from './between';
 import { lend, showSweep } from './buckle';
 import { buildOf, USED } from './build';
 import { enemiesNear, harm, HURT, isDown, KILLED, STRUCK, type Foe, type Struck } from './combat';
+import { strike } from './echoes';
 import { add, castFree } from './elements';
 import type { Feature } from './feature';
 import { send } from './fireball';
@@ -44,9 +45,11 @@ function useFree(adventure: Adventure, player: Player, slot: WearSlot, power: nu
     adventure.news('dash', { sooner: boots.recharge }, player);
     return;
   }
-  const dir = aim(adventure, player);
-  if (piece.item === 'fire_pendant') send(adventure, player, dir, piece.bigger, power);
-  else if (slot === 'pendant') castFree(adventure, player, dir, piece, power);
+  const [to] = enemiesNear(adventure, player, CHAIN.sees), dir = aim(adventure, player);
+  if (slot === 'pendant') strike(adventure, player, { item: piece.item, slot, element: piece.element, dir, to: to ? { x: to.x, z: to.z } : null }, () => {
+    const now = aim(adventure, player);
+    if (piece.item === 'fire_pendant') send(adventure, player, now, piece.bigger, power); else castFree(adventure, player, now, piece, power);
+  });
   else lend(adventure, player, { ...piece, stronger: piece.stronger * power, efficacy: piece.efficacy * power }, 'pendant', player, dir);
 }
 /** The Firecracker: a burst around someone, with their pendant's element. */
@@ -63,8 +66,8 @@ function echo(adventure: Adventure, player: Player, power: number) {
   if (!last || adventure.now - last.at > CHAIN.echo.lasts) return;
   const near = (who: Imp | Foe) => enemiesNear(adventure, who, 0.5).includes(who), [first] = last.hit;
   if (!last.hit.some(h => near(h.who))) return;
-  showSweep(adventure, { by: player.id, x: first!.who.x, z: first!.who.z, dir: last.dir, reach: 1, arc: Math.PI, element: null, heals: false });
-  for (const { who, damage } of last.hit) if (near(who)) harm(adventure, player, who, round(damage * CHAIN.echo.part * power));
+  const { weapon } = buildOf(adventure, player).slots, hit = [...last.hit], strikes = () => { for (const { who, damage } of hit) if (near(who)) harm(adventure, player, who, round(damage * CHAIN.echo.part * power)); };
+  if (weapon) strike(adventure, player, { item: weapon.item, slot: 'weapon', move: first!.move, element: weapon.element, dir: last.dir, to: { x: first!.who.x, z: first!.who.z } }, strikes); else strikes();
 }
 
 /** One patch does its part, and hands on what it got. */
