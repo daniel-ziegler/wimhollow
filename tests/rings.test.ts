@@ -6,6 +6,7 @@ import { cairnsIn } from '../src/rules/features/cairns';
 import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { allFences, fenceText, GARDENS, holds, type Garden } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, LESSON } from '../src/rules/features/puzzle-places';
+import { inFrontOf, puzzleGround } from '../src/rules/features/views';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -44,6 +45,25 @@ it('has one answer for every garden but the first two, on dry open ground', () =
       expect(land.isFree(at.x, at.z, 0.1), id).toBe(true);
     }
   }
+}, 60_000);
+
+it('has nothing tall in front of any puzzle, also after a restart', () => {
+  const w = world(), felled = new Set(w.land.felled);
+  expect(felled.size).toBeGreaterThan(0);
+  w.again();
+  expect(w.land.felled).toEqual(felled);
+  for (const puzzle of puzzleGround(w.adventure)) if (puzzle.middle.x > 0) expect(inFrontOf(w.adventure, puzzle), `at ${puzzle.middle.x}, ${puzzle.middle.z}`).toEqual([]);
+  // Trees are part of the hedge around the start. Without them people could walk out before the first puzzle.
+  const step = 0.25, seen = new Set<string>(), next: [number, number][] = [[59 / step, 71 / step]], start = byId(LESSON);
+  let farthest = 0;
+  while (next.length && farthest < 60) {
+    const [i, j] = next.pop()!, key = `${i},${j}`, x = i * step, z = j * step;
+    if (seen.has(key) || !w.land.isFree(x, z, 0.28)) continue;
+    seen.add(key); farthest = Math.max(farthest, Math.hypot(x - start.x, z - start.z));
+    next.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+  }
+  expect(seen.size).toBeGreaterThan(1000);
+  expect(farthest).toBeLessThan(40);
 }, 60_000);
 
 it('opens the first trail with one puzzle, once Wim is awake, and then the three outside one after the other', () => {
