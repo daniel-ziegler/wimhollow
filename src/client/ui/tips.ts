@@ -14,7 +14,7 @@ import { RIFT } from '../../rules/features/greatsword';
 import { RUSH, stabsOf } from '../../rules/features/spear';
 import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
-import { HURL } from '../../rules/features/hurl';
+import { SPIN, spinning } from '../../rules/features/twirl';
 import type { ItemId } from '../../rules/items';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
@@ -63,7 +63,7 @@ const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[i
 /** What something that people craft is good for, or how it plays, in one plain line. For where someone picks what to craft. The tooltips leave it out, so that they stay short. */
 export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups. Leaves no hand for a shield.', harvest_sickle: 'Healing friends while you fight beside them.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'Healing one friend from afar. Weak on your own.',
-  moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a throw for enemies far away.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Healing several friends and damaging enemies with the same wave.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and charged bolts from afar.',
+  moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a spin for when they are all around you.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Healing several friends and damaging enemies with the same wave.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and charged bolts from afar.',
   acorn_shield: 'Protecting friends: enemies attack you, and you block.',
   silver_knives: 'Damage from a few steps away, in turns with your main hand.',
   leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
@@ -86,7 +86,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   acorn_maul: { does: ['Combo of 2 slow blows. Each hits every enemy in a circle in front of you.'] },
   // The second tier
   moonsliver: { does: ['Combo of 5: a stab, three quick cuts and a deep stab.', `The last stab sends 3 feathers ${FEATHERS.far} tiles ahead. They deal ${percent(FEATHERS.part)} of its damage to enemies it missed.`] },
-  frostfang: { does: ['Takes both hands. Combo of 4: a cut from each side, a wide cut nearly all around you, then a smash.', `Right click throws it ${HURL.far} tiles ahead: ${WEAPONS.frostfang.special.damage} damage on the way out, and again on the way back. Cooldown ${seconds(HURL.wait)}.`] },
+  frostfang: { does: ['Takes both hands. Combo of 4: a cut from each side, a wide cut nearly all around you, then a smash.', `Right click: spin for ${seconds(spinning().for)} while you walk. ${SPIN.turns} turns, each deals ${WEAPONS.frostfang.special.damage} damage to everyone around you. Attack speed adds turns. Cooldown ${seconds(SPIN.wait)}.`] },
   bellringer: { does: ['Combo of 3 slow blows: a wide swing from each side, then one far ahead.', `The last blow sends out 2 rings that reach ${TOLL.far} tiles and Stun for ${seconds(TOLL.stuns)}. The first deals ${percent(TOLL.part)} of its damage to enemies it missed, the second ${percent(TOLL.echo)} to all.`] },
   ramhorn_bow: { does: ['Combo of 3: one arrow, two side by side, then one that flies further and goes through every enemy.', 'You walk at less than half your pace while you shoot.'] },
   cloud_staff: { does: ['Combo of 2: a wave of light, then a larger one. Each goes through everyone in its way, heals friends and damages enemies.', `The larger one also raises your friends’ damage. A wave that hits an enemy heals you for ${WAVES_OF_LIGHT[0].back}, the larger one for ${WAVES_OF_LIGHT[1].back}.`] },
