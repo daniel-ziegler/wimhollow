@@ -310,9 +310,10 @@ const STABS: readonly Cut[] = [
   { thrust: true, body: [[-0.8, 0, 2, 0.4, 0, 0, 0.6, 0], [0.85, 0.3, 2.6, 1.3, 0, 0, 0.3, -0.9], [0.9, 0.3, 2.6, 1.3, 0, 0, 0.3, -0.9]], blade: [pointed(-0.04, 0.12, [-1.55, -0.5], 0.85), pointed(0, 0.03, [0.04, 0], 1.5), pointed(0, 0.03, [0.04, 0], 1.42)], from: 118, for: 56, rest: 300, holds: 130 },
   { thrust: true, body: [[-1.3, -0.22, 3, -1.1, 0, 0, 1, 0.3], [1.05, 0.5, 4.2, 1.7, 0, 0, 0.1, -1.1], [1.1, 0.48, 4.2, 1.7, 0, 0, 0.1, -1.1]], blade: [pointed(0, 0.08, [-2.1, -0.5], 1), pointed(0, -0.08, [0, -0.1], 1.75), pointed(0, -0.08, [0, -0.1], 1.65)], from: 340, for: 66, rest: 740, holds: 60 },
 ];
-const SPEAR_READY: Stance = [-0.55, 0.08, 1.4, 0.7, 0, 0, 0.7, 0], SPEAR_READY_BLADE = pointed(0.05, 0.12, [-1.2, -0.85], 0.95), SPEAR_CARRY = pointed(-0.9, 1.32, [-0.75, -0.7], 1);
+/** The Silver Spear is held as a real one: side-on, with the back hand low at the hip and the other one ahead of the belly, so that the shaft runs along their side. calm: the same with nothing near. */
+const SPEAR_READY: Stance = [-1.05, 0.06, 1.8, 0.9, 0, 0, 0, 0], SPEAR_CALM: Stance = [-0.65, 0, 0, 0, 0, 0, 0, 0], SPEAR_READY_BLADE = pointed(0.12, 0.12, [-0.9, -1.1], 1), SPEAR_CARRY = pointed(0.16, 0.5, [-1.2, -1.3], 1.05);
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
-const HELD = (weapon: WeaponName): { stance: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: BOW_READY_BLADE, carry: BOW_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, ready: SPEAR_READY_BLADE, carry: SPEAR_CARRY } : { stance: READY, ready: READY_BLADE, carry: CARRY };
+const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: BOW_READY_BLADE, carry: BOW_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, calm: SPEAR_CALM, ready: SPEAR_READY_BLADE, carry: SPEAR_CARRY } : { stance: READY, ready: READY_BLADE, carry: CARRY };
 const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, greatsword: GREAT, harvest_sickle: REAP, acorn_maul: [STAMP, STAMP] };
 const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far });
 /** Where the blow of the Silver Hammer from above begins, in radians as in SMASH: on the ground behind them. */
@@ -320,7 +321,7 @@ const FLIP = 3.4;
 /** While the Silver Storm Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
 /** While the Silver Spear is charged, they crouch behind it with the point ahead, and lean further and further back. */
-const COILED: Stance = [-1.25, -0.02, 3.8, -0.7, 0, 0, 0, 0], COILED_BLADE = pointed(0, 0.02, [-1.95, -0.5], 0.95);
+const COILED: Stance = [-1.4, -0.04, 3.8, 1, 0, 0, 0, 0], COILED_BLADE = pointed(0.08, 0.04, [-2.3, -0.85], 1);
 /** What the body does when the Silver Hammer is hauled from one side to the other. way: 1 from their right to their left, and -1 back. */
 const hauled = (way: number): NonNullable<Cut['acts']> => ([
   [180, [-1.65, 0.2, 6.4, -1.3, 0, 0, 0.6, 0.2, 0.55]], // down over it
@@ -374,13 +375,13 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   ],
   // A leap with the whole body behind the point, another stab, one that a long step carries, and a deep one with everything behind it. The last three are the dash: two that hardly draw back, and one that ends it.
   edelweiss_spear: [
-    { ...STABS[0]!, from: 74, for: 58, rest: 300, holds: 110, oomph: 1.2 },
-    { ...STABS[1]!, from: 74, for: 58, rest: 300, holds: 110, oomph: 1.2 },
-    { thrust: true, body: [[-1.05, -0.12, 2.8, -0.9, 0, 0, 0, 0], [0.75, 0.32, 3, 1.7, 0, 0, 0, 0], [0.6, 0.26, 2.8, 1.5, 0, 0, 0, 0]], blade: [pointed(0, 0.05, [-1.9, -0.6], 0.9), pointed(0, -0.03, [0, -0.06], 1.6), pointed(0, 0, [-0.4, -0.25], 1.3)], from: 160, for: 66, stays: 40, rest: 430, holds: 110, oomph: 1.4 },
-    { thrust: true, glows: true, body: [[-1.35, -0.24, 3.6, -1.2, 0, 0, 0, 0], [1.1, 0.5, 4.4, 2, 0, 0, 0, 0], [1.05, 0.44, 4.2, 1.9, 0, 0, 0, 0]], blade: [pointed(0, 0.06, [-2.1, -0.5], 0.95), pointed(0, -0.05, [0, -0.08], 1.85), pointed(0, -0.04, [0, -0.1], 1.65)], from: 274, for: 72, stays: 110, rest: 740, holds: 150, oomph: 1.9 },
-    { thrust: true, body: [[-0.5, 0.3, 4, 0.6, 0, 0, 0, 0], [0.7, 0.44, 3.8, 1.6, 0, 0, 0, 0], [0.45, 0.4, 3.8, 1.2, 0, 0, 0, 0]], blade: [pointed(0, 0.02, [-1.2, -0.5], 0.95), pointed(0, -0.03, [0, -0.06], 1.6), pointed(0, 0, [-0.7, -0.35], 1.1)], from: 52, for: 50, rest: 185, holds: 40, oomph: 1.35, glows: true },
-    { thrust: true, body: [[0.3, 0.38, 4, -0.8, 0, 0, 0, 0], [0.8, 0.46, 3.8, -1.6, 0, 0, 0, 0], [0.4, 0.36, 3.8, -1.1, 0, 0, 0, 0]], blade: [pointed(0, 0.03, [-0.95, -0.42], 1), pointed(0, -0.03, [0, -0.06], 1.7), pointed(0, 0, [-0.9, -0.42], 1.05)], from: 52, for: 50, rest: 185, holds: 40, oomph: 1.5, glows: true },
-    { thrust: true, body: [[-0.6, 0.2, 4.4, -0.6, 0, 0, 0, 0], [1.2, 0.6, 4.8, 2.2, 0, 0, 0, 0], [1.1, 0.5, 4.6, 2, 0, 0, 0, 0]], blade: [pointed(0, 0.02, [-1.5, -0.45], 0.95), pointed(0, -0.05, [0, -0.08], 2), pointed(0, -0.05, [0, -0.08], 1.8)], from: 70, for: 56, stays: 90, rest: 600, holds: 150, oomph: 2.1, glows: true },
+    { thrust: true, body: [[-1.25, -0.02, 2, 0.5, 0, 0, 0, 0], [-0.35, 0.24, 2.6, 1.4, 0, 0, 0, 0], [-0.6, 0.18, 2.4, 1.3, 0, 0, 0, 0]], blade: [pointed(0.08, 0.08, [-2, -0.9], 1), pointed(0, 0, [0.34, -0.4], 1.35), pointed(0.04, 0.03, [-0.2, -0.8], 1.1)], from: 74, for: 58, rest: 300, holds: 110, oomph: 1.2 },
+    { thrust: true, body: [[-1.2, 0, 2.2, 0.8, 0, 0, 0, 0], [-0.3, 0.28, 2.8, 1.5, 0, 0, 0, 0], [-0.6, 0.2, 2.4, 1.3, 0, 0, 0, 0]], blade: [pointed(0.06, 0.12, [-1.9, -0.95], 1), pointed(0, 0.06, [0.34, -0.3], 1.35), pointed(0.04, 0.06, [-0.3, -0.8], 1.1)], from: 74, for: 58, rest: 300, holds: 110, oomph: 1.2 },
+    { thrust: true, body: [[-1.3, -0.08, 2.8, -0.4, 0, 0, 0, 0], [-0.25, 0.32, 3.2, 1.8, 0, 0, 0, 0], [-0.5, 0.24, 2.8, 1.6, 0, 0, 0, 0]], blade: [pointed(0.06, 0.06, [-2.2, -0.85], 1), pointed(0, 0, [0.34, -0.36], 1.45), pointed(0.03, 0.02, [-0.2, -0.75], 1.15)], from: 160, for: 66, stays: 40, rest: 430, holds: 110, oomph: 1.4 },
+    { thrust: true, glows: true, body: [[-1.45, -0.16, 3.6, -0.6, 0, 0, 0, 0], [-0.15, 0.44, 4.4, 2, 0, 0, 0, 0], [-0.25, 0.38, 4.2, 1.9, 0, 0, 0, 0]], blade: [pointed(0.06, 0.08, [-2.4, -0.8], 1.05), pointed(0, -0.02, [0.34, -0.34], 1.6), pointed(0, 0, [0.28, -0.45], 1.45)], from: 274, for: 72, stays: 110, rest: 740, holds: 150, oomph: 1.9 },
+    { thrust: true, body: [[-1.1, 0.26, 4, 1, 0, 0, 0, 0], [-0.3, 0.42, 3.8, 1.6, 0, 0, 0, 0], [-0.6, 0.38, 3.8, 1.3, 0, 0, 0, 0]], blade: [pointed(0.04, 0.04, [-1.8, -0.9], 1), pointed(0, 0, [0.34, -0.36], 1.4), pointed(0.03, 0.02, [-0.6, -0.8], 1.05)], from: 52, for: 50, rest: 185, holds: 40, oomph: 1.35, glows: true },
+    { thrust: true, body: [[-0.9, 0.34, 4, -0.8, 0, 0, 0, 0], [-0.25, 0.44, 3.8, -1.6, 0, 0, 0, 0], [-0.6, 0.36, 3.8, -1.1, 0, 0, 0, 0]], blade: [pointed(0.04, 0.05, [-1.5, -0.9], 1), pointed(0, 0.02, [0.34, -0.32], 1.45), pointed(0.03, 0.02, [-0.8, -0.8], 1.05)], from: 52, for: 50, rest: 185, holds: 40, oomph: 1.5, glows: true },
+    { thrust: true, body: [[-1.25, 0.2, 4.4, -0.4, 0, 0, 0, 0], [-0.1, 0.52, 4.8, 2.2, 0, 0, 0, 0], [-0.2, 0.44, 4.6, 2, 0, 0, 0, 0]], blade: [pointed(0.04, 0.05, [-2.1, -0.85], 1), pointed(0, -0.02, [0.34, -0.32], 1.65), pointed(0, 0, [0.3, -0.42], 1.5)], from: 70, for: 56, stays: 90, rest: 600, holds: 150, oomph: 2.1, glows: true },
   ],
 };
 /** How much of the usual shake a weapon gives your own screen. A wave of light goes through several enemies one after the other, and each of them shakes it again. */
@@ -768,7 +769,7 @@ class CombatScene implements Scene {
       } else {
         if (weapon === 'edelweiss_spear') held.moves = null;
         if (weapon === 'storm_staff') held.blade = unwound(held.blade, HELD(weapon).ready);
-        const bob = Math.sin(now / 170) * held.ready, own = HELD(weapon), rest = (sword ? own.stance : GUARD).map((v, i) => (v ?? 0) * held.ready + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
+        const bob = Math.sin(now / 170) * held.ready, own = HELD(weapon), rest = (sword ? own.stance : GUARD).map((v, i) => mix((sword && own.calm?.[i]) || 0, v ?? 0, held.ready) + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
         held.stance = each(held.stance, rest as Stance, ease(sword ? 7 : 18));
         held.blade = blend(held.blade, blend(own.carry, own.ready, held.ready), ease(7));
         if (held.more) held.more = calmer(held.more, ease(8));

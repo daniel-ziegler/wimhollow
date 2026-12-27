@@ -18,10 +18,10 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'spear', name: 'Spear held in both hands', line: 'Keep attacking and look at the hands. PRESS and hold to charge a dash with up to three stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'bloom', name: 'Bloom Staff beam', line: 'Point at a friend and press once to heal. Press again to stop.', feel: 'bloom_staff,-,-,leather_boots', fight: 'still', ally: 'hurt' },
   { id: 'storm', name: 'Storm Staff spin', line: 'Hold left click for the whole combo. PRESS to send a bolt.', feel: 'storm_staff,-,-,leather_boots', fight: 'imps' },
   { id: 'greatsword', name: 'Silver Greatsword smash', line: 'Keep attacking for the whole combo. The smash is now the last hit.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
-  { id: 'spear', name: 'Two-handed spear', line: 'PRESS and hold to charge a dash with up to three stabs. Let go early for a shorter one.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'wand', name: 'Silver Wand', line: 'Hold left click for both waves. They hurt enemies and heal friends.', feel: 'cloud_staff,silver_knives,-,leather_boots', fight: 'imps', ally: 'hurt' },
   { id: 'numbers', name: 'Damage numbers', line: 'Orange for fire, blue for lightning, green for life. Change the pendant to see each.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots', fight: 'still' },
   { id: 'knives', name: 'Throwing knives', line: 'PRESS to throw a knife. It sticks in the enemy until the enemy dies.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
