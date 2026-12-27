@@ -736,7 +736,7 @@ class CombatScene implements Scene {
   constructor(private readonly game: Game) {
     soonShown(['thistle_tuft', ...Object.values(DROPS)]);
     coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
-    this.fight = fightOf(game); this.marks = hitsOf(game); this.wind = airOf(game); this.wind.bits = this.bits;
+    this.fight = fightOf(game); this.marks = hitsOf(game); this.marks.bits = this.bits; this.wind = airOf(game); this.wind.bits = this.bits;
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now));
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
     this.wave.mesh.renderOrder = 3;

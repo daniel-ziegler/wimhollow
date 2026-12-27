@@ -1,10 +1,10 @@
 // What a hit on an enemy looks like. It answers to both sides: the weapon says which way things fly and which mark it leaves, and what the enemy is made of says what flies.
 import * as THREE from 'three';
-import { kinOf } from '../../../rules/features/combat';
-import type { Happening } from '../../fight';
+import { kinOf, type WeaponName } from '../../../rules/features/combat';
+import type { ImpKind } from '../../../rules/features/kinds';
 import { COLORS } from '../palette';
 import type { Bits } from './bits';
-import { acrossOf, FLIES } from './made-of';
+import { acrossOf, FLIES, type Body } from './made-of';
 import { FIGURES } from './figures';
 
 const DUST = [0xe6d9ba];
@@ -12,12 +12,14 @@ const DUST = [0xe6d9ba];
 /** Where such a blow drives whoever it hits: along with the blade, for a cut from side to side. */
 export const drivenBy = (dir: number, across: ReturnType<typeof acrossOf>) => dir + (across ?? 0) * 1.05;
 
-/** few: only a little, where the light of an element shows the rest. */
-export function throwOff(bits: Bits, h: Extract<Happening, { t: 'hit' | 'beaten' }>, move: number, few: boolean) {
-  const across = h.far ? 0 : acrossOf(h.weapon, move), maul = kinOf(h.weapon) === 'acorn_maul', { fluff } = FIGURES[h.kind];
+/** From whom, where, which way the blow came and across whom it went. few: only a little, where the light of an element shows the rest. */
+export function throwOff(bits: Bits, h: { kind: Body; x: number; z: number; dir: number; weapon: WeaponName; far?: boolean }, move: number, few: boolean, high = 0.6, large = false) {
+  const across = h.far ? 0 : acrossOf(h.weapon, move), maul = kinOf(h.weapon) === 'acorn_maul', fluff = h.kind in FIGURES ? FIGURES[h.kind as ImpKind].fluff : DUST;
   // A cut takes it along with the blade, a fist drives it straight back, and what comes down from above sends it out all around.
   const [way, spread, speed, much] = across === null ? [h.dir, maul ? Math.PI : 2, maul ? 3.4 : 4.2, 1.35] : across ? [h.dir + across * 0.8, 0.55, 5.4, 1] : [h.dir, 0.5, 5, 0.8];
-  for (const [sort, count, colors = fluff] of FLIES[h.kind]) bits.throw(sort, Math.max(1, Math.round(count * (few ? 0.3 : much))), h.x, h.z, way, spread, sort === 'spore' || sort === 'wool' ? speed * 0.8 : speed, colors);
+  // Out to both sides along a large body: straight on it would vanish in it, and straight back behind whoever struck.
+  if (large) { for (const side of [-1, 1]) for (const [sort, count, colors = fluff] of FLIES[h.kind]) bits.throw(sort, Math.max(1, Math.round(count * (across === side ? 0.9 : 0.5))), h.x, h.z, h.dir + side * 1.75, 0.45, 5.5, colors, high); return; }
+  for (const [sort, count, colors = fluff] of FLIES[h.kind]) bits.throw(sort, Math.max(1, Math.round(count * (few ? 0.3 : much))), h.x, h.z, way, spread, sort === 'spore' || sort === 'wool' ? speed * 0.8 : speed, colors, high);
   if (!few) bits.throw('dust', across === null ? 10 : 4, h.x, h.z, across === null ? 0 : way, across === null ? Math.PI : 0.7, across === null ? 2.6 : 1.6, DUST);
 }
 
