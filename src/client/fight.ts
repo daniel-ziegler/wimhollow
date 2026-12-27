@@ -158,6 +158,10 @@ export class Fight {
   turning: keyof typeof TURNING = 'swing';
   /** Who holds the Storm Staff to charge it, and since when, by this browser's clock. */
   readonly charging = new Map<number, number>();
+  /** Set by ui/features/abilities.ts, for as long as the button of the off-hand is held too. dropCharge: a new press of the other button ends the charging.
+   * between: you are free, and nothing else was pressed. left: since when the button for swinging is held, or null. */
+  dropCharge: (() => void) | null = null;
+  between: ((now: number, left: number | null) => void) | null = null;
   /** Whom you fight with the mouse. hand and aim: where it was on the screen when it last counted, and which way that was. dir: which way the last attack went. */
   private held: { hand: { x: number; y: number }; aim: number; dir: number; who: SeenImp | 'boss' | null; until: number } | null = null;
   /** How much pull the server still allows you, in tiles, as of `at`. */
@@ -189,6 +193,14 @@ export class Fight {
     this.pressed = { up, until: now + TRUST };
     if (up) this.cutShort(this.game.you, now);
   }
+  /** Whatever else you do now ends your swing. Returns whether there was one. */
+  breakOff(now: number): boolean {
+    const busy = this.busy(this.game.you, now);
+    if (busy) this.cutShort(this.game.you, now); else this.wish = null;
+    return busy;
+  }
+  /** Whether a press still waits until you are free. */
+  get waiting() { return this.wish !== null; }
   private cutShort(who: number, now: number) {
     const swing = this.swings.get(who);
     if (who === this.game.you) { if (swing) this.rests = swing.at + this.moveOf(swing).time; this.wish = null; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
@@ -457,7 +469,7 @@ export class Fight {
     if (held && this.wish !== null) return;
     this.goesOn = held || now - this.pressedAt <= ((WEAPONS[this.weapon] as Weapon).hurry ?? Infinity);
     this.wish = now; this.slowed = 0;
-    if (!held) this.pressedAt = now;
+    if (!held) { this.pressedAt = now; this.dropCharge?.(); }
   }
 
   /** Whom a shot goes to. An arrow goes where the mouse is, or to whoever is right beside that. Without a mouse it goes to the closest one in reach. */
@@ -524,7 +536,7 @@ export class Fight {
     const { wish } = this, { you, position } = this.game, last = this.swings.get(you);
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
-    // Nobody swings a staff while they charge it.
+    // Nobody swings a staff while they charge it. A new press ends that first, see `want`.
     if (this.charging.has(you)) { this.wish = null; return null; }
     if (dashOf(this.game).active) return null;
     const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';

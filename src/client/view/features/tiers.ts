@@ -96,10 +96,11 @@ function live(game: Game): Scene {
     storm.spark(() => ({ x, y, z }), () => ({ x: x + Math.sin(a) * wide, y: Math.max(0.05, y + up), z: z + Math.cos(a) * wide }), size, 110, 0.3);
   };
   const streaks = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>(), streak = streakShape();
+  const lit = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const stabbing = () => new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
-    group, first: () => [new THREE.Mesh(streak, stabbing())],
+    group, first: () => [new THREE.Mesh(streak, stabbing()), new THREE.Mesh(lightShape(false, 'silver'), lit())],
     welcome() { storm.clear(); waves.forEach(end); waves = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; thrown.forEach(endThrown); thrown = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
@@ -136,7 +137,7 @@ function live(game: Game): Scene {
           const { dir, element, nth } = news, last = nth === WEAPONS.cloud_staff.moves.length - 2 + RINGS.pulses.length;
           // A softer one runs after each.
           for (const echo of [0, 1]) {
-            const mesh = new THREE.Mesh(lightShape(dir === null, element ?? 'silver'), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+            const mesh = new THREE.Mesh(lightShape(dir === null, element ?? 'silver'), lit());
             mesh.renderOrder = 4 - echo; mesh.visible = false; group.add(mesh); lightsOut.push({ news, mesh, at: now + echo * (dir === null ? 85 : 70), strong: (echo ? 0.38 : 1) * (dir === null && !last ? 0.8 : 1), tall: (last ? 1.5 : 1) * (echo ? 0.6 : 1) });
           }
           // Whoever sends it looks after it.
