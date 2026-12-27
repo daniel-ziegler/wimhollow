@@ -251,6 +251,7 @@ class FolkScene implements Scene {
     this.sister.group.visible = home || dark;
     this.sister.frame(drift, now, seconds, follows ? me : null, follows || home, 0.85);
     const at = this.sister.group.position;
+    talk.follows = follows; talk.sister = home || dark ? { x: at.x, z: at.z, figure: this.sister.group } : null;
     const since = (now - this.met) / SHINES;
     this.glints.place(since < 1 ? Array.from({ length: 40 }, (_, i) => {
       // A ring of sparks that rises around both of them.
