@@ -390,11 +390,11 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   storm_staff: [
     { flows: true, body: [[-0.9, -0.02, 1.4, -0.8, 0, 0, 0, 0], [0.75, 0.16, 2.6, 1, 0, 0, 0, 0], [0.95, 0.12, 2, 1, 0, 0, 0, 0]], blade: [two(-1.9, 0.2, [-0.5, 0.05], 1.15), two(1.6, -0.06, [0.6, -0.2], 1.45), two(2.2, 0, [0.7, 0], 1.35)], from: 115, for: 130, rest: 420, holds: 130, oomph: 1.2 },
     // These three are in moves/storm-dance.ts, together with the charge before the last. Here is only when they go.
-    { flows: true, body: ACTED, blade: [two(2.9, 0, [0.7, -0.1]), two(2.9 + Math.PI * 2, 0, [0.5, 0]), two(2.9 + Math.PI * 2, 0, [0.5, 0])], from: 0, for: 340, rest: 700, holds: 230, oomph: 1.6 },
-    { flows: true, body: ACTED, blade: [two(2.6, 0, [0.5, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 210, rest: 700, holds: 230, rings: true, oomph: 1.6 },
-    { flows: true, body: ACTED, blade: [two(1.9, 0, [0.5, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 190, rest: 700, holds: 230, rings: true, oomph: 1.7 },
+    { flows: true, body: ACTED, blade: [two(2.9, 0, [0.7, -0.1]), two(2.9 + Math.PI * 2, 0, [0.5, 0]), two(2.9 + Math.PI * 2, 0, [0.5, 0])], from: 0, for: 340, rest: 700, holds: 230, oomph: 1.9 },
+    { flows: true, body: ACTED, blade: [two(2.6, 0, [0.5, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 300, rest: 700, holds: 230, rings: true, oomph: 2.2 },
+    { flows: true, body: ACTED, blade: [two(1.9, 0, [0.5, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 290, rest: 700, holds: 230, rings: true, oomph: 2.4 },
     { flows: true, glows: true, leaps: { high: 5.5, from: 110, to: 270 }, body: [WOUND.body, [0.5, 0.16, 5, 1.5, 0, 0, 0, 0, 0.4], [0.8, 0.16, 4.4, 1.5, 0, 0, 0, 0, 0.35]], blade: [two(WOUND.yaw, WOUND.rise, WOUND.hand, WOUND.far), two(1.37, -0.08, [0.4, -0.25], 1.55), two(1.77, -0.05, [0.6, -0.25], 1.4)],
-      path: t => ({ ...blend(two(0, WOUND.rise, WOUND.hand, WOUND.far), two(0, -0.08, [0.4, -0.25], 1.55), smooth(clamp(t * 1.8))), yaw: mix(WOUND.yaw, 1.37, t) }), pace: [0.35, 0.7], spin: Math.PI * 2, from: RELEASE, for: 280, rest: 760, holds: 190, oomph: 2.3 },
+      path: t => ({ ...blend(two(0, WOUND.rise, WOUND.hand, WOUND.far), two(0, -0.08, [0.4, -0.25], 1.55), smooth(clamp(t * 1.8))), yaw: mix(WOUND.yaw, 1.37, t) }), pace: [0.35, 0.7], spin: Math.PI * 2, from: RELEASE, for: 280, rest: 760, holds: 190, oomph: 2.8 },
     { thrust: true, body: [CHARGE, [0.75, 0.34, 3.4, 1.6, 0, 0, 0, 0], [0.5, 0.2, 2.6, 1.2, 0, 0, 0, 0]], blade: [CHARGE_BLADE, two(-Math.PI, 0.04, [-0.3, -0.2], 1.6), two(-Math.PI, 0.12, [-0.45, -0.25], 1.35)], from: 50, for: 45, rest: 330, holds: 60, oomph: 1.3 },
   ],
   // The staff is swept wide to one side, and a wave of light flies off it. From there it is drawn on, far behind the shoulder, where they crouch and the light gathers, and comes all the way back with the whole body for the large one.
@@ -603,6 +603,8 @@ export const grownOf = (weapon: WeaponName) => (weapon === 'cloud_staff' ? 1 : W
 const lingers = (weapon: WeaponName, move: number) => { const cut = waysOf(weapon)?.[move]; return cut ? cut.holds * 1.5 + 80 : 0; };
 /** How far the Silver Storm Staff's back end is from the hand, in tiles. */
 const BACK_END = 0.95;
+/** What the trail of its back end goes by, for each swing. */
+const backs = new WeakMap<object, object>();
 /** How much of a turn the trail of the spin is long. */
 const TWIRLS = 0.72;
 const STEPS = 28, TRAIL: TrailLook = { wide: 1, tail: 125, fade: 170, strong: 1 }, trails = new Map<WeaponName, TrailLook>();
@@ -637,13 +639,13 @@ class Slash {
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2;
   }
   /** The same swing as wind (view/wind/): where the blade is at each moment, and between which of them it cuts. */
-  static wind(key: object, weapon: WeaponName, big: number, { x, z }: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null, lent: 'stronger' | 'mends' | null, turns: number, element: Element | null): WindBlade | null {
-    const cut = waysOf(weapon)![move]!;
-    if (cut.thrust) return null;
-    const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : weapon === 'storm_staff' && moves ? trailOf(move) : null, { from: begins, for: goes } = trail ?? cut, grown = grownOf(weapon) * big, long = tipOf(weapon), { wide: widens, strong } = trails.get(weapon) ?? TRAIL, hard = cut.oomph ?? 1, wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, hard) * widens);
+  static wind(key: object, weapon: WeaponName, big: number, { x, z }: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null, lent: 'stronger' | 'mends' | null, turns: number, element: Element | null, /** Of the back end of the Silver Storm Staff. */ back = false): WindBlade | null {
+    const cut = waysOf(weapon)![move]!, behind = back ? backTrailOf(move) : null, side = back ? -1 : 1;
+    if (cut.thrust || back && !behind) return null;
+    const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : behind ?? (weapon === 'storm_staff' && moves ? trailOf(move) : null), { from: begins, for: goes } = trail ?? cut, grown = grownOf(weapon) * big, long = back ? BACK_END : tipOf(weapon), { wide: widens, strong } = trails.get(weapon) ?? TRAIL, hard = cut.oomph ?? 1, wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, hard) * widens);
     return { key, from: begins, to: begins + goes, ms, x, z, hard, strong, tint: lent ? TINTS[lent === 'stronger' ? 'firefly' : 'life'] : tintOf(weapon, element), at(when, tip, inner) {
       const held: Moved = moves ? moves(when) : swinging(weapon, move, when, from, fromBlade), pose = poseOf(held.stance, held.blade, turn + (held.spin ?? 0), 0, held.hop, held.more);
-      for (const [to, far] of [[tip, long + 0.04], [inner, long + 0.04 - wide]] as const) { onBlade({ x, z }, pose, far, to); to.set(x + (to.x - x) * grown, Math.max(0.05, to.y), z + (to.z - z) * grown); }
+      for (const [to, far] of [[tip, long + 0.04], [inner, long + 0.04 - wide]] as const) { onBlade({ x, z }, pose, side * far, to); to.set(x + (to.x - x) * grown, Math.max(0.05, to.y), z + (to.z - z) * grown); }
     } };
   }
   /** ms: how far into the cut. from: how the body and the blade began it. */
@@ -874,7 +876,8 @@ class CombatScene implements Scene {
       }
       if (swing && waysOf(swing.weapon) && !down && !element) {
         const how = [swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, (now - swing.at) * swing.quick, held.from, held.fromBlade, held.moves, person.id === this.game.you ? fight.lent : null, swing.turns ?? 0] as const;
-        if (wind.trail === 'today') { held.slash.frame(...how); if (swing.weapon === 'storm_staff') held.behind.frame(...how); } else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, blade, now); }
+        if (wind.trail === 'today') { held.slash.frame(...how); if (swing.weapon === 'storm_staff') held.behind.frame(...how); } else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, blade, now);
+          if (swing.weapon === 'storm_staff') { const end = Slash.wind(backs.get(swing) ?? backs.set(swing, {}).get(swing)!, ...how, elementsOf(this.game).edges.get(person.id) ?? null, true); if (end) this.wind.blade(~person.id, end, now); } }
       }
       const calm = kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'greatsword' || weapon === 'edelweiss_spear' ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && !held.spin && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) && !held.more ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, held.spin ? (held.turn ?? shown.facing) + held.spin : held.turn, held.lie, hop, held.more);

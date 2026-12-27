@@ -139,9 +139,9 @@ export const WEAPONS = {
   /** It takes both hands. A slice, two turns of the whole body that run into each other, and after a charge one more all around. How it moves is one curve over all four, with these times in it (client/view/moves/storm-dance.ts), so change both together. The lightning in it and its special are in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
     { time: 320, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.25, charges: true },
-    { time: 340, contact: 190, damage: 8, stagger: 7, push: 1.4, pull: 0.35, charges: true },
-    { time: 210, contact: 180, damage: 6, stagger: 7, push: 0.7, pull: 0.12, arc: Math.PI, charges: true },
-    { time: 190, contact: 140, damage: 6, stagger: 7, push: 0.7, pull: 0.12, arc: Math.PI, charges: true },
+    { time: 340, contact: 200, damage: 8, stagger: 7, push: 1.4, pull: 0.35, charges: true },
+    { time: 300, contact: 225, damage: 8, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
+    { time: 290, contact: 190, damage: 9, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
     { time: 900, contact: 250, damage: 21, stagger: 24, push: 4.5, pull: 0.5, reach: 2.4, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 12, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
