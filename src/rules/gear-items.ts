@@ -15,7 +15,7 @@ export const GEAR_ITEMS = {
   ramhorn_bow: { name: 'Silver Bow', group: 'weapons', wear: 'weapon' },
   cloud_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon' },
-  storm_staff: { name: 'Storm Staff', group: 'weapons', wear: 'weapon' },
+  storm_staff: { name: 'Storm Staff', group: 'weapons', wear: 'weapon', both: true },
   bloom_staff: { name: 'Bloom Staff', group: 'weapons', wear: 'weapon' },
   harvest_sickle: { name: 'Harvest Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Acorn Maul', group: 'weapons', wear: 'weapon' },

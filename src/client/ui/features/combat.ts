@@ -79,7 +79,7 @@ export const combat: StartScreen = app => {
       if (held.size && now - since > HOLD && !fight.busy(app.game.you, now)) fight.want(now, true);
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       go(now, aim());
-      const word = fight.weapon === 'fists' ? 'Punch' : fight.weapon === 'storm_staff' ? 'Zap' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
+      const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         sounds.play(h, app.game);

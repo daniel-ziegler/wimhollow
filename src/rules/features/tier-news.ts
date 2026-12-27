@@ -12,10 +12,10 @@ export type TierNews = { by: number; x: number; z: number } & (
   | { t: 'chime'; element: Element | null; to: readonly [x: number, z: number]; ms: number; foe: boolean }
   /** pulses: when it heals, and ms: when it is gone, both in milliseconds from now. */
   | { t: 'sunrise'; element: Element | null; wide: number; pulses: readonly number[]; ms: number }
-  /** Lightning from a staff through everyone on the path, or into thin air. */
-  | { t: 'bolt'; element: Element | null; path: readonly (readonly [x: number, z: number])[]; hits: boolean }
-  /** Lightning from the sky, which hits everyone this far around. */
-  | { t: 'thunder'; element: Element | null; to: readonly [x: number, z: number]; wide: number }
+  /** Lightning from a staff through everyone on the path, or into thin air. power: how far it was charged, from 0 to 1. leaps: a small one that leapt from it during a swing. */
+  | { t: 'bolt'; path: readonly (readonly [x: number, z: number])[]; hits: boolean; power: number; leaps?: true }
+  /** Someone begins to charge the Storm Staff, or gives it up. */
+  | { t: 'charge'; on: boolean }
   /** The tip of a spear met somebody here. */
   | { t: 'tip'; dir: number });
 export const tellTier = (adventure: Adventure, news: TierNews) => adventure.news('tiers', news as unknown as Note);

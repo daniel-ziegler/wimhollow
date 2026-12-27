@@ -134,16 +134,16 @@ export const WEAPONS = {
     { time: 280, contact: 125, damage: 11, stagger: 9, push: 2, pull: 0.65, reach: 3.4, steps: true },
     { time: 700, contact: 175, damage: 16, stagger: 20, push: 5, pull: 0.95, reach: 3.8, line: 0.5, steps: true, charges: true },
   ] },
-  /** It hurts, see storm-staff.ts. Three quick bolts that jump on, and then lightning from the sky. */
-  storm_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 370, contact: 130, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
-    { time: 370, contact: 130, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
-    { time: 370, contact: 130, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
-    { time: 1050, contact: 520, damage: 24, stagger: 22, push: 3, pull: 0, charges: true },
-  ] },
+  /** It takes both hands. One end swings, then the other, it whirls twice in front, and then goes all around with the whole body. The lightning in it and its special are in storm-staff.ts. */
+  storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
+    { time: 390, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.3, charges: true },
+    { time: 340, contact: 120, damage: 8, stagger: 7, push: 1.4, pull: 0.3, charges: true },
+    { time: 560, contact: 230, damage: 9, stagger: 9, push: 0.6, pull: 0.3, arc: 2.2, charges: true },
+    { time: 860, contact: 375, damage: 18, stagger: 20, push: 4, pull: 0.5, reach: 2.3, arc: Math.PI, charges: true },
+  ], special: { time: 520, contact: 95, damage: 12, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
-const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff', storm_staff: 'bloom_staff' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
+const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff', storm_staff: 'greatsword' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
 /** A weapon with ways of its own. */
 export type Kin = Exclude<WeaponName, keyof typeof KIN>;
 export function kinOf(name: WeaponName): Kin;
