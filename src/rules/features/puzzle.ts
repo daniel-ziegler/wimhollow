@@ -10,6 +10,7 @@ import { bramblesOn, FLAG, flagWay, hedgeOf, isShutIn, lengthOf, spotAlong, trai
 import { allFences, drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
 import { ALL_GARDENS, clearFinds, endWaiting, gardensOf, isBuiltOn, isMissing, keepWaiting, placeOfGarden, shrinesAside } from './puzzle-places';
 import { teach } from './teaching';
+import { isLessonOpen } from './wim-lantern';
 
 /** What everyone hears: someone is drawing, or a finished fence doesn't hold and is about to be pulled back. */
 export type PuzzleNews = { garden: string } & ({ drawing: number[]; by: number } | { raid: number[] });
@@ -51,7 +52,7 @@ const chestOf = (adventure: Adventure) => adventure.thingsOf('chest').find(c => 
 /** Whether every garden before this one is solved. */
 const gardensIn = (adventure: Adventure) => gardensOf(adventure.land.map, adventure.gear).filter(g => !isMissing(adventure.land.map, g.id));
 /** On the longer first trail no garden waits for another, so that nothing people pass looks as if it could be used and then can't. */
-const isOpen = (adventure: Adventure, garden: Garden) => (adventure.intro && !(garden.alone && !garden.lesson)) || garden.alone === true || (!garden.alone && GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved));
+const isOpen = (adventure: Adventure, garden: Garden) => (adventure.intro && !(garden.alone && !garden.lesson)) || (garden.lesson ? isLessonOpen(adventure.thingsOf('wim_lantern')) : garden.alone === true) || (!garden.alone && GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved));
 
 /** Whether solving it opens the brambles on the way to the next. */
 const leadsOn = (garden: Garden) => !garden.chest && !garden.alone;

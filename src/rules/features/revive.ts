@@ -10,9 +10,9 @@ import { GARDENS } from './puzzle-board';
 
 /** From the last heart until they lie beside the waterfall, in milliseconds. By then their screen is all dark. */
 export const FALLS = 2600;
-/** Seconds after that: when it is light again, when Wim begins to shine, when its light runs into them, when they float up and stand,
- * when it says something, when it is done and when it is gone. They can walk from `land` on. */
-export const REVIVE = { clear: 1.5, change: 0.8, flow: 2.7, rise: 3.8, land: 5.6, says: 5.8, back: 10, gone: 13 } as const;
+/** Seconds after that: when it is light again, when Wim's spark begins to turn into the large Wim and is done, when its light runs into them, when they float up and stand,
+ * when it says something, when it turns back and when it is gone. They can walk from `land` on. */
+export const REVIVE = { clear: 1.5, change: 0.8, grown: 3.1, flow: 2.7, rise: 3.8, land: 5.6, says: 5.8, back: 10, gone: 13 } as const;
 /** Nothing hurts them until so long after they stand, in milliseconds. */
 export const CALM = 2500;
 

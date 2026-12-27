@@ -79,12 +79,10 @@ export class Adventuring implements App {
       all.add(...part.first!()); all.traverse(o => { o.frustumCulled = false; });
       this.figures.push(all); view.prepare(all);
     });
-    for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); });
+    for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); view.prepare(group); });
   }
   /** One of each creature, and samples of everything else that comes later, until `warm`. */
   private figures: Group[] = [];
-  /** Only the creatures of those. */
-  readonly creatures: Group[] = [];
   /** Call once, behind the loading screen, when everything is prepared: the first creature that anyone meets is then no surprise for the graphics chip. */
   async warm(pause: (share: number) => Promise<unknown>, most: number) { await this.view.glimpse(this.figures, pause, most); this.figures = []; }
 
@@ -218,7 +216,7 @@ export class Adventuring implements App {
   /** Returns true if a key did something here. */
   key(code: string): boolean {
     if (code === 'KeyE') { this.use(); return true; }
-    if ((code === 'Escape' || code === 'KeyQ') && this.aimed) { this.aim(null); return true; }
+    if (code === 'Escape' && this.aimed) { this.aim(null); return true; }
     return this.screens.some(([, screen]) => screen.key?.(code) ?? false);
   }
   /** The mouse went down with no tool in hand. Here a click never walks, so that it can always mean a punch. */

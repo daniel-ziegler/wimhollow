@@ -1,6 +1,5 @@
 // The number over a pile that lies on the ground.
 // An open chest is a window beside the bag: chest-window.ts has what it shows, and bag.ts moves things.
-import { wimText } from '../../wim-lines';
 import './storage.css';
 import type { StorageNews } from '../../../rules/features/storage';
 import { chestWindow } from './chest-window';
@@ -27,7 +26,7 @@ export const storage: StartScreen = app => {
   }
   return {
     welcome() { for (const number of numbers.values()) { app.pin(number, null); number.remove(); } numbers.clear(); },
-    news(news) { const it = news as StorageNews; if ('says' in it) chestWindow.says(wimText(it.says)); else chestWindow.toggle(it.open); },
+    news(news) { const it = news as StorageNews; if ('says' in it) chestWindow.says(it.says); else chestWindow.toggle(it.open); },
     frame: countPiles,
   };
 };

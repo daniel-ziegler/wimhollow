@@ -1,4 +1,4 @@
-// The old stone ruin near the start. Its tablet has a notice from before the Hollow fell, in Becca's words, and says nothing about what to do: Wim does that. What stands where is here, and
+// The old stone ruin near the start. Its tablet is a notice from before the Hollow fell, and says nothing about what to do: Wim does that. What stands where is here, and
 // client/view/ruin/ draws it. Reading the tablet changes nothing, so only the browser knows about it: ui/features/ruin.ts.
 import type { Adventure } from '../adventure';
 import type { Land } from '../land';
@@ -7,7 +7,7 @@ import type { Feature } from './feature';
 
 export interface Spot { x: number; z: number }
 /** What the tablet says, line by line. client/view/ruin/letters.ts has every letter, digit and common mark. */
-export const TABLET = ['This year\'s moon', 'fest shall be the', 'biggest in history.', 'We must praise', 'Alodine, lest the', 'light go dimmer.'] as const;
+export const TABLET = ['Lantern feast tonight.', 'Bring a dish to share.', 'Dancing until dawn!'] as const;
 
 // Around the ruin's middle, x runs right along the back wall and z toward whoever reads the tablet.
 /** The ruin is turned this much, in radians, so that the camera sees its front and a little of one side. */

@@ -50,7 +50,7 @@ export class Sting {
 
   private flash(color: string, power: number) { for (const f of this.flashes) { f.color.set(color); f.opacity = power; f.visible = true; } }
 
-  pose(imp: SeenImp, now: number, seconds: number, ail: Ail | undefined, /** Lightning stunned it, if anything did. */ shocked = true) {
+  pose(imp: SeenImp, now: number, seconds: number, ail: Ail | undefined) {
     const { group } = this.figure, stunned = imp.state === 'stunned', dead = imp.state === 'dead';
     group.scale.divide(this.own); group.rotation.z -= this.roll; this.own.set(1, 1, 1); this.roll = 0;
     if (this.was && !stunned) this.freed = now;
@@ -74,9 +74,7 @@ export class Sting {
     }
     const u = this.paint.uniforms, l = LOOK.lightning, f = LOOK.fire;
     let shown = false;
-    if (stunned && !shocked) { // Dizzy: it sinks a little and sways in a circle, with stars over its head (view/features/elements.ts).
-      const sunk = clamp(imp.t / 120), a = now / 170 + imp.id * 2; own.set(1 + 0.05 * sunk, 1 - 0.09 * sunk, 1 + 0.05 * sunk); this.roll = Math.sin(a) * 0.13 * sunk; group.position.x += Math.cos(a) * 0.035 * sunk;
-    } else if (stunned) { // Every muscle at once: stiff, on its toes, and it rattles.
+    if (stunned) { // Every muscle at once: stiff, on its toes, and it rattles.
       const beat = Math.floor(now / 55) + imp.id * 17, hard = 0.6 * (1 - 0.5 * clamp(imp.t / 1300)), down = 1 - clamp(imp.t / 110), tall = (1.1 + jump(beat + 0.2) * 0.025) * (1 - 0.35 * down), wide = 0.96 / Math.sqrt(tall) + 0.15 * down;
       group.position.x += jump(beat) * 0.045 * hard; group.position.z += jump(beat + 0.5) * 0.045 * hard; group.position.y += 0.04 * (1 - down);
       own.set(wide, tall, wide); this.roll = jump(beat + 0.7) * 0.13 * hard;
@@ -96,6 +94,6 @@ export class Sting {
     u.uFrom!.value.set(imp.x, imp.z);
     for (const c of this.coats) c.on = true;
     // In the first moment of a shock it is all light, its face too.
-    for (const c of this.faces) c.on = stunned && shocked && imp.t < 60;
+    for (const c of this.faces) c.on = stunned && imp.t < 60;
   }
 }

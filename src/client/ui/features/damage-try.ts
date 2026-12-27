@@ -16,7 +16,7 @@ const ABOUT: Record<LookName | 'all', string> = {
   elements: 'The game’s look. Orange for fire, blue for lightning, green for life. Without an element they are cream and gold.',
 };
 const GEAR: readonly { name: string; feel: Feel }[] = [
-  { name: 'Wooden Sword', feel: { weapon: 'thorn_sword', offhand: null, pendant: null, boots: 'leather_boots', joints: {} } },
+  { name: 'Thistle Sword', feel: { weapon: 'thorn_sword', offhand: null, pendant: null, boots: 'leather_boots', joints: {} } },
   { name: 'Silver, fire', feel: { weapon: 'moonsliver', offhand: 'silver_knives', pendant: 'fire_pendant', boots: 'leather_boots', joints: {} } },
   { name: 'Silver, lightning', feel: { weapon: 'moonsliver', offhand: 'silver_knives', pendant: 'lightning_pendant', boots: 'leather_boots', joints: {} } },
   { name: 'Two hands', feel: { weapon: 'frostfang', offhand: null, pendant: null, boots: 'leather_boots', joints: {} } },

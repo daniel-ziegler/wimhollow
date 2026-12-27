@@ -87,7 +87,7 @@ describe('playing it together', () => {
     expect(eve.seen()).toMatchObject({ step: 0, moves: '', solved: false });
     expect(join('Flo').slabs()).toBe(3);
   });
-  it('teaches everyone the Wooden Sword once it is finished, also where that happened before it did', () => {
+  it('teaches everyone the Thistle Sword once it is finished, also where that happened before it did', () => {
     const ada = join('Ada'), ben = join('Ben'), learned = (who: typeof ada) => who.heard.flatMap(m => (m.t === 'learned' ? [m.recipe] : [])), known = (who: typeof ada) => who.heard.flatMap(m => (m.t === 'welcome' ? m.adventure!.recipes : []));
     play(ada, 0); play(ben, 1);
     expect(learned(ada)).toEqual([]);

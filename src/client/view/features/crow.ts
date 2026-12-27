@@ -9,7 +9,7 @@ import { along, FENCINGS, furrow, type Fencing } from '../../fencing';
 import type { Game } from '../../game';
 import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
-import { shapeOfItem } from '../items';
+import { ITEM_SHAPES } from '../items';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -190,7 +190,7 @@ function live(game: Game): Scene {
       const lists = new Map<ItemId, THREE.Matrix4[]>([...meals.keys()].map(k => [k, []]));
       flying = flying.filter(f => now - f.began < FOOD_MS);
       for (const { item, from, bird, began } of flying) {
-        if (!meals.has(item)) { const batch = new Batch(shapeOfItem(item).solid!); meals.set(item, batch); group.add(batch.group); lists.set(item, []); }
+        if (!meals.has(item)) { const batch = new Batch(ITEM_SHAPES[item]().solid!); meals.set(item, batch); group.add(batch.group); lists.set(item, []); }
         const t = Math.max(0, (now - began) / FOOD_MS), p = from.clone().lerp(bird.at.clone().add(new THREE.Vector3(0, 0.35, 0)), t);
         lists.get(item)!.push(new THREE.Matrix4().makeRotationY(t * 7).scale(new THREE.Vector3().setScalar(1 - t * 0.35)).setPosition(p.x, p.y + Math.sin(t * Math.PI) * 0.8, p.z));
       }

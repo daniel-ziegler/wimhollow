@@ -1,7 +1,6 @@
 // The shape of every item, for when it lies in the world. What people gather has the softer look of soft.ts. The tools and the stones have the cleaner one of ink.ts.
 import * as THREE from 'three';
 import type { ItemId } from '../../rules/items';
-import { ahead } from './ahead';
 import { seeded } from '../../rules/map';
 import { workbench } from './features/crafting';
 import { chestShape } from './features/storage';
@@ -92,11 +91,6 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
   storage_chest: () => ({ solid: chestShape().scale(0.55, 0.55, 0.55) }),
   ...GEAR_SHAPES,
 };
-
-const made = new Map<ItemId, Shape>();
-/** The same shape for everyone who only draws it. Making one can take 50 milliseconds, so what people win or cut out of something is made behind the loading screen (`soonShown`). */
-export function shapeOfItem(item: ItemId): Shape { let shape = made.get(item); if (!shape) made.set(item, shape = ITEM_SHAPES[item]()); return shape; }
-export function soonShown(items: Iterable<ItemId>) { for (const item of items) ahead(() => { shapeOfItem(item); }); }
 
 /** How an item is held. at: the point of it that is in the middle of the fist. turn: its own turn there, for one that lies on its side in the world. */
 export interface Grip { at: readonly [number, number, number]; turn?: readonly [number, number, number]; size?: number }

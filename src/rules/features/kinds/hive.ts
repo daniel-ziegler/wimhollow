@@ -130,7 +130,7 @@ function think(imp: Imp, step: KindStep): boolean {
     case 'pounce': {
       const at = players.get(memory.at ?? -1);
       step.slow(12);
-      if (!memory.thrown && t >= LEAVES) { memory.thrown = 1; if (at) flingHoney(adventure, imp, at, step.blow(HONEY.damage)); }
+      if (!memory.thrown && t >= LEAVES) { memory.thrown = 1; if (at) flingHoney(adventure, imp, at); }
       if (t >= HIVE.pounce) step.set('tired');
       return true;
     }

@@ -2,7 +2,7 @@
 // Your own blow shows at once, judged by the same rules as on the server (rules/chopping.ts). A tree falls, and something shakes loose, only when the server says so.
 // ui/features/chopping.ts brings what you press, and view/features/chopping.ts draws all of this.
 import * as THREE from 'three';
-import { AXES, FINDS, WOOD_IDS, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
+import { AXES, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
 import type { BlowNews, ChoppingNews, FellNews } from '../../rules/features/chopping';
 import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
@@ -16,7 +16,7 @@ import type { Near, Scene } from '../view/features/scene';
 import type { ForestView } from '../view/forest/forest';
 import { gripOf } from '../view/forest/held';
 import { Batch } from '../view/ink';
-import { shapeOfItem, soonShown } from '../view/items';
+import { ITEM_SHAPES } from '../view/items';
 import { hasGround, heightAt } from '../view/mountain/ground';
 import type { Panel } from './panel';
 import { WoodSounds } from './sounds';
@@ -121,7 +121,6 @@ export class Chopping implements Scene {
   constructor(private readonly game: Game) {
     this.marks = Object.fromEntries(TREE_LOOKS.map(look => [look, new Marks(look)])) as Record<TreeLook, Marks>;
     this.low.add(this.bits.mesh);
-    soonShown([...WOOD_IDS.flatMap(w => [...Object.keys(givesOf(w, true)) as ItemId[], ...Object.values(FINDS[w])]), 'clover']);
     this.group.add(this.low, ...TREE_LOOKS.flatMap(w => this.marks[w].batches.map(b => b.group)), ...this.bars, ...this.cutsShown.flat(), ...this.flash, this.wave, ...this.dot, this.glint, ...this.rays, ...this.pillar, ...this.stars);
   }
   onLand(land: ForestView) { this.forest = land; land.grew = id => this.grow(id); }
@@ -501,7 +500,7 @@ export class Chopping implements Scene {
   private chestOf(who: number, floor: number) { const { x, z } = this.game.people.get(who)?.shown ?? this.game.position; return new THREE.Vector3(x, floor + 0.6, z); }
   private batchesOf(item: ItemId): Batch[] {
     let made = this.items.get(item);
-    if (!made) { const { solid, glow } = shapeOfItem(item); made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])]; this.items.set(item, made); this.group.add(...made.map(b => b.group)); }
+    if (!made) { const { solid, glow } = ITEM_SHAPES[item](); made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])]; this.items.set(item, made); this.group.add(...made.map(b => b.group)); }
     return made;
   }
   private drawDrops(seconds: number) {

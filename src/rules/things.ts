@@ -54,7 +54,6 @@ export const THINGS = {
   wild_bellsquash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_moonmorel: { name: 'Moonmorels', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_cloudberry: { name: 'Cloudberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_starberry: { name: 'Star berries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
   ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
   /** A tree to cut with an axe, see features/chopping.ts. wood is which, by its name in rules/chopping.ts. While it is gone, until says when it comes back. */
@@ -64,24 +63,7 @@ export const THINGS = {
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
-  wild_elderberry: { name: 'Moonlit elderberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_bell_oats: { name: 'Bell oats', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_crook_barley: { name: 'Crook barley', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_lantern_gourd: { name: 'Lantern gourds', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_acorn_squash: { name: 'Acorn squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_unicorn_carrot: { name: 'Unicorn carrots', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_bilberry: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_buckwheat: { name: 'Gilded buckwheat', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_braided_rye: { name: 'Braided rye', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_button_squash: { name: 'Button squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_dusk_gourd: { name: 'Dusk gourds', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_heartbeet: { name: 'Heartbeets', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_moon_truffle: { name: 'Moon truffles', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
-  /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. See features/cooking.ts. */
-  cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0 }, use: s => (s.mix ? null : 'Cook') },
-  /** Where salads are chopped. See features/chopping.ts. */
-  chopping_table: { name: 'Chopping table', radius: 1, state: {}, use: () => 'Chop' },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
@@ -92,6 +74,8 @@ export const THINGS = {
   /** The old ruin with the tablet, all in one, and the round spots in it that nobody walks through. See features/ruin.ts. */
   ruin: { name: 'Ruin', radius: 0, state: {} },
   ruin_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
+  /** The lantern beside the ruin that Wim comes out of. Once lit it stays lit. See features/wim.ts. */
+  wim_lantern: { name: 'Lantern', radius: 0.25, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
   /** Where people level up, each person once at each, in worlds with gear. name says which it is. Who has used it isn't in here, because that is different for everyone: see features/levels.ts. */
   shrine: { name: 'Shrine', radius: 0.62, state: { name: '' } },
   /** What gives an area of the wide land its character: tents, thistles and so on. See features/regions.ts. */

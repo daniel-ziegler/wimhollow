@@ -7,7 +7,7 @@ import { itemInfo, type ItemId } from '../../rules/items';
 import { wrap } from '../../rules/features/imps';
 import type { BlowNews, BrokeNews, MiningNews } from '../../rules/features/mining';
 import { wayAround } from '../../rules/features/way';
-import { ORES, bestPick, BLOW, DONE, FINDS, givesOf, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
+import { bestPick, BLOW, DONE, FINDS, givesOf, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
 import { clamp, out3, smooth } from '../../rules/numbers';
 import type { Thing } from '../../rules/things';
 import { arriving } from '../arriving';
@@ -17,7 +17,7 @@ import { BlowSparks, PALE } from '../view/features/blow-sparks';
 import type { Near, Scene } from '../view/features/scene';
 import type { ForestView } from '../view/forest/forest';
 import { Batch } from '../view/ink';
-import { shapeOfItem, soonShown } from '../view/items';
+import { ITEM_SHAPES } from '../view/items';
 import { hasGround, heightAt, yours } from '../view/mountain/ground';
 import { COLORS } from '../view/palette';
 import type { Panel } from './panel';
@@ -136,7 +136,6 @@ export class Mining implements Scene {
 
   constructor(private readonly game: Game) {
     this.low.add(this.bits.mesh, this.sparks.mesh);
-    soonShown(Object.values(ORES).flatMap(o => Object.keys(o.gives) as ItemId[])); soonShown(Object.values(FINDS).flatMap(f => Object.values(f)));
     this.group.add(this.low, ...this.stars, ...this.marks, ...this.band, ...this.closing, ...this.flash, ...this.ripple, ...this.rays);
   }
   onLand(land: ForestView) { this.forest = land; }
@@ -559,7 +558,7 @@ export class Mining implements Scene {
   private chestOf(who: number, floor: number) { const { x, z } = this.game.people.get(who)?.shown ?? this.game.position; return new THREE.Vector3(x, floor + 0.6, z); }
   private batchesOf(item: ItemId): Batch[] {
     let made = this.items.get(item);
-    if (!made) { const { solid, glow } = shapeOfItem(item); made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])]; this.items.set(item, made); this.group.add(...made.map(b => b.group)); }
+    if (!made) { const { solid, glow } = ITEM_SHAPES[item](); made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])]; this.items.set(item, made); this.group.add(...made.map(b => b.group)); }
     return made;
   }
   private drawDrops(seconds: number) {

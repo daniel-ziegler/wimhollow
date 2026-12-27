@@ -4,7 +4,6 @@ import type { Adventure, Note } from '../../adventure';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
-import { findPage } from '../cooking';
 import { gainXp } from '../levels';
 import { ITEMS, type Items, type ItemId } from '../../items';
 import { crowdAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
@@ -264,7 +263,7 @@ export abstract class Boss {
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
     this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(had - this.health), ...(thrown && !stagger && { extra: true }) });
     if (this.health === 0) {
-      this.call(true); this.ends(); this.begin('beaten'); findPage(this.adventure, this.kind);
+      this.call(true); this.ends(); this.begin('beaten');
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
       for (const p of this.adventure.players.values()) if (this.hitBy.has(p.id) || far(p, this) < BOSS.shares) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }

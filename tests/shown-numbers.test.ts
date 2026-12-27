@@ -9,7 +9,7 @@ import { drainPlayer, healthOf, hurtPlayer, spawnFoe, WEAPONS } from '../src/rul
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { World, type Player } from '../src/rules/world';
-import { isBow, type ItemId } from '../src/rules/items';
+import type { ItemId } from '../src/rules/items';
 import { wornIn } from '../src/rules/patchwork';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
@@ -31,12 +31,11 @@ function meadow() {
 /** Ada wears this. `attached` is the piece with a Bramble Thorn on it, and maybe a Twin Cherry. */
 function wearing(item: ItemId, pendant: ItemId | null) {
   const m = meadow(), ada = m.join('Ada', X, Z);
-  // A bow only shoots with a quiver.
-  for (const i of [item, ...(isBow(item) ? ['wooden_quiver' as const] : []), ...(pendant && pendant !== item ? [pendant] : [])]) m.adventure.give(ada, { [i]: 1 });
+  for (const i of [item, ...(pendant && pendant !== item ? [pendant] : [])]) m.adventure.give(ada, { [i]: 1 });
   m.run(200);
   return { m, ada };
 }
-const attached = (item: ItemId, { stronger = 1.2, twice = false, element = null }: Partial<SlotBuild>): SlotBuild => ({ item, element, efficacy: 1, stronger, twice, quicker: 1, bigger: 1, grudge: 1, mends: false });
+const attached = (item: ItemId, { stronger = 1.2, twice = false, element = null }: Partial<SlotBuild>): SlotBuild => ({ item, element, stronger, twice, quicker: 1, bigger: 1, grudge: 1, mends: false });
 
 describe('the numbers shown for a main hand', () => {
   for (const [item, pendant, twice] of [['thorn_sword', null, false], ['thorn_sword', 'fire_pendant', true], ['harvest_sickle', 'life_pendant', true], ['acorn_maul', 'lightning_pendant', true], ['ramhorn_bow', null, false], ['ramhorn_bow', 'fire_pendant', false]] as const) {

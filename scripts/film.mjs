@@ -32,8 +32,6 @@ function clockwork() {
       film.draws = false;
     } };
   performance.now = () => (held ? at : real() - off);
-  // The rules go by this one, so both have to stop and go on together.
-  const day = Date.now() - real(); Date.now = () => Math.round(day + performance.now());
   window.requestAnimationFrame = call => { if (held) return next.push(call); return ask(time => { if (held) next.push(call); else { film.frames++; call(time); } }); };
   window.setInterval = (call, ms = 0, ...rest) => { const id = every(() => { if (!held) call(...rest); }, ms); beats.set(id, { ms: Math.max(ms, 4), last: 0, call: () => call(...rest) }); return id; };
   window.clearInterval = id => { beats.delete(id); stop(id); };
@@ -41,13 +39,12 @@ function clockwork() {
   for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) { const draw = gl[name]; gl[name] = function (...values) { if (film.draws) draw.apply(this, values); }; }
 }
 
-/** Opens a page and stops its clock. before: runs in the page before the game does. `tick(ms)` lets time pass, and `strip(name, rows, times)` puts pictures side by side. */
-export async function film(url, { size = { width: 1280, height: 800 }, scale = 1, warm = 60, before = null } = {}) {
+/** Opens a page and stops its clock. `tick(ms)` lets time pass, and `strip(name, rows, times)` puts pictures side by side. */
+export async function film(url, { size = { width: 1280, height: 800 }, scale = 1, warm = 60 } = {}) {
   const proxy = !/localhost|127\.0\.0\.1/.test(url) && process.env.HTTPS_PROXY, browser = await playwright().chromium.launch(proxy ? { proxy: { server: proxy } } : {});
   const page = await (await browser.newContext({ viewport: size, deviceScaleFactor: scale })).newPage();
   page.on('pageerror', error => console.log(`ERROR: ${error.message}`));
   await page.addInitScript(clockwork);
-  if (before) await page.addInitScript(before);
   await page.goto(url);
   await page.waitForFunction(() => !document.getElementById('loading') && window.__film.frames > 0, null, { timeout: 90_000 });
   await page.waitForFunction(n => window.__film.frames > n, warm, { timeout: 60_000 });

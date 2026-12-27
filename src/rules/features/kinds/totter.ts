@@ -7,6 +7,7 @@ import { STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import { wrap, type Imp } from '../imps';
 import type { Kind, KindStep } from './kind';
+import { HOLLOW_WITH_GEAR } from './strength';
 
 /** The mushrooms in a form, from the ground up: 0 is the big one, 2 the small one. */
 export const mushroomsIn = (form: number): number[] => [0, 1, 2].filter(i => form & (1 << i));
@@ -33,10 +34,9 @@ export const SLAM = {
   creep: 1.8, hop: 4,
 } as const;
 /** Everything a drawing needs to know about a slam by this form. */
-/** size: how big this one is, see ranks.ts. */
-export function slamOf(form: number, gear = false, size = 1) {
+export function slamOf(form: number, gear = false) {
   const n = heightOf(form), pace = BY_HEIGHT.pace[n];
-  return { long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size, wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n], speed: BY_HEIGHT.speed[n], wind: SLAM.wind * pace, bounce: SLAM.bounce * pace, tired: SLAM.tired * pace };
+  return { long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n], wide: gear ? SLAM.wideWithGear : SLAM.wide, damage: BY_HEIGHT.damage[n], speed: BY_HEIGHT.speed[n], wind: SLAM.wind * pace, bounce: SLAM.bounce * pace, tired: SLAM.tired * pace };
 }
 export const TROUPE = {
   /** How long they need to climb up. */
@@ -68,7 +68,7 @@ function think(imp: Imp, step: KindStep): boolean {
   const tower = [imp, ...step.kin].sort(leads)[0]!;
   shed(imp, step);
   if (tower !== imp) return runBack(imp, tower, step);
-  const slam = slamOf(imp.form, adventure.gear, step.size);
+  const slam = slamOf(imp.form, adventure.gear);
   watch(imp, who, step);
 
   switch (imp.state) {
@@ -140,7 +140,7 @@ const ahead = ({ memory }: Imp, who: Player, step: KindStep) => step.to(who) + M
 
 /** Enough harm knocks the top one out, and it takes its share of the health along. */
 function shed(imp: Imp, step: KindStep) {
-  const { memory } = imp, inside = mushroomsIn(imp.form), tougher = step.full / TOTTER.full!(imp);
+  const { memory } = imp, inside = mushroomsIn(imp.form), tougher = step.adventure.gear ? HOLLOW_WITH_GEAR.health : 1;
   memory.hp ??= imp.hp;
   if (inside.length < 2 || memory.hp - imp.hp < TROUPE.knock * tougher || imp.hp < inside.length) return;
   const top = 1 << inside.at(-1)!, share = Math.min(TOTTER_EACH * tougher, Math.floor(imp.hp / inside.length));

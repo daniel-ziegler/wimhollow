@@ -58,7 +58,6 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   expect(await refusedWith(connect(''))).toBe(401);
 
   expect((await fetch(`${SITE}/api/notes/tests`)).status).toBe(401);
-  for (const method of ['GET', 'POST']) expect((await fetch(`${SITE}/api/wim`, { method, headers: { Origin: SITE }, ...(method === 'POST' && { body: '{}' }) })).status).toBe(401);
   // Notes: nobody writes one without the code, and not even the code reads them.
   const note = (cookie = '') => fetch(`${SITE}/api/notes`, { method: 'POST', headers: { Origin: SITE, Cookie: cookie }, body: JSON.stringify({ name: 'Ada', text: 'It stuttered', about: {}, picture: '' }) });
   expect((await note()).status).toBe(401);

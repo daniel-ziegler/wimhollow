@@ -1,4 +1,4 @@
-// How the Wooden Staff's beam looks. Every number is read again in each picture, so a slider can change it while the beam is on. It has nothing to do with other effects of life.
+// How the Bloom Staff's beam looks. Every number is read again in each picture, so a slider can change it while the beam is on. It has nothing to do with other effects of life.
 import type { Streams } from '../pack/fx';
 import { tuned } from '../tune';
 
@@ -7,7 +7,7 @@ const drawn = new Set<() => void>();
 export const onAgain = (run: () => void) => { drawn.add(run); };
 export const again = () => { for (const run of drawn) run(); };
 
-/** starts: where on the staff the beam starts, in tiles from the foot of its shape: the burl of pale wood in its crook. */
+/** starts: where on the staff the beam starts, in tiles from the foot of its shape: the drop of amber in the middle of the blossom. */
 export const BLOOM_BEAM = tuned('bloom_staff', 'Beam', {
   /** 1 is as thick as it was at first. */
   thick: 0.72,

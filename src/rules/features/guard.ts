@@ -10,7 +10,7 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { GRUDGE, grudgesOf, TAUNT, type Line } from './grudges';
 import { balm } from './healing';
-import { dropShield, GUARD, holdShield, isRaised, moveShield, raisedAt } from './shield';
+import { GUARD, isRaised, raisedAt, setRaised } from './shield';
 
 /** What the browser hears. `block` is sent by combat.ts, where the blow is judged. dir: which way the blow went. */
 export type GuardNews =
@@ -35,21 +35,17 @@ function taunt(adventure: Adventure, player: Player) {
   for (const boss of mindsIn(adventure)) if (near(boss)) foes.push(boss.mind.id);
   if (!foes.length) return;
   all.set(key, now + TAUNT.wait);
-  grudgesOf(adventure).taunt(player, foes, TAUNT.lasts * (buildOf(adventure, player).slots.offhand?.efficacy ?? 1));
+  grudgesOf(adventure).taunt(player, foes);
   adventure.news('guard', { taunt: player.id, x: player.x, z: player.z } satisfies GuardNews as Note);
 }
 
-/** It goes up if it can, and enemies hear it. */
-const raise = (adventure: Adventure, player: Player) => { if (moveShield(adventure, player)) taunt(adventure, player); };
-
-/** It is up for as long as its button is held: one message as it goes down, and one with `up: false` as it is let go. */
+/** Right click raises it, and the next one lowers it. */
 export const raiseShield: Ability = {
   wait: 0,
-  use(adventure, player, { up }) {
-    // Only a new press ends a swing. A shield that comes back after a dash doesn't.
-    if (holdShield(adventure, player, up) && !player.dash) cutShort(adventure, player);
-    raise(adventure, player);
-    if (!isRaised(adventure, player)) player.stride = 1;
+  use(adventure, player) {
+    const up = !isRaised(adventure, player);
+    setRaised(adventure, player, up);
+    if (up) { cutShort(adventure, player); taunt(adventure, player); }
     return true;
   },
 };
@@ -70,7 +66,7 @@ BLOCKED.push((adventure, player, foe) => {
 export const guard: Feature = {
   gear: true,
   joined(adventure) { told.delete(adventure); },
-  left(adventure, player) { grudgesOf(adventure).forgive(player.id); dropShield(adventure, player); player.stride = 1; },
+  left(adventure, player) { grudgesOf(adventure).forgive(player.id); setRaised(adventure, player, false); player.stride = 1; },
   step(adventure) {
     const grudges = grudgesOf(adventure), imps = impsIn(adventure), bosses = new Set(mindsIn(adventure).map(({ mind }) => mind.id)), raised: number[] = [], offhand: [number, ItemId][] = [];
     for (const foe of [...grudges.foes]) if (foe <= 0 ? !bosses.has(foe) : !imps.get(foe)?.hp || imps.get(foe)!.returning) grudges.forget(foe);
@@ -78,7 +74,7 @@ export const guard: Feature = {
       const down = isDown(adventure, player), item = wornBy(adventure, player).offhand;
       if (item) offhand.push([player.id, item]);
       if (down) grudges.forgive(player.id);
-      if (down || item !== 'acorn_shield') dropShield(adventure, player); else raise(adventure, player);
+      if (isRaised(adventure, player) && (down || player.dash || item !== 'acorn_shield')) setRaised(adventure, player, false);
       const up = isRaised(adventure, player);
       if (up) raised.push(player.id);
       player.stride = up && adventure.now - raisedAt(adventure, player) > LATE ? GUARD.pace + SPARE : 1;

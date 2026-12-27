@@ -15,10 +15,5 @@ export function wearsAtOnce(app: App, item: ItemId): boolean {
   if (QUICK && !pageWears({ item })) app.ask('testing', { wears: item });
   return QUICK;
 }
-/** Takes it off at once. False in the real game. */
-export function offAtOnce(app: App, off: WearSlot): boolean {
-  if (QUICK && !pageWears({ off })) app.ask('testing', { off });
-  return QUICK;
-}
 /** For a page with its own way to put things on. wears: false if this isn't for it. */
 export const onQuickGear = (wears: (what: Quick) => boolean) => addEventListener(WEARS, e => { if (wears((e as CustomEvent<Quick>).detail)) e.preventDefault(); });
