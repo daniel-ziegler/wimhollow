@@ -8,7 +8,7 @@ export class Bolt {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly at: THREE.BufferAttribute; private readonly jag: number[] = [];
   /** `dice`: two numbers from 0 to 1 for each corner, `rough`: how far it strays, `fine`: how many corners each tile has. */
-  constructor(colors: readonly string[], dice: readonly number[], private readonly wide: number, private readonly rough: number, private readonly fine: number, private readonly round: boolean) {
+  constructor(colors: readonly string[], dice: readonly number[], private readonly wide: number, private readonly rough: number, private readonly fine: number, private readonly round: boolean, /** How much of it the middle color fills. */ private readonly core: number = LAYERS[2]) {
     for (const d of dice) this.jag.push(d * 2 - 1);
     const shape = new THREE.BufferGeometry(), tint = new Float32Array(POINTS * 2 * LAYERS.length * 3), index: number[] = [], c = new THREE.Color();
     this.at = new THREE.BufferAttribute(new Float32Array(tint.length), 3); this.at.setUsage(THREE.DynamicDrawUsage);
@@ -30,7 +30,7 @@ export class Bolt {
     for (let i = 0; i < POINTS; i++) {
       way.subVectors(line[Math.min(POINTS - 1, i + 1)]!, line[Math.max(0, i - 1)]!); out.crossVectors(way, eye).normalize();
       const p = line[i]!, t = i / (POINTS - 1), w = this.wide * fat * Math.min(1, Math.min(t, 1 - t) * 7 + 0.12) * Math.min(1, (head - tail) * 6);
-      LAYERS.forEach((part, k) => { const n = (k * POINTS + i) * 2, d = w * part; this.at.setXYZ(n, p.x + out.x * d, p.y + out.y * d, p.z + out.z * d); this.at.setXYZ(n + 1, p.x - out.x * d, p.y - out.y * d, p.z - out.z * d); });
+      LAYERS.forEach((part, k) => { const n = (k * POINTS + i) * 2, d = w * (k === 2 ? this.core : part); this.at.setXYZ(n, p.x + out.x * d, p.y + out.y * d, p.z + out.z * d); this.at.setXYZ(n + 1, p.x - out.x * d, p.y - out.y * d, p.z - out.z * d); });
     }
     this.at.needsUpdate = true; this.mesh.visible = head > tail + 0.01;
   }

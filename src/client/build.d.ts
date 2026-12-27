@@ -1,4 +1,6 @@
 declare const __BUILD__: string;
+/** When this version was built, in milliseconds. */
+declare const __MADE__: number;
 /** The newest pull request in this version, if the build found one. */
 declare const __PULL__: { number: number; title: string } | null;
 /** What to use as the page's address when it was built with "npm run try", and otherwise empty. */

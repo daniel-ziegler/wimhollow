@@ -131,7 +131,7 @@ export const puzzle: StartScreen = app => {
     changed() {
       sync();
       for (const one of all) {
-        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + Math.max(lingerMs(one.garden), meetsAfter(one.garden.board, one.fencing.fence)); if (one.fencing === here) { finger = null; app.restMouse(); } if (one === before) grove?.opens(performance.now()); }
+        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + Math.max(lingerMs(one.garden), meetsAfter(one.garden.board, one.fencing.fence)); if (one.fencing === here) { finger = null; app.restMouse(); } if (one === before && !app.game.intro) grove?.opens(performance.now()); /* On the longer first trail something else comes before the next puzzle. */ }
         one.wasSolved = one.fencing.solved;
       }
     },

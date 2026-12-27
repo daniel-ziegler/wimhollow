@@ -39,6 +39,9 @@ const someone = (adventure: Adventure, has: (bag: Readonly<Items>, player: Playe
 const isSolved = (adventure: Adventure, board: string) => adventure.thingsOf('garden').some(t => t.state.board === board && t.state.solved === true);
 /** Tufts for the boots, which the first imps drop. */
 export const TUFTS = 2;
+/** How many walls, floors and doors people build to try the wand on the longer trail. */
+export const BUILDS = 2;
+export const builtOf = (things: Iterable<Thing>) => { let n = 0; for (const t of things) if (t.kind === 'wall' || t.kind === 'floor' || t.kind === 'door') n++; return n; };
 /** What people pick up first on the longer trail, just enough for their first tool. */
 export const GATHER = { branch: 3, stone: 3 } as const;
 /** The builders' old workbenches on the longer trail, which stand there from the start. */
@@ -71,6 +74,8 @@ const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean }
   garden2: a => isSolved(a, 'pen'),
   garden3: a => isSolved(a, 'glen'),
   wand: a => someone(a, bag => bag.builders_wand),
+  // Whoever has a chest by then knows how to build.
+  build: a => builtOf(a.things.values()) >= BUILDS || a.thingsOf('storage_chest').length > 0,
   chest: a => a.thingsOf('storage_chest').length > 0,
   mantis: a => someone(a, bag => bag.needle),
   sew: a => everyone(a).some(p => hasSewn(a, p)),
@@ -111,7 +116,8 @@ export const CALLS: { readonly [S in GuideStep]?: string } = {
   planter: 'So that’s how they grew things! Make us a planter.',
   seed: 'I kept this gem seed for ages. Put it in your planter.',
   wand: 'It’s growing already! Now make a wand that builds. Take these thistles, I don’t need them.',
-  chest: 'Now we can build! But first, our camp needs a storage chest.',
+  build: 'Now try it! Two pieces of wall beside your planter. Imps love a snack.',
+  chest: 'That will hold. Probably. Now make a storage chest at the workbench.',
   garden3: 'I love our camp! I mean, it’s fine. One more puzzle, just along the path.',
   sword: 'A Golden Thimble! It wakes the Seamantis. Make a sword first. She won’t be nice.',
   imps: 'Look at you! Now the imps, down the stone path. Hit them right after they jump.',

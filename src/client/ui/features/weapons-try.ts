@@ -16,7 +16,7 @@ const TRYING = TRY.includes('show=offhands');
 const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main hand', pendant: 'Pendant', patch: 'Patch' };
 const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 /** What to do, and when. */
-const HOW: Record<string, string> = {
+export const HOW: Record<string, string> = {
   greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: thorns come up in a line and hold small enemies.',
   moonsliver: 'Hold left click for the whole combo: a stab, three quick cuts, and a deep stab that sends three feathers of light ahead.',
   frostfang: 'It takes both hands. Hold left click: a cut up from one side and from the other, a cut nearly all around, and a smash. PRESS to throw it: it whirls ahead and comes back to your hands.',

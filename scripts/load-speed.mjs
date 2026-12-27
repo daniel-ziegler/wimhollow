@@ -1,4 +1,4 @@
-// "npm run load-speed" fails when a test link such as ?test=knives has become slow to open. GitHub runs it after each merge.
+// "npm run load-speed" fails when a test link such as ?test&foes=imp*5 has become slow to open. GitHub runs it after each merge.
 // Computers differ too much for a limit in seconds, so it compares the link with the game itself, on the same computer.
 // If it fails, look for what your change loads or makes at the start of every page, and leave it out where APART (client/address.ts) is true.
 import { existsSync, readFileSync } from 'node:fs';
@@ -31,11 +31,11 @@ async function load(query) {
 }
 /** The faster of two, because anything else on the computer only makes it slower. */
 const best = async query => { const [a, b] = [await load(query), await load(query)]; return a.ms < b.ms ? a : b; };
-const link = await best('test=knives'), whole = await load('alone');
+const link = await best('test&wear=moonsliver,silver_knives,leather_boots&foes=imp*5'), whole = await load('alone');
 server.close();
 
 const share = link.ms / whole.ms, slow = share > MOST.share, heavy = link.pictures > MOST.pictures;
-console.log(`?test=knives opens in ${(link.ms / 1000).toFixed(1)} s with ${Math.round(link.pictures)} KB of pictures. The whole game takes ${(whole.ms / 1000).toFixed(1)} s here, so that is ${share.toFixed(2)} of it.`);
+console.log(`A test link opens in ${(link.ms / 1000).toFixed(1)} s with ${Math.round(link.pictures)} KB of pictures. The whole game takes ${(whole.ms / 1000).toFixed(1)} s here, so that is ${share.toFixed(2)} of it.`);
 if (slow) console.log(`Too slow: at most ${MOST.share} of the whole game's time.`);
 if (heavy) console.log(`Too many pictures: at most ${MOST.pictures} KB.`);
 if (slow || heavy) process.exitCode = 1;

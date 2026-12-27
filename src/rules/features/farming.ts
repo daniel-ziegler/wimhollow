@@ -2,7 +2,7 @@
 // A garden plot is four planters with the same `bed`: one pour waters all of it, and one pick takes everything that is ready.
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { bedOf, CROP_IDS, CROPS, cropFrom, cropInfo, cropOf, grownAt, grownIn, isRipe, isWet, PAIL, RIPE, WATER, wetOf } from '../crops';
+import { bedOf, CROP_IDS, CROPS, cropFrom, cropInfo, cropOf, fasterOf, grownAt, grownIn, isRipe, isWet, PAIL, RIPE, WATER, wetOf } from '../crops';
 import { listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { spotFor, type Spot } from '../spots';
@@ -65,7 +65,8 @@ export function sow(adventure: Adventure, player: Player, planter: Thing, seed: 
   const crop = cropFrom(seed), { now } = adventure;
   if (!crop || cropOf(planter) || !adventure.take(player, { [seed]: 1 })) return false;
   const soil = { wet: Number(planter.state.wet), days: isWet(planter, now) ? 1 : 0 };
-  adventure.change(planter, { crop, stage: 0, days: soil.days, until: grownAt(now, CROPS[crop].grows / RIPE / paceOf(adventure, crop), soil) });
+  const faster = paceOf(adventure, crop);
+  adventure.change(planter, { crop, stage: 0, days: soil.days, faster, until: grownAt(now, CROPS[crop].grows / RIPE / faster, soil) });
   hasPlaced(adventure, player, seed);
   return true;
 }
@@ -74,14 +75,14 @@ function harvestOf(adventure: Adventure, planter: Thing): Items {
   const { fruit, seed, gives: [few, many], back } = cropInfo(cropOf(planter)!);
   return { [fruit]: few + Math.floor(adventure.random() * (many - few + 1)), ...(adventure.random() < back && { [seed]: 1 }) };
 }
-const EMPTY = { crop: '', stage: 0, until: 0, days: 0 } as const;
+const EMPTY = { crop: '', stage: 0, until: 0, days: 0, faster: 1 } as const;
 function pick(adventure: Adventure, player: Player, planter: Thing) {
   const got: Items = {}, { now } = adventure;
   for (const one of around(adventure, planter)) {
     if (!isRipe(one)) continue;
-    const { again } = cropInfo(cropOf(one)!);
+    const { again } = cropInfo(cropOf(one)!), faster = paceOf(adventure, cropOf(one)!);
     for (const [item, count] of listItems(harvestOf(adventure, one))) got[item] = (got[item] ?? 0) + count;
-    adventure.change(one, again ? { stage: RIPE - 1, until: grownAt(now, again / paceOf(adventure, cropOf(one)!), wetOf(one)) } : EMPTY);
+    adventure.change(one, again ? { stage: RIPE - 1, faster, until: grownAt(now, again / faster, wetOf(one)) } : EMPTY);
     gainHarvestXp(adventure, player, one.id);
   }
   adventure.give(player, got);
@@ -133,7 +134,7 @@ export const farming: Feature = {
       if (!crop || isRipe(planter) || now < Number(planter.state.until)) continue;
       let stage = Number(planter.state.stage), until = Number(planter.state.until);
       // More than one stage may have passed while nobody played.
-      for (; stage < RIPE && now >= until; until = grownAt(until, CROPS[crop].grows / RIPE / paceOf(adventure, crop), wetOf(planter))) stage++;
+      for (; stage < RIPE && now >= until; until = grownAt(until, CROPS[crop].grows / RIPE / fasterOf(planter), wetOf(planter))) stage++;
       adventure.change(planter, { stage, until });
     }
   },

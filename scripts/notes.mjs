@@ -1,5 +1,6 @@
 // "npm run notes" reads what people wrote with N while they played (docs/notes.md). It needs the key, in the file that NOTES_KEY names, and the address in NOTES_AT.
 // --tests lists what the game shows to try. --test '{"id":"mining","title":"…","line":"…","checked":false,"who":""}' puts one there or changes it, and '{"id":"mining","gone":true}' takes it away.
+// --answer 12 --state working --say "…" tells whoever wrote note 12 what becomes of it: seen, working, ready or answered. ready needs --commit too, and waits until that is online.
 // Prints the notes after --after 12, or all of them, and saves their pictures in /tmp/notes.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -17,15 +18,41 @@ function ask(query, file, path = '', body = '') {
 const test = process.argv.indexOf('--test');
 if (test > 0) { console.log(ask('', '', '/tests', process.argv[test + 1])); process.exit(); }
 if (process.argv.includes('--tests')) { for (const t of JSON.parse(ask('', '', '/tests'))) console.log(JSON.stringify(t)); process.exit(); }
+/** What follows a word on the command line. */
+const said = name => { const i = process.argv.indexOf(name); return i < 0 ? '' : process.argv[i + 1] ?? ''; };
+const settle = (id, state, answer = '', made = 0) => ask('', '', '/answers', JSON.stringify({ id, state, answer, made }));
+/** The version that is online, once it has this commit in it. */
+async function live(commit) {
+  for (let tries = 0; tries < 20; tries++) {
+    const version = JSON.parse(spawnSync('curl', ['-sS', '-m', '20', `${NOTES_AT.replace(/\/$/, '')}/version.json`], { encoding: 'utf8' }).stdout || '{}');
+    if (version.build && version.made) {
+      spawnSync('git', ['fetch', '-q', 'origin', 'prototype']);
+      if (spawnSync('git', ['merge-base', '--is-ancestor', commit, version.build]).status === 0) return version;
+    }
+    if (!tries) console.log(`${commit} isn’t online yet. Waiting up to three minutes.`);
+    await new Promise(done => setTimeout(done, 9000));
+  }
+  console.log('Still not online, so nothing was changed.'); process.exit(1);
+}
+if (said('--answer')) {
+  const state = said('--state'), commit = said('--commit');
+  if (state === 'ready' && !commit) { console.log('--state ready needs --commit, the merge that has the change.'); process.exit(2); }
+  const version = commit ? await live(commit) : null;
+  console.log(settle(Number(said('--answer')), state, said('--say'), version?.made ?? 0)); process.exit();
+}
 mkdirSync(out, { recursive: true });
 let after = at < 0 ? 0 : Number(process.argv[at + 1]) || 0, found = 0;
 for (;;) {
   const notes = JSON.parse(ask(`after=${after}`));
   if (!notes.length) break;
-  for (const { id, came, name, text, about, picture } of notes) {
+  for (const { id, came, name, text, about, picture, device, state } of notes) {
     after = id; found++;
     if (picture) ask(`picture=${id}`, `${out}/${id}.jpg`);
-    console.log(`\n--- Note ${id} from ${name}, ${new Date(came).toISOString()}${picture ? `, picture ${out}/${id}.jpg` : ''}\n${text}\n${JSON.stringify(about)}`);
+    console.log(`\n--- Note ${id} (${state}) from ${name}${device ? `, browser ${device}` : ''}, ${new Date(came).toISOString()}${picture ? `, picture ${out}/${id}.jpg` : ''}\n${text}\n${JSON.stringify(about)}`);
+    if (state === 'sent') settle(id, 'seen');
   }
 }
 console.log(`\n${found} notes. The last number is ${after}.`);
+const { testing, notes: open } = JSON.parse(ask('', '', '/answers')), ago = at => `${Math.round((Date.now() - at) / 1000)} s ago`;
+console.log(testing ? `Somebody last had a test page open ${ago(testing.at)}: ${testing.what}.` : 'Nobody had a test page open yet.');
+for (const { id, state, text } of open) console.log(`Open: ${id}, ${state}: ${text.replace(/\s+/g, ' ').slice(0, 80)}`);
