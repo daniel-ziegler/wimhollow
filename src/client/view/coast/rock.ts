@@ -163,12 +163,18 @@ export function* columns(west: number, north: number, east: number, south: numbe
   }
 }
 
-/** One rock, turned and set down. Its lowest part goes on under the water. */
-function stone(rock: Rock, x: number, y: number, z: number, lean = 0, detail = 9, deep = 0.35) {
-  const planes = cut(rock), sharp = 34 / ((rock.size[0] + rock.size[2]) / 2), g = new THREE.IcosahedronGeometry(1, detail), at = g.getAttribute('position'), way = new THREE.Vector3();
-  g.deleteAttribute('uv');
-  for (let i = 0; i < at.count; i++) { way.fromBufferAttribute(at, i).normalize(); const t = reach(planes, way, sharp); at.setXYZ(i, way.x * t, Math.max(-deep * rock.size[1], way.y * t), way.z * t); }
-  g.deleteAttribute('normal');
+/** Balls with every point once, by their detail. */
+const balls = new Map<number, THREE.BufferGeometry>();
+function ball(detail: number) {
+  let made = balls.get(detail);
+  if (!made) { const g = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('uv'); g.deleteAttribute('normal'); balls.set(detail, made = mergeVertices(g, 1e-5)); g.dispose(); }
+  return made;
+}
+/** One rock, turned and set down. Its lowest part goes on under the water. A large one takes longer than a picture may, so it is made a few points at a time. */
+function* stone(rock: Rock, x: number, y: number, z: number, lean = 0, detail = 9, deep = 0.35): Generator<void, THREE.BufferGeometry> {
+  const planes = cut(rock), sharp = 34 / ((rock.size[0] + rock.size[2]) / 2), g = ball(detail).clone(), at = g.getAttribute('position'), way = new THREE.Vector3();
+  for (let i = 0; i < at.count; i++) { if (i % 64 === 0) yield; way.fromBufferAttribute(at, i).normalize(); const t = reach(planes, way, sharp); at.setXYZ(i, way.x * t, Math.max(-deep * rock.size[1], way.y * t), way.z * t); }
+  yield;
   // Leaning to one side, as the screen shows it.
   if (lean) g.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(DOWN.x, 0, DOWN.z), lean));
   g.translate(x, y, z);
@@ -176,9 +182,9 @@ function stone(rock: Rock, x: number, y: number, z: number, lean = 0, detail = 9
   return joined;
 }
 /** Boulders in the water, one large with smaller ones that broke off. */
-export function boulder(x: number, z: number, wide: number, seed: number, level: Level, into: Shapes) {
+export function* boulder(x: number, z: number, wide: number, seed: number, level: Level, into: Shapes) {
   const rock: Rock = { size: [wide * (0.95 + 0.3 * chance(seed, 1, 931)), wide * (0.8 + 0.35 * chance(seed, 2, 931)), wide * (0.8 + 0.2 * chance(seed, 3, 931))], seed: seed % 9000 + 11, turn: chance(seed, 4, 931) * 6, chips: 6, ledges: wide > 0.7 ? 1 : 0 };
-  into.shape(stone(rock, x, level(x, z), z, 0, wide > 0.6 ? 9 : 6), 0.35 + 0.35 * chance(seed, 5, 931), KIND.rock);
+  into.shape(yield* stone(rock, x, level(x, z), z, 0, wide > 0.6 ? 9 : 6), 0.35 + 0.35 * chance(seed, 5, 931), KIND.rock);
 }
 /** What is left of the island out in the water, with the same grass on top. */
 export function* stack(x: number, z: number, seed: number, level: Level, into: Shapes) {
@@ -198,6 +204,6 @@ export function* arch(x: number, z: number, level: Level, into: Shapes) {
   for (const [u, up, v, size, seed, lean] of blocks) {
     yield;
     const a = x + RIGHT.x * u + DOWN.x * v, b = z + RIGHT.z * u + DOWN.z * v;
-    into.shape(stone({ size, seed, turn: 0.733, chips: 5, ledges: 0, flat: 0.3 }, a, level(x, z) + up, b, lean, 16, up > 1 ? 1 : 0.2), 0.5, KIND.rock);
+    into.shape(yield* stone({ size, seed, turn: 0.733, chips: 5, ledges: 0, flat: 0.3 }, a, level(x, z) + up, b, lean, 16, up > 1 ? 1 : 0.2), 0.5, KIND.rock);
   }
 }
