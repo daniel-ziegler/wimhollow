@@ -18,7 +18,7 @@ export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, wait
   /** What a Buckle lets fly at the end of a combo: so many, this far apart (as an angle), each with the damage in LENT.hits. They stick and count like the others, but none of them comes back to the hand. */
   fan: { knives: 3, apart: 0.2 } } as const;
 
-type Enemy = Imp | Foe;
+export type Enemy = Imp | Foe;
 export type OffhandNews =
   | { t: 'knife'; by: number; dir: number; far: number; ms: number; free?: true }
   /** One is in an enemy now. who: as in the news about fights, 0 for a boss, and -1 for anything else, which is drawn where it was hit. */
@@ -43,14 +43,14 @@ interface State {
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { knives: new Map(), out: [], next: 1, later: [] }).get(adventure)!;
 const tell = (adventure: Adventure, news: OffhandNews, to?: Player) => adventure.news('offhands', news as unknown as Note, to);
-const tenth = (n: number) => Math.round(n * 10) / 10;
-const wideOf = (who: Enemy) => ('kind' in who ? kindOf(who).target : who.radius);
-const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
+export const tenth = (n: number) => Math.round(n * 10) / 10;
+export const wideOf = (who: Enemy) => ('kind' in who ? kindOf(who).target : who.radius);
+export const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
 /** How much stronger its own damage is. A Twin Cherry makes it half as strong again, as with a main hand. */
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+export const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
 
 /** Harm by an off-hand, with what its pendant does on top. */
-function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
+export function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
   if (!alive(adventure, who)) return;
   harm(adventure, player, who, tenth(damage), piece);
   if (piece.element && (piece.element === 'life' || alive(adventure, who))) add(adventure, player, piece.element, [who], damage);

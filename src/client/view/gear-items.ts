@@ -11,7 +11,7 @@ import { canoe } from './canoe';
 import { deeperBackpack, homewardButton } from './luggage';
 import { gardenPlot, pail, planter } from './planter';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, ramhornBow, stormStaff } from './gear/second-tier';
-import { silverKnives } from './gear/offhands';
+import { pottedThistle, silverKnives, thistleBoomerang, thistleGlove, thistleWhip } from './gear/offhands';
 import type { Grip, Shape } from './items';
 import { greatsword } from './thorn-sword';
 
@@ -19,7 +19,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
   moonsliver, frostfang, bellringer, ramhorn_bow: () => ramhornBow(), cloud_staff: cloudStaff, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
-  acorn_shield: acornShield, silver_knives: silverKnives, willow_bow: () => willowBow(),
+  acorn_shield: acornShield, thistle_boomerang: thistleBoomerang, thistle_whip: thistleWhip, thistle_pot: pottedThistle, thistle_glove: thistleGlove, silver_knives: silverKnives, willow_bow: () => willowBow(),
   clover_boots: cloverBoots, lightning_pendant: lightningPendant, life_pendant: lifePendant,
   buckle: charms.buckle, forked_twig: charms.forkedTwig, root_knot: charms.rootKnot, raindrop: charms.raindrop, twine: charms.twine,
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
@@ -37,4 +37,5 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
 
 /** Where the fist holds what isn't held by its foot. */
 export const GEAR_GRIPS: { readonly [I in GearItemId]?: Grip } = { pail: { at: [0, 0.6, 0] },
+  thistle_boomerang: { at: [0, 0.1, 0], turn: [0.9, 0, 0] }, thistle_whip: { at: [0, 0.1, 0], turn: [0.6, 0, 0] }, thistle_pot: { at: [0, 0.12, 0] }, thistle_glove: { at: [0, 0.12, 0], turn: [1.3, 0, 0] },
   silver_knives: { at: [0, 0.06, 0], turn: [1, 0, 0] } };
