@@ -12,8 +12,8 @@ const TAKES = 90, FEWEST_SHARES = 4, MOST_SHARES = 6;
 const SPARE = 1.4;
 
 /** What it draws. Trees come first, so that nothing below them is painted, and then plants, for the same reason. `lively`: something in it moves faster than leaves in the wind. */
-export interface Behind { trees: readonly THREE.Object3D[]; plants: readonly THREE.Object3D[]; ground: readonly THREE.Object3D[]; lively: boolean; /** Another number each time that trees were put in other places. */ arranged: number }
-interface Drawn { target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number }
+export interface Behind { trees: readonly THREE.Object3D[]; plants: readonly THREE.Object3D[]; ground: readonly THREE.Object3D[]; lively: boolean; /** Another number each time that trees were put in other places. */ arranged: number; /** The place and reach around you where it leaves out treetops, with a reach of 0 for none, where its paint reads that, and who draws what the one that shows has left out. */ hole: THREE.Vector4; leaveOut: THREE.Vector4; left(hole: THREE.Vector4): void }
+interface Drawn { hole: THREE.Vector4; target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number }
 
 export class Backdrop {
   /** Lie behind everything: one has its colors and hides what is behind trees or below the ground, and one marks where trees are. */
@@ -50,7 +50,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
   }
   private empty(): Drawn {
     const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
-    return { target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0 };
+    return { hole: new THREE.Vector4(), target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0 };
   }
   /** Makes its shaders ready. They differ a little from those that draw to the page. */
   prepare(renderer: THREE.WebGLRenderer, { trees, plants, ground }: Behind, camera: THREE.Camera) {
@@ -82,7 +82,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
       const share = this.shares.shift(), now = time.value, clear = renderer.autoClear;
       if (!share) return;
       this.trees--;
-      this.stage.children = share; time.value = this.seconds;
+      this.stage.children = share; time.value = this.seconds; land.leaveOut.copy(this.next.hole);
       renderer.setRenderTarget(this.next.target); renderer.autoClear = false;
       if (this.fresh) { const alpha = renderer.getClearAlpha(); renderer.getClearColor(this.was); renderer.setClearColor(COLORS.sky, 1); renderer.clear(); renderer.setClearColor(this.was, alpha); this.fresh = false; }
       renderer.render(this.stage, this.camera);
@@ -91,15 +91,20 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
     };
     // While the picture grows, shrinks or jumps, there is nothing to reuse.
     if (!this.moved(this.shown, camera, wide, high, tall)) { this.begin(camera, land, time.value, wide, high, tall, 1); draw(); }
-    else { if (!this.shares.length || (this.trees > 0 && this.arranged !== land.arranged) || !this.moved(this.next, camera, wide, high, tall)) this.begin(camera, land, time.value, wide, high, tall, Math.min(land.lively ? 3 : MOST_SHARES, Math.max(FEWEST_SHARES, Math.round(TAKES / this.pace)))); draw(); }
+    else {
+      const opens = land.hole.w > 0 && !this.shown.hole.w; // the treetops above you, which should not wait
+      if (!this.shares.length || (opens && !this.next.hole.w) || (this.trees > 0 && this.arranged !== land.arranged) || !this.moved(this.next, camera, wide, high, tall)) this.begin(camera, land, time.value, wide, high, tall, Math.min(land.lively || opens ? 3 : MOST_SHARES, Math.max(FEWEST_SHARES, Math.round(TAKES / this.pace))));
+      draw();
+    }
     const at = this.moved(this.shown, camera, wide, high, tall)!, u = this.mesh.material.uniforms;
     u.uColor!.value = this.shown.target.texture; u.uDepth!.value = this.shown.target.depthTexture; (u.uFrom!.value as THREE.Vector2).set(at.x, at.y); u.uCloser!.value = at.closer; u.uFine!.value = this.fine;
+    land.left(this.shown.hole);
   }
 
-  private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
+  private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged, hole }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
     const { next } = this, points = high / tall * this.fine, spare = Math.ceil(SPARE * points) + 1, w = Math.ceil(wide * this.fine) + spare * 2, h = Math.ceil(high * this.fine) + spare * 2;
     if (next.target.width !== w || next.target.height !== h) next.target.setSize(w, h);
-    Object.assign(next, { tall, near: camera.near, wide, high }); next.at.copy(camera.position);
+    Object.assign(next, { tall, near: camera.near, wide, high }); next.at.copy(camera.position); next.hole.copy(hole);
     // Its points always lie on the same places of the land, or edges would shiver with each new one while you walk.
     for (const way of [this.right, this.up]) { const at = next.at.dot(way) * points; next.at.addScaledVector(way, (Math.round(at) - at) / points); }
     this.camera.copy(camera, false); this.camera.position.copy(next.at); this.camera.updateMatrixWorld();

@@ -47,6 +47,8 @@ const FALL_SECONDS = 0.9;
 const TREE_HEIGHT = 9.5; // a tall tree, for finding what can be seen
 const UP = new THREE.Vector3(0, 1, 0);
 const PLACE = new THREE.Vector3(), TURN = new THREE.Quaternion(), ABOUT = new THREE.Quaternion(), SIZE = new THREE.Vector3(); // for `put`
+/** How far you can walk, in tiles, before the backdrop has left out the treetops at the new place. */
+const ROOM = 2;
 const OPEN_SECONDS = 0.25, CLOSE_SECONDS = 0.5;
 const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop can hide
 
@@ -63,7 +65,10 @@ interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
   /** What backdrop.ts draws. */
-  get backdrop(): Behind { const all = [...this.chunks.values()]; return { trees: this.stands.map(s => s.mesh), plants: all.map(c => c.plants), ground: all.map(c => c.ground), lively: this.open > 0 || this.falling.size > 0 || this.struck.size > 0, arranged: this.arranged }; }
+  get backdrop(): Behind { const all = [...this.chunks.values()]; return { trees: this.stands.map(s => s.mesh), plants: all.map(c => c.plants), ground: all.map(c => c.ground), lively: this.falling.size > 0 || this.struck.size > 0, arranged: this.arranged, hole: this.open > 0 ? this.hole.set(this.paint.values.uMe.value.x, this.paint.values.uMe.value.y, this.paint.values.uMe.value.z, this.settings.open * 1.2 + ROOM) : this.hole.set(0, 0, 0, 0), leaveOut: this.paint.trees.uniforms.uHole!.value, left: this.left }; }
+  private readonly hole = new THREE.Vector4();
+  /** Called with the hole of the backdrop that shows now, whose treetops are then drawn on top of it. */
+  private readonly left = (hole: THREE.Vector4) => { this.paint.nearby.uniforms.uHole!.value.copy(hole); for (const { mesh, near } of this.stands) if (near) { near.visible = hole.w > 0 && mesh.visible; near.count = mesh.count; } };
   private arranged = 0;
   readonly lookFrom = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42)); // 40 degrees down and turned 42, as the style guide says
   readonly shadows = false; // the ground map has them
@@ -95,7 +100,7 @@ export class ForestView implements LandView {
   private readonly chunks = new Map<number, Chunk>();
   private readonly shapes: Record<Shape, THREE.BufferGeometry[]>;
   /** Treetops and bushes come twice: `whole`, and soon after the start also without what their leaves always hide. What opens, falls or has leaves of another size is whole. */
-  private readonly stands: { shape: Shape; version: number; whole: boolean; mesh: THREE.InstancedMesh; /** What each of its copies is, in their order. */ list: { item: Scenery; tilt: number }[] }[] = [];
+  private readonly stands: { shape: Shape; version: number; whole: boolean; mesh: THREE.InstancedMesh; /** The same treetops, for those that open around you. */ near: THREE.InstancedMesh | null; /** What each of its copies is, in their order. */ list: { item: Scenery; tilt: number }[] }[] = [];
   private readonly falling = new Map<number, { item: Scenery; seconds: number }>();
   /** What was struck a moment ago and still shakes, by its id. */
   private readonly struck = new Map<number, Shaken>();
@@ -172,7 +177,9 @@ export class ForestView implements LandView {
       const stand = (form: THREE.BufferGeometry, whole: boolean) => {
         const mesh = new THREE.InstancedMesh(form, shape === 'soil' ? this.paint.soil : this.paint.trees, 256);
         mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
-        this.stands.push({ shape, version, whole, mesh, list: [] });
+        const near = shape === 'oak' || shape === 'hollowtree' ? new THREE.InstancedMesh(form, this.paint.nearby, 0) : null;
+        if (near) { near.instanceMatrix = mesh.instanceMatrix; near.frustumCulled = near.visible = false; near.renderOrder = -98; this.group.add(near); }
+        this.stands.push({ shape, version, whole, mesh, near, list: [] });
       };
       stand(g, true);
       const seen = g.userData.seen as ((masks: Masks) => THREE.BufferGeometry) | undefined;
@@ -575,7 +582,7 @@ export class ForestView implements LandView {
     const opens = (s: Scenery) => {
       if (!this.opened || !me) return false;
       const dx = s.x - me.x, dz = s.z - me.z, across = dx * this.right.x + dz * this.right.z, upward = dx * this.up.x + dz * this.up.z + (CROWN * s.size - 0.5) * this.up.y;
-      return Math.hypot(across, upward) < this.settings.open * 1.2 + 4.5 * s.size + 2;
+      return Math.hypot(across, upward) < this.settings.open * 1.2 + 4.5 * s.size + ROOM + 1;
     };
     const add = (shape: Shape, item: Scenery, tilt = 0) => {
       const version = this.version(item, shape), whole = !this.closed.has(this.shapes[shape][version]!) || all || tilt > 0 || (shape !== 'bush' && shape !== 'hollowbush' && opens(item));
@@ -644,7 +651,7 @@ export class ForestView implements LandView {
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     for (const band of this.river?.children ?? []) (band as THREE.Mesh).geometry.dispose(); this.paint.river.dispose();
-    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.leaves.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
+    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.leaves.dispose(); this.paint.nearby.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }
 }
 
