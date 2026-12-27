@@ -42,6 +42,7 @@ float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return 
 /** Grass comes in broad patches of one flat color. Tufts take the color of the patch they grow in, which gives patches a grassy edge. */
 const TURF = /* glsl */`uniform vec3 uGrass[8]; uniform sampler2D uPlace, uTints;
 /** 1 in the Mushroom Hollow and 0 outside it, with an uneven edge. */
+float hollowness(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r; }
 float hollow(vec2 p) { return step(.5, texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r + (ns(p*.9) - .5)*.22 + (ns(p*3.7) - .5)*.1); }
 vec3 turf(vec2 p, float stroke) { float t = ns(p*.17 + 9.)*.6 + ns(p*.47)*.3 + ns(p*1.3)*.1 + stroke*.03;
   int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; return uGrass[hollow(p) > .5 ? k + 4 : k]*texture(uTints, (p - uMapBox.xy)*uMapBox.zw).rgb*1.9922; }
