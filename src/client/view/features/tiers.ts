@@ -10,7 +10,9 @@ import type { TierNews } from '../../../rules/features/tier-news';
 import { wideAt } from '../../../rules/features/cloud-staff';
 import { LIGHT_GOES } from '../../../rules/features/healing';
 import { FEATHERS, TOLL } from '../../../rules/features/tiers';
+import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
+import { ARC } from '../../pack/arc';
 import { BossLightning } from './boss-lightning';
 import type { Game, Person } from '../../game';
 import { DAWN, DAWNLIGHT, LIFE } from '../gear/dawnsilver';
@@ -19,6 +21,7 @@ import { Batch } from '../ink';
 import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf } from '../people';
 import { cutOf, FACING } from './combat';
+import { middleOf } from './cores';
 import type { FeatureView, Scene } from './scene';
 
 /** The outer and the inner color of each, by element. */
@@ -129,13 +132,17 @@ function live(game: Game): Scene {
         case 'bolt': {
           const { path, hits, power, leaps } = news, [first] = path, dir = Math.atan2(first![0] - x, first![1] - z);
           if (!leaps) fight.charging.delete(by);
-          let from = leaps ? besideStaff(by, dir, x, z) : backOfStaff(by, dir, x, z);
-          path.forEach(([px, pz], i) => {
-            const a = from, imp = hits ? fight.nearest(px, pz, 1) : null, b = () => ({ x: imp?.x ?? px, y: hits ? 0.6 : 0.5, z: imp?.z ?? pz });
-            if (leaps) storm.spark(a, b, 1.1, 170, 0.2);
-            // Always one line, straight ahead. The longer it was charged, the thicker it is.
-            else storm.spark(a, b, i ? 1.2 + 1.1 * power : 1.8 + 3.4 * power, (i ? 190 : 230) + 200 * power, i ? 0.12 : 0, { wild: i ? 0.8 : 0.4 / (1 + power) });
-            from = b;
+          let from = leaps ? besideStaff(by, dir, x, z) : backOfStaff(by, dir, x, z), before = 0;
+          path.forEach(([px, pz, id], i) => {
+            const a = from, body = hits ? middleOf(game, group, id, px, pz) : null, b = body?.at ?? (() => ({ x: px, y: 0.5, z: pz })), front = Math.max(before, body?.front ?? 0);
+            const lands = () => { if (body) storm.zap(b, leaps ? 0.9 : 1 + 0.3 * power, body.front); if (id) elementsOf(game).ail(id).twitch = performance.now(); };
+            // From enemy to enemy it jumps as all lightning does, one after the other.
+            if (i) storm.leap(a, b, { size: 1 + 0.5 * power, wait: i * ARC.gap, front, lands });
+            else { if (leaps) storm.spark(a, b, 1.1, 170, 0.05, { front });
+              // Always one line, straight ahead. The longer it was charged, the thicker it is.
+              else storm.spark(a, b, 1.8 + 3.4 * power, 230 + 200 * power, 0, { wild: 0.4 / (1 + power), front });
+              if (hits) lands(); }
+            from = b; before = body?.front ?? 0;
           });
           if (power && hits) send('ring', 'lightning', { x: first![0], z: first![1], dir: null, far: 0.7 + 0.9 * power, wide: 0, soft: 0.9, at: now, ends: now + 170 });
           fight.note({ t: leaps ? 'leap' : power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;

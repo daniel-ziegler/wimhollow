@@ -59,7 +59,7 @@ const blast: Ability = {
       let far = 0.4;
       if (!first) while (far < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (far + 0.1), player.z + Math.cos(dir) * (far + 0.1), 0.06)) far += 0.1;
       const path = first ? met : [{ x: player.x + Math.sin(dir) * far, z: player.z + Math.cos(dir) * far }];
-      tellTier(adventure, { t: 'bolt', by: player.id, x: round(player.x), z: round(player.z), path: path.map(p => [round(p.x), round(p.z)] as const), hits: !!first, power: round(charge) });
+      tellTier(adventure, { t: 'bolt', by: player.id, x: round(player.x), z: round(player.z), path: path.map(p => [round(p.x), round(p.z), 'kind' in p ? p.id : 0] as const), hits: !!first, power: round(charge) });
       met.forEach((who, i) => {
         const from = met[i - 1] ?? player, way = Math.atan2(who.x - from.x, who.z - from.z), each = round(damage * (i ? STORM.part : 1));
         zap(adventure, player, who, way, { damage: each, stagger, push: charge * 3, ...(!charge && { still: true }) });
@@ -80,7 +80,7 @@ SWUNG.push((adventure, { player, dir, move }) => {
   if (!leaps) return;
   const damage = round(leaps.damage * might(adventure, player, piece)), base = { by: player.id, x: round(player.x), z: round(player.z) };
   for (const who of enemiesNear(adventure, player, leaps.far * piece.bigger).filter(o => !covered(adventure, player, o)).slice(0, leaps.most)) {
-    tellTier(adventure, { ...base, t: 'bolt', path: [[round(who.x), round(who.z)]], hits: true, leaps: true, power: 0 });
+    tellTier(adventure, { ...base, t: 'bolt', path: [[round(who.x), round(who.z), 'kind' in who ? who.id : 0]], hits: true, leaps: true, power: 0 });
     zap(adventure, player, who, gap(player, who) > 0.1 ? Math.atan2(who.x - player.x, who.z - player.z) : dir, { damage, stagger: 4, push: 0, still: true });
   }
 });

@@ -1,6 +1,7 @@
 // Attacks made of an element. Each shape is drawn by a skin, and the game's living fire burns, crackles or drifts along with it.
 import * as THREE from 'three';
 import { Field } from './field';
+import { ARC, ZAP } from './arc';
 import { Bolt, type End } from './bolt';
 import { Shell, Sign } from './guard';
 import { Block, Crystal } from './ice';
@@ -256,7 +257,7 @@ export class Effects {
   open(e: Element, where: () => End, dir: number | null, size: number, r: number, others: readonly Spot[], own = LOOK[e].size) {
     const at = where(), { x, y, z } = at, l = LOOK[e], on = dir === null ? { x: 0, z: 0 } : { x: Math.sin(dir), z: Math.cos(dir) }, to = dir ?? 0;
     this.field.flash(at, 1.7 * size, 0.42); if (!is(e, 10, 13, 14, 15, 22)) this.rolls(e, x, z, 0.1, r * 1.4, 200);
-    if (is(e, 1, 8, 9)) { this.slivers.burst(x, y, z, to, 1.4 * size, 8 + l.slivers); for (const o of others) this.arcTo(e, where, () => ({ x: o.x, y: 0.6, z: o.z }), 280, 1, undefined, { jump: true });
+    if (is(e, 1, 8, 9)) { this.slivers.burst(x, y, z, to, 1.4 * size, 8 + l.slivers); for (const o of others) this.leap(e, where, () => ({ x: o.x, y: 0.6, z: o.z }));
       // It earths itself around whoever it hit.
       for (const side of dir === null ? [-1, 1.4] : [-1, 0.15, 1.2]) { const a = to + side * (1.1 + 0.4 * Math.random()), far = r * (0.6 + 0.15 * Math.random()); this.arcTo(e, where, () => ({ x: x + on.x * 0.3 + Math.sin(a) * far, y: 0.05, z: z + on.z * 0.3 + Math.cos(a) * far }), 230, 0.9, 0.06, { own }); } return; }
     if (is(e, 2, 11)) { this.slivers.burst(x, y, z, to, 1.9 * size, 10 + l.slivers); return; }
@@ -473,10 +474,10 @@ export class Effects {
     }
   }
   /** Lightning that leaps through the air from one to the other, over the ground between them. */
-  arcTo(e: Element, a: () => End, b: () => End, life: number, size = 1, bow = 0.2, { punch = 1.9, still = false, wild = 1, jump = false, own = jump ? LOOK[e].jump : LOOK[e].size }: { punch?: number; still?: boolean; wild?: number; /** From one enemy to the next. */ jump?: boolean; own?: number } = {}) {
+  arcTo(e: Element, a: () => End, b: () => End, life: number, size = 1, bow = 0.2, { punch = 1.9, still = false, wild = 1, front = 0, own = LOOK[e].size }: { punch?: number; still?: boolean; wild?: number; /** So far toward the camera, which changes nothing but what covers it. */ front?: number; own?: number } = {}) {
     if (this.land && !still && size >= 0.7) { const p = a(), q = b(); if (p.y < 1.6 && q.y > -1) this.land.pass(e, p, q, 0.45, 0.5); } // Plants under it jump.
     const l = LOOK[e], bold = is(e, 8), soft = is(e, 9), colors = [l.deep, bold ? l.middle : l.bright, l.core];
-    const bolts = (still ? [0] : [0, 1, 2]).map(() => { const dice = Array.from({ length: 146 }, () => Math.random()), o = aside(() => new Bolt(colors, dice, (bold ? 0.1 : 0.068) * l.thick * own * size, (bold ? 0.26 : soft ? 0.14 : 0.24) * l.rough * (0.7 + 0.3 * size) * wild, (bold ? 1.7 : soft ? 1.6 : 2.6) * l.grain / wild ** 0.7, soft)); this.group.add(o.mesh); return o; });
+    const bolts = (still ? [0] : [0, 1, 2]).map(() => { const dice = Array.from({ length: 146 }, () => Math.random()), o = aside(() => new Bolt(colors, dice, (bold ? 0.1 : 0.068) * l.thick * own * size, (bold ? 0.26 : soft ? 0.14 : 0.24) * l.rough * (0.7 + 0.3 * size) * wild, (bold ? 1.7 : soft ? 1.6 : 2.6) * l.grain / wild ** 0.7, soft)); this.toFront(o.mesh, front); this.group.add(o.mesh); return o; });
     const eye = new THREE.Vector3(0, 0, -1).applyQuaternion(this.facing), run = still ? 60 : 22;
     this.add(life, (q, age) => {
       const p = a(), t = b(), far = Math.hypot(t.x - p.x, t.z - p.z), head = Math.min(1, age / run + 0.1), beat = 42 / Math.max(0.3, l.speed), now = still ? 0 : Math.min(2, Math.floor(age / beat)),
@@ -486,6 +487,32 @@ export class Effects {
       // It lights up the ground it crosses.
       for (const f of [0.2, 0.5, 0.8]) if (f < head) this.field.glow({ x: p.x + (t.x - p.x) * f, y: 0.05, z: p.z + (t.z - p.z) * f }, 0.42 * (1 - q));
     }, () => { for (const o of bolts) { this.group.remove(o.mesh); o.dispose(); } });
+  }
+  private toFront(mesh: THREE.Mesh, front: number) { mesh.position.set(0, 0, front).applyQuaternion(this.facing); }
+  /** Lightning from the middle of one body to the middle of the next, where it can be seen in front of both. ARC has its numbers. lands: once it is there. */
+  leap(e: Element, a: () => End, b: () => End, { size = 1, wait = 0, front = 0, lands = () => {} }: { size?: number; wait?: number; front?: number; lands?: () => void } = {}) {
+    const l = LOOK[e], { run, lasts } = ARC, eye = this.eye;
+    const bolts = [0, 1, 2, 3].map(() => { const dice = Array.from({ length: 146 }, () => Math.random()), o = aside(() => new Bolt([l.deep, l.bright, l.core], dice, 0.068 * l.thick * l.jump * ARC.thick * size, ARC.jagged, ARC.corners, false, ARC.bright)); this.toFront(o.mesh, front); o.mesh.visible = false; this.group.add(o.mesh); return o; });
+    let gone = false, there = false;
+    this.add(wait + lasts, (_, all) => {
+      const age = all - wait; if (age < 0) return;
+      const p = a(), t = b(), far = Math.hypot(t.x - p.x, t.z - p.z), head = Math.min(1, age / run + 0.1), q = clamp(age / lasts), now = Math.floor(age / ARC.beat) % bolts.length;
+      if (!gone) { gone = true; this.land?.pass(e, p, t, 0.45, 0.5); }
+      // All of it stays until it has been seen, and then it goes the way it came.
+      const fat = (1 + (ARC.punch - 1) * (1 - clamp(age / 70))) * (1 - 0.65 * clamp((q - 0.55) / 0.45)), tail = clamp((q - 0.65) / 0.35) ** 1.4;
+      bolts.forEach((o, i) => { o.mesh.visible = false; if (i === now) o.show(p, t, ARC.bow * far, tail, head, eye, fat); });
+      for (const f of [0.2, 0.5, 0.8]) if (f < head) this.field.glow({ x: p.x + (t.x - p.x) * f, y: 0.05, z: p.z + (t.z - p.z) * f }, 0.42 * (1 - q));
+      if (!there && head === 1) { there = true; lands(); }
+    }, () => { for (const o of bolts) { this.group.remove(o.mesh); o.dispose(); } });
+  }
+  /** What a body does with lightning that hits it: spikes of light shoot out of its middle to all sides, as you see it. */
+  zap(e: Element, at: () => End, size = 1, front = 0) {
+    const turn = Math.random() * 6.283, { right, up } = this, n = Math.max(0, Math.round(ZAP.spikes));
+    this.field.flash(at(), 0.9 * size, 0.14);
+    for (let i = 0; i < n; i++) {
+      const a = turn + (i + 0.5 * Math.random()) / n * 6.283, far = ZAP.reach * size * (0.75 + 0.5 * Math.random()), way = right.clone().multiplyScalar(Math.cos(a) * far).addScaledVector(up, Math.sin(a) * far);
+      this.arcTo(e, at, () => { const p = at(); return { x: p.x + way.x, y: p.y + way.y, z: p.z + way.z }; }, ZAP.lasts * (0.8 + 0.4 * Math.random()), 0.6, 0, { still: true, front });
+    }
   }
   /** Where a bolt goes into the ground: cracks of light that run out from it, a hard fast ring, and burnt earth. */
   earth(e: Element, x: number, z: number, size: number) {
@@ -499,7 +526,8 @@ export class Effects {
     for (let t = 0; t < life - 60; t += 230) {
       const a = Math.random() * 6.283, b = a + (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random()), low = Math.random() < 0.4, r = 0.42 * size, h = 0.35 + Math.random() * 0.75;
       let done = false;
-      this.add(t + 9, (_, age) => { if (done || age < t + 1) return; done = true; this.arcTo(e, () => { const { x, z } = who(); return { x: x + Math.sin(a) * r, y: h, z: z + Math.cos(a) * r }; }, () => { const { x, z } = who(), far = low ? r * 1.9 : r * 1.15; return { x: x + Math.sin(b) * far, y: low ? 0.05 : 1.25 - h * 0.6, z: z + Math.cos(b) * far }; }, life > 100 ? 170 : 85, 0.5 * size, 0.12); });
+      // Long enough that a picture comes in between, or it would never begin.
+      this.add(t + 60, (_, age) => { if (done || age < t + 1) return; done = true; this.arcTo(e, () => { const { x, z } = who(); return { x: x + Math.sin(a) * r, y: h, z: z + Math.cos(a) * r }; }, () => { const { x, z } = who(), far = low ? r * 1.9 : r * 1.15; return { x: x + Math.sin(b) * far, y: low ? 0.05 : 1.25 - h * 0.6, z: z + Math.cos(b) * far }; }, life > 100 ? 170 : 85, 0.5 * size, 0.12); });
     }
   }
   /** From one place to another: a bolt, or a gust that pulls. */
