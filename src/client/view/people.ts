@@ -145,6 +145,8 @@ function bend(string: readonly THREE.Mesh[], pull: number) {
 }
 /** How big an item is in the hand, next to one that lies in the world. */
 const IN_HAND = 0.78;
+/** The rim of a pail that two hands hold, in the figure's own units: how far under its handle it is, and how far each hand is from the middle. */
+const RIM = { under: 7.3, wide: 6.6 }, fromUp = new THREE.Matrix4();
 /** An item leans forward in the hand, and the wrist takes up part of what the arm turns. */
 const LEAN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, 0, -0.18)), WRIST = 0.6;
 const calmArm = new THREE.Quaternion(), fold3 = new THREE.Vector3(), body = new THREE.Object3D(), arm = new THREE.Object3D(), sword = new THREE.Object3D();
@@ -358,12 +360,13 @@ export class PeopleView {
       const carries = person.shows ?? (person.hand && person.hand !== person.holds ? person.hand : person.off);
       this.carry(figure, carries, carries === 'pail' ? person.water ?? 0 : 0);
       this.strap(figure, person.shield !== null);
-      const fights = person.holds !== null && person.drawn > 0, swordArm = figure.swordArms[fights ? 1 : 0];
+      // With both hands full, a weapon waits on their back.
+      const drawn = person.pose?.both ? 0 : person.drawn, fights = person.holds !== null && drawn > 0, swordArm = figure.swordArms[fights ? 1 : 0];
       if (figure.joined) figure.arms.forEach((arm, i) => { arm.visible = fights === (i === 1); });
       else for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
       if (figure.held) figure.held.joint.visible = !person.empty;
-      this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn, Math.cos(go), Math.sin(go), person.shield);
-      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), arms: person.drawn <= 0 && !person.hand && !person.off && !person.shield });
+      this.pose(figure, this.time + person.id * 1.7, person.pose, drawn, Math.cos(go), Math.sin(go), person.shield);
+      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield });
       if (figure.held?.string.length) {
         let at = nocks.get(person.id); if (!at) nocks.set(person.id, at = { nock: new THREE.Vector3(), grip: new THREE.Vector3() });
         const { joint } = figure.held, { position } = figure.group; figure.group.updateMatrixWorld(true);
@@ -385,6 +388,21 @@ export class PeopleView {
       const well = person.id === you ? 1 : Math.round(person.well * 50) / 50;
       if (well !== figure.well) { figure.well = well; figure.label.classList.toggle('hurt', well < 1); figure.label.style.setProperty('--well', String(well)); }
       if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
+    }
+  }
+  /** Both hands on what they carry, at the height of its rim, so that it tips between them like on an axle. */
+  private withBoth(up: THREE.Group, parts: Record<Part, THREE.Group>, joint: THREE.Group, { ahead, high, tip, much }: NonNullable<Pose['both']>, folds: number) {
+    up.updateMatrix();
+    joint.quaternion.copy(up.quaternion).invert().multiply(aim.setFromAxisAngle(SIDEWAYS, tip));
+    tie.set(0, high, ahead).applyMatrix4(fromUp.copy(up.matrix).invert());
+    joint.position.set(0, RIM.under, 0).applyQuaternion(joint.quaternion).add(tie);
+    for (const side of [-1, 1]) {
+      const arm = side < 0 ? parts.armL : parts.armR, to = fold3.set(side * RIM.wide, 0, 0).applyQuaternion(joint.quaternion).add(tie), from = bent(away.set(-side * SHOULDER[0], SHOULDER[1], SHOULDER[2]), folds);
+      to.sub(from);
+      const long = Math.min(1.75, Math.max(0.7, to.length() / Math.hypot(...FIST)));
+      arm.position.lerp(from, much);
+      aim.setFromUnitVectors(from.set(side * FIST[0], FIST[1] * long, FIST[2]).normalize(), to.normalize());
+      arm.scale.lerp(from.set(1, long, 1), much); arm.quaternion.slerp(aim, much);
     }
   }
   /** What only the ways of moving on trial have. */
@@ -423,6 +441,7 @@ export class PeopleView {
       arm.scale.set(1 + far * 0.2, 1 + far * 0.4, 1 + far * 0.2);
     });
     if (more) this.more(up, parts, more, sway, folds);
+    if (carried && held?.both) this.withBoth(up, parts, carried.joint, held.both, folds);
     if (shield && guard) {
       // Raised, the forearm lies across the chest, whichever way the body has turned. A blow pushes it back toward them.
       const arm = parts.armR, k = guard.up * guard.up * (3 - 2 * guard.up);
@@ -435,12 +454,11 @@ export class PeopleView {
       shield.straps.quaternion.copy(aim);
       shield.joint.quaternion.copy(aim).multiply(fold.setFromAxisAngle(SIDEWAYS, SHIELD.roll[0] + (SHIELD.roll[1] - SHIELD.roll[0]) * k)).multiply(OUTWARD);
     }
-    if (carried) {
+    if (carried && !held?.both) {
       // Placed after the arm in the same frame, so that it never leaves the fist. It isn't a part of the arm, which would stretch it in a punch.
       const { joint, turn } = carried, { position, quaternion, scale } = parts.armR;
       joint.position.set(...FIST).multiply(scale).applyQuaternion(quaternion).add(position);
       joint.quaternion.identity().slerp(quaternion, WRIST).multiply(LEAN).multiply(turn);
-      if (held?.tip) joint.quaternion.multiply(aim.setFromAxisAngle(SIDEWAYS, held.tip));
     }
     const worn = thing && wornAt(thing.item);
     if (thing?.string.length) bend(thing.string, drawn < 1 ? 0 : held?.blade?.pull ?? 0);

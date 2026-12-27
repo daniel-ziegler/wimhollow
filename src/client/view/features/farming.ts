@@ -50,10 +50,11 @@ function live(game: Game): Scene {
       if (!s || !scoops.has(person.id)) continue;
       const { x, z } = person.shown, y = aboveYou(x, z), ax = x + Math.sin(s.way) * s.far, az = z + Math.cos(s.way) * s.far;
       if (ms < SCOOP) {
-        // One sweep that never stops: down, through the water and up again. The pail points into it and rights itself on the way out.
-        const down = smooth(0, IN + 90, ms) * (1 - smooth(OUT - 130, SCOOP - 100, ms)), through = smooth(IN - 120, OUT + 40, ms), dip = smooth(60, IN, ms) * (1 - through), was = person.pose, ends = 1 - smooth(SCOOP - 200, SCOOP, ms), begins = smooth(0, 160, ms), wrap = Math.atan2(Math.sin(s.way - person.shown.facing), Math.cos(s.way - person.shown.facing));
+        // One sweep that never stops, with both hands on the pail: down, through the water and up again. It points into the water and rights itself on the way out.
+        const down = smooth(0, IN + 60, ms) * (1 - smooth(OUT - 60, SCOOP - 120, ms)), through = smooth(IN - 60, OUT + 60, ms), dip = smooth(60, IN, ms) * (1 - smooth(IN + 40, OUT + 20, ms)), ends = 1 - smooth(SCOOP - 200, SCOOP, ms), begins = smooth(0, 160, ms), wrap = Math.atan2(Math.sin(s.way - person.shown.facing), Math.cos(s.way - person.shown.facing)), step = Math.min(0.5, s.far - 0.6);
+        const reach = (s.far - step) / 0.03 - 5 + 7 * through;
         person.shows = 'pail';
-        person.pose = { ...was, turn: person.shown.facing + wrap * begins * ends, lean: 0.55 * down, drop: 3.6 * down, twist: (0.55 - 0.75 * through) * down, stride: -0.9 * down, tip: 1.5 * dip, step: Math.min(0.5, s.far - 0.6) * down, arms: [{ up: 0.35 * down, out: 0 }, { up: 0.62 * down + 0.3 * smooth(OUT, OUT + 160, ms) * ends, out: 1.25 * down }] };
+        person.pose = { ...person.pose, turn: person.shown.facing + wrap * begins * ends, lean: 0.55 * down, drop: 3.6 * down, step: step * down, twist: 0, stride: 0, arms: undefined, both: { ahead: 12 + (reach - 12) * down, high: 14 - 11 * down, tip: 1.35 * dip, much: Math.min(smooth(0, 130, ms), ends) } };
       } else if (person.shows === 'pail') person.shows = null;
       // One splash and one ring, where it comes out full.
       const t = (ms - OUT + 60) / SPLASH, r = (ms - OUT + 60) / RIPPLE, many = 16;
