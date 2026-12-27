@@ -41,6 +41,8 @@ for (const [id, { name, means }] of Object.entries(WORDS)) MORE_TIPS.set(`word-$
 export const INSTEAD: ((item: ItemId) => string | null)[] = [];
 const insteadOf = (item: ItemId) => INSTEAD.map(say => say(item)).find(text => text !== null);
 
+/** Something that can be done with what a tooltip is about: a button in it, and a key. */
+export interface Deed { text: string; key: string; run(): void }
 const GAP = 12, WIDE = 300;
 /** How long it takes to fade, in milliseconds, as in tip.css. */
 const FADES_MS = 300;
@@ -54,6 +56,9 @@ export class Tip {
   /** Someone tapped a word in it, so it explains them all until it goes away. */
   private tapped = false;
 
+  /** What can be done with something, for a button at the end of its tooltip. */
+  deedOf: (on: HTMLElement) => Deed | null = () => null;
+
   /** within: what it listens to. home: where the card goes. */
   constructor(private readonly within: HTMLElement, home = within) {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
@@ -63,8 +68,10 @@ export class Tip {
     within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) this.over(e.target); });
     // A tap shows it until the next one. The press itself may draw everything again, so this waits for that.
     within.addEventListener('click', e => {
+      if ((e.target as Element).closest('#tip .tip-do')) { this.act(); return; }
       if (this.card.contains(e.target as Node)) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.fill(); return; }
-      if ((e as PointerEvent).pointerType === 'mouse') return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
+      // Not for what a press only brought up under the finger.
+      if ((e as PointerEvent).pointerType === 'mouse' || !(e.target as Element).closest('[data-tip]')) return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
     });
     onExplain(() => { if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
     // Away while something is dragged, and when what it is about has gone.
@@ -73,27 +80,42 @@ export class Tip {
     new MutationObserver(() => { if (this.on && !this.on.isConnected) this.again(); }).observe(within, { childList: true, subtree: true });
   }
 
+  hide() { this.show(null); }
   /** Shows it for a moment, such as when a key takes something in hand. Pointing at it keeps it. */
   peek(on: HTMLElement | null, ms: number) {
     if (!on || getComputedStyle(on).visibility === 'hidden') return;
     this.show(on);
     if (this.card.hidden) return;
-    const pointed = () => matchMedia('(hover: hover)').matches && this.on?.matches(':hover');
     const ends = () => {
       this.timer = 0;
-      if (pointed()) return;
+      if (this.pointed()) return;
       // Whoever reads what a word means isn't done yet.
       if (explains()) { this.timer = window.setTimeout(ends, 500); return; }
       this.card.classList.add('fades');
       this.timer = window.setTimeout(() => { if (explains()) ends(); else this.show(null); }, FADES_MS);
     };
     this.timer = window.setTimeout(ends, ms);
+    this.fill();
   }
 
+  /** Does what the button in it says. Returns whether there was one. */
+  act(): boolean {
+    const deed = this.on && !this.card.hidden ? this.deedOf(this.on) : null;
+    if (!deed) return false;
+    this.show(null);
+    deed.run();
+    return true;
+  }
+  /** Whether it shows a button with this key right now. */
+  offers(key: string): boolean { return !this.card.hidden && this.card.querySelector('.tip-do kbd')?.textContent === key; }
+  private pointed() { return matchMedia('(hover: hover)').matches && this.on?.matches(':hover') === true; }
   private over(target: EventTarget | null) {
+    if (target instanceof Node && this.card.contains(target)) return;
     const on = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null;
     // The mouse on its way over the world doesn't end a short look.
     if (on ? on !== this.on || this.card.classList.contains('fades') : !this.timer) this.show(on);
+    // Pointing at what only showed for a moment keeps it, with its button.
+    else if (on && this.timer && this.pointed()) this.show(on);
   }
   /** The bar and the bag draw themselves again whenever something changes, also under a mouse that rests. What stands in the same place now goes on. */
   private again() {
@@ -112,6 +134,9 @@ export class Tip {
     if (this.card.hidden || !on) return;
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? tipText(item as ItemId);
     this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped);
+    // Not in a short look that a key brought up, where a blow could land on it.
+    const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
+    if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${deed.text}<kbd>${deed.key}</kbd></button>`);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
     const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);

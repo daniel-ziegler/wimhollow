@@ -43,6 +43,8 @@ export type Part = 'plants' | 'trees' | 'ground' | 'things' | 'lines' | 'sharpne
 
 /** How far down the screen a pin stays, in points, so that it never leaves at the top. */
 const PIN_ROOM = 84;
+/** A point of the world that an element stays over. free: also at the very top of the screen, where others keep their distance. Whoever gives one may move it. */
+export interface Pin { x: number; y: number; z: number; free?: boolean }
 
 export class View {
   look: Look | null = null;
@@ -63,7 +65,7 @@ export class View {
   /** Leafy shapes that features add, painted like the treetops. */
   readonly leafy: THREE.Mesh[] = [];
   /** Elements that stay over a point of the world, see `App.pin`. */
-  readonly pins = new Map<HTMLElement, { x: number; y: number; z: number }>();
+  readonly pins = new Map<HTMLElement, Pin>();
   /** The line around what the mouse points at (client/hover/): hears of every batch, and draws over the finished picture before its edges are smoothed. */
   over: { see(batch: Batch): void; draw(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, width: number, height: number): void } | null = null;
   /** How someone is drawn right now. */
@@ -224,10 +226,10 @@ export class View {
 
   /** Puts the pins where their points are in this picture. */
   private movePins() {
-    for (const [pin, { x, y, z }] of this.pins) {
+    for (const [pin, { x, y, z, free }] of this.pins) {
       const at = new THREE.Vector3(x, y + heightAt(x, z), z).project(this.camera);
       pin.hidden = Math.abs(at.x) > 1 || Math.abs(at.y) > 1.1;
-      if (!pin.hidden) pin.style.transform = `translate(${((at.x + 1) / 2 * this.width).toFixed(1)}px, ${Math.max(PIN_ROOM, (1 - at.y) / 2 * this.height).toFixed(1)}px) translate(-50%, -100%)`;
+      if (!pin.hidden) pin.style.transform = `translate(${((at.x + 1) / 2 * this.width).toFixed(1)}px, ${Math.max(free ? 0 : PIN_ROOM, (1 - at.y) / 2 * this.height).toFixed(1)}px) translate(-50%, -100%)`;
     }
   }
 

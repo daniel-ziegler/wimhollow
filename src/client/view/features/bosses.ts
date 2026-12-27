@@ -19,6 +19,7 @@ import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { bar, over, type BossFigure } from './boss-figure';
 import { BossLightning, TOWARD } from './boss-lightning';
 import { flat, Marks } from './boss-marks';
+import { coresOf } from './cores';
 import { acrossOf, drivenBy } from './hit-marks';
 import type { FeatureView, Scene } from './scene';
 import { button, needle, SeamantisFigure } from './seamantis-figure';
@@ -68,6 +69,7 @@ function flewAt(s: number): { x: number; y: number; z: number; way: number } {
 function sceneOf(game: Game, kind: BossKind): Scene {
   const group = new THREE.Group(), marks = new Marks(), sparks = new BlowSparks(), fight = fightOf(game), calm = matchMedia('(prefers-reduced-motion: reduce)'), nudge = { x: 0, z: 0 };
   group.add(marks.group, sparks.mesh);
+  coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '';
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
@@ -160,6 +162,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (!news) return;
     const { out, high } = SIZE[kind], heavy = m.big || fight.isHeavy(m.by), who = personAt(m.by) ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - at.x, who.z - at.z), x = at.x + Math.sin(way) * out, z = at.z + Math.cos(way) * out, mine = m.by === game.you;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
+    fight.harm('boss', m.by, m.did ?? 0, at, m.far, m.extra === true);
     if (!open) { silk?.hurt(0.8, 0); shove = { x: -Math.sin(way), z: -Math.cos(way), size: silk ? 0 : 0.12 }; burst(silk ? 'silk' : 'dust', x, high, z, 3, 1.6, 0.7); fight.note({ t: 'boss', sound: 'soft', x, z }); return; }
     if (m.blocked) { burst('dust', x, high, z, 5, 2.2, 0.8); if (!m.far) sparks.throw(x, high, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.

@@ -43,6 +43,7 @@ export class Situation {
   /** apart: nothing else is in this world, so whatever lives or lies there goes. */
   constructor(private readonly adventure: Adventure, private readonly player: Player, private readonly asked: { get(key: string): string | null }, private readonly apart: boolean) {
     const foes = listOf(asked.get('foes'));
+    this.still = asked.get('still') !== null;
     this.boss = foes.some(([name]) => name === 'wartlock');
     for (const [name, count] of foes) {
       const kind = IMP_KIND_IDS.find(id => id === name);

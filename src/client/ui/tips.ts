@@ -27,7 +27,7 @@ import { PIECES, PRICE, REACH, roomOf, SWARM, type Change } from '../../rules/pa
 import { BETTER as WOOD_FINDS, AXES } from '../../rules/chopping';
 import { BETTER as ROCK_FINDS, PICKS } from '../../rules/mining';
 import { GUARD } from '../../rules/features/shield';
-import { aside, row, TRIGGER } from './rows';
+import { aside, onTrigger, row } from './rows';
 import { percent, seconds } from './stats';
 
 /** about: for a patch whose lines don't say it all, a short sentence before them. Its `does` are lines from rows.ts. */
@@ -41,7 +41,7 @@ const signed = (n: number) => `${n > 0 ? '+' : '−'}${percent(Math.abs(n))}`, B
 const sewn = (item: ItemId): Partial<{ pull: Change; free: Change; push: Change; spread: number; near: number; least: number; change: Change }> => (PIECES[item]!.sewn ?? {}) as object;
 /** The gear that the yellow arrow points at, and what a patch does to it. */
 const front = (text: string) => row('gains', 'Gear in front', text), back = (text: string) => row('pays', 'Gear at its back', text);
-const COST = `main hand ${signed(PRICE.stronger)} damage, other gear ${signed(PRICE.wait - 1)} cooldown`, often = aside(`At most once every ${MOMENT.every / 1000} s.`), trigger = row('sets', TRIGGER, 'using the gear at its back');
+const COST = `main hand ${signed(PRICE.stronger)} damage, other gear ${signed(PRICE.wait - 1)} cooldown`, often = aside(`At most once every ${MOMENT.every / 1000} s.`);
 const heart = (item: ItemId): TipText => ({ is: 'Heart · 1 pocket', does: [row('gains', 'You', `+${sewn(item).spread} health`), row('pays', `Each heart within ${REACH} squares`, `−${sewn(item).near} health, but it always gives at least ${sewn(item).least}`)] });
 const opens = (boss: string, where?: string): TipText => ({ is: 'Opens a boss', does: [`Wakes ${boss}.`, ...(where ? [where] : []), 'You keep it.'] });
 const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${boss}.`] });
@@ -118,9 +118,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   magpie_nest: charm('magpie_nest', '', front(`${by('magpie_nest', 'stronger')} ${BOTH} and ${by('magpie_nest', 'bigger')} range for each patch that touches the nest. Hearts don’t count.`)),
   ladybird: bug('ladybird', '', row('gains', 'Gear at both ends', `${by('ladybird', 'stronger')} ${BOTH}`)),
   shy_snail: bug('shy_snail', '', front(`${by('shy_snail', 'stronger')} ${BOTH} for each empty pocket beside the snail`)),
-  queen_bee: bug('queen_bee', '', trigger, front(`ready ${MOMENT.sooner / 1000} s sooner`), often),
-  firefly: bug('firefly', '', trigger, front(`${signed(MOMENT.stronger - 1)} ${BOTH} with its next use. For a main hand, that is a whole Combo.`), often),
-  balm_leaf: charm('balm_leaf', '', trigger, front(`its next use also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}`), often),
+  queen_bee: bug('queen_bee', '', onTrigger(`gear in front is ready ${MOMENT.sooner / 1000} s sooner`), often),
+  firefly: bug('firefly', '', onTrigger(`gear in front gets ${signed(MOMENT.stronger - 1)} ${BOTH} with its next use. For a main hand, that is a whole Combo.`), often),
+  balm_leaf: charm('balm_leaf', '', onTrigger(`the next use of the gear in front also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}`), often),
   acorn_rattle: charm('acorn_rattle', '', front(`${signed(GRUDGES)} Grudge`), row('gains', 'Turned over', `${signed(-GRUDGES)} Grudge`)),
   bluebell: charm('bluebell', '', row('gains', `You and friends within ${SHELTER.reach} tiles`, `${signed(-PIECES.bluebell!.guards!)} damage taken`), aside(`Bluebells add up, to ${signed(-SHELTER.most)} at most.`)),
   beehive: area('beehive', '', row('gains', `Bugs within ${REACH} squares`, `work ${SWARM} times as well`)),
