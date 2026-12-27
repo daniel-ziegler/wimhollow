@@ -370,13 +370,13 @@ export class Mining {
     if (good || !rock.glint) {
       this.nextGlint(rock, corner, 0);
       const way = kind.path(corner, rock.glint!.corner, kind.first.slice(0, rock.gone));
-      way.forEach((k, i) => rock.cracks.crack(k, 1, this.now + 40 + i * 17)); ran = 0.04 + way.length * 0.017;
-      rock.glint!.at = this.now + Math.min(ran * 1000 + 30, 210); // before the pickaxe is up again, so that people who hold on just go on
+      way.forEach((k, i) => rock.cracks.crack(k, 1, this.now + 15 + i * 11)); ran = 0.015 + way.length * 0.011;
+      rock.glint!.at = this.now + Math.min(ran * 1000 + 15, 130); // before the pickaxe is up again, so that people who hold on just go on
     }
     this.sounds.runs(ran);
     // Big pieces come off on the way, and what is inside shows through.
     const due = rock.work > 0.62 ? 2 : rock.work > 0.3 ? 1 : 0;
-    while (rock.gone < due) { this.shed(rock, kind.first[rock.gone]!, dir); rock.gone++; if (rock.glint && [...kind.cellsAt.get(rock.glint.corner)!].some(c => kind.first.slice(0, rock.gone).includes(c))) this.nextGlint(rock, corner, this.now + 140); }
+    while (rock.gone < due) { this.shed(rock, kind.first[rock.gone]!, dir); rock.gone++; if (rock.glint && [...kind.cellsAt.get(rock.glint.corner)!].some(c => kind.first.slice(0, rock.gone).includes(c))) this.nextGlint(rock, corner, this.now + 100); }
   }
   private shed(rock: Rock, cell: number, dir: number) {
     const shell = rock.kind.shells.find(s => s.cell === cell); if (!shell) return;
@@ -609,7 +609,7 @@ export class Mining {
       const marks = this.glints[i]!, [inkStar, star, halo] = marks, shows = r.broke === null && r.glint && now > r.glint.at && !(this.blow?.rock === r);
       for (const m of marks) m.visible = !!shows;
       if (!shows) return;
-      const age = now - r.glint!.at, mine = r !== rock ? 0.72 : press?.started ? 0.6 : 1, pop = mine * (age < 160 ? out3(age / 160) * (1 + 0.5 * Math.sin(age / 160 * Math.PI)) : 1), beat = 1 + 0.13 * Math.sin(now / 150 + i), at = this.world(r, r.glint!.corner).addScaledVector(TO_CAMERA, 0.5), q = ((now + i * 270) % 1100) / 1100;
+      const age = now - r.glint!.at, mine = r !== rock ? 0.72 : press?.started ? 0.6 : 1, pop = mine * (age < 120 ? out3(age / 120) * (1 + 0.5 * Math.sin(age / 120 * Math.PI)) : 1), beat = 1 + 0.13 * Math.sin(now / 150 + i), at = this.world(r, r.glint!.corner).addScaledVector(TO_CAMERA, 0.5), q = ((now + i * 270) % 1100) / 1100;
       for (const m of marks) m.position.copy(at);
       inkStar.scale.setScalar(0.25 * pop * beat + 0.02); star.scale.setScalar(0.215 * pop * beat);
       halo.scale.setScalar(mine * (0.1 + 0.22 * out3(q))); (halo.material as THREE.MeshBasicMaterial).opacity = 0.75 * mine * (1 - q) * clamp(age / 200);
