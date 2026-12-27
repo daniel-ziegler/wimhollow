@@ -13,8 +13,8 @@ import { glowOf } from './glow';
 import type { Imp } from './imps';
 import { kindOf } from './kinds';
 
-/** Distances in tiles, times in milliseconds. fast: in tiles a second. each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one stays in an enemy or on the ground. near: how close you have to walk to pick it up. */
-export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25 } as const;
+/** Distances in tiles, times in milliseconds. fast: in tiles a second, and freeFast for one from a Buckle, which flies beside the light of the Silver Sword (tiers.ts). each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one stays in an enemy or on the ground. near: how close you have to walk to pick it up. */
+export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, freeFast: 28, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25 } as const;
 
 type Enemy = Imp | Foe;
 export type OffhandNews =
@@ -68,7 +68,7 @@ function toss(adventure: Adventure, player: Player, piece: SlotBuild, dir: numbe
   let long = 0;
   while (long < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (long + 0.2), player.z + Math.cos(dir) * (long + 0.2), 0.05)) long += 0.2;
   const first = enemiesNear(adventure, player, reach + 1.5).map(who => ({ who, ...alongLine(who.x - player.x, who.z - player.z, dir) })).filter(o => o.on > 0 && o.on - wideOf(o.who) <= long && o.off <= KNIVES.wide + wideOf(o.who)).sort((a, b) => a.on - b.on)[0];
-  const flies = first ? Math.max(0.3, first.on - wideOf(first.who) * 0.5) : long, ms = flies / KNIVES.fast * 1000;
+  const flies = first ? Math.max(0.3, first.on - wideOf(first.who) * 0.5) : long, ms = flies / (free ? KNIVES.freeFast : KNIVES.fast) * 1000;
   tell(adventure, { t: 'knife', by: player.id, dir: round(dir), far: round(flies), ms: Math.round(ms), ...(free && { free }) });
   const state = stateOf(adventure), end = { x: player.x + Math.sin(dir) * flies, z: player.z + Math.cos(dir) * flies };
   if (first || sort === 'own') state.later.push({ at: adventure.now + ms, run: () => {

@@ -377,8 +377,8 @@ const cleaving = (t: number): Blade => {
 };
 /** The Silver Greatsword's cuts from low to high. The blade stays as low as the enemies are nearly all the way across, and only curls up once it is past them. Its edge turns along with it. */
 const curling = (from: Blade, to: Blade) => (t: number): Blade => {
-  const curl = clamp((t - CURL.from) / (1 - CURL.from)) ** CURL.bend, a = from.hands!, b = to.hands!, level = smooth(clamp(t / 0.4));
-  return two(mix(from.yaw, to.yaw, t), mix(mix(from.elev, CURL.level, level), to.elev, curl), [mix(a.yaw, b.yaw, t), mix(mix(a.elev, CURL.hands, level), b.elev, curl)], mix(from.far, to.far, smooth(clamp(t / 0.4))), mix(from.roll, to.roll, curl));
+  const curl = clamp((t - CURL.from) / (1 - CURL.from)) ** CURL.bend, a = from.hands!, b = to.hands!, level = smooth(clamp(t / 0.4)), arms = WHIP.on ? 1 - (1 - t) ** (1 + 0.9 * WHIP.lag) : t;
+  return two(mix(from.yaw, to.yaw, t), mix(mix(from.elev, CURL.level, level), to.elev, curl), [mix(a.yaw, b.yaw, arms), mix(mix(a.elev, CURL.hands, level), b.elev, curl)], mix(from.far, to.far, smooth(clamp(t / 0.4))), mix(from.roll, to.roll, curl));
 };
 /** from: how far along they begin to curl up, and bend: how late most of that comes. level: how the blade points as it goes across, and hands: how high the hands are then. */
 const CURL = { from: 0.58, bend: 1.3, level: -0.04, hands: -0.42 };

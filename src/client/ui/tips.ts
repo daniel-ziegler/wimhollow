@@ -91,7 +91,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   harvest_sickle: { does: ['Combo of 5: three slashes, then two hits all around you.', `Heals only with a Life Pendant attached: if the last one hits, it heals you and a friend within ${SICKLE.reach} tiles, and raises that friend’s damage.`] },
   acorn_maul: { does: ['Combo of 2 slow blows. Each hits every enemy in a circle in front of you.'] },
   // The second tier
-  moonsliver: { does: ['Combo of 5: a stab, three quick cuts and a deep stab.', `The last stab sends a feather of light ${FEATHER.far} tiles ahead. It deals ${percent(FEATHER.part)} of its damage to enemies it missed.`] },
+  moonsliver: { does: ['Combo of 5: a stab, three quick cuts and a deep stab.', `The last stab sends a lance of light ${FEATHER.far} tiles ahead. It deals ${percent(FEATHER.part)} of its damage to enemies it missed.`] },
   frostfang: { does: ['Takes both hands. Combo of 4: a cut from each side, a wide cut nearly all around you, then a smash.', `Right click: spin for ${seconds(spinning().for)} while you walk. ${SPIN.turns} turns, each deals ${WEAPONS.frostfang.special.damage} damage to everyone around you. Attack speed adds turns. Cooldown ${seconds(SPIN.wait)}.`] },
   bellringer: { does: ['Combo of 3 slow blows: a wide swing from each side, then one far ahead.', `The last blow sends out a ring that reaches ${TOLL.far} tiles and Stuns for ${seconds(TOLL.stuns)}. It deals ${percent(TOLL.part)} of its damage to enemies the blow missed.`] },
   ramhorn_bow: { does: ['Combo of 3: one arrow, two side by side, then one that flies further and goes through every enemy.', 'It needs a quiver in your off-hand.', 'You walk at less than half your pace while you shoot.'] },
