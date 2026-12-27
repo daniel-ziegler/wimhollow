@@ -20,7 +20,7 @@ export class WimBody {
   readonly lamp: Lamp & { color: [number, number, number] } = { x: 0, y: 1, z: 0, wide: 2, color: [0, 0, 0] };
   private readonly time = { uT: { value: 0 }, uBeat: { value: 0 }, uBend: { value: 0 } };
   private readonly flame = new THREE.Group();
-  readonly whole = { value: new THREE.Vector2(1, 1) };
+  private readonly whole = { value: new THREE.Vector2(1, 1) };
   private readonly colors = { ...FACING, ...this.time, uDark: SKY.uDark, uLine: INK_VALUES.uLine, uA: rgb(PALE), uB: rgb(BLUE) };
   private readonly round = new THREE.PlaneGeometry(2, 2);
   protected readonly wide = new THREE.PlaneGeometry(4, 4);

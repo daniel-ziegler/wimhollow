@@ -5,8 +5,6 @@ import type { Game } from '../../game';
 import type { Lamp } from '../sky';
 import { SWIRL, WimBody } from '../wim-body';
 import { Lights } from './goals';
-import { wants } from './wants-to-chat';
-import { WANTS } from '../spark';
 import type { FeatureView, Scene } from './scene';
 
 /** How much larger than Wim's usual spark it is, so that nobody loses sight of it by day. */
@@ -22,15 +20,15 @@ function live(game: Game): Scene {
   return {
     group, early: true, lamps,
     frame(now, elapsedMs) {
-      const mine = companionOf(game), asks = wants(game, now), shows = asks !== null || game.intro && mine.clear > 0.02, seconds = Math.min(elapsedMs, 100) / 1000;
+      const mine = companionOf(game), shows = game.intro && mine.clear > 0.02, seconds = Math.min(elapsedMs, 100) / 1000;
       body.group.visible = shows; lamps.length = 0;
       if (shows) {
-        if (asks) { at.set(asks.x, asks.y, asks.z); body.whole.value.set(asks.wide, asks.high); } else at.set(mine.at.x, mine.at.y, mine.at.z);
+        at.set(mine.at.x, mine.at.y, mine.at.z);
         if (mine.jumps !== jumps) { jumps = mine.jumps; body.begin(); last.copy(at); }
-        body.show(at, asks ? 0 : mine.change, now / 1000, asks ? 1 : mine.clear, 1, SIZE);
+        body.show(at, mine.change, now / 1000, mine.clear, 1, SIZE);
         lamps.push(body.lamp);
         since += seconds;
-        if ((asks && !WANTS.calm || mine.change < SWIRL / 3) && (at.distanceTo(last) > TRAIL.every || since > TRAIL.waits) && bits.length < TRAIL.most) {
+        if (mine.change < SWIRL / 3 && (at.distanceTo(last) > TRAIL.every || since > TRAIL.waits) && bits.length < TRAIL.most) {
           bits.push({ x: at.x, y: at.y, z: at.z, age: 0, own: Math.random() * 6.28 }); last.copy(at); since = 0;
         }
       }

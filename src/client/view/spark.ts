@@ -26,9 +26,6 @@ interface Lump { id: number; born: number; dir: number; size: number; back: bool
 /** In seconds: how long a lump takes to come off, how long it lasts, and how long one takes that comes back. */
 const OUT = 0.62, LIFE = 2, THERE_AND_BACK = 1.5;
 
-/** Concept only: what Wim does when it wants to chat. swell: how much larger the body is. extra: more parts of its body, in the same units. calm: none of its usual pieces leave now. */
-export const WANTS: { swell: number; calm: boolean; extra: { x: number; y: number; r: number; clear: number; lx: number; ly: number; away: number }[] } = { swell: 1, calm: false, extra: [] };
-
 export class SparkBody {
   private readonly lumps: Lump[] = [];
   private readonly tail = [0, 1, 2].map(() => ({ x: 0, y: 0 }));
@@ -45,7 +42,7 @@ export class SparkBody {
     if (first) { this.was = me; this.next = time; for (const q of tail) Object.assign(q, me); }
     if (dt) { const e = 1 - exp(-dt * 10); go.x += ((me.x - this.was.x) / dt - go.x) * e; go.y += ((me.y - this.was.y) / dt - go.y) * e; }
     this.was = me;
-    if (time - this.next > 1 || WANTS.calm) this.next = time + 0.01;
+    if (time - this.next > 1) this.next = time;
     while (time >= this.next) {
       const id = this.count++, back = id % 3 === 1;
       lumps.push({ id, born: this.next, dir: (own(id, 1) - 0.5) * (back ? 4.8 : 2.3), size: (back ? 0.05 : 0.041) * (0.6 + 0.5 * SIZES[id % SIZES.length]!), back, at: { x: 0, y: 0 }, v: { x: 0, y: 0 }, free: false });
@@ -53,13 +50,13 @@ export class SparkBody {
     }
     this.mass += (1 - this.mass) * (1 - exp(-dt * 2.6));
     sway.vx += (-sway.x * 90 - sway.vx * 5) * dt; sway.vy += (-sway.y * 90 - sway.vy * 5) * dt; sway.x += sway.vx * dt; sway.y += sway.vy * dt;
-    let n = 0; const big = WANTS.swell;
+    let n = 0;
     const put = (x: number, y: number, r: number, solid: number, lx: number, ly: number, away: number) => { if (r > 0.004 && solid * clear > 0.02 && n < BLOBS) { blob[n]!.set(x, y, r, solid * clear); long[n++]!.set(lx, ly, away, 0); } };
-    put(sway.x, sway.y, 0.112 * big * (0.55 + 0.45 * this.mass) * (1 + 0.07 * sin(time * 4.3) + 0.05 * sin(time * 7.1 + 1)), 1, sway.x * 0.5 + 0.012 * sin(time * 3.1), sway.y * 0.5 + 0.012 * cos(time * 2.7), 0.25);
+    put(sway.x, sway.y, 0.112 * (0.55 + 0.45 * this.mass) * (1 + 0.07 * sin(time * 4.3) + 0.05 * sin(time * 7.1 + 1)), 1, sway.x * 0.5 + 0.012 * sin(time * 3.1), sway.y * 0.5 + 0.012 * cos(time * 2.7), 0.25);
     // Three lumps that roll around inside, so that its edge never rests.
     for (let i = 0; i < 3; i++) {
-      const th = i * 2.1 + time * (i % 2 ? -2.3 : 1.9) + 0.8 * sin(time * 1.7 + i * 2), far = 0.048 * big ** 1.5 + 0.026 * sin(time * (2.6 + i * 0.5) + i * 2.4);
-      put(cos(th) * far, sin(th) * far, 0.058 * big * (0.8 + 0.25 * sin(time * 3.4 + i * 1.9)) * (0.7 + 0.3 * this.mass), 1, 0, 0, 0.25);
+      const th = i * 2.1 + time * (i % 2 ? -2.3 : 1.9) + 0.8 * sin(time * 1.7 + i * 2), far = 0.048 + 0.026 * sin(time * (2.6 + i * 0.5) + i * 2.4);
+      put(cos(th) * far, sin(th) * far, 0.058 * (0.8 + 0.25 * sin(time * 3.4 + i * 1.9)) * (0.7 + 0.3 * this.mass), 1, 0, 0, 0.25);
     }
     // Its end: each part comes after the one before.
     tail.forEach((q, i) => {
@@ -69,7 +66,6 @@ export class SparkBody {
       if (far > most) { q.x = lead.x + dx / far * most; q.y = lead.y + dy / far * most; }
       put(q.x - me.x, q.y - me.y, [0.07, 0.047, 0.026][i]! * (1 + 0.22 * sin(time * 5.3 - i * 1.4)), 1, (q.x - lead.x) * 0.4, (q.y - lead.y) * 0.4, 0.4 + 0.2 * i);
     });
-    for (const e of WANTS.extra) put(e.x, e.y, e.r, e.clear, e.lx, e.ly, e.away);
     for (let i = lumps.length - 1; i >= 0; i--) {
       const l = lumps[i]!, age = time - l.born;
       if (age > (l.back ? THERE_AND_BACK : LIFE)) {
