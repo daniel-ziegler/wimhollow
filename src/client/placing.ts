@@ -2,6 +2,7 @@
 // the drawing (view/features/placing.ts) shows it there, and adventuring.ts puts it there on a click or tap.
 import { USE_REACH } from '../rules/config';
 import { cropOf } from '../rules/crops';
+import { canoeSpot } from '../rules/features/canoe';
 import { benchSpot } from '../rules/features/crafting';
 import { emptyPlanterAt, planterSpot, plotSpot } from '../rules/features/farming';
 import { whyNotPlant } from '../rules/features/plants';
@@ -9,7 +10,7 @@ import type { ItemId } from '../rules/items';
 import type { Spot } from '../rules/spots';
 import type { Game } from './game';
 
-export interface Ghost extends Spot { item: ItemId; allowed: boolean }
+export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** How it is turned, in radians, if the place says so. */ way?: number }
 /** One item is in hand, so there is one of these. */
 export const placing: { ghost: Ghost | null } = { ghost: null };
 
@@ -24,7 +25,8 @@ export const hasPlaceFor = ({ land, position }: Game, item: ItemId): boolean => 
 
 const peopleIn = (game: Game) => [...game.people.values()].map(p => (p.id === game.you ? game.position : p.shown));
 /** Where each item may go near a spot, by the same rules as on the server, or null. */
-const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number) => Spot | null } = {
+const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number) => (Spot & { way?: number }) | null } = {
+  canoe: ({ land }, x, z) => canoeSpot(land, x, z),
   gem_seed: ({ land }, x, z) => { const planter = emptyPlanterAt(land, x, z); return planter ? { x: planter.x, z: planter.z } : whyNotPlant(land, x, z) ? null : { x, z }; },
   ...Object.fromEntries(IN_PLANTERS.map(seed => [seed, ({ land }: Game, x: number, z: number) => emptyPlanterAt(land, x, z)])),
   workbench: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z),
@@ -32,7 +34,7 @@ const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number) => S
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
 };
 /** How far in front of you it goes when no mouse points anywhere, in tiles. */
-const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, planter: 1.3, garden_plot: 1.9 };
+const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, planter: 1.3, garden_plot: 1.9, canoe: 1.9 };
 /** Which ways to try then, from where you look, in radians. */
 const ASIDE = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
 /** A little less than the reach, so that you can still take a step before the server hears of it. */

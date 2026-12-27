@@ -117,13 +117,22 @@ export class Connection {
   }
 }
 
-export type DoorState = 'inside' | 'outside' | 'not-set-up' | 'wrong-code' | 'wait' | 'unreachable';
+/** starting: the network is there, but no proper answer came. While a world starts, which takes seconds after each update and longer on new land, the front door can't answer either. unreachable: no network. */
+export type DoorState = 'inside' | 'outside' | 'not-set-up' | 'wrong-code' | 'wait' | 'starting' | 'unreachable';
+/** What went wrong with the last question, for the report. */
+export let trouble = '';
 
 async function ask(path: string, init?: RequestInit): Promise<DoorState> {
-  try {
-    const response = await fetch(path, { ...init, signal: AbortSignal.timeout(10_000) });
-    return ((await response.json()) as { state: DoorState }).state;
-  } catch { return 'unreachable'; }
+  const asked = performance.now();
+  let response: Response;
+  try { response = await fetch(path, { ...init, signal: AbortSignal.timeout(10_000) }); } catch (error) {
+    trouble = `${path}: ${String(error)} after ${Math.round(performance.now() - asked)} ms`;
+    return error instanceof DOMException && error.name === 'TimeoutError' ? 'starting' : 'unreachable';
+  }
+  const text = await response.text().catch(String);
+  try { const { state } = JSON.parse(text) as { state?: DoorState }; if (state) return state; } catch { /* a page about an error */ }
+  trouble = `${path}: ${response.status} ${text.replace(/<[^>]*>|\s+/g, ' ').slice(0, 160)}`;
+  return 'starting';
 }
 export const status = () => ask('/api/status');
 export const enter = (code: string) => ask('/api/enter', { method: 'POST', body: JSON.stringify({ code }), headers: { 'Content-Type': 'application/json' } });

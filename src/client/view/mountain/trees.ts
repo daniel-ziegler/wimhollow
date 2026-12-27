@@ -82,9 +82,22 @@ export class Trees {
       shape.setAttribute('aCard', new THREE.InstancedBufferAttribute(new Float32Array(size), 4)); shape.setAttribute('aDown', new THREE.InstancedBufferAttribute(new Float32Array(down), 1));
       shape.instanceCount = plants.length;
       const mesh = new THREE.Mesh(shape, custom(BEND, /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in float vDown; uniform sampler2D uPicture; uniform float uShown; uniform vec4 uMe; ${land}
+float chance(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
+/** Whether this spot is open around you. These trees are painted whole, so nobody knows their single sprays. The edge is made of pointed pieces like them instead, which stay where they are on the tree and go one at a time. */
+bool opened() {
+  vec2 p = vAt*vec2(1., ${n(SIN)}), q = p - uMe.xy*vec2(1., ${n(SIN)}); float far = length(q), wide = uMe.w;
+  if (vDown <= uMe.z || far > wide*1.16) return false;
+  if (far < wide*.45) return true;
+  const vec2 CELL = vec2(.17, .15); vec2 home = floor(p/CELL);
+  for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
+    vec2 id = home + vec2(i, j); float a = chance(id + 11.), b = chance(id + 57.); vec2 off = p - (id + .5 + (vec2(b, a) - .5)*.4)*CELL;
+    float edge = wide*(.76 + .36*a), left = smoothstep(edge*.84, edge, length(q - off)), turn = (b < .5 ? -1. : 1.)*(.5 + .6*a);
+    vec2 v = mat2(cos(turn), -sin(turn), sin(turn), cos(turn))*off/(vec2(.075, .19)*(.85 + .3*b)*max(left, .001));
+    if (left > .3 && abs(v.x) < 1. - v.y*v.y) return false; }
+  return true; }
 void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= c.a;
-  // What hides you opens around you in a plain circle, as everywhere.
-  if (vDown > uMe.z && length((vAt - uMe.xy)*vec2(1., ${n(SIN)})) < uMe.w) discard;
+  // What hides you opens around you.
+  if (uMe.w > 0. && opened()) discard;
 ${sheet !== FIRST ? '' : /* glsl */`
   // At the edges of the land the trees fade into the clouds, as the ground does.
   c.a *= 1. - sideMist(vAt);`}

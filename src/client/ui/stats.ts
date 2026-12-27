@@ -58,8 +58,8 @@ function gear(piece: SlotBuild): Stat[] {
   /** A part of what a hit of the main hand does. */
   const hits = (part: number): Stat => ({ name: 'On your hits', value: `+${mark(percent(part * powerOf(piece)), powerOf(piece), 1)} of their damage` });
   switch (item) {
-    case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `everything for ${seconds(GUARD.clean)}, then ${percent(1 - GUARD.half)}` }, cooldown('Whole block’s cooldown'),
-      { name: 'Whole block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a whole block'), ...balm(`${n.heals ? 'around you' : 'around you, on a whole block'}`),
+    case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
+      { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
     case 'thistle_dagger': return [...damage(), ...jumps, hits(CUT.more), { name: REACH, value: long(CUT.reach) }, cooldown()];
     case 'thistle_burrs': return [...damage(), ...jumps, { ...hits(BURRS.part), name: 'Each burr' }, { name: REACH, value: long(BURRS.reach) }, cooldown()];

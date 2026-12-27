@@ -4,6 +4,7 @@ import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { itemInfo, ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../../../rules/items';
 import { byKind } from '../recipe-list';
 import { kindLine, onlyOne, tipBody } from '../tip';
+import { underlined } from '../words';
 import { picture } from '../pictures';
 import { Pane, windowed } from '../pane';
 import { handOver } from './bag';
@@ -81,7 +82,7 @@ export const crafting: StartScreen = app => {
     card.parentElement!.style.setProperty('--rows', String(needs.length)); // The card shrinks to fit them all.
     // What it is for and its numbers, before anybody makes it. The card's size depends on how tall that is.
     const about = get('.about');
-    put(about, game.gear ? `<div class="tip-text">${tipBody(makes, false)}</div>` : '');
+    put(about, game.gear ? `<div class="tip-text">${underlined(tipBody(makes, false))}</div>` : '');
     put(get('ul'), needs.map(([item, wanted]) => {
       const mine = game.bag[item] ?? 0, enough = mine >= wanted;
       return `<li class="${enough ? 'enough' : ''}" ${game.gear ? `data-tip="${item}"` : ''}>${picture(item)}<span>${ITEMS[item].name}</span><b>${mine}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
@@ -131,7 +132,7 @@ export const crafting: StartScreen = app => {
     hud.classList.toggle('with-windows', at !== null && windowed());
     if (at !== null) pane.place();
     // Nothing behind the workbench can be reached with the Tab key.
-    for (const other of hud.children) if (other !== bench) (other as HTMLElement).inert = at !== null && !(windowed() && ['hotbar', 'worn', 'satchel'].includes(other.id));
+    for (const other of hud.children) if (other !== bench && other.id !== 'tip') (other as HTMLElement).inert = at !== null && !(windowed() && ['hotbar', 'worn', 'satchel'].includes(other.id));
     if (at === null) { (document.activeElement as HTMLElement | null)?.blur(); return; }
     draw();
     bench.focus({ preventScroll: true });

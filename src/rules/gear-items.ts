@@ -76,6 +76,8 @@ export const GEAR_ITEMS = {
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   pail: { name: 'Pail', group: 'tools' },
+  /** For the river, see features/canoe.ts. */
+  canoe: { name: 'Canoe', group: 'tools', use: 'Place' },
   dewberry_seed: { name: 'Dewberry seed', group: 'plants', use: 'Plant' },
   bellsquash_seed: { name: 'Bellsquash seed', group: 'plants', use: 'Plant' },
   moonmorel_seed: { name: 'Moonmorel spore', group: 'plants', use: 'Plant' },
@@ -106,10 +108,10 @@ export const GEAR_ITEMS = {
   sunstone: { name: 'Sliver of sunstone', group: 'gems' },
   moonstone: { name: 'Moonstone chip', group: 'gems' },
   star_sapphire: { name: 'Sliver of star sapphire', group: 'gems' },
-  // Cut out of trees, see rules/chopping.ts. What shakes loose is for strong recipes too, which don't exist yet.
+  // Cut out of trees, see rules/chopping.ts. What shakes loose is for strong recipes too, which don't exist yet. The third level comes from birches now, so its ids no longer say what it is.
   birch_wood: { name: 'Light wood', group: 'materials' },
   oak_wood: { name: 'Purple wood', group: 'materials' },
-  redwood: { name: 'Redwood', group: 'materials' },
+  redwood: { name: 'Birch wood', group: 'materials' },
   bark_curl: { name: 'Curl of bark', group: 'materials' },
   owl_feather: { name: 'Owl feather', group: 'materials' },
   blue_egg: { name: 'Speckled blue egg', group: 'materials' },
@@ -118,9 +120,9 @@ export const GEAR_ITEMS = {
   curly_wood: { name: 'Curly purple wood', group: 'materials' },
   glow_mushroom: { name: 'Glowing mushroom', group: 'materials' },
   silver_acorn: { name: 'Silver acorn', group: 'materials' },
-  red_cone: { name: 'Redwood cone', group: 'materials' },
-  red_resin: { name: 'Drop of red resin', group: 'materials' },
-  ember_feather: { name: 'Ember feather', group: 'materials' },
+  red_cone: { name: 'Birch catkin', group: 'materials' },
+  red_resin: { name: 'Drop of birch sap', group: 'materials' },
+  ember_feather: { name: 'Snowy feather', group: 'materials' },
   glowing_heartwood: { name: 'Glowing heartwood', group: 'materials' },
 } as const satisfies Record<string, ItemInfo>;
 export type GearItemId = keyof typeof GEAR_ITEMS;
@@ -132,6 +134,7 @@ export const GEAR_RECIPES = {
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
+  canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6 } },
   pick_silver: { makes: 'pick_silver', needs: { pick_amber: 1, oak_wood: 2, dawnsilver: 6 } },

@@ -17,12 +17,26 @@ function bridge(turn, seed) { return (A, make) => {
   for (const [x, z, h] of [[-3.3, -1, .5], [-2.62, -1, .5], [-1.95, -1, .42], [-1.3, -1, .3], [1.5, -1, .34], [2.2, -1, .5], [2.9, -1, .5], [3.55, -1, .42], [-3.5, 1, .42], [-2.9, 1, .26], [3.3, 1, .3]]) g.lay(block(.66, h, .36), [x, hump(x) + h / 2 - .06, z], [0, g.dice.either(0, .05), Math.atan(-2 * 1.12 * x / 19.36)], { half: .55, split: .3, worn: .8 });
   g.fallen([[-1.2, 1.75, .4], [2.5, 1.8, .34], [3.7, 1.5, .28]]);
   return place(A, [g], make, { leaves: IVY, mossy: 1.4, dress: () => null, more: (A, [g]) => { grow(A, g, bloom(0xfaf4e6), g.tops(9, .4, 2, .6, .9).filter(p => true), .11); } }); }; }
+/** A higher bridge on one round arch, which a canoe fits under. The same numbers are in rules/brook.ts. */
+const LONG = 6.6, HIGH = 2.3, rise = x => HIGH * (1 - (x / LONG) ** 2), tip = x => Math.atan(-2 * HIGH * x / LONG ** 2);
+function arched(turn, seed) { return (A, make) => {
+  const g = new Piece(0, 0, turn, seed, { ivy: .95, wet: true, hang: [[30, .2, [[-2.9, 1.5, 1.2], [-2.85, 1, 1.22], [-2.95, .5, 1.24]]], [22, .16, [[2.6, 1.6, 1.2], [2.7, 1.2, 1.22], [2.65, .8, 1.24]]]] }), q = g.dice;
+  for (const z of [-.92, .92]) { g.arch([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 0, -.32, z, 2.06, .5, 13, .42); for (const s of [-1, 1]) g.wall(s < 0 ? [-6.1, z] : [1.9, z], s < 0 ? [-1.9, z] : [6.1, z], t => { const x = s < 0 ? -6.1 + t * 4.2 : 1.9 + t * 4.2, a = Math.abs(x); return rise(x) - .12 - (a < 2.3 ? .9 : 0); }, .44); }
+  // The round roof over the water, from one side to the other.
+  for (let i = 0; i < 13; i++) { const a = (i + .5) / 13 * Math.PI; g.lay(block(.52, .3, 1.5), [Math.cos(a) * 2.24, -.32 + Math.sin(a) * 2.24, 0], [0, 0, a - Math.PI / 2], { half: 0, split: 0 }); }
+  const n = Math.round(LONG * 2 / .73); for (let i = 0; i < n; i++) { const x = -LONG + .4 + i * (LONG * 2 - .8) / (n - 1); g.lay(block(.76, .2, q.between(2.1, 2.34)), [x, rise(x) - .1, q.either(0, .05)], [q.either(0, .02), q.either(0, .03), tip(x)], { half: 0, split: .3, worn: .8 }); }
+  for (let i = 0; i < 35; i++) { const x = -6.1 + i * .359; g.lay(block(.52, .16, 1.9), [x, rise(x) - .27, 0], [0, 0, tip(x)], { half: 0, split: 0 }); }
+  // Its low walls: the far one is nearly whole, and the near one has gaps.
+  for (const z of [-1, 1]) for (let i = 0; i < 17; i++) { const x = -5.6 + i * .7; if (z > 0 ? q.chance(.42) : q.chance(.14)) continue; const h = q.between(.3, z > 0 ? .4 : .5); g.lay(block(.66, h, .36), [x, rise(x) + h / 2 - .06, z], [0, q.either(0, .05), tip(x)], { half: .5, split: .3, worn: .8 }); }
+  g.fallen([[-3.2, 1.75, .4], [3.9, 1.7, .34], [5.2, 1.5, .28]]);
+  return place(A, [g], make, { leaves: IVY, mossy: 1.4, dress: () => null, more: (A, [g]) => { grow(A, g, bloom(0xfaf4e6), g.tops(12, .4, 2, .6, .9), .11); } }); }; }
 /** A flat stone to step on, sunk into the bed of the brook. */
 function stepping(n) { return (A, make) => {
   const g = new Piece(0, 0, .733 + n * 2.1, 40 + n, { ivy: .001, wet: true }), q = g.dice, sides = 7 + n % 2, ring = Array.from({ length: sides }, (_, i) => { const a = (i + q.either(0, .28)) / sides * 6.283, r = q.between(.5, .62); return new THREE.Vector2(Math.cos(a) * r * 1.1, Math.sin(a) * r * .92); });
   g.lay(new THREE.ExtrudeGeometry(new THREE.Shape(ring), { depth: .5, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.25, 0), [0, -.05, 0], [q.either(0, .03), 0, q.either(0, .03)], { half: 0, split: 0, worn: 1 });
   return place(A, [g], make, { leaves: IVY, mossy: n === 2 ? 1.5 : 1, dress: () => null, more: () => {} }); }; }
 export const RUINS = {
+  arch1: arched(.733, 6), arch2: arched(1.518, 12), arch3: arched(2.304, 21), arch4: arched(3.089, 9),
   bridges: bridge(.733, 6), bridges2: bridge(1.518, 12), step1: stepping(1), step2: stepping(2), step3: stepping(3), step4: stepping(4),
   // A gate that nobody goes through any more
   giants(A, make) {

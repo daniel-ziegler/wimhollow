@@ -38,7 +38,7 @@ export function tryPage(app: App) {
     button('A friend takes the blows', () => { tank = !tank; begin(foes ?? last); }, () => tank));
   box.append(fights);
   const marksAre = document.createElement('p'); marksAre.className = 'marks';
-  marksAre.innerHTML = '<span><i class="gains"></i>Bonus</span><span><i class="pays"></i>Penalty</span><span><i class="sets"></i>Use this first</span>';
+  marksAre.innerHTML = '<span><i class="gains"></i>Bonus</span><span><i class="pays"></i>Penalty</span><span><i class="sets"></i>Triggered by</span>';
   box.append(marksAre);
   side().append(box);
   const toggle = button('Boards and fights', () => { box.hidden = !box.hidden; });

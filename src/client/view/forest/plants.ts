@@ -121,10 +121,12 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
   // Only what reaches into this chunk matters, and looking through the rest for every plant takes long. No plant keeps further off than a tile.
   const solids = around.filter(({ x, z, r }) => x + r > cx * CHUNK - 1 && z + r > cz * CHUNK - 1 && x - r < (cx + 1) * CHUNK + 1 && z - r < (cz + 1) * CHUNK + 1);
   const data = new Uint16Array(CHUNK * CHUNK * layers * NUMBERS), upTo = [0];
+  // Lilies stay on still water. A fast river has none.
+  const stream = wild.river?.ride ? wild.river.course.filter(p => p[0] > cx * CHUNK - 6 && p[0] < (cx + 1) * CHUNK + 6 && p[1] > cz * CHUNK - 6 && p[1] < (cz + 1) * CHUNK + 6) : [];
   const tiles = Array.from({ length: CHUNK * CHUNK }, (_, i) => {
     const x = cx * CHUNK + (i % CHUNK), z = cz * CHUNK + Math.floor(i / CHUNK);
     return { x, z, hollow: inHollow(wild, x + 0.5, z + 0.5), woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
-      rocky: rockyAt(x, z), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55) };
+      rocky: rockyAt(x, z), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55), flows: stream.some(p => Math.hypot(p[0] - x, p[1] - z) < 5) };
   });
   const stones = shoreStones(wild, cx, cz), isStone = (x: number, z: number, layer: number) => stones.some(s => s.layer === layer && s.x === x && s.z === z);
   /** Wide plants keep further off, so that their leaves don't cut into a stone beside them. */
@@ -147,7 +149,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         if (layer >= LEADING) continue;
         if (t.hollow) { if (layer > 3 || shore > -0.75 || roll > 0.22) continue; kind = roll < 0.07 ? 'lily' : 'pad'; }
         else if (stones.length && isStone(t.x + dx, t.z + dz, layer)) kind = 'boulder';
-        else if (shore < -0.7 && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
+        else if (shore < -0.7 && !t.flows && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
       } else if (layer < LEADING) {
         const own = shore > 0.35 ? floraAt(wild, t.x + dx, t.z + dz, roll, shore) : undefined;

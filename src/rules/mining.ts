@@ -73,7 +73,7 @@ export const FINDS = {
 /** The share of plain rocks that hold one, with a plain pickaxe, no luck and no perfect blow. */
 const ODDS: Record<Rarity, number> = { rare: 1 / 300, epic: 1 / 15_000 };
 /** How many times as likely each gets with a pickaxe, with luck, and if every blow was perfect. They multiply, so it takes all of them together. */
-const BETTER: Record<Rarity, { pick: Record<PickId, number>; lucky: number; perfect: number }> = {
+export const BETTER: Record<Rarity, { pick: Record<PickId, number>; lucky: number; perfect: number }> = {
   rare: { pick: { pick_stone: 1, pick_amber: 1.4, pick_silver: 2 }, lucky: 2.5, perfect: 2.4 },
   epic: { pick: { pick_stone: 1, pick_amber: 2, pick_silver: 4 }, lucky: 4, perfect: 3.125 },
 };

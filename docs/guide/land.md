@@ -16,7 +16,7 @@ Read this before you change the map, or how the ground, water, trees, plants, pa
 
 **Where people arrive** is beside the waterfall: newcomers on a rock (see below), and `arrivalOn` in `rules/waterfall.ts` is the grass next to it. People wake up close to it after a defeat (`revivedOn`), and enemies keep away from it. `spawn` on the map is still the middle of the start, close to the ruin, which older saves and places are measured from. Whoever has been in a world before comes back where they left it.
 
-**Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`. Mushrooms and strange plants lean away from everything that walks in `hollow-things.ts`.
+**Water:** people can wade `WADE` tiles into it, slower the further they go (`Land.walk`), but `isFree` stays false there, so nothing is put in it. Rings on the water are in `client/view/forest/ripples.ts`, and start only once someone is `IN_WATER` past its edge, because Becca wants none for people who walk beside it. Mushrooms and strange plants lean away from everything that walks in `hollow-things.ts`.
 
 **Plants bend aside around everything that walks**, in a curve, and come back slowly (`client/view/forest/tread.ts`, and `push` in the plants of `paint.ts`). Becca asked for little movement there, because a lot of it shows that plants are flat drawings: never squash or tip a whole one. A drawing of something new that walks lists it under `walkers`, with where it is and how wide. For a kind of enemy, `wide` in `figures.ts` is enough.
 

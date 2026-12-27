@@ -11,5 +11,6 @@ export const POSES: { readonly [I in ItemId]?: { turn?: readonly [number, number
   axe_stone: { turn: [0, 0.2, -0.5], from: 0.1 }, axe_amber: { turn: [0, 0.2, -0.5], from: 0.1 }, axe_silver: { turn: [0, 0.2, -0.5], from: 0.1 },
   birch_wood: { turn: [0, -0.75, 0], from: 0.5 }, oak_wood: { turn: [0, -0.75, 0], from: 0.5 }, redwood: { turn: [0, -0.75, 0], from: 0.5 },
   bark_curl: { turn: [0, 0.4, -0.7], from: 0.45 }, owl_feather: { turn: [0, 0.2, -0.6], from: 0.1 }, ember_feather: { turn: [0, 0.2, -0.6], from: 0.1 }, golden_leaf: { turn: [0, 0.2, -0.4], from: 0.1 },
+  canoe: { turn: [0, 0.95, 0], from: 0.55 },
   planter: { turn: [0, 0.75, 0], from: 0.6 }, garden_plot: { turn: [0, 0.75, 0], from: 0.7 },
 };

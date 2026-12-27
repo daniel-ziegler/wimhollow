@@ -78,6 +78,8 @@ export const GRANDS: readonly Grand[] = [
   ...AREAS.flatMap(({ id }) => [1, 2].map((n): Grand => ({ key: `${id}-ruin${n}`, area: id, foot: 0, room: n === 1 ? 5 : 3, tall: n === 1 ? 4 : 1.8, often: 1, layer: 0 }))),
   ...[1, 2].map((n): Grand => ({ key: `brook-bridge${n}`, area: 'brook', foot: 0, room: 4.6, tall: 1.8, often: 1, layer: 0 })),
   ...[1, 2, 3, 4].map((n): Grand => ({ key: `step${n}`, area: 'brook', foot: 0, room: 0.6, tall: 0.2, often: 1, layer: 0 })),
+  // The high ones, which a canoe fits under.
+  ...[3, 4, 5, 6].map((n): Grand => ({ key: `brook-bridge${n}`, area: 'brook', foot: 0, room: 6.8, tall: 3, often: 1, layer: 0 })),
 ];
 /** People walk on these, over the water. */
 export const isDeck = (key: string) => key.startsWith('brook-bridge') || key.startsWith('step');
