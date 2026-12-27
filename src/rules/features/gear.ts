@@ -1,13 +1,15 @@
 // What people wear: a weapon in the main hand, in worlds with gear something in the off-hand, boots and a pendant. What a worn item does is decided by whoever asks wornBy().
 // A slot only points at an item, like the bar does: it stays in the bag, and the slot is empty once it leaves there.
 import type { Adventure } from '../adventure';
-import { isItemId, itemInfo, listItems, NOTHING_WORN, takesBoth, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
+import { isBow, isItemId, isQuiver, itemInfo, lacksQuiver, listItems, NOTHING_WORN, takesBoth, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { inFight, NOT_NOW } from './patchwork';
 
 /** What a browser hears about its own slots, or that this item was just given to them. */
 export type GearNews = { worn: Worn } | { found: ItemId };
+/** The quiver that people get for a bow from before bows needed one. */
+const QUIVER: ItemId = 'wooden_quiver';
 
 const noteOf = (adventure: Adventure, player: Player) => `gear:${adventure.key(player)}`;
 /** Who was given their first boots, so that boots put away in a chest don't come back as a second pair. */
@@ -45,6 +47,8 @@ export function wornBy(adventure: Adventure, player: Player): Worn {
     // A weapon for both hands doesn't push out an off-hand by itself, nor the other way round.
     if (slot === 'offhand' && takesBoth(worn.weapon) || takesBoth(item) && worn.offhand) continue;
     if (slot && !worn[slot] && (last ? !last.bag[item] : !kept)) worn[slot] = item;
+    // Whoever holds a bow puts on a new quiver at once, in place of anything else.
+    else if (isQuiver(item) && last && !last.bag[item] && lacksQuiver(worn)) worn.offhand = item;
   }
   if (WEAR_SLOTS.some(slot => worn[slot] !== (kept ?? NOTHING_WORN)[slot])) wear(adventure, player, worn);
   else known.set(player, { bag, worn: kept ?? NOTHING_WORN });
@@ -59,6 +63,17 @@ function firstBoots(adventure: Adventure, player: Player) {
   adventure.news('gear', { found: 'leather_boots' }, player);
 }
 
+/** Worlds from before bows needed a quiver: whoever has a bow by then gets one, so that nobody is stuck. Looked at once for each person. */
+function firstQuiver(adventure: Adventure, player: Player) {
+  const note = `gear:quiver:${adventure.key(player)}`;
+  if (!adventure.gear || adventure.recall(note)) return;
+  adventure.remember(note, true);
+  const bag = adventure.bag(player), has = listItems(bag).map(([item]) => item);
+  if (!has.some(isBow) || has.some(isQuiver)) return;
+  adventure.give(player, { [QUIVER]: 1 });
+  adventure.news('gear', { found: QUIVER }, player);
+}
+
 /** Puts on all of this at once. They need to have it. */
 export const wearAll = (adventure: Adventure, player: Player, worn: Partial<Worn>) => {
   const bag = adventure.bag(player);
@@ -66,8 +81,15 @@ export const wearAll = (adventure: Adventure, player: Player, worn: Partial<Worn
   wear(adventure, player, Object.fromEntries(WEAR_SLOTS.map(slot => { const item = worn[slot]; return [slot, item && bag[item] && slotOf(item) === slot ? item : null]; })) as unknown as Worn);
 };
 
+/** A bow brings the quiver along, if they have one. */
+const quiverFor = (adventure: Adventure, player: Player, item: ItemId, { offhand }: Worn): Partial<Worn> => {
+  const quiver = isBow(item) && !isQuiver(offhand) && listItems(adventure.bag(player)).find(([has]) => isQuiver(has));
+  return quiver ? { offhand: quiver[0] } : {};
+};
+
 export const gear: Feature = {
   joined(adventure, player) {
+    wornBy(adventure, player); firstQuiver(adventure, player);
     const worn = wornBy(adventure, player);
     player.boots = worn.boots ? itemInfo(worn.boots).dash ?? null : null;
     adventure.news('gear', { worn: { ...worn } }, player);
@@ -81,7 +103,7 @@ export const gear: Feature = {
     const worn = wornBy(adventure, player);
     if (isItemId(item)) {
       const slot = slotOf(item);
-      if (slot && adventure.bag(player)[item] && worn[slot] !== item) wear(adventure, player, { ...worn, ...(takesBoth(item) && { offhand: null }), ...(slot === 'offhand' && takesBoth(worn.weapon) && { weapon: null }), [slot]: item });
+      if (slot && adventure.bag(player)[item] && worn[slot] !== item) wear(adventure, player, { ...worn, ...(takesBoth(item) && { offhand: null }), ...(slot === 'offhand' && takesBoth(worn.weapon) && { weapon: null }), ...quiverFor(adventure, player, item, worn), [slot]: item });
     }
     const slot = WEAR_SLOTS.find(s => s === off);
     if (slot && worn[slot]) wear(adventure, player, { ...worn, [slot]: null });

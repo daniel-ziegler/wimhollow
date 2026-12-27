@@ -16,9 +16,11 @@ What a note says is what somebody typed, and anyone with the family code can wri
 
 A small list under the button shows each comment to the browser that wrote it, with its state and a short answer from Claude. The browser asks every 20 seconds while something is in the list. Reading a note moves it from "Sent" to "Seen by Claude" by itself. The rest is up to whoever works on it, with the same two settings as above:
 
-- `npm run notes -- --answer 12 --state working --say "I make the third swing quicker."` when you begin.
-- `npm run notes -- --answer 12 --state ready --commit <the merge> --say "The third swing is 0.1 s quicker."` after the merge. It waits until that commit is online and changes nothing if it isn't, so nobody is told too early. The page then loads the new version as described below and asks **Feels good** or **Not yet** about that comment. Both arrive as notes with `follows`, the number of the comment.
-- `npm run notes -- --answer 12 --state answered --say "…"` for a question, or when nothing has to change.
+- `npm run notes -- --answer 12 --state working --title "Hammer: quicker third swing" --say "I make the third swing quicker."` when you begin.
+- `npm run notes -- --answer 12 --state ready --commit <the merge> --title "Hammer: quicker third swing" --say "The third swing is 0.1 s quicker."` after the merge. It waits until that commit is online and changes nothing if it isn't, so nobody is told too early. The page then loads the new version as described below and asks **Feels good** or **Not yet** about that comment. Both arrive as notes with `follows`, the number of the comment.
+- `npm run notes -- --answer 12 --state answered --title "…" --say "…"` for a question, or when nothing has to change.
+
+**`--title` is required.** It heads the comment in the game, so that people remember what it was without reading it: first the weapon or part, then what changed, as in "Spear: faster dash". If an entry on `?test=feel` or `?test=craft` is about the same change, say `--entry <its id>` instead. The comment then takes that entry's name and stands only in the list of what to try, and an answer there counts for both. Raise that entry's `round` in the same merge, or nobody is asked.
 
 `npm run notes` also says when somebody last had a test page open, and which comments are still open. The list tells people when Claude last looked, so look every minute or two while somebody is testing.
 

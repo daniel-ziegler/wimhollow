@@ -51,10 +51,14 @@ export function changed(m: Matter | Stuff, e: Element | null): Changed {
 export const looseOnly = (e: Element) => { const { wears } = POWERS[e]; return !!wears && !wears.coat; };
 
 /** Moved air is nearly white on its lit side and takes the color of the material, or of the element, in its shade. */
-function airOf(m: Stuff, e: Element | null): Air {
+function airOf(m: Pick<Stuff, 'air' | 'colors'>, e: Element | null): Air {
   const [light, shade] = m.air ?? [lerpColor(PLAIN[0], m.colors[3], 0.6), lerpColor(PLAIN[1], m.colors[1], 0.6)]; if (!e) return [light, shade];
   const [, middle, , core] = fourOf(e), [l, s] = POWERS[e].air ?? [lerpColor(PLAIN[0], core, 0.6), middle]; return [lerpColor(light, l, PARTS.element), lerpColor(shade, s, PARTS.element)];
 }
+
+const lightOf = (c: number) => 0.3 * (c >> 16) + 0.59 * (c >> 8 & 255) + 0.11 * (c & 255);
+/** The air that an enemy or a boss moves by itself: with a claw, a leap or its whole body. The lightest of its colors is on the lit side, so that dark ones don't stir up mud. */
+export const airOfBody = (enemy: Foe, element: Element | null = null): Air => { const [a, b, c, d] = [...BODIES[enemy].colors].sort((p, q) => lightOf(p) - lightOf(q)) as [number, number, number, number]; return airOf({ colors: [a, b, c, d] }, element); };
 
 /** How much of a weapon's `hint` flies along, next to what it is made of. */
 const HINT = 0.25;

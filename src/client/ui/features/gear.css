@@ -48,6 +48,10 @@
 #hud .gear .slot.taken { background: var(--deep); box-shadow: none; }
 #hud .gear .slot.taken > :is(img, .no-picture) { opacity: .45; filter: grayscale(1); scale: .62; }
 
+/* The off-hand beside a bow without a quiver: a faint picture of what is missing. */
+#hud .gear .slot.wants > :is(img, .no-picture) { opacity: .4; filter: grayscale(.7); }
+#hud#hud #worn .slot.wants { opacity: 1; }
+
 /* The sign for something you were given to wear. */
 #found { --ink: #1d1830; position: absolute; left: 50%; top: max(4.6rem, calc(env(safe-area-inset-top) + 4.2rem)); translate: -50% 0; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.3rem .5rem .7rem; border: 3px solid var(--ink); border-radius: 1.3rem; background: #fbf3dc; color: var(--ink); box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); white-space: nowrap; pointer-events: none; animation: found .35s cubic-bezier(.3, 1.6, .6, 1); }
 #found[hidden] { display: none; }

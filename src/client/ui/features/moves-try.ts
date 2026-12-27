@@ -32,7 +32,7 @@ if (TRYING) {
 
 /** Puts someone into this page only. Nobody else knows of them. */
 function guest(game: Game, id: number, name: string, body: { x: number; z: number; facing: number }): Person {
-  const person: Person = { id, name, look: 0, wears: null, samples: [{ ...body, tick: 0 }], shown: body, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, off: null, well: 1 };
+  const person: Person = { id, name, look: 0, wears: null, samples: [{ ...body, tick: 0 }], shown: body, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, off: null, quiver: null, well: 1 };
   game.people.set(id, person);
   return person;
 }

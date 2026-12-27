@@ -31,9 +31,10 @@
 #comments .said { opacity: .85; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 #comments .looked { opacity: .7; }
 #comments .looked:empty { display: none; }
+#comments article strong { font-size: .95rem; line-height: 1.25; color: #fff8e4; }
 #comments .state { font-weight: 800; }
 #comments .state.working { color: #ffdf86; }
-#comments .state.ready, #comments .state.answered, #comments.ready strong { color: #8ff5df; }
+#comments .state.ready, #comments .state.answered, #comments.ready header strong { color: #8ff5df; }
 #comments .answers { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .2rem; }
 #side #comments .answers button { flex: 1 1 auto; min-height: 2.75rem; padding: .3rem .6rem; font-size: .85rem; }
 #feedback:not(.inside) #comments.small > :not(header) { display: none; }

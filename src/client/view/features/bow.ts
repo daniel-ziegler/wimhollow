@@ -29,7 +29,7 @@ const GLOWS: Record<Look, number> = { none: 0xf7fff4, honey: 0xffe2a8, fire: 0xf
 /** From the camera into the world. */
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), UP = new THREE.Vector3(0, 1, 0);
 /** How long an arrow is, how high it leaves, how much it rises for each tile, and how deep it goes into the ground. */
-const LONG = 0.78, HIGH = 0.72, RISE = 0.17, DEEP = 0.1;
+const LONG = 0.78, HIGH = 0.72, RISE = 0.13, DEEP = 0.1;
 /** Its tip goes to the very middle of somebody, but in someone big at least this much of it still shows. */
 const SHOWS = 0.4, deepIn = (wide: number) => Math.max(0, wide - LONG + SHOWS);
 /** An arrow that this browser saw hit stays there so long for the server to say the same, and one that the server never mentions is gone after so long, in milliseconds. */
@@ -42,10 +42,17 @@ const MOST_TRAILS = 24;
 /** How long an arrow takes to go, in milliseconds. */
 const GOES = 220;
 /** Of each bow. The long shots are those that go through everybody, which only the Birch Bow has. */
-const arrowsOf = (bow: 'willow_bow' | 'ramhorn_bow', far: boolean) => tuned(bow, 'Arrows', { size: 1.12, thick: 1.5, long: 3.6, wide: 0.085, snap: 1, bigSize: 1.9, bigLong: 7.5, bigWide: 0.3 }, {
+const arrowsOf = (bow: 'willow_bow' | 'ramhorn_bow', far: boolean) => tuned(bow, 'Arrows', { range: WEAPONS[bow].reach, ...(far && { bigRange: moveIn(bow, 2).reach }), speed: BOW.speed, size: 1.12, thick: 1.5, long: 3.6, wide: 0.085, snap: 1, bigSize: 1.9, bigLong: 7.5, bigWide: 0.3 }, {
+  range: ['Range, in tiles', 3, 14], ...(far && { bigRange: ['Last shot: range, in tiles', 3, 18] }), speed: ['Speed, in tiles for each second', 10, 80],
   size: ['Size as they fly', 0.4, 4], thick: ['Thickness as they fly', 0.5, 4], long: ['Length of the trail', 0, 10], wide: ['Width of the trail', 0, 0.5], snap: ['Snap of the air on the last shot', 0, 3],
   ...(far && { bigSize: ['Last shot: size', 0.4, 5], bigLong: ['Last shot: length of the trail', 0, 16], bigWide: ['Last shot: width of the trail', 0, 1.2] }),
-});
+}, () => ranged(bow));
+/** The rules of the page for trying go along with the sliders. */
+function ranged(bow: 'willow_bow' | 'ramhorn_bow') {
+  const { range, speed, bigRange } = ARROWS[bow], own = WEAPONS[bow] as { reach: number; moves: readonly { reach?: number }[] };
+  own.reach = range; (BOW as { reach: number; speed: number }).speed = speed; (BOW as { reach: number }).reach = range;
+  if (bigRange) own.moves[2]!.reach = bigRange;
+}
 const ARROWS = { willow_bow: arrowsOf('willow_bow', false), ramhorn_bow: arrowsOf('ramhorn_bow', true) };
 
 interface Line { ribbon: Ribbon; look: Look; busy: boolean }
