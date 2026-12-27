@@ -11,5 +11,6 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   chopping: 'world=wide&show=chopping',
   canoe: 'world=wide&show=canoe',
   patchwork: 'world=wide&show=between',
+  moves: 'wear=thorn_sword&show=moves',
   offhands: 'world=gear&show=offhands',
 };

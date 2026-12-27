@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ducking } from '../../rules/hollow';
 import { kinOf } from '../../rules/features/combat';
 import type { ItemId } from '../../rules/items';
-import type { Blade, Person, Pose } from '../game';
+import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
 import { ahead } from './ahead';
@@ -140,10 +140,12 @@ const IN_HAND = 0.78;
 const LEAN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, 0, -0.18)), WRIST = 0.6;
 const calmArm = new THREE.Quaternion(), fold3 = new THREE.Vector3(), body = new THREE.Object3D(), arm = new THREE.Object3D(), sword = new THREE.Object3D();
 body.add(sword);
+/** Pressed together it gets wider, and stretched it gets thinner. */
+const given = (scale: THREE.Vector3, give: number) => { const wide = 1 / Math.sqrt(1 - give); return scale.set(wide, 1 - give, wide); };
 /** Where a point on someone's blade is, `along` tiles from the hand and `side` tiles beside it, for a pose. For the streak behind it. */
 export function onBlade(at: { x: number; z: number }, pose: Pose, along: number, out: THREE.Vector3, side = 0): THREE.Vector3 {
-  const { turn = 0, twist = 0, lean = 0, drop = 0, bend: folds = 0, hop = 0, blade = CARRY } = pose;
-  body.position.set(0, hop - drop, 0); body.rotation.set(lean, twist, 0); bent(arm.position.set(...SHOULDER), folds);
+  const { turn = 0, twist = 0, lean = 0, drop = 0, bend: folds = 0, hop = 0, blade = CARRY, more } = pose;
+  body.position.set(more?.x ?? 0, hop - drop, more?.z ?? 0); body.rotation.set(lean, twist, more?.side ?? 0); given(body.scale, more?.give ?? 0); bent(arm.position.set(...SHOULDER), folds);
   reach(blade, body.quaternion, arm, sword);
   body.updateMatrixWorld(true);
   out.set(side / SIZE, along / SIZE, 0).applyMatrix4(sword.matrixWorld).multiplyScalar(SIZE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
@@ -357,7 +359,7 @@ export class PeopleView {
       }
       this.at.set(x, 1.5 + ground, z).project(camera);
       // Clothes move only on people in the picture, or so near its edge that their shadow could be.
-      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, { seconds, stride: figure.stride, sway: figure.sway, ahead: Math.cos(go), side: Math.sin(go), turn, bend: person.pose?.bend });
+      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, { seconds, stride: figure.stride, sway: figure.sway, ahead: Math.cos(go), side: Math.sin(go), turn: turn + (person.pose?.more ? person.pose.twist ?? 0 : 0), bend: person.pose?.bend });
       else figure.cloth.rest();
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
@@ -369,9 +371,24 @@ export class PeopleView {
       if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
     }
   }
+  /** What only the ways of moving on trial have. */
+  private more(up: THREE.Group, parts: Record<Part, THREE.Group>, { side, x, z, give, free, feet }: More, sway: number, folds: number) {
+    up.position.x = x; up.position.z = z; up.rotation.z += side; given(up.scale, give);
+    // Their steps go before those of a swing.
+    [parts.left, parts.right].forEach((foot, i) => { const [fx, fy, fz, turn] = feet[i]!, still = 1 - sway; foot.position.x += fx * still; foot.position.y += fy * still; foot.position.z += fz * still; foot.rotation.y += turn * still; });
+    if (free.much > 0.001) {
+      const arm = parts.armR;
+      aim.setFromEuler(angles.set(-free.elev, free.yaw, 0, 'YXZ')).premultiply(fold.copy(up.quaternion).invert());
+      arm.scale.lerp(fold3.set(1.08, free.far, 1.08), free.much);
+      away.set(0.4 * 1.08, -8.4 * free.far, 3.4 * 1.08);
+      aim.multiply(rest.setFromUnitVectors(away.normalize(), AHEAD));
+      arm.quaternion.slerp(aim, free.much);
+      arm.position.lerp(bent(fold3.set(-SHOULDER[0], SHOULDER[1], SHOULDER[2]), folds), free.much);
+    }
+  }
   /** Steps while walking. ahead and side: which way they go, seen from the way they look: 1, 0 is straight ahead and -1, 0 backwards. Standing still, they breathe and look around. Arms are put up for a fight. */
   private pose({ up, parts, stride, sway, duck, held: thing, carried, shield }: Figure, time: number, held: Pose | null, drawn: number, ahead: number, side: number, guard: Person['shield']) {
-    const { lean = 0, twist = 0, drop = 0, bend: folds = 0, hop = 0, stride: stance = 0, arms = [REST, REST] } = held ?? {}, set = stance * 4.5 * (1 - sway);
+    const { lean = 0, twist = 0, drop = 0, bend: folds = 0, hop = 0, stride: stance = 0, arms = [REST, REST], more } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
     // Sideways the feet close and open instead of passing each other, and they point a little that way.
     parts.left.position.set(-3.2 + swing * side * 2, Math.max(0, -lift) * 2.6 + hop, swing * ahead * 4.4 + set);
@@ -380,7 +397,7 @@ export class PeopleView {
     // In the air the toes hang down.
     parts.left.rotation.x = parts.right.rotation.x = 0.6 * Math.min(1, hop / 5);
     up.position.y = hop - drop + Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
-    up.scale.y = 1 - duck * 0.2;
+    up.position.x = up.position.z = 0; up.scale.set(1, 1 - duck * 0.2, 1);
     up.rotation.set(0.07 * sway * ahead + lean + duck * 0.45, twist, swing * 0.05 - 0.07 * sway * side);
     arms.forEach(({ up: raised, out }, i) => {
       const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out), back = Math.max(0, -out);
@@ -389,6 +406,7 @@ export class PeopleView {
       bent(arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7), folds);
       arm.scale.set(1 + far * 0.2, 1 + far * 0.4, 1 + far * 0.2);
     });
+    if (more) this.more(up, parts, more, sway, folds);
     if (shield && guard) {
       // Raised, the forearm lies across the chest, whichever way the body has turned. A blow pushes it back toward them.
       const arm = parts.armR, k = guard.up * guard.up * (3 - 2 * guard.up);
@@ -449,5 +467,6 @@ export class PeopleView {
     parts.tail.rotation.x = folds;
     if (thing) { bent(thing.back.position.copy(worn!.at), folds); thing.back.quaternion.copy(worn!.turn).premultiply(fold.setFromAxisAngle(SIDEWAYS, folds)); }
     parts.head.rotation.set(folds * 0.55 - 0.12 - lean * 0.5 - duck * 0.2, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
+    if (more) { const { head } = parts, [yaw, over, tipped] = more.head, much = more.free.much; head.rotation.set(head.rotation.x * (1 - much) + over, head.rotation.y * (1 - much) + yaw, tipped); }
   }
 }
