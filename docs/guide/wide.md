@@ -44,7 +44,7 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - **The view opens up** for a few seconds at the best places (`MOMENTS` in `client/ui/features/guide.ts`). A ring of flowers stands around the Seamantis's glade (`ringed` in `client/view/forest/plants.ts`), with the middle clear for the fight.
 - **One thing at a time:** a puzzle gives its reward, the recipe card comes up, people close it, and only then can Wim talk (`client/ui/showing.ts`). Between two puzzles there is always something to make and use.
 - **In any order:** Becca wants people to wander and do their own thing. A step teaches its recipe as soon as what comes before it is done (`keepUp` in `guide.ts`), and whoever skips ahead moves the trail with them (`JUMPS`), so nothing ever waits for something that people left out. `tests/intro.test.ts` begins with the last puzzle.
-- **Wim leads loosely:** it stays beside people for a while, then flies to what comes next, hovers there and says one very short thing when they come close. See `puzzles.md`.
+- **Wim leads loosely:** it stays beside people for a while, then leads the way to what comes next, never out of sight, hovers there and says one very short thing when they come close. See `puzzles.md`.
 - **The goals are vague on purpose** (“Something odd down the path”), because Becca found the start too explicit.
 - **Nothing for later lies around:** until the trail is over there are no gem seeds and wild crops, and puzzles off the trail teach nothing yet, but give everyone three gem fruit right away (`treat` in `teaching.ts`) (`isIntro` in `gathering.ts`, `wild-crops.ts`, `teaching.ts`). Wim gives the first gem seed.
 - **No hedges**, and every puzzle can be solved from the start.
