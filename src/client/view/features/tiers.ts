@@ -7,7 +7,7 @@ import { WEAPONS, type Weapon } from '../../../rules/features/combat';
 import { bladeAt, HURL } from '../../../rules/features/hurl';
 import type { TierNews } from '../../../rules/features/tier-news';
 import { wideAt } from '../../../rules/features/cloud-staff';
-import { RINGS, WAVE } from '../../../rules/features/healing';
+import { LIGHT_GOES } from '../../../rules/features/healing';
 import { FEATHERS, TOLL } from '../../../rules/features/tiers';
 import { fightOf } from '../../fight';
 import { BossLightning } from './boss-lightning';
@@ -15,7 +15,7 @@ import type { Game, Person } from '../../game';
 import { DAWN, DAWNLIGHT, LIFE } from '../gear/dawnsilver';
 import { frostfang } from '../gear/second-tier';
 import { Batch } from '../ink';
-import { onBlade } from '../people';
+import { onBlade, tipOf } from '../people';
 import { cutOf } from './combat';
 import type { FeatureView, Scene } from './scene';
 
@@ -35,21 +35,21 @@ function feather(thin: number) {
 interface Wave { x: number; z: number; /** Null for a ring. */ dir: number | null; far: number; wide: number; soft: number; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 const LIGHT_FADES = 240, shapes = new Map<string, THREE.BufferGeometry>();
-/** The light of the Silver Staff: a white edge in front, green behind it that runs out on the ground, and a low curtain that stands up from the edge and fades. A crescent goes toward +z and reaches one tile to each side, and a ring has a radius of 1. */
-function lightShape(ring: boolean, element: Element | 'silver'): THREE.BufferGeometry {
-  const name = `${ring} ${element}`, had = shapes.get(name);
+/** The light of the Silver Staff: a white edge in front, green behind it that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
+function lightShape(name: Element | 'silver'): THREE.BufferGeometry {
+  const had = shapes.get(name);
   if (had) return had;
-  const [deep, body, light, heart] = (element === 'silver' ? [LIFE.deep, LIFE.body, LIFE.light, 0xffffff] : [COLOR[element][0], COLOR[element][0], COLOR[element][1], 0xffffff]).map(c => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [deep, body, light, heart] = (name === 'silver' ? [LIFE.deep, LIFE.body, LIFE.light, 0xffffff] : [COLOR[name][0], COLOR[name][0], COLOR[name][1], 0xffffff]).map(c => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   // How far behind the edge, how high, and what color. Each two make a band.
-  const thick = ring ? 0.34 : 0.95, rows: readonly (readonly [behind: number, high: number, color: THREE.Color, alpha: number])[] = [
+  const thick = 0.95, rows: readonly (readonly [behind: number, high: number, color: THREE.Color, alpha: number])[] = [
     [0, 0, heart, 1], [0.2, 0, heart, 1], [0.2, 0, light, 1], [0.48, 0, light, 0.95], [0.48, 0, body, 0.8], [0.7, 0, body, 0.55], [0.7, 0, deep, 0.4], [1, 0, deep, 0],
     [0.04, 0, heart, 0.95], [0.1, 0.22, light, 0.75], [0.1, 0.22, light, 0.75], [0.24, 0.8, light, 0]];
-  const parts = ring ? 72 : 28, at: number[] = [], colors: number[] = [], index: number[] = [];
+  const parts = 28, at: number[] = [], colors: number[] = [], index: number[] = [];
   for (let i = 0; i <= parts; i++) {
-    const t = i / parts, u = t * 2 - 1, a = t * Math.PI * 2, full = ring ? 1 : (1 - u * u) ** 0.7;
+    const t = i / parts, u = t * 2 - 1, full = (1 - u * u) ** 0.7;
     for (const [behind, high, color, alpha] of rows) {
       const back = behind * thick * full;
-      if (ring) at.push(Math.sin(a) * (1 - back), high, Math.cos(a) * (1 - back)); else at.push(u * (1 - back * 0.12), high * full, -0.75 * u * u - back);
+      at.push(u * (1 - back * 0.12), high * full, -0.75 * u * u - back);
       colors.push(color.r, color.g, color.b, alpha);
     }
     if (i < parts) for (let k = 0; k < rows.length; k += 2) { const p = i * rows.length + k, q = p + rows.length; index.push(p, p + 1, q + 1, p, q + 1, q); }
@@ -95,12 +95,12 @@ function live(game: Game): Scene {
     const { x, y, z } = onBlade(shown, pose!, end * (end > 0 ? 0.62 : 0.95), spot), a = Math.random() * 6.28, up = (Math.random() - 0.35) * wide;
     storm.spark(() => ({ x, y, z }), () => ({ x: x + Math.sin(a) * wide, y: Math.max(0.05, y + up), z: z + Math.cos(a) * wide }), size, 110, 0.3);
   };
-  const streaks = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>(), streak = streakShape();
+  const streaks = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial; /** The stab it belongs to, how far its point got, and where the point and the hand were then, from the feet. */ of: object | null; far: number; tip: THREE.Vector3; end: THREE.Vector3 }>(), streak = streakShape(), low = new THREE.Vector3();
   const lit = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const stabbing = () => new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
-    group, first: () => [new THREE.Mesh(streak, stabbing()), new THREE.Mesh(lightShape(false, 'silver'), lit())],
+    group, first: () => [new THREE.Mesh(streak, stabbing()), new THREE.Mesh(lightShape('silver'), lit())],
     welcome() { storm.clear(); waves.forEach(end); waves = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; thrown.forEach(endThrown); thrown = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
@@ -134,15 +134,15 @@ function live(game: Game): Scene {
           group.add(whirl); thrown.push({ news, at: now, whirl, paints }); fight.note({ t: 'hurl', by, x, z, dir: news.dir, n: 0 }); break;
         }
         case 'wave': {
-          const { dir, element, nth } = news, last = nth === WEAPONS.cloud_staff.moves.length - 2 + RINGS.pulses.length;
+          const { dir, element, nth } = news;
           // A softer one runs after each.
           for (const echo of [0, 1]) {
-            const mesh = new THREE.Mesh(lightShape(dir === null, element ?? 'silver'), lit());
-            mesh.renderOrder = 4 - echo; mesh.visible = false; group.add(mesh); lightsOut.push({ news, mesh, at: now + echo * (dir === null ? 85 : 70), strong: (echo ? 0.38 : 1) * (dir === null && !last ? 0.8 : 1), tall: (last ? 1.5 : 1) * (echo ? 0.6 : 1) });
+            const mesh = new THREE.Mesh(lightShape(element ?? 'silver'), lit());
+            mesh.renderOrder = 4 - echo; mesh.visible = false; group.add(mesh); lightsOut.push({ news, mesh, at: now + echo * (nth ? 110 : 70), strong: echo ? 0.38 : 1, tall: (nth ? 1.9 : 1) * (echo ? 0.6 : 1) });
           }
           // Whoever sends it looks after it.
-          if (dir !== null && by === game.you) fight.looks.set(by, dir);
-          fight.note(dir === null ? { t: 'ripple', by, x, z, dir: 0, n: nth - WEAPONS.cloud_staff.moves.length + 1 } : { t: 'wave', by, x, z, dir, n: nth });
+          if (by === game.you) fight.looks.set(by, dir);
+          fight.note({ t: 'wave', by, x, z, dir, n: nth });
         }
       }
     },
@@ -179,14 +179,14 @@ function live(game: Game): Scene {
           for (const paint of paints) paint.opacity = 0.85 * left * soft;
         }
       }
-      lightsOut = lightsOut.filter(l => { const done = now > l.at + (l.news.far / WAVE.speed) * 1000 + LIGHT_FADES; if (done) { group.remove(l.mesh); l.mesh.material.dispose(); } return !done; });
-      for (const { news: { x, z, dir, far, big }, mesh, at, strong, tall } of lightsOut) {
-        const ms = now - at, goes = far / WAVE.speed * 1000, q = clamp(ms / goes), on = far * q, over = clamp((ms - goes) / LIGHT_FADES);
-        mesh.visible = ms > 0; mesh.material.opacity = strong * clamp(ms / 50) * (1 - over) * (dir === null ? 1 - 0.45 * q : 1);
+      lightsOut = lightsOut.filter(l => { const done = now > l.at + (l.news.far / LIGHT_GOES.speed) * 1000 + LIGHT_FADES; if (done) { group.remove(l.mesh); l.mesh.material.dispose(); } return !done; });
+      for (const { news: { x, z, dir, far, big, nth }, mesh, at, strong, tall } of lightsOut) {
+        const ms = now - at, goes = far / LIGHT_GOES.speed * 1000, q = clamp(ms / goes), on = far * q, over = clamp((ms - goes) / LIGHT_FADES);
+        mesh.visible = ms > 0; mesh.material.opacity = strong * clamp(ms / 50) * (1 - over);
         // At its end it still drifts on a little, and sinks.
         const drift = 0.5 * over * (2 - over);
-        if (dir === null) { const size = Math.max(0.05, on + drift); mesh.position.set(x, 0.06, z); mesh.scale.set(size, tall * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(0.75, q + 0.15))) * (1 - over), size); }
-        else { const wide = wideAt(on) * big, deep = 0.8 + 0.25 * q; mesh.position.set(x + Math.sin(dir) * (on + drift), 0.06, z + Math.cos(dir) * (on + drift)); mesh.rotation.y = dir; mesh.scale.set(wide * (1 - 0.25 * over), tall * clamp(ms / 90) * (1 - 0.7 * over), deep * big); }
+        const wide = wideAt(nth, on) * big, deep = (0.8 + 0.25 * q) * (nth ? 1.5 : 1);
+        mesh.position.set(x + Math.sin(dir) * (on + drift), 0.06, z + Math.cos(dir) * (on + drift)); mesh.rotation.y = dir; mesh.scale.set(wide * (1 - 0.25 * over), tall * clamp(ms / 90) * (1 - 0.7 * over), deep * big);
       }
       thrown = thrown.filter(t => { const done = now > t.at + HURLS; if (done) { endThrown(t); const at = game.people.get(t.news.by)?.shown; if (at) fight.note({ t: 'caught', by: t.news.by, x: at.x, z: at.z, dir: at.facing, n: 0 }); } return !done; });
       blade.place(thrown.map(({ news, at, whirl, paints }) => {
@@ -205,14 +205,24 @@ function live(game: Game): Scene {
         let line = streaks.get(who);
         if (!line) {
           if (!seen) continue;
-          const paint = stabbing(); line = { paint, mesh: new THREE.Mesh(streak, paint) }; line.mesh.renderOrder = 4; group.add(line.mesh); streaks.set(who, line);
+          const paint = stabbing(); line = { paint, mesh: new THREE.Mesh(streak, paint), of: null, far: 0, tip: new THREE.Vector3(), end: new THREE.Vector3() }; line.mesh.renderOrder = 4; group.add(line.mesh); streaks.set(who, line);
         }
         line.mesh.visible = seen;
         if (!seen || !move) continue;
-        const reach = (move.reach ?? own.reach) + 0.1, from = 0.7 + (reach - 1.5) * clamp(q * 1.6) * 0.8, to = Math.min(reach, 1.3 + (reach - 1.3) * clamp(q * 3.5)), long = Math.max(0.05, to - from);
-        // Along the shaft, which is in the right hand.
-        line.mesh.position.set(at.x + Math.sin(s.dir) * (from + to) / 2 - Math.cos(s.dir) * 0.2, 0.55, at.z + Math.cos(s.dir) * (from + to) / 2 + Math.sin(s.dir) * 0.2); line.mesh.rotation.y = s.dir;
-        line.mesh.scale.set((s.move === own.moves.length - 1 ? 0.55 : s.weapon === 'moonsliver' ? 0.38 : move.steps ? 0.3 + (s.move - 3) * 0.12 : 0.26) * (1 - q * 0.7), 1, long); line.paint.opacity = 0.9 * (1 - q) ** 0.7;
+        // It lies on the shaft where that is drawn, and stays where the point got furthest while the spear goes back.
+        const person = game.people.get(who);
+        if (line.of !== s) { line.of = s; line.far = 0; }
+        if (person?.pose) {
+          const tip = onBlade(person.shown, person.pose, tipOf(s.weapon) + 0.12, spot).sub(low.set(person.shown.x, 0, person.shown.z)), far = tip.x * Math.sin(s.dir) + tip.z * Math.cos(s.dir);
+          if (far > line.far) { line.far = far; line.tip.copy(tip); onBlade(person.shown, person.pose, 0, line.end).sub(low); }
+        }
+        if (!line.far) { line.mesh.visible = false; continue; }
+        // Its back end follows the point, and the point shoots on a little in the same direction, so that it is long at first and then runs out at the front.
+        const back = clamp((q - 0.15) / 0.85) * 0.8, wide = (s.move === own.moves.length - 1 ? 0.95 : s.weapon === 'moonsliver' ? 0.6 : move.steps ? 0.6 + (s.move - 4) * 0.12 : 0.5) * (1 - q * 0.65);
+        const { x: atX, z: atZ } = person?.shown ?? at, front = spot.copy(line.tip).sub(line.end).multiplyScalar(0.06 + 0.22 * q).add(line.tip), tail = low.lerpVectors(line.end, front, back), long = Math.max(0.05, tail.distanceTo(front));
+        line.mesh.position.set(atX + (tail.x + front.x) / 2, (tail.y + front.y) / 2 + 0.07, atZ + (tail.z + front.z) / 2); line.mesh.scale.set(wide, 1, long);
+        line.mesh.lookAt(atX + front.x, front.y + 0.07, atZ + front.z);
+        line.paint.opacity = 0.9 * (1 - q) ** 0.7;
       }
       for (const [who, s] of streaks) if (!fight.swings.has(who)) { group.remove(s.mesh); s.paint.dispose(); streaks.delete(who); }
     },

@@ -107,7 +107,7 @@ export const WEAPONS = {
     { time: 820, contact: 420, damage: 25, stagger: 20, push: 2, pull: 0.45, reach: 2.8, line: 0.75, charges: true },
     { time: 590, contact: 265, damage: 16, stagger: 12, push: 2.8, pull: 0.3, charges: true },
     { time: 610, contact: 285, damage: 16, stagger: 12, push: 2.8, pull: 0.3, charges: true },
-    { time: 1060, contact: 450, damage: 27, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: 2.55, charges: true },
+    { time: 960, contact: 420, damage: 27, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: 2.55, charges: true },
   ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
   bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, leaps: 0.4, moves: [
@@ -121,11 +121,10 @@ export const WEAPONS = {
     { time: 430, contact: 120, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 1040, contact: 600, damage: 23, stagger: 16, push: 0, pull: 0, reach: 9.5, charges: true },
   ] },
-  /** It heals friends and hurts enemies, see cloud-staff.ts. Two waves of light, and then three rings of it all around. */
+  /** It heals friends and hurts enemies, see cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 470, contact: 200, damage: 7, stagger: 4, push: 0, pull: 0, charges: true },
-    { time: 470, contact: 200, damage: 7, stagger: 4, push: 0, pull: 0, charges: true },
-    { time: 1250, contact: 400, damage: 5, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 520, contact: 190, damage: 8, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 1120, contact: 560, damage: 15, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ] },
   /** A leap at whoever is far away, another stab, two quick ones, and after a breath three in rapid fire that grow and step forward. You walk almost as fast as ever. */
   edelweiss_spear: { reach: 2.75, arc: 1.7, most: 8, hearts: 0, from: 6.8, leaps: 3, line: 0.4, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
@@ -133,9 +132,9 @@ export const WEAPONS = {
     { time: 320, contact: 125, damage: 8, stagger: 6, push: 0.8, pull: 0.5 },
     { time: 155, contact: 70, damage: 6, stagger: 4, push: 0.4, pull: 0.3 },
     { time: 290, contact: 74, damage: 6, stagger: 4, push: 0.8, pull: 0.3 },
-    { time: 480, contact: 400, damage: 9, stagger: 8, push: 0.8, pull: 0.45, reach: 3.1, steps: true, charges: true },
-    { time: 105, contact: 55, damage: 10, stagger: 9, push: 0.8, pull: 0.5, reach: 3.4, steps: true },
-    { time: 640, contact: 62, damage: 15, stagger: 20, push: 5, pull: 0.8, reach: 3.8, line: 0.5, steps: true, charges: true },
+    { time: 490, contact: 400, damage: 9, stagger: 8, push: 0.8, pull: 0.45, reach: 3.1, steps: true, charges: true },
+    { time: 132, contact: 62, damage: 10, stagger: 9, push: 0.8, pull: 0.5, reach: 3.4, steps: true },
+    { time: 640, contact: 66, damage: 15, stagger: 20, push: 5, pull: 0.8, reach: 3.8, line: 0.5, steps: true, charges: true },
   ] },
   /** It takes both hands. One end swings, then the other, it twirls over the head, and then goes all around with the whole body. The lightning in it and its special are in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
