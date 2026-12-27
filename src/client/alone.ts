@@ -110,7 +110,7 @@ export class Alone {
       this.adventure.learn('thorn_sword');
       this.adventure.add('workbench', this.you.x + 1.5, this.you.z - 3);
     }
-    if (this.adventure && __TRY__.includes('show=hints')) tryHints(this.adventure, this.you, 'grove');
+    if (this.adventure && __TRY__.includes('show=hints')) tryHints(this.adventure, this.you, 'glen');
     if (this.adventure && __TRY__.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });

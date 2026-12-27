@@ -12,7 +12,7 @@ import type { Feature } from './feature';
 import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
-import { guideStep, isGuided, solvedOf, type GuideStep } from './guide-steps';
+import { guideStep, isGuided, type GuideStep } from './guide-steps';
 import { GARDENS } from './puzzle-board';
 import { fromRuin, ruinOf, type Spot } from './ruin';
 import { lampSpot } from './testing';
@@ -58,7 +58,7 @@ const HOW: { readonly [I in ItemId]?: string } = {
 const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
 
 /** On land with a first trail, where some of each waits in the glade. */
-const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glow_gem: 'Pick it from the gem plants around the third fence puzzle, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
+const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glow_gem: 'Pick it from the gem plants at the end of the old dirt path, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
 
 const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, needs });
 /** To gather for a recipe, or to make it once you have everything. */
@@ -79,12 +79,8 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
       const next = make(adventure, player, 'workbench');
       return next.needs.length && adventure.knows('thorn_sword') ? { ...next, text: 'A sword… it’s been so long since I saw one. You’ll need a workbench first:' } : next;
     }
-    case 'puzzle': {
-      const solved = solvedOf(adventure);
-      if (!solved) return says('You woke me! Look, the roses are letting go of the old dirt path, not far from the waterfall. There’s a puzzle behind them. Solve it.');
-      return says('You solved it! The roses are opening again. There’s another puzzle behind them. Solve that one, too.');
-    }
-    case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Try the grass.' : 'Something sweet grows around the last puzzle. Its seeds like the grass.');
+    case 'puzzle': return says('You woke me! Look, a red flag. There’s an old puzzle beside the dirt path, on the way back to the waterfall. Solve it, and the roses may let go.');
+    case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Try the grass.' : 'Something sweet grows at the end of the old dirt path. Its seeds like the grass.');
     case 'tuft': return says('Something prickly lives in a clearing beside the stone path. Watch out when it jumps!');
     case 'sword': return make(adventure, player, 'thorn_sword');
     default: return null;

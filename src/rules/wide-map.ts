@@ -101,15 +101,32 @@ export const HEDGE: Hedge = {
   doors: FIRST_TRAIL.doors.map(door => (door.gate === 'home' ? { ...door, at: [84.2, 88.3], to: [85.6, 89] } : door)),
 };
 
-/** Where the puzzles lie, by the id of a garden's board in puzzle-board.ts and more-gardens.json, or by the name of a place with cairns. Those that aren't here lie where they do elsewhere. */
+/** Where trees made room for puzzles when this land was made: gardens, and then cairns. Part of the land, so it never changes. Which puzzle lies where is WIDE_GARDENS and WIDE_CAIRNS. */
+export const PUZZLE_ROOM: { readonly gardens: readonly Point[]; readonly cairns: readonly Point[] } = {
+  gardens: [[96, 108], [160, 48], [64, 128], [30, 186], [140, 196], [296, 72], [112, 300], [267.8, 179.6], [313.5, 172.5], [201.5, 297.5], [316.1, 228.1]],
+  cairns: [[290.5, 206.5], [232.5, 287.5], [176, 196]],
+};
+/**
+ * Where the puzzles lie, by the id of a garden's board in puzzle-board.ts and more-gardens.json, or by the name of a place with cairns. Those that aren't here lie where they do elsewhere.
+ * They get harder with the distance from where people start, in rings, and the really hard ones are far out. Tobias asked for that. docs/guide/wide.md has the rings.
+ * These can change: puzzles in saved worlds move along, solved or not. A spot that isn't in PUZZLE_ROOM has to be open by itself.
+ */
 export const WIDE_GARDENS: { readonly [board: string]: Point } = {
-  'more-2': [96, 108], 'mole-small': [160, 48], 'hogs-small': [64, 128], 'more-1': [30, 186], 'hogs-1': [140, 196], 'mole-2': [296, 72], 'hogs-2': [112, 300],
-  'mole-3': [267.8, 179.6], 'hogs-3': [313.5, 172.5], 'both-1': [201.5, 297.5], 'both-2': [316.1, 228.1],
+  // On the first trail, between the start and the ruin. The first three gardens lie just outside it, 31 to 64 tiles from the start.
+  dawn: [59, 74.5],
+  // Up to 120 tiles: small ones that show something new, and two of middling size.
+  'even-1': [96, 108], 'hogs-small': [64, 128], 'mole-small': [160, 48], 'even-2': [30, 186],
+  // Up to 220: middling ones with thistlehogs or a tunnel.
+  'hogs-mid': [140, 196], 'mole-mid': [144, 231],
+  // Up to 320: the hard ones begin, the easier of them first.
+  'more-2': [112, 300], 'more-3': [267.8, 179.6], 'mole-2': [296, 72], 'mole-3': [201.5, 297.5], 'more-1': [313.5, 172.5], 'hogs-1': [316.1, 228.1],
+  // Beyond that, the hardest.
+  'hogs-2': [386, 148], 'both-1': [420, 264], 'hogs-3': [150, 558], 'both-2': [386, 650],
 };
 /** The first imps live in a clearing right beside the stone path. Two of the three first puzzles were in these clearings once, and the trees still leave them open. */
 export const FIRST_IMPS = { x: 120.6, z: 52.6 };
 export const CLEARED: readonly (readonly [x: number, z: number, radius: number])[] = [[FIRST_IMPS.x, FIRST_IMPS.z, 5], [213, 92, 8]];
-export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns2: [290.5, 206.5], cairns3: [232.5, 287.5], cairns5: [176, 196] };
+export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns6: [176, 196], cairns2: [290.5, 206.5], cairns3: [232.5, 287.5], cairns5: [442, 177] };
 
 /** An area with a character of its own, where one kind of enemy is at home. */
 export interface Region {

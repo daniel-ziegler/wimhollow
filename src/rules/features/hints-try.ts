@@ -7,7 +7,7 @@ import { GARDENS, reachOf } from './puzzle-board';
 import { puzzle } from './puzzle';
 
 /** Which places the buttons lead to. */
-export const HINT_PLACES = { pen: 'Small garden', grove: 'Last garden', cairns: 'Cairns' } as const;
+export const HINT_PLACES = { pen: 'Small garden', glen: 'Last garden', cairns: 'Cairns' } as const;
 export type HintPlace = keyof typeof HINT_PLACES;
 export const isHintPlace = (value: unknown): value is HintPlace => typeof value === 'string' && Object.hasOwn(HINT_PLACES, value);
 

@@ -8,6 +8,13 @@ export const CAIRN_WARMUPS = {
   crow: { marks: 2, sizes: 3, spots: [[1, 3], [2, 13], [11, 12]], crow: 0, warmup: true },
 } as const satisfies Record<string, Step>;
 
+/** Three that lead up to the real ones: 7, 10 and 13 moves at best, where the last of STEPS takes 18. */
+export const CAIRN_EASY: readonly Step[] = [
+  { marks: 2, sizes: 3, spots: [[2, 11], [12, 3], [13, 1]] },
+  { marks: 3, sizes: 3, spots: [[22, 13, 11], [12, 2], [1, 21], [3, 23]] },
+  { marks: 3, sizes: 3, spots: [[12, 22, 13], [3, 23], [2, 11], [21, 1]] },
+];
+
 export const CAIRN_POOL: readonly Step[] = [
   // The rules as they are. First joins that lead the wrong way, then an empty slab beside tall piles, then four marks of three stones.
   { marks: 3, sizes: 4, spots: [[3, 22, 11], [1, 21, 13], [23, 4, 24], [12, 2, 14]] },
