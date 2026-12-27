@@ -11,7 +11,6 @@ import { LIGHT_GOES } from '../../../rules/features/healing';
 import { FEATHERS, TOLL } from '../../../rules/features/tiers';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
-import { ARC } from '../../pack/arc';
 import { BossLightning } from './boss-lightning';
 import type { Game, Person } from '../../game';
 import { DAWN, DAWNLIGHT, LIFE } from '../gear/dawnsilver';
@@ -32,7 +31,7 @@ const RING_FADES = 220;
 const PLUMES = tuned('moonsliver', 'Feathers of light', { size: 1, strong: 0.95, fades: 130, high: 0.5 }, { size: ['Size', 0.3, 3], strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 20, 800], high: ['Height', 0.05, 1.5] });
 const BELL = tuned('bellringer', 'Ring of the bell', { strong: 0.85, fades: RING_FADES, early: 1.6 }, { strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 40, 1000], early: ['Fast at first', 1, 4] });
 const WAND = tuned('cloud_staff', 'Waves of light', { wide: 1, deep: 1, tall: 1, big: 1.5, strong: 1, echo: 0.38, fades: 240 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0, 4], big: ['Second wave: how much thicker', 0.5, 4], strong: ['Strength', 0, 1], echo: ['Softer wave behind', 0, 1], fades: ['Time to fade, ms', 40, 1000] });
-const BOLT = tuned('storm_staff', 'Bolt', { thick: 1.8, charged: 3.4, lasts: 230, wild: 0.4 }, { thick: ['Thickness', 0.3, 6], charged: ['Thicker when charged', 0, 10], lasts: ['How long you see it, ms', 60, 800], wild: ['How jagged', 0, 1.5] });
+const BOLT = tuned('storm_staff', 'Bolt', { thick: 0.85, jagged: 0.3, corners: 3.4, gap: 26, lasts: 280, forks: 2 }, { thick: ['Thickness', 0.3, 6], jagged: ['How jagged', 0, 1], corners: ['Corners', 0.5, 6], gap: ['Time from one to the next, ms', 5, 150], lasts: ['How long you see it, ms', 100, 900], forks: ['Small branches', 0, 6] });
 const CRACKLE = tuned('storm_staff', 'Sparks on the staff', { every: 45, far: 0.65, size: 1.1 }, { every: ['Time between sparks, ms', 15, 300], far: ['How far they leap', 0.1, 2], size: ['Thickness', 0.2, 4] });
 const streakOf = (item: 'moonsliver' | 'edelweiss_spear') => tuned(item, 'Streak of a stab', { wide: 1, shoots: 0.22, lasts: 150, strong: 0.9 }, { wide: ['Width', 0, 4], shoots: ['Shoots on past the tip', 0, 1.5], lasts: ['How long you see it, ms', 50, 700], strong: ['Strength', 0, 1] });
 const STREAKS = { moonsliver: streakOf('moonsliver'), edelweiss_spear: streakOf('edelweiss_spear') };
@@ -138,19 +137,13 @@ function live(game: Game): Scene {
         case 'bolt': {
           const { path, hits, power, leaps } = news, [first] = path, dir = Math.atan2(first![0] - x, first![1] - z);
           if (!leaps) fight.charging.delete(by);
-          let from = leaps ? besideStaff(by, dir, x, z) : backOfStaff(by, dir, x, z), before = 0;
-          path.forEach(([px, pz, id], i) => {
-            const a = from, body = hits ? middleOf(game, group, id, px, pz) : null, b = body?.at ?? (() => ({ x: px, y: 0.5, z: pz })), front = Math.max(before, body?.front ?? 0);
-            const lands = () => { if (body) storm.zap(b, leaps ? 0.9 : 1 + 0.3 * power, body.front); if (id) elementsOf(game).ail(id).twitch = performance.now(); };
-            // From enemy to enemy it jumps as all lightning does, one after the other.
-            if (i) storm.leap(a, b, { size: 1 + 0.5 * power, wait: i * ARC.gap, front, lands });
-            else { if (leaps) storm.spark(a, b, 1.1, 170, 0.05, { front });
-              // Always one line, straight ahead. The longer it was charged, the thicker it is.
-              else storm.spark(a, b, BOLT.thick + BOLT.charged * power, BOLT.lasts + 200 * power, 0, { wild: BOLT.wild / (1 + power), front });
-              if (hits) lands(); }
-            from = b; before = body?.front ?? 0;
+          const ends = path.map(([px, pz, id]) => {
+            const body = hits ? middleOf(game, group, id, px, pz) : null, at = body?.at ?? (() => ({ x: px, y: 0.5, z: pz })), front = body?.front ?? 0.6;
+            return { at, front, body: !!body, lands: () => { if (body) storm.zap(at, leaps ? 0.9 : 1 + 0.3 * power, front); if (id) elementsOf(game).ail(id).twitch = performance.now(); } };
           });
-          if (power && hits) send('ring', 'lightning', { x: first![0], z: first![1], dir: null, far: 0.7 + 0.9 * power, wide: 0, soft: 0.9, at: now, ends: now + 170 });
+          // A small one leaps from its spins. The big one is one bolt from the staff's end to the last enemy, just as thick everywhere and however long it was charged.
+          if (leaps) for (const { at, front, lands } of ends) { storm.spark(besideStaff(by, dir, x, z), at, 1.1, 170, 0.05, { front }); lands(); }
+          else storm.chain(backOfStaff(by, dir, x, z), ends, BOLT);
           fight.note({ t: leaps ? 'leap' : power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;
         }
         case 'charge': if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
