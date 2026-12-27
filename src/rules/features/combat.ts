@@ -104,12 +104,12 @@ export const WEAPONS = {
     { time: 235, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.12 },
     { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.55, reach: 2.3, line: 0.55, charges: true },
   ] },
-  /** Down in front, up from one side and up from the other, and nearly all around, but for right behind. The special throws it, see hurl.ts. */
+  /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special throws it, see hurl.ts. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
-    { time: 820, contact: 420, damage: 25, stagger: 20, push: 2, pull: 0.45, reach: 2.8, line: 0.75, charges: true },
-    { time: 590, contact: 265, damage: 16, stagger: 12, push: 2.8, pull: 0.3, charges: true },
-    { time: 610, contact: 285, damage: 16, stagger: 12, push: 2.8, pull: 0.3, charges: true },
-    { time: 960, contact: 420, damage: 27, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: 2.55, charges: true },
+    { time: 640, contact: 320, damage: 16, stagger: 12, push: 2.4, pull: 0.4, charges: true },
+    { time: 610, contact: 285, damage: 16, stagger: 12, push: 2.4, pull: 0.3, charges: true },
+    { time: 780, contact: 400, damage: 22, stagger: 18, push: 2.8, pull: 0.3, reach: 2.6, arc: 2.55, charges: true },
+    { time: 1000, contact: 480, damage: 30, stagger: 28, push: 6, pull: 0.5, reach: 3, line: 0.95, charges: true },
   ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
   bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, leaps: 0.4, moves: [

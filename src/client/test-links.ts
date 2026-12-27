@@ -2,6 +2,7 @@
 // docs/guide/test-links.md says what can be asked for. Add a line here when a link is used more than once.
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   knives: 'wear=moonsliver,silver_knives,leather_boots&foes=imp*5&say=PRESS throws a knife. It sticks in the enemy until the enemy dies.',
+  greatsword: 'wear=frostfang,leather_boots&foes=imp*5&still&say=Keep attacking for the whole combo. The smash is now the last hit.',
   spear: 'wear=edelweiss_spear,leather_boots&foes=imp*5&say=PRESS and hold to charge a dash with up to three stabs. Let go early for a shorter one.',
   wand: 'wear=cloud_staff,silver_knives,leather_boots&foes=imp*5&friends=1&say=Hold left click for both waves of the Silver Wand. PRESS throws a knife.',
   bloom: 'wear=bloom_staff,leather_boots&friends=2&hurt&say=Point at a friend and press once to heal. Press again to stop.',
