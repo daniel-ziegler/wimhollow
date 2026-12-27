@@ -1,6 +1,6 @@
 // "npm run sliders" moves every slider of ?test=feel and ?test=craft to both of its ends while somebody fights or gathers, and fails if the page freezes, runs into an error or draws something at no real place.
 // It finds the sliders on the page itself, so a new one needs nothing here. GitHub runs it after each merge. docs/guide/tuning.md says more.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,10 @@ let url = url0, server;
 if (!url) {
   if (!existsSync(`${root}dist/index.html`)) { console.log('Run "npm run build" first.'); process.exit(2); }
   const kinds = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-  server = createServer((ask, answer) => { let path = `${root}dist${decodeURIComponent(new URL(ask.url, 'http://x').pathname)}`; if (!existsSync(path) || statSync(path).isDirectory()) path = `${root}dist/index.html`; answer.setHeader('content-type', kinds[extname(path)] ?? 'application/octet-stream'); answer.end(readFileSync(path)); });
+  // Kept from the start, so that a build in between changes nothing.
+  const files = new Map(), read = path => { if (!files.has(path)) files.set(path, readFileSync(path)); return files.get(path); };
+  for (const name of readdirSync(`${root}dist`, { recursive: true })) if (/\.(html|js|css)$/.test(name)) read(`${root}dist/${name}`);
+  server = createServer((ask, answer) => { let path = `${root}dist${decodeURIComponent(new URL(ask.url, 'http://x').pathname)}`; if (!files.has(path) && (!existsSync(path) || statSync(path).isDirectory())) path = `${root}dist/index.html`; answer.setHeader('content-type', kinds[extname(path)] ?? 'application/octet-stream'); answer.end(read(path)); });
   await new Promise(done => server.listen(0, '127.0.0.1', done)); url = `http://127.0.0.1:${server.address().port}`;
 }
 
@@ -108,7 +111,7 @@ const buttonsOf = async (link, section, from = '') => { const it = await film(`$
 if (pages.includes('feel')) {
   const link = `/?test=feel${FOES}`;
   await visit(link, [], fights);
-  for (const gear of await buttonsOf(link, 'gear', 'Thistle Sword')) await visit(link, [gear], fights);
+  for (const gear of await buttonsOf(link, 'gear', 'Wooden Sword')) await visit(link, [gear], fights);
   for (const wind of await buttonsOf(link, 'wind')) await visit(link, [wind], fights);
   for (const look of await buttonsOf(link, 'reacts', 'Splinters')) await visit(link, [look], fights);
 }

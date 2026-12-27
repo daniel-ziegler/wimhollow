@@ -16,6 +16,7 @@ import { aboveYou } from '../mountain/ground';
 import { Turf, type Seats } from '../mountain/turf';
 import { COLORS } from '../palette';
 import { join, part } from '../shapes';
+import { airOf } from '../wind/wind';
 import { hump, past, TAU } from './beast';
 import { FACING } from './combat';
 import { biteOf, coatShape } from './fleecer-figure';
@@ -234,6 +235,8 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
         busy = Math.max(busy, now + wait + 1600);
         effects.arcTo('lightning', from(0.55), end(0.5), run + 270, 4.2 * big, 0.01, { punch: 1.6, wild: 0.75 }); effects.arcTo('lightning', from(0.45), end(0.45), run + 210, 2 * big, 0.02, { wild: 1.9 }); effects.arcTo('lightning', from(0.65), end(0.6), run + 150, 1.2 * big, 0.04, { wild: 2.6 });
         effects.flash(a.x, 0.6, a.z, i ? 1.4 : 3, 0.35);
+        // What it blows along with it.
+        air.burst({ element: 'wind', x: a.x, z: a.z, far: far * 0.8, at: begins, ends: begins + run * 1.6, dir, half: 0.14, air: 0, things: i ? 3 : 5 });
         if (i) { effects.open('lightning', from(0.5), dir, 0.9, 1, []); sound('bounce', a); }
       } });
       // Waves of sound fly out one behind the other, and more of them stay where it broke through the air, and open.
@@ -245,36 +248,13 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
       if (last) later.push({ at: now + wait, run() { const at = { x: b.x, y: 0.4 + high(b.x, b.z), z: b.z }; effects.open('lightning', () => at, dir, 0.8 * big, 0.9 * big, []); } });
     });
   }
-  // The burst of air: gusts that run out over the ground, and wisps that shoot out between them. First the same air comes in.
-  /** A ring of gusts, each with a sharp front that fades away behind it and thin ends. */
-  function gustShape() {
-    const at: number[] = [], colors: number[] = [], MANY = 5, PARTS = 14;
-    for (let g = 0; g < MANY; g++) for (let i = 0; i < PARTS; i++) {
-      const long = 0.86 + 0.24 * ((g * 0.618) % 1), corner = (k: number, front: number) => { const q = k / PARTS, a = (g + q * long) / MANY * TAU, r = front ? 1 - 0.05 * q : 1 - 0.05 * q - 0.24 * Math.sin(Math.PI * q) ** 0.8; return [Math.sin(a) * r, front * 0.07, Math.cos(a) * r] as const; };
-      for (const [k, front] of [[i, 0], [i, 1], [i + 1, 1], [i, 0], [i + 1, 1], [i + 1, 0]] as const) { at.push(...corner(k, front)); colors.push(1, 1, 1, front); }
-    }
-    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
-  }
-  const WISPS = 26, gustRing = gustShape(), gusts = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(gustRing, new THREE.MeshBasicMaterial({ color: 0xf6fbff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.frustumCulled = false; m.renderOrder = 2; group.add(m); return m; });
-  const wisp = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, -0.6], [0.06, 0.03, -0.15], [0.02, 0.05, 0.25], [-0.13, 0.1, 0.47], [-0.22, 0.2, 0.42]].map(p => new THREE.Vector3(...p as [number, number, number]))), 18, 0.05, 5);
-  // Thin at both ends.
-  { const p = wisp.getAttribute('position'), rounds = 6; for (let i = 0; i <= 18; i++) { const middle = new THREE.Vector3(), v = new THREE.Vector3(), thin = Math.sin(Math.PI * (0.04 + 0.92 * i / 18)); for (let k = 0; k < 5; k++) middle.add(v.fromBufferAttribute(p, i * rounds + k)); middle.divideScalar(5); for (let k = 0; k < rounds; k++) { v.fromBufferAttribute(p, i * rounds + k).sub(middle).multiplyScalar(thin).add(middle); p.setXYZ(i * rounds + k, v.x, v.y, v.z); } } }
-  const wisps = new THREE.InstancedMesh(wisp, new THREE.MeshBasicMaterial({ color: 0xf6fbff, transparent: true, opacity: 0.9, depthWrite: false }), 4 * WISPS); wisps.count = 0; wisps.frustumCulled = false; wisps.renderOrder = 2; group.add(wisps);
-  let blowing = 0;
-  /** Everything about it follows from how long the Oompaw has been at it. */
-  function gust(imp: SeenImp) {
-    const { toot } = HORN, out = imp.state === 'toot', q = clamp(imp.t / (out ? toot.blows : toot.breath)), reach = toot.reach + 0.7;
-    for (let i = 0; i < 4; i++) {
-      const k = out ? clamp(q * 1.4 - i * 0.13) : 1 - ((q * 1.4 + i / 4) % 1), far = out ? 0.5 + out3(k) * reach * (1 - i * 0.1) : 0.7 + k * 1.9, m = gusts[blowing];
-      if (!m || k <= 0 || k >= 1) continue;
-      blowing++; m.visible = true; m.position.set(imp.x, 0.12 + i * 0.16 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = i * 1.9 + imp.id + (out ? 0.9 : -0.5) * k; m.scale.set(far, 1 + 3 * k, far); m.material.opacity = out ? 0.95 * (1 - k ** 2.2) : 0.5 * hump(k) * q;
-    }
-    for (let i = 0; i < WISPS; i++) {
-      const a = i / WISPS * TAU + Math.sin(i * 7.7) * 0.12, late = 0.16 * ((i * 0.618) % 1), k = clamp((q - late) / (1 - late)), far = out ? 0.7 + out3(k) * reach * (0.75 + 0.35 * ((i * 0.382) % 1)) : 3 - 2.2 * smooth(k), big = hump(out ? 0.12 + 0.88 * k : k) * (out ? 1 : 0.55), way = a + (out ? 0.35 * k : 0);
-      if (big <= 0.02 || wisps.count >= 4 * WISPS) continue;
-      const x = imp.x + Math.sin(way) * far, z = imp.z + Math.cos(way) * far;
-      wisps.setMatrixAt(wisps.count++, new THREE.Matrix4().compose(spot.set(x, 0.22 + 0.75 * ((i * 0.755) % 1) + aboveYou(x, z), z), turn.setFromEuler(euler.set(0, way + (out ? 0 : Math.PI), 0)), scale.set(big, big, big * (out ? 2.1 - 0.9 * k : 1))));
-    }
+  // The burst of air all around, and the same air on its way in before that. What it looks like belongs to the wind (view/wind/burst.ts).
+  const air = airOf(game), puffing = new Map<number, 'toot' | 'brace'>();
+  function gust(imp: SeenImp, state: 'toot' | 'brace', now: number) {
+    if (puffing.get(imp.id) === state) return;
+    puffing.set(imp.id, state); const { toot } = HORN, at = now - imp.t, { x, z } = imp;
+    if (state === 'toot') air.burst({ element: 'wind', x, z, from: 0.5, far: toot.reach + 0.7, at, ends: at + toot.blows });
+    else air.burst({ element: 'wind', x, z, from: 0.35, far: 3, at, ends: at + toot.breath, by: imp, inward: true, air: 0.8, things: 0.8 });
   }
 
   const burst = (list: Bit[], x: number, y: number, z: number, count: number, speed: number, size: number, life: number) => { for (let i = 0; i < count; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.7); list.push({ x, y, z, vx: Math.sin(a) * v, vy: speed * (0.4 + Math.random() * 0.8), vz: Math.cos(a) * v, at: performance.now(), life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8) }); } };
@@ -284,7 +264,7 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
 
   return {
     group, first: () => [wedge()],
-    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); },
+    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();
       switch (m.t) {
@@ -335,21 +315,18 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
         const q = clamp((now - c.at) / 460);
         lying.push(matrix(mix(c.from.x, c.x, q), mix(0.75, 0.17, q) + hump(q) * 0.95, mix(c.from.z, c.z, q), [q * TAU * (q < 1 ? 1 : 0), by * 1.7, 0], 1.12, 1.12 * (q < 1 ? 1 : 0.72 + 0.16 * Math.exp(-(now - c.at - 460) / 130))));
       }
-      const loud = new Set<number>(); wisps.count = blowing = 0; for (const m of gusts) m.visible = false;
+      const loud = new Set<number>();
       for (const imp of fight.imps.values()) {
         if (imp.kind === 'oompaw' && (imp.state === 'wind' || imp.state === 'blow')) {
           loud.add(imp.id); showStave(imp, now); if (imp.state === 'wind') charge(imp, now);
         }
-        if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) {
-          gust(imp);
-        }
+        if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) gust(imp, imp.state, now); else puffing.delete(imp.id);
         if (imp.kind === 'fleecer' && (imp.state === 'snarl' || imp.state === 'snap')) { loud.add(imp.id); jaw(imp); }
         const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.state === 'topple' ? 1 : imp.kind === 'fleecer' ? 1.45 : 1.75;
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }
       }
       for (const [id, m] of jaws) if (!loud.has(id)) { m.geometry.dispose(); m.material.dispose(); group.remove(m); jaws.delete(id); }
       for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) clear(leg.group); group.remove(s.group); staves.delete(id); charging.delete(id); }
-      wisps.instanceMatrix.needsUpdate = true;
       if (effects) {
         for (const o of later.filter(o => o.at <= now)) { later.splice(later.indexOf(o), 1); o.run(); }
         effects.group.visible = now < busy || effects.busy > 0;

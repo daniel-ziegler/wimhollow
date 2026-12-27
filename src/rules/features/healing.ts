@@ -1,4 +1,4 @@
-// Healing: the Bloom Staff, the Thistle Sickle's sweep and the Balm Leaf. Only in worlds with gear.
+// Healing: the Wooden Staff, the Wooden Sickle's sweep and the Balm Leaf. Only in worlds with gear.
 // Whoever gets health from a friend's weapon or light also glows for a while, see glow.ts.
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';

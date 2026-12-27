@@ -143,7 +143,7 @@ function overShoulder(thing: THREE.Object3D, worn: { at: THREE.Vector3; turn: TH
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
 const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
-/** The Thistle Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
+/** The Wooden Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 export const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** How a bow lies on the back: slanted and flat against it, its upper end over the shoulder of the hand that takes it, and the string toward the neck. */
 const SLUNG = { at: new THREE.Vector3(-1.5, 18.2, -10), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0.68, 'XYZ')).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)) };
@@ -152,7 +152,7 @@ const QUIVER = { at: new THREE.Vector3(1.4, 14.6, -13.6), turn: new THREE.Quater
 const wornAt = (item: ItemId) => (kinOf(item) === 'willow_bow' ? SLUNG : item === 'edelweiss_spear' || item === 'storm_staff' ? WORN_SPEAR : kinOf(item) === 'greatsword' ? WORN_LONG : WORN);
 /** Where someone's string is held and where an arrow on it crosses the bow, from where they stand, as they were last drawn. */
 export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 }>();
-/** Where the heart of someone's Bloom Staff is, from where they stand on the ground, as they were last drawn. Only while it is in their hand. */
+/** Where the heart of someone's Wooden Staff is, from where they stand on the ground, as they were last drawn. Only while it is in their hand. */
 export const blossoms = new Map<number, THREE.Vector3>();
 /** Everyone's weapon while it is out: the very thing that is drawn in their hand. Its own y runs along the weapon from the hand, `1 / SIZE` to a tile. Whatever sticks to a weapon follows `joint`, whose place is worked out after everyone is posed. */
 export const wielded = new Map<number, { item: ItemId; joint: THREE.Object3D; shape: THREE.BufferGeometry; /** From 0 on the back to 1 in the hand. */ drawn: number }>();

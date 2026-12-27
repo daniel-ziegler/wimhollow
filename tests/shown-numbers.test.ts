@@ -32,7 +32,7 @@ function meadow() {
 function wearing(item: ItemId, pendant: ItemId | null) {
   const m = meadow(), ada = m.join('Ada', X, Z);
   // A bow only shoots with a quiver.
-  for (const i of [item, ...(isBow(item) ? ['thistle_quiver' as const] : []), ...(pendant && pendant !== item ? [pendant] : [])]) m.adventure.give(ada, { [i]: 1 });
+  for (const i of [item, ...(isBow(item) ? ['wooden_quiver' as const] : []), ...(pendant && pendant !== item ? [pendant] : [])]) m.adventure.give(ada, { [i]: 1 });
   m.run(200);
   return { m, ada };
 }

@@ -63,7 +63,7 @@ export const ITEMS = {
   fire_pendant: { name: 'Fire Pendant', group: 'weapons', wear: 'pendant' },
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
-  thorn_sword: { name: 'Thistle Sword', group: 'weapons', wear: 'weapon' },
+  thorn_sword: { name: 'Wooden Sword', group: 'weapons', wear: 'weapon' },
   leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
   /** Placed on the ground, where it becomes the thing `workbench`. */
   workbench: { name: 'Workbench', group: 'tools', use: 'Place' },

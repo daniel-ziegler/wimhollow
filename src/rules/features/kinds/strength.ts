@@ -1,10 +1,30 @@
-// How much stronger the Mushroom Hollow's enemies are in Alpha 1.0, where people have gear. Bosses aren't in this.
+// How much stronger an enemy is than the numbers in its own file: the Mushroom Hollow's in Alpha 1.0, where people have gear, and
+// any of a higher tier or with traits (ranks.ts). Bosses aren't in this.
 import type { Kind } from './kind';
 
 /** Health and damage of every kind that lives in the Hollow, next to the numbers in its own file. */
 export const HOLLOW_WITH_GEAR = { health: 2.5, damage: 1.5 } as const;
 const PLAIN = { health: 1, damage: 1 } as const;
-/** gear: whether the world has gear. */
-export const strengthOf = (kind: Kind, gear: boolean): { readonly health: number; readonly damage: number } => (gear && kind.hollow ? HOLLOW_WITH_GEAR : PLAIN);
+/** From this much health on, a tier adds less and less to it, and to the size: nobody wants to hit the same big one forever. */
+const BIG = 45;
+/** No tier or trait lifts a blow over this. People begin with 100 health. */
+export const MOST_BLOW = 75;
+const place = (kind: Kind, gear: boolean) => (gear && kind.hollow ? HOLLOW_WITH_GEAR : PLAIN);
+/** How much of what a tier adds counts for a kind with this much health, from 0 to 1. */
+export const shareOf = (health: number) => Math.min(1, Math.sqrt(BIG / health));
+const tougher = (kind: Kind, gear: boolean) => { const { health } = place(kind, gear); return health * (kind.power ? 1 + (kind.power.health - 1) * shareOf(kind.hp * health) : 1); };
 /** Its health when nothing has hurt it. */
-export const fullHealth = (kind: Kind, imp: { readonly form: number }, gear: boolean): number => (kind.full?.(imp) ?? kind.hp) * strengthOf(kind, gear).health;
+export const fullHealth = (kind: Kind, imp: { readonly form: number }, gear: boolean): number => Math.round((kind.full?.(imp) ?? kind.hp) * tougher(kind, gear) * 10) / 10;
+/** What a blow takes that does this much by the numbers of its kind. gear: whether the world has gear. */
+export function blowOf(kind: Kind, damage: number, gear: boolean): number {
+  const plain = damage * place(kind, gear).damage;
+  return kind.power ? Math.max(plain, Math.min(MOST_BLOW, Math.round(plain * kind.power.damage))) : plain;
+}
+/** How hard a mix is, for whoever picks enemies up to a limit: a plain imp is 1. It counts how long it lasts, how hard it hits and what else it can do. */
+export function threatOf(kind: Kind, plain: number, gear: boolean): number {
+  const { power } = kind;
+  if (!power) return plain;
+  const lasts = tougher(kind, gear) / place(kind, gear).health, hits = kind.damage ? blowOf(kind, kind.damage, gear) / blowOf({ ...kind, power: undefined }, kind.damage, gear) : power.damage;
+  const tricks = 1 + 0.15 * (power.stubborn + power.together) + 0.1 * power.slips + 0.5 * power.leads + 0.02 * power.spots;
+  return Math.round(plain * (lasts * hits) ** 0.8 * power.speed / Math.sqrt(power.rest) * tricks * 10) / 10;
+}

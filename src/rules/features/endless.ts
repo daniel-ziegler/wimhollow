@@ -1,5 +1,5 @@
 // Endless waves on the combat page (/?test=feel): random enemies from every side, each wave a little harder than the last, with real health, until you fall. Only for a world that runs in one page.
-// A wave is bought with a budget from whatever enemies there are, so a new kind joins by itself.
+// A wave is bought with a budget from whatever enemies, tiers and traits there are, so a new kind joins by itself.
 import type { Adventure } from '../adventure';
 import { far } from '../numbers';
 import { seeded } from '../map';
@@ -7,7 +7,8 @@ import type { Player } from '../world';
 import { canFight, impsIn, isDown, removeImp, spawnFoe, standUp } from './combat';
 import { grudgesOf } from './grudges';
 import type { Imp } from './imps';
-import { fullHealth, IMP_KIND_IDS, IMP_KINDS, strengthOf, type Kind, type ImpKind } from './kinds';
+import { IMP_KIND_IDS, kindOf, threatOf, type ImpKind } from './kinds';
+import { anyRank, rankOf, type TierId } from './kinds/ranks';
 import { mistAt } from './mist';
 import { provoke } from './offhands-try';
 
@@ -18,32 +19,43 @@ export const ENDLESS = {
   budget: (wave: number) => 2.2 + 1.3 * (wave - 1) + 0.1 * (wave - 1) ** 2,
   /** One enemy is at most this part of its wave, so the big ones come later. */
   share: 0.55,
+  /** The one that leads it takes at most this part, and a stronger one among the others this part of what is left, so that enough others come along. */
+  leads: 0.55, better: 0.4,
   /** So many of one kind at most, and fewer of a big one, so that no wave is all the same. */
   same: (wave: number, cost: number) => (cost < 2 ? 4 + wave : 1 + Math.floor(wave / 4)),
 } as const;
-/** Something a wave can buy. */
-export interface Buy { readonly kind: ImpKind; readonly cost: number }
-/** How much trouble a kind is, next to an imp: by its health and by how hard it hits. Those whose harm isn't in their numbers, such as poison, count as an imp there. */
-function costOf(kind: Kind): number {
-  const { imp } = IMP_KINDS, form = kind.form ?? 0;
-  return Math.max(0.7, (fullHealth(kind, { form }, true) / imp.hp) ** 0.8 * Math.sqrt((kind.damage || imp.damage) * strengthOf(kind, true).damage / imp.damage));
-}
-export const BUYS: readonly Buy[] = IMP_KIND_IDS.map(kind => ({ kind, cost: costOf(IMP_KINDS[kind]) }));
-
-export interface Comer extends Buy { /** From which side, in radians. */ readonly way: number }
-/** Who comes in a wave. The same number always gives the same waves. */
-export function waveOf(number: number, wave: number, buys: readonly Buy[] = BUYS): Comer[] {
-  const random = seeded(number * 1009 + wave * 7919), any = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)]!;
+/** From which wave on a tier leads, and how likely everyone else is to be of it: so much more with each wave after that, up to most. */
+const LEADS: readonly { tier: TierId; from: number; more: number; most: number }[] = [
+  { tier: 'veteran', from: 3, more: 0.08, most: 0.45 }, { tier: 'elite', from: 5, more: 0.05, most: 0.35 }, { tier: 'champion', from: 8, more: 0.03, most: 0.25 },
+];
+/** Someone in a wave: a kind with its tier and traits, and what that costs. */
+export interface Comer { readonly kind: ImpKind; readonly rank: number; readonly cost: number; /** From which side, in radians. */ readonly way: number }
+const costOf = (kind: ImpKind, rank = 0) => threatOf({ kind, rank }, true);
+/** Who comes in a wave. The same number always gives the same waves. From wave 3 on, one of them leads: a Veteran, soon an Elite, and then a Champion. */
+export function waveOf(number: number, wave: number): Comer[] {
+  const random = seeded(number * 1009 + wave * 7919), any = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)]!, all: Comer[] = [];
   let left = ENDLESS.budget(wave);
-  const cheapest = Math.min(...buys.map(b => b.cost)), open = buys.filter(b => b.cost <= Math.max(cheapest, left * ENDLESS.share));
+  const plain = IMP_KIND_IDS.map(kind => ({ kind, cost: costOf(kind) })), cheapest = Math.min(...plain.map(p => p.cost)), open = plain.filter(p => p.cost <= Math.max(cheapest, left * ENDLESS.share));
   // A few kinds each time, so that waves differ from each other.
   const mix = [...open], picked = Array.from({ length: Math.min(open.length, 1 + Math.floor(wave / 4) + Math.floor(random() * 3)) }, () => mix.splice(Math.floor(random() * mix.length), 1)[0]!);
-  const sides = Array.from({ length: 1 + Math.floor(random() * Math.min(4, wave)) }, () => random() * Math.PI * 2), all: Comer[] = [];
+  const sides = Array.from({ length: 1 + Math.floor(random() * Math.min(4, wave)) }, () => random() * Math.PI * 2);
+  const add = (kind: ImpKind, rank: number) => { const cost = costOf(kind, rank); all.push({ kind, rank, cost, way: any(sides) + (random() - 0.5) * 0.9 }); left -= cost; };
+  /** This tier with traits, or without them if that is too much, for one of these kinds. */
+  const ranked = (tier: TierId, kinds: readonly ImpKind[], most: number): { kind: ImpKind; rank: number } | null => {
+    const may = kinds.flatMap(kind => [anyRank(tier, random), rankOf(tier)].map(rank => ({ kind, rank })).filter(o => costOf(o.kind, o.rank) <= most).slice(0, 1));
+    return may.length ? any(may) : null;
+  };
+  const kinds = picked.map(p => p.kind), most = left * ENDLESS.leads;
+  for (const { tier } of LEADS.filter(l => wave >= l.from).reverse()) {
+    const leader = ranked(tier, kinds, most) ?? ranked(tier, open.map(p => p.kind), most);
+    if (leader) { add(leader.kind, leader.rank); break; }
+  }
   for (;;) {
-    const may = (b: Buy) => b.cost <= left + 0.3 && all.filter(o => o.kind === b.kind).length < ENDLESS.same(wave, b.cost), fits = picked.filter(may), buy = any(fits.length ? fits : open.filter(may));
+    const may = (b: { kind: ImpKind; cost: number }) => b.cost <= left + 0.3 && all.filter(o => o.kind === b.kind).length < ENDLESS.same(wave, b.cost), fits = picked.filter(may), buy = any(fits.length ? fits : open.filter(may));
     if (!buy) break;
-    all.push({ ...buy, way: any(sides) + (random() - 0.5) * 0.9 });
-    left -= buy.cost;
+    // The strongest tier whose chance comes up, if there is enough left for it.
+    const up = [...LEADS].reverse().find(l => random() < Math.min(l.most, (wave - l.from) * l.more)), better = up && ranked(up.tier, [buy.kind], left * ENDLESS.better);
+    add(buy.kind, better ? better.rank : 0);
   }
   return all;
 }
@@ -96,7 +108,7 @@ export class Endless {
       if (has === undefined) { this.foes.delete(foe); this.beaten++; } else this.foes.set(foe, has);
     }
   }
-  private come({ kind, way }: Comer): boolean {
+  private come({ kind, rank, way }: Comer): boolean {
     const { adventure, player } = this;
     // Straight from its side, or as close to that as there is room.
     for (let i = 0; i < 40; i++) {
@@ -104,7 +116,7 @@ export class Endless {
       const x = player.x + Math.sin(angle) * off, z = player.z + Math.cos(angle) * off;
       // Never out of the mist, where whoever goes after them falls asleep.
       if (mistAt(adventure.land.map, x, z) > 0) continue;
-      const foe = spawnFoe(adventure, kind, x, z);
+      const foe = spawnFoe(adventure, kind, x, z, null, rank);
       if (!foe) continue;
       foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1);
       this.foes.set(foe.troupe, foe.hp);
@@ -121,9 +133,9 @@ export class Endless {
       if (imp.returning) {
         const hp = Math.min(imp.hp, this.kept.get(imp) ?? imp.hp);
         imp.hp = hp; this.kept.set(imp, hp);
-        if (far(imp, player) < IMP_KINDS[imp.kind].lose * 0.9 && canFight(adventure, player)) { imp.returning = false; imp.via = null; imp.target = null; this.kept.delete(imp); }
+        if (far(imp, player) < kindOf(imp).lose * 0.9 && canFight(adventure, player)) { imp.returning = false; imp.via = null; imp.target = null; this.kept.delete(imp); }
       }
-      if (!imp.returning) { if (far(imp, player) > IMP_KINDS[imp.kind].lose && imp.state === 'idle') imp.returning = true; else provoke(adventure, player, imp); }
+      if (!imp.returning) { if (far(imp, player) > kindOf(imp).lose && imp.state === 'idle') imp.returning = true; else provoke(adventure, player, imp); }
     }
   }
 

@@ -68,7 +68,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups. Leaves no hand for a shield.', harvest_sickle: 'Healing friends while you fight beside them.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'Healing one friend from afar. Weak on your own.',
   moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a spin for when they are all around you.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Healing several friends and damaging enemies with the same wave.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and a charged ray from afar.',
   acorn_shield: 'Protecting friends: enemies attack you, and you block.',
-  silver_knives: 'Damage from a few steps away, in turns with your main hand.', thistle_quiver: 'Every bow needs one.',
+  silver_knives: 'Damage from a few steps away, in turns with your main hand.', wooden_quiver: 'Every bow needs one.',
   leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
   fire_pendant: 'More damage to one enemy.', lightning_pendant: 'Damage to groups.', life_pendant: 'Healing yourself or a friend in a fight.',
   buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', root_knot: 'Gear that has no room left for patches.', raindrop: 'Using a strong charm twice.', twine: 'Reaching gear that a patch doesn’t touch.',
@@ -84,7 +84,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
   thorn_sword: { does: ['Combo of 3: two quick slashes, then a heavy one.', 'Slow clicks repeat the first slash.'] },
   bloom_staff: { does: ['One press starts the beam, the next stops it.', `Combo of 3 pulses that heal the friend you aim at, or damage an enemy. Aimed at nobody, it heals you for ${percent(STAFF.self)} of that.`, 'The third pulse also raises that friend’s damage.'] },
-  greatsword: { does: ['Takes both hands. Combo of 3: two wide cuts, then one all around you.', `Right click: thorns up to ${RIFT.far} tiles ahead deal ${WEAPONS.greatsword.special.damage} damage and Stun for ${seconds(RIFT.stuns)}. Cooldown ${seconds(RIFT.wait)}.`] },
+  greatsword: { does: ['Takes both hands. Combo of 3: two wide cuts, then one all around you.', `Right click: wooden spikes up to ${RIFT.far} tiles ahead deal ${WEAPONS.greatsword.special.damage} damage and Stun for ${seconds(RIFT.stuns)}. Cooldown ${seconds(RIFT.wait)}.`] },
   harvest_sickle: { does: ['Combo of 5: three slashes, then two hits all around you.', `If the last one hits, it heals you and a friend within ${SICKLE.reach} tiles, and raises that friend’s damage.`] },
   acorn_maul: { does: ['Combo of 2 slow blows. Each hits every enemy in a circle in front of you.'] },
   // The second tier
@@ -99,7 +99,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   acorn_shield: { does: ['Right click raises and lowers it. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
   silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `Knives stick in the enemy. Your main hand deals ${percent(KNIVES.each)} more damage to it for each one. They come back to you after ${seconds(KNIVES.lies)}, or at once when it dies.`, `A knife that misses lies on the ground. Walk over it to pick it up, or it comes back after ${seconds(KNIVES.lies)}.`] },
   willow_bow: { does: ['Combo of 3: two quick shots, then three arrows in a fan.', 'It needs a quiver in your off-hand.', 'You walk at less than half your pace while you shoot. An arrow stops at the first enemy it hits.'] },
-  thistle_quiver: { does: ['Holds the arrows for any bow. They never run out.', 'No bow shoots without it.'] },
+  wooden_quiver: { does: ['Holds the arrows for any bow. They never run out.', 'No bow shoots without it.'] },
   // Boots
   leather_boots: { does: ['A dash.'] },
   clover_boots: { does: ['A dash.', `Rare finds in rocks and trees are ${ROCK_FINDS.rare.lucky} times as likely.`] },

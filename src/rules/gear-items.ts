@@ -2,7 +2,7 @@
 // items.ts puts them into ITEMS and RECIPES. No other world hands them out or lists them. What each one does is in client/ui/tips.ts.
 import type { ItemInfo } from './items';
 
-/** All weapons of the first tier but the Bloom Staff, which Tobias wants as it is, are made of thistle and named after it, and all of the second of this metal, so that people see at once how good one is. This is its name as players read it. Its colors are in client/view/gear/dawnsilver.ts. */
+/** Every weapon is named after what it is made of, and never after an effect: the first tier is wood (only the hammer's head is a real thistle), and all of the second but its bow is this metal, so that people see at once how good one is. An element comes from a pendant. This is the metal's name as players read it. Its colors are in client/view/gear/dawnsilver.ts. */
 export const METAL = 'Silver';
 /** What people cook. What goes in each is in dishes.ts. */
 export const DISH_ITEMS = {
@@ -23,8 +23,8 @@ export const DISH_ITEMS = {
 
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
-  // Main hand, off-hand, boots and pendants. The Thistle Sword, Leather Boots and Fire Pendant are in items.ts.
-  greatsword: { name: 'Thistle Greatsword', group: 'weapons', wear: 'weapon', both: true },
+  // Main hand, off-hand, boots and pendants. The Wooden Sword, Leather Boots and Fire Pendant are in items.ts.
+  greatsword: { name: 'Wooden Greatsword', group: 'weapons', wear: 'weapon', both: true },
   // The second tier, all of METAL but the bow, which is of birch, see features/tiers.ts.
   moonsliver: { name: 'Silver Sword', group: 'weapons', wear: 'weapon' },
   frostfang: { name: 'Silver Greatsword', group: 'weapons', wear: 'weapon', both: true },
@@ -33,15 +33,15 @@ export const GEAR_ITEMS = {
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
   storm_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon', both: true },
-  bloom_staff: { name: 'Bloom Staff', group: 'weapons', wear: 'weapon' },
-  harvest_sickle: { name: 'Thistle Sickle', group: 'weapons', wear: 'weapon' },
+  bloom_staff: { name: 'Wooden Staff', group: 'weapons', wear: 'weapon' },
+  harvest_sickle: { name: 'Wooden Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Thistle Hammer', group: 'weapons', wear: 'weapon' },
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand' },
   // For doing damage, see features/offhands.ts.
   silver_knives: { name: 'Silver Throwing Knives', group: 'weapons', wear: 'offhand' },
-  willow_bow: { name: 'Thistle Bow', group: 'weapons', wear: 'weapon', bow: true },
+  willow_bow: { name: 'Wooden Bow', group: 'weapons', wear: 'weapon', bow: true },
   // Every bow takes its arrows from it.
-  thistle_quiver: { name: 'Thistle Quiver', group: 'weapons', wear: 'offhand', arrows: true },
+  wooden_quiver: { name: 'Wooden Quiver', group: 'weapons', wear: 'offhand', arrows: true },
   clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 3000, pace: 1.05 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
   life_pendant: { name: 'Life Pendant', group: 'weapons', wear: 'pendant' },
@@ -202,15 +202,15 @@ export const GEAR_RECIPES = {
   axe_silver: { makes: 'axe_silver', needs: { axe_amber: 1, oak_wood: 6, dawnsilver: 6, curly_wood: 1 } },
   leather_boots: { makes: 'leather_boots', needs: { thistle_tuft: 2, reed: 2 } },
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3, star_iron: 1 } },
-  bloom_staff: { makes: 'bloom_staff', needs: { branch: 4, glow_gem: 3, amber: 1 } },
-  harvest_sickle: { makes: 'harvest_sickle', needs: { thistle_tuft: 4, branch: 3, glow_gem: 2 } },
+  bloom_staff: { makes: 'bloom_staff', needs: { branch: 6, glow_gem: 3, reed: 1 } },
+  harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 6, reed: 2, glow_gem: 2 } },
   acorn_maul: { makes: 'acorn_maul', needs: { thistle_tuft: 5, birch_wood: 3, stone: 4, bark_curl: 1 } },
   // Strong gear also takes rare finds from trees and rocks, and what takes both hands takes several. A tool never takes a find that only itself or a better one brings.
   // The thistle ones take what lies around, what imps drop, or what a Stone Axe cuts: never amber, nor oak, which takes an Amber Axe. Each weapon of the second tier is made from the older one that it is held like. All of them take METAL, which people mine on the mountain. A rock gives 2.
-  greatsword: { makes: 'greatsword', needs: { thistle_tuft: 6, birch_wood: 4, glow_gem: 3, bark_curl: 2 } },
-  willow_bow: { makes: 'willow_bow', needs: { thistle_tuft: 4, birch_wood: 3, reed: 4, bark_curl: 1 } },
-  // From what lies around at the start, so that whoever can make a bow can make this too.
-  thistle_quiver: { makes: 'thistle_quiver', needs: { thistle_tuft: 2, reed: 3 } },
+  greatsword: { makes: 'greatsword', needs: { birch_wood: 8, reed: 3, glow_gem: 3, bark_curl: 2 } },
+  willow_bow: { makes: 'willow_bow', needs: { birch_wood: 6, reed: 5, bark_curl: 1 } },
+  // From what the bow takes too, so that whoever can make a bow can make this.
+  wooden_quiver: { makes: 'wooden_quiver', needs: { birch_wood: 2, reed: 3 } },
   moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, dawnsilver: 6, moonstone: 1 } },
   frostfang: { makes: 'frostfang', needs: { greatsword: 1, dawnsilver: 10, moonstone: 1, star_iron: 2, curly_wood: 1 } },
   bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, oak_wood: 3, dawnsilver: 8, star_iron: 2, big_acorn: 2 } },

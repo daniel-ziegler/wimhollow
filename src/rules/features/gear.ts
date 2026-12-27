@@ -9,7 +9,7 @@ import { inFight, NOT_NOW } from './patchwork';
 /** What a browser hears about its own slots, or that this item was just given to them. */
 export type GearNews = { worn: Worn } | { found: ItemId };
 /** The quiver that people get for a bow from before bows needed one. */
-const QUIVER: ItemId = 'thistle_quiver';
+const QUIVER: ItemId = 'wooden_quiver';
 
 const noteOf = (adventure: Adventure, player: Player) => `gear:${adventure.key(player)}`;
 /** Who was given their first boots, so that boots put away in a chest don't come back as a second pair. */
