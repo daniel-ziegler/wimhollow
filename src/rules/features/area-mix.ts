@@ -34,7 +34,7 @@ export const AMOUNTS = {
   wild_moonmorel: { hollow: 2, glow: 2, puffs: 8 },
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */
-export const SPREAD = 4;
+export const SPREAD = 5;
 
 /** Takes as many of the spots in each place as belong there, as far from each other as that many can be. */
 export function share(land: Land, spots: readonly Spot[], amounts: Amounts, salt: number, clear: (spot: Spot) => boolean, widest = 32): Spot[] {

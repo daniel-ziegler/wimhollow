@@ -17,6 +17,7 @@ import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryRaid } from '../rules/features/raid-try';
+import { besideRiver } from '../rules/features/canoe';
 import { openTrail } from '../rules/features/guide';
 import { stepsOf } from '../rules/features/guide-steps';
 import { isLook } from '../rules/features/look';
@@ -37,6 +38,8 @@ const BOSS = BOSS_KINDS.find(kind => __TRY__.includes(`show=${kind}`));
 /** SHOW=seamantis-ends: one blow beats it. */
 const ENDS = BOSS !== undefined && __TRY__.includes(`show=${BOSS}-ends`);
 const MOUNTAIN = __TRY__.includes('show=mountain'), OFFHANDS = __TRY__.includes('show=offhands'), BETWEEN = __TRY__.includes('show=between');
+/** SHOW=canoe: beside the river with a canoe, a good way above the sea. */
+const CANOE = __TRY__.includes('show=canoe');
 type Notes = SavedAdventure['notes'];
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
@@ -66,8 +69,9 @@ export class Alone {
     this.world = new World(this.map);
     if (MOUNTAIN) at ??= BEGIN;
     if (OFFHANDS || BETWEEN) at ??= clearingOf(this.world.land.map);
+    if (CANOE) at ??= besideRiver(this.map);
     if (__TRY__.includes('show=mining')) at ??= { x: 96.5, z: 89.3 };
-    if (__TRY__.includes('show=chopping')) at ??= { x: 93.6, z: 91.9 };
+    if (__TRY__.includes('show=chopping')) at ??= { x: 125.6, z: 126.9 };
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
@@ -75,7 +79,7 @@ export class Alone {
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
-      felled: id => { if (arrived) tell({ t: 'felled', id }); },
+      felled: id => { if (arrived) tell({ t: 'felled', id }); }, grown: ids => { if (arrived) tell({ t: 'grown', ids }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
     }, extra.testing, extra.gear, extra.intro) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
@@ -89,6 +93,8 @@ export class Alone {
     const from = stepsOf(extra?.intro === true).find(step => __TRY__.includes(`show=trail-${step}`));
     if (this.adventure && from) { openTrail(this.adventure, from); this.adventure.give(this.you, from === 'sword' ? { glow_gem: 3, branch: 2, thistle_tuft: 1 } : {}); }
     if (this.adventure && __TRY__.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); }
+    if (this.adventure && CANOE) { openTrail(this.adventure); this.adventure.learn('canoe'); this.adventure.give(this.you, { canoe: 1, thorn_sword: 1, leather_boots: 1 }); }
+    if (this.adventure && __TRY__.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }

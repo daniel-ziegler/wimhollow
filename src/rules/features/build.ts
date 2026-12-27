@@ -21,7 +21,7 @@ export interface SlotBuild {
   readonly quicker: number;
   /** Reach and width. */
   readonly bigger: number;
-  /** For the grudge that this one piece builds. The Bluebell's is in Build.grudge. */
+  /** For the grudge that this piece builds. */
   readonly grudge: number;
   /** It happens again at half strength. */
   readonly twice: boolean;
@@ -34,8 +34,8 @@ export interface Build {
   readonly slots: Readonly<Record<WearSlot, SlotBuild | null>>;
   /** Health that the hearts add. */
   readonly health: number;
-  /** For the grudge that anything this person does builds. */
-  readonly grudge: number;
+  /** What part less damage this person and friends close by take, from their Bluebells. See SHELTER in combat.ts. */
+  readonly guards: number;
   /** The two slots that a Buckle joins. */
   readonly buckled: readonly [WearSlot, WearSlot] | null;
   /** What one piece does for another when it is used, see between.ts. */
@@ -52,8 +52,8 @@ export type Row = readonly [item: ItemId, x: number, y: number, turn: number];
 /** Boards for level 4 with 5 pockets, about where people meet the Wartlock, to try things with. The item list has their pictures. */
 const LAID = {
   tank: { name: 'Tank', pieces: [['thorn_sword', 2, 1, 0], ['acorn_shield', 6, 1, 3], ['leather_boots', 4, 1, 3], ['lightning_pendant', 2, 0, 3], ['buckle', 3, 2, 2], ['queen_bee', 5, 2, 0], ['balm_leaf', 5, 1, 0], ['firefly', 3, 1, 2], ['acorn_rattle', 3, 0, 2], ['cloth_heart', 6, 6, 3]] },
-  healer: { name: 'Healer', pieces: [['bloom_staff', 4, 3, 2], ['glow_lantern', 2, 3, 1], ['leather_boots', 6, 3, 3], ['life_pendant', 2, 5, 3], ['buckle', 3, 3, 0], ['quick_feather', 5, 4, 2], ['queen_bee', 3, 5, 2], ['firefly', 3, 4, 0], ['ladybird', 1, 5, 2], ['cloth_heart', 5, 5, 1]] },
-  sickle: { name: 'Sickle healer', pieces: [['harvest_sickle', 0, 4, 1], ['glow_lantern', 3, 2, 2], ['leather_boots', 0, 2, 0], ['life_pendant', 0, 0, 3], ['buckle', 2, 2, 2], ['quick_feather', 1, 3, 1], ['balm_leaf', 0, 3, 1], ['bramble_thorn', 1, 6, 3], ['queen_bee', 0, 1, 3], ['cloth_heart', 4, 4, 2]] },
+  healer: { name: 'Healer', pieces: [['bloom_staff', 4, 3, 2], ['leather_boots', 6, 3, 3], ['life_pendant', 2, 5, 3], ['buckle', 3, 3, 0], ['quick_feather', 5, 4, 2], ['queen_bee', 3, 5, 2], ['firefly', 3, 4, 0], ['ladybird', 1, 5, 2], ['cloth_heart', 5, 5, 1]] },
+  sickle: { name: 'Sickle healer', pieces: [['harvest_sickle', 0, 4, 1], ['leather_boots', 0, 2, 0], ['life_pendant', 0, 0, 3], ['buckle', 2, 2, 2], ['quick_feather', 1, 3, 1], ['balm_leaf', 0, 3, 1], ['bramble_thorn', 1, 6, 3], ['queen_bee', 0, 1, 3], ['cloth_heart', 4, 4, 2]] },
   damage: { name: 'Damage', pieces: [['thorn_sword', 2, 1, 0], ['leather_boots', 4, 1, 3], ['lightning_pendant', 1, 3, 2], ['bramble_thorn', 2, 0, 1], ['bramble_thorn', 1, 2, 0], ['quick_feather', 3, 1, 2], ['firefly', 3, 2, 2], ['root_knot', 3, 3, 2]] },
   fire: { name: 'Fire sword', pieces: [['thorn_sword', 3, 3, 3], ['leather_boots', 3, 5, 1], ['fire_pendant', 4, 4, 3], ['hot_coal', 5, 5, 3], ['bramble_thorn', 2, 3, 0], ['firefly', 3, 4, 3]] },
   alone: { name: 'On your own', pieces: [['thorn_sword', 0, 5, 1], ['acorn_shield', 4, 3, 1], ['leather_boots', 1, 3, 2], ['life_pendant', 4, 5, 0], ['buckle', 3, 3, 0], ['firefly', 1, 4, 1], ['queen_bee', 3, 5, 0], ['balm_leaf', 2, 4, 1], ['bramble_thorn', 1, 6, 3], ['cloth_heart', 0, 4, 2]] },
@@ -74,7 +74,7 @@ export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 const PLAIN = { element: null, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, grudge, buckled, moments } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
+  const { cores, health, guards, buckled, moments } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     if (!item) return null;
@@ -82,7 +82,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
     const { stronger, quicker, bigger, twice, mends } = core;
     return { item, element: core.element ? passes : null, stronger, quicker, bigger, grudge: core.grudge, twice, mends };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, grudge, buckled, moments };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();

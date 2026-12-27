@@ -76,7 +76,7 @@ function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): Wim
   switch (step) {
     case 'bench': return says('You woke my light! There are three more in this Hollow, and they all sleep. We’ll need tools to reach them. I kept this old workbench. Put it down somewhere you like.');
     case 'axe': return make(adventure, player, 'axe_stone');
-    case 'wood': return says('See that birch with the pale trunk? Try your axe. Strike when the light is on the gold part.');
+    case 'wood': return says('The trees here grow back quickly, so don’t be shy. Try your axe on one, and strike when the light is on the gold part.');
     case 'puzzle': return says('Look, a red flag! There’s an old puzzle beside the dirt path, on the way back to the waterfall. Solve it, and the roses may let go.');
     case 'planter': return bag.planter ? says('Put your planter down close to the workbench.') : make(adventure, player, 'planter');
     case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Put it in your planter.' : 'Something sweet grows at the end of the old dirt path. Take the fruit, and bring a seed back for your planter.');

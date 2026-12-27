@@ -22,7 +22,7 @@ const GRAND_OF: { readonly [A in AreaId]?: Matter } = { birches: 'wood', flowers
 const madeOf = ({ kind, look }: Scenery): Matter | null => { if (kind !== 'grand') return MADE_OF[kind]; const { area, foot } = GRANDS[look!]!; return foot > 0 && foot < 2.1 ? GRAND_OF[area] ?? null : null; };
 /** The same for what people build and plant, and what else is a thing. What isn't here lets a swing pass. */
 const THINGS_OF: { readonly [K in ThingKind]?: Matter } = {
-  wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', planter: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',
+  wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', planter: 'wood', canoe: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',
   gem_plant: 'leaves', wild_dewberry: 'leaves', wild_bellsquash: 'leaves', wild_moonmorel: 'mushroom', wild_cloudberry: 'leaves', bramble: 'leaves',
 };
 const MARKS_OF: { readonly [L in LandmarkLook]?: Matter } = { stakes: 'wood', banner: 'wood', pinwheel: 'wood', skep: 'wood', thistle: 'leaves', thistles: 'leaves', bellflower: 'leaves', fire: 'stone', honeypot: 'stone', caps: 'mushroom', smallcaps: 'mushroom' };

@@ -51,9 +51,9 @@ export const raiseShield: Ability = {
 };
 
 BLOCKED.push((adventure, player, foe) => {
-  const { slots, grudge } = buildOf(adventure, player), piece = slots.offhand;
+  const piece = buildOf(adventure, player).slots.offhand;
   if (!piece) return;
-  grudgesOf(adventure).add(player, foe, GRUDGE.block * grudge * piece.grudge);
+  grudgesOf(adventure).add(player, foe, GRUDGE.block * piece.grudge);
   mindsIn(adventure).find(({ mind }) => mind.id === foe)?.mind.shake(GUARD.stagger);
   const reach = GUARD.reach * piece.bigger, damage = Math.round(GUARD.damage * piece.stronger * (piece.twice ? 1.5 : 1) * 10) / 10;
   for (const imp of [...impsIn(adventure).values()]) {

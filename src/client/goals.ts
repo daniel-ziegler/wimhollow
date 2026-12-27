@@ -9,6 +9,7 @@ import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import { LESSON } from '../rules/features/puzzle-places';
+import { isHeld, treesOf } from '../rules/chopping';
 import { GUIDE_STEPS, INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
 import { TUFTS } from '../rules/features/guide';
 import { wimIn } from '../rules/features/wim';
@@ -65,6 +66,8 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
   const things = [...game.land.things.values()], { bag, position, land: { map } } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(now);
   const far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
   const near = (kind: string, wide: number, is: (state: Record<string, unknown>) => boolean = () => true): Place[] => { const t = things.filter(t => t.kind === kind && is(t.state)).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
+  /** The closest tree for a first axe. */
+  const tree = (): Place[] => { const t = [...treesOf(game.land).values()].filter(t => t.wood === 'birch' && !game.land.felled.has(t.id) && Math.abs(t.x - game.position.x) < 20 && !isHeld(game.land, t)).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide: 1.6, ...STARS }] : []; };
   const clearing = (): Place[] => { const c = map.places?.hedge.clearings.find(c => c.stage === 1); return c ? [{ x: c.x, z: c.z, wide: c.reach * 1.4, deep: c.reach, tall: 0.8, count: 12 }] : []; };
   const imps = (): Place[] => { const i = map.places?.firstImps; return i ? [{ x: i[0], z: i[1], wide: 6, deep: 4, tall: 0.8, count: 12 }] : []; };
   const garden = (board: string): Place[] => { const g = FENCINGS.find(f => f.garden.id === board)?.garden; return g ? [{ x: g.x, z: g.z, wide: g.wide, deep: g.deep, tall: 1.2, count: Math.round(g.wide * 2.5) }] : []; };
@@ -78,7 +81,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     lantern: () => ({ text: 'Find Wim’s lantern among the old ruins', places: () => near('wim_lantern', 1.2) }),
     bench: () => ({ text: 'Put your workbench down', places: () => [] }),
     axe: () => craft('axe', 'axe_stone', 'a'),
-    wood: () => ({ text: 'Cut a birch with your axe', places: () => near('wood_tree', 1.6, s => s.wood === 'birch' && !s.gone) }),
+    wood: () => ({ text: 'Cut a tree with your axe', places: tree }),
     puzzle: () => ({ text: 'Solve the fence puzzle with the red flag', places: () => garden(LESSON) }),
     planter: () => (bag.planter ? { text: 'Put your planter down', places: () => [] } : craft('planter', 'planter', 'a')),
     seed: () => ({ text: bag.gem_seed ? 'Plant the gem seed in your planter' : 'Find a gem seed at the end of the dirt path', places: () => (bag.gem_seed ? near('planter', 1.2) : clearing()) }),

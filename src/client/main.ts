@@ -186,9 +186,12 @@ if (alone) {
 function connect(name: string) {
   hud.show(true);
   if (loaded) hud.notice('Walking in…', true); else loading.say('Walking in…');
+  // Also the first time: a world that is just starting takes as long.
+  const complainSoon = () => { complaint ||= window.setTimeout(() => void complain(performance.now()), PATIENCE_MS); };
+  complainSoon();
   connection = heard(new Connection(world, name, {
     message: receive,
-    waiting: () => { online = false; recorder.link('lost'); complaint ||= window.setTimeout(() => void complain(performance.now()), PATIENCE_MS); },
+    waiting: () => { online = false; recorder.link('lost'); complainSoon(); },
     ended: (why, said) => {
       online = false; connection = null; colors?.shut(); recorder.link('ended'); calm(); liftPicture();
       // A new page, so that nothing of the old world is left on it.
@@ -216,6 +219,7 @@ function take(sent: ServerMessage) {
     case 'left': listPeople(); break;
     case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;
     case 'felled': view.forest?.felled(message.id); break;
+    case 'grown': view.forest?.grown(message.ids); break;
     case 'cleared': view.forest?.cleared(message.chunks); break;
     case 'refused': hud.notice(REFUSALS[message.why]); break;
     case 'say': hud.notice(message.text); break;

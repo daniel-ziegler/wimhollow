@@ -1,7 +1,6 @@
 // Things in the prototype world that remember something: a chest that is open, a plant that has grown.
 // (objects.ts is older and simpler: decorations that people place, with nothing to remember.)
 
-import { TREE_WIDE } from './chopping';
 import { ROCK_WIDE } from './mining';
 
 /** Small and flat, because all of it is sent and saved each time it changes. */
@@ -58,7 +57,10 @@ export const THINGS = {
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
   ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
   /** A tree to cut with an axe, see features/chopping.ts. wood is which, by its name in rules/chopping.ts. While it is gone, until says when it comes back. */
-  wood_tree: { name: 'Tree', radius: s => (s.gone ? 0 : TREE_WIDE), state: { wood: 'birch', gone: false, until: 0 } },
+  /** Worlds from before every tree could be cut had these. features/chopping.ts takes them away. */
+  wood_tree: { name: 'Tree', radius: 0, state: { wood: 'birch', gone: false, until: 0 } },
+  /** Lies on the river, or on the sand once somebody rode it down. ridden: someone is in it, and then it is drawn where they are. See features/canoe.ts. */
+  canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
@@ -86,11 +88,17 @@ export type ThingKind = keyof typeof THINGS;
 export const isThingKind = (value: unknown): value is ThingKind => typeof value === 'string' && Object.hasOwn(THINGS, value);
 export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
 export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
-/** The point of a thing that is nearest to a spot: its middle, or for a wall or door anywhere along it. */
+/** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door or a canoe. */
 export function nearestOn({ kind, x, z, state }: Thing, to: { x: number; z: number }): { x: number; z: number } {
+  if (kind === 'canoe') {
+    const way = Number(state.turn) * Math.PI / 2, dx = Math.sin(way), dz = Math.cos(way), on = Math.max(-1.3, Math.min(1.3, (to.x - x) * dx + (to.z - z) * dz));
+    return { x: x + dx * on, z: z + dz * on };
+  }
   if (thingInfo(kind).grid !== 'edge') return { x, z };
   const along = (middle: number, at: number) => Math.max(middle - 0.5, Math.min(middle + 0.5, at));
   return Number(state.turn) % 2 ? { x, z: along(z, to.z) } : { x: along(x, to.x), z };
 }
+/** How far someone is from a thing, as far as reaching it goes. */
+export const farFrom = (thing: Thing, from: { x: number; z: number }) => { const at = nearestOn(thing, from); return Math.hypot(at.x - from.x, at.z - from.z); };
 /** The word for using it now, or null. */
 export const useWord = ({ kind, state }: Thing) => thingInfo(kind).use?.(state) ?? null;

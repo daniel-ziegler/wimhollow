@@ -49,6 +49,14 @@ const OUTWARD = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4()
 
 /** A sword in hand between two cuts: the arm hangs beside the hip, and the point is up and leans a little outward. `roll` turns its flat side to the body, so that neither edge points there. */
 export const CARRY: Blade = { yaw: -0.95, elev: -1.05, wrist: 2.25, roll: -0.2, far: 1, loose: 1 };
+/** An axe or a pickaxe on the way: over the shoulder, with its head behind and its edge away from the neck. */
+export const SHOULDERED: Blade = { yaw: -2.94, elev: 0.45, wrist: 0, roll: 0, far: 0.9, loose: 0.25, hands: { yaw: -0.3, elev: -0.35 }, second: { at: 0.3, firm: 0 } };
+/** On the way from one hold on an axe or a pickaxe to another. */
+export function between(a: Blade, b: Blade, t: number): Blade {
+  const both = (p = 0, q = 0) => p + (q - p) * t;
+  return { yaw: both(a.yaw, b.yaw), elev: both(a.elev, b.elev), wrist: both(a.wrist, b.wrist), roll: both(a.roll, b.roll), far: both(a.far, b.far), loose: both(a.loose, b.loose),
+    hands: { yaw: both(a.hands?.yaw, b.hands?.yaw), elev: both(a.hands?.elev, b.hands?.elev) }, second: { at: both(a.second?.at, b.second?.at), firm: both(a.second?.firm, b.second?.firm) } };
+}
 /** Where a sword is worn: across the back, with its grip over the shoulder of the sword arm. */
 const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion() };
 /** A longer one lies flatter, so that its point stays off the ground. */
@@ -74,7 +82,6 @@ const spirit = new THREE.ShaderMaterial({
     vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt))); n = length(vN) > .1 ? normalize(vN) : n;
     float rim = 1. - abs(n.z); gl_FragColor = vec4(mix(vec3(.66, 1., .6), vec3(.97, 1., .93), smoothstep(.2, .7, rim)), .55 + .45*smoothstep(.15, .75, rim)); }`,
 });
-const QUIVER_TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, -0.42));
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
@@ -315,8 +322,8 @@ export class PeopleView {
       }
       if (person.outfit) figure.dress?.wear(person.outfit, seconds);
       const { x, z, facing } = person.shown;
-      const ground = this.footing(x, z);
-      figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - DEEP * this.wading(x, z), z + (person.lunge?.z ?? 0));
+      const ground = person.pose?.afloat ? 0 : this.footing(x, z);
+      figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - (person.pose?.afloat ? 0 : DEEP * this.wading(x, z)), z + (person.lunge?.z ?? 0));
       // The usual shadow never falls on rocks.
       const high = this.perch(x, z), perch = high !== null, from = perch ? shadow : shadowOnRock, to = perch ? shadowOnRock : shadow;
       if (perch) shadowOnRock.uniforms.uHigh!.value = high;
@@ -399,14 +406,12 @@ export class PeopleView {
       const { joint, turn } = carried, { position, quaternion, scale } = parts.armR;
       joint.position.set(...FIST).multiply(scale).applyQuaternion(quaternion).add(position);
       joint.quaternion.identity().slerp(quaternion, WRIST).multiply(LEAN).multiply(turn);
-      // Both hands belong to the bow, so its quiver hangs on the back.
-      if (carried.item === 'spool_quiver') { joint.position.set(2.4, 16.5, -7.6); joint.quaternion.copy(QUIVER_TURN); }
     }
     const worn = thing && wornAt(thing.item);
     if (thing?.string.length) bend(thing.string, drawn < 1 ? 0 : held?.blade?.pull ?? 0);
     if (thing && drawn <= 0) { thing.joint.position.copy(worn!.at); thing.joint.quaternion.copy(worn!.turn); thing.shine.visible = false; }
     if (thing && drawn > 0) {
-      const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, fingers = 0, loose: calm = 0 } = held?.blade ?? CARRY;
+      const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, second, fingers = 0, loose: calm = 0 } = held?.blade ?? CARRY;
       bent(parts.armL.position.set(...SHOULDER), folds);
       reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far, straight, hands }, up.quaternion, parts.armL, thing.joint);
       if (calm > 0) {
@@ -431,6 +436,7 @@ export class PeopleView {
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
         holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 0.8 * over);
       }
+      if (second && drawn >= 1) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm, folds);
       // The hand goes to the string itself, so that it is always drawn straight back.
       if (thing.string.length && drawn >= 1 && fingers > 0) holdOn(parts.armR, away.copy(mid).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), fingers, folds);
       const glow = held?.blade?.glow ?? 0;

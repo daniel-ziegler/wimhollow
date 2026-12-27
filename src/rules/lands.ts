@@ -1,6 +1,7 @@
 // Which worlds exist, and the land each one is made of.
 import { withAreas } from './areas';
-import { RAGGED, withCoast } from './coast';
+import { WESTWARD } from './brook';
+import { RAGGED, RIVER_WEST, withCoast } from './coast';
 import { LARGE } from './areas-map';
 import { LOOSE, withClusters } from './hollow-clusters';
 import { forest } from './forest';
@@ -37,11 +38,11 @@ const pondsMoved = (land = biggerArena()) => withWaterfall(withPondsMoved(withSh
 /** The Hollow with three times the ground, where it was before. Nobody has been there. */
 const widestHollow = (first: WorldMap) => withWiderHollow(wider(pondsMoved(first), 256, 170_000, 16));
 /** The same forest without a Hollow, and wider again. Its ponds that lay in the Hollow are gone, and there are new ones further out. `wide` is for the wide land, where the Hollow lies elsewhere. */
-const allGreen = (first: WorldMap, widest: WorldMap, wide = false) => {
+const allGreen = (first: WorldMap, widest: WorldMap, wide = false, dry: (points: Layout['ponds'][number]) => boolean = () => false) => {
   const by = wide ? HOLLOW_BY : FURTHER, stones = wide ? TO_WIDE_HOLLOW : TO_FURTHER_HOLLOW;
   const covered = (x: number, z: number) => (!wide && first.wild!.hollow!(x, z) > 0.9) || widest.wild!.hollow!(x - by.x, z - by.z) > 0.3;
   const stays = (points: Layout['ponds'][number]) => points.filter(([x, z]) => covered(x, z)).length < points.length / 2;
-  const ponds = [...WITHOUT_THEM.ponds.filter(stays), ...(wide ? [...FURTHER_OUT, ...WIDE_PONDS].filter(stays).filter(points => !inTheWay(points)) : FURTHER_OUT)];
+  const ponds = [...WITHOUT_THEM.ponds.filter(stays), ...(wide ? [...FURTHER_OUT, ...WIDE_PONDS].filter(stays).filter(points => !inTheWay(points)) : FURTHER_OUT)].filter(points => !dry(points));
   const layout = { ...REDRAWN, ...(wide && { dirt: WIDE_DIRT }), ponds: [...ponds, ...REDRAWN.ponds.filter(p => !WITHOUT_THEM.ponds.includes(p))] };
   const upTo304 = wider(wider(withTrail(wider(withoutLake(withClearing(forest(20261225)), NEAR), 184), stones), 224, 60_000, 16), 304, 160_000, 16);
   const land = wide ? wider(upTo304, WIDE, 300_000, 16) : upTo304;
@@ -52,10 +53,13 @@ const allGreen = (first: WorldMap, widest: WorldMap, wide = false) => {
 const furtherHollow = () => { const first = biggerHollow(), widest = widestHollow(first); return withHollowFurther(allGreen(first, widest), widest, trailTo(TO_FURTHER_HOLLOW)); };
 
 /** About twice the ground, with everything further apart, and a trail to begin with. See wide-land.ts. */
-const wide = (more = (land: WorldMap) => land) => {
-  const first = biggerHollow(), widest = widestHollow(first), land = withHollowFurther(allGreen(first, widest, true), widest, trailTo(TO_WIDE_HOLLOW), HOLLOW_BY);
+const wide = (more = (land: WorldMap) => land, dry?: (points: Layout['ponds'][number]) => boolean) => {
+  const first = biggerHollow(), widest = widestHollow(first), land = withHollowFurther(allGreen(first, widest, true, dry), widest, trailTo(TO_WIDE_HOLLOW), HOLLOW_BY);
   return withPlaces(withMountain(withSolidRocks(more(withGlade(withOpenings(land), WIDE_GLADE)), WIDE_GAPS)));
 };
+
+/** Whether a pond would run into the river that flows west, or nearly. */
+const byTheRiver = (points: Layout['ponds'][number]) => points.some(([x, z]) => WESTWARD.course.some(p => Math.abs(p[0] - x) < 11 && Math.abs(p[1] - z) < 11));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -109,12 +113,14 @@ export const LANDS = {
   'wide-6': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true)), RAGGED),
   /** The same, where the boulders of the brook have twelve shapes and many sizes. */
   'wide-7': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true)), RAGGED),
+  /** The same, where the river of the Boulder Brook runs west into the sea, with high bridges over it, and no pond lies close to it. See `WESTWARD` in brook.ts. */
+  'wide-8': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver), RIVER_WEST),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-7', intro: 'wide-7' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-8', intro: 'wide-8' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the bigger one with the new first 15 minutes, for trying them before they come to `wide`. */
 export const HOME = 'wide' satisfies WorldName;

@@ -6,7 +6,6 @@ import { itemInfo, isItemId, type ItemId } from '../../rules/items';
 import { fullHealth, kindOf, type ImpKind } from '../../rules/features/kinds';
 import { DROPS } from '../../rules/features/drops';
 import { wimIn } from '../../rules/features/wim';
-import { axeFor, isWood, WOODS } from '../../rules/chopping';
 import { isOre, ORES } from '../../rules/mining';
 import { thingInfo, type ThingKind } from '../../rules/things';
 import { fightOf } from '../fight';
@@ -31,7 +30,7 @@ export interface Target {
 }
 
 /** Where the world is wide, imps don't wait for a hit (BUMPS in rules/features/imps.ts). */
-const BOLD_IMP = 'Goes for you when you come close. It pounces along the red strip.';
+const BOLD_IMP = 'Attacks you when you come close. It pounces along the red strip.';
 /** Two short sentences at most: what it does, and what helps. */
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Leaves you alone until you hit it. Then it pounces along the red strip.',
@@ -47,10 +46,10 @@ const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in the grass, and a gem plant grows.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
-  wood_tree: { tall: 2, wide: 0.6, text: 'Cut it with an axe. It grows back.' },
   ore_rock: { tall: 1, wide: 0.7, text: 'Break it with a pickaxe. It grows back.' },
   workbench: { tall: 1.1, wide: 0.75, text: 'Where you craft weapons, tools and gear.' }, chest: { tall: 0.75, wide: 0.5, text: 'Something is waiting in it.' }, storage_chest: { tall: 0.75, wide: 0.5, text: 'Keeps your things. Raiders like full ones.' },
   gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit, and sometimes a new seed.', what: 'Plant' }, wim_lantern: { tall: 1.5, wide: 0.35, text: 'Wim lived in here until somebody lit it.', name: 'Wim’s lantern' },
+  canoe: { tall: 0.5, wide: 0.8, text: 'Takes you down the river to the sea.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing crops. They like water.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 0.7, wide: 0.45, text: 'Sweet and full of dew. They grow back.', what: 'Plant' }, wild_bellsquash: { tall: 0.6, wide: 0.45, text: 'A fat squash. It grows back.', what: 'Plant' },
   wild_moonmorel: { tall: 0.5, wide: 0.4, text: 'Mushrooms that shine at night. They grow back.', what: 'Plant' }, wild_cloudberry: { tall: 0.5, wide: 0.4, text: 'Berries as soft as clouds. They grow back.', what: 'Plant' },
@@ -103,7 +102,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : kind === 'wood_tree' && isWood(state.wood) ? WOODS[state.wood].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Keep raiders off a full storage chest to get its key.' : kind === 'wood_tree' && isWood(state.wood) && WOODS[state.wood].level > 1 ? `Takes ${WOODS[state.wood].level === 3 ? 'a' : 'an'} ${itemInfo(axeFor(state.wood)).name}${WOODS[state.wood].level === 3 ? '' : ' or better'}. It grows back.` : say.text, health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Keep raiders off a full storage chest to get its key.' : say.text, health: null, item: null, has: null }) });
     }
     return out;
   }

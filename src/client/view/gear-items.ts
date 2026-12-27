@@ -6,7 +6,8 @@ import { CROP_ITEMS } from './crops';
 import { GEM_CHIPS } from './gear/gem-chips';
 import * as materials from './gear/materials';
 import { amberPick, dawnsilver, silverPick, stonePick } from './gear/picks';
-import { acornMaul, acornShield, bloomStaff, cloverBoots, fiddlehead, glowLantern, harvestSickle, lifePendant, lightningPendant, pincushion, spoolQuiver, swallowtail, willowBow } from './gear/worn';
+import { acornMaul, acornShield, bloomStaff, cloverBoots, harvestSickle, lifePendant, lightningPendant, willowBow } from './gear/worn';
+import { canoe } from './canoe';
 import { gardenPlot, pail, planter } from './planter';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, ramhornBow, stormStaff } from './gear/second-tier';
 import type { Grip, Shape } from './items';
@@ -16,7 +17,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
   moonsliver, frostfang, bellringer, ramhorn_bow: () => ramhornBow(), cloud_staff: cloudStaff, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
-  acorn_shield: acornShield, glow_lantern: glowLantern, pincushion, swallowtail, fiddlehead, willow_bow: () => willowBow(), spool_quiver: spoolQuiver,
+  acorn_shield: acornShield, willow_bow: () => willowBow(),
   clover_boots: cloverBoots, lightning_pendant: lightningPendant, life_pendant: lifePendant,
   buckle: charms.buckle, forked_twig: charms.forkedTwig, root_knot: charms.rootKnot, raindrop: charms.raindrop, twine: charms.twine,
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
@@ -24,7 +25,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   beehive: charms.beehive, hot_coal: charms.hotCoal,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
-  planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }),
+  planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),
   pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, dawnsilver, ...GEM_CHIPS, ...WOOD_ITEMS,
   ...CROP_ITEMS,
   reed: materials.reed, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, ice_shard: materials.iceShard,
@@ -32,5 +33,4 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
 };
 
 /** Where the fist holds what isn't held by its foot. */
-export const GEAR_GRIPS: { readonly [I in GearItemId]?: Grip } = { pail: { at: [0, 0.6, 0] }, glow_lantern: { at: [0, 0.54, 0], turn: [-0.85, 0, 0] },
-  pincushion: { at: [0, 0.1, 0], size: 1.15 }, swallowtail: { at: [0, 0.1, 0], turn: [1.1, 0, 0] }, fiddlehead: { at: [0, 0.14, 0], turn: [0.5, 0, 0] }, spool_quiver: { at: [0, 0.3, 0], turn: [-0.3, 0, 0], size: 0.9 } };
+export const GEAR_GRIPS: { readonly [I in GearItemId]?: Grip } = { pail: { at: [0, 0.6, 0] } };

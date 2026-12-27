@@ -38,7 +38,7 @@ export const liesWell = (board: Board): boolean => board.pieces.every(p => fits(
 /** Everything to try is in the bag before anybody looks. */
 export function prepareBetween(adventure: Adventure, player: Player) {
   for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
-  const gear = [...new Set<ItemId | null>(['needle', 'acorn_shield', 'glow_lantern', 'leather_boots', 'clover_boots', ...CHOICES.weapon, ...CHOICES.offhand, ...CHOICES.pendant])].filter(item => item !== null);
+  const gear = [...new Set<ItemId | null>(['needle', 'acorn_shield', 'leather_boots', 'clover_boots', ...CHOICES.weapon, ...CHOICES.offhand, ...CHOICES.pendant])].filter(item => item !== null);
   adventure.give(player, Object.fromEntries([...gear.map(item => [item, 1]), ...PATCHES.map(item => [item, item === 'buckle' ? 1 : (['root_knot', 'beehive', 'hot_coal', 'magpie_nest'] as ItemId[]).includes(item) ? 2 : 6])]));
   adventure.remember(backAt('seamantis'), adventure.now + 1e10);
   for (const shrine of adventure.thingsOf('shrine')) if (far(shrine, clearingOf(adventure.land.map)) < 14) adventure.remove(shrine);

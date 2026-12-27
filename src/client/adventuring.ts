@@ -8,7 +8,7 @@ import type { FeatureName } from '../rules/features';
 import type { Packed } from '../rules/features/bag';
 import { itemInfo, type ItemId } from '../rules/items';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
-import { useWord, type Thing } from '../rules/things';
+import { farFrom, useWord, type Thing } from '../rules/things';
 import { wand } from './building';
 import { Errand, gathers } from './errand';
 import { fightOf } from './fight';
@@ -129,11 +129,11 @@ export class Adventuring implements App {
   }
 
   frame(now: number, elapsed: number, online: boolean) {
-    this.target = online ? this.nearest(this.game.position, USE_REACH) : null;
+    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
-    let far = this.target ? Math.hypot(this.target.x - x, this.target.z - z) : Infinity;
+    let far = this.target ? farFrom(this.target, { x, z }) : Infinity;
     if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
@@ -171,7 +171,7 @@ export class Adventuring implements App {
   private nearest(from: { x: number; z: number }, reach: number): Thing | null {
     let best: Thing | null = null;
     for (const thing of this.game.land.things.values()) {
-      const far = Math.hypot(thing.x - from.x, thing.z - from.z);
+      const far = farFrom(thing, from);
       if (far < reach && useWord(thing)) { best = thing; reach = far; }
     }
     return best;
@@ -228,7 +228,7 @@ export class Adventuring implements App {
   private usable(x: number, z: number): Thing | null {
     // The top of something points at the ground behind it, so look a little nearer to the camera too.
     const { down } = this.view.axes, thing = this.nearest({ x, z }, 0.7) ?? this.nearest({ x: x + down.x * 0.8, z: z + down.z * 0.8 }, 0.7), from = this.game.position;
-    return thing && Math.hypot(thing.x - from.x, thing.z - from.z) <= USE_REACH ? thing : null;
+    return thing && farFrom(thing, from) <= USE_REACH ? thing : null;
   }
   /** A tap on the ground with no tool in hand. Returns true if it did something here, and false to walk there. */
   tap(x: number, z: number): boolean {

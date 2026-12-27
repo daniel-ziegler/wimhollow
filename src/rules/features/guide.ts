@@ -17,7 +17,6 @@ import { closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
 import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
 import { GUIDE_NOTE as NOTE, guideStep, hasReached, isLessonDone, LEARNS, stepsOf, type GuideStep } from './guide-steps';
-import { roomAround } from './mining-spots';
 import { hasSewn } from './patchwork';
 import { READY } from './plants';
 import { GARDENS, reachOf } from './puzzle-board';
@@ -52,7 +51,7 @@ const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean }
   tuft: a => everyone(a).some(p => (a.bag(p).thistle_tuft ?? 0) > 0 || hasWeapon(a, p)),
   sword: a => everyone(a).some(p => hasWeapon(a, p)),
   axe: a => someone(a, bag => bestAxe(bag)),
-  wood: a => a.thingsOf('wood_tree').some(t => t.state.gone) || someone(a, bag => bag.birch_wood),
+  wood: a => someone(a, bag => bag.birch_wood),
   planter: a => a.thingsOf('planter').length > 0,
   garden1: a => isSolved(a, 'first'),
   imps: a => someone(a, bag => (bag.thistle_tuft ?? 0) >= TUFTS || bag.leather_boots),
@@ -120,22 +119,6 @@ function keepUp(adventure: Adventure) {
     adventure.give(p, { thistle_tuft: 2 });
   }
 }
-/** A birch close to Wim, for the first axe. */
-function layBirch(adventure: Adventure) {
-  const { land } = adventure, lantern = adventure.thingsOf('wim_lantern')[0];
-  if (!lantern || adventure.recall('guide:birch')) return;
-  const free = open(land, closedWithGear(adventure), hides), spots: Spot[] = [];
-  for (let i = 0; i < 1500; i++) {
-    const r = 5 + i * 0.012, at = { x: lantern.x + Math.sin(i * 2.4) * r, z: lantern.z + Math.cos(i * 2.4) * r };
-    if ((land.map.wild?.path(at.x, at.z) ?? 9) > 1.6 && roomAround(land, at) && free(at)) { spots.push(at); break; }
-  }
-  const [at] = spots;
-  if (!at) return;
-  for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(at.x + dx, at.z + dz);
-  adventure.add('wood_tree', at.x, at.z, { wood: 'birch' });
-  adventure.remember('guide:birch', true);
-}
-
 /** The hedge goes bush by bush, those by the puzzle first. */
 function clearHedge(adventure: Adventure) {
   const began = goesAt.get(adventure), garden: Spot = adventure.thingsOf('garden').find(t => t.state.board === LESSON) ?? arrivalOn(adventure.land.map);
@@ -205,7 +188,6 @@ export const guide: Feature = {
     // The workbench used to come before the puzzles, and then after the first of them.
     if (!adventure.intro && guideStep(adventure) === 'bench' && !isLessonDone(adventure)) adventure.remember(NOTE, 'puzzle');
     lay(adventure); layStone(adventure); openFor(adventure);
-    if (adventure.intro) layBirch(adventure);
   },
   joined(adventure, player) { bringBack(adventure, player); tell(adventure, player); },
   /** { open: true }: from the test tools. */
