@@ -46,7 +46,7 @@ const MIST = {
 float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.3); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
 void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uTime*.19 + 7.)) - .5; float n = ns(p + bend*1.7)*.65 + ns(p*2.3 - bend + uTime*.12)*.35;
-  float m = n*1.15 - smoothstep(.45, 1., vShare)*.62, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*.2;
+  float m = n*1.15 - smoothstep(.45, 1., vShare)*.62 - smoothstep(.86, .99, vShare)*.6, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*.2;
   gl_FragColor = vec4(mix(uDark, uPale, smoothstep(.5, .54, m)), a*uShow);
   #include <colorspace_fragment>
 }`,

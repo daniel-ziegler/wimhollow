@@ -1,0 +1,29 @@
+name: Cut-off edges
+# By itself, so that a run that a newer merge replaces doesn't show Check as cancelled.
+on:
+  push:
+    branches: [prototype]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  # No effect ends in a straight line at the edge of the shape that it is drawn on, see docs/guide/looks.md.
+  cut-off:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { share: [1/4, 2/4, 3/4, 4/4] }
+    # Merges come often. One run always finishes, and the newest waits for it.
+    concurrency: { group: 'cut-off-${{ github.ref }}-${{ matrix.share }}', cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      - run: npm run cut-off -- --share ${{ matrix.share }} --out cut-off
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: 'cut-off-${{ strategy.job-index }}', path: cut-off, retention-days: 7 }

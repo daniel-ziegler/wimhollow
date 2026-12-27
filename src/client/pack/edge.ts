@@ -106,8 +106,10 @@ void main() {
     vec2 v = token(rot(turn)*vec2(s - at, y - W*(.16 + side*(KIND == 41 ? .13 : .1 + .16*a)))/big); r = over(r, v); }
 #endif
 #endif
+  // Whatever an element draws, it is gone before the strip is.
+  r.x = min(r.x, min(min(y + OUT, IN - y), min(s - uFrom, uTo - s) + .03)*.8 - .02);
   if (r.x <= 0.) discard; paint(r.y);
-}`;
+}`.replace('OUT', '0.75').replace('IN', '1.02');
 /** How much room the picture has around the weapon. Flames say themselves how much they need (`room` in the shader, `reaches` here), so that they are never cut off at its edge. */
 const AIR = 0.5;
 /** How far flames get from the weapon at most, in tiles. goes: how fast it moves. It must not be less than what the shader works out. */
@@ -236,7 +238,7 @@ export function edges(): THREE.Object3D[] {
   return (['fire', 'lightning', 'life'] as const).flatMap(e => [new THREE.Mesh(strip, paints(e, TRAIL_VERTEX, TRAIL)), ...[0, 1].map(front => new THREE.Mesh(square, paints(e, COAT_VERTEX, COAT, front)))]).concat(Object.entries(WAKES).map(([e, { vertex, fragment }]) => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute('aWay', new THREE.BufferAttribute(new Float32Array(16), 4)); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return new THREE.Mesh(g, paints(e as Element, vertex, fragment)); }), [new THREE.Mesh(square, paints('fire', BOX_VERTEX, ONE_FLAME))]);
 }
 
-const STEPS = 44, OUT = 0.5, IN = 1.02;
+const STEPS = 44, OUT = 0.75, IN = 1.02;
 class Trail {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; e: Element = 'fire';
   private readonly paints = new Paints(TRAIL_VERTEX, TRAIL);

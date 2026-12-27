@@ -142,10 +142,10 @@ export function splash(uTime: THREE.IUniform, by: Shift) {
   form.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); form.setIndex([0, 1, 2, 0, 2, 3]); form.instanceCount = own.length / 2;
   form.setAttribute('aSpot', new THREE.InstancedBufferAttribute(new Float32Array(spots), 4)); form.setAttribute('aOwn', new THREE.InstancedBufferAttribute(new Float32Array(own), 2));
   return show(form, make({ uTime, uOut: { value: new THREE.Vector2(out.x - from.x, out.z - from.z) } }, /* glsl */`in vec4 aSpot; in vec2 aOwn; uniform float uTime; uniform vec2 uOut; out vec2 vUv; out vec3 vAt; out float vSeed; float h(float n) { return fract(sin(n*91.7)*4375.5); }
-void main() { float drop = aOwn.y, beat = uTime*(drop > .5 ? 1.5 : .8 + .5*h(aOwn.x)) + aOwn.x*7., turn = floor(beat), life = fract(beat); vSeed = h(aOwn.x*13. + mod(turn, 97.)); vUv = position.xy;
+void main() { float drop = aOwn.y, beat = uTime*(drop > .5 ? 1.5 : .8 + .5*h(aOwn.x)) + aOwn.x*7., turn = floor(beat), life = fract(beat); vSeed = h(aOwn.x*13. + mod(turn, 97.)); vUv = position.xy*1.3;
   float turnTo = (vSeed - .5)*2.2, big = aSpot.w*(drop > .5 ? .2*(1. - life*.6) : pow(sin(3.1416*pow(life, .6)), .8)); vec2 way = mat2(cos(turnTo), sin(turnTo), -sin(turnTo), cos(turnTo))*uOut;
   vec3 at = aSpot.xyz; at.xz += way*(drop > .5 ? life*(.35 + .5*h(vSeed)) : life*.4 + (vSeed - .5)*.16); at.y += drop > .5 ? life*(1. - life)*(1.1 + 1.3*vSeed)*(aSpot.w*4.) : big*.35; vAt = at;
-  vec4 eye = viewMatrix*vec4(at, 1.); eye.xy += position.xy*big*vec2(1.15, .85); gl_Position = projectionMatrix*eye; }`, /* glsl */`in vec2 vUv; in vec3 vAt; in float vSeed;
+  vec4 eye = viewMatrix*vec4(at, 1.); eye.xy += vUv*big*vec2(1.15, .85); gl_Position = projectionMatrix*eye; }`, /* glsl */`in vec2 vUv; in vec3 vAt; in float vSeed;
 void main() { float a = atan(vUv.y, vUv.x), r = length(vUv) + .09*sin(a*3. + vSeed*40.) + .06*sin(a*5. - vSeed*70.); if (r > .88) discard;
   o = lit(mix(uGlint, uWhite, over(vUv.y*.8 + vUv.x*-.35 + .25*sin(vUv.x*4. + vSeed*20.), -.22)), vAt, 1.); }`, marks(SOLID)));
 }
