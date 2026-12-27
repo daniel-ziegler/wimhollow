@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
+import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { laidBoard } from '../src/rules/features/build';
-import { harm, healthOf, layDown, spawnFoe, zap } from '../src/rules/features/combat';
+import { harm, healthOf, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
@@ -63,6 +64,41 @@ describe('the board', () => {
       for (const piece of board.pieces) expect(fits({ ...board, pieces: board.pieces.filter(p => p !== piece) }, piece), `${piece.item} in ${id}`).toBe(true);
     }
     for (const wrong of [null, 7, 'x', [], {}, { patch: 'x' }, { patch: [0, 0, 0], spaces: 3, pieces: [] }]) expect(unpack(wrong)).toBeNull();
+  });
+});
+
+describe('a wide swing that hits one after the other', () => {
+  const around = (dash: number | null) => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword'), done: string[] = [];
+    m.run(4000);
+    // The third blow goes all around.
+    m.punch(ada, 0); m.run(550); m.punch(ada, 0); m.run(550);
+    const imps = [-1.7, 0, 1.7, 3.1].map(way => m.imp(X + Math.sin(way) * 1.5, Z + Math.cos(way) * 1.5)), at: number[] = [];
+    const struck = () => { done.push('struck'); }, swung = () => { done.push('swung'); };
+    STRUCK.push(struck); SWUNG.push(swung); m.punch(ada, 0);
+    let ms = 0; m.run(700, () => { ms += STEP_MS; if (ms === dash) ada.dashes++; imps.forEach((imp, i) => { if (imp.hp < 1000) at[i] ??= ms; }); });
+    STRUCK.splice(STRUCK.indexOf(struck), 1); SWUNG.splice(SWUNG.indexOf(swung), 1);
+    return { at, done, lost: imps.map(imp => 1000 - imp.hp) };
+  };
+  const tried = <T,>(run: () => T): T => { const was = ONE_BY_ONE.on; ONE_BY_ONE.on = true; try { return run(); } finally { ONE_BY_ONE.on = was; } };
+  it('hits everyone once, in the order of the blade, and what a blow sets off comes once', () => {
+    const { at, done, lost } = tried(() => around(null));
+    expect(lost.every(much => much === lost[0] && much > 0), String(lost)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at); expect(at[3]! - at[0]!).toBeGreaterThanOrEqual(STEP_MS * 2);
+    expect(done).toEqual(['struck', 'struck', 'struck', 'struck', 'swung']);
+  });
+  it('leaves out whoever the blade had not come to when they dashed away', () => {
+    const { done, lost } = tried(() => around(400));
+    expect(lost[0]).toBeGreaterThan(0); expect(lost[3]).toBe(0);
+    expect(done.filter(d => d === 'swung')).toHaveLength(1); expect(done).toHaveLength(lost.filter(much => much > 0).length + 1);
+  });
+  it('is over before the next swing begins, wherever somebody stands', () => {
+    for (const [name, ways] of Object.entries(BLADE_WAYS)) ways!.forEach((blade, i) => {
+      if (!blade) return;
+      const weapon: Weapon = WEAPONS[name as WeaponName], move = weapon.moves[i]!, { from, to } = sweepTime(blade, move.arc ?? weapon.arc);
+      expect(move.contact + from, `${name} ${i}`).toBeGreaterThanOrEqual(0); expect(move.contact + to, `${name} ${i}`).toBeLessThan(move.time);
+      for (let way = -3.1; way < 3.1; way += 0.1) expect(Number.isFinite(touches(blade, way))).toBe(true);
+    });
   });
 });
 

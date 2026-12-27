@@ -2,6 +2,7 @@
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
 import { isItemId, lacksQuiver } from '../rules/items';
 import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
+import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { GUARD } from '../rules/features/shield';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
@@ -74,7 +75,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
-export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number; /** For how many milliseconds more a dash holds it back, just before it lands. Only the first blow of a special has it. */ holds?: number }
+export interface Swing { /** Whom your own blade came to so far, for a swing that hits one after the other (rules/features/blade-way.ts). */ met?: Set<number>; /** For how long those after the first held it, in milliseconds. */ held?: number; weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number; /** For how many milliseconds more a dash holds it back, just before it lands. Only the first blow of a special has it. */ holds?: number }
 /** What things that stand around are made of. */
 export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
@@ -284,7 +285,7 @@ export class Fight {
     else if ('hit' in m) {
       const imp = this.imps.get(num(m.hit)), mine = m.by === you ? this.swings.get(you) : undefined;
       if (!imp) return;
-      if (mine && !mine.checked && m.far !== true) { this.answers.push(m); return; }
+      if (mine && !mine.checked && !mine.met?.has(imp.id) && m.far !== true) { this.answers.push(m); return; }
       imp.hp = num(m.hp);
       this.harm(imp.id, num(m.by), num(m.did), imp, m.far === true, m.extra === true);
       // Of a spin, each turn shows, and most of them your own screen has seen already.
@@ -364,7 +365,7 @@ export class Fight {
       const move = this.moveOf(swing);
       // The point stays out until the dash is over, and only then the blow lands.
       if (swing.holds) { const held = Math.max(0, Math.min(swing.holds, now - swing.at - move.contact + 1)); swing.at += held; swing.holds -= held; }
-      if (!swing.checked && now - swing.at >= move.contact) {
+      if (!swing.checked && who === you && this.passes(swing, now)) { /* one after the other */ } else if (!swing.checked && now - swing.at >= move.contact) {
         swing.checked = true;
         const answers = who === this.game.you ? this.answers : [], known = answers.flatMap(m => this.imps.get(num(m.hit)) ?? []);
         const imps = (known.length ? known : this.reachable(swing)).filter(imp => now - imp.hitAt > 120);
@@ -388,6 +389,31 @@ export class Fight {
     }
     this.happened = this.news_; this.news_ = [];
     this.harmed = this.harm_; this.harm_ = [];
+  }
+
+  /** One picture of a swing of yours that hits one after the other: whoever the blade came to since the last one is hit now. Each holds it, the first for as long as ever and the others for much shorter. Returns false for a swing that hits all at once. */
+  private passes(swing: Swing, now: number): boolean {
+    const blade = bladeOf(swing.weapon, swing.move), move = moveIn(swing.weapon, swing.move), arc = this.arcOf(swing);
+    if (!blade) return false;
+    const met = swing.met ??= new Set<number>(), { from, to } = sweepTime(blade, arc), ms = (now - swing.at) * swing.quick - move.contact, { x, z } = this.game.position;
+    if (ms < from) return true;
+    // A blow that was decided as it began hits those that the server said. One that is decided as it lands hasn't been heard of yet.
+    const told = this.answers.flatMap(m => this.imps.get(num(m.hit)) ?? []), all = new Set(told.length && !move.charges ? told : [...told, ...this.reachable(swing)]), hit: SeenImp[] = [];
+    for (const imp of all) {
+      const dx = imp.x - x, dz = imp.z - z, way = Math.max(-arc, Math.min(arc, wrap(Math.atan2(dx, dz) - swing.dir)));
+      if (met.has(imp.id) || (Math.hypot(dx, dz) - kindOf(imp).target < 0.14 ? 0 : touches(blade, way)) > ms) continue;
+      const first = !met.size && !hit.length;
+      met.add(imp.id); hit.push(imp);
+      if (now - imp.hitAt > 120) this.mark(imp, swing.dir, this.game.you, now);
+      const whole = stopOf(swing.weapon, swing.move, imp.hp <= move.damage), used = swing.held ?? 0, holds = first ? whole : Math.min(whole * ONE_BY_ONE.then, Math.max(0, ONE_BY_ONE.most - used));
+      if (!first) swing.held = used + holds;
+      this.stop = { left: Math.max(this.stop?.left ?? 0, holds), imps: [...this.stop?.imps ?? [], imp] };
+    }
+    if (ms >= to) swing.checked = true;
+    const mine = this.answers.filter(m => swing.checked || met.has(num(m.hit)));
+    this.answers = this.answers.filter(m => !mine.includes(m));
+    for (const answer of mine) this.receive(answer, now);
+    return true;
   }
 
   /** One picture of a spin. Your own blade cuts right as it comes past, and doesn't wait for the server's word. */
@@ -448,7 +474,11 @@ export class Fight {
   }
 
   /** For the boss's drawing: how long until a blow of this person lands, in milliseconds. */
-  untilContact(who: number, now: number) { const swing = this.swings.get(who); return swing ? Math.max(0, swing.at + this.moveOf(swing).contact - now) : 0; }
+  untilContact(who: number, now: number, /** Until the blade went past everyone, for what happens to all that it hit. */ all = false) {
+    const swing = this.swings.get(who), blade = swing && all ? bladeOf(swing.weapon, swing.move) : null;
+    return swing ? Math.max(0, swing.at + this.moveOf(swing).contact + (blade ? sweepTime(blade, this.arcOf(swing)).to / swing.quick : 0) - now) : 0;
+  }
+  private arcOf(swing: Swing) { return moveIn(swing.weapon, swing.move).arc ?? (WEAPONS[swing.weapon] as Weapon).arc; }
   /** Whether this person's blow is a heavy one, such as the last of a combo. */
   isHeavy(who: number) { const swing = this.swings.get(who); return swing !== undefined && this.moveOf(swing).charges === true; }
   /** A blow landed on the boss. */
@@ -669,7 +699,8 @@ export class Fight {
     if (kin === 'bloom_staff' || kin === 'willow_bow' || this.isDown || this.charging.has(you) || dashOf(this.game).active || !(pressing || busy || now - this.pressedAt < TURNS)) return null;
     const { contact } = swing ? this.moveOf(swing) : { contact: 0 }, ms = swing ? now - swing.at : 0;
     // A special goes where it was aimed, and so does a blow that is on its way.
-    if (busy && swing && (swing.move >= WEAPONS[swing.weapon].moves.length || (ms >= contact - AHEAD && ms < contact + 130))) {
+    const blade = swing ? bladeOf(swing.weapon, swing.move) : null, ahead = blade ? Math.max(AHEAD, 20 - sweepTime(blade, this.arcOf(swing!)).from / swing!.quick) : AHEAD;
+    if (busy && swing && (swing.move >= WEAPONS[swing.weapon].moves.length || (ms >= contact - ahead && ms < contact + 130))) {
       if (swing.aimed || swing.move >= WEAPONS[swing.weapon].moves.length || ms >= contact) return null;
       swing.aimed = true;
       return Math.abs(wrap(swing.dir - (swing.told ?? swing.dir))) > 0.1 ? { aim: Math.round(swing.dir * 100) / 100 } : null;

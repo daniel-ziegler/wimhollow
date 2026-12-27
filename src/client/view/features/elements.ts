@@ -162,7 +162,7 @@ class ElementScene implements Scene {
     if (m.t === 'throw') { this.thrown(m); return; }
     if (m.t === 'mend') { this.healed(m); return; }
     // The server decides a blow before it lands on this screen.
-    const wait = this.fight.untilContact(m.by, now);
+    const wait = this.fight.untilContact(m.by, now, true);
     switch (m.t) {
       case 'jump': this.leap(m.path, m.soon ? 0 : wait + 30); break;
       case 'bolt': this.in(wait, () => { const { x, z } = this.seen(m.at)(), fx = this.use('lightning', 1600); fx.strike('lightning', x, z, 300); fx.earth('lightning', x, z, 1); }); break;
