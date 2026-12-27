@@ -6,10 +6,10 @@ import { KNIVES } from '../../rules/features/offhands';
 import { aloneWait, MOMENT } from '../../rules/features/between';
 import { isWeapon, SHELTER } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
-import { BALM, staffOf } from '../../rules/features/healing';
+import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { cellsOf, pieceOf, type Sewn, PRICE, REACH, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
-import { aroundFriend, LAST, lentBy, numbersOf, plain } from './numbers';
+import { LAST, lentBy, numbersOf, plain } from './numbers';
 import type { Tone } from './rows';
 import { percent as part, seconds } from './stats';
 
@@ -42,11 +42,7 @@ function factsOf(piece: SlotBuild): Fact[] {
 function elementOn(piece: SlotBuild, element: Element): string {
   const { item } = piece, n = numbersOf(piece), grown = grows(piece.efficacy), friend = `heals you and a friend for ${grown} over ${seconds(grown * LIFE.every)}`, whole = 'a Perfect Block also', jump = (much: number | undefined) => `jumps on to ${LIGHTNING.jumps} more enemies for ${much}`;
   const last = element === 'life' ? '' : `${staffOf(item) ? 'the last pulse' : 'the last hit'} does ${tenth(LAST[element] * piece.efficacy)} more to the nearest enemy`, steals = `heals you${item === 'harvest_sickle' ? ' and a friend' : ''} for ${part(LIFE.steal.part)} of all its damage, up to ${tenth(LIFE.steal.most * piece.efficacy)} a second`;
-  if (staffOf(item)) {
-    const around = aroundFriend(piece);
-    if (element === 'life') return `: the last pulse heals ${grown} more over ${seconds(grown * LIFE.every)}. On an enemy, it ${steals}`;
-    return element === 'fire' ? `: burns an enemy for ${part(FIRE.part)} more damage, and ${last}. On a friend, it burns enemies around them for ${around}` : `: ${last} and stuns. On a friend, lightning jumps from them to the ${LIGHTNING.jumps} closest enemies for ${around}`;
-  }
+  if (mendsWith(piece)) return `: heals ${item === 'bloom_staff' ? 'the friend you aim at' : item === 'cloud_staff' ? 'every friend its light meets' : 'you and a friend with the last hit'}. ${staffOf(item) ? `The last pulse heals ${grown} more over ${seconds(grown * LIFE.every)}. ` : ''}On an enemy, it ${steals}`;
   if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
   if (item === 'leather_boots') return `leaves a trail that does ${n.deals![0]} damage`;
   if (item === 'clover_boots') return `ends in a burst that does ${n.deals![0]} damage${element === 'fire' ? ', burning included' : element === 'lightning' ? ` and ${jump(n.jumps![0])}` : `. If it hits, it ${friend}`}`;
@@ -70,7 +66,7 @@ function triggered({ does, much = 1 }: Added, item: ItemId, both: string, named 
 }
 /** The pendant on a main hand, in a few words. Null where the usual text is short already. */
 function briefElement({ item, efficacy }: SlotBuild, element: Element): string | null {
-  if (!isWeapon(item) || staffOf(item)) return null;
+  if (!isWeapon(item) || (staffOf(item) && element === 'life')) return null;
   if (element === 'fire') return `: burns for +${part(FIRE.part)} damage, last hit +${tenth(LAST.fire * efficacy)}`;
   if (element === 'lightning') return `: jumps to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} damage, last hit +${tenth(LAST.lightning * efficacy)} and stuns`;
   return `: heals you for ${part(LIFE.steal.part)} of its damage`;
