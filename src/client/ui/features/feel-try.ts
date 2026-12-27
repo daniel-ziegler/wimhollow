@@ -152,7 +152,7 @@ export function feelPage(app: App) {
   const befriend = (count: number) => { friends = count; app.ask('testing', { friends }); };
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
-  const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews ? ` ${matchMedia('(pointer: coarse)').matches ? 'Open the bag' : 'Press I'} to see the patchwork.` : ''));
+  const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${matchMedia('(pointer: coarse)').matches ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f;
