@@ -77,6 +77,14 @@ it('keeps what people solved before the puzzles moved', () => {
   const far = cairnsIn(adventure.thingsOf('cairns'), 'cairns5')!, place = { x: far.x, z: far.z };
   adventure.remove(cairnsIn(adventure.thingsOf('cairns'), 'cairns6')!); adventure.remove(far);
   adventure.add('cairns', 176, 196, { ...far.state, step: 2, solved: true });
+  // Two that change places, and a solved garden whose new spot has a wall on it.
+  const crow = cairnsIn(adventure.thingsOf('cairns'), 'cairns3')!, crowAt = { x: crow.x, z: crow.z }, blocked = byId('hogs-2');
+  adventure.remove(crow); adventure.add('cairns', place.x, place.z, { ...crow.state, step: 3, solved: true });
+  adventure.remove(of('hogs-2')); adventure.add('garden', 130, 428, { board: 'hogs-2', fence: fenceText(answer(blocked)), solved: true });
+  const wall = adventure.add('wall', Math.round(blocked.x), Math.round(blocked.z) + 0.5, { turn: 1 });
+  w.again();
+  expect(w.adventure.thingsOf('garden').filter(t => t.state.board === 'hogs-2')).toEqual([]);
+  w.adventure.remove(w.adventure.things.get(wall.id)!);
   w.again(); w.again();
   const things = w.adventure.thingsOf('garden'), now = (id: string) => things.filter(t => t.state.board === id);
   expect(things.length).toBe(gardens.length);
@@ -87,6 +95,8 @@ it('keeps what people solved before the puzzles moved', () => {
   expect(w.adventure.thingsOf('chest').filter(c => c.state.recipe === 'builders_wand')).toMatchObject([{ state: { open: true } }]);
   expect(w.adventure.thingsOf('cairns').length).toBe(CAIRN_PLACE_IDS.length);
   expect(cairnsIn(w.adventure.thingsOf('cairns'), 'cairns5')).toMatchObject({ ...place, state: { solved: true, step: 2 } });
+  expect(cairnsIn(w.adventure.thingsOf('cairns'), 'cairns3')).toMatchObject({ ...crowAt, state: { solved: true, step: 3 } });
+  expect(now('hogs-2')).toMatchObject([{ x: blocked.x, z: blocked.z, state: { solved: true } }]);
   expect(cairnsIn(w.adventure.thingsOf('cairns'), 'cairns6')).toMatchObject({ x: 176, z: 196, state: { solved: false } });
   expect(guideStep(w.adventure)).toBe('done');
 }, 60_000);

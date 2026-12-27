@@ -41,11 +41,11 @@ Read this before you change anything in the world `wide`, which everyone plays i
 | 31 to 64 | `first`, `pen` and `glen`: 4, 10 and 12 beds, one after the other | |
 | 60 to 120 | `even-1` with 12 beds, `hogs-small` and `mole-small` with 10, `even-2` with 14 | |
 | 120 to 230 | `hogs-mid` with 14, `mole-mid` with 15 | `cairns6`, 7 to 13 moves |
-| 230 to 320 | `more-2`, `more-3`, `mole-2`, `mole-3`, `more-1`, `hogs-1`, with 18 to 20 | `cairns1`, `cairns2`, `cairns3`, 18 to 24 moves |
-| 320 and more | `hogs-2`, `both-1`, `hogs-3`, `both-2` | `cairns5` |
+| 230 to 320 | `more-2`, `more-3`, `mole-2`, `mole-3`, `more-1`, `hogs-1`, with 18 to 20 | `cairns1`, `cairns2`, `cairns5`, 18 to 24 moves |
+| 320 and more | `hogs-2`, `both-1`, `hogs-3`, `both-2` | `cairns3`, with the crow |
 
 - `mole-1` and `cairns4` are on the mountain. They are close in tiles, but nobody gets there before the Wartlock is beaten, so they may be hard.
-- How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. No person has compared the gardens yet. The first person who played all ten of `CAIRN_POOL` found the cairns with the crow (`cairns3` and `cairns4`) a step harder than the others, so `cairns2` and `cairns5` are the easier ones of the last two rings.
+- How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. No person has compared the gardens yet. The first person who played all ten of `CAIRN_POOL` found the cairns with the crow (`cairns3` and `cairns4`) a step harder than the others, so `cairns3` lies in the last ring.
 - Moving a puzzle or changing which lies where is safe: a saved world moves it along at its next start, solved or not (`tests/rings.test.ts`). `PUZZLE_ROOM` is where trees made room and is part of the land, so it never changes. Any other spot has to be open by itself, on every land that `wide` may have, with no treetop in front of it.
 
 **What each area has of its own** is in `features/area-mix.ts`, as Becca chose it: `AMOUNTS` is how many of each thing lie in each area, `LIVES` which enemies live there, `ON_WIDE_MOUNTAIN` the spots on the mountain, picked by hand, and `PEAKS` who lives in its six areas.
