@@ -38,6 +38,9 @@ export const FOREST_ENDS = -16;
 /** A little of the clouds covers the end of the forest's ground, which is cut straight. */
 export const CUT = GATE.v - 0.5;
 
+/** So many tiles before its right side the first part of the mountain is gone, because the larches' island begins there. */
+const BESIDE = 1.5;
+
 const n = (value: number) => value.toFixed(3);
 /** The end of the forest, and the clouds. Both are the same as in the pictures. */
 export const LAND = /* glsl */`${SNOWLIGHT_GLSL}
@@ -47,6 +50,8 @@ vec3 clouds(vec2 p) { p.y -= 10.73; float w = ns(p*vec2(.16, .42) + 3.)*.62 + ns
 /** Down the screen from here the forest begins. */
 float brink(float u) { return ${n(GATE.v)} + (ns(vec2(u*.7, 3.)) - .5)*.7 + (ns(vec2(u*3.1, 9.)) - .5)*.16; }
 bool inForest(float u, float v, vec3 at) { return v > brink(u) && at.z > ${n(FOREST_ENDS + 2)}; }
+/** How much the clouds cover the first part of the mountain near the sides of its pictures. Its land goes on past them, and the areas beside it reach under its right side. */
+float sideMist(vec2 at) { float edge = min(at.x - ${n(left)}, ${n(right - BESIDE)} - at.x), high = ${n(top)} + at.y*${n(SIN)}; return 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(at*vec2(.3, .8))*.55); }
 /** Colors of a picture in the light of the day. By day they are as they were painted. */
 vec3 lit(vec3 c, vec3 at) { if (uDark <= 0.) return c; vec3 l = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)); return screen(mountainLight(l, lightOn(at))); }`;
 
@@ -121,9 +126,11 @@ ${area ? /* glsl */`
   float thick = max(1. - uShown, smoothstep(-4.5, -10., near)); if (thick > 0.) c = mix(c, clouds(vAt), thick);` : /* glsl */`
   // Around the end of the forest the clouds lie over what is left of its ground.
   if (vAt.y > ${n(CUT - 0.4)}) near = max(near, .03);
-  vec3 c = cool(texture(uColor, vUv).rgb); float edge = min(vAt.x - ${n(left)}, ${n(right)} - vAt.x), high = ${n(top)} + vAt.y*${n(SIN)};
-  float thick = max(1. - uShown, 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55)); if (thick > 0.) c = mix(c, clouds(vAt), thick);`}
-  o = vec4(lit(c, vWorld + uFrom*near), 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, uniforms, { stencilWrite: false });
+  // Past its own sides an area may begin, so nothing of it is left there, not even clouds.
+  float gone = sideMist(vAt); if (gone >= 1.) discard;
+  vec3 c = cool(texture(uColor, vUv).rgb); float thick = max(1. - uShown, gone); if (thick > 0.) c = mix(c, clouds(vAt), thick);`}
+  // Clouds have the light of the flat ground, as those behind everything do. Otherwise their edge shows in the evening.
+  o = vec4(lit(c, vWorld + uFrom*near*(1. - thick)), 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, uniforms, { stencilWrite: false });
     const mesh = new THREE.Mesh(this.quad(x, x + WIDE, y - TALL, y, pad / (WIDE * px + pad * 2)), paint);
     mesh.renderOrder = -3; mesh.visible = false; this.group.add(mesh);
     return { sheet, number: i, wide: WIDE, tall: TALL, x, y, mesh, shown: 0, loading: null, ready: false };

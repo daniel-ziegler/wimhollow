@@ -84,8 +84,8 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= 
   // What hides you opens around you in a plain circle, as everywhere.
   if (vDown > uMe.z && length((vAt - uMe.xy)*vec2(1., ${n(SIN)})) < uMe.w) discard;
 ${sheet !== FIRST ? '' : /* glsl */`
-  // At the edges of the land the clouds cover the trees as they do the ground.
-  float edge = min(vAt.x - ${n(FIRST.left)}, ${n(FIRST.right)} - vAt.x), high = ${n(FIRST.top)} + vAt.y*${n(SIN)}, thick = 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55); if (thick > 0.) c.rgb = mix(c.rgb, clouds(vAt), thick);`}
+  // At the edges of the land the trees fade into the clouds, as the ground does.
+  c.a *= 1. - sideMist(vAt);`}
   o = vec4(lit(c.rgb, vWorld), c.a*uShown); }`, { uWind: wind, uStruck: this.leans, uMe: this.me, uPicture: { value: null }, uShown: { value: 0 } }, { transparent: true }));
       // After the small plants, and from the back to the front.
       mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -2.4 + i * 0.01; this.group.add(mesh);
