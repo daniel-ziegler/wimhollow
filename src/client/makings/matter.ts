@@ -104,11 +104,11 @@ export const POWERS: Readonly<Record<Element, Power>> = {
 };
 
 export type Way = 'cut' | 'stab' | 'blunt' | 'arrow' | 'magic';
-/** What somebody strikes with. own: the element that lives in it even without a pendant. How heavy each of its blows is stands with its swing (`oomph` in view/features/combat.ts). */
-export interface Making { way: Way; material: Material; /** Something else on it, of which a little comes along, such as the thistle on a wooden sword. */ hint?: Material; own?: Element }
+/** What somebody strikes with. How heavy each of its blows is stands with its swing (`oomph` in view/features/combat.ts). */
+export interface Making { way: Way; material: Material; /** Something else on it, of which a little comes along, such as the thistle on a wooden sword. */ hint?: Material; /** Not used any more: an element never comes from the weapon itself. To be taken out with the last weapon that has one. */ own?: Element }
 /** Every weapon needs its line, or nothing builds. Go by what strikes in its picture, not by its name: the Thistle Sword is carved from a branch, but the head of the Thistle Hammer is a thistle. */
 export const MAKINGS: Readonly<Record<WeaponName, Making>> = {
   fists: { way: 'blunt', material: 'skin' },
-  thorn_sword: { way: 'cut', material: 'wood', hint: 'thistle' }, greatsword: { way: 'cut', material: 'wood', hint: 'thistle' }, harvest_sickle: { way: 'cut', material: 'wood', hint: 'thistle' }, acorn_maul: { way: 'blunt', material: 'thistle', hint: 'wood' }, willow_bow: { way: 'arrow', material: 'wood', hint: 'thistle' }, bloom_staff: { way: 'magic', material: 'blossom', own: 'life' },
-  moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'silver' }, cloud_staff: { way: 'magic', material: 'silver', own: 'life' }, storm_staff: { way: 'blunt', material: 'silver', own: 'lightning' },
+  thorn_sword: { way: 'cut', material: 'wood', hint: 'thistle' }, greatsword: { way: 'cut', material: 'wood', hint: 'thistle' }, harvest_sickle: { way: 'cut', material: 'wood', hint: 'thistle' }, acorn_maul: { way: 'blunt', material: 'thistle', hint: 'wood' }, willow_bow: { way: 'arrow', material: 'wood', hint: 'thistle' }, bloom_staff: { way: 'magic', material: 'blossom' },
+  moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'silver' }, cloud_staff: { way: 'magic', material: 'silver' }, storm_staff: { way: 'blunt', material: 'silver', own: 'lightning' },
 };
