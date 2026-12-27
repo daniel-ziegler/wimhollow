@@ -19,6 +19,7 @@ export interface Fresh {
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
   { id: 'efficacy', name: 'Efficacy patches', line: 'Attack and watch the damage. On the right, under Patches, turn the Sun Button and the Sunflower on and off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
+  { id: 'buckle', name: 'Buckle: sword and knives', line: 'Finish a combo: three free knives fly out and stick. PRESS to throw a knife: your sword also cuts where it hits.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'imps' },
   { id: 'twirl', name: 'Silver Greatsword spin', line: 'PRESS to spin. Walk through them while you turn.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'spear', name: 'Spear held in both hands', line: 'Keep attacking and look at the hands. PRESS and hold to charge a dash with up to three stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'lightning', name: 'Lightning jumps', line: 'Hit one enemy. The lightning jumps on to the others.', feel: 'moonsliver,-,lightning_pendant,leather_boots', fight: 'apart' },

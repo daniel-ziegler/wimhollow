@@ -1,6 +1,6 @@
 # Notes from inside the game
 
-On the prototype and on test copies, **N** (or the button **Comment** at the left) opens a small box. People write or dictate what is wrong, press Enter and play on. The live game's address never shows it, and its server refuses notes (`takesNotes` in `rules/notes.ts`).
+On the prototype and on test copies, **N** (or the small button at the bottom left) opens a small box. People write or dictate what is wrong, press Enter and play on. The live game's address never shows it, and its server refuses notes (`takesNotes` in `rules/notes.ts`).
 
 ## What comes with a note
 
@@ -17,7 +17,7 @@ What a note says is what somebody typed, and anyone with the family code can wri
 A small list under the button shows each comment to the browser that wrote it, with its state and a short answer from Claude. The browser asks every 20 seconds while something is in the list. Reading a note moves it from "Sent" to "Seen by Claude" by itself. The rest is up to whoever works on it, with the same two settings as above:
 
 - `npm run notes -- --answer 12 --state working --say "I make the third swing quicker."` when you begin.
-- `npm run notes -- --answer 12 --state ready --commit <the merge> --say "The third swing is 0.1 s quicker."` after the merge. It waits until that commit is online and changes nothing if it isn't, so nobody is told too early. The button **Load it and test** then opens the same spot and gear in the new version, which asks **Feels good** or **Needs work** about that comment. Both arrive as notes with `follows`, the number of the comment.
+- `npm run notes -- --answer 12 --state ready --commit <the merge> --say "The third swing is 0.1 s quicker."` after the merge. It waits until that commit is online and changes nothing if it isn't, so nobody is told too early. The page then loads the new version as described below and asks **Feels good** or **Needs work** about that comment. Both arrive as notes with `follows`, the number of the comment.
 - `npm run notes -- --answer 12 --state answered --say "…"` for a question, or when nothing has to change.
 
 `npm run notes` also says when somebody last had a test page open, and which comments are still open. The list tells people when Claude last looked, so look every minute or two while somebody is testing.
@@ -25,6 +25,12 @@ A small list under the button shows each comment to the browser that wrote it, w
 `browser` in a note is the beginning of a secret that this one browser keeps. Two notes with the same one come from the same browser, whatever name they have.
 
 A page with settings of its own hands them over with `describeSetup` (`client/ui/setup.ts`), as `?test=feel` does with its gear, enemies and sliders. They then come with each comment as `setup`, and its `link` opens the same again.
+
+A page with a list of new things of its own calls `askAbout({ id, says })` when one is opened (`client/ui/answered.ts`). The panel then asks how it feels, and `answered(id)` says whether this browser has answered. An entry that changes needs a new id.
+
+## New versions load by themselves
+
+On a page that uses `describeSetup`, a line at the top says when a newer version is online and what is new in it: the comments it answers, new entries of `FRESH` (`client/fresh.ts`), or else the title of the newest pull request. **Load it** opens the same setup and spot in it. It also loads by itself after ten seconds in which nobody pressed or moved anything, swung or was hit, with no box or bag open, and at most every two minutes. A check box switches that off (`client/ui/newer.ts`). Whatever `link` in the setup leaves out is lost each time.
 
 ## Something to try
 
