@@ -23,7 +23,7 @@ import { coresOf } from './cores';
 import { elementsOf } from '../../elements';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
-import { acrossOf } from './made-of';
+import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Scene } from './scene';
 import { button, needle, SeamantisFigure } from './seamantis-figure';
 import { scrap, SilkFigure } from './seamantis-silk';

@@ -1,6 +1,6 @@
 // What a weapon does where it hits: the item's half of a hit. The enemy's half, such as the petals of an imp, is in hit-marks.ts.
-// Nothing here is a finished picture for one weapon. A hit is put together from four things, and a new weapon needs only its line in made-of.ts:
-//   how it hits (`wayOf`) and which way the weapon really went, what it is made of (MATTERS), what powers it (an element of pack/look.ts), and how heavy the blow is.
+// Nothing here is a finished picture for one weapon. A hit is put together from four things, and a new weapon needs only its line in client/makings/matter.ts:
+//   how it hits (`wayOf`) and which way the weapon really went, what it is made of (MATERIALS there), what powers it (POWERS there), and how heavy the blow is.
 // The element is no second effect on top. It works on the material: metal gets hot and cools down again, thistle catches fire and burns away, lightning jumps from one splinter to the next, and life lets the pieces float and glow.
 // There are three ways of showing it, and the game has none of them yet: it draws `star`, which is in combat.ts. ?test=feel switches between them, and every number in HIT_LOOKS is a slider there.
 import * as THREE from 'three';
@@ -10,10 +10,12 @@ import type { Knob } from '../../tune';
 import type { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { linear, NOISE } from '../../pack/field';
-import { LOOK, type Element } from '../../pack/look';
+import { ALL, LOOK, type Element } from '../../pack/look';
 import { wielded } from '../people';
 import { FACING } from './combat';
-import { acrossOf, BLUNT, CUT, isPower, LIGHT, MADE_OF, MATTER_IDS, MATTERS, POWERS, STAB, wayOf, type Matter, type Power, type Shred, type Way } from './made-of';
+import { MATERIAL_IDS, MATERIALS, type Shred } from '../../makings/matter';
+import { mixOf, type Breaking, type Mix } from '../../makings/mix';
+import { acrossOf, BLUNT, CUT, LIGHT, STAB, wayOf, type Way } from '../../makings/ways';
 
 export type HitLook = 'star' | 'splinters' | 'edge' | 'splash';
 /** size: how big it is, in tiles from its middle. last: milliseconds. pieces: how many fly off, before heavy blows and crowds change that. fast: how fast they are. power: how much the element does to the material. finish: how much bigger the last blow of a combo is. heavy: how much of a heavy blow's weight shows. squeeze: how far the enemy is pressed together along the blow. crowd: how much less there is for each one more that the same swing hits. */
@@ -42,7 +44,7 @@ export const hitKnobs = (look: HitLook = hitLook.now): readonly Omit<Knob, 'item
 
 /** The shapes that the shader knows. */
 const NEEDLE = 0, SPINE = 1, FLUFF = 2, DOT = 3, ARC = 4, EDGE = 5, SPLASH = 6, DENT = 7, LEAF = 8, WINK = 9;
-const SHREDS: Record<Shred, number> = { needle: NEEDLE, spine: SPINE, fluff: FLUFF, dot: DOT };
+const SHREDS: Record<Shred, number> = { needle: NEEDLE, spine: SPINE, fluff: FLUFF, dot: DOT, chip: SPINE, shard: NEEDLE };
 const MOST = 260;
 const VERTEX = `in vec3 aAt, aX, aY; in vec4 aHow, aMore; out vec2 vP; flat out vec2 vHalf; flat out vec4 vHow, vMore;
 void main() { vHalf = vec2(length(aX), length(aY)); vP = position.xy*vHalf; vHow = aHow; vMore = aMore;
@@ -50,7 +52,7 @@ void main() { vHalf = vec2(length(aX), length(aY)); vP = position.xy*vHalf; vHow
   vec4 v = viewMatrix*vec4(aAt + aX*position.x + aY*position.y, 1.); v.z += .62; gl_Position = projectionMatrix*v; }`;
 // p is in tiles, and x goes along the way of the piece or the weapon. vHow: shape, how much of its time is over, a number of its own, how it hits. vMore: material, element (-1 for none), how strong that is, whether it burns away.
 // D says how far inside a point is, L how bright the material is there from 0 to 1, and K how hot.
-const FRAGMENT = `precision highp float; in vec2 vP; flat in vec2 vHalf; flat in vec4 vHow, vMore; out vec4 o; uniform float uTime; uniform vec3 uMatter[${MATTER_IDS.length * 4}], uPower[${POWERS.length * 4}]; ${NOISE}
+const FRAGMENT = `precision highp float; in vec2 vP; flat in vec2 vHalf; flat in vec4 vHow, vMore; out vec4 o; uniform float uTime; uniform vec3 uMatter[${MATERIAL_IDS.length * 4}], uPower[${ALL.length * 4}]; uniform float uRough[${MATERIAL_IDS.length}]; ${NOISE}
 float out3(float t) { t = 1. - clamp(t, 0., 1.); return 1. - t*t*t; }
 float ease(float t) { return smoothstep(0., 1., t); }
 float D, L, K; int matter; bool thorny;
@@ -67,7 +69,7 @@ void stuff(float s, float c, float f, float old, float seed) {
   }
 }
 void main() {
-  int shape = int(vHow.x + .5), e = int(floor(vMore.y + .5)); float q = vHow.y, seed = vHow.z, way = vHow.w; matter = int(vMore.x + .5); thorny = matter == 1; vec2 p = vP, u = vP/vHalf;
+  int shape = int(vHow.x + .5), e = int(floor(vMore.y + .5)); float q = vHow.y, seed = vHow.z, way = vHow.w; matter = int(vMore.x + .5); thorny = uRough[matter] > .5; vec2 p = vP, u = vP/vHalf;
   D = -1.; L = .5; K = 1. - q; float w = max(fwidth(vP.x), fwidth(vP.y)), shrink = 1. - ease((q - .55)/.45);
   if (shape == ${NEEDLE}) {
     float a = abs(u.x + .15), f = max(0., 1. - a/(u.x < -.15 ? .85 : 1.15)); D = (f*shrink - abs(u.y))*vHalf.y; float turn = sin(q*26. + seed*40.);
@@ -134,7 +136,7 @@ void main() {
 }`;
 
 /** A piece on its way, or one of the large shapes, which stay with the enemy (`on`). x and y: its two half sides, in tiles in the world. */
-interface Piece { shape: number; way: Way; at: THREE.Vector3; goes: THREE.Vector3; falls: number; drag: number; age: number; life: number; long: number; wide: number; seed: number; matter: number; power: number; much: number; burns: boolean; /** Not yet, for so many seconds. */ wait: number; /** Leaves embers behind. */ embers: number; floats: boolean; on: { id: number; off: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3 } | null; /** Lightning jumps from here to this one. */ to: Piece | null }
+interface Piece { shape: number; way: Way; at: THREE.Vector3; goes: THREE.Vector3; falls: number; drag: number; age: number; life: number; long: number; wide: number; seed: number; matter: number; power: number; much: number; burns: boolean; /** Not yet, for so many seconds. */ wait: number; /** Leaves embers behind. */ embers: number; floats: number; on: { id: number; off: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3 } | null; /** Lightning jumps from here to this one. */ to: Piece | null }
 const EYE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), x = new THREE.Vector3(), y = new THREE.Vector3(), at = new THREE.Vector3();
 export interface Blow { id: number; by: number; x: number; z: number; dir: number; weapon: WeaponName; move: number; across: ReturnType<typeof acrossOf>; /** 1 for most, up to about 2. */ hard: number; element: Element | undefined; /** The enemy's own size, as in FIGURES. */ wide: number; tall: number; /** How many the same swing hit. */ among: number; /** How high it was hit, if not in the middle. */ y?: number; /** From where it was struck, if that is known. */ from?: { x: number; z: number } | undefined }
 
@@ -166,11 +168,11 @@ export class HitMarks {
   constructor() {
     const shape = new THREE.PlaneGeometry(2, 2); for (const { name, list } of this.parts) { list.setUsage(THREE.DynamicDrawUsage); shape.setAttribute(name, list); }
     this.mesh = new THREE.InstancedMesh(shape, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, vertexShader: VERTEX, fragmentShader: FRAGMENT,
-      uniforms: { uTime: { value: 0 }, uMatter: { value: MATTER_IDS.flatMap(id => MATTERS[id].colors.map(linear)) }, uPower: { value: [] } } }), MOST);
+      uniforms: { uTime: { value: 0 }, uMatter: { value: [] }, uPower: { value: [] }, uRough: { value: MATERIAL_IDS.map(id => Number(MATERIALS[id].rough)) } } }), MOST);
     this.paint(); this.mesh.renderOrder = 4; // under health and damage numbers
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.count = 0;
   }
-  private paint() { this.mesh.material.uniforms.uPower!.value = POWERS.flatMap(e => { const l = LOOK[e]; return [l.deep, l.middle, l.bright, l.core].map(linear); }); }
+  private paint() { const u = this.mesh.material.uniforms; u.uMatter!.value = MATERIAL_IDS.flatMap(id => MATERIALS[id].colors.map(c => linear(`#${c.toString(16).padStart(6, '0')}`))); u.uPower!.value = ALL.flatMap(e => { const l = LOOK[e]; return [l.deep, l.middle, l.bright, l.core].map(linear); }); }
 
   /** Which way the weapon went through whoever it hit. */
   private through(b: Blow, way: Way): THREE.Vector3 {
@@ -184,15 +186,15 @@ export class HitMarks {
 
   show(b: Blow, facing: THREE.Quaternion) {
     const look = hitLook.now; if (look === 'star') return;
-    const l = HIT_LOOKS[look], way = wayOf(b.weapon, b.across), [made, own] = MADE_OF[b.weapon], stuff: Matter = MATTERS[made], element = b.element ?? own, power = isPower(element) ? element : null, last = b.move === WEAPONS[b.weapon].moves.length - 1 && moveIn(b.weapon, b.move).stagger >= 9;
+    const l = HIT_LOOKS[look], way = wayOf(b.weapon, b.across), mixed = mixOf(b.weapon, b.element, null), made = mixed.making.material, power = mixed.element, last = b.move === WEAPONS[b.weapon].moves.length - 1 && moveIn(b.weapon, b.move).stagger >= 9;
     const less = 1 + l.crowd * (b.among - 1), weight = (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1), size = l.size * weight * (way === LIGHT ? 0.8 : 1) * (made === 'skin' ? 0.6 : 1) / Math.sqrt(less);
     EYE.set(0, 0, 1).applyQuaternion(facing); this.paint();
-    const through = this.through(b, way), matter = MATTER_IDS.indexOf(made), high = b.y ?? Math.min(1.15, Math.max(0.45, b.tall * 0.48));
+    const through = this.through(b, way), matter = MATERIAL_IDS.indexOf(made), high = b.y ?? Math.min(1.15, Math.max(0.45, b.tall * 0.48));
     // Where the weapon met the body: on its near side, or for a blow from above on top.
     const off = b.wide * (way === LIGHT ? 0.2 : way === STAB ? 0.3 : 0.55), top = b.across === null ? Math.min(0.25, b.tall * 0.15) : 0;
     const spot = new THREE.Vector3(b.x - Math.sin(b.dir) * off, high + top, b.z - Math.cos(b.dir) * off);
     const add = (p: Partial<Piece> & Pick<Piece, 'shape' | 'life' | 'long' | 'wide'>): Piece => {
-      const piece: Piece = { way, at: spot.clone(), goes: new THREE.Vector3(), falls: 0, drag: 0, age: 0, seed: Math.random(), matter, power: power ? POWERS.indexOf(power) : -1, much: power ? l.power : 0, burns: stuff.burns > 0.5, wait: 0, embers: 0, floats: false, on: null, to: null, ...p };
+      const piece: Piece = { way, at: spot.clone(), goes: new THREE.Vector3(), falls: 0, drag: 0, age: 0, seed: Math.random(), matter, power: power ? ALL.indexOf(power) : -1, much: power ? l.power : 0, burns: MATERIALS[made].burns > 0.5, wait: 0, embers: 0, floats: 0, on: null, to: null, ...p };
       if (this.pieces.length >= MOST - 40) this.pieces.shift();
       this.pieces.push(piece); return piece;
     };
@@ -208,7 +210,7 @@ export class HitMarks {
     if (look === 'splinters') shape(WINK, size * (flat ? 0.5 : 0.75), size * (flat ? 0.5 : 0.16), lasts);
     else if (look === 'edge') { if (flat) shape(DENT, size * 0.85, size * 0.85, lasts); else shape(EDGE, size * (way === STAB ? 0.9 : 0.95), size * 0.5, lasts, way === STAB ? size * 0.35 : 0); }
     else shape(SPLASH, size * (flat ? 0.85 : 0.8), size * (flat ? 0.85 : 0.75), lasts, flat ? 0 : size * 0.45);
-    this.fly(b, l, look, way, stuff, power, through, spot, size, weight / less, add);
+    this.fly(b, l, look, way, mixed, through, spot, size, weight / less, add);
   }
 
   /** A boss takes it at `at`, on the side that the blow came to. What is thrown at one shows by itself, except arrows. */
@@ -218,9 +220,9 @@ export class HitMarks {
   }
 
   /** The pieces that fly off. How the weapon went says where to, the material what they are, and the element what becomes of them. */
-  private fly(b: Blow, l: HitNumbers, look: HitLook, way: Way, stuff: Matter, power: Power | null, through: THREE.Vector3, spot: THREE.Vector3, size: number, many: number, add: (p: Partial<Piece> & Pick<Piece, 'shape' | 'life' | 'long' | 'wide'>) => Piece) {
-    const chance = (n: number) => Math.floor(n) + Number(Math.random() < n % 1), away = new THREE.Vector3(Math.sin(b.dir), 0, Math.cos(b.dir)), much = power ? l.power : 0;
-    for (const s of stuff.sorts) {
+  private fly(b: Blow, l: HitNumbers, look: HitLook, way: Way, mixed: Mix, through: THREE.Vector3, spot: THREE.Vector3, size: number, many: number, add: (p: Partial<Piece> & Pick<Piece, 'shape' | 'life' | 'long' | 'wide'>) => Piece) {
+    const chance = (n: number) => Math.floor(n) + Number(Math.random() < n % 1), away = new THREE.Vector3(Math.sin(b.dir), 0, Math.cos(b.dir)), much = mixed.element ? l.power : 0, of: readonly Breaking[] = mixed.item.sorts;
+    for (const s of of) {
       let before: Piece | null = null;
       for (let i = 0, count = chance(l.pieces * s.part * many); i < count; i++) {
         const t = Math.random(), goes = new THREE.Vector3(), start = spot.clone(), any = () => Math.random() * 2 - 1;
@@ -229,11 +231,10 @@ export class HitMarks {
         else if (way === STAB) { const back = i % 4 === 3; goes.copy(away).multiplyScalar(back ? -0.55 : 1.1).add(at.set(any() * 0.32, 0.1 + 0.35 * any(), any() * 0.32)); start.addScaledVector(away, back ? -0.1 : b.wide * 0.9 * t); }
         else { const a = Math.random() * 6.283, r = 0.75 + 0.3 * Math.random(); goes.set(Math.sin(a) * r, 0.25 + 0.4 * Math.random(), Math.cos(a) * r).addScaledVector(away, b.across === null ? 0 : 0.5); start.addScaledVector(goes, 0.15 * size); }
         const fast = s.fast * l.fast * (0.45 + 0.75 * Math.random()) * Math.sqrt(size), big = (0.7 + 0.6 * Math.random()) * (0.75 + 0.25 * size) * (0.8 + 0.25 * (Number(look === 'splinters')));
-        const piece = add({ shape: power === 'life' && s.shape === 'spine' ? LEAF : SHREDS[s.shape], long: s.long * big, wide: s.wide * big * (power === 'life' && s.shape === 'spine' ? 1.6 : 1), life: s.life * (0.7 + 0.6 * Math.random()) * (power === 'life' ? 1.7 : power === 'fire' ? 1.25 : 1), at: start, goes: goes.multiplyScalar(fast), falls: s.falls, drag: s.drag, wait: look === 'splinters' ? 0 : t * l.last / 1000 * 0.45 });
-        if (power === 'life') { piece.floats = true; piece.drag *= 1.3; }
-        // The more that burns away, the more of it goes up as embers.
-        if (power === 'fire') { piece.embers = much * (0.35 + 0.5 * stuff.burns); if (stuff.burns > 0.5) piece.falls *= 0.35; }
-        if (power === 'lightning' && before && Math.random() < stuff.conducts * much) piece.to = before;
+        const piece = add({ shape: s.blooms && s.shape === 'spine' ? LEAF : SHREDS[s.shape], long: s.long * big, wide: s.wide * big * (s.blooms && s.shape === 'spine' ? 1.6 : 1), life: s.life * (0.7 + 0.6 * Math.random()), at: start, goes: goes.multiplyScalar(fast), falls: s.falls, drag: s.drag, wait: look === 'splinters' ? 0 : t * l.last / 1000 * 0.45 });
+        // What the element makes of the material is worked out in client/makings/mix.ts.
+        piece.floats = clamp(s.floats * much); piece.embers = s.embers * much;
+        if (before && Math.random() < s.jumps * much) piece.to = before;
         before = piece;
       }
     }
@@ -249,7 +250,7 @@ export class HitMarks {
       p.age += seconds; if (p.age >= p.life) { pieces.splice(i, 1); continue; }
       if (p.on) continue;
       p.goes.multiplyScalar(Math.exp(-seconds * p.drag)); const q = p.age / p.life;
-      if (p.floats) p.goes.y = mix(p.goes.y, 0.7, 1 - Math.exp(-seconds * 6)); else p.goes.y -= p.falls * seconds;
+      p.goes.y = mix(p.goes.y - p.falls * (1 - p.floats) * seconds, 0.7, p.floats * (1 - Math.exp(-seconds * 6)));
       p.at.addScaledVector(p.goes, seconds); if (p.at.y < 0.04) { p.at.y = 0.04; p.goes.set(p.goes.x * 0.4, Math.abs(p.goes.y) * 0.25, p.goes.z * 0.4); }
       if (p.embers && Math.random() < p.embers * seconds * 7 && pieces.length < MOST - 40) pieces.push({ ...p, shape: DOT, at: p.at.clone(), goes: new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.9 + Math.random() * 0.8, (Math.random() - 0.5) * 0.7), falls: -1, drag: 1.5, age: 0, life: 0.25 + Math.random() * 0.35 * (1 + q), long: 0.018 + Math.random() * 0.02, wide: 0, embers: 0, burns: false, to: null, seed: Math.random() });
     }

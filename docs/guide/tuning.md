@@ -23,9 +23,9 @@ export const BEAM = tuned('bloom_staff', 'Beam', { thick: 0.6, wisps: 14 }, { th
 
 Numbers of an element, such as fire, are in `client/pack/look.ts` and count wherever it shows. Its values were chosen on purpose, so ask before you change them for everyone.
 
-**What shows where a blow lands** has two halves that happen together, and both are put together from facts in `client/view/features/made-of.ts`: how each weapon hits, what it is made of, and what each enemy is made of. A new weapon or enemy needs its line there and nothing else.
+**What shows where a blow lands** has two halves that happen together, and both are put together from the descriptions in `client/makings/`, see `makings.md`. A new weapon or enemy needs its line there and nothing else.
 
-- The enemy's half is what flies out of it, such as the petals of an imp (`FLIES`, thrown by `hit-marks.ts`).
+- The enemy's half is what flies out of it, such as the petals of an imp (`BODIES`, thrown by `hit-marks.ts`).
 - The item's half is in `hit-looks.ts`. It takes the way that the weapon really went, its material, its element from `pack/look.ts` and the weight of the blow. The element changes the material and is not drawn on top: silver gets hot and cools down again, thistle burns away, lightning jumps between the pieces, and life lets them float.
 
 There are three ways of drawing the item's half beside today's star. The game draws `hitLook.now`, which is `star` until one is chosen. In `/?test=feel` the section "Enemy settings" switches it and has its sliders, and the link has them as `&hit=edge,size.1.2`.

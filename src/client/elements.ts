@@ -1,7 +1,7 @@
 // What this browser knows about elements, in worlds with gear: what each blade is made of, and what each enemy goes through.
 // view/features/elements.ts keeps it up to date. The fight and the enemies look things up here.
 import type { Blade, Game } from './game';
-import type { Element } from '../rules/features/build';
+import type { Element } from './pack/look';
 import type { WeaponName } from '../rules/features/combat';
 import type { Effects } from './pack/fx';
 import type { Stance } from './view/features/combat';
