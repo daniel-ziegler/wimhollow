@@ -124,7 +124,7 @@ export const POWERS: Readonly<Record<Element, Power>> = {
 
 export type Way = 'cut' | 'stab' | 'blunt' | 'arrow' | 'magic';
 /** What somebody strikes with. How heavy each of its blows is stands with its swing (`oomph` in view/features/combat.ts). */
-export interface Making { way: Way; material: Material; /** Something else on it, of which a little comes along, such as the wooden handle of the Thistle Hammer. */ hint?: Material; /** Not used any more: an element never comes from the weapon itself. To be taken out with the last weapon that has one. */ own?: Element }
+export interface Making { way: Way; material: Material; /** Something else on it, of which a little comes along, such as the wooden handle of the Thistle Hammer. */ hint?: Material; }
 /** Every weapon needs its line, or nothing builds. Go by what strikes in its picture: the Wooden Sword is carved from a branch, and the head of the Thistle Hammer is a thistle. */
 export const MAKINGS: Readonly<Record<WeaponName, Making>> = {
   fists: { way: 'blunt', material: 'skin' },
