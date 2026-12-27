@@ -16,7 +16,7 @@ export const UNDER = /* glsl */`out float vUnder; float under(float y, float mov
 export const HEATS = ADDS;
 /** Needs `paint` from the head of the elements' shaders (edge.ts). */
 export const ONE_FLAME = /* glsl */`in vec2 vUv; uniform sampler2D uHeat;
-void main() { vec4 t = texture(uHeat, vUv); if (t.r <= 1.) discard; paint(.09 + log(t.r)/${MELTS.toFixed(1)}); o.a = t.b/t.r; gl_FragDepth = clamp(t.g/t.r + .5, 0., 1.); }`;
+void main() { vec4 t = texture(uHeat, vUv); float x = log(max(t.r, 1e-4))/${MELTS.toFixed(1)}, soft = min(fwidth(x), .1)*.75 + 1e-5; if (x <= -soft) discard; paint(.09 + x); o.a = t.b/t.r*smoothstep(-soft, soft, x); gl_FragDepth = clamp(t.g/t.r + .5, 0., 1.); }`;
 export { BOX_VERTEX };
 
 export class OneFlame {
