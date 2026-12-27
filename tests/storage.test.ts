@@ -59,7 +59,7 @@ describe('storage chests', () => {
     expect(chests()).toHaveLength(1); expect(adventure.bag(ada)).toEqual({ storage_chest: 1 });
   });
   it('has Wim warn each person once, while raiders can still come', () => {
-    const { adventure, said, ada, chest, ask } = room(), warnings = () => said.filter(m => JSON.stringify(m).includes('Oh, careful!')).length;
+    const { adventure, said, ada, chest, ask } = room(), warnings = () => said.filter(m => JSON.stringify(m).includes('"says":"chest"')).length;
     adventure.give(ada, { branch: 9 });
     ask({ chest: chest.id, put: 'branch', count: 1 });
     expect(warnings()).toBe(0); // Wim still sleeps in its lantern.
