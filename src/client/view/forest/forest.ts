@@ -22,6 +22,7 @@ import { Ripples } from './ripples';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
+import { ease, openAt } from '../opening';
 import { Masks } from './hidden';
 import { clumpOf } from '../../../rules/solid-rocks';
 import { CROWN, growShapes, type Blob, type Shape } from './shapes';
@@ -49,8 +50,13 @@ const UP = new THREE.Vector3(0, 1, 0);
 const PLACE = new THREE.Vector3(), TURN = new THREE.Quaternion(), ABOUT = new THREE.Quaternion(), SIZE = new THREE.Vector3(); // for `put`
 /** How far you can walk, in tiles, before the backdrop has left out the treetops at the new place. */
 const ROOM = 2;
-const OPEN_SECONDS = 0.25, CLOSE_SECONDS = 0.5;
-const BODY = [0.15, 0.4, 0.65, 0.9, 1.15]; // heights on a person that a treetop can hide
+/** How far a treetop is from you, in tiles on the screen, when it begins to open and when it is all open. Below 0 you are behind it. */
+const SOON = 2.4, FULL = -0.5;
+/** Further away than this the opening is still too small to reach a leaf, so it stays shut, and the backdrop goes on drawing every tree. */
+const REACHES = 1.7;
+/** Seconds until trees that nobody comes near any more go back to the shape that can't open, so that walking past many doesn't sort them all each time. */
+const RESTS = 1.5;
+const MIDDLE = 0.5; // how high the middle of a person is
 
 /** How a kind of scenery is drawn here. The rest of what stands in the Hollow is in hollow-things.ts. Scenery there has a look of its own. */
 const shapeOf = ({ kind, look }: Scenery): Shape | null =>
@@ -65,7 +71,7 @@ interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
   /** What backdrop.ts draws. */
-  get backdrop(): Behind { const all = [...this.chunks.values()]; return { trees: this.stands.map(s => s.mesh), plants: all.map(c => c.plants), ground: all.map(c => c.ground), lively: this.falling.size > 0 || this.struck.size > 0, arranged: this.arranged, hole: this.open > 0 ? this.hole.set(this.paint.values.uMe.value.x, this.paint.values.uMe.value.y, this.paint.values.uMe.value.z, this.settings.open * 1.2 + ROOM) : this.hole.set(0, 0, 0, 0), leaveOut: this.paint.trees.uniforms.uHole!.value, left: this.left }; }
+  get backdrop(): Behind { const all = [...this.chunks.values()]; return { trees: this.stands.map(s => s.mesh), plants: all.map(c => c.plants), ground: all.map(c => c.ground), lively: this.falling.size > 0 || this.struck.size > 0, arranged: this.arranged, hole: this.opened ? this.hole.set(this.paint.values.uMe.value.x, this.paint.values.uMe.value.y, this.paint.values.uMe.value.z, this.settings.open * 1.2 + ROOM) : this.hole.set(0, 0, 0, 0), leaveOut: this.paint.trees.uniforms.uHole!.value, left: this.left }; }
   private readonly hole = new THREE.Vector4();
   /** Called with the hole of the backdrop that shows now, whose treetops are then drawn on top of it. */
   private readonly left = (hole: THREE.Vector4) => { this.paint.nearby.uniforms.uHole!.value.copy(hole); for (const { mesh, near } of this.stands) if (near) { near.visible = hole.w > 0 && mesh.visible; near.count = mesh.count; } };
@@ -113,13 +119,13 @@ export class ForestView implements LandView {
   private readonly ripples: Ripples;
   private readonly tread = new Tread();
   private readonly unseen: Unseen;
-  /** How far the treetops are open around you, from 0 to 1, and whether they are opening. */
+  /** How far the treetops are open around you, from 0 to 1, whether the trees there can open, and for how long none had to. */
   private open = 0;
   private opened = false;
+  private rested = Infinity;
   /** The shapes that also come without what is hidden. */
   private readonly closed = new Set<THREE.BufferGeometry>();
   private gone = false;
-  private hidden = false;
   private stale = true;
   private last: Look | null = null;
   private drawnAt = { x: 1e9, z: 1e9, wide: 0, tall: 0 };
@@ -461,32 +467,32 @@ export class ForestView implements LandView {
         if (chunk) { this.shade(a, b); this.plant(chunk); }
       }
     }
-    this.hidden = this.settings.fade && me !== null && this.covered(me) > (this.hidden ? 0 : 1);
-    this.open = Math.min(1, Math.max(0, this.open + (this.hidden ? look.elapsed / OPEN_SECONDS : -look.elapsed / CLOSE_SECONDS)));
-    v.uOpen.value = this.settings.open * this.open * this.open * (3 - 2 * this.open);
-    if (this.opened !== this.open > 0) { this.opened = this.open > 0; this.stale = true; }
+    const gap = this.settings.fade && me ? this.gap(me) : Infinity;
+    this.open = ease(this.open, gap < REACHES ? openAt(gap, SOON, FULL) : 0, look.elapsed);
+    v.uOpen.value = this.settings.open * this.open;
+    this.rested = this.open > 0 ? 0 : this.rested + look.elapsed;
+    if (this.opened !== this.rested < RESTS) { this.opened = !this.opened; this.stale = true; }
     const d = this.drawnAt;
     if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
   }
 
   private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return clumpOf(item, shape === 'hollowrock'); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
 
-  /** How many points of a person standing here are behind a treetop. Bushes don't count. */
-  private covered(me: { x: number; z: number }) {
-    const behind = new Array<boolean>(BODY.length).fill(false);
+  /** How many tiles of the screen lie between you and the nearest treetop in front of you, below 0 behind one. Bushes don't count. */
+  private gap(me: { x: number; z: number }) {
+    let least = Infinity;
     for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
       const dx = s.x - me.x, dz = s.z - me.z;
-      if ((s.kind !== 'oak' && s.kind !== 'hollowtree') || Math.abs(dx) + Math.abs(dz) > 14 || !(this.isStanding(chunk.cx, chunk.cz, s) || this.falling.has(s.id))) continue;
+      if ((s.kind !== 'oak' && s.kind !== 'hollowtree') || Math.abs(dx) + Math.abs(dz) > 16 || !(this.isStanding(chunk.cx, chunk.cz, s) || this.falling.has(s.id))) continue;
       for (const [bx, by, bz, r] of this.crowns[s.kind][this.version(s, s.kind)]!) {
-        const x = dx + bx * s.size, y = by * s.size, z = dz + bz * s.size;
-        BODY.forEach((tall, i) => {
-          if (x * this.away.x + (y - tall) * this.away.y + z * this.away.z > 0) return; // this part of the tree is behind you
-          const across = x * this.right.x + z * this.right.z, upward = x * this.up.x + (y - tall) * this.up.y + z * this.up.z;
-          if (Math.hypot(across, upward) < r * s.size * 1.08) behind[i] = true;
-        });
+        const x = dx + bx * s.size, y = by * s.size - MIDDLE, z = dz + bz * s.size, behind = x * this.away.x + y * this.away.y + z * this.away.z;
+        if (behind > 0) continue; // this part of the tree is behind you
+        // What is hardly in front of you counts as further off, so that nothing jumps as you come past it.
+        const across = x * this.right.x + z * this.right.z, upward = x * this.up.x + y * this.up.y + z * this.up.z;
+        least = Math.min(least, Math.hypot(across, upward) - r * s.size * 1.08 + Math.max(0, behind + 1) * (SOON - FULL));
       }
     }
-    return behind.filter(Boolean).length;
+    return least;
   }
 
   /** How far outside the screen a round spot is, in tiles. 0 or less can be seen. */
@@ -623,8 +629,8 @@ export class ForestView implements LandView {
   /** The tree or bush under a point of the screen, given the ground under that point. */
   pick(ground: { x: number; z: number }): Scenery | null {
     const across = (x: number, z: number) => x * this.right.x + z * this.right.z, upward = (x: number, z: number) => x * this.up.x + z * this.up.z;
-    const px = across(ground.x, ground.z), py = upward(ground.x, ground.z), me = this.open > 0.5 ? this.last?.me : null;
-    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < this.settings.open * 0.9 : false;
+    const px = across(ground.x, ground.z), py = upward(ground.x, ground.z), me = this.open > 0 ? this.last?.me : null;
+    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < this.settings.open * this.open * 0.9 : false;
     let best: Scenery | null = null;
     for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
       if ((!isTree(s) && s.kind !== 'bush') || !this.isStanding(chunk.cx, chunk.cz, s)) continue;
