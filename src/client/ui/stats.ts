@@ -12,7 +12,8 @@ import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
-import { isQuiver, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
+import { ENERGIES } from '../../rules/spirit';
+import { energyIn, isQuiver, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
@@ -56,6 +57,8 @@ function gear(piece: SlotBuild): Stat[] {
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
   const dash = (): Stat[] => [{ name: 'Dash', value: `${tiles(sum(DASH.steps))}${n.charges! > was.charges! ? `, <b class="better">${n.charges} in a row</b>` : ''}` }, cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
+  const energy = energyIn(item);
+  if (energy) { const { most, fights, calm } = ENERGIES[energy], flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} a second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In a fight', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of one', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
   switch (item) {
     case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
       { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
