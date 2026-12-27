@@ -1,0 +1,35 @@
+/* The frame of a window over the world. What fills it on a phone too is in features/bag.css. */
+.pane > .body { display: contents; }
+.pane .edge { display: none; }
+#hud .pane.windowed { overflow: visible; border: 3px solid var(--ink); border-radius: 26px; box-shadow: 0 8px 0 rgb(29 24 48 / .42); touch-action: none; }
+.pane.windowed::before { inset: 4px; border: 2px dashed #a87748; border-radius: 19px; pointer-events: none; }
+.pane.windowed .edge { display: block; position: absolute; z-index: 4; }
+.pane.windowed .edge:is([data-edge="n"], [data-edge="s"]) { left: 18px; right: 18px; height: 11px; cursor: ns-resize; }
+.pane.windowed .edge:is([data-edge="e"], [data-edge="w"]) { top: 18px; bottom: 18px; width: 11px; cursor: ew-resize; }
+.pane.windowed .edge[data-edge="n"] { top: -5px; height: 8px; }
+.pane.windowed .edge[data-edge="s"] { bottom: -5px; }
+.pane.windowed .edge[data-edge="e"] { right: -5px; }
+.pane.windowed .edge[data-edge="w"] { left: -5px; }
+.pane.windowed .edge:is([data-edge="ne"], [data-edge="se"], [data-edge="sw"], [data-edge="nw"]) { width: 22px; height: 22px; }
+.pane.windowed .edge[data-edge="ne"] { right: -5px; top: -5px; width: 14px; height: 14px; cursor: nesw-resize; }
+.pane.windowed .edge[data-edge="nw"] { left: -5px; top: -5px; cursor: nwse-resize; }
+.pane.windowed .edge[data-edge="sw"] { left: -5px; bottom: -5px; cursor: nesw-resize; }
+.pane.windowed .edge[data-edge="se"] { right: -5px; bottom: -5px; cursor: nwse-resize; }
+/* The corner that shows that it can be pulled. */
+.pane.windowed .edge[data-edge="se"]::after { content: ""; position: absolute; right: 9px; bottom: 9px; width: 11px; height: 11px; border: solid var(--ink); border-width: 0 3px 3px 0; border-radius: 0 0 8px 0; }
+.sizing, .sizing * { cursor: inherit !important; }
+
+/* Its top, by which it is moved: the tabs on the left, the buttons on the right. */
+#hud .pane.windowed .lining { inset: 50px 11px 11px; border-width: 3px; border-radius: 17px; background: var(--t0); }
+#hud .pane.windowed .lining.has-board { background: #37315a; }
+#hud .pane.windowed .tabs { left: 24px; top: 9px; translate: none; gap: 5px; }
+#hud .pane.windowed .tabs button { width: auto; height: 44px; padding: 0 16px 3px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 13px 13px 0 0; background: var(--tan1); font-size: 1.05rem; line-height: 1; white-space: nowrap; }
+#hud .pane.windowed .tabs button::after { display: none; }
+#hud .pane.windowed .tabs button:hover { background: var(--button); }
+#hud .pane.windowed .tabs [aria-selected="true"] { height: 44px; background: var(--button-top); }
+#hud .pane.windowed .tabs .sign { right: -9px; top: -11px; width: 27px; height: 27px; }
+#hud .pane.windowed :is(.shut, .away, .dock, .pull) { position: absolute; z-index: 2; top: 9px; right: 15px; display: grid; place-items: center; width: 34px; height: 34px; border: 3px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
+#hud .pane.windowed :is(.dock, .pull) { right: 57px; }
+#hud .pane.windowed :is(.shut, .away, .dock, .pull):hover { background: var(--button-top); }
+#hud .pane.windowed :is(.shut, .away, .dock, .pull) svg { width: 17px; }
+.pane.windowed .page { gap: 12px; padding-top: 0; }
