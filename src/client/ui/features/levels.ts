@@ -2,7 +2,7 @@
 import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
-import { hasUsed, hearLevels, standingOf } from '../../levels';
+import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
 import { canSew } from '../../sewing';
 import { MORE_TIPS } from '../tip';
 import './levels.css';
@@ -84,7 +84,7 @@ export const levels: StartScreen = app => {
     frame(now) {
       draw();
       // On the line: what you just got, or where to go once it is full.
-      say(words, now - gotAt < GOT ? `+${sum} XP` : bar.classList.contains('full') ? 'Go to a shrine' : '');
+      say(words, now - gotAt < GOT ? `+${sum} XP` : bar.classList.contains('full') && shrineFor(game) ? 'Go to the shrine on your map' : '');
       moment.hidden = now - newAt > STAYS;
       near = beside();
       // The words about the new level are enough while they show.

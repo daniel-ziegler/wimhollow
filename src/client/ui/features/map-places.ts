@@ -9,7 +9,7 @@ import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
 import { FENCINGS } from '../../fencing';
 import type { Game } from '../../game';
-import { hasUsed } from '../../levels';
+import { hasUsed, shrineFor } from '../../levels';
 import type { IconName } from './map-icons';
 
 export interface MapPlace {
@@ -23,6 +23,8 @@ export interface MapPlace {
   boss?: true;
   /** Shows only once you have been there, for what people should come across. */
   found?: true;
+  /** You are told to go there now. So it shows even where you haven't been, and at the edge of the small map while it is further away. */
+  wanted?: boolean;
   /** Paler, for what is finished or used up. */
   faded?: boolean;
 }
@@ -45,7 +47,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved. Each teaches a recipe.` }) };
   }),
   // Bright while you can still use them, and pale after that.
-  game => [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', found: true, faded: used }; }),
+  game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', found: true, wanted: shrine === next, faded: used }; }); },
   // The areas of the wide land, once you have come across them.
   ({ gear, land: { map: { places } } }) => (gear && places ? places.regions.map(({ kind, x, z, name, line }) => ({ x, z, icon: REGION_ICONS[kind] ?? 'camp', name, line, found: true as const })) : []),
   ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),

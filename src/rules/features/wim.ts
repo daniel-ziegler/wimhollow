@@ -119,7 +119,7 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   if (adventure.gear) {
     const next = nextWithGear(adventure, player);
     // Shrines can be far away, so what comes next is said along with it.
-    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, text: `You can level up at a shrine! Your map shows them. ${next.text}` } : next;
+    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, text: `You can level up at a shrine! Your map shows the closest one. ${next.text}` } : next;
   }
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
   if (hasWon(adventure, player)) return says('You did it all! The forest is safe. Stay and play as long as you like.');
