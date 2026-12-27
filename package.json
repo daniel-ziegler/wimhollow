@@ -11,6 +11,7 @@
     "try": "vite build --mode try --logLevel warn",
     "check": "node scripts/check.mjs",
     "look": "node scripts/look.mjs",
+    "film": "node scripts/film.mjs",
     "load-speed": "node scripts/load-speed.mjs",
     "balance": "node scripts/balance/run.mjs",
     "notes": "node scripts/notes.mjs",
