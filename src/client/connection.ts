@@ -1,5 +1,6 @@
 import { BEAT_MS, HEARTBEAT_MS } from '../rules/config';
 import type { WorldName } from '../rules/lands';
+import { Drops } from './drops';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../rules/protocol';
 
 export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside' | 'fresh';
@@ -11,6 +12,9 @@ interface Events {
   ended(why: Ending, /** What the server said about it. */ said: string): void;
 }
 
+/** How long to wait for a world that is still starting. A large one takes several seconds, longer online, and asking again doesn't make it faster. */
+const START_MS = 60_000;
+
 /** Keeps a connection to the world, reconnecting by itself. */
 export class Connection {
   private socket: WebSocket | null = null;
@@ -18,7 +22,10 @@ export class Connection {
   private retry = 0;
   private lastHeard = 0;
   private lastSent = 0;
+  private lastCheck = 0;
   private stopped = false;
+  private openedAt: number | null = null;
+  private readonly drops = new Drops();
   private readonly watch: number;
 
   constructor(private readonly world: WorldName, private readonly name: string, private readonly events: Events,
@@ -55,22 +62,26 @@ export class Connection {
   };
 
   private check() {
-    const now = performance.now();
+    const now = performance.now(), pause = now - this.lastCheck;
+    this.lastCheck = now;
     if (!this.socket) return;
-    if (now - this.lastHeard > BEAT_MS * 2.5) { this.lost(); return; }
+    const starting = this.socket.readyState === WebSocket.CONNECTING;
+    // While the page was busy making the land it couldn't hear anything either. What came meanwhile is heard right after this. A longer pause is a page that was put away.
+    if (pause > BEAT_MS / 2 && pause < 30_000 && !starting) this.lastHeard = Math.max(this.lastHeard, now - BEAT_MS);
+    if (now - this.lastHeard > (starting ? START_MS : BEAT_MS * 2.5)) { this.lost(0, starting ? 'The world did not start' : 'Heard nothing'); return; }
     if (now - this.lastSent > HEARTBEAT_MS) this.send({ t: 'here' });
   }
 
   private open() {
-    this.lastHeard = performance.now();
+    this.lastHeard = performance.now(); this.openedAt = null;
     const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world?name=${this.world}`);
     this.socket = socket;
-    socket.onopen = () => { const at = this.at(); this.send({ t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) }); };
+    socket.onopen = () => { this.lastHeard = this.openedAt = performance.now(); const at = this.at(); this.send({ t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) }); };
     socket.onmessage = event => {
       if (this.socket !== socket) return;
       this.lastHeard = performance.now();
       const message = JSON.parse(event.data) as ServerMessage;
-      if (message.t === 'welcome') this.failures = 0;
+      if (message.t === 'welcome') { this.failures = 0; this.drops.back(); }
       this.events.message(message);
     };
     socket.onclose = event => {
@@ -79,13 +90,14 @@ export class Connection {
       else if (event.code === CLOSE.idle) this.end('idle');
       else if (event.code === CLOSE.full) this.end('full');
       else if (event.code === CLOSE.fresh) this.end('fresh', event.reason);
-      else this.lost();
+      else this.lost(event.code, event.reason);
     };
   }
 
   private end(why: Ending, said = '') { this.stop(); this.events.ended(why, said); }
 
-  private lost() {
+  private lost(code: number, said: string) {
+    this.drops.broke(code, said, this.openedAt === null ? null : performance.now() - this.openedAt);
     const old = this.socket;
     this.socket = null;
     old?.close();
@@ -105,13 +117,22 @@ export class Connection {
   }
 }
 
-export type DoorState = 'inside' | 'outside' | 'not-set-up' | 'wrong-code' | 'wait' | 'unreachable';
+/** starting: the network is there, but no proper answer came. While a world starts, which takes seconds after each update and longer on new land, the front door can't answer either. unreachable: no network. */
+export type DoorState = 'inside' | 'outside' | 'not-set-up' | 'wrong-code' | 'wait' | 'starting' | 'unreachable';
+/** What went wrong with the last question, for the report. */
+export let trouble = '';
 
 async function ask(path: string, init?: RequestInit): Promise<DoorState> {
-  try {
-    const response = await fetch(path, { ...init, signal: AbortSignal.timeout(10_000) });
-    return ((await response.json()) as { state: DoorState }).state;
-  } catch { return 'unreachable'; }
+  const asked = performance.now();
+  let response: Response;
+  try { response = await fetch(path, { ...init, signal: AbortSignal.timeout(10_000) }); } catch (error) {
+    trouble = `${path}: ${String(error)} after ${Math.round(performance.now() - asked)} ms`;
+    return error instanceof DOMException && error.name === 'TimeoutError' ? 'starting' : 'unreachable';
+  }
+  const text = await response.text().catch(String);
+  try { const { state } = JSON.parse(text) as { state?: DoorState }; if (state) return state; } catch { /* a page about an error */ }
+  trouble = `${path}: ${response.status} ${text.replace(/<[^>]*>|\s+/g, ' ').slice(0, 160)}`;
+  return 'starting';
 }
 export const status = () => ask('/api/status');
 export const enter = (code: string) => ask('/api/enter', { method: 'POST', body: JSON.stringify({ code }), headers: { 'Content-Type': 'application/json' } });

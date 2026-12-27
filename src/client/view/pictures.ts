@@ -1,9 +1,10 @@
 // The painted pictures that the world is drawn with: rocks, the path, the ruin, the waterfall.
 import * as THREE from 'three';
+import { APART } from '../address';
 
-const all: Record<string, string> = import.meta.glob(['./**/*.{webp,png}', '!./mountain/**'], { eager: true, import: 'default' });
-/** Asks for them before anything needs them, so that they arrive while the page is busy with the rest. A page made for trying has them in it. */
-export function fetchPictures() { if (!__TRY__) for (const url of Object.values(all)) new Image().src = url; }
+const all: Record<string, string> = import.meta.glob(['./**/*.{webp,png}', '!./mountain/**', '!./areas/**'], { eager: true, import: 'default' });
+/** Asks for them before anything needs them, so that they arrive while the page is busy with the rest. A page made for trying has them in it, and a test link only fetches those that it shows. */
+export function fetchPictures() { if (!__TRY__ && !APART) for (const url of Object.values(all)) new Image().src = url; }
 
 const mountain: Record<string, string> = import.meta.glob('./mountain/pictures/*.webp', { eager: true, import: 'default' });
 let asked = false;

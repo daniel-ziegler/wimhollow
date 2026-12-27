@@ -1,10 +1,11 @@
 // How high the ground of the mountain is, where its snow lies, and what the drawing needs to know about both. The rules only know where people can walk.
 import * as THREE from 'three';
+import { again } from '../decoded';
 import { fromMountain, GATE, isBeyond, onMountain } from '../../../rules/mountain';
 import picture from './pictures/ground.webp';
 
-/** What the ground's picture covers: tiles right and down on the screen, as in concept/picture.js. */
-export const GRID = { left: -30, back: -36, each: 0.1, wide: 600, deep: 800 } as const;
+/** What the ground's picture covers: tiles right and down on the screen, as WHOLE in concept/picture.js. */
+export const GRID = { left: -30, back: -40, each: 0.1, wide: 1940, deep: 840 } as const;
 const { left, back, each, wide, deep } = GRID;
 
 /** For the shadows of people, which lie on the ground: see ink.ts. */
@@ -14,7 +15,7 @@ export const HEIGHTS_GLSL = /* glsl */`uniform sampler2D uHeights; uniform float
 float standsOn(vec2 p) { if (uHasHeights < .5) return 0.; vec2 d = p - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = ${GATE.u.toFixed(2)} + dot(d, vec2(.7431, -.6691)), v = ${GATE.v.toFixed(2)} + dot(d, vec2(.6691, .7431));
   if (v > ${(GATE.v + 2).toFixed(1)} || u < ${left.toFixed(1)} || u > ${(left + wide * each).toFixed(1)}) return 0.; return texelFetch(uHeights, clamp(ivec2(vec2(u - ${left.toFixed(1)}, v - ${back.toFixed(1)})/${each}), ivec2(0), ivec2(${wide - 1}, ${deep - 1})), 0).r; }`;
 
-let high: Float32Array | null = null, snow: Uint8Array | null = null, sunny: Uint8Array | null = null, asked: Promise<void> | null = null;
+let high: Float32Array | null = null, snow: Uint8Array | null = null, sunny: Uint8Array | null = null, asked: Promise<void> | undefined;
 
 async function load() {
   const data = await (await fetch(picture)).blob(), image = await createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -29,7 +30,7 @@ async function load() {
   HEIGHTS.uHeights.value = texture; HEIGHTS.uHasHeights.value = 1;
 }
 /** Loads it once, for land with the mountain. */
-export const groundReady = () => (asked ??= load().catch(error => { asked = null; console.error('The mountain\'s ground did not load', error); }));
+export const groundReady = () => (asked ??= again(load));
 export const hasGround = () => high !== null;
 
 /** Between four points of a list. */

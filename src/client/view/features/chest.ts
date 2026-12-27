@@ -83,8 +83,11 @@ function live(game: Game): Scene {
   group.add(missing.group);
   /** When someone last tried a chest, by its number, and when a person got a key. */
   const tried = new Map<number, number>(), found = new Map<number, number>();
+  let hides: number | null = null;
   return {
     group,
+    /** The button is where the outline of the key shows. */
+    get hides() { return hides; },
     welcome() { tried.clear(); found.clear(); },
     news(news) {
       const heard = news as ChestNews, now = performance.now();
@@ -93,13 +96,14 @@ function live(game: Game): Scene {
     },
     frame(now) {
       const boxes: THREE.Matrix4[] = [], ids: number[] = [], floating: THREE.Matrix4[] = [];
-      missing.fade(0);
+      missing.fade(0); hides = null;
       for (const { id, kind, x, z, state } of game.land.things.values()) {
         if (kind !== 'chest' || state.lock !== 'key') continue;
         const t = now - (tried.get(id) ?? -1e9), shake = t < RATTLE_MS ? Math.sin(t / 22) * (1 - t / RATTLE_MS) : 0;
         ids.push(id);
         boxes.push(place(x + shake * 0.035, Math.abs(shake) * 0.03, z, Number(state.turn ?? 0) * Math.PI / 2, 1, shake * 0.05));
         if (t >= HINT_MS) continue;
+        hides = id;
         // It only fades in and out, and shakes with the chest. Nothing rises out of it, or it would look like something you were given.
         const across = shake * 0.07;
         missing.group.position.set(x + Math.cos(FACING_YOU) * across, 0.92, z - Math.sin(FACING_YOU) * across);

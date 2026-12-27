@@ -1,10 +1,11 @@
 // The soil that an oak's roots push up around its foot, and the grass on its slope. Each tree turns, stretches and colors it with its trunk.
 import { GATE, onMountain } from '../../../rules/mountain';
+import { heapHigh } from '../areas/heaps';
 import { heightAt } from '../mountain/ground';
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
+import { deckAt } from '../../../rules/decks';
 import { perchHigh } from '../../../rules/waterfall';
-import { MOST_PEOPLE } from './plants';
 import { stanceOf, TRUNK_LOOKS, wideAt } from './trunks';
 
 const OUT = 0.6; // how far it reaches past the foot, more or less
@@ -26,7 +27,7 @@ function highAt(look: number, a: number, off: number, wide: number) {
   return -0.012 + (0.28 + uneven + lumps * (1.5 + down)) * slope - 0.2 * Math.max(0, 0.05 - off);
 }
 
-/** aSoil says for the soil how close to the bark a point is, from 0 to 1. For grass it is 2 at the foot and 3 at the top, plus 2 for every row that lets more blades grow, and then how far around a point is. */
+/** aSoil says for the soil how close to the bark a point is, from 0 to 1. For grass it is 2 at the foot and 3 at the top, plus 2 for every row that lets more blades grow, and then how far around a point is. Soil has 0 there, or 1 around a giant trunk (areas/heaps.ts). */
 export function growSoil(look: number) {
   const SIDES = 48, RINGS = 8, at: number[] = [], soil: number[] = [], index: number[] = [];
   for (let i = 0; i <= RINGS; i++) for (let j = 0; j < SIDES; j++) {
@@ -74,7 +75,7 @@ const heapAt = (tree: Scenery, x: number, z: number) => {
 export function soilAt(map: WorldMap, x: number, z: number) {
   let known = heights.get(map);
   if (!known) heights.set(map, known = new Map());
-  const key = `${x},${z}`, high = known.get(key) ?? Math.max(0, ...oaksNear(map, x, z).filter(s => touches(s, x, z, 0)).map(s => heapAt(s, x, z)));
+  const key = `${x},${z}`, high = known.get(key) ?? Math.max(0, heapHigh(map, x, z), ...oaksNear(map, x, z).filter(s => touches(s, x, z, 0)).map(s => heapAt(s, x, z)));
   known.set(key, high);
   return high;
 }
@@ -94,6 +95,10 @@ export function footingAt(map: WorldMap, x: number, z: number) {
   if (map.mountain && onMountain(x, z).v < GATE.v + 2) return heightAt(x, z);
   const perch = perchHigh(map, x, z);
   if (perch > 0) return perch;
+  const deck = deckAt(map.wild?.decks, x, z);
+  if (deck > 0) return deck;
+  const heap = heapHigh(map, x, z);
+  if (heap > 0) return heap;
   const near = oaksNear(map, x, z).filter(s => touches(s, x, z, FOOT));
   if (!near.length) return 0;
   let sum = 0;
@@ -109,7 +114,7 @@ void main() { vec4 w = instanceMatrix*vec4(position, 1.); vAt = w.xz; vSoil = aS
   vec2 out2 = w.xz - instanceMatrix[3].xz; vSunAt = w.xz + out2/max(length(out2), .01)*(aSoil.x > 1.5 ? 0. : aSoil.x*.15);
   vLight = vec4(lightOn(w.xyz), mistOn(w.xyz)); vGround = w.xz + normalize(uUp.xz)*w.y*uUp.y/length(uUp.xz); gl_Position = projectionMatrix*viewMatrix*w; }`;
 export const SOIL_FRAGMENT = /* glsl */`
-in vec2 vSoil, vGround, vSunAt, vAt; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}];
+in vec2 vSoil, vGround, vSunAt, vAt; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength;
 float tone(float d) { return smoothstep(-.075, .075, d); }
 /** The ground behind this point on the screen, as it is painted there, more or less. */
 vec3 floorAt(vec2 p, vec4 g, float stroke, bool dusk) { vec3 c = turf(p, stroke); if (dusk) c = mix(c, uGround[7], smoothstep(.5, .56, g.b + stroke*.14)*.75); c *= 1. + stroke*uBladeStrength;
@@ -132,9 +137,10 @@ void main() {
     float light = dot(normalize(vWay), uToSun) + clod*.4 + crumb*.2; vec3 grass = floorAt(p, g, stroke, dusk);
     c = mix(uGround[dusk ? 7 : 2], dusk ? vec3(.12, .06, .14) : vec3(.2, .095, .045), .38 + .26*b)*mix(1., mix(.78, mix(.88, mix(1., 1.2, tone(light - .78)), tone(light - .56)), smoothstep(-.35, .35, light - .3)), smoothstep(.35, .75, near));
     c *= 1. - .24*smoothstep(.86, 1., near + clod*.12);
+    // Around the giant trunks (1 in y) it always lies in their green shade, so it is warmer there, with more form to its heaps.
+    float form = dot(normalize(vWay), uToSun) + crumb*.1; c *= mix(vec3(1.), vec3(1.34, .97, .98)*(.78 + .2*smoothstep(.35, .6, form) + .24*smoothstep(.72, .9, form)), vSoil.y);
     // Grass comes in little by little: first a green tint, then thin strokes of it, then all of it.
     c = mix(c, mix(grass, c, .45), smoothstep(.95, .5, near + clod*.2)*.8); c = mix(mix(grass, c, .5), c, smoothstep(.55, .58, torn)); c = mix(grass, c, smoothstep(.4, .42, torn));
   }
   // The small shadow right under everyone, as on the ground.
-  if (vSoil.x < 1.5) for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.29, .25, length(vAt - uPeople[i]));
-  o = shown(inMist(inLight(lit(c, sunny(vSunAt, ground(vSunAt).r)), vLight.rgb), vLight.a), 1.); }`;
+  o = shown(inMist(inLight(lit(c, sunny(vSunAt, ground(vSunAt).r)), vLight.rgb), vLight.a)); }`;

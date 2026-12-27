@@ -6,6 +6,7 @@ import { itemInfo, isItemId, type ItemId } from '../../rules/items';
 import { fullHealth, kindOf, type ImpKind } from '../../rules/features/kinds';
 import { DROPS } from '../../rules/features/drops';
 import { wimIn } from '../../rules/features/wim';
+import { isOre, ORES } from '../../rules/mining';
 import { thingInfo, type ThingKind } from '../../rules/things';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -14,6 +15,7 @@ import { TIPS } from '../ui/tips';
 import type { Adventuring } from '../adventuring';
 import { FIGURES } from '../view/features/figures';
 import type { View } from '../view/view';
+import { companionOf } from '../companion';
 import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
 import type { BossKind } from '../../rules/features/bosses';
@@ -28,6 +30,8 @@ export interface Target {
   boss?: boolean; shape: Shape | null; tell(): Told;
 }
 
+/** Where the world is wide, imps don't wait for a hit (BUMPS in rules/features/imps.ts). */
+const BOLD_IMP = 'Attacks you when you come close. It pounces along the red strip.';
 /** Two short sentences at most: what it does, and what helps. */
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Leaves you alone until you hit it. Then it pounces along the red strip.',
@@ -40,11 +44,13 @@ const FOES: Readonly<Record<ImpKind, string>> = {
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
-  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in the grass, and a gem plant grows.',
+  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
+  ore_rock: { tall: 1, wide: 0.7, text: 'Break it with a pickaxe. It grows back.' },
   workbench: { tall: 1.1, wide: 0.75, text: 'Where you craft weapons, tools and gear.' }, chest: { tall: 0.75, wide: 0.5, text: 'Something is waiting in it.' }, storage_chest: { tall: 0.75, wide: 0.5, text: 'Keeps your things. Raiders like full ones.' },
   gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit, and sometimes a new seed.', what: 'Plant' }, wim_lantern: { tall: 1.5, wide: 0.35, text: 'Wim lived in here until somebody lit it.', name: 'Wim’s lantern' },
+  canoe: { tall: 0.5, wide: 0.8, text: 'Takes you down the river to the sea.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing crops. They like water.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 0.7, wide: 0.45, text: 'Sweet and full of dew. They grow back.', what: 'Plant' }, wild_bellsquash: { tall: 0.6, wide: 0.45, text: 'A fat squash. It grows back.', what: 'Plant' },
   wild_moonmorel: { tall: 0.5, wide: 0.4, text: 'Mushrooms that shine at night. They grow back.', what: 'Plant' }, wild_cloudberry: { tall: 0.5, wide: 0.4, text: 'Berries as soft as clouds. They grow back.', what: 'Plant' },
@@ -68,7 +74,7 @@ export class Around {
       const f = FIGURES[imp.kind];
       out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: (f.tallNow?.(imp) ?? f.tall) - 0.2, wide: Math.max(0.36, f.wide), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
         const after = imp.state === 'idle' ? undefined : imp.after === game.you ? 'you' : game.people.get(imp.after)?.name;
-        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: FOES[imp.kind], health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
+        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: imp.kind === 'imp' && game.land.map.places ? BOLD_IMP : FOES[imp.kind], health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
       } });
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');
@@ -81,11 +87,12 @@ export class Around {
         return { name: person.name, what: 'Friend', text: down ? 'Knocked out. They get up again soon.' : person.well < 0.4 ? 'Badly hurt, and could use some healing.' : hurt ? 'A little hurt.' : 'In good health.', health: person.well, item: null, has: holds || null };
       } });
     }
-    const wim = wimIn(game.land.things.values());
-    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, ...wim, tall: 1.25, wide: 0.4, low: 0.3, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: 'Came out of the lantern. Knows what to do next.', health: null, item: null, has: null }) });
+    const goes = game.intro ? companionOf(game) : null, wim = goes ? (goes.here ? goes.at : null) : wimIn(game.land.things.values());
+    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.25, wide: 0.4, low: 0.3, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: goes ? 'Goes ahead to what comes next. Click it to talk.' : 'Came out of the lantern. Knows what to do next.', health: null, item: null, has: null }) });
     for (const hog of pettingIn(game).hogs.values()) if (near(hog)) out.push({ key: `folk hog ${hog.id}`, side: 'folk', id: hog.id, x: hog.x, z: hog.z, tall: 0.62, wide: 0.42, low: 0, shape: figured(hog.figure), tell: () => ({ name: 'Thistlehog', what: 'Animal', text: 'Friendly, and likes to be petted.', health: null, item: null, has: null }) });
     const talk = talkIn(game);
     if (talk.figures) for (const [who, name, text] of [['moth', 'Moth', 'Lives by the pond. You can talk to her.'], ['heron', 'Heron', 'Lives by the pond. You can talk to him.']] as const) if (near(talk.at[who])) out.push({ key: `folk ${who}`, side: 'folk', id: 0, x: talk.at[who].x, z: talk.at[who].z, tall: who === 'moth' ? 1.25 : 1.35, wide: 0.4, low: who === 'moth' ? 0.5 : 0, shape: { figure: talk.figures[who] }, tell: () => ({ name, what: '', text, health: null, item: null, has: null }) });
+    if (talk.sister && near(talk.sister)) { const { x, z, figure } = talk.sister; out.push({ key: 'folk sister', side: 'folk', id: 0, x, z, tall: 1.2, wide: 0.45, low: 0.45, shape: { figure }, tell: () => ({ name: 'The moth’s sister', what: 'Moth', text: talk.stage === 'home' ? 'Home again.' : 'Follows any light that is close.', health: null, item: null, has: null }) }); }
     for (const [id, crow] of crows) if (near(crow)) out.push({ key: `folk crow ${id}`, side: 'folk', id: 0, x: crow.x, z: crow.z, tall: 1.3, wide: 0.35, low: 0.6, shape: { figure: crow.figure }, tell: () => ({ name: 'Crow', what: '', text: 'Gives a hint for something rare to eat.', health: null, item: null, has: null }) });
     for (const thing of game.land.things.values()) {
       const { kind, id, x, z, state } = thing;
@@ -97,7 +104,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : say.text, health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Keep raiders off a full storage chest to get its key.' : say.text, health: null, item: null, has: null }) });
     }
     return out;
   }

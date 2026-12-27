@@ -1,0 +1,44 @@
+// Where rocks to mine stand: plain ones all over the forest, amber a bit further out, silver only up on the mountain.
+import { chance } from '../forest';
+import type { Land } from '../land';
+import type { Ore } from '../mining';
+import { fromMountain } from '../mountain';
+import { far } from '../numbers';
+import { arrivalOn } from '../waterfall';
+import { share, type Place } from './area-mix';
+import { inHollow, open, spread, type Hides, type Spot } from './gathering-spots';
+import { isOut } from './gathering-wide';
+
+/** How many stand in each place, and how many more close to where people arrive, so that nobody has to search for their first one. None is closer than `from`: at the beginning there is only stone, and amber comes a little later. */
+const ROCKS: Readonly<Record<'stone' | 'amber', { near: number; from: number; within: number; amounts: { readonly [P in Place]?: number } }>> = {
+  stone: { near: 3, from: 0, within: 55, amounts: { meadow: 10, brook: 7, birches: 3, giants: 2, flowers: 2 } },
+  amber: { near: 4, from: 95, within: 150, amounts: { meadow: 5, giants: 9, 'region-honey': 3, birches: 2 } },
+};
+/** In the mountain's own tiles, see mountain.ts. All were looked at in the game: level, in plain sight, with room to stand beside. */
+const SILVER: readonly (readonly [u: number, v: number])[] = [
+  [-13, 32.5], [-13.5, 12.5], [6.5, 10.5], [-8, 3], [10.5, 1], [-11.5, -8], [-10.5, -21],
+  [49.5, -1], [58, 5], [81.5, 32], [106.5, -1.5], [136, 2],
+];
+/** Room to stand all around it. */
+const AROUND = 1.35, APART = 9;
+export const roomAround = (land: Land, { x, z }: Spot) => land.isFree(x, z, 0.75) && Array.from({ length: 8 }, (_, i) => i * Math.PI / 4).every(a => land.isFree(x + Math.sin(a) * AROUND, z + Math.cos(a) * AROUND));
+
+export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides: Hides): Record<Ore, Spot[]> {
+  const { wild, size, mantis } = land.map, spots: Spot[] = [], start = arrivalOn(land.map);
+  // None in the Seamantis's glade, where people need all the room for the fight.
+  if (wild) for (let z = 0; z < size; z += 3) for (let x = 0; x < size; x += 3) {
+    const spot = { x: x + chance(x, z, 811) * 3, z: z + chance(x, z, 812) * 3 };
+    if (wild.shore(spot.x, spot.z) > 1.6 && wild.path(spot.x, spot.z) > 2.2 && inHollow(land, spot) === 0 && isOut(land, spot) && !(mantis && far(mantis, spot) < mantis.radius + 3)) spots.push(spot);
+  }
+  const free = open(land, closed, hides), taken: Spot[] = [];
+  const clear = (s: Spot) => taken.every(t => far(t, s) > APART) && roomAround(land, s) && free(s);
+  const found = (['stone', 'amber'] as const).map((ore, i) => {
+    const { near, from, within, amounts } = ROCKS[ore], out = spots.filter(s => far(s, start) >= from), first = spread(out.filter(s => far(s, start) < within), near, 14, 821 + i, clear);
+    taken.push(...first);
+    const all = [...first, ...share(land, out, amounts, 831 + i, clear, 60)];
+    taken.push(...all);
+    return all;
+  });
+  const silver = land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1)) : [];
+  return { stone: found[0]!, amber: found[1]!, dawnsilver: silver };
+}

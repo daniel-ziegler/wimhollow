@@ -7,9 +7,10 @@ import type { Player } from '../world';
 import { openChest } from './chest';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, hedgeOf, isShutIn, lengthOf, spotAlong, trailFrom } from './grove';
-import { drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
-import { ALL_GARDENS, clearFinds, gardensOf, isBuiltOn, placeOfGarden, shrinesAside } from './puzzle-places';
+import { allFences, drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
+import { ALL_GARDENS, clearFinds, endWaiting, gardensOf, isBuiltOn, isMissing, keepWaiting, placeOfGarden, shrinesAside } from './puzzle-places';
 import { teach } from './teaching';
+import { isLessonOpen } from './wim-lantern';
 
 /** What everyone hears: someone is drawing, or a finished fence doesn't hold and is about to be pulled back. */
 export type PuzzleNews = { garden: string } & ({ drawing: number[]; by: number } | { raid: number[] });
@@ -49,8 +50,9 @@ const thingOf = (adventure: Adventure, { id }: Garden): Thing | undefined => adv
 /** The chest that the last garden locks. */
 const chestOf = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.lock === 'garden');
 /** Whether every garden before this one is solved. */
-const gardensIn = (adventure: Adventure) => gardensOf(adventure.land.map, adventure.gear);
-const isOpen = (adventure: Adventure, garden: Garden) => garden.alone === true || GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved);
+const gardensIn = (adventure: Adventure) => gardensOf(adventure.land.map, adventure.gear).filter(g => !isMissing(adventure.land.map, g.id));
+/** On the longer first trail no garden waits for another, so that nothing people pass looks as if it could be used and then can't. */
+const isOpen = (adventure: Adventure, garden: Garden) => (adventure.intro && !(garden.alone && !garden.lesson)) || (garden.lesson ? isLessonOpen(adventure.thingsOf('wim_lantern')) : garden.alone === true) || (!garden.alone && GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved));
 
 /** Whether solving it opens the brambles on the way to the next. */
 const leadsOn = (garden: Garden) => !garden.chest && !garden.alone;
@@ -58,18 +60,17 @@ const leadsOn = (garden: Garden) => !garden.chest && !garden.alone;
 function show(adventure: Adventure, { id, board }: Garden, thing: Thing, to?: Player) {
   adventure.news('puzzle', { garden: id, drawing: readFence(board, thing.state.fence), by: 0 }, to);
 }
-/** Puts a garden where GARDENS says. `old` is the same one from a save in which it lay elsewhere: it keeps its fence. The chest comes along. */
-function lay(adventure: Adventure, garden: Garden, old?: Thing) {
+/** Puts a garden where GARDENS says. `old` is the same one from a save in which it lay elsewhere: it keeps its fence. The chest comes along. `solved`: the one that lay here before was solved, so this one counts as solved too. `waited`: how it was before something stood in its way. */
+function lay(adventure: Adventure, garden: Garden, old?: Thing, solved = false, waited?: Thing['state']) {
   const { id, board, wide, deep } = garden, [endX, endY] = board.at[board.end]!;
   clearFinds(adventure, garden, reachOf(garden) + 0.5);
   if (garden.alone) shrinesAside(adventure, garden, reachOf(garden) + 2);
   if (old) adventure.remove(old);
-  adventure.add('garden', garden.x, garden.z, old?.state ?? { board: id, fence: fenceText([board.start]) });
+  adventure.add('garden', garden.x, garden.z, old?.state ?? waited ?? { board: id, fence: fenceText((solved && [...allFences(board)].find(f => holds(board, f))) || [board.start]), solved });
   if (garden.chest) {
-    // A new last garden locks its chest again, also where an older one was solved. What people learned from it stays.
     const before = adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand'), { x, z } = toLand(garden, [endX + 62, endY]);
     if (before) adventure.remove(before);
-    adventure.add('chest', x, z, (old && before?.state) ?? { lock: 'garden', recipe: 'builders_wand' });
+    adventure.add('chest', x, z, ((old ?? solved) && before?.state) || { lock: 'garden', recipe: 'builders_wand' });
   }
   // Each call clears three tiles by three.
   for (let across = -0.3; across <= wide + 0.3; across += 0.9) for (let down = -0.3; down <= deep + 0.3; down += 0.9) {
@@ -81,10 +82,15 @@ function lay(adventure: Adventure, garden: Garden, old?: Thing) {
 }
 
 // ---- the way into the forest ----
-/** Plants the brambles and makes room for the gardens between them. */
+/** Plants the brambles and makes room for the gardens between them. Those that stand right already stay as they are, open or not. */
 function plant(adventure: Adventure) {
-  for (const old of adventure.thingsOf('bramble')) adventure.remove(old);
-  bramblesOn(adventure.land).forEach(({ x, z, gate }, i) => {
+  const spots = bramblesOn(adventure.land), right = new Set<number>();
+  for (const old of adventure.thingsOf('bramble')) {
+    const i = spots.findIndex(({ x, z, gate }) => gate === old.state.gate && Math.hypot(old.x - x, old.z - z) < 0.05);
+    if (i < 0) adventure.remove(old); else right.add(i);
+  }
+  spots.forEach(({ x, z, gate }, i) => {
+    if (right.has(i)) return;
     for (const lying of adventure.thingsOf('pickup')) if (Math.hypot(lying.x - x, lying.z - z) < 0.8) adventure.remove(lying);
     // In the way of something that people built, or right beside it: their building stays, and closes the gap just as well.
     if (adventure.land.isFree(x, z, 0.1)) adventure.add('bramble', x, z, { gate, shape: i % 3, turn: (i * 7) % 4 });
@@ -115,6 +121,7 @@ function letOut(adventure: Adventure, player: Player) {
 export function startOver(adventure: Adventure) {
   for (const garden of gardensIn(adventure)) {
     const thing = thingOf(adventure, garden);
+    endWaiting(adventure, garden.id);
     if (!thing) continue;
     adventure.attempts.over('fence', garden.id, 'reset');
     adventure.change(thing, { fence: fenceText([garden.board.start]), solved: false, clues: 0 });
@@ -133,15 +140,26 @@ export const puzzle: Feature = {
     // The spots were picked for this land. Another land needs spots of its own.
     if (!adventure.land.map.wild || adventure.land.map.size < 128) return;
     // One by one, because a world saved earlier has only some of them, or has them in other places.
-    for (const thing of adventure.thingsOf('garden')) if (Object.hasOwn(REPLACED, String(thing.state.board))) adventure.remove(thing);
+    const solved = new Set<string>();
+    for (const thing of adventure.thingsOf('garden')) {
+      const now = REPLACED[String(thing.state.board)];
+      if (!now) continue;
+      if (thing.state.solved) solved.add(now);
+      adventure.remove(thing);
+    }
     // A board that was swapped for another goes.
-    if (adventure.gear) for (const thing of adventure.thingsOf('garden')) if (!ALL_GARDENS.some(g => g.id === thing.state.board)) adventure.remove(thing);
+    if (adventure.gear) for (const thing of adventure.thingsOf('garden')) if (!ALL_GARDENS.some(g => g.id === thing.state.board) || isMissing(adventure.land.map, thing.state.board)) adventure.remove(thing);
     for (const garden of gardensIn(adventure)) {
       const thing = thingOf(adventure, garden);
-      if (!thing && garden.alone && isBuiltOn(adventure, garden, reachOf(garden) + 1)) continue;
-      if (thing?.x !== garden.x || thing.z !== garden.z) lay(adventure, garden, thing);
+      if (thing?.x === garden.x && thing.z === garden.z) continue;
+      // It waits until that is gone. One that lay elsewhere waits too, because another puzzle may lie there now.
+      if (garden.alone && isBuiltOn(adventure, garden, reachOf(garden) + 1)) { if (thing) { keepWaiting(adventure, garden.id, thing.state); adventure.remove(thing); } continue; }
+      const waited = thing ? undefined : endWaiting(adventure, garden.id);
+      lay(adventure, garden, thing, solved.has(garden.id), waited);
     }
-    if (adventure.recall('puzzle:brambles') !== hedgeOf(adventure.land.map).planted) plant(adventure);
+    // The longer first trail has no hedges at all: Wim leads the way there instead.
+    if (adventure.intro) for (const old of adventure.thingsOf('bramble')) adventure.remove(old);
+    else if (adventure.recall('puzzle:brambles') !== hedgeOf(adventure.land.map).planted) plant(adventure);
     const opening = new Map<string, { began: number; tiles: number }>();
     allOpening.set(adventure, opening);
     for (const garden of gardensIn(adventure)) if (leadsOn(garden) && thingOf(adventure, garden)?.state.solved) { openPath(adventure, garden, 0, Infinity); opening.set(garden.id, { began: 0, tiles: Infinity }); }

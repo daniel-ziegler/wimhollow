@@ -1,8 +1,10 @@
 // What the mountain's enemies leave in the world: cracks in the ground and the stones that come up from them, the
 // blasts of an Oompaw, a Fleecer's coat, and the stars around whoever is dizzy.
+import { TRY } from '../../address';
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
+import { FLEECE } from '../../../rules/features/kinds/fleecer';
 import { isUnder } from '../../../rules/features/kinds/moletain';
 import { HORN, hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
@@ -16,7 +18,7 @@ import { COLORS } from '../palette';
 import { join, part } from '../shapes';
 import { hump, past, TAU } from './beast';
 import { FACING } from './combat';
-import { coatShape } from './fleecer-figure';
+import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
 import type { FeatureView, Scene } from './scene';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
@@ -139,6 +141,33 @@ function live(game: Game): Scene {
     });
   }
 
+  // What a bite of the Fleecer can reach: a wedge of ground in front of it, in the colors of the strips that others leap along. It fills up, and the wolf bites when it is full.
+  const jaws = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
+  function wedge() {
+    const { bite } = FLEECE, m = new THREE.Mesh(new THREE.PlaneGeometry(bite.shows * 2 + 0.2, bite.shows + 0.2).rotateX(-Math.PI / 2).translate(0, 0, bite.shows / 2), new THREE.ShaderMaterial({
+      transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 } },
+      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+      fragmentShader: `varying vec2 vP; uniform float uFill, uShow;
+void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, vP.y)), d = min(${bite.shows.toFixed(3)} - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
+  float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*${bite.shows.toFixed(3)});
+  gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
+  #include <colorspace_fragment>
+}`,
+    }));
+    m.renderOrder = 3; m.frustumCulled = false;
+    return m;
+  }
+  function jaw(imp: SeenImp) {
+    const { bite } = FLEECE; let m = jaws.get(imp.id);
+    if (!m) {
+      m = wedge(); group.add(m); jaws.set(imp.id, m);
+    }
+    const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', u = m.material.uniforms;
+    // It stays where it was when the wolf stopped turning.
+    if (winds) { m.position.set(imp.x, 0.05 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; }
+    u.uFill!.value = winds ? clamp(imp.t / warns) : 1; u.uShow!.value = winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140);
+  }
+
   // The way of a blast: five fine lines, as music is written on, which fill up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
   interface Stave { group: THREE.Group; legs: { group: THREE.Group; fill: THREE.Mesh }[]; way: Way | null }
   const staves = new Map<number, Stave>();
@@ -173,7 +202,7 @@ function live(game: Game): Scene {
   }
 
   // The blast itself, in the lightning of the pack: a bolt that shoots out of the horn, waves of sound in front of it, and rings that open where it broke through the air.
-  const effects = game.gear || __TRY__.includes('show=mountain') ? new Effects() : null;
+  const effects = game.gear || TRY.includes('show=mountain') ? new Effects() : null;
   if (effects) { effects.element = 'lightning'; group.add(effects.group); }
   let busy = 0;
   interface Ring { x: number; y: number; z: number; dir: number; at: number; size: number; life: number; /** It closes instead of opening. */ closes?: boolean; /** It flies along this fast, in tiles per second. */ speed?: number; /** How thick it is, 1 if left out. */ thick?: number }
@@ -254,7 +283,7 @@ function live(game: Game): Scene {
   const hitBy = (by: number, at: { x: number; z: number }) => { const who = game.people.get(by)?.shown ?? game.position; fight.struck(by, at.x, at.z, Math.atan2(at.x - who.x, at.z - who.z), false, fight.isHeavy(by)); };
 
   return {
-    group,
+    group, first: () => [wedge()],
     welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();
@@ -314,9 +343,11 @@ function live(game: Game): Scene {
         if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) {
           gust(imp);
         }
+        if (imp.kind === 'fleecer' && (imp.state === 'snarl' || imp.state === 'snap')) { loud.add(imp.id); jaw(imp); }
         const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.state === 'topple' ? 1 : imp.kind === 'fleecer' ? 1.45 : 1.75;
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }
       }
+      for (const [id, m] of jaws) if (!loud.has(id)) { m.geometry.dispose(); m.material.dispose(); group.remove(m); jaws.delete(id); }
       for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) clear(leg.group); group.remove(s.group); staves.delete(id); charging.delete(id); }
       wisps.instanceMatrix.needsUpdate = true;
       if (effects) {

@@ -4,10 +4,10 @@
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, itemInfo, ITEMS, listItems, roomFor, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
-import { hasTaken } from './bag';
+import { hasTaken, justFound, roomOf } from './bag';
 import type { Feature } from './feature';
 import { hides } from './gathering';
 
@@ -73,10 +73,10 @@ export function putDown(adventure: Adventure, player: Player, item: ItemId, x: n
   adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
   return true;
 }
-const FULL = 'Your bag is full. Put things in a storage chest, or drop some.';
+const FULL = 'Your bag and your bar are full. Put things in a storage chest, or drop some.';
 /** Whether at least one more of an item fits in someone's bag. If not, it tells them. */
 export function hasRoom(adventure: Adventure, player: Player, item: ItemId): boolean {
-  if (roomFor(adventure.bag(player), item) > 0) return true;
+  if (roomOf(adventure, player, item) > 0) return true;
   adventure.say(player, FULL);
   return false;
 }
@@ -92,7 +92,7 @@ export function leave(adventure: Adventure, player: Player, items: Items) {
 }
 /** Someone takes as much of a pile as fits, and the rest stays. */
 function takePile(adventure: Adventure, player: Player, pile: Thing, item: ItemId) {
-  const count = Number(pile.state.count), some = Math.min(count, roomFor(adventure.bag(player), item));
+  const count = Number(pile.state.count), some = Math.min(count, roomOf(adventure, player, item));
   if (some < count) adventure.change(pile, { count: count - some }); else adventure.remove(pile);
   adventure.give(player, { [item]: some });
 }
@@ -107,6 +107,7 @@ export const storage: Feature = {
       if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
       takePile(adventure, player, pile, item);
+      justFound(adventure, player, item);
     },
   },
 
@@ -116,7 +117,7 @@ export const storage: Feature = {
       const { item } = loot.state;
       if (!isItemId(item)) { adventure.remove(loot); break; }
       // It lies there for whoever has room.
-      if (roomFor(adventure.bag(player), item) <= 0) continue;
+      if (roomOf(adventure, player, item) <= 0) continue;
       takePile(adventure, player, loot, item);
       break;
     }
@@ -130,7 +131,7 @@ export const storage: Feature = {
       const some = Math.min(count, adventure.bag(player)[put] ?? 0);
       if (some > 0 && adventure.take(player, { [put]: some })) putIn(adventure, chest, put, some);
     } else if (isItemId(take) && hasRoom(adventure, player, take)) {
-      const some = takeOut(adventure, chest, take, Math.min(count, roomFor(adventure.bag(player), take)));
+      const some = takeOut(adventure, chest, take, Math.min(count, roomOf(adventure, player, take)));
       if (some > 0) adventure.give(player, { [take]: some });
     }
   },

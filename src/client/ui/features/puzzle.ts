@@ -1,5 +1,8 @@
-// The hand that draws the fence. Come close and the view moves in. Then drag the red flag. In the last garden's clearing you can drag it before that too. There is no text.
+// The hand that draws the fence. Come close and the view moves in, unless you are in a fight. Then drag the red flag. In the last garden's clearing you can drag it before that too. There is no text.
+import { TRY } from '../../address';
 import { drawsFrom, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
+import { isLessonOpen } from '../../../rules/features/wim-lantern';
+import { fightOf } from '../../fight';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
 import { GARDEN_HEIGHT } from '../../view/forest/plot';
 import { clearing } from './clearing';
@@ -31,7 +34,7 @@ export const puzzle: StartScreen = app => {
   const row = all.filter(one => !one.garden.alone);
   /** The clearing with the last garden of the row. Where the land has them elsewhere, they aren't a row, and there is no such clearing. */
   const last = row.at(-1)!, before = row.at(-2), grove = before ? clearing(app, last.garden, before.garden) : null;
-  if (__TRY__.includes('show=gardens')) gardenButtons(app);
+  if (TRY.includes('show=gardens')) gardenButtons(app);
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
   let here: Fencing | null = null, closer: (typeof all)[number] | null = null, finger: number | null = null, sent = '', sentAt = 0;
@@ -83,8 +86,8 @@ export const puzzle: StartScreen = app => {
     for (const { fencing, garden } of all) {
       const thing = thingOf(garden);
       fencing.sync(thing?.state);
-      if (garden.alone) { fencing.open = thing !== undefined; continue; }
-      fencing.open = open; open &&= fencing.solved;
+      if (garden.alone) { fencing.open = thing !== undefined && (!garden.lesson || app.game.intro || isLessonOpen(app.game.land.things.values())); continue; }
+      fencing.open = (open || app.game.intro) && thing !== undefined; open &&= fencing.solved;
     }
   };
 
@@ -138,12 +141,13 @@ export const puzzle: StartScreen = app => {
       else if (drawing && by !== app.game.you) fencing?.watch(drawing, by ?? 0);
     },
     frame(now) {
-      const { x, z } = app.game.position;
+      const { x, z } = app.game.position, fighting = fightOf(app.game).fighting(now);
       point();
-      const within = (reach: (one: (typeof all)[number]) => number) => (app.game.me && all.find(one => thingOf(one.garden) && one.fencing.open && (!one.fencing.solved || now < one.leaveAt)
+      // In a fight no garden takes the view or a press, and one that has them lets go.
+      const within = (reach: (one: (typeof all)[number]) => number) => (app.game.me && !fighting && all.find(one => thingOf(one.garden) && one.fencing.open && (!one.fencing.solved || now < one.leaveAt)
         && Math.hypot(x - one.garden.x, z - one.garden.z) < reach(one))) || null;
       const near = within(one => nearEnough(one.garden, one === closer));
-      const view = grove && thingOf(last.garden) ? grove.frame(now, last.fencing.open, last.fencing.solved && now >= last.leaveAt) : null;
+      const clear = grove && thingOf(last.garden) ? grove.frame(now, last.fencing.open, last.fencing.solved && now >= last.leaveAt) : null, view = fighting ? null : clear;
       const found = near ?? (!grove || grove.filming ? null : within(one => (one === last ? drawsFrom(one.garden) : 0)));
       if (!found && !here && !view && !looking) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
       if (found?.fencing !== here) { if (finger !== null) release(); here = found?.fencing ?? null; }

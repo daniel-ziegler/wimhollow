@@ -7,7 +7,7 @@
 #bench section h2, #bench .unknown { text-align: center; }
 #bench .unknown { margin-top: calc(8 * var(--p)); font-size: max(26 * var(--p), .95rem); color: var(--t3); }
 /* As small as the bag's item pockets, and as close together. */
-#bench .recipes .pockets { --size: max(184 * var(--p), 84px); grid-template-columns: repeat(auto-fill, var(--size)); justify-content: center; flex: 0 1 auto; width: 100%; max-width: calc(5 * var(--size) + 100 * var(--p)); margin: 0 auto; padding-inline: calc(8 * var(--p)); gap: calc(18 * var(--p)); padding-top: calc(18 * var(--p)); }
+#bench .recipes .pockets { --size: max(184 * var(--p), 76px); grid-template-columns: repeat(auto-fill, var(--size)); justify-content: center; flex: 0 1 auto; width: 100%; max-width: calc(5 * var(--size) + 100 * var(--p)); margin: 0 auto; padding-inline: calc(8 * var(--p)); gap: calc(18 * var(--p)); padding-top: calc(18 * var(--p)); }
 #bench .recipes .pocket { height: var(--size); border-radius: calc(26 * var(--p)) calc(26 * var(--p)) calc(46 * var(--p)) calc(46 * var(--p)); }
 #bench .recipes .pocket::after { border-radius: calc(4 * var(--p)) calc(4 * var(--p)) calc(36 * var(--p)) calc(36 * var(--p)); }
 #bench .recipes .pocket > :is(img, .no-picture) { top: calc(24 * var(--p)); width: max(112 * var(--p), 46px); height: max(112 * var(--p), 46px); }
@@ -69,14 +69,14 @@
 @media (prefers-reduced-motion: no-preference) { #bench .made > img { animation: made .3s ease-out; } @keyframes made { from { transform: scale(.4); } } }
 
 /* A tall window: the recipes above, the card below. */
-@media (max-aspect-ratio: 6/5) {
+@container pane (max-aspect-ratio: 6/5) {
   #bench .page { margin-top: 56px; flex-direction: column; gap: calc(18 * var(--p)); padding: calc(24 * var(--p)) calc(34 * var(--p)) calc(30 * var(--p)); }
   #bench .recipes { padding-left: 0; align-self: stretch; }
   #bench article { --c: min(1px, 100cqw / 676, 62cqh / var(--all)); align-self: center; }
   #bench article.with-about { --c: min(.62px, 64cqh / var(--all)); width: min(100%, 560px); }
 }
 /* A low window, such as a phone on its side: what it takes on the left of the card, how many on the right. */
-@media (max-height: 520px) and (min-aspect-ratio: 6/5) {
+@container pane (max-height: 520px) and (min-aspect-ratio: 6/5) {
   #bench article { --c: min(.62px, (100cqh - 14px) / (150 + 57 * var(--rows, 4))); display: grid; grid-template: auto 1fr auto / 1.35fr 1fr; column-gap: 1.2rem; width: min(61cqw, 500px); padding-bottom: calc(16 * var(--c)); }
   #bench article.with-about { --c: min(.62px, (100cqh - 14px) / (150 + 57 * var(--rows, 4))); width: min(61cqw, 500px); height: 100%; box-sizing: border-box; overflow: hidden; grid-template: auto minmax(0, 1fr) auto / 1.6fr 1fr; }
   /* What it does scrolls here, so that what it takes and the button always show. */

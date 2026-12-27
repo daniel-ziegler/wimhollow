@@ -35,7 +35,7 @@ export class BossLightning {
   /** Along the ground. */
   run(a: End, b: End) { this.fx.arcTo(E, () => a, () => b, 480, 1.8, 0, { punch: 1.6 }); this.fx.shatter(b.x, b.z, Math.atan2(b.x - a.x, b.z - a.z), 1); }
   /** A small spark between two places that may move. */
-  spark(a: () => End, b: () => End, size = 0.8, life = 190, bow = 0.1) { this.fx.arcTo(E, a, b, life, size, bow); }
+  spark(a: () => End, b: () => End, size = 0.8, life = 190, bow = 0.1, more: { wild?: number } = {}) { this.fx.arcTo(E, a, b, life, size, bow, more); }
   /** Lines that stay, one for each pair of ends. An empty list takes them away. */
   hold(ends: readonly (readonly [End, End])[], now: number) {
     while (this.arms.length > ends.length) this.arms.pop()!.drop();

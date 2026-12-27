@@ -5,7 +5,7 @@
 import { seenFrom } from './hollow';
 import type { Wild } from './forest';
 import type { Scenery, WorldMap } from './map';
-import { CLEARED, FIRST_TRAIL, REGIONS, WIDE_CAIRNS, WIDE_GARDENS, WIDE_GLADE, WIDE_PLACES } from './wide-map';
+import { CLEARED, FIRST_TRAIL, PUZZLE_ROOM, REGIONS, WIDE_GLADE, WIDE_PLACES } from './wide-map';
 
 /** Tiles along each side. */
 export const WIDE = 432;
@@ -17,10 +17,10 @@ interface Open { readonly x: number; readonly z: number; readonly radius: number
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 
 /** Open ground for the puzzles, in the areas, and in the parts of the first trail that had trees. */
-const OPEN: readonly Open[] = [
-  ...Object.entries(WIDE_GARDENS).map(([, [x, z]]): Open => ({ x, z, radius: 5 })),
+export const OPEN: readonly Open[] = [
+  ...PUZZLE_ROOM.gardens.map(([x, z]): Open => ({ x, z, radius: 5 })),
   ...CLEARED.map(([x, z, radius]): Open => ({ x, z, radius })),
-  ...Object.values(WIDE_CAIRNS).map(([x, z]): Open => ({ x, z, radius: 5.5 })),
+  ...PUZZLE_ROOM.cairns.map(([x, z]): Open => ({ x, z, radius: 5.5 })),
   ...REGIONS.flatMap(({ x, z, open }): Open[] => (open ? [{ x, z, radius: open }] : [])),
 ];
 /** Whether a pond would cover any of it. */

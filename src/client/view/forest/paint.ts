@@ -15,6 +15,7 @@ import { PLOT, SHORT } from './plot';
 import { STYLE } from './style';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
+import { OPEN_SEA, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
 
 const vec = (color: number) => new THREE.Color(color);
 const cellOf = (name: Stamp) => { const i = STAMPS.indexOf(name); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); };
@@ -22,7 +23,7 @@ const triple = (a: readonly number[]) => new THREE.Vector3(...(a as [number, num
 
 function sheet(canvas: HTMLCanvasElement) {
   const t = new THREE.CanvasTexture(canvas);
-  t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 1; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
 }
 
@@ -31,15 +32,24 @@ precision highp float;
 uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uSun, uShade;${SKY_GLSL}
 vec4 ground(vec2 p) { return texture(uMap, (p - uMapBox.xy)*uMapBox.zw); }
 vec3 lit(vec3 c, float s) { return c*mix(uShade, uSun, s); }
-vec4 shown(vec3 c, float a) { c = clamp(c, 0., 1.); return vec4(mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN, a); }
+// What the picture keeps beside its colors says whether a tree is there, see backdrop.ts.
+#ifndef KEPT
+#define KEPT 1.
+#endif
+vec4 shown(vec3 c) { c = clamp(c, 0., 1.); return vec4(mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN, KEPT); }
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }`;
 /** Grass comes in broad patches of one flat color. Tufts take the color of the patch they grow in, which gives patches a grassy edge. */
-const TURF = /* glsl */`uniform vec3 uGrass[8]; uniform sampler2D uPlace;
+const TURF = /* glsl */`uniform vec3 uGrass[8]; uniform sampler2D uPlace, uTints;
 /** 1 in the Mushroom Hollow and 0 outside it, with an uneven edge. */
+float hollowness(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r; }
 float hollow(vec2 p) { return step(.5, texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r + (ns(p*.9) - .5)*.22 + (ns(p*3.7) - .5)*.1); }
 vec3 turf(vec2 p, float stroke) { float t = ns(p*.17 + 9.)*.6 + ns(p*.47)*.3 + ns(p*1.3)*.1 + stroke*.03;
-  int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; return uGrass[hollow(p) > .5 ? k + 4 : k]; }
+  int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; return uGrass[hollow(p) > .5 ? k + 4 : k]*texture(uTints, (p - uMapBox.xy)*uMapBox.zw).rgb*1.9922; }
+/** Tiles to where the land ends in the sea, below 0 past it. Far inside, and on land that is no island, it stays at 6. */
+float coast(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).a*16. - 10.; }
+/** Above 0 on the sand of a beach, in tiles from the grass. */
+float sandy(vec2 p) { return texture(uTints, (p - uMapBox.xy)*uMapBox.zw).a*8. - 4.; }
 /** Above 0 on the stones of a path, and near them. */
 float stony(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).g; }
 /** Here and there the shore glows at night. */
@@ -72,29 +82,30 @@ vec3 softly(vec3 c, float leafy) { float much = max(leafy, petals);
 const UNMARKED = { ...marks(TREE), stencilRef: 0 };
 
 /** place says where the Mushroom Hollow is, and where the path of stones runs, each from 0 to 1, and how far the dirt paths are. It covers the same ground as the map. */
-export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
+export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, tints: THREE.Texture, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }, /** The only drawings of plants that this land needs. */ only?: ReadonlySet<Stamp>) {
   const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
   const u = {
     ...SKY,
-    uMap: { value: map }, uPlace: { value: place }, uMapBox: { value: mapBox }, uShade: { value: triple(STYLE.shade) },
+    uMap: { value: map }, uPlace: { value: place }, uTints: { value: tints }, uMapBox: { value: mapBox }, uShade: { value: triple(STYLE.shade) },
     uRight: { value: axes.right }, uUp: { value: axes.up }, uAway: { value: axes.away }, uTime: { value: 0 },
     /** Where you stand, and how wide the treetops are open around you now. */
     uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uLeafSize: { value: 1 },
     /** Everyone nearby. Each has a small shadow. */
-    uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector2(1e6, 1e6)) },
+    /** Where they stand, and 1 for whoever is in the water. */
+    uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector3(1e6, 1e6, 0)) },
     /** How plants bend because of whoever walks there, see tread.ts. */
     uTread: { value: tread.map },
     /** Who lies on the ground: the middle of them, and how flat they lie, from 0 to 1. Plants lie down there, and rise again as they get up. */
     uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
     /** Rings on the water: where, and how old in seconds. */
     uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector3(0, 0, -1)) },
-    ...rockPictures(), ...slabPictures(),
+    ...rockPictures(only !== undefined), ...slabPictures(only !== undefined),
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
-    uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
+    uStamps: { value: sheet(drawStamps(only)) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
     uHigh: { value: null as THREE.Texture | null }, uHighFrom: { value: new THREE.Vector2() },
     uTrunk: { value: STYLE.trunk.map(vec) }, uDusk: { value: STYLE.hollow.trunk.map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },
-    uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.earth[0], STYLE.earth[1], STYLE.cleared, STYLE.bank, STYLE.earth[2], STYLE.earth[5], STYLE.earth[2], h.cleared, h.bank].map(vec) }, uEarth: { value: STYLE.earth.map(vec) }, uClouds: { value: clouds() },
+    uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.earth[0], STYLE.earth[1], STYLE.cleared, STYLE.bank, STYLE.earth[2], STYLE.earth[5], STYLE.earth[2], h.cleared, h.bank].map(vec) }, uEarth: { value: [...STYLE.earth, ...h.earth].map(vec) }, uClouds: { value: clouds() },
     uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },
     uLeaf: { value: kinds.map(k => vec(k.leaf)) },
     uPetal: { value: kinds.flatMap(k => [0, 1, 2].map(i => vec(k.petals[i % Math.max(1, k.petals.length)] ?? k.leaf))) },
@@ -115,12 +126,18 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
 #ifdef HILL
 ${HIGH_GLSL}
 #endif
+#ifdef RIVER
+      in vec4 aFlow; in vec3 aRock; out vec4 vFlow; out vec3 vRock;
+#endif
       void main() { vec4 w = modelMatrix*vec4(position, 1.);
+#ifdef RIVER
+        vFlow = aFlow; vRock = aRock;
+#endif
 #ifdef HILL
         w.y += high(w.xz);
 #endif
         vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}]; uniform vec3 uRipples[${MOST_RIPPLES}], uMoons[${MOST_MOONS}]; uniform float uMoon;
+      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec3 uRipples[${MOST_RIPPLES}], uMoons[${MOST_MOONS}]; uniform float uMoon;
       float rim = 0.;
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
@@ -128,14 +145,34 @@ ${HIGH_GLSL}${SLOPE}
 #ifdef PLOT
 ${PLOT}
 #endif
+#ifdef RIVER
+      // vFlow: how far the water has come, how far it is from the middle, how far outside in a bend, and how much it runs. vRock: how close to the foam of a stone, how sheltered behind it, and how far it is pushed aside.
+      in vec4 vFlow; in vec3 vRock;
+#endif
+${OPEN_SEA}
       vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14 + (ns(p*.55 + 7.) - .5)*.04;
+#ifdef RIVER
+        // Everything in it moves down the river at one speed, and spreads around stones. Its banks stand still.
+        float run = vFlow.x - uTime*3.4, aside = vFlow.y - vRock.z + (ns(vec2(run*.16, 3.)) - .5)*.7;
+        rough = mix(rough, ns(vec2(run*.3, aside*1.15)), vFlow.w); d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.2;
+#endif
         // Three clear depths with a narrow soft edge between them. The bank up the screen throws its shade on the water below it.
         vec3 c = mix(mix(uWater[k + 0], uWater[k + 1], smoothstep(.17, .23, d)), uWater[k + 2], smoothstep(.53, .61, d));
         float bank = ground(p + normalize(uUp.xz)*.85).a*8. - 4.; c *= mix(vec3(1.), vec3(.66, .76, .86), smoothstep(-.26, -.14, bank)*smoothstep(-.02, -.3, w));
         // Light drifts over it, only a little paler than the water.
-        float gleam = ns(v*vec2(.7, 4.2) + vec2(uTime*.13, uTime*.1))*.75 + ns(v*vec2(1.6, 9.) - vec2(uTime*.09, 0.))*.25; c = mix(c, mix(uWater[k + 0], uWater[k + 3], .25), smoothstep(.738, .782, gleam)*smoothstep(.48, .52, rough)*.5);
+        float gleam = ns(v*vec2(.7, 4.2) + vec2(uTime*.13, uTime*.1))*.75 + ns(v*vec2(1.6, 9.) - vec2(uTime*.09, 0.))*.25; c = mix(c, mix(uWater[k + 0], uWater[k + 3], .25), smoothstep(.738, .782, gleam)*smoothstep(.48, .52, rough)*.5
+#ifdef RIVER
+          *(1. - vFlow.w)
+#endif
+          );
+#ifdef RIVER
+        // Long soft streaks run with it, more of them in the middle, and none in the calm water behind a stone.
+        float fast = vFlow.w*smoothstep(-.25, -.9, w)*(1. - min(1., vRock.y)), streak = ns(vec2(run*.42, aside*3.1 + 20.))*.72 + ns(vec2(run*1.1, aside*6.5))*.28;
+        c = mix(c, uWater[k + 0], smoothstep(.54, .84, streak)*fast*.5); c *= 1. - smoothstep(.46, .22, streak)*fast*.13;
+        c = mix(c, uWater[k + 4], smoothstep(.8, .95, ns(vec2(run*.6 + 40., aside*5.)))*fast*.32);
+#endif
         float lap = w + .16 + .05*sin(p.x*4. + p.y*3. + uTime*1.3) + .03*sin(uTime*.9 + p.x*.8);
         // Where the water gets deeper only slowly, as in a corner, the line along the shore would spread into a white patch.
         float steep = clamp(length(vec2(dFdx(w), dFdy(w)))/max(length(vec2(length(dFdx(p)), length(dFdy(p))))*.71, 1e-5), .25, 1.);
@@ -145,20 +182,33 @@ ${PLOT}
           float l = length(p - uRipples[i].xy), big = .12 + 1.15*age*(1.6 - .6*age), left = 1. - age; if (l > big + .5) continue;
           lap += .13*left*sin((l - big)*11.)*smoothstep(.5, 0., abs(l - big));
           for (int j = 0; j < 2; j++) ring = max(ring, smoothstep(.042, .022, abs(l - big*(1. - .42*float(j))))*smoothstep(age - .12, age + .02, torn + .3)*left*(1. - .35*float(j))); }
-        for (int i = 0; i < ${MOST_PEOPLE}; i++) ring = max(ring, smoothstep(.04, .02, abs(length(p - uPeople[i]) - .33 - .03*sin(uTime*3.)))*.9);
+#ifdef RIVER
+        // It breaks where it meets something: at a stone, in the two lines that leave it, and on the outer bank of a bend.
+        float churn = ns(vec2(run*2.1, aside*5.))*.6 + ns(vec2(run*4.6 + 9., aside*10.))*.4, meets = max(vRock.x, min(1., vFlow.z)*smoothstep(-.6, -.15, w)*.7);
+        ring = max(ring, smoothstep(.62, .76, meets*.62 + churn*.62)*smoothstep(-.02, -.12, w)*vFlow.w);
+#endif
+        // Close to the sea it slowly turns into it.
+        float open = smoothstep(4.6, .2, coast(p)); if (open > 0.) { c = mix(c, openSea(vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55), max(0., -w)*1.25, 0.), open); ring *= 1. - open; }
         rim = max(ring*.9, smoothstep(.045, .025, abs(lap)/steep)*.85); return mix(c, uWater[k + 4], rim); }
       /** The moon and stars in the water at night. No clouds or colored sky at dawn and dusk, because Becca asked for clear water. */
       vec3 mirrored(vec3 c, vec2 p, float w) { vec2 q = vec2(dot(p, ACROSS), dot(p, UPWARD)); float inside = smoothstep(-.2, -.3, w);
         if (uMoon <= 0.) return c;
         float sway = (ns(vec2(uTime*.25, q.y*9.)) - .5)*.12, far = 9.;
+#ifndef RIVER
+        // Fast water breaks the moon into nothing.
         for (int i = 0; i < ${MOST_MOONS}; i++) { vec3 m = uMoons[i]; if (m.z <= 0.) continue; vec2 e = q - vec2(dot(m.xy, ACROSS), dot(m.xy, UPWARD)); e.x += sway; float l = length(e*vec2(1., 1.45))/m.z, cut = step(.26, ns(vec2(q.x*.8 + 5., q.y*7. + uTime*.12))); far = min(far, l);
           c = mix(c, vec3(.22, .5, .6), smoothstep(2., 1.95, l)*.4*cut*uMoon*inside); c = mix(c, vec3(.86, .93, .95), smoothstep(1., .96, l)*cut*uMoon*inside); }
+#endif
         vec2 cell = floor(q*1.5), at = (cell + .1 + .8*vec2(hash(cell), hash(cell + 9.)))/1.5; float own = hash(cell + 3.);
         if (hash(cell + 31.) < .22 && far > 2.2) c = mix(c, vec3(.75, .9, 1.), smoothstep(.055, .045, length(q - at)*(.8 + own))*(.65 + .35*sin(uTime*(.6 + own) + own*40.))*uMoon*inside);
         return c; }
+${SAND}
       void main() {
-        vec2 p = vAt.xz; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
-        if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*glow*.8); o = shown(inMist(c, mist), 1.); return; }
+        vec2 p = vAt.xz; float edge = coast(p); if (edge < 0.) discard; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
+#ifdef RIVER
+        if (shore >= 0. || abs(vFlow.y) > 4.4) discard;
+#endif
+        if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*glow*.8); o = shown(inMist(c, mist)); return; }
         k += shoreGlow(glow, shore);
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
         vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
@@ -176,14 +226,14 @@ ${PLOT}
         c = planted(c, grass, p, q, stroke);
 #endif
         c = mix(c, uGround[dusk ? 8 : 3], smoothstep(.2, .17, shore + stroke*.05));
-        for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.27, .25, length(p - uPeople[i]));
 #ifdef HILL
         c = banked(c, p, vAt.y, stroke);
 #endif
+        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, edge), smoothstep(-.04, .04, rag)); }
         c = lit(c, s);
         // The path's stones have their light painted on, as the big rocks do. In the Hollow their moss is blue.
         if (stony(p) > .02) { vec4 stone = slab(p); if (dusk) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
-        o = shown(inMist(inLight(c, k), mist), 1.); }`, false, { ...UNMARKED, ...extra });
+        o = shown(inMist(inLight(c, k), mist)); }`, false, { ...UNMARKED, ...extra });
   const plants = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
       const int SHORE = ${PLANTS.indexOf('boulder')}; const float SHORES = ${SHORE.length}.; in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3]; uniform sampler2D uTread; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
 #ifdef HILL
@@ -249,13 +299,70 @@ ${HIGH_GLSL}${SLOPE}
         vec3 plant = mix(inLight(lit(c.rgb, vSun), vLight), c.rgb*1.15, petal*vShine);
         // What grows around it is lit as the ground there is, so that nothing shows where one ends and the other begins.
         if (foot.a > .15) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
-        o = shown(inMist(plant, vMist), a); }`, true, extra);
+        o = shown(inMist(plant, vMist)); }`, true, extra);
+
+  const around = () => ({ ...u, uHole: { value: new THREE.Vector4() } });
+  const trees = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
+      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; uniform vec4 uHole; out vec2 vUv; out vec3 vColor; out float vOpen, vHole; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vPart, vInk, vTree, vDusk; out vec4 vLight;
+      void main() {
+        vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); bool crown = abs(aAt.w - .5) < 1.; vOpen = 0.; vHole = 1.;
+#ifdef HOLE
+        // The backdrop leaves out all treetops around you, as whole leaves and with room to walk on, and those are drawn right on the page.
+        if (crown) { vec3 d = at - uHole.xyz - vec3(0., .5, 0.); if (dot(d, uAway) < 3.) vHole = length(vec2(dot(d, uRight), dot(d, uUp))) - uHole.w; }
+#endif
+#ifndef BEHIND
+        if (crown) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
+          // Each clump lets go at its own distance and as a whole, so the opening has an edge of whole leaves. The heart opens widest.
+          float edge = uOpen*mix(1.12, .84 + .36*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
+          vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
+#endif
+        float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g))
+          // Someone struck it: its leaves rustle, each clump by itself.
+          + leaf*instanceMatrix[0].w*(uRight*sin(uTime*31. + at.x*7. + at.y*9.) + uUp*.6*sin(uTime*37. + at.z*8. + at.y*5.));
+        vInk = aAt.w > 3.2 ? 2. : step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine*(vInk > 1.5 ? .55 : 1.); else if (aAt.w > 1.5) w = at;
+        vTree = hash(floor(instanceMatrix[3].xz*8.)); vDusk = 0.; vUnder = 0.; if (abs(aAt.w - 2.2) < .1 || abs(aAt.w - 3.1) < .05) { vDusk = aColor.g; vUnder = aColor.b; } vWay = vec3(0.); vHigh = aAt.y; vCalm = 0.; vPart = instanceMatrix[1].w; // where the trunk is cut through: above 0 for what lies on top of that, below 0 for the stump
+        // Bark, and the line around it, which has the color of the bark beside it and ends where the soil begins.
+        if (abs(aAt.w - 2.2) < .1) { vWay = normalize(mat3(instanceMatrix)*position); vInk = -1.; vCalm = aColor.r; }
+        if (abs(aAt.w - 3.1) < .05) { vWay = normalize(mat3(instanceMatrix)*position); vInk = 1.3; vCalm = aColor.r; w = at + vWay*uLine*.85*smoothstep(.08, .3, aAt.y); }
+        if (abs(aAt.w - 1.7) < .1) vInk = -3.;
+        vUv = uv; vColor = (vCalm > 0. || abs(vWay.x) + abs(vWay.y) + abs(vWay.z) > 0. ? vec3(1.) : aColor)*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); vec3 seen = leaf > .5 ? at : w; vLight = vec4(lightOn(seen), mistOn(seen)); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.);
+#ifdef NEARBY
+        if (!crown || (leaf > .5 && vHole >= 0.)) gl_Position = vec4(2., 2., 2., 1.);
+#endif
+      }`, /* glsl */`
+      in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen, vHole; in vec3 vWay; in float vHigh, vCalm, vUnder; flat in float vPart, vInk, vTree, vDusk; uniform vec3 uTreeLine, uGround[9]; uniform vec3 uInk; uniform sampler2D uRocks;
+      ${BARK}
+      ${LINE_GLSL}
+      /** 1 for the Hollow's leaves, which are shaded softly. */
+      float platter(vec2 uv) { vec2 at = floor(uv*vec2(${ACROSS}., ${DOWN}.)); return at == vec2(${cellOf('platter').x}., ${cellOf('platter').y}.) ? 1. : 0.; }
+      void main() {
+#ifdef NEARBY
+        if (vHole > .05) discard; // the two overlap a little, so that no gap shows
+#elif defined(BEHIND)
+        if (vHole < 0.) discard;
+#endif
+        if (vPart > 0. ? vHigh < vPart : vPart < 0. && vHigh > -vPart) discard;
+        if (vOpen > .6) discard; dusky = vDusk; vec3 under = mix(vec3(1.), vec3(.5, .5, .72), vUnder*vDusk);
+        if (vInk > .5) { if (gl_FrontFacing) discard; if (vInk > 1.2 && vInk < 1.4) { o = shown(inMist(inLight(bark(normalize(vWay), vUv, vHigh, vTree, 1.)*under*vColor*mix(.7, 1., smoothstep(.15, .6, vCalm)), vLight.rgb), vLight.a)); return; }
+          o = shown(vInk > 1.5 ? inMist(inLight(vColor, vLight.rgb), vLight.a) : lineOf(uInk, vColor)*uTint); return; }
+        if (vInk < -2.5) { o = shown(inMist(inLight(texture(uRocks, vUv).rgb*vColor, vLight.rgb), vLight.a)); return; }
+        if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*under*vColor;
+          // Earth clings to the lowest part.
+          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(inLight(c, vLight.rgb), vLight.a)); return; }
+        leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, platter(vUv)*.75); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a)); }`, true, { ...marks(TREE), ...extra });
 
   return {
     values: u,
     ground: ground({}), plants: plants(),
     /** For the bank at the waterfall. Nothing else has to work out heights. */
     bank: ground({ defines: HILL }), bankPlants: plants({ defines: HILL }),
+    /** For the running water of the brook, see river.ts. */
+    river: ground({ defines: { RIVER: '' }, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+
+    /** For the cliffs, columns and boulders of the shore, see coast/. */
+    cliffs: make(ROCK_VERTEX, ROCK_FRAGMENT, false, { ...marks(TREE), stencilRef: 0 }),
+    /** For one square of the sea. `contact` says how far every spot of it is from the nearest rock. */
+    sea(contact: THREE.Texture, box: THREE.Vector3) { const paint = make(SEA_VERTEX, SEA_FRAGMENT, false); paint.uniforms = { ...u, uContact: { value: contact }, uSquare: { value: box } }; return paint; },
 
     /** For the ground and the short grass of one fence garden, see plot.ts. */
     plot(picture: THREE.Texture, box: THREE.Vector4) {
@@ -264,37 +371,10 @@ ${HIGH_GLSL}${SLOPE}
       return both;
     },
 
-    trees: make(/* glsl */`
-      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; out vec2 vUv; out vec3 vColor; out float vOpen; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vInk, vTree, vDusk; out vec4 vLight;
-      void main() {
-        vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); vOpen = 0.;
-        if (abs(aAt.w - .5) < 1.) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
-          // Each clump lets go at its own distance, so the opening has a leafy edge and not a round one. The heart opens widest.
-          float edge = uOpen*mix(1.12, .84 + .36*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
-          vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
-        float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g))
-          // Someone struck it: its leaves rustle, each clump by itself.
-          + leaf*instanceMatrix[0].w*(uRight*sin(uTime*31. + at.x*7. + at.y*9.) + uUp*.6*sin(uTime*37. + at.z*8. + at.y*5.));
-        vInk = aAt.w > 3.2 ? 2. : step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine*(vInk > 1.5 ? .55 : 1.); else if (aAt.w > 1.5) w = at;
-        vTree = hash(floor(instanceMatrix[3].xz*8.)); vDusk = 0.; vUnder = 0.; if (abs(aAt.w - 2.2) < .1 || abs(aAt.w - 3.1) < .05) { vDusk = aColor.g; vUnder = aColor.b; } vWay = vec3(0.); vHigh = aAt.y; vCalm = 0.;
-        // Bark, and the line around it, which has the color of the bark beside it and ends where the soil begins.
-        if (abs(aAt.w - 2.2) < .1) { vWay = normalize(mat3(instanceMatrix)*position); vInk = -1.; vCalm = aColor.r; }
-        if (abs(aAt.w - 3.1) < .05) { vWay = normalize(mat3(instanceMatrix)*position); vInk = 1.3; vCalm = aColor.r; w = at + vWay*uLine*.85*smoothstep(.08, .3, aAt.y); }
-        if (abs(aAt.w - 1.7) < .1) vInk = -3.;
-        vUv = uv; vColor = (vCalm > 0. || abs(vWay.x) + abs(vWay.y) + abs(vWay.z) > 0. ? vec3(1.) : aColor)*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); vec3 seen = leaf > .5 ? at : w; vLight = vec4(lightOn(seen), mistOn(seen)); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`, /* glsl */`
-      in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen; in vec3 vWay; in float vHigh, vCalm, vUnder; flat in float vInk, vTree, vDusk; uniform vec3 uTreeLine, uGround[9]; uniform vec3 uInk; uniform sampler2D uRocks;
-      ${BARK}
-      ${LINE_GLSL}
-      /** 1 for the Hollow's leaves, which are shaded softly. */
-      float platter(vec2 uv) { vec2 at = floor(uv*vec2(${ACROSS}., ${DOWN}.)); return at == vec2(${cellOf('platter').x}., ${cellOf('platter').y}.) ? 1. : 0.; }
-      void main() { if (vOpen > .6) discard; dusky = vDusk; vec3 under = mix(vec3(1.), vec3(.5, .5, .72), vUnder*vDusk);
-        if (vInk > .5) { if (gl_FrontFacing) discard; if (vInk > 1.2 && vInk < 1.4) { o = shown(inMist(inLight(bark(normalize(vWay), vUv, vHigh, vTree, 1.)*under*vColor*mix(.7, 1., smoothstep(.15, .6, vCalm)), vLight.rgb), vLight.a), 1.); return; }
-          o = shown(vInk > 1.5 ? inMist(inLight(vColor, vLight.rgb), vLight.a) : lineOf(uInk, vColor)*uTint, 1.); return; }
-        if (vInk < -2.5) { o = shown(inMist(inLight(texture(uRocks, vUv).rgb*vColor, vLight.rgb), vLight.a), 1.); return; }
-        if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*under*vColor;
-          // Earth clings to the lowest part.
-          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(inLight(c, vLight.rgb), vLight.a), 1.); return; }
-        leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, platter(vUv)*.75); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
+    /** For backdrop.ts, which finds trees by what the picture keeps. `leaves` is for all that is drawn right on the page. */
+    trees: Object.assign(trees({ defines: { KEPT: '.5', HOLE: '', BEHIND: '' } }), { uniforms: around() }), leaves: trees(),
+    /** The treetops around you that the backdrop leaves out while they hide you, so that they open right where you are. */
+    nearby: Object.assign(trees({ defines: { HOLE: '', NEARBY: '' } }), { uniforms: around() }),
 
     /** Marks on the ground show on it as they do on the ground itself. */
     soil: make(SOIL_VERTEX, SOIL_FRAGMENT, true, { ...UNMARKED, stencilRef: HEAP, stencilWriteMask: TREE | HEAP }),

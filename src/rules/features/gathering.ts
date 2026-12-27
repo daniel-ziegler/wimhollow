@@ -5,23 +5,27 @@ import { partsOf } from '../hollow-wide';
 import { isItemId, type ItemId } from '../items';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
-import { hasTaken } from './bag';
+import { WILD_CROPS, wildCrop } from '../crops';
+import type { Thing } from '../things';
+import { hasTaken, justFound } from './bag';
 import { hasRoom } from './storage';
 import { CAIRNS_REACH } from './cairns';
 import { keyTaken } from './chest';
 import { acornSpots, behindVine, truffleSpots } from './crow';
+import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
-import { amberSpots, branchSpots, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
-import { WIDE_LYING } from './gathering-wide';
+import { branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
+import { SPREAD } from './area-mix';
+import { isOut, WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gardensLaid } from './puzzle-places';
 
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
-export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000, golden_acorn: 5 * 60_000, rose_truffle: 5 * 60_000, reed: 3 * 60_000, amber: 3 * 60_000, moon_moss: 3 * 60_000, edelweiss: 3 * 60_000, ice_shard: 3 * 60_000 };
+export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000, golden_acorn: 5 * 60_000, rose_truffle: 5 * 60_000, reed: 3 * 60_000, moon_moss: 3 * 60_000, edelweiss: 3 * 60_000, ice_shard: 3 * 60_000 };
 
-/** Low items that tall grass would hide. Seeds are taller, and look better standing in it. */
-const LOW: readonly string[] = ['reed', 'amber', 'moon_moss', 'branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
+/** Low items that tall grass would hide. Seeds and reeds are taller, and look better standing in it. */
+const LOW: readonly string[] = ['moon_moss', 'branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
 
 /** Where each item lies in a new world. An older world gets the items that it never had. */
 const LYING: { [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
@@ -36,7 +40,7 @@ const LYING: { [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
 const GEAR_LYING: typeof LYING = {
   // Some seeds near the first garden too, because it teaches the sword, which takes gem fruit. The others lie behind the brambles.
   gem_seed: a => [...firstSeeds(a), ...seedSpots(a)],
-  reed: a => reedSpots(a.land, closedWithGear(a), hides), amber: a => amberSpots(a.land, closedWithGear(a), hides), moon_moss: a => mossSpots(a.land, closedWithGear(a), hides),
+  reed: a => reedSpots(a.land, closedWithGear(a), hides), moon_moss: a => mossSpots(a.land, closedWithGear(a), hides),
   edelweiss: a => mountainSpots(a.land, closedWithGear(a), 'edelweiss'), ice_shard: a => mountainSpots(a.land, closedWithGear(a), 'ice_shard'),
 };
 
@@ -75,7 +79,7 @@ function seedSpots(adventure: Adventure): Spot[] {
   return found;
 }
 
-const FIRST_SEEDS = 4, FIRST_CAPS = 3;
+const FIRST_SEEDS = 4;
 /** On open grass around the first garden, a few steps apart. */
 const firstSeeds = (adventure: Adventure) => nearFirstGarden(adventure, FIRST_SEEDS);
 function nearFirstGarden(adventure: Adventure, most: number): Spot[] {
@@ -88,30 +92,50 @@ function nearFirstGarden(adventure: Adventure, most: number): Spot[] {
   return found;
 }
 
+/** The amounts in area-mix.ts are new to this world: what lies out in the open goes, and everything is laid once more. What is behind the hedge at the start stays, and so do the reeds that the first trail put beside its first imps (guide.ts), because it does that only once. */
+function layAgain(adventure: Adventure, items: readonly string[]) {
+  const [x, z] = adventure.land.map.places!.firstImps, ofTrail = (t: Thing) => t.state.item === 'reed' && Boolean(adventure.recall('guide:stop')) && Math.hypot(t.x - x, t.z - z) < 8;
+  for (const thing of adventure.thingsOf('pickup')) if (items.includes(String(thing.state.item)) && isOut(adventure.land, thing) && !ofTrail(thing)) adventure.remove(thing);
+  for (const thing of [...adventure.things.values()]) if (wildCrop(thing)) adventure.remove(thing);
+  for (const item of items) adventure.remember(`gathering:${item}`, false);
+  for (const crop of Object.values(WILD_CROPS)) adventure.remember(`farming:wild:${crop}`, false);
+  adventure.remember('gathering:spread', SPREAD);
+}
+
+/** Worlds where something waits for the end of the longer first trail. */
+const waiting = new WeakSet<Adventure>();
 export const gathering: Feature = {
   open(adventure) {
+    // Glowcaps grow only in the Hollow. Some used to grow around the first puzzles, and saved worlds still have those.
+    for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'glowcap' && inHollow(adventure.land, thing) === 0) adventure.remove(thing);
+    // Amber only comes out of rocks, see mining.ts. It lay under oaks once, and saved worlds still have that.
+    for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'amber') adventure.remove(thing);
     const left = adventure.land.map.places ? [] : seedsLeftBehind(adventure);
     if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
     const { places } = adventure.land.map, lying: typeof LYING = { ...LYING, ...(adventure.gear && GEAR_LYING) };
+    if (places && adventure.recall('gathering:spread') !== SPREAD) layAgain(adventure, Object.keys(lying));
     if (places) for (const [item, spots] of Object.entries(WIDE_LYING)) lying[item as ItemId] = a => spots(a.land, closedWithGear(a), hides);
+    // Gem seeds come later on the longer first trail.
+    if (isIntro(adventure)) { waiting.add(adventure); delete lying.gem_seed; for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'gem_seed') adventure.remove(thing); adventure.remember('gathering:gem_seed', false); }
+    const kept = places ? adventure.thingsOf('pickup') : [];
     for (const [item, spots] of Object.entries(lying)) {
       const key = `gathering:${item}`;
       if (adventure.recall(key) && item !== 'rose_truffle') continue;
       // Some truffles came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
       const there = adventure.recall(key) ? adventure.thingsOf('pickup').filter(t => t.state.item === item) : [];
       for (const t of [...there]) if (behindVine(adventure.land, t, hides)) { adventure.remove(t); there.splice(there.indexOf(t), 1); }
-      const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure), found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4)).slice(0, Math.max(0, all.length - there.length));
+      // Behind the hedge at the start, a saved world only gets as many as it lacks.
+      const beside = (at: { x: number; z: number }) => !isOut(adventure.land, at), lies = kept.filter(t => t.state.item === item && beside(t));
+      const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure);
+      let inside = all.filter(beside).length - lies.length;
+      const found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4) && (!lies.length || !beside(s) || (lies.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 2) && inside-- > 0))).slice(0, Math.max(0, all.length - there.length));
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
       adventure.remember(key, true);
     }
-    // The first garden teaches the sword, which takes a glowcap. The others grow in the Hollow, too far to go without a weapon.
-    if (adventure.gear && !places && !adventure.recall('gathering:first_glowcap')) {
-      for (const { x, z } of nearFirstGarden(adventure, FIRST_CAPS)) { adventure.clearGround(x, z); adventure.add('pickup', x, z, { item: 'glowcap' }); }
-      adventure.remember('gathering:first_glowcap', true);
-    }
   },
   step(adventure) {
+    if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); gathering.open!(adventure); }
     for (const thing of adventure.things.values())
       if (thing.kind === 'pickup' && thing.state.gone && adventure.now >= Number(thing.state.until)) adventure.change(thing, { gone: false, until: 0 });
   },
@@ -121,6 +145,7 @@ export const gathering: Feature = {
       if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
       adventure.give(player, { [item]: 1 });
+      justFound(adventure, player, item);
       if (item === 'chest_key') keyTaken(adventure, player);
       const wait = BACK_AFTER_MS[item];
       if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else adventure.remove(thing);

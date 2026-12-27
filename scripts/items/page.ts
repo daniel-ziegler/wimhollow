@@ -3,8 +3,13 @@ import * as THREE from 'three';
 import type { ItemId } from '../../src/rules/items';
 import { INK_VALUES, inkFill, inkGlow, inkLine } from '../../src/client/view/ink';
 import { ITEM_SHAPES } from '../../src/client/view/items';
+import { handLantern } from '../../src/client/view/furniture';
 import { pail } from '../../src/client/view/planter';
 import { POSES } from './poses';
+
+/** What has a picture in the bag's style although it is no item. */
+const OTHERS: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'lent-lantern': () => handLantern(true) };
+const shapeOf = (item: ItemId) => (OTHERS[item] ?? ITEM_SHAPES[item])();
 
 const SIZE = 256, BIG = 4, ROOM = 0.93;
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: true });

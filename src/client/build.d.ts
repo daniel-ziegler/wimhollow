@@ -1,4 +1,6 @@
 declare const __BUILD__: string;
+/** The newest pull request in this version, if the build found one. */
+declare const __PULL__: { number: number; title: string } | null;
 /** What to use as the page's address when it was built with "npm run try", and otherwise empty. */
 declare const __TRY__: string;
 /** Only where the page is published as a Claude artifact: carries things over when a new version replaces the page. */

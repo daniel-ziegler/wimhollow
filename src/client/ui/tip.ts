@@ -5,6 +5,7 @@ import { mark } from './kinds';
 import { isPatch, mostOf } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
+import { explains, onExplain, WORDS, withWords } from './words';
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
@@ -17,53 +18,106 @@ export function kindLine(item: ItemId): string {
 }
 /** A patch that someone finds before they have a needle. */
 const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
+/** What a patch does, in a sentence or two. */
+export const aboutOf = (item: ItemId): string => { const text = sews() && TIPS[item].about; return text ? `<p class="about">${text}</p>` : ''; };
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
+  // A patch's lines are whole paragraphs already, with their arrows (rows.ts).
+  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${aboutOf(item)}${TIPS[item].does.join('')}${uses ? `<p>${uses}</p>` : ''}`; }
   const { does: [first, ...others] } = sews() || !isPatch(item) ? TIPS[item] : EARLY, rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
-  return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) ? `<p class="only">Only one fits on ${sews() ? 'your patchwork' : 'the cloth'}.</p>` : ''}${uses ? line(uses) : ''}`;
+  return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) ? `<p class="only">Only one fits on ${sews() ? 'your patchwork' : 'the cloth'}.</p>` : ''}${uses ? line(uses) : ''}`;
 }
 /** The text alone, for a panel that has more to say, such as what a recipe needs. */
 export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${tipBody(item)}</div>`;
 
 /** Tooltips for what isn't an item, by the word in its data-tip. */
 export const MORE_TIPS = new Map<string, () => string>();
+// Every word that is underlined somewhere has one, for where it doesn't stand in a tooltip already.
+for (const [id, { name, means }] of Object.entries(WORDS)) MORE_TIPS.set(`word-${id}`, () => `<div class="tip-text"><h2>${name}</h2><p>${means}</p></div>`);
 
-/** What else to say about an item because of where it is now, such as on the board. Null for nothing. */
+/** The whole tooltip in place of the usual one, for something that is on the board. Null for the usual one. */
+export const INSTEAD: ((item: ItemId) => string | null)[] = [];
+const insteadOf = (item: ItemId) => INSTEAD.map(say => say(item)).find(text => text !== null);
+/** What else to say about an item because of how it is right now, such as the water in a pail. Null for nothing. */
 export const NOW: ((item: ItemId) => string | null)[] = [];
-export const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
+const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
 
 const GAP = 12, WIDE = 300;
+/** How long it takes to fade, in milliseconds, as in tip.css. */
+const FADES_MS = 300;
 export class Tip {
   private readonly card = document.createElement('div');
-  private on: Element | null = null;
+  /** What it is about, and the panel around that. */
+  private on: HTMLElement | null = null;
+  private panel: Element | null = null;
+  /** Runs while it only shows for a moment. */
+  private timer = 0;
+  /** Someone tapped a word in it, so it explains them all until it goes away. */
+  private tapped = false;
 
   /** within: what it listens to. home: where the card goes. */
-  constructor(within: HTMLElement, home = within) {
+  constructor(private readonly within: HTMLElement, home = within) {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
     home.append(this.card);
-    const over = (e: Event) => { this.show((e.target as Element).closest('[data-tip]')); };
-    within.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) over(e); });
-    within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) over(e); });
+    // On the whole page, because the world lies outside of `within`, and going there has to take it away.
+    document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) this.over(e.target); });
+    within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) this.over(e.target); });
     // A tap shows it until the next one. The press itself may draw everything again, so this waits for that.
-    within.addEventListener('click', e => { if ((e as PointerEvent).pointerType === 'mouse') return; const { x, y } = e as PointerEvent; setTimeout(() => { this.show(document.elementFromPoint(x, y)?.closest('[data-tip]') ?? null); }); });
+    within.addEventListener('click', e => {
+      if (this.card.contains(e.target as Node)) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.fill(); return; }
+      if ((e as PointerEvent).pointerType === 'mouse') return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
+    });
+    onExplain(() => { if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
     // Away while something is dragged, and when what it is about has gone.
-    addEventListener('pointerdown', () => this.show(null), true);
-    document.addEventListener('pointerleave', () => this.show(null));
-    new MutationObserver(() => { if (this.on && !this.on.isConnected) this.show(null); }).observe(within, { childList: true, subtree: true });
+    addEventListener('pointerdown', e => { if (!this.card.contains(e.target as Node)) this.show(null); }, true);
+    document.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.show(null); }); // A finger leaves after each tap.
+    new MutationObserver(() => { if (this.on && !this.on.isConnected) this.again(); }).observe(within, { childList: true, subtree: true });
   }
 
-  private show(on: Element | null) {
-    const item = (on as HTMLElement | null)?.dataset.tip;
-    if (on === this.on) return;
-    this.on = on;
+  /** Shows it for a moment, such as when a key takes something in hand. Pointing at it keeps it. */
+  peek(on: HTMLElement | null, ms: number) {
+    if (!on || getComputedStyle(on).visibility === 'hidden') return;
+    this.show(on);
+    if (this.card.hidden) return;
+    const pointed = () => matchMedia('(hover: hover)').matches && this.on?.matches(':hover');
+    const ends = () => {
+      this.timer = 0;
+      if (pointed()) return;
+      // Whoever reads what a word means isn't done yet.
+      if (explains()) { this.timer = window.setTimeout(ends, 500); return; }
+      this.card.classList.add('fades');
+      this.timer = window.setTimeout(() => { if (explains()) ends(); else this.show(null); }, FADES_MS);
+    };
+    this.timer = window.setTimeout(ends, ms);
+  }
+
+  private over(target: EventTarget | null) {
+    const on = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null;
+    // The mouse on its way over the world doesn't end a short look.
+    if (on ? on !== this.on || this.card.classList.contains('fades') : !this.timer) this.show(on);
+  }
+  /** The bar and the bag draw themselves again whenever something changes, also under a mouse that rests. What stands in the same place now goes on. */
+  private again() {
+    const { at } = this.on!.dataset, now = at && this.panel?.isConnected ? this.panel.querySelector<HTMLElement>(`[data-at="${at}"]`) : null;
+    if (now?.dataset.tip) { this.on = now; this.fill(); } else this.show(null);
+  }
+  private show(on: HTMLElement | null) {
+    clearTimeout(this.timer); this.timer = 0;
+    this.card.classList.remove('fades');
+    this.on = on; this.tapped = false; this.panel = on?.closest('[id]') ?? null;
+    this.fill();
+  }
+  private fill() {
+    const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) return;
-    this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
+    const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
+    this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
-    // Beside it. Above it where the screen is narrow, so that a finger doesn't cover it, and above something long.
-    const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && at.width < WIDE && (right || left);
+    // Beside it. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
+    const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;
   }

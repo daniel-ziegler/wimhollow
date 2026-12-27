@@ -1,0 +1,52 @@
+# Links that open right in the thing to test
+
+Read this before you hand anything to a person to try. A test link opens the game already in the situation: it holds the item, faces the enemy, stands beside the place. It asks for no name, code or look, saves nothing, and runs in that browser alone, so it never reaches a world that anyone plays in.
+
+Put it behind the address of the prototype, or of your branch's test copy:
+
+- `/?test=knives` is a link with a name. All of them are in `src/client/test-links.ts`.
+- `/?test&wear=moonsliver,silver_knives&foes=imp*5` describes everything itself. **It needs no code at all**, so begin with this.
+
+What can be asked for, also together. Names are the ids in the code, `*5` is how many:
+
+| In the address | What it does |
+| --- | --- |
+| `wear=moonsliver,silver_knives,leather_boots,fire_pendant,buckle` | Puts these on: a main hand, an off-hand, boots, a pendant and one patch. Without a main hand it is the Thistle Sword |
+| `bag=branch*10,gem_seed*3` | Has these in the bag |
+| `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock` calls the Wartlock |
+| `still` | The enemies only stand there, never hit back and never fall |
+| `put=workbench,storage_chest` | Things that stand around you, from `rules/things.ts` |
+| `lies=glowcap*3,stone` | Items on the ground around you, to pick up |
+| `learn=canoe` | Recipes. In the meadow you know them all |
+| `knows=workbench,thorn_sword` | Only these recipes and the plain ones, to see a short list |
+| `new=pail` | These recipes still say "New!" |
+| `quiet` | The same outside the meadow, so that no scroll with a new recipe comes up over what you want to show |
+| `hearts=5` | That many more hearts |
+| `friends=2` | Helpers that fight beside you |
+| `say=PRESS throws it.` | One line on the screen at the start. PRESS becomes "Right click", or the round button on a phone |
+| `time=night` | The time of day. It is day otherwise |
+| `world=wide&at=125,127` | The real land at that spot, in place of the meadow. It takes longer to load |
+| `show=mining` | Any of the scenes that `SHOW=` has in `vite.config.ts`, with the `world` it needs |
+| `dev` | The test tools too |
+
+Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with nothing on it. It loads in about a seventh of the time of the big land, because the page leaves out what can't come up there: trees, rocks, other flowers, creatures that the link doesn't name (`APART` in `client/address.ts`). Use another world only when the place itself matters.
+
+**It has to stay fast.** Don't put anything into the meadow for everyone: let a link ask for it. `npm run load-speed` compares the link with the whole game after a build. GitHub runs it after each merge and fails if the link got slow.
+
+**It is always the newest game,** because it is the same page with the same code and not a copy. So don't make a page of its own with a copy of the game for people to try. Each merge to `prototype` is in the links there about a minute later. For work that isn't merged yet, push your branch: its test copy has the same links, and `?test` needs no code there. What changes on `main` arrives once it is merged into `prototype`, see `live-game.md`.
+
+Whatever the game doesn't know, it says on the screen. Open your link once before you hand it over: `npm run look -- --on desk --url "https://<address>/?test=knives" --commit <commit>`.
+
+**`/?test=feel` is the playground for how fighting feels.** Weapon, off-hand, pendant and the patches between them are swapped with one press while you fight, and a strip shows the hits of the combo and which patch fires on which. Use it for anything about combos, patches or effects instead of a page of your own, and send a setup with it: `&feel=moonsliver,silver_knives,lightning_pendant,leather_boots,finish.buckle,answer.firefly`. The places are `finish` (combo to off-hand), `answer` (off-hand to combo), `dash` (dash to combo) and `away` (combo to dash). The board for it is found by `boardOfFeel` in `rules/features/feel-try.ts`, and the screen is `client/ui/features/feel-try.ts`. "Copy this setup" makes the link, with the sliders that were moved.
+
+**`/?test=numbers` is for the look of the damage numbers** (`client/ui/features/damage.ts`): four looks side by side, one over each enemy, or one of them with its size, motion, colors and strong hits to change. "Copy this look" makes the link, with `&numbers=` in it.
+
+**To give a link a name,** add a line to `src/client/test-links.ts`. What stands in the address goes before what the name stands for, so `/?test=knives&foes=cub*3` works too.
+
+**A new kind of situation,** such as a half-solved puzzle, goes into `rules/features/situation.ts`: read your own word from the address in `prepare` (before anyone sees anything) or `begin` (once the loading screen is gone).
+
+## Handing it over
+
+Put buttons for the answer into the game itself with one command, using the link's name as the id: see "Something to try" in `docs/notes.md`.
+
+Give the link as soon as it runs, and go on checking meanwhile. On the task board, set the task to blocked on whoever should try it, put the direct https link in it, and say whether your checks are still running. The status page of what is ready to play takes both from there.

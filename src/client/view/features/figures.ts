@@ -1,4 +1,5 @@
 // How each kind of enemy looks. A kind draws itself in a file of its own, by its state, and has a line here.
+import { APART, query } from '../../address';
 import type * as THREE from 'three';
 import type { ImpKind } from '../../../rules/features/kinds';
 import type { SeenImp } from '../../fight';
@@ -41,5 +42,9 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   moletain: { make: () => new MoletainFigure(), wide: 0.85, tall: 2.35, lane: false, fluff: [0x725576, 0xeab6a6, 0xee8a8c, 0x8d96ab] },
 };
 
+/** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */
+const comes = (kind: string) => !APART || query.has('show') || (query.get('foes') ?? '').split(',').some(part => part.split('*')[0]!.trim() === kind);
 /** One of each creature, to make its shapes before anyone meets it. */
-export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [...Object.values(FIGURES).map(f => () => { const figure = f.make(); fuse(figure.group); return figure; }), () => new HogFigure(0), () => new ToadFigure()];
+export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
+  ...Object.entries(FIGURES).filter(([kind]) => comes(kind)).map(([, f]) => () => { const figure = f.make(); fuse(figure.group); return figure; }),
+  ...(APART ? [] : [() => new HogFigure(0)]), ...(comes('wartlock') ? [() => new ToadFigure()] : [])];

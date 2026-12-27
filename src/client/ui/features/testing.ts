@@ -1,4 +1,5 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
+import { query, TRY } from '../../address';
 import { ITEMS, itemsOf, RECIPES, recipesOf } from '../../../rules/items';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
@@ -7,10 +8,12 @@ import { keepTime } from '../../view/sky';
 import { BOARDS, type BoardId } from '../../../rules/features/build';
 import { RESET_WORD, RETURN_WORD } from '../../../rules/features/testing';
 import { attemptsList } from './attempts';
+import { speedsList } from './speeds';
+import { NO_FILL } from '../no-fill';
 import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
-const ALONE = new URLSearchParams(__TRY__ || location.search).has('alone');
+const ALONE = query.has('alone');
 interface Question { title: string; text: string; word: string; stay: string; go: string }
 const RESET: Question = {
   title: 'Reset the whole world?', word: RESET_WORD, stay: 'Keep the world', go: ALONE ? 'Start over' : 'Erase it for everyone',
@@ -28,7 +31,7 @@ function worldQuestion(app: App, { title, text, word, stay, go }: Question) {
   box.innerHTML = `<form method="dialog">
     <h2>${title}</h2>
     <p>${text}</p>
-    <label>Type ${word} to go ahead<input autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <label>Type ${word} to go ahead<input name="reset-word" ${NO_FILL} autocapitalize="characters" spellcheck="false"></label>
     <div class="answers"><button type="button">${stay}</button><button class="erase" disabled>${go}</button></div>
   </form>`;
   const input = box.querySelector('input')!, [keep, erase] = box.querySelectorAll('button') as unknown as [HTMLButtonElement, HTMLButtonElement];
@@ -85,7 +88,7 @@ export const testing: StartScreen = app => {
   panel.append(
     reset('Reset the fence puzzle', 'gardens', 'The gardens, the path and the chest are closed again.'),
     reset('Reset the cairn puzzle', 'cairns', 'The cairns have toppled again.'),
-    ...(ALONE ? [] : [button('Puzzle attempts', attemptsList())]),
+    ...(ALONE ? [] : [button('Puzzle attempts', attemptsList()), button('Everyone’s frame rates', speedsList())]),
     button('Reset the whole world', worldQuestion(app, RESET)),
     ...(ALONE ? [] : [button('Bring back the last world', worldQuestion(app, RETURN))]),
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
@@ -111,7 +114,7 @@ export const testing: StartScreen = app => {
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));
   // A page made with SHOW=cub has that button outside too, and one with SHOW=imp,cub has both.
-  const outside = /show=([\w,]+)/.exec(__TRY__)?.[1]?.split(',') ?? [];
+  const outside = /show=([\w,]+)/.exec(TRY)?.[1]?.split(',') ?? [];
   side().append(...IMP_KIND_IDS.filter(foe => outside.includes(foe)).map(call), ...(ALONE && app.game.gear ? [meld] : []), open, panel);
   return {};
 };

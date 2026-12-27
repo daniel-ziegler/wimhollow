@@ -1,0 +1,22 @@
+#note { position: fixed; z-index: 20; left: 50%; bottom: max(6.5rem, calc(env(safe-area-inset-bottom) + 6rem)); transform: translateX(-50%); width: min(34rem, calc(100vw - 1.2rem)); display: grid; gap: .55rem; padding: .8rem .9rem; border-radius: 1rem; background: rgb(24 28 52 / .95); box-shadow: 0 .4rem 1.6rem rgb(0 0 0 / .35); }
+#note .top { display: flex; gap: .7rem; align-items: stretch; }
+#note img { width: 8.5rem; height: 5.4rem; object-fit: cover; border-radius: .6rem; flex: none; background: #24504f; }
+#note textarea { flex: 1; min-width: 0; min-height: 5.4rem; resize: none; padding: .55rem .7rem; border: 2px solid transparent; border-radius: .7rem; background: #fff8e4; color: #1d1830; font: inherit; user-select: text; -webkit-user-select: text; }
+#note .answers { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+#note .answers p { flex: 1 1 10rem; margin: 0; font-size: .82rem; }
+#note button { min-height: 2.75rem; font-size: .9rem; }
+#note button.quiet { background: rgb(255 248 228 / .14); color: inherit; }
+#note button[aria-pressed="true"] { background: #f0634a; color: #fff; }
+#note input { font-size: .9rem; }
+#side #write-note { min-height: 2.2rem; padding: .15rem .8rem; border-radius: 1.2rem; font-size: .82rem; }
+@media (max-width: 480px), (max-height: 480px) { #note { bottom: auto; top: max(.6rem, env(safe-area-inset-top)); } #note img { width: 5rem; } #note .answers p { flex-basis: 100%; } }
+#to-test { width: min(17rem, calc(100vw - 1.6rem)); display: grid; gap: .5rem; padding: .7rem .8rem; border-radius: 1rem; background: rgb(24 28 52 / .92); }
+#to-test header { display: flex; align-items: center; gap: .5rem; }
+#to-test strong { flex: 1; font-size: .95rem; line-height: 1.25; }
+#side #to-test header button { min-width: 2.2rem; min-height: 2.2rem; padding: 0; background: none; color: inherit; font-size: 1.3rem; }
+#to-test p { margin: 0; font-size: .82rem; }
+#to-test .state { color: #8ff5df; font-weight: 700; }
+#to-test .state.busy { color: #ffdf86; }
+#to-test .answers { display: flex; flex-wrap: wrap; gap: .4rem; }
+#side #to-test .answers button { flex: 1 1 auto; min-height: 2.75rem; padding: .3rem .6rem; font-size: .85rem; }
+#to-test.small > :not(header) { display: none; }

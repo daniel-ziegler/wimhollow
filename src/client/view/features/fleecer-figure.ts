@@ -24,13 +24,26 @@ const tuft = () => {
   shape.computeVertexNormals();
   return shape;
 };
+type Puff = readonly [x: number, y: number, z: number, w: number, h: number, d: number];
+/** Leaves out the triangles that lie inside another puff, where nobody can ever see them. */
+function outside(shape: THREE.BufferGeometry, own: Puff, all: readonly Puff[]) {
+  const at = shape.getAttribute('position'), index = shape.index!, kept: number[] = [], [x, y, z, w, h, d] = own, FLAT = 0.92; // the flat sides of a puff reach a little less far than its corners
+  const near = all.filter(p => p !== own && Math.hypot(p[0] - x, p[1] - y, p[2] - z) < Math.max(w, h, d) + Math.max(p[3], p[4], p[5]));
+  const inside = (i: number, p: Puff) => ((x + at.getX(i) * w - p[0]) / p[3]) ** 2 + ((y + at.getY(i) * h - p[1]) / p[4]) ** 2 + ((z + at.getZ(i) * d - p[2]) / p[5]) ** 2 < FLAT ** 2;
+  for (let i = 0; i < index.count; i += 3) { const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]; if (!near.some(p => corners.every(c => inside(c, p)))) kept.push(...corners); }
+  shape.setIndex(kept);
+  return shape;
+}
 /** Puffs of wool all over an egg, but not where `skip` says so. */
 function fluffy(s: Model, [x, y, z]: P, [w, h, d]: P, count: number, size: number, skip: (nx: number, ny: number, nz: number) => boolean = () => false) {
+  const puffs: { at: Puff; color: number }[] = [], egg: Puff = [x, y, z, w, h, d];
   for (let i = 0; i < count; i++) {
     const ny = 1 - (i + 0.5) / count * 2, r = Math.sqrt(1 - ny * ny), a = i * 2.39996, nx = Math.sin(a) * r, nz = Math.cos(a) * r, k = size * (0.85 + 0.3 * ((i * 0.618) % 1));
-    if (!skip(nx, ny, nz)) s.add(new THREE.SphereGeometry(1, 10, 8), WOOL[i % 5 === 0 ? 1 : i % 3 === 0 ? 2 : 0], [x + nx * w, y + ny * h, z + nz * d], O, k);
+    if (!skip(nx, ny, nz)) puffs.push({ at: [x + nx * w, y + ny * h, z + nz * d, k, k, k], color: WOOL[i % 5 === 0 ? 1 : i % 3 === 0 ? 2 : 0] });
   }
-  s.mark(ball(14, 10), WOOL[1], [x, y, z], O, [w, h, d]);
+  const all = [egg, ...puffs.map(p => p.at)];
+  for (const { at, color } of puffs) s.add(outside(new THREE.SphereGeometry(1, 10, 8), at, all), color, [at[0], at[1], at[2]], O, at[3]);
+  s.mark(outside(ball(14, 10), egg, all), WOOL[1], [x, y, z], O, [w, h, d]);
 }
 /** The coat that lies on the ground, or hangs on it. */
 export const coatShape = () => { const s = new Model(); fluffy(s, [0, 0, -0.03], [0.27, 0.23, 0.47], 58, 0.135, (_x, ny) => ny < -0.86); return join(s.parts); };
@@ -162,6 +175,7 @@ export class FleecerFigure extends Beast {
   }
 
   pose(imp: SeenImp, now: number, seconds: number) {
+    biteOf(imp);
     const { state, t } = imp, { leap, bite } = FLEECE, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, dressed = imp.form === COAT, ease = Math.min(1, seconds * 14);
     const go = clamp(imp.speed / 1.6), runs = imp.speed > 2.6;
     this.gallops += ((runs ? 1 : 0) - this.gallops) * Math.min(1, seconds * 9);
@@ -198,7 +212,13 @@ export class FleecerFigure extends Beast {
         const high = 0.4 * up; still([mix(0.3, 0.62, out), high + 0.24 * out, 0.4], [mix(0.2, 0.52, out), high + 0.16 * out, 0.4], [mix(0.35, -0.62, out), high + 0.14, 1.2], [mix(0.25, -0.5, out), high + 0.08, 1.2]);
         break;
       }
-      case 'snarl': { const q = clamp(t / bite.warns); low = 0.4; nod = -0.25 + Math.sin(t * 0.09) * 0.03; tilt = Math.sin(t * 0.08) * 0.05; face = 'cross'; earsBack = 1; y -= 0.06; tailUp = 0.1; hot = q > 0.45 ? 0.3 : 0; break; }
+      case 'snarl': {
+        // It rears back on its hind legs with its jaws wide open, and holds still just before it bites. Before the third bite it rears up higher.
+        const n = biteOf(imp), hard = n === 2 ? 1 : 0, warns = bite.warns[n]!, e = out3(clamp(t / (warns - bite.lock[n]!))), held = t > warns - bite.lock[n]!;
+        shift = -0.24 * e; pitch = -(0.24 + 0.2 * hard) * e; y = 0.02 * e + 0.1 * hard * e; bend = -0.12 * e; low = -0.35 * e; nod = -0.12 * e; tilt = held ? 0 : Math.sin(t * 0.08) * 0.05; face = t > warns * 0.25 ? 'bite' : 'cross'; earsBack = 1; tailUp = 0.15; hot = held ? 0.35 : 0.1 * e;
+        if (held || go < 0.4) still([0.24 * e, (0.2 + 0.2 * hard) * e, 0.9 * e], [0.06 + 0.1 * hard * e, 0.26 * hard * e, 0.9 * hard * e], [0.1 * e], [-0.08 * e]);
+        break;
+      }
       case 'snap': {
         // Its head shoots forward, shuts, and shakes.
         const q = clamp(t / bite.snaps), e = hump(clamp(q * 1.15 + 0.1)), shut = q > 0.42;
@@ -253,6 +273,14 @@ export class FleecerFigure extends Beast {
     const set = (g: THREE.Object3D, py: number, pz: number, r: number) => { g.position.set(x, py, pz); g.rotation.x = r; };
     set(bones[0]!, top.y, top.z, turnTo(kz - top.z, ky - top.y)); set(bones[1]!, ky, kz, turnTo(jz - kz, jy - ky)); set(bones[2]!, jy, jz, turnTo(z - jz, y + 0.05 - jy)); set(paw, y, z, to.bend * 0.9);
   }
+}
+const bites = new Map<number, { n: number; state: SeenImp['state'] }>();
+/** Which of its three bites it is at, 0 to 2. Ask in every frame while it bites. */
+export function biteOf({ id, state }: SeenImp) {
+  let b = bites.get(id);
+  if (!b) bites.set(id, b = { n: 0, state });
+  if (b.state !== state) { if (state === 'snarl') b.n = b.state === 'snap' ? Math.min(2, b.n + 1) : 0; b.state = state; }
+  return b.n;
 }
 /** The strip of ground that it leaps along. It lights up fully once it doesn't turn any more. */
 export function leapStrip(imp: SeenImp): Strip | null {

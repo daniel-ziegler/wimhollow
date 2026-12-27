@@ -48,7 +48,7 @@ type Told =
   | { t: 'mark'; id: number; mark: Mark; lands: number; turns: boolean; look: string }
   /** Marks that nothing comes of any more. */
   | { t: 'off'; ids: number[] }
-  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean }
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean; /** How much health it took, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
   /** Something of its own happened. */
   | { t: 'did'; what: string; x: number; z: number; way?: number; long?: number }
   | { t: 'beaten'; x: number; z: number }
@@ -75,6 +75,8 @@ export abstract class Boss {
   protected age = 0; protected rest = 0; protected last = ''; protected step = 0;
   private began = 0;
   health = 0;
+  /** null: it is whole again once nobody fights it. Or the share of its health that it has at least when the next try begins, and until then it stays as hurt as it is. */
+  protected readonly keeps: number | null = null;
   private stagger = 0; private quiet = 0; crowd = 1; fewer = 0; private bored = 0;
   private via: Via | null = null;
   protected target: Player | null = null;
@@ -203,7 +205,9 @@ export abstract class Boss {
     this.adventure.land.setBodies(bodiesOf(this.kind), []);
     this.tell({ t: 'gone' });
   }
-  private opens(p: Player) { return (this.adventure.bag(p)[this.key] ?? 0) > 0; }
+  /** Whether it can be woken at all by now. */
+  protected canWake(): boolean { return true; }
+  private opens(p: Player) { return this.canWake() && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
     const { item, makes, says } = this.gift, bag = this.adventure.bag(p);
@@ -254,10 +258,10 @@ export abstract class Boss {
   /** A blow of `by`. */
   protected suffer(by: number, damage: number, stagger: number, thrown: boolean) {
     // Its armor takes nothing off what comes without a stagger, such as a burn.
-    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor : 0), full = this.bar * this.crowd;
+    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor : 0), full = this.bar * this.crowd, had = this.health;
     this.health = Math.max(0, round(this.health - damage + stopped));
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
-    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown });
+    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(had - this.health), ...(thrown && !stagger && { extra: true }) });
     if (this.health === 0) {
       this.call(true); this.ends(); this.begin('beaten');
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
@@ -287,7 +291,8 @@ export abstract class Boss {
 
   /** The fight begins, with as many players as are near. */
   private wake() {
-    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = this.full; this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear();
+    const share = this.keeps === null ? 1 : Math.max(this.keeps, this.left);
+    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear();
     this.begin('rise');
   }
   private play() {
@@ -332,9 +337,9 @@ export abstract class Boss {
     this.bored++;
     if (this.bored < steps(BOSS.chase.looks)) { if (this.act !== 'wait') this.begin('wait'); return; }
     this.stagger = 0;
-    this.health = Math.min(this.full, round(this.health + this.full / steps(BOSS.chase.heals)));
+    if (this.keeps === null) this.health = Math.min(this.full, round(this.health + this.full / steps(BOSS.chase.heals)));
     if (far(this, this.home) > 0.3) { if (this.act !== 'walk') this.begin('walk'); const way = this.toward(this.home); this.go(way, BOSS.speed); this.face(way, 0.13); return; }
-    if (this.health < this.full) { if (this.act !== 'wait') this.begin('wait'); return; }
+    if (this.keeps === null && this.health < this.full) { if (this.act !== 'wait') this.begin('wait'); return; }
     this.x = this.home.x; this.z = this.home.z; this.facing = HOMEWARD; this.ends(); this.begin('home');
   }
 

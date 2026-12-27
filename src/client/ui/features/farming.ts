@@ -45,18 +45,15 @@ export const farming: StartScreen = app => {
   }
   function offer(): Offer | null {
     if (!game.gear || !game.bag.pail || busy() || app.aimed || performance.now() < fills) return null;
-    const held = app.held === 'pail', now = Date.now(), { x, z } = game.position;
+    const now = Date.now(), { x, z } = game.position;
     const dry = water > 0 ? nearest(USE_REACH, p => cropOf(p) !== null && !isRipe(p) && isThirsty(bedOf(game.land.things.values(), p), now)) : null;
-    // With the pail in hand it comes before anything else that E does.
-    if (dry) return { word: `Water (${water} left)`, name: 'Planter', far: held ? 0 : far(dry), at: { x: dry.x, y: OVER, z: dry.z }, thing: dry.id, use: () => app.ask('farming', { pour: dry.id }) };
-    if (water < PAIL.pours && (held || water === 0) && byWater(game.land, game.position)) return { word: 'Fill pail', name: 'Water', far: held ? 0 : USE_REACH, at: { x, y: 1.5, z }, use: () => app.ask('farming', { fill: true }) };
+    if (dry) return { word: `Water (${water} left)`, name: 'Planter', far: far(dry), at: { x: dry.x, y: OVER, z: dry.z }, thing: dry.id, use: () => app.ask('farming', { pour: dry.id }) };
+    if (water < PAIL.pours && byWater(game.land, game.position)) return { word: 'Fill pail', name: 'Water', far: USE_REACH, at: { x, y: 1.5, z }, use: () => app.ask('farming', { fill: true }) };
     return null;
   }
   return {
     news(news) { const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
     offer,
-    press() { const mine = app.held === 'pail' ? offer() : null; mine?.use(); return mine !== null; },
-    tap() { const mine = app.held === 'pail' ? offer() : null; mine?.use(); return mine !== null; },
     frame() {
       if (!game.gear) return;
       const plant = busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));

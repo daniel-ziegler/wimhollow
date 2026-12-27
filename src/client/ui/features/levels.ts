@@ -2,7 +2,7 @@
 import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
-import { hasUsed, hearLevels, standingOf } from '../../levels';
+import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
 import { canSew } from '../../sewing';
 import { MORE_TIPS } from '../tip';
 import './levels.css';
@@ -29,6 +29,9 @@ export const levels: StartScreen = app => {
   moment.id = 'level-up'; moment.hidden = true; moment.setAttribute('role', 'status');
   hud.append(bar, card, moment);
 
+  /** On the longer first trail none of it shows yet. */
+  let hides = game.intro;
+  bar.hidden = hides;
   let drawn = '', sum = 0, gotAt = -Infinity, newAt = -Infinity, near: Thing | null = null;
   const say = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
 
@@ -41,6 +44,7 @@ export const levels: StartScreen = app => {
   const levelUp = () => { if (near) app.ask('levels', { shrine: near.id }); };
   button.addEventListener('click', () => { button.blur(); levelUp(); });
 
+  const hint = () => { const shrine = shrineFor(game); return !shrine ? '' : shrine === 'unseen' ? 'Find a shrine' : 'Go to the shrine on your map'; };
   function draw() {
     const { level, have, needs, ready, top } = standingOf(game), now = `${level} ${have} ${top}`;
     if (now === drawn) return;
@@ -52,6 +56,7 @@ export const levels: StartScreen = app => {
   }
   /** The closest shrine that you stand beside, unless you are in a fight. */
   function beside(): Thing | null {
+    if (hides) return null;
     const { x, z } = game.position, fight = fightOf(game);
     let best: Thing | null = null, far = REACH;
     for (const thing of game.land.things.values()) if (thing.kind === 'shrine') { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far) { best = thing; far = d; } }
@@ -76,15 +81,17 @@ export const levels: StartScreen = app => {
         return;
       }
       const { gain } = news as LevelNews;
+      hides = (news as LevelNews).later === true; bar.hidden = hides;
       hearLevels(game, news as LevelNews);
-      if (!gain) return;
+      if (!gain || hides) return;
       const now = performance.now();
       sum = now - gotAt < GOT ? sum + gain : gain; gotAt = now;
     },
     frame(now) {
+      if (hides) { near = null; app.pin(card, null); return; }
       draw();
       // On the line: what you just got, or where to go once it is full.
-      say(words, now - gotAt < GOT ? `+${sum} XP` : bar.classList.contains('full') ? 'Go to a shrine' : '');
+      say(words, now - gotAt < GOT ? `+${sum} XP` : bar.classList.contains('full') ? hint() : '');
       moment.hidden = now - newAt > STAYS;
       near = beside();
       // The words about the new level are enough while they show.

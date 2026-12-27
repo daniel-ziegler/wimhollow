@@ -1,4 +1,4 @@
-// The places that the map marks from the start, each with an icon and a short name: bosses, puzzles and big landmarks.
+// The places that the map marks once you have seen them, each with an icon and a short name: bosses, puzzles and big landmarks. map.ts leaves out the others.
 // To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
 import { placeOf } from '../../../rules/features/cairns';
 import { folkPlaces } from '../../../rules/features/folk';
@@ -9,7 +9,7 @@ import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
 import { FENCINGS } from '../../fencing';
 import type { Game } from '../../game';
-import { hasUsed } from '../../levels';
+import { hasUsed, shrineFor } from '../../levels';
 import type { IconName } from './map-icons';
 
 export interface MapPlace {
@@ -21,8 +21,8 @@ export interface MapPlace {
   line?: string;
   /** A bigger icon. */
   boss?: true;
-  /** Shows only once you have been there, for what people should come across. */
-  found?: true;
+  /** You are told to go there now. So it shows at the edge of the small map while it is further away. */
+  wanted?: boolean;
   /** Paler, for what is finished or used up. */
   faded?: boolean;
 }
@@ -45,13 +45,13 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved. Each teaches a recipe.` }) };
   }),
   // Bright while you can still use them, and pale after that.
-  game => [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', found: true, faded: used }; }),
-  // The areas of the wide land, once you have come across them.
-  ({ gear, land: { map: { places } } }) => (gear && places ? places.regions.map(({ kind, x, z, name, line }) => ({ x, z, icon: REGION_ICONS[kind] ?? 'camp', name, line, found: true as const })) : []),
+  game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', wanted: shrine === next, faded: used }; }); },
+  // The areas of the wide land.
+  ({ gear, land: { map: { places } } }) => (gear && places ? places.regions.map(({ kind, x, z, name, line }) => ({ x, z, icon: REGION_ICONS[kind] ?? 'camp', name, line })) : []),
   ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),
   ({ gear, land: { map } }) => (gear && map.wild?.falls ? [{ ...folkPlaces(map).homes.moth, icon: 'moth', name: 'Moth', line: 'You can talk to her.' }, { ...folkPlaces(map).homes.heron, icon: 'heron', name: 'Heron', line: 'You can talk to him.' }] : []),
   ({ land: { things } }) => { const ruin = ruinOf(things.values()); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },
   ({ land: { map } }) => { const { wild } = map; if (!wild?.falls) return []; const { x, z } = fallsAt(0, -3); return [{ x: x + wild.falls.x, z: z + wild.falls.z, icon: 'waterfall', name: 'Waterfall', ...(!map.places && { line: 'You wake up here after a defeat.' }) }]; },
-  ({ land: { map: { mountain } } }) => (mountain ? [{ ...fromMountain(-2, -14), icon: 'mountain', name: 'Snowy mountain', found: true }] : []),
+  ({ land: { map: { mountain } } }) => (mountain ? [{ ...fromMountain(-2, -14), icon: 'mountain', name: 'Snowy mountain' }] : []),
 ];
 export const placesOn = (game: Game): MapPlace[] => PLACES.flatMap(of => of(game));

@@ -8,8 +8,9 @@ import { WEAPONS, isWeapon, type Weapon } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
-import { BALM, LANTERN } from '../../rules/features/healing';
+import { BALM, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
+import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
@@ -32,7 +33,7 @@ const health = (much: number): Stat => ({ name: HEALTH, value: `+${much}`, much 
 
 /** The table of one piece as `piece` has it. */
 function gear(piece: SlotBuild): Stat[] {
-  const { item, element } = piece, n = numbersOf(piece), was = numbersOf(plain(item)), { bigger } = n, long = (far: number) => mark(tiles(far * bigger), bigger, 1);
+  const { item } = piece, n = numbersOf(piece), was = numbersOf(plain(item)), { bigger } = n, long = (far: number) => mark(tiles(far * bigger), bigger, 1);
   const cooldown = (name = COOLDOWN): Stat => ({ name, value: mark(seconds(n.wait!), n.wait!, was.wait, true), much: n.wait! / 1000, less: true });
   const damage = (more = ''): Stat[] => (n.deals ? [{ name: DAMAGE, value: `${list(n.deals, was.deals)}${n.near ? `, and ${list(n.near, was.near)} close by` : ''}${more}`, much: sum(n.deals) }] : []);
   const healing = (more = ''): Stat[] => (n.heals ? [{ name: HEALING, value: `${list(n.heals, was.heals)}${more}`, much: sum(n.heals) }] : []);
@@ -40,12 +41,12 @@ function gear(piece: SlotBuild): Stat[] {
   /** The Balm Leaf works in its own moments, so it has a line of its own. */
   const balm = (when: string): Stat[] => (n.balm ? [{ name: n.heals ? '' : HEALING, value: `<b class="better">${n.balm}</b> ${when}` }] : []);
   if (isWeapon(item)) {
-    const { reach, arc, ahead, hearts, moves }: Weapon = WEAPONS[item], last = moves.at(-1)!, staff = item === 'bloom_staff', heals = n.heals ?? [], a = (much: number, ms = n.time!) => much / ms * 1000;
+    const { reach, arc, ahead, line, hearts, moves }: Weapon = WEAPONS[item], last = moves.at(-1)!, staff = staffOf(item) !== null, heals = n.heals ?? [], a = (much: number, ms = n.time!) => much / ms * 1000;
     /** A combo's hits, and what they come to in a second, which is what is compared. */
     const combo = (name: string, value: string, much: number, before: number): Stat => ({ name, value: `${value} <small>(${mark(`${Math.round(much)} a second`, much, before)})</small>`, much: Math.round(much) });
     // What comes bit by bit doesn't add up from one combo to the next, and stolen life has its limit.
     const healed = a(sum(heals) - (n.grows ?? 0) - (n.stolen ?? 0)) + (n.grows ? Math.min(a(n.grows), 1000 / LIFE.every) : 0) + (n.stolen ? Math.min(a(n.stolen), LIFE.steal.most) : 0), once = heals.slice(0, -1).every(h => !h);
-    const reaches = staff ? `one friend, ${long(reach)} away` : ahead ? `all in a circle ${long(reach * 2)} wide` : (last.arc ?? arc) >= Math.PI ? `${long(reach)}, then all around` : `${long(reach)} in front of you`;
+    const reaches = item === 'willow_bow' ? `the first enemy, up to ${long(reach)} away` : item === 'ramhorn_bow' ? `the first enemy, up to ${long(reach)} away, then everyone up to ${long(last.reach!)}` : item === 'cloud_staff' ? `everyone in its way, ${long(reach)} ahead, then ${long(last.reach!)}` : item === 'bellringer' ? `all around, ${long(reach)}, then further ahead` : line ? `everyone in a line, ${long(reach)} ahead` : staff ? `one friend, ${long(reach)} away` : ahead ? `all in a circle ${long(reach * 2)} wide` : (last.arc ?? arc) >= Math.PI ? `${long(reach)}, then all around` : `${long(reach)} in front of you`;
     return [
       combo(DAMAGE, list(n.deals!, was.deals), a(sum(n.deals!)), a(sum(was.deals!), was.time)), ...jumps,
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} with the last hit` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
@@ -53,14 +54,15 @@ function gear(piece: SlotBuild): Stat[] {
       ...(staff || item === 'harvest_sickle' ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
     ];
   }
-  const dash = (): Stat[] => [{ name: 'Dash', value: `${tiles(sum(DASH.steps))}${n.charges! > was.charges! ? `, <b class="better">${n.charges} in a row</b>` : ''}` }, cooldown()];
+  const { pace = 1 } = itemInfo(item).dash ?? {};
+  const dash = (): Stat[] => [{ name: 'Dash', value: `${tiles(sum(DASH.steps))}${n.charges! > was.charges! ? `, <b class="better">${n.charges} in a row</b>` : ''}` }, cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
   switch (item) {
-    case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `everything for ${seconds(GUARD.clean)}, then ${percent(1 - GUARD.half)}` }, cooldown('Whole block’s cooldown'),
-      { name: 'Whole block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a whole block'), ...balm(`${n.heals ? 'around you' : 'around you, on a whole block'}`),
+    case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
+      { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
-    case 'glow_lantern': return [...damage(' to each enemy'), ...healing(element === 'life' ? ` for <b class="better">2 people</b>` : ''), ...balm('around you'), { name: REACH, value: tiles(LANTERN.reach) }, glow, { name: 'Shines', value: `for ${seconds(LANTERN.lasts)}${bigger === 1 ? '' : `, ${long(LANTERN.near * 2)} wide`}` }, cooldown()];
+    case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: 'Main hand', value: `+${percent(KNIVES.each)} damage for each knife in the enemy` }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
     case 'leather_boots': return [...damage(), ...(n.deals ? [{ name: REACH, value: `${long(TRAIL.wide * 2)} wide` }] : []), ...balm('around you'), ...dash()];
-    case 'clover_boots': return [...damage(), ...jumps, ...(n.balm ? [{ name: HEALING, value: `<b class="better">${round(n.heals![0]! + n.balm)}</b>, or ${list(n.heals!, was.heals)} beyond ${tiles(BALM.reach)}`, much: n.heals![0]! + n.balm }] : healing()), ...(n.grows ? [{ name: '', value: `<b class="better">${n.grows}</b> more each if it hits` }] : []), { name: REACH, value: `${long(CLOVER.reach)} around you` }, ...dash()];
+    case 'clover_boots': return [...damage(), ...jumps, ...healing(' each, if it hits'), ...balm('around you'), ...(n.deals ? [{ name: REACH, value: `${long(CLOVER.reach)} around you` }] : []), ...dash()];
     default: return [...damage(), ...healing(n.grows ? ` <small>(${n.grows} of it over ${seconds(n.grows * LIFE.every)})</small>` : ''), ...balm('around you'), { name: REACH, value: long(THROW.range) }, cooldown()];
   }
 }

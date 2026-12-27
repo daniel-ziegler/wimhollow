@@ -53,6 +53,19 @@ export const grumpyStone = () => {
     ...([[-0.06, 0.385, 0.05], [0.03, 0.395, 0.04], [0.1, 0.375, 0.04]] as const).map(([x, y, r]) => round(ball(10, 7), TONES.leaf, [x, y - 0.01, 0.01], O, [r * 1.3, r * 0.7, r * 1.2])), charmRing(0.4, 0.0));
 };
 
+/** A straw hive with a sleepy face over its door. */
+export const beehive = () => {
+  const egg = { at: [0, 0.16, 0], size: [0.24, 0.17, 0.24] } as const, on = (x: number, y: number, parts: THREE.BufferGeometry[]) => onEgg(egg, x, y, 0.006, parts);
+  return one(...([[0.05, 0.215], [0.13, 0.225], [0.21, 0.2], [0.285, 0.155], [0.345, 0.095]] as const).map(([y, r], i) => round(ball(24, 12), i % 2 ? [0xb8762a, 0xf0ae3a, 0xffd980] : YELLOW, [0, y, 0], O, [r, 0.056, r])),
+    bare(round(ball(14, 10), [0x4a2c28, 0x5f3a30, 0x7a4c3c], [0, 0.045, 0.2], O, [0.055, 0.06, 0.03])), ...[-1, 1].flatMap(s => on(s * 0.075, 0.02, eye(0.05, 0.056))), charmRing(0.39));
+};
+/** A lump of coal that glows from inside, and is happy about it. */
+export const hotCoal = (): Shape => {
+  const egg = { at: [0, 0.2, 0], size: [0.23, 0.195, 0.19] } as const, on = (x: number, y: number, parts: THREE.BufferGeometry[]) => onEgg(egg, x, y, 0.004, parts);
+  const crack = (points: readonly (readonly [number, number])[]) => round(tube(points.map(([x, y]) => [x, 0.2 + y, Math.sqrt(Math.max(0, 1 - (x / 0.23) ** 2 - (y / 0.195) ** 2)) * 0.19 + 0.002] as Three), () => 0.011, 12, 6), [0xf0541c, 0xff8a2a, 0xffc24a]);
+  return { solid: join([round(ball(16, 11), [0x33283f, 0x5e5368, 0x8a7d96], egg.at, O, egg.size, c => times(c, 1 + 0.12 * Math.sin(c.p.x * 24 + 1) * Math.sin(c.p.y * 29))), ...[-1, 1].flatMap(s => on(s * 0.08, 0, eye(0.055, 0.06))), charmRing(0.385)]),
+    glow: join([crack([[-0.17, 0.05], [-0.1, 0.1], [-0.03, 0.075], [0.03, 0.13], [0.11, 0.1]]), crack([[-0.15, -0.07], [-0.09, -0.1], [-0.04, -0.14]]), crack([[0.06, -0.13], [0.12, -0.08], [0.17, -0.06]])]) };
+};
 /** A nest of twigs, full of treasures. */
 export const magpieNest = () => one(
   round(turned([[0, 0.02], [0.17, 0.03], [0.27, 0.12], [0.3, 0.2], [0.24, 0.21], [0.16, 0.13], [0, 0.12]], 14, 28), [0x4a2f36, 0x7d5242, 0xa87454]),

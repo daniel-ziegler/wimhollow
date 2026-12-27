@@ -1,4 +1,5 @@
 // How the defense is going: the warning, the wave and how much of the base stands.
+import { TRY } from '../../address';
 import './waves.css';
 import { contents } from '../../../rules/features/storage';
 import { listItems } from '../../../rules/items';
@@ -14,7 +15,7 @@ export const waves: StartScreen = app => {
   bar.setAttribute('role', 'img');
   document.getElementById('hud')!.append(panel);
 
-  const again = __TRY__.includes('show=raid') ? raidButton(app) : null;
+  const again = TRY.includes('show=raid') ? raidButton(app) : null;
   let attack: Extract<WaveNews, { t: 'attack' }> | null = null, comes = 0, hide = 0, shown = '';
   const show = (head: string, line: string) => {
     if (shown === head + line) return;

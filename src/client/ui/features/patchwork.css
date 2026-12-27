@@ -70,7 +70,7 @@
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .new { animation: none; } }
 
 .patchwork .sum { grid-area: sum; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-direction: column; gap: .6rem; }
-#bag .patchwork .sum section { position: relative; flex: none; display: flex; flex-direction: row; gap: .7rem; padding: .8rem .95rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
+#hud #bag .patchwork .sum section { position: relative; flex: none; display: flex; flex-direction: row; gap: .7rem; padding: .8rem .95rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
 #bag .patchwork .sum section::before { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--sewn); border-radius: .45rem; opacity: .75; pointer-events: none; }
 #bag .patchwork .sum section > i { flex: none; width: 3rem; height: 3rem; box-sizing: border-box; padding: .25rem; border: 2px solid var(--ink); border-radius: .8rem; font-style: normal; }
 .patchwork .sum .no-picture { font-size: .56rem; }
@@ -79,10 +79,12 @@
 .patchwork .sum small { font: 700 .75rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
 .patchwork .sum p { display: flex; flex-wrap: wrap; gap: .15rem .7rem; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
 .patchwork .sum .more b { color: #2f6b3c; }
+.patchwork .sum :is(.less b, li.pays) { color: #c2261f; }
 .patchwork .sum ul { display: flex; flex-direction: column; gap: .4rem; margin: .4rem 0 0; padding: .55rem 0 0; border-top: 2px dashed #dcc9a0; list-style: none; }
 .patchwork .sum li { display: flex; gap: .4rem; border-radius: .5rem; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
 .patchwork .sum li i { flex: none; width: 1.5rem; height: 1.5rem; font-style: normal; }
 .patchwork .sum li b { color: #2f6b3c; }
+.patchwork .sum li.pays b { color: inherit; }
 .patchwork .sum li.linked { background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 .patchwork .sum .moves { border-radius: .4rem; background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 
@@ -98,18 +100,17 @@
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
 #piece[hidden] { display: none; }
 
-@media (max-aspect-ratio: 6/5) {
+@container pane (max-aspect-ratio: 6/5) {
   .patchwork .stitch-key { order: 1; }
   #bag .tabs.four { left: calc(26 * var(--p)); gap: calc(5 * var(--p)); }
   #bag .tabs.four button { width: calc(150 * var(--p)); font-size: max(30 * var(--p), .88rem); }
   #bag .tabs.four [data-page=board] { width: calc(190 * var(--p)); }
   #bag .has-board .page { padding: 70px 10px 10px; }
   .patchwork { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; }
-  .patchwork .field { height: auto; width: min(100%, 52dvh); }
+  .patchwork .field { height: auto; width: min(100%, 52cqh); }
   .patchwork .told { display: flex; flex-direction: column; height: 9.2rem; min-height: 0; }
   .patchwork .told .now { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; }
   .patchwork .told .does { flex: none; }
-  #hud .patchwork .now .tip-now { margin-top: .3rem; font-size: .85rem; }
   .patchwork .tray { display: flex; gap: .4rem; overflow: auto hidden; scrollbar-width: none; }
   #hud #bag .patchwork .tray button { flex: none; width: 4.9rem; padding: .2rem .1rem .3rem; font-size: .72rem; touch-action: pan-x; }
   .patchwork .tray svg { width: 3.2rem; height: 3.2rem; }
@@ -117,12 +118,35 @@
   .patchwork .tray > .extra { order: 1; margin: 0; }
 }
 /* A phone on its side. */
-@media (max-height: 500px) and (min-aspect-ratio: 6/5) {
+@container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
   #bag .has-board .page { padding: 46px 10px 6px; }
   .patchwork { grid-template: minmax(0, 1fr) var(--told) / auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "field tray sum" "field told told"; gap: 6px 10px; }
   .patchwork { --told: 4rem; }
   .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); }
   .patchwork .tray svg { width: 3rem; height: 3rem; }
-  #bag .patchwork .sum section { padding: .35rem .5rem; }
+  #hud #bag .patchwork .sum section { padding: .35rem .5rem; }
   #bag .patchwork .sum section > i { width: 2.2rem; height: 2.2rem; }
 }
+
+/* Arrows in words: bonus, penalty, and what triggers a patch. In tooltips too. */
+.between-try .marks, .between-key { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.between-try .marks span, .between-key span { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; }
+/* The arrows as on the board: yellow for a bonus, red for a penalty, and teal, pointing back at the patch, for a trigger. */
+:is(.marks, .between-key, .row) i { display: inline-block; flex: none; border: .42rem solid transparent; }
+:is(.marks, .between-key, .row) i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
+:is(.marks, .between-key, .row) i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
+:is(.marks, .between-key, .row) i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
+#hud .row { display: flex; align-items: flex-start; gap: .45rem; margin: .3rem 0 0; text-align: left; }
+#hud .row i { margin-top: .22rem; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
+#hud .tip-text .row.pays { color: #c2261f; }
+#hud .tip-text .none { color: #7a5130; }
+#hud .tip-text .stats small { font-weight: 700; }
+#hud .worse { color: #c2261f; }
+/* The numbers of the gear come before what the stitches mean. */
+.patchwork .sum .stitch-key:not(:has(.between-key)) { order: 1; }
+/* What a patch reaches: faint always, clear while it is pointed at. */
+.patchwork .area { opacity: .4; pointer-events: none; transition: opacity .12s; fill-opacity: .14; stroke-width: 2.5; stroke-dasharray: 7 6; }
+.patchwork .area.quiet { opacity: 0; }
+.patchwork .area.on { opacity: 1; fill-opacity: .3; }
+.patchwork .stopped { pointer-events: none; }
+#hud .tip-text .about { margin: .25rem 0 .4rem; line-height: 1.35; }

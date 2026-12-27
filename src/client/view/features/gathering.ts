@@ -8,6 +8,7 @@ import { isItemId, type ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
 import { pieceAt } from '../../../rules/spots';
 import { Batch } from '../ink';
+import { heightAt } from '../mountain/ground';
 import { soilAt } from '../forest/soil';
 import { ITEM_SHAPES } from '../items';
 import { COLORS } from '../palette';
@@ -18,13 +19,13 @@ import type { FeatureView, Scene } from './scene';
 const FACING_YOU = 0.733;
 const HOP_MS = 380, GROW_MS = 450, SPARKLES = 3, SPARKLE_MS = 1700;
 /** How big an item lies in the world. The rest are 1. */
-const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5, golden_acorn: 1.3, rose_truffle: 1.3, reed: 1.15, amber: 1.15, moon_moss: 1.1 };
+const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5, golden_acorn: 1.3, rose_truffle: 1.3, reed: 1.7, amber: 1.15, moon_moss: 1.1 };
 /** How they lie: leaning back, so that you see them from the front and not from above, and rolled to one side. */
 const LIES: { readonly [I in ItemId]?: readonly [back: number, roll: number] } = { gem_seed: [-0.25, 0], glow_gem: [-0.25, 0], thistle_tuft: [-0.3, 0], glowcap: [-0.22, 0], golden_acorn: [-0.35, 0], rose_truffle: [-0.35, 0], chest_key: [-0.35, -0.45], ...Object.fromEntries(Object.keys(GEAR_ITEMS).map(item => [item, [-0.35, 0]])) };
 /** Branches lie flat on the ground, so that they can point any way and still look right. The shape stands around a middle at this height. */
 const FLAT = -1.3, MIDDLE = 0.21, THICK = 0.09;
 /** These sparkle although nothing about them shines. */
-const SPARKLING: readonly ItemId[] = ['gem_seed', 'reed', 'amber', 'edelweiss', 'ice_shard', 'golden_acorn', 'rose_truffle'];
+const SPARKLING: readonly ItemId[] = ['gem_seed', 'stone', 'reed', 'amber', 'edelweiss', 'ice_shard', 'golden_acorn', 'rose_truffle'];
 const place = (x: number, y: number, z: number, turn: number, size: number, [back, roll]: readonly [number, number] = [0, 0]) =>
   new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(back, turn, roll, 'YXZ')).scale(new THREE.Vector3().setScalar(Math.max(0.001, size))).setPosition(x, y, z);
 const turnOf = (item: ItemId, id: number) => (LIES[item] ? FACING_YOU + Math.sin(id * 2.4) * 0.28 : id * 2.4);
@@ -53,6 +54,17 @@ export function turnBranches(things: Iterable<{ id: number; x: number; z: number
 }
 /** Lays a branch down around its middle, where it is picked up. */
 const layDown = new THREE.Matrix4().makeTranslation(0, THICK, 0).multiply(new THREE.Matrix4().makeRotationX(FLAT)).multiply(new THREE.Matrix4().makeTranslation(0, -MIDDLE, 0));
+/** Tall things move in the wind, and lean away from whoever comes past, like the plants around them. */
+function sway(at: THREE.Matrix4, now: number, game: Game) {
+  const e = at.elements, x = e[12]!, y = e[13]!, z = e[14]!, wind = 0.025 + 0.035 * Math.sin(now / 900 + x * 0.35) + 0.012 * Math.sin(now / 430 + x + z);
+  let aside = wind * 0.74, along = -wind * 0.67;
+  for (const { shown } of game.people.values()) {
+    const dx = x - shown.x, dz = z - shown.z, far = Math.hypot(dx, dz), push = 0.4 * Math.max(0, 1 - far / 1.1);
+    if (push) { aside += dx / (far || 1) * push; along += dz / (far || 1) * push; }
+  }
+  at.premultiply(MOVE.makeTranslation(-x, -y, -z)).premultiply(MOVE.set(1, aside, 0, 0, 0, 1, 0, 0, 0, along, 1, 0, 0, 0, 0, 1)).premultiply(MOVE.makeTranslation(x, y, z));
+}
+const MOVE = new THREE.Matrix4();
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 /** A star with four long points, which looks the same from the camera's side at any turn. */
@@ -86,7 +98,7 @@ function live(game: Game): Scene {
   };
 
   return {
-    group,
+    group, grounded: true, // they stay in place, also while you walk up or down on the mountain
     welcome() { seen = new Map(); piles = null; taken = []; turns = new Map(); },
     frame(now, _elapsed, near) {
       const lying = new Map<ItemId, THREE.Matrix4[]>(), ids = new Map<ItemId, number[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>(), lie = new Map<number, Pile>();
@@ -108,12 +120,12 @@ function live(game: Game): Scene {
         }
         if (pile && state.placed && t < HOP_MS) { places.push(hop(game, x, z, 1 - t / HOP_MS, turn, size, lies)); continue; }
         const wave = bright ? Math.sin(now / 520 + id) : 0;
-        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : soilAt(game.land.map, x, z);
-        places.push(place(x, floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS)), lies));
+        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : soilAt(game.land.map, x, z), high = heightAt(x, z);
+        places.push(place(x, high + floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS)), lies));
         if (!(bright || SPARKLING.includes(state.item)) || t < GROW_MS) continue;
         for (let i = 0; i < SPARKLES; i++) {
           const clock = now / SPARKLE_MS + i / SPARKLES + id * 0.37, round = Math.floor(clock), k = clock - round, a = (round * 2.4 + i * 2.1 + id) % 6.283;
-          shining.push(place(x + Math.sin(a) * 0.36 * size, 0.2 + k * 0.62 * size, z + Math.cos(a) * 0.36 * size, now / 900, Math.sin(k * Math.PI) * 0.95));
+          shining.push(place(x + Math.sin(a) * 0.36 * size, high + 0.2 + k * 0.62 * size, z + Math.cos(a) * 0.36 * size, now / 900, Math.sin(k * Math.PI) * 0.95));
         }
       }
       seen = still;
@@ -122,6 +134,7 @@ function live(game: Game): Scene {
       taken = taken.filter(({ since }) => now - since < HOP_MS);
       for (const { id, item, x, z, since } of taken) placesOf(item).push(hop(game, x, z, (now - since) / HOP_MS, turned(item, id), SIZE[item] ?? 1, LIES[item]));
       for (const branch of lying.get('branch') ?? []) branch.multiply(layDown);
+      for (const reed of lying.get('reed') ?? []) sway(reed, now, game);
       for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? [], ids.get(item));
       stars.place(shining);
     },
@@ -131,7 +144,8 @@ interface Pile { id: number; item: ItemId; x: number; z: number }
 /** On its way from where it lies, at 0, to whoever stands closest, at 1. */
 function hop(game: Game, x: number, z: number, s: number, turn: number, size: number, lies?: readonly [number, number]) {
   const to = closest(game, x, z);
-  return place(x + (to.x - x) * s * s, Math.sin(s * Math.PI * 0.75) * 0.95, z + (to.z - z) * s * s, turn + s * 5, size * (1 - s * s * 0.7), lies);
+  const from = heightAt(x, z), high = from + (heightAt(to.x, to.z) - from) * s * s;
+  return place(x + (to.x - x) * s * s, high + Math.sin(s * Math.PI * 0.75) * 0.95, z + (to.z - z) * s * s, turn + s * 5, size * (1 - s * s * 0.7), lies);
 }
 function closest(game: Game, x: number, z: number) {
   let best = { x, z }, near = 4;

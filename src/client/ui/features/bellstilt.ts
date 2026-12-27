@@ -1,10 +1,11 @@
 // The edges of the screen turn green while you are poisoned.
 // The rest is only on a page made with "DEV=1 SHOW=bellstilt npm run try": one comes by itself, and a few buttons to try it.
+import { TRY } from '../../address';
 import type { BellstiltNews } from '../../../rules/features/bellstilt-cloud';
 import './bellstilt.css';
 import { DEV, side, type StartScreen } from './screen';
 
-const TRYING = DEV && __TRY__.includes('show=bellstilt');
+const TRYING = DEV && TRY.includes('show=bellstilt');
 
 export const bellstilt: StartScreen = app => {
   const edge = document.createElement('div');
@@ -28,6 +29,6 @@ export const bellstilt: StartScreen = app => {
       started = true;
       setTimeout(() => { call(); app.say(matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Step aside when it swells up. A hit right as it starts stops the cloud!' : 'Walk with WASD. Hold the mouse to hit. Step aside when it swells up. A hit right as it starts stops the cloud!'); }, 600);
     },
-    changed() { arm.textContent = sword() ? 'Weapon: Thorn Sword' : 'Weapon: fists'; },
+    changed() { arm.textContent = sword() ? 'Weapon: Thistle Sword' : 'Weapon: fists'; },
   };
 };

@@ -8,9 +8,10 @@ import { spotFor, type Spot } from '../spots';
 import { thingInfo } from '../things';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
-import { hasPlaced } from './bag';
+import { hasPlaced, justMade } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
+import { hasReached } from './guide-steps';
 import { madeFirst } from './levels';
 import { hides, keepOut } from './gathering';
 
@@ -47,9 +48,12 @@ export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: numb
   return null;
 }
 
+const benchNote = (adventure: Adventure, player: Player) => `crafting:bench:${adventure.key(player)}`;
+/** Where someone tests one thing alone, no workbench comes up over it. */
+export const noFirstBench = (adventure: Adventure, player: Player) => adventure.remember(benchNote(adventure, player), true);
 /** Everyone gets one workbench of their own once the group knows how to make them, also those who come later. */
 function firstBench(adventure: Adventure, player: Player) {
-  const note = `crafting:bench:${adventure.key(player)}`;
+  const note = benchNote(adventure, player);
   if (adventure.recall(note)) return;
   adventure.remember(note, true);
   adventure.give(player, { workbench: 1 });
@@ -68,6 +72,7 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
   if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count });
+  if (adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
   madeFirst(adventure, player, recipe);
   if (hand) {
     // Theirs is made, so the first puzzle doesn't bring another.
@@ -89,7 +94,8 @@ export const crafting: Feature = {
   },
   step(adventure) {
     // With gear everyone knows the workbench from the start, and gets theirs along with the first thing to make at it.
-    if (adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
+    // On the longer first trail Wim has kept one for them.
+    if (adventure.intro ? hasReached(adventure, 'bench') : adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
   },
   useItem: {
     workbench(adventure, player, { x, z }) {

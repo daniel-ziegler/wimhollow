@@ -7,7 +7,9 @@ import { TALK } from '../../../rules/talks';
 import { fightOf } from '../../fight';
 import { talkIn } from '../../folk';
 import { Leaves } from '../leaves';
-import { pictureUrl } from '../pictures';
+import { Gift, type Present } from '../gift';
+import { NO_FILL } from '../no-fill';
+import { LANTERN, pictureUrl } from '../pictures';
 import { Reunion, wakeChime } from '../reunion';
 import type { StartScreen } from './screen';
 import './folk.css';
@@ -42,11 +44,16 @@ export const folk: StartScreen = app => {
   const bubble = document.createElement('div'), words = document.createElement('div'), bar = document.createElement('form');
   bubble.id = 'folk-says'; bubble.hidden = true; bubble.setAttribute('role', 'status'); bubble.append(words);
   bar.id = 'folk-bar'; bar.hidden = true;
-  bar.innerHTML = `<p id="folk-you"></p><div><input id="folk-text" maxlength="${TALK.typed}" autocomplete="off" enterkeyhint="send" aria-label="What you say" placeholder="Say something…"><button id="folk-say">Say</button></div><footer><button type="button" id="folk-sit">Sit down quietly</button><button type="button" id="folk-bye">Walk on</button></footer>`;
+  bar.innerHTML = `<p id="folk-you"></p><div><input id="folk-text" name="folk-words" maxlength="${TALK.typed}" ${NO_FILL} enterkeyhint="send" aria-label="What you say" placeholder="Say something…"><button id="folk-say">Say</button></div><footer><button type="button" id="folk-sit">Sit down quietly</button><button type="button" id="folk-bye">Walk on</button></footer>`;
   const leaves = new Leaves(), reunion = new Reunion(leaves, () => [...document.querySelectorAll<HTMLImageElement>('#hotbar img')].find(i => i.src === pictureUrl(PRIZE)) ?? document.getElementById('satchel'));
-  hud.append(bubble, bar, leaves.behind, reunion.element, leaves.front);
+  /** The lantern isn't in the bag, so it is shown big once, and then goes to where you carry it. */
+  const lantern: Present = { name: 'Lantern', picture: `<img src="${LANTERN}" alt="" draggable="false">`, now: 'Moths see its light in the dark' };
+  const gift = new Gift<Present>(leaves, () => { const { x, y } = app.onScreen({ x: game.position.x, y: 0.5, z: game.position.z }); return { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) }; }, () => {});
+  hud.append(bubble, bar, leaves.behind, reunion.element, gift.element, leaves.front);
   const find = <T extends HTMLElement>(id: string) => bar.querySelector<T>(`#${id}`)!, input = find<HTMLInputElement>('folk-text'), you = find('folk-you');
   let shown = '', said = '', told = -Infinity;
+  /** How far the story was when the rules last said, whether the lantern still has to be shown, and whether you know who follows you. */
+  let stage: FolkNews['stage'] | null = null, lent = false, named = false;
 
   const away = (who: FolkName) => Math.hypot(talk.at[who].x - game.position.x, talk.at[who].z - game.position.z);
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
@@ -80,8 +87,13 @@ export const folk: StartScreen = app => {
     return true;
   };
   return {
-    welcome() { close(); reunion.hide(); leaves.clear(); },
-    news(news) { if ((news as FolkNews).reunited) reunion.show(PRIZE); },
+    welcome() { stage = null; lent = false; close(); reunion.hide(); gift.hide(); leaves.clear(); },
+    news(news) {
+      const now = news as FolkNews;
+      if (now.reunited) reunion.show(PRIZE);
+      if (now.stage === 'lent' && stage !== null && stage !== 'lent') { lent = true; named = false; }
+      stage = now.stage;
+    },
     frame(now, elapsedMs) {
       if (talk.together && now - told > AGAIN) { told = now; app.ask('folk', { reunited: true }); }
       const seconds = Math.min(0.1, elapsedMs / 1000);
@@ -91,6 +103,10 @@ export const folk: StartScreen = app => {
         const { x, z } = talk.at.moth;
         if (!talk.with) app.look(reunion.open ? { x: x - DOWN.x * LOWER, z: z - DOWN.z * LOWER, wide: 7, deep: 8 } : null);
       }
+      if (talk.follows && !named) { named = true; app.say('The moth’s sister follows your light! Don’t run too far ahead of her.'); }
+      // Once you have read what they say with it.
+      if (lent && !talk.with) { lent = false; gift.show(lantern); }
+      gift.frame(seconds);
       leaves.frame(seconds);
       const who = talk.with;
       if (!who) return;

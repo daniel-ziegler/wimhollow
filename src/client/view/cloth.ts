@@ -24,8 +24,18 @@ interface Hung { which: Uint16Array; places: { end: number; t: number; at: THREE
 const looseIn = new WeakMap<object, Loose>(), hungIn = new WeakMap<object, Hung>();
 interface Link { p: THREE.Vector3; v: THREE.Vector3 }
 interface Spring { at: number; v: number }
+/** The part of the body that bends, from how high up and how long, in the figure's own units. Everything above it goes along as it is. */
+const WAIST = { from: 6, long: 12 };
+/** Where a point of the body is once they bend at the waist, see `bend` in Pose. */
+export function bent<T extends { y: number; z: number }>(p: T, bend: number): T {
+  const up = p.y - WAIST.from;
+  if (Math.abs(bend) < 1e-3 || up <= 0) return p;
+  const a = bend * Math.min(1, up / WAIST.long), round = WAIST.long / bend, past = Math.max(0, up - WAIST.long), { z } = p, s = Math.sin(a), c = Math.cos(a);
+  p.y = WAIST.from + round * s + past * c - z * s; p.z = round * (1 - c) + past * s + z * c;
+  return p;
+}
 /** How someone moves right now. ahead and side: which way they go, seen from the way they look. */
-export interface Motion { seconds: number; stride: number; sway: number; ahead: number; side: number; turn: number }
+export interface Motion { seconds: number; stride: number; sway: number; ahead: number; side: number; turn: number; /** As in Pose. */ bend?: number }
 
 /** How loose a corner of the cloak is, from 0 to 1: the most at its hem. */
 const SKIRT = (_x: number, y: number) => (1 - smooth(4, 19, y)) ** 1.2;
@@ -36,7 +46,7 @@ function follow(s: Spring, to: number, seconds: number, stiff: number, calm: num
 }
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), limit = (v: number, most: number) => Math.max(-most, Math.min(most, v));
 const all = new THREE.Matrix4(), back = new THREE.Matrix4(), v = new THREE.Vector3(), w = new THREE.Vector3(), change = new THREE.Vector3(), right = new THREE.Vector3(), UP = THREE.Object3D.DEFAULT_UP;
-const joint = new THREE.Vector3(...JOINTS.tail);
+const joint = new THREE.Vector3(...JOINTS.tail), at = { y: 0, z: 0 };
 /** Moves a point that is inside the cloak out to its surface. */
 function outside(p: THREE.Vector3): boolean {
   const k = Math.max(0, 1 - (p.y - 5) / 16), z = (p.z + k * 1.2) / 0.88, far = Math.hypot(p.x, z), least = along(BACK, Math.min(p.y, TOP)) + GAP;
@@ -54,6 +64,7 @@ export class Cloth {
   private readonly springs = { x: { at: 0, v: 0 }, z: { at: 0, v: 0 }, hemX: { at: 0, v: 0 }, hemZ: { at: 0, v: 0 }, swing: { at: 0, v: 0 } };
   private chains: Link[][] | null = null;
   private readonly was = { x: 0, z: 0, turn: 0 };
+  private bends = false;
   private readonly speed = new THREE.Vector3();
 
   constructor(shapes: Record<Part, THREE.BufferGeometry>, hood: HoodId) {
@@ -100,11 +111,14 @@ export class Cloth {
     }
     {
       // Each side of the skirt goes along with the leg behind it.
-      const { rest, which, much } = this.skirt, to = bodyAt.array as Float32Array;
+      const { rest, which, much } = this.skirt, to = bodyAt.array as Float32Array, bend = motion.bend ?? 0, bends = Math.abs(bend) > 1e-3;
+      if (bends || this.bends) to.set(rest);
       for (let n = 0; n < which.length; n++) {
         const i = which[n]! * 3, k = much[n]!, legs = -limit(rest[i]! / 4, 1) * step * ahead * SWAY.hemLegs, front = smooth(-4, 4, rest[i + 2]!);
         to[i] = rest[i]! + hemX * k; to[i + 1] = rest[i + 1]! + bob * SWAY.hemBob * k; to[i + 2] = rest[i + 2]! + (hemZ * (1 - front * 0.7) + legs * (0.8 + front * 0.8)) * k;
       }
+      if (bends) for (let i = 0; i < to.length; i += 3) { at.y = to[i + 1]!; at.z = to[i + 2]!; bent(at, bend); to[i + 1] = at.y; to[i + 2] = at.z; }
+      this.bends = bends;
     }
     headAt.needsUpdate = bodyAt.needsUpdate = true;
   }

@@ -1,0 +1,96 @@
+// The page for trying weapons and off-hands (SHOW=offhands): what to wear, whom to fight, and how much each hit does.
+import { TRY } from '../../address';
+import { METAL } from '../../../rules/gear-items';
+import './weapons-try.css';
+import { boardFor, CHOICES, type Choice, type FoesName } from '../../../rules/features/offhands-try';
+import { kinOf } from '../../../rules/features/combat';
+import { ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { attachedOn } from '../board-text';
+import { picture } from '../pictures';
+import { TIPS } from '../tips';
+import { hitNumbers } from './hit-numbers';
+import { side, type App, type StartScreen } from './screen';
+
+const TRYING = TRY.includes('show=offhands');
+const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main hand', pendant: 'Pendant', patch: 'Patch' };
+const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
+/** What to do, and when. */
+const HOW: Record<string, string> = {
+  greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: thorns come up in a line and hold small enemies.',
+  moonsliver: 'Hold left click for the whole combo: a stab, three quick cuts, and a deep stab that sends three feathers of light ahead.',
+  frostfang: 'It takes both hands. Hold left click: a smash, a cut up from one side and from the other, and a cut nearly all around. PRESS to throw it: it whirls ahead and comes back to your hands.',
+  bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and rings out twice.',
+  ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody.',
+  cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts enemies and heals friends. Press “A friend” to have someone to heal.',
+  edelweiss_spear: 'Aim at an enemy far away and hold left click: you leap at it with a stab, stab again, then twice quickly, and then draw back for three in rapid fire that grow and carry you forward. Whoever only the tip reaches takes half as much damage again.',
+  storm_staff: 'It takes both hands. Hold left click: a swing with each end, a short twirl over your head and one big turn, and lightning leaps from it. PRESS for a quick zap, or keep holding for up to 3 seconds: the longer, the stronger, and the more enemies it jumps through.',
+  acorn_shield: 'PRESS to raise your shield, and again to lower it. Raised just before a blow, it stops all of it.',
+  none: 'Only the main hand, to compare.',
+};
+
+function page(app: App) {
+  const touch = matchMedia('(pointer: coarse)').matches, small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
+  const choice: Choice = { offhand: 'silver_knives', weapon: 'moonsliver', pendant: null, patch: null };
+  let foes: FoesName = 'imps', from = 0, over = true, friend = false;
+  document.body.classList.add('trying-offhands');
+  const box = document.createElement('div'); box.className = 'offhand-try'; box.hidden = small;
+  const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
+  const marks: (() => void)[] = [], how = document.createElement('p'), does = document.createElement('p');
+  how.className = 'how'; does.className = 'does';
+  const start = () => {
+    for (const mark of marks) mark();
+    // An off-hand without a line here is told in the words of its tooltip.
+    const key = choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none');
+    how.textContent = ((HOW[key] ?? `PRESS: ${TIPS[key as ItemId].does.join(' ')}`).replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click').replace(/^./, c => c.toUpperCase());
+    // What the pendant and the patch do to it, in the words of the board.
+    const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon) || (a.item === choice.weapon && a.patch === choice.patch))
+      .map(a => `${ITEMS[a.patch].name}${choice.offhand && a.item === choice.weapon ? ` on your ${ITEMS[a.item].name}` : ''}: ${a.after}.`);
+    does.textContent = said.join(' '); does.hidden = !said.length;
+    from = performance.now(); over = false; numbers.clear();
+    app.ask('testing', { offhands: { foes, choice: { ...choice } } });
+  };
+  for (const key of Object.keys(CHOICES) as (keyof Choice)[]) {
+    const row = document.createElement('div'), title = document.createElement('strong'), list = document.createElement('div');
+    title.textContent = NAMES[key]; row.className = 'row'; list.className = 'picks'; row.append(title, list);
+    for (const item of CHOICES[key]) {
+      const name = item ? ITEMS[item as ItemId].name : 'None', b = button(item ? picture(item as ItemId, false, true) : '<i>–</i>', () => { (choice as Record<string, unknown>)[key] = item;
+        // Nothing fits beside a weapon for both hands, so the other one goes.
+        if (takesBoth(choice.weapon) && choice.offhand) { if (key === 'offhand') choice.weapon = 'thorn_sword'; else choice.offhand = null; }
+        start(); });
+      b.title = name; b.setAttribute('aria-label', name);
+      if (item === 'moonsliver') { const tier = document.createElement('em'); tier.textContent = `Tier 2, of ${METAL}`; list.append(tier); }
+      list.append(b);
+      marks.push(() => { const is = choice[key] === item; b.setAttribute('aria-pressed', String(is)); if (is) title.textContent = `${NAMES[key]}: ${name}`; });
+    }
+    box.append(row);
+    if (key === 'offhand') box.append(how);
+  }
+  box.append(does);
+  const fights = document.createElement('div'); fights.className = 'fights';
+  for (const name of Object.keys(FOES) as FoesName[]) { const b = button(FOES[name], () => { foes = name; start(); if (small) box.hidden = true; }); marks.push(() => b.setAttribute('aria-pressed', String(foes === name))); fights.append(b); }
+  const helper = button('A friend', () => { friend = !friend; helper.setAttribute('aria-pressed', String(friend)); app.ask('testing', { helpers: friend ? 1 : 0 }); start(); });
+  helper.setAttribute('aria-pressed', 'false'); helper.title = 'Someone who stands beside you, and whom enemies go for too';
+  fights.append(helper);
+  // The fights come first, because the rest may need scrolling.
+  box.prepend(fights);
+  if (small) side().append(button('Choose gear', () => { box.hidden = !box.hidden; }));
+  side().append(box);
+
+  const numbers = hitNumbers(app);
+  return {
+    start,
+    frame(now: number) {
+      const { left, beaten } = numbers.frame(now);
+      if (!over && foes !== 'wartlock' && beaten && !left) { over = true; app.say(`Beaten in ${Math.round((now - from) / 100) / 10} seconds. Pick anything to go again.`); }
+    },
+  };
+}
+
+export const weaponsTry: StartScreen = app => {
+  const trying = TRYING ? page(app) : null;
+  let started = false;
+  return trying ? {
+    welcome() { if (!started) { started = true; setTimeout(trying.start, 900); } },
+    frame: trying.frame,
+  } : {};
+};

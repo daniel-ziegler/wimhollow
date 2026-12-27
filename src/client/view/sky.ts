@@ -32,6 +32,9 @@ const HOLLOW: Record<Phase, Light> = {
   night: { ...NIGHT, shade: [0.55, 0.68, 0.85], tint: [0.165, 0.165, 0.36], top: [1.1, 1.15, 1.1] },
 };
 
+/** The Glowing Deeps, where it is never quite day. */
+const DEEPS: Light = { ...DAY, tint: [0.3, 0.31, 0.6], top: [1.15, 1.1, 1.1], dark: 0.86 };
+
 /** A light that shows when it is dark. `flower` also makes the petals around it shine. */
 export interface Lamp { x: number; y: number; z: number; wide: number; color: Three; flower?: boolean }
 /** A light fades out over this many times its `wide`. */
@@ -65,8 +68,13 @@ export const keepTime = (moment: number | null) => { kept = moment; };
 let ahead = 0;
 /** Begins at this many milliseconds after dawn, and goes on from there. */
 export const startTime = (from: number) => { kept = null; ahead = from - Date.now() % ROUND_MS; };
+/** The light of a story, which waits for people instead of following the clock, see client/story-light.ts. null follows the clock. */
+let told: number | null = null;
+export const tellTime = (moment: number | null) => { told = moment; };
+/** The clock that everyone shares, on this browser. */
+export const clock = () => Date.now() + ahead;
 /** The moment that this browser shows. */
-export const moment = () => kept ?? Date.now() + ahead;
+export const moment = () => kept ?? told ?? clock();
 
 function blend(a: Light, b: Light, t: number): Light {
   if (t <= 0 || a === b) return a;
@@ -75,9 +83,10 @@ function blend(a: Light, b: Light, t: number): Light {
     dark: lerp(a.dark, b.dark, t), mist: lerp(a.mist, b.mist, t), moon: lerp(a.moon, b.moon, t), late: lerp(a.late, b.late, t) };
 }
 /** Sets the light for one picture. hollow is how far the picture is in the Mushroom Hollow, from 0 to 1. now is null where there is always day. */
-export function shine(now: number | null, hollow: number) {
+export function shine(now: number | null, hollow: number, deeps = 0) {
   const { from, to, mix } = now === null ? { from: 'day' as const, to: 'day' as const, mix: 0 } : lightAt(kept ?? now);
-  const light = blend(blend(FOREST[from], HOLLOW[from], hollow), blend(FOREST[to], HOLLOW[to], hollow), mix);
+  let light = blend(blend(FOREST[from], HOLLOW[from], hollow), blend(FOREST[to], HOLLOW[to], hollow), mix);
+  if (deeps > 0 && now !== null) light = blend(light, { ...DEEPS, sun: light.sun, shade: light.shade, late: light.late, moon: light.moon, dark: Math.max(light.dark, DEEPS.dark), tint: light.dark > DEEPS.dark ? light.tint : DEEPS.tint }, deeps);
   SKY.uSun.value.set(...light.sun); SKY.uShade.value.set(...light.shade); SKY.uTint.value.set(...light.tint); SKY.uTop.value.set(...light.top);
   SKY.uDark.value = light.dark; SKY.uMist.value = light.mist; SKY.uMoon.value = light.moon; SKY.uLate.value = light.late;
   // Passes high overhead, so shadows shrink and grow again on the other side.

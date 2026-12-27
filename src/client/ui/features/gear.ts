@@ -1,10 +1,11 @@
 // The slots for what you wear, beside the pockets of the bag and left of the bar. bag.ts puts them there and hears the presses.
 // And a small sign for the first boots and the Wartlock's pendant.
 import type { GearNews } from '../../../rules/features/gear';
-import { itemInfo, ITEMS, slotsOf, WEAR, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
+import { bestTool, heldIn, itemInfo, ITEMS, slotsOf, TOOL_SLOTS, WEAR, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import { SLOT_ICONS } from '../kinds';
 import { slotSigns } from '../slot-waits';
-import { picture } from '../pictures';
+import { overlay, picture } from '../pictures';
+import { MORE_TIPS } from '../tip';
 import './gear.css';
 import type { StartScreen } from './screen';
 
@@ -19,10 +20,26 @@ export const slotFor = (item: ItemId): WearSlot | undefined => itemInfo(item).we
  * abilities: with what each slot's ability is up to, for the slots beside the bar. Without a weapon that is your fist. */
 export function gearSlots(worn: Worn, picked: ItemId | null, press = 'Press to take it off', withGear = false, abilities = false): string {
   return `<div class="gear" role="group" aria-label="What you wear">${slotsOf(withGear).map(slot => {
-    const item = worn[slot], lit = picked !== null && slotFor(picked) === slot, fist = abilities && slot === 'weapon' && !item;
+    // A weapon for both hands is in both slots.
+    const item = heldIn(worn, slot), lit = picked !== null && slotFor(picked) === slot, fist = abilities && slot === 'weapon' && !item;
     return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item || fist ? '' : 'bare'}" data-at="wear-${slot}" data-wear="${slot}" ${item || fist ? `data-tip="${item ?? 'fists'}"` : ''} aria-label="${WEAR[slot]}: ${item ? `${ITEMS[item].name}. ${press}` : fist ? `Fists. ${press}` : 'empty'}">${item ? picture(item, false, true) : fist ? FIST : ICONS[slot]}${abilities ? slotSigns(slot, !item && !fist) : ''}</button><span>${WEAR[slot]}</span></div>`;
   }).join('')}</div>`;
 }
+
+const TOOL_ICONS: Record<ToolSlot, string> = {
+  axe: line('<path d="M13 43 31 11"/><path d="M25 8c8-4 16 0 18 11-7-3-13-2-18 2Z"/>'),
+  pick: line('<path d="M24 11v33"/><path d="M5 20c9-12 29-12 38 0"/>'),
+  pail: line('<path d="M9 19h30l-4 24H13Z"/><path d="M10 19c2-17 26-17 28 0"/>'),
+};
+const TOOL_NAMES: Record<ToolSlot, string> = { axe: 'Axe', pick: 'Pickaxe', pail: 'Pail' }, NO_TOOL: Record<ToolSlot, string> = { axe: 'Craft one at a workbench, and you can cut trees.', pick: 'Craft one at a workbench, and you can break rocks.', pail: 'Craft one at a workbench, and you can water plants.' };
+for (const slot of TOOL_SLOTS) MORE_TIPS.set(`no-${slot}`, () => `<div class="tip-text"><h2>${TOOL_NAMES[slot]}</h2><p>${NO_TOOL[slot]}</p></div>`);
+/** How many small slots there are. Those without a tool yet are for later ones. */
+const TOOL_PLACES = 4;
+/** The small slots for tools, left of what you wear. Each shows the best one you have, and there is nothing to choose. */
+export const toolSlots = (bag: Readonly<Items>): string => `<div class="kit" role="group" aria-label="Your tools">${TOOL_SLOTS.map(slot => {
+  const item = bestTool(bag, slot);
+  return `<button type="button" class="slot ${item ? '' : 'bare'}" data-at="tool-${slot}" data-tool="${slot}" data-tip="${item ?? `no-${slot}`}" aria-label="${TOOL_NAMES[slot]}: ${item ? ITEMS[item].name : 'none yet'}">${item ? `${picture(item)}${overlay(item)}` : TOOL_ICONS[slot]}</button>`;
+}).join('')}${'<i class="slot bare"></i>'.repeat(TOOL_PLACES - TOOL_SLOTS.length)}</div>`;
 
 /** Milliseconds: how long the sign waits, because the workbench and the cards of the recipes that came with it go first, one after the other, and how long it stays. */
 const WAITS = 1700, AFTER_CARD = 900, STAYS = 5000;

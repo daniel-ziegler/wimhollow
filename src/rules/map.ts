@@ -5,10 +5,10 @@ import type { Wild } from './forest';
 import type { Places } from './wide-map';
 
 export type Tile = 'grass' | 'path' | 'water' | 'bridge';
-export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtree' | 'mushroom' | 'odd' | 'vine' | 'boulder';
-export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number; /** Which version, for kinds whose look is chosen here and not by chance. */ look?: number }
+export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtree' | 'mushroom' | 'odd' | 'vine' | 'boulder' | 'grand';
+export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number; /** Which version, for kinds whose look is chosen here and not by chance. */ look?: number; /** For a great boulder: its place in GREATS of client/view/forest/rocks.ts. */ shape?: number }
 /** A round spot that stops people and isn't drawn. of: the scenery it belongs to, which can be taken away. */
-export interface Solid { x: number; z: number; radius: number; of?: number }
+export interface Solid { x: number; z: number; radius: number; of?: number; /** It stops shots too, like a trunk. */ tall?: true }
 export interface WorldMap {
   size: number;
   tiles: readonly Tile[]; // row by row: tiles[z * size + x]
@@ -30,6 +30,8 @@ export interface WorldMap {
   ram?: { x: number; z: number; radius: number };
   /** Where the first trail, the puzzles and the areas are, on land that has places of its own for them. See wide-map.ts. */
   places?: Places;
+  /** Nobody lives here by themselves, on land for testing one thing at a time. */
+  empty?: true;
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

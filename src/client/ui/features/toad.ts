@@ -1,4 +1,5 @@
 // The Wartlock's health. Hearts and blows are in combat.ts.
+import { TRY } from '../../address';
 import './toad.css';
 import { actName, bodiesOf, isTucked, TOAD, type ToadNews } from '../../../rules/features/toad';
 import { REWARD } from '../../../rules/features/outfits';
@@ -7,7 +8,7 @@ import { showVictory } from '../victory';
 import { side, type StartScreen } from './screen';
 
 /** On a page made for trying things, unless that page shows something else. */
-const HOME = /show=(wartlock|pendant)/.test(__TRY__), TRYING = HOME || (__TRY__ !== '' && !__TRY__.includes('show='));
+const HOME = /show=(wartlock|pendant)/.test(TRY), TRYING = HOME || (__TRY__ !== '' && !TRY.includes('show='));
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 13;
 
@@ -43,12 +44,12 @@ export const toad: StartScreen = app => {
     started = true;
     app.ask('testing', { give: 'leather_boots' });
     if (!HOME) { app.ask('testing', { give: 'thorn_sword' }); wake(); }
-    app.say(__TRY__.includes('show=pendant') ? (matchMedia('(pointer: coarse)').matches ? 'Press Fireball to throw one!' : 'Right click throws a fireball!') + ' Call an imp with the button on the left, or take the sword to the big shell nearby.' : HOME ? 'There’s a big shell nearby. Take a look, and then take the sword with the button on the left.' : (matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash out of the way!' : 'Walk with WASD. Hold the mouse to hit. Space dashes out of the way!'));
+    app.say(TRY.includes('show=pendant') ? (matchMedia('(pointer: coarse)').matches ? 'Press Fireball to throw one!' : 'Right click throws a fireball!') + ' Call an imp with the button on the left, or take the sword to the big shell nearby.' : HOME ? 'There’s a big shell nearby. Take a look, and then take the sword with the button on the left.' : (matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Dash out of the way!' : 'Walk with WASD. Hold the mouse to hit. Space dashes out of the way!'));
   };
   const show = (on: boolean) => { bar.hidden = !on; if (call) call.hidden = on; };
   return {
     welcome() { calm(); show(false); since = 0; setTimeout(begin, 600); },
-    changed() { if (arm) arm.textContent = HOME && !sword() ? 'Take the Thorn Sword' : sword() ? 'Weapon: Thorn Sword' : 'Weapon: fists'; },
+    changed() { if (arm) arm.textContent = HOME && !sword() ? 'Take the Thistle Sword' : sword() ? 'Weapon: Thistle Sword' : 'Weapon: fists'; },
     news(news) {
       const m = news as ToadNews;
       if (m.t === 'toad') {

@@ -27,6 +27,8 @@ import { ember } from './toad-figure';
 import { far } from '../../../rules/numbers';
 
 const { golds, stones } = COLORS;
+/** How long after the Seamantis has stopped turning she also looks still here, in seconds. */
+const SETTLES = 0.1;
 type Boss = Extract<BossNews, { t: 'boss' }>;
 type Hit = Extract<BossNews, { t: 'hit' }>;
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; kind: 'ember' | 'dust' | 'chunk' | 'silk' | 'petal' }
@@ -142,8 +144,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     const a = personAt(thread.a), b = thread.b ? personAt(thread.b) : thread.button;
     return a && b ? [new THREE.Vector3(a.x, 0.52, a.z), new THREE.Vector3(b.x, thread.b ? 0.52 : 0.26, b.z)] : null;
   };
-  /** Whether her scissors will cut it where it is now. */
-  const caught = (a: Spot, b: Spot) => [...marks.all.values()].some(m => m.look === 'stitch' && m.off < 0 && m.mark.shape === 'lane' && cross(a, b, at, ahead(at, at.facing + m.mark.way, m.mark.long)));
+  /** Whether her scissors will cut it where it is now. Not while she still turns, because then they may land somewhere else. */
+  const caught = (a: Spot, b: Spot) => [...marks.all.values()].some(m => m.look === 'stitch' && m.off < 0 && m.age > MANTIS.snip.aims + SETTLES && m.mark.shape === 'lane' && cross(a, b, at, ahead(at, at.facing + m.mark.way, m.mark.long)));
 
   const clear = () => {
     if (figure) group.remove(figure.group);
@@ -158,6 +160,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (!news) return;
     const { out, high } = SIZE[kind], heavy = m.big || fight.isHeavy(m.by), who = personAt(m.by) ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - at.x, who.z - at.z), x = at.x + Math.sin(way) * out, z = at.z + Math.cos(way) * out, mine = m.by === game.you;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
+    fight.harm('boss', m.by, m.did ?? 0, at, m.far, m.extra === true);
     if (!open) { silk?.hurt(0.8, 0); shove = { x: -Math.sin(way), z: -Math.cos(way), size: silk ? 0 : 0.12 }; burst(silk ? 'silk' : 'dust', x, high, z, 3, 1.6, 0.7); fight.note({ t: 'boss', sound: 'soft', x, z }); return; }
     if (m.blocked) { burst('dust', x, high, z, 5, 2.2, 0.8); if (!m.far) sparks.throw(x, high, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.

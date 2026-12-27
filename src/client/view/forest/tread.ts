@@ -34,6 +34,10 @@ interface Dot { toX: number; toZ: number; toFlat: number; x: number; z: number; 
 export class Tread {
   /** Red and green: which way stems bend, and how far. Blue: how low they are pressed. Alpha: how close a body is. */
   readonly map: THREE.DataTexture;
+  /** The same points once more, which the graphics chip never gets as a map of their own: `send` copies from it. */
+  private readonly source: THREE.DataTexture;
+  /** What changed since they were last sent, in points: from the first to after the last, across and down. */
+  private readonly changed = new THREE.Box2();
   readonly across = 1 / TILES;
   private readonly data = new Uint8Array(SIDE * SIDE * 4);
   /** Only the points that aren't at rest. */
@@ -52,10 +56,19 @@ export class Tread {
     this.map.minFilter = this.map.magFilter = THREE.LinearFilter;
     this.map.onUpdate = () => { this.sent = true; };
     this.map.needsUpdate = true;
+    this.source = new THREE.DataTexture(this.data, SIDE, SIDE);
   }
 
   /** The graphics chip lost the map, so it needs the whole of it once more. */
-  renew() { this.sent = false; this.map.clearUpdateRanges(); this.map.needsUpdate = true; }
+  renew() { this.sent = false; this.map.needsUpdate = true; }
+
+  /** Sends what changed, in one piece. Call before each picture. Three.js by itself would send every row alone, about forty of them. */
+  send(renderer: THREE.WebGLRenderer) {
+    if (this.changed.isEmpty()) return;
+    // Until the chip has the whole map, that goes first, with everything in it.
+    if (this.sent) renderer.copyTextureToTexture(this.source, this.map, this.changed, this.changed.min);
+    this.changed.makeEmpty();
+  }
 
   frame(focus: { x: number; z: number }, walkers: readonly Walker[], elapsed: number) {
     this.focus = focus;
@@ -64,7 +77,7 @@ export class Tread {
     this.before = walkers.map(w => ({ ...w }));
     this.moving.clear();
     if (!this.dots.size) return;
-    const seconds = Math.min(elapsed, 0.1), rows = new Set<number>();
+    const seconds = Math.min(elapsed, 0.1), { min, max } = this.changed;
     for (const [at, dot] of this.dots) {
       const touched = dot.toX !== 0 || dot.toZ !== 0, { stiff, slows } = touched ? GIVE : RISE;
       // In short steps, so that a slow picture can't make them swing wildly.
@@ -80,13 +93,12 @@ export class Tread {
       if (still) { this.dots.delete(at); dot.x = dot.z = dot.flat = dot.press = 0; }
       const bend = (v: number) => Math.max(0, Math.min(255, Math.round(128 + v * BEND_UNIT)));
       this.data[i] = bend(dot.x); this.data[i + 1] = bend(dot.z); this.data[i + 2] = dot.flat * 255; this.data[i + 3] = dot.clear * 255;
-      rows.add(Math.floor(at / SIDE));
+      const column = at % SIDE, row = Math.floor(at / SIDE);
+      min.x = Math.min(min.x, column); min.y = Math.min(min.y, row); max.x = Math.max(max.x, column + 1); max.y = Math.max(max.y, row + 1);
       // A wide plant feels what is up to a tile beside it.
       const tx = (at % SIDE) / DOTS, tz = Math.floor(at / SIDE) / DOTS;
       for (const z of [tz - 1, tz + 1]) for (const x of [tx - 1, tx + 1]) this.moving.add(square(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
     }
-    if (this.sent) for (const row of rows) this.map.addUpdateRange(row * SIDE * 4, SIDE * 4);
-    this.map.needsUpdate = true;
   }
 
   /** A gust, such as the wind of a blade, gives the plants around a place a push, which flattens them for a moment, and they swing back by themselves.
@@ -141,5 +153,5 @@ export class Tread {
     }
   }
 
-  dispose() { this.map.dispose(); }
+  dispose() { this.map.dispose(); this.source.dispose(); }
 }

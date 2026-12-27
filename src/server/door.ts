@@ -1,6 +1,8 @@
 // Who gets in. Everyone shares one family code. Typing it once gives that browser a signed pass,
 // so the code itself isn't kept in the browser. Changing the code cancels every pass.
 
+import { READER } from '../rules/notes';
+
 export const MIN_CODE_LENGTH = 12;
 const PASS_DAYS = 180;
 const COOKIE = 'wimhollow_pass';
@@ -37,4 +39,10 @@ export async function hasPass(code: string, cookies: string | null, now: number)
   const match = new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d{1,12})\\.([0-9a-f]{64})(?:;|$)`).exec(cookies ?? '');
   if (!match || Number(match[1]) * 1000 < now) return false;
   return same(text.encode(hex(await sign(code, `pass:${match[1]}`))), text.encode(match[2]!));
+}
+
+/** Whether a request brings the key that reads notes: "Authorization: Bearer <key>". */
+export async function readsNotes(header: string | null): Promise<boolean> {
+  const key = /^Bearer ([0-9a-f]{64})$/.exec(header ?? '')?.[1];
+  return key !== undefined && same(text.encode(hex(new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(key))))), text.encode(READER));
 }

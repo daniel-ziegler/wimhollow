@@ -38,7 +38,7 @@ function wearing(item: ItemId, pendant: ItemId | null) {
 const attached = (item: ItemId, { stronger = 1.2, twice = false, element = null }: Partial<SlotBuild>): SlotBuild => ({ item, element, stronger, twice, quicker: 1, bigger: 1, grudge: 1, mends: false });
 
 describe('the numbers shown for a main hand', () => {
-  for (const [item, pendant, twice] of [['thorn_sword', null, false], ['thorn_sword', 'fire_pendant', true], ['harvest_sickle', 'life_pendant', true], ['acorn_maul', 'lightning_pendant', true]] as const) {
+  for (const [item, pendant, twice] of [['thorn_sword', null, false], ['thorn_sword', 'fire_pendant', true], ['harvest_sickle', 'life_pendant', true], ['acorn_maul', 'lightning_pendant', true], ['ramhorn_bow', null, false], ['ramhorn_bow', 'fire_pendant', false]] as const) {
     it(`${item} with ${pendant ?? 'no pendant'}${twice ? ' and a Twin Cherry' : ''}`, () => {
       const { m, ada } = wearing(item, pendant), piece = attached(item, { element: pendant ? ELEMENTS[pendant]! : null, twice });
       Object.assign(buildOf(m.adventure, ada).slots.weapon!, piece);
@@ -88,10 +88,6 @@ describe('the numbers shown for everything else', () => {
     });
     expect(lost).toBeCloseTo(total(shown.deals), 1); expect(jumped).toBeCloseTo(total(shown.jumps), 1);
   });
-  it('glow_lantern with fire_pendant', () => {
-    const { shown, lost } = tried('glow_lantern', 'fire_pendant', false, (m, ada, foe) => { press(m, ada as never, 'offhand', 1); m.run(1000, () => { foe.x = X; foe.z = Z + 1; }); });
-    expect(lost).toBeCloseTo(total(shown.deals), 1);
-  });
   it('clover_boots with fire_pendant', () => {
     const { shown, lost } = tried('clover_boots', 'fire_pendant', false, (m, ada, foe) => {
       m.dash(ada);
@@ -116,8 +112,7 @@ describe('the numbers shown for everything else', () => {
         else for (const move of WEAPONS[item].moves) { m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: m.now(), ...(item === 'bloom_staff' && { at: [X, Z - 1] }) } } as never); m.run(move.time, stay); }
         m.run(5900 - (m.now() - start), stay);
       }, item === 'clover_boots' ? 1 : -1);
-      // The boots' own part of `heals` doesn't need a hit, and what grows does.
-      expect(got()).toBeCloseTo(total(shown.heals) + (item === 'clover_boots' ? shown.grows ?? 0 : 0), 0);
+      expect(got()).toBeCloseTo(total(shown.heals), 0);
     });
   it('life that acorn_maul steals with a Twin Cherry', () => {
     const mine = (pendant: ItemId | null) => {

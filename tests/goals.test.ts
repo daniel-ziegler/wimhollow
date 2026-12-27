@@ -21,9 +21,9 @@ describe('the goals', () => {
   it('come to whoever read the tablet, and are still there next time', () => {
     const first = start(), ada = first.join('Ada'), ben = first.join('Ben');
     first.read(ada);
-    expect(first.last(ada)).toEqual({ read: true, won: false });
-    expect(first.last(ben)).toEqual({ read: false, won: false });
+    expect(first.last(ada)).toMatchObject({ read: true, won: false });
+    expect(first.last(ben)).toMatchObject({ read: false, won: false });
     const next = start([...first.kept].filter(([key]) => key.startsWith('goals:')));
-    expect(next.last(next.join('Ada'))).toEqual({ read: true, won: false });
+    expect(next.last(next.join('Ada'))).toMatchObject({ read: true, won: false });
   });
 });

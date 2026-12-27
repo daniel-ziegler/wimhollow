@@ -21,6 +21,8 @@ export interface LandView {
   /** The same land, but its changes may differ. */
   reset(land: Land): void;
   frame(look: Look): void;
+  /** Samples of what comes near only later, see `Scene.first` in features/scene.ts. */
+  first?(): THREE.Object3D[];
   dispose(): void;
 }
 

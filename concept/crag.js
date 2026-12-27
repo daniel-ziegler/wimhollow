@@ -23,10 +23,10 @@ function uneven(long, near, far, low, high, r) { const L = [[0, low + (high - lo
 export const faces = [], treads = [];
 /** One rock face along a line, from its foot to its rim, with buttresses, clefts and ledges of very different sizes. */
 export function cliff(points, o) {
-  const { foot, top, seed = 1, color, warm = '#a9a3ac', closed = false, out = .9, lean = .3, rim = [-.12, .4], inward = 1.0, cap = .3, each = .055, taper = 0, calm = null, ledge = 1, chop = 1 } = o, r = rng(seed * 991 + 7), L = trace(points, each, closed), long = L[0].long, id = newId(), base = lin(color), dark = blend(base, '#5b6685', .55), light = blend(base, warm, .75);
+  const { foot, top, seed = 1, color, warm = '#a9a3ac', closed = false, out = .9, lean = .3, rim = [-.12, .4], inward = 1.0, cap = .3, each = .055, taper = 0, calm = null, ledge = 1, chop = 1, fall = null } = o, r = rng(seed * 991 + 7), L = trace(points, each, closed), long = L[0].long, id = newId(), base = lin(color), dark = blend(base, '#5b6685', .55), light = blend(base, warm, .75);
   const big = uneven(long, .5, 4.2, 0, out, r), high = uneven(long, .4, 3.4, rim[0], rim[1], r), clefts = []; for (let s = rr(.4, 2); s < long; s += .9 + 5 * r()) clefts.push([s, (r() - .5) * .5, .05 + .09 * r(), .2 + .4 * r()]);
   const tall = top - foot, ny = Math.ceil((tall + .4) / each), nt = Math.ceil(inward / each), pos = [], idx = [], tone = [], begin = [], mx = (a, b, k) => a + (b - a) * k, rows = nt + ny + 1;
-  for (const q of L) { const s = q.s, k = calm ? calm(q.u, q.v) : 1, wrap = closed ? ss(0, .8, s) * ss(0, .8, long - s) : 1, up = top + high(s) * k * (closed ? .6 + .4 * wrap : 1);
+  for (const q of L) { const s = q.s, k = calm ? calm(q.u, q.v) : 1, wrap = closed ? ss(0, .8, s) * ss(0, .8, long - s) : 1, up = top + high(s) * k * (closed ? .6 + .4 * wrap : 1) - (fall ? fall(q.u, q.v) : 0);
     const D = y => { const f = clamp((y - foot) / tall), e = s + seed * 31.7, [a, own] = chisel(e / 1.7, y / 2.1 + e * .13, seed), [b, own2] = chisel(e / .62 + y * .2, y / .8, seed + 5); let d = big(s) * k * wrap + a * .55 * chop + b * .15 * chop + lean * Math.pow(1 - f, 1.3);
       const at1 = foot + tall * (.38 + .5 * (ns(e * .55, 3) - .5) + .12 * (own - .5)), at2 = foot + tall * (.72 + .4 * (ns(e * .7, 9) - .5) + .14 * (own2 - .5)); d += ledge * (.42 * ss(.42, .62, ns(e * .75, 21)) * ss(at1 + .05, at1 - .03, y) + .3 * ss(.48, .66, ns(e * .95, 33)) * ss(at2 + .05, at2 - .03, y));
       for (const [c, tilt, w, deep] of clefts) { const g = (s - c - tilt * (y - foot) - .12 * Math.sin(y * 3 + c)) / w; if (Math.abs(g) < 3) d -= deep * k * Math.exp(-g * g) * (o.whole ? .2 + .8 * ss(up + .02, up - .8, y) : 1); } return [Math.max(d, .03) - taper * f * (closed ? 1 : 0), own * .65 + own2 * .35]; };
@@ -38,7 +38,7 @@ export function cliff(points, o) {
   if (closed && o.lid !== false) { const n = pos.length / 3; let x = 0, y = 0, z = 0; for (let i = 0; i < L.length; i++) { x += pos[i * rows * 3]; y += pos[i * rows * 3 + 1]; z += pos[i * rows * 3 + 2]; } pos.push(x / L.length, y / L.length + .1, z / L.length); tone.push(.5); for (let i = 0; i < L.length - 1; i++) idx.push(n, i * rows, (i + 1) * rows); }
   if (o.mark) for (const v of pos) faces.push(v);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  add(g, null, (p, n, i) => tone[i] < .5 ? blend(dark, base, tone[i] * 2) : blend(base, light, tone[i] * 2 - 1), { id, mode: o.turf ? MODE.turf : MODE.rock, extra: cap, uv: [seed % 13, 0], line: .9 });
+  add(g, null, (p, n, i) => tone[i] < .5 ? blend(dark, base, tone[i] * 2) : blend(base, light, tone[i] * 2 - 1), { id, mode: o.turf ? MODE.turf : MODE.rock, extra: cap, uv: [seed % 13, o.turf ? -20 - top : 0], line: o.line ?? .9 });
 }
 /** What broke off: one large piece at most, and smaller ones around it. */
 export function rubble(on, u, v, s, colors, cap = .2) {
@@ -76,13 +76,13 @@ export function iceWall(points, foot, top, o = {}) {
     const [dt, gt] = D(up);
     for (let i = 0; i < rows; i++) { let y, d, g; if (i < nt) { const w = 1 - i / nt; d = dt - .02 - w * .7; y = up - .02 - .12 * w * w; g = gt; } else { const f = (i - nt) / ny; y = up - f * (up - edge + .1); [d, g] = D(y); d -= .06 * Math.pow(1 - f, 12); } const [x, z] = at(q.u + q.nu * d, q.v + q.nv * d); pos.push(x, y, z); uv.push(seed, g); } }
   for (let i = 0; i < L.length - 1; i++) for (let j = 0; j < rows - 1; j++) { const a = i * rows + j, b = a + rows; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, null, o.color ?? '#9fd6e2', { mode: 9, extra: cap, line: .45 });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, null, o.color ?? '#9fd6e2', { mode: o.mode ?? 9, extra: o.mode ? 0 : cap, line: .45 });
 }
 // ---- firs ----
-const FIR = ['#14303a', '#1d4549', '#2c6059', '#46806c', '#76a585'];
+const FIRS = ['#14303a', '#1d4549', '#2c6059', '#46806c', '#76a585'];
 /** A fir grown branch by branch: long ones sweep down and lift at their tips, in no rows, and snow lies along them. */
 export function fir(p, s, o = {}) {
-  const { snow = .7, slim = 1, bend = rr(-.18, .18), many: few = 74 } = o, many = Math.round(few * 1.3), H = 5.3 * s, trunk = t => V(p.x, p.y - .15 + H * t, p.z).addScaledVector(RIGHT, bend * s * t * t);
+  const { snow = .7, slim = 1, bend = rr(-.18, .18), many: few = 74, tones: FIR = FIRS } = o, many = Math.round(few * 1.3), H = 5.3 * s, trunk = t => V(p.x, p.y - .15 + H * t, p.z).addScaledVector(RIGHT, bend * s * t * t);
   tube([trunk(0), trunk(.35), trunk(.65), trunk(.9)], t => .17 * s * (1 - t * .95) + .13 * s * Math.exp(-t * 26), '#7b5f5b', { n: 20, m: 12, mode: MODE.bark }); shade(p.x, p.z, 1.7 * s, .6);
   // Close to the trunk the twigs are short, dark and dense, so that only bits of the trunk show between them.
   for (let i = 0; i < many * 5; i++) { const t = Math.pow((i + .5) / (many * 5), 1.1), a = i * 2.39996 + rr(-.4, .4), out = V(Math.cos(a), 0, Math.sin(a)); if (out.dot(TOCAM) < -.35) continue; const R = (1.72 * Math.pow(1 - t, .82) + .12) * s * slim, q = trunk(.17 + t * .8).addScaledVector(out, R * rr(.10, .46)).add(V(0, rr(-.1, .06) * R, 0)), l = rr(.26, .4) * s * (1 - .5 * t);
@@ -97,5 +97,5 @@ export function fir(p, s, o = {}) {
     { const q = c.getPoint(.96), d = c.getTangent(.96); leaf('oval', q, d.clone().add(V(0, .1, 0)).normalize(), V(0, 1, 0).addScaledVector(TOCAM, .5).normalize(), .26 * s * (1 - .4 * t), .12 * s, ramp(FIR, .6 + .3 * sun + hue), { line: .35, id }); }
     if (r01() < snow) { const a0 = rr(.12, .3), a1 = rr(.72, .97), up = V(0, 1, 0).addScaledVector(out, .15).normalize(); snowOn([0, .33, .66, 1].map(k => c.getPoint(a0 + (a1 - a0) * k).add(V(0, .035 * s, 0))), R * rr(.075, .135) + .025 * s, rr(.045, .075) * s, '#eef4fc', { up, line: .3, n: 12, drape: .05 * s }); } }
   // its tip
-  { const e = trunk(1); for (let i = 0; i < 9; i++) { const a = i * 2.4, k = i / 9, q = trunk(.93 + .07 * k); leaf('long', q, V(Math.cos(a) * .7, .5 + k, Math.sin(a) * .7).normalize(), TOCAM, .3 * s * (1 - .4 * k), .11 * s, ramp(FIR, .5 + .3 * k), { line: .35 }); } snowOn([e.clone().add(V(-.05 * s, -.2 * s, 0)), e.clone().add(V(0, -.04 * s, 0)), e.clone().add(V(.04 * s, .1 * s, 0))], .08 * s, .07 * s, '#f4f8fd', { up: TOCAM, n: 8 }); }
+  { const e = trunk(1); for (let i = 0; i < 9; i++) { const a = i * 2.4, k = i / 9, q = trunk(.93 + .07 * k); leaf('long', q, V(Math.cos(a) * .7, .5 + k, Math.sin(a) * .7).normalize(), TOCAM, .3 * s * (1 - .4 * k), .11 * s, ramp(FIR, .5 + .3 * k), { line: .35 }); } if (snow > .06) snowOn([e.clone().add(V(-.05 * s, -.2 * s, 0)), e.clone().add(V(0, -.04 * s, 0)), e.clone().add(V(.04 * s, .1 * s, 0))], .08 * s, .07 * s, '#f4f8fd', { up: TOCAM, n: 8 }); }
 }

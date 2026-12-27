@@ -10,10 +10,10 @@ export const HOLLOW_BY = { x: 104, z: 88 };
 export const TO_WIDE_HOLLOW: typeof TO_HOLLOW = [
   [106.6, 35.8], [111, 40.6], [113.6, 47], [114.6, 55], [117, 63.4], [122.4, 71], [129.6, 77.6], [137.4, 84], [143.6, 92], [148, 101.6], [155, 108.6], [163.6, 112], [172.6, 115.6], [181, 120.4], [189, 127.4], [194.6, 136.6], [197.4, 147], [202.6, 156], [209.4, 164], [215.6, 172.4], [221.4, 180.4], [226.6, 188.6], [232, 197.4],
 ];
-/** Dirt paths: the old one from the ruin to the first garden, and those that lead off the stone path to places worth a look. */
+/** Dirt paths: the old one from the start to the first garden, and those that lead off the stone path to places worth a look. */
 export const WIDE_DIRT: Layout['dirt'] = [
   [[57.09, 62.29], [60.32, 63.15], [64.76, 62.77], [71.71, 60.15], [73.78, 57.71], [74.46, 51.9]],
-  // Out of the gate beside the ruin, past the moth, and round to the stone path.
+  // Past the ruin and the moth, and round to the stone path.
   [[63, 66.4], [67.6, 72], [71.4, 78.6], [77, 85.4], [85.6, 89], [95.6, 88], [105.6, 84], [114.6, 79], [123.4, 73.4]],
   // To the imp camp.
   [[143.6, 91], [150.6, 86.4], [158.4, 84.6], [166.4, 87], [174, 88.6]],
@@ -63,8 +63,10 @@ export interface Hedge {
   readonly trails: readonly { readonly from: string; readonly stage: number; readonly spots: readonly Point[] }[];
   /** Pieces of the hedge itself that open: around a spot, on the way `to` another. */
   readonly doors: readonly { readonly gate: string; readonly at: Point; readonly to: Point; readonly reach: number }[];
+  /** Bushes stand only around ground of this stage and later. Without it, around all of it. */
+  readonly from?: number;
 }
-/** The first trail. It holds the start and the first three puzzles, one behind the other. */
+/** The first trail as it was when this land was made. Trees made room for these ways, so it is part of the land and never changes. The hedge that stands now is `HEDGE`. */
 export const FIRST_TRAIL: Hedge = {
   planted: 101,
   clearings: [
@@ -90,15 +92,44 @@ export const FIRST_TRAIL: Hedge = {
   ],
 };
 
-/** Where the puzzles lie, by the id of a garden's board in puzzle-board.ts and more-gardens.json, or by the name of a place with cairns. Those that aren't here lie where they do elsewhere. */
+/** Where the ruin stands: off the dirt path, out of sight from where people wake up, so that they have to look for it. */
+const RUIN: Point = [81, 80];
+/** The hedge of the first trail. Roses grow only around the first three gardens, one behind the other. The start and the ruin (stage 0) are open on all sides, because Becca wants people to be free to leave. */
+export const HEDGE: Hedge = {
+  planted: 103,
+  from: 1,
+  clearings: [...FIRST_TRAIL.clearings, { x: 79.8, z: 81, reach: 8.4, stage: 0 }],
+  // Along the dirt path to the ruin.
+  trails: [...FIRST_TRAIL.trails.slice(0, -1), { from: '', stage: 0, spots: [[58, 65], [63.6, 67.2], [67.6, 72], [71.4, 78.6], [76, 82]] }],
+  doors: FIRST_TRAIL.doors.filter(door => door.gate === 'briar'),
+};
+
+/** Where trees made room for puzzles when this land was made: gardens, and then cairns. Part of the land, so it never changes. Which puzzle lies where is WIDE_GARDENS and WIDE_CAIRNS. */
+export const PUZZLE_ROOM: { readonly gardens: readonly Point[]; readonly cairns: readonly Point[] } = {
+  gardens: [[96, 108], [160, 48], [64, 128], [30, 186], [140, 196], [296, 72], [112, 300], [267.8, 179.6], [313.5, 172.5], [201.5, 297.5], [316.1, 228.1]],
+  cairns: [[290.5, 206.5], [232.5, 287.5], [176, 196]],
+};
+/**
+ * Where the puzzles lie, by the id of a garden's board in puzzle-board.ts and more-gardens.json, or by the name of a place with cairns. Those that aren't here lie where they do elsewhere.
+ * They get harder with the distance from where people start, in rings, and the really hard ones are far out. Tobias asked for that. docs/guide/wide.md has the rings.
+ * These can change: puzzles in saved worlds move along, solved or not. A spot that isn't in PUZZLE_ROOM needs free ground by itself. Trees in front of it are felled by features/views.ts.
+ */
 export const WIDE_GARDENS: { readonly [board: string]: Point } = {
-  'more-2': [96, 108], 'mole-small': [160, 48], 'hogs-small': [64, 128], 'more-1': [30, 186], 'hogs-1': [140, 196], 'mole-2': [296, 72], 'hogs-2': [112, 300],
-  'mole-3': [267.8, 179.6], 'hogs-3': [313.5, 172.5], 'both-1': [201.5, 297.5], 'both-2': [316.1, 228.1],
+  // On the first trail, between the start and the ruin. The first three gardens lie just outside it, 31 to 64 tiles from the start.
+  dawn: [59, 74.5],
+  // Up to 120 tiles: small ones that show something new, and two of middling size.
+  'even-1': [96, 108], 'hogs-small': [64, 128], 'mole-first': [160, 48], 'even-2': [30, 186],
+  // Up to 220: middling ones with thistlehogs or a tunnel.
+  'hogs-mid': [140, 196], 'mole-mid': [144, 231],
+  // Up to 320: the hard ones begin, the easier of them first.
+  'more-2': [112, 300], 'more-3': [267.8, 179.6], 'mole-2': [296, 72], 'mole-3': [201.5, 297.5], 'more-1': [313.5, 172.5], 'hogs-1': [316.1, 228.1],
+  // Beyond that, the hardest.
+  'hogs-2': [386, 148], 'both-1': [420, 264], 'hogs-3': [150, 558], 'both-2': [386, 650],
 };
 /** The first imps live in a clearing right beside the stone path. Two of the three first puzzles were in these clearings once, and the trees still leave them open. */
 export const FIRST_IMPS = { x: 120.6, z: 52.6 };
 export const CLEARED: readonly (readonly [x: number, z: number, radius: number])[] = [[FIRST_IMPS.x, FIRST_IMPS.z, 5], [213, 92, 8]];
-export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns2: [290.5, 206.5], cairns3: [232.5, 287.5], cairns5: [176, 196] };
+export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns6: [176, 196], cairns2: [290.5, 206.5], cairns5: [232.5, 287.5], cairns3: [442, 177] };
 
 /** An area with a character of its own, where one kind of enemy is at home. */
 export interface Region {
@@ -122,5 +153,5 @@ export const REGIONS: readonly Region[] = [
   { id: 'bells', name: 'The Bell Marsh', line: 'Hold your breath.', x: 318, z: 268, radius: 18, kind: 'bellstilt', apart: 12, group: [1], open: 0 },
 ];
 /** What only the wide land has. */
-export interface Places { readonly hedge: Hedge; readonly firstImps: Point; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[] }
-export const WIDE_PLACES: Places = { hedge: FIRST_TRAIL, firstImps: [FIRST_IMPS.x, FIRST_IMPS.z], gardens: WIDE_GARDENS, cairns: WIDE_CAIRNS, regions: REGIONS };
+export interface Places { readonly hedge: Hedge; readonly ruin: Point; readonly firstImps: Point; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[]; /** Gardens that this land doesn't have, by the id of their board. */ readonly without?: readonly string[] }
+export const WIDE_PLACES: Places = { hedge: HEDGE, ruin: RUIN, firstImps: [FIRST_IMPS.x, FIRST_IMPS.z], gardens: WIDE_GARDENS, cairns: WIDE_CAIRNS, regions: REGIONS };

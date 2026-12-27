@@ -11,16 +11,16 @@ const FINE = 2.6;
 /** What a patch helps where it lies: a piece of gear, or the person. Null while it helps nothing, and in the bag. */
 export type Helps = WearSlot | 'you' | null;
 // ---- what stitches and colors mean ----
-type Work = 'stronger' | 'faster' | 'wider' | 'twice' | 'health' | 'grudge' | 'link';
+type Work = 'stronger' | 'faster' | 'wider' | 'twice' | 'health' | 'grudge' | 'guards' | 'link';
 const WORK: { readonly [I in ItemId]?: Work } = {
-  bramble_thorn: 'stronger', grumpy_stone: 'stronger', ladybird: 'stronger', shy_snail: 'stronger', firefly: 'stronger', magpie_nest: 'stronger',
-  quick_feather: 'faster', queen_bee: 'faster', puffcap: 'wider', twin_cherry: 'twice', acorn_rattle: 'grudge', bluebell: 'grudge',
+  bramble_thorn: 'stronger', grumpy_stone: 'stronger', ladybird: 'stronger', shy_snail: 'stronger', firefly: 'stronger', magpie_nest: 'stronger', beehive: 'stronger', hot_coal: 'stronger',
+  quick_feather: 'faster', queen_bee: 'faster', puffcap: 'wider', twin_cherry: 'twice', acorn_rattle: 'grudge', bluebell: 'guards',
   balm_leaf: 'health', cloth_heart: 'health', quilted_heart: 'health', gem_heart: 'health',
 };
 const workOf = (item: ItemId): Work => WORK[item] ?? 'link';
 const WORKS: Record<Work, string> = {
   stronger: 'Stronger', faster: 'Faster', wider: 'Bigger reach', twice: 'Happens twice',
-  health: 'Health', grudge: 'Grudge', link: 'Passes it on',
+  health: 'Health', grudge: 'Grudge', guards: 'Less damage taken', link: 'Passes it on',
 };
 /** What helps the person and no piece of gear is sewn on in gold. */
 const colorOf = (helps: Helps) => (helps === 'you' ? '#d99a1f' : helps ? SLOT_COLORS[helps] : '#a08c68');
@@ -81,6 +81,7 @@ function sewn(work: Work, cells: readonly Cell[], gap: number, round: number, co
     case 'twice': return thread(`${line(-3)}${line(3.4)}`, color, wide, '7 5');
     case 'health': return thread(at(11.4).map(([x, y]) => `M${n1(x - 3.4)} ${n1(y)}h6.8M${n1(x)} ${n1(y - 3.4)}v6.8`).join(''), color, wide);
     case 'grudge': return thread(at(9.4).map(([x, y]) => `M${n1(x)} ${n1(y)}h.01`).join(''), color, 6);
+    case 'guards': return thread(at(12).map(([x, y, nx, ny]) => `M${n1(x + ny * 4 + nx * 2.6)} ${n1(y - nx * 4 + ny * 2.6)}L${n1(x - nx * 2.8)} ${n1(y - ny * 2.8)}L${n1(x - ny * 4 + nx * 2.6)} ${n1(y + nx * 4 + ny * 2.6)}`).join(''), color, wide);
     case 'link': return at(10).map(([x, y, nx, ny]) => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="4.9" ry="2.9" fill="none" stroke="${color}" stroke-width="${wide * 0.8}" transform="rotate(${n1(Math.atan2(nx, -ny) * 180 / Math.PI)} ${n1(x)} ${n1(y)})"/>`).join('');
   }
 }

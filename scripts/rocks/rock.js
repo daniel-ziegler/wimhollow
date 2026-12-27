@@ -8,15 +8,15 @@ export const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6d2b7
 export const MOST = 34, NOTCH = 4, NEAR = 7;
 export const lin = hex => { const c = new THREE.Color(hex); return V(c.r, c.g, c.b); };
 /** The look of all rocks, "Mossy Riverbank". Tones go from the shade to the sun. SMALL is for stones to pick up. */
-export const LOOK = { soft: 34, facet: .22, uneven: .2, wobble: .09, bands: 4, edge: .02, patch: .8, damp: 1, stroke: .5, pits: .06, shine: .36, tones: [0x4d4759, 0x716a7a, 0x9c918f, 0xc4b198, 0xdcc9aa], warm: [1.08, .97, .92], cool: [.93, .97, 1.04], lip: 0xf4e4c4 };
+export const LOOK = { soft: 34, facet: .22, uneven: .2, wobble: .09, bands: 4, edge: .02, patch: .8, damp: 1, stroke: .5, pits: .06, shine: .36, ragged: 0, tones: [0x4d4759, 0x716a7a, 0x9c918f, 0xc4b198, 0xdcc9aa], warm: [1.08, .97, .92], cool: [.93, .97, 1.04], lip: 0xf4e4c4 };
 export const SMALL = { ...LOOK, damp: 0, tones: [0x5c5564, 0x80767f, 0xaa9d98, 0xcfbda4, 0xe2d1b3] };
 export const GREEN = [0x3f6d42, 0x6f9d48, 0xa3c25a], BLUE = [0x2c5170, 0x3f7a90, 0x5fa3ab];
 
 /** Where a rock has split. The first split runs in from the side of the rock and dies out on its face. The others start at one before them and run away from it, as real joints do. */
-function splitsOf(shape, { seed, size: [w] }, big) {
+function splitsOf(shape, { seed, size: [w], splits }, big) {
   const many = w > .78 ? 3 : w > .5 ? 1.6 : 0, r = rng(seed * 7 + 3), between = (a, b) => a + (b - a) * r(), out = [], RIGHT = V(.743, 0, -.669);
   const lean = between(.12, .55) * (r() < .5 ? -1 : 1), from = r() < .5 ? -1 : 1;
-  for (let i = 0; i < Math.floor(many + r()); i++) {
+  for (let i = 0; i < (splits ?? Math.floor(many + r())); i++) {
     const parent = i ? 0 : -1, side = i % 2 ? 1 : -1, across = i ? from * -between(.0, .42) + (i > 1 ? from * .5 : 0) : between(-.15, .15);
     const dir = V(.669 * .8, between(.8, 1.2), .743 * .8).addScaledVector(RIGHT, across).normalize(), at = dir.clone().multiplyScalar(reach(shape, dir, 60));
     const u = RIGHT.clone().addScaledVector(dir, -RIGHT.dot(dir)).normalize(), v = dir.clone().cross(u).normalize(); if (v.y < 0) v.negate();
@@ -41,7 +41,7 @@ float level(vec2 p) { vec3 q = vec3(p.x, 0., p.y); return uBuried*(.006 + .05*sm
 export const FRAGMENT = /* glsl */`
 in vec3 vP, vAt; out vec4 o;
 uniform vec4 uPlane[${MOST}], uSide[${NOTCH}], uShelf[${NOTCH}], uNear[${NEAR}]; uniform vec3 uNearSize[${NEAR}], uTone[5], uMoss[3], uWarm, uCool, uLip;
-uniform int uCount, uLedges, uNears; uniform float uSoft, uWobble, uUneven, uEdge, uMossy, uPatch, uPits, uDamp, uBig, uSeed, uFacet, uBands, uTall, uStroke, uShine;
+uniform int uCount, uLedges, uNears; uniform float uSoft, uWobble, uUneven, uEdge, uMossy, uPatch, uPits, uDamp, uBig, uSeed, uFacet, uBands, uTall, uStroke, uShine, uLayers, uRagged, uBreakWide; uniform vec4 uBreak; uniform vec3 uBreakRun;
 uniform int uSplits, uSplitOf[4]; uniform vec4 uSplit[4], uRun[4]; uniform vec3 uSplitDir[4]; uniform float uSplitMid[4], uSplitSide[4], uSplitWide[4];
 float kink(float x, float k) { float i = floor(x), f = x - i; return mix(h3(vec3(i, k, 1.)), h3(vec3(i + 1., k, 1.)), f); }
 float line(float d, float w) { float a = min(fwidth(d)*.7, .012) + 1e-5; return 1. - smoothstep(w - a, w + a, d); }
@@ -54,7 +54,10 @@ void main() {
   float a = -9., b = -9., dent = 9.; vec3 na = vec3(0, 1, 0), nb = na, soft = vec3(0); int which = 0;
   float h[${MOST + NOTCH}]; vec3 ns[${MOST + NOTCH}]; int n = uCount + uLedges;
   for (int i = 0; i < uCount; i++) { h[i] = dot(uPlane[i].xyz, q) - uPlane[i].w; ns[i] = uPlane[i].xyz; }
-  for (int i = 0; i < uLedges; i++) { float s = dot(uSide[i].xyz, q) - uSide[i].w, t = dot(uShelf[i].xyz, q) - uShelf[i].w; h[uCount + i] = min(s, t); ns[uCount + i] = s < t ? uSide[i].xyz : uShelf[i].xyz; if (min(s, t) > -.05*uBig) dent = min(dent, abs(s - t)); }
+  for (int i = 0; i < uLedges; i++) { float s = dot(uSide[i].xyz, q) - uSide[i].w, t = dot(uShelf[i].xyz, q) - uShelf[i].w;
+    // A break is never straight.
+    if (uRagged > 0.) { float x = dot(cross(uSide[i].xyz, uShelf[i].xyz), p)/uBig, k = float(i)*9.7 + uSeed; t += uRagged*uBig*((kink(x*3.7 + k, k) - .5)*.13 + (kink(x*10.3, k + 2.) - .5)*.05 + (n3(p*23.) - .5)*.02/uBig); }
+    h[uCount + i] = min(s, t); ns[uCount + i] = s < t ? uSide[i].xyz : uShelf[i].xyz; if (min(s, t) > -.05*uBig) dent = min(dent, abs(s - t)); }
   for (int i = 0; i < n; i++) if (h[i] > a) { b = a; nb = na; a = h[i]; na = ns[i]; which = i; } else if (h[i] > b) { b = h[i]; nb = ns[i]; }
   for (int i = 0; i < n; i++) soft += ns[i]*exp((h[i] - a)*uSoft);
   vec3 N = normalize(soft); float edge = (a - b)/max(length(na - nb), .2), sharp = length(na - nb), own = h3(vec3(float(which)*3.7 + uSeed, na.y > .9 ? 2. : 5., floor(na.x*5.)));
@@ -76,7 +79,10 @@ void main() {
   if (uEdge > 0.) { float w = uEdge*(.35 + 1.3*max(0., broken - .3))*smoothstep(.25, .8, sharp); float e = line(edge, w)*over(max(dot(na, uToSun), dot(nb, uToSun)), .22)*over(broken, .36)*(1. - hid); c = mix(c, mix(uLip, uTone[3], lit > .5 ? 0. : .6), e*uShine*step(.12, max(na.y, nb.y))); }
   // The inside corner of a ledge.
   float hollow = 1. - smoothstep(0., .26*uBig, dent);
-  if (uLedges > 0) c = mix(c, uTone[0]*.8, line(dent, .012 + .03*broken)*.9);
+  if (uLedges > 0) c = mix(c, uTone[0]*.8, line(dent, (.012 + .03*broken)*mix(1., 1.7*smoothstep(.3, .62, n3(p*5.5/uBig + 13. + uSeed)), uRagged))*.9);
+  // Layers: level lines that wave a little, break off and come again, with every other layer a touch darker.
+  if (uLayers > 0.) { float y = (p.y + (fbm(p*1.7/uBig + 11. + uSeed) - .5)*.16*uTall + (n3(p*13.) - .5)*.012*uBig)/uTall*uLayers, k = floor(y + .5), off = abs(y - k)/uLayers*uTall, side = 1. - smoothstep(.72, .9, N.y), w = .013*uBig*(.3 + 1.2*h3(vec3(k, uSeed, 3.)))*smoothstep(.3, .5, n3(vec3(p.xz*2.6/uBig, k*3.1 + uSeed)));
+    c *= 1. - .07*step(.5, h3(vec3(floor(y + .5 + .5*sign(y - k)), uSeed, 8.)))*side; c = mix(c, c*vec3(.58, .54, .6), line(off, w)*step(.0012, w)*side); }
   // Splits: long, a little bent, with sharp small turns. They are darker stone, not black, and one lip of each catches the sun.
   float seam = 0., away[4]; away[0] = away[1] = away[2] = away[3] = 9.;
   for (int j = 0; j < uSplits; j++) {
@@ -93,6 +99,21 @@ void main() {
     // The two halves have settled a little apart, so one is a touch darker.
     c *= 1. - .07*step(0., on*-lipSide)*smoothstep(0., .5, tail)*(1. - smoothstep(.0, .3*uBig, abs(on)));
     c = mix(c, min(c*1.2 + .015, uLip), lip*.6); c = mix(c, c*vec3(.6, .56, .6), dark); c = mix(c, c*vec3(.44, .42, .5), core); seam = max(seam, (1. - smoothstep(0., .1*uBig, abs(on)))*tail); }
+  // The break of a boulder in two halves. Both edges take the same turns, so the halves would still fit. It gapes where pieces fell out and nearly closes between them.
+  if (uBreakWide > 0. && dot(p, vec3(.669, 1., .743)) > 0.) {
+    float s = dot(uBreakRun, p)/uBig, k = uSeed, jag = (n3(vec3(s*1.5, k, 2.)) - .5)*.3 + (kink(s*3.3 + k, k) - .5)*.17 + (kink(s*8.7 + k, k + 4.) - .5)*.075 + (kink(s*21. + k, k + 6.) - .5)*.024 + (n3(p*31.) - .5)*.01;
+    float flat_ = sqrt(max(.2, 1. - pow(dot(uBreak.xyz, na), 2.))), on = (dot(uBreak.xyz, p) - uBreak.w + jag*uBig)/flat_, sunny = sign(dot(uBreak.xyz, uToSun)); on *= sunny;
+    float gape = .1 + 1.05*smoothstep(.36, .8, kink(s*4.3 + 3.1, k + 9.)) + .35*kink(s*11.3, k + 11.), w = uBreakWide*uBig*gape;
+    // Chips off either edge, each side its own.
+    float one = w*(.4 + 2.2*pow(kink(s*9.7 + 2., k + 14.), 4.)), two = w*(.4 + 2.8*pow(kink(s*8.3 + 7., k + 17.), 4.)), gap = max(-on - one, on - two);
+    c *= 1. - .09*step(on, 0.)*(1. - smoothstep(0., .3*uBig, -on));
+    float lip = line(abs(on + one + .007*uBig), .006*uBig)*lit*over(gape, .5)*(1. - hid); c = mix(c, min(c*1.2 + .015, uLip), lip*.55);
+    float a = fwidth(on)*.7 + 1e-5, open = 1. - smoothstep(-a, a, gap); vec3 inner = mix(uTone[0]*.62, uTone[1]*.86, over(-on, one*.3)*over(gape, .55)); c = mix(c, inner, open);
+    seam = max(seam, 1. - smoothstep(0., .09*uBig, abs(on)));
+    // Short cracks that leave it.
+    for (int j = 0; j < 3; j++) { float f = float(j), at = -.62 + f*.5 + .16*h3(vec3(f, k, 5.)), way = j == 1 ? -1. : 1., far = on*way/uBig, len = .2 + .2*h3(vec3(f, k, 7.)); if (far < 0. || far > len) continue;
+      float e = abs(s - at - far*(h3(vec3(f, k, 8.)) - .5)*1.1 + (kink(far*13. + f*5., k + f) - .5)*.07 + (n3(p*37.) - .5)*.012)*uBig, wide = .0095*uBig*(1. - far/len)*(.5 + kink(far*17., k + f + 3.)); c = mix(c, c*vec3(.52, .48, .55), line(e, wide)*(1. - open)); }
+  }
   if (uPits > 0.) { vec3 g = p*8.5/sqrt(uBig), i = floor(g); vec3 m = h33(i + uSeed); float r = length(g - i - .25 - m*.5); float s = step(1. - uPits, h3(i + 3.)); c = mix(c, c*.68, line(r, .05 + .11*m.x)*s); }
   // Damp and dark where it meets the ground.
   float low = p.y/uTall + (n3(p*3.) - .5)*.16 + (n3(p*11.) - .5)*.07;
@@ -110,11 +131,13 @@ export const HEAD = /* glsl */`precision highp float; uniform vec3 uToSun; vec3 
 export const sun = V(...LIGHT.from).normalize();
 /** One rock. `rim` is how far its own outline reaches, in tiles, or 0. `beside` are rocks whose shadow may fall on it. */
 export function paintRock(rock, { look = LOOK, moss = GREEN, rim = 0, spread = 0, beside = [] } = {}) {
+  look = { ...look, ...rock.paint };
   const shape = cut(rock), { planes } = shape, ledges = shape.ledges.map(([a, b]) => [...a, ...b]), big = Math.max(.12, wideOf(rock)), [, h] = rock.size, form = rockShape({ ...rock, x: 0, z: 0 }, 40);
   const pad = (list, n) => Array.from({ length: n }, (_, i) => new THREE.Vector4(...(list[i] ?? [0, 0, 0, 0]))), splits = splitsOf(shape, rock, big), four = (f, none) => Array.from({ length: 4 }, (_, i) => (splits[i] ? f(splits[i]) : none));
+  const [way = 0] = rock.broke ?? [], snap = V(Math.cos(way), .06, Math.sin(way)).normalize().applyAxisAngle(V(0, 1, 0), rock.turn ?? 0);
   const near = beside.slice(0, NEAR), u = { uToSun: sun, uSplits: splits.length, uSplit: pad(splits.map(q => [...q.n.toArray(), q.d]), 4), uRun: pad(splits.map(q => [...q.run.toArray(), q.end]), 4), uSplitDir: four(q => q.dir, V(0, 0, 0)), uSplitMid: four(q => q.mid, 0), uSplitOf: four(q => q.parent, -1), uSplitSide: four(q => q.side ?? 1, 1), uSplitWide: four(q => q.wide * .0155 * Math.sqrt(big), 0),
     uPlane: pad(planes, MOST), uCount: planes.length, uSide: pad(ledges.map(l => l.slice(0, 4)), NOTCH), uShelf: pad(ledges.map(l => l.slice(4)), NOTCH), uLedges: ledges.length, uTone: look.tones.map(lin), uMoss: moss.map(lin), uWarm: V(...look.warm), uCool: V(...look.cool), uLip: lin(look.lip),
-    uSoft: look.soft / big, uWobble: look.wobble * big, uUneven: look.uneven, uEdge: look.edge * Math.sqrt(big), uMossy: rock.moss ?? 0, uPatch: look.patch, uPits: look.pits, uDamp: look.damp, uBig: big, uSeed: rock.seed % 97, uFacet: look.facet, uBands: look.bands, uTall: h, uStroke: look.stroke, uShine: look.shine,
+    uSoft: look.soft / big, uWobble: look.wobble * big, uUneven: look.uneven, uEdge: look.edge * Math.sqrt(big), uMossy: rock.moss ?? 0, uPatch: look.patch, uPits: look.pits, uDamp: look.damp, uBig: big, uSeed: rock.seed % 97, uFacet: look.facet, uBands: look.bands, uTall: h, uLayers: rock.layers ?? 0, uStroke: look.stroke, uShine: look.shine, uRagged: look.ragged, uBreak: new THREE.Vector4(...snap.toArray(), .02 * big), uBreakRun: V(.669, .8, .743).cross(snap).normalize(), uBreakWide: rock.broke?.[1] ?? 0,
     uNear: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? new THREE.Vector4(b.x ?? 0, (b.y ?? 0) + b.size[1] * .2, b.z ?? 0, 0) : new THREE.Vector4(); }), uNearSize: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? V(b.size[0] * .84, b.size[1] * .68, b.size[2] * .84) : V(1, 1, 1); }), uNears: near.length };
   const uniforms = Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])), fill = more => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uSpread: { value: 0 } }, ...more,
     vertexShader: `precision highp float; uniform float uSpread; out vec3 vP, vAt; void main() { vP = position; vec4 w = modelMatrix*vec4(position + normal*uSpread, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, fragmentShader: HEAD + NOISE + LEVEL + FRAGMENT });

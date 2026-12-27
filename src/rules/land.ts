@@ -1,6 +1,7 @@
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
 import { hasRoom, isBeyond, keepClear } from './mountain';
+import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
@@ -26,7 +27,7 @@ export const chunkNumber = (cx: number, cz: number) => (cx < ACROSS && cz < ACRO
 export const chunkOf = (number: number): readonly [cx: number, cz: number] =>
   number < OUTSIDE ? [number % ACROSS, Math.floor(number / ACROSS)] : [number % OUTSIDE, Math.floor(number / OUTSIDE) - 1];
 const chunkAt = (tx: number, tz: number) => chunkNumber(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK));
-const PAST = 100; // tiles past the edge of the map where things can lie too, as on the mountain
+const PAST = 160; // tiles past the edge of the map where things can lie too, as on the mountain
 const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 
 /**
@@ -171,7 +172,7 @@ export class Land {
   /** From 0 on dry ground to 1 as far into the water as anyone can walk. */
   wading(x: number, z: number) {
     const { wild } = this.map;
-    return wild && !this.beyond(x, z) && !isPerched(this.map, x, z) ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE)) : 0;
+    return wild && !this.beyond(x, z) && !isPerched(this.map, x, z) && deckAt(wild.decks, x, z) === 0 ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE, wild.coast?.wading(x, z) ?? 0)) : 0;
   }
 
   /** Whether the ground here is a bank that nobody can walk on. */
@@ -188,7 +189,19 @@ export class Land {
     return !this.steep(x, z) && (this.dry(x, z) || (this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
   }
   private clearOf(x: number, z: number, radius: number, walls: boolean) {
-    for (const s of this.solidsNear(x, z, walls)) if (Math.hypot(s.x - x, s.z - z) < s.radius + radius - 1e-6) return false;
+    // The same as going through solidsNear, but without making anything on the way. A world asks this about a million times while it starts.
+    const cx = Math.floor(x), cz = Math.floor(z), hits = (s: Circle) => { const dx = s.x - x, dz = s.z - z, need = s.radius + radius; return Math.abs(dx) < need && Math.abs(dz) < need && Math.hypot(dx, dz) < need - 1e-6; };
+    for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
+      if (!this.known(tx, tz)) continue;
+      const key = this.key(tx, tz), scenery = this.sceneryByTile.get(key), solids = this.solidsByTile.get(key), object = this.byTile.get(key), things = this.thingsByTile.get(key);
+      if (scenery) for (const s of scenery) if (hits(s) && !this.felled.has(s.id)) return false;
+      if (solids) for (const s of solids) if (hits(s) && (s.of === undefined || !this.felled.has(s.of))) return false;
+      if (object && hits({ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius })) return false;
+      if (things) for (const thing of things) {
+        const wide = solidRadius(thing);
+        if (wide > 0 && (walls || thingInfo(thing.kind).grid !== 'edge') && hits({ ...nearestOn(thing, { x, z }), radius: wide })) return false;
+      }
+    }
     return true;
   }
 
@@ -198,6 +211,7 @@ export class Land {
     const cx = Math.floor(x), cz = Math.floor(z), touches = (at: { x: number; z: number }, wide: number) => Math.hypot(at.x - x, at.z - z) < wide + radius;
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
+      for (const s of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (s.tall && touches(s, s.radius)) return true;
       for (const thing of this.thingsOn(tx, tz)) {
         const wide = solidRadius(thing);
         if (wide > 0 && (thingInfo(thing.kind).grid === 'edge' || (thing.kind === 'ruin_stone' && wide >= LARGE)) && touches(nearestOn(thing, { x, z }), wide)) return true;
@@ -255,11 +269,11 @@ export class Land {
   /** Who is tied to what, by the body that walks. They can go `long` tiles from there at most. Whoever ties them keeps this up to date, on both sides. */
   readonly tethers = new Map<object, { readonly x: number; readonly z: number; readonly long: number }>();
 
-  /** One step of a person, who honey slows down and who big creatures and threads stop. Enemies use walk() and mind none of them. */
-  stride(body: Body, move: Move) {
+  /** One step of a person, who honey slows down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
+  stride(body: Body, move: Move, quick = 1) {
     const keeps = move.dash ? 1 : this.pace(body), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
-    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true);
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);
     if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });
@@ -289,7 +303,7 @@ export class Land {
   }
 
   /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. */
-  walk(body: Body, move: Move, person = false) {
+  walk(body: Body, move: Move, person = false, quick = 1) {
     if (move.pull) {
       // Also in pieces. It never turns anyone.
       const [x, z] = move.pull, { facing } = body, far = Math.hypot(x, z) / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far);
@@ -304,7 +318,7 @@ export class Land {
       for (let i = 0; i < pieces; i++) this.walk(body, { dx: move.dx * share, dz: move.dz * share }, person);
       return;
     }
-    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * (1 - WADE_SLOW * this.wading(body.x, body.z));
+    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * quick * (1 - WADE_SLOW * this.wading(body.x, body.z));
     body.facing = Math.atan2(move.dx, move.dz);
     let x = body.x + move.dx * scale, z = body.z + move.dz * scale;
     // On the rock where newcomers begin, its own circles don't count until they step off.

@@ -1,0 +1,576 @@
+// Cutting wood as people see it: the light that swings past a trunk, your own blows and those of friends, and trees that open, lean and fall. You press when the light is on the gold.
+// Your own blow shows at once, judged by the same rules as on the server (rules/chopping.ts). A tree falls, and something shakes loose, only when the server says so.
+// ui/features/chopping.ts brings what you press, and view/features/chopping.ts draws all of this.
+import * as THREE from 'three';
+import { AXES, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
+import type { BlowNews, ChoppingNews, FellNews } from '../../rules/features/chopping';
+import { wrap } from '../../rules/features/imps';
+import { itemInfo, type ItemId } from '../../rules/items';
+import type { Move } from '../../rules/land';
+import { clamp, out3, smooth } from '../../rules/numbers';
+import { arriving } from '../arriving';
+import type { Game, Person } from '../game';
+import { TO_CAMERA } from '../mining/rock';
+import { Bits } from '../view/features/bits';
+import type { Near, Scene } from '../view/features/scene';
+import type { ForestView } from '../view/forest/forest';
+import { gripOf } from '../view/forest/held';
+import { Batch } from '../view/ink';
+import { ITEM_SHAPES } from '../view/items';
+import { hasGround, heightAt } from '../view/mountain/ground';
+import type { Panel } from './panel';
+import { WoodSounds } from './sounds';
+import { aimAt, biting, ready, swinging, type Aim } from './swing';
+import { leavesOf, lookOf, LOOKS, Marks, TREE_LOOKS, type TreeLook } from './trees';
+
+/** Every time in milliseconds. raise: from carrying the axe to ready. fall: how fast it comes down. bites: how long it stays in the wood. lift: until it is ready again. hangs: how long a tree still stands after the last blow. trusts: how long it waits for the server's word that it falls. */
+const FEEL = { raise: 170, fall: 45, bites: 110, lift: 190, hangs: 520, trusts: 1500 } as const;
+/** How far to each side the light swings, in tiles. */
+const REACH = { quick: 0.78, big: 1.05 } as const;
+/** How steep the cuts from above and below are, in radians on the screen, how tall the notch gets next to its height over the ground, and how high an axe strikes at most. */
+const NOTCH = { slant: 0.5, tall: 0.75, reach: 0.95 };
+/** How each find shows itself, once it has fallen out of the tree. tall: with a pillar of light, while the world steps back. */
+const REVEAL: Record<Rarity, { says: string; light: number; rises: number; stays: number; size: number; rays: number; petals: number; jolt: number; tall: boolean }> = {
+  uncommon: { says: 'Uncommon', light: 0xa6ecc4, rises: 300, stays: 900, size: 1.25, rays: 0.8, petals: 6, jolt: 0, tall: false },
+  rare: { says: 'Rare!', light: 0x8fc4ff, rises: 420, stays: 1600, size: 1.55, rays: 1.4, petals: 14, jolt: 0.1, tall: false },
+  superb: { says: 'Very rare!', light: 0xc79bff, rises: 560, stays: 2400, size: 1.75, rays: 1.9, petals: 24, jolt: 0.15, tall: true },
+  epic: { says: 'Extremely rare!', light: 0xffd45f, rises: 800, stays: 3800, size: 2.05, rays: 2.5, petals: 34, jolt: 0.2, tall: true },
+};
+/** The color of each axe's slashes. */
+const EDGES: Record<AxeId, number> = { axe_stone: 0xffe2a0, axe_amber: 0xff9a3c, axe_silver: 0xf39ad0 };
+const MISSED = 0xf0705c, INK = 0x2b2440, GOLD = 0xffd45f, CREAM = 0xfff3c0, DUST = [0xe6d9ba], LIES = 1.34;
+/** The light comes by itself once people stand this close to the bark of a tree, in tiles. A press works from a little further off. */
+const BESIDE = 0.8;
+const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(-40), THREE.MathUtils.degToRad(42), 0, 'YXZ')), OUT = new THREE.Vector3(0, 0, 1);
+const RIGHT = new THREE.Vector3(1, 0, 0).applyQuaternion(FACING), HIGHER = new THREE.Vector3(0, 1, 0).applyQuaternion(FACING);
+/** Which way down on the screen points along the ground, and that as an angle. */
+const FLAT = Math.hypot(TO_CAMERA.x, TO_CAMERA.z), DOWN = { x: TO_CAMERA.x / FLAT, z: TO_CAMERA.z / FLAT }, FRONT = Math.atan2(DOWN.x, DOWN.z);
+
+/** What the screens do for it. */
+export interface Links { strike(tree: number, off: number, long: number): void; say(text: string): void; onScreen(at: { x: number; y: number; z: number }): { x: number; y: number }; /** Whether an enemy asks for all attention. */ danger(): boolean; panel: Panel }
+
+interface Cut { y: number; tall: number; slant: number }
+interface Tree {
+  readonly it: Grown; readonly look: TreeLook; readonly leaves: readonly number[]; readonly x: number; readonly z: number; y: number;
+  /** How wide the trunk is where it is cut, how high that is, and how long the rest of it is. */ readonly r: number; readonly high: number; readonly long: number;
+  state: 'stands' | 'falls' | 'lies' | 'gone'; since: number; grown: number;
+  /** How much of the work is done, from 0 to 1, as people see it and as the server last said. */ work: number; truth: number;
+  /** The server's word that it falls, and since when your last blow waits for that. */ fell: FellNews | null; waits: number | null;
+  /** Which way it falls, how far it has gone and how fast. */ dir: number; lean: number; speed: number; landed: number | null;
+  cuts: Cut[]; /** The last good blow came from above (1) or from below (-1). */ came: number; /** Which way its notch faces, or null before the first blow. */ face: number | null;
+  sway: { x: number; z: number }; pull: { x: number; z: number }; rustle: number;
+  /** Whether the forest draws it as this says, and not by itself. */ held: boolean;
+}
+interface Blow { tree: Tree; aim: Aim; target: THREE.Vector3; grade: Grade; big: boolean; streak: number; /** How far the tree is after it. */ work: number; came: 1 | -1; side: 1 | -1; from: number; turn: number }
+/** Someone with an axe in their hands. */
+interface Cutter { axe: AxeId; arm: number; turn: number; blow: Blow | null; last: { aim: Aim; at: number } | null; tree: Tree | null; touched: number }
+/** at: from the middle of the tree. floor: how high the ground is there. */
+interface Drop { item: ItemId; to: number; floor: number; size: number; at: THREE.Vector3; speed: THREE.Vector3; age: number; waits: number; landed: boolean; turn: number }
+/** Something on its way out of a treetop. */
+interface Loose { item: ItemId; rarity: Rarity; to: number; floor: number; at: THREE.Vector3; speed: THREE.Vector3; from: number }
+interface Slash { at: THREE.Vector3; turn: number; from: number; size: number; color: number }
+
+const paint = (m: THREE.Mesh, color: number, opacity: number) => { const to = m.material as THREE.MeshBasicMaterial; to.color.set(color); to.opacity = opacity; };
+
+const flat = (shape: THREE.BufferGeometry, color: number, order: number, turn: THREE.Quaternion | null = FACING) => { const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); mesh.renderOrder = order; if (turn) mesh.quaternion.copy(turn); mesh.visible = false; mesh.frustumCulled = false; return mesh; };
+function starShape(thin: number) { const s = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? thin : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } return new THREE.ShapeGeometry(s); }
+function rayShape(count: number) {
+  const at: number[] = [], light: number[] = []; for (let i = 0; i < count; i++) { const a = i / count * Math.PI * 2, w = Math.PI / count * (i % 2 ? 0.34 : 0.52); at.push(0, 0, 0, Math.sin(a + w), Math.cos(a + w), 0, Math.sin(a - w), Math.cos(a - w), 0); light.push(1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0); }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('color', new THREE.Float32BufferAttribute(light, 4));
+}
+/** The bright trace of an axe: thin at both ends, two tiles long, bulging up. */
+function slashShape(thick: number) { const s = new THREE.Shape(); s.moveTo(-1, -0.12); s.quadraticCurveTo(0, 0.12 + thick, 1, -0.12); s.quadraticCurveTo(0, 0.12 - thick, -1, -0.12); return new THREE.ShapeGeometry(s, 18); }
+/** A light that stands on the ground and fades towards its top and sides. */
+function pillarShape() { const at: number[] = [], light: number[] = []; for (const s of [-1, 1]) for (const [x, y, l] of [[0, 0, 1], [s, 0, 0], [s, 1, 0], [0, 0, 1], [s, 1, 0], [0, 1, 0]] as const) { at.push(x * 0.5, y, 0); light.push(1, 1, 1, l); } return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('color', new THREE.Float32BufferAttribute(light, 4)); }
+const upright = (spin: number) => new THREE.Quaternion().copy(FACING).multiply(new THREE.Quaternion().setFromAxisAngle(OUT, spin));
+
+export class Chopping implements Scene {
+  readonly group = new THREE.Group(); readonly grounded = true; readonly early = true; readonly nudge = { x: 0, z: 0 };
+  /** Bits know no height, so this moves to the height of the tree that was struck last. */
+  private readonly low = new THREE.Group();
+  /** Those that someone is at work on, or that fall or grow. All others are none of its business. */
+  private readonly trees = new Map<number, Tree>(); private readonly marks: Record<TreeLook, Marks>; private inView: Near = () => true;
+  private readonly cutters = new Map<number, Cutter>(); private readonly bits = new Bits(); readonly sounds = new WoodSounds();
+  private readonly items = new Map<ItemId, Batch[]>(); private drops: Drop[] = []; private loose: Loose[] = [];
+  /** Flat bars that face the camera, for the track of the light. */
+  private readonly bars = Array.from({ length: 32 }, () => flat(new THREE.PlaneGeometry(1, 1), 0xffffff, 12)); private barsUsed = 0;
+  private readonly cutsShown = Array.from({ length: 4 }, () => [flat(slashShape(0.2), GOLD, 17), flat(slashShape(0.09), 0xffffff, 18)] as const); private slashes: Slash[] = [];
+  private readonly wedges: { at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Quaternion; axis: THREE.Vector3; age: number; look: TreeLook; size: number; tall: number; floor: number }[] = [];
+  private readonly flash = [flat(starShape(0.34), GOLD, 16), flat(starShape(0.3), CREAM, 17)]; private flashed = { at: -1e9, size: 1 };
+  private readonly wave = flat(new THREE.RingGeometry(0.9, 1, 40), CREAM, 16);
+  private readonly dot = [flat(new THREE.CircleGeometry(0.085, 20), INK, 14), flat(new THREE.CircleGeometry(0.055, 20), CREAM, 15)]; private readonly glint = flat(starShape(0.2), 0xffffff, 16);
+  private readonly rays = [0, 1].map(() => { const m = flat(rayShape(9), GOLD, 3); Object.assign(m.material, { depthTest: true, vertexColors: true }); return m; });
+  private readonly pillar = [0, 1].map(() => { const m = flat(pillarShape(), GOLD, 2, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(42))); Object.assign(m.material, { depthTest: true, vertexColors: true }); return m; });
+  private readonly stars = Array.from({ length: 4 }, () => flat(starShape(0.13), GOLD, 12));
+  /** The find that everyone is looking at. */
+  private shown: { item: ItemId; rarity: Rarity; to: number; floor: number; at: THREE.Vector3; from: number; rained: number } | null = null;
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  private forest: ForestView | null = null;
+  links: Links | null = null;
+
+  /** From one time through the trunk to the next, in milliseconds. It stays until a blow hits. */ private long = newPace(0, Math.random); private reach: number = REACH.quick;
+  /** How often the light has passed the trunk. It passes on every whole number. */ private q = 0.5; private ran = 0;
+  /** The last pass that was used up, and the last one that was heard. */ private taken = -1; private heard = -1;
+  /** Where the light stopped when you struck, and the speed it goes on with. */ private held: { until: number; grade: Grade; next: number } | null = null;
+  /** Perfect ones in a row, and when the last blow was. */ private streak = 0; private stroke = -1e9;
+  /** Your blows that the server hasn't answered yet, the oldest first, and how much each one should cut. */ private sent: { tree: Tree; long: number; adds: number }[] = [];
+  private echo: { tree: Tree; at: number; target: THREE.Vector3; slant: number } | null = null;
+  /** What is in reach, worked out once for each picture. */ private around: { at: number; all: Grown[] } = { at: -1, all: [] };
+  private kick = { x: 0, z: 0, at: -1e9 }; private slow = { at: -1e9, takes: 0 }; private picked = { step: 0, at: -1e9 }; private now = 0;
+
+  constructor(private readonly game: Game) {
+    this.marks = Object.fromEntries(TREE_LOOKS.map(look => [look, new Marks(look)])) as Record<TreeLook, Marks>;
+    this.low.add(this.bits.mesh);
+    this.group.add(this.low, ...TREE_LOOKS.flatMap(w => this.marks[w].batches.map(b => b.group)), ...this.bars, ...this.cutsShown.flat(), ...this.flash, this.wave, ...this.dot, this.glint, ...this.rays, ...this.pillar, ...this.stars);
+  }
+  onLand(land: ForestView) { this.forest = land; land.grew = id => this.grow(id); }
+
+  // ---- what the server says ----
+  welcome() {
+    for (const t of this.trees.values()) if (t.held) this.forest?.hold(t.it.item, null);
+    this.trees.clear(); this.cutters.clear(); this.drops = []; this.loose = []; this.shown = null; this.echo = null; this.held = null; this.links?.panel.dims(null);
+    this.streak = 0; this.sent = [];
+  }
+  news(sent: unknown) {
+    const news = sent as ChoppingNews;
+    if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const tree = this.treeOf(id); if (tree) { tree.truth = tree.work = work; if (!work) Object.assign(tree, { cuts: [], came: 0, face: null }); } } return; }
+    if ('blow' in news) this.hears(news); else if ('fell' in news) this.falls(news);
+  }
+  private hears({ blow: id, by, axe, grade, long, streak, work, find, item }: BlowNews) {
+    const tree = this.treeOf(id), person = this.game.people.get(by), own = by === this.game.you;
+    if (!tree) return;
+    // The server does the blows in order, and leaves out any that it doesn't believe.
+    if (own) this.sent.splice(0, this.sent.findIndex(s => s.tree === tree && s.long === long) + 1);
+    tree.truth = work;
+    const seen = person && this.shows(tree) && tree.state === 'stands';
+    if (own) { if (this.mine.blow?.tree === tree) this.mine.blow.work = this.expects(tree); else this.settles(tree); }
+    else if (!seen) tree.work = work;
+    else {
+      // Someone else's blow, a moment after they struck.
+      const c = this.cutterOf(by); if (c.blow) this.land(by, c, c.blow); // the last one was still on its way
+      c.axe = axe; this.start(person, c, tree, grade, isBig(long), streak, work);
+      this.settles(tree);
+    }
+    if (find && item && (own || seen)) this.shakes(tree, item, find, by);
+  }
+  /** How far along a tree is, with the blows of yours that the server hasn't answered yet. */
+  private expects(t: Tree) { return this.sent.reduce((sum, s) => (s.tree === t ? Math.min(1, sum + s.adds) : sum), t.truth); }
+  /** If a tree that seemed done isn't, the work goes on at once. */
+  private settles(t: Tree) { const work = this.expects(t); if (t.waits !== null && work < DONE) t.waits = null; if (t.waits === null && work < DONE) t.work = work; }
+  private falls(news: FellNews) {
+    const tree = this.treeOf(news.fell); if (!tree) return;
+    tree.fell = news; tree.waits = null;
+    if (!this.shows(tree) || tree.state !== 'stands') { this.drop(tree); return; }
+    this.hold(tree); // before the forest hears that it is down
+    // What you get is in your bag already, but the tree has to come down first.
+    const got = news.helped.find(([who]) => who === this.game.you);
+    if (got) for (const item of Object.keys(givesOf(tree.it.wood, got[1])) as ItemId[]) arriving.set(item, performance.now() + 8000);
+    if (this.cutters.get(news.by)?.blow?.tree !== tree) this.timber(tree);
+  }
+
+  // ---- the trees ----
+  /** A tree by its number, once something happens to it. */
+  private treeOf(id: number): Tree | null {
+    const known = this.trees.get(id), it = known?.it ?? treesOf(this.game.land).get(id);
+    if (known || !it) return known ?? null;
+    const { item, x, z } = it, look = lookOf(item), made: Tree = { it, look, leaves: leavesOf(item), x, z, y: heightAt(x, z), ...gripOf(item), state: 'stands', since: -1e9, grown: -1e9, work: 0, truth: 0, fell: null, waits: null, dir: 0, lean: 0, speed: 0, landed: null, cuts: [], came: 0, face: null, sway: { x: 0, z: 0 }, pull: { x: 0, z: 0 }, rustle: 0, held: false };
+    this.trees.set(id, made);
+    return made;
+  }
+  private shows(t: Tree) { return this.inView(t.x, t.z, 5); }
+  /** One that is back, for whoever sees it. */
+  private grow(id: number) {
+    const old = this.trees.get(id); if (old) this.drop(old);
+    const t = this.treeOf(id); if (!t || !this.shows(t)) return;
+    t.grown = this.now; this.hold(t); this.on(t); this.bits.throw('leaf', 8, t.x, t.z, 0, Math.PI, 1.6, t.leaves, 0.8, 0.4);
+    if (this.near(t.it, 4)) { this.sounds.near(0.6); this.sounds.grows(); }
+  }
+  /** From here on it stands or lies as the land says. */
+  private drop(t: Tree) { if (t.held) this.forest?.hold(t.it.item, null); t.held = false; t.state = 'gone'; this.trees.delete(t.it.id); }
+  private on(t: Tree) { this.low.position.y = t.y; }
+
+  // ---- what people press ----
+  private get me() { return this.game.people.get(this.game.you); }
+  private get mine() { return this.cutterOf(this.game.you); }
+  private cutterOf(id: number): Cutter { let c = this.cutters.get(id); if (!c) this.cutters.set(id, c = { axe: 'axe_stone', arm: 0, turn: 0, blow: null, last: null, tree: null, touched: -1e9 }); return c; }
+  /** The axe you would use, or null. */
+  get axe() { return bestAxe(this.game.bag); }
+  cuttable(t: Grown) { return cuts(this.axe, t.wood) && !isHeld(this.game.land, t); }
+  /** The trees in reach, the closest first. */
+  get reachable(): readonly Grown[] {
+    const { land, position: { x, z } } = this.game;
+    if (this.around.at === this.now) return this.around.all;
+    const all: { t: Grown; far: number }[] = [], trees = treesOf(land);
+    if (trees.size) for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) for (const s of land.standing(Math.floor(x) + a, Math.floor(z) + b)) {
+      const t = woodOf(s) && trees.get(s.id); if (!t) continue;
+      const d = Math.hypot(t.x - x, t.z - z); if (d < reachOf(t)) all.push({ t, far: d - t.wide });
+    }
+    this.around = { at: this.now, all: all.sort((p, q) => p.far - q.far).map(o => o.t) };
+    return this.around.all;
+  }
+  /** The tree in reach under a point of the ground as the mouse sees it, by its trunk. The front one first. */
+  treeAt(ground: { x: number; z: number }): Grown | null {
+    const deep = Math.tan(THREE.MathUtils.degToRad(40)); let best: Grown | null = null, front = -Infinity;
+    for (const t of this.reachable) {
+      const dx = ground.x - t.x, dz = ground.z - t.z, a = dx * DOWN.z - dz * DOWN.x, up = -(dx * DOWN.x + dz * DOWN.z) * deep, low = t.x * DOWN.x + t.z * DOWN.z; // up: how high on the tree
+      if (Math.abs(a) < t.wide + 0.12 && up > -0.35 - t.wide * deep && up < 3 && low > front) { front = low; best = t; }
+    }
+    return best;
+  }
+  /** Beside the tree you are cutting, a press anywhere close to it goes on with that. While it falls, such a press does nothing, because nobody means to walk off. */
+  engaged(ground: { x: number; z: number }): Grown | null {
+    const t = this.mine.tree; if (!t || t.state === 'gone' || !this.near(t.it, 0.3)) return null;
+    const away = Math.hypot(ground.x - t.x, ground.z - t.z) - t.it.wide;
+    return away < (this.now - Math.max(this.mine.touched, this.stroke) < 3500 ? 2.9 : 0.9) && this.cuttable(t.it) ? t.it : null;
+  }
+  /** Whether people strike, so that nothing else is asked of them. */
+  get busy() { return this.mine.blow !== null || this.now - this.mine.touched < 900; }
+  /** Whether the light swings, so that the next press is a blow. */
+  get swings() { return this.here() !== null; }
+  /** The tree that people stand right beside, or that they are cutting, and how far its bark is. */
+  get closest(): { tree: Grown; far: number } | null {
+    const { x, z } = this.game.position, own = this.here(), tree = own ? own.it : this.mine.tree?.waits != null ? null : this.reachable.find(t => this.cuttable(t) && this.trees.get(t.id)?.fell == null);
+    if (!tree) return null;
+    const far = Math.hypot(tree.x - x, tree.z - z) - tree.wide;
+    return far < BESIDE || tree === own?.it ? { tree, far } : null;
+  }
+  private here() { const { tree: t } = this.mine; return t && t.state === 'stands' && !t.fell && t.waits === null && this.near(t.it) && this.cuttable(t.it) ? t : null; }
+  /** more: this much further than in reach. */
+  private near(t: Grown, more = 0) { const { x, z } = this.game.position; return Math.hypot(x - t.x, z - t.z) < reachOf(t) + more; }
+
+  /** A press on a tree in reach: a blow from wherever people stand. */
+  down(it: Grown) {
+    const { mine } = this, t = this.cuttable(it) && this.near(it, 0.3) ? this.treeOf(it.id) : null;
+    if (t?.state !== 'stands') return;
+    // The first press at a tree only brings the light there, because nobody could see it yet.
+    if (t !== mine.tree) { this.adopt(t); mine.touched = this.now; return; }
+    mine.touched = this.now;
+    if (this.now > t.grown + 400) this.strike();
+  }
+  private adopt(t: Tree) { const { mine } = this; if (mine.tree !== t) { mine.tree = t; this.held = null; this.q = 0.5; this.taken = this.heard = -1; } }
+  /** While the axe comes down, people stay where they are. */
+  steer(own: Move | null): Move | null { return this.mine.blow ? null : own; }
+
+  // ---- blows ----
+  /** A blow right now. The light stops exactly where the last picture showed it, and then goes back out from there. */
+  private strike() {
+    const t = this.here(), { me, mine, axe, q, long } = this, near = Math.round(q);
+    if (!t || !me || !axe || this.held || near === this.taken) return;
+    if (mine.blow) this.land(this.game.you, mine, mine.blow);
+    if (this.now - this.stroke > HELD.rests) this.streak = 0;
+    const off = (q - near) * long, grade = gradeOf(off, long, t.it.wood, axe), good = isGood(grade), before = this.streak;
+    // Swinging out from the trunk, the light passes the same spot as on its way in, so it turns around there without a jump.
+    this.q = off < 0 ? near - 1 + (near - q) : q; this.taken = Math.floor(this.q);
+    // After a miss it keeps its speed, so that people can learn it.
+    this.held = { until: this.now + (good ? HELD.hit : HELD.miss), grade, next: good ? newPace(long, Math.random) : long };
+    this.streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0; this.stroke = this.now; mine.axe = axe;
+    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe) });
+    this.start(me, mine, t, grade, isBig(long), this.streak, this.expects(t));
+    // After the start, because a world of your own answers at once.
+    this.links?.strike(t.it.id, Math.round(off), Math.round(long));
+    this.sounds.near(1); this.sounds.swing(1);
+  }
+  /** Which way the notch of a tree faces, and so where it will fall: to the front, where people see it, and not onto whoever cuts it. */
+  private faceFrom(t: Tree, at: { x: number; z: number }) { const p = wrap(Math.atan2(at.x - t.x, at.z - t.z) - FRONT); return FRONT - (p >= 0 ? 1 : -1) * (Math.abs(p) < 0.9 ? 0.95 : Math.abs(p) > 2.2 ? 0.2 : 0.4); }
+  private start(who: Person, c: Cutter, t: Tree, grade: Grade, big: boolean, streak: number, work: number) {
+    const { r } = t, at = who.shown, came = t.came > 0 ? -1 : 1, to = Math.atan2(at.x - t.x, at.z - t.z), side = (at.x - t.x) * DOWN.z - (at.z - t.z) * DOWN.x > 0 ? 1 : -1;
+    t.face ??= this.faceFrom(t, at);
+    // The axe goes in as close to the notch as it reaches around the trunk from there.
+    const a = to + Math.max(-0.45 / r, Math.min(0.45 / r, wrap(t.face - to))), target = new THREE.Vector3(t.x + Math.sin(a) * r, Math.min(t.high, NOTCH.reach) + 0.05 * came, t.z + Math.cos(a) * r);
+    c.blow = { tree: t, target, aim: aimAt(at, target, came < 0), grade, big, streak, work, came, side, from: Math.max(this.now + FEEL.raise * (1 - c.arm), c.last ? c.last.at + FEEL.bites + FEEL.lift * 0.5 : 0), turn: c.arm > 0.05 ? c.turn : at.facing };
+    c.tree = t; c.touched = this.now;
+  }
+  private land(who: number, c: Cutter, blow: Blow) {
+    const { tree: t, target: from, aim, grade, big, streak, came, side } = blow, { now } = this, own = who === this.game.you, at = this.game.people.get(who)?.shown ?? this.game.position, dir = Math.atan2(t.x - at.x, t.z - at.z), look = LOOKS[t.look], perfect = grade === 'perfect', good = isGood(grade), slant = side * came * NOTCH.slant;
+    c.blow = null; c.last = { aim, at: now };
+    if (t.state !== 'stands') return;
+    const strength = clamp((good ? PACE[big ? 'big' : 'quick'].hard * (perfect ? 1 : 0.6) : 0.4) / 3), y = from.y, target = from.clone(); target.y += t.y;
+    t.work = own ? blow.work : Math.max(t.work, blow.work); this.on(t);
+    t.pull.x += Math.sin(dir) * (0.35 + 0.7 * strength); t.pull.z += Math.cos(dir) * (0.35 + 0.7 * strength); t.rustle = 0.05 + 0.07 * strength;
+    if (own) { this.jolt(dir, good ? 0.03 + 0.06 * strength : 0.015); if (perfect) this.slow = { at: now, takes: 70 + 60 * strength }; }
+    this.sounds.near(own ? 1 : this.loudness(t));
+    this.bits.throw('chip', good ? 7 + Math.round(8 * strength) : 3, target.x, target.z, dir + Math.PI, 1.1, 2.6 + strength, [look.wood, look.ring, look.bark], y); this.leavesOff(t, good ? 3 + Math.round(9 * strength) : 1);
+    if (good) { if (t.came && came !== t.came) { this.wedgeOut(t, y, 0.14 + 0.2 * t.work + 0.1 * strength); this.sounds.splits(0.4 + 0.5 * strength); } t.came = came; }
+    this.cutInto(t, came, slant);
+    this.sounds.chop(strength); if (good) this.sounds.slash(strength);
+    if (perfect) {
+      const edge = EDGES[c.axe];
+      this.sounds.perfect(Math.min(streak - 1, 7)); this.spark(target, 0.22 + 0.35 * strength); this.slashAt(target, slant, 0.75 + 0.5 * strength, edge);
+      this.bits.throw('petal', 3, target.x, target.z, 0, Math.PI, 2.6, [edge, CREAM], y); if (c.axe === 'axe_amber') this.bits.throw('spore', 10, target.x, target.z, 0, Math.PI, 1.4, [0xff9a3c, 0xffd45f, 0xff6a3c], y, 0.25);
+      if (AXES[c.axe].twice) this.echo = { tree: t, at: now + 240, target, slant: -slant };
+    } else if (good) { this.sounds.note(Math.min(streak, 7)); this.slashAt(target, slant, 0.6, 0xffffff); }
+    if (own) this.links?.panel.hit(perfect ? big ? 'Big one!' : 'Perfect!' : grade === 'good' ? 'Good' : grade === 'early' ? 'Too early' : 'Too late', perfect ? 'perfect' : good ? 'good' : 'miss', perfect && streak > 1 ? `${streak} in a row` : '', this.links.onScreen({ x: this.anchor(t).x, y: y + 0.75 + (own ? this.above * 0.8 : 0), z: this.anchor(t).z }));
+    if (t.fell) this.timber(t); else if (own && t.work >= DONE) t.waits = now;
+  }
+  /** The second strike of a silver axe, by itself. The server counted it with the first. */
+  private again() {
+    const { tree: t, target, slant } = this.echo!; this.echo = null; if (t.state !== 'stands') return;
+    this.on(t); this.slashAt(target, slant, 0.95, 0xffffff); this.sounds.slash(1, true); this.leavesOff(t, 5); this.cutInto(t, t.came > 0 ? -1 : 1, slant); t.rustle = 0.09;
+    this.bits.throw('petal', 7, target.x, target.z, 0, Math.PI, 2.8, [0xf39ad0, 0xffffff], target.y - t.y);
+  }
+  /** What others do is quieter, the further off the more. */
+  private loudness(t: Tree) { const { x, z } = this.game.position; return 0.45 * clamp(1.15 - Math.hypot(x - t.x, z - t.z) / 14); }
+  private cutInto(t: Tree, came: number, slant: number) { t.cuts.push({ y: t.high + came * (0.05 + NOTCH.tall * t.high * 0.42 * t.work), tall: 0.05, slant: Math.max(-0.9, Math.min(0.9, Math.tan(slant))) / Math.max(1, t.r / 0.5) }); if (t.cuts.length > 2) t.cuts.shift(); }
+  private wedgeOut(t: Tree, y: number, tall: number) {
+    const a = t.face ?? 0, { r } = t;
+    this.wedges.push({ at: new THREE.Vector3(t.x + Math.sin(a) * r, t.y + y, t.z + Math.cos(a) * r), speed: new THREE.Vector3(Math.sin(a) * 1.7, 2.4, Math.cos(a) * 1.7), turn: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), axis: new THREE.Vector3(Math.cos(a), 0.4, -Math.sin(a)).normalize(), age: 0, look: t.look, size: Math.min(2.2, r / 0.3), tall, floor: t.y });
+    this.bits.throw('chip', 6, t.x + Math.sin(a) * r, t.z + Math.cos(a) * r, a, 0.9, 3, [LOOKS[t.look].wood, LOOKS[t.look].ring], y);
+  }
+  private spark(at: THREE.Vector3, size: number) { this.flashed = { at: this.now, size }; for (const f of [...this.flash, this.wave]) f.position.copy(at).addScaledVector(TO_CAMERA, 1.2); }
+  private slashAt(at: THREE.Vector3, turn: number, size: number, color: number) { this.slashes.push({ at: at.clone().addScaledVector(TO_CAMERA, 1.3), turn, size, color, from: this.now }); if (this.slashes.length > this.cutsShown.length) this.slashes.shift(); }
+  private leavesOff(t: Tree, count: number) { this.bits.throw('leaf', count, t.x, t.z, 0, Math.PI, 1.2, t.leaves, 2.8, 1.2); }
+  private jolt(dir: number, tiles: number) { if (!this.calm.matches && tiles) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: this.now }; }
+
+  // ---- falling ----
+  /** The last blow. For a moment the tree stands as if nothing had happened, and then it falls to the side of the notch. */
+  private timber(t: Tree) {
+    const { helped } = t.fell!, mine = helped.some(([who]) => who === this.game.you), face = this.anchor(t).add(new THREE.Vector3(0, t.high, 0));
+    const dir = t.it.item.kind === 'grand' ? this.side(t) : t.face ?? FRONT - 0.4;
+    Object.assign(t, { state: 'falls', since: this.now, dir, speed: 0.25, lean: this.bends(t), cuts: [] }); this.echo = null;
+    this.on(t); this.sounds.near(mine ? 1 : this.loudness(t));
+    this.slashAt(face, 0, 1.7 * Math.max(1, t.r * 0.8), 0xffffff); this.spark(face, 0.9); this.sounds.slash(1); this.sounds.creaks();
+    if (mine) { this.slow = { at: this.now, takes: 260 }; this.links?.panel.hit('Timber!', 'perfect', '', this.links.onScreen({ x: t.x, y: 2, z: t.z })); }
+  }
+  /** How much higher the light goes when you stand in front of the trunk, where you would hide it. */
+  get above() { const t = this.mine.tree, { x, z } = this.game.position; if (!t) return 0;
+    const front = (x - t.x) * DOWN.x + (z - t.z) * DOWN.z > 0.5 && Math.abs((x - t.x) * DOWN.z - (z - t.z) * DOWN.x) < 0.75;
+    return front ? 0.95 : 0.25;
+  }
+  /** Where the button for it is. */
+  offerAt(it: Grown) { const t = this.trees.get(it.id), at = t ? this.anchor(t) : new THREE.Vector3(it.x, 0, it.z); return { x: at.x, y: 1.75 + this.above, z: at.z }; }
+  /** Cut more than half through, a tree begins to lean. */
+  private bends(t: Tree) { return 0.05 * smooth(clamp((t.work - 0.5) / 0.5)); }
+  private topple(t: Tree, seconds: number) {
+    if (t.landed !== null) { t.lean += t.speed * seconds; t.speed -= 9 * seconds * (t.lean < LIES ? -1 : 1); if (t.lean >= LIES && t.speed > 0) { t.lean = LIES; t.speed *= -0.25; } if (this.now > t.landed + 430) this.split(t); return; }
+    if (this.now < t.since + FEEL.hangs) return;
+    const { leaves, long } = t, far = 0.6 * Math.min(8, long); this.on(t);
+    t.speed += 22 / long * Math.sin(t.lean + 0.09) * seconds; t.lean += t.speed * seconds; t.rustle = 0.05 + 0.03 * t.speed;
+    if (Math.random() < seconds * 40) this.bits.throw('leaf', 1, t.x + Math.sin(t.dir) * far * Math.sin(t.lean), t.z + Math.cos(t.dir) * far * Math.sin(t.lean), 0, Math.PI, 0.8, leaves, 0.6 + far * Math.cos(t.lean), 1.2);
+    if (t.lean < LIES) return;
+    t.lean = LIES; t.speed = -0.9; t.landed = this.now; t.state = 'lies';
+    const x = t.x + Math.sin(t.dir) * far, z = t.z + Math.cos(t.dir) * far, close = this.near(t.it, 4);
+    this.sounds.near(close ? 1 : this.loudness(t)); this.sounds.lands(); if (close) this.jolt(t.dir, 0.13);
+    this.bits.throw('dust', 18, x, z, 0, Math.PI, 3, DUST, 0.12, 1.4); this.bits.throw('leaf', 40, x, z, 0, Math.PI, 3.4, leaves, 0.6, 1.4);
+    this.forest?.gust(x, z, 3, (dx, dz, away) => { const k = 11 * (1 - away / 3) ** 0.7 / Math.max(away, 0.3); return [dx * k, dz * k]; });
+  }
+  /** On the ground, it comes apart into wood, which flies to you if you helped, and otherwise to whoever felled it. */
+  private split(t: Tree) {
+    const { it: { wood }, dir, leaves } = t, along = Math.min(6, t.long * 0.55), { helped, by } = t.fell!, got = helped.find(([who]) => who === this.game.you), whose = got ?? helped.find(([who]) => who === by), to = got ? this.game.you : by, gives = Object.entries(givesOf(wood, whose?.[1] ?? false)) as [ItemId, number][], all = gives.flatMap(([item, count]) => Array<ItemId>(count).fill(item));
+    this.on(t);
+    all.forEach((item, i) => {
+      const far = t.r + 0.4 + i * along / all.length, a = Math.random() * 6.283;
+      this.drops.push({ item, to, floor: t.y, size: item === 'branch' ? 0.75 : 1.05, at: new THREE.Vector3(t.x + Math.sin(dir) * far, t.y + 0.35, t.z + Math.cos(dir) * far), speed: new THREE.Vector3(Math.sin(a) * 0.6, 2.8 + Math.random(), Math.cos(a) * 0.6), age: 0, waits: 0.75 + i * 0.07, landed: false, turn: a });
+    });
+    for (const far of [0.3, 0.7, 1].map(k => t.r + k * along)) this.bits.throw('leaf', 12, t.x + Math.sin(dir) * far, t.z + Math.cos(dir) * far, 0, Math.PI, 2.2, leaves, 0.5, 0.9);
+    this.bits.throw('dust', 10, t.x + Math.sin(dir) * along * 0.6, t.z + Math.cos(dir) * along * 0.6, 0, Math.PI, 1.8, DUST, 0.15, 0.9); this.sounds.falls();
+    this.drop(t);
+  }
+
+  // ---- what falls out ----
+  /** A blow shook something loose. It falls out of the treetop to the front, beside the trunk. */
+  private shakes(t: Tree, item: ItemId, rarity: Rarity, to: number) {
+    const at = this.game.people.get(to)?.shown ?? this.game.position, side = (at.x - t.x) * DOWN.z - (at.z - t.z) * DOWN.x > 0 ? -1 : 1;
+    if (to === this.game.you) arriving.set(item, performance.now() + 9000);
+    const x = DOWN.x * 0.9 + DOWN.z * side * 0.85, z = DOWN.z * 0.9 - DOWN.x * side * 0.85;
+    this.loose.push({ item, rarity, to, floor: t.y, at: new THREE.Vector3(t.x + x * (0.45 + t.r), t.y + 2.9, t.z + z * (0.45 + t.r)), speed: new THREE.Vector3(x * 0.75, 0.6, z * 0.75), from: this.now + 160 });
+    t.rustle = 0.14;
+  }
+  private reveal({ item, rarity, to, floor, at }: Loose) {
+    const look = REVEAL[rarity], { you, people } = this.game;
+    this.keep(); this.shown = { item, rarity, to, floor, at: at.clone(), from: this.now, rained: 0 };
+    this.low.position.y = floor; this.bits.throw('petal', look.petals, at.x, at.z, 0, Math.PI, 3 + look.rays, [look.light, CREAM], 0.5, 0.2); if (to === you) this.jolt(0, look.jolt);
+    this.links?.panel.tell(itemInfo(item).name, look.says, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, to === you ? '' : `Found by ${people.get(to)?.name ?? 'a friend'}`);
+    this.sounds.near(to === you ? 1 : 0.6); if (rarity === 'epic') this.sounds.epic(); else if (rarity === 'uncommon') this.sounds.nice(); else { this.sounds.star(); if (rarity === 'superb') this.sounds.nice(); }
+  }
+  /** What is still up there goes into the bag. */
+  private keep() {
+    if (!this.shown) return;
+    const { rarity, item, to } = this.shown; this.shown = null; this.links?.panel.dims(null);
+    if (to === this.game.you) { arriving.delete(item); this.sounds.near(1); this.sounds.kept(rarity === 'epic'); }
+  }
+
+  // ---- every picture ----
+  frame(now: number, elapsed: number, near?: Near) {
+    this.now = now; if (near) this.inView = near;
+    if (this.held && now >= this.held.until) { this.long = this.held.next; this.held = null; this.heard = -1; }
+    if (!this.held) { this.q += Math.min(200, now - (this.ran || now)) / this.long; this.reach += (REACH[isBig(this.long) ? 'big' : 'quick'] - this.reach) * Math.min(1, elapsed / 130); }
+    this.ran = now;
+    const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, { me } = this;
+    for (const t of this.trees.values()) {
+      if (hasGround()) t.y = heightAt(t.x, t.z);
+      const down = this.game.land.felled.has(t.it.id) && !t.fell && t.waits === null;
+      if (!this.shows(t) ? t.state !== 'stands' || down : down) this.drop(t);
+    }
+    const any = this.trees.size + this.drops.length + this.loose.length > 0 || this.shown !== null || this.cutters.size > 1;
+    this.group.visible = any;
+    if (!me) return;
+    const since = now - this.slow.at, tempo = since < this.slow.takes && !this.calm.matches ? 0.2 : 1;
+    this.act();
+    for (const [id, c] of this.cutters) {
+      const person = this.game.people.get(id);
+      if (!person) { this.cutters.delete(id); continue; }
+      if (c.blow && now >= c.blow.from + FEEL.fall) this.land(id, c, c.blow);
+      this.pose(id, person, c, seconds);
+    }
+    for (const t of this.trees.values()) this.tend(t, seconds * (t.state === 'stands' ? tempo : 1));
+    this.drawTrees(); this.drawWedges(seconds * tempo); this.drawDrops(seconds * tempo); this.drawMarks(); this.bits.frame(seconds * tempo);
+    const kicked = now - this.kick.at, push = kicked < 400 ? 1.25 * clamp((kicked + 10) / 36) * Math.exp(-kicked / 62) * Math.cos(kicked / 40) : 0;
+    this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
+  }
+  private act() {
+    const { now, mine, me } = this;
+    if (this.echo && now >= this.echo.at) this.again();
+    // The light only comes with a press, and goes once people walk off, or do nothing for long.
+    if (mine.tree && !mine.blow && !this.held && now - mine.touched > 1200 && (me?.walking || this.links?.danger() || now - mine.touched > HELD.rests || mine.tree.waits === null && !this.here())) mine.tree = null;
+    if (!this.here() || this.held) return;
+    // The next pass is told to the sounds a little early, so that they play it at exactly the right time.
+    const pass = Math.ceil(this.q), left = (pass - this.q) * this.long;
+    if (left < 25 && pass !== this.heard && now - mine.touched < 4000) { this.heard = pass; this.sounds.near(1); this.sounds.beat(left / 1000, pass, this.streak, isBig(this.long)); }
+  }
+  private pose(id: number, who: Person, c: Cutter, seconds: number) {
+    const { now } = this, { blow, last } = c, own = id === this.game.you, t = own ? this.here() : c.tree?.state === 'stands' ? c.tree : null;
+    const wants = blow || t && now - c.touched < (own ? 3500 : 2000), lifts = last ? clamp((now - last.at - FEEL.bites) / FEEL.lift) : 1;
+    c.arm = clamp(c.arm + (wants ? blow ? 1000 / FEEL.raise : 5 : -2.8) * seconds); who.lunge = null;
+    if (!blow && lifts >= 1 && c.arm <= 0) { if (!own && now - c.touched > 4000) this.cutters.delete(id); return; }
+    who.holds = c.axe; who.drawn = 1; who.off = null;
+    if (t && !blow) { const to = Math.atan2(t.x - who.shown.x, t.z - who.shown.z); if (!last || now > last.at + FEEL.bites) c.turn += wrap(to - c.turn) * (1 - Math.exp(-seconds * 12)); } else if (!blow) c.turn = who.shown.facing;
+    const lunge = (blow ?? last)?.aim.lunge; let lean = 0;
+    if (blow && now >= blow.from) { const q = clamp((now - blow.from) / FEEL.fall); lean = q; c.arm = 1; c.turn = blow.turn + wrap(blow.aim.turn - blow.turn) * smooth(q); who.pose = swinging(q, blow.aim, c.turn); }
+    else if (last && now < last.at + FEEL.bites) { who.pose = biting(last.aim, (now - last.at) / FEEL.bites); c.turn = last.aim.turn; lean = 1; c.arm = 1; }
+    else if (last && lifts < 1 && !who.walking) { who.pose = ready(c.arm, c.turn, now, last.aim, lifts); lean = 1 - smooth(lifts); }
+    else { who.pose = ready(c.arm, c.turn, now, null, 1); if (who.walking || lifts >= 1) c.last = who.walking ? null : last; }
+    if (lunge && lean > 0) who.lunge = { x: lunge.x * lean, z: lunge.z * lean };
+  }
+  /** What a tree does by itself: sways and falls. */
+  private tend(t: Tree, seconds: number) {
+    if (t.waits !== null && this.now - t.waits > FEEL.trusts) { t.waits = null; t.work = t.truth; this.sent = this.sent.filter(s => s.tree !== t); }
+    for (let left = seconds; left > 1e-6; left -= 0.008) for (const k of ['x', 'z'] as const) { const step = Math.min(left, 0.008); t.pull[k] -= (t.sway[k] * 230 + t.pull[k] * 7) * step; t.sway[k] += t.pull[k] * step; }
+    t.rustle *= Math.exp(-seconds * 4);
+    if (t.state === 'falls' || t.state === 'lies') this.topple(t, seconds);
+    if (t.state === 'gone') return;
+    // The forest has it back as soon as nothing of it moves any more.
+    const still = t.state === 'stands' && t.work <= 0.5 && this.now - t.grown > 700 && t.rustle < 0.002 && Math.abs(t.sway.x) + Math.abs(t.sway.z) + (Math.abs(t.pull.x) + Math.abs(t.pull.z)) * 0.05 < 0.002;
+    if (!still) this.hold(t); else if (t.held) { t.held = false; this.forest?.hold(t.it.item, null); }
+    if (still && !t.work && !t.fell && t.waits === null && t !== this.mine.tree && ![...this.cutters.values()].some(c => c.tree === t || c.blow?.tree === t)) this.trees.delete(t.it.id);
+  }
+  /** Tells the forest how it stands or lies right now. */
+  private hold(t: Tree) {
+    const up = clamp((this.now - t.grown) / 620), parted = t.state !== 'stands';
+    t.held = true;
+    this.forest?.hold(t.it.item, {
+      size: up < 1 ? Math.max(0.02, out3(up) + 0.1 * Math.sin(up * Math.PI)) : 1, lean: parted ? t.lean : this.bends(t), dir: parted ? t.dir : t.it.item.kind === 'grand' ? this.side(t) : t.face ?? 0,
+      x: t.sway.x * 0.6, z: t.sway.z * 0.6, rustle: t.rustle, parted, off: this.slid(t),
+    });
+  }
+  private slid(t: Tree) { return t.state === 'stands' ? 0 : 0.5 * smooth(clamp((t.lean - 0.75) / 0.6)) + 0.11 * smooth(clamp((this.now - t.since) / FEEL.hangs)); }
+  /** Which way the painted ones fall: to one side of the screen, away from whoever cuts them. */
+  private side(t: Tree) { return FRONT + (wrap((t.face ?? FRONT - 0.4) - FRONT) > 0 ? 1 : -1) * Math.PI / 2; }
+  /** The notch, and the wood inside a trunk that falls. */
+  private drawTrees() {
+    const tip = new THREE.Vector3(), M = () => new THREE.Matrix4(), lists = Object.fromEntries(TREE_LOOKS.map(l => [l, { gash: [], slit: [], end: [] }])) as unknown as Record<TreeLook, Record<'gash' | 'slit' | 'end', THREE.Matrix4[]>>;
+    for (const t of this.trees.values()) {
+      const { r, high, look, dir } = t, own = lists[look], parted = t.state !== 'stands', painted = t.it.item.kind === 'grand';
+      if (parted) {
+        if (painted) continue;
+        const sink = smooth(clamp((t.lean - 0.75) / 0.6)) * high * 0.6, off = this.slid(t);
+        own.end.push(M().makeTranslation(t.x + Math.sin(dir) * off, t.y + high - sink, t.z + Math.cos(dir) * off).multiply(M().makeRotationAxis(tip.set(Math.cos(dir), 0, -Math.sin(dir)), t.lean)).scale(tip.set(r * 0.97, 1, r * 0.97)));
+        continue;
+      }
+      if (!t.work) continue;
+      const a = t.face ?? 0, whole = M().makeTranslation(t.x + t.sway.x * 0.6 * high, t.y, t.z + t.sway.z * 0.6 * high).multiply(M().makeRotationAxis(tip.set(Math.cos(a), 0, -Math.sin(a)), painted ? 0 : this.bends(t)));
+      // A slanted cut is pushed up on one side and down on the other, so it stays on the bark.
+      const gash = (c: Cut) => { for (const [list, tall] of [[own.gash, c.tall], [own.slit, c.tall + 0.03]] as const) list.push(whole.clone().multiply(M().makeTranslation(0, c.y, 0)).multiply(M().makeRotationY(a)).multiply(M().set(r, 0, 0, 0, c.slant * r, tall, 0, 0, 0, 0, r, 0, 0, 0, 0, 1))); };
+      gash({ y: high, tall: 0.09 + NOTCH.tall * high * Math.min(1, t.work), slant: 0 });
+      for (const c of t.cuts) gash(c);
+    }
+    for (const look of TREE_LOOKS) { const { gash, slit, end } = this.marks[look]; gash.place(lists[look].gash); slit.place(lists[look].slit); end.place(lists[look].end); }
+  }
+  /** The wedges that split out. */
+  private drawWedges(seconds: number) {
+    const more = new THREE.Quaternion(), places = Object.fromEntries(TREE_LOOKS.map(l => [l, []])) as unknown as Record<TreeLook, THREE.Matrix4[]>;
+    for (const w of [...this.wedges]) {
+      w.age += seconds; if (w.age > 1.3) { this.wedges.splice(this.wedges.indexOf(w), 1); continue; }
+      w.speed.y -= 11 * seconds; w.at.addScaledVector(w.speed, seconds); w.turn.premultiply(more.setFromAxisAngle(w.axis, seconds * 7 * (w.at.y > w.floor + 0.1 ? 1 : 0)));
+      if (w.at.y < w.floor + 0.08) { w.at.y = w.floor + 0.08; w.speed.set(w.speed.x * 0.5, w.speed.y < -1 ? -w.speed.y * 0.35 : 0, w.speed.z * 0.5); }
+      const k = clamp((1.3 - w.age) / 0.25); places[w.look].push(new THREE.Matrix4().compose(w.at, w.turn, new THREE.Vector3(0.42 * w.size * k + 0.001, Math.max(0.35, w.tall / 0.3) * k * 0.6 + 0.001, 0.8 * k + 0.001)));
+    }
+    for (const look of TREE_LOOKS) this.marks[look].wedge.place(places[look]);
+  }
+  /** Where things fly to when someone gets them. */
+  private chestOf(who: number, floor: number) { const { x, z } = this.game.people.get(who)?.shown ?? this.game.position; return new THREE.Vector3(x, floor + 0.6, z); }
+  private batchesOf(item: ItemId): Batch[] {
+    let made = this.items.get(item);
+    if (!made) { const { solid, glow } = ITEM_SHAPES[item](); made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])]; this.items.set(item, made); this.group.add(...made.map(b => b.group)); }
+    return made;
+  }
+  private drawDrops(seconds: number) {
+    const places = new Map<ItemId, THREE.Matrix4[]>(), away = new THREE.Vector3(), turn = new THREE.Quaternion(), put = (item: ItemId, at: THREE.Matrix4) => { const all = places.get(item); if (all) all.push(at); else places.set(item, [at]); };
+    for (const d of [...this.drops]) {
+      d.age += seconds; let { size } = d;
+      if (d.age > d.waits) {
+        const q = d.age - d.waits, far = away.subVectors(this.chestOf(d.to, d.floor), d.at).length(), step = (1.5 + q * 26) * seconds; size *= clamp(0.45 + far * 0.6);
+        if (far < step + 0.12) { this.drops.splice(this.drops.indexOf(d), 1); if (d.to === this.game.you) { arriving.delete(d.item); this.picked = { step: this.now - this.picked.at < 400 ? this.picked.step + 1 : 0, at: this.now }; this.sounds.near(1); this.sounds.pick(this.picked.step, false); } continue; }
+        d.at.addScaledVector(away, step / far); d.at.y += seconds * 1.2 * clamp(1 - q * 4);
+      } else { d.speed.y -= 12 * seconds; d.at.addScaledVector(d.speed, seconds); if (d.at.y < d.floor + 0.02) { d.at.y = d.floor + 0.02; d.speed.set(d.speed.x * 0.4, d.speed.y < -1.6 ? -d.speed.y * 0.34 : 0, d.speed.z * 0.4); d.landed = true; } }
+      turn.setFromEuler(new THREE.Euler(d.landed ? 0 : d.age * 6, d.turn + (d.landed ? 0 : d.age * 4), 0, 'YXZ')); put(d.item, new THREE.Matrix4().compose(d.at, turn, new THREE.Vector3().setScalar(size)));
+    }
+    for (const m of [...this.rays, ...this.pillar, ...this.stars]) m.visible = false;
+    for (const l of [...this.loose]) {
+      if (this.now < l.from) continue;
+      l.speed.y -= 8 * seconds; l.at.addScaledVector(l.speed, seconds);
+      if (l.at.y <= l.floor + 0.1) { l.at.y = l.floor; this.loose.splice(this.loose.indexOf(l), 1); this.reveal(l); continue; }
+      const look = REVEAL[l.rarity], age = this.now - l.from;
+      if (Math.random() < seconds * 45) { this.low.position.y = l.floor; this.bits.throw('petal', 1, l.at.x, l.at.z, 0, Math.PI, 0.7, [look.light, CREAM], l.at.y - l.floor); }
+      put(l.item, new THREE.Matrix4().compose(l.at, turn.setFromEuler(new THREE.Euler(-0.45, 0.733 + age / 170, 0.3 * Math.sin(age / 130), 'YXZ')), new THREE.Vector3().setScalar(look.size * 0.7)));
+      if (!this.shown) this.rays.forEach((m, i) => { m.visible = true; paint(m, look.light, 0.7); m.position.copy(l.at); m.position.y += 0.2; m.position.addScaledVector(TO_CAMERA, -0.3); m.quaternion.copy(upright(this.now / 900 * (i ? -1 : 1))); m.scale.setScalar(look.rays * (0.6 - 0.15 * i)); });
+    }
+    this.drawShown(put);
+    for (const item of places.keys()) this.batchesOf(item);
+    for (const [item, all] of this.items) for (const batch of all) batch.place(places.get(item) ?? []);
+  }
+  /** The find in the air, with its light. From very rare on there is a pillar of it, and for the rarest, golden leaves rain over everything. */
+  private drawShown(put: (item: ItemId, at: THREE.Matrix4) => void) {
+    const { shown, now } = this; if (!shown) return;
+    const { rarity, item, from, floor } = shown, { rises, stays, size: big, rays, light, tall } = REVEAL[rarity], age = now - from, up = out3(clamp(age / rises)), leaves = clamp((age - rises - stays) / 380);
+    if (leaves >= 1) { this.keep(); return; }
+    const at = shown.at.clone(), to = this.chestOf(shown.to, floor); at.y = floor + 0.1 + 1.1 * up + 0.05 * Math.sin(now / 420) * up; at.lerp(to, leaves * leaves);
+    const size = big * (0.7 + 0.3 * up) * (1 + 0.35 * Math.sin(Math.PI * clamp(age / rises))) * (1 - 0.7 * leaves * leaves);
+    put(item, new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.45, 0.733 + 0.35 * Math.sin(now / 700) + (1 - up) * Math.PI * 4, 0, 'YXZ')), new THREE.Vector3().setScalar(size)));
+    this.rays.forEach((m, i) => { m.visible = true; paint(m, light, 0.75 * (1 - leaves)); m.position.copy(at); m.position.y += 0.28 * size; m.position.addScaledVector(TO_CAMERA, -0.55); m.quaternion.copy(upright(now / (tall ? 2600 : 3400) * (i ? -1 : 1))); m.scale.setScalar((rays - 0.3 * i) * (up + 0.12 * Math.sin(now / 260 + i * 2)) * (1 - leaves) + 0.001); });
+    if (tall) this.pillar.forEach((m, i) => { m.visible = true; paint(m, light, (i ? 0.85 : 0.5) * (1 - leaves)); m.position.set(shown.at.x, 0, shown.at.z).addScaledVector(TO_CAMERA, -0.8); m.position.y = floor; m.scale.set((i ? 0.7 : rarity === 'epic' ? 2.4 : 1.6) * (1 + 0.07 * Math.sin(now / 180 + i)), 7 * up + 0.01, 1); });
+    this.stars.forEach((s, i) => { const a = now / 620 + i * 1.57, q = (now / 700 + i * 0.27) % 1; s.visible = true; paint(s, light, 1); s.position.copy(at); s.position.x += Math.sin(a) * 0.5; s.position.z += Math.cos(a) * 0.5; s.position.y += 0.3 * size + 0.2 * Math.sin(a * 1.7); s.position.addScaledVector(TO_CAMERA, 0.6); s.scale.setScalar(0.2 * Math.sin(Math.PI * q) * (1 - leaves) + 0.001); });
+    if (rarity === 'epic' && !leaves && !this.calm.matches) for (; shown.rained < age / 28; shown.rained++) this.bits.throw('leaf', 1, at.x, at.z, 0, Math.PI, 0.7, [GOLD, 0xffe9a0, 0xf2b63d], 3.4, 3.4);
+    if (tall && shown.to === this.game.you) this.links?.panel.dims(leaves ? null : this.links.onScreen({ x: at.x, y: 1.6, z: at.z }));
+  }
+
+  // ---- what shows you when ----
+  /** Where the work is: the middle of a trunk. */
+  private anchor(t: Tree) { return new THREE.Vector3(t.x, t.y, t.z); }
+  /** A place beside the middle of a trunk, right and up on the screen, in front of everything. */
+  private beside(t: Tree, y: number, u: number, v: number) { return this.anchor(t).add(new THREE.Vector3(0, y, 0)).addScaledVector(TO_CAMERA, 1.4).addScaledVector(RIGHT, u).addScaledVector(HIGHER, v); }
+  private bar(at: THREE.Vector3, wide: number, tall: number, color: number, opacity = 1, order = 12, spin = 0) { const m = this.bars[this.barsUsed++]; if (!m) return; m.visible = true; m.position.copy(at); m.scale.set(Math.max(0.001, wide), Math.max(0.001, tall), 1); if (spin) m.quaternion.copy(upright(spin)); else m.quaternion.copy(FACING); m.renderOrder = order; paint(m, color, opacity); }
+  private drawMarks() {
+    const { now, me } = this, t = this.here(); this.barsUsed = 0; for (const m of [...this.bars, ...this.dot, this.glint]) m.visible = false;
+    // Not for someone who only walks past.
+    if (t && this.links && now > t.grown + 500 && (!me?.walking || now - this.mine.touched < 2500)) this.drawSwing(t);
+    const q = (now - this.flashed.at) / 260;
+    this.flash.forEach((f, i) => { f.visible = q < 1; f.scale.setScalar(this.flashed.size * (i ? 0.62 : 1) * (q < 0.3 ? 0.6 + q * 1.5 : 1.05 - (q - 0.3) * 1.4)); });
+    const w = (now - this.flashed.at) / 380; this.wave.visible = w < 1; this.wave.scale.setScalar(this.flashed.size * (0.4 + 1.3 * out3(clamp(w)))); paint(this.wave, CREAM, 0.8 * (1 - clamp(w)));
+    this.cutsShown.forEach((pair, i) => { const s = this.slashes[i], p = s ? (now - s.from) / 300 : 1; pair.forEach((m, k) => { m.visible = !!s && p < 1; if (!s || p >= 1) return; const goes = out3(clamp(p / 0.35)), fades = 1 - clamp((p - 0.35) / 0.65); m.position.copy(s.at); m.quaternion.copy(upright(s.turn)); m.scale.set(s.size * (0.25 + 0.75 * goes), s.size * (0.25 + 0.75 * fades), 1); paint(m, k ? 0xffffff : s.color, Math.min(1, fades * 1.6)); }); });
+  }
+  /** The track of the light, gold where it cuts, and the light itself with its tail. */
+  private drawSwing(t: Tree) {
+    const { above } = this;
+    const { q, long } = this, big = isBig(long), parts = big ? 16 : 12, held = this.held?.grade, { gold } = windowsOf(long, t.it.wood, this.axe!), edge = gold / long, near = held ? held === 'perfect' : Math.abs(q - Math.round(q)) <= edge, place = (k: number) => { const u = this.reach * Math.sin(k * Math.PI); return { u, v: 0.2 * (u / 0.82) ** 2 - 0.02 + above }; }, spot = (u: number, v: number) => this.beside(t, Math.min(t.high, NOTCH.reach), u, v);
+    const piece = (a: number, b: number, share: number, thick: number, color: number, opacity: number, order: number) => { const p = place(a), e = place(b), far = Math.hypot(e.u - p.u, e.v - p.v); this.bar(spot((p.u + e.u) / 2, (p.v + e.v) / 2), far * share + (share === 1 ? 0.02 : 0), thick, color, opacity, order, Math.atan2(e.v - p.v, e.u - p.u) || 1e-6); };
+    // Gold exactly as far as a blow is perfect.
+    for (const from of [-0.5, edge]) for (let i = 0; i < parts / 2; i++) { const step = (0.5 - edge) / (parts / 2); piece(from + i * step, from + (i + 1) * step, 0.62, 0.05, CREAM, 0.7, 11); }
+    for (let i = 0; i < 6; i++) piece(edge * (i / 3 - 1), edge * ((i + 1) / 3 - 1), 1, 0.075, near ? 0xffffff : GOLD, 0.95, 11);
+    if (!held) for (let i = 5; i > 0; i--) { const step = 16 / long; piece(q - i * step, q - (i - 1) * step, 1, 0.15 - 0.022 * i, GOLD, 0.7 - 0.1 * i, 12); }
+    const { u, v } = place(q), at = spot(u, v); this.dot.forEach((m, k) => { m.visible = true; m.position.copy(at); m.renderOrder = held ? 20 + k : 14 + k; /* never hidden behind the flash of a hit */ m.scale.setScalar((big ? 1.7 : 1.25) * (held ? 1.25 : 1)); paint(m, k ? held && !isGood(held) ? MISSED : held === 'perfect' || !held && big ? GOLD : 0xffffff : INK, 1); });
+    this.glint.visible = near && !held; this.glint.position.copy(at); this.glint.scale.setScalar(big ? 0.32 : 0.22);
+  }
+}
+
+const all = new WeakMap<Game, Chopping>();
+export function choppingOf(game: Game): Chopping { let chopping = all.get(game); if (!chopping) all.set(game, chopping = new Chopping(game)); return chopping; }

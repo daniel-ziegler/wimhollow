@@ -14,7 +14,7 @@ type Pair = readonly [number, number];
 /** Body, and the tips of its wings with ears and tail. */
 const COLORS: readonly Pair[] = [[0x5bb8ef, 0xffe08a], [0xf78bb0, 0xfff1d6], [0x9a86ea, 0xa8ece2]];
 /** Where they fly their rounds: right and down on the screen, how wide, and how many. */
-const HOMES = [[-10.2, 30.6, 2.6, 3], [1.6, 27.4, 2.4, 2], [-9.6, 15.4, 3.2, 4], [5.4, 14.6, 3, 3], [14.6, 14.6, 2.4, 2], [-9, 5.4, 3, 3], [8.4, 2.8, 3, 3], [-9.7, -11, 3.8, 4], [4.1, -11.4, 3.6, 4], [13.3, -11, 3, 3], [2.3, -17.8, 3.4, 3]] as const;
+const HOMES = [[-10.2, 30.6, 2.6, 3], [1.6, 27.4, 2.4, 2], [-9.6, 15.4, 3.2, 4], [5.4, 14.6, 3, 3], [14.6, 14.6, 2.4, 2], [-9, 5.4, 3, 3], [8.4, 2.8, 3, 3], [-9.7, -11, 3.8, 4], [4.1, -11.4, 3.6, 4], [13.3, -11, 3, 3], [2.3, -17.8, 3.4, 3], [35, 31, 3, 2], [47, 1, 3.4, 3], [89, -4, 3.4, 3], [113, 30, 3, 2], [133, 3, 3, 2]] as const;
 const SHY = 1.7, FLOOR = -8;
 
 // ---- its shape, facing +z ----

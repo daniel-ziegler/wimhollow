@@ -1,0 +1,11 @@
+/* The game's own words in a text, and what they mean below it. */
+#hud u { text-decoration: underline dotted 2px; text-underline-offset: .18em; text-decoration-color: #2b8f80; }
+#hud p.words { margin: .5rem 0 0; font: 700 .78rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
+#hud p.words kbd { position: static; display: inline; min-width: 0; height: auto; padding: .02rem .3rem; border: 1.5px solid #7a5130; border-radius: .35rem; background: #fffaf0; font: inherit; color: inherit; }
+#hud dl.words { margin: .6rem 0 0; padding: .5rem 0 0; border-top: 2px solid #2b8f80; font: 700 .85rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; }
+#hud dl.words div + div { margin-top: .35rem; }
+#hud dl.words dt { display: inline; font-weight: 800; color: #1c6f63; }
+#hud dl.words dt::after { content: ": "; }
+#hud dl.words dd { display: inline; margin: 0; }
+/* On a phone the words of a tooltip can be tapped. The rest of it lets a finger through. */
+@media (pointer: coarse) { #tip u { pointer-events: auto; padding: .35rem .1rem; } }

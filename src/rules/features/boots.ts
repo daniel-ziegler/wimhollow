@@ -1,19 +1,19 @@
-// What the board makes of a dash, in worlds with gear: how soon it is ready again, the trail of the Leather Boots, and the burst of the Clover Boots.
+// What the board makes of a dash, in worlds with gear: how soon it is ready again, the trail of the Leather Boots, and the burst of the Clover Boots. Without a pendant, both only dash.
 import { DASH } from '../config';
 import type { Adventure } from '../adventure';
 import { itemInfo, type Dashing } from '../items';
 import type { Player } from '../world';
 import { borrow, showSweep } from './buckle';
-import { buildOf, type Element, type SlotBuild } from './build';
+import { buildOf, used, type Element, type SlotBuild } from './build';
 import { enemiesNear, harm, isDown } from './combat';
 import { add, showTrail } from './elements';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
-import { balm, heal } from './healing';
+import { balm } from './healing';
 
 /** Tiles and milliseconds. */
 export const TRAIL = { damage: 6, wide: 0.6, lasts: 1500 } as const;
-export const CLOVER = { heals: 4, damage: 6, reach: 3 } as const;
+export const CLOVER = { damage: 6, reach: 3 } as const;
 
 interface Trail { by: Player; x: number; z: number; dir: number; far: number; ends: number; damage: number; wide: number; element: Element; piece: SlotBuild; met: Set<unknown> }
 interface Run { x: number; z: number; seen: number; going: boolean }
@@ -24,7 +24,7 @@ const bootsIn = (adventure: Adventure): Boots => all.get(adventure) ?? all.set(a
 /** What boots let someone do, with what the board adds. */
 function dashWith(piece: SlotBuild | null): Dashing | null {
   const plain = piece && itemInfo(piece.item).dash;
-  return plain ? { charges: plain.charges + (piece.twice ? 1 : 0), recharge: Math.round(plain.recharge / piece.quicker) } : null;
+  return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0), recharge: Math.round(plain.recharge / piece.quicker) } : null;
 }
 
 /** A dash is over. from: where it began. */
@@ -32,19 +32,20 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
   const piece = buildOf(adventure, player).slots.boots;
   if (!piece || isDown(adventure, player)) return;
   const { element, stronger, bigger } = piece, dx = player.x - from.x, dz = player.z - from.z, far = Math.hypot(dx, dz), dir = far > 0.1 ? Math.atan2(dx, dz) : player.facing;
-  if (piece.item === 'clover_boots') {
+  if (element && piece.item === 'clover_boots') {
     const reach = CLOVER.reach * bigger;
-    for (const p of adventure.players.values()) if (Math.hypot(p.x - player.x, p.z - player.z) <= reach && !isDown(adventure, p)) heal(adventure, player, p, CLOVER.heals * stronger, 'clover', piece);
+    // `heals` keeps it from sounding like a blow.
     showSweep(adventure, { by: player.id, x: player.x, z: player.z, dir, reach, arc: Math.PI, element, heals: true });
-    const found = element ? enemiesNear(adventure, player, reach) : [], damage = Math.round(CLOVER.damage * stronger * glowOf(adventure, player) * 10) / 10;
+    const found = enemiesNear(adventure, player, reach), damage = Math.round(CLOVER.damage * stronger * glowOf(adventure, player) * 10) / 10;
     for (const who of found) harm(adventure, player, who, damage, piece);
-    if (element && found.length) add(adventure, player, element, found, damage);
+    if (found.length) add(adventure, player, element, found, damage);
   } else if (element && far > 0.5) {
     bootsIn(adventure).trails.push({ by: player, ...from, dir, far, ends: adventure.now + TRAIL.lasts, damage: TRAIL.damage * stronger * glowOf(adventure, player), wide: TRAIL.wide * bigger, element, piece, met: new Set() });
     showTrail(adventure, player, element, from, dir, far);
   }
   if (piece.mends) balm(adventure, player);
   borrow(adventure, player, 'boots', player, dir);
+  used(adventure, player, 'boots');
 }
 
 /** Each enemy is hurt once by a trail. */

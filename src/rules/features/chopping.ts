@@ -1,0 +1,109 @@
+// Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
+// Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
+import type { Adventure } from '../adventure';
+import { bestAxe, cuts, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
+import { LUCKY } from '../mining';
+import type { ItemId } from '../items';
+import { far } from '../numbers';
+import { solidRadius } from '../things';
+import type { Player } from '../world';
+import { isDown } from './combat';
+import type { Feature } from './feature';
+import { wornBy } from './gear';
+import { gainXp, XP } from './levels';
+
+/** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
+export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; long: number; streak: number; work: number; /** How rare a find is, and what it is. */ find: Rarity | null; item: ItemId | null }
+/** A tree fell. helped: who gets something, and whether they cut it well. */
+export interface FellNews { fell: number; by: number; helped: [player: number, well: boolean][] }
+/** How far along trees are, for someone who arrives, and 0 for one that nobody went on with. */
+export interface WorkNews { work: [tree: number, work: number][] }
+export type ChoppingNews = BlowNews | FellNews | WorkNews;
+
+/** Pages made for trying can ask for something rare with the next blows. */
+export const wish: { find: Rarity | null } = { find: null };
+
+/** Nobody gets anything for less than this share of the work. A tree that nobody strikes for this long is whole again. */
+const HELPED = 0.12, HEALS = 90_000;
+/** Some more reach for a message that comes late. */
+const SLACK = 0.45;
+/** Nothing grows back onto people, this far from the trunk, or where they built. */
+const CLEAR = 0.7;
+/** The trees that are down and when each comes back. Only these are saved. Whatever else is felled, such as by a base, stays away. */
+const DOWN = 'chopping:down';
+
+interface Part { blows: number; perfects: number; work: number }
+interface Cut { work: number; at: number; parts: Map<string, Part> }
+interface State { trees: Map<number, Cut>; /** The same as is saved. */ down: Map<number, number>; people: Map<number, { streak: number; at: number }>; looked: number }
+const states = new WeakMap<Adventure, State>();
+const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!s) states.set(adventure, s = { trees: new Map(), down: new Map((adventure.recall(DOWN) as [number, number][] | undefined) ?? []), people: new Map(), looked: 0 }); return s; };
+const tell = (adventure: Adventure, news: ChoppingNews, player?: Player) => adventure.news('chopping', news as never, player);
+const short = (work: number) => Math.min(1, Math.round(work * 1000) / 1000);
+
+function strike(adventure: Adventure, player: Player, it: Tree, late: number, long: number) {
+  const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { trees, people, down } = stateOf(adventure);
+  if (!axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || isHeld(adventure.land, it)) return;
+  const last = people.get(player.id), since = last ? now - last.at : Infinity;
+  const off = Math.max(-1000, Math.min(1000, late)), said = gradeOf(off, long, wood, axe), grade = since < soonest(long, said) ? 'early' : said;
+  if (since < soonest(long, 'early')) return;
+  const before = last && since < HELD.rests ? last.streak : 0, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0, work = workOf(grade, long, before, wood, axe);
+  people.set(player.id, { streak, at: now });
+  const tree = trees.get(id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = tree.parts.get(key) ?? { blows: 0, perfects: 0, work: 0 };
+  trees.set(id, tree); tree.parts.set(key, part);
+  part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
+  tree.work += work; tree.at = now;
+  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY), adventure.random());
+  const item = find && findOf(wood, find, adventure.random());
+  // The news comes first, so that screens know of a find before it is in the bag.
+  tell(adventure, { blow: id, by: player.id, axe, grade, long, streak, work: short(tree.work), find, item });
+  if (item) adventure.give(player, { [item]: 1 });
+  if (tree.work < DONE) return;
+  trees.delete(id);
+  const helped = [...adventure.players.values()].flatMap(who => { const did = tree.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, well: did.perfects / did.blows >= WELL }] : []; });
+  tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well] as [number, boolean]) });
+  down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id);
+  for (const { who, well } of helped) { adventure.give(who, givesOf(wood, well)); gainXp(adventure, who, XP.harvest, 'harvest'); }
+}
+
+/** Whether a tree can come back: 'wait' while someone stands there, and 'never' once people have built there. */
+function roomFor(adventure: Adventure, tree: Tree): 'yes' | 'wait' | 'never' {
+  const x = Math.floor(tree.x), z = Math.floor(tree.z), reach = tree.wide + CLEAR, tiles = Math.ceil(reach);
+  for (let dz = -tiles; dz <= tiles; dz++) for (let dx = -tiles; dx <= tiles; dx++) for (const t of adventure.land.thingsOn(x + dx, z + dz)) if ((solidRadius(t) > 0 || t.kind === 'door' || t.kind === 'gem_plant' || t.kind === 'floor') && far(t, tree) < reach) return 'never';
+  for (const p of adventure.players.values()) if (far(p, tree) < reach) return 'wait';
+  return 'yes';
+}
+function regrow(adventure: Adventure) {
+  const { down } = stateOf(adventure), { now } = adventure, back: number[] = [], due = [...down].filter(([, until]) => now >= until);
+  for (const [id] of due) {
+    const tree = treesOf(adventure.land).get(id), room = tree ? roomFor(adventure, tree) : 'never';
+    if (room === 'wait') continue;
+    down.delete(id); if (room === 'yes') back.push(id);
+  }
+  if (back.length) adventure.regrow(back);
+  if (due.some(([id]) => !down.has(id))) adventure.remember(DOWN, [...down]);
+}
+
+export const chopping: Feature = {
+  gear: true,
+  open(adventure) {
+    for (const old of adventure.thingsOf('wood_tree')) adventure.remove(old);
+    // Older code would then plant them again, if it ever has to come back.
+    if (adventure.recall('chopping:trees')) adventure.remember('chopping:trees', 0);
+    // For a short time people could fell the giants. Those all stand again.
+    const { land } = adventure, { down } = stateOf(adventure), giants = land.felled.size ? land.map.scenery.filter(s => isGiant(s) && land.felled.has(s.id)).map(s => s.id) : [];
+    if (giants.length) { for (const id of giants) down.delete(id); adventure.regrow(giants); adventure.remember(DOWN, [...down]); }
+  },
+  joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); },
+  left(adventure, player) { stateOf(adventure).people.delete(player.id); },
+  step(adventure) {
+    const state = stateOf(adventure), { now } = adventure;
+    if (now - state.looked < 1000) return;
+    state.looked = now;
+    regrow(adventure);
+    for (const [id, tree] of state.trees) if (now - tree.at > HEALS) { state.trees.delete(id); tell(adventure, { work: [[id, 0]] }); }
+  },
+  ask(adventure, player, { tree: id, off, long }) {
+    const { land } = adventure, tree = typeof id === 'number' ? treesOf(land).get(id) : undefined;
+    if (tree && !land.felled.has(tree.id) && typeof off === 'number' && Number.isFinite(off) && isPace(long)) strike(adventure, player, tree, off, long);
+  },
+};

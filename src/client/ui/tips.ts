@@ -3,26 +3,46 @@
 // How to write one:
 // - `is`: what kind of thing it is, and what it takes: "Charm · 1 pocket". What people wear gets its slot and button by itself.
 // - The numbers of what people wear, and of seeds, come from the rules by themselves (stats.ts), as a table. Don't write them here again. Another number that belongs in a sentence is read from the rules too.
-// - `does`: at most three lines, the most important first: for what people wear, what it is for. Each is short. Say what happens, not how it works inside.
-// - Always the same words: health, damage, healing, speed, range, grudge, attached. Seconds as "4 s". No "you can", no "allows", no story.
+// - `does`: at most three lines, the most important first. Each says exactly what happens, with its number: "+40% Grudge", never "enemies go for you more".
+// - Always the same words: health, damage, healing, Speed, range, Grudge, attached. Seconds as "4 s". No "you can", no "allows", no story, and nothing vague such as "much" or "a little" where there is a number.
+// - The game's own words are in words.ts, with a capital letter. They are underlined and explained by themselves, so don't explain them here.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import { foodSays } from '../../rules/food';
+import { SHELTER, WEAPONS } from '../../rules/features/combat';
+import { KNIVES } from '../../rules/features/offhands';
+import { RIFT } from '../../rules/features/greatsword';
+import { STORM } from '../../rules/features/storm-staff';
+import { FEATHERS, TOLL } from '../../rules/features/tiers';
+import { HURL } from '../../rules/features/hurl';
 import type { ItemId } from '../../rules/items';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
-import { FIRE, LIFE, LIGHTNING } from '../../rules/features/elements';
+import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
-import { BALM, LANTERN } from '../../rules/features/healing';
-import { PIECES, type Change } from '../../rules/patchwork';
+import { BALM, SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
+import { MOMENT } from '../../rules/features/between';
+import { PIECES, PRICE, REACH, roomOf, SWARM, type Change } from '../../rules/patchwork';
+import { BETTER as WOOD_FINDS, AXES } from '../../rules/chopping';
+import { BETTER as ROCK_FINDS, PICKS } from '../../rules/mining';
+import { GUARD } from '../../rules/features/shield';
+import { aside, row, TRIGGER } from './rows';
 import { percent, seconds } from './stats';
 
-export interface TipText { is?: string; does: readonly string[] }
+/** about: for a patch whose lines don't say it all, a short sentence before them. Its `does` are lines from rows.ts. */
+export interface TipText { is?: string; about?: string; does: readonly string[] }
 
-const charm = (pockets: number, ...does: string[]): TipText => ({ is: `Charm · ${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}`, does });
-const joins = (pockets: number, ...does: string[]): TipText => ({ is: `Connector · ${pockets ? `${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}` : 'no pocket'}`, does });
-const heart = (health: number): TipText => ({ is: 'Heart · 1 pocket', does: [`+${health} health.`] });
+const pockets = (n: number) => (n ? `${n} ${n === 1 ? 'pocket' : 'pockets'}` : 'no pocket');
+const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => ({ is: `${is} · ${pockets(roomOf(item))}`, about, does });
+const charm = patch('Charm'), bug = patch('Bug'), area = patch('Area'), joins = patch('Connector');
+const signed = (n: number) => `${n > 0 ? '+' : '−'}${percent(Math.abs(n))}`, BOTH = 'damage and healing';
+/** What one patch changes, from the rules. */
+const sewn = (item: ItemId): Partial<{ pull: Change; free: Change; push: Change; spread: number; near: number; least: number; change: Change }> => (PIECES[item]!.sewn ?? {}) as object;
+/** The gear that the yellow arrow points at, and what a patch does to it. */
+const front = (text: string) => row('gains', 'Gear in front', text), back = (text: string) => row('pays', 'Gear at its back', text);
+const COST = `main hand ${signed(PRICE.stronger)} damage, other gear ${signed(PRICE.wait - 1)} cooldown`, often = aside(`At most once every ${MOMENT.every / 1000} s.`), trigger = row('sets', TRIGGER, 'using the gear at its back');
+const heart = (item: ItemId): TipText => ({ is: 'Heart · 1 pocket', does: [row('gains', 'You', `+${sewn(item).spread} health`), row('pays', `Each heart within ${REACH} squares`, `−${sewn(item).near} health, but it always gives at least ${sewn(item).least}`)] });
 const opens = (boss: string, where?: string): TipText => ({ is: 'Opens a boss', does: [`Wakes ${boss}.`, ...(where ? [where] : []), 'You keep it.'] });
 const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${boss}.`] });
 const from = (where: string): TipText => ({ is: 'Material', does: [where] });
@@ -30,50 +50,84 @@ const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 const drops = (kind: ImpKind, where = ''): TipText => from(`From ${IMP_KINDS[kind].many}${where}.`);
 
 /** What a charm changes, with one of whatever it counts beside it: "+20%". */
-const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1, bugs: 1, element: true }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
+const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1 }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
+
+const GRUDGES = (PIECES.acorn_rattle!.change!({ empty: 0, charms: 0 }) as Change).grudge!;
 
 /** What fire and lightning do to the other pieces. */
-const hurts = () => `Attached boots deal ${TRAIL.damage} damage, and an attached lantern ${LANTERN.damage}.`;
+const hurts = () => `Attached boots deal ${TRAIL.damage} damage.`;
+/** What a better tool does next to the first one. */
+const pick = (id: 'pick_amber' | 'pick_silver') => `${percent(1 - PICKS[id].blows / PICKS.pick_stone.blows)} fewer blows than the Stone Pickaxe, and ${percent(PICKS[id].steady - 1)} more time for a perfect one. Rare finds are ${ROCK_FINDS.rare.pick[id]} times as likely.`;
+const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[id].bite - 1)} deeper than the Stone Axe, with ${percent(AXES[id].steady - 1)} more time for a perfect one. Rare finds are ${WOOD_FINDS.rare.axe[id]} times as likely.`;
+
+/** What something that people craft is good for, or how it plays, in one plain line. For where someone picks what to craft. The tooltips leave it out, so that they stay short. */
+export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
+  thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups. Leaves no hand for a shield.', harvest_sickle: 'Healing friends while you fight beside them.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'Healing one friend from afar. Weak on your own.',
+  moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a throw for enemies far away.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Healing several friends and damaging enemies with the same wave.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you.', storm_staff: 'Groups up close, and charged bolts from afar.',
+  acorn_shield: 'Protecting friends: enemies attack you, and you block.',
+  silver_knives: 'Damage from a few steps away, in turns with your main hand.',
+  leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
+  fire_pendant: 'More damage to one enemy.', lightning_pendant: 'Damage to groups.', life_pendant: 'Healing yourself or a friend in a fight.',
+  buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', root_knot: 'Gear that has no room left for patches.', raindrop: 'Using a strong charm twice.', twine: 'Reaching gear that a patch doesn’t touch.',
+  bramble_thorn: 'The most damage for one pocket, if its left side stays empty.', quick_feather: 'Making your favorite gear faster at the cost of another piece.', puffcap: 'Hitting or healing more at once.', twin_cherry: 'Pendants and other strong single uses.', grumpy_stone: 'Heavy hits that don’t need to be fast.', magpie_nest: 'Patchworks full of patches.',
+  ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
+  acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', hot_coal: 'Several pieces of gear close together.',
+  cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
+  planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
+  workbench: 'You need it for almost every recipe.', builders_wand: 'Building a base.',
+};
 
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
-  thorn_sword: { does: ['For fighting: very quick slashes.', 'Hold, or press very fast, for a combo with a big third hit.'] },
-  bloom_staff: { does: ['For healing friends from afar. It hardly hurts enemies.', 'Hold it and aim at a friend. The third pulse also raises their damage. Aimed at nobody, it heals you for half.'] },
-  harvest_sickle: { does: ['For fighting and healing at once, close to friends.', 'The third hit goes all around you. If it hits, it heals you and a friend, and raises the friend’s damage.'] },
-  acorn_maul: { does: ['For groups: slow, but it hits everyone in front of you.'] },
+  thorn_sword: { does: ['Combo of 3: two quick slashes, then a heavy one.', 'Slow clicks repeat the first slash.'] },
+  bloom_staff: { does: [`Combo of 3 pulses that heal the friend you aim at, or damage an enemy. Aimed at nobody, it heals you for ${percent(STAFF.self)} of that.`, 'The third pulse also raises that friend’s damage.'] },
+  greatsword: { does: ['Takes both hands. Combo of 3: two wide cuts, then one all around you.', `Right click: thorns up to ${RIFT.far} tiles ahead deal ${WEAPONS.greatsword.special.damage} damage and Stun for ${seconds(RIFT.stuns)}. Cooldown ${seconds(RIFT.wait)}.`] },
+  harvest_sickle: { does: ['Combo of 5: three slashes, then two hits all around you.', `If the last one hits, it heals you and a friend within ${SICKLE.reach} tiles, and raises that friend’s damage.`] },
+  acorn_maul: { does: ['Combo of 2 slow blows. Each hits every enemy in a circle in front of you.'] },
+  // The second tier
+  moonsliver: { does: ['Combo of 5: a stab, three quick cuts and a deep stab.', `The last stab sends 3 feathers ${FEATHERS.far} tiles ahead. They deal ${percent(FEATHERS.part)} of its damage to enemies it missed.`] },
+  frostfang: { does: ['Takes both hands. Combo of 4: a smash, a cut from each side, then a wide cut nearly all around you.', `Right click throws it ${HURL.far} tiles ahead: ${WEAPONS.frostfang.special.damage} damage on the way out, and again on the way back. Cooldown ${seconds(HURL.wait)}.`] },
+  bellringer: { does: ['Combo of 3 slow blows: a wide swing from each side, then one far ahead.', `The last blow sends out 2 rings that reach ${TOLL.far} tiles and Stun for ${seconds(TOLL.stuns)}. The first deals ${percent(TOLL.part)} of its damage to enemies it missed, the second ${percent(TOLL.echo)} to all.`] },
+  ramhorn_bow: { does: ['Combo of 3: one arrow, two side by side, then one that flies further and goes through every enemy.', 'You walk at less than half your pace while you shoot.'] },
+  cloud_staff: { does: ['Combo of 2: a wave of light, then a larger one. Each goes through everyone in its way, heals friends and damages enemies.', `The larger one also raises your friends’ damage. A wave that hits an enemy heals you for ${WAVES_OF_LIGHT[0].back}, the larger one for ${WAVES_OF_LIGHT[1].back}.`] },
+  edelweiss_spear: { does: ['Combo of 7 stabs. The first leaps at an enemy out of reach, and the last three carry you forward.', `The outer ${percent(1 - WEAPONS.edelweiss_spear.tip.from)} of its range deals ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
+  storm_staff: { does: [`Takes both hands. Combo of 4: two swings, then two hits all around you. Lightning jumps from the third to ${STORM.leaps[2]!.most} enemies for ${STORM.leaps[2]!.damage} damage, and from the fourth to ${STORM.leaps[3]!.most} for ${STORM.leaps[3]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}. Cooldown ${seconds(STORM.wait)}.`] },
   // Off-hand
-  acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow.`] },
-  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },
+  acorn_shield: { does: ['Right click raises and lowers it. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
+  silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `Knives stick in the enemy. Your main hand deals ${percent(KNIVES.each)} more damage to it for each one. When it dies, they all come back to you.`, `A knife that misses lies on the ground. Walk over it to pick it up, or it comes back after ${seconds(KNIVES.lies)}.`] },
+  willow_bow: { does: ['Combo of 3: two quick shots, then three arrows in a fan.', 'You walk at less than half your pace while you shoot. An arrow stops at the first enemy it hits.'] },
   // Boots
-  leather_boots: { does: ['For getting away: a quick dash.'] },
-  clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.'] },
+  leather_boots: { does: ['A dash.'] },
+  clover_boots: { does: ['A dash.', `Rare finds in rocks and trees are ${ROCK_FINDS.rare.lucky} times as likely.`] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
-  fire_pendant: { does: ['For more damage: throws a ball of fire.', `An attached main hand burns enemies for ${percent(FIRE.part)} more damage. The last hit of its combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
-  lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its combo deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['For healing: heals the most wounded friend in range, or you. Point at someone to heal them first.', `An attached main hand steals life: it heals you for ${percent(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
+  fire_pendant: { does: ['Throws a ball of fire.', `An attached main hand Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
+  lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
+  life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Connectors
-  buckle: joins(0, 'Joins two of your main hand, off-hand and boots.', `Each one ends with a small move of the other, once every ${seconds(BORROW)}.`),
-  forked_twig: joins(4, 'Attaches whatever points at it to two pieces, at full strength.'),
-  root_knot: joins(1, 'Attached piece: 2 more patches can be attached to it.'),
-  raindrop: joins(1, 'Does the same as the charm behind it.'),
-  twine: joins(2, 'Attaches whatever points at it to the piece at its other end.'),
-  // Charms. The words are explained in docs/guide/gear.md. What a charm does to a certain piece is said by board-text.ts, once it is attached.
-  bramble_thorn: charm(1, `Attached ability: ${by('bramble_thorn', 'stronger')} damage and healing.`),
-  quick_feather: charm(1, `Attached ability: ${by('quick_feather', 'quicker')} speed.`),
-  puffcap: charm(2, `Both attached abilities: ${by('puffcap', 'bigger')} range.`),
-  twin_cherry: charm(3, 'Attached ability: happens a second time, at half strength.'),
-  grumpy_stone: charm(2, `Attached ability: ${by('grumpy_stone', 'stronger')} damage and healing, but ${by('grumpy_stone', 'quicker')} speed.`),
-  magpie_nest: charm(4, `Attached ability: ${by('magpie_nest', 'stronger')} damage, healing and range for each charm or connector beside the nest.`),
-  ladybird: charm(1, `Both attached abilities: ${by('ladybird', 'stronger')} damage and healing.`),
-  shy_snail: charm(1, `Attached ability: ${by('shy_snail', 'stronger')} damage and healing for each empty pocket beside the snail.`),
-  queen_bee: charm(2, `Attached ability: ${by('queen_bee', 'quicker')} speed for each other bug beside her.`),
-  firefly: charm(1, `Attached ability: ${by('firefly', 'stronger')} damage and healing, if a pendant is attached to it too.`),
-  balm_leaf: charm(1, `Attached ability: heals you and friends within ${BALM.reach} tiles for ${BALM.heals} on use.`),
-  acorn_rattle: charm(1, 'Attached ability: +20% grudge. Turned over: −20%.'),
-  bluebell: charm(1, 'You: +20% grudge from everything you do. Turned over: −20%.'),
-  cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
+  buckle: joins('buckle', 'Lies between two of your main hand, off-hand and boots.', row('gains', 'Both', `using one adds a small move of the other, at most once every ${seconds(BORROW)}`)),
+  forked_twig: joins('forked_twig', 'Passes the patch that points at it on to 2 pieces of gear, at full strength for each.'),
+  root_knot: joins('root_knot', '', front(`${PIECES.root_knot!.room} more patches can be attached`)),
+  raindrop: joins('raindrop', 'Copies the charm behind it for the gear in front, with its penalty.'),
+  twine: joins('twine', 'Passes the patch that points at it on to the gear at its other end.'),
+  // Charms, bugs and areas. What one does to a certain piece is said by board-text.ts, once it is on the patchwork.
+  bramble_thorn: charm('bramble_thorn', '', front(`${signed(sewn('bramble_thorn').push!.stronger!)} ${BOTH}`), row('pays', 'Gear on its left', COST), row('pays', 'Patch on its left', 'stops working')),
+  quick_feather: charm('quick_feather', '', front(`${signed(sewn('quick_feather').pull!.quicker!)} Speed`), back(COST), aside(`With no gear at its back: ${signed(sewn('quick_feather').free!.quicker!)} Speed, no penalty.`)),
+  puffcap: charm('puffcap', '', row('gains', 'Gear at both arrows', `${by('puffcap', 'bigger')} range`)),
+  twin_cherry: charm('twin_cherry', '', front(`works twice, the second time at ${percent(TWICE.part)} strength`), back(COST), aside('With no gear at its back: no effect.')),
+  grumpy_stone: charm('grumpy_stone', '', front(`${by('grumpy_stone', 'stronger')} ${BOTH}`), row('pays', 'Same gear', `${by('grumpy_stone', 'quicker')} Speed`)),
+  magpie_nest: charm('magpie_nest', '', front(`${by('magpie_nest', 'stronger')} ${BOTH} and ${by('magpie_nest', 'bigger')} range for each patch that touches the nest. Hearts don’t count.`)),
+  ladybird: bug('ladybird', '', row('gains', 'Gear at both ends', `${by('ladybird', 'stronger')} ${BOTH}`)),
+  shy_snail: bug('shy_snail', '', front(`${by('shy_snail', 'stronger')} ${BOTH} for each empty pocket beside the snail`)),
+  queen_bee: bug('queen_bee', '', trigger, front(`ready ${MOMENT.sooner / 1000} s sooner`), often),
+  firefly: bug('firefly', '', trigger, front(`${signed(MOMENT.stronger - 1)} ${BOTH} with its next use. For a main hand, that is a whole Combo.`), often),
+  balm_leaf: charm('balm_leaf', '', trigger, front(`its next use also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}`), often),
+  acorn_rattle: charm('acorn_rattle', '', front(`${signed(GRUDGES)} Grudge`), row('gains', 'Turned over', `${signed(-GRUDGES)} Grudge`)),
+  bluebell: charm('bluebell', '', row('gains', `You and friends within ${SHELTER.reach} tiles`, `${signed(-PIECES.bluebell!.guards!)} damage taken`), aside(`Bluebells add up, to ${signed(-SHELTER.most)} at most.`)),
+  beehive: area('beehive', '', row('gains', `Bugs within ${REACH} squares`, `work ${SWARM} times as well`)),
+  hot_coal: area('hot_coal', '', row('gains', `Gear within ${REACH} squares`, `${signed(sewn('hot_coal').change!.stronger!)} ${BOTH}`), row('pays', 'Patches that touch it', 'stop working')),
+  cloth_heart: heart('cloth_heart'), quilted_heart: heart('quilted_heart'), gem_heart: heart('gem_heart'),
   // Bosses
-  golden_thimble: opens('the Seamantis', 'Your map shows where she is.'), waking_coal: opens('the Wartlock', 'Your map shows where it is.'), sky_bell: opens('the Bellwether', 'Your map shows where it is.'),
+  golden_thimble: opens('the Seamantis', 'Your map shows where she is once you have found her.'), waking_coal: opens('the Wartlock', 'Your map shows where it is once you have found it.'), sky_bell: opens('the Bellwether', 'Your map shows where it is once you have found it.'),
   needle: { is: 'Tool', does: ['Sews patches onto your patchwork, a magic cloth that copies what you wear. Open it in your bag.', 'You keep it.'] },
   living_thread: partOf('the Seamantis'), ember: partOf('the Wartlock'), storm_pearl: partOf('the Bellwether'),
   // Tools
@@ -81,23 +135,36 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   workbench: { is: 'Tool', does: ['Place it and use it to craft everything you have a recipe for.'] },
   builders_wand: { is: 'Tool', does: ['Builds walls, floors, doors and storage chests from branches.', 'Walls and doors keep enemies away from your plants.'] },
   spark: { is: 'Keepsake', does: ['From beating the Wartlock. It does nothing.'] },
+  pick_stone: { is: 'Tool', does: ['Breaks rocks for stone, amber and silver. Hold, and let go when the ring reaches the gold.'] },
+  pick_amber: { is: 'Tool', does: ['Breaks rocks.', pick('pick_amber')] },
+  pick_silver: { is: 'Tool', does: ['Breaks rocks.', pick('pick_silver')] },
+  axe_stone: { is: 'Tool', does: ['Cuts green trees. Press when the light is on the gold.'] },
+  axe_amber: { is: 'Tool', does: ['Cuts green trees and purple trees.', axe('axe_amber')] },
+  axe_silver: { is: 'Tool', does: ['Cuts green trees, purple trees and birches.', axe('axe_silver'), `A perfect blow cuts ${percent(AXES.axe_silver.twice)} deeper.`] },
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
+  canoe: { is: 'For the river', does: ['Put it on the river in the Boulder Brook and get in. It takes you down to the sea.'] },
   pail: { is: 'For the garden', does: [`Fill it at any water. A full one waters ${PAIL.pours} times.`, `A watered plant grows ${percent(WATER.quicker)} faster for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
-  dewberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
-  bellsquash_seed: { is: 'Seed', does: ['Grows in a planter.'] },
-  moonmorel_seed: { is: 'Seed', does: ['Grows in a planter.'] },
-  cloudberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
-  starberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
+  dewberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  bellsquash_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  moonmorel_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  cloudberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  starberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   dewberry: from('Grows wild in the forest, and in planters.'), bellsquash: from('Grows wild beside the forest’s paths, and in planters.'),
   moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
   starberry: { is: 'Food', does: [foodSays('starberry'), 'Grows wild in the forest, and in planters.'] },
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
-  gem_seed: { is: 'Seed', does: ['Grows in the grass or in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies in the forest.'), glowcap: from('Grows by the first fence puzzle and in the Mushroom Hollow.'),
+  gem_seed: { is: 'Seed', does: ['Grows in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
-  reed: from('Grows along the water in the forest.'), amber: from('Lies at the foot of oaks in the forest.'), moon_moss: from('Grows in the Mushroom Hollow.'),
+  reed: from('Grows along the water in the forest.'), amber: from('From amber rocks, a bit further out in the forest. Any pickaxe breaks them.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),
   soft_fur: drops('cub'), beeswax: drops('hive'), wobble_stone: drops('totter'), whirl_feather: drops('whirl'), bell_petal: drops('bellstilt'),
-  cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), iron_nugget: drops('moletain', ' on the mountain'),
+  cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), dawnsilver: from('From silver rocks on the mountain.'),
+  star_iron: from('Rare, in plain rocks. Any pickaxe breaks them.'), black_opal: from('Extremely rare, in plain rocks.'), blue_amber: from('Rare, in amber rocks, a bit further out in the forest.'), sunstone: from('Extremely rare, in amber rocks.'), moonstone: from('Rare, in silver rocks on the mountain.'), star_sapphire: from('Extremely rare, in silver rocks.'),
+  iron_nugget: drops('moletain', ' on the mountain'),
+  birch_wood: from('From green trees. Any axe cuts them.'), oak_wood: from('From the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), redwood: from('From the white birches of the Birch Grove. It takes a Silver Axe.'),
+  bark_curl: from('Uncommon, out of green trees. Any axe cuts them.'), owl_feather: from('Rare, out of green trees. Any axe cuts them.'), blue_egg: from('Very rare, out of green trees.'), golden_leaf: from('Extremely rare, out of green trees.'),
+  big_acorn: from('Uncommon, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), curly_wood: from('Rare, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), clover: from('Rare, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), glow_mushroom: from('Very rare, out of purple trees.'), silver_acorn: from('Extremely rare, out of purple trees.'),
+  red_cone: from('Uncommon, out of the white birches of the Birch Grove. It takes a Silver Axe.'), red_resin: from('Rare, out of the white birches of the Birch Grove. It takes a Silver Axe.'), ember_feather: from('Very rare, out of birches.'), glowing_heartwood: from('Extremely rare, out of birches.'),
 };

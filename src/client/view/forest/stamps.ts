@@ -25,7 +25,8 @@ const canvas = (size: number, tall = size, often = false) => {
   return [c, c.getContext('2d', { willReadFrequently: often })!] as const;
 };
 
-export function drawStamps(): HTMLCanvasElement {
+/** only: leaves the others out, which take a while. */
+export function drawStamps(only?: ReadonlySet<Stamp>): HTMLCanvasElement {
   const [sheet, page] = canvas(CELL * ACROSS, CELL * DOWN, true), [layer, onLayer] = canvas(S, S, true), [shadow, onShadow] = canvas(S, S, true);
   const random = seeded(77), between = (a: number, b: number) => a + (b - a) * random();
   /** What each part of a soft drawing throws on the parts behind it. White is no shade. */
@@ -285,6 +286,7 @@ export function drawStamps(): HTMLCanvasElement {
   };
 
   STAMPS.forEach((name, i) => {
+    if (only && !only.has(name)) return;
     cellX = (i % ACROSS) * CELL; cellY = Math.floor(i / ACROSS) * CELL; soft = SOFT[name] ?? 0;
     if (soft) { dim.fillStyle = '#fff'; dim.fillRect(0, 0, S, S); }
     page.save();
