@@ -39,7 +39,7 @@ Read this before you change anything in the world `wide`, which everyone plays i
 | --- | --- | --- |
 | 11 | `dawn`, 5 beds, on the first trail | |
 | 31 to 64 | `first`, `pen` and `glen`: 4, 10 and 12 beds, one after the other | |
-| 60 to 120 | `even-1` with 12 beds, `hogs-small` and `mole-small` with 10, `even-2` with 14 | |
+| 60 to 120 | `even-1` with 12 beds, `mole-first` with 6, `hogs-small` with 10, `even-2` with 14 | |
 | 120 to 230 | `hogs-mid` with 14, `mole-mid` with 15 | `cairns6`, 7 to 13 moves |
 | 230 to 320 | `more-2`, `more-3`, `mole-2`, `mole-3`, `more-1`, `hogs-1`, with 18 to 20 | `cairns1`, `cairns2`, `cairns5`, 18 to 24 moves |
 | 320 and more | `hogs-2`, `both-1`, `hogs-3`, `both-2` | `cairns3`, with the crow |
