@@ -4,16 +4,18 @@ import './between.css';
 import type { BetweenNews } from '../../../rules/features/between';
 import { ITEMS, WEAR_SLOTS } from '../../../rules/items';
 import { fightOf } from '../../fight';
+import { feelPage } from './feel-try';
 import { tryPage } from './between-try';
 import type { StartScreen } from './screen';
 
 export const between: StartScreen = app => {
   if (!app.game.gear) return {};
-  const trying = TRY.includes('show=between') ? tryPage(app) : null, fight = fightOf(app.game);
+  const trying = TRY.includes('show=between') ? tryPage(app) : null, feel = TRY.includes('show=feel') ? feelPage(app) : null, fight = fightOf(app.game);
   /** The slots left of the bar. */
   const slotAt = (slot: string) => document.querySelector<HTMLElement>(`#worn [data-wear="${slot}"]`);
   let lit: readonly string[] = [];
   return {
+    ...(feel && { welcome: feel.welcome }),
     changed() { trying?.mark(); },
     news(news) {
       const m = news as BetweenNews;
@@ -28,7 +30,7 @@ export const between: StartScreen = app => {
       void spark.animate([{ transform: `translate(${x(a)}px, ${y}px)` }, { transform: `translate(${(x(a) + x(b)) / 2}px, ${y - 46}px) scale(1.5)`, offset: 0.5 }, { transform: `translate(${x(b)}px, ${y}px)` }], { duration: 420, easing: 'ease-in-out' }).finished.then(() => spark.remove(), () => spark.remove());
     },
     frame(now) {
-      trying?.frame(now);
+      trying?.frame(now); feel?.frame(now);
       for (const slot of WEAR_SLOTS) slotAt(slot)?.classList.toggle('set-off', lit.includes(slot));
     },
   };
