@@ -15,7 +15,7 @@ import { PLOT, SHORT } from './plot';
 import { STYLE } from './style';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
-import { ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
+import { OPEN_SEA, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
 
 const vec = (color: number) => new THREE.Color(color);
 const cellOf = (name: Stamp) => { const i = STAMPS.indexOf(name); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); };
@@ -148,6 +148,7 @@ ${PLOT}
       // vFlow: how far the water has come, how far it is from the middle, how far outside in a bend, and how much it runs. vRock: how close to the foam of a stone, how sheltered behind it, and how far it is pushed aside.
       in vec4 vFlow; in vec3 vRock;
 #endif
+${OPEN_SEA}
       vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14 + (ns(p*.55 + 7.) - .5)*.04;
@@ -185,13 +186,18 @@ ${PLOT}
         float churn = ns(vec2(run*2.1, aside*5.))*.6 + ns(vec2(run*4.6 + 9., aside*10.))*.4, meets = max(vRock.x, min(1., vFlow.z)*smoothstep(-.6, -.15, w)*.7);
         ring = max(ring, smoothstep(.62, .76, meets*.62 + churn*.62)*smoothstep(-.02, -.12, w)*vFlow.w);
 #endif
+        // Close to the sea it slowly turns into it.
+        float open = smoothstep(4.6, .2, coast(p)); if (open > 0.) { c = mix(c, openSea(vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55), max(0., -w)*1.25, 0.), open); ring *= 1. - open; }
         rim = max(ring*.9, smoothstep(.045, .025, abs(lap)/steep)*.85); return mix(c, uWater[k + 4], rim); }
       /** The moon and stars in the water at night. No clouds or colored sky at dawn and dusk, because Becca asked for clear water. */
       vec3 mirrored(vec3 c, vec2 p, float w) { vec2 q = vec2(dot(p, ACROSS), dot(p, UPWARD)); float inside = smoothstep(-.2, -.3, w);
         if (uMoon <= 0.) return c;
         float sway = (ns(vec2(uTime*.25, q.y*9.)) - .5)*.12, far = 9.;
+#ifndef RIVER
+        // Fast water breaks the moon into nothing.
         for (int i = 0; i < ${MOST_MOONS}; i++) { vec3 m = uMoons[i]; if (m.z <= 0.) continue; vec2 e = q - vec2(dot(m.xy, ACROSS), dot(m.xy, UPWARD)); e.x += sway; float l = length(e*vec2(1., 1.45))/m.z, cut = step(.26, ns(vec2(q.x*.8 + 5., q.y*7. + uTime*.12))); far = min(far, l);
           c = mix(c, vec3(.22, .5, .6), smoothstep(2., 1.95, l)*.4*cut*uMoon*inside); c = mix(c, vec3(.86, .93, .95), smoothstep(1., .96, l)*cut*uMoon*inside); }
+#endif
         vec2 cell = floor(q*1.5), at = (cell + .1 + .8*vec2(hash(cell), hash(cell + 9.)))/1.5; float own = hash(cell + 3.);
         if (hash(cell + 31.) < .22 && far > 2.2) c = mix(c, vec3(.75, .9, 1.), smoothstep(.055, .045, length(q - at)*(.8 + own))*(.65 + .35*sin(uTime*(.6 + own) + own*40.))*uMoon*inside);
         return c; }

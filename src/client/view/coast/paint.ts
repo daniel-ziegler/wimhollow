@@ -46,24 +46,31 @@ void main() {
 
 export const SEA_VERTEX = /* glsl */`in vec2 aSea; out vec3 vAt; out vec2 vSea; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; vSea = aSea; gl_Position = projectionMatrix*viewMatrix*w; }`;
 const tones = (name: string, list: readonly string[]) => list.map((c, i) => `vec3 ${name}${i} = ${color(c)};`).join(' ');
+/** The open sea this far from land, with its swells. q is laid out across the screen. A river takes this color on where it runs out, so that no line shows between them. */
+export const OPEN_SEA = /* glsl */`
+vec3 openSea(vec2 q, float near, float hollow) {
+  float wobble = (ns(q*vec2(.55, .8) + 4.) - .5)*1.5 + (ns(q*vec2(1.5, 2.3) + uTime*vec2(.05, .03)) - .5)*.35, d = near + wobble*smoothstep(.1, 1.4, near);
+  ${tones('a', ['#86cbb6', '#52aea8', '#30909b', '#226f88', '#1a5877'])} ${tones('b', ['#8cc4cc', '#5e9fba', '#457da6', '#38618f', '#2d4a78'])}
+  vec3 c = mix(mix(a0, b0, hollow), mix(a1, b1, hollow), smoothstep(.65, .85, d)); c = mix(c, mix(a2, b2, hollow), smoothstep(1.57, 1.83, d)); c = mix(c, mix(a3, b3, hollow), smoothstep(2.84, 3.16, d)); c = mix(c, mix(a4, b4, hollow), smoothstep(4.6, 5., d));
+  // Broad swells come in slowly: a tone lighter toward the sun, one darker behind.
+  float swell = ns(vec2(q.x*.22 + q.y*.10 + uTime*.05, q.y*.95 - q.x*.16 + uTime*.11) + 11.)*.72 + ns(q*vec2(.7, 2.3) + vec2(3., uTime*.16))*.28, far = smoothstep(.8, 2.4, near);
+  c = mix(c, c*vec3(1.14, 1.12, 1.07) + .012, smoothstep(.60, .635, swell)*far*.75); return mix(c, c*vec3(.86, .9, .94), smoothstep(.36, .325, swell)*far*.7); }`;
 /** vSea: how much of a beach is near, and how much of the Hollow. */
-export const SEA_FRAGMENT = /* glsl */`in vec3 vAt; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare;
+export const SEA_FRAGMENT = /* glsl */`in vec3 vAt; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare;${OPEN_SEA}
 void main() {
   vec2 p = vAt.xz, q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float edge = coast(p), beach = smoothstep(.6, .95, vSea.x), hollow = smoothstep(.35, .65, vSea.y);
   // It goes on a little way under land that is higher above it, so that no gap shows in between.
   if (beach > .5 && edge > .2 + max(0., -.1 - vAt.y)*4.) discard;
   float w = max(0., -edge), rock = texture(uContact, (p - uSquare.xy)/uSquare.z).r*4.;
-  float wobble = (ns(q*vec2(.55, .8) + 4.) - .5)*1.5 + (ns(q*vec2(1.5, 2.3) + uTime*vec2(.05, .03)) - .5)*.35, near = min(w, rock + .1), d = near + wobble*smoothstep(.1, 1.4, near);
-  ${tones('a', ['#86cbb6', '#52aea8', '#30909b', '#226f88', '#1a5877'])} ${tones('b', ['#8cc4cc', '#5e9fba', '#457da6', '#38618f', '#2d4a78'])}
-  vec3 c = mix(mix(a0, b0, hollow), mix(a1, b1, hollow), smoothstep(.65, .85, d)); c = mix(c, mix(a2, b2, hollow), smoothstep(1.57, 1.83, d)); c = mix(c, mix(a3, b3, hollow), smoothstep(2.84, 3.16, d)); c = mix(c, mix(a4, b4, hollow), smoothstep(4.6, 5., d));
+  // Where a river runs out it is as deep as the river, and no waves break there.
+  float river = max(0., 4. - ground(p).a*8.), calm = smoothstep(.1, 1., river + (ns(q*1.3 + 3.) - .5)*.7), near = max(min(w, rock + .1), river*1.25);
+  vec3 c = openSea(q, near, hollow);
   vec3 foam = mix(${color('#f1f8ee')}, ${color('#eef0fa')}, hollow);
-  // Broad swells come in slowly: a tone lighter toward the sun, one darker behind.
-  float swell = ns(vec2(q.x*.22 + q.y*.10 + uTime*.05, q.y*.95 - q.x*.16 + uTime*.11) + 11.)*.72 + ns(q*vec2(.7, 2.3) + vec2(3., uTime*.16))*.28, far = smoothstep(.8, 2.4, near);
-  c = mix(c, c*vec3(1.14, 1.12, 1.07) + .012, smoothstep(.60, .635, swell)*far*.75); c = mix(c, c*vec3(.86, .9, .94), smoothstep(.36, .325, swell)*far*.7);
   // Foam only where it meets something. It breathes a little, and the ring around it breaks and closes again.
   float breath = .035*sin(uTime*1.1 + p.x*.7 + p.y*.5), n1 = ns(q*2.1 + 7.), n2 = ns(q*5.2 + uTime*.25), wide = .07 + .2*n1*n1 + .07*n2 + breath;
   c = mix(c, mix(c, foam, .38), 1. - smoothstep(wide + .13, wide + .17, rock)); c = mix(c, foam, 1. - smoothstep(wide - .015, wide + .015, rock));
   float ring = abs(rock - .52 - .2*(n1 - .5) - .1*n2 - breath*2.), here = smoothstep(.46, .56, ns(q*1.15 + 31. + uTime*.06)); c = mix(c, foam, (1. - smoothstep(.018, .038, ring))*here*.72);
+  beach *= 1. - calm;
   if (beach > 0.) { float lap = w + (ns(q*vec2(1.1, 1.4) + 2.) - .5)*.34, holes = ns(q*4.3 + 9.); c = mix(c, mix(mix(c, ${color('#d8e2bf')}, .5), c, smoothstep(.1, .75, lap)), beach);
     float band = .13 + .16*n1 + breath; c = mix(c, foam, (1. - smoothstep(band, band + .025, w))*(1. - smoothstep(.60, .64, holes)*smoothstep(.05, .1, w))*beach);
     // One long wave after another comes in and fades on the sand.

@@ -127,7 +127,7 @@ export class Adventuring implements App {
   }
 
   frame(now: number, elapsed: number, online: boolean) {
-    this.target = online ? this.nearest(this.game.position, USE_REACH) : null;
+    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;

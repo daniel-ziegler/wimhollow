@@ -72,7 +72,7 @@ export const canoe: Feature = {
   useItem: {
     canoe(adventure, player, { x, z }) {
       const spot = canoeSpot(adventure.land, x, z);
-      if (!spot) { adventure.say(player, 'A canoe goes on the river.'); return; }
+      if (!spot) { const river = adventure.land.map.wild?.river, lane = river && laneOf(river), on = lane && onLane(lane, x, z); adventure.say(player, on && Math.abs(on.off) < REACHES && on.at < river.ride!.from ? 'The river is too wild for a canoe here. Try further down.' : 'A canoe goes on the river.'); return; }
       if (adventure.take(player, { canoe: 1 })) adventure.add('canoe', spot.x, spot.z, { turn: round(spot.way / QUARTER) });
     },
   },
@@ -90,10 +90,10 @@ export const canoe: Feature = {
   },
 };
 
-/** Dry ground beside the river, for a page made for trying: about half a minute above the sea. */
+/** Dry ground beside the river, for a page made for trying: less than twenty seconds above the sea. */
 export function besideRiver(map: WorldMap): Spot {
   const lane = laneOf(map.wild!.river!)!;
-  for (let at = lane.end - 400; at < lane.end; at += 0.5) {
+  for (let at = lane.end - 225; at < lane.end; at += 0.5) {
     const { x, z, way } = laneAt(lane, at);
     // Down the screen from it, so that the river shows, and with room around.
     for (const side of [1, -1]) for (let off = 2.4; off < 4.2; off += 0.2) {

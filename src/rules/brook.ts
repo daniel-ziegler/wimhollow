@@ -36,7 +36,7 @@ const WEST_BENDS: readonly Point[] = [
   [240, 382], [226, 382], [214, 376], [206, 364], [200, 350], [189, 338], [174, 334], [160, 336], [148, 328], [142, 314], [143, 298], [134, 284], [119, 277], [103, 275], [90, 266], [82, 252], [76, 238], [64, 230], [52, 222], [44, 212], [32, 210], [20, 206], [10, 200], [-2, 197], [-16, 196],
 ];
 const WEST_LINE = smoothed(along(WEST_BENDS, 9), 5);
-export const WESTWARD: River = { course: WEST_LINE, run: runOf(WEST_LINE), aside: 4.5, ride: { from: 34, leaves: 25, landing: [[21.5, 205.6], [18.2, 204.4], [15.6, 205.2], [14.2, 207.2], [13.6, 209.4]], out: [15.3, 210.2] } };
+export const WESTWARD: River = { course: WEST_LINE, run: runOf(WEST_LINE), aside: 4.5, ride: { from: 358, leaves: 25, landing: [[21.5, 205.6], [18.2, 204.4], [15.6, 205.2], [14.2, 207.2], [13.6, 209.4]], out: [15.3, 210.2] } };
 /** Spots along its new half that belong to the Boulder Brook, so that the area goes with the river to the sea. */
 export const WEST_BANKS: readonly (readonly [x: number, z: number, radius: number])[] = WEST_BENDS.slice(26, -3).flatMap(([x, z], i, all): [number, number, number][] => { const next = all[i + 1]; return next ? [[x, z, 15], [(x + next[0]) / 2, (z + next[1]) / 2, 15]] : [[x, z, 13]]; });
 

@@ -103,7 +103,7 @@ export function withAreas(land: WorldMap, whole = false, winding = false, island
     let near = 99;
     const off = river(x, z);
     if (off < 9) {
-      near = off - (west ? 2.45 + 0.8 * noise(x / 11, z / 11, 745) : winding ? 1.75 + 0.9 * noise(x / 11, z / 11, 745) : 1.55) - (noise(x * 0.12, z * 0.12, 741) - 0.5) * 0.7 + (noise(x * 0.8, z * 0.8, 742) - 0.5) * 0.4;
+      near = off - (west ? 2.45 + 0.8 * noise(x / 11, z / 11, 745) + 0.4 * Math.max(0, 15 - x) : winding ? 1.75 + 0.9 * noise(x / 11, z / 11, 745) : 1.55) - (noise(x * 0.12, z * 0.12, 741) - 0.5) * 0.7 + (noise(x * 0.8, z * 0.8, 742) - 0.5) * 0.4;
       let shallow = 0;
       for (const [a, b] of fords) shallow = Math.max(shallow, 1 - length(x - a, z - b) / 5);
       if (!west) shallow = Math.max(shallow, 1.6 - dirt(x, z) / 2.2);

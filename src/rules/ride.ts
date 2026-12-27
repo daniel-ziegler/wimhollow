@@ -6,7 +6,7 @@ type Point = readonly [x: number, z: number];
 /** from: how far down the lane the canoe lies. off: how far beside its middle, to the side that `aside` counts up on. x and z: where the person got in from. */
 export interface Ride { readonly from: number; readonly off: number; readonly x: number; readonly z: number }
 /** How fast it goes, in tiles a second, how many seconds it takes to get there and to stop, and how many it takes to get in and out. */
-export const RIDE = { fast: 11, starts: 2.4, stops: 2.8, in: 0.65, out: 0.65 } as const;
+export const RIDE = { fast: 14, starts: 2, stops: 2.6, in: 0.65, out: 0.65 } as const;
 
 interface Lane { readonly points: readonly Point[]; readonly run: readonly number[]; readonly end: number; readonly river: River }
 const lanes = new WeakMap<River, Lane>();
