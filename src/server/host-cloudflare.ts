@@ -40,8 +40,8 @@ export class WorldHost extends DurableObject<Env> {
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
     const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => console.error(`Error in ${what}. The rest of the world goes on`, error), startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db) };
     const save = new Save(db);
-    if (wild) moveLand(db, WORLDS[name], wild, save, adventure?.save);
-    return new Room(LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
+    const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save);
+    return new Room(moved ?? LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
   }
 
   /** An answer comes back later. If the world was reset meanwhile, nobody waits for it, and it must not reach the new save. */
