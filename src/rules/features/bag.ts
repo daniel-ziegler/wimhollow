@@ -17,7 +17,7 @@ export const FRESH = SLOTS;
 export const WAND = SLOTS + 1;
 /** How long something you found stays there before it goes where it belongs, unless you hold it. */
 export const FOUND_MS = 8000;
-/** The bar only points at stacks of items, see slots.ts: they are counted in the bag, and an item that ran out keeps its place. */
+/** The bar only points at stacks of items, see slots.ts: they are counted in the bag, and the slot of an item that ran out is empty again. */
 export interface Packed extends Slots {
   chosen: readonly RecipeId[];
   /** The recipes that this person has looked at in the bag. The others are shown as new. */
@@ -73,12 +73,12 @@ export const roomOf = (adventure: Adventure, player: Player, item: ItemId) => ro
 
 /**
  * Someone parts with an item by hand: `away` takes that many out of their bag and says whether it did. from: the slot of the
- * bar that they came from, if any. The slot of a whole stack is free again, and any other once none are left.
+ * bar that they came from, if any. The slot of a whole stack is free again, and any other once its stack is used up.
  */
 export function partWith(adventure: Adventure, player: Player, item: ItemId, count: number, from: unknown, away: () => boolean) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure), bag = adventure.bag(player), whole = typeof from === 'number' && kept.bar[from] === item && count >= inSlotOf(bag, kept, from);
   const went = away(), left = adventure.bag(player), next = tidy(left, went && whole ? without(bag, kept, from as number) : kept);
-  write(adventure, player, { ...kept, part: next.part, bar: next.bar.map(other => (!left[item] && other === item ? null : other)) });
+  write(adventure, player, { ...kept, ...next });
 }
 
 /** What each person's bag held when it was last looked at. */
@@ -130,6 +130,8 @@ export const bag: Feature = {
     const before = kept !== null && !('old' in last!);
     // Bars saved before every stack had a slot: the further ones get the empty slots, and what is left of them is in the bag.
     if (kept && !('part' in last!)) { kept = { ...kept, ...settled(adventure, items, kept, Object.fromEntries(listItems(items).map(([item, count]) => [item, Math.min(count, stackOf(item))]))) }; write(adventure, player, kept); }
+    // Bars saved while an item that ran out still kept its slot.
+    if (kept) { const slots = tidy(items, kept); if (slots !== kept) { kept = { ...kept, bar: slots.bar, part: slots.part }; write(adventure, player, kept); } }
     if (kept && before) write(adventure, player, { ...kept, old: RECIPE_IDS.filter(id => adventure.knows(id)) });
     else if (kept) adventure.news('bag', { bar: [...kept.bar], part: [...kept.part], chosen: [...kept.chosen], old: [...kept.old], placed: [...kept.placed], taken: kept.taken, fresh: kept.fresh, until: kept.until }, player);
     else if (listItems(items).length) write(adventure, player, { ...NOTHING_YET(adventure), ...settled(adventure, items, NO_SLOTS, {}), taken: listItems(items).some(([item]) => isLoose(item)) });

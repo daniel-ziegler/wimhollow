@@ -1,4 +1,4 @@
-// The thorns that the Thistle Greatsword raises: they break out of the ground one after the other, in a line ahead of the blade, and sink back. See rules/features/greatsword.ts.
+// The thorns that the Wooden Greatsword raises: they break out of the ground one after the other, in a line ahead of the blade, and sink back. See rules/features/greatsword.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { RIFT, type RiftNews } from '../../../rules/features/greatsword';
@@ -11,14 +11,14 @@ import { join, part, put } from '../shapes';
 import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
-const { plums, leaves } = COLORS;
+const { woods } = COLORS;
 type Look = Element | 'none';
 /** The lower and the upper half of a thorn. */
-const PAINT: Record<Look, readonly [number, number]> = { none: [plums[1], plums[3]], fire: [0xc9452b, 0xffb04a], lightning: [0x3f69b8, 0xbfe4ff], life: [0x2f8a57, 0xb6f27a] };
+const PAINT: Record<Look, readonly [number, number]> = { none: [woods[1], woods[3]], fire: [0xc9452b, 0xffb04a], lightning: [0x3f69b8, 0xbfe4ff], life: [0x2f8a57, 0xb6f27a] };
 /** Milliseconds: how fast one comes up, how long it stands, and how fast it goes. apart: tiles from one to the next. */
 const THORNS = tuned('greatsword', 'Thorns', { size: 1, up: 95, stays: 620, down: 260, apart: 0.4, lean: 0.32, over: 0.25 }, { size: ['Size', 0.3, 3], up: ['Time to come up, ms', 20, 500], stays: ['How long they stand, ms', 0, 2000], down: ['Time to sink, ms', 50, 1000], apart: ['Space between them', 0.15, 1.2], lean: ['How far they lean', -0.8, 0.8], over: ['Shoot up too far first', 0, 1] });
 
-/** One bent thorn with a small one on each side and leaves at its foot. */
+/** One bent thorn with a small one on each side and splinters at its foot. */
 function bramble([low, high]: readonly [number, number]): THREE.BufferGeometry {
   const spike = (x: number, z: number, long: number, wide: number, lean: number) => [
     part(put(new THREE.CylinderGeometry(wide * 0.62, wide, long * 0.45, 7).translate(0, long * 0.225, 0), [x, -0.05, z], [0.12, 0, lean]), low),
@@ -26,7 +26,7 @@ function bramble([low, high]: readonly [number, number]): THREE.BufferGeometry {
   ];
   return join([
     ...spike(0, 0, 1, 0.13, -0.08), ...spike(0.17, 0.05, 0.55, 0.085, -0.5), ...spike(-0.17, -0.03, 0.62, 0.09, 0.45),
-    ...[0.4, 2.3, 4.4].map(a => part(put(new THREE.ConeGeometry(0.07, 0.26, 4).translate(0, 0.13, 0), [Math.sin(a) * 0.1, 0, Math.cos(a) * 0.1], [1.05, a, 0]), leaves[2])),
+    ...[0.4, 2.3, 4.4].map(a => part(put(new THREE.ConeGeometry(0.07, 0.26, 4).translate(0, 0.13, 0), [Math.sin(a) * 0.1, 0, Math.cos(a) * 0.1], [1.05, a, 0]), woods[2])),
   ]);
 }
 interface Thorn { at: number; x: number; z: number; turn: number; lean: number; size: number; look: Look; by: number; dir: number; n: number; up: boolean }

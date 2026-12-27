@@ -7,24 +7,16 @@ import type { Light, Wears } from '../../makings/matter';
 import { silhouetteOf } from '../../pack/silhouette';
 import { SIZE, wielded } from '../people';
 import { aboveYou } from '../mountain/ground';
+import { LEAF, tinted } from './burst';
 import type { Tint } from './looks';
 import type { Wind } from './wind';
 
 /** pull: how strongly the air around the blade holds them, at rest and in a swing. slows: how much it slows them. lets: how far behind they let go, in tiles. fastest: in tiles a second, once they have.
  * around: how far from the blade they circle, and turns: how fast, in radians a second. climbs: how much of the blade they rise along in a second. each: how many for each tile of blade, besides `least`. */
 const AIR = { rest: 58, swing: 34, slows: 6.5, lets: 0.85, fastest: 5.5, around: [0.13, 0.27], turns: [2.2, 4], climbs: 0.14, least: 5, each: 5.5, most: 14 } as const;
-const tints = new Map<readonly number[], Tint>();
-const tinted = (air: readonly [number, number]): Tint => tints.get(air) ?? tints.set(air, [new THREE.Color(air[0]), new THREE.Color(air[1])]).get(air)!;
 /** A blade that is faster than this, in tiles a second, tears the wisps off, because a swing has the wind of its weapon. */
 const TEARS = 4.5;
 
-/** Two halves along a bent middle, so that it catches the light as it turns. */
-const LEAF = (() => {
-  const shape = new THREE.BufferGeometry(), P = [[0, 0, -1], [0.42, 0.16, -0.15], [0, 0, 1], [0, 0, -1], [0, 0, 1], [-0.42, 0.16, -0.15]];
-  shape.setAttribute('position', new THREE.Float32BufferAttribute(P.flat(), 3));
-  shape.setAttribute('color', new THREE.Float32BufferAttribute(P.flatMap((_, i) => Array<number>(3).fill(i < 3 ? 1 : 0.78)), 3));
-  return shape;
-})();
 const between = ([a, b]: readonly [number, number]) => a + Math.random() * (b - a);
 const V = () => new THREE.Vector3();
 const axis = V(), across = V(), deep = V(), to = V(), pull = V(), low = V(), high = V(), spot = new THREE.Object3D(), size = V(), drift = V();

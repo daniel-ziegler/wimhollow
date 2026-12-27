@@ -29,6 +29,7 @@ import { slowButtons } from './slow';
 import { reactKnobs, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, section } from '../sides';
+import { rankNames } from './rank-names';
 import { endlessWaves } from './endless';
 import { onQuickGear } from '../quick-gear';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
@@ -149,6 +150,7 @@ export function feelPage(app: App) {
     gear: () => ({ key: [textOf(feel), ...bare, mixText()].join(' '), items: [bare.has('weapon') ? null : feel.weapon, feel.offhand, feel.pendant, bare.has('boots') ? null : feel.boots, ...JOINT_IDS.map(j => feel.joints[j]), ...(feel.suns ?? [])].filter(item => item != null) }),
     back: () => { befriend(friends); meet(crowd); },
   });
+  const names = rankNames(app);
   const upper = (text: string) => text.replace(/^./, c => c.toUpperCase());
   /** One more with each press. It says how many there are. */
   const spawns = (name: string, count: () => number, act: () => void) => {
@@ -325,7 +327,7 @@ export function feelPage(app: App) {
     frame(now: number) {
       for (const id of app.game.people.keys()) if (!walks) gaits.delete(id); else if (!gaits.has(id)) gaits.set(id, new Gait());
       document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden])'));
-      numbers.frame(now); mixes.frame(); waves.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
+      numbers.frame(now); mixes.frame(); waves.frame(); names(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
       const swing = fight.swings.get(app.game.you), at = swing ? swing.move : -1;
       if (swing && swing !== latest) { latest = swing; if (at === 0) sum = 0; }
       if (at !== move && (at >= 0 || now - last > 900)) { move = at; knobs.hit(at); pips.forEach((pip, i) => { pip.classList.toggle('now', i === at); pip.classList.toggle('done', i < at); }); }

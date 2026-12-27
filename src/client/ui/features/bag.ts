@@ -235,7 +235,7 @@ export const bag: StartScreen = app => {
   let calls = -1, lookedAt = 0;
   const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + i * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${needsPlanter(item, game.gear) ? ' in a planter' : ''}!</span>`;
   const slots = () => { calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
-    const item = kept && comes(kept) ? null : kept, n = stackIn(i)?.count ?? 0, is = [!open && hand === i && 'on', item && !n && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
+    const n = stackIn(i)?.count ?? 0, item = kept && n && !comes(kept) ? kept : null, is = [!open && hand === i && 'on', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
     return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" ${item ? `data-tip="${item}"` : ''} aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${n}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${n}</b>` : ''}${item && calls === i ? call(item, i) : ''}</button>`;
   }).join('')}</div>`; };
   /** The slot for what is new. It is only there while it holds something, and empty for as long as that is still flying in. */
@@ -679,7 +679,7 @@ export const bag: StartScreen = app => {
   });
   function drop() { drag = null; ghost.hidden = true; document.body.classList.remove('dragging'); light(null); for (const pane of [crate, main]) pane.classList.remove('takes'); }
   const keeps = (item: ItemId) => `Everyone has their own ${ITEMS[item].name}, so you keep yours.`;
-  /** Puts a whole stack on the ground, for whoever takes it. One that you ran out of only leaves the bar. */
+  /** Puts a whole stack on the ground, for whoever takes it. One that ran out meanwhile only leaves the bar. */
   function putDown(item: ItemId, from: number, e: PointerEvent, stack?: Stack) {
     if (!count(item)) { move(null, from); return; }
     if (!canPutDown(item)) { app.say(keeps(item)); return; }
