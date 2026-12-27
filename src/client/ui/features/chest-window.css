@@ -1,0 +1,37 @@
+/* The window of an open storage chest, beside the bag. Its frame, pockets and buttons are those of the bag. */
+#bag .chest .stored { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px 12px 0; }
+#bag .chest .pockets { flex: 1; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(calc(180 * var(--pocket, 1px)), 1fr)); }
+#hud #bag .chest .page { padding: 0; }
+#bag .chest footer { flex: none; display: flex; gap: .5rem; padding: .5rem 0 .7rem; }
+#hud #bag .chest footer button { flex: 1; min-height: 2.75rem; padding: .3rem .5rem; border: 3px solid var(--ink); border-radius: 1.1rem; background: var(--button); color: var(--ink); font: 600 1rem/1.05 Fredoka, sans-serif; }
+#hud #bag .chest footer button:hover:not(:disabled) { background: var(--button-top); }
+#bag .chest footer button:disabled { opacity: .45; }
+/* Wim, over what is below it. */
+#bag .wim-line { flex: none; display: flex; align-items: center; gap: .55rem; margin-top: .4rem; padding: .5rem .8rem .5rem .5rem; border: 2.5px solid #5f9fd8; border-radius: 1.2rem; background: #f4fbff; color: #1d2a48; font-weight: 700; font-size: .95rem; line-height: 1.25; animation: wim-warns .35s cubic-bezier(.3, 1.6, .6, 1); }
+#bag .wim-line .wim { flex: none; width: 2.6rem; animation: wim-floats 1.6s ease-in-out infinite alternate; }
+@keyframes wim-warns { from { opacity: 0; transform: translateY(1rem) scale(.9); } }
+@keyframes wim-floats { from { transform: translateY(2px); } to { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { #bag .wim-line, #bag .wim-line .wim { animation: none; } }
+
+/* What a drag would land in. */
+.dragging #bag .takes .lining { border-color: var(--button-top); }
+
+/* As a window: the same sizes as the items beside it. */
+#hud .chest.windowed { --p: clamp(.6px, min(100vw / 1600, 100dvh / 950), .9px); --pocket: clamp(.42px, min(100vw / 3050, 100dvh / 1850), .54px); }
+#hud .chest.windowed .pockets { gap: 7px; padding: 12px 6px 8px 4px; }
+#hud .chest.windowed .pocket { height: calc(196 * var(--p)); }
+#hud .chest.windowed .pocket > span:not(.no-picture) { font-size: .7rem; }
+
+/* On a phone both share the screen: the chest above, and the bag with its bar below. What you wear and the ways to sort wait until the chest is shut. */
+#bag.with-chest .pane:not(.windowed).chest { inset: 0 0 54% 0; }
+#bag.with-chest .pane:not(.windowed).items { inset: 46% 0 0 0; }
+#bag.with-chest .items:not(.windowed) :is(nav, .gear, .with-gear > header) { display: none; }
+#bag.with-chest .chest:not(.windowed) .stored { padding: 8px 12px 0; }
+#bag.with-chest .chest:not(.windowed) .stored { padding-top: 62px; }
+#bag.with-chest .chest:not(.windowed) .pockets { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; padding: 10px 4px 4px; }
+/* A tap picks something up here, and a tooltip would cover where it goes. */
+#hud:has(#bag.with-chest .chest:not(.windowed)) #tip { display: none; }
+@media (orientation: landscape) {
+  #bag.with-chest .pane:not(.windowed).chest { inset: 0 56% 0 0; }
+  #bag.with-chest .pane:not(.windowed).items { inset: 0 0 0 44%; }
+}

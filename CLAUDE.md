@@ -27,6 +27,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `wide.md` | Anything only in the world `wide`: the bigger land, the first trail, the areas with one kind of enemy |
 | `items.md` | Items, recipes, the bag and bar, equipment, placing, building, the small map, what E does |
 | `moves.md` | How a person moves: swings, and the ways of moving on trial. Also to see any movement picture by picture |
+| `tuning.md` | The numbers of a weapon's swing or an effect. Also to give a new animation or effect sliders in `/?test=feel` |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
 | `test-links.md` | Nothing: read it before you give someone a thing to try. `/?test=knives` opens the game right in it |
 | `live-game.md` | Anything on `main` |
@@ -142,8 +143,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | Where wild enemies live | `dens.ts` | | |
 | Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
-| Building with the wand: walls, floors, doors, storage chests | `building.ts` | `building.ts` | `building.ts` |
-| Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts` |
+| Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
+| Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts`, `chest-window.ts` for an open one |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `view/fire.ts` for its flames, whose base `view/flames.ts` is shared with `pack/field.ts` | `toad.ts` |
 | The Seamantis and the Bellwether, the bosses of Alpha 1.0, only in the world `gear` | `bosses/`, what they share in `boss.ts` and `marks.ts`, and with the Wartlock in `alike.ts`. Her glade is in `rules/mantis-glade.ts`, its clearing in `rules/mountain.ts` | `bosses.ts`, `seamantis-figure.ts`, `seamantis-silk.ts`, `bellwether-figure.ts`, `boss-lightning.ts`, `boss-figure.ts`, `boss-marks.ts` | `bosses.ts`, `boss-sounds.ts` |
@@ -194,8 +195,9 @@ The project's prototype plan says what each step does, and the task board says w
 | Plants | `gem_seed` | `glow_gem`, which players see as "Gem fruit". The plant stays and grows more (`HARVEST` in `plants.ts`), and sometimes gives a `gem_seed` |
 | Combat | | `thistle_tuft`, and imps for the attack |
 | Workbench | The recipe `workbench`, then a known recipe and what it `needs` | One `workbench` for each person, once (`firstBench` in `crafting.ts`), then `builders_wand`, `thorn_sword` |
-| Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor`, `door` and `storage_chest`, which the raiders steal from |
-| Attack | A `storage_chest` with `RAID_AT` things in it (`waves.ts`), whatever they are. Neither the wand nor building sets it off. What raiders attack around it is `STUFF` in `waves-paths.ts`. `client/raid.ts` tells screens whether a full chest would bring it | The moment the base is defended, which brings `chest_key` |
+| Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |
+| Storage | The item `storage_chest`, from the workbench | The thing `storage_chest`, which the raiders steal from |
+| Attack | A `storage_chest` with `RAID_AT` things in it (`waves.ts`), whatever they are. Neither the wand nor building sets it off. What raiders attack around it is `STUFF` in `waves-paths.ts`. Nobody is told that it is coming: the banner and the ping on the small map (`client/raid.ts`) come with the raiders | The moment the base is defended, which brings `chest_key` |
 
 The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings.
 

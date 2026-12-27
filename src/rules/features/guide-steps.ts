@@ -11,12 +11,12 @@ export const GUIDE_STEPS = ['lantern', 'puzzle', 'bench', 'seed', 'tuft', 'sword
  * pick a few things up, solve the easy puzzle and wake Wim, make a camp beside the ruin with the first tools, then up through the forest to two more puzzles, and on to the first fights.
  * A puzzle or a place teaches something, people make and use it, and only then comes the next puzzle. Tobias asked for that.
  */
-export const INTRO_STEPS = ['gather', 'puzzle', 'lantern', 'bench', 'axe', 'wood', 'tablet', 'pick', 'rock', 'garden2', 'planter', 'seed', 'wand', 'chest', 'garden3', 'sword', 'imps', 'boots', 'mantis', 'sew', 'done'] as const;
+export const INTRO_STEPS = ['gather', 'puzzle', 'lantern', 'bench', 'axe', 'wood', 'tablet', 'pick', 'rock', 'garden2', 'planter', 'seed', 'wand', 'build', 'chest', 'garden3', 'sword', 'imps', 'boots', 'mantis', 'sew', 'done'] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number] | (typeof INTRO_STEPS)[number];
 /** The steps of this world, in their order. */
 export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_STEPS : GUIDE_STEPS);
 /** On the longer trail, what the group learns as a step begins. Its puzzles have taught some of it by then, see INTRO_TEACHES in rules/teaches.ts, but whoever does things in another order gets it here at the latest. */
-export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], wand: ['builders_wand'], sword: ['thorn_sword'], boots: ['leather_boots'], done: ['pail', 'garden_plot'] };
+export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], wand: ['builders_wand'], chest: ['storage_chest'], sword: ['thorn_sword'], boots: ['leather_boots'], done: ['pail', 'garden_plot'] };
 export const GUIDE_NOTE = 'guide:step';
 /** What the group is learning now. null on land without a first trail. */
 export function guideStep(adventure: Adventure): GuideStep | null {

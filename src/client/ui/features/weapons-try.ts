@@ -19,7 +19,7 @@ const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group
 const HOW: Record<string, string> = {
   greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: thorns come up in a line and hold small enemies.',
   moonsliver: 'Hold left click for the whole combo: a stab, three quick cuts, and a deep stab that sends three feathers of light ahead.',
-  frostfang: 'It takes both hands. Hold left click: a smash, a cut up from one side and from the other, and a cut nearly all around. PRESS to throw it: it whirls ahead and comes back to your hands.',
+  frostfang: 'It takes both hands. Hold left click: a cut up from one side and from the other, a cut nearly all around, and a smash. PRESS to throw it: it whirls ahead and comes back to your hands.',
   bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and rings out twice.',
   ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody.',
   cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts enemies and heals friends. Press “A friend” to have someone to heal.',

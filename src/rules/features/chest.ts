@@ -24,6 +24,8 @@ export function openChest(adventure: Adventure, chest: Thing) {
   if (wasShut) adventure.change(chest, { open: true, lock: '' });
   // The first chest also brings everyone a workbench, see crafting.ts. Its recipe comes first, and so does its card.
   if (chest.state.recipe === 'builders_wand') adventure.learn('workbench');
+  // With gear, storage chests come with the first sword, see teaches.ts.
+  if (chest.state.recipe === 'builders_wand' && !adventure.gear) adventure.learn('storage_chest');
   if (isRecipeId(chest.state.recipe)) adventure.learn(chest.state.recipe);
   // With gear, the puzzles have taught both recipes before. So the chest in the Hollow holds a lucky find for everyone, and the first one a golden acorn.
   if (adventure.gear && wasShut) for (const player of adventure.players.values()) {

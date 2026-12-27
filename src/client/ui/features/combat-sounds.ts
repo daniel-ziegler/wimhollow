@@ -89,9 +89,9 @@ export class FightSounds {
           else { tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.74, 0.17, 220 * p, 1800 * p, 0.9, 0.13); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
         }
         else if (h.weapon === 'frostfang') {
-          const [after, long, low] = ([[0.33, 0.17, 280], [0.16, 0.2, 480], [0.16, 0.2, 540], [0.31, 0.3, 300], [0.2, 0.2, 420]] as const)[h.move]!;
-          hiss(t + after, long, low * p, 2100 * p, 0.7, long * 0.5); tone(t + after, long, 95 * p, (h.move === 1 || h.move === 2 ? 280 : 180) * p, 0.3, 'triangle');
-          if (h.move === 0) { tone(t + 0.42, 0.36, 115, 28, 1.25); hiss(t + 0.42, 0.22, 1000, 150, 0.7, 0.004); }
+          const [after, long, low] = ([[0.215, 0.2, 480], [0.16, 0.2, 540], [0.29, 0.3, 300], [0.39, 0.17, 280], [0.2, 0.2, 420]] as const)[h.move]!;
+          hiss(t + after, long, low * p, 2100 * p, 0.7, long * 0.5); tone(t + after, long, 95 * p, (h.move < 2 ? 280 : 180) * p, 0.3, 'triangle');
+          if (h.move === 3) { tone(t + 0.48, 0.42, 115, 26, 1.4); hiss(t + 0.48, 0.24, 1000, 140, 0.8, 0.004); }
         }
         else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600]] as const)[h.move]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85][h.move]!, long * 0.4); }
         else if (kinOf(h.weapon) === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }

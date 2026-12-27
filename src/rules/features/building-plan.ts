@@ -1,4 +1,4 @@
-// What the builder's wand may do, for the server to decide and for the browser to show before you press.
+// What the builder's wand may do, for the server to decide and for the browser to show before you press. Where a storage chest may stand goes by the same rules.
 import { REACH } from '../config';
 import type { Items } from '../items';
 import type { Land } from '../land';
@@ -10,13 +10,15 @@ import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../sp
 import { nearestOn, solidRadius, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
 
-export const PIECES = ['wall', 'floor', 'door', 'storage_chest'] as const;
+export const PIECES = ['wall', 'floor', 'door'] as const;
 export type Piece = (typeof PIECES)[number];
 export const isPiece = (value: unknown): value is Piece => (PIECES as readonly unknown[]).includes(value);
 /** Taking a piece back returns this. */
-export const costOf = (piece: Piece): Items => ({ branch: piece === 'storage_chest' ? 4 : 1 });
+export const COST: Items = { branch: 1 };
+/** What needs a place in a base. A storage chest is made at a workbench and put down by hand, see storage.ts. */
+export type Stands = Piece | 'storage_chest';
 /** Where a piece goes: walls and doors on the nearest edge, floors and chests in the middle of the tile. */
-export const placeFor = (piece: Piece, x: number, z: number): Place => placeOf(piece === 'storage_chest' ? 'floor' : piece, x, z);
+export const placeFor = (piece: Stands, x: number, z: number): Place => placeOf(piece === 'storage_chest' ? 'floor' : piece, x, z);
 
 /** A puzzle and its chest need their ground, the Wartlock needs its own, and new people need a way out of the start. */
 const GARDEN_ROOM = 1.2, START_ROOM = 1.5;
@@ -29,7 +31,7 @@ export interface Plan extends Place { instead?: Thing }
 export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x - from.x, z - from.z) <= REACH + slack;
 
 /** Null if there is no room. This doesn't look at who asks, or what they carry. */
-export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: number, z: number): Plan | null {
+export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number): Plan | null {
   const place = placeFor(piece, x, z), there = piece === 'door' ? pieceAt(land, 'edge', place) : undefined;
   if (there?.kind === 'wall') return { ...place, instead: there };
   const spot = spotFor(land, people, piece, place.x, place.z);
@@ -50,6 +52,9 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Piece, x: num
   }
   return spot;
 }
+
+/** Where a storage chest goes near a point: the middle of its tile, or null if there is no room. */
+export const chestSpot = (land: Land, people: Iterable<Spot>, x: number, z: number) => planFor(land, people, 'storage_chest', x, z);
 
 /** A door can only shut when nobody stands in it. */
 export const doorwayClear = (door: Thing, people: Iterable<Spot>) => !touches(people, door, solidRadius({ ...door, state: { ...door.state, open: false } }));

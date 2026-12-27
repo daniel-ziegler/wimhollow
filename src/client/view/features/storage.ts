@@ -9,7 +9,7 @@ import type { FeatureView } from './scene';
 
 const { woods, golds, teals } = COLORS;
 
-/** The crate itself. The builder's wand shows it before it stands. */
+/** The crate itself. placing.ts shows it before it stands, and view/items.ts draws a small one to carry. */
 export const chestShape = () => join([
   ...[0.12, 0.33].map((y, i) => part(block(0.8, 0.21, 0.6), woods[i ? 3 : 2], 0, y)),
   ...[-0.36, 0.36].flatMap(x => [-0.27, 0.27].map(z => part(block(0.11, 0.46, 0.11), woods[1], x, 0.23, z))),
