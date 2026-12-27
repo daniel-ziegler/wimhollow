@@ -8,7 +8,7 @@ import painted from './rocks.webp';
 import shore from './shore.webp';
 
 /** Half its width, its height above the ground and half its depth. The same seed always gives the same rock. */
-export interface Rock { readonly size: readonly [wide: number, high: number, deep: number]; readonly seed: number; readonly turn?: number; /** How much of its top is cut off flat. */ readonly flat?: number; /** Its top lies level, for water to run over. */ readonly level?: boolean; readonly chips: number; /** Steps broken out of its front. */ readonly ledges: number; readonly x?: number; readonly z?: number; /** How high the ground is that it stands on, only for scripts/rocks/. */ readonly y?: number; /** From 0 for none. */ readonly moss?: number; /** Only one side of it is left, as of a boulder that broke in two: which way the broken side faces, before `turn`, and how far from its middle it is. */ readonly half?: readonly [way: number, far: number]; /** How many long splits it has, instead of what its size and seed give. */ readonly splits?: number; /** Layers it was laid down in, as thin level lines all around. */ readonly layers?: number; /** What is different about its paint from LOOK in scripts/rocks/rock.js. */ readonly paint?: { readonly [setting: string]: number } }
+export interface Rock { readonly size: readonly [wide: number, high: number, deep: number]; readonly seed: number; readonly turn?: number; /** How much of its top is cut off flat. */ readonly flat?: number; /** Its top lies level, for water to run over. */ readonly level?: boolean; readonly chips: number; /** Steps broken out of its front. */ readonly ledges: number; readonly x?: number; readonly z?: number; /** How high the ground is that it stands on, only for scripts/rocks/. */ readonly y?: number; /** From 0 for none. */ readonly moss?: number; /** It broke in two, and the halves still stand together: which way the break faces, before `turn`, and how wide it gapes. Only painted. */ readonly broke?: readonly [way: number, wide: number]; /** How many long splits it has, instead of what its size and seed give. */ readonly splits?: number; /** Layers it was laid down in, as thin level lines all around. */ readonly layers?: number; /** What is different about its paint from LOOK in scripts/rocks/rock.js. */ readonly paint?: { readonly [setting: string]: number } }
 type Plane = [x: number, y: number, z: number, far: number];
 export interface Cut { readonly planes: readonly Plane[]; readonly ledges: readonly (readonly [side: Plane, shelf: Plane])[] }
 
@@ -18,7 +18,7 @@ const SHARP = 34;
 const along = ([x, y, z]: Plane, d: THREE.Vector3) => x * d.x + y * d.y + z * d.z;
 
 /** The planes of one rock: a broad top that leans a little, sides all around, slopes between them, then chips and ledges. */
-export function cut({ size: [w, h, d], seed, turn = 0, flat = 0.5, level, chips, ledges: steps, half }: Rock): Cut {
+export function cut({ size: [w, h, d], seed, turn = 0, flat = 0.5, level, chips, ledges: steps }: Rock): Cut {
   const random = seeded(seed), between = (a: number, b: number) => a + (b - a) * random(), planes: Plane[] = [], up = new THREE.Vector3(0, 1, 0);
   const add = (x: number, y: number, z: number, share: number) => {
     const n = new THREE.Vector3(x, y, z).normalize(), far = Math.hypot(n.x * w, n.y * h, n.z * d) * share;
@@ -41,7 +41,6 @@ export function cut({ size: [w, h, d], seed, turn = 0, flat = 0.5, level, chips,
     const a = 0.73 + between(-1.1, 1.1) + (i % 2 ? 0.5 : -0.3), side = new THREE.Vector3(Math.sin(a), between(-0.05, 0.2), Math.cos(a)).normalize(), shelf = new THREE.Vector3(between(-0.35, 0.35), 1, between(-0.1, 0.5)).normalize();
     return [[side.x, side.y, side.z, Math.hypot(side.x * w, side.z * d) * between(0.52, 0.72)], [shelf.x, shelf.y, shelf.z, h * between(0.3, 0.62)]];
   });
-  if (half) { const n = new THREE.Vector3(Math.cos(half[0]), 0.06, Math.sin(half[0])).normalize().applyAxisAngle(up, turn); planes.push([n.x, n.y, n.z, half[1]]); }
   return { planes, ledges };
 }
 /** How far it is from the middle to the surface in one direction, before its edges are worn. */
@@ -83,37 +82,32 @@ export const CLUMPS: readonly (readonly Rock[])[] = [
   [{ size: [0.84, 0.96, 0.7], seed: 315, turn: 0.6, flat: 0.7, chips: 7, ledges: 1, moss: 0.28 }, small(0.52, 0.4, 0.25, 479)],
   [{ size: [0.8, 1, 0.72], seed: 349, turn: 3.2, chips: 7, ledges: 1, moss: 0.27 }, small(-0.4, 0.55, 0.22, 492, 0)],
 ];
-/** Two halves of one boulder that have come a little apart. `way` is where the first half's broken side faces. */
-const broken = (rock: Rock, way: number, apart: number): Rock[] => [0, Math.PI].map(turned => {
-  const n = new THREE.Vector3(Math.cos(way + turned), 0, Math.sin(way + turned)).applyAxisAngle(new THREE.Vector3(0, 1, 0), rock.turn ?? 0);
-  return { ...rock, half: [way + turned, 0.03] as const, x: (rock.x ?? 0) - n.x * apart, z: (rock.z ?? 0) - n.z * apart };
-});
-/** The great boulders of the brook, each with a character of its own. GREATS in rules/solid-rocks.ts has a line for each, in the same order: how wide it is, and how large it gets. */
+/** The great boulders of the brook, each with a character of its own. GREATS in rules/solid-rocks.ts has a line for each, in the same order: how wide it is, and how large it gets. Only four of them have cracks, so that a crack stays something special. */
 export const GREATS: readonly (readonly Rock[])[] = [
   // A broad dome with one long split.
   [{ size: [0.9, 0.78, 0.76], seed: 611, turn: 0.4, flat: 0.2, chips: 3, ledges: 0, moss: 0.2, splits: 1 }],
   // A tall stone that leans.
-  [{ size: [0.52, 1.12, 0.5], seed: 624, turn: 1.9, flat: 0.1, chips: 6, ledges: 0, moss: 0.25, splits: 2 }, small(0.5, 0.2, 0.27, 427), small(0.18, 0.55, 0.18, 440, 0)],
+  [{ size: [0.52, 1.12, 0.5], seed: 624, turn: 1.9, flat: 0.1, chips: 6, ledges: 0, moss: 0.25, splits: 1 }, small(0.5, 0.2, 0.27, 427), small(0.18, 0.55, 0.18, 440, 0)],
   // A long low slab in layers.
-  [{ size: [0.98, 0.44, 0.56], seed: 637, turn: 0.75, flat: 1, chips: 4, ledges: 1, moss: 0.17, splits: 1, layers: 4 }],
+  [{ size: [0.98, 0.44, 0.56], seed: 637, turn: 0.75, flat: 1, chips: 4, ledges: 0, moss: 0.17, splits: 0, layers: 4 }],
   // One that broke in two.
-  broken({ size: [0.84, 0.86, 0.72], seed: 657, turn: 0.3, chips: 4, ledges: 0, moss: 0.24, splits: 0, paint: { pits: 0, shine: 0.12 } }, 0.35, 0.09),
+  [{ size: [0.92, 0.86, 0.75], seed: 657, turn: 0.3, chips: 4, ledges: 0, moss: 0.24, splits: 0, broke: [0.35, 0.034] }],
   // Steps, one above the other.
-  [{ size: [0.86, 0.94, 0.8], seed: 663, turn: 2.2, flat: 0.8, chips: 4, ledges: 4, moss: 0.27, splits: 1 }],
+  [{ size: [0.86, 0.94, 0.8], seed: 663, turn: 2.2, flat: 0.8, chips: 4, ledges: 2, moss: 0.27, splits: 0, paint: { ragged: 1 } }],
   // Three that lean on each other.
-  [{ size: [0.52, 0.72, 0.48], seed: 676, turn: 1, chips: 5, ledges: 0, x: -0.28, z: -0.3, moss: 0.26, splits: 1 }, { size: [0.46, 0.5, 0.42], seed: 689, turn: 4, flat: 0.9, chips: 5, ledges: 0, x: 0.42, z: -0.1, moss: 0.1, splits: 0 }, { size: [0.4, 0.38, 0.36], seed: 702, turn: 2.6, chips: 4, ledges: 0, x: -0.1, z: 0.42, moss: 0.3, splits: 1 }],
+  [{ size: [0.52, 0.72, 0.48], seed: 676, turn: 1, chips: 5, ledges: 0, x: -0.28, z: -0.3, moss: 0.26, splits: 0 }, { size: [0.46, 0.5, 0.42], seed: 689, turn: 4, flat: 0.9, chips: 5, ledges: 0, x: 0.42, z: -0.1, moss: 0.1, splits: 0 }, { size: [0.4, 0.38, 0.36], seed: 702, turn: 2.6, chips: 4, ledges: 0, x: -0.1, z: 0.42, moss: 0.3, splits: 0 }],
   // High walls of layers with a flat top.
-  [{ size: [0.72, 0.9, 0.66], seed: 715, turn: 5.2, flat: 1, chips: 3, ledges: 1, moss: 0.2, splits: 1, layers: 6 }, small(-0.34, 0.6, 0.2, 466)],
+  [{ size: [0.72, 0.9, 0.66], seed: 715, turn: 5.2, flat: 1, chips: 3, ledges: 1, moss: 0.2, splits: 0, layers: 6 }, small(-0.34, 0.6, 0.2, 466)],
   // A sharp wedge.
-  [{ size: [0.84, 0.98, 0.5], seed: 728, turn: 5.6, flat: -0.4, chips: 8, ledges: 0, moss: 0.16, splits: 2, paint: { facet: 0.34 } }],
+  [{ size: [0.84, 0.98, 0.5], seed: 728, turn: 5.6, flat: -0.4, chips: 8, ledges: 0, moss: 0.16, splits: 0, paint: { facet: 0.34 } }],
   // Worn round by the water, without an edge.
   [{ size: [0.78, 0.7, 0.72], seed: 741, turn: 3.3, flat: 0.1, chips: 0, ledges: 0, moss: 0.3, splits: 0, paint: { soft: 12, facet: 0.05, shine: 0.1, pits: 0.16 } }],
   // A large and a small one, side by side.
-  [{ size: [0.6, 0.84, 0.58], seed: 754, turn: 2.9, chips: 6, ledges: 1, x: -0.22, z: -0.2, moss: 0.22, splits: 1 }, { size: [0.42, 0.44, 0.4], seed: 767, turn: 0.9, flat: 1, chips: 4, ledges: 0, x: 0.42, z: 0.24, moss: 0.27, splits: 0 }],
+  [{ size: [0.6, 0.84, 0.58], seed: 754, turn: 2.9, chips: 6, ledges: 0, x: -0.22, z: -0.2, moss: 0.22, splits: 0 }, { size: [0.42, 0.44, 0.4], seed: 767, turn: 0.9, flat: 1, chips: 4, ledges: 0, x: 0.42, z: 0.24, moss: 0.27, splits: 0 }],
   // Very old and full of splits.
   [{ size: [0.86, 0.72, 0.82], seed: 780, turn: 4.4, flat: 0.6, chips: 9, ledges: 0, moss: 0.12, splits: 4 }, small(0.2, 0.86, 0.16, 453)],
   // Low, with moss on its broad back.
-  [{ size: [0.9, 0.5, 0.84], seed: 793, turn: 1.4, flat: 0.8, chips: 5, ledges: 2, moss: 0.3, splits: 0 }],
+  [{ size: [0.9, 0.5, 0.84], seed: 793, turn: 1.4, flat: 0.8, chips: 5, ledges: 0, moss: 0.3, splits: 0 }],
 ];
 /** The clumps that stand in the Mushroom Hollow, where the moss is blue. The same ones again. */
 export { HOLLOW_CLUMPS } from '../../../rules/solid-rocks';
