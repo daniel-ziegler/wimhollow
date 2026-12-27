@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeded } from '../../../rules/map';
+import { pictureAt } from '../decoded';
 import painted from './rocks.webp';
 import shore from './shore.webp';
 
@@ -128,7 +129,7 @@ const spot = (r: number, g: number, b: number, a: number) => { const t = new THR
 /** The pictures for a shader. Until they are here, rocks are plain gray and there are no stones along the shore. */
 export function rockPictures() {
   const all = { uRocks: { value: spot(156, 145, 143, 255) }, uShore: { value: spot(0, 0, 0, 0) } };
-  const fetch = (into: { value: THREE.Texture }, url: string) => new THREE.TextureLoader().load(url, t => {
+  const fetch = (into: { value: THREE.Texture }, url: string) => void pictureAt(url).then(t => {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = into === all.uShore; t.needsUpdate = true;
     into.value.dispose(); into.value = t;
   });
