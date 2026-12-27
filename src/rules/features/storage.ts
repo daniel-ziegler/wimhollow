@@ -7,7 +7,7 @@ import { USE_REACH, USE_SLACK } from '../config';
 import { isItemId, ITEM_IDS, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
-import { hasTaken, roomOf } from './bag';
+import { hasTaken, justFound, roomOf } from './bag';
 import type { Feature } from './feature';
 import { hides } from './gathering';
 
@@ -107,6 +107,7 @@ export const storage: Feature = {
       if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
       takePile(adventure, player, pile, item);
+      justFound(adventure, player, item);
     },
   },
 

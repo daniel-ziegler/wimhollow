@@ -153,5 +153,5 @@ export const REGIONS: readonly Region[] = [
   { id: 'bells', name: 'The Bell Marsh', line: 'Hold your breath.', x: 318, z: 268, radius: 18, kind: 'bellstilt', apart: 12, group: [1], open: 0 },
 ];
 /** What only the wide land has. */
-export interface Places { readonly hedge: Hedge; readonly ruin: Point; readonly firstImps: Point; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[] }
+export interface Places { readonly hedge: Hedge; readonly ruin: Point; readonly firstImps: Point; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[]; /** Gardens that this land doesn't have, by the id of their board. */ readonly without?: readonly string[] }
 export const WIDE_PLACES: Places = { hedge: HEDGE, ruin: RUIN, firstImps: [FIRST_IMPS.x, FIRST_IMPS.z], gardens: WIDE_GARDENS, cairns: WIDE_CAIRNS, regions: REGIONS };

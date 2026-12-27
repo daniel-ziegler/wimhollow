@@ -62,9 +62,11 @@ function pick(adventure: Adventure, all = false): RecipeId | undefined {
 export function teach(adventure: Adventure, puzzle: string) {
   if (isTaught(adventure, puzzle)) return;
   const own = ownOf(adventure)[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle);
+  // On the longer first trail only its own puzzles teach something. What the others would have taught comes at its end (`step`).
+  if (!own && isIntro(adventure)) { waiting.add(adventure); return; }
   adventure.remember(note(puzzle), true);
   if (own && !adventure.knows(own)) adventure.learn(own);
-  else {
+  else if (!own || !isIntro(adventure)) {
     // One each. Only where a world has fewer puzzles than recipes does one teach more, so that nothing stays out of reach.
     const count = Math.max(1, Math.ceil(leftFor(adventure).length / (others + 1)));
     let learned = 0;
@@ -83,16 +85,24 @@ function catchUp(adventure: Adventure) {
   if (puzzlesIn(adventure).length && !puzzlesLeft(adventure)) for (const recipe of leftFor(adventure)) adventure.learn(recipe);
 }
 
+/** Worlds where a puzzle was solved that teaches nothing before the longer first trail is over. */
+const waiting = new WeakSet<Adventure>();
+/** Teaches what solved puzzles haven't taught yet. */
+function teachSolved(adventure: Adventure) {
+  for (const { state } of adventure.thingsOf('garden')) { const place = placeOfGarden(String(state.board)); if (place && state.solved) teach(adventure, place); }
+  for (const { state } of adventure.thingsOf('cairns')) if (state.solved && isCairnPlace(state.place)) for (const puzzle of puzzlesAt(state.place)) teach(adventure, puzzle);
+}
+
 export const teaching: Feature = {
   gear: true,
   open(adventure) {
     for (const recipe of KNOWN) if (!adventure.intro || !INTRO_KEEPS.includes(recipe)) adventure.learn(recipe);
     // Solved before puzzles taught anything.
-    for (const { state } of adventure.thingsOf('garden')) { const place = placeOfGarden(String(state.board)); if (place && state.solved) teach(adventure, place); }
-    for (const { state } of adventure.thingsOf('cairns')) if (state.solved && isCairnPlace(state.place)) for (const puzzle of puzzlesAt(state.place)) teach(adventure, puzzle);
+    teachSolved(adventure);
   },
   joined: handOut,
   step(adventure) {
+    if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); teachSolved(adventure); }
     if (!caughtUp.has(adventure)) catchUp(adventure);
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);
     // On the longer trail that waits until its end.
