@@ -13,7 +13,7 @@ import type { Tone } from './rows';
 import { percent as part, seconds } from './stats';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
-const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', willow_bow: 'Shoot', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
+const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', silver_knives: 'Knife', willow_bow: 'Shoot', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
 /** "Dash (Space)". On a phone there are no keys. */
 export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
@@ -48,6 +48,7 @@ function elementOn(piece: SlotBuild, element: Element): string {
   if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
   if (item === 'leather_boots') return `leaves a trail that does ${n.deals![0]} damage`;
   if (item === 'clover_boots') return `ends in a burst that does ${n.deals![0]} damage${element === 'fire' ? ', burning included' : element === 'lightning' ? ` and ${jump(n.jumps![0])}` : `. If it hits, it ${friend}`}`;
+  if (wornIn(item) === 'offhand') return element === 'fire' ? `: burns for ${part(FIRE.part)} more damage` : element === 'lightning' ? `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage` : `: ${friend} if it hits`;
   if (element === 'fire') return `: burns for ${part(FIRE.part)} more damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and sends fire along the ground`;
   if (element === 'lightning') return `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and stuns`;
   return `: steals life. It ${steals}`;
@@ -88,7 +89,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   if (room) return `: ${room} more patches can be attached${wornIn(item) === 'pendant' ? ', and it has arrows on all four sides' : ''}`;
   if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : item === 'acorn_shield' ? 'on a Perfect Block' : 'on use'}`;
   if (change.twice) {
-    if (isWeapon(item) || item === 'acorn_shield') return `: ×${1 + TWICE.part} ${both}`;
+    if (isWeapon(item) || wornIn(item) === 'offhand') return `: ×${1 + TWICE.part} ${both}`;
     return itemInfo(item).dash ? 'can be used twice in a row' : 'throws a second time, at half strength';
   }
   // Leather Boots without a pendant have only their speed.
