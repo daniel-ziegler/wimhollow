@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOW_READY, BOW_READY_BLADE, drawing, each, looseAt, slungOf } from './bow-pose';
 import { windOf, wrap } from '../../../rules/features/imps';
-import { fullHealth, IMP_KINDS, kindOf } from '../../../rules/features/kinds';
-import { rankedName } from '../../../rules/features/kinds/ranks';
+import { fullHealth, kindOf } from '../../../rules/features/kinds';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { STAFF } from '../../../rules/features/healing';
 import { rushCharge } from '../../../rules/features/spear';
@@ -44,7 +43,9 @@ import { dressFor, postureOf } from './rank-looks';
 import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
 import { HealthBar } from './health-bar';
-import { nameLine } from './name-line';
+import { coatFor } from './coats';
+import { starsOf } from './rank-stars';
+import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
 import type { Element } from '../../pack/look';
 import { looseOnly } from '../../makings/mix';
@@ -118,13 +119,14 @@ class Marks {
   readonly group = new THREE.Group();
   private readonly bang = new THREE.Mesh(BANGS.now, BANG);
   private readonly health = new HealthBar(); private readonly bar = this.health.mesh;
-  /** What it is, for one with a tier or traits. */
-  private readonly name: THREE.Mesh | null;
+  /** For one with a tier. */
+  private readonly stars: THREE.Mesh | null;
   private was: SeenImp['state'] = 'idle'; private came = false; private since = 0;
   constructor(private readonly kind: SeenImp['kind'], rank: number) {
     this.group.add(this.bar);
-    this.name = rank ? nameLine(rankedName(IMP_KINDS[kind].one, rank)) : null;
-    if (this.name) this.group.add(this.name);
+    const stars = rankWays.tier === 'body' ? null : starsOf(rank, rankWays.trait !== 'details');
+    this.stars = stars && new THREE.Mesh(stars, BANG);
+    if (this.stars) { this.stars.renderOrder = 6; this.group.add(this.stars); }
     this.bang.renderOrder = 6;
     this.group.add(this.bang);
   }
@@ -144,8 +146,9 @@ class Marks {
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = imp.warns = ready || coming;
     this.bang.geometry = ready ? BANGS.ready : BANGS.now;
-    if (this.name) { this.name.visible = this.bar.visible; this.name.position.y = 0.23; }
-    this.bang.position.y = this.bar.visible ? this.name ? 0.48 : 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
+    const over = this.bar.visible ? 0.22 : 0.1;
+    if (this.stars) this.stars.position.y = over + 0.04;
+    this.bang.position.y = this.stars ? over + 0.24 : this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
   dispose() { this.health.dispose(); }
 }
@@ -163,11 +166,12 @@ class Foe {
   private readonly tilt = { x: 0, z: 0, flat: 0 }; private readonly speed = { x: 0, z: 0, flat: 0 };
   /** How a look of hits presses it together: which way, how far, and since when. */
   private readonly squeeze = { way: 0, much: 0, at: -1e9 };
+  readonly shows = waysText();
   /** How far it leans forward by its traits. */
   private leant = 0;
   private readonly figure: Figure; private readonly lane; private readonly marks;
   constructor({ kind, rank }: SeenImp, private readonly game: Game) {
-    this.figure = FIGURES[kind].make(); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
+    this.figure = FIGURES[kind].make(); if (rankWays.trait !== 'details') coatFor(kind, rank, this.figure); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
     this.sting = game.gear ? new Sting(this.figure) : null;
@@ -835,6 +839,8 @@ class CombatScene implements Scene {
     for (const h of fight.happened) if (h.t === 'hit') { const imp = fight.imps.get(h.imp); if (imp) this.foes.get(h.imp)?.struck(imp, h.dir, h.far ? 0 : acrossOf(h.weapon, fight.swings.get(h.by)?.move ?? 0), h.weapon); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
+      // The combat page changes how tiers and traits show while they stand there.
+      if (foe && imp.rank && foe.shows !== waysText()) { this.group.remove(foe.group); foe.dispose(); foe = undefined; }
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
