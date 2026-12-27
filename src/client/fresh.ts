@@ -36,3 +36,8 @@ export const FRESH: readonly Fresh[] = [
   { id: 'wartlock', name: 'The Wartlock', line: 'Fight the boss with any gear.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'wartlock', old: true },
   { id: 'patchwork', name: 'Patchwork', line: 'Sew it yourself. Your gear and all patches are in the bag.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'still', sews: true, old: true },
 ];
+
+let go: ((id: string) => void) | null = null;
+export const onTryFresh = (open: (id: string) => void) => { go = open; };
+/** Puts everything on for this entry and brings whoever it needs. */
+export const tryFresh = (id: string) => go?.(id);
