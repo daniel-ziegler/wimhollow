@@ -2,6 +2,7 @@
 // The Hollow moves as one piece, by whole chunks. Where it was, the forest grows as it does everywhere else, and what stands there keeps its number.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
+import { listsKnown } from './ahead';
 import { CHUNK, noise, type Wild } from './forest';
 import { GREEN_TOP, seenFrom, spotAt, type Spot } from './hollow';
 import type { Scenery, Tile, WorldMap } from './map';
@@ -67,6 +68,6 @@ export function withHollowFurther(green: WorldMap, from: WorldMap, way: (x: numb
     const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5;
     return hollow(x, z) <= 0 ? tile : shore(x, z) < -0.1 ? 'water' : wild.path(x, z) < 1 ? 'path' : 'grass';
   }), scenery: Scenery[] = [];
-  for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
+  if (!listsKnown()) for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
   return { ...green, tiles, scenery, wild, keyChest: moved(from.keyChest!), boss: { ...home, radius: HOME.radius }, arena: { ...middle, radius: ARENA.radius } };
 }

@@ -4,6 +4,7 @@
 // a dense wood with a glade hidden in it, and a wide fairy ring at the far end.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
+import { listsKnown } from './ahead';
 import { CHUNK, noise, type Wild } from './forest';
 import { FAMILIES, GREEN_TOP, lowParts, ODD_RADIUS, seenFrom, spotAt, TREE_LOOKS, VINE, VINE_WIDE, worn, type Spot } from './hollow';
 import { FAMILIES_BEYOND, VINE_BEYOND } from './hollow-beyond';
@@ -115,7 +116,7 @@ export function withWiderHollow(land: WorldMap): WorldMap {
   const dart = () => ({ r: (random() * 2 - 1) * 86, u: -80 + random() * 135 });
   const showy = found.filter(s => s.kind === 'odd' || (s.kind === 'mushroom' && s.size > 0.9)).map(s => ({ up: seenFrom(at, s.x, s.z)[1], right: seenFrom(at, s.x, s.z)[0], wide: 2.6 + (s.kind === 'mushroom' ? s.size * 0.8 : 0) }));
   const trees = known.filter(s => s.kind === 'hollowtree');
-  for (let tries = 0; tries < 15000; tries++) {
+  for (let tries = 0; tries < 15000 && !listsKnown(); tries++) {
     const { r, u } = dart(), look = Math.floor(random() * TREE_LOOKS), big = 0.95 + random() * 0.4, { x, z } = spotAt(at, r, u);
     if (!open(x, z) || shore(x, z) < 1.8 || !clear(r, u, 2, 4.6)) continue;
     // Close together along the rim and in the deep wood. Elsewhere there are groves, and open ground between them.
@@ -124,7 +125,7 @@ export function withWiderHollow(land: WorldMap): WorldMap {
     add('hollowtree', r, u, 0.42 * big, big, look);
     trees.push(found.at(-1)!);
   }
-  for (let tries = 0, bushes = 0; tries < 3000 && bushes < 120; tries++) {
+  for (let tries = 0, bushes = 0; tries < 3000 && bushes < 120 && !listsKnown(); tries++) {
     const { r, u } = dart(), big = 0.8 + random() * 0.45, { x, z } = spotAt(at, r, u);
     if (!open(x, z) || shore(x, z) < 1.5 || !clear(r, u, 0.9, 0.9) || !room(x, z, 1.35)) continue;
     add('bush', r, u, 0.45 * big, big, 1 + Math.floor(random() * 3));
@@ -147,6 +148,6 @@ export function withWiderHollow(land: WorldMap): WorldMap {
     const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5;
     return wider(x, z) <= 0 || first(x, z) > 0 || tile !== 'grass' ? tile : shore(x, z) < -0.1 ? 'water' : tile;
   }), scenery: Scenery[] = [];
-  for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
+  if (!listsKnown()) for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
   return { ...land, tiles, scenery, wild };
 }
