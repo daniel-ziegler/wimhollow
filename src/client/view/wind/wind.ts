@@ -44,7 +44,7 @@ class Strips {
 }
 
 /** Where the blade was: its tip, and how far in its wind reaches. at: since when the air there is by itself. gone: how far the tip had come along its way, in tiles. */
-interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: number }
+interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: number; /** From 0 for a blade that hardly moves to 1 for a fast one. */ fast?: number }
 /** One line of a strand, with the moment the wind got to each point of it. */
 interface Strand { from: number; long: number; deep: number; wide: number; seed: number; /** Whether it rolls up at its end. With all of them it looks like handwriting. */ curls: boolean; points: { at: number; p: THREE.Vector3 }[]; done: boolean }
 interface Puff { p: THREE.Vector3; v: THREE.Vector3; at: number; last: number; size: number; seed: number; tint: Tint }
@@ -63,6 +63,7 @@ interface Ring extends RingOf { look: WindLook; seed: number; shed: number; spin
 
 const a = V(), b = V(), c = V(), side = V(), along = V();
 const EACH = 5; // a spot at least this often, in milliseconds
+const FAST = 0.022; // a tip as fast as this leaves all of its wind, in tiles for each millisecond
 const APART = 0.09; // and about this close to the one before, in tiles, or a fast blade leaves a trail with corners
 
 /** gone: how far along the ribbon it is, in tiles, so that its streaks stay where they are in the air. */
@@ -96,7 +97,8 @@ export class Wind {
         when = last - when < step * 1.3 ? last : when + step;
         const tip = V(), inner = V(), had = t.spots.at(-1), q = (last - when) / (last - first), ox = (back.x - x) * q, oz = (back.z - z) * q;
         at(when, tip, inner); tip.x += ox; tip.z += oz; inner.x += ox; inner.z += oz;
-        const gone = had ? had.tip.distanceTo(tip) : 0; t.spots.push({ tip, inner, at: now - (ms - when), gone: had ? had.gone + gone : 0 });
+        const gone = had ? had.tip.distanceTo(tip) : 0, then = now - (ms - when), took = had ? then - had.at : 0, fast = took > 0 ? clamp(gone / took / FAST) : 1;
+        t.spots.push({ tip, inner, at: then, gone: had ? had.gone + gone : 0, fast: mix(had?.fast ?? fast, fast, clamp(took / 14)) });
         if (gone) step = Math.max(least, Math.min(EACH, step * Math.max(0.4, Math.min(2, APART / gone))));
       }
       t.step = step;
@@ -159,7 +161,7 @@ export class Wind {
       if (age >= 1 || age < 0) { open = false; continue; }
       if (!strip.fits(6)) return;
       // Pointed where it begins, and thin right behind the blade once that has stopped.
-      const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
+      const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))) * (0.2 + 0.8 * smooth(spot.fast ?? 1)), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
       a.copy(tip); b.copy(inner); c.subVectors(a, b); c.y = 0; if (c.lengthSq() > 1e-6) c.normalize();
       b.lerpVectors(a, b, Math.min(1.25, wide * (1 - 0.35 * age))).addScaledVector(c, drift * 0.6); a.addScaledVector(c, drift);
       if (look === 'gust') {
