@@ -1,4 +1,4 @@
-// ?test=numbers: the look of the damage numbers, to change as you fight, or all looks side by side, one over each enemy.
+// ?test=number-looks: the look of the damage numbers, to change as you fight, or all looks side by side, one over each enemy.
 import { query } from '../../address';
 import { fightOf, type Harm } from '../../fight';
 import type { Feel, FeelFoes } from '../../../rules/features/feel-try';
@@ -21,7 +21,7 @@ const GEAR: readonly { name: string; feel: Feel }[] = [
   { name: 'Silver, lightning', feel: { weapon: 'moonsliver', offhand: 'silver_knives', pendant: 'lightning_pendant', boots: 'leather_boots', joints: {} } },
   { name: 'Two hands', feel: { weapon: 'frostfang', offhand: null, pendant: null, boots: 'leather_boots', joints: {} } },
 ];
-const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group' };
+const FIGHTS = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group' } as const satisfies { [F in FeelFoes]?: string };
 /** What can be changed about a look, and the words for it. */
 const CHOICES = {
   motion: { title: 'Motion', all: { float: 'Float up', pop: 'Jump out first' } },
@@ -59,7 +59,7 @@ export function damagePage(app: App, numbers: DamageNumbers) {
   const about = document.createElement('p');
   row('Look', button('Side by side', () => { picked = 'all'; }, () => picked === 'all'), ...ALL.map(name => button(NAMES[name], () => { picked = name; look = { ...LOOKS[name] }; }, () => picked === name)));
   marks.push(() => { about.textContent = ABOUT[picked]; }); box.append(about);
-  row('Enemies', ...(Object.keys(FIGHTS) as FeelFoes[]).map(f => button(FIGHTS[f], () => { foes = f; app.ask('testing', { meet: f }); if (small) box.hidden = true; }, () => foes === f)));
+  row('Enemies', ...(Object.keys(FIGHTS) as (keyof typeof FIGHTS)[]).map(f => button(FIGHTS[f], () => { foes = f; app.ask('testing', { meet: f }); if (small) box.hidden = true; }, () => foes === f)));
   row('You hold', ...GEAR.map(g => button(g.name, () => { gear = g; app.ask('testing', { feel: g.feel }); }, () => gear === g)));
   const slider = document.createElement('input'), size = row('Size', slider); single(size.all);
   slider.type = 'range'; slider.min = '0.6'; slider.max = '2.5'; slider.step = '0.05'; slider.setAttribute('aria-label', 'Size');
@@ -67,7 +67,7 @@ export function damagePage(app: App, numbers: DamageNumbers) {
   slider.addEventListener('input', () => { look = { ...look, size: Number(slider.value) }; mark(); });
   for (const key of KEYS) single(row(CHOICES[key].title, ...Object.entries(CHOICES[key].all).map(([value, text]) => button(text, () => { look = { ...look, [key]: value }; }, () => look[key] === value))).all);
   const copy = button('Copy this look', () => {
-    const text = `${location.origin}/?test=numbers&numbers=${[picked, look.size, ...KEYS.map(k => look[k])].join(',')}`, by = () => { prompt('Copy this link', text); };
+    const text = `${location.origin}/?test=number-looks&numbers=${[picked, look.size, ...KEYS.map(k => look[k])].join(',')}`, by = () => { prompt('Copy this link', text); };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied. Paste it to Claude.'; setTimeout(() => { copy.textContent = 'Copy this look'; }, 2500); }, by); else by();
   });
   single(copy); box.append(copy);
