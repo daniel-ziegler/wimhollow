@@ -74,7 +74,7 @@ export const ending: Feature = {
     }
     for (const [player, at] of path) if (adventure.now >= at && !choosing.has(player)) {
       path.delete(player);
-      adventure.say(player, 'A path has appeared by the waterfall. It leads to a mountain.');
+      adventure.say(player, 'A path has appeared by the waterfall.');
     }
   },
 };
