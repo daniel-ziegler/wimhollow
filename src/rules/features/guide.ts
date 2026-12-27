@@ -39,6 +39,9 @@ const someone = (adventure: Adventure, has: (bag: Readonly<Items>, player: Playe
 const isSolved = (adventure: Adventure, board: string) => adventure.thingsOf('garden').some(t => t.state.board === board && t.state.solved === true);
 /** Tufts for the boots, which the first imps drop. */
 export const TUFTS = 2;
+/** How many walls, floors and doors people build to try the wand on the longer trail. */
+export const BUILDS = 2;
+export const builtOf = (things: Iterable<Thing>) => { let n = 0; for (const t of things) if (t.kind === 'wall' || t.kind === 'floor' || t.kind === 'door') n++; return n; };
 /** What people pick up first on the longer trail, just enough for their first tool. */
 export const GATHER = { branch: 3, stone: 3 } as const;
 /** The builders' old workbenches on the longer trail, which stand there from the start. */
@@ -71,6 +74,8 @@ const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean }
   garden2: a => isSolved(a, 'pen'),
   garden3: a => isSolved(a, 'glen'),
   wand: a => someone(a, bag => bag.builders_wand),
+  // Whoever has a chest by then knows how to build.
+  build: a => builtOf(a.things.values()) >= BUILDS || a.thingsOf('storage_chest').length > 0,
   chest: a => a.thingsOf('storage_chest').length > 0,
   mantis: a => someone(a, bag => bag.needle),
   sew: a => everyone(a).some(p => hasSewn(a, p)),
@@ -111,7 +116,8 @@ export const CALLS: { readonly [S in GuideStep]?: string } = {
   planter: 'You’re good at this! A planter, so that’s how they grew things. There’s an old workbench of theirs right here.',
   seed: 'I’ve kept this gem seed for a very long time. Put it in your planter.',
   wand: 'It’s growing already! And I remember now: they had a wand that builds! Its gem fruit is nearly ripe. Get the branches and stones, and take these thistles from me.',
-  chest: 'Now build something with it. How about a storage chest?',
+  build: 'Now try it! Build two pieces of a wall beside your planter. Walls keep hungry imps out.',
+  chest: 'That will hold! Now make a storage chest, for everything you don’t want to carry.',
   garden3: 'It looks like a home already! There’s one more puzzle, just along the path. The key to the next light must be there.',
   sword: 'A Golden Thimble! It wakes the Seamantis. She has the next light, and she won’t just give it back. You’ll want a sword.',
   imps: 'Look at you! Now down the stone path. The imps there wear thistles, and those make good boots. Hit them right after they jump.',
