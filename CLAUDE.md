@@ -142,9 +142,10 @@ Each feature has its own files, already connected. Change only your own feature'
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts`. How they and the bosses are drawn and light up is in `lit.ts` | |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
 | Where wild enemies live | `dens.ts` | | |
+| Dangerous nights, and homes with walls and a light where nobody comes in, only in worlds with gear and areas (`/?test=night`) | `night.ts`, `../homes.ts` | | `night.ts`, for what Wim says |
 | Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
-| Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
+| Building with the wand: walls, floors, doors. A stone wall in hand builds stone walls and gates in the same way | `building.ts` | `building.ts`, shapes of the stone ones and the lantern in `client/view/yard.ts` | `building.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts`, `chest-window.ts` for an open one |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `view/fire.ts` for its flames, whose base `view/flames.ts` is shared with `pack/field.ts` | `toad.ts` |

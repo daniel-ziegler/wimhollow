@@ -14,6 +14,7 @@ import { acornMaul, acornShield, bloomStaff, cloverBoots, harvestSickle, lifePen
 import { canoe } from './canoe';
 import { deeperBackpack, homewardButton } from './luggage';
 import { gardenPlot, pail, planter } from './planter';
+import { lanternPost, stoneWall } from './yard';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, birchBow, stormStaff } from './gear/second-tier';
 import { silverKnives } from './gear/offhands';
 import type { Grip, Shape } from './items';
@@ -33,6 +34,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, pocket_watch: more.pocketWatch,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
+  stone_wall: () => ({ solid: stoneWall(0).scale(0.6, 0.6, 0.6) }), lantern: () => { const { solid, glow } = lanternPost(); return { solid: solid.scale(0.42, 0.42, 0.42), glow: glow.scale(0.42, 0.42, 0.42) }; },
   planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }), cooking_fire: () => ({ solid: fireShape().scale(0.36, 0.36, 0.36) }), chopping_table: () => ({ solid: tableShape().scale(0.42, 0.42, 0.42) }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),
   homeward_button: homewardButton, deeper_backpack: deeperBackpack,
   pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, dawnsilver, ...GEM_CHIPS, ...WOOD_ITEMS,

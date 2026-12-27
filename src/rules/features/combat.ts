@@ -603,7 +603,7 @@ class Fight {
     const { adventure } = this;
     // One in parts is beaten with its last part.
     const den = this.dens.all.find(d => d === imp.troupe.band);
-    if (den && !this.imps.kin(imp).length) this.dens.beaten(den);
+    if (den && !this.imps.kin(imp).length) this.dens.beaten(den, imp.night);
     // Its other parts keep in mind who helped, because the drops come with the last one.
     const parts = adventure.gear ? this.imps.kin(imp) : [];
     for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);

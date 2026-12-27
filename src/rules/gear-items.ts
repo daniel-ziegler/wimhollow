@@ -100,6 +100,9 @@ export const GEAR_ITEMS = {
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   cooking_fire: { name: 'Cooking Fire', group: 'tools', use: 'Place' },
   chopping_table: { name: 'Chopping Table', group: 'tools', use: 'Place' },
+  /** In hand it builds like the wand does, see features/building.ts. */
+  stone_wall: { name: 'Stone Wall', group: 'tools' },
+  lantern: { name: 'Lantern', group: 'tools', use: 'Place' },
   pail: { name: 'Pail', group: 'tools' },
   /** For the river, see features/canoe.ts. */
   canoe: { name: 'Canoe', group: 'tools', use: 'Place' },
@@ -200,6 +203,8 @@ export const GEAR_RECIPES = {
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
   chopping_table: { makes: 'chopping_table', needs: { branch: 6, stone: 2 } },
+  stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
+  lantern: { makes: 'lantern', needs: { branch: 2, stone: 1, glow_gem: 1 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },

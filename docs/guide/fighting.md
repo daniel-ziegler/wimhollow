@@ -75,3 +75,9 @@ Every kind of enemy comes as a Grunt, Veteran, Elite or Champion, with any mix o
 - **Without names:** everything about tiers and traits is shown, never written, also on the card for pointing at one. Over its head are as many stars as its tier (`rank-stars.ts`). Each trait has a color (`TRAIT_COLORS` in `coats.ts`), which its star has, and with more than one trait each takes one of the creature's own colors. The combat page compares this with only stars, only the body, only colors and only details (`rank-ways.ts`, `&shows=stars.color`). What is chosen there first is what the game has.
 - **To try one:** `/?test=tiers`, or `foes=imp.champion.beefy*2,cub.deadly` with `/?test`. The Enemies section has sliders for the numbers, which stand in the address as `rank=`.
 - **Fair or not:** `npm run balance:tiers -- imp,cub 12` lets a computer player fight each tier with a starting weapon and a good one. After the kinds come how often, how good the player is from 0 to 1, and traits.
+
+**Dangerous nights** (`rules/features/night.ts`, all numbers in `NIGHT`): from dusk's end to dawn every home of enemies brings as many again (`fill` in `dens.ts`), all of them stroll and follow further, and notice people sooner (`ranges` in `imps.ts`). The extra ones go in the morning once nobody is within `leave`.
+- It begins once the group knows `stone_wall` and `lantern`, which come with the first sword (`COMES_WITH` in `rules/teaches.ts`). On the longer first trail it goes by the light of the story, not the clock.
+- **A safe home** (`rules/homes.ts`) has walls, doors or gates on all sides, or water, and a lantern or cooking fire inside. An open gate still counts. By day and night no wild enemy sets a foot in it, and whoever chases someone gives up when they are inside. Those of a raid don't care.
+- At night nobody comes near where people arrive or onto a beach (`isKept`).
+- `/?test=night` begins shortly before dusk in a yard that only needs its lantern.
