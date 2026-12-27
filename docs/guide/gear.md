@@ -109,6 +109,12 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
   - One chain reaches each patch once, whatever does something rests (`CHAIN.rests`), and free uses never call `used()` and never count as blows. So nothing goes round in circles. Only a defeated enemy can begin another chain.
   - A new trigger is a word in `starts` and one line at the end of `chains.ts`. A new answer is a word in `does` and a line in `go()`.
   - `/?test=feel` has a whole board for each kind of start, and a row of chips that light up in turn.
+- **Tags** (`TAGS` in `rules/patchwork.ts`) are labels on patches and pendants, for now Fire, Lightning and Life. 2, 4 and 8 of one bring bonuses for the whole patchwork, which add to each other (`BONUS`).
+  - Everything on the patchwork counts, also two of the same patch, unless a Hot Coal or Bramble Thorn stops it. Gear with a pendant attached has that pendant's tag, so base weapons have none of their own. A Rainbow Ribbon has every tag, and a Raindrop has those of what it copies.
+  - `work()` counts them. Speed and Life Steal are added there, and `features/tags.ts` does what happens in a fight. The average Efficacy of the pieces that count makes the bonuses stronger. Nothing there counts as a blow of the main hand, so it sets nothing off again.
+  - A patch with `grows` gets stronger with each tag: Candle, Storm Kite, Seedling.
+  - A new kind of tag is a word in `TAG_IDS`, its bonuses in `BONUS` and `features/tags.ts`, and its name, color and texts in `client/ui/tags.ts`. A new patch of an element needs its line in `TAGS`.
+- **What the whole patchwork gives** is `gainsOf` in `client/ui/gains.ts`: each stat with the pieces it comes from, each piece of gear, the chains, and the tags with their next step.
 - **Nothing may run away.** A moment never sets off another moment, each patch rests for `MOMENT.every`, bonuses of one kind add up, and `SOFT` halves what goes over +100% and stops at twice as fast. `tests/between.test.ts` tries boards that point in circles. Keep it so for every new patch.
 - **Efficacy multiplies whatever something does** and never what it costs. All bonuses to one thing add up, `SOFT` halves what goes over +100%, and then it multiplies once.
   - On gear it is `efficacy` in `buildOf`: damage and healing, Burn and what else an element adds, and how long Stun, Taunt and a glow last. Not range, Speed or cooldowns. `stronger` already includes it, so use `efficacy` by itself only for an effect that `stronger` doesn't touch, and never both.

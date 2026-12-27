@@ -16,6 +16,8 @@ const flat = (x: number, y: number, z: number, wide: number, big = 0.05) => [-1,
 const wing = (x: number, y: number, turn: number, long: number, wide: number, tones = WING) => round(petal({ long, wide, thick: 0.014, bend: 0.05, tip: 2 }), tones, [x, y, -0.04], [0, 0, turn]);
 const stick = (points: readonly Three[], r: number, tones: Tones) => round(tube(points, () => r, 8, 6), tones);
 const disc = (r: number, thick: number, tones: Tones, at: Three) => round(new THREE.CylinderGeometry(r, r * 1.03, thick, 32).rotateX(Math.PI / 2), tones, at);
+/** The same, lying down. */
+const disc2 = (r: number, thick: number, tones: Tones, y: number) => round(new THREE.CylinderGeometry(r, r * 0.92, thick, 32), tones, [0, y, 0]);
 const box = (w: number, h: number, d: number, tones: Tones, at: Three) => round(new THREE.BoxGeometry(w, h, d, 4, 6, 2), tones, at);
 
 export const mosquito = () => {
@@ -73,3 +75,19 @@ export const echoShell = () => {
   const egg: Egg = { at: [0, 0.19, 0.01], size: [0.16, 0.15, 0.08] };
   return one(...[-2, -1, 0, 1, 2].map(i => round(petal({ long: 0.36 - Math.abs(i) * 0.02, wide: 0.13, thick: 0.05, bend: 0.1, tip: 2.6 }), i % 2 ? [0xb85f68, 0xf0908c, 0xffc6ba] : [0xc4707a, 0xf8b0a8, 0xffdccf], [0, 0.04, -0.01], [0, 0, -i * 0.42])), round(ball(20, 14), [0xc4707a, 0xf8b0a8, 0xffdccf], egg.at, O, egg.size), ...face(egg, 0.06, 0, 0.044), round(ball(14, 8), CREAM, [0, 0.04, 0.02], O, [0.09, 0.035, 0.05]), charmRing(0.44));
 };
+export const candle = () => one(
+  disc2(0.2, 0.035, GOLD, 0.02), round(new THREE.TorusGeometry(0.045, 0.013, 8, 20), GOLD, [0.225, 0.045, 0]), round(turned([[0, 0.03], [0.115, 0.035], [0.12, 0.26], [0.1, 0.285], [0, 0.28]], 14, 26), CREAM), ...flat(0, 0.14, 0.118, 0.042, 0.036),
+  stick([[0, 0.28, 0], [0, 0.33, 0]], 0.008, DARK), round(ball(18, 14), [0xd9602e, 0xf2803d, 0xffb066], [0, 0.385, 0], O, [0.052, 0.085, 0.05]), bare(round(ball(12, 10), [0xffc23d, 0xffdf6a, 0xfff6c0], [0, 0.365, 0.03], O, [0.03, 0.05, 0.028])), charmRing(0.46, 0, 0, 0.04));
+export const stormKite = () => {
+  const half = (s: number, y: number, tones: Tones) => { const shape = new THREE.Shape([[0, 0.27], [s * 0.18, 0.27], [0, y]].map(([a, b]) => new THREE.Vector2(a, b))); return round(faceted(new THREE.ExtrudeGeometry(shape, { depth: 0.024, bevelEnabled: false })), tones, [0, 0, -0.012]); }, bow = (x: number, y: number, tones: Tones) => [-1, 1].map(s => round(ball(10, 8), tones, [x + s * 0.03, y, 0], [0, 0, s * 0.4], [0.032, 0.02, 0.014]));
+  return one(half(1, 0.47, [0x7a6bc2, 0xa79be0, 0xd2caf6]), half(-1, 0.47, [0x5f529f, 0x7d6fc4, 0xb0a4ea]), half(1, 0.08, [0x4b3f88, 0x6d5fb4, 0x9a8dda]), half(-1, 0.08, [0x43387c, 0x5f529f, 0x8c7fcc]),
+    stick([[0, 0.08, 0.016], [0, 0.47, 0.016]], 0.007, DARK), stick([[-0.18, 0.27, 0.016], [0.18, 0.27, 0.016]], 0.007, DARK), stick([[0.03, 0.43, 0.026], [-0.025, 0.36, 0.026], [0.03, 0.355, 0.026], [-0.02, 0.29, 0.026]], 0.012, GOLD), ...flat(0, 0.21, 0.018, 0.036, 0.03),
+    stick([[0, 0.08, 0], [0.04, 0.04, 0], [-0.03, 0, 0]], 0.006, DARK), ...bow(0.035, 0.045, GOLD), ...bow(-0.025, 0.005, TEAL), charmRing(0.47, 0, 0, 0.04));
+};
+export const seedling = () => one(
+  round(turned([[0, 0], [0.11, 0.005], [0.145, 0.2], [0, 0.2]], 12, 26), [0xa2502c, 0xd97a4a, 0xf4a878]), round(new THREE.CylinderGeometry(0.17, 0.165, 0.055, 26), [0xb8623a, 0xee9a62, 0xffc496], [0, 0.215, 0]), bare(round(ball(16, 8), BARK, [0, 0.24, 0], O, [0.14, 0.014, 0.14])), ...flat(0, 0.11, 0.142, 0.044, 0.036),
+  stick([[0, 0.24, 0], [0.008, 0.31, 0], [0, 0.35, 0]], 0.012, TONES.leaf), ...[-1, 1].map(s => round(petal({ long: 0.19, wide: 0.11, thick: 0.02, bend: 0.05, tip: 1.6 }), TONES.leaf, [0, 0.335, 0], [0, 0, -s * 0.95])), charmRing(0.4, 0, -0.02, 0.045));
+export const rainbowRibbon = () => one(
+  ...([[1, [0xb8743c, 0xffc93f, 0xffe594], [0xb84d22, 0xf2803d, 0xffb27e]], [-1, [0x3f8840, 0x6fbb5a, 0xaee08c], [0x5a4a9c, 0x8d7bd0, 0xc0b2f0]]] as const).flatMap(([s, outer, inner]) => [round(ball(20, 14), outer, [s * 0.125, 0.29, 0], [0, 0, s * 0.25], [0.12, 0.1, 0.05]), round(ball(16, 12), inner, [s * 0.13, 0.295, 0.03], [0, 0, s * 0.25], [0.072, 0.058, 0.035])]),
+  round(petal({ long: 0.27, wide: 0.1, thick: 0.02, tip: 0.6 }), RED, [0, 0.27, -0.01], [0, 0, 2.72]), round(petal({ long: 0.27, wide: 0.1, thick: 0.02, tip: 0.6 }), [0x2f6f9c, 0x58a8d8, 0xa0d6f2], [0, 0.27, -0.01], [0, 0, -2.72]),
+  round(ball(20, 14), CREAM, [0, 0.29, 0.03], O, [0.066, 0.062, 0.05]), ...flat(0, 0.295, 0.08, 0.026, 0.024), charmRing(0.36, 0, 0, 0.045));
