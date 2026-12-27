@@ -12,7 +12,7 @@ export type Ore = 'amber' | 'iron_nugget' | 'dawnsilver';
 export const ORES: Record<Ore, { name: string; deep: number; main: number; pale: number; tough: number; rings: boolean }> = {
   amber: { name: 'amber', deep: 0xc8641c, main: 0xf59f2c, pale: 0xffdf86, tough: 1, rings: false },
   iron_nugget: { name: 'iron nugget', deep: 0x3a3f63, main: 0x7f8cb4, pale: 0xbac6e6, tough: 1, rings: false },
-  dawnsilver: { name: 'Dawnsilver', deep: 0xd98fb0, main: 0xffc9b0, pale: 0xfff0dc, tough: 1.5, rings: true },
+  dawnsilver: { name: 'silver', deep: 0xd98fb0, main: 0xffc9b0, pale: 0xfff0dc, tough: 1.5, rings: true },
 };
 export const isOre = (item: string): item is Ore => item in ORES;
 

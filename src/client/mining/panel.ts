@@ -11,7 +11,7 @@ const WAYS: Record<Way, { name: string; says: string }> = {
   crack: { name: 'Quick taps', says: `${press} the glint. The crack runs on.` },
 };
 const QUICK = 'Good hits in a row get faster and stronger. A wrong spot throws the pickaxe back and chips the ore.';
-const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['iron_nugget', 'Iron'], ['dawnsilver', 'Dawnsilver'], ['starlit', 'Starlit']] as const;
+const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['iron_nugget', 'Iron'], ['dawnsilver', 'Silver'], ['starlit', 'Starlit']] as const;
 
 interface Calls { way(way: Way): void; pick(pick: PickName): void; luck(luck: Luck): void; tires(on: boolean): void; sharpen(): void; sound(on: boolean): void; wake(): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
