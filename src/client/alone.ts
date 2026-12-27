@@ -75,6 +75,7 @@ export class Alone {
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
+      felled: id => { if (arrived) tell({ t: 'felled', id }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
     }, extra.testing, extra.gear) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });

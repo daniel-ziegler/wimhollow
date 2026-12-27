@@ -46,7 +46,7 @@ Read this before you change anything in the world `wide`, which everyone plays i
 
 - `mole-1` and `cairns4` are on the mountain. They are close in tiles, but nobody gets there before the Wartlock is beaten, so they may be hard.
 - How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. No person has compared the gardens yet. The first person who played all ten of `CAIRN_POOL` found the cairns with the crow (`cairns3` and `cairns4`) a step harder than the others, so `cairns3` lies in the last ring.
-- Moving a puzzle or changing which lies where is safe: a saved world moves it along at its next start, solved or not (`tests/rings.test.ts`). `PUZZLE_ROOM` is where trees made room and is part of the land, so it never changes. Any other spot has to be open by itself, on every land that `wide` may have, with no treetop in front of it.
+- Moving a puzzle or changing which lies where is safe: a saved world moves it along at its next start, solved or not (`tests/rings.test.ts`). `PUZZLE_ROOM` is where trees made room and is part of the land, so it never changes. Any other spot needs free ground by itself, on every land that `wide` may have. Treetops in front of it go by themselves, see `puzzles.md`.
 
 **What each area has of its own** is in `features/area-mix.ts`, as Becca chose it: `AMOUNTS` is how many of each thing lie in each area, `LIVES` which enemies live there, `ON_WIDE_MOUNTAIN` the spots on the mountain, picked by hand, and `PEAKS` who lives in its six areas.
 - Raise `SPREAD` there after changing where things lie, and worlds that people already play in are laid again as they open. Enemies need nothing, because their homes are new at every start.

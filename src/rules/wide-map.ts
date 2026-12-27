@@ -109,7 +109,7 @@ export const PUZZLE_ROOM: { readonly gardens: readonly Point[]; readonly cairns:
 /**
  * Where the puzzles lie, by the id of a garden's board in puzzle-board.ts and more-gardens.json, or by the name of a place with cairns. Those that aren't here lie where they do elsewhere.
  * They get harder with the distance from where people start, in rings, and the really hard ones are far out. Tobias asked for that. docs/guide/wide.md has the rings.
- * These can change: puzzles in saved worlds move along, solved or not. A spot that isn't in PUZZLE_ROOM has to be open by itself.
+ * These can change: puzzles in saved worlds move along, solved or not. A spot that isn't in PUZZLE_ROOM needs free ground by itself. Trees in front of it are felled by features/views.ts.
  */
 export const WIDE_GARDENS: { readonly [board: string]: Point } = {
   // On the first trail, between the start and the ruin. The first three gardens lie just outside it, 31 to 64 tiles from the start.

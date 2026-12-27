@@ -63,6 +63,7 @@ export class Room {
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
       now, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed,
       cleared: chunks => this.shareCleared(chunks),
+      felled: id => { this.wild?.fell(id); this.sendAll({ t: 'felled', id }); },
       tell: (message, to) => {
         if (!to) { this.sendAll(message); return; }
         for (const guest of this.guests) if (guest.player === to) this.send(guest, message);
