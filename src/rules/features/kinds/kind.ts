@@ -59,6 +59,8 @@ export interface Kind {
    * again and again. 2 for everyone, or Infinity for a kind that has its own answer to that.
    */
   temper: number; madPush: number; killPush: number;
+  /** While it rests is the time to hit it, so no tier makes that shorter. */
+  opens?: true;
   /** The state that begins its attack once it is mad. Usually `wind`. */
   strikesBack?: ImpState;
   /** How many of its kind may attack the same person at once. */
