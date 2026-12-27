@@ -12,7 +12,7 @@ import { Bits } from '../view/features/bits';
 import { Batch } from '../view/ink';
 import { ITEM_SHAPES } from '../view/items';
 import type { View } from '../view/view';
-import { Panel, WAYS, type Way } from './panel';
+import { Panel } from './panel';
 import { WoodSounds } from './sounds';
 import { aimAt, biting, ready, swinging, type Aim } from './swing';
 import { makeTools, oddsOf, RARITIES, roll, TIERS, TOOLS, WOODS, type Luck, type Rarity, type ToolName, type Wood } from './tools';
@@ -27,30 +27,22 @@ const FEEL = { raise: 170, bites: 110, lift: 190, hangs: 520, /** Until the tree
 /** Good work that an oak takes. */
 const NEEDS = 18;
 /** No single strike does more of a tree than this, so that the best axe still has a few to enjoy. */
-const MOST = 0.3;
+const MOST = 0.2;
 /** gold and right: how far beside the beat still counts, in milliseconds. before: how far a swipe comes from before the middle of the trunk, in tiles. fall: how fast the axe comes down, so that you hear it on the beat. */
 const BEAT = { gold: 112, right: 230, before: 0.28, fall: 45 } as const;
-/** How a light moves past the trunk. u goes to the right and v up, in tiles, and it passes the middle on every whole q that cuts. */
-interface Swing {
-  /** How long a beat takes, in milliseconds. */ long(streak: number): number;
-  /** Which beats cut, and which of those are big. */ cuts(beat: number): boolean; big(beat: number): boolean;
-  /** How hard a perfect one is, and a big one. */ hard: readonly [number, number];
-  /** Only swipes away from you count. */ oneWay?: boolean;
-  at(q: number, side: number): { u: number; v: number }; /** From where to where its track is drawn, in beats, and in how many pieces. */ track: readonly [number, number, number];
+/** One speed of the light. It swings back and forth like a pendulum and keeps its speed until a blow hits, and then gets a new one. */
+interface Pace { /** From one time through the trunk to the next, in milliseconds. */ long: number; big: boolean }
+/** shortest and longest: the speeds that a light can get, in milliseconds. hard: how hard a perfect blow is. reach: how far to each side the light swings, in tiles. apart: a new speed differs from the last by at least this much, so that everyone notices it. */
+const PACE = {
+  quick: { shortest: 440, longest: 700, hard: 1.4, reach: 0.78 }, big: { shortest: 820, longest: 1080, hard: 3.6, reach: 1.05 },
+  /** How many of all blows are big. */ bigs: 0.3, apart: 110,
+} as const;
+/** Nobody can tell what comes next: big or quick, and how fast. */
+function newPace(last: number): Pace {
+  const big = Math.random() < PACE.bigs, { shortest, longest } = PACE[big ? 'big' : 'quick'];
+  let long: number; do long = mix(shortest, longest, Math.random()); while (Math.abs(long - last) < PACE.apart);
+  return { long, big };
 }
-const fourth = (beat: number) => beat % 4 === 0, always = () => true, bow = (u: number) => ({ u, v: 0.2 * (u / 0.82) ** 2 - 0.02 }), pendulum = (q: number) => bow(0.82 * Math.sin(q * Math.PI));
-const SWINGS: Record<Way, Swing> = {
-  eight: { long: () => 640, cuts: always, big: fourth, hard: [1.5, 3], at: q => ({ u: 0.82 * Math.sin(q * Math.PI), v: -0.21 * Math.sin(q * 2 * Math.PI) }), track: [0, 2, 20] },
-  side: { long: () => 640, cuts: always, big: fourth, hard: [1.5, 3], at: pendulum, track: [-0.5, 0.5, 12] },
-  // One round for each blow: through the trunk away from you, and back above it, as an axe really goes.
-  heavy: { long: () => 1000, cuts: always, big: fourth, hard: [2.6, 4.4], oneWay: true, at: (q, side) => ({ u: -side * 0.8 * Math.sin(q * 2 * Math.PI), v: 0.36 * (1 - Math.cos(q * 2 * Math.PI)) - 0.02 }), track: [0, 1, 20] },
-  // Three blows in four beats. After the second quick one, the light goes further out for the big one.
-  quick: {
-    long: () => 520, cuts: beat => beat % 4 !== 3, big: fourth, hard: [1.3, 3.6], track: [-0.5, 0.5, 14],
-    at: q => { const bar = Math.floor(q / 4), r = q - bar * 4, i = Math.min(2, Math.floor(r)), way = (bar * 3 + i) % 2 ? -1 : 1; return bow(way * (i === 2 ? 1.05 * Math.sin((r - 2) / 2 * Math.PI) : 0.78 * Math.sin((r - i) * Math.PI))); },
-  },
-  faster: { long: streak => Math.max(400, 780 * 0.94 ** streak), cuts: always, big: () => false, hard: [1.7, 1.7], at: pendulum, track: [-0.5, 0.5, 12] },
-};
 /** How much stronger each perfect one in a row makes the next. */
 const POWER = [1, 1.25, 1.5, 1.8, 2.1];
 /** Where the notch is, and how steep the cuts from above and below are, in radians on the screen. */
@@ -112,14 +104,15 @@ export class Woodcutting {
   private shown: { wood: Wood; rarity: Rarity; at: THREE.Vector3; from: number; rained: number } | null = null;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  private way: Way = 'eight'; private tool: ToolName = 'stone'; private luck: Luck = 0; private wanted: Rarity | null = null;
+  private pace = newPace(0); private reach: number = PACE.quick.reach;
+  private tool: ToolName = 'stone'; private luck: Luck = 0; private wanted: Rarity | null = null;
   private tree: Tree | null = null; private going: { tree: Tree; stuck: number; was: number } | null = null; private side: 1 | -1 = -1;
   /** Perfect ones in a row. */ private streak = 0; private best = 0;
   private blow: Blow | null = null; private queued: { tree: Tree; plan: Plan } | null = null; private echo: { tree: Tree; at: number; target: THREE.Vector3; hard: number; slant: number } | null = null;
   private last: { aim: Aim; at: number } | null = null; private arm = 0; private turn = 0; private lunge = { x: 0, z: 0 };
   private isDown = false; private touched = -1e9; private still = -1e9; private started = false;
   private readonly keys = new Set<string>(); private now = 0; private drawn = 0; private cleared = false;
-  /** The beat, which runs on by itself: a whole number is a beat. */ private q = 0; private ran = 0;
+  /** How often the light has passed the trunk. It runs on by itself, and passes on every whole number. */ private q = 0.5; private ran = 0;
   /** The last beat that was used up, and the last one that was heard. */ private taken = -1; private heard = -1;
   /** Where the finger or mouse has been, beside the middle of the trunk and in tiles, and whether it has come far enough for another cut. */
   private path: { u: number; v: number; at: number }[] = []; private armed = false; private swipes = false;
@@ -134,7 +127,6 @@ export class Woodcutting {
     this.group.add(this.bits.mesh, ...this.bars, ...this.cutsShown.flat(), ...this.flash, this.wave, ...this.dots.flat(), this.glint, ...this.rays, ...this.pillar, ...this.stars);
     view.things.group.add(this.group); view.paintEarth(); view.prepare(this.group);
     this.panel = new Panel({
-      way: way => { this.way = way; this.rest(); for (const t of this.trees ?? []) if (t.state === 'stands') Object.assign(t, { work: 0, goods: 0, tries: 0, logs: 0, from: null, cuts: [] }); this.tellOdds(); },
       tool: tool => { this.tool = tool; this.tellOdds(); }, luck: luck => { this.luck = luck; this.tellOdds(); }, next: r => { this.wanted = r; }, sound: on => { this.sounds.on = on; }, wake: () => this.sounds.wake(),
     });
     this.tellOdds(); this.listen(canvas);
@@ -142,7 +134,6 @@ export class Woodcutting {
   }
   static start(view: View) { const { right, down } = view.axes, [a, b] = SPOTS[2]!; return { x: GROVE.x + right.x * (a - 1.02) + down.x * (b + 0.35), z: GROVE.z + right.z * (a - 1.02) + down.z * (b + 0.35) }; }
   private fresh(grown: number) { return { state: 'stands' as State, since: grown, grown, work: 0, from: null, took: 0, goods: 0, tries: 0, cut: 0.6, find: null, logs: 0, dir: 0, lean: 0, speed: 0, landed: null, cuts: [] as Cut[], came: 0, face: 0, sway: { x: 0, z: 0 }, pull: { x: 0, z: 0 }, rustle: 0 }; }
-  private rest() { this.isDown = false; this.blow = this.queued = this.echo = this.last = null; this.streak = 0; this.path = []; this.armed = false; this.q = 0.5; this.taken = this.heard = -1; }
   /** The time right now, not that of the last picture, so that a press is judged by when it came. */
   private clock() { return this.now + within(performance.now() - this.drawn, 0, 20); }
 
@@ -167,7 +158,6 @@ export class Woodcutting {
     window.addEventListener('blur', () => { this.keys.clear(); this.up(); });
     window.addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (/^Digit[1-5]$/.test(e.code)) { e.stopImmediatePropagation(); this.panel.choose((Object.keys(WAYS) as Way[])[Number(e.code[5]) - 1]!); return; }
       if (e.code !== 'KeyE' && e.code !== 'Space') return;
       e.stopImmediatePropagation(); e.preventDefault();
       if (e.repeat || this.keys.size) return;
@@ -240,26 +230,26 @@ export class Woodcutting {
   private other(t: Tree) { return this.slantOf(t.came > 0 ? -1 : 1); }
   /** A blow at this time, judged by the beat next to it. Each beat counts once. */
   private onBeat(t: Tree, at: number, slant: number) {
-    const { cuts, big, hard } = SWINGS[this.way], long = this.long, q = this.q + (at - this.now) / long, near = this.beatBy(q), off = (q - near) * long, wide = this.eases(t); if (!cuts(near) || near === this.taken) return;
-    this.taken = near; const strong = hard[big(near) ? 1 : 0];
-    if (Math.abs(off) <= Math.min(BEAT.gold * wide, long * 0.24)) this.plan(t, { grade: 'perfect', hard: strong, word: big(near) ? 'Big one!' : 'Perfect!', slant });
-    else if (Math.abs(off) <= Math.min(BEAT.right * wide, long * 0.4)) this.plan(t, { grade: 'good', hard: strong * 0.6, word: 'Good', slant });
+    const { long, big } = this.pace, q = this.q + (at - this.now) / long, near = Math.round(q), off = (q - near) * long, wide = this.eases(t); if (near === this.taken) return;
+    this.taken = near; const { hard } = PACE[big ? 'big' : 'quick'], perfect = Math.abs(off) <= Math.min(BEAT.gold * wide, long * 0.24), good = Math.abs(off) <= Math.min(BEAT.right * wide, long * 0.4);
+    if (perfect) this.plan(t, { grade: 'perfect', hard, word: big ? 'Big one!' : 'Perfect!', slant });
+    else if (good) this.plan(t, { grade: 'good', hard: hard * 0.6, word: 'Good', slant });
     else this.plan(t, { grade: 'weak', hard: 0.4, word: off < 0 ? 'Too early' : 'Too late', slant });
+    // After a miss the light stays as it is, so that people can learn its speed.
+    if (good) this.pace = newPace(long);
   }
-  /** How long a beat takes now, in milliseconds. */
-  private get long() { return SWINGS[this.way].long(this.streak); }
-  /** The beat next to a time that cuts. */
-  private beatBy(q: number) { const { cuts } = SWINGS[this.way], first = Math.floor(q) - 1; let best = Math.round(q), least = Infinity; for (let b = first; b < first + 4; b++) if (cuts(b) && Math.abs(q - b) < least) { least = Math.abs(q - b); best = b; } return best; }
+  /** Where the light is, u to the right and v up, in tiles. It passes the middle of the trunk on every whole q. */
+  private lightAt(q: number) { const u = this.reach * Math.sin(q * Math.PI); return { u, v: 0.2 * (u / 0.82) ** 2 - 0.02 }; }
   /** The axe strikes as soon as the finger passes the middle of the trunk. */
   private passes(t: Tree) {
     const b = this.path.at(-1)!, a = this.path.at(-2); if (Math.abs(b.u) > BEAT.before) this.armed = true;
     if (!a || !this.armed || a.u * b.u > 0 || a.u === b.u) return;
-    const k = a.u / (a.u - b.u); if (Math.abs(mix(a.v, b.v, k)) > 0.5 || SWINGS[this.way].oneWay && (b.u - a.u) * this.side > 0) return;
+    const k = a.u / (a.u - b.u); if (Math.abs(mix(a.v, b.v, k)) > 0.5) return;
     const from = [...this.path].reverse().find(p => Math.abs(p.u) > BEAT.before) ?? a, at = mix(a.at, b.at, k), slant = within(Math.atan((b.v - from.v) / (b.u - from.u || 0.01)), -0.95, 0.95);
     if (b.at - from.at > 420) return; // resting on the trunk is not a swipe
     this.armed = Math.abs(b.u) > BEAT.before;
     // A level swipe still cuts from above and from below in turn, or no notch would open.
-    this.onBeat(t, at, Math.abs(slant) < 0.25 || SWINGS[this.way].oneWay ? this.other(t) : slant);
+    this.onBeat(t, at, Math.abs(slant) < 0.25 ? this.other(t) : slant);
   }
   /** Follows the finger. */
   private trace(e: { clientX: number; clientY: number }) {
@@ -300,7 +290,7 @@ export class Woodcutting {
     if (perfect) {
       this.sounds.perfect(Math.min(this.streak - 1, 7)); this.spark(target, 0.22 + 0.35 * strength); this.slashAt(target, slant, 0.75 + 0.5 * strength, tool.edge);
       this.bits.throw('petal', 3, target.x, target.z, 0, Math.PI, 2.6, [tool.edge, CREAM], NOTCH.high); if (this.tool === 'amber') this.bits.throw('spore', 10, target.x, target.z, 0, Math.PI, 1.4, [0xff9a3c, 0xffd45f, 0xff6a3c], NOTCH.high, 0.25);
-      if (tool.twice) this.echo = { tree: t, at: this.now + this.long / 2, target, hard: hard * power * tool.twice, slant: -slant || 0.3 };
+      if (tool.twice) this.echo = { tree: t, at: this.now + 240, target, hard: hard * power * tool.twice, slant: -slant || 0.3 };
       t.logs++;
     } else if (grade === 'good') { this.sounds.note(Math.min(this.streak, 7)); this.slashAt(target, slant, 0.6, 0xffffff); }
     if (word) this.panel.hit(word, perfect && this.streak > 1 ? `${this.streak} in a row` : '', perfect ? 'perfect' : grade === 'good' ? 'good' : '', at);
@@ -354,7 +344,7 @@ export class Woodcutting {
     for (let i = 0; i < logs; i++) { const p = spot(0.6 + i * 2.2 / logs), a = Math.random() * 6.283; this.drops.push({ item: WOODS[wood].log, size: 1, at: new THREE.Vector3(p.x, 0.35, p.z), speed: new THREE.Vector3(Math.sin(a) * 0.6, 2.8 + Math.random(), Math.cos(a) * 0.6), age: 0, waits: 0.75 + this.drops.length * 0.06, landed: false, turn: a }); }
     for (const far of [1, 2.2, 3]) { const p = spot(far); this.bits.throw('leaf', 12, p.x, p.z, 0, Math.PI, 2.2, LOOKS[wood].leaves.slice(0, 5), 0.5, 0.5); }
     this.bits.throw('dust', 10, middle.x, middle.z, 0, Math.PI, 1.8, DUST, 0.15, 0.9); this.sounds.falls();
-    this.panel.felled(this.way, `last ${(t.took / 1000).toFixed(1)} s`);
+    this.panel.felled(`last ${(t.took / 1000).toFixed(1)} s`);
     const what = `${logs} ${WOODS[wood].name}`;
     if (find) this.reveal(wood, find, middle, what); else if (!this.shown) this.panel.tell(what, '', t.logs > 1 ? 'good' : '', this.view.onScreen({ x: middle.x, y: 1.1, z: middle.z }), 1400);
   }
@@ -371,7 +361,7 @@ export class Woodcutting {
 
   // ---- every picture ----
   frame(now: number, elapsed: number) {
-    this.q += Math.min(200, now - (this.ran || now)) / this.long; this.ran = now;
+    this.q += Math.min(200, now - (this.ran || now)) / this.pace.long; this.ran = now; this.reach += (PACE[this.pace.big ? 'big' : 'quick'].reach - this.reach) * Math.min(1, elapsed / 130);
     this.now = now; this.drawn = performance.now();
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, me = this.game.me;
     if (!me) return;
@@ -401,8 +391,8 @@ export class Woodcutting {
     if (!t || this.going) return;
     if (!this.blow && this.queued) { const { tree, plan } = this.queued; this.queued = null; if (tree === t) this.strike(t, plan); }
     // The next beat is told to the sounds a little early, so that they play it at exactly the right time.
-    const beat = Math.ceil(this.q), left = (beat - this.q) * this.long;
-    if (left < 70 && beat !== this.heard && this.touched > 0 && now - this.touched < 4000) { this.heard = beat; this.sounds.beat(left / 1000, this.long / 1000, beat, this.streak, SWINGS[this.way].big(beat)); }
+    const beat = Math.ceil(this.q), left = (beat - this.q) * this.pace.long;
+    if (left < 70 && beat !== this.heard && this.touched > 0 && now - this.touched < 4000) { this.heard = beat; this.sounds.beat(left / 1000, beat, this.streak, this.pace.big); }
   }
   private pose(me: NonNullable<Game['me']>, seconds: number) {
     const { now, blow, last } = this, t = this.here();
@@ -520,12 +510,12 @@ export class Woodcutting {
   }
   /** The track of the light, gold where it cuts, and the light itself with its tail. */
   private drawSwing(t: Tree) {
-    const { q, long } = this, { at: where, track: [from, to, parts], big } = SWINGS[this.way], next = this.beatBy(q + 0.12), off = Math.abs(q - this.beatBy(q)) * long, near = off <= Math.min(BEAT.gold * this.eases(t), long * 0.24), place = (k: number) => where(k, this.side), spot = (u: number, v: number) => this.beside(t, NOTCH.high, u, v);
+    const { q, pace: { long, big } } = this, parts = big ? 16 : 12, off = Math.abs(q - Math.round(q)) * long, near = off <= Math.min(BEAT.gold * this.eases(t), long * 0.24), place = (k: number) => this.lightAt(k), spot = (u: number, v: number) => this.beside(t, NOTCH.high, u, v);
     const piece = (a: number, b: number, share: number, thick: number, color: number, opacity: number, order: number) => { const p = place(a), e = place(b), far = Math.hypot(e.u - p.u, e.v - p.v); this.bar(spot((p.u + e.u) / 2, (p.v + e.v) / 2), far * share + (share === 1 ? 0.02 : 0), thick, color, opacity, order, Math.atan2(e.v - p.v, e.u - p.u) || 1e-6); };
-    for (let i = 0; i < parts; i++) { const a = mix(from, to, i / parts), b = mix(from, to, (i + 1) / parts), p = place((a + b) / 2), cuts = Math.abs(p.u) < 0.26 && Math.abs(p.v) < 0.3; piece(a, b, 0.62, cuts ? 0.065 : 0.05, cuts ? near ? 0xffffff : GOLD : CREAM, cuts ? 0.95 : 0.7, 11); }
+    for (let i = 0; i < parts; i++) { const a = i / parts - 0.5, b = (i + 1) / parts - 0.5, p = place((a + b) / 2), cuts = Math.abs(p.u) < 0.26 && Math.abs(p.v) < 0.3; piece(a, b, 0.62, cuts ? 0.065 : 0.05, cuts ? near ? 0xffffff : GOLD : CREAM, cuts ? 0.95 : 0.7, 11); }
     for (let i = 5; i > 0; i--) { const step = 16 / long; piece(q - i * step, q - (i - 1) * step, 1, 0.15 - 0.022 * i, GOLD, 0.7 - 0.1 * i, 12); }
-    const { u, v } = place(q), at = spot(u, v), strong = big(next); this.dots[0]!.forEach((m, k) => { m.visible = true; m.position.copy(at); m.scale.setScalar(strong ? 1.7 : 1.25); paint(m, k ? strong ? GOLD : 0xffffff : INK, 1); });
-    this.glint.visible = near; this.glint.position.copy(at); this.glint.scale.setScalar(strong ? 0.32 : 0.22);
+    const { u, v } = place(q), at = spot(u, v); this.dots[0]!.forEach((m, k) => { m.visible = true; m.position.copy(at); m.scale.setScalar(big ? 1.7 : 1.25); paint(m, k ? big ? GOLD : 0xffffff : INK, 1); });
+    this.glint.visible = near; this.glint.position.copy(at); this.glint.scale.setScalar(big ? 0.32 : 0.22);
   }
   /** The trace of the finger. */
   private drawTrace(t: Tree) {

@@ -18,13 +18,12 @@ export class WoodSounds extends MiningSounds {
   lands() { const t = this.time; if (t === null) return; this.tone(t, 0.45, 105, 30, 1.3); this.tone(t, 0.14, 230, 80, 0.45, 'triangle'); this.hiss(t, 0.7, 4200, 1700, 0.45, 0.03, 0.6); this.patter(t + 0.12, 6, 0.06, 0.08); }
   /** The air as an axe cuts through it. hard: from 0 to 1. */
   slash(hard: number, echo = false) { const t = this.time; if (t === null) return; this.hiss(t, 0.16 + 0.1 * hard, 6200, 1300, 0.28 + 0.25 * hard, 0.004, 0.9); if (hard > 0.5) this.bell(t + 0.01, echo ? 2093 : 1568, 0.07, 0.6); }
-  /** One beat, `after` seconds from now. The longer someone stays on it, the more plays along: first a wooden tick, then a low note, a soft shaker between the beats, and last a small melody. */
-  beat(after: number, long: number, beat: number, streak: number, big: boolean) {
-    const now = this.time; if (now === null) return; const t = now + after, bar = ((beat % 16) + 16) % 16, low = [130.81, 130.81, 196, 196, 220, 220, 174.61, 196][bar >> 1]!;
-    this.tone(t, 0.05, big ? 1180 : 880, big ? 900 : 700, big ? 0.16 : 0.09, 'triangle');
-    if (streak >= 2) this.tone(t, 0.34, low, low, 0.24, 'triangle');
-    if (streak >= 4) { this.hiss(t + long / 2, 0.05, 6500, 5200, 0.09, 0.004); this.hiss(t + long * 0.75, 0.035, 7000, 6000, 0.05, 0.004); }
-    if (streak >= 6) { const up = [0, 2, 3, 4, 7, 4, 3, 2][beat & 7]!; this.bell(t, NOTES[up]!, 0.06, 0.5); this.bell(t + long / 2, NOTES[(up + 2) % 8]!, 0.045, 0.4); }
+  /** The light passes the trunk, `after` seconds from now. The more perfect ones in a row, the more plays along: first a wooden tick, then a low note, and last a small melody. */
+  beat(after: number, beat: number, streak: number, big: boolean) {
+    const now = this.time; if (now === null) return; const t = now + after, low = [130.81, 196, 220, 174.61][((beat % 8) + 8) % 8 >> 1]!;
+    this.tone(t, big ? 0.09 : 0.05, big ? 620 : 880, big ? 440 : 700, big ? 0.17 : 0.09, 'triangle');
+    if (streak >= 2) this.tone(t, big ? 0.6 : 0.34, big ? low / 2 : low, big ? low / 2 : low, 0.24, 'triangle');
+    if (streak >= 4) this.bell(t, NOTES[[0, 2, 3, 4, 7, 4, 3, 2][beat & 7]!]!, 0.06, 0.5);
   }
   /** A find that is nice, but not yet rare. */
   nice() { const t = this.time; if (t !== null) [2, 4, 5].forEach((n, i) => this.bell(t + i * 0.07, NOTES[n]!, 0.14, 0.9)); }

@@ -1,8 +1,6 @@
 /* Only on the page for trying to cut wood. The rest comes from the mining page, whose names it shares. */
-#mining.wood .ways { grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 780px); }
 #mining.wood .bag .birch b { color: #f3e3c4; } #mining.wood .bag .oak b { color: #e8b06a; } #mining.wood .bag .redwood b { color: #f0937c; }
 #mining.wood .quick { max-width: 460px; }
-@media (max-width: 480px) { #mining.wood .ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } #mining.wood .ways small { font-size: 12px; } #mining.wood .choice button { padding: 0 8px; } }
 #mining.wood .bag .uncommon b { color: #a6ecc4; } #mining.wood .bag .rare b { color: #a9d0ff; } #mining.wood .bag .superb b { color: #cfa8ff; } #mining.wood .bag .epic b { color: #ffd45f; }
 #mining.wood .found.uncommon { background: #a6ecc4; color: #1d1830; font-size: 18px; text-align: center; line-height: 1.15; padding: 6px 14px; } #mining.wood .found.superb { background: #7d4fd6; color: #fff; font-size: 25px; font-weight: 800; text-align: center; line-height: 1.15; padding: 7px 16px 8px; }
 #mining.wood .says { text-wrap: balance; }
