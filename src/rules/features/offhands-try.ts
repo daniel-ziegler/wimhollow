@@ -6,6 +6,7 @@ import { far } from '../numbers';
 import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { backAt } from './bosses/boss';
+import { boardWith } from './build';
 import { healthOf, impsIn, isDown, removeImp, spawnFoe } from './combat';
 import { grudgesOf } from './grudges';
 import { heal } from './healing';
@@ -24,7 +25,7 @@ export const CHOICES = {
   // The first tier, and then the second.
   weapon: ['thorn_sword', 'greatsword', 'acorn_maul', 'willow_bow', 'harvest_sickle', 'bloom_staff', 'moonsliver', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff'],
   pendant: [null, 'fire_pendant', 'lightning_pendant', 'life_pendant'],
-  patch: [null, 'bramble_thorn', 'quick_feather', 'puffcap', 'twin_cherry', 'balm_leaf'],
+  patch: [null, 'bramble_thorn', 'quick_feather', 'puffcap', 'twin_cherry', 'balm_leaf', 'buckle', 'queen_bee', 'firefly'],
 } as const satisfies Record<string, readonly (ItemId | null)[]>;
 export type Choice = { -readonly [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number] };
 export interface Trial { foes: FoesName; choice: Choice }
@@ -36,8 +37,17 @@ export function trialOf(value: unknown): Trial | null {
 }
 
 const HOW: { readonly [I in ItemId]?: Omit<Placed, 'item'> } = { puffcap: { x: 3, y: 2, turn: 2 }, twin_cherry: { x: 3, y: 2, turn: 3 } };
+/** Patches that lie between the main hand and the off-hand, because they need both. */
+export const JOINING: readonly (ItemId | null)[] = ['bramble_thorn', 'quick_feather', 'twin_cherry', 'balm_leaf', 'buckle', 'queen_bee', 'firefly'];
+/** Main hands that lie elsewhere above such a patch, because of their shape. */
+const ABOVE: { readonly [I in ItemId]?: readonly [x: number, y: number, turn: number] } = { harvest_sickle: [1, 1, 1], acorn_maul: [1, 1, 0], bellringer: [1, 1, 0] };
 /** The pendant and the patch work on the off-hand and on nothing else, so that you see what they do to it. */
 export function boardFor({ offhand, weapon, pendant, patch }: Choice): Board {
+  if (offhand && patch && JOINING.includes(patch) && !takesBoth(weapon)) {
+    // The Twin Cherry is two squares long, so all above it is one higher.
+    const up = patch === 'twin_cherry' ? 1 : 0, [x, y, turn] = ABOVE[weapon] ?? [0, 2, 1];
+    return boardWith([[weapon, x, y - up, turn], [patch, 2, 3 - up, 1], [offhand, 2, 4, 2], ['leather_boots', 0, 5, 0], ...(pendant ? [[pendant, 3, 3, 1] as const] : [])]);
+  }
   // A weapon for both hands lies where the off-hand would.
   const pieces: Placed[] = [takesBoth(weapon) ? { item: weapon, x: 3, y: 0, turn: 3 } : { item: weapon, x: 0, y: 0, turn: 0 }, { item: 'leather_boots', x: 5, y: 4, turn: 0 }];
   if (offhand && !takesBoth(weapon)) pieces.push({ item: offhand, x: 3, y: 1, turn: 0 });

@@ -72,7 +72,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
       const extra = STRENGTH * power;
       return { ...all, wait: GUARD.wait / quicker, deals: [tenth(tenth(GUARD.damage * power) + (element === 'fire' ? burns(extra) : 0))], ...(element === 'lightning' && { jumps: [jumps(extra)] }), ...(element === 'life' && { heals: [LIFE.health], grows: LIFE.health }) };
     }
-    case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), element) };
+    case 'silver_knives': return { ...all, ...withElement(tenth(KNIVES.damage * power), element) };
     case 'leather_boots': return { ...all, ...dash, ...(element && { deals: [tenth(TRAIL.damage * stronger)] }) };
     case 'clover_boots': return { ...all, ...dash, heals: [tenth(CLOVER.heals * stronger)], ...(element && withElement(tenth(CLOVER.damage * stronger), element)), ...(element === 'life' && { grows: LIFE.health }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + LIFE.health), ...more], grows: LIFE.health }; }

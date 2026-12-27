@@ -32,7 +32,7 @@ export const LENT = {
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
     willow_bow: { damage: 6, reach: 4, arc: 0.3, push: 1.4, stagger: 4 },
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
-    silver_knives: { damage: 7, reach: 4, arc: 0.3, push: 1, stagger: 4 },
+    silver_knives: { damage: 8, reach: 4, arc: 0.3, push: 1, stagger: 4 },
   } as { readonly [I in ItemId]?: Hit },
   /** For the person and for the friend within `near` who needs it most. */
   heals: { bloom_staff: 4, cloud_staff: 5, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
@@ -43,6 +43,9 @@ export const LENT = {
 /** What the browser hears, to draw it: a sweep of this shape around a spot. arc: to each side of dir. */
 export interface BuckleNews { by: number; x: number; z: number; dir: number; reach: number; arc: number; element: Element | null; heals: boolean }
 export const showSweep = (adventure: Adventure, news: BuckleNews) => adventure.news('buckle', { ...news, x: tidy(news.x), z: tidy(news.z), dir: tidy(news.dir), reach: tidy(news.reach), arc: tidy(news.arc) } satisfies BuckleNews as unknown as Note);
+
+/** Pieces that lend a move of their own instead of a sweep. It does the damage in LENT.hits too, because the texts say that one. It never calls borrow(). */
+export const LENDS: { [I in ItemId]?: (adventure: Adventure, player: Player, piece: SlotBuild, dir: number) => void } = {};
 
 /** When each slot of someone can borrow again. */
 const waits = new WeakMap<Adventure, Map<string, number>>();
@@ -65,6 +68,8 @@ function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSl
     else { player.charge = player.boots?.charges ?? player.charge; adventure.news('dash', { ready: true }, player); }
     return;
   }
+  const own = LENDS[item];
+  if (own && at === player) { own(adventure, player, piece, dir); return; }
   const hit = LENT.hits[item], heals = LENT.heals[item];
   if (heals) {
     heal(adventure, player, player, heals * power, 'lent', piece);
