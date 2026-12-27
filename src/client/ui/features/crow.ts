@@ -1,4 +1,5 @@
 // Feeding the crow beside a puzzle: a bubble over it shows what it wants. A click on it, or E, gives it one. See rules/features/crow.ts.
+import { TRY } from '../../address';
 import { cairnsIn } from '../../../rules/features/cairns';
 import { CLUES, FOOD, hintFor, type CrowNews } from '../../../rules/features/crow';
 import { HINT_PLACES } from '../../../rules/features/hints-try';
@@ -56,7 +57,7 @@ export const crow: StartScreen = app => {
   const isStuck = () => stacking.hasHints && !stacking.solved && solve(stacking.board, stacking.stones) === null;
 
   // On a page made for trying the hints, buttons lead from one puzzle to the next.
-  if (__TRY__.includes('show=hints')) {
+  if (TRY.includes('show=hints')) {
     const row = document.createElement('div');
     row.id = 'hint-places';
     for (const [hints, name] of Object.entries(HINT_PLACES)) {

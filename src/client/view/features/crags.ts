@@ -1,5 +1,6 @@
 // What the mountain's enemies leave in the world: cracks in the ground and the stones that come up from them, the
 // blasts of an Oompaw, a Fleecer's coat, and the stars around whoever is dizzy.
+import { TRY } from '../../address';
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
@@ -201,7 +202,7 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
   }
 
   // The blast itself, in the lightning of the pack: a bolt that shoots out of the horn, waves of sound in front of it, and rings that open where it broke through the air.
-  const effects = game.gear || __TRY__.includes('show=mountain') ? new Effects() : null;
+  const effects = game.gear || TRY.includes('show=mountain') ? new Effects() : null;
   if (effects) { effects.element = 'lightning'; group.add(effects.group); }
   let busy = 0;
   interface Ring { x: number; y: number; z: number; dir: number; at: number; size: number; life: number; /** It closes instead of opening. */ closes?: boolean; /** It flies along this fast, in tiles per second. */ speed?: number; /** How thick it is, 1 if left out. */ thick?: number }

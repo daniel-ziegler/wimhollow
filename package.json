@@ -12,6 +12,7 @@
     "check": "node scripts/check.mjs",
     "look": "node scripts/look.mjs",
     "balance": "node scripts/balance/run.mjs",
+    "notes": "node scripts/notes.mjs",
     "playtest": "node scripts/playtest/read.mjs",
     "types": "tsc -p src/rules && tsc -p src/server && tsc -p src/client",
     "test": "tsc -p tests && vitest run",

@@ -55,7 +55,14 @@ const HOW: { readonly [I in ItemId]?: string } = {
   reed: 'Pick it along the water in the forest', amber: 'Break amber rocks with a pickaxe, a bit further out in the forest', moon_moss: 'Pick it in the Mushroom Hollow',
 };
 /** Where that is different or can be said better in worlds with gear. */
-const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
+const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = {
+  thistle_tuft: 'Fight imps and thistle cubs until one drops it',
+  birch_wood: 'Cut green trees with an axe', oak_wood: 'Cut the purple trees of the Mushroom Hollow with an Amber Axe', redwood: 'Cut the white birches of the Birch Grove with a Silver Axe', dawnsilver: 'Break silver rocks on the mountain with a pickaxe',
+  bark_curl: 'Sometimes falls out of green trees while you cut them', owl_feather: 'Rarely falls out of green trees while you cut them',
+  big_acorn: 'Sometimes falls out of the purple trees of the Mushroom Hollow while you cut them', curly_wood: 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them',
+  red_cone: 'Sometimes falls out of the white birches of the Birch Grove while you cut them', red_resin: 'Rarely falls out of the white birches of the Birch Grove while you cut them',
+  star_iron: 'Rarely lies in plain rocks that you break', blue_amber: 'Rarely lies in amber rocks that you break', moonstone: 'Rarely lies in silver rocks that you break, on the mountain',
+};
 
 /** On land with a first trail, where some of each waits in the glade. */
 const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glow_gem: 'Pick it from the gem plants at the end of the old dirt path, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };

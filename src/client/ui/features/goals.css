@@ -40,3 +40,5 @@
 }
 /* Six hearts or more take two rows there. */
 @media (max-width: 600px) { #hud:has(#hearts svg:nth-child(6)) #tracks { top: max(5.4rem, calc(env(safe-area-inset-top) + 4.9rem)); } }
+/* A test link shows one thing by itself. */
+.testing-one #goals { display: none; }

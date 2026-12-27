@@ -27,6 +27,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `wide.md` | Anything only in the world `wide`: the bigger land, the first trail, the areas with one kind of enemy |
 | `items.md` | Items, recipes, the bag and bar, equipment, placing, building, the small map, what E does |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
+| `test-links.md` | Nothing: read it before you give someone a thing to try. `/?test=knives` opens the game right in it |
 | `live-game.md` | Anything on `main` |
 
 New lines about one part go into its page, not here. If your branch is older than these pages and this file conflicts, move your lines to the page.
@@ -87,6 +88,10 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 ## Recording a playtest
 
 `/playtest` turns on a recording of what every player does, to match with audio. `docs/playtests.md` says how to use it, and `npm run playtest` reads one. It is in `client/playtest/`, `server/playtest-*.ts` and `scripts/playtest/`, and notices new features by itself, as long as their panels have an `id` and are in `#hud`. Recordings are not saved with a world. Never commit one, because this repository is public.
+
+## Notes from inside the game
+
+On the prototype, **N** sends a note to Claude with a picture, the spot, the gear and the version. `docs/notes.md` says how to read them.
 
 ## Where things are
 
