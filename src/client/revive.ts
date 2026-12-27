@@ -1,0 +1,28 @@
+// How far Wim is with bringing people back, as this browser shows it: how dark your screen is, how many hearts you have again, and whether you can walk yet.
+// view/features/revive.ts draws Wim and whoever it brings back, and ui/features/revive.ts has the dark and what Wim says.
+import { FALLS, REVIVE } from '../rules/features/revive';
+import { between } from '../rules/numbers';
+import type { Fight } from './fight';
+
+/** When the last heart is gone: so long until it begins to grow dark, and until all is dark, in milliseconds. */
+const DARKENS = 1200, DARK = FALLS - 250;
+/** The hearts come back one after the other in this time, in seconds. */
+const HEARTS = [REVIVE.flow + 0.7, REVIVE.flow + 2.1] as const;
+
+/** Seconds since they lay down beside the waterfall. Infinity for whoever is none of Wim's worries. */
+export const revivedFor = (fight: Fight, who: number, now: number) => (now - (fight.woke.get(who) ?? -Infinity)) / 1000;
+/** Whether you can't do anything yet. */
+export const isReviving = (fight: Fight, who: number, now: number) => revivedFor(fight, who, now) < REVIVE.land;
+/** How black your screen is, and how dark it is around you, from 0 to 1. */
+export function darkness(fight: Fight, who: number, now: number): { black: number; around: number } {
+  if (fight.down.has(who)) { const ms = now - (fight.fell.get(who) ?? -Infinity); return { black: between(DARKENS, DARK, ms), around: between(200, 1500, ms) }; }
+  const s = revivedFor(fight, who, now);
+  return { black: 1 - between(0.1, REVIVE.clear, s), around: (1 - 0.55 * between(REVIVE.change + 1.2, REVIVE.change + 2.2, s)) * (1 - between(REVIVE.rise + 0.8, REVIVE.land + 0.8, s)) };
+}
+/** The health to show for you: none at first, and then heart by heart. */
+export function healthShown(fight: Fight, who: number, now: number): number {
+  const s = revivedFor(fight, who, now);
+  if (s > HEARTS[1]) return fight.health;
+  const parts = 5, k = (s - HEARTS[0]) / (HEARTS[1] - HEARTS[0]);
+  return Math.round(fight.health * Math.min(1, Math.max(0, Math.floor(k * parts) + 1) / parts));
+}
