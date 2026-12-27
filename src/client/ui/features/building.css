@@ -14,11 +14,12 @@
   #build button.stop::after { content: "Q"; }
   #build button { position: relative; }
 }
-/* One twig for each branch you carry, up to ten. */
-#twigs { width: 11rem; height: 1.7rem; overflow: visible; }
-#twigs g { transition: opacity .2s; }
-#twigs .none { opacity: .22; }
-#build.no #twigs, #build.no button[aria-pressed="true"] { animation: no .3s; }
+/* One twig for each branch you carry, up to ten, or one stone for each stone wall. */
+:is(#twigs, #stones) { width: 11rem; height: 1.7rem; overflow: visible; }
+:is(#twigs, #stones) g { transition: opacity .2s; }
+:is(#twigs, #stones) .none { opacity: .22; }
+#build[data-kit="stone"] #twigs, #build[data-kit="wand"] #stones, #build button[hidden] { display: none; }
+#build.no :is(#twigs, #stones), #build.no button[aria-pressed="true"] { animation: no .3s; }
 @keyframes no { 25% { translate: -.3rem; } 60% { translate: .3rem; } }
 body.building :is(#tools, #hint) { visibility: hidden; }
 body.at-garden #build { visibility: hidden; }
@@ -28,4 +29,4 @@ body.at-garden #build { visibility: hidden; }
 @media (max-width: 540px) { #build { bottom: calc(var(--above) + 136px); } #build > div { gap: .3rem; } #build button { width: 2.9rem; height: 2.9rem; } }
 /* A sixth in the row would lie under the button for blows. */
 @media (max-width: 540px) { #build .stop { position: absolute; left: 12.2rem; top: -1.1rem; } }
-@media (max-height: 500px) { #build { gap: .2rem; } #build button { width: 2.9rem; height: 2.9rem; } #twigs { height: 1.2rem; } }
+@media (max-height: 500px) { #build { gap: .2rem; } #build button { width: 2.9rem; height: 2.9rem; } :is(#twigs, #stones) { height: 1.2rem; } }

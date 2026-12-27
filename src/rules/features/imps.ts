@@ -14,6 +14,8 @@ import { reactsOf } from './reacts';
 import { ALL_GARDENS } from './puzzle-places';
 import { wayAround } from './way';
 import { far } from '../numbers';
+import { homesOf, isHome } from '../homes';
+import { isKept, NIGHT, nightNow } from './night';
 
 export { IMP } from './kinds/imp';
 
@@ -64,6 +66,8 @@ export interface Imp {
   side: number;
   /** Where it lives, which never moves. It goes after people only around here, see LEASH. */
   home: { x: number; z: number };
+  /** One of the extra ones that come for the night, see dens.ts. */
+  night?: true;
   /** It gave up on someone and walks home. Only a hit stops it. */
   returning: boolean;
   /** When someone last hit it. */
@@ -137,6 +141,9 @@ export class Imps {
   readonly all = new Map<number, Imp>();
   private next = 1;
   private gardens: GardenSpot[] = [];
+  /** Whether this is a dangerous night, and the ground of safe homes, both from the last look(). */
+  private isNight = false;
+  private homes: ReadonlySet<string> = new Set();
 
   /** mayFight: whether an imp may go after someone. bite: a pounce reached someone. hurt: an attack of a kind's own did. facing: which way someone looks. */
   constructor(
@@ -147,14 +154,20 @@ export class Imps {
     private readonly bowl: (by: Player, imp: Imp, angle: number, hit: { damage: number; push: number }) => void,
   ) {}
 
-  private canFight(p: Player) { return this.mayFight(p) && !this.atGarden(p); }
+  /** Nobody goes after people in a safe home, except for those who were sent there, as in a raid. */
+  private canFight(imp: Imp, p: Player) { return this.mayFight(p) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  /** How far from its home it follows people, how soon it notices them, and how far away it loses them. All of it is more at night. */
+  private ranges(imp: Imp): { roam: number; sight: number; lose: number } {
+    const { roam, sight, lose } = kindOf(imp);
+    return this.isNight && !imp.orders ? { roam: Math.max(roam, Math.min(NIGHT.most, roam * NIGHT.roam)), sight: sight ? sight * NIGHT.sight : NIGHT.wary, lose: lose * NIGHT.lose } : { roam, sight, lose };
+  }
   /** Whether a place is so close to a fence puzzle that imps stay away from it. */
   atGarden(at: { x: number; z: number }) { return gardenAt(this.gardens, at) !== null; }
 
   spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0): Imp | null {
     const { land, now } = this.adventure;
     const own = kindOf({ kind, rank }), { room, form = 0 } = own;
-    if (!land.isFree(x, z) || (room && roomAt(land, x, z) < room)) return null;
+    if (!land.isFree(x, z) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
       id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
       home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
@@ -168,7 +181,7 @@ export class Imps {
   private split(imp: Imp, form: number): Imp | null {
     const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank);
     if (!made) return null;
-    const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, target: imp.target, hitBy: new Set(imp.hitBy) };
+    const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
     this.all.set(part.id, part);
     this.set(part, 'tumble');
     return part;
@@ -233,9 +246,10 @@ export class Imps {
     return true;
   }
 
-  /** Finds the gardens again. Call it before step(). */
+  /** Finds the gardens and homes again, and whether it is night. Call it before step(). */
   look() {
     this.gardens = gardensIn(this.adventure.things.values());
+    this.homes = homesOf(this.adventure); this.isNight = nightNow(this.adventure) !== null;
   }
 
   step() {
@@ -254,7 +268,7 @@ export class Imps {
   /** It goes for whoever it has the biggest grudge against. That ends where its leash does, but a taunt pulls it along, also from its way home. */
   private resent(imp: Imp) {
     const grudges = grudgesOf(this.adventure), who = grudges.against(imp.id), taunted = grudges.tauntOn(imp.id) !== undefined;
-    if (!who || !this.canFight(who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
+    if (!who || !this.canFight(imp, who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
     imp.target = who.id;
     if (!taunted) return;
     imp.provoked = this.adventure.now; imp.returning = false;
@@ -271,9 +285,9 @@ export class Imps {
   /** Whether it still goes after someone where they are now. */
   private keeps(imp: Imp, p: Player): boolean {
     if (imp.orders) return true;
-    const { roam, lose } = kindOf(imp), out = far(p, imp.home), gap = far(p, imp);
+    const { roam, lose } = this.ranges(imp), out = far(p, imp.home), gap = far(p, imp);
     if (this.minds(imp, p)) return true;
-    if (gap > lose) return false;
+    if (gap > lose || (this.isNight && isKept(this.adventure.land, p))) return false;
     return !this.leavesHollow(imp, p, HOLLOW_EDGE.people) && (out <= roam || (out <= roam + LEASH.more && gap <= LEASH.close));
   }
   /** Lets it give up on someone, and brings it home. Returns true when that was its step. */
@@ -283,14 +297,14 @@ export class Imps {
     if (imp.target === null) {
       if (imp.state !== 'idle') return false;
       this.heal(imp);
-      if (far(imp, imp.home) > LEASH.there + 2) imp.returning = true;
+      if (far(imp, imp.home) > LEASH.there + (this.isNight ? NIGHT.strolls : 2)) imp.returning = true;
       return false;
     }
     if (!FREE.has(imp.state)) return false;
     const who = this.target(imp);
     if (who && this.keeps(imp, who)) return false;
     // A friend who fought it too, or whom it sees, is next.
-    const { sight } = kindOf(imp), next = [...this.adventure.players.values()].filter(p => p.id !== imp.target && this.canFight(p) && this.keeps(imp, p) && (imp.hitBy.has(this.adventure.key(p)) || (far(p, imp) < sight && this.sees(imp, p))));
+    const { sight } = this.ranges(imp), next = [...this.adventure.players.values()].filter(p => p.id !== imp.target && this.canFight(imp, p) && this.keeps(imp, p) && (imp.hitBy.has(this.adventure.key(p)) || (far(p, imp) < sight && this.sees(imp, p))));
     if (next.length) { imp.target = next.sort((a, b) => far(a, imp) - far(b, imp))[0]!.id; return false; }
     // Out of breath first.
     if (imp.state === 'rush') { this.set(imp, 'tired'); return false; }
@@ -303,7 +317,7 @@ export class Imps {
     const { now, land } = this.adventure, own = kindOf(imp), gap = far(imp, imp.home);
     this.heal(imp);
     if (gap < LEASH.there) { imp.returning = false; imp.via = null; imp.stroll = { x: imp.x, z: imp.z, until: now + 1500 }; return; }
-    if (!imp.via || now >= imp.via.until || far(imp, imp.via) < 0.2) imp.via = { ...wayAround(land, imp, imp.home, Math.ceil(own.roam + LEASH.more) + 3), until: now + 500 };
+    if (!imp.via || now >= imp.via.until || far(imp, imp.via) < 0.2) imp.via = { ...wayAround(land, imp, imp.home, Math.ceil(Math.max(own.roam + LEASH.more, gap)) + 3), until: now + 500 };
     const straight = Math.atan2(imp.via.x - imp.x, imp.via.z - imp.z), way = own.room ? wayRound(land, imp, straight, far(imp, imp.via), own.room, imp.side) : null;
     if (way) imp.side = way.side;
     const angle = way?.angle ?? this.around(imp, straight, far(imp, imp.via)), k = Math.min(1, STEP * 9);
@@ -325,16 +339,16 @@ export class Imps {
     const to = (at: { x: number; z: number }) => Math.atan2(at.x - imp.x, at.z - imp.z);
     const goal = imp.orders?.goal ?? null;
     // Where the world is wide, an imp also goes for whoever walks right into it.
-    const sight = own.sight || (imp.kind === 'imp' && this.adventure.land.map.places ? BUMPS : 0);
+    const { sight: sees, lose } = this.ranges(imp), sight = sees || (imp.kind === 'imp' && this.adventure.land.map.places ? BUMPS : 0);
     if (sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
       imp.target = this.prey(imp, sight)?.id ?? null;
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
     }
     if (own.think && !imp.rests && imp.state !== 'sprout' && (imp.state !== 'hurt' || own.thinksHurt) && imp.state !== 'dead' && imp.state !== 'stunned') {
-      const { adventure } = this, quick = power?.speed ?? 1, seen = this.target(imp), who = seen && (far(imp, seen) <= own.lose || this.minds(imp, seen)) ? seen : null;
+      const { adventure } = this, quick = power?.speed ?? 1, seen = this.target(imp), who = seen && (far(imp, seen) <= lose || this.minds(imp, seen)) ? seen : null;
       if (own.think(imp, {
         adventure, t, who, goal, quick, size: power?.size ?? 1, full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
-        may: p => this.canFight(p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => blowOf(own, damage, adventure.gear),
+        may: p => this.canFight(imp, p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => blowOf(own, damage, adventure.gear),
         hurt: (p, damage, push) => this.hurt(p, imp, blowOf(own, damage, adventure.gear), to(p), push),
         kin: this.kin(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
         others: [...this.all.values()].filter(o => o !== imp), wide: other => kindOf(other).target,
@@ -347,16 +361,16 @@ export class Imps {
       case 'idle': {
         // It strolls a little, stops, and strolls on, never far from where it grew.
         if (now >= imp.stroll.until) {
-          const a = this.adventure.random() * TAU, r = this.adventure.random() * 3;
+          const a = this.adventure.random() * TAU, r = this.adventure.random() * (this.isNight ? NIGHT.strolls : 3);
           const to = { x: imp.home.x + Math.sin(a) * r, z: imp.home.z + Math.cos(a) * r };
-          imp.stroll = { ...(this.atGarden(to) ? { x: imp.x, z: imp.z } : to), until: now + 3000 + this.adventure.random() * 4000 };
+          imp.stroll = { ...(this.atGarden(to) ? { x: imp.x, z: imp.z } : to), until: now + 3000 + this.adventure.random() * 4000 + (this.isNight ? far(imp, to) / own.stroll * 1000 : 0) };
         }
         if (far(imp, imp.stroll) > 0.3 && imp.stroll.until - now > 1500) { turn(to(imp.stroll), 6); go(own.stroll, imp.facing); } else slow(8);
         break;
       }
       case 'chase': {
         let who = this.target(imp);
-        if (who && far(imp, who) > own.lose && !this.minds(imp, who)) who = null;
+        if (who && far(imp, who) > lose && !this.minds(imp, who)) who = null;
         imp.target = who?.id ?? null;
         if (!who && !goal) { this.set(imp, 'idle'); break; }
         const via = who && (imp.orders?.around?.(imp, who) ?? null);
@@ -385,7 +399,7 @@ export class Imps {
         imp.vx = Math.sin(imp.dir) * speed; imp.vz = Math.cos(imp.dir) * speed;
         if (imp.bitten) break;
         if (imp.barrier && this.passes(imp, imp.barrier, 1)) { imp.bitten = true; imp.orders?.bite?.(imp); break; }
-        for (const p of this.adventure.players.values()) if (this.canFight(p) && this.passes(imp, p, own.bite) && this.sees(imp, p)) { imp.bitten = true; this.bite(p, imp); }
+        for (const p of this.adventure.players.values()) if (this.canFight(imp, p) && this.passes(imp, p, own.bite) && this.sees(imp, p)) { imp.bitten = true; this.bite(p, imp); }
         if (!imp.bitten && !imp.barrier && imp.target === null && goal && this.passes(imp, goal, 1)) { imp.bitten = true; imp.orders!.bite?.(imp); }
         break;
       }
@@ -429,13 +443,13 @@ export class Imps {
   /** The nearest person it can see and may go for. */
   private prey(imp: Imp, sight: number): Player | null {
     let best: Player | null = null;
-    for (const p of this.adventure.players.values()) { const gap = far(imp, p); if (gap < sight && this.canFight(p) && this.keeps(imp, p) && this.sees(imp, p)) { best = p; sight = gap; } }
+    for (const p of this.adventure.players.values()) { const gap = far(imp, p); if (gap < sight && this.canFight(imp, p) && this.keeps(imp, p) && this.sees(imp, p)) { best = p; sight = gap; } }
     return best;
   }
 
   private target(imp: Imp): Player | null {
     const who = imp.target === null ? undefined : this.adventure.players.get(imp.target);
-    return who && this.canFight(who) ? who : null;
+    return who && this.canFight(imp, who) ? who : null;
   }
 
   /** Moves by the same rules as people, so trees, water and walls stop it. */
@@ -460,8 +474,10 @@ export class Imps {
     }
     // The end of its leash, also when it is pushed or jumps.
     const out = far(body, imp.home);
-    if (!imp.orders && out > kindOf(imp).roam + LEASH.more && out > far(imp, imp.home)) return;
+    if (!imp.orders && out > this.ranges(imp).roam + LEASH.more && out > far(imp, imp.home)) return;
     if (this.leavesHollow(imp, body, HOLLOW_EDGE.enemy)) return;
+    // Whoever is in there already may leave.
+    if (!imp.orders && ((isHome(this.homes, body) && !isHome(this.homes, imp)) || (this.isNight && isKept(land, body) && !isKept(land, imp)))) return;
     imp.x = body.x; imp.z = body.z;
   }
   /** How far it stays from the edge of a garden. */

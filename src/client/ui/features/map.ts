@@ -40,7 +40,7 @@ const NEXT = { blue: '#7fd4ff', rings: 1800 } as const;
 const RAID = { red: '#ff3b4e', rings: 1100, loud: 9000 } as const;
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
-const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table']), APART = 8, ENOUGH = 6;
+const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern']), APART = 8, ENOUGH = 6;
 interface Spot { x: number; z: number }
 
 /** The middle of each base. */
@@ -178,7 +178,7 @@ export const map: StartScreen = app => {
     floors = new Path2D(); walls = new Path2D();
     for (const { kind, x, z, state } of things) {
       if (kind === 'floor') floors.rect(x - 0.5, z - 0.5, 1, 1);
-      else if (kind === 'wall' || kind === 'door') { const along = Number(state.turn) % 2; walls.moveTo(x - (along ? 0 : 0.5), z - (along ? 0.5 : 0)); walls.lineTo(x + (along ? 0 : 0.5), z + (along ? 0.5 : 0)); }
+      else if (kind === 'wall' || kind === 'door' || kind === 'stone_wall' || kind === 'stone_gate') { const along = Number(state.turn) % 2; walls.moveTo(x - (along ? 0 : 0.5), z - (along ? 0.5 : 0)); walls.lineTo(x + (along ? 0 : 0.5), z + (along ? 0.5 : 0)); }
     }
   }
 
