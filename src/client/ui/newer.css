@@ -5,6 +5,9 @@
 #newer p { margin: 0 .3rem 0 0; font-size: .92rem; line-height: 1.2; }
 #newer .buttons { display: flex; flex-wrap: wrap; gap: .3rem; }
 #newer button { flex: none; min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; white-space: nowrap; }
+#newer button:disabled { opacity: .4; }
+#newer button[aria-pressed='true'] { opacity: 1; background: #8ff5df; color: #181c34; }
+#newer .given { margin-left: .6rem; color: #8ff5df; opacity: 1; }
 #newer button.latest { background: #8ff5df; color: #181c34; }
 #newer button.plain { padding: .1rem .5rem; background: none; box-shadow: none; color: inherit; opacity: .8; }
 #newer button.plain:hover { opacity: 1; text-decoration: underline; }

@@ -6,9 +6,10 @@ import { onAnswered, onOpened, openEntry } from './answered';
 import { setupNow } from './setup';
 import { sidesOn } from './sides';
 import { attempt, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
+import { keptHere } from './pane';
 import './newer.css';
 
-const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', HIDES = 'KeyH';
+const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyH', STEPS = 30;
 const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered', HOST = 'Tobias';
 const STATES: Record<State, string> = { new: 'Not tried', changed: 'Changed since your feedback', tried: 'Tried, no feedback yet', done: '' }, TESTS = { running: 'Early, still being tested', done: 'Tested' };
 /** Here the list lies over the game, so it closes once something is chosen. */
@@ -20,6 +21,7 @@ interface Around {
   /** What somebody commented on and what this version may answer. */ answers(made: number): { title: string; entry: string }[]; /** An entry was answered, so a comment about it is too. */ settled(entry: string): void;
   /** Opens the box to write what is missing. */ work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean>;
 }
+const doing = (f: ToTry) => f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? 'Press the round off-hand button' : 'Right click');
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
@@ -37,6 +39,8 @@ export class Newer {
   private after: { f: ToTry; said: string; before: string } | null = null;
   /** Whether that one is being tried. */
   private trying = false;
+  /** What was tried or answered before it, for "Back". */
+  private before: string[] = keptHere.read<string[]>(BEFORE) ?? [];
   /** The entry that the page itself opened last. It says so again at every change. */
   private page = '';
   private open = false; private done = false;
@@ -57,7 +61,7 @@ export class Newer {
       onAnswered(() => this.show());
       this.page = openEntry()?.id ?? new URLSearchParams(location.search).get('about') ?? '';
       // After a reload it is still the same one, also one that has no address.
-      const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' && sessionStorage.getItem(`${TRYING}${CRAFT}`), open = LIST.find(f => f.id === (again || this.page) && stateOf(f) !== 'done');
+      const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' && sessionStorage.getItem(`${TRYING}${CRAFT}`), open = LIST.find(f => f.id === (again || this.page) && (again || stateOf(f) !== 'done'));
       if (open) this.take(open);
       onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f?.sets && f.id !== this.page) { this.page = f.id; this.take(f); } this.show(); });
       this.show();
@@ -72,7 +76,17 @@ export class Newer {
 
   private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
   private begin(f: ToTry) { if (SMALL.matches) this.open = false; this.take(f); if (f.sets) this.page = f.id; attempt(f); this.show(); }
-  private take(f: ToTry) { this.now = f; this.trying = true; this.after = null; sessionStorage.setItem(`${TRYING}${CRAFT}`, f.id); }
+  private leaves(f: ToTry) { this.before = [...this.before.filter(id => id !== f.id), f.id].slice(-STEPS); keptHere.write(BEFORE, this.before); }
+  /** The one before, also when it was answered, so that a wrong press can be put right. */
+  private earlier() { return this.before.map(id => LIST.find(f => f.id === id)).findLast(f => f && f !== this.now); }
+  private goBack() {
+    const f = this.earlier();
+    if (!f) return;
+    this.before = this.before.slice(0, this.before.lastIndexOf(f.id)); keptHere.write(BEFORE, this.before);
+    this.trying = false; this.begin(f);
+  }
+  private following(now: ToTry) { const left = waiting(), at = LIST.indexOf(now); return left.find(f => LIST.indexOf(f) > at) ?? left.find(f => f !== now); }
+  private take(f: ToTry) { if (this.trying && this.now && this.now !== f) this.leaves(this.now); this.now = f; this.trying = true; this.after = null; sessionStorage.setItem(`${TRYING}${CRAFT}`, f.id); }
   /** Nothing is being tried any more, so the next one from the top is offered. */
   private next() { this.now = waiting()[0] ?? null; this.trying = false; sessionStorage.removeItem(`${TRYING}${CRAFT}`); }
   private tries(f: ToTry) { return this.press('Try it', `Try “${f.name}”`, () => this.begin(f)); }
@@ -92,35 +106,53 @@ export class Newer {
     keepSaid(f, said); this.around.settled(f.id);
     // Something else in the list can be answered while this one is being tried.
     if (!this.trying || this.now === f) this.next();
-    this.after = { f, said, before }; this.show(); this.shine();
+    this.leaves(f); this.after = { f, said, before }; this.show(); this.shine();
   }
 
   /** What was sent stays with Claude, so it hears that it no longer counts. */
   private undo() {
     const { after } = this;
     if (!after) return;
-    unsay(after.f, after.before); this.after = null; if (!this.trying) this.take(after.f); this.show();
-    if (after.said !== ALREADY) void this.around.answer(asTest(after.f), `Took back: “${after.said}”`);
+    this.after = null; if (!this.trying) this.take(after.f);
+    this.unanswer(after.f, after.said, after.before);
+  }
+  private unanswer(f: ToTry, said: string, before = '') {
+    unsay(f, before); this.show();
+    if (said && said !== ALREADY) void this.around.answer(asTest(f), `Took back: “${said}”`);
   }
   private show() {
     // Other pages for trying only hear of what is newer.
     if (!sidesOn()) { this.button.title = this.brings.join('\n'); this.bar.replaceChildren(make('p', '', `Ready: ${this.brings[0]}`), this.button); return; }
-    const { bar, list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now && stateOf(now) !== 'done';
+    const { bar, list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now, done = !!now && stateOf(now) === 'done';
     list.hidden = !open; document.body.classList.toggle('to-try-open', open);
     if (!now) return;
     const name = make('p', '', trying ? now.name : left.length ? `${after ? `“${after.said}” is saved. ` : ''}Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
     name.title = [now.name, now.line].filter(Boolean).join(': ');
-    if (trying) { buttons.append(...this.answers(now)); if (left.length > 1) buttons.insertBefore(this.press('Next', 'Try the next one, and come back to this later', () => this.begin(left[(left.indexOf(now) + 1) % left.length]!)), buttons.lastChild); }
-    else { if (left.length) buttons.append(this.tries(now)); if (after) buttons.append(this.press('Undo', `Take back “${after.said}” for “${after.f.name}”`, () => this.undo(), 'plain')); }
+    const back = this.press('Back', this.earlier() ? `Back to “${this.earlier()!.name}”` : 'Nothing was tried before this', () => this.goBack()), next = this.following(now); back.disabled = !this.earlier();
+    if (trying) {
+      const [good, notYet, already] = this.answers(now), said = saidOf(now);
+      buttons.append(good!, notYet!, back); if (next) buttons.append(this.press('Next', 'Try the next one, and come back to this later', () => this.begin(next)));
+      if (!done) buttons.append(already!);
+      else {
+        name.append(make('small', 'given', said === ALREADY ? said : said ? `You said: “${said}”` : 'Answered'));
+        if (said === GOOD) { good!.setAttribute('aria-pressed', 'true'); good!.disabled = true; }
+        if (!now.old) buttons.append(this.press('Undo', `Take back your answer for “${now.name}”`, () => this.unanswer(now, said), 'plain'));
+      }
+    }
+    else { if (left.length) buttons.append(this.tries(now)); buttons.append(back); if (after) buttons.append(this.press('Undo', `Take back “${after.said}” for “${after.f.name}”`, () => this.undo(), 'plain')); }
     const more = this.press(left.length ? `${left.length} left` : 'All done', open ? 'Close the list' : `Show everything to try. ${left.length} still wait for your feedback`, () => { this.open = !this.open; this.show(); }, 'more');
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
     const hide = this.press('', 'Hide all of this and just play (H)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'H'));
     button.title = this.brings.join('\n');
     bar.replaceChildren(name, buttons, button, more, hide);
-    if (open) this.fill(left, trying ? now : null);
+    if (open) {
+      this.fill(left, trying ? now : null);
+      // The list says what to do already.
+      const notice = document.getElementById('notice'); if (trying && notice && notice.textContent === doing(now)) notice.hidden = true;
+    }
   }
   private fill(left: readonly ToTry[], first: ToTry | null) {
-    const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => !left.includes(f));
+    const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f));
     const fold = this.press(`Feedback given (${done.length})`, this.done ? 'Fold what is done' : 'Show what is done', () => { this.done = !this.done; this.show(); }, 'fold more');
     fold.setAttribute('aria-expanded', String(this.done)); fold.append(make('i'));
     list.replaceChildren(...(brings.length ? [make('small', 'brings', `“Load the latest” brings: ${brings.join(', ')}`)] : []), ...[...(first ? [first] : []), ...left.filter(f => f !== first)].map(f => this.row(f, f === first)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []));
@@ -131,7 +163,7 @@ export class Newer {
     const state = stateOf(f), row = make('article', now ? 'now' : state), said = saidOf(f), comment = heard.get(f.id);
     // Nearly everything here is made with Tobias, so only others are named.
     const facts = [now ? 'Trying it now' : state === 'done' ? (said === ALREADY ? said : said ? `“${said}”` : 'Feedback given') : STATES[state], f.by !== HOST && f.by && `by ${f.by}`, now && f.tests && TESTS[f.tests]].filter(Boolean).join(' · ');
-    const rest = [comment ? `You said: “${comment.text}”` : state === 'changed' && said ? `You said: “${said}”` : '', comment?.answer ? `Claude: ${comment.answer}` : '', f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? 'Press the round off-hand button' : 'Right click'), f.better ? `Better since: ${f.better}` : ''].filter(Boolean);
+    const rest = [comment ? `You said: “${comment.text}”` : state === 'changed' && said ? `You said: “${said}”` : '', comment?.answer ? `Claude: ${comment.answer}` : '', doing(f), f.better ? `Better since: ${f.better}` : ''].filter(Boolean);
     const name = this.press('', `${now ? 'Set it up again' : 'Try it'}: ${f.name}`, () => this.begin(f), 'name'); if (rest.length) name.title = rest.join('\n');
     name.append(make('strong', '', f.name), make('small', 'state', facts), ...(now ? rest.map(t => make('small', '', t)) : []));
     row.append(name);
