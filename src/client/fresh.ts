@@ -11,6 +11,8 @@ export interface Fresh {
   feel: string; fight: FeelFoes; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
   mix?: string;
+  /** Begins the endless waves too. */
+  waves?: true;
   /** Opens the patchwork too. */
   sews?: true;
   /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
@@ -27,6 +29,7 @@ export interface Fresh {
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
   { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. The body stands still, the hand shoots back past the cheek, and string and bow snap. Press T for slow motion.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart', tests: 'running', round: 1, said: 'The body should stay quiet, and the releasing arm should shoot back' },
+  { id: 'endless', name: 'Endless waves', line: 'Random enemies come from all sides, and each wave is harder. Your health is real, and it goes on until you fall. Start it with any gear under “Endless waves” on the right.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps', waves: true, tests: 'running' },
   { id: 'bow-back', name: 'Bow: ready or on the back', line: 'Shoot once, then wait: the bow stays ready for a moment and goes over the shoulder onto the back. Shoot again, and it comes to the front with the first arrow. Walk and dash with it on the back too.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart', tests: 'running' },
   { id: 'birch-bow', name: 'Birch Bow', line: 'It takes the place of the Silver Bow and is just as strong. Hold left click for all three shots: one arrow, two, then the one through everybody, now honey-colored.', feel: 'ramhorn_bow,-,-,leather_boots', fight: 'apart', tests: 'running', said: 'There should be no silver bow, but instead, a rarer wood bow' },
   { id: 'mix', name: 'Mixes, with a new wind', line: 'You have the Silver Greatsword in wind. Stand still, walk, then swing: leaves and petals circle the blade, trail behind it and fly off. Then pick frost, shadow or radiance on the right: they have cold mist, dark smoke and motes of light of their own.', feel: 'frostfang,-,-,leather_boots', fight: 'apart', mix: '-,wind', tests: 'done', round: 2, said: 'Wind on weapons should go in a very different, much more organic direction' },

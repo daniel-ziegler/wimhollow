@@ -27,6 +27,7 @@ import { slowButtons } from './slow';
 import { reactKnobs, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, section } from '../sides';
+import { endlessWaves } from './endless';
 import { onQuickGear } from '../quick-gear';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
 import { ownTrail } from '../../view/features/combat';
@@ -128,17 +129,21 @@ export function feelPage(app: App) {
   let crowd: Crowd = crowdOf(query.get('fight')) ?? crowdFor(about);
   let friends = query.has('ally') ? query.get('ally') === 'none' ? 0 : Math.min(MOST_FRIENDS, Math.max(0, Math.floor(Number(query.get('ally'))) || 2)) : friendsFor(about);
   const befriend = (count: number) => { friends = count; app.ask('testing', { friends }); };
-  const meet = (whom: Crowd) => { crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
+  const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   const tell = (f: Fresh) => { app.say(plain(f.line)); if (f.sews) app.ask('testing', { sees: true }); };
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f;
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
-    meet(crowdFor(f)); tell(f); clearView();
+    meet(crowdFor(f)); tell(f); clearView(); if (f.waves) waves.start();
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name }));
 
+  const waves = endlessWaves(app, {
+    gear: () => ({ key: [textOf(feel), ...bare, mixText()].join(' '), items: [bare.has('weapon') ? null : feel.weapon, feel.offhand, feel.pendant, bare.has('boots') ? null : feel.boots, ...JOINT_IDS.map(j => feel.joints[j]), ...(feel.suns ?? [])].filter(item => item != null) }),
+    back: () => { befriend(friends); meet(crowd); },
+  });
   const upper = (text: string) => text.replace(/^./, c => c.toUpperCase());
   /** One more with each press. It says how many there are. */
   const spawns = (name: string, count: () => number, act: () => void) => {
@@ -149,7 +154,9 @@ export function feelPage(app: App) {
   fights.append(row('Click to add one',
     ...IMP_KIND_IDS.map(kind => spawns(upper(IMP_KINDS[kind].one), () => crowd.kinds.filter(k => k === kind).length, () => {
       if (crowd.kinds.length >= MOST_FOES) { app.say(`No more than ${MOST_FOES} enemies fit here.`); return; }
-      crowd = { ...crowd, kinds: [...crowd.kinds, kind] }; app.ask('testing', { spawn: kind }); mark();
+      const more = { ...crowd, kinds: [...crowd.kinds, kind] };
+      if (waves.on) { meet(more); return; }
+      crowd = more; app.ask('testing', { spawn: kind }); mark();
     })),
     spawns('The Wartlock', () => Number(crowd.boss), () => meet({ ...crowd, boss: true })),
     // They stand beside you, and are hurt again a moment after they are well.
@@ -298,11 +305,11 @@ export function feelPage(app: App) {
 
   mark(); lay();
   return {
-    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); app.ask('testing', { meet: crowdText(crowd) }); if (friends) app.ask('testing', { friends }); if (froze !== null) app.say('This page stopped answering last time, so your sliders are as in the game. “Put my sliders back” is above them.'); else if (about) tell(about); }, 300); } },
+    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); if (waves.asked) waves.start(); else app.ask('testing', { meet: crowdText(crowd) }); if (friends) app.ask('testing', { friends }); if (froze !== null) app.say('This page stopped answering last time, so your sliders are as in the game. “Put my sliders back” is above them.'); else if (about) tell(about); }, 300); } },
     frame(now: number) {
       for (const id of app.game.people.keys()) if (!walks) gaits.delete(id); else if (!gaits.has(id)) gaits.set(id, new Gait());
       document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden])'));
-      numbers.frame(now); mixes.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
+      numbers.frame(now); mixes.frame(); waves.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
       const swing = fight.swings.get(app.game.you), at = swing ? swing.move : -1;
       if (swing && swing !== latest) { latest = swing; if (at === 0) sum = 0; }
       if (at !== move && (at >= 0 || now - last > 900)) { move = at; knobs.hit(at); pips.forEach((pip, i) => { pip.classList.toggle('now', i === at); pip.classList.toggle('done', i < at); }); }
