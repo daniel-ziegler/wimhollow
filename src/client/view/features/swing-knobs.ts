@@ -1,5 +1,6 @@
 // Sliders for how each weapon is swung, worked out from the numbers of its combo, so that a new combo in combat.ts has them by itself. Only on test links (client/tune.ts).
 import { WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
+import { PULL_SHAPES, type PullShape } from '../../../rules/features/swing-pull';
 import { SPIN, spinning } from '../../../rules/features/twirl';
 import { tuned, type Words } from '../../tune';
 import type { Blade } from '../../game';
@@ -20,16 +21,18 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
   if (base.some(cut => !cut.thrust)) {
     const look: Record<keyof TrailLook, number> = tuned(weapon, 'Trail of the blade', { ...trail }, { wide: ['Width', 0, 3], tail: ['Length', 20, 500], fade: ['How long it takes to fade', 30, 800], strong: ['Strength', 0, 1] }, () => { Object.assign(trail, look); });
   }
+  const shapes: readonly (PullShape | undefined)[] = PULL_SHAPES[weapon] ?? [];
   const hits = base.map((cut, i) => {
     const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts && !clocked, aimed = !clocked && !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
     const values = {
-      wind: cut.from, cut: cut.for, after: Math.max(0, rule.time - cut.from - cut.for), stop: stops[i] ?? 0, holds: cut.holds, strong: cut.oomph ?? 1, push: rule.push, pull: rule.pull,
+      wind: cut.from, cut: cut.for, after: Math.max(0, rule.time - cut.from - cut.for), stop: stops[i] ?? 0, holds: cut.holds, strong: cut.oomph ?? 1, push: rule.push, pull: rule.pull, begins: shapes[i]?.before ?? 0, fades: shapes[i]?.after ?? 0, aside: shapes[i]?.aside ?? 0,
       away: degrees(back[0]), into: degrees(land[0]), lean: Math.round(land[1] / RAD), low: land[2], step: Math.abs(land[3]), high: cut.leaps?.high ?? 0,
       behind: degrees(cut.blade[0].yaw), past: degrees(cut.blade[1].yaw), up: Math.round(cut.blade[0].elev / RAD), end: Math.round(cut.blade[1].elev / RAD), reach: 1,
     };
     const words: { [K in keyof typeof values]?: Words } = {
       ...(!clocked && { wind: ['Drawing back, ms', 10, Math.max(500, cut.from * 2)], cut: ['The swing itself, ms', 20, 500], after: ['Until the next hit, ms', 0, 1000], reach: ['Arm stretched out', 0.5, 2] }), stop: ['Freeze on a hit, ms', 0, 300], holds: ['Holds the end, ms', 0, 500], strong: ['Weight: trail, shake and dust', 0, 4],
-      push: ['Pushes enemies away', 0, 12], pull: ['Moves you forward, tiles', 0, 3],
+      push: ['Pushes enemies away', 0, 12], pull: ['Pulls you along, tiles', 0, 2],
+      ...(shapes[i] && { begins: ['Pull begins before the hit, ms', 10, 500], fades: ['Pull runs out after the hit, ms', 10, 600], aside: ['Pull to the side of the swing', -1, 1] }),
       ...(posed && { away: ['Body turns back, °', 0, 180], into: ['Body turns into it, °', 0, 180], lean: ['Leans forward, °', -45, 60], low: ['Crouches', -3, 9], step: ['Step', 0, 3] }),
       ...(aimed && { behind: ['Blade starts behind, °', 0, 260], past: ['Blade goes past, °', 0, 260], up: ['Blade’s height at first, °', -60, 90], end: ['Blade’s height at the hit, °', -60, 90] }),
       ...(cut.leaps && !clocked && { high: ['Jump', 0, 15] }),
@@ -49,6 +52,7 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     // The rules run in this page too, so the blow lands when it looks like it.
     const rulesOwn = steps[i] as Changing<Weapon['moves'][number]>;
     Object.assign(rulesOwn, { time: Math.round((rule.time + by('wind') + by('cut') + by('after')) / all.speed), contact: Math.round(when(rule.contact)), push: is.push, pull: is.pull });
+    if (shapes[i]) Object.assign(shapes[i], { before: Math.max(1, when(rule.contact) - when(rule.contact - is.begins)), after: is.fades / all.speed, aside: is.aside });
     stops[i] = is.stop;
     const moves: Cut = {
       ...cut, from: is.wind / all.speed, for: is.cut / all.speed, rest: Math.max((is.wind + is.cut) / all.speed + 30, (cut.rest + by('wind') + by('cut') + by('after')) / all.speed), holds: is.holds, oomph: is.strong,
