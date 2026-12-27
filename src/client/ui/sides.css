@@ -5,7 +5,7 @@
 .feel-side .side-head { display: flex; justify-content: flex-end; align-items: center; gap: .4rem; }
 #side .feel-side .side-head button { min-height: 1.6rem; padding: 0 .7rem; font-size: 1rem; line-height: 1; }
 #side .feel-side .side-head .reset { font-size: .8rem; margin-right: auto; }
-.feel-side .stack { overflow-y: auto; min-height: 0; display: grid; align-content: start; gap: .4rem; scrollbar-width: thin; scrollbar-color: #8fd8c4 transparent; padding-right: .2rem; }
+.feel-side .stack { overflow-y: auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .4rem; scrollbar-width: thin; scrollbar-color: #8fd8c4 transparent; padding-right: .2rem; }
 .feel-side .part { border-radius: 10px; background: #fff3c00d; }
 #side .feel-side .heading { position: sticky; top: 0; z-index: 1; width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: .45rem; min-height: 2rem; padding: .2rem .6rem; border-radius: 10px; background: #342c4f; color: #fff3c0; cursor: grab; text-align: left; box-shadow: none; user-select: none; }
 .feel-side .heading strong { margin: 0; font-size: .92rem; flex: 1; }
@@ -13,6 +13,7 @@
 .feel-side .closed .heading i { transform: rotate(-45deg); }
 .feel-side .grip { opacity: .6; touch-action: none; padding: .2rem .1rem; }
 .feel-side .inside { padding: .45rem .5rem .6rem; }
+.feel-side .slow { flex-wrap: wrap; }
 .feel-side .closed .inside, .arranging .feel-side .inside { display: none; }
 .trying-feel.in-bag :is(.feel-side, .feel-tab) { visibility: hidden; }
 /* While one is dragged, everything folds to its heading, and an empty side shows where it would be. */
