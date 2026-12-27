@@ -31,8 +31,10 @@ const PACE = {
   patience: 45_000, joins: 4,
   /** On the way there it gets at most this far ahead of you, in tiles, so that you still see it. Then it waits right there until you are this close again. The same on an upright screen. */
   leash: 5, follows: 3.2, leashNarrow: 3.4, followsNarrow: 2.2,
-  /** So much farther it may go to a spot where no treetop hides it, in tiles. Where there is none, it goes on under them after so many seconds. */
-  gap: 2, hidden: 2,
+  /** So much farther it may go to a spot where no treetop hides it, in tiles. */
+  gap: 2,
+  /** It goes on as soon as you walk its way: at least this fast, in tiles a second, taken over about so many seconds, so that small steps on the spot don't count, and no more than about 70 degrees off, as a cosine. Then it keeps this far ahead of you. */
+  moves: 1.4, sense: 0.22, toward: 0.34, lead: 7, leadNarrow: 4.8,
   /** How stiffly it follows, and how fast it flies at most, in tiles a second. */
   pull: 4.2, fastest: 13,
   /** On its way to a place it goes for a spot this far along the way, in tiles, which makes it a little faster than you walk. Closer than `lands` it goes straight there. */
@@ -72,7 +74,7 @@ export class Companion {
   private spoke: WimLineId | null = null; private spokeAt = -Infinity;
   private route: Route | null = null; private along = 0;
   /** The step of the way where it waits for you to follow, and which steps it would be seen at. */
-  private goal = 0; private stuck = 0; private readonly clearest = new Map<number, boolean>();
+  private goal = 0; private followed = false; private readonly pace = { x: 0, z: 0 }; private readonly clearest = new Map<number, boolean>();
   private heading = 0; private last = { x: 0, z: 0 };
 
   constructor(private readonly game: Game) {}
@@ -165,6 +167,8 @@ export class Companion {
   private follow(me: Spot, dt: number, stays: boolean) {
     const walked = { x: me.x - this.last.x, z: me.z - this.last.z }, narrow = innerWidth < innerHeight;
     if (Math.hypot(walked.x, walked.z) > 0.01) { const to = Math.atan2(walked.x, walked.z), turn = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); this.heading += turn * (1 - Math.exp(-dt * 4)); }
+    const fresh = 1 - Math.exp(-dt / PACE.sense);
+    for (const axis of ['x', 'z'] as const) this.pace[axis] += (Math.max(-PACE.fastest, Math.min(PACE.fastest, walked[axis] / Math.max(dt, 0.001))) - this.pace[axis]) * fresh;
     this.last = { x: me.x, z: me.z };
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
@@ -197,7 +201,7 @@ export class Companion {
   }
   /**
    * Where to go for now on its way there, along the paths, as you would walk. It is never out of your sight unless you walk away:
-   * it goes to the farthest spot of the way that is near you and has no treetop in front of it, and waits there until you follow.
+   * it goes to the farthest spot of the way that is near you and has no treetop in front of it, and waits there. As soon as you walk its way it goes on, and keeps ahead of you until you stop or turn away.
    */
   private lead(me: Spot, stop: Stop, narrow: boolean, dt: number): Spot {
     const { at } = this, to = this.by(stop), leash = narrow ? PACE.leashNarrow : PACE.leash;
@@ -217,25 +221,39 @@ export class Companion {
     // How far along the way you are yourself, if you are on it.
     let mine = -1, off: number = PACE.strays;
     steps.forEach((s, i) => { const far = apart(s, me); if (far < off) { off = far; mine = i; } });
+    const follows = !isThere && this.isFollowed(me, mine), speed = Math.hypot(this.pace.x, this.pace.z);
     if (isThere) this.goal = steps.length - 1;
-    else if (this.goal === 0 || mine > this.along || apart(at, me) < (narrow ? PACE.followsNarrow : PACE.follows)) {
+    else if (follows) {
+      for (let i = Math.max(this.along, mine) + 1; i < steps.length && apart(steps[i]!, me) <= (narrow ? PACE.leadNarrow : PACE.lead); i++) this.goal = Math.max(this.goal, i);
+    } else if (this.followed && !this.isClear(this.goal)) {
+      // You stopped while it was under a treetop, so it waits at the closest spot where you see it, or else right beside you.
+      const seen = steps.map((_, i) => i).filter(i => i > mine + 1 && apart(steps[i]!, me) <= leash + PACE.gap && this.isClear(i)).sort((a, b) => Math.abs(a - this.goal) - Math.abs(b - this.goal))[0];
+      this.goal = seen ?? Math.min(steps.length - 1, mine + 2);
+    } else if (speed < PACE.moves && (this.goal === 0 || mine > this.along || apart(at, me) < (narrow ? PACE.followsNarrow : PACE.follows))) {
       const from = Math.max(this.goal, this.along, mine);
-      let clear = -1, near = -1;
+      let clear = -1;
       for (let i = from + 1; i < steps.length; i++) {
         const far = apart(steps[i]!, me);
         if (far > leash + PACE.gap) break;
-        if (far <= leash) near = i;
         if ((far <= leash || clear < 0) && this.isClear(i)) { clear = i; if (far > leash) break; }
       }
-      // Where all of the way ahead is under trees, it waits a moment beside you and then goes on anyway.
-      this.stuck = clear < 0 && this.along >= from - 1 ? this.stuck + dt : 0;
-      if (clear >= 0) this.goal = clear; else if (near >= 0 && this.stuck > PACE.hidden) this.goal = near;
+      if (clear >= 0) this.goal = clear;
     }
+    this.followed = follows;
+    if (this.goal < this.along) return steps[Math.max(this.goal, this.along - 3)]!;
+    // With quick boots you would catch up with it otherwise.
+    const ahead = follows ? Math.max(PACE.ahead, speed * 2.6 / PACE.pull) : PACE.ahead;
     let i = this.along;
-    for (let far = 0; far < PACE.ahead && i < this.goal; i++) far += apart(steps[i + 1]!, steps[i]!);
+    for (let far = 0; far < ahead && i < this.goal; i++) far += apart(steps[i + 1]!, steps[i]!);
     // Nothing stops a spark, so where the way ends it flies straight on.
     if (i >= steps.length - 1) { const off = apart(at, to), share = Math.min(1, PACE.ahead / off); return { x: at.x + (to.x - at.x) * share, z: at.z + (to.z - at.z) * share }; }
     return steps[i]!;
+  }
+  /** Whether you walk its way: toward it, or along the way that it leads. */
+  private isFollowed(me: Spot, mine: number): boolean {
+    const { pace, route, at } = this, { steps } = route!, speed = Math.hypot(pace.x, pace.z);
+    if (speed < PACE.moves) return false;
+    return [at, steps[Math.min(steps.length - 1, Math.max(mine, 0) + 3)]!, steps[Math.min(steps.length - 1, this.along + 3)]!].some(to => { const far = apart(to, me); return far > 0.5 && ((to.x - me.x) * pace.x + (to.z - me.z) * pace.z) / far / speed > PACE.toward; });
   }
   /** Whether you would see it at this step of the way, with a little room above it. */
   private isClear(i: number): boolean {
