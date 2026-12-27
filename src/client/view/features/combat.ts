@@ -40,7 +40,8 @@ import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
 import { HealthBar } from './health-bar';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
-import { TINT_OF, TINTS, wind } from '../wind/looks';
+import type { Element } from '../../pack/look';
+import { TINTS, tintOf, wind } from '../wind/looks';
 import { airOf, type Blade as WindBlade, type Wind } from '../wind/wind';
 import { drivenBy, Gashes, throwOff } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
@@ -636,11 +637,11 @@ class Slash {
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2;
   }
   /** The same swing as wind (view/wind/): where the blade is at each moment, and between which of them it cuts. */
-  static wind(key: object, weapon: WeaponName, big: number, { x, z }: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null, lent: 'stronger' | 'mends' | null, turns: number): WindBlade | null {
+  static wind(key: object, weapon: WeaponName, big: number, { x, z }: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null, lent: 'stronger' | 'mends' | null, turns: number, element: Element | null): WindBlade | null {
     const cut = waysOf(weapon)![move]!;
     if (cut.thrust) return null;
     const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : weapon === 'storm_staff' && moves ? trailOf(move) : null, { from: begins, for: goes } = trail ?? cut, grown = grownOf(weapon) * big, long = tipOf(weapon), { wide: widens, strong } = trails.get(weapon) ?? TRAIL, hard = cut.oomph ?? 1, wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, hard) * widens);
-    return { key, from: begins, to: begins + goes, ms, x, z, hard, strong, tint: TINTS[lent === 'stronger' ? 'firefly' : lent === 'mends' || weapon === 'cloud_staff' ? 'life' : weapon === 'storm_staff' ? 'storm' : OWN[weapon] ? 'silver' : 'plain'], at(when, tip, inner) {
+    return { key, from: begins, to: begins + goes, ms, x, z, hard, strong, tint: lent ? TINTS[lent === 'stronger' ? 'firefly' : 'life'] : tintOf(weapon, element), at(when, tip, inner) {
       const held: Moved = moves ? moves(when) : swinging(weapon, move, when, from, fromBlade), pose = poseOf(held.stance, held.blade, turn + (held.spin ?? 0), 0, held.hop, held.more);
       for (const [to, far] of [[tip, long + 0.04], [inner, long + 0.04 - wide]] as const) { onBlade({ x, z }, pose, far, to); to.set(x + (to.x - x) * grown, Math.max(0.05, to.y), z + (to.z - z) * grown); }
     } };
@@ -831,7 +832,7 @@ class CombatScene implements Scene {
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { 
           held.thrown = true; const sin = Math.sin(swing.dir), cos = Math.cos(swing.dir), aside = (swing.move % 2 ? 1 : -1) * 0.13;
           if (wind.trail === 'today') held.streak.show(shown.x + sin * 0.1, shown.z + cos * 0.1, swing.dir, swing.move, now);
-          else this.wind.stab(new THREE.Vector3(shown.x + sin * 0.2 + cos * aside, 0.56, shown.z + cos * 0.2 - sin * aside), new THREE.Vector3(shown.x + sin * 1.15 + cos * aside, 0.56, shown.z + cos * 1.15 - sin * aside), 0.12, TINTS.plain, now);
+          else this.wind.stab(new THREE.Vector3(shown.x + sin * 0.2 + cos * aside, 0.56, shown.z + cos * 0.2 - sin * aside), new THREE.Vector3(shown.x + sin * 1.15 + cos * aside, 0.56, shown.z + cos * 1.15 - sin * aside), 0.12, tintOf('fists', elementsOf(this.game).edges.get(person.id)), now);
         }
       } else if (lingering) {
         // The end of a swing stays for a moment, which gives the blow its weight. On trial it goes on living.
@@ -873,7 +874,7 @@ class CombatScene implements Scene {
       }
       if (swing && waysOf(swing.weapon) && !down && !element) {
         const how = [swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, (now - swing.at) * swing.quick, held.from, held.fromBlade, held.moves, person.id === this.game.you ? fight.lent : null, swing.turns ?? 0] as const;
-        if (wind.trail === 'today') { held.slash.frame(...how); if (swing.weapon === 'storm_staff') held.behind.frame(...how); } else { const blade = Slash.wind(swing, ...how); if (blade) this.wind.blade(person.id, blade, now); }
+        if (wind.trail === 'today') { held.slash.frame(...how); if (swing.weapon === 'storm_staff') held.behind.frame(...how); } else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, blade, now); }
       }
       const calm = kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'greatsword' || weapon === 'edelweiss_spear' ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && !held.spin && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) && !held.more ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, held.spin ? (held.turn ?? shown.facing) + held.spin : held.turn, held.lie, hop, held.more);
@@ -908,7 +909,7 @@ class CombatScene implements Scene {
     // The Silver Hammer sends out a ring of its own (tiers.ts), and two would be too much.
     const rings = weapon !== 'bellringer';
     if (rings && wind.ring === 'today') this.wave.at = now; this.wave.size = Math.sqrt(hard) * (ahead ? (step.reach ?? own.reach) * 0.95 : grownOf(weapon)) * big; this.wave.mesh.position.set(x, 0.05, z);
-    if (rings) { const element = elementsOf(this.game).edges.get(who); this.wind.ring({ x, z, far: this.wave.size * 1.2, from: 0.3, at: now, ends: now + 200, early: 2.4, tint: element ? TINT_OF[element] : TINTS[OWN[weapon] ? 'silver' : 'plain'] }); }
+    if (rings) this.wind.ring({ x, z, far: this.wave.size * 1.2, from: 0.3, at: now, ends: now + 200, early: 2.4, tint: tintOf(weapon, elementsOf(this.game).edges.get(who)) });
     this.bits.throw('dust', Math.round(9 * hard), x, z, 0, Math.PI, 2.6 * Math.sqrt(hard), DUST); this.bits.throw('petal', 5, x, z, dir, 0.9, 2.2, FRESH);
     if (hard > 1) { this.bits.throw('dust', Math.round(5 * hard), x, z, 0, Math.PI, 4, SOIL); if (rings) this.stir.ring(x, z, 2.4 * hard, 0.8 * hard, now); }
     if (who === this.game.you) this.kicks(dir, 0.14 * hard, now);

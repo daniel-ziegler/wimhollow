@@ -26,7 +26,8 @@ const strengths = () => (Object.keys(PARTS) as (keyof typeof PARTS)[]).map(key =
 /** Only what the element of now asks about: how shiny something is does nothing to fire. */
 const traits = (title: string, id: string, like: Traits, e: Element | null) => (e ? (Object.keys(TRAITS) as Trait[]).filter(t => POWERS[e].on[t]) : []).map(t => slider(title, id, t, like as unknown as Numbers, TRAITS[t], 0, 1));
 const power = (e: Element) => { const { name, always, on } = POWERS[e], of = (title: string, id: string, c: Change) => (Object.keys(c) as (keyof Change)[]).map(key => slider(`${name}${title}`, id, key, c as Numbers, ...CHANGES[key]));
-  return [...of(', on everything', `${e}.always`, always), ...(Object.keys(on) as Trait[]).flatMap(t => of(`, on what is: ${TRAITS[t].toLowerCase()}`, `${e}.${t}`, on[t]!))]; };
+  const after = POWERS[e].after as unknown as Numbers | undefined, goes = after ? [...(POWERS[e].after?.how === 'zap' ? [] : [slider(`${name}, afterwards`, `${e}.after`, 'ms', after, 'How long it goes on', 100, 3000)]), slider(`${name}, afterwards`, `${e}.after`, 'size', after, 'Size', 0.1, 2)] : [];
+  return [...goes, ...of(', on everything', `${e}.always`, always), ...(Object.keys(on) as Trait[]).flatMap(t => of(`, on what is: ${TRAITS[t].toLowerCase()}`, `${e}.${t}`, on[t]!))]; };
 /** All there are, for the address. */
 const every = (): Slider[] => [...strengths(), ...ALL.flatMap(e => [...power(e), ...MATERIAL_IDS.flatMap(m => traits('', m, MATERIALS[m], e)), ...(Object.keys(BODIES) as ImpKind[]).flatMap(k => traits('', k, BODIES[k], e))])];
 const isMoved = (k: Slider) => Math.abs(k.get() - k.was) > 1e-6;
@@ -54,6 +55,12 @@ export function mixer({ elements, you, wear, surprise, changed }: Asks) {
   const titled = (title: string, ...all: HTMLElement[]) => { const head = document.createElement('strong'), picks = document.createElement('div'); head.textContent = title; picks.className = 'picks'; picks.append(...all); return [head, picks]; };
   const now = () => swapped.element ?? worn;
   const choose = (e: Element | null) => { swapped.element = e && !REAL.includes(e) ? e : null; worn = e && REAL.includes(e) ? e : null; wear(worn); };
+  /** Whether moving this changes anything that is drawn with what is worn and met right now. What was moved stays, so that it can be put back. */
+  const shows = (k: Slider) => {
+    if (isMoved(k) || k.key.includes('.after.')) return true;
+    const was = k.get(), seen = () => JSON.stringify(mixOf(weapon, now(), foe), (key, value: unknown) => (key === 'making' ? undefined : value)), before = seen(), far = [k.min, k.max].some(value => { k.set(value); return seen() !== before; });
+    k.set(was); return far;
+  };
   function draw() {
     const e = now(), { material } = makingOf(weapon), mix = mixOf(weapon, e, foe), name = weapon === 'fists' ? 'Bare hands' : ITEMS[weapon].name;
     says.textContent = `${name}${swapped.material ? `, made of ${MATERIALS[material].name.toLowerCase()}` : ''}${mix.element ? `, with ${POWERS[mix.element].name.toLowerCase()}` : ''}${foe ? `, on ${BODIES[foe].name.toLowerCase()}` : ''}`;
@@ -61,7 +68,7 @@ export function mixer({ elements, you, wear, surprise, changed }: Asks) {
       ...titled('Material', pick('As made', !swapped.material, () => { swapped.material = null; }), ...MATERIAL_IDS.filter(m => m !== 'skin').map(m => pick(MATERIALS[m].name, swapped.material === m, () => { swapped.material = m; }))),
       ...titled('Element', pick('None', !e, () => choose(null)), ...ALL.map(one => pick(POWERS[one].name, e === one, () => choose(one)))),
       pick('Surprise me', false, () => { const any = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!; swapped.material = any(MATERIAL_IDS.filter(m => m !== 'skin')); surprise(); choose(any(ALL)); }),
-      ...sliderGroups([...strengths(), ...traits(`The material: ${MATERIALS[material].name}`, material, MATERIALS[material], mix.element), ...(foe ? traits(`The enemy: ${BODIES[foe].name}`, foe, BODIES[foe], mix.element) : []), ...(mix.element ? power(mix.element) : [])], 'mix', opened, () => keptHere.write('mixer', [...opened]), changed, draw));
+      ...sliderGroups([...strengths(), ...traits(`The material: ${MATERIALS[material].name}`, material, MATERIALS[material], mix.element), ...(foe ? traits(`The enemy: ${BODIES[foe].name}`, foe, BODIES[foe], mix.element) : []), ...(mix.element ? power(mix.element) : [])].filter(shows), 'mix', opened, () => keptHere.write('mixer', [...opened]), changed, draw));
   }
   return {
     element,
