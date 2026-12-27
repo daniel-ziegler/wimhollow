@@ -22,3 +22,13 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 - `--swing 2 --at 40,60,80,100` looks closer at one swing. The times are milliseconds after it began.
 - `--who "Today,Key poses"` takes only those rows.
 - `--do steps.mjs` films anything else: that file has `export default async ({ page, tick, strip, named, out }) => { ... }`. `await tick(100)` lets a tenth of a second pass, and `await strip(path, [{ title, box: { x, y, w, h } }], [0, 50, 100])` takes the pictures.
+
+## Swings that whip
+
+`view/moves/whip.ts` is on by itself only on `/?test=feel`, for the weapons in `WHIPPED`, with "Moves, new and before" on the right to compare. It takes a weapon's own cuts from `combat.ts` and changes three things:
+
+- **Whippy:** hips, chest, arm and blade set off one after the other (`LEADS`), and the hand goes ahead of the blade (`LOOP.drag`). The slider "Whip of the new swings" moves all of it.
+- **Connected:** every part leaves a strike as fast as it came, and goes to where the next strike begins in one curve. The blade turns around in a loop.
+- **Snappy:** the strike itself is the cut from `combat.ts`, at the same times, so hits land as before.
+
+`npm run paths -- --weapons moonsliver,frostfang` draws the way of the tip through the whole combo, before and after, into `/tmp/paths/paths.png`: slow is blue and fast is red, and the red ring is the hit. Below are the speed of the tip (red), the body (green), the arm (blue) and the blade (black). A good strike is one clean arc with one peak. A corner between two strikes is a kink, unless it is dark blue and tiny.

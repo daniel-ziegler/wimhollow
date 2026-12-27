@@ -215,7 +215,7 @@ class ElementScene implements Scene {
   private people(now: number, ms: number) {
     const { game, elements } = this, seconds = ms / 1000;
     for (const id of this.blades.keys()) if (!game.people.has(id)) this.drop(id);
-    for (const { who, weapon, move, from, fromBlade } of elements.cuts) { const e = elements.edges.get(who); if (e) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade); this.use(e, 900); } }
+    for (const { who, weapon, move, from, fromBlade, moves } of elements.cuts) { const e = elements.edges.get(who); if (e) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade, moves); this.use(e, 900); } }
     elements.cuts = [];
     for (const [id, blade] of this.blades) if (!elements.edges.has(id)) blade.coat.frame(null, now, id, { x: 0, z: 0 }, 0, 0);
     for (const [id, e] of elements.edges) {
