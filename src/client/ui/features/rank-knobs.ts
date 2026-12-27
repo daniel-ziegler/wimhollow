@@ -1,7 +1,7 @@
 // The sliders for what each tier and trait of enemies does, in the section "Enemies" of ?test=feel. The numbers are in rules/features/kinds/ranks.ts.
 import { powerIn, setPower, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type Power, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
 import { keptHere } from '../pane';
-import { inWords, sliderGroups, type Slider } from './feel-knobs';
+import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
 
 /** Health and speed have to stay above 0, because things are divided by them. */
 const WORDS: Partial<Record<keyof Power, readonly [name: string, min: number, max: number]>> = {
@@ -17,6 +17,7 @@ const slidersOf = (id: Id): Slider[] => KEYS.map(key => { const [name, min, max]
 /** What was moved, for the address: "champion.health.4,beefy.size.1.2". */
 export const rankMoves = () => IDS.flatMap(id => slidersOf(id).filter(k => Math.abs(k.get() - k.was) > 1e-6).map(k => `${id}.${k.key}.${Number(k.get().toFixed(3))}`)).join(',');
 export const rankMoved = (): string[] => IDS.flatMap(id => inWords('', slidersOf(id)));
+export const rankKnobsMoved = (): Slider[] => IDS.flatMap(slidersOf).filter(isMoved);
 export function readRankMoves(text: string | null) {
   for (const one of (text ?? '').split(',')) {
     const [id, key, ...rest] = one.split('.'), value = Number(rest.join('.')), k = IDS.includes(id as Id) ? slidersOf(id as Id).find(s => s.key === key) : undefined;
