@@ -1,4 +1,4 @@
-// What the second tier of weapons does on top of its blows: Dawnfeather's feathers of light, the two rings of the Morning Bell, Daybreak on its way and back, the chimes and the small sun of the Sunrise Staff, the lightning of the Storm Staff, and the streak of a stab. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the Silver Greatsword on its way and back, the chimes and the small sun of the Silver Staff, the lightning of the Storm Staff, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';

@@ -74,11 +74,10 @@ export class FightSounds {
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.03, 0.08, 0.42], [0.03, 0.08, 0.45], [0.03, 0.08, 0.42], [0.04, 0.13, 0.62]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
         else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
-        // It hums louder and higher with each turn, hangs in the air, and comes down with all its weight.
+        // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
         else if (h.weapon === 'bellringer') {
-          if (h.move === 0) { hiss(t + 0.2, 0.62, 180 * p, 1300 * p, 0.7, 0.42); tone(t + 0.2, 0.62, 70 * p, 170 * p, 0.35, 'triangle'); }
-          else if (h.move === 1) { hiss(t, 0.42, 700 * p, 1900 * p, 0.8, 0.24); tone(t, 0.42, 150 * p, 230 * p, 0.38, 'triangle'); }
-          else { hiss(t, 0.5, 1500 * p, 300 * p, 0.5, 0.05); tone(t + 0.3, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.8, 0.12, 300 * p, 1800 * p, 0.8, 0.07); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
+          if (h.move < 2) { const at = h.move ? 0.025 : 0; hiss(t + 0.02, 0.3 + at, 160, 420, 0.22, 0.2); hiss(t + 0.29 + at, 0.3, 170 * p, 1300 * p, 0.85, 0.17); tone(t + 0.29 + at, 0.34, 62 * p, 150 * p, 0.5, 'triangle'); hiss(t + 0.68 + at, 0.14, 420, 120, 0.3, 0.01); }
+          else { tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.8, 0.12, 300 * p, 1800 * p, 0.8, 0.07); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
         }
         else if (h.weapon === 'frostfang') {
           const [after, long, low] = ([[0.33, 0.17, 280], [0.16, 0.2, 480], [0.16, 0.2, 540], [0.29, 0.36, 300], [0.2, 0.2, 420]] as const)[h.move]!;
@@ -120,7 +119,7 @@ export class FightSounds {
       }
       // The blade goes into the ground, and one thorn after the other breaks out of it.
       case 'rift': if (h.n) break; tone(t, 0.42, 120, 30, 1.2); hiss(t, 0.2, 900, 160, 0.6, 0.003); [0, 1, 2, 3, 4].forEach(i => { tone(t + 0.03 + i * 0.05, 0.1, (170 + i * 26) * p, 70, 0.4, 'triangle'); hiss(t + 0.03 + i * 0.05, 0.08, 2600 + i * 300, 700, 0.4, 0.002); }); break;
-      // Dawnsilver rings like a small bell.
+      // The silver of the second tier rings like a small bell.
       case 'feathers': hiss(t, 0.24, 3000 * p, 1200, 0.4, 0.02); [1175, 1480, 1760].forEach((f, i) => tone(t + i * 0.035, 0.34, f, f * 0.995, 0.1, 'triangle')); break;
       case 'bolt': hiss(t, 0.05, 7500, 2600, 0.9, 0.001); tone(t, 0.13, 1500 * p, 170 * p, 0.3, 'sawtooth'); tone(t + 0.03, 0.1, 900 * p, 240 * p, 0.2, 'square'); if (h.n > 1) hiss(t + 0.07, 0.08, 5200, 1800, 0.4, 0.002); break;
       case 'thunder': hiss(t, 0.08, 9000, 1500, 1.3, 0.001); tone(t, 0.6, 130, 26, 1.4); hiss(t + 0.04, 0.7, 1400, 90, 0.8, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break;

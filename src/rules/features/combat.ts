@@ -104,10 +104,10 @@ export const WEAPONS = {
     { time: 530, contact: 265, damage: 15, stagger: 12, push: 2.8, pull: 0.3, charges: true },
     { time: 1020, contact: 430, damage: 26, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: Math.PI, charges: true },
   ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
-  /** They turn all the way around with it, faster the second time, and then bring it down far ahead. */
-  bellringer: { reach: 2.1, arc: Math.PI, most: 12, hearts: 0, from: 3.35, moves: [
-    { time: 830, contact: 500, damage: 15, stagger: 12, push: 4, pull: 0.35, charges: true },
-    { time: 420, contact: 350, damage: 17, stagger: 14, push: 4.5, pull: 0.35, charges: true },
+  /** They drag it around from one side and then from the other, and bring it down far ahead. */
+  bellringer: { reach: 2.4, arc: 2.1, most: 12, hearts: 0, from: 3.65, moves: [
+    { time: 900, contact: 470, damage: 21, stagger: 18, push: 4.5, pull: 0.4, charges: true },
+    { time: 900, contact: 495, damage: 21, stagger: 18, push: 4.5, pull: 0.4, charges: true },
     { time: 1500, contact: 880, damage: 40, stagger: 40, push: 4, pull: 0.8, reach: 1.9, ahead: 1.5, charges: true },
   ] },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
