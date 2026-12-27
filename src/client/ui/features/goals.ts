@@ -3,6 +3,7 @@
 // The first time, the box pops up in its place once the view is back out.
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { goalsOf } from '../../goals';
+import { kept } from '../pane';
 import './goals.css';
 import type { StartScreen } from './screen';
 
@@ -20,6 +21,16 @@ export const goals: StartScreen = app => {
   box.id = 'goals'; box.hidden = true;
   box.setAttribute('aria-label', 'Goals');
   document.getElementById('tracks')!.prepend(box);
+  /** Folded, only its heading is left, on this browser until someone opens it again. `seen` are the goals that were in it when it last was open: another one gets a mark on the heading. */
+  let folded = kept.read<boolean>('goals-folded') === true, seen = kept.read<string[]>('goals-seen') ?? [];
+  box.addEventListener('click', e => {
+    const button = (e.target as Element).closest('button');
+    if (!button) return;
+    folded = !folded; kept.write('goals-folded', folded);
+    drawn = ''; draw(performance.now());
+    // A mouse or finger leaves the keys to the game. With the keyboard, you stay on the button.
+    if (e.detail === 0) box.querySelector('button')?.focus();
+  });
   let told: GoalsNews = NOTHING_TOLD, drawn = '', before: Readonly<Record<string, boolean>> | null = null;
   /** Whether the rules have said anything since you arrived, and whether you read the tablet for the first time since then and haven't seen the goals come yet. */
   let heard = false, fresh = false;
@@ -36,7 +47,11 @@ export const goals: StartScreen = app => {
     if (!show) box.classList.remove('pop');
     else if (fresh) { fresh = false; box.classList.add('pop'); }
     // A goal that you reach while it shows gets a moment of its own.
-    box.innerHTML = `<h2>${STONE}Goals</h2><ul>${all.map(({ text, done, count, step, id }) => `<li class="${done ? 'done' : ''} ${done && before?.[step ?? id ?? text] === false ? 'fresh' : ''}"><i>${done ? TICK : ''}</i><span>${text}${done ? '<em>, done</em>' : ''}</span>${count && !done ? `<b>${count}</b>` : ''}</li>`).join('')}</ul>`;
+    const names = all.map(goal => goal.step ?? goal.id ?? goal.text);
+    if (show && !folded && names.join() !== seen.join()) kept.write('goals-seen', seen = names);
+    const isNew = folded && all.some((goal, i) => !goal.done && !seen.includes(names[i]!));
+    box.classList.toggle('folded', folded); box.classList.toggle('has-new', isNew);
+    box.innerHTML = `<h2><button type="button" aria-expanded="${!folded}" title="${folded ? 'Show your goals' : 'Fold your goals'}">${STONE}<span>Goals</span>${isNew ? '<em>New</em>' : ''}<i class="tiny ${folded ? 'plus' : ''}"></i></button></h2>${folded ? '' : `<ul>${all.map(({ text, done, count, step, id }) => `<li class="${done ? 'done' : ''} ${done && before?.[step ?? id ?? text] === false ? 'fresh' : ''}"><i>${done ? TICK : ''}</i><span>${text}${done ? '<em>, done</em>' : ''}</span>${count && !done ? `<b>${count}</b>` : ''}</li>`).join('')}</ul>`}`;
     before = show ? Object.fromEntries(all.map(goal => [goal.step ?? goal.id ?? goal.text, goal.done])) : null;
   }
   return {
