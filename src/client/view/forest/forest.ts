@@ -19,6 +19,7 @@ import { clearedAround, clearing, growBed, NUMBERS, PLANTS, solidsUnder, wornAt,
 import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
 import { Ripples } from './ripples';
+import { CoastView } from '../coast/coast';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
@@ -118,6 +119,7 @@ export class ForestView implements LandView {
   private readonly place: THREE.DataTexture;
   private readonly hollow: HollowThings | null;
   private river: THREE.Group | null = null;
+  private readonly shore: CoastView | null = null;
   private readonly ripples: Ripples;
   private readonly tread = new Tread();
   private readonly unseen: Unseen;
@@ -161,8 +163,8 @@ export class ForestView implements LandView {
     this.moons = moonsIn(land.map);
     this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh, this.flapkins.group);
-    const place = new Uint8Array(tiles * tiles * 4), { hollow, hollowAt, stony } = this.wild;
-    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = this.dirtAt(x, z); }
+    const place = new Uint8Array(tiles * tiles * 4), { hollow, hollowAt, stony, coast } = this.wild;
+    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = this.dirtAt(x, z); place[i * 4 + 3] = coast ? Math.min(255, Math.max(0, (coast.land(x, z) + 10) * 255 / 16)) : 255; }
     this.brighten();
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
@@ -178,6 +180,7 @@ export class ForestView implements LandView {
       uHigh.value = heights(); uHighFrom.value = cornerOf(this.wild.falls!); this.waterfall = new Waterfall(this.wild, uTime, uPeople); this.group.add(this.waterfall.group);
     }
     if (this.wild.decks) this.group.add(this.river = riverBand(land.map, this.paint.river));
+    if (coast) { this.shore = new CoastView(this.wild, coast, land.map.size, this.paint, this.right, this.up); this.group.add(this.shore.group); }
     if (land.map.mountain) { this.mountain = new Mountain(this.tread); this.group.add(this.mountain.group); }
     ({ shapes: this.shapes, crowns: this.crowns } = growShapes(this.sun, this.away));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
@@ -281,6 +284,8 @@ export class ForestView implements LandView {
   shelter(trees: readonly Scenery[]) { this.canopy = trees; this.stale = true; }
 
   // ---- growing ----
+  /** Whether a chunk lies in the sea with all of its ground. */
+  private atSea(cx: number, cz: number) { const { coast } = this.wild; return coast !== undefined && [0, 0.5, 1].every(b => [0, 0.5, 1].every(a => coast.land((cx + a) * CHUNK, (cz + b) * CHUNK) < -4)); }
   private key(cx: number, cz: number) { return (cz + MARGIN) * this.around + cx + MARGIN; }
   private inside(cx: number, cz: number) { const n = this.around - MARGIN; return cx >= -MARGIN && cz >= -MARGIN && cx < n && cz < n; }
   private isCleared = (tx: number, tz: number) => { const { size } = this.land.map; return tx >= 0 && tz >= 0 && tx < size && tz < size && this.land.isCleared(tx, tz); };
@@ -443,7 +448,7 @@ export class ForestView implements LandView {
     const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();
     const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
     for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
-      if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (cz + 1) * CHUNK <= FOREST_ENDS)) continue;
+      if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (cz + 1) * CHUNK <= FOREST_ENDS) || this.atSea(cx, cz)) continue;
       const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
       if (seen > SPARE * CHUNK) continue;
       const key = this.key(cx, cz);
@@ -453,7 +458,8 @@ export class ForestView implements LandView {
     }
     missing.sort((a, b) => a.far - b.far);
     this.mountain?.frame(look, this.hurried);
-    this.missing = missing.length + (this.mountain?.missing ?? 0);
+    this.shore?.frame(look, this.hurried);
+    this.missing = missing.length + (this.mountain?.missing ?? 0) + (this.shore?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= (this.hurried ? GROW.hurried : GROW.walking)) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
@@ -658,7 +664,7 @@ export class ForestView implements LandView {
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
     this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
-    this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
+    this.shore?.dispose(); this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     for (const band of this.river?.children ?? []) (band as THREE.Mesh).geometry.dispose(); this.paint.river.dispose();
     this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.leaves.dispose(); this.paint.nearby.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }

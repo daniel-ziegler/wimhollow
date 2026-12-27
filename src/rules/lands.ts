@@ -1,5 +1,6 @@
 // Which worlds exist, and the land each one is made of.
 import { withAreas } from './areas';
+import { withCoast } from './coast';
 import { LARGE } from './areas-map';
 import { LOOSE, withClusters } from './hollow-clusters';
 import { forest } from './forest';
@@ -102,6 +103,8 @@ export const LANDS = {
   'wide-3': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true)),
   /** The same, where the Boulder Brook winds more, has great boulders, and is crossed on bridges and stepping stones. See brook.ts. */
   'wide-4': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true)),
+  /** The same as an island: it ends in the sea, with cliffs and three beaches, and the Hollow reaches its south-east shore. See coast.ts. */
+  'wide-5': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true))),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);

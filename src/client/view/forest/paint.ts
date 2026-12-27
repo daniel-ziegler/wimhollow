@@ -15,6 +15,7 @@ import { PLOT, SHORT } from './plot';
 import { STYLE } from './style';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
+import { ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
 
 const vec = (color: number) => new THREE.Color(color);
 const cellOf = (name: Stamp) => { const i = STAMPS.indexOf(name); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); };
@@ -44,6 +45,10 @@ const TURF = /* glsl */`uniform vec3 uGrass[8]; uniform sampler2D uPlace, uTints
 float hollow(vec2 p) { return step(.5, texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r + (ns(p*.9) - .5)*.22 + (ns(p*3.7) - .5)*.1); }
 vec3 turf(vec2 p, float stroke) { float t = ns(p*.17 + 9.)*.6 + ns(p*.47)*.3 + ns(p*1.3)*.1 + stroke*.03;
   int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; return uGrass[hollow(p) > .5 ? k + 4 : k]*texture(uTints, (p - uMapBox.xy)*uMapBox.zw).rgb*1.9922; }
+/** Tiles to where the land ends in the sea, below 0 past it. Far inside, and on land that is no island, it stays at 6. */
+float coast(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).a*16. - 10.; }
+/** Above 0 on the sand of a beach, in tiles from the grass. */
+float sandy(vec2 p) { return texture(uTints, (p - uMapBox.xy)*uMapBox.zw).a*8. - 4.; }
 /** Above 0 on the stones of a path, and near them. */
 float stony(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).g; }
 /** Here and there the shore glows at night. */
@@ -189,8 +194,9 @@ ${PLOT}
         vec2 cell = floor(q*1.5), at = (cell + .1 + .8*vec2(hash(cell), hash(cell + 9.)))/1.5; float own = hash(cell + 3.);
         if (hash(cell + 31.) < .22 && far > 2.2) c = mix(c, vec3(.75, .9, 1.), smoothstep(.055, .045, length(q - at)*(.8 + own))*(.65 + .35*sin(uTime*(.6 + own) + own*40.))*uMoon*inside);
         return c; }
+${SAND}
       void main() {
-        vec2 p = vAt.xz; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
+        vec2 p = vAt.xz; float edge = coast(p); if (edge < 0.) discard; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
 #ifdef RIVER
         if (shore >= 0. || abs(vFlow.y) > 3.8) discard;
 #endif
@@ -215,6 +221,7 @@ ${PLOT}
 #ifdef HILL
         c = banked(c, p, vAt.y, stroke);
 #endif
+        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, edge), smoothstep(-.04, .04, rag)); }
         c = lit(c, s);
         // The path's stones have their light painted on, as the big rocks do. In the Hollow their moss is blue.
         if (stony(p) > .02) { vec4 stone = slab(p); if (dusk) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
@@ -342,6 +349,11 @@ ${HIGH_GLSL}${SLOPE}
     bank: ground({ defines: HILL }), bankPlants: plants({ defines: HILL }),
     /** For the running water of the brook, see river.ts. */
     river: ground({ defines: { RIVER: '' }, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+
+    /** For the cliffs, columns and boulders of the shore, see coast/. */
+    cliffs: make(ROCK_VERTEX, ROCK_FRAGMENT, false, { ...marks(TREE), stencilRef: 0 }),
+    /** For one square of the sea. `contact` says how far every spot of it is from the nearest rock. */
+    sea(contact: THREE.Texture, box: THREE.Vector3) { const paint = make(SEA_VERTEX, SEA_FRAGMENT, false); paint.uniforms = { ...u, uContact: { value: contact }, uSquare: { value: box } }; return paint; },
 
     /** For the ground and the short grass of one fence garden, see plot.ts. */
     plot(picture: THREE.Texture, box: THREE.Vector4) {
