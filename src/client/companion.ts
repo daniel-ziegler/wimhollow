@@ -5,9 +5,11 @@ import type { WimSays } from '../rules/features/wim';
 import { lanternOf, wimIn } from '../rules/features/wim';
 import { CALLS } from '../rules/features/guide';
 import { INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
+import { REVIVE } from '../rules/features/revive';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import { leadOf, type Lead } from './goals';
+import { revivedFor } from './revive';
 import { Route } from './route';
 import { WIM } from './view/features/wim';
 import { RIGHT } from './view/ruin/picture';
@@ -115,7 +117,7 @@ export class Companion {
       this.greets = 3; this.stand = { ...home };
     }
     this.out = out;
-    const gone = this.clear === 0, boss = fight.boss !== null && !fight.boss.resting, hides = entering || boss || fight.isDown;
+    const gone = this.clear === 0, boss = fight.boss !== null && !fight.boss.resting, hides = entering || boss || fight.isDown || revivedFor(fight, this.game.you, now) < REVIVE.gone;
     if (gone && !hides) this.place(this.beside(me));
     this.clear = Math.max(0, Math.min(1, this.clear + (hides ? -dt * (entering ? 1.6 : 3) : dt * 1.2)));
     if (hides && !entering) { this.words = null; this.change = 0; }
