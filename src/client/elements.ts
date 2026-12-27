@@ -24,6 +24,8 @@ export class Elements {
 
   /** Whether this person's blows neither push nor stop an enemy. The rules say the same in combat.ts. */
   calm(who: number) { const e = this.edges.get(who); return e === 'fire' || e === 'lightning' || this.ethereal.has(who); }
+  /** Whether the one who hit it last strikes with lightning. Any other blow that stuns only leaves it dizzy. */
+  shocks(imp: { hitBy?: number }): boolean { return this.edges.get(imp.hitBy ?? -1) === 'lightning'; }
   ail(id: number): Ail { return this.ails.get(id) ?? this.ails.set(id, { twitch: -1e9, burn: -1e9, burnt: -1e9 }).get(id)!; }
   clear() { this.edges.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; }
 }
