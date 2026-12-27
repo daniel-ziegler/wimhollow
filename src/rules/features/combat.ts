@@ -69,8 +69,8 @@ export const WEAPONS = {
   // The ones from here on are only in worlds with gear.
   /** It takes both hands. The special's blow is here, and the thorns it raises are in greatsword.ts. */
   greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 5, moves: [
-    { time: 480, contact: 270, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
-    { time: 460, contact: 240, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
+    { time: 520, contact: 270, damage: 12, stagger: 9, push: 2.4, pull: 0.2, charges: true },
+    { time: 510, contact: 240, damage: 12, stagger: 9, push: 2.4, pull: 0.2, charges: true },
     { time: 960, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.2, reach: 2.3, arc: Math.PI, charges: true },
   ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
   /** It heals, see healing.ts. The numbers here are for one whole beam of three pulses. */
@@ -96,24 +96,24 @@ export const WEAPONS = {
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
   /** A stab, three quick cuts, and a deep stab that sends feathers of light ahead. */
   moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 150, pause: 560, moves: [
-    { time: 340, contact: 130, damage: 9, stagger: 8, push: 2.4, pull: 0.4, reach: 2, line: 0.4 },
+    { time: 375, contact: 130, damage: 10, stagger: 8, push: 2.4, pull: 0.4, reach: 2, line: 0.4 },
     { time: 225, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.12 },
     { time: 225, contact: 104, damage: 5.5, stagger: 4, push: 1, pull: 0.12 },
     { time: 235, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.12 },
     { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.55, reach: 2.3, line: 0.55, charges: true },
   ] },
-  /** Down in front, up from one side and up from the other, and once all around. The special throws it, see hurl.ts. */
+  /** Down in front, up from one side and up from the other, and nearly all around, but for right behind. The special throws it, see hurl.ts. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
-    { time: 760, contact: 420, damage: 23, stagger: 20, push: 2, pull: 0.45, reach: 2.8, line: 0.75, charges: true },
-    { time: 530, contact: 265, damage: 15, stagger: 12, push: 2.8, pull: 0.3, charges: true },
-    { time: 530, contact: 265, damage: 15, stagger: 12, push: 2.8, pull: 0.3, charges: true },
-    { time: 1020, contact: 430, damage: 26, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: Math.PI, charges: true },
+    { time: 820, contact: 420, damage: 25, stagger: 20, push: 2, pull: 0.45, reach: 2.8, line: 0.75, charges: true },
+    { time: 590, contact: 265, damage: 16, stagger: 12, push: 2.8, pull: 0.3, charges: true },
+    { time: 610, contact: 285, damage: 16, stagger: 12, push: 2.8, pull: 0.3, charges: true },
+    { time: 1060, contact: 450, damage: 27, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: 2.55, charges: true },
   ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
   bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, leaps: 0.4, moves: [
-    { time: 900, contact: 470, damage: 21, stagger: 18, push: 4.5, pull: 0.2, charges: true },
-    { time: 900, contact: 495, damage: 21, stagger: 18, push: 4.5, pull: 0.2, charges: true },
-    { time: 1500, contact: 880, damage: 40, stagger: 40, push: 4, pull: 0.4, reach: 1.9, ahead: 1.5, charges: true },
+    { time: 960, contact: 510, damage: 23, stagger: 18, push: 4.5, pull: 0.2, charges: true },
+    { time: 960, contact: 515, damage: 23, stagger: 18, push: 4.5, pull: 0.2, charges: true },
+    { time: 1600, contact: 880, damage: 44, stagger: 40, push: 4, pull: 0.4, reach: 1.9, ahead: 1.5, charges: true },
   ] },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 7.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
